@@ -91,8 +91,10 @@ of the future artifact library. These are plans for the public SDK.
    enforces `pr.read` for [PR resources and subscriptions](notes/artifact-resources.md).
    [Thread, project, workspace and PR check reads](notes/artifact-reads.md)
    and [live events](notes/artifact-events.md) use the same SDK with
-   independent grants. Next, extend enforcement to actions, then include
-   artifacts in the shared background budget.
+   independent grants. [Artifact actions](notes/artifact-actions.md) support
+   explicit thread targets and PR commands with host confirmations.
+   PR navigation and task dialogs still need host integration. Include
+   artifacts in the shared background budget after the action work.
 7. Provide private credentials, explicit sharing and authenticated requests
    through the host. Keep raw credentials out of JavaScript.
 8. Give HTML created in Code Foundry a trusted identity independent of its

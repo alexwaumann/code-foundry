@@ -1,0 +1,121 @@
+{
+  "pr.auto-merge": {
+    "group": "pr.manage",
+    "args": [
+      "repo",
+      "number",
+      "headSha",
+      "method",
+      "off"
+    ]
+  },
+  "pr.checkbox": {
+    "group": "pr.manage",
+    "args": [
+      "repo",
+      "number",
+      "index",
+      "text",
+      "checked"
+    ]
+  },
+  "pr.close": {
+    "group": "pr.manage",
+    "args": [
+      "repo",
+      "number"
+    ]
+  },
+  "pr.comment": {
+    "group": "pr.review",
+    "args": [
+      "repo",
+      "number",
+      "body"
+    ]
+  },
+  "pr.draft": {
+    "group": "pr.manage",
+    "args": [
+      "repo",
+      "number"
+    ]
+  },
+  "pr.merge": {
+    "group": "pr.manage",
+    "args": [
+      "repo",
+      "number",
+      "headSha",
+      "method",
+      "deleteBranch"
+    ]
+  },
+  "pr.ready": {
+    "group": "pr.manage",
+    "args": [
+      "repo",
+      "number"
+    ]
+  },
+  "pr.refresh": {
+    "group": "pr.read",
+    "args": [
+      "repo",
+      "number"
+    ]
+  },
+  "pr.reopen": {
+    "group": "pr.manage",
+    "args": [
+      "repo",
+      "number"
+    ]
+  },
+  "pr.revert": {
+    "group": "pr.manage",
+    "args": [
+      "repo",
+      "number"
+    ]
+  },
+  "pr.review": {
+    "group": "pr.review",
+    "args": [
+      "repo",
+      "number",
+      "verdict",
+      "body"
+    ]
+  },
+  "pr.review.request": {
+    "group": "pr.review",
+    "args": [
+      "repo",
+      "number",
+      "login",
+      "kind",
+      "requested"
+    ]
+  },
+  "thread.archive": {
+    "group": "threads.manage",
+    "args": [
+      "id"
+    ]
+  },
+  "thread.pin": {
+    "group": "threads.manage",
+    "args": [
+      "pinned",
+      "id"
+    ]
+  },
+  "thread.rename": {
+    "group": "threads.manage",
+    "args": [
+      "name",
+      "id"
+    ]
+  }
+}

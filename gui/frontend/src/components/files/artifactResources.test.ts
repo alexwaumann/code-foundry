@@ -46,13 +46,14 @@ it("uses the mounted identity and discards a late read after cancellation, even 
   expect(client.activeGroups.size).toBe(0);
 });
 
-it("does not dispatch other capabilities, actions or malformed messages", () => {
+it("rejects malformed messages and crossing the read and action channels", () => {
   const { post, client } = open();
   for (const overrides of [{ command: "thread.send" }, { command: "pr.close" }, { version: 2 }, { args: [] }]) {
     client.receive({ ...read, ...overrides });
   }
   client.receive({ ...read, type: "cf:view:invoke" });
-  expect(post).toHaveBeenCalledTimes(4);
+  expect(post).toHaveBeenCalledTimes(5);
+  expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:response", id: 1, result: { ok: false } });
   expect(readArtifactResource).not.toHaveBeenCalled();
   expect(client.activeGroups.size).toBe(0);
 });

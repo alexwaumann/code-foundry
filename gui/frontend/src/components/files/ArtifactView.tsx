@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { AlertTriangle } from "lucide-react";
+import { artifactActions } from "@/api/artifactActions";
 import type { ArtifactDocument } from "@/api/artifactPermissions";
 import { artifactReads } from "@/api/artifactReads";
 import { getArtifactDocument } from "@/api/page";
@@ -58,7 +59,7 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
     ready.post({
       type: "cf:view:snapshot", instance: "artifact", version: 1, model: {},
       theme: theme.slots, scheme: theme.scheme,
-      reads: artifactReads, commands: [], actions: [], requests: [], events: artifactSources,
+      reads: artifactReads, commands: artifactActions, actions: [], requests: [], events: artifactSources,
     }, "*");
   }, [ready, theme]);
 

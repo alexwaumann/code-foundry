@@ -1,10 +1,9 @@
 import { Clipboard } from "@wailsio/runtime";
 import { openExternal } from "@/api/app";
-import { confirmButtonLabel } from "@/api/command";
 import { callFrontend, type FrontendCall } from "@/api/plugin";
-import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "@/stores/confirm";
 import type { TaskKind } from "@/components/pr/readiness";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
+import { confirm, confirmAction } from "./confirmAction";
 
 type ThreadIntent = { caller: string; pr: PrRef } & (
   | { operation: "ask" | "explain" | "fix" | "link" }
@@ -28,25 +27,6 @@ function threadIntent(name: string, value: unknown): ThreadIntent {
     if (operation === "link" || operation === "ask" || operation === "explain" || operation === "fix") return { pr, caller: value.caller, operation };
   }
   throw new Error("Invalid thread action");
-}
-
-async function confirm(pending: ConfirmRequest, signal: AbortSignal) {
-  const timeout = new AbortController();
-  const cancel = () => { withdrawConfirm(pending); };
-  const timer = setTimeout(() => { timeout.abort(); cancel(); }, 90000);
-  signal.addEventListener("abort", cancel, { once: true });
-  let yes: boolean;
-  try {
-    yes = !signal.aborted && await requestConfirm(pending);
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener("abort", cancel);
-  }
-
-  if (timeout.signal.aborted) return { ok: false, error: "Confirmation timed out", reason: "timeout" } as const;
-  if (signal.aborted) return { ok: false, error: "Action cancelled", reason: "cancelled" } as const;
-  if (!yes) return { ok: false, error: "Action declined", reason: "declined" } as const;
-  return null;
 }
 
 function destination(data: unknown) {
@@ -123,12 +103,7 @@ export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, pr
   if (!question) return result;
   if (req.readOnly || !question.id || !result.asked) throw new Error("Invalid action confirmation");
 
-  const pending: ConfirmRequest = {
-    guarded: true, caller: question.caller, title: question.title, message: question.message,
-    command: req.command, confirmLabel: confirmButtonLabel(question.title, question.label),
-    ...(question.tone === "success" ? { tone: "success" } : {}),
-  };
-  const stopped = await confirm(pending, signal);
+  const stopped = await confirmAction(req.command, question, signal);
   const confirmationId = question.id;
   if (stopped || signal.aborted) {
     // Release the slot even after the originating document disappears.

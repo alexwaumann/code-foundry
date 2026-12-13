@@ -194,7 +194,14 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 // outcome fields of the specific action it ran. Unknown or missing results
 // stay null: never turn a completed write into a retryable decoding error.
 func pageActionResult(name string, res FrontendResult) json.RawMessage {
-	if res.Asked || res.ExitCode != 0 || len(res.JSON) == 0 || string(res.JSON) == "null" {
+	if res.Asked || res.ExitCode != 0 {
+		return nil
+	}
+	return actionOutcome(name, res.JSON)
+}
+
+func actionOutcome(name string, raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 || string(raw) == "null" {
 		return nil
 	}
 	switch name {
@@ -203,7 +210,7 @@ func pageActionResult(name string, res FrontendResult) json.RawMessage {
 			Merged        bool `json:"merged"`
 			BranchDeleted bool `json:"branchDeleted"`
 		}
-		if json.Unmarshal(res.JSON, &out) == nil {
+		if json.Unmarshal(raw, &out) == nil {
 			b, _ := json.Marshal(out)
 			return b
 		}
@@ -211,7 +218,7 @@ func pageActionResult(name string, res FrontendResult) json.RawMessage {
 		var out struct {
 			Number int32 `json:"number"`
 		}
-		if json.Unmarshal(res.JSON, &out) == nil && out.Number > 0 {
+		if json.Unmarshal(raw, &out) == nil && out.Number > 0 {
 			b, _ := json.Marshal(out)
 			return b
 		}
