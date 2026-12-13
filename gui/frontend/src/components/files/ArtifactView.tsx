@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { ArtifactDocument } from "@/api/artifactPermissions";
+import { artifactReads } from "@/api/artifactReads";
 import { getArtifactDocument } from "@/api/page";
 import { errorMessage } from "@/api/stream";
 import { documentSource } from "@/components/plugin/documentSource";
@@ -10,7 +11,6 @@ import { useActiveTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useShellPane } from "@/shell/paneContext";
 import { ArtifactPromptDialog } from "./ArtifactPromptDialog";
-import { artifactReads } from "./artifactResources";
 import { ArtifactSession, type ArtifactPrompt } from "./artifactSession";
 import { focusOwnPane, forwardFrameChord, replayKey } from "./frameInput";
 import type { HtmlFrame } from "./HtmlFrame";

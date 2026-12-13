@@ -1070,11 +1070,14 @@ declare module "@cf/view" {
           state: "missing" | "open" | "hidden";
           retained: boolean;
       }];
-      "thread.list": [[filter?: ThreadFilter], {
+      "thread.list": [[filter?: ThreadFilter, signal?: AbortSignal], {
           threads?: ThreadSummary[];
       }];
-      "thread.get": [[], ThreadSummary];
-      "project.list": [[], {
+      /** Artifacts must name the target. A linked plugin omits the argument and reads its linked thread. */
+      "thread.get": [[target?: {
+          id: string;
+      }, signal?: AbortSignal], ThreadSummary];
+      "project.list": [[args?: Record<string, never>, signal?: AbortSignal], {
           projects?: {
               id: string;
               name: string;
@@ -1082,7 +1085,7 @@ declare module "@cf/view" {
               githubSlug?: string;
           }[];
       }];
-      "workspace.list": [[], {
+      "workspace.list": [[args?: Record<string, never>, signal?: AbortSignal], {
           workspaces?: {
               id: string;
               name: string;
@@ -1090,10 +1093,11 @@ declare module "@cf/view" {
               rootPath?: string;
           }[];
       }];
+      /** Omission is only supported for plugins with a linked thread. */
       "pr.checks": [[target?: {
           "repo-slug": string;
           number: number;
-      }], PullRequestChecks];
+      }, signal?: AbortSignal], PullRequestChecks];
   }
   type MergeMethod = "merge" | "squash" | "rebase";
   type ReviewArgs = {

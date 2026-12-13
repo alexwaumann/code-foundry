@@ -40,7 +40,7 @@ func TestArtifactResourceProvider(t *testing.T) {
 	})
 	e.start()
 	for _, tc := range []struct{ resource, args string }{
-		{"pr.close", "{}"}, {"pr.show", "{}"}, {"thread.list", "{}"}, {"pr.unknown", "{}"},
+		{"pr.close", "{}"}, {"pr.show", "{}"}, {"thread.send", "{}"}, {"pr.unknown", "{}"},
 		{"pr.viewer", "{\"token\":true}"}, {"pr.detail", "{}"}, {"pr.file", "{}"}, {"pr.branch", "[]"},
 	} {
 		if got := e.m.ReadArtifactResource(t.Context(), tc.resource, tc.args); !errors.Is(got.Err, plugin.ErrInvalidArgument) || got.Data != nil {

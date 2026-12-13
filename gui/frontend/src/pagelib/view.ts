@@ -99,11 +99,13 @@ export interface PageReads extends ResourceReads {
   "pr.diff": [[target: PullRequestRevision & { part?: number; revision?: string }, signal?: AbortSignal], DiffPart];
   "pr.file": [[target: PullRequestRevision & { path: string }, signal?: AbortSignal], { contents: string; truncated: boolean; binary: boolean; notFound: boolean }];
   "companion.status": [[args: { task: string }], { state: "missing" | "open" | "hidden"; retained: boolean }];
-  "thread.list": [[filter?: ThreadFilter], { threads?: ThreadSummary[] }];
-  "thread.get": [[], ThreadSummary];
-  "project.list": [[], { projects?: { id: string; name: string; path: string; githubSlug?: string }[] }];
-  "workspace.list": [[], { workspaces?: { id: string; name: string; members?: string[]; rootPath?: string }[] }];
-  "pr.checks": [[target?: { "repo-slug": string; number: number }], PullRequestChecks];
+  "thread.list": [[filter?: ThreadFilter, signal?: AbortSignal], { threads?: ThreadSummary[] }];
+  /** Artifacts must name the target. A linked plugin omits the argument and reads its linked thread. */
+  "thread.get": [[target?: { id: string }, signal?: AbortSignal], ThreadSummary];
+  "project.list": [[args?: Record<string, never>, signal?: AbortSignal], { projects?: { id: string; name: string; path: string; githubSlug?: string }[] }];
+  "workspace.list": [[args?: Record<string, never>, signal?: AbortSignal], { workspaces?: { id: string; name: string; members?: string[]; rootPath?: string }[] }];
+  /** Omission is only supported for plugins with a linked thread. */
+  "pr.checks": [[target?: { "repo-slug": string; number: number }, signal?: AbortSignal], PullRequestChecks];
 }
 
 type MergeMethod = "merge" | "squash" | "rebase";

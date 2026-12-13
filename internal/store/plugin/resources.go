@@ -100,7 +100,10 @@ func (m *Manager) readResource(ctx context.Context, q ResourceQuery) ResourceSna
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	data, err := m.opts.Resources.ReadResource(ctx, q)
+	return resourceResult(m.opts.Resources.ReadResource(ctx, q))
+}
+
+func resourceResult(data json.RawMessage, err error) ResourceSnapshot {
 	if err != nil {
 		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, err)}
 	}
