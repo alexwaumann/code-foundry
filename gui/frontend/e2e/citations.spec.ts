@@ -39,14 +39,23 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
   await openThread(page);
   const end = await dragSelect(page, answer(page), "the branch is pushed");
   await expect(citeButton(page)).toBeVisible();
-  // 6px under the selection's last line, centred where the pointer let go.
+  // The single-line quote sits near the dock. Use the actual space left
+  // after wrapping to check which side can fit the button and its 12px inset.
   const btn = await citeButton(page).boundingBox();
-  const line = await textPoints(answer(page), "pushed");
+  const { top, bottom, floor } = await pane(page).evaluate(root => {
+    const range = window.getSelection()?.getRangeAt(0).getBoundingClientRect();
+    if (!range) throw new Error("Missing quote");
+    const dock = Array.from(root.querySelectorAll(".dock > *"), el => el.getBoundingClientRect()).filter(r => r.height > 0);
+    return { top: range.top, bottom: range.bottom, floor: Math.min(...dock.map(r => r.top), root.getBoundingClientRect().bottom) };
+  });
+  const surface = await page.getByTestId("cite-button-surface").boundingBox();
+  if (!surface) throw new Error("Missing Cite surface");
   expect(btn).not.toBeNull();
   if (btn) {
     expect(Math.abs(btn.x + btn.width / 2 - end.x)).toBeLessThan(3);
-    expect(btn.y).toBeGreaterThan(line.to.y);
-    expect(btn.y - line.to.y).toBeLessThan(20);
+    const below = bottom + 6 + surface.height <= floor - 12;
+    const gap = below ? surface.y - bottom : top - (surface.y + surface.height);
+    expect(Math.abs(gap - 6)).toBeLessThan(2);
   }
 
   await citeButton(page).click();
