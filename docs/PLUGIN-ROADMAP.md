@@ -70,9 +70,9 @@ of the future artifact library. These are plans for the public SDK.
    view. Preserve the SDK, host checks, focus and input routing.
 3. Compare direct rendering with the existing wrapper and iframe under
    matching conditions, including warm returns after interaction.
-4. **Stop for review before adoption.** Switch only with the product owner's
-   approval and comparable or better performance and usability. This decision
-   is separate from selecting the default PR provider.
+4. **Adopted for plugins.** The [native readiness pass](notes/direct-plugin-webkit.md)
+   covers the private channel, accessibility, keyboard, input methods, recovery
+   and repeat timings. The default PR provider remains a separate decision.
 5. Recycle a compatible WebKit view on a cache miss. Prefer keeping the
    exact document alive. Share the existing three hidden slots across all
    plugins in a window. Reuse only within the same installation and package
@@ -94,8 +94,7 @@ switch deadlines. After a click inside each document, median PR returns
 took 35 ms with the wrapper and 32 ms direct. Dashboard returns took 32 and
 35 ms respectively (20 returns per case). Faster animation callbacks before
 interaction account for much of the apparent initial advantage. The prototype
-kept a response-level sandbox. Review isolation, keyboard and accessibility
-behavior, input methods and recovery before adopting it.
+kept a response-level sandbox. The readiness pass retained this boundary.
 
 The searchable artifact library and enterprise registry policies are separate
 future initiatives. Neither is required to decide how to render plugin pages.

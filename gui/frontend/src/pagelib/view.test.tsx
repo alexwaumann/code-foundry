@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { testPageChannel } from "../components/plugin/testPageChannel";
 import clientScript from "../components/plugin/pageClient.js?raw";
 import { Sortable } from "./Sortable";
 
@@ -9,18 +10,34 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe("the plugin SDK and injected client", () => {
   async function loadSDK() {
     vi.resetModules();
-    const post = vi.spyOn(window, "postMessage").mockImplementation(() => {});
+    const { Channel, post, receive } = testPageChannel();
+    const connect = vi.spyOn(window, "postMessage").mockImplementation(() => {});
     const page = new EventTarget();
-    // Run the shipped script with an isolated message target, just as the native wrapper does.
     // oxlint-disable-next-line typescript/no-implied-eval
-    const run = new Function("window", "parent", "addEventListener", clientScript) as (...args: unknown[]) => void;
-    run(window, window, page.addEventListener.bind(page));
+    const run = new Function("window", "MessageChannel", "addEventListener", clientScript) as (...args: unknown[]) => void;
+    run(window, Channel, page.addEventListener.bind(page));
+    expect(connect).toHaveBeenCalledWith("cf:view:connect", "*", [expect.any(Object)]);
     function deliver(type: string, fields: object) {
-      act(() => { page.dispatchEvent(new MessageEvent("message", { source: window, data: { type: "cf:view:" + type, ...fields } })); });
+      act(() => { receive(type, fields); });
     }
     const counts = (type: string) => post.mock.calls.filter(([msg]) => (msg as { type: string }).type === "cf:view:" + type).length;
-    return { post, deliver, counts, ...await import("./view") };
+    return { post, deliver, counts, page, ...await import("./view") };
   }
+
+  it("ignores snapshots and replies sent through window.postMessage", async () => {
+    const { page, view, deliver } = await loadSDK();
+    const snap = { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} };
+    function broadcast(data: object) {
+      page.dispatchEvent(new MessageEvent("message", { source: window, data }));
+    }
+    broadcast({ type: "cf:view:snapshot", ...snap });
+    expect(view.getSnapshot()).toBeNull();
+    deliver("snapshot", snap);
+    const pending = view.read("pr.detail", { repo: "org/repo", number: 1 });
+    broadcast({ type: "cf:view:response", id: 1, result: { ok: true, data: "wrong" } });
+    deliver("response", { id: 1, result: { ok: true, data: "right" } });
+    expect(await pending).toMatchObject({ ok: true, data: "right" });
+  });
 
   it("sends cancellable dashboard hints only with both read grants", async () => {
     const { view, deliver, counts, post } = await loadSDK();

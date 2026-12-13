@@ -23,16 +23,15 @@ WebKit keeps a document mounted across model updates. A different instance,
 tab, page key or HTML creates a new document. Messages and async results
 belong to that mount. For saved preferences and drafts see [page state](plugin-page-state.md).
 The renderer switch is outside the document. A failed load, an exception
-or a missing handshake brings back the nodes and offers a retry. Shots and
-clients without the native router use the standard view.
+or a missing handshake brings back the nodes and offers a retry. [Captures](plugin-page-shots.md) render the custom document.
+Clients without the native router use the standard view.
 
 ## Input
 
-The plugin uses the dedicated HTML viewer's geometry, focus, overlay and
-drag routing independently of the HTML file preference. The only top-level
-document in that WebKit view is the app's wrapper. It places the page in
-a scripts-only sandbox with a host-supplied content policy. The wrapper
-checks the sending window. The shell checks the mount and opaque origin.
+The [plugin document](direct-plugin-webkit.md) loads directly in WebKit.
+It shares the file viewer's geometry, focus, overlay and drag routing.
+The isolated host script accepts one private channel from the SDK. The
+shell checks the mount and opaque origin.
 
 A plugin action or forwarded shortcut consumes a recent native input while
 the page has focus. This is a presence check. The plugin still supplies its

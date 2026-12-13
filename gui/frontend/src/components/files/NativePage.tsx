@@ -87,7 +87,7 @@ function watchLayout(el: HTMLElement, send: Port["postMessage"], blocked: () => 
 }
 
 /** The shell paints a transparent rectangle. AppKit positions an independent
- * WKWebView below it. The wrapper in pageframe.html owns the actual iframe. */
+ * WKWebView below it. Plugin documents load directly. Files stay in a sandboxed frame. */
 export function NativePage(props: ({
   src: string;
   sandbox: string;
@@ -136,7 +136,7 @@ export function NativePage(props: ({
       present: () => present,
       focusShell: () => { write({ type: "shell" }); },
     });
-    // Time out the local wrapper only. The file can take as long as it needs.
+    // Time out the native bridge only. The file can take as long as it needs.
     const timer = setTimeout(() => { current.current.onFailed(); }, 4000);
     const receive = (event: Event) => {
       const delivery = (event as CustomEvent<Delivery | undefined>).detail;
@@ -172,7 +172,7 @@ export function NativePage(props: ({
     const close = () => { write({ type: "close" }); };
     window.addEventListener("cf-page-view", receive);
     window.addEventListener("pagehide", close);
-    write({ type: "mount", ...(srcDoc === undefined ? { src, sandbox } : { srcDoc, ...(assets && { assets }) }), scheme: current.current.scheme, background: current.current.background });
+    write({ type: "mount", ...(srcDoc === undefined ? { src, sandbox } : { srcDoc, name: current.current.name, ...(assets && { assets }) }), scheme: current.current.scheme, background: current.current.background });
     return () => {
       clearTimeout(timer);
       window.removeEventListener("cf-page-view", receive);

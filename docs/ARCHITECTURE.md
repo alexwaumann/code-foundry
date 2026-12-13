@@ -1593,6 +1593,8 @@ HTML pages the model shows (`view.inline` in the conversation, `view.open.page` 
 tab's preview) run in sandboxed frames that never touch the API
 (`docs/notes/bridge-1-daemon.md`). On macOS, full HTML tabs, expanded conversation
 pages and custom plugin pages each use a [dedicated WebKit view](notes/native-html-tabs.md).
+[Plugin documents](notes/direct-plugin-webkit.md) load directly with a private SDK
+channel. Files and conversation pages keep their frame inside the dedicated view.
 Inline cards stay in the conversation's scrolling document. A failed dedicated view can
 be retried without giving its content to the shell.
 

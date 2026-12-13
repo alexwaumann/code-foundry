@@ -46,8 +46,9 @@ const ThreadDialog = lazy(() => import("./ThreadDialog"));
 
 const probeInterval = 3000;
 
-function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageBodyProps & { inHostTab: boolean; fail: (reason?: "stalled") => void }) {
+function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBodyProps & { provider: string | undefined; fail: (reason?: "stalled") => void }) {
   const { instance, watchKey } = useViewCtx();
+  const inHostTab = !!provider;
   const pane = useShellPane();
   const paneId = pane?.paneId ?? null;
   const hidden = !!pane?.background;
@@ -120,7 +121,7 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
     return () => { clearTimeout(timeout); };
   }, [ready, loaded, fail]);
 
-  // Probe the author's event loop, not the wrapper. Keep one request in
+  // Probe the plugin's event loop. Keep one request in
   // flight and give a suspended window a fresh chance when it wakes.
   const probe = useRef<{ id: number; sent: number } | null>(null);
   useEffect(() => {
@@ -369,7 +370,7 @@ function DocumentBody({ page, version, identity, tabId, inHostTab, fail }: PageB
         assets={page.bundle?.assets}
         scheme={theme.scheme}
         background={theme.slots["--cf-surface"] ?? "Canvas"}
-        name={page.title}
+        name={provider ?? page.title}
         testId="plugin-document"
         attach={attach}
         blocked={!ready || !loaded}
@@ -452,7 +453,7 @@ export function PluginPageBody({ page, version, identity, tabId, children, provi
         {failed && <span role="status" className="text-caption text-cf-text-muted">{mode === "stalled" ? "Custom view stopped responding" : "Custom view failed"}</span>}
       </div>
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} inHostTab={!!provider} fail={fail} /> : fallback}
+      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} provider={provider} fail={fail} /> : fallback}
     </>
   );
 }
