@@ -33,13 +33,14 @@ var _ PageStore = (*page.Store)(nil)
 
 // Page implements codefoundryv1connect.PageServiceHandler over the page store.
 type Page struct {
-	store     PageStore
-	resources ArtifactResources
-	actions   artifactActions
-	events    *Events
-	home      string
-	fetch     *proxyfetch.Client
-	shots     *shot.Broker // nil: CheckPage is unimplemented (WithChecks)
+	store      PageStore
+	resources  ArtifactResources
+	actions    artifactActions
+	navigation ArtifactNavigator
+	events     *Events
+	home       string
+	fetch      *proxyfetch.Client
+	shots      *shot.Broker // nil: CheckPage is unimplemented (WithChecks)
 }
 
 var _ codefoundryv1connect.PageServiceHandler = (*Page)(nil)

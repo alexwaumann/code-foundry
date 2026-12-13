@@ -2,6 +2,7 @@ import {
   getArtifactRequest, readArtifactReview, validPermissionRequest,
   type ArtifactDocument, type PermissionReview, type RequestedPermission,
 } from "@/api/artifactPermissions";
+import type { ThreadPrompt } from "@/components/plugin/prWindowAction";
 import { getUiContext } from "@/stores/context";
 import { runCommandForResult } from "@/stores/commands";
 import { pageAnswered, pageChanges, usePageAnswers } from "@/stores/pageAnswers";
@@ -42,8 +43,9 @@ export class ArtifactSession {
     private readonly identity: ArtifactDocument,
     readonly port: PageHandle,
     private readonly show: (prompt: ArtifactPrompt | null) => void,
+    askThread?: ThreadPrompt,
   ) {
-    this.resources = new ArtifactResources(identity, port, () => { void this.update(); });
+    this.resources = new ArtifactResources(identity, port, () => { void this.update(); }, askThread);
     this.stop = usePageAnswers.subscribe((state, previous) => {
       if (pageChanges(state, identity.path, []) === pageChanges(previous, identity.path, [])) return;
       this.prompt?.answer("refresh");

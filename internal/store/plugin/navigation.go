@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -161,6 +162,21 @@ func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, pane string, foc
 // The caller can neither choose another installation nor supply an
 // arbitrary tab, thread, pane, or layout operation.
 func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (FrontendResult, error) {
+	caller := navigationCaller{
+		plugin: g.in.plugin, thread: g.uctx.ThreadID, name: g.actor.frontend.manifest.DisplayNameOr(),
+		detail: slices.Contains(g.page.Reads, "pr.detail"),
+	}
+	return m.navigatePage(ctx, caller, g.spec, req)
+}
+
+// The caller comes from the host. Only installed plugins can open their own
+// surfaces or carry a linked thread. Artifact actions start with neither.
+type navigationCaller struct {
+	plugin, thread, name string
+	detail               bool
+}
+
+func (m *Manager) navigatePage(ctx context.Context, caller navigationCaller, spec pluginsdk.PageCommandSpec, req FrontendCall) (FrontendResult, error) {
 	failed := func(why string) (FrontendResult, error) {
 		return FrontendResult{}, fmt.Errorf("%w: %s", ErrInvalidArgument, why)
 	}
@@ -169,7 +185,7 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 	}
 	var surface, repo, item, path, kind, link, head string
 	var number int32
-	fields, err := pageFields(req, g.spec, map[string]any{
+	fields, err := pageFields(req, spec, map[string]any{
 		"surface": &surface, "repo": &repo, "number": &number, "item": &item, "path": &path, "kind": &kind,
 		"url": &link, "headSha": &head,
 	})
@@ -190,10 +206,10 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 	var out ShowResult
 	switch req.Command {
 	case "surface.open":
-		if surface == "" {
+		if caller.plugin == "" || surface == "" {
 			return failed("a surface id is required")
 		}
-		ref := SurfaceRef{Plugin: g.in.plugin, Surface: surface, Target: target, Context: command.Context{ActiveThreadID: g.uctx.ThreadID, Origin: command.OriginPlugin}}
+		ref := SurfaceRef{Plugin: caller.plugin, Surface: surface, Target: target, Context: command.Context{ActiveThreadID: caller.thread, Origin: command.OriginPlugin}}
 		out, err = m.OpenPluginTab(ctx, ref, "", req.Interactive)
 	case "pr.thread.link", "pr.thread.ask", "pr.thread.explain", "pr.thread.fix", "pr.thread.task":
 		// A grant only opens the host's chooser. Neither a destination nor
@@ -213,13 +229,13 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 			Number int32  `json:"number"`
 			Caller string `json:"caller"`
 			Kind   string `json:"kind,omitempty"`
-		}{repo, number, g.actor.frontend.manifest.DisplayNameOr(), kind})
+		}{repo, number, caller.name, kind})
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
 	case "pr.link.open", "pr.branch.copy":
 		if !req.Interactive || !hasPR {
 			return failed("expected a user gesture and a pull request")
 		}
-		return m.detailDestination(ctx, g, req.Command, repo, number, link, head)
+		return m.detailDestination(ctx, caller, req.Command, repo, number, link, head)
 	case "pr.search.open":
 		// Only the two host-built project searches. Resolve against the
 		// current snapshot, without renewing a lease or trusting a page URL.
@@ -260,7 +276,7 @@ func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (
 			return failed("expected a repository and number")
 		}
 		n := strconv.Itoa(int(number))
-		tb := &layout.Tab{Kind: "pullrequest", Title: "#" + n, Thread: g.uctx.ThreadID, Params: map[string]string{"slug": repo, "number": n}}
+		tb := &layout.Tab{Kind: "pullrequest", Title: "#" + n, Thread: caller.thread, Params: map[string]string{"slug": repo, "number": n}}
 		if req.Command == "pr.diff.show" {
 			tb.Kind, tb.Title = "prdiff", "Diff #"+n
 			if path != "" {

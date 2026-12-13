@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { basename } from "node:path";
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { ArgType, CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
-import type { PageService } from "../src/gen/codefoundry/v1/page_pb";
+import type { ArtifactActionResponseSchema, PageService } from "../src/gen/codefoundry/v1/page_pb";
+import { navigateArtifact } from "./artifactNavigation";
 import { authorized } from "./artifactResources";
 import { daemonCommand } from "./gen";
 import catalog from "./gen/artifact-actions.json";
@@ -15,17 +16,19 @@ const invalid = () => new ConnectError("invalid artifact action", Code.InvalidAr
 const aliases = new Map([["repo", "repo-slug"], ["headSha", "head-sha"], ["deleteBranch", "delete-branch"]]);
 
 function argumentsFor(name: string, json: string) {
-  const cmd = daemonCommand(name);
-  if (!cmd || !Object.hasOwn(catalog, name)) throw invalid();
-  const allowed: string[] = catalog[name as keyof typeof catalog].args;
+  const spec = catalog[name as keyof typeof catalog];
+  const allowed: string[] = spec.args;
+  const navigation = "navigation" in spec;
+  const cmd = navigation ? undefined : daemonCommand(name);
+  if (!navigation && !cmd) throw invalid();
   let data: unknown;
   try { data = JSON.parse(json); } catch { throw invalid(); }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw invalid();
   const values: Record<string, string> = {};
   for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
     if (!allowed.includes(key)) throw invalid();
-    const arg = aliases.get(key) ?? key;
-    const type = cmd.args.find(a => a.name === arg)?.type;
+    const arg = navigation ? key : aliases.get(key) ?? key;
+    const type = navigation ? (key === "number" ? ArgType.INT : ArgType.STRING) : cmd?.args.find(a => a.name === arg)?.type;
     if (type === ArgType.INT ? typeof value !== "number" || !Number.isInteger(value) || value < (arg === "index" ? 0 : 1) || value > 2147483647
       : type === ArgType.BOOL ? typeof value !== "boolean" : !type || typeof value !== "string") throw invalid();
     values[arg] = String(value);
@@ -33,6 +36,13 @@ function argumentsFor(name: string, json: string) {
   const { body, ...rest } = values;
   if (Buffer.byteLength(json) > (allowed.includes("body") ? 392 : 8) * 1024 ||
       (body && (Array.from(body).length > 65536 || Buffer.byteLength(JSON.stringify(rest)) > 8192))) throw invalid();
+  if (navigation) {
+    if (name !== "pr.search.open") {
+      if (!values.number || !values.repo) throw invalid();
+      try { values.repo = normalizeSlug(values.repo); } catch { throw invalid(); }
+    }
+    return values;
+  }
   if (name.startsWith("thread.")) {
     if (!/^s-[^,\s]+$/.test(values.id ?? "") || (name === "thread.pin" && !values.pinned)) throw invalid();
     if (name === "thread.archive") values.archived = "true";
@@ -71,7 +81,8 @@ export function artifactActionHandlers(world: World): Handlers {
     async *invokeArtifactAction(req, { signal }) {
       const { command, documentId } = req;
       if (!Object.hasOwn(catalog, command)) throw invalid();
-      const { group } = catalog[command as keyof typeof catalog];
+      const spec = catalog[command as keyof typeof catalog];
+      const { group } = spec;
       const check = () => {
         signal.throwIfAborted();
         if (!authorized(world, req, group)) throw new ConnectError("refused", Code.PermissionDenied);
@@ -84,7 +95,38 @@ export function artifactActionHandlers(world: World): Handlers {
       active.set(documentId, calls);
       calls.add(key);
       const run = (yes: boolean) => world.invoke(command, create(UiContextSchema, { origin: CallOrigin.PAGE }), args, yes, true, signal);
+      const caller = "HTML artifact " + JSON.stringify(basename(req.path));
+      async function* ask(id: string, message: MessageInitShape<typeof ArtifactActionResponseSchema>) {
+        const { live, leave } = world.events.join(signal, source => source === EventSource.PAGE);
+        const approved = new Promise<void>(approve => { questions.set(id, { document: documentId, approve }); });
+        try {
+          yield message;
+          await Promise.race([approved, (async () => {
+            for await (const event of live) if (event.source === EventSource.PAGE) check();
+            throw new ConnectError("disconnected", Code.Canceled);
+          })()]);
+          check();
+        } finally {
+          questions.delete(id);
+          leave();
+        }
+      }
       try {
+        if ("navigation" in spec) {
+          const dataJson = navigateArtifact(world, caller, command, args);
+          check();
+          if (command === "pr.show" || command === "pr.diff.show") {
+            yield { value: { case: "dataJson", value: dataJson } };
+          } else if (group === "pr.tasks" || command === "pr.link.open") {
+            const id = randomUUID();
+            yield* ask(id, { value: { case: "navigation", value: { id, dataJson } } });
+            if (command === "pr.link.open" && dataJson !== navigateArtifact(world, caller, command, args)) throw invalid();
+            yield { value: { case: "dataJson", value: "null" } };
+          } else {
+            yield { value: { case: "navigation", value: { id: "", dataJson } } };
+          }
+          return;
+        }
         let result;
         try { result = await run(false); }
         catch (error) {
@@ -92,19 +134,7 @@ export function artifactActionHandlers(world: World): Handlers {
           check();
           const id = randomUUID();
           const { title, message, confirmLabel: label, tone } = error;
-          const { live, leave } = world.events.join(signal, source => source === EventSource.PAGE);
-          const approved = new Promise<void>(approve => { questions.set(id, { document: documentId, approve }); });
-          try {
-            yield { value: { case: "question", value: { id, title, message, label, tone, caller: "HTML artifact " + JSON.stringify(basename(req.path)) } } };
-            await Promise.race([approved, (async () => {
-              for await (const event of live) if (event.source === EventSource.PAGE) check();
-              throw new ConnectError("disconnected", Code.Canceled);
-            })()]);
-          } finally {
-            questions.delete(id);
-            leave();
-          }
-          check();
+          yield* ask(id, { value: { case: "question", value: { id, title, message, label, tone, caller } } });
           Object.assign(args, error.bind);
           result = await run(true);
         }
