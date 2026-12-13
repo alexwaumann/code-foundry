@@ -28,6 +28,8 @@ export interface PageOwnerView {
 export interface PageAccessView {
   /** Verified generated revision. An identity alone grants no access. */
   artifactId?: string;
+  /** The verified edition. Rewriting the entry changes this even when the artifact ID survives. */
+  documentId?: string;
   /** The file's resolved absolute path: what storage, fetch and the page.* commands are sent. "" with `unavailable`. */
   path: string;
   /** The page's first owner: the thread it acts for where no owner of its own is given (a File tab of another thread); "" for none. */
@@ -76,6 +78,7 @@ export function toPageAccessView(p: PageAccess | undefined): PageAccessView | nu
   return {
     path: p.path,
     ...(p.artifactId && { artifactId: p.artifactId }),
+    ...(p.artifactId && p.documentId && { documentId: p.documentId }),
     ownerThread: p.ownerThread,
     ownerSource,
     owners: owners.length > 0 || !p.ownerThread ? owners : [{ thread: p.ownerThread, source: ownerSource || "shown" }],
@@ -145,6 +148,7 @@ export function pageAccessFromJson(json: string): PageAccessView | null {
   return {
     path: str("path"),
     ...(str("artifact_id") && { artifactId: str("artifact_id") }),
+    ...(str("artifact_id") && str("document_id") && { documentId: str("document_id") }),
     ownerThread: owner,
     ownerSource,
     owners: owners.length > 0 || !owner ? owners : [{ thread: owner, source: ownerSource || "shown" }],
@@ -154,6 +158,23 @@ export function pageAccessFromJson(json: string): PageAccessView | null {
     answer: (answer === "allowed" || answer === "refused" ? answer : "not-asked") as PageAccessView["answer"],
     unavailableReason: "",
   };
+}
+
+/** Ask for the entry the host verified, never the contents of a navigable
+ * preview URL. A daemon without this facility can only serve ordinary previews. */
+export async function getArtifactDocument(
+  identity: { path: string; artifactId: string; documentId: string },
+  signal: AbortSignal,
+  conn: DaemonConnection = daemon,
+): Promise<Uint8Array> {
+  const { path, artifactId, documentId } = identity;
+  if (!path || !artifactId || !documentId) throw new Error("Missing artifact identity");
+  const client = await conn.client(PageService);
+  const { page, artifactHtml } = await client.getPage({ path, documentId }, { signal });
+  if (page?.path !== path || page.artifactId !== artifactId || page.documentId !== documentId || !artifactHtml) {
+    throw new Error("Could not verify the artifact document. Reload the page and try again.");
+  }
+  return artifactHtml;
 }
 
 /** PageService.PageStorage: the whole storage of a page file, whichever thread it acts for. */

@@ -87,6 +87,40 @@ func TestPageGeneratedID(t *testing.T) {
 	}
 }
 
+func TestGetPageVerifiedDocument(t *testing.T) {
+	e := newPageEnv(t)
+	ctx := t.Context()
+	h := NewPage(e.store, e.root, nil)
+	path := filepath.Join(e.root, "new.html")
+	// Empty is a real document. Metadata-only responses omit the bytes.
+	for _, text := range []string{"\ufeff<p>résumé 🛠</p>\r\n", ""} {
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.store.RecordGeneration(ctx, path, "", nil, text); err != nil {
+			t.Fatal(err)
+		}
+		meta, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: "~/new.html"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := meta.Msg.Page
+		if p.DocumentId == "" || meta.Msg.ArtifactHtml != nil {
+			t.Fatalf("metadata: %v", meta.Msg)
+		}
+		res, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: p.Path, DocumentId: p.DocumentId}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Msg.Page.DocumentId != p.DocumentId || res.Msg.Page.ArtifactId != p.ArtifactId || res.Msg.ArtifactHtml == nil || string(res.Msg.ArtifactHtml) != text {
+			t.Fatalf("document: %v", res.Msg)
+		}
+		if _, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: p.Path, DocumentId: "another"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("mismatch: %v", err)
+		}
+	}
+}
+
 // PreviewFile answers who owns the page and whether it may use the bridge with the grant;
 // without a page store it leaves page unset, as an older daemon.
 func TestFilesystemPreviewFilePage(t *testing.T) {

@@ -38,6 +38,7 @@ const pageCategory = "Pages"
 // thread owns the page.
 type PageView struct {
 	ArtifactID  string          `json:"artifact_id,omitempty"`
+	DocumentID  string          `json:"document_id,omitempty"`
 	Path        string          `json:"path"`
 	OwnerThread string          `json:"owner_thread"`
 	OwnerSource string          `json:"owner_source"`
@@ -53,7 +54,7 @@ type PageOwnerView struct {
 }
 
 func pageView(a pagestore.Access) PageView {
-	v := PageView{Path: a.Path, ArtifactID: a.ArtifactID, OwnerThread: a.Owner, OwnerSource: a.How(), Owners: []PageOwnerView{}, Answer: consentWord(a.Consent)}
+	v := PageView{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID, OwnerThread: a.Owner, OwnerSource: a.How(), Owners: []PageOwnerView{}, Answer: consentWord(a.Consent)}
 	for _, o := range a.Owners {
 		v.Owners = append(v.Owners, PageOwnerView{Thread: o.Thread, Source: o.How})
 	}

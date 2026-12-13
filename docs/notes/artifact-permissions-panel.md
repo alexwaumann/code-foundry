@@ -15,7 +15,8 @@ authorization of calls and shutdown of revoked feeds are follow-up work.
 ## Updates and replacement
 
 Opening the panel reads the daemon's current decisions. Verify the whole
-reply against the canonical path and artifact ID. Send a single change
+reply against the canonical path, artifact ID and [document ID](artifact-document.md)
+when available. A new edition closes the panel. Send a single change
 with the revision the user saw. While saving or refreshing, leave keyboard
 focus in place and block additional changes. On conflict, show the current
 review and let the user decide again. Never replay a click automatically.

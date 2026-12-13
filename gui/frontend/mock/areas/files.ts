@@ -49,11 +49,11 @@ const canSearchFile = (c: UiContext | undefined) => !c?.activeView || (c.activeV
 type How = "shown" | "written" | "pages-directory";
 const HOW: Record<number, How> = { [PageOwnerSource.SHOWN]: "shown", [PageOwnerSource.WRITTEN]: "written", [PageOwnerSource.PAGES_DIRECTORY]: "pages-directory" };
 const ownerWhy = (how: How | undefined) => (how === "written" ? "it wrote the page" : how === "pages-directory" ? "its pages directory" : "it showed the page");
-type Access = Pick<PageAccess, "path" | "artifactId" | "ownerThread" | "answer"> & { owners: { threadId: string; source: PageOwnerSource }[] };
+type Access = Pick<PageAccess, "path" | "artifactId" | "documentId" | "ownerThread" | "answer"> & { owners: { threadId: string; source: PageOwnerSource }[] };
 
 function access(a: ReturnType<World["pages"]["getPage"]>["page"]): Access {
   const p = create(PageAccessSchema, a);
-  return { path: p.path, artifactId: p.artifactId, ownerThread: p.ownerThread, answer: p.answer, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })) };
+  return { path: p.path, artifactId: p.artifactId, documentId: p.documentId, ownerThread: p.ownerThread, answer: p.answer, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })) };
 }
 
 const consentWord = (c: PageConsent) => (c === PageConsent.ALLOWED ? "allowed" : c === PageConsent.REFUSED ? "refused" : "not-asked");
@@ -63,7 +63,7 @@ function pageView(a: Access) {
   const answer = consentWord(a.answer);
   return {
     path: a.path,
-    ...(a.artifactId ? { artifact_id: a.artifactId } : {}),
+    ...(a.artifactId ? { artifact_id: a.artifactId, document_id: a.documentId } : {}),
     owner_thread: a.ownerThread,
     owner_source: HOW[a.owners[0]?.source ?? 0] ?? "",
     owners: a.owners.map((o) => ({ thread: o.threadId, source: HOW[o.source] ?? "" })),
@@ -383,7 +383,7 @@ export const filesystemService: AreaService<typeof FilesystemService> = (world) 
 });
 
 export const pageService: AreaService<typeof PageService> = (world) => ({
-  getPage: (req) => world.pages.getPage(req.path),
+  getPage: (req) => world.pages.getPage(req.path, req.documentId),
   pageStorage: (req) => world.pages.pageStorage(req.path),
   setPageStorage: (req) => world.pages.setPageStorage(req.path, req.key, req.value),
   checkPage: (req, ctx) => world.pages.checkPage(world.shots, req, ctx.signal),

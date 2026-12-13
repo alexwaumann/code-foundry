@@ -102,6 +102,8 @@ type Owner struct {
 type Access struct {
 	// ArtifactID is present only for a verified generated revision. It grants no access.
 	ArtifactID string
+	// DocumentID names the exact entry bytes and changes on a verified edit.
+	DocumentID string
 	// Path is the file's absolute path, symlinks resolved, spelled as on disk
 	// (fsx.OnDiskPath): the key of everything here.
 	Path string
@@ -404,7 +406,8 @@ func (s *Store) Access(ctx context.Context, path string) (Access, error) {
 	}
 	a, err := s.access(ctx, real)
 	if err == nil {
-		a.ArtifactID = s.generatedID(ctx, real)
+		_, doc, _ := s.verifiedArtifact(ctx, real, "", nil)
+		a.ArtifactID, a.DocumentID = doc.ID, doc.DocumentID
 	}
 	return a, err
 }

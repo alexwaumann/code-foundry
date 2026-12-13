@@ -45,7 +45,7 @@ function PermissionRow({ group, busy, change }: { group: ArtifactPermission; bus
 
 // This body exists only while open. Page events, including reconnects,
 // invalidate even a review opened from a different tab or a path alias.
-function PermissionsBody({ path, artifactId }: ArtifactIdentity) {
+function PermissionsBody({ path, artifactId, documentId }: ArtifactIdentity) {
   const changes = usePageAnswers((s) => pageChanges(s, path, []));
   const [retry, setRetry] = useState(0);
   const [state, setState] = useState<{ review?: ArtifactReview; error?: string; changes: number; retry: number }>();
@@ -55,7 +55,7 @@ function PermissionsBody({ path, artifactId }: ArtifactIdentity) {
   const stale = !state || state.changes !== changes || state.retry !== retry;
   useEffect(() => {
     const controller = new AbortController();
-    void getArtifactReview({ path, artifactId }, getUiContext(), controller.signal).then(
+    void getArtifactReview({ path, artifactId, documentId }, getUiContext(), controller.signal).then(
       (review) => {
         if (!controller.signal.aborted) setState({ changes, retry, review });
       },
@@ -64,7 +64,7 @@ function PermissionsBody({ path, artifactId }: ArtifactIdentity) {
       },
     );
     return () => { controller.abort(); };
-  }, [path, artifactId, changes, retry]);
+  }, [path, artifactId, documentId, changes, retry]);
 
   const review = state?.review;
   async function change(name: string, allow: boolean) {
@@ -122,12 +122,13 @@ export function ArtifactPermissions({ access, filePath, compact = false }: { acc
   }, { gone: true });
   if (!access?.path || !access.artifactId) return null;
   return (
-    <PermissionMenu key={`${access.path}\u0000${access.artifactId}`} path={access.path} artifactId={access.artifactId}
+    <PermissionMenu key={`${access.path}\u0000${access.artifactId}\u0000${access.documentId ?? ""}`}
+      path={access.path} artifactId={access.artifactId} documentId={access.documentId}
       compact={compact} hasBridge={access.consent === "owned" || access.consent === "allowed"} />
   );
 }
 
-function PermissionMenu({ path, artifactId, compact, hasBridge }: ArtifactIdentity & { compact: boolean; hasBridge: boolean }) {
+function PermissionMenu({ path, artifactId, documentId, compact, hasBridge }: ArtifactIdentity & { compact: boolean; hasBridge: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover modal open={open} onOpenChange={setOpen}>
@@ -150,7 +151,7 @@ function PermissionMenu({ path, artifactId, compact, hasBridge }: ArtifactIdenti
           </div>
           <Button aria-label="Close permissions" variant="ghost" size="icon-xs" onClick={() => { setOpen(false); }}><X aria-hidden /></Button>
         </div>
-        <PermissionsBody path={path} artifactId={artifactId} />
+        <PermissionsBody path={path} artifactId={artifactId} documentId={documentId} />
         <p className="shrink-0 border-t border-cf-divider bg-cf-surface-raised px-4 py-2.5 text-caption text-cf-text-muted">
           {hasBridge
             ? "These saved choices don’t restrict access through the existing page bridge."

@@ -3,6 +3,7 @@ import { invokeCommand, type UiContextView } from "./command";
 export interface ArtifactIdentity {
   path: string;
   artifactId: string;
+  documentId?: string | undefined;
 }
 
 export interface ArtifactPermission {
@@ -27,8 +28,9 @@ export function readArtifactReview(json: string, identity: ArtifactIdentity): Ar
     throw invalid;
   }
   if (!raw || typeof raw !== "object") throw invalid;
-  const { path, artifact_id, revision, groups } = raw as Record<string, unknown>;
+  const { path, artifact_id, document_id, revision, groups } = raw as Record<string, unknown>;
   if (!identity.artifactId || !identity.path || path !== identity.path || artifact_id !== identity.artifactId ||
+      (identity.documentId && document_id !== identity.documentId) ||
       typeof revision !== "string" || !revision || !Array.isArray(groups)) throw invalid;
   const seen = new Set<string>();
   const answers = (groups as unknown[]).map((item): ArtifactPermission => {
@@ -39,7 +41,7 @@ export function readArtifactReview(json: string, identity: ArtifactIdentity): Ar
     seen.add(name);
     return { name, description, decision };
   });
-  return { path, artifactId: artifact_id, revision, groups: answers };
+  return { ...identity, revision, groups: answers };
 }
 
 export async function getArtifactReview(identity: ArtifactIdentity, ctx: UiContextView, signal: AbortSignal): Promise<ArtifactReview> {

@@ -14,7 +14,8 @@ From a CLI outside a thread, review the groups a dashboard needs together.
 code-foundry page permissions get "$page" --request pr.read --request background.active --json
 ```
 
-The result has an `artifact_id`, a `revision` and a list of groups with
+The result has an `artifact_id`, a [document ID](artifact-document.md),
+a `revision` and a list of groups with
 host-provided descriptions. Every prior decision appears as `allow` or
 `deny`. Only requested groups without an answer appear as `ask`. Omit
 `--request` to see just the saved answers. Reading never records a request.
