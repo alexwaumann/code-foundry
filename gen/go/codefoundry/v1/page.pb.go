@@ -234,7 +234,10 @@ type PageAccess struct {
 	// Names the specific verified entry, independent of permission changes.
 	DocumentId string `protobuf:"bytes,10,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	// This verified entry opts in to the self-contained view SDK. Grants nothing.
-	ArtifactSdk   bool `protobuf:"varint,11,opt,name=artifact_sdk,json=artifactSdk,proto3" json:"artifact_sdk,omitempty"`
+	ArtifactSdk bool `protobuf:"varint,11,opt,name=artifact_sdk,json=artifactSdk,proto3" json:"artifact_sdk,omitempty"`
+	// The preview server can deliver this ordinary HTML entry directly
+	// after rechecking document_id. Absent on older daemons.
+	DirectPreview bool `protobuf:"varint,12,opt,name=direct_preview,json=directPreview,proto3" json:"direct_preview,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -342,6 +345,13 @@ func (x *PageAccess) GetDocumentId() string {
 func (x *PageAccess) GetArtifactSdk() bool {
 	if x != nil {
 		return x.ArtifactSdk
+	}
+	return false
+}
+
+func (x *PageAccess) GetDirectPreview() bool {
+	if x != nil {
+		return x.DirectPreview
 	}
 	return false
 }
@@ -2234,7 +2244,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x19codefoundry/v1/page.proto\x12\x0ecodefoundry.v1\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1bcodefoundry/v1/plugin.proto\"a\n" +
 	"\tPageOwner\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x127\n" +
-	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\xe4\x03\n" +
+	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\x8b\x04\n" +
 	"\n" +
 	"PageAccess\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
@@ -2250,7 +2260,8 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\vdocument_id\x18\n" +
 	" \x01(\tR\n" +
 	"documentId\x12!\n" +
-	"\fartifact_sdk\x18\v \x01(\bR\vartifactSdk\"E\n" +
+	"\fartifact_sdk\x18\v \x01(\bR\vartifactSdk\x12%\n" +
+	"\x0edirect_preview\x18\f \x01(\bR\rdirectPreview\"E\n" +
 	"\x0eGetPageRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +

@@ -23,6 +23,7 @@ package preview
 
 import (
 	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -52,7 +53,8 @@ var ErrGuarded = errors.New("preview: path is guarded")
 // Grants maps grant ids to what each may serve: a directory tree, or one file. One grant
 // per tree or file: asking again returns the same id. Every grant clears the Floor.
 type Grants struct {
-	floor Floor
+	verifiedHTML func(context.Context, string, string) ([]byte, error)
+	floor        Floor
 	// key derives a page grant's id from what it serves (WithKey); nil: every id is random.
 	key   []byte
 	mu    sync.Mutex
@@ -245,6 +247,10 @@ func HandlerMissing(g *Grants, paint Paint, missing http.Handler, log *slog.Logg
 			return
 		}
 		defer func() { _ = f.Close() }()
+		if id := r.Header.Get(DocumentHeader); id != "" {
+			serveVerified(w, r, g, p, id, paint)
+			return
+		}
 		if dir && toSlash(w, r) {
 			return
 		}

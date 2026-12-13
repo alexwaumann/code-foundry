@@ -44,7 +44,27 @@
     };
     send("ready");
   }
-  addEventListener("message", connect, true);
+  // A verified HTTP entry uses the existing frame and bridge protocol.
+  // Only relay the top window's own requests. Host replies, child frames
+  // and page SDK ports must never be forwarded as requests.
+  const preview = location.protocol === "http:";
+  if (preview) {
+    const requests = new Set([
+      "cf:hello", "cf:bye", "cf:run", "cf:fetch", "cf:cancel", "cf:on", "cf:off", "cf:store",
+      "cf:key", "cf:chord", "cf:files", "cf:going", "cf:here", "cf:loader", "cf:open", "cf:refused",
+      "cf:resize", "cf:script-error", "cf:scroll", "cf:theme:ack", "cf:unsupported",
+    ]);
+    addEventListener("message", event => {
+      if (!event.isTrusted || event.source !== window || event.origin !== location.origin) return;
+      const data = /** @type {RequestEnvelope | null} */ (event.data);
+      if (!data || !requests.has(data.type)) return;
+      let json;
+      try { json = JSON.stringify(data); } catch { return; }
+      if (json && json.length <= 8 * 1024 * 1024) send("message", { origin: event.origin, json });
+    }, true);
+  } else {
+    addEventListener("message", connect, true);
+  }
 
   // Bracket the body so replacing all its children cannot remove the
   // keyboard boundaries. WebKit decides the order inside the document.
@@ -95,8 +115,10 @@
         entry.focus({ preventScroll: true });
         break;
       case "post":
-        client?.postMessage(packet.data);
+        if (preview) window.postMessage(packet.data, location.origin);
+        else client?.postMessage(packet.data);
         break;
     }
   };
+  if (preview) send("ready");
 })();

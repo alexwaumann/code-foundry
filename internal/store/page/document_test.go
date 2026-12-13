@@ -28,7 +28,7 @@ func TestArtifactSDKRequiresVerifiedOptIn(t *testing.T) {
 		if err := os.WriteFile(path, []byte(tc.html), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if a := e.access(path); a.ArtifactSDK || a.ArtifactID != "" {
+		if a := e.access(path); a.ArtifactSDK || a.DirectPreview || a.ArtifactID != "" {
 			t.Fatalf("unverified entry enabled SDK: %+v", a)
 		}
 		if err := e.s.RecordGeneration(ctx, path, id, previous, tc.html); err != nil {
@@ -36,11 +36,11 @@ func TestArtifactSDKRequiresVerifiedOptIn(t *testing.T) {
 		}
 		e.open()
 		a := e.access(path)
-		if a.ArtifactSDK != tc.sdk || a.ArtifactID == "" || id != "" && a.ArtifactID != id {
+		if a.ArtifactSDK != tc.sdk || a.DirectPreview != !tc.sdk || a.ArtifactID == "" || id != "" && a.ArtifactID != id {
 			t.Fatalf("%q after restart: %+v", tc.html, a)
 		}
 		loaded, data, err := e.s.OpenArtifact(ctx, path, a.DocumentID)
-		if err != nil || loaded.ArtifactSDK != tc.sdk || string(data) != tc.html {
+		if err != nil || loaded.ArtifactSDK != tc.sdk || loaded.DirectPreview != a.DirectPreview || string(data) != tc.html {
 			t.Fatalf("open: %+v, %v", loaded, err)
 		}
 		id, previous = a.ArtifactID, &tc.html
@@ -197,8 +197,8 @@ func TestArtifactDocumentLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := e.access(path)
-	if a.DocumentID == "" {
-		t.Fatal("metadata unavailable")
+	if a.DocumentID == "" || a.DirectPreview {
+		t.Fatalf("expected metadata only for large page, got %+v", a)
 	}
 	if _, body, err := e.s.OpenArtifact(ctx, path, a.DocumentID); !errors.Is(err, ErrArtifactTooLarge) || body != nil {
 		t.Fatalf("oversize: %d bytes %v", len(body), err)

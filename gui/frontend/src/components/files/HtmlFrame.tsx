@@ -189,6 +189,8 @@ export function HtmlFrame({
   onKey,
   check,
   onNativeFailure,
+  previewID,
+  onFollow,
   scope = null,
   scrollKey = "",
 }: {
@@ -223,6 +225,9 @@ export function HtmlFrame({
   check?: PageCheckTap;
   /** Dedicated tabs and expanded pages report WebKit failure to their host. */
   onNativeFailure?: (() => void) | undefined;
+  /** Direct entry verified by the daemon on this specific navigation. */
+  previewID?: string | undefined;
+  onFollow?: ((url: string) => void) | undefined;
   testId: string;
   /** The place and file the page's scroll is kept under (pageScrollKey); "" keeps none. */
   scrollKey?: string;
@@ -311,7 +316,9 @@ export function HtmlFrame({
   // The bridge's host for this frame: one per thread it acts for, storage and page; gone on unmount. A
   // page without a thread is in an opaque origin, which messages name "null" and a post
   // cannot target.
-  const opaque = thread === null;
+  // Direct documents have their preview origin even after their thread
+  // is gone. Bridge access still comes from the existing page decision.
+  const opaque = thread === null && !previewID;
   const pageOrigin = useMemo(() => originOf(url), [url]);
   const origin = opaque ? "null" : pageOrigin;
   const target = opaque ? "*" : pageOrigin;
@@ -519,7 +526,8 @@ export function HtmlFrame({
     const reload = () => {
       clearTimeout(t);
       t = setTimeout(() => {
-        if (target) send({ type: "cf:reload" }, target);
+        if (previewID) setLoad(n => n + 1);
+        else if (target) send({ type: "cf:reload" }, target);
       }, FILES_RELOAD_MS);
     };
     const stops = files.split("\n").map((f) => fileWatcher.watch(f, reload));
@@ -527,7 +535,7 @@ export function HtmlFrame({
       clearTimeout(t);
       for (const stop of stops) stop();
     };
-  }, [files, target, send]);
+  }, [files, target, send, previewID]);
   // The frame's load: visible once its `load` came (or FRAME_REVEAL_MS passed). A new grant's
   // URL for the same frame (a daemon restart) keeps it visible: that page is up.
   const frameKey = `${String(load)}:${thread ?? ""}:${storagePath ?? ""}`;
@@ -587,6 +595,11 @@ export function HtmlFrame({
           key={frameKey}
           attach={attachNative}
           src={src}
+          previewID={previewID}
+          onNavigate={next => {
+            if (next === src) setLoad(n => n + 1);
+            else onFollow?.(next);
+          }}
           scheme={scheme}
           background={opaque ? "Canvas" : theme.slots["--cf-surface"] ?? "Canvas"}
           sandbox={sandbox}

@@ -105,8 +105,11 @@ of the future artifact library. These are plans for the public SDK.
    Both page types can now [read JSON APIs](notes/credential-services.md)
    using a token entered for one HTTPS service. Service use is separate
    from raw access.
-8. Give HTML created in Code Foundry a trusted identity independent of its
-   thread. Use direct rendering for trusted full pages once approved.
+8. [Verified generated HTML](notes/trusted-html-rendering.md) now opens
+   directly in WebKit in full tabs and expanded thread pages on macOS.
+   Ordinary pages keep their preview origin and relative assets. Only
+   self-contained SDK documents can request artifact capabilities.
+   Inline cards retain the existing renderer.
 9. Keep arbitrary HTML sandboxed. Offer **Trust this page** to give a file
    the same baseline as a generated page. Opening a file never establishes trust.
 

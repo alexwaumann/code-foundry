@@ -244,6 +244,18 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return err
 	}
 	st.thread.SetPageRecorder(pages)
+	grants.WithVerifiedHTML(func(ctx context.Context, path, id string) ([]byte, error) {
+		access, html, err := pages.OpenArtifact(ctx, path, id)
+		if err != nil {
+			return nil, err
+		}
+		// SDK documents must use the isolated package renderer. They never
+		// acquire a preview origin or neighboring files by changing a URL.
+		if !access.DirectPreview || access.Path != path {
+			return nil, page.ErrUnverifiedArtifact
+		}
+		return html, nil
+	})
 	filesystemAPI := api.NewFilesystem(st.home, st.project, grants).WithFileIndex(st.files).WithTemp(tempRoots).WithPagesPort(pagesPort).WithPagesRoot(p.Pages()).
 		WithIncludeIgnored(includeIgnored(st.settings)).WithRipgrep(st.ripgrep).WithPages(pages)
 	commands := command.NewRegistry()

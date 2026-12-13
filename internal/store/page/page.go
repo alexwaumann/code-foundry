@@ -107,6 +107,8 @@ type Access struct {
 	DocumentID string
 	// ArtifactSDK is a rendering hint for a verified, self-contained artifact.
 	ArtifactSDK bool
+	// DirectPreview selects the verified preview route for ordinary HTML.
+	DirectPreview bool
 	// Path is the file's absolute path, symlinks resolved, spelled as on disk
 	// (fsx.OnDiskPath): the key of everything here.
 	Path string
@@ -416,7 +418,7 @@ func (s *Store) Access(ctx context.Context, path string) (Access, error) {
 	a, err := s.access(ctx, real)
 	if err == nil {
 		_, doc, _ := s.verifiedArtifact(ctx, real, "", nil)
-		a.ArtifactID, a.DocumentID, a.ArtifactSDK = doc.ID, doc.DocumentID, doc.SDK
+		a.setDocument(doc)
 	}
 	return a, err
 }

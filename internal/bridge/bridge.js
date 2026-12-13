@@ -48,7 +48,9 @@
   var SOURCES = ["thread-list", "thread", "gh", "action", "plugin", "terminal", "project", "workspace", "settings", "update", "ui", "ember"];
 
   var host = window.parent;
-  var embedded = !!host && host !== window;
+  // A direct preview talks to its own window. The isolated host script
+  // relays legacy messages. This flag alone grants no access.
+  var embedded = !!host && (host !== window || window.__cfDirect === true);
   // The frame's nonce, from the query the app opened the page with; "" for none.
   var nonceMatch = /[?&]cf-nonce=([A-Za-z0-9_-]+)/.exec(location.search || "");
   var NONCE = nonceMatch ? nonceMatch[1] : "";
@@ -793,7 +795,7 @@
   "use strict";
   var host = window.parent;
   var nonceMatch = /[?&]cf-nonce=([A-Za-z0-9_-]+)/.exec(location.search || "");
-  if (!host || host === window || !nonceMatch || window.__cfKeys) return;
+  if (!host || (host === window && !window.__cfDirect) || !nonceMatch || window.__cfKeys) return;
   window.__cfKeys = true;
   // Bubble phase on the window: every handler in the page has had the event by then.
   window.addEventListener("keydown", function (e) {

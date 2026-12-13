@@ -32,6 +32,8 @@ export interface PageAccessView {
   documentId?: string;
   /** Self-contained verified HTML with the view SDK. */
   artifactSdk?: boolean;
+  /** The daemon can serve this ordinary entry directly after rechecking its document ID. */
+  directPreview?: boolean;
   /** The file's resolved absolute path: what storage, fetch and the page.* commands are sent. "" with `unavailable`. */
   path: string;
   /** The page's first owner: the thread it acts for where no owner of its own is given (a File tab of another thread); "" for none. */
@@ -80,7 +82,11 @@ export function toPageAccessView(p: PageAccess | undefined): PageAccessView | nu
   return {
     path: p.path,
     ...(p.artifactId && { artifactId: p.artifactId }),
-    ...(p.artifactId && p.documentId && { documentId: p.documentId, ...(p.artifactSdk && { artifactSdk: true }) }),
+    ...(p.artifactId && p.documentId && {
+      documentId: p.documentId,
+      ...(p.artifactSdk && { artifactSdk: true }),
+      ...(p.directPreview && { directPreview: true }),
+    }),
     ownerThread: p.ownerThread,
     ownerSource,
     owners: owners.length > 0 || !p.ownerThread ? owners : [{ thread: p.ownerThread, source: ownerSource || "shown" }],
@@ -150,7 +156,11 @@ export function pageAccessFromJson(json: string): PageAccessView | null {
   return {
     path: str("path"),
     ...(str("artifact_id") && { artifactId: str("artifact_id") }),
-    ...(str("artifact_id") && str("document_id") && { documentId: str("document_id"), ...(o.artifact_sdk === true && { artifactSdk: true }) }),
+    ...(str("artifact_id") && str("document_id") && {
+      documentId: str("document_id"),
+      ...(o.artifact_sdk === true && { artifactSdk: true }),
+      ...(o.direct_preview === true && { directPreview: true }),
+    }),
     ownerThread: owner,
     ownerSource,
     owners: owners.length > 0 || !owner ? owners : [{ thread: owner, source: ownerSource || "shown" }],

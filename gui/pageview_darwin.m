@@ -21,12 +21,14 @@ static WKContentWorld *pluginWorld(void) {
 @interface CFDirectDocument : NSObject <WKURLSchemeHandler>
 @property(copy) NSString *html;
 @property(copy) NSString *documentURL;
+@property(copy) NSString *previewID;
 @end
 
 @implementation CFDirectDocument
 - (void)dealloc {
     [_html release];
     [_documentURL release];
+    [_previewID release];
     [super dealloc];
 }
 
@@ -167,7 +169,12 @@ static NSRect boundsOf(NSDictionary *box, CGFloat zoom) {
 
 // Values travel as structured arguments, never concatenated JavaScript.
 static void deliver(CFPageView *view, NSDictionary *packet) {
-    if ([packet[@"type"] isEqual:@"theme"]) view.darkScheme = [packet[@"scheme"] isEqual:@"dark"];
+    if ([packet[@"type"] isEqual:@"theme"]) {
+        view.darkScheme = [packet[@"scheme"] isEqual:@"dark"];
+        if (view.source.previewID) {
+            view.appearance = [NSAppearance appearanceNamed:view.darkScheme ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+        }
+    }
     [view callAsyncJavaScript:@"window.deliver(packet, url)"
                     arguments:@{@"packet": packet, @"url":view.source.documentURL ?: @""}
                       inFrame:nil inContentWorld:(view.direct ? pluginWorld() : WKContentWorld.pageWorld) completionHandler:nil];
@@ -277,17 +284,22 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 }
 
 - (CFPageView *)newViewForPacket:(NSDictionary *)packet {
-    BOOL direct = packet[@"srcDoc"] != nil;
+    BOOL preview = [packet[@"previewID"] length] > 0;
+    BOOL direct = preview || packet[@"srcDoc"] != nil;
     WKWebViewConfiguration *config = [[[WKWebViewConfiguration alloc] init] autorelease];
     CFDirectDocument *source = nil;
     if (direct) {
-        CFPackageFiles *handler = [[[CFPackageFiles alloc] init] autorelease];
-        handler.files = packet[@"assets"];
-        [config setURLSchemeHandler:handler forURLScheme:@"cf-sdk"];
-        if (handler.files) [config setURLSchemeHandler:handler forURLScheme:@"cf-package"];
         config.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
         source = [[[CFDirectDocument alloc] init] autorelease];
-        [config setURLSchemeHandler:source forURLScheme:@"cf-document"];
+        if (preview) {
+            source.previewID = packet[@"previewID"];
+        } else {
+            CFPackageFiles *handler = [[[CFPackageFiles alloc] init] autorelease];
+            handler.files = packet[@"assets"];
+            [config setURLSchemeHandler:handler forURLScheme:@"cf-sdk"];
+            if (handler.files) [config setURLSchemeHandler:handler forURLScheme:@"cf-package"];
+            [config setURLSchemeHandler:source forURLScheme:@"cf-document"];
+        }
         WKUserScript *bridge = [[[WKUserScript alloc] initWithSource:self.directScript
             injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES
             inContentWorld:pluginWorld()] autorelease];
@@ -299,7 +311,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     CFPageView *page = [[CFPageView alloc] initWithFrame:NSZeroRect configuration:config];
     page.source = source;
     page.direct = direct;
-    if (direct && !self.capture) page.packageSession = packet[@"packageSession"];
+    if (direct && !preview && !self.capture) page.packageSession = packet[@"packageSession"];
     return page;
 }
 
@@ -332,7 +344,22 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         [self tellShell:page packet:@{@"type":@"failed"}];
         return;
     }
-    if (direct) {
+    if (page.source.previewID) {
+        // Ordinary trusted documents keep their scoped preview origin for
+        // relative resources. Only the initial request names the edition.
+        NSURL *url = [NSURL URLWithString:packet[@"src"]];
+        NSString *host = url.host;
+        if (![url.scheme isEqual:@"http"] || !url.port || url.user || url.password ||
+            !([host isEqual:@"127.0.0.1"] || [host isEqual:@"localhost"] || [host hasSuffix:@".localhost"])) {
+            [self tellShell:page packet:@{@"type":@"failed"}];
+            return;
+        }
+        page.source.documentURL = url.absoluteString;
+        page.allowInitialLoad = YES;
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+        [request setValue:page.source.previewID forHTTPHeaderField:@"X-Code-Foundry-Document"];
+        [page loadRequest:request];
+    } else if (direct) {
         page.source.documentURL = [NSString stringWithFormat:@"cf-document://plugin/%@/index.html", NSUUID.UUID.UUIDString];
         page.source.html = packet[@"srcDoc"];
         page.allowInitialLoad = YES;
@@ -440,12 +467,41 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     if (page.direct) {
         BOOL initial = page.allowInitialLoad && action.targetFrame.mainFrame && [url isEqual:page.source.documentURL];
         if (initial) page.allowInitialLoad = NO;
+        if (!initial && page.source.previewID && action.targetFrame) {
+            if (!action.targetFrame.mainFrame) {
+                decide(WKNavigationActionPolicyAllow);
+                return;
+            }
+            // A different main document never inherits this view's host.
+            // The shell can open a local link in a fresh sandbox instead.
+            if (!page.mount && action.sourceFrame.mainFrame && [action.request.HTTPMethod isEqual:@"GET"] && url) {
+                [self tellShell:page packet:@{@"type":@"navigate", @"url":url}];
+            }
+        }
         decide(initial ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
         return;
     }
     BOOL allowed = action.targetFrame && (!action.targetFrame.mainFrame ||
         (page.mount != nil && [url isEqual:@"about:blank"]));
     decide(allowed ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+}
+
+// A missing or stale grant, an older daemon, a redirect or ordinary
+// preview bytes must never execute as the verified top-level document.
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)response
+        decisionHandler:(void (^)(WKNavigationResponsePolicy))decide {
+    CFPageView *page = (CFPageView *)webView;
+    if (page.source.previewID && response.isForMainFrame) {
+        NSHTTPURLResponse *http = [response.response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)response.response : nil;
+        if (http.statusCode != 200 || ![http.URL.absoluteString isEqual:page.source.documentURL] ||
+            ![http.MIMEType isEqual:@"text/html"] ||
+            ![[http valueForHTTPHeaderField:@"X-Code-Foundry-Document"] isEqual:page.source.previewID]) {
+            decide(WKNavigationResponsePolicyCancel);
+            [self tellShell:page packet:@{@"type":@"failed"}];
+            return;
+        }
+    }
+    decide(WKNavigationResponsePolicyAllow);
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)view {

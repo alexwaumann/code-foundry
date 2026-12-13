@@ -26,6 +26,31 @@ function documentPort() {
   return { native, connect, deliver: world.deliver };
 }
 
+it("isolates the verified preview channel from SDK ports, subframes and host replies", () => {
+  const postMessage = vi.fn();
+  const world = { webkit: { messageHandlers: { pagePort: { postMessage } } }, postMessage: vi.fn(),
+    deliver: vi.fn<(packet: object, url: string) => void>() };
+  const listeners = new Map<string, (event: object) => void>();
+  const origin = "http://127.0.0.1:12345";
+  const href = origin + "/preview/a/report.html";
+  // oxlint-disable-next-line typescript/no-implied-eval
+  const run = new Function("window", "location", "addEventListener", relay) as (...args: unknown[]) => void;
+  run(world, { protocol: "http:", href, origin }, listeners.set.bind(listeners));
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: "ready", documentURL: href });
+  postMessage.mockClear();
+  const data = { type: "cf:hello", nonce: "token" };
+  const event = { isTrusted: true, source: world, origin, data };
+  const receive = listeners.get("message");
+  for (const partial of [{ source: {} }, { isTrusted: false }, { origin: "null" }, { data: "cf:view:connect" },
+    { data: { type: "cf:ready" } }, { data: { type: "cf:view:invoke" } }]) receive?.({ ...event, ...partial });
+  expect(postMessage).not.toHaveBeenCalled();
+  receive?.(event);
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: "message", documentURL: href, origin, json: JSON.stringify(data) });
+  world.deliver({ type: "post", data }, "stale");
+  world.deliver({ type: "post", data }, href);
+  expect(world.postMessage).toHaveBeenCalledExactlyOnceWith(data, origin);
+});
+
 it("binds a single private port to the opaque main document", () => {
   const { connect, native, deliver } = documentPort();
   connect({ source: {} });
