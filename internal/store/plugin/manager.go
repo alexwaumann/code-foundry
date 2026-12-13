@@ -197,9 +197,10 @@ func (o *Options) defaults() {
 
 // Manager is the Store: discovery, consent, and one actor per enabled plugin.
 type Manager struct {
-	resources resourcePool
-	opts      Options
-	log       *slog.Logger
+	resources    resourcePool
+	secretOwners secretOwners
+	opts         Options
+	log          *slog.Logger
 
 	// opMu serializes the operations that start and stop actors (Enable, Disable,
 	// Restart, Dev, Reload, Close); they may wait for a plugin to stop.
@@ -919,9 +920,11 @@ func (m *Manager) FollowLogs(ctx context.Context, name string, n int) (<-chan Lo
 
 // Secrets implements Store.
 func (m *Manager) Secrets(ctx context.Context, name string) ([]SecretInfo, error) {
-	if !registry.ValidName(name) {
-		return nil, fmt.Errorf("%w: %q is not a plugin name", ErrInvalidArgument, name)
+	release, err := m.secretOwners.acquire(ctx, name)
+	if err != nil {
+		return nil, err
 	}
+	defer release()
 	return listSecrets(ctx, m.opts.DB, name)
 }
 
@@ -935,10 +938,16 @@ func (m *Manager) DeleteSecret(ctx context.Context, name, key string) error {
 	if !secretKeyPattern.MatchString(key) {
 		return fmt.Errorf("%w: %q is not a secret key", ErrInvalidArgument, key)
 	}
-	if err := m.opts.Secrets.Delete(ctx, name, key); err != nil {
+	origin := m.secretOrigin(name)
+	release, err := m.secretOwners.acquire(ctx, name)
+	if err != nil {
 		return err
 	}
-	recorded, err := dropSecret(ctx, m.opts.DB, name, key)
+	defer release()
+	if origin != m.secretOrigin(name) {
+		return fmt.Errorf("%w: plugin changed while deleting the secret", ErrFailedPrecondition)
+	}
+	recorded, err := m.deleteSecretLocked(ctx, name, key)
 	if err != nil {
 		return err
 	}

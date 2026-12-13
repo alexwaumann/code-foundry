@@ -265,17 +265,12 @@ func (a *actor) secretGet(ctx context.Context, params json.RawMessage) (any, err
 	if err := checkSecretKey(p.Key); err != nil {
 		return nil, err
 	}
-	// Only a key this home recorded for this plugin is read: a Keychain item left by an
-	// earlier package of the name (whose secrets were purged from the database, or a
-	// database reset) stays out of reach.
-	recorded, err := hasSecret(ctx, a.m.opts.DB, a.name, p.Key)
+	release, err := a.ownSecrets(ctx)
 	if err != nil {
-		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
+		return nil, err
 	}
-	if !recorded {
-		return pluginsdk.SecretGetResult{}, nil
-	}
-	v, ok, err := a.m.opts.Secrets.Get(ctx, a.name, p.Key)
+	defer release()
+	v, ok, err := a.m.readSecretLocked(ctx, a.name, p.Key)
 	if err != nil {
 		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
 	}
@@ -298,10 +293,12 @@ func (a *actor) secretSet(ctx context.Context, params json.RawMessage) (any, err
 	case !utf8.ValidString(p.Value):
 		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "a secret is UTF-8 text")
 	}
-	if err := a.m.opts.Secrets.Set(ctx, a.name, p.Key, p.Value); err != nil {
-		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
+	release, err := a.ownSecrets(ctx)
+	if err != nil {
+		return nil, err
 	}
-	if err := putSecret(ctx, a.m.opts.DB, a.name, p.Key, a.m.opts.Now()); err != nil {
+	defer release()
+	if err := a.m.writeSecretLocked(ctx, a.name, p.Key, p.Value); err != nil {
 		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
 	}
 	a.hostLog("secret set: %s", p.Key)
@@ -316,10 +313,12 @@ func (a *actor) secretDelete(ctx context.Context, params json.RawMessage) (any, 
 	if err := checkSecretKey(p.Key); err != nil {
 		return nil, err
 	}
-	if err := a.m.opts.Secrets.Delete(ctx, a.name, p.Key); err != nil {
-		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
+	release, err := a.ownSecrets(ctx)
+	if err != nil {
+		return nil, err
 	}
-	if _, err := dropSecret(ctx, a.m.opts.DB, a.name, p.Key); err != nil {
+	defer release()
+	if _, err := a.m.deleteSecretLocked(ctx, a.name, p.Key); err != nil {
 		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
 	}
 	a.hostLog("secret deleted: %s", p.Key)
@@ -327,6 +326,11 @@ func (a *actor) secretDelete(ctx context.Context, params json.RawMessage) (any, 
 }
 
 func (a *actor) secretList(ctx context.Context, _ json.RawMessage) (any, error) {
+	release, err := a.ownSecrets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	list, err := listSecrets(ctx, a.m.opts.DB, a.name)
 	if err != nil {
 		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
