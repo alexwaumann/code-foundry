@@ -57,7 +57,7 @@
  * staged (saveComposerDrafts, stores/beforeRestart), and so does the page going away.
  */
 import { create } from "zustand";
-import { CITE_SCHEME, type Citation } from "@/lib/citation";
+import { CITE_SCHEME, validRegion, type Citation } from "@/lib/citation";
 import { DEFAULT_PERMISSION, DRAFT_KEY, HOME_KEY, SPACE_KEY, type ComposeTarget } from "@/lib/compose";
 import { draftLabel } from "@/lib/draftLabel";
 import { keptBranches, keptModel, keptPlace, parsePicks, type BranchList, type DraftPicks } from "@/lib/setupDraft";
@@ -471,6 +471,7 @@ function citesOf(v: unknown): Record<string, Citation> {
     if (typeof raw !== "object" || raw === null) continue;
     const c = raw as Record<string, unknown>;
     if (CITE_STRINGS.some((k) => typeof c[k] !== "string") || typeof c.start !== "number" || typeof c.end !== "number") continue;
+    if (c.region !== undefined && !validRegion(c.region)) continue;
     out[id] = { ...(c as unknown as Citation), id };
   }
   return out;

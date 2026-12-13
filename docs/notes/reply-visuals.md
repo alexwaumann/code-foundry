@@ -35,5 +35,6 @@ storage, source, reload and tab controls. On Mac this uses the native viewer.
 
 Tab choice and disclosure state last only while mounted. Cite uses the normal
 item ID, offsets and context. Inactive panels remain in the text index so a
-return to source can reopen ancestors after remount. Region citations are
-deferred. Browser coverage lives in reply-visual.spec.ts and citations.spec.ts.
+return to source can reopen ancestors after remount. [Region citations](region-citations.md)
+use the same reveal path with an element anchor and a normalized rectangle.
+Browser coverage lives in reply-visual.spec.ts, citations.spec.ts and region-citations.spec.ts.

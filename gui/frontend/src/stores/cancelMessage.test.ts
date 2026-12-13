@@ -1,5 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { citeLink } from "@/lib/citation";
 import type { Notice } from "@/lib/notify";
 
 // Cancel and Re-send of a message Claude has not read (docs/notes/cancel-queued-messages.md):
@@ -128,6 +129,18 @@ describe("cancelThreadMessage", () => {
     commands.runCommandForResult.mockResolvedValueOnce({ message: "cancelled", resultJson: "{}" });
     await cancelThreadMessage("s1", "m1", sent);
     expect(getDraft(key).text).toBe("draft I was typing\n\nAlso add a README table");
+  });
+
+  it("restores a crop on its chip, with no extra loose image after removal", async () => {
+    commands.runCommandForResult.mockResolvedValueOnce({});
+    readAttachmentFile.mockResolvedValueOnce(new Blob(["crop"], { type: "image/png" }));
+    const composerText = citeLink({
+      threadId: "s1", itemId: "i1", text: "Graph", start: 0, end: 0, prefix: "", suffix: "", comment: "why?",
+      region: { tag: "svg", path: [2], box: [0, 0, 1, 1], label: "Graph", context: "Errors", image: 0 },
+    });
+    await cancelThreadMessage("s1", "m1", { text: "[1]", composerText, attachments: ["/stage/crop.png"] });
+    expect(Object.values(getDraft(key).citations)[0]?.region?.stagedPath).toBe("/stage/crop.png");
+    expect(getDraft(key).attachments).toEqual([]);
   });
 
   it("brings the tags back as the composer had them", async () => {

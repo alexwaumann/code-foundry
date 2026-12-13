@@ -41,7 +41,7 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
   await expect(citeButton(page)).toBeVisible();
   // The single-line quote sits near the dock. Use the actual space left
   // after wrapping to check which side can fit the button and its 12px inset.
-  const btn = await citeButton(page).boundingBox();
+  const btn = await page.getByTestId("cite-button-surface").boundingBox();
   const { top, bottom, floor } = await pane(page).evaluate(root => {
     const range = window.getSelection()?.getRangeAt(0).getBoundingClientRect();
     if (!range) throw new Error("Missing quote");
@@ -58,7 +58,7 @@ test("select → Cite → comment → chip; edit from the chip; send; the bubble
     expect(Math.abs(gap - 6)).toBeLessThan(2);
   }
 
-  await citeButton(page).click();
+  await page.getByTestId("cite-with-note").click();
   await expect(popover(page)).toBeVisible();
   await expect(comment(page)).toBeFocused();
   // The selection stays painted while the field has the keyboard.
@@ -174,7 +174,7 @@ test("a selection that leaves its answer, or one in a bubble, shows no Cite butt
 test("Escape cancels; an empty comment is fine", async ({ page }) => {
   await openThread(page);
   await dragSelect(page, answer(page), "412 tests pass");
-  await citeButton(page).click();
+  await page.getByTestId("cite-with-note").click();
   await expect(comment(page)).toBeFocused();
   await page.keyboard.type("never mind");
   await page.keyboard.press("Escape");
@@ -183,7 +183,7 @@ test("Escape cancels; an empty comment is fine", async ({ page }) => {
 
   await dragSelect(page, answer(page), "412 tests pass");
   await citeButton(page).click();
-  await page.keyboard.press("Enter");
+  await expect(popover(page)).toHaveCount(0);
   await expect(chips(page)).toHaveText(["412 tests pass"]);
   // Backspace removes it whole.
   await page.waitForTimeout(600); // ProseMirror groups edits within 500 ms into one undo step
@@ -220,7 +220,7 @@ test("a chip whose quote is in a folded turn's text before its reply opens the t
   }
   await dragSelect(page, mid, "fingerprint itself");
   await citeButton(page).click();
-  await page.keyboard.press("Enter");
+  await expect(popover(page)).toHaveCount(0);
   await expect(chips(page)).toHaveText(["fingerprint itself"]);
   // Folded again and scrolled away to the bottom, the chip opens the turn and brings the text into view.
   await toggle();
@@ -272,7 +272,7 @@ test("a triple-click that ends at the next row's start cites the paragraph", asy
   await mid.locator("p").first().click({ clickCount: 3 });
   await expect(citeButton(page)).toBeVisible();
   await citeButton(page).click();
-  await page.keyboard.press("Enter");
+  await expect(popover(page)).toHaveCount(0);
   await expect(chips(page)).toHaveText(["Now the fingerprint…"]);
   await chips(page).first().hover();
   await expect(openTooltip(page)).toHaveText("Now the fingerprint itself.");
@@ -328,7 +328,7 @@ test("with the thread info card shown, the Cite button and popover hang left of 
   const btn = await page.getByTestId("cite-button-surface").boundingBox();
   expect(btn).not.toBeNull();
   if (btn) expect(btn.x + btn.width).toBeLessThanOrEqual(card.x);
-  await citeButton(page).click();
+  await page.getByTestId("cite-with-note").click();
   await expect(popover(page)).toBeVisible();
   const pop = await popover(page).boundingBox();
   expect(pop).not.toBeNull();
@@ -344,7 +344,7 @@ test("Cite returns to text in a visual's closed disclosure and inactive tab", as
   await visual.getByText("Speed").click();
   const quote = visual.locator("p");
   await dragSelect(page, quote, "Latency fell by half");
-  await citeButton(page).click();
+  await page.getByTestId("cite-with-note").click();
   await comment(page).fill("Why?");
   await page.keyboard.press("Enter");
   await expect(chips(page)).toHaveCount(1);

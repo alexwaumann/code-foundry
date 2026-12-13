@@ -160,7 +160,7 @@ test("Find and citations reveal earlier prose between tools in place", async ({ 
   const last = replies(page).last();
   await expect(last).toContainText("the worker is still drafting");
   await dragSelect(page, last, "the worker is still drafting");
-  await page.getByTestId("cite-button").click();
+  await page.getByTestId("cite-with-note").click();
   await expect(page.getByTestId("cite-comment")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(chips).toHaveText(["the worker is still…"]);
@@ -172,7 +172,6 @@ test("Find and citations reveal earlier prose between tools in place", async ({ 
   await input.press("Escape");
   await dragSelect(page, note, "both can start now");
   await page.getByTestId("cite-button").click();
-  await page.keyboard.press("Enter");
   await expect(chips).toHaveCount(2);
   await jumpShown(page).click();
   await expect(note).not.toBeInViewport();

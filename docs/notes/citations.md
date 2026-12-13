@@ -1,5 +1,9 @@
 # Citations: cite text from Claude's answers into the composer
 
+For the current one-click flow, area gestures, review list and message format,
+see [Instant and region citations](region-citations.md). The implementation history
+below describes the original text-only flow.
+
 Status: branch `cf/citations`. GUI only: no daemon, proto or command change. Approved by
 Alex 2026-10-18 from the HTML sketch (`/tmp/cf-cite-sketch/index.html`, `light.html`),
 with one change: a multi-line comment field with Cancel and Save at the bottom right.

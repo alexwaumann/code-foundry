@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { ArrowDown, ArrowUp, CornerDownLeft, Quote } from "lucide-react";
+import { ArrowDown, ArrowUp, CornerDownLeft, MessageSquarePlus, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,6 +12,8 @@ import { endEdit, getEditing, getOpenComment, getTimeline, openComment, setComme
 import { cancelComment, saveComment } from "@/stores/citeComment";
 import { CITE_ITEM_ATTR, citeItemSelector, clampToRoot, quoteItemSelector, highlightsSupported, lineRects, offsetOf, paint, plainText, rangeOf } from "./citeDom";
 import { dockTop, frame, paneBox, quoteEdge, restBottom, restTop, revealQuote } from "./reveal";
+import { CitationPreview } from "@/components/compose/CitationPreview";
+import { instantCitation, revealRegion, useRegionCitations } from "./regions";
 import "./cite.css";
 
 export interface CiteOpen extends OpenComment {
@@ -86,6 +88,7 @@ interface CommentPlace {
  */
 export function CiteLayer({ threadId, paneRef, emberFocus }: { threadId: string; paneRef: RefObject<HTMLElement | null>; emberFocus?: EmberFocusTarget | undefined }) {
   const draftKey = threadDraftKey(threadId, emberFocus);
+  useRegionCitations(paneRef, threadId, draftKey);
   // This layer's paint owners (citeDom paint): the popover's span, and Go to source's flash.
   // Another pane's layer paints the same names under its own.
   const layerId = useId();
@@ -194,6 +197,10 @@ export function CiteLayer({ threadId, paneRef, emberFocus }: { threadId: string;
       endEdit(draftKey);
       return;
     }
+    if (c.region) {
+      openComment(draftKey, { anchor: null, body: c, editId: c.id, tint: "cf-cite-mark" }, c.comment);
+      return;
+    }
     let live = true;
     void revealQuote(threadId, pane, c).then((at) => {
       if (!live || getEditing(draftKey) !== editing) return;
@@ -217,6 +224,15 @@ export function CiteLayer({ threadId, paneRef, emberFocus }: { threadId: string;
     const run: FlashRun = { live: true, timer: undefined };
     flashRun.current = run;
     const alive = () => run.live;
+    if (flash.cite.region) {
+      void revealRegion(threadId, pane, flash.cite, alive).then(stop => {
+        if (!stop) return;
+        if (!alive()) { stop(); return; }
+        run.unlisten = stop;
+        run.timer = setTimeout(stop, 1600);
+      });
+      return;
+    }
     void revealQuote(threadId, pane, flash.cite).then(async (at) => {
       if (!alive() || !at) return;
       await frame();
@@ -471,7 +487,7 @@ export function CiteLayer({ threadId, paneRef, emberFocus }: { threadId: string;
             data-testid="cite-button-surface"
             data-mode="button"
             data-hidden={visible ? undefined : ""}
-            className="w-auto rounded-md border-[color-mix(in_oklab,var(--cf-text)_12%,var(--cf-border))] p-0 data-[hidden]:invisible"
+            className="flex w-auto items-center rounded-md border-[color-mix(in_oklab,var(--cf-text)_12%,var(--cf-border))] p-0 data-[hidden]:invisible"
             onOpenAutoFocus={(e) => {
               e.preventDefault();
             }}
@@ -486,11 +502,21 @@ export function CiteLayer({ threadId, paneRef, emberFocus }: { threadId: string;
               onMouseDown={(e) => {
                 e.preventDefault();
               }}
-              onClick={toComment}
+              onClick={() => {
+                closeButton();
+                instantCitation(draftKey, button.body);
+              }}
             >
               <Quote aria-hidden className="size-3 fill-current stroke-0 text-cf-warning-text" />
               Cite
             </button>
+            <Tip label="Cite with a note">
+              <button type="button" aria-label="Cite with a note" data-testid="cite-with-note"
+                className="flex size-7 items-center justify-center border-l border-cf-border text-cf-text-muted hover:bg-cf-control-hover"
+                onMouseDown={e => { e.preventDefault(); }} onClick={toComment}>
+                <MessageSquarePlus className="size-3.5" />
+              </button>
+            </Tip>
           </PopoverContent>
         )}
       </Popover>
@@ -510,6 +536,7 @@ export function CiteLayer({ threadId, paneRef, emberFocus }: { threadId: string;
             className="fixed z-40 w-80 overflow-hidden rounded-lg border bg-cf-surface-overlay p-2 text-cf-text shadow-lg outline-hidden data-[hidden]:invisible"
           >
             {pin && <PinnedQuote text={comment.body.text} pin={pin} onReveal={() => void bringBack()} />}
+            {comment.body.region && <CitationPreview region={comment.body.region} size="large" />}
             <StoredCommentForm draftKey={draftKey} open={comment} shown={visible} fieldRef={fieldRef} />
           </div>,
           document.body,

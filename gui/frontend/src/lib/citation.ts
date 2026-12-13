@@ -1,5 +1,5 @@
 /**
- * Citations: text quoted from one of Claude's answers into the composer
+ * Citations: text and regions taken from an assistant answer into the composer
  * (docs/notes/citations.md). Pure functions only; the DOM side (the item's plain text,
  * ranges, highlights) is components/thread/cite/citeDom.ts.
  *
@@ -8,8 +8,9 @@
  *
  *   [Assistant quote](cf-cite://<citationId>)
  *
- * Sent, the token becomes a self-contained Markdown link (T3 Code's format, which Claude
- * reads as a quote with its source), stored as the message text and the composer text:
+ * Sent, the composer text holds a self-contained Markdown link. A single text
+ * citation also sends that link to the agent. Multiple references and regions
+ * use numbered markers with a separate source list (lib/prompt.ts).
  *
  *   [Assistant quote](cf-cite://v1/<threadId>/<itemId>?text=…&start=12&end=40&prefix=…&suffix=…&comment=…)
  *
@@ -32,8 +33,39 @@ export const CITE_LABEL_CHARS = 24;
 /** … cut at the last word boundary within them when that keeps at least this many (else mid-word). */
 export const CITE_LABEL_MIN_CHARS = 12;
 
+/** A crop in the coordinates of an element within an immutable answer.
+ * The sent link contains an attachment index only. Never read a path supplied by markup. */
+export interface CitationRegion {
+  path: number[];
+  tag: string;
+  box: [number, number, number, number];
+  label: string;
+  context: string;
+  /** Index into the sent message's attachments. */
+  image?: number;
+  /** Set by capture or resolved from the message's own attachments. */
+  stagedPath?: string;
+}
+
+function validBox(box: unknown): box is CitationRegion["box"] {
+  if (!Array.isArray(box) || box.length !== 4 || !box.every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return false;
+  const [x, y, width, height] = box as CitationRegion["box"];
+  return width > 0 && height > 0 && x + width <= 1.000001 && y + height <= 1.000001;
+}
+
+export function validRegion(v: unknown): v is CitationRegion {
+  if (!v || typeof v !== "object") return false;
+  const r = v as Partial<CitationRegion>;
+  return typeof r.label === "string" && typeof r.context === "string" && typeof r.tag === "string"
+    && Array.isArray(r.path) && r.path.length <= 128 && r.path.every(n => Number.isSafeInteger(n) && n >= 0)
+    && validBox(r.box)
+    && (r.image === undefined || (Number.isSafeInteger(r.image) && r.image >= 0))
+    && (r.stagedPath === undefined || typeof r.stagedPath === "string");
+}
+
 /** Where a citation came from and what it says (everything the sent link carries). */
 export interface CitationBody {
+  region?: CitationRegion;
   /** The thread the quoted item was in when cited. */
   threadId: string;
   /** The quoted assistant text item. */
@@ -123,9 +155,13 @@ function decode(s: string): string | null {
   }
 }
 
-/** The link Claude gets for a citation (and the bubble reads back): see the header. */
+/** The stored link the bubble reads back. A crop is addressed by attachment index. */
 export function citeLink(c: CitationBody): string {
   const q = [`text=${encode(c.text)}`, `start=${String(c.start)}`, `end=${String(c.end)}`, `prefix=${encode(c.prefix)}`, `suffix=${encode(c.suffix)}`];
+  if (c.region) {
+    const { path, tag, box, label, context, image } = c.region;
+    q.push(`area=${encode(JSON.stringify({ path, tag, box, label, context, image }))}`);
+  }
   if (c.comment) q.push(`comment=${encode(c.comment)}`);
   return `[${CITE_LABEL}](${CITE_SCHEME}v1/${encode(c.threadId)}/${encode(c.itemId)}?${q.join("&")})`;
 }
@@ -152,7 +188,16 @@ function citeOf(thread: string, item: string, query: string): CitationBody | nul
   const start = params.get("start") ?? "";
   const end = params.get("end") ?? "";
   if (!text.trim() || !OFFSET.test(start) || !OFFSET.test(end) || Number(end) < Number(start)) return null;
-  return { threadId, itemId, text, comment: params.get("comment") ?? "", start: Number(start), end: Number(end), prefix: params.get("prefix") ?? "", suffix: params.get("suffix") ?? "" };
+  let region: CitationRegion | undefined;
+  const area = params.get("area");
+  if (area) {
+    try {
+      const raw: unknown = JSON.parse(area);
+      if (!validRegion(raw) || raw.stagedPath !== undefined) return null;
+      region = raw;
+    } catch { return null; }
+  }
+  return { ...(region && { region }), threadId, itemId, text, comment: params.get("comment") ?? "", start: Number(start), end: Number(end), prefix: params.get("prefix") ?? "", suffix: params.get("suffix") ?? "" };
 }
 
 /** One link (exactly, nothing around it) as a citation body, or null. */
@@ -164,7 +209,7 @@ export function parseCiteLink(link: string): CitationBody | null {
 export type CitePiece = { kind: "text"; text: string } | { kind: "cite"; cite: CitationBody };
 
 /** A text with its citation links as citations, in order; links that do not decode stay text. */
-export function splitCiteLinks(text: string): CitePiece[] {
+export function splitCiteLinks(text: string, attachments: readonly string[] = []): CitePiece[] {
   const out: CitePiece[] = [];
   let last = 0;
   const push = (t: string) => {
@@ -176,6 +221,10 @@ export function splitCiteLinks(text: string): CitePiece[] {
   for (const m of text.matchAll(CITE_LINK) as IterableIterator<RegExpExecArray>) {
     const cite = citeOf(m[1] ?? "", m[2] ?? "", m[3] ?? "");
     if (!cite) continue;
+    if (cite.region?.image !== undefined) {
+      const path = attachments[cite.region.image];
+      if (path) cite.region.stagedPath = path;
+    }
     push(text.slice(last, m.index));
     out.push({ kind: "cite", cite });
     last = m.index + m[0].length;

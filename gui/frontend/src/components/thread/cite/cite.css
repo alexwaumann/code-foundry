@@ -38,3 +38,39 @@
   background: color-mix(in oklab, var(--cf-warning) 20%, transparent);
   box-shadow: inset 0 -1.5px 0 color-mix(in oklab, var(--cf-warning) 70%, transparent);
 }
+
+[data-cite-pointing] {
+  cursor: crosshair;
+  outline: 1px solid var(--cf-warning);
+  outline-offset: 1px;
+}
+
+.cite-area {
+  pointer-events: none;
+  position: fixed;
+  z-index: 40;
+  border: 1.5px solid var(--cf-warning);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--cf-warning) 13%, transparent);
+}
+[data-citing] :is([data-cite-item], [data-region-item]),
+[data-citing] :is([data-cite-item], [data-region-item]) * {
+  cursor: crosshair;
+  touch-action: none;
+}
+[data-cite-tool][aria-pressed="true"] {
+  background: var(--cf-control-hover);
+  color: var(--cf-warning-text);
+}
+
+/* The order is local to each editor or message, including after undo and drag. */
+:is([data-testid="composer-prompt"], .bubble) { counter-reset: citation; }
+:is([data-testid="composer-prompt"], .bubble) [data-tag-kind="cite"] {
+  counter-increment: citation;
+  height: 18px;
+}
+:is([data-testid="composer-prompt"], .bubble) [data-tag-kind="cite"]::before {
+  content: counter(citation);
+  color: var(--cf-warning-text);
+  font-variant-numeric: tabular-nums;
+}

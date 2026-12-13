@@ -7,7 +7,7 @@
  * files by their sniffed type), else its name does when the attachment is not known. The bubble draws chips from
  * those tokens only; a message without composer text (sent from the CLI) is plain text.
  * Nothing is guessed from the projected text Claude got, with one exception: a citation
- * is sent as its self-contained link (lib/citation.ts) in both texts, so its chip is read
+ * has a self-contained link (lib/citation.ts) in stored composer text, so its chip is read
  * from the link wherever it is, a message without composer text included. Pure.
  */
 import { citeLink, splitCiteLinks, type CitationBody } from "./citation";
@@ -88,7 +88,7 @@ export function parseUserMessage(text: string, composerText: string, attachments
     else out.push({ kind: "text", text: t });
   };
   const pushText = (t: string) => {
-    for (const p of splitCiteLinks(t)) {
+    for (const p of splitCiteLinks(t, attachments)) {
       if (p.kind === "text") pushRaw(p.text);
       else out.push(p);
     }
@@ -119,7 +119,10 @@ export function parseUserMessage(text: string, composerText: string, attachments
 
 /** The staged image and PDF paths the text refers to inline (the bubble shows the rest as tiles). */
 export function inlineAttachmentPaths(pieces: readonly MessagePiece[]): Set<string> {
-  return new Set(pieces.flatMap((p) => ((p.kind === "image" || p.kind === "pdf") && p.path ? [p.path] : [])));
+  return new Set(pieces.flatMap((p) => {
+    if (p.kind === "cite" && p.cite.region?.stagedPath) return [p.cite.region.stagedPath];
+    return (p.kind === "image" || p.kind === "pdf") && p.path ? [p.path] : [];
+  }));
 }
 
 /** A piece as plain text (promptCopyText): what Claude got for it, without the app's own addresses. */

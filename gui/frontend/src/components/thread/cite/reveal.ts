@@ -7,7 +7,7 @@ import { lineRects, plainText, quoteItemSelector, type PlainText } from "./citeD
 /** Hidden panels stay in the citation text so offsets survive tab changes and remounts. */
 export function revealVisualText(root: Element, node: Node) {
   if (!root.hasAttribute("data-reply-visual")) return;
-  for (let el = node.parentElement; el && el !== root; el = el.parentElement) {
+  for (let el = node instanceof HTMLElement ? node : node.parentElement; el && el !== root; el = el.parentElement) {
     if (el instanceof HTMLDetailsElement) el.open = true;
     if (el.hidden && el.hasAttribute("data-tab") && el.parentElement) {
       const panels = Array.from(el.parentElement.querySelectorAll(":scope > [data-tab]"));
@@ -121,6 +121,29 @@ export function scrollToQuote(threadId: string, pane: HTMLElement, pt: PlainText
   tl.scroller.scrollTop += first.top - want;
 }
 
+/** Mount a cited answer, including earlier work folded into an Ember or thread row. */
+export async function showCitedRow(threadId: string, itemId: string, alive: () => boolean = () => true) {
+  if (!hasItem(threadId, itemId)) return null;
+  const tl = getTimeline(threadId);
+  if (!tl) return null;
+  // A thread's folded turn hides its texts before the reply (docs/notes/turn-gutter.md), and
+  // Ember's chat folds a turn's earlier texts into a work row: `unfold` opens either.
+  if (!tl.showRow(itemId)) {
+    if (!tl.unfold?.(itemId)) return null;
+    await frame();
+    await frame();
+    if (!alive() || !tl.showRow(itemId)) return null;
+  }
+  return tl;
+}
+
+export async function expandCitedRow(threadId: string, itemId: string, root: Element, rects: readonly DOMRect[]) {
+  if (!foldHides(root, rects)) return;
+  setRowExpanded(threadId, messageFoldKey(itemId), true);
+  await frame();
+  await frame();
+}
+
 /**
  * Brings a citation's quote into view in the timeline: opens what folds its text away (a
  * thread's folded turn, for a text before the turn's reply; in Ember's chat, the work row
@@ -131,17 +154,7 @@ export function scrollToQuote(threadId: string, pane: HTMLElement, pt: PlainText
  * this thread, its row does not render, or the quote is no longer in it.
  */
 export async function revealQuote(threadId: string, pane: HTMLElement, cite: CitationBody): Promise<{ start: number; end: number } | null> {
-  if (!hasItem(threadId, cite.itemId)) return null;
-  const tl = getTimeline(threadId);
-  if (!tl) return null;
-  // A thread's folded turn hides its texts before the reply (docs/notes/turn-gutter.md), and
-  // Ember's chat folds a turn's earlier texts into a work row: `unfold` opens either.
-  if (!tl.showRow(cite.itemId)) {
-    if (!tl.unfold?.(cite.itemId)) return null;
-    await frame();
-    await frame();
-    if (!tl.showRow(cite.itemId)) return null;
-  }
+  if (!(await showCitedRow(threadId, cite.itemId))) return null;
   for (let i = 0; i < 60; i++) {
     const root = pane.querySelector(quoteItemSelector(cite.itemId));
     if (root) {
@@ -155,11 +168,7 @@ export async function revealQuote(threadId: string, pane: HTMLElement, cite: Cit
         if (first) revealVisualText(root, first.node);
         await frame();
       }
-      if (foldHides(root, lineRects(pt, at.start, at.end))) {
-        setRowExpanded(threadId, messageFoldKey(cite.itemId), true);
-        await frame();
-        await frame();
-      }
+      await expandCitedRow(threadId, cite.itemId, root, lineRects(pt, at.start, at.end));
       scrollToQuote(threadId, pane, pt, at);
       await frame();
       scrollToQuote(threadId, pane, plainText(pane.querySelector(quoteItemSelector(cite.itemId)) ?? root), at);

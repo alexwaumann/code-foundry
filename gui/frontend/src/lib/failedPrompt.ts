@@ -216,7 +216,7 @@ export function sentAttachmentNames(m: SentMessage): string[] {
  */
 export function draftOfSent(m: SentMessage, idOf: (index: number) => string | undefined, newId: () => string): { text: string; citations: Citation[] } {
   const citations: Citation[] = [];
-  const withCites = splitCiteLinks(m.composerText || m.text)
+  const withCites = splitCiteLinks(m.composerText || m.text, m.attachments)
     .map((p) => {
       if (p.kind === "text") return p.text;
       const c: Citation = { ...p.cite, id: newId() };

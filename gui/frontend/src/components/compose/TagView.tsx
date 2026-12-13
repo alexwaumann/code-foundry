@@ -10,6 +10,7 @@ import { useCitation } from "@/stores/compose";
 import { useProjectsStore } from "@/stores/projects";
 import { useSkillDescription } from "@/stores/skills";
 import { AttachmentChip } from "./AttachmentChip";
+import { CitationPreview } from "./CitationPreview";
 import { QuoteGlyph } from "./QuoteGlyph";
 import { fileTagTip, TagDraftContext, TagMultiProjectContext, tagOf } from "./tagContext";
 import { TAG_ACCENT, tagClass } from "./tagStyle";
@@ -175,11 +176,12 @@ function CiteTag({ id, selected }: { id: string; selected: boolean }) {
             if (c) editChip(draftKey, id);
           }}
         >
-          <QuoteGlyph />
+          {c?.region ? <CitationPreview region={c.region} size="chip" /> : <QuoteGlyph />}
           <span className="truncate">{label}</span>
         </NodeViewWrapper>
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-80 px-2.5 py-1.5 text-body-sm" data-testid="prompt-tag-tooltip">
+        {c?.region && <CitationPreview region={c.region} size="large" />}
         <p className="line-clamp-4 whitespace-pre-wrap">{c ? c.text : "This quote is not in the draft any more"}</p>
         {c?.comment && !citeChipShowsComment(c) && <p className="mt-0.5 line-clamp-4 whitespace-pre-wrap text-cf-text-muted">{c.comment}</p>}
       </TooltipContent>

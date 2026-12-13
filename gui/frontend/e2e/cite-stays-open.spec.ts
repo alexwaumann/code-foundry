@@ -33,7 +33,7 @@ test("a comment survives a click into another pane and the thread's tab switched
   await expect(answer).toContainText("the branch is pushed");
 
   await dragSelect(page, answer, "the branch is pushed");
-  await page.getByTestId("cite-button").click();
+  await page.getByTestId("cite-with-note").click();
   await expect(comment(page)).toBeFocused();
   await page.keyboard.type("Compare with");
 
@@ -89,7 +89,7 @@ test("scrolled away, the comment rests under the pinned running-threads line or 
     return b !== null && list !== null && b.y > list.y + 150 && b.y < list.y + list.height / 2;
   });
   await dragSelect(page, answer, "the header keeps its copy button");
-  await page.getByTestId("cite-button").click();
+  await page.getByTestId("cite-with-note").click();
   await expect(comment(page)).toBeFocused();
   await page.keyboard.type("Is this still true?");
   await expect(pinnedQuote(page)).toHaveCount(0);
