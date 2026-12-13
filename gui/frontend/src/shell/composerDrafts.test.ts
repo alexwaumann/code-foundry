@@ -201,7 +201,10 @@ describe("a compose tab's draft", () => {
     const cite = (id: string, text: string) => ({ id, threadId: "s-1", itemId: "i-1", text, comment: "why?", start: 0, end: text.length, prefix: "", suffix: "" });
     useThreadsStore.setState({ byId: { "s-1": { id: "s-1", archivedAtMs: null }, "s-2": { id: "s-2", archivedAtMs: null } }, order: ["s-1", "s-2"], loaded: true } as never);
     stop = startComposerDrafts();
-    const kept = cite("c000000000001", "the quoted words");
+    const kept = {
+      ...cite("c000000000001", "the quoted words"),
+      region: { tag: "p", path: [2], box: [0, 0, 1, 1] as [number, number, number, number], label: "Answer", context: "why", stagedPath: "/stage/crop.png" },
+    };
     // c…2's token was deleted from the text: its body is not stored. s-2's text names s-1's quote (a copied token).
     updateDraft(threadDraftKey("s-1"), { text: `See [Assistant quote](cf-cite://${kept.id}) here`, citations: { [kept.id]: kept, c000000000002: cite("c000000000002", "gone") } });
     updateDraft(threadDraftKey("s-2"), { text: `[Assistant quote](cf-cite://${kept.id})` });

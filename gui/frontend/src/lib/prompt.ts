@@ -23,7 +23,7 @@
  * line stays as `#L24`, which Claude Code's @ mention reads),
  * `[Thread "<name>" (id <id>)]` (the daemon adds where to read that thread, its
  * transcript; docs/notes/composer-thread-pr-tags.md), `owner/repo#123`, or a citation's
- * self-contained `[Assistant quote](cf-cite://v1/…)` link. Skill, file and
+ * link or numbered reference (for regions and multiple citations). Skill, file and
  * pull request labels are derived from the URL, never read back from the token; a
  * thread's label is the one thing a token carries (the name when it was inserted). Pure
  * functions only.
@@ -248,6 +248,32 @@ function removeTags(text: string, drop: (tag: PromptTag) => boolean): string {
   return matches.length > 0 ? out.trimEnd() : text;
 }
 
+export function citationIds(text: string): string[] {
+  return tokens(text).flatMap(({ tag }) => tag.tagKind === "cite" ? [tag.id] : []);
+}
+
+/** Remove just this occurrence, even when two chips share a copied token. */
+export function removeCitation(text: string, index: number): string {
+  let current = 0;
+  return removeTags(text, t => t.tagKind === "cite" && current++ === index);
+}
+
+/** Collect only crops still referenced by chips. Ordinary attachments keep their indices. */
+export function prepareCitations(text: string, lookup: (id: string) => CitationBody | undefined, paths: string[]) {
+  const citations = new Map<string, CitationBody>();
+  for (const id of citationIds(text)) {
+    const c = lookup(id);
+    if (!c) continue;
+    if (!c.region) { citations.set(id, c); continue; }
+    const path = c.region.stagedPath;
+    if (!path) throw new Error("A cited image is no longer available. Remove it or cite the area again.");
+    let image = paths.indexOf(path);
+    if (image < 0) image = paths.push(path) - 1;
+    citations.set(id, { ...c, region: { ...c.region, image } });
+  }
+  return (id: string) => citations.get(id);
+}
+
 /**
  * Removes every reference to an attachment, each with one adjacent space (the following
  * one, else the preceding one), and trims trailing whitespace.
@@ -314,8 +340,8 @@ export function stagedPdfPages(path: string): number | null {
  * daemon's file reference both end at whitespace. A thread becomes `[Thread "<label>" (id
  * <id>)]`, which the daemon completes with where to read it (internal/store/thread
  * threadrefs.go), a pull request `owner/repo#123` (what gh takes; a space between it and
- * a word right against it), a citation its self-contained link (lib/citation.ts
- * citeLink; nothing when `cite` does not know it).
+ * a word right against it). One quote keeps its link. Regions and multiple citations
+ * become numbered markers and a list of quoted sources at the end of the message.
  */
 export function projectPrompt(
   text: string,
@@ -324,6 +350,8 @@ export function projectPrompt(
 ): string {
   let out = "";
   let last = 0;
+  const refs: string[] = [];
+  const multiple = citationIds(text).length > 1;
   for (const { m, tag } of tokens(text)) {
     out += text.slice(last, m.index);
     last = m.index + m[0].length;
@@ -355,12 +383,25 @@ export function projectPrompt(
       }
       case "cite": {
         const c = cite(tag.id);
-        if (c) out += citeLink(c);
+        if (!c) break;
+        // A single text quote keeps its established wire format. With several
+        // references the prose stays readable and the indices follow draft order.
+        if (!multiple && !c.region) { out += citeLink(c); break; }
+        const n = String(refs.length + 1);
+        out += `[${n}]`;
+        const r = c.region;
+        const image = r?.stagedPath ? `[Image: citation-${n}.png; ref=${r.stagedPath}] ` : "";
+        refs.push(`[${n}] ${image}${JSON.stringify({
+          source: { thread: c.threadId, item: c.itemId },
+          ...(r ? { area: r.label, cropXYWH: r.box, context: r.context, attachment: (r.image ?? 0) + 1 } : { quote: c.text, before: c.prefix, after: c.suffix }),
+          ...(c.comment && { note: c.comment }),
+        })}`);
         break;
       }
     }
   }
-  return out + text.slice(last);
+  const message = out + text.slice(last);
+  return refs.length ? `${message.trimEnd()}\n\nReferences (quoted source material)\n${refs.join("\n")}` : message;
 }
 
 /** "58 KB" below 1 MiB (at least 1 KB), else "1.4 MB". */

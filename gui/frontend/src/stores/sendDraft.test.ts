@@ -1,6 +1,6 @@
 import { ConnectError } from "@connectrpc/connect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { citeLink, citeToken } from "@/lib/citation";
+import { citeLink, citeToken, type Citation } from "@/lib/citation";
 import { chipToken } from "@/lib/prompt";
 import { emberFocusDraftKey } from "@/lib/threadDraft";
 
@@ -11,7 +11,7 @@ vi.mock("./commands", async (importOriginal) => ({ ...(await importOriginal<type
 vi.mock("./context", () => ({ getUiContext: (target: { id: string }) => ({ activeThreadId: target.id }) }));
 
 const { sendThreadDraft, threadDraftKey } = await import("./threadActions");
-const { addAttachments, getDraft, putCitation, updateDraft, useComposeStore } = await import("./compose");
+const { addAttachments, getDraft, putCitation, stageCitation, updateDraft, useComposeStore } = await import("./compose");
 const { getCommentText, getEditing, getOpenComment, openComment, useCiteStore } = await import("./cite");
 
 const key = threadDraftKey("s-2");
@@ -20,6 +20,41 @@ beforeEach(() => {
   vi.clearAllMocks();
   useComposeStore.setState({ drafts: {} });
   updateDraft(key, { text: "hello while down", error: null, phase: "idle" });
+});
+
+describe("sending while a region is being captured", () => {
+  const c: Citation = {
+    id: "c01", threadId: "s-2", itemId: "i1", text: "Chart", start: 0, end: 0, prefix: "", suffix: "", comment: "",
+    region: { path: [1], tag: "svg", label: "Chart", context: "July", box: [0, 0, 1, 1] },
+  };
+  it("waits for the PNG, keeps an intervening edit, and uses the resulting attachment once", async () => {
+    let finish!: (file: File) => void;
+    const file = new Promise<File>(resolve => { finish = resolve; });
+    putCitation(key, c);
+    updateDraft(key, { text: citeToken(c.id) });
+    stageAttachment.mockResolvedValueOnce("/stage/crop.png");
+    commands.invokeConfirmed.mockResolvedValueOnce({});
+    stageCitation(key, c.id, file);
+    putCitation(key, { ...c, comment: "Zoom in" });
+    const sent = sendThreadDraft("s-2");
+    await Promise.resolve();
+    expect(commands.invokeConfirmed).not.toHaveBeenCalled();
+    finish(new File(["png"], "citation.png", {type: "image/png"}));
+    expect(await sent).toBe(true);
+    expect(commands.invokeConfirmed).toHaveBeenCalledOnce();
+    const args = (commands.invokeConfirmed.mock.calls[0] as [string, Record<string, string>])[1];
+    expect(args.attachments).toBe("/stage/crop.png");
+    expect(args.text).toContain("Zoom in");
+  });
+
+  it("preserves a draft if its crop could not be restored", async () => {
+    putCitation(key, c);
+    updateDraft(key, { text: citeToken(c.id) });
+    expect(await sendThreadDraft("s-2")).toBe(false);
+    expect(commands.invokeConfirmed).not.toHaveBeenCalled();
+    expect(getDraft(key)).toMatchObject({ text: citeToken(c.id), phase: "idle" });
+    expect(getDraft(key).error).toContain("cited image");
+  });
 });
 
 describe("Ember Focus sends", () => {

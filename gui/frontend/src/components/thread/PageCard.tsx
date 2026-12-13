@@ -25,6 +25,7 @@ export function PageCard({ item, onOpen }: { item: PageItem; onOpen: () => void 
         type="button"
         data-testid="thread-html-row"
         data-page={page.abs}
+        data-region-item={item.id}
         className="my-1 flex w-full items-center gap-3 rounded-pane border border-cf-border px-3 py-3 text-left text-body text-cf-text hover:bg-cf-control-hover focus-visible:outline-2 focus-visible:outline-cf-accent"
         onClick={onOpen}
       >

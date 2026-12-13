@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useServesFocusRequests } from "@/shell/paneContext";
-import { ArrowUp, Loader2, Paperclip } from "lucide-react";
+import { ArrowUp, Loader2, Paperclip, Scan } from "lucide-react";
 import type { ThreadPendingView } from "@/api/thread";
 import { AttachmentPreview } from "@/components/compose/AttachmentPreview";
 import { CompletionCard } from "@/components/compose/CompletionCard";
@@ -43,6 +43,8 @@ import { interruptThread, sendThreadDraft, setThreadEffort, setThreadModel, setT
 import { useUiStore } from "@/stores/ui";
 import { registerCiteTarget } from "@/stores/cite";
 import { cancelSetup } from "@/stores/setupActions";
+import { setAreaMode } from "./cite/regions";
+import { ReferenceList } from "./cite/ReferenceList";
 import { ColdCacheNote } from "./ColdCacheNote";
 import { CompactChip } from "./CompactChip";
 import { FailedPromptNote } from "./FailedPromptNote";
@@ -425,7 +427,7 @@ export function ThreadComposer({
             />
           </TagMultiProjectContext.Provider>
         </div>
-        <div className="col-start-1 flex min-w-0 items-center gap-0.5 px-2 pb-2">
+        <div className="@container/actions col-start-1 flex min-w-0 items-center gap-0.5 px-2 pb-2">
           {/* No tooltip while disabled: "Attach files" would not say why it cannot. */}
           <Tip label={inputOff ? null : attachLabel(hostFiles.hosted)}>
             <span className="flex shrink-0">
@@ -445,6 +447,18 @@ export function ThreadComposer({
               </button>
             </span>
           </Tip>
+          <Tip label="Cite an area · ⌥ click an element or ⌥ drag">
+            <button type="button" aria-label="Cite an area" disabled={inputOff} data-compose-stop data-testid="cite-area" data-cite-tool aria-pressed="false"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md text-cf-text-muted hover:bg-cf-control-hover hover:text-cf-text"
+              onClick={e => {
+                const pane = e.currentTarget.closest("[data-cite-pane]");
+                if (pane) setAreaMode(pane, !pane.hasAttribute("data-citing"));
+              }}
+            >
+              <Scan className="size-4" />
+            </button>
+          </Tip>
+          <ReferenceList draftKey={draftKey} threadId={threadId} disabled={inputOff} text={text} />
           <DictationMic dictation={dictation} disabled={inputOff} stop />
           <CompactChip threadId={threadId} draftKey={draftKey} />
           <div className="ml-auto flex min-w-0 items-center gap-0.5">

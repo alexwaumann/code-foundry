@@ -15,8 +15,8 @@ import { isFailedPrecondition, isNotFound } from "@/api/errors";
 import { errorMessage, sendErrorMessage } from "@/api/stream";
 import { notStagedNotice, type ComposePermission } from "@/lib/compose";
 import type { PermissionDecision } from "@/lib/threadRequest";
-import { projectPrompt } from "@/lib/prompt";
-import { newCitationId } from "@/lib/citation";
+import { prepareCitations, projectPrompt } from "@/lib/prompt";
+import { newCitationId, splitCiteLinks } from "@/lib/citation";
 import { appendToDraft, draftOfSent, sentAttachmentNames, type SentMessage } from "@/lib/failedPrompt";
 import { sentComposerText } from "@/lib/userMessage";
 import { sentDraftKey, threadDraftKey, type EmberFocusTarget } from "@/lib/threadDraft";
@@ -189,7 +189,9 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
     updateDraft(key, { phase: "starting" });
     const cur = getDraft(key);
     const staged = new Map(cur.attachments.map((a) => [a.id, a]));
-    const cite = (id: string) => findCitation(key, id);
+    const sent = cur.attachments.filter((a) => a.stagedPath !== null);
+    const attachments = sent.map((a) => a.stagedPath ?? "");
+    const cite = prepareCitations(cur.text, (id) => findCitation(key, id), attachments);
     const text = projectPrompt(
       cur.text,
       (id) => {
@@ -198,8 +200,6 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
       },
       cite,
     ).trim();
-    const sent = cur.attachments.filter((a) => a.stagedPath !== null);
-    const attachments = sent.map((a) => a.stagedPath ?? "");
     if (!text && attachments.length === 0) throw new Error(NOTHING_TO_SEND);
     const args: Record<string, string> = { id: threadId, text };
     if (attachments.length > 0) args.attachments = attachments.join(",");
@@ -301,7 +301,11 @@ async function restoreMessage(key: string, m: SentMessage, from: "edit" | "cance
     });
   }
   if (!current()) return false;
-  const kept = files.flatMap((f) => (f ? [f] : []));
+  // The crop belongs to the citation. Do not also restore a loose image
+  // that could still be sent after the user removes the chip.
+  const crops = new Set(splitCiteLinks(m.composerText || m.text).flatMap(p =>
+    p.kind === "cite" && p.cite.region?.image !== undefined ? [p.cite.region.image] : []));
+  const kept = files.flatMap((f) => (f && !crops.has(f.index) ? [f] : []));
   const added = addStagedAttachments(key, kept);
   const idByIndex = new Map(kept.map((f, j) => [f.index, added[j]?.id ?? ""]));
   const draft = draftOfSent(m, (i) => idByIndex.get(i), newCitationId);

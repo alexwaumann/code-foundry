@@ -64,7 +64,7 @@ import { resolveSet, toggled, WORKSPACE_PRIMARY, type ResolvedSet, type SetDefau
 import { NO_PROJECT } from "@/lib/threadRow";
 import { sentComposerText } from "@/lib/userMessage";
 import { draftThreadId } from "@/lib/threadDraft";
-import { projectPrompt, removeReferences, removeProjectTags, projectTagCount, stagedPdfPages, tagsByProject } from "@/lib/prompt";
+import { citationIds, prepareCitations, projectPrompt, removeReferences, removeProjectTags, projectTagCount, stagedPdfPages, tagsByProject } from "@/lib/prompt";
 import type { Citation } from "@/lib/citation";
 import { notify } from "@/lib/notify";
 import { runLayoutCommand } from "@/shell/commands";
@@ -758,6 +758,13 @@ export function useDraftAttachmentBytes(key: string): void {
  * daemon cannot be reached, or refuses a file.
  */
 export async function stageForSend(key: string): Promise<boolean> {
+  const captures = citationIds(getDraft(key).text).flatMap(id => pendingCaptures.get(id) ?? []);
+  if (captures.length) await Promise.all(captures);
+  const draft = getDraft(key);
+  const crops = new Set(citationIds(draft.text).flatMap(id => findCitation(key, id)?.region?.stagedPath ?? []));
+  if (draft.attachments.length + crops.size > MAX_ATTACHMENTS) {
+    throw new Error(`At most ${String(MAX_ATTACHMENTS)} files per message, including cited images. Remove a file or reference and try again.`);
+  }
   const unread = getDraft(key).attachments.filter((a) => a.file === null);
   if (unread.length > 0) {
     const blobs = await Promise.all(unread.map((a) => readAttachmentFile(a.stagedPath ?? "")));
@@ -784,6 +791,11 @@ export async function stageForSend(key: string): Promise<boolean> {
 export function refusedAttachments(key: string, err: unknown): string | null {
   const msg = err instanceof Error ? err.message : "";
   if (!msg.includes("is not a staged attachment")) return null;
+  const missingCrop = citationIds(getDraft(key).text).some(id => {
+    const path = findCitation(key, id)?.region?.stagedPath;
+    return path && msg.includes(path);
+  });
+  if (missingCrop) return "A cited image has expired. Remove that reference or cite the area again.";
   const stale = getDraft(key).attachments.filter((a) => a.stagedPath !== null && msg.includes(a.stagedPath));
   if (stale.length === 0) return null;
   const again = stale.filter((a) => a.file !== null);
@@ -851,6 +863,24 @@ export function openPreview(key: string, id: string, returnFocus: HTMLElement | 
 
 export function closePreview(): void {
   useComposeStore.setState((s) => (s.preview?.open ? { preview: { ...s.preview, open: false } } : s));
+}
+
+// A chip is inserted synchronously. Send waits for its pixels even if the user
+// presses Enter in the very same frame. An edit while staging keeps its note.
+const pendingCaptures = new Map<string, Promise<void>>();
+
+export function stageCitation(key: string, id: string, image: Promise<File>): void {
+  const current = draftLifetime(key);
+  const pending = image.then(file => stageAttachment(file)).then(stagedPath => {
+    const c = getDraft(key).citations[id];
+    if (current() && c?.region) putCitation(key, { ...c, region: { ...c.region, stagedPath } });
+  }).catch(() => {
+    if (current() && citationIds(getDraft(key).text).includes(id)) {
+      notify({ level: "error", title: "Could not capture this area", description: "Remove the unavailable reference and try a smaller selection." });
+    }
+  }).finally(() => { pendingCaptures.delete(id); });
+  pendingCaptures.set(id, pending);
+  track(pending);
 }
 
 /** Keeps a citation's body in a draft (new, or an edited comment). */
@@ -1335,7 +1365,9 @@ export async function sendDraft(target: ComposeTarget, defaults: { model: string
     // only a workspace that has none may go without projects.
     if (place.kind === "set" && place.projectIds.length === 0 && (useWorkspacesStore.getState().byId[place.workspaceId]?.members.length ?? 0) > 0) throw new Error(NO_SET);
     const staged = new Map(cur.attachments.map((a) => [a.id, a]));
-    const cite = (id: string) => findCitation(key, id);
+    const sent = cur.attachments.filter((a) => a.stagedPath !== null);
+    const attachments = sent.map((a) => a.stagedPath ?? "");
+    const cite = prepareCitations(cur.text, (id) => findCitation(key, id), attachments);
     const text = projectPrompt(
       cur.text,
       (id) => {
@@ -1344,7 +1376,6 @@ export async function sendDraft(target: ComposeTarget, defaults: { model: string
       },
       cite,
     );
-    const sent = cur.attachments.filter((a) => a.stagedPath !== null);
     if (!text.trim() && sent.length === 0) throw new Error(NOTHING_TO_SEND);
     const args = threadArgs(
       place,
@@ -1355,7 +1386,7 @@ export async function sendDraft(target: ComposeTarget, defaults: { model: string
         effort: cur.effort ?? defaults.effort,
         permission: cur.permission,
       },
-      sent.map((a) => a.stagedPath ?? ""),
+      attachments,
     );
     // The thread opens at once and sets itself up in the background; this is what puts the draft back should the send be undone.
     args["background-setup"] = "true";

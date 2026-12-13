@@ -66,7 +66,7 @@ describe("the Compact chip", () => {
   const chip = () => screen.queryByTestId("thread-compact");
   const atPrompt = { state: "connected", status: "idle", statusReason: "at prompt", contextTokens: 412_000 } as const;
 
-  it("comes after attach in the left row, past the threshold, with no chevron", () => {
+  it("comes after attach and the area picker in the left row, past the threshold, with no chevron", () => {
     put({ ...atPrompt, contextTokens: 400_000 });
     render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
     expect(chip()).toBeNull();
@@ -74,8 +74,9 @@ describe("the Compact chip", () => {
       put(atPrompt);
     });
     expect(chip()?.textContent).toBe("Compact · 412K");
-    // After attach on the left; the model pill is on the right.
-    expect(chip()?.previousElementSibling?.querySelector('[data-testid="thread-attach"]')).not.toBeNull();
+    const area = screen.getByTestId("cite-area");
+    expect(chip()?.previousElementSibling).toBe(area);
+    expect(area.previousElementSibling?.querySelector('[data-testid="thread-attach"]')).toBe(screen.getByTestId("thread-attach"));
     expect(chip()?.querySelectorAll("svg")).toHaveLength(1);
   });
 
@@ -478,20 +479,21 @@ describe("Tab between the composer's stops", () => {
     return !fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Tab", shiftKey: shift });
   }
 
-  it("Tab from the prompt visits attach, the model pill and send in order; Shift+Tab walks back", () => {
+  it("Tab visits attach, the area picker, the model pill and send, then Shift+Tab walks back", () => {
     updateDraft(KEY, { text: "hello" });
     render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
     editor().focus();
     expect(ids()).toEqual(["composer-input"]);
+    const stops = ["thread-attach", "cite-area", "thread-controls", "thread-send"];
     const seen: (string | null | undefined)[] = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < stops.length; i++) {
       expect(tab()).toBe(true);
       seen.push(...ids());
     }
-    expect(seen).toEqual(["thread-attach", "thread-controls", "thread-send"]);
+    expect(seen).toEqual(stops);
     // Past the last stop Tab is the browser's.
     expect(tab()).toBe(false);
-    for (let i = 0; i < 3; i++) expect(tab(true)).toBe(true);
+    for (let i = 0; i < stops.length; i++) expect(tab(true)).toBe(true);
     expect(ids()).toEqual(["composer-input"]);
   });
 

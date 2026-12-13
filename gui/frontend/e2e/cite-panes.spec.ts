@@ -41,7 +41,6 @@ test("two panes' quotes are marked at once; one pane's flash ending leaves the o
   // Pane 1: cite a quote, then click its chip: the edit popover paints it amber.
   await dragSelect(page, answer(page, "p-1"), "the branch is pushed");
   await page.getByTestId("cite-button").click();
-  await page.keyboard.press("Enter");
   await paneOf(page, "p-1").locator('[data-testid="prompt-tag"][data-tag-kind="cite"]').click();
   await expect(page.getByTestId("cite-popover")).toBeVisible();
   await expect.poll(() => marks(page)).toEqual(["p-1: the branch is pushed"]);

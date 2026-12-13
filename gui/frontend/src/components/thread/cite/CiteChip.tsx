@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
+import { CitationPreview } from "@/components/compose/CitationPreview";
 import { QuoteGlyph } from "@/components/compose/QuoteGlyph";
 import { TAG_ACCENT, tagClass } from "@/components/compose/tagStyle";
 import { Button } from "@/components/ui/button";
@@ -46,7 +47,7 @@ export function CiteChip({ cite }: { cite: CitationBody }) {
       });
     },
   });
-  const present = source !== undefined;
+  const present = source !== undefined && (!cite.region || cite.threadId === threadId);
   const time = timeOf(source?.createdAtMs);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -72,7 +73,7 @@ export function CiteChip({ cite }: { cite: CitationBody }) {
           ),
         )}
       >
-        <QuoteGlyph />
+        {cite.region ? <CitationPreview region={cite.region} size="chip" /> : <QuoteGlyph />}
         <span className="truncate">{citeChipLabel(cite)}</span>
       </button>
       <PopoverContent
@@ -88,6 +89,7 @@ export function CiteChip({ cite }: { cite: CitationBody }) {
           if (e.target instanceof Node && chipRef.current?.contains(e.target)) e.preventDefault();
         }}
       >
+        {cite.region && <CitationPreview region={cite.region} size="large" />}
         <div
           className="max-h-[72px] overflow-y-auto border-l-2 border-[color-mix(in_oklab,var(--cf-text)_22%,transparent)] py-px pl-2.5 text-body-sm whitespace-pre-wrap text-cf-text-muted"
           data-testid="cite-source-quote"
