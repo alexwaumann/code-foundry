@@ -11,7 +11,7 @@
  */
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError, type HandlerContext } from "@connectrpc/connect";
-import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_pb";
 import { CheckPageResponseSchema, PageAccessSchema, PageConsent, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
@@ -22,7 +22,7 @@ import { resolveCheckout } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { splitIncludeSetting, suggestIncludeIgnored } from "../includeIgnored";
-import { blankArg, byteSize, callSignal, confirmedIn, givenArg, goQuote, untrusted } from "../invoke";
+import { blankArg, byteSize, callerThread, callSignal, confirmedIn, fromWindow, givenArg, goQuote, untrusted } from "../invoke";
 import { formatPageCheck, nextCheckLine, pageCheckFailed, pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
@@ -49,11 +49,11 @@ const canSearchFile = (c: UiContext | undefined) => !c?.activeView || (c.activeV
 type How = "shown" | "written" | "pages-directory";
 const HOW: Record<number, How> = { [PageOwnerSource.SHOWN]: "shown", [PageOwnerSource.WRITTEN]: "written", [PageOwnerSource.PAGES_DIRECTORY]: "pages-directory" };
 const ownerWhy = (how: How | undefined) => (how === "written" ? "it wrote the page" : how === "pages-directory" ? "its pages directory" : "it showed the page");
-type Access = Pick<PageAccess, "path" | "ownerThread" | "answer"> & { owners: { threadId: string; source: PageOwnerSource }[] };
+type Access = Pick<PageAccess, "path" | "artifactId" | "ownerThread" | "answer"> & { owners: { threadId: string; source: PageOwnerSource }[] };
 
 function access(a: ReturnType<World["pages"]["getPage"]>["page"]): Access {
   const p = create(PageAccessSchema, a);
-  return { path: p.path, ownerThread: p.ownerThread, answer: p.answer, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })) };
+  return { path: p.path, artifactId: p.artifactId, ownerThread: p.ownerThread, answer: p.answer, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })) };
 }
 
 const consentWord = (c: PageConsent) => (c === PageConsent.ALLOWED ? "allowed" : c === PageConsent.REFUSED ? "refused" : "not-asked");
@@ -63,6 +63,7 @@ function pageView(a: Access) {
   const answer = consentWord(a.answer);
   return {
     path: a.path,
+    ...(a.artifactId ? { artifact_id: a.artifactId } : {}),
     owner_thread: a.ownerThread,
     owner_source: HOW[a.owners[0]?.source ?? 0] ?? "",
     owners: a.owners.map((o) => ({ thread: o.threadId, source: HOW[o.source] ?? "" })),
@@ -74,6 +75,7 @@ function pageView(a: Access) {
 /** pageMessage: a page's state as a line or two. */
 function pageMessage(a: Access): string {
   let b = `${a.path}\n`;
+  if (a.artifactId) b += `Created in Code Foundry (artifact ${a.artifactId})\n`;
   const [first] = a.owners;
   if (!first) b += "owner: none";
   else if (a.owners.length === 1) b += `owner: thread ${a.ownerThread} (${ownerWhy(HOW[first.source])}): the page gets its bridge`;
@@ -107,7 +109,17 @@ function pageCommands(world: World): CommandEntry[] {
     if (untrusted(ctx)) throw new ConnectError("only the user answers for pages, in the app or with the CLI: a page, or a caller that does not say it is one of those, cannot", Code.PermissionDenied);
     return pageResult(access(world.pages.answer(a.path ?? "", allowed ? "allowed" : "refused")));
   };
+  const permissions = (save: boolean) => (ctx: UiContext | undefined, args: Record<string, string>) => {
+    if (!fromWindow(ctx) && !(ctx?.origin === CallOrigin.CLI && !callerThread(ctx))) {
+      throw new ConnectError("only the user can review or change artifact permissions, in the app or with the CLI outside a thread", Code.PermissionDenied);
+    }
+    const p = world.pages.permissions(args, save);
+    const message = [p.path, `Artifact ${p.artifact_id}`, `Revision ${p.revision}`, ...p.groups.map((g) => `${g.decision}  ${g.name}  ${g.description}`)].join("\n");
+    return Promise.resolve({ message, resultJson: JSON.stringify(p) });
+  };
   return [
+    verb("page.permissions.get", { run: permissions(false) }),
+    verb("page.permissions.set", { run: permissions(true) }),
     verb("page.get", { run: (_ctx, a) => pageResult(access(world.pages.getPage(a.path ?? "").page)) }),
     verb("page.allow", { run: answer(true) }),
     verb("page.disallow", { run: answer(false) }),

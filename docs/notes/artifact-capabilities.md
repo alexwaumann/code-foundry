@@ -29,6 +29,9 @@ thread. **Trust this page** grants only the standard baseline. Preserve
 identity across tabs, threads, app restarts and WebKit replacements. A path
 alone must never transfer trust to an unrelated replacement.
 
+The [daemon and CLI](artifact-permissions.md) support saved decisions.
+The request flow and toolbar below are the planned experience.
+
 - A trusted artifact can request all required groups together on first open,
   even across services. Code Foundry presents one list with **Allow** and
   **Deny**. Remember each decision until the user changes it or deletes the

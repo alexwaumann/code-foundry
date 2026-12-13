@@ -26,7 +26,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"ember.recall", "ember.remember", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.show", "ember.reseed", "ember.enable", "ember.disable", "ember.task.add", "ember.task.update", "ember.task.done", "ember.task.revise", "ember.task.versions", "ember.task.start", "ember.task.cancel", "ember.task.list", "ember.task.show",
 		"file.export", "memory.show", "memory.add", "memory.remove", "memory.clear",
 		"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
-		"page.allow", "page.check", "page.disallow", "page.get",
+		"page.allow", "page.check", "page.disallow", "page.get", "page.permissions.get", "page.permissions.set",
 		"plugin.act", "plugin.browse", "plugin.env", "plugin.list", "plugin.logs", "plugin.copy", "plugin.new", "plugin.open", "plugin.reload", "plugin.removals", "plugin.secrets.list", "plugin.surface", "plugin.terminals", "plugin.threads", "plugin.wakes",
 		"pr.checks", "project.list",
 		"search.agent", "search.clear", "search.find", "search.forget", "search.get", "search.open-hit", "search.promote", "search.recent", "search.report", "search.seen", "search.stop",

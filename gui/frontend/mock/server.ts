@@ -14,7 +14,7 @@
  *   GET  /__mock/waits                            (every thread.wait held, until its caller aborts it: mock/bridge.ts)
  *   POST /__mock/waits/hold?on=true|false         (thread.wait over Invoke is held instead of waiting for the thread)
  *   GET  /__mock/fetches                          (every proxied page fetch: mock/proxyFetch.ts)
- *   POST /__mock/page?path=…[&owner=s-1|&owner=][&how=shown|written][&at=<ms it first did>][&consent=allowed|refused|not-asked][&unavailable=<reason>]
+ *   POST /__mock/page?path=…[&artifact=id|&artifact=][&owner=s-1|&owner=][&how=shown|written][&at=<ms it first did>][&consent=allowed|refused|not-asked][&unavailable=<reason>]
  *        (a page file's owner, the user's answer, or why it is no page: mock/pages.ts; answers its PageAccess)
  *   GET  /__mock/page/calls                       (page.allow / page.disallow as "allow <path>")
  *   POST /__mock/reset                            (a new home: layout.threads_open_as unset, so Panes)
@@ -1839,7 +1839,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       json(res, 200, mockFetches());
       break;
     case "POST /__mock/page":
-      json(res, 200, world.pages.script(q.get("path") ?? "", { owner: q.get("owner"), how: q.get("how"), at: q.get("at"), consent: q.get("consent"), unavailable: q.get("unavailable") }));
+      json(res, 200, world.pages.script(q.get("path") ?? "", { artifact: q.get("artifact"), owner: q.get("owner"), how: q.get("how"), at: q.get("at"), consent: q.get("consent"), unavailable: q.get("unavailable") }));
       break;
     case "GET /__mock/page/calls":
       json(res, 200, world.pages.calls);

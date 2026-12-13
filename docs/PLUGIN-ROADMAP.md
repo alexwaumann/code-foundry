@@ -81,10 +81,11 @@ of the future artifact library. These are plans for the public SDK.
    them. Frontend-only plugins can request [Keep active while
    open](notes/active-plugin-tabs.md) under a measured, shared budget.
    [Generated HTML identity](notes/artifact-identity.md) now distinguishes
-   a verified creation from opening a file. Next, support one request for
-   all the groups an artifact needs,
-   persistent Allow or Deny decisions and a host-owned Permissions
-   control. Include artifacts in the same background budget.
+   a verified creation from opening a file. The daemon can now
+   [review a batch and remember Allow or Deny](notes/artifact-permissions.md).
+   Next, bind SDK requests to the served document, show one prompt and a
+   host-owned Permissions control, enforce changes across tabs and include
+   artifacts in the same background budget.
 7. Provide private credentials, explicit sharing and authenticated requests
    through the host. Keep raw credentials out of JavaScript.
 8. Give HTML created in Code Foundry a trusted identity independent of its

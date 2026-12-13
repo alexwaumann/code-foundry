@@ -20,6 +20,8 @@ import (
 
 // PageBackend is the page store as the page.* commands use it; *pagestore.Store implements it.
 type PageBackend interface {
+	ArtifactPermissions(ctx context.Context, path string, request []string) (pagestore.PermissionSnapshot, error)
+	SetArtifactPermissions(ctx context.Context, path string, change pagestore.PermissionChange) (pagestore.PermissionSnapshot, error)
 	Access(ctx context.Context, path string) (pagestore.Access, error)
 	SetConsent(ctx context.Context, path string, allowed bool) (pagestore.Access, error)
 }
@@ -117,8 +119,8 @@ func pageMessage(a pagestore.Access) string {
 	return b.String()
 }
 
-// RegisterPage registers page.get, page.allow and page.disallow. A nil backend registers
-// them failing with Unimplemented.
+// RegisterPage registers owner, consent and artifact permission commands.
+// A nil backend registers them failing with Unimplemented.
 func RegisterPage(r *Registry, b PageBackend) error {
 	pathArg := ArgSpec{Name: "path", Type: Path, Required: true, Positional: true,
 		Description: "The page: an .html or .htm file under the home directory (absolute, ~/…, or relative to the current directory)"}
@@ -148,6 +150,7 @@ func RegisterPage(r *Registry, b PageBackend) error {
 		}
 	}
 	return r.RegisterAll(
+		getPagePermissions(b, pathArg), setPagePermissions(b, pathArg),
 		Command{
 			Name:      "page.get",
 			Page:      PageState,
@@ -201,6 +204,10 @@ func pageErr(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, pagestore.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
+	case errors.Is(err, pagestore.ErrUnverifiedArtifact):
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	case errors.Is(err, pagestore.ErrStalePermissions):
+		return connect.NewError(connect.CodeAborted, err)
 	case errors.Is(err, pagestore.ErrGuarded):
 		return connect.NewError(connect.CodePermissionDenied, err)
 	}
