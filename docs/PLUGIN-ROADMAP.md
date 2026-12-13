@@ -1,4 +1,4 @@
-# Plugin views and Pull Requests Preview
+# Plugin views, artifacts and Pull Requests Preview
 
 A bundled feature must be possible to build, install, modify and run independently
 using the public SDK and the same permissions available to any other author.
@@ -58,6 +58,48 @@ Original took 52 ms. Three extra PR documents added about 359 MiB of
 physical footprint. Cold loads and the other usability differences remain.
 Moving any other feature still needs a separate decision.
 
+## Shared SDK and rendering roadmap
+
+The [artifact and plugin design](notes/artifact-capabilities.md) records the
+agreed experience, the open question about background work and the scope
+of the future artifact library. These are plans for the public SDK.
+
+1. Document two rendering modes and one capability model for trusted HTML
+   artifacts and installed plugins. Keep page trust separate from API access.
+2. Prototype loading a plugin as the main document of its dedicated WebKit
+   view. Preserve the SDK, host checks, focus and input routing.
+3. Compare direct rendering with the existing wrapper and iframe under
+   matching conditions, including warm returns after interaction.
+4. **Stop for review before adoption.** Switch only with the product owner's
+   approval and comparable or better performance and usability. This decision
+   is separate from selecting the default PR provider.
+5. Recycle a compatible WebKit view on a cache miss. Prefer keeping the
+   exact document alive. Share the existing three hidden slots across all
+   plugins in a window. Reuse only within the same installation and package
+   version, with a fresh document binding. Verify cleanup and isolation.
+6. Replace per-operation declarations with capability groups. Support one
+   request for all the groups an artifact needs, persistent Allow or Deny
+   decisions and a host-owned Permissions control.
+7. Provide private credentials, explicit sharing and authenticated requests
+   through the host. Keep raw credentials out of JavaScript.
+8. Give HTML created in Code Foundry a trusted identity independent of its
+   thread. Use direct rendering for trusted full pages once approved.
+9. Keep arbitrary HTML sandboxed. Offer **Trust this page** to give a file
+   the same baseline as a generated page. Opening a file never establishes trust.
+
+**Prototype evidence for step 4.** In the native PR fixture, direct rendering
+reduced median physical footprint from 738 to 541 MiB with one visible PR
+and three hidden (four sessions per mode). Both modes met all 76 rapid
+switch deadlines. After a click inside each document, median PR returns
+took 35 ms with the wrapper and 32 ms direct. Dashboard returns took 32 and
+35 ms respectively (20 returns per case). Faster animation callbacks before
+interaction account for much of the apparent initial advantage. The prototype
+kept a response-level sandbox. Review isolation, keyboard and accessibility
+behavior, input methods and recovery before adopting it.
+
+The searchable artifact library and enterprise registry policies are separate
+future initiatives. Neither is required to decide how to render plugin pages.
+
 ## Author experience
 
 - A frontend-only plugin packages a manifest and local assets. Vanilla HTML,
@@ -65,9 +107,10 @@ Moving any other feature still needs a separate decision.
   bundlers and the design system are optional. Encourage consistent interfaces
   through starters, the authoring skill, accessible defaults and design checks.
   Authors control their CSS.
-- Add an executable for external integrations, credentials, jobs that continue
-  while hidden or other durable state. Keep Go SDK support for backend work,
-  commands, events and background tasks. A backend-only plugin needs no UI.
+- Frontend-only code can persist data across visits. Add an executable for
+  work that must continue independently of open tabs or integrations that
+  need native code. Keep Go SDK support for backend work, commands, events
+  and background tasks. A backend-only plugin needs no UI.
 - Scope belongs to each surface. A plugin can have a general view, linked views
   and several different views of one resource. A thread is optional.
 - Keep conversation and composition, agent orchestration, the terminal engine,
