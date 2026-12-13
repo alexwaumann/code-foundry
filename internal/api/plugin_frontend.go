@@ -16,7 +16,7 @@ func frontendToProto(p *plugin.FrontendPage) *v1.FrontendPage {
 	if p == nil {
 		return nil
 	}
-	out := &v1.FrontendPage{Entry: p.Entry, Events: p.Events, Actions: p.Actions, Reads: p.Reads, Commands: p.Commands, ContextJson: string(p.Context), Files: assetsToProto(p.Files)}
+	out := &v1.FrontendPage{PackageSession: p.PackageSession, Entry: p.Entry, Events: p.Events, Actions: p.Actions, Reads: p.Reads, Commands: p.Commands, ContextJson: string(p.Context), Files: assetsToProto(p.Files)}
 	return out
 }
 

@@ -4,13 +4,13 @@ import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout"
 
 // Each body as a marker naming what it was given: which one mounts is the question here.
 vi.mock("@/components/thread/ThreadPane", () => ({ ThreadPane: ({ threadId }: { threadId: string }) => <div data-testid="body" data-body={`thread:${threadId}`} /> }));
-const plugin = vi.hoisted(() => ({ ready: false }));
+const plugin = vi.hoisted(() => ({ ready: false, evict: vi.fn() }));
 vi.mock("@/components/prs/PullRequestsPage", () => ({ PullRequestsPage: () => <div data-testid="body" data-body="prs" /> }));
 vi.mock("@/components/plugin/DefaultView", async () => {
   const { useCacheablePage } = await import("@/shell/pageCache");
   const { useShellPane } = await import("@/shell/paneContext");
   return { DefaultView: ({ tabId, children }: { tabId: string; children: React.ReactNode }) => {
-    useCacheablePage(tabId, plugin.ready);
+    useCacheablePage(tabId, plugin.ready ? plugin.evict : undefined);
     const pane = useShellPane();
     return plugin.ready ? <div data-testid="body" data-body="prs" data-focused={pane?.focused} /> : children;
   } };

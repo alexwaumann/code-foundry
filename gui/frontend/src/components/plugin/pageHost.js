@@ -2,11 +2,14 @@
 // The DOM is shared. Only this world can reach the native relay.
 (() => {
   "use strict";
+  // Capture the host's one-use document URL before author code. Neither a
+  // queued response nor a late event may cross a WKWebView navigation.
+  const documentURL = location.href;
   /** @typedef {{ type: "theme", scheme: string } | { type: "focus", backwards: boolean } | { type: "post", data: unknown }} Delivery */
   /** @typedef {{ type: string, command?: unknown }} RequestEnvelope */
-  const world = /** @type {{ webkit: { messageHandlers: { pagePort: { postMessage: (data: object) => void } } }, deliver: (packet: Delivery) => void }} */ (/** @type {unknown} */ (window));
+  const world = /** @type {{ webkit: { messageHandlers: { pagePort: { postMessage: (data: object) => void } } }, deliver: (packet: Delivery, url: string) => void }} */ (/** @type {unknown} */ (window));
   /** @param {string} type @param {object} [fields] */
-  const send = (type, fields) => { world.webkit.messageHandlers.pagePort.postMessage({ type, ...fields }); };
+  const send = (type, fields) => { world.webkit.messageHandlers.pagePort.postMessage({ type, ...fields, documentURL }); };
   const input = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:chord"]);
 
   // Leave room for the envelope. The shell and daemon enforce the actual
@@ -80,7 +83,8 @@
     if (event.isTrusted && !event.isComposing && event.key === "Tab") boundaries();
   }, true);
   addEventListener("load", () => { send("load"); }, { once: true });
-  world.deliver = packet => {
+  world.deliver = (packet, url) => {
+    if (url !== documentURL) return;
     switch (packet.type) {
       case "theme":
         document.documentElement.style.colorScheme = packet.scheme;

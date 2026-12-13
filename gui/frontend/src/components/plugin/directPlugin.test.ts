@@ -1,18 +1,20 @@
 import { expect, it, vi } from "vitest";
 import relay from "./pageHost.js?raw";
 
+const documentURL = "cf-document://plugin/one/index.html";
+
 // Inject the same isolated-world script as WKWebView. A synthetic DOM
 // MessageEvent cannot model a trusted transfer, so drive that listener here.
 function documentPort() {
   const native = vi.fn<(packet: unknown) => void>();
   const world = {
     webkit: { messageHandlers: { pagePort: { postMessage: native } } },
-    deliver: vi.fn<(packet: object) => void>(),
+    deliver: vi.fn<(packet: object, url: string) => void>(),
   };
   const listeners = new Map<string, (event: object) => void>();
   // oxlint-disable-next-line typescript/no-implied-eval
   const run = new Function("window", "location", "addEventListener", "removeEventListener", relay) as (...args: unknown[]) => void;
-  run(world, { protocol: "cf-document:" }, listeners.set.bind(listeners), listeners.delete.bind(listeners));
+  run(world, { protocol: "cf-document:", href: documentURL }, listeners.set.bind(listeners), listeners.delete.bind(listeners));
   function connect(overrides = {}) {
     const port = { postMessage: vi.fn(), onmessage: null as null | ((event: { data: object }) => void) };
     listeners.get("message")?.({
@@ -31,9 +33,12 @@ it("binds a single private port to the opaque main document", () => {
   connect({ ports: [] });
   expect(native).not.toHaveBeenCalled();
   const port = connect();
-  expect(native).toHaveBeenCalledExactlyOnceWith({ type: "ready" });
+  expect(native).toHaveBeenCalledExactlyOnceWith({ type: "ready", documentURL });
   const other = connect();
-  deliver({ type: "post", data: { type: "cf:view:snapshot" } });
+  const snapshot = { type: "post", data: { type: "cf:view:snapshot" } };
+  deliver(snapshot, "cf-document://plugin/previous/index.html");
+  expect(port.postMessage).not.toHaveBeenCalled();
+  deliver(snapshot, documentURL);
   expect(port.postMessage).toHaveBeenCalledExactlyOnceWith({ type: "cf:view:snapshot" });
   expect(other.postMessage).not.toHaveBeenCalled();
   expect(other.onmessage).toBeNull();
@@ -42,7 +47,7 @@ it("binds a single private port to the opaque main document", () => {
 it("refuses a document without an opaque origin", () => {
   const { connect, native } = documentPort();
   expect(connect({ origin: "cf-document://plugin" }).onmessage).toBeNull();
-  expect(native).toHaveBeenCalledExactlyOnceWith({ type: "failed" });
+  expect(native).toHaveBeenCalledExactlyOnceWith({ type: "failed", documentURL });
 });
 
 it("marks input independently of plugin fields and limits the serialized envelope", () => {

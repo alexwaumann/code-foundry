@@ -521,6 +521,23 @@ describe("custom plugin pages", () => {
     useSettingsStore.setState({ snapshot: null });
   });
 
+  it("keeps the running package identity in the native mount and out of plugin data", async () => {
+    enable();
+    await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const entry = "ui/index.html";
+    const page = {
+      key: entry, title: "Page", html, preferencesId: "binding",
+      bundle: { entry, packageSession: "host-only", assets: {}, events: [] },
+    };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    const id = mount();
+    expect(messages.find(m => m.type === "mount")?.packageSession).toBe("host-only");
+    receive(id, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    expect(JSON.stringify(lastPost())).not.toContain("host-only");
+  });
+
   it("captures the mounted document with the published theme and read-only state", async () => {
     enable();
     const publish = vi.fn();
@@ -532,10 +549,11 @@ describe("custom plugin pages", () => {
     vi.mocked(callFrontend).mockClear();
     const page = {
       key: "ui/index.html", title: "Page", html, preferencesId: "binding", actions: ["click"],
-      bundle: { entry: "ui/index.html", assets: {}, events: ["threads"], reads: ["pr.viewer"], commands: ["thread.pin"] },
+      bundle: { entry: "ui/index.html", packageSession: "host-only", assets: {}, events: ["threads"], reads: ["pr.viewer"], commands: ["thread.pin"] },
     };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
     const doc = mount();
+    expect(messages.find(m => m.type === "mount")).not.toHaveProperty("packageSession");
     receive(doc, { type: "cf:view:ready" });
     await tick();
     expect(lastPost()?.data).toMatchObject({ capture: true, theme: theme.vars, scheme: "light", state: { pins: ["a"] } });

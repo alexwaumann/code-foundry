@@ -333,7 +333,8 @@ func TestGetFrontendSnapshot(t *testing.T) {
 func TestFrontendViewAndStream(t *testing.T) {
 	const key, entry = "demo/main/thread:s-1", "ui/index.html"
 	view := &plugin.SurfaceView{Instance: key, Version: 2, PreferencesID: "binding", Frontend: &plugin.FrontendPage{
-		Entry: entry, Files: map[string]pack.Asset{entry: {MIME: "text/html", Data: []byte("hello")}},
+		PackageSession: "installation",
+		Entry:          entry, Files: map[string]pack.Asset{entry: {MIME: "text/html", Data: []byte("hello")}},
 		Events: []string{"threads"}, Reads: []string{"thread.get"}, Commands: []string{"thread.rename"}, Context: []byte(`{"threadId":"s-1"}`),
 	}}
 	if v := surfaceViewToProto(view); v.Frontend != nil || v.PreferencesId != "" {
@@ -347,7 +348,7 @@ func TestFrontendViewAndStream(t *testing.T) {
 	if strings.Join(pg.GetReads(), ",") != "thread.get" || strings.Join(pg.GetCommands(), ",") != "thread.rename" {
 		t.Fatalf("missing frontend grants: %v", pg)
 	}
-	if pg.GetEntry() != entry || string(pg.GetFiles()[entry].GetData()) != "hello" || pg.GetContextJson() != string(view.Frontend.Context) {
+	if pg.GetPackageSession() != "installation" || pg.GetEntry() != entry || string(pg.GetFiles()[entry].GetData()) != "hello" || pg.GetContextJson() != string(view.Frontend.Context) {
 		t.Fatalf("page: %v", pg)
 	}
 	_, surfaces, c := newSurfaceServer(t)

@@ -45,3 +45,24 @@ it("promotes an incoming tab before trimming and restarts its lifetime on the ne
   vi.advanceTimersByTime(49);
   expect(ids()).toEqual([]);
 });
+
+it("offers only the displaced hidden document, never one closed, promoted or expired", async () => {
+  const { register } = createPageCache({ capacity: 2, keepMs: 100, subscribeMs: 10 });
+  const retired: string[] = [];
+  function add(tabId: string, hidden = true) {
+    return register({ tabId, hidden, paneId: "one", onEvict: () => { retired.push(tabId); } });
+  }
+  const promote = add("a");
+  add("b");
+  add("c");
+  promote?.();
+  add("a", false);
+  await Promise.resolve();
+  expect(retired).toEqual([]);
+  const close = add("d");
+  await Promise.resolve();
+  expect(retired).toEqual(["b"]);
+  close?.();
+  vi.advanceTimersByTime(100);
+  expect(retired).toEqual(["b"]);
+});

@@ -519,6 +519,9 @@ message FrontendPage {
   repeated string actions = 5;
   repeated string reads = 6;
   repeated string commands = 7;
+  // Host-only identity of this running installation and immutable package.
+  // Empty disables native view reuse. Never a substitute for a page binding.
+  string package_session = 8;
 }
 
 message RequestPageBackendRequest {

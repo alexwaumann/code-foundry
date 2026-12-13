@@ -59,7 +59,7 @@ trailed Original by 19 ms. The native router unhid the existing dashboard
 and PR at medians of 26.5 and 26.6 ms. The content marker waits for
 frames in the resumed page. Each retained tab reused one WebKit content
 PID across all 20 returns. With retention disabled each return used a
-different PID. This does not improve first launch or an evicted tab.
+different PID. The later [compatible reload](plugin-view-reuse.md) addresses evicted tabs.
 
 Pausing immediately produced 40 instrumented service reads across 40
 ordinary returns. The grace period produced one forced dashboard read
