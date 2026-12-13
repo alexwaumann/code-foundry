@@ -33,6 +33,23 @@ afterEach(() => {
 });
 
 describe("artifact document permissions", () => {
+  it("checks an active watch on page changes without disclosing extra groups to permission listeners", async () => {
+    const { session, post } = open();
+    const access = vi.spyOn(session.resources, "setAccess");
+    vi.spyOn(session.resources, "active", "get").mockReturnValue(true);
+    invoke.mockResolvedValueOnce(result({ "app.read": "deny" }))
+      .mockResolvedValue(result({ "app.read": "allow", "pr.read": "allow" }));
+    session.request(1, ["app.read"]);
+    await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    pageAnswered(doc.path);
+    await vi.waitFor(() => { expect(access).toHaveBeenCalledWith(true); });
+    expect(post).toHaveBeenLastCalledWith({ type: "cf:view:permissions", decisions: { "app.read": "allow" } }, "*");
+    invoke.mockResolvedValue(result({ "app.read": "allow", "pr.read": "allow" }, "new", "replacement"));
+    pageAnswered(doc.path);
+    await vi.waitFor(() => { expect(access).toHaveBeenLastCalledWith(false); });
+    expect(post).toHaveBeenLastCalledWith({ type: "cf:view:permissions", decisions: {} }, "*");
+  });
+
   it.each(["allow", "deny"])("records one %s for only unanswered groups and returns requested decisions", async choice => {
     const tab = open();
     invoke.mockResolvedValue(result({ "app.read": "allow", "pr.read": "deny", "threads.read": "ask", "projects.read": "ask" }));
@@ -101,6 +118,23 @@ describe("artifact document permissions", () => {
     await vi.waitFor(() => { expect(next.post).toHaveBeenCalledTimes(2); });
     expect(next.focusShell).toHaveBeenCalledTimes(1);
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("does not notify again for a denial already returned by request or a prior refresh", async () => {
+    const { session, post } = open();
+    const access = vi.spyOn(session.resources, "setAccess");
+    invoke.mockResolvedValue(result({ "pr.read": "deny" }));
+    session.request(1, ["pr.read"]);
+    await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+    pageAnswered(doc.path);
+    await vi.waitFor(() => { expect(access).toHaveBeenCalledTimes(2); });
+    expect(post).toHaveBeenCalledTimes(1);
+    invoke.mockResolvedValue(result({ "pr.read": "allow" }));
+    pageAnswered(doc.path);
+    await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+    pageAnswered(doc.path);
+    await vi.waitFor(() => { expect(access).toHaveBeenCalledTimes(4); });
+    expect(post).toHaveBeenCalledTimes(2);
   });
 
   it("follows revocation only for requested groups and clears them when verification is lost", async () => {

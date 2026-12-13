@@ -167,5 +167,5 @@ func (s *Store) commitPermissions(ctx context.Context, dir string, doc *artifact
 		return false, nil
 	}
 	doc.Revision = rand.Text()
-	return true, writeArtifact(dir, *doc)
+	return true, s.saveArtifact(dir, *doc)
 }

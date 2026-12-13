@@ -10,6 +10,7 @@ import { useActiveTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useShellPane } from "@/shell/paneContext";
 import { ArtifactPromptDialog } from "./ArtifactPromptDialog";
+import { artifactReads } from "./artifactResources";
 import { ArtifactSession, type ArtifactPrompt } from "./artifactSession";
 import { focusOwnPane, forwardFrameChord, replayKey } from "./frameInput";
 import type { HtmlFrame } from "./HtmlFrame";
@@ -56,7 +57,7 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
     ready.post({
       type: "cf:view:snapshot", instance: "artifact", version: 1, model: {},
       theme: theme.slots, scheme: theme.scheme,
-      reads: [], commands: [], actions: [], requests: [], events: [],
+      reads: artifactReads, commands: [], actions: [], requests: [], events: [],
     }, "*");
   }, [ready, theme]);
 
@@ -71,6 +72,7 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
     else if (msg.type === "cf:view:failed") fail();
     else if (msg.type === "cf:view:permissions") current.request(msg.id, msg.groups);
     else {
+      current.resources.receive(msg);
       const chord = frameChordOf(data);
       if (chord && port.present()) forwardFrameChord(chord, paneId, lastChord, key => {
         port.focusShell();

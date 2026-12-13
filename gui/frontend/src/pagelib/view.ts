@@ -84,7 +84,7 @@ export interface PageResources {
   "pr.detail": [PullRequestTarget, GetPullRequestDetailResponse];
   "pr.reviewers": [PullRequestTarget & { query?: string }, ListReviewerCandidatesResponse];
 }
-export type ResourceResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type ResourceResult<T> = { ok: true; data: T } | { ok: false; error: string; revoked?: boolean };
 type ResourceReads = {
   [K in keyof PageResources]: [
     K extends "pr.viewer" | "pr.dashboard"
@@ -154,7 +154,7 @@ export interface PageCommands {
 }
 
 export type HostResult<T> =
-  | { ok: false; error: string; reason?: "declined" | "cancelled" | "timeout" | "failed" }
+  | { ok: false; error: string; revoked?: boolean; reason?: "declined" | "cancelled" | "timeout" | "failed" }
   | { ok: true; asked: true; message: string }
   | { ok: true; asked: false; exitCode: number; message: string; data: T };
 
@@ -262,7 +262,7 @@ export function useResource<K extends keyof PageResources>(name: K, args: PageRe
     return {
       get: () => state,
       subscribe: (notify: () => void) => query === null ? () => {} : client.watch(name, query, result => {
-        state = result.ok ? { loading: false, data: result.data } : { ...state, loading: false, error: result.error };
+        state = result.ok ? { loading: false, data: result.data } : { ...(result.revoked ? {} : state), loading: false, error: result.error };
         notify();
       }),
     };

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package codefoundry.v1;
 
+import "codefoundry/v1/heartbeat.proto";
+
 // PageService answers for the HTML pages the GUI shows in frames with the bridge
 // (docs/notes/page-ownership-daemon.md): who owns a page file, whether the user allowed a
 // page no thread owns, and the bridge's cf.storage and cf.fetch for such a page. The
@@ -18,6 +20,10 @@ package codefoundry.v1;
 service PageService {
   // GetPage says who owns the page and whether it may use the bridge.
   rpc GetPage(GetPageRequest) returns (GetPageResponse) {}
+  // The shell binds both calls to the verified document it delivered.
+  // The daemon checks the corresponding group before access and delivery.
+  rpc ReadArtifactResource(ReadArtifactResourceRequest) returns (ReadArtifactResourceResponse) {}
+  rpc WatchArtifactResource(WatchArtifactResourceRequest) returns (stream ArtifactResource) {}
   // PageStorage is what a page keeps with cf.storage: one JSON object per page file,
   // whichever thread the page acts for and whether or not a thread owns it
   // (docs/notes/page-storage-per-file.md), handed back to the page as it loads. Any page
@@ -132,6 +138,34 @@ message GetPageResponse {
   // Exact entry bytes, present only for a matching document_id. A host
   // requesting them must fail closed if an older daemon omits the field.
   optional bytes artifact_html = 2;
+}
+
+message ArtifactResourceQuery {
+  // Canonical path and both IDs supplied by the host, never by HTML.
+  string path = 1;
+  string artifact_id = 2;
+  string document_id = 3;
+  string resource = 4;
+  string args_json = 5;
+}
+
+message ReadArtifactResourceRequest {
+  ArtifactResourceQuery query = 1;
+}
+
+message ReadArtifactResourceResponse {
+  string data_json = 1;
+}
+
+message WatchArtifactResourceRequest {
+  ArtifactResourceQuery query = 1;
+}
+
+message ArtifactResource {
+  string data_json = 1;
+  // A provider refresh can fail without revoking the subscription.
+  string error = 2;
+  StreamHeartbeat heartbeat = 3;
 }
 
 message PageFileStorageRequest {

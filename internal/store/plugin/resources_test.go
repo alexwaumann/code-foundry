@@ -167,6 +167,14 @@ func TestResourceWatch(t *testing.T) {
 	if got := snapshot(t, second); string(got.Data) != "1" || calls.Load() != 1 {
 		t.Fatal("late subscriber did not share the snapshot")
 	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	artifact, err := e.m.WatchArtifactResource(ctx, "artifact", "pr.detail", board.ArgsJSON)
+	if err != nil || string(snapshot(t, artifact).Data) != "1" || calls.Load() != 1 {
+		t.Fatalf("artifact did not share plugin snapshot: %v", err)
+	}
+	cancel()
+	waitClosed(t, artifact)
 	invalidate := func(number int) { bus.Publish(e.m.Bus(), gh.PullRequestDetailUpdated{Slug: "o/r", Number: number}) }
 	invalidate(8)
 	invalidate(7)
