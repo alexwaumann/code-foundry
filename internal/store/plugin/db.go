@@ -124,20 +124,25 @@ func listSecrets(ctx context.Context, db *sql.DB, plugin string) ([]SecretInfo, 
 // hasSecret reports whether plugin's key is recorded: the database, not the Keychain,
 // says which items belong to this home's plugin of that name.
 func hasSecret(ctx context.Context, db *sql.DB, plugin, key string) (bool, error) {
-	var one int
-	err := db.QueryRowContext(ctx, `SELECT 1 FROM plugin_secrets WHERE plugin = ? AND key = ?`, plugin, key).Scan(&one)
+	_, ok, err := secretUpdatedAt(ctx, db, plugin, key)
+	return ok, err
+}
+
+func secretUpdatedAt(ctx context.Context, db *sql.DB, plugin, key string) (int64, bool, error) {
+	var at int64
+	err := db.QueryRowContext(ctx, `SELECT updated_at FROM plugin_secrets WHERE plugin = ? AND key = ?`, plugin, key).Scan(&at)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return false, nil
+		return 0, false, nil
 	case err != nil:
-		return false, fmt.Errorf("plugin: look up secret: %w", err)
+		return 0, false, fmt.Errorf("plugin: look up secret: %w", err)
 	}
-	return true, nil
+	return at, true, nil
 }
 
 func putSecret(ctx context.Context, db *sql.DB, plugin, key string, now time.Time) error {
 	if _, err := db.ExecContext(ctx, `INSERT INTO plugin_secrets (plugin, key, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (plugin, key) DO UPDATE SET updated_at = excluded.updated_at`, plugin, key, now.UnixMilli()); err != nil {
+		ON CONFLICT (plugin, key) DO UPDATE SET updated_at = max(plugin_secrets.updated_at + 1, excluded.updated_at)`, plugin, key, now.UnixMilli()); err != nil {
 		return fmt.Errorf("plugin: record secret: %w", err)
 	}
 	return nil

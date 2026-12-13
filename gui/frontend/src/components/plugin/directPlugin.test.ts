@@ -57,10 +57,12 @@ it("marks input independently of plugin fields and limits the serialized envelop
     native.mockClear();
     port.onmessage?.({ data });
   }
-  for (const type of ["cf:chord", "cf:view:act", "cf:view:invoke", "cf:view:request"]) {
+  for (const type of ["cf:chord", "cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential"]) {
     send({ type, input: false });
     expect(native).toHaveBeenCalledWith(expect.objectContaining({ input: true, origin: "null" }));
   }
+  send({ type: "cf:view:credentialStatus", input: true });
+  expect(native).toHaveBeenCalledWith(expect.objectContaining({ input: false }));
   const state = "x".repeat(17000);
   send({ type: "cf:view:remember", state });
   expect(native).not.toHaveBeenCalled();

@@ -13,7 +13,7 @@ function load(artifact: boolean) {
   // Exercise the shipped SDK in a fresh scope, outside the shell window.
   // oxlint-disable-next-line typescript/no-implied-eval
   const run = new Function("window", "MessageChannel", "document", "addEventListener", client) as (...args: unknown[]) => void;
-  run(bridge, channel.Channel, { currentScript: script }, page.addEventListener.bind(page));
+  run(bridge, channel.Channel, { currentScript: script, documentElement: document.createElement("html") }, page.addEventListener.bind(page));
   return { ...channel, sdk: bridge.cfView };
 }
 
@@ -24,6 +24,29 @@ it("only includes the permission interface for self-contained artifact documents
   expect(src.indexOf("<script data-artifact>")).toBeGreaterThan(0);
   expect(src.indexOf("<script data-artifact>")).toBeLessThan(src.indexOf("<main/>"));
   expect(src).not.toContain("cf-package://");
+});
+
+it("keeps credential values and plugin identity out of the SDK calls", async () => {
+  expect(load(true).sdk.credentials).toBeUndefined();
+  const { sdk, post, receive } = load(false);
+  const credentials = sdk.credentials;
+  if (!credentials) throw new Error("Missing credential SDK");
+  await expect(credentials.status("tracker")).resolves.toMatchObject({ ok: false });
+  receive("snapshot", { instance: "demo", version: 2, theme: {}, events: [], scheme: "light" });
+  await expect(credentials.configure("other/key")).resolves.toMatchObject({ ok: false });
+  expect(post).not.toHaveBeenCalled();
+  const lookup = credentials.status("tracker");
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:credentialStatus", id: 1, version: 2, command: "tracker", args: {} });
+  receive("response", { id: 1, result: { ok: true, data: { saved: false } } });
+  await expect(lookup).resolves.toEqual({ ok: true, data: { saved: false } });
+  const controller = new AbortController();
+  const edit = credentials.configure("tracker", controller.signal);
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:credential", id: 2, version: 2, command: "tracker", args: {} });
+  controller.abort();
+  await expect(edit).resolves.toMatchObject({ ok: false, reason: "cancelled" });
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:cancelInvoke", id: 2 });
+  receive("snapshot", { instance: "demo", version: 3, theme: {}, events: [], scheme: "light", capture: true });
+  await expect(credentials.configure("tracker")).resolves.toMatchObject({ ok: false });
 });
 
 it("allows early artifact reads and leaves startup checks in place for plugins", async () => {

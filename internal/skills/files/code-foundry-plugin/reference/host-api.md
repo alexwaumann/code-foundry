@@ -199,6 +199,56 @@ for _, issue := range res.Issues { h.Log().Warn("environment", "issue", issue) }
 - A new thread waits up to 2 s for a plugin with this permission that is still starting,
   so push early in Init.
 
+## Store a credential in Keychain
+
+For UI 2 use the native editor instead of a password input in the page.
+Use a stable key of 1–128 ASCII letters, digits, dots, underscores or
+hyphens. All views of the same plugin share it. Key names are visible in
+Settings and logs. Never put a value in the key, page model or request.
+
+```html
+<button id="configure" disabled>Save credential</button>
+<p id="notice" role="status"></p>
+<script type="module">
+  const button = document.querySelector("#configure")
+  const notice = document.querySelector("#notice")
+  const credentials = window.cfView?.credentials
+  if (credentials) {
+    const show = result => {
+      if (result.ok) {
+        button.textContent = result.data.saved ? "Replace credential" : "Save credential"
+        notice.textContent = result.data.saved ? "Saved in Keychain" : ""
+      } else if (result.reason !== "cancelled") {
+        notice.textContent = result.error
+      }
+      button.disabled = false
+    }
+    let started = false
+    const start = () => {
+      if (started) return
+      started = true
+      credentials.status("tracker-token").then(show)
+    }
+    if (cfView.getSnapshot()) start()
+    else cfView.subscribe(start)
+    button.onclick = () => {
+      button.disabled = true
+      credentials.configure("tracker-token").then(show)
+    }
+  } else {
+    notice.textContent = "This version of Code Foundry has no credential editor."
+  }
+</script>
+```
+
+Call `configure` directly from the click or key press. Awaiting other work
+first can lose the gesture. Both methods accept an optional second argument
+of type `AbortSignal`. Only the saved flag returns to the page. A Go backend
+can use `h.Secrets().Get(ctx, "tracker-token")` with `permissions.secrets`.
+No manifest grant is needed for the editor itself. Users manage saved keys
+under Settings → Plugins → Secrets. Authenticated HTTP from frontend-only
+plugins is still planned.
+
 ## Secrets (permission `secrets`)
 
 ```go
@@ -224,9 +274,8 @@ list, err := h.Secrets().List(ctx) // names and set times, never values
 - This is isolation between well-behaved plugins, not a sandbox: a plugin runs as the
   user, and the items trust `/usr/bin/security`, so any of the user's processes can read
   them.
-- The usual way in is a form secret input with `store` (`forms.md`): the
-  user types it, the host stores it, the plugin only reads it. A plugin that needs a
-  secret it does not have shows a notice with a form, not an error.
+- UI 2 uses the native credential editor above. Older schema forms can
+  use a secret input with `store` (see `forms.md`).
 - The user sees and deletes them with `code-foundry plugin secrets list|delete <name>`
   (and in Settings). Disabling the plugin keeps them; `uninstall --purge` deletes them.
 

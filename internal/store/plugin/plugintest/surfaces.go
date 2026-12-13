@@ -28,6 +28,7 @@ type Surfaces struct {
 	Backend     func(context.Context, string, pluginsdk.PageRequest) (json.RawMessage, error)
 	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
 	Preferences func(string, string, *string) (string, error)
+	Credential  func(context.Context, plugin.PageCredentialRequest) (plugin.PageCredentialInfo, error)
 	// Elements is what SurfaceElements returns.
 	Elements []plugin.SurfaceElement
 	// ActErr, when set, is Act's error.
@@ -164,6 +165,14 @@ func (s *Surfaces) WatchFrontendEvents(ctx context.Context, key string, version 
 		return nil, plugin.ErrFailedPrecondition
 	}
 	return s.Frontend(ctx, key, version, source)
+}
+
+// PageCredential implements plugin.Surfaces.
+func (s *Surfaces) PageCredential(ctx context.Context, req plugin.PageCredentialRequest) (plugin.PageCredentialInfo, error) {
+	if s.Credential == nil {
+		return plugin.PageCredentialInfo{}, plugin.ErrFailedPrecondition
+	}
+	return s.Credential(ctx, req)
 }
 
 // PagePreferences implements plugin.Surfaces.
