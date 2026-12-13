@@ -1,20 +1,22 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ExternalLink, GitCommitHorizontal, GitMerge, GitPullRequest, GitPullRequestClosed } from "@cf/icons";
-import { Markdown, VirtualList, useDraft, type MarkdownProps, type PullRequestComment, type PullRequestDetail } from "@cf/view";
+import { Markdown, VirtualList, useDraft, type MarkdownProps, type PullRequestReviewThread, type PullRequestComment, type PullRequestDetail } from "@cf/view";
+import { Avatar } from "./images.js";
 import { Empty, Time } from "./common.js";
 import { activity, conversation } from "./model.js";
 
 export interface Links {
   external: (url: string) => void;
   github: () => void;
-  diff: (path?: string) => void;
-  markdown: Pick<MarkdownProps, "onLink" | "onExternalLink" | "linkBase">;
+  thread: (thread: PullRequestReviewThread) => void;
+  markdown: Pick<MarkdownProps, "onLink" | "onExternalLink" | "linkBase" | "image">;
 }
 
 function Comment({ comment, now, links }: { comment: PullRequestComment; now: number; links: Links }) {
   const review = comment.kind === "PULL_REQUEST_COMMENT_KIND_REVIEW";
   return <div className="comment">
     <div className="meta text-caption">
+      <Avatar login={comment.author} url={comment.authorAvatarUrl} />
       <strong>@{comment.author || "unknown"}</strong>
       {comment.reviewState === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? <span className="success">Approved</span> :
         comment.reviewState === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? <span className="error">Changes requested</span> :
@@ -64,7 +66,7 @@ export function Discussion({ detail, now, links, timeline = false }: {
   }, [jump]);
   const name = timeline ? "Activity" : "Comments";
   const truncated = detail.commentsTruncated || (timeline ? detail.commitCount > detail.commits.length : detail.reviewThreadsTruncated);
-  return <section className="discussion">
+  return <section className={timeline ? "discussion timeline" : "discussion"}>
     <div className="headline">
       <h2 className="text-heading">{timeline ? <>Activity <span className="count">{count}</span></> :
         <button className="disclosure" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
@@ -104,7 +106,7 @@ export function Discussion({ detail, now, links, timeline = false }: {
         const { thread } = row;
         return <article ref={atEnd} tabIndex={-1}>
           <div className="meta thread">
-            <button className="text-link" onClick={() => links.diff(thread.path)}>{thread.path}{thread.line > 0 && ":" + thread.line}</button>
+            <button className="text-link" onClick={() => links.thread(thread)}>{thread.path}{thread.line > 0 && ":" + thread.line}</button>
             {thread.isResolved && <span className="success">Resolved</span>}
             {thread.isOutdated && <span>Outdated</span>}
           </div>

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check, MessageSquare, X } from "@cf/icons";
-import { Markdown, useDraft, view, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
+import { Check, MessageSquare, Mic, X } from "@cf/icons";
+import { Markdown, phraseAtCaret, useDraft, useView, view, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
 import type { useActions } from "./common.js";
 import { bodyLimit, bodyStatus, reviewAccess, verdicts, type ReviewDraft, type Verdict } from "./feedback.js";
 
@@ -57,14 +57,53 @@ export function Feedback(props: EditorProps & { mode: "review" | "comment" }) {
   });
   const draft = saved ?? initial;
   const verdict = review ? access.choose(draft.verdict) : "comment";
+  const field = useRef<HTMLTextAreaElement>(null);
+  const canDictate = useView()?.controls?.dictation && !!view.dictate;
+  const recording = useRef<AbortController | null>(null);
+  const [listening, listen] = useState(false);
+  const [failure, fail] = useState("");
+  useLayoutEffect(() => () => recording.current?.abort(), []);
   const [preview, setPreview] = useState(false);
   const { body, length, problem } = bodyStatus(draft.body, verdict);
   const changed = review && draft.head !== pr.headSha;
   const unavailable = !writable || (review && !access.review);
   const accountChanged = draft.login.toLowerCase() !== login.toLowerCase();
-  const busy = !!actions.busy;
+  const busy = listening || !!actions.busy;
   const disabled = busy || unavailable || changed || accountChanged || !!problem;
   const update = (patch: Partial<ReviewDraft>) => save({ ...draft, verdict, ...patch });
+  async function dictate() {
+    const el = field.current;
+    if (!el || !view.dictate || busy || recording.current) return;
+    const { selectionStart: start, selectionEnd: end, value } = el;
+    const request = new AbortController();
+    recording.current = request;
+    listen(true);
+    fail("");
+    let caret = end;
+    try {
+      const result = await view.dictate(request.signal);
+      if (request.signal.aborted) return;
+      if (result.ok && el.value === value) {
+        const left = value.slice(0, start), right = value.slice(end);
+        const insert = phraseAtCaret(result.data, left.slice(left.lastIndexOf("\n") + 1), right.split("\n", 1)[0]);
+        if (insert) {
+          update({ body: left + insert + right });
+          caret = start + insert.length;
+        }
+      } else if (!result.ok && result.reason !== "cancelled") fail(result.error);
+    } finally {
+      recording.current = null;
+      if (!request.signal.aborted) {
+        listen(false);
+        requestAnimationFrame(() => {
+          if (el.isConnected) {
+            el.focus();
+            el.setSelectionRange(caret === end && el.value === value ? start : caret, caret);
+          }
+        });
+      }
+    }
+  }
   async function submit() {
     if (disabled) return;
     const ok = await actions.run(mode, () => review
@@ -86,12 +125,15 @@ export function Feedback(props: EditorProps & { mode: "review" | "comment" }) {
     </>}
     <div className="headline writing">
       <label className="text-label" htmlFor="feedback-body">Markdown{verdict === "approve" && " (optional)"}</label>
-      <button className="push text-link" disabled={busy || (!preview && !body)} onClick={() => setPreview(!preview)}>
+      {!preview && canDictate && <button className="control push" disabled={busy} onClick={() => void dictate()}>
+        <Mic />Dictate
+      </button>}
+      <button className={!preview && canDictate ? "text-link" : "push text-link"} disabled={busy || (!preview && !body)} onClick={() => setPreview(!preview)}>
         {preview ? "Edit" : "Preview"}
       </button>
     </div>
     {preview ? <div className="markdown body-preview"><Markdown text={body} /></div> :
-      <textarea id="feedback-body" data-focus disabled={busy} rows={7} value={draft.body}
+      <textarea ref={field} id="feedback-body" data-focus disabled={busy} rows={7} value={draft.body}
         placeholder={verdict === "request-changes" ? "What should change before merging?" : "Leave a comment…"}
         onChange={e => update({ body: e.target.value })}
         onKeyDown={e => {
@@ -104,6 +146,7 @@ export function Feedback(props: EditorProps & { mode: "review" | "comment" }) {
       <span className={length > bodyLimit ? "error" : ""}>{problem || "⌘↵ submit · Esc keep draft"}</span>
       <span className="push">{length.toLocaleString()} / {bodyLimit.toLocaleString()}</span>
     </div>
+    {failure && <p role="alert" className="alert warning">{failure}</p>}
     {unavailable ? <p className="alert warning">Posting unavailable. Check your access and refresh the pull request.</p> :
       accountChanged || changed ? <div role="alert" className="alert warning">
         {accountChanged ? "GitHub account changed." : "New commits since you started this review."}{" "}
@@ -116,7 +159,7 @@ export function Feedback(props: EditorProps & { mode: "review" | "comment" }) {
       <button className="control push" disabled={busy} onClick={close}>Cancel</button>
       <button className="control primary" disabled={disabled} onClick={() => void submit()}>
         {verdict === "approve" ? <Check /> : <MessageSquare />}
-        {busy ? "Posting…" : !review ? "Post comment" : verdict === "comment" ? "Submit review" : verdicts[verdict].label}
+        {actions.busy ? "Posting…" : !review ? "Post comment" : verdict === "comment" ? "Submit review" : verdicts[verdict].label}
       </button>
     </footer>
   </Modal>;

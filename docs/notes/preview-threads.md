@@ -41,9 +41,9 @@ The preview groups these actions under **Threads** and beside readiness
 rows. The host dialog adds a confirmation step even when there is just
 one destination. The original can start a task directly. The preview
 shows thread names, review routing and clone hints only inside the host
-dialog. Asking uses a temporary host field with an explicit button.
-Dismissal, timeout or command failure discards the question. The original
-has an inline composer that retains text on failure.
+dialog. Ask uses the host composer with dictation and Enter to send.
+If dispatch fails, the dialog retains the question and rechecks the grant
+on retry. Dismissal, expiry or losing the grant clears the question.
 
 ## Verification
 

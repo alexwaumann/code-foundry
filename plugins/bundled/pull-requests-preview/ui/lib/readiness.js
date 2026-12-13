@@ -155,7 +155,7 @@ export function readiness(d, login) {
         return result(title, "warning", d.autoMergeAllowed ? "auto" : undefined);
     }
     if (state !== "MERGE_STATE_STATUS_CLEAN" && state !== "MERGE_STATE_STATUS_UNSTABLE" && state !== "MERGE_STATE_STATUS_HAS_HOOKS") {
-        return result("Checking mergeability", "muted");
+        return result("Checking mergeability", "muted", state === "MERGE_STATE_STATUS_DRAFT" ? undefined : "merge");
     }
     if (state === "MERGE_STATE_STATUS_UNSTABLE")
         rows.unshift({ tone: "warning", text: "GitHub allows merging with failing optional checks" });
@@ -173,6 +173,9 @@ export function mergeGuard(previous, current, operation, method, deleteBranch, e
     }
     if (!enabled || readiness(current, login).main !== operation)
         return "Merge availability changed. Check the latest status.";
+    if (operation === "merge" && (pr.mergeStateStatus === "MERGE_STATE_STATUS_UNKNOWN" ||
+        pr.mergeStateStatus === "MERGE_STATE_STATUS_UNSPECIFIED"))
+        return "Waiting for GitHub to check mergeability.";
     if (!method || !allowedMethods(current.mergeMethodsAllowed).includes(method))
         return "Choose an available method.";
     if (deleteBranch && (operation !== "merge" || keepBranchReason(current)))

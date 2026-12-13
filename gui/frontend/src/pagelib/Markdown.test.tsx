@@ -45,3 +45,14 @@ it("resolves optional relative links and separates modified clicks without openi
   expect(onLink).toHaveBeenCalledExactlyOnceWith("https://github.com/a/b/pull/3");
   expect(onExternalLink).toHaveBeenCalledExactlyOnceWith("https://github.com/a/b/pull/3");
 });
+
+it("projects only sanitized HTTPS images through an explicit renderer and keeps task indexes", () => {
+  const image = vi.fn((src: string, alt: string) => <span>{alt} {src}</span>);
+  const task = vi.fn();
+  const ui = render(<MarkdownBody text={'![shot](https://a.test/shot)\n\n<img src="https://a.test/raw" alt="raw" onerror="bad()">\n\n<img src="http://a.test/plain">\n\n- [ ] Next'}
+    image={image} onTask={task} />);
+  expect(image.mock.calls).toEqual([["https://a.test/shot", "shot"], ["https://a.test/raw", "raw"]]);
+  expect(ui.container.querySelector("img, [onerror]")).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(task).toHaveBeenCalledExactlyOnceWith({ index: 0, checked: false, text: "Next" }, true);
+});

@@ -1,14 +1,16 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useEffect, useRef, useState } from "react";
-import { Check, Search, UserPlus, Users, X } from "@cf/icons";
-import { usePreference, view } from "@cf/view";
+import { Check, Search, Users, X } from "@cf/icons";
+import { usePreference, useView, view } from "@cf/view";
+import { Avatar } from "./images.js";
 import { Modal } from "./compose.js";
 import { rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin } from "./feedback.js";
 export function ReviewerPicker(props) {
     const { target, detail, actions, login } = props;
     const [input, setInput] = useState("");
     const [result, setResult] = useState();
-    const [recent, setRecent] = usePreference("recentReviewers", []);
+    const shared = useView()?.controls?.recentReviewers;
+    const [local, setRecent] = usePreference("recentReviewers", []);
     const [confirmed, setConfirmed] = useState(new Map());
     const list = useRef(null);
     const term = input.trim().replace(/^@/, "");
@@ -39,7 +41,7 @@ export function ReviewerPicker(props) {
             cancel.abort();
         };
     }, [query, repo, number, login, permitted]);
-    const [available, requested] = reviewers(detail.pullRequest.author, detail.reviewers, result?.candidates ?? [], recent, query || team, team);
+    const [available, requested] = reviewers(detail.pullRequest.author, detail.reviewers, result?.candidates ?? [], shared ?? local, query || team, team);
     async function toggle(person, requested) {
         if (actions.busy || !permitted)
             return;
@@ -48,7 +50,7 @@ export function ReviewerPicker(props) {
         if (!ok)
             return;
         setConfirmed(prev => new Map(prev).set(reviewerKey(person), requested));
-        if (requested)
+        if (requested && !shared)
             setRecent(prev => rememberReviewer(prev, person));
     }
     function group(title, rows) {
@@ -59,7 +61,12 @@ export function ReviewerPicker(props) {
                     const requested = confirmed.get(key) ?? pending;
                     const action = requested ? "Withdraw" : label === "Re-request" ? label : "Request";
                     return _jsxs("div", { className: "candidate", children: [_jsxs("button", { className: "pick", "aria-label": action + " review from @" + person.login, "aria-disabled": !!actions.busy, onClick: e => { if (e.detail < 2)
-                                    void toggle(person, !requested); }, children: [person.kind === "team" ? _jsx(Users, {}) : requested ? _jsx(Check, { className: "success" }) : _jsx(UserPlus, {}), _jsxs("span", { children: [_jsxs("strong", { children: ["@", person.login] }), person.name && _jsx("small", { children: person.name })] }), _jsx("span", { className: "push text-caption", children: actions.busy === key ? "Updating…" : action })] }), !requested && label === "Recent" && _jsx("button", { className: "icon", "aria-label": "Forget @" + person.login, onClick: () => setRecent(prev => prev.filter(p => reviewerKey(p) !== key)), children: _jsx(X, {}) })] }, key);
+                                    void toggle(person, !requested); }, children: [person.kind === "team" ? _jsx(Users, {}) : requested ? _jsx(Check, { className: "success" }) : _jsx(Avatar, { login: person.login }), _jsxs("span", { children: [_jsxs("strong", { children: ["@", person.login] }), person.name && _jsx("small", { children: person.name })] }), _jsx("span", { className: "push text-caption", children: actions.busy === key ? "Updating…" : action })] }), !requested && label === "Recent" && _jsx("button", { className: "icon", "aria-label": "Forget @" + person.login, onClick: () => {
+                                    if (shared)
+                                        view.forgetReviewer?.(person.login, person.kind);
+                                    else
+                                        setRecent(prev => prev.filter(p => reviewerKey(p) !== key));
+                                }, children: _jsx(X, {}) })] }, key);
                 })] });
     }
     return _jsxs(Modal, { ...props, title: "Manage reviewers", children: [_jsxs("div", { className: "search", children: [_jsx(Search, {}), _jsx("input", { "data-focus": true, placeholder: "Find people or enter org/team", "aria-label": "Find reviewers", value: input, disabled: !permitted, onChange: e => setInput(e.target.value), onKeyDown: e => {

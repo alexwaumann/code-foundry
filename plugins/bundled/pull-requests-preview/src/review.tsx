@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, ChevronDown, CircleCheck, CircleDashed, CircleX, Copy, ExternalLink, FileDiff, MessageSquare, PanelsTopLeft, RefreshCw, UserPlus } from "@cf/icons";
 import { Markdown, parsePullRequestUrl, useDraft, useResource, useView, view, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
 import { Changes, Empty, PullIcon, Rollup, Time, useActions, useClock } from "./common.js";
+import { Avatar, attachment } from "./images.js";
 import { Discussion, type Links } from "./discussion.js";
+import type { Location } from "./patch.js";
 import { Files } from "./files.js";
 import { Lifecycle } from "./lifecycle.js";
 import { checkTone } from "./readiness.js";
@@ -53,7 +55,7 @@ function Checks({ detail, manage, links }: { detail: PullRequestDetail } & Picke
           reviewer.state === "PULL_REQUEST_REVIEW_STATE_COMMENTED" ? "Commented" :
           reviewer.state === "PULL_REQUEST_REVIEW_STATE_DISMISSED" ? "Dismissed" : "Pending";
         return <div key={(reviewer.isTeam ? "team:" : "user:") + reviewer.login} className="reviewer">
-          <span>@{reviewer.login}</span>
+          <span className="identity"><Avatar login={reviewer.login} url={reviewer.avatarUrl} />@{reviewer.login}</span>
           <span className={"text-caption " + (label === "Approved" ? "success" : label === "Changes requested" ? "error" : "muted")}>{label}</span>
         </div>;
       })}
@@ -112,6 +114,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const [draft] = useDraft<ReviewDraft | null>("review", null);
   const [comment] = useDraft<ReviewDraft | null>("comment", null);
   const [tab, setTab] = useDraft<"overview" | "activity" | "files">("tab", "overview");
+  const [, selectFile] = useDraft("file", "");
+  const [location, locate] = useState<Location>();
   const hasFiles = snapshot?.reads.includes("pr.diff");
   const section = tab === "files" && !hasFiles ? "overview" : tab;
   const now = useClock();
@@ -131,8 +135,17 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     void run("open", () => hosted ? view.invoke("pr.show", next) : view.invoke("surface.open", { surface: "detail", ...next }));
   }
   const links: Links = {
-    external, diff, github: () => void run("github", () => view.invoke("pr.github.open", prTarget)),
-    markdown: { linkBase: "https://github.com/", onLink: follow, onExternalLink: external },
+    thread: t => {
+      if (!hasFiles || !pr?.headSha || t.isOutdated || t.line < 1 || t.side === "DIFF_SIDE_UNSPECIFIED") {
+        diff(t.path);
+        return;
+      }
+      locate({ path: t.path, line: t.line, side: t.side === "DIFF_SIDE_LEFT" ? "old" : "next", head: pr.headSha });
+      selectFile(t.path);
+      setTab("files");
+    },
+    external, github: () => void run("github", () => view.invoke("pr.github.open", prTarget)),
+    markdown: { image: attachment, linkBase: "https://github.com/", onLink: follow, onExternalLink: external },
   };
   function copy() { void run("copy", () => view.invoke("pr.link.copy", prTarget), "Link copied"); }
   useEffect(() => {
@@ -194,7 +207,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       <div className="meta summary text-body-sm">
         <span className="status">{pr.state === "PULL_REQUEST_STATE_MERGED" ? "Merged" : pr.state === "PULL_REQUEST_STATE_CLOSED" ? "Closed" :
           pr.state === "PULL_REQUEST_STATE_OPEN" ? pr.draft ? "Draft" : "Open" : "Unknown"}</span>
-        <span>@{pr.author}</span>
+        <span className="identity"><Avatar login={pr.author} />@{pr.author}</span>
         <span className="branches"><code>{pr.baseRef}</code><ArrowLeft /><code>{pr.headRef}</code>
           {pr.headRef && pr.headSha && snapshot?.commands.includes("pr.branch.copy") &&
             <button className="permalink" title="Copy branch name" aria-label="Copy branch name" disabled={!!busy}
@@ -206,8 +219,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       <Lifecycle detail={d} target={prTarget} actions={actions} login={login} writable={writable} now={now} hosted={hosted} />
       <div className="detail-nav">
         <nav className="tabs" aria-label="Pull request">
-          <button aria-pressed={section === "overview"} onClick={() => setTab("overview")}>Overview</button>
-          <button aria-pressed={section === "activity"} onClick={() => setTab("activity")}>Activity</button>
+          <button aria-pressed={section === "overview"} onClick={() => { locate(undefined); setTab("overview"); }}>Overview</button>
+          <button aria-pressed={section === "activity"} onClick={() => { locate(undefined); setTab("activity"); }}>Activity</button>
           {hasFiles && <button aria-pressed={section === "files"} onClick={() => setTab("files")}>Files</button>}
         </nav>
         <div className="tools push decisions">
@@ -225,7 +238,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       </div>
       {!login && !viewer.loading && <p className="alert warning">{viewer.error || viewer.data?.lastError || "Sign in to GitHub to post feedback."}</p>}
       {section === "files" ? pr.headSha ?
-        <Files key={pr.headSha + ":" + pr.baseSha} target={{ ...prTarget, headSha: pr.headSha }} baseSha={pr.baseSha} diff={diff} /> :
+        <Files key={pr.headSha + ":" + pr.baseSha} target={{ ...prTarget, headSha: pr.headSha }} baseSha={pr.baseSha} diff={diff}
+          location={location?.head === pr.headSha ? location : undefined} clearLocation={() => locate(undefined)} /> :
         <Empty title="Refresh to load the latest commit" /> :
         section === "activity" ? <Discussion detail={d} now={now} timeline links={links} /> :
         <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={fresh} links={links} now={now}

@@ -3,7 +3,7 @@ import { Clipboard } from "@wailsio/runtime";
 import { openExternal } from "@/api/app";
 import { callFrontend } from "@/api/plugin";
 import { answerConfirm, requestConfirm, useConfirmStore } from "@/stores/confirm";
-import { runFrontendCall } from "./frontendAction";
+import { followRevert, runFrontendCall } from "./frontendAction";
 
 vi.mock("@wailsio/runtime", () => ({ Clipboard: { SetText: vi.fn() } }));
 vi.mock("@/api/app", () => ({ openExternal: vi.fn() }));
@@ -172,4 +172,16 @@ it.each(["approved", "changed", "declined", "revoked", "cancelled"])("external P
     else expect(await action).toMatchObject({ ok: false, reason: outcome });
     expect(openExternal).not.toHaveBeenCalled();
   }
+});
+
+it("only follows the returned revert for the pinned PR, with a fresh pr.show check", async () => {
+  const signal = new AbortController().signal;
+  const model = { repo: "org/repo", number: 7 };
+  api.mockReset().mockRejectedValue(new Error("grant lost"));
+  await followRevert(req, model, { ...model, number: 42 }, { number: 8 }, signal);
+  await followRevert(req, model, model, null, signal);
+  await followRevert(req, model, model, { number: 8 }, AbortSignal.abort());
+  expect(api).not.toHaveBeenCalled();
+  await followRevert(req, model, model, { repo: "other/repo", number: 8 }, signal);
+  expect(api).toHaveBeenCalledExactlyOnceWith({ ...req, command: "pr.show", argsJson: '{"repo":"org/repo","number":8}' }, signal);
 });

@@ -162,6 +162,8 @@ escaped JSON). Pass JSON booleans and numbers directly. Use the result of
 
 ## Acting on a pull request
 
+See [dictation and PR preferences](navigation.md#dictating-text).
+
 Use "pr.read" for refresh, "pr.review" for comments and reviews, and
 "pr.manage" for state changes. A linked thread is optional. Always
 pass `{ repo, number }` for the PR shown to the user. Additional fields
@@ -317,7 +319,7 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `useThreads()` | Requires `threads`. Shares one list across components, null until the first snapshot. Check `archivedAt` if you want active threads only. |
 | `useThread(id)` | Shares the same source-wide `threads` grant and index. Returns null while loading and undefined for a missing ID. A linked view can pass `useView()?.model.threadId`. |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
-| `Markdown` | Pass GitHub Markdown as `text`. Raw HTML and remote images stay inert. See [link handling](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. Map indices to booleans in `taskOverrides` while saving. Clear on source change. |
+| `Markdown` | Pass `text`. See [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. Map indices to booleans in `taskOverrides` while saving. Clear on source change. |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
 | `useDraft(key, initial)` | A value and setter for temporary tab state such as a filter. Keys share 800 KiB in memory. Keep drafts small as each change sends the whole object. |
 | `Sortable` | A vertical list. Pass `label`, `items` (unique string ids), `getLabel(id)`, `renderItem(id)` and `onReorder(ids)`. The grip supports drag, arrows, Home and End. See the starter's `ui/overview.js`. |

@@ -38,10 +38,12 @@ together. Activity shows the opening, commits, comments, reviews and final
 state. Each view retains its own sort direction. The list mounts the last
 entry on End so WebKit can reveal it before measuring every preceding row.
 
-The plugin uses full comment cards, textual identities and alternate image
-text. It omits remote avatars, inline images and the original timeline rail.
-Narrow panes place checks, reviewers and labels above the conversation.
-A thread's path opens the host diff at the file. Its line is a label.
+The plugin shows a timeline rail, reviewer and comment avatars and inline
+images. The host verifies each image against the PR. Unsupported sources
+fall back to initials or alternate text. Narrow panes place checks,
+reviewers and labels above the conversation. Current thread locations
+jump to the correct side of the patch in Files. Outdated or unpositioned
+threads open the host diff at the file.
 
 Compare the two views using the same isolated macOS app and synthetic PR.
 Test a linked PR, cancellation of a browser prompt, opening a review thread

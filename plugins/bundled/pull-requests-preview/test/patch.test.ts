@@ -60,3 +60,14 @@ it("keeps aligned inserts in the right column but groups unified removals first"
   expect(unified.at(2)).toEqual({ next: 1, after: "top" });
   expect(unified.at(3)).toEqual({ next: 2, after: "new" });
 });
+
+it("locates review lines on the correct side without matching gaps or split padding", () => {
+  for (const split of [true, false]) {
+    const rows = patchRows(file, split);
+    expect(rows.locate({ side: "old", line: 3 })).toBe(2);
+    expect(rows.locate({ side: "next", line: 3 })).toBe(split ? 2 : 3);
+    expect(rows.locate({ side: "old", line: 4 })).toBe(-1);
+    expect(rows.locate({ side: "next", line: 6 })).toBe(-1);
+    expect(rows.locate({ side: "old", line: 5 })).toBe(rows.count - 1);
+  }
+});

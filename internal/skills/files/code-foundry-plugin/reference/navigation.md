@@ -65,6 +65,26 @@ returns no data. The host validates membership and applies the same
 delay, cache, budget and backoff as its own list. Open the tab normally
 regardless of whether the hint ran.
 
+### Dictating text
+
+In an installed page, show a voice control when
+`view.getSnapshot()?.controls?.dictation` and "view.dictate" are present.
+Call `await view.dictate(signal)` from a gesture. Code Foundry owns the
+microphone and editable transcript. Insert `result.data` only on success.
+Use `phraseAtCaret(text, before, after)` from `@cf/view` for spacing.
+Cancel on unmount. The page receives no audio or partial transcript.
+
+### Repository preferences
+
+For a PR-scoped frontend, `snapshot.controls` can include the repository's
+`recentReviewers` (detail, reviewer search and review request grants) and
+`mergeMethod` (detail and merge or auto-merge). These preferences are shared
+with Original. The host records successful requests. From a user gesture
+call `view.forgetReviewer(login, kind)` or `view.selectMergeMethod(method)`.
+Check for the corresponding field first. An unset method is null.
+When a selected PR provider successfully reverts its current PR, the host
+can follow the new PR with a separate "pr.show" check. Keep a manual link.
+
 ### PR detail links
 
 With "pr.read",
@@ -89,6 +109,17 @@ For a GitHub PR link in Markdown, use `parsePullRequestUrl(url)` from
 `@cf/view` to get the slug, number and whether it has an anchor or tab.
 Use the usual PR tab command for an in-app link. To preserve an anchor in
 the current PR, open the original link in the browser.
+
+Raw HTML and remote images stay inert by default. Pass an `image(src, alt)`
+renderer to enable sanitized GitHub HTML and handle HTTPS image sources.
+
+Use the one-shot `view.read("pr.image", { repo, number, url }, signal)` under
+"pr.read" for an exact GitHub-hosted image in the PR description, comment,
+review thread or reviewer avatar. The host checks redirects and sends no
+GitHub credentials. The result contains `mime` and base64 `contents` for
+PNG, JPEG, GIF or WebP up to 1,571,840 bytes. Load on visibility, bound
+concurrency and show alt text if unavailable. No network access from WebKit
+is required.
 
 ### Pull request threads
 

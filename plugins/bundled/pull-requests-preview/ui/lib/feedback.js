@@ -36,7 +36,7 @@ export function reviewerKey(r) {
     return r.kind + ":" + r.login.toLowerCase();
 }
 export function rememberReviewer(recents, r) {
-    return [r, ...recents.filter(item => reviewerKey(item) !== reviewerKey(r))].slice(0, 6);
+    return [r, ...recents.filter(item => reviewerKey(item) !== reviewerKey(r))].slice(0, 8);
 }
 // GitHub searches repository users. A team is addressed directly by
 // org/slug, and belongs to the repository owner.
@@ -53,8 +53,10 @@ export function reviewers(author, existing, candidates, recents, term, team) {
         if (!person.login || (person.kind === "user" && same(author, person.login)))
             return;
         const key = reviewerKey(person);
-        if (!rows.has(key))
-            rows.set(key, { person, requested: pending, label: pending ? "Requested" : label });
+        const previous = rows.get(key);
+        if (!previous || (!previous.requested && (pending || label === "Re-request" || (label === "Recent" && previous.label === "Request")))) {
+            rows.set(key, { person: { ...previous?.person, ...person }, requested: pending, label: pending ? "Requested" : label });
+        }
     }
     for (const r of candidates) {
         if (r.kind === "REVIEWER_KIND_UNSPECIFIED")
@@ -72,6 +74,6 @@ export function reviewers(author, existing, candidates, recents, term, team) {
         for (const r of recents)
             add(r, false, "Recent");
     }
-    const list = [...rows.values()];
+    const list = [...rows.values()].sort((a, b) => Number(b.label === "Recent") - Number(a.label === "Recent"));
     return [list.filter(r => !r.requested), list.filter(r => r.requested)];
 }

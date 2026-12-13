@@ -5,7 +5,9 @@ import { DashboardPrefetch } from "./dashboardPrefetch";
 import { pluginDiffWarm } from "./pluginDiffWarm";
 import { credentialArgs } from "./credentialArgs";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { runFrontendCall } from "./frontendAction";
+import { followRevert, runFrontendCall } from "./frontendAction";
+import { usePageDictation } from "./usePageDictation";
+import { useReviewPreferences } from "./reviewPreferences";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
 import { errorMessage, runStream } from "@/api/stream";
@@ -24,6 +26,7 @@ import { PageCaptureContext } from "./pageCapture";
 import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
 import { documentSource } from "./documentSource";
 
+const ComposeDialog = lazy(() => import("./ComposeDialog"));
 const ThreadDialog = lazy(() => import("./ThreadDialog"));
 
 const probeInterval = 3000;
@@ -38,6 +41,11 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
   const active = useActiveTheme();
   const theme = useMemo(() => capture ? { slots: capture.theme.vars, scheme: capture.theme.scheme } : active, [active, capture]);
   const { prompt, request: dialog } = useThreadPrompt();
+  const caller = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
+  const dictation = usePageDictation(provider ?? caller ?? instance, !!page.preferencesId && !capture && !hidden);
+  const review = useReviewPreferences(page, !!capture);
+  const { mergeMethod, recentReviewers } = review.controls;
+  const canDictate = !!page.preferencesId && !capture && dictation.available;
   const handle = useRef<PageHandle | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
   const id = page.preferencesId;
@@ -139,6 +147,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
     ready.post({
       type: "cf:view:snapshot",
       capture: !!capture,
+      controls: { dictation: canDictate, mergeMethod, recentReviewers },
       instance,
       inHostTab,
       model: page.model ?? null,
@@ -154,7 +163,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       draft: tab?.draft ?? null,
       scroll: tab?.scroll,
     }, "*");
-  }, [page, version, theme, ready, loaded, identity, instance, capture, inHostTab]);
+  }, [page, version, theme, ready, loaded, identity, instance, capture, inHostTab, canDictate, mergeMethod, recentReviewers]);
 
   function receive({ origin, data }: PageMessage) {
     const port = handle.current;
@@ -230,10 +239,19 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       }
       return;
     }
+    if (msg.type === "cf:view:reviewPreference") {
+      const entry = usePluginSurfacesStore.getState().watches[watchKey];
+      if (id && !capture && !hidden && entry?.phase === "live" && !entry.error && entry.instance === instance &&
+        entry.view?.page?.preferencesId === id && entry.version === version && msg.version === version && port.present()) {
+        review.change(msg);
+      }
+      return;
+    }
+    const dictate = msg.type === "cf:view:dictate";
     const backend = msg.type === "cf:view:request";
     const service = msg.type === "cf:view:credentialFetch";
     const credential = service || msg.type === "cf:view:credential" || msg.type === "cf:view:credentialStatus";
-    if (credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || msg.type === "cf:view:watchResource") {
+    if (dictate || credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || msg.type === "cf:view:watchResource") {
       const { id: seq, command, args } = msg;
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
       const watch = msg.type === "cf:view:watchResource";
@@ -245,7 +263,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       const readOnly = service || watch || msg.type === "cf:view:read" || msg.type === "cf:view:credentialStatus";
       const allowed = backend ? page.details?.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
-      const permitted = typeof command === "string" && (credential
+      const permitted = typeof command === "string" && (dictate ? canDictate && !dialog : credential
         ? input && (service || !hidden) && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
         : allowed?.includes(command));
       if (!id || !permitted ||
@@ -280,7 +298,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       const cancel = () => { controller.abort(); };
       if (watch) resources.current.set(seq, cancel);
       else calls.current.set(seq, { controller, readOnly });
-      const promise = input?.url
+      const promise = dictate ? dictation.start(controller.signal) : input?.url
         ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
         : credential
         ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
@@ -288,7 +306,17 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
         ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson }, controller.signal)
         : runFrontendCall({ ...request, command, readOnly }, controller.signal, prompt);
       void promise
-        .then(result => { if (!controller.signal.aborted) respond(result); }, (err: unknown) => {
+        .then(result => {
+          if (controller.signal.aborted) return;
+          respond(result);
+          if (!("exitCode" in result) || !result.ok || result.exitCode || result.asked) return;
+          if (msg.type === "cf:view:read" && command === "pr.reviewers") review.searched(args, result.data);
+          if (msg.type !== "cf:view:invoke") return;
+          if (command === "pr.review.request") review.requested(args);
+          if (inHostTab && command === "pr.revert" && page.bundle?.commands?.includes("pr.show")) {
+            void followRevert(request, page.model, args, result.data, controller.signal);
+          }
+        }, (err: unknown) => {
           if (!controller.signal.aborted) respond({ ok: false, reason: "failed", error: errorMessage(err) });
         })
         .finally(() => {
@@ -374,6 +402,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
         onLoad={() => {}}
         onFailed={fail}
       />
+      {!hidden && dictation.request && <Suspense fallback={null}><ComposeDialog {...dictation.request} /></Suspense>}
       {!hidden && dialog && <Suspense fallback={null}><ThreadDialog {...dialog} /></Suspense>}
       {(!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
     </div>

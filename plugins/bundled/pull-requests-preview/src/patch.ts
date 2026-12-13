@@ -3,6 +3,7 @@ import type { PatchFile } from "@cf/view";
 export type PatchRow = {
   old?: number; next?: number; before?: string; after?: string; context?: boolean; heading?: string;
 };
+export interface Location { path: string; line: number; side: "old" | "next"; head: string }
 interface Span {
   start: number;
   line: (index: number) => PatchRow;
@@ -55,7 +56,19 @@ export function patchRows(file: PatchFile, split: boolean, head?: string[]) {
     flush();
   }
   if (head) context(old, next, head, next - 1);
-  return { count, at(index: number): PatchRow | undefined {
+  // Within each contiguous span, either side advances by one until
+  // it runs out. Finding a thread visits blocks, never the whole file.
+  function locate({ side, line }: Pick<Location, "side" | "line">) {
+    for (let i = 0; i < spans.length; i++) {
+      const span = spans[i]!;
+      const first = span.line(0)[side];
+      if (first === undefined || line < first) continue;
+      const offset = line - first;
+      if (span.start + offset < (spans[i+1]?.start ?? count) && span.line(offset)[side] === line) return span.start + offset;
+    }
+    return -1;
+  }
+  return { count, locate, at(index: number): PatchRow | undefined {
     let lo = 0, hi = spans.length;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;

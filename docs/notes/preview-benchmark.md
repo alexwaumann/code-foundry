@@ -10,6 +10,26 @@ two median returns. A reviewer pays that cost repeatedly.
 The product decision is open. This evaluation changes no provider defaults,
 legacy plugin behavior or other features.
 
+## Follow-up on manual refresh in Preview 0.9
+
+The following is a separate local macOS run on the direct WebKit build,
+after adding immediate refresh delivery. Other tables below describe the
+earlier architecture. The daemon publishes the successful command's
+detail to the authorized watch and still processes normal change events.
+
+| Notification | Original median / p95 | Preview median / p95 |
+|---|---:|---:|
+| Immediate | 42.8 / 58.9 ms | 53.0 / 59.3 ms |
+| Delayed 110 ms | 43.1 / 52.5 ms | 52.9 / 59.3 ms |
+
+Twenty observations per cell across four launches in Original, Preview,
+Preview, Original order. Each launch measured ten immediate refreshes
+and ten delayed ones. The interval started at the native input and ended
+when the changed title was visible, excluding the Original menu open.
+The synthetic service omitted GitHub network latency. No delayed Preview
+sample exceeded 61 ms. These timings cover the refresh change only.
+The later workflow checks did not repeat the full performance matrix.
+
 ## Time to visible content
 
 All values are milliseconds. Lower is faster. These are 20 samples per

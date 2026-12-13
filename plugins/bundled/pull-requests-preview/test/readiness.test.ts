@@ -42,7 +42,7 @@ it("distinguishes immediate merge, auto-merge and unavailable states", () => {
     expect(readiness(detail({ mergeStateStatus }, { autoMergeAllowed: true }), "me").main).toBe("auto");
     expect(readiness(detail({ mergeStateStatus, mergeable: "MERGEABLE_CONFLICTING" }, { autoMergeAllowed: true }), "me").main).toBeUndefined();
   }
-  for (const mergeStateStatus of ["MERGE_STATE_STATUS_DIRTY", "MERGE_STATE_STATUS_UNKNOWN", "MERGE_STATE_STATUS_DRAFT"] as const) {
+  for (const mergeStateStatus of ["MERGE_STATE_STATUS_DIRTY", "MERGE_STATE_STATUS_DRAFT"] as const) {
     expect(readiness(detail({ mergeStateStatus }, { autoMergeAllowed: true }), "me").main).toBeUndefined();
   }
   expect(readiness(detail({ headSha: "short" }), "me").main).toBeUndefined();
@@ -111,4 +111,11 @@ it("offers a single personal review and restricts tasks that push to the author 
   expect(tasks("me")).toEqual(["conflicts", "checks", "review", "conversations"]);
   d.pullRequest!.state = "PULL_REQUEST_STATE_CLOSED";
   expect(tasks("me")).toEqual([]);
+});
+
+it("allows preparing options while GitHub checks the head, without submitting early", () => {
+  const checking = detail({ mergeStateStatus: "MERGE_STATE_STATUS_UNKNOWN" });
+  expect(readiness(checking, "me").main).toBe("merge");
+  expect(mergeGuard(checking, checking, "merge", "squash", true, true, "me")).toContain("Waiting for GitHub");
+  expect(mergeGuard(checking, detail({}), "merge", "squash", true, true, "me")).toBe("");
 });

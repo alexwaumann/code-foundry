@@ -3,7 +3,7 @@
 const groups = {
   "pr.viewer": "pr.read", "pr.dashboard": "pr.read", "pr.branch": "pr.read",
   "pr.detail": "pr.read", "pr.reviewers": "pr.read", "pr.diff": "pr.read",
-  "pr.file": "pr.read", "pr.checks": "pr.read",
+  "pr.file": "pr.read", "pr.image": "pr.read", "pr.checks": "pr.read",
   "thread.get": "threads.read", "thread.list": "threads.read",
   "project.list": "projects.read", "workspace.list": "projects.read",
 } as const;
