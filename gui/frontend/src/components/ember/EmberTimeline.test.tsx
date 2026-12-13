@@ -389,3 +389,5 @@ describe("EmberTimeline", () => {
     expect(useThreadFindStore.getState().byThread[EMBER_THREAD]).toBeUndefined();
   });
 });
+
+vi.mock("@/components/thread/useViewableFile", () => ({ useViewableFile: (path: string | null) => path !== null }));

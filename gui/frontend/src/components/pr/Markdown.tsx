@@ -65,7 +65,7 @@ export interface MarkdownExtras {
    * A file path (lib/pathChips): an inline code span that is one, and paths in prose (a
    * rehype pass over the text). Not in fenced code or links. Without it, paths stay text.
    */
-  pathChip?: (m: PathMatch) => ReactNode;
+  pathChip?: (m: PathMatch, fallback: ReactNode) => ReactNode;
   /**
    * A link with a relative href (lib/pathChips isRelativeHref): what renders instead. Without
    * it, relative links resolve against github.com (right for a GitHub body, not for a
@@ -138,12 +138,12 @@ function withExtras(extras: MarkdownExtras): Components {
         // Inline code only: a fenced block's text has a language class or ends in a newline
         // (and a surface with `code` never renders its <code> here at all).
         const m = typeof children === "string" && !className && !children.includes("\n") ? matchPath(children.trim(), "code") : null;
-        return m ? <>{pathChip(m)}</> : <code className={className}>{children}</code>;
+        return m ? <>{pathChip(m, <code data-testid="path-plain">{m.text}</code>)}</> : <code className={className}>{children}</code>;
       },
       span: ({ node, children, ...props }) => {
         const token = node?.properties[CHIP_PROP];
         const m = typeof token === "string" ? matchPath(token, "prose") : null;
-        return m ? <>{pathChip(m)}</> : <span {...props}>{children}</span>;
+        return m ? <>{pathChip(m, children)}</> : <span {...props}>{children}</span>;
       },
     }),
     ...(citation && {

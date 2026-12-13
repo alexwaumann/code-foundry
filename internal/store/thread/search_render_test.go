@@ -86,8 +86,9 @@ func TestMatchAndLinkPath(t *testing.T) {
 	}{
 		{"src/a.ts", true}, {"src/a.ts:12", true}, {"src/a.ts:12:5", true}, {"src/a.ts:0", false},
 		{"README.md", true}, {"Makefile", true}, {"Node.js", false}, {"main.go", true}, {"run", false},
-		{"docs/", true}, {"internal/store", true}, {"origin/main", false}, {"application/json", false},
-		{"/compact", false}, {"/usr/bin", true}, {"/a.go", true}, {"~/x", true}, {"~", false}, {"./...", false},
+		{"./build.zip", false}, {"screen.mp4", true}, {"logs/app.log", true},
+		{"docs/", false}, {"internal/store", false}, {"origin/main", false}, {"application/json", false},
+		{"/compact", false}, {"/usr/bin", false}, {"/a.go", true}, {"~/x", false}, {"~", false}, {"./...", false},
 		{"main..cf/x", false}, {"github.com/a/b", false}, {"https://x.dev/a.go", false}, {"-flag", false},
 		{"@scope/pkg", false}, {"1/2", false}, {"a*b.go", false}, {"docs/my report.pdf", true},
 		{"cat docs/a.md", false}, {"screen shot.png", false}, {"/a/report (1).pdf", true},
@@ -115,14 +116,14 @@ func TestMatchAndLinkPath(t *testing.T) {
 	}
 }
 
-// The extension, name and head lists are pathChips.ts's.
+// The extension and name lists are pathChips.ts's.
 func TestPathChipListsMatchTheGUI(t *testing.T) {
 	b, err := os.ReadFile("../../../gui/frontend/src/lib/pathChips.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
 	words := regexp.MustCompile(`"([^"]+)"`)
-	for name, set := range map[string]map[string]bool{"EXTENSIONS": pathExtensions, "NAMES": pathNames, "REF_HEADS": refHeads, "MIME_HEADS": mimeHeads} {
+	for name, set := range map[string]map[string]bool{"EXTENSIONS": pathExtensions, "NAMES": pathNames} {
 		m := regexp.MustCompile(`(?s)const ` + name + `: ReadonlySet<string> = new Set\(\[(.*?)\]\);`).FindSubmatch(b)
 		if m == nil {
 			t.Errorf("%s not found in pathChips.ts", name)

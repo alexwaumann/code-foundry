@@ -2279,6 +2279,95 @@ func (x *PreviewFileResponse) GetPage() *PageAccess {
 	return nil
 }
 
+type ViewableFilesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Paths         []string               `protobuf:"bytes,1,rep,name=paths,proto3" json:"paths,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ViewableFilesRequest) Reset() {
+	*x = ViewableFilesRequest{}
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ViewableFilesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ViewableFilesRequest) ProtoMessage() {}
+
+func (x *ViewableFilesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ViewableFilesRequest.ProtoReflect.Descriptor instead.
+func (*ViewableFilesRequest) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ViewableFilesRequest) GetPaths() []string {
+	if x != nil {
+		return x.Paths
+	}
+	return nil
+}
+
+type ViewableFilesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As supplied, without file contents or resolved symlink targets.
+	Paths         []string `protobuf:"bytes,1,rep,name=paths,proto3" json:"paths,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ViewableFilesResponse) Reset() {
+	*x = ViewableFilesResponse{}
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ViewableFilesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ViewableFilesResponse) ProtoMessage() {}
+
+func (x *ViewableFilesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ViewableFilesResponse.ProtoReflect.Descriptor instead.
+func (*ViewableFilesResponse) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ViewableFilesResponse) GetPaths() []string {
+	if x != nil {
+		return x.Paths
+	}
+	return nil
+}
+
 var File_codefoundry_v1_filesystem_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
@@ -2466,13 +2555,18 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"singleFile\x12\x1f\n" +
 	"\vpage_thread\x18\x04 \x01(\tR\n" +
 	"pageThread\x12.\n" +
-	"\x04page\x18\x05 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04page*X\n" +
+	"\x04page\x18\x05 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04page\",\n" +
+	"\x14ViewableFilesRequest\x12\x14\n" +
+	"\x05paths\x18\x01 \x03(\tR\x05paths\"-\n" +
+	"\x15ViewableFilesResponse\x12\x14\n" +
+	"\x05paths\x18\x01 \x03(\tR\x05paths*X\n" +
 	"\n" +
 	"SkillScope\x12\x1b\n" +
 	"\x17SKILL_SCOPE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10SKILL_SCOPE_USER\x10\x01\x12\x17\n" +
-	"\x13SKILL_SCOPE_PROJECT\x10\x022\xd1\x06\n" +
-	"\x11FilesystemService\x12d\n" +
+	"\x13SKILL_SCOPE_PROJECT\x10\x022\xb1\a\n" +
+	"\x11FilesystemService\x12^\n" +
+	"\rViewableFiles\x12$.codefoundry.v1.ViewableFilesRequest\x1a%.codefoundry.v1.ViewableFilesResponse\"\x00\x12d\n" +
 	"\x0fListDirectories\x12&.codefoundry.v1.ListDirectoriesRequest\x1a'.codefoundry.v1.ListDirectoriesResponse\"\x00\x12U\n" +
 	"\n" +
 	"ListSkills\x12!.codefoundry.v1.ListSkillsRequest\x1a\".codefoundry.v1.ListSkillsResponse\"\x00\x12X\n" +
@@ -2500,7 +2594,7 @@ func file_codefoundry_v1_filesystem_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_filesystem_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_codefoundry_v1_filesystem_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_codefoundry_v1_filesystem_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_codefoundry_v1_filesystem_proto_goTypes = []any{
 	(SkillScope)(0),                       // 0: codefoundry.v1.SkillScope
 	(*ListDirectoriesRequest)(nil),        // 1: codefoundry.v1.ListDirectoriesRequest
@@ -2531,7 +2625,9 @@ var file_codefoundry_v1_filesystem_proto_goTypes = []any{
 	(*StreamFileRequest)(nil),             // 26: codefoundry.v1.StreamFileRequest
 	(*StreamFileResponse)(nil),            // 27: codefoundry.v1.StreamFileResponse
 	(*PreviewFileResponse)(nil),           // 28: codefoundry.v1.PreviewFileResponse
-	(*PageAccess)(nil),                    // 29: codefoundry.v1.PageAccess
+	(*ViewableFilesRequest)(nil),          // 29: codefoundry.v1.ViewableFilesRequest
+	(*ViewableFilesResponse)(nil),         // 30: codefoundry.v1.ViewableFilesResponse
+	(*PageAccess)(nil),                    // 31: codefoundry.v1.PageAccess
 }
 var file_codefoundry_v1_filesystem_proto_depIdxs = []int32{
 	2,  // 0: codefoundry.v1.ListDirectoriesResponse.entries:type_name -> codefoundry.v1.DirectoryEntry
@@ -2546,27 +2642,29 @@ var file_codefoundry_v1_filesystem_proto_depIdxs = []int32{
 	15, // 9: codefoundry.v1.TextFileMatch.lines:type_name -> codefoundry.v1.TextLineMatch
 	16, // 10: codefoundry.v1.TextLineMatch.ranges:type_name -> codefoundry.v1.TextRange
 	19, // 11: codefoundry.v1.SuggestIncludeIgnoredResponse.suggestions:type_name -> codefoundry.v1.IgnoredSuggestion
-	29, // 12: codefoundry.v1.PreviewFileResponse.page:type_name -> codefoundry.v1.PageAccess
-	1,  // 13: codefoundry.v1.FilesystemService.ListDirectories:input_type -> codefoundry.v1.ListDirectoriesRequest
-	5,  // 14: codefoundry.v1.FilesystemService.ListSkills:input_type -> codefoundry.v1.ListSkillsRequest
-	9,  // 15: codefoundry.v1.FilesystemService.SearchFiles:input_type -> codefoundry.v1.SearchFilesRequest
-	12, // 16: codefoundry.v1.FilesystemService.SearchText:input_type -> codefoundry.v1.SearchTextRequest
-	18, // 17: codefoundry.v1.FilesystemService.SuggestIncludeIgnored:input_type -> codefoundry.v1.SuggestIncludeIgnoredRequest
-	21, // 18: codefoundry.v1.FilesystemService.ReadFile:input_type -> codefoundry.v1.ReadFileRequest
-	23, // 19: codefoundry.v1.FilesystemService.WriteFile:input_type -> codefoundry.v1.WriteFileRequest
-	25, // 20: codefoundry.v1.FilesystemService.PreviewFile:input_type -> codefoundry.v1.PreviewFileRequest
-	26, // 21: codefoundry.v1.FilesystemService.StreamFile:input_type -> codefoundry.v1.StreamFileRequest
-	3,  // 22: codefoundry.v1.FilesystemService.ListDirectories:output_type -> codefoundry.v1.ListDirectoriesResponse
-	7,  // 23: codefoundry.v1.FilesystemService.ListSkills:output_type -> codefoundry.v1.ListSkillsResponse
-	11, // 24: codefoundry.v1.FilesystemService.SearchFiles:output_type -> codefoundry.v1.SearchFilesResponse
-	13, // 25: codefoundry.v1.FilesystemService.SearchText:output_type -> codefoundry.v1.SearchTextResponse
-	20, // 26: codefoundry.v1.FilesystemService.SuggestIncludeIgnored:output_type -> codefoundry.v1.SuggestIncludeIgnoredResponse
-	22, // 27: codefoundry.v1.FilesystemService.ReadFile:output_type -> codefoundry.v1.ReadFileResponse
-	24, // 28: codefoundry.v1.FilesystemService.WriteFile:output_type -> codefoundry.v1.WriteFileResponse
-	28, // 29: codefoundry.v1.FilesystemService.PreviewFile:output_type -> codefoundry.v1.PreviewFileResponse
-	27, // 30: codefoundry.v1.FilesystemService.StreamFile:output_type -> codefoundry.v1.StreamFileResponse
-	22, // [22:31] is the sub-list for method output_type
-	13, // [13:22] is the sub-list for method input_type
+	31, // 12: codefoundry.v1.PreviewFileResponse.page:type_name -> codefoundry.v1.PageAccess
+	29, // 13: codefoundry.v1.FilesystemService.ViewableFiles:input_type -> codefoundry.v1.ViewableFilesRequest
+	1,  // 14: codefoundry.v1.FilesystemService.ListDirectories:input_type -> codefoundry.v1.ListDirectoriesRequest
+	5,  // 15: codefoundry.v1.FilesystemService.ListSkills:input_type -> codefoundry.v1.ListSkillsRequest
+	9,  // 16: codefoundry.v1.FilesystemService.SearchFiles:input_type -> codefoundry.v1.SearchFilesRequest
+	12, // 17: codefoundry.v1.FilesystemService.SearchText:input_type -> codefoundry.v1.SearchTextRequest
+	18, // 18: codefoundry.v1.FilesystemService.SuggestIncludeIgnored:input_type -> codefoundry.v1.SuggestIncludeIgnoredRequest
+	21, // 19: codefoundry.v1.FilesystemService.ReadFile:input_type -> codefoundry.v1.ReadFileRequest
+	23, // 20: codefoundry.v1.FilesystemService.WriteFile:input_type -> codefoundry.v1.WriteFileRequest
+	25, // 21: codefoundry.v1.FilesystemService.PreviewFile:input_type -> codefoundry.v1.PreviewFileRequest
+	26, // 22: codefoundry.v1.FilesystemService.StreamFile:input_type -> codefoundry.v1.StreamFileRequest
+	30, // 23: codefoundry.v1.FilesystemService.ViewableFiles:output_type -> codefoundry.v1.ViewableFilesResponse
+	3,  // 24: codefoundry.v1.FilesystemService.ListDirectories:output_type -> codefoundry.v1.ListDirectoriesResponse
+	7,  // 25: codefoundry.v1.FilesystemService.ListSkills:output_type -> codefoundry.v1.ListSkillsResponse
+	11, // 26: codefoundry.v1.FilesystemService.SearchFiles:output_type -> codefoundry.v1.SearchFilesResponse
+	13, // 27: codefoundry.v1.FilesystemService.SearchText:output_type -> codefoundry.v1.SearchTextResponse
+	20, // 28: codefoundry.v1.FilesystemService.SuggestIncludeIgnored:output_type -> codefoundry.v1.SuggestIncludeIgnoredResponse
+	22, // 29: codefoundry.v1.FilesystemService.ReadFile:output_type -> codefoundry.v1.ReadFileResponse
+	24, // 30: codefoundry.v1.FilesystemService.WriteFile:output_type -> codefoundry.v1.WriteFileResponse
+	28, // 31: codefoundry.v1.FilesystemService.PreviewFile:output_type -> codefoundry.v1.PreviewFileResponse
+	27, // 32: codefoundry.v1.FilesystemService.StreamFile:output_type -> codefoundry.v1.StreamFileResponse
+	23, // [23:33] is the sub-list for method output_type
+	13, // [13:23] is the sub-list for method input_type
 	13, // [13:13] is the sub-list for extension type_name
 	13, // [13:13] is the sub-list for extension extendee
 	0,  // [0:13] is the sub-list for field type_name
@@ -2584,7 +2682,7 @@ func file_codefoundry_v1_filesystem_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_filesystem_proto_rawDesc), len(file_codefoundry_v1_filesystem_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   28,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

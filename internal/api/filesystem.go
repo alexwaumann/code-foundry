@@ -537,3 +537,26 @@ func (h *Filesystem) previewScope(file string) (scope string, single bool) {
 	}
 	return file, true
 }
+
+// ViewableFiles uses the same guarded open and bounded type sniff as ReadFile.
+// A one-byte limit skips the payload read after classification, even for large files.
+func (h *Filesystem) ViewableFiles(ctx context.Context, req *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error) {
+	if len(req.Msg.Paths) > 64 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("at most 64 paths per request"))
+	}
+	out := &v1.ViewableFilesResponse{}
+	for _, p := range req.Msg.Paths {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		f, err := fsx.ReadFile(h.readRoots(), "", p, 1)
+		if err != nil || f.NotFound || f.IsDir {
+			continue
+		}
+		picture := strings.HasPrefix(f.MIMEType, "image/") || f.MIMEType == "application/pdf"
+		if f.Media || !f.Binary || (picture && f.Size <= fsx.MaxBinaryReadBytes) {
+			out.Paths = append(out.Paths, p)
+		}
+	}
+	return connect.NewResponse(out), nil
+}

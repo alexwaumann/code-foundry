@@ -380,6 +380,17 @@ export const commands: AreaCommands = (world) => [
 // ---- RPCs ----
 
 export const filesystemService: AreaService<typeof FilesystemService> = (world) => ({
+  viewableFiles: (req) => ({
+    paths: req.paths.filter((path) => {
+      try {
+        const f = disk(world).readFile("", path, 1n);
+        const picture = f.mimeType === "application/pdf" || f.mimeType?.startsWith("image/");
+        return !f.notFound && !f.isDir && (f.media || !f.binary || (picture && (f.size ?? 0n) <= 32n << 20n));
+      } catch {
+        return false;
+      }
+    }),
+  }),
   readFile: (req) => disk(world).readFile(req.baseDir, req.path, req.maxBytes, req.tail),
   writeFile: (req) => disk(world).writeFile(req),
   // With who owns the page and the user's answer (mock/pages.ts).

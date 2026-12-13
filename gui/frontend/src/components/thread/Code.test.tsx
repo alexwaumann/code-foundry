@@ -57,3 +57,5 @@ describe("ThreadMarkdown", () => {
     expect(table?.querySelector("td code")?.textContent).toBe("x");
   });
 });
+
+vi.mock("@/components/thread/useViewableFile", () => ({ useViewableFile: (path: string | null) => path !== null }));
