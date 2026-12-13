@@ -2,6 +2,7 @@ import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode 
 import { ArrowDown, ChevronRight, Code, FileCode, LoaderCircle, Maximize2, PanelRight, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import type { ThreadItemView } from "@/api/thread";
 import { readFile } from "@/api/files";
+import { ArtifactPermissions } from "@/components/files/ArtifactPermissions";
 import { CodeBody } from "@/components/files/CodeBody";
 import { DedicatedHtml } from "@/components/files/DedicatedHtml";
 import { HtmlFrame } from "@/components/files/HtmlFrame";
@@ -473,6 +474,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
   return (
     <Lightbox onClose={close} returnFocus={(pane) => pane?.querySelector<HTMLElement>(`[data-testid="thread-html-card"][data-page="${CSS.escape(page.abs)}"] [data-testid="thread-html-expand"]`) ?? null}>
       <Strip page={page} big>
+        <ArtifactPermissions access={grant.preview?.page} filePath={page.abs} compact />
         <Actions
           threadId={threadId}
           page={page}

@@ -16,6 +16,8 @@ import { HtmlPreview } from "./HtmlPreview";
  * states and the held ready. The bridge host's own rules: stores/bridgeHost.test.ts.
  */
 
+const watch = vi.hoisted(() => vi.fn<(path: string, notify: () => void) => () => void>(() => () => {}));
+vi.mock("@/stores/fileStamps", () => ({ fileWatcher: { watch, check: () => {} } }));
 const previewFile = vi.fn();
 vi.mock("@/api/files", async (orig) => ({
   ...(await orig<typeof import("@/api/files")>()),
@@ -91,9 +93,26 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   previewFile.mockReset();
+  watch.mockClear();
   runCommandForResult.mockReset();
   usePageAnswers.setState({ byPath: {}, byThread: {}, all: 0 });
   vi.restoreAllMocks();
+});
+
+it("places artifact permissions in the host footer only when the daemon verifies the document", async () => {
+  previewFile.mockResolvedValue(grant(access({ artifactId: "a1" })));
+  await showPage(<HtmlPreview path={TAB} text="x" name="board.html" />);
+  expect(footer().contains(screen.getByTestId("artifact-permissions"))).toBe(true);
+  expect(runCommandForResult).not.toHaveBeenCalled();
+  // The tab kept the same bytes but a replacement at the alias lost its identity.
+  previewFile.mockResolvedValue(grant(access()));
+  const watched = watch.mock.calls.find(([p]) => p === TAB);
+  if (!watched) throw new Error("no watch on the file tab");
+  act(() => { watched[1](); });
+  await waitFor(() => { expect(screen.queryByTestId("artifact-permissions")).toBeNull(); });
+  previewFile.mockResolvedValue(grant(access({ artifactId: "a1" })));
+  act(() => { watched[1](); });
+  expect(await screen.findByTestId("artifact-permissions")).toBeTruthy();
 });
 
 describe("HtmlPreview: a page no thread owns, not asked about yet", () => {

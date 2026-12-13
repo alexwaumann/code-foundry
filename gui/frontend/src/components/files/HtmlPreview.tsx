@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { answerPage } from "@/stores/pageAnswers";
 import { useThreadsStore } from "@/stores/threads";
+import { ArtifactPermissions } from "./ArtifactPermissions";
 import { DedicatedHtml } from "./DedicatedHtml";
 import { PageConsentBand } from "./PageConsentBand";
 import { PageErrors } from "./PageErrors";
@@ -116,7 +117,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
         testId="file-html-frame"
         scrollKey={pageScrollKey("tab", panelKey, path)}
       />
-      <div className="flex shrink-0 items-center gap-1.5 border-t border-cf-divider px-3 py-1 text-caption-sm" data-testid="file-html-footer" data-consent={consent ?? undefined}>
+      <div className="@container/page-footer flex shrink-0 items-center gap-1.5 border-t border-cf-divider px-3 py-1 text-caption-sm" data-testid="file-html-footer" data-consent={consent ?? undefined}>
         <ShieldCheck className={cn("size-3 shrink-0", consent === "allowed" && "text-cf-success-text", asking && "text-cf-warning-text")} aria-hidden />
         <span className="min-w-0 truncate">
           <span className={cn(lead.strong && "text-cf-text")} data-testid="file-html-footer-state">
@@ -147,6 +148,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
               {consent === "allowed" ? "Stop allowing" : "Allow Code Foundry"}
             </Button>
           )}
+          <ArtifactPermissions access={access} filePath={path} />
           <PageErrors errors={errors} threadId={page.thread} page={page.title ? `${page.title} (${tildify(path)})` : tildify(path)} className="h-5" />
         </div>
       </div>

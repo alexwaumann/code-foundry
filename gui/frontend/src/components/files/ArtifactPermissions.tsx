@@ -1,0 +1,162 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { Settings2, X } from "lucide-react";
+import { getArtifactReview, type ArtifactIdentity, type ArtifactPermission, type ArtifactReview } from "@/api/artifactPermissions";
+import type { PageAccessView } from "@/api/page";
+import { errorMessage } from "@/api/stream";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
+import { Tip } from "@/components/ui/tooltip";
+import { basename, tildify } from "@/lib/path";
+import { runCommandForResult } from "@/stores/commands";
+import { getUiContext } from "@/stores/context";
+import { pageAnswered, pageChanges, usePageAnswers } from "@/stores/pageAnswers";
+import { useFileChanges } from "./useTabRead";
+
+const titles: Readonly<Record<string, string>> = {
+  "pr.read": "Read pull requests",
+  "pr.review": "Review pull requests",
+  "pr.manage": "Manage pull requests",
+  "pr.tasks": "Start pull request tasks",
+  "threads.read": "Read threads",
+  "threads.manage": "Manage threads",
+  "projects.read": "Read projects",
+  "app.read": "Read app activity",
+  "background.active": "Keep active while open",
+};
+
+function PermissionRow({ group, busy, change }: { group: ArtifactPermission; busy: boolean; change: (name: string, allow: boolean) => void }) {
+  const detail = useId();
+  const title = titles[group.name] ?? group.name;
+  const allowed = group.decision === "allow";
+  return (
+    <li className="flex items-start gap-4 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="text-body font-medium text-cf-text">{title}</div>
+        <p className="mt-0.5 text-caption text-cf-text-muted first-letter:uppercase" id={detail}>{group.description}.</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <span className="text-caption text-cf-text-muted" aria-hidden>{allowed ? "Allowed" : "Denied"}</span>
+        <Switch aria-label={title} aria-describedby={detail} checked={allowed} aria-disabled={busy} onCheckedChange={(on) => { if (!busy) change(group.name, on); }} />
+      </div>
+    </li>
+  );
+}
+
+// This body exists only while open. Page events, including reconnects,
+// invalidate even a review opened from a different tab or a path alias.
+function PermissionsBody({ path, artifactId }: ArtifactIdentity) {
+  const changes = usePageAnswers((s) => pageChanges(s, path, []));
+  const [retry, setRetry] = useState(0);
+  const [state, setState] = useState<{ review?: ArtifactReview; error?: string; changes: number; retry: number }>();
+  const [failure, setFailure] = useState("");
+  const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
+  const stale = !state || state.changes !== changes || state.retry !== retry;
+  useEffect(() => {
+    const controller = new AbortController();
+    void getArtifactReview({ path, artifactId }, getUiContext(), controller.signal).then(
+      (review) => {
+        if (!controller.signal.aborted) setState({ changes, retry, review });
+      },
+      (err: unknown) => {
+        if (!controller.signal.aborted) setState({ changes, retry, error: errorMessage(err) });
+      },
+    );
+    return () => { controller.abort(); };
+  }, [path, artifactId, changes, retry]);
+
+  const review = state?.review;
+  async function change(name: string, allow: boolean) {
+    if (!review || writing.current || stale) return;
+    writing.current = true;
+    setSaving(true);
+    setFailure("");
+    try {
+      const result = await runCommandForResult("page.permissions.set", {
+        path, artifact: artifactId, revision: review.revision, [allow ? "allow" : "deny"]: name,
+      }, { inView: true, expected: () => true });
+      if (result) {
+        // Invalidate the other open copies even before the daemon event arrives.
+        pageAnswered(path);
+      } else {
+        // A concurrent edit or another window can invalidate the review.
+        // Never replay an old click against the newer revision.
+        setFailure("Change wasn’t saved. Check the current permissions and try again.");
+        setRetry((n) => n + 1);
+      }
+    } finally {
+      writing.current = false;
+      setSaving(false);
+    }
+  }
+
+  if (state?.error) return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <p role="alert" className="flex-1 text-caption text-cf-error-text">{state.error}</p>
+      <Button variant="outline" size="xs" disabled={stale} onClick={() => { setRetry((n) => n + 1); }}>Retry</Button>
+    </div>
+  );
+  if (!review) return <p role="status" className="px-4 py-3 text-caption">Checking permissions…</p>;
+  return (
+    <>
+      {failure && <p role="alert" className="px-4 pt-3 text-caption text-cf-error-text">{failure}</p>}
+      {review.groups.length === 0 ? (
+        <p className="px-4 py-4 text-body-sm text-cf-text-muted">No permissions saved for this artifact.</p>
+      ) : (
+        <ul className="min-h-0 divide-y divide-cf-divider overflow-y-auto" aria-busy={stale || saving}>
+          {review.groups.map((group) => <PermissionRow key={group.name} group={group} busy={stale || saving} change={(name, on) => { void change(name, on); }} />)}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** The host owns the trigger and panel. Neither lives in the HTML document. */
+export function ArtifactPermissions({ access, filePath, compact = false }: { access: PageAccessView | null | undefined; filePath: string; compact?: boolean }) {
+  // Reuse the tab or expanded page's watch, including a symlink's spelling.
+  // An atomic replacement can leave the rendered text exactly the same.
+  // Keep watching when unverified so restoring the original works, too.
+  useFileChanges(access?.path ? filePath : "", () => {
+    if (access?.path) pageAnswered(access.path);
+  }, { gone: true });
+  if (!access?.path || !access.artifactId) return null;
+  return (
+    <PermissionMenu key={`${access.path}\u0000${access.artifactId}`} path={access.path} artifactId={access.artifactId}
+      compact={compact} hasBridge={access.consent === "owned" || access.consent === "allowed"} />
+  );
+}
+
+function PermissionMenu({ path, artifactId, compact, hasBridge }: ArtifactIdentity & { compact: boolean; hasBridge: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover modal open={open} onOpenChange={setOpen}>
+      <Tip label="Permissions" whenTruncated>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="ghost" size={compact ? "icon-xs" : "xs"} className={compact ? "text-cf-text-muted" : "h-5 gap-1 px-1 text-caption-sm"} data-testid="artifact-permissions">
+            <Settings2 aria-hidden />
+            <span className={compact ? "sr-only" : "@max-[24rem]/page-footer:sr-only"}>Permissions</span>
+          </Button>
+        </PopoverTrigger>
+      </Tip>
+      <PopoverContent side={compact ? "bottom" : "top"} align="end" sideOffset={8} collisionPadding={12} aria-label="Artifact permissions"
+        data-testid="artifact-permissions-panel" className="flex max-h-[min(32rem,var(--radix-popover-content-available-height))] w-[min(25rem,calc(100vw-24px))] flex-col p-0">
+        <div className="flex shrink-0 items-start gap-3 border-b border-cf-divider px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-body font-semibold text-cf-text">Artifact permissions</h2>
+            <Tip label={tildify(path)} align="start">
+              <p className="mt-0.5 truncate text-caption text-cf-text-muted"><bdi>{basename(path)}</bdi></p>
+            </Tip>
+          </div>
+          <Button aria-label="Close permissions" variant="ghost" size="icon-xs" onClick={() => { setOpen(false); }}><X aria-hidden /></Button>
+        </div>
+        <PermissionsBody path={path} artifactId={artifactId} />
+        <p className="shrink-0 border-t border-cf-divider bg-cf-surface-raised px-4 py-2.5 text-caption text-cf-text-muted">
+          {hasBridge
+            ? "These saved choices don’t restrict access through the existing page bridge."
+            : "These choices stay with this artifact until you change them."}
+        </p>
+      </PopoverContent>
+    </Popover>
+  );
+}
