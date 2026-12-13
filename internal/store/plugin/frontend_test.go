@@ -62,7 +62,7 @@ func TestFrontendLifecycle(t *testing.T) {
 	w := watcher{t: t, key: key, ch: ch, cancel: cancel}
 	first := w.view("first", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
 	pg := first.Frontend
-	if string(pg.Files[pg.Entry].Data) != "first" || !slices.Equal(pg.Actions, []string{"open-terminal"}) || !strings.Contains(string(pg.Context), "s-1") {
+	if pg.BackgroundOwner != "" || string(pg.Files[pg.Entry].Data) != "first" || !slices.Equal(pg.Actions, []string{"open-terminal"}) || !strings.Contains(string(pg.Context), "s-1") {
 		t.Fatalf("page: %+v", pg)
 	}
 	_, err = m.Act(ctx, plugin.ActRequest{Instance: key, Version: first.Version, Key: "open-terminal", Context: command.Context{ActiveThreadID: "s-2"}})
@@ -161,7 +161,7 @@ func TestFrontendIndependentViews(t *testing.T) {
 	}
 	for path, content := range map[string]string{
 		"ui/board.html": "board", "ui/thread.html": "thread",
-		"plugin.json": `{"name":"demo","protocol":1,"version":"1.0.0","permissions":{"commands":["thread.open"]},"surfaces":[
+		"plugin.json": `{"name":"demo","protocol":1,"version":"1.0.0","uiVersion":2,"permissions":{"capabilities":["background.active"],"commands":["thread.open"]},"surfaces":[
             {"id":"overview","title":"Activity","scope":"global","entry":"ui/board.html"},
             {"id":"detail","title":"Details","scope":"thread","entry":"ui/thread.html"}]}`,
 	} {
@@ -187,7 +187,7 @@ func TestFrontendIndependentViews(t *testing.T) {
 	key, board := see("overview", "")
 	fromThread, alsoBoard := see("overview", "s-1")
 	detailKey, detail := see("detail", "s-1")
-	if board.Entry != "ui/board.html" || string(board.Context) != "{}" || len(board.Actions) != 0 || key != fromThread || board != alsoBoard {
+	if board.BackgroundOwner != "demo" || detail.BackgroundOwner != "demo" || board.Entry != "ui/board.html" || string(board.Context) != "{}" || len(board.Actions) != 0 || key != fromThread || board != alsoBoard {
 		t.Fatalf("global view %q %q: %+v", key, fromThread, board)
 	}
 	if detailKey == key || detail.Entry != "ui/thread.html" || !strings.Contains(string(detail.Context), "s-1") || !slices.Equal(detail.Actions, []string{"open-thread"}) {

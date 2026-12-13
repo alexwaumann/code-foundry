@@ -4,13 +4,13 @@ import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout"
 
 // Each body as a marker naming what it was given: which one mounts is the question here.
 vi.mock("@/components/thread/ThreadPane", () => ({ ThreadPane: ({ threadId }: { threadId: string }) => <div data-testid="body" data-body={`thread:${threadId}`} /> }));
-const plugin = vi.hoisted(() => ({ ready: false, evict: vi.fn() }));
+const plugin = vi.hoisted(() => ({ ready: false, owner: "", evict: vi.fn() }));
 vi.mock("@/components/prs/PullRequestsPage", () => ({ PullRequestsPage: () => <div data-testid="body" data-body="prs" /> }));
 vi.mock("@/components/plugin/DefaultView", async () => {
   const { useCacheablePage } = await import("@/shell/pageCache");
   const { useShellPane } = await import("@/shell/paneContext");
   return { DefaultView: ({ tabId, children }: { tabId: string; children: React.ReactNode }) => {
-    useCacheablePage(tabId, plugin.ready ? plugin.evict : undefined);
+    useCacheablePage(tabId, plugin.ready ? plugin.evict : undefined, plugin.owner);
     const pane = useShellPane();
     return plugin.ready ? <div data-testid="body" data-body="prs" data-focused={pane?.focused} /> : children;
   } };
@@ -58,6 +58,7 @@ const bodies = () => screen.queryAllByTestId("body").map((b) => b.getAttribute("
 
 beforeEach(() => {
   plugin.ready = false;
+  plugin.owner = "";
   focused.length = 0;
   resetLayout();
   resetShellView();
@@ -110,6 +111,27 @@ describe("PaneView", () => {
     plugin.ready = false;
     await showing("t-th");
     expect(bodies()).toEqual(["thread:s-1"]);
+  });
+
+  it("parks only approved documents when the pane leaves the grid or folds", async () => {
+    plugin.ready = true;
+    plugin.owner = "dashboard";
+    await showing("t-prs");
+    const view = render(<PaneView paneId="p-1" rect={RECT} focused />);
+    const page = screen.getByTestId("body");
+    view.rerender(<PaneView paneId="p-1" rect={undefined} focused={false} />);
+    expect(page.isConnected).toBe(true);
+    expect(page.closest("[inert][hidden]")).not.toBeNull();
+    expect(screen.queryByTestId("shell-pane")).toBeNull();
+    view.rerender(<PaneView paneId="p-1" rect={{ ...RECT, rail: true }} focused={false} />);
+    expect(page.isConnected).toBe(true);
+    view.rerender(<PaneView paneId="p-1" rect={RECT} focused />);
+    expect(screen.getByTestId("body")).toBe(page);
+    await showing("t-th");
+    view.rerender(<PaneView paneId="p-1" rect={undefined} focused={false} />);
+    expect(bodies()).toEqual(["prs"]);
+    act(() => { window.dispatchEvent(new Event("cf-page-pressure")); });
+    expect(bodies()).toEqual([]);
   });
 
   it("drops a parked page on memory pressure without disturbing the active tab", async () => {

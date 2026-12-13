@@ -10,14 +10,15 @@ import (
 // namedChecks are the field checks by the name cmd/mockgen writes for each field that has
 // one (FieldChecks); the mock daemon runs its port of the check of that name.
 var namedChecks = map[string]func(string) error{
-	"modelList":      checkModelList,
-	"branchPrefix":   checkBranchPrefix,
-	"executable":     checkExecutable,
-	"backdropFile":   checkBackdropFile,
-	"registries":     checkRegistries,
-	"pluginView":     checkPluginView,
-	"snoozeEvents":   checkSnoozeEvents,
-	"includeIgnored": fsx.CheckIncludeSetting,
+	"modelList":        checkModelList,
+	"branchPrefix":     checkBranchPrefix,
+	"executable":       checkExecutable,
+	"backdropFile":     checkBackdropFile,
+	"registries":       checkRegistries,
+	"pausedBackground": checkPausedBackground,
+	"pluginView":       checkPluginView,
+	"snoozeEvents":     checkSnoozeEvents,
+	"includeIgnored":   fsx.CheckIncludeSetting,
 }
 
 // FieldChecks names the extra check (Field.check) of every static field that has one, by

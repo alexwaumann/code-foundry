@@ -61,7 +61,11 @@ func capabilityTable() string {
 	var b strings.Builder
 	b.WriteString("| Group | Shared operations | Additional page operations | Event sources |\n|---|---|---|---|")
 	for _, c := range pluginsdk.Capabilities() {
-		fmt.Fprintf(&b, "\n| `%s` | %s | %s | %s |", c.Name, codeList(c.Commands), codeList(c.PageOnly), codeList(c.Events))
+		pages := codeList(c.PageOnly)
+		if c.Name == pluginsdk.BackgroundActive {
+			pages = c.Description
+		}
+		fmt.Fprintf(&b, "\n| `%s` | %s | %s | %s |", c.Name, codeList(c.Commands), pages, codeList(c.Events))
 	}
 	return b.String()
 }

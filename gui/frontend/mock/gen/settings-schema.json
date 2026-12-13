@@ -906,6 +906,28 @@
       "userOnly": true
     },
     {
+      "key": "plugins.background_tabs",
+      "title": "Background tab limit",
+      "description": "Shared across all plugins and spaces. Set to 0 to pause background updates.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_INT",
+      "defaultValue": "3",
+      "max": "5",
+      "page": "plugins",
+      "section": "background",
+      "userOnly": true
+    },
+    {
+      "key": "plugins.paused_background",
+      "title": "Paused plugins",
+      "description": "Plugins excluded from background updates, separated by commas.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_STRING",
+      "page": "plugins",
+      "section": "background",
+      "userOnly": true
+    },
+    {
       "key": "plugins.registries",
       "title": "Plugin registries",
       "description": "Where Browse all and installs look for plugins, in order; the first registry listing a name wins. Each is a GitHub repository URL (private ones work through your gh login) or an https URL of an index.json, separated by commas. With no registries, Browse all still lists built-in plugins. You can also install a release or link a folder.",
@@ -3183,6 +3205,11 @@
       "title": "Plugins",
       "description": "Programs that add commands, panels and thread options to Code Foundry.",
       "sections": [
+        {
+          "id": "background",
+          "title": "Keep active while open",
+          "description": "Let approved plugins receive updates in hidden tabs. Closing a tab stops its updates. Code Foundry can pause tabs when memory runs low."
+        },
         {
           "id": "views",
           "title": "Default views",

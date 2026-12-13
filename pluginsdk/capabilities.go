@@ -2,6 +2,10 @@ package pluginsdk
 
 import "slices"
 
+// BackgroundActive allows an open frontend-only tab to retain read access
+// while hidden, subject to the user's limits. It grants no data by itself.
+const BackgroundActive = "background.active"
+
 // Capability groups operations for user consent. Commands and Events are
 // shared. PageOnly lists operations restricted to the frontend-only runtime.
 type Capability struct {
@@ -55,6 +59,9 @@ func Capabilities() []Capability {
 			Name: "terminals.open", Description: "open terminals and manage links to this plugin's task terminals",
 			PageOnly: []string{"terminal.new"},
 			Commands: []string{string(CompanionStatus), string(CompanionOpen), string(CompanionFocus), string(CompanionDetach)},
+		},
+		{
+			Name: BackgroundActive, Description: "keep open tabs active in the background to receive updates",
 		},
 		{
 			Name: "app.read", Description: "read settings, update and plugin activity",

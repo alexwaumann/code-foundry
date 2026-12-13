@@ -455,7 +455,7 @@ func TestBranchPrefix(t *testing.T) {
 // The settings a page, a plugin or a thread may not change. A new one that names a program,
 // a command or where code comes from belongs here (docs/notes/settings-user-only.md).
 func TestUserOnlyFields(t *testing.T) {
-	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries, KeyPullRequestsView, KeyPullRequestView, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
+	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries, KeyPullRequestsView, KeyPullRequestView, KeyBackgroundTabs, KeyPausedBackground, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
 	var got []string
 	for _, f := range staticFields {
 		if f.UserOnly {
@@ -530,6 +530,22 @@ func TestDefaultPluginViews(t *testing.T) {
 		r = resolve(map[string]string{KeyPullRequestView: bad}, nil)
 		if r.settings.Plugins.PullRequestView != "" || len(r.issues) == 0 {
 			t.Errorf("accepted %q", bad)
+		}
+	}
+}
+
+func TestPluginBackgroundSettings(t *testing.T) {
+	if r := resolve(nil, nil); r.settings.Plugins.BackgroundTabs != 3 || r.settings.Plugins.PausedBackground != "" {
+		t.Fatal(r.settings.Plugins)
+	}
+	for _, tt := range []struct {
+		limit, paused string
+		valid         bool
+	}{{"0", "", true}, {"5", "dashboard, my-monitor", true}, {"6", "", false},
+		{"-1", "", false}, {"2", "a,,b", false}, {"1", "*", false}, {"3", "a/b", false}} {
+		r := resolve(map[string]string{KeyBackgroundTabs: tt.limit, KeyPausedBackground: tt.paused}, nil)
+		if (len(r.issues) == 0) != tt.valid {
+			t.Errorf("%+v: %v", tt, r.issues)
 		}
 	}
 }

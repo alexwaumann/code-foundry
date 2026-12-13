@@ -78,11 +78,11 @@ of the future artifact library. These are plans for the public SDK.
    from the same running frontend installation with a new binding.
 6. [Plugin capability groups](notes/plugin-capabilities.md) are available
    for installations. Pull Requests Preview 0.8 and the Pulse starter use
-   them. Next, support one request for all the groups an artifact needs,
-   persistent Allow or Deny
-   decisions and a host-owned Permissions control. Include **Keep active while
-   open** for continued subscriptions under a shared resource budget. Size
-   that budget with active workloads separately from view reuse.
+   them. Frontend-only plugins can request [Keep active while
+   open](notes/active-plugin-tabs.md) under a measured, shared budget.
+   Next, support one request for all the groups an artifact needs,
+   persistent Allow or Deny decisions and a host-owned Permissions
+   control. Include artifacts in the same background budget.
 7. Provide private credentials, explicit sharing and authenticated requests
    through the host. Keep raw credentials out of JavaScript.
 8. Give HTML created in Code Foundry a trusted identity independent of its

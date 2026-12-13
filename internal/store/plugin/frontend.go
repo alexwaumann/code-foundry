@@ -18,10 +18,11 @@ import (
 // One immutable copy of the public files per enabled installation. The actor
 // still has the usual enable/restart lifetime, but never launches a process.
 type frontendPackage struct {
-	pageSession string
-	manifest    pluginsdk.Manifest
-	files       map[string]pack.Asset
-	stop        <-chan struct{}
+	pageSession     string
+	backgroundOwner string
+	manifest        pluginsdk.Manifest
+	files           map[string]pack.Asset
+	stop            <-chan struct{}
 }
 
 func (a *actor) runFrontend(info spawnInfo) error {
@@ -37,11 +38,15 @@ func (a *actor) runFrontend(info spawnInfo) error {
 	}
 	// Only the actor-local copy is expanded. The manager retains the original
 	// manifest and the user's declared grants for future consent checks.
+	var backgroundOwner string
+	if slices.Contains(info.manifest.Permissions.Capabilities, pluginsdk.BackgroundActive) {
+		backgroundOwner = a.name
+	}
 	info.manifest.Permissions = info.manifest.RuntimePermissions()
 	a.mu.Lock()
 	a.perms, a.logs = info.manifest.Permissions, info.logs
 	a.mu.Unlock()
-	pkg := &frontendPackage{pageSession: a.pageSession, manifest: info.manifest, files: files, stop: a.stopCh}
+	pkg := &frontendPackage{pageSession: a.pageSession, backgroundOwner: backgroundOwner, manifest: info.manifest, files: files, stop: a.stopCh}
 	now := a.m.opts.Now()
 	a.m.update(a.name, a, func(e *entry) {
 		a.frontend = pkg
@@ -65,6 +70,7 @@ func (m *Manager) frontend(name string) *frontendPackage {
 // by the daemon, never by decoding a plugin's view/update.
 type FrontendPage struct {
 	PackageSession  string
+	BackgroundOwner string
 	Entry           string
 	Files           map[string]pack.Asset
 	Context         json.RawMessage
@@ -111,7 +117,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	spec := m.Surfaces[i]
 	contextJSON, _ := json.Marshal(in.pctx)
 	perms := m.Permissions
-	pg := &FrontendPage{PackageSession: pkg.pageSession, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: perms.Events}
+	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: perms.Events}
 	details := []ui.Pair{ui.NewPair("package", "Plugin", ui.Plain(m.DisplayNameOr()+" "+m.Version)), ui.NewPair("entry", "Page", ui.Plain(pg.Entry))}
 	if len(pg.Events) > 0 {
 		details = append(details, ui.NewPair("events", "Event access", ui.Plain(strings.Join(pg.Events, ", "))))

@@ -3020,8 +3020,11 @@ type FrontendPage struct {
 	// Host-only identity of this running installation and immutable package.
 	// Empty disables native view reuse. Never a substitute for a page binding.
 	PackageSession string `protobuf:"bytes,8,opt,name=package_session,json=packageSession,proto3" json:"package_session,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Host-only plugin name. Empty unless this running package was granted
+	// background.active. Never supplied by the page or its model.
+	BackgroundOwner string `protobuf:"bytes,9,opt,name=background_owner,json=backgroundOwner,proto3" json:"background_owner,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *FrontendPage) Reset() {
@@ -3106,6 +3109,13 @@ func (x *FrontendPage) GetCommands() []string {
 func (x *FrontendPage) GetPackageSession() string {
 	if x != nil {
 		return x.PackageSession
+	}
+	return ""
+}
+
+func (x *FrontendPage) GetBackgroundOwner() string {
+	if x != nil {
+		return x.BackgroundOwner
 	}
 	return ""
 }
@@ -6603,7 +6613,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\v_state_json\"8\n" +
 	"\x17PagePreferencesResponse\x12\x1d\n" +
 	"\n" +
-	"state_json\x18\x01 \x01(\tR\tstateJson\"\xec\x02\n" +
+	"state_json\x18\x01 \x01(\tR\tstateJson\"\x97\x03\n" +
 	"\fFrontendPage\x12\x14\n" +
 	"\x05entry\x18\x01 \x01(\tR\x05entry\x12=\n" +
 	"\x05files\x18\x02 \x03(\v2'.codefoundry.v1.FrontendPage.FilesEntryR\x05files\x12!\n" +
@@ -6612,7 +6622,8 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\aactions\x18\x05 \x03(\tR\aactions\x12\x14\n" +
 	"\x05reads\x18\x06 \x03(\tR\x05reads\x12\x1a\n" +
 	"\bcommands\x18\a \x03(\tR\bcommands\x12'\n" +
-	"\x0fpackage_session\x18\b \x01(\tR\x0epackageSession\x1aW\n" +
+	"\x0fpackage_session\x18\b \x01(\tR\x0epackageSession\x12)\n" +
+	"\x10background_owner\x18\t \x01(\tR\x0fbackgroundOwner\x1aW\n" +
 	"\n" +
 	"FilesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x123\n" +

@@ -19,6 +19,7 @@ import { providersForView, viewForSetting } from "@/stores/pluginViews";
 import { useSettingsStore } from "@/stores/settings";
 import { useUiStore } from "@/stores/ui";
 import { forgetUpdated, useUpdateRunStore } from "@/stores/updateRun";
+import { BackgroundTabs } from "./BackgroundTabs";
 import { CopyPluginDialog } from "./CopyPluginDialog";
 import { pluginsDirWords } from "./dirs";
 import { LogsDialog } from "./LogsDialog";
@@ -107,6 +108,7 @@ function UpdateAllPlugins() {
  * are in a dialog from the page's ⋯ menu.
  */
 export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page: SettingPageView }) {
+  const background = pageSections(schema, page).find(sf => sf.section.id === "background");
   const [text, setText] = useState("");
   const [browse, setBrowse] = useState(false);
   const [registries, setRegistries] = useState<{ focusField: boolean } | null>(null);
@@ -344,6 +346,7 @@ export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page
         itemKey={itemKey}
         render={renderItem}
       />
+      {!browse && background && <BackgroundTabs section={background} />}
       {!browse && <DefaultViews schema={schema} page={page} />}
       {registries && (
         <RegistriesDialog

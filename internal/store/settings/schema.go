@@ -199,6 +199,7 @@ var Pages = []Page{
 		Description: `Change or remove a command's shortcut. App shortcuts like ⌘K, ⌘B and ⌘1–9 are reserved.`},
 	{ID: PagePlugins, Title: "Plugins", Description: "Programs that add commands, panels and thread options to Code Foundry.",
 		Sections: []Section{
+			{ID: "background", Title: "Keep active while open", Description: "Let approved plugins receive updates in hidden tabs. Closing a tab stops its updates. Code Foundry can pause tabs when memory runs low."},
 			{ID: "views", Title: "Default views", Description: "Choose which enabled plugin opens each view. Code Foundry uses the original if the plugin is unavailable."},
 			{ID: "registries", Title: "Registries", Description: "Where Browse all finds plugins to install."},
 		}},
@@ -283,6 +284,8 @@ const (
 	KeyClaudePath                = "advanced.claude_path"
 	KeyGhPath                    = "advanced.gh_path"
 	KeyLogLevel                  = "advanced.log_level"
+	KeyBackgroundTabs            = "plugins.background_tabs"
+	KeyPausedBackground          = "plugins.paused_background"
 	KeyPluginRegistries          = "plugins.registries"
 	KeyPullRequestsView          = "plugins.pull_requests_view"
 	KeyPullRequestView           = "plugins.pull_request_view"
@@ -798,6 +801,18 @@ var staticFields = []Field{
 		Default:     "", UserOnly: true, check: checkPluginView,
 		bind: func(s *Settings) any { return &s.Plugins.PullRequestView },
 	},
+	{
+		Key: KeyBackgroundTabs, Group: GroupPlugins, Page: PagePlugins, Section: "background", Type: Int, Title: "Background tab limit",
+		Description: "Shared across all plugins and spaces. Set to 0 to pause background updates.",
+		Default:     "3", UserOnly: true, Min: 0, Max: 5,
+		bind: func(s *Settings) any { return &s.Plugins.BackgroundTabs },
+	},
+	{
+		Key: KeyPausedBackground, Group: GroupPlugins, Page: PagePlugins, Section: "background", Type: String, Title: "Paused plugins",
+		Description: "Plugins excluded from background updates, separated by commas.",
+		Default:     "", UserOnly: true, check: checkPausedBackground,
+		bind: func(s *Settings) any { return &s.Plugins.PausedBackground },
+	},
 	// Plugins › Registries.
 	{
 		Key: KeyPluginRegistries, Group: GroupPlugins, Page: PagePlugins, Section: "registries", Type: String, Title: "Plugin registries",
@@ -1169,6 +1184,20 @@ func checkBackdropChoice(o Options, values map[string]string) error {
 	}
 	if fi, err := os.Lstat(filepath.Join(o.BackdropsDir, file)); err != nil || !fi.Mode().IsRegular() {
 		return fmt.Errorf("custom needs an image, and %q is not in the backdrops folder", file)
+	}
+	return nil
+}
+
+var backgroundName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+
+func checkPausedBackground(v string) error {
+	if v == "" {
+		return nil
+	}
+	for name := range strings.SplitSeq(v, ",") {
+		if !backgroundName.MatchString(strings.TrimSpace(name)) {
+			return fmt.Errorf("%q is not a plugin name", name)
+		}
 	}
 	return nil
 }

@@ -188,6 +188,12 @@ const NAMED_CHECKS: Record<string, (v: string) => void> = {
   executable: checkExecutable,
   backdropFile: checkBackdropFile,
   registries: checkRegistries,
+  pausedBackground: (v) => {
+    if (!v) return;
+    for (const name of v.split(",")) {
+      if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name.trim())) throw new Error(`"${name}" is not a plugin name`);
+    }
+  },
   pluginView: (v) => {
     if (v && !/^plugin\.[a-z][a-z0-9]*(-[a-z0-9]+)*\.[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(v)) throw new Error("choose plugin.<name>.<surface> or leave empty for the original view");
   },

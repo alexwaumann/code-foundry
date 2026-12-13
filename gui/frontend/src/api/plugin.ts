@@ -555,7 +555,7 @@ export interface PluginPage {
   preferencesId?: string;
   packaged?: boolean;
   // Only the daemon can attach a package to a streamed view.
-  bundle?: { packageSession?: string; entry: string; assets: Record<string, { mime: string; data: string }>; events: string[]; reads?: string[]; commands?: string[] };
+  bundle?: { packageSession?: string; backgroundOwner?: string; entry: string; assets: Record<string, { mime: string; data: string }>; events: string[]; reads?: string[]; commands?: string[] };
   key: string;
   title: string;
   html: string;
@@ -1007,7 +1007,7 @@ function packagedPage(p: FrontendPage): PluginPage | undefined {
   return {
     key: p.entry, title: "Page", html: doc.html,
     model: JSON.parse(p.contextJson) as unknown, actions: p.actions,
-    bundle: { ...doc.bundle, packageSession: p.packageSession, events: p.events, reads: p.reads, commands: p.commands },
+    bundle: { ...doc.bundle, packageSession: p.packageSession, backgroundOwner: p.backgroundOwner, events: p.events, reads: p.reads, commands: p.commands },
   };
 }
 

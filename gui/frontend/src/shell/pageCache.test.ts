@@ -66,3 +66,52 @@ it("offers only the displaced hidden document, never one closed, promoted or exp
   vi.advanceTimersByTime(100);
   expect(retired).toEqual(["b"]);
 });
+
+it("keeps admitted tabs across panes and promotes only a still-warm waiter", async () => {
+  const cache = createPageCache({ capacity: 1, keepMs: 100, subscribeMs: 10 });
+  cache.configure(1, new Set());
+  const retired = vi.fn();
+  const add = (tabId: string, paneId: string, owner: string, hidden = true) =>
+    cache.register({ tabId, paneId, owner, hidden, onEvict: retired });
+  const active = () => cache.store.getState().filter(p => p.active).map(p => p.tabId);
+  const ids = () => cache.store.getState().map(p => p.tabId);
+  add("visible", "p", "first", false);
+  const drop = add("dashboard", "p", "first");
+  add("overflow", "q", "other");
+  add("waiting", "r", "third");
+  await Promise.resolve();
+  expect(active()).toEqual(["dashboard"]);
+  expect(ids()).toEqual(["visible", "dashboard", "waiting"]);
+  expect(retired).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(98);
+  drop?.();
+  expect(active()).toEqual(["waiting"]);
+  vi.advanceTimersByTime(500);
+  expect(active()).toEqual(["waiting"]);
+  cache.configure(1, new Set(["third"]));
+  expect(active()).toEqual([]);
+  add("another", "p", "first");
+  cache.configure(1, new Set());
+  expect(active()).toEqual(["another"]);
+  cache.configure(2, new Set());
+  expect(active()).toEqual(["waiting", "another"]);
+  cache.configure(0, new Set());
+  expect(active()).toEqual([]);
+  cache.pressure();
+  await Promise.resolve();
+  expect(ids()).toEqual(["visible"]);
+  expect(retired).toHaveBeenCalledOnce();
+});
+
+it("bounds sustained activity even for a malformed limit and expires excess pages", async () => {
+  const cache = createPageCache({ capacity: 3, keepMs: 100, subscribeMs: 10 });
+  cache.configure(99, new Set());
+  for (let i = 0; i < 10; i++) cache.register({ tabId: String(i), paneId: "p", owner: "monitor", hidden: true });
+  await Promise.resolve();
+  expect(cache.store.getState()).toHaveLength(8);
+  vi.advanceTimersByTime(100);
+  expect(cache.store.getState()).toHaveLength(5);
+  cache.configure(NaN, new Set());
+  vi.advanceTimersByTime(100);
+  expect(cache.store.getState()).toHaveLength(0);
+});

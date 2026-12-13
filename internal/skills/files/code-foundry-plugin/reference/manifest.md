@@ -89,6 +89,13 @@ group in place of old grants requires a fresh review.
 
 {{cf.capabilities}}
 
+UI 2 frontend-only dashboards can add `background.active` alongside their
+data groups. Explain why the user needs live updates while the tab is
+hidden. A limited number of tabs can continue subscriptions and reads.
+Hidden tabs cannot invoke actions. The user can pause a plugin and memory
+pressure can discard its document. Reconcile from current snapshots on
+resume. Use a Go backend for independent jobs or reliable scheduling.
+
 UI 2 frontend-only plugins can open their own views with `surface.open`
 without a grant. Each event grant covers its whole source. The runtime
 still enforces thread scope, gesture checks and confirmations. Page-only
