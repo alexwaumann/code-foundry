@@ -14,6 +14,9 @@ var ErrArtifactTooLarge = errors.New("verified artifact document exceeds 16 MiB"
 
 func (a *Access) setDocument(doc artifactRecord) {
 	a.ArtifactID, a.DocumentID, a.ArtifactSDK = doc.ID, doc.DocumentID, doc.SDK
+	if doc.Manual {
+		a.TrustState, a.TrustRevision, a.Consent = TrustManual, doc.Revision, doc.Bridge
+	}
 	a.DirectPreview = doc.DocumentID != "" && !doc.SDK && doc.Size <= MaxArtifactDocument
 }
 

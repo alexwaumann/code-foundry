@@ -110,8 +110,9 @@ of the future artifact library. These are plans for the public SDK.
    Ordinary pages keep their preview origin and relative assets. Only
    self-contained SDK documents can request artifact capabilities.
    Inline cards retain the existing renderer.
-9. Keep arbitrary HTML sandboxed. Offer **Trust this page** to give a file
-   the same baseline as a generated page. Opening a file never establishes trust.
+9. Arbitrary HTML stays sandboxed. [Trust this page](notes/trust-this-page.md)
+   enables direct rendering of the reviewed file. Opening, linking or
+   showing a file grants no access. Users can withdraw trust in Permissions.
 
 **Prototype evidence for step 4.** In the native PR fixture, direct rendering
 reduced median physical footprint from 738 to 541 MiB with one visible PR

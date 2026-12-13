@@ -17,7 +17,7 @@ test.beforeEach(async () => {
 });
 
 test("a check reports the page's script error and the refused call", async ({ page }) => {
-  await mockPost(`page?path=${encodeURIComponent(PAGE)}&owner=s-1&how=written`);
+  await mockPost(`page?path=${encodeURIComponent(PAGE)}&owner=s-1&how=written&artifact=generated-check`);
   await page.setViewportSize({ width: 720, height: 900 });
   await page.goto(`/shot.html?daemon=${encodeURIComponent(mockUrl)}&token=${MOCK_TOKEN}&page=${encodeURIComponent(PAGE)}&thread=s-1&settleMs=4000`);
   await expect(page.locator("html")).toHaveAttribute("data-page-check", /.+/, { timeout: 10_000 });

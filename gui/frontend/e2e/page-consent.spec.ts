@@ -34,6 +34,9 @@ test.beforeEach(async () => {
 
 test("asks once the page loads the bridge; allowed, the page works without a thread and keeps its storage across a reload; Stop allowing takes it away", async ({ page }) => {
   await openBoard(page);
+  await expect(page.getByTestId("page-consent")).toHaveCount(0);
+  await page.getByTestId("page-trust").click();
+  await page.getByRole("button", { name: "Trust page", exact: true }).click();
   await expect(page.getByTestId("page-consent")).toBeVisible();
   // The page waits in its own loading state, its cf.ready held (that it never times out: lib/cfBridgeScript.test.ts).
   await expect(body(page)).not.toHaveAttribute("data-ready");

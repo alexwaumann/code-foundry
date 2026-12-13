@@ -228,7 +228,7 @@ type PageAccess struct {
 	// page acts for. Set by every daemon that keeps storage per page file; unset (an older
 	// daemon), a thread's page keeps it in the thread's (ThreadService.PageStorage).
 	StoragePerFile bool `protobuf:"varint,8,opt,name=storage_per_file,json=storagePerFile,proto3" json:"storage_per_file,omitempty"`
-	// For a verified generated revision only. An opaque identity, never a
+	// For a verified entry only. An opaque identity, never a
 	// permission or evidence that this caller can act for the document.
 	ArtifactId string `protobuf:"bytes,9,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
 	// Names the specific verified entry, independent of permission changes.
@@ -238,6 +238,13 @@ type PageAccess struct {
 	// The preview server can deliver this ordinary HTML entry directly
 	// after rechecking document_id. Absent on older daemons.
 	DirectPreview bool `protobuf:"varint,12,opt,name=direct_preview,json=directPreview,proto3" json:"direct_preview,omitempty"`
+	// "sandbox" for unverified files, "manual" for the user's trusted file.
+	// Empty for verified generated entries and legacy daemons.
+	TrustState string `protobuf:"bytes,13,opt,name=trust_state,json=trustState,proto3" json:"trust_state,omitempty"`
+	// Binds a user decision to this file and its content. Empty when unavailable.
+	TrustRevision string `protobuf:"bytes,14,opt,name=trust_revision,json=trustRevision,proto3" json:"trust_revision,omitempty"`
+	// "restore" or "replace" when a decision affects saved access or keys.
+	TrustHistory  string `protobuf:"bytes,15,opt,name=trust_history,json=trustHistory,proto3" json:"trust_history,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -354,6 +361,27 @@ func (x *PageAccess) GetDirectPreview() bool {
 		return x.DirectPreview
 	}
 	return false
+}
+
+func (x *PageAccess) GetTrustState() string {
+	if x != nil {
+		return x.TrustState
+	}
+	return ""
+}
+
+func (x *PageAccess) GetTrustRevision() string {
+	if x != nil {
+		return x.TrustRevision
+	}
+	return ""
+}
+
+func (x *PageAccess) GetTrustHistory() string {
+	if x != nil {
+		return x.TrustHistory
+	}
+	return ""
 }
 
 type GetPageRequest struct {
@@ -2244,7 +2272,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x19codefoundry/v1/page.proto\x12\x0ecodefoundry.v1\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1bcodefoundry/v1/plugin.proto\"a\n" +
 	"\tPageOwner\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x127\n" +
-	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\x8b\x04\n" +
+	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\xf8\x04\n" +
 	"\n" +
 	"PageAccess\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
@@ -2261,7 +2289,11 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	" \x01(\tR\n" +
 	"documentId\x12!\n" +
 	"\fartifact_sdk\x18\v \x01(\bR\vartifactSdk\x12%\n" +
-	"\x0edirect_preview\x18\f \x01(\bR\rdirectPreview\"E\n" +
+	"\x0edirect_preview\x18\f \x01(\bR\rdirectPreview\x12\x1f\n" +
+	"\vtrust_state\x18\r \x01(\tR\n" +
+	"trustState\x12%\n" +
+	"\x0etrust_revision\x18\x0e \x01(\tR\rtrustRevision\x12#\n" +
+	"\rtrust_history\x18\x0f \x01(\tR\ftrustHistory\"E\n" +
 	"\x0eGetPageRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +

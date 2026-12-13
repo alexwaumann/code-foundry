@@ -16,6 +16,7 @@ import type { PageOf } from "./usePageThread";
  *   a page with no thread from an older daemon): "Sandboxed from Code Foundry"
  */
 export function pageFooterLead(page: Pick<PageOf, "thread" | "actsFor" | "access">, asking: boolean): { text: string; owner: boolean; strong: boolean } {
+  if (page.access?.trustState === "sandbox") return { text: "Untrusted · Sandboxed", owner: false, strong: false };
   if (page.thread) return page.actsFor ? { text: "Can use Code Foundry for", owner: true, strong: true } : { text: "Can use Code Foundry for this thread", owner: false, strong: true };
   const consent = page.access?.consent;
   if (consent === "allowed") return { text: "Can use Code Foundry", owner: false, strong: true };

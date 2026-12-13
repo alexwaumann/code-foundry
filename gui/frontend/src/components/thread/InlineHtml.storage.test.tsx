@@ -77,15 +77,17 @@ const owned = (over: object = {}) =>
 
 describe("an inline page's card: whom it acts for and its storage", () => {
   it.each([
-    ["another thread owns it first: the card still acts for its own thread, with the file's storage", owned(), PAGE],
-    ["an older daemon: its thread's own storage", owned({ storagePerFile: false }), ""],
-    ["a file that is no page (an old card of a file outside home): its thread's own storage", create(PageAccessSchema, { consent: PageConsent.UNAVAILABLE, answer: PageConsent.UNAVAILABLE, storagePerFile: true }), ""],
-    ["a daemon older than page ownership", undefined, ""],
-  ])("%s", async (_name, page, storage) => {
+    ["a generated page uses its own thread and the file's storage", owned({ artifactId: "generated" }), "s-r1", PAGE],
+    ["an older daemon uses its thread's own storage", owned({ storagePerFile: false }), "s-r1", ""],
+    ["a file outside the allowed roots cannot borrow its thread's storage", create(PageAccessSchema, { consent: PageConsent.UNAVAILABLE, answer: PageConsent.UNAVAILABLE, storagePerFile: true }), "", ""],
+    ["a shown file stays sandboxed", owned({ trustState: "sandbox" }), "", ""],
+    ["a manually trusted file can use its bridge only in a verified full view", owned({ trustState: "manual", consent: PageConsent.ALLOWED, artifactId: "manual" }), "", ""],
+    ["a daemon older than page ownership", undefined, "s-r1", ""],
+  ])("%s", async (_name, page, thread, storage) => {
     grantPage.page = page;
     mount();
     const frame = await screen.findByTestId("thread-html-frame");
-    expect(frame.dataset.thread).toBe("s-r1");
+    expect(frame.dataset.thread).toBe(thread);
     expect(frame.dataset.storage).toBe(storage);
   });
 });

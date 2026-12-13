@@ -20,6 +20,7 @@ import (
 
 // PageBackend is the page store as the page.* commands use it; *pagestore.Store implements it.
 type PageBackend interface {
+	SetTrust(ctx context.Context, path, revision, action string) (pagestore.Access, error)
 	ArtifactPermissions(ctx context.Context, path string, request []string) (pagestore.PermissionSnapshot, error)
 	SetArtifactPermissions(ctx context.Context, path string, change pagestore.PermissionChange) (pagestore.PermissionSnapshot, error)
 	Access(ctx context.Context, path string) (pagestore.Access, error)
@@ -37,6 +38,9 @@ const pageCategory = "Pages"
 // Answer is the user's own answer, "allowed", "refused" or "not-asked", kept while a
 // thread owns the page.
 type PageView struct {
+	TrustState    string          `json:"trust_state,omitempty"`
+	TrustRevision string          `json:"trust_revision,omitempty"`
+	TrustHistory  string          `json:"trust_history,omitempty"`
 	ArtifactID    string          `json:"artifact_id,omitempty"`
 	DocumentID    string          `json:"document_id,omitempty"`
 	ArtifactSDK   bool            `json:"artifact_sdk,omitempty"`
@@ -57,11 +61,12 @@ type PageOwnerView struct {
 
 func pageView(a pagestore.Access) PageView {
 	v := PageView{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID, ArtifactSDK: a.ArtifactSDK, DirectPreview: a.DirectPreview, OwnerThread: a.Owner, OwnerSource: a.How(), Owners: []PageOwnerView{}, Answer: consentWord(a.Consent)}
+	v.TrustState, v.TrustRevision, v.TrustHistory = a.TrustState, a.TrustRevision, a.TrustHistory
 	for _, o := range a.Owners {
 		v.Owners = append(v.Owners, PageOwnerView{Thread: o.Thread, Source: o.How})
 	}
 	v.Consent = v.Answer
-	if a.Owner != "" {
+	if a.Owner != "" && a.TrustState != pagestore.TrustManual {
 		v.Consent = "owned"
 	}
 	return v
@@ -86,6 +91,17 @@ func consentWord(c pagestore.Consent) string {
 func pageMessage(a pagestore.Access) string {
 	var b strings.Builder
 	b.WriteString(a.Path + "\n")
+	if a.TrustState == pagestore.TrustManual {
+		fmt.Fprintf(&b, "Trusted by you (artifact %s)\nBridge: %s", a.ArtifactID, a.Consent.String())
+		return b.String()
+	}
+	if a.TrustState == pagestore.TrustSandbox {
+		b.WriteString("Untrusted (sandboxed preview, no bridge)")
+		for _, o := range a.Owners {
+			fmt.Fprintf(&b, "\nLinked to thread %s (%s)", o.Thread, ownerWhy(o.How))
+		}
+		return b.String()
+	}
 	if a.ArtifactID != "" {
 		fmt.Fprintf(&b, "Created in Code Foundry (artifact %s)\n", a.ArtifactID)
 	}
@@ -153,7 +169,7 @@ func RegisterPage(r *Registry, b PageBackend) error {
 		}
 	}
 	return r.RegisterAll(
-		getPagePermissions(b, pathArg), setPagePermissions(b, pathArg),
+		getPagePermissions(b, pathArg), setPagePermissions(b, pathArg), pageTrustCommand(b, pathArg),
 		Command{
 			Name:      "page.get",
 			Page:      PageState,
@@ -207,9 +223,9 @@ func pageErr(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, pagestore.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, pagestore.ErrUnverifiedArtifact):
+	case errors.Is(err, pagestore.ErrUnverifiedArtifact), errors.Is(err, pagestore.ErrArtifactTooLarge):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, pagestore.ErrStalePermissions):
+	case errors.Is(err, pagestore.ErrStalePermissions), errors.Is(err, pagestore.ErrStaleTrust):
 		return connect.NewError(connect.CodeAborted, err)
 	case errors.Is(err, pagestore.ErrGuarded):
 		return connect.NewError(connect.CodePermissionDenied, err)

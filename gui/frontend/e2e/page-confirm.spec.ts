@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { invocations, mockPost, openApp, resetMock, row } from "./fixtures";
+import { CF, invocations, mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
  * A page's question (docs/notes/settings-user-only.md), where only a real frame shows it:
@@ -19,6 +19,7 @@ const dialog = (page: Page) => page.getByTestId("confirm-dialog");
 async function openBridgeThread(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1300, height: 900 });
   await mockPost("thread?state=bridge");
+  await mockPost(`page?path=${encodeURIComponent(`${CF}/docs/bridge.html`)}&artifact=generated-bridge`);
   // The page's Archive asks only because s-1 is mid-turn: the daemon asks nothing of a thread
   // putting itself away mid-turn (waitsForTurn), so the page archives another thread.
   await mockPost("thread/status?id=s-1&status=busy");

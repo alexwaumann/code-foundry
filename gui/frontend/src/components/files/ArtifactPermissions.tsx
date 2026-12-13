@@ -13,6 +13,7 @@ import { useShellPane } from "@/shell/paneContext";
 import { runCommandForResult } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
 import { pageAnswered, pageChanges, usePageAnswers } from "@/stores/pageAnswers";
+import { ManualTrustControls, TrustPage } from "./PageTrust";
 import { useFileChanges } from "./useTabRead";
 import { permissionTitles } from "./permissionTitles";
 
@@ -145,7 +146,7 @@ function PermissionsBody({ path, artifactId, documentId }: ArtifactIdentity) {
 }
 
 /** The host owns the trigger and panel. Neither lives in the HTML document. */
-export function ArtifactPermissions({ access, filePath, compact = false }: { access: PageAccessView | null | undefined; filePath: string; compact?: boolean }) {
+export function ArtifactPermissions({ access, filePath, compact = false, hidden = false }: { access: PageAccessView | null | undefined; filePath: string; compact?: boolean; hidden?: boolean }) {
   // Reuse the tab or expanded page's watch, including a symlink's spelling.
   // An atomic replacement can leave the rendered text exactly the same.
   // Keep watching when unverified so restoring the original works, too.
@@ -155,15 +156,19 @@ export function ArtifactPermissions({ access, filePath, compact = false }: { acc
   // A CLI navigation can hide this tab without an outside click. Unmount
   // the modal (and any pending removal confirmation) with its trigger.
   const background = useShellPane()?.background;
-  if (background || !access?.path || !access.artifactId) return null;
+  if (background || hidden || !access?.path) return null;
+  if (access.trustState === "sandbox") {
+    return <TrustPage key={JSON.stringify([access.path, access.trustRevision])} access={access} compact={compact} />;
+  }
+  if (!access.artifactId) return null;
   return (
     <PermissionMenu key={`${access.path}\u0000${access.artifactId}\u0000${access.documentId ?? ""}`}
       path={access.path} artifactId={access.artifactId} documentId={access.documentId}
-      compact={compact} hasBridge={!access.artifactSdk && (access.consent === "owned" || access.consent === "allowed")} />
+      access={access} compact={compact} hasBridge={!access.artifactSdk && (access.consent === "owned" || access.consent === "allowed")} />
   );
 }
 
-function PermissionMenu({ path, artifactId, documentId, compact, hasBridge }: ArtifactIdentity & { compact: boolean; hasBridge: boolean }) {
+function PermissionMenu({ path, artifactId, documentId, compact, hasBridge, access }: ArtifactIdentity & { compact: boolean; hasBridge: boolean; access: PageAccessView }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover modal open={open} onOpenChange={setOpen}>
@@ -186,12 +191,14 @@ function PermissionMenu({ path, artifactId, documentId, compact, hasBridge }: Ar
           </div>
           <Button aria-label="Close permissions" variant="ghost" size="icon-xs" onClick={() => { setOpen(false); }}><X aria-hidden /></Button>
         </div>
-        <PermissionsBody path={path} artifactId={artifactId} documentId={documentId} />
-        <p className="shrink-0 border-t border-cf-divider bg-cf-surface-raised px-4 py-2.5 text-caption text-cf-text-muted">
+        {(access.trustState !== "manual" || access.artifactSdk) && <PermissionsBody path={path} artifactId={artifactId} documentId={documentId} />}
+        {access.trustState === "manual"
+          ? <ManualTrustControls key={access.trustRevision} access={access} close={() => { setOpen(false); }} />
+          : <p className="shrink-0 border-t border-cf-divider bg-cf-surface-raised px-4 py-2.5 text-caption text-cf-text-muted">
           {hasBridge
             ? "These saved choices don’t restrict access through the existing page bridge."
             : "These choices stay with this artifact until you change them."}
-        </p>
+        </p>}
       </PopoverContent>
     </Popover>
   );

@@ -52,11 +52,11 @@ const canSearchFile = (c: UiContext | undefined) => !c?.activeView || (c.activeV
 type How = "shown" | "written" | "pages-directory";
 const HOW: Record<number, How> = { [PageOwnerSource.SHOWN]: "shown", [PageOwnerSource.WRITTEN]: "written", [PageOwnerSource.PAGES_DIRECTORY]: "pages-directory" };
 const ownerWhy = (how: How | undefined) => (how === "written" ? "it wrote the page" : how === "pages-directory" ? "its pages directory" : "it showed the page");
-type Access = Pick<PageAccess, "path" | "artifactId" | "documentId" | "artifactSdk" | "ownerThread" | "answer"> & { owners: { threadId: string; source: PageOwnerSource }[] };
+type Access = Pick<PageAccess, "path" | "artifactId" | "documentId" | "artifactSdk" | "trustState" | "trustRevision" | "trustHistory" | "ownerThread" | "answer"> & { owners: { threadId: string; source: PageOwnerSource }[] };
 
 function access(a: ReturnType<World["pages"]["getPage"]>["page"]): Access {
   const p = create(PageAccessSchema, a);
-  return { path: p.path, artifactId: p.artifactId, documentId: p.documentId, artifactSdk: p.artifactSdk, ownerThread: p.ownerThread, answer: p.answer, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })) };
+  return { path: p.path, artifactId: p.artifactId, documentId: p.documentId, artifactSdk: p.artifactSdk, trustState: p.trustState, trustRevision: p.trustRevision, trustHistory: p.trustHistory, ownerThread: p.ownerThread, answer: p.answer, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })) };
 }
 
 const consentWord = (c: PageConsent) => (c === PageConsent.ALLOWED ? "allowed" : c === PageConsent.REFUSED ? "refused" : "not-asked");
@@ -66,11 +66,14 @@ function pageView(a: Access) {
   const answer = consentWord(a.answer);
   return {
     path: a.path,
+    ...(a.trustState && { trust_state: a.trustState }),
+    ...(a.trustRevision && { trust_revision: a.trustRevision }),
+    ...(a.trustHistory && { trust_history: a.trustHistory }),
     ...(a.artifactId ? { artifact_id: a.artifactId, document_id: a.documentId, ...(a.artifactSdk && { artifact_sdk: true }) } : {}),
     owner_thread: a.ownerThread,
     owner_source: HOW[a.owners[0]?.source ?? 0] ?? "",
     owners: a.owners.map((o) => ({ thread: o.threadId, source: HOW[o.source] ?? "" })),
-    consent: a.ownerThread ? "owned" : answer,
+    consent: a.ownerThread && a.trustState !== "manual" ? "owned" : answer,
     answer,
   };
 }
@@ -78,6 +81,10 @@ function pageView(a: Access) {
 /** pageMessage: a page's state as a line or two. */
 function pageMessage(a: Access): string {
   let b = `${a.path}\n`;
+  if (a.trustState === "manual") return b + `Trusted by you (artifact ${a.artifactId})\nBridge: ${consentWord(a.answer)}`;
+  if (a.trustState === "sandbox") {
+    return b + "Untrusted (sandboxed preview, no bridge)" + a.owners.map(o => `\nLinked to thread ${o.threadId} (${ownerWhy(HOW[o.source])})`).join("");
+  }
   if (a.artifactId) b += `Created in Code Foundry (artifact ${a.artifactId})\n`;
   const [first] = a.owners;
   if (!first) b += "owner: none";
@@ -121,6 +128,12 @@ function pageCommands(world: World): CommandEntry[] {
     return Promise.resolve({ message, resultJson: JSON.stringify(p) });
   };
   return [
+    verb("page.trust.set", { run: (ctx, args) => {
+      if (!fromWindow(ctx) && !(ctx?.origin === CallOrigin.CLI && !callerThread(ctx))) {
+        throw new ConnectError("only the user can change page trust", Code.PermissionDenied);
+      }
+      return pageResult(access(world.pages.setTrust(args)));
+    } }),
     verb("page.permissions.get", { run: permissions(false) }),
     verb("page.permissions.set", { run: permissions(true) }),
     verb("page.get", { run: (_ctx, a) => pageResult(access(world.pages.getPage(a.path ?? "").page)) }),

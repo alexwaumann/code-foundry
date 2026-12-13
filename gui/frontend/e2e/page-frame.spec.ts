@@ -55,7 +55,7 @@ test("a page's links to other sites open in the browser, a dialog answers and is
   // confirm() answers false without a dialog, and the footer's badge says so.
   await f.locator("#ask").click();
   await expect(f.locator("#ask")).toHaveText("false");
-  await page.getByTestId("file-html-footer").getByRole("button").click();
+  await page.getByTestId("file-html-footer").getByTestId("page-errors").click();
   await expect(page.getByTestId("page-error")).toContainText("confirm()");
   await page.keyboard.press("Escape");
 

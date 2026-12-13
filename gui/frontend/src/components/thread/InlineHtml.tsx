@@ -7,10 +7,12 @@ import { CodeBody } from "@/components/files/CodeBody";
 import { DedicatedHtml } from "@/components/files/DedicatedHtml";
 import { usePreviewNavigation } from "@/components/files/usePreviewNavigation";
 import { HtmlFrame } from "@/components/files/HtmlFrame";
+import { usePageConsent } from "@/components/files/usePageConsent";
+import { PageConsentBand } from "@/components/files/PageConsentBand";
 import { PageErrors } from "@/components/files/PageErrors";
 import { pageScrollKey } from "@/components/files/pageScroll";
 import { usePreviewGrant, type PreviewGrant } from "@/components/files/previewGrant";
-import { pageStoragePath } from "@/components/files/usePageThread";
+import { pageStoragePath, usePageThread } from "@/components/files/usePageThread";
 import { useFileChanges, useTabRead } from "@/components/files/useTabRead";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
@@ -203,14 +205,15 @@ function CardBody({
     );
   if (source) return <SourceView page={page} height={height} version={version} />;
   if (covered) return <div className="bg-cf-surface" style={{ height }} data-testid="thread-html-covered" />;
-  // The card acts for its thread; the page's storage is its file's (the daemon's grant says so), as in a tab opened from it.
+  // External cards stay opaque. Only a full view verifies a manually
+  // trusted document before connecting its separately approved bridge.
   return (
     <HtmlFrame
       key={version}
       url={grant.preview.url}
       scope={grantScope(grant)}
       name={page.title || page.name}
-      thread={threadId}
+      thread={grant.preview.page?.trustState || grant.preview.page?.consent === "unavailable" ? null : threadId}
       storagePath={pageStoragePath(grant.preview.page)}
       style={{ height }}
       onResize={onResize}
@@ -357,7 +360,7 @@ function HtmlCard({ threadId, id, page, flash }: { threadId: string; id: string;
   // The file was written (an edit, `cp` over it, `touch`): load it again (the grant holds),
   // or, for a card that could not render it, ask for the grant again: the file is back.
   useFileChanges(page.abs, () => {
-    if (!grant.loading && !grant.preview) grant.retry();
+    if (!grant.loading) grant.retry();
     setVersion((v) => v + 1);
   });
   useEffect(() => {
@@ -465,9 +468,11 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
   const [version, setVersion] = useState(0);
   const [errors, setErrors] = useState<readonly PageError[]>([]);
   const reload = useReload(grant, setVersion);
+  const fullPage = usePageThread(page.abs, undefined, grant.preview);
+  const bridge = usePageConsent(fullPage.access?.trustState === "manual" ? fullPage.access : null);
   const navigation = usePreviewNavigation(grant.preview?.page?.documentId, `${String(version)}:${String(source)}`);
   useFileChanges(page.abs, () => {
-    if (!grant.loading && (!grant.preview || navigation.linked)) grant.retry();
+    if (!grant.loading && !grant.preview) grant.retry();
     setVersion((v) => v + 1);
   });
   const close = () => {
@@ -476,7 +481,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
   return (
     <Lightbox onClose={close} returnFocus={(pane) => pane?.querySelector<HTMLElement>(`[data-testid="thread-html-card"][data-page="${CSS.escape(page.abs)}"] [data-testid="thread-html-expand"]`) ?? null}>
       <Strip page={page} big>
-        {!navigation.linked && <ArtifactPermissions access={grant.preview?.page} filePath={page.abs} compact />}
+        <ArtifactPermissions access={grant.preview?.page} filePath={page.abs} compact hidden={!!navigation.linked} />
         <Actions
           threadId={threadId}
           page={page}
@@ -494,6 +499,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
           Close
         </Button>
       </Strip>
+      {!source && !navigation.linked && bridge.asking && <PageConsentBand busy={bridge.answering} onAnswer={bridge.answer} />}
       {grant.preview && !source ? (
         <DedicatedHtml
           key={version}
@@ -502,7 +508,10 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
           url={grant.preview.url}
           scope={grantScope(grant)}
           name={page.title || page.name}
-          thread={threadId}
+          thread={grant.preview.page?.trustState || grant.preview.page?.consent === "unavailable" ? null : threadId}
+          {...(grant.preview.page?.trustState && {
+            page: fullPage.bridge, pagePath: grant.preview.page.path, onStale: grant.retry, onAsk: bridge.ask,
+          })}
           storagePath={pageStoragePath(grant.preview.page)}
           className="min-h-0 flex-1"
           onPageErrors={setErrors}

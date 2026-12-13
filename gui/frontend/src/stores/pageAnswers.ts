@@ -13,7 +13,7 @@
  * Allow and Don't allow in a File tab run page.allow and page.disallow, as any command runs.
  */
 import { create } from "zustand";
-import type { PageEventView } from "@/api/page";
+import type { PageAccessView, PageEventView } from "@/api/page";
 import { runCommandForResult } from "./commands";
 
 interface PageAnswersState {
@@ -55,6 +55,17 @@ export function applyPageEvent(ev: PageEventView): void {
     byPath: ev.paths.length > 0 ? bump(s.byPath, ev.paths) : s.byPath,
     byThread: ev.removedThread ? bump(s.byThread, [ev.removedThread]) : s.byThread,
   }));
+}
+
+/** Submit only the reviewed file revision. A rejection triggers a fresh
+ * grant, never a replay against the replacement document. */
+export async function changePageTrust(access: PageAccessView, action: "trust" | "untrust" | "allow-bridge" | "deny-bridge"): Promise<boolean> {
+  if (!access.trustRevision || !access.path) return false;
+  const res = await runCommandForResult("page.trust.set", {
+    path: access.path, revision: access.trustRevision, action,
+  }, { inView: true });
+  pageAnswered(access.path);
+  return res !== null;
 }
 
 /**

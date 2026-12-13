@@ -26,7 +26,11 @@ export interface PageOwnerView {
 
 /** PageAccess: what the daemon says about one page file. */
 export interface PageAccessView {
-  /** Verified generated revision. An identity alone grants no access. */
+  /** A verified generation needs no manual trust decision. */
+  trustState?: "sandbox" | "manual";
+  trustRevision?: string;
+  trustHistory?: "restore" | "replace";
+  /** Verified revision. An identity alone grants no access. */
   artifactId?: string;
   /** The verified edition. Rewriting the entry changes this even when the artifact ID survives. */
   documentId?: string;
@@ -69,6 +73,15 @@ const SOURCE: Readonly<Record<PageOwnerSource, PageOwnerSourceView>> = {
   [PageOwnerSource.PAGES_DIRECTORY]: "pages-directory",
 };
 
+function trustFields(state: unknown, revision: unknown, history: unknown): Pick<PageAccessView, "trustState" | "trustRevision" | "trustHistory"> {
+  if (state !== "sandbox" && state !== "manual") return {};
+  return {
+    trustState: state,
+    ...(typeof revision === "string" && revision && { trustRevision: revision }),
+    ...((history === "restore" || history === "replace") && { trustHistory: history }),
+  };
+}
+
 /** A PageAccess as the GUI reads it; null for none or an unset consent (a daemon from before ownership). */
 export function toPageAccessView(p: PageAccess | undefined): PageAccessView | null {
   const consent = p ? CONSENT[p.consent] : null;
@@ -81,6 +94,7 @@ export function toPageAccessView(p: PageAccess | undefined): PageAccessView | nu
   const ownerSource = SOURCE[p.ownerSource];
   return {
     path: p.path,
+    ...trustFields(p.trustState, p.trustRevision, p.trustHistory),
     ...(p.artifactId && { artifactId: p.artifactId }),
     ...(p.artifactId && p.documentId && {
       documentId: p.documentId,
@@ -155,6 +169,7 @@ export function pageAccessFromJson(json: string): PageAccessView | null {
   const owner = str("owner_thread");
   return {
     path: str("path"),
+    ...trustFields(o.trust_state, o.trust_revision, o.trust_history),
     ...(str("artifact_id") && { artifactId: str("artifact_id") }),
     ...(str("artifact_id") && str("document_id") && {
       documentId: str("document_id"),

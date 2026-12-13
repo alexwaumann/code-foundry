@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mockPost, openApp, resetMock, row, infoCardOff } from "./fixtures";
+import { CF, mockPost, openApp, resetMock, row, infoCardOff } from "./fixtures";
 
 /**
  * The page library (docs/notes/page-library.md): pages the model shows inline, built on the
@@ -20,6 +20,9 @@ const doc = (page: Page, file: string) => card(page, file).frameLocator('[data-t
 async function openPages(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1300, height: 1000 });
   await mockPost("thread?state=pagelib");
+  for (const name of ["board", "tailwind", "broken", "mockup", "roles", "margin", "both", "throw", "mismatch", "pinned"]) {
+    await mockPost(`page?path=${encodeURIComponent(`${CF}/docs/pagelib/${name}.html`)}&artifact=generated-${name}`);
+  }
   await openApp(page);
   await row(page, "s:s-r1").click();
 }

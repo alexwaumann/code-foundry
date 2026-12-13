@@ -12,6 +12,10 @@ const THREAD_KEY = "thread:";
 /**
  * Whom a File tab's HTML page acts for, and what it may do (docs/notes/page-ownership-gui.md).
  *
+ * Untrusted files never use the bridge. Manually trusted files act only
+ * for the exact document with separate approval. For generated pages and
+ * older daemons the owner rules below apply.
+ *
  * The daemon decides (the grant's `page`, FilePreview.page; docs/notes/page-ownership-daemon.md,
  * page-storage-per-file.md): a page threads own (each that showed or wrote it, and the thread
  * whose pages directory holds it) acts for the tab's own thread when that is one of them, and
@@ -81,11 +85,16 @@ export function actingOwner(access: PageAccessView, viewThread: string): string 
  * thread's own (an older daemon, a file that is no page).
  */
 export function pageStoragePath(access: PageAccessView | null | undefined): string | null {
-  if (!access?.storagePerFile || !access.path) return null;
+  if (access?.trustState || !access?.storagePerFile || !access.path) return null;
   return access.consent === "owned" || access.consent === "allowed" ? access.path : null;
 }
 
 function fromAccess(access: PageAccessView, tabThread: string, title: string): PageOf {
+  // The legacy owner ledger includes merely shown files. Manual bridge
+  // permission always uses the file alone, even in its original thread.
+  if (access.trustState === "sandbox" || (access.trustState === "manual" && access.consent === "owned")) {
+    return { thread: null, title, actsFor: "", access, bridge: { kind: "refused", error: NOT_ALLOWED }, storagePath: null };
+  }
   switch (access.consent) {
     case "owned": {
       const thread = actingOwner(access, tabThread);

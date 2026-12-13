@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { ShieldCheck, TriangleAlert } from "lucide-react";
+import { Shield, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { tildify } from "@/lib/path";
 import type { PageError } from "@/lib/pageErrors";
 import { cn } from "@/lib/utils";
 import { useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
-import { answerPage } from "@/stores/pageAnswers";
 import { useThreadsStore } from "@/stores/threads";
 import { ArtifactPermissions } from "./ArtifactPermissions";
 import { DedicatedHtml } from "./DedicatedHtml";
 import { usePreviewNavigation } from "./usePreviewNavigation";
+import { usePageConsent } from "./usePageConsent";
 import { PageConsentBand } from "./PageConsentBand";
 import { PageErrors } from "./PageErrors";
 import { pageFooterLead } from "./pageFooter";
@@ -54,9 +54,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
   const [prevText, setPrevText] = useState(text);
   const [version, setVersion] = useState(0);
   const [errors, setErrors] = useState<readonly PageError[]>([]);
-  // The page (its resolved path) whose document asked for Code Foundry while not asked about yet: the band shows.
-  const [askedBy, setAskedBy] = useState("");
-  const [answering, setAnswering] = useState(false);
+  const { consent, asking: requested, ask, answering, answer } = usePageConsent(access);
   const ownerName = useThreadsStore((s) => (page.actsFor ? s.byId[page.actsFor]?.name || page.actsFor : ""));
   // The user's Refresh presses, last seen: each reads the grant again too.
   const [prevReloads, setPrevReloads] = useState(reloads);
@@ -91,15 +89,9 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
         </FileEmptyState>
       </div>
     );
-  const consent = access?.consent;
-  const asking = !navigation.linked && !access?.artifactSdk && consent === "not-asked" && access !== null && askedBy === access.path;
-  const answer = (allow: boolean) => {
-    if (!access?.path || answering) return;
-    setAnswering(true);
-    void answerPage(access.path, allow).finally(() => {
-      setAnswering(false);
-    });
-  };
+  const sandboxed = access?.trustState === "sandbox";
+  const Status = sandboxed ? Shield : ShieldCheck;
+  const asking = !navigation.linked && requested;
   const scope = grant.preview.singleFile ? "loads this file only" : `loads files under ${tildify(grant.preview.scope)}`;
   const lead = access?.artifactSdk ? { text: "Trusted artifact", owner: false, strong: true } : pageFooterLead(page, asking);
   return (
@@ -117,9 +109,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
         storagePath={page.storagePath}
         page={page.bridge}
         pagePath={access?.path || path}
-        onAsk={() => {
-          if (access?.consent === "not-asked") setAskedBy(access.path);
-        }}
+        onAsk={ask}
         onStale={grant.retry}
         className="min-h-0 flex-1"
         onPageErrors={setErrors}
@@ -127,7 +117,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
         scrollKey={pageScrollKey("tab", panelKey, path)}
       />
       <div className={cn("@container/page-footer flex shrink-0 items-center gap-1.5 border-t border-cf-divider px-3 py-1 text-caption-sm", navigation.linked && "hidden")} data-testid="file-html-footer" data-consent={consent ?? undefined}>
-        <ShieldCheck className={cn("size-3 shrink-0", consent === "allowed" && "text-cf-success-text", asking && "text-cf-warning-text")} aria-hidden />
+        <Status className={cn("size-3 shrink-0", consent === "allowed" && "text-cf-success-text", asking && "text-cf-warning-text")} aria-hidden />
         <span className="min-w-0 truncate">
           <span className={cn(lead.strong && "text-cf-text")} data-testid="file-html-footer-state">
             {access?.directPreview && "Trusted · "}
@@ -158,7 +148,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
               {consent === "allowed" ? "Stop allowing" : "Allow Code Foundry"}
             </Button>
           )}
-          <ArtifactPermissions access={access} filePath={path} />
+          <ArtifactPermissions access={access} filePath={path} hidden={!!navigation.linked} />
           <PageErrors errors={errors} threadId={page.thread} page={page.title ? `${page.title} (${tildify(path)})` : tildify(path)} className="h-5" />
         </div>
       </div>

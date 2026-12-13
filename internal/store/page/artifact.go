@@ -28,6 +28,9 @@ type artifactService struct {
 }
 
 type artifactRecord struct {
+	Manual      bool                       `json:"manual,omitempty"`
+	Suspended   bool                       `json:"suspended,omitempty"`
+	Bridge      Consent                    `json:"bridge,omitempty"`
 	Services    map[string]artifactService `json:"services,omitempty"`
 	ID          string                     `json:"id"`
 	File        string                     `json:"file"`
@@ -126,6 +129,9 @@ func (s *Store) GeneratedID(ctx context.Context, path string) string {
 		return ""
 	}
 	_, doc, _ := s.verifiedArtifact(ctx, real, "", nil)
+	if doc.Manual {
+		return ""
+	}
 	return doc.ID
 }
 
@@ -142,7 +148,7 @@ func (s *Store) verifiedArtifact(ctx context.Context, real, documentID string, c
 	if err != nil {
 		return "", artifactRecord{}, err
 	}
-	if doc.ID == "" || (documentID != "" && doc.DocumentID != documentID) {
+	if doc.ID == "" || doc.Suspended || (documentID != "" && doc.DocumentID != documentID) {
 		return "", artifactRecord{}, ErrUnverifiedArtifact
 	}
 	if capture != nil && doc.Size > MaxArtifactDocument {
@@ -165,7 +171,7 @@ func (s *Store) verifiedArtifact(ctx context.Context, real, documentID string, c
 		if err != nil {
 			return "", artifactRecord{}, err
 		}
-		if current.ID != doc.ID || current.DocumentID != doc.DocumentID {
+		if current.Suspended || current.ID != doc.ID || current.DocumentID != doc.DocumentID {
 			return "", artifactRecord{}, ErrUnverifiedArtifact
 		}
 		doc = current
@@ -214,12 +220,12 @@ func (s *Store) recordGeneration(ctx context.Context, real, priorID string, orig
 	if err != nil {
 		return err
 	}
-	if original != nil && (priorID == "" || old.ID != priorID || old.Digest != contentDigest(*original)) {
+	if original != nil && (old.Manual || priorID == "" || old.ID != priorID || old.Digest != contentDigest(*original)) {
 		return errors.New("the previous artifact does not match")
 	}
 	// An SDK document is self-contained. Don't change the renderer for
 	// existing HTML that depends on preview-relative assets or /cf/bridge.js.
-	doc.SDK = strings.HasPrefix(strings.TrimLeft(strings.TrimPrefix(content, "\ufeff"), " \t\r\n"), "<!-- cf:artifact -->")
+	doc.SDK = sdkEntry(content)
 	doc.DocumentID = rand.Text()
 	doc.Revision = rand.Text()
 	switch {
@@ -230,19 +236,27 @@ func (s *Store) recordGeneration(ctx context.Context, real, priorID string, orig
 	default:
 		doc.ID = rand.Text()
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	if err := pagestorage.WriteAtomic(filepath.Join(dir, pathFile), []byte(keptAs)); err != nil {
-		return err
-	}
-	if err := s.saveArtifact(dir, doc); err != nil {
+	if err := s.installArtifact(dir, keptAs, doc); err != nil {
 		return err
 	}
 	if doc.ID != old.ID {
 		retire = old.Credentials
 	}
 	return nil
+}
+
+func (s *Store) installArtifact(dir, keptAs string, doc artifactRecord) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := pagestorage.WriteAtomic(filepath.Join(dir, pathFile), []byte(keptAs)); err != nil {
+		return err
+	}
+	return s.saveArtifact(dir, doc)
+}
+
+func sdkEntry(content string) bool {
+	return strings.HasPrefix(strings.TrimLeft(strings.TrimPrefix(content, "\ufeff"), " \t\r\n"), "<!-- cf:artifact -->")
 }
 
 func writeArtifact(dir string, doc artifactRecord) error {

@@ -18,7 +18,7 @@ type artifactUse struct {
 }
 
 func (u *artifactUse) allowed(record artifactRecord) bool {
-	return record.SDK && record.ID == u.doc.ArtifactID && record.DocumentID == u.doc.DocumentID && record.Decisions[u.group]
+	return !record.Suspended && record.SDK && record.ID == u.doc.ArtifactID && record.DocumentID == u.doc.DocumentID && record.Decisions[u.group]
 }
 
 // saveArtifact is called under storeMu. Revoke only affected work, including

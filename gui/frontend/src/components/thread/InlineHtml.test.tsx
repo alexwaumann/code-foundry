@@ -14,7 +14,7 @@ const HELLO = "<!doctype html>\n<h1 id=hello>Hello</h1>\n<button id=wave>Wave</b
 // The daemon's file reads: hello.html is there (a grant, its source), gone.html is not (a test
 // may write it, or delete hello.html).
 const disk = vi.hoisted(() => {
-  const d = { artifactId: "", files: new Set(["hello.html"]), there: (path: string) => [...d.files].some((f) => path.endsWith(`/${f}`)) };
+  const d = { sandbox: false, artifactId: "", files: new Set(["hello.html"]), there: (path: string) => [...d.files].some((f) => path.endsWith(`/${f}`)) };
   return d;
 });
 vi.mock("@/api/files", async (orig) => {
@@ -30,6 +30,7 @@ vi.mock("@/api/files", async (orig) => {
       disk.there(path)
         ? Promise.resolve({
             url: `http://127.0.0.1:1/preview/g/${path}`, scope: CF, singleFile: false,
+            ...(disk.sandbox && { page: { path: `${CF}/${path}`, trustState: "sandbox", trustRevision: "rev", consent: "owned", ownerThread: "s-1", owners: [] } }),
             ...(disk.artifactId && { page: { path: `${CF}/${path}`, artifactId: disk.artifactId, documentId: "edition", storagePerFile: true, consent: "owned", ownerThread: "s-1", owners: [] } }),
           })
         : Promise.reject(new ConnectError(`${CF}/${path} does not exist`, Code.NotFound)),
@@ -125,6 +126,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  disk.sandbox = false;
   disk.artifactId = "";
   disk.files = new Set(["hello.html"]);
   openFileInPanel.mockClear();
@@ -272,6 +274,27 @@ describe("the open page (Expand)", () => {
       fireEvent.click(inline.getByTestId("thread-html-expand"));
       await screen.findByTestId("thread-html-lightbox-frame");
       expect(host.mock.calls.map(([frame]) => frame.storagePath)).toContainEqual(expect.stringContaining("hello.html"));
+    } finally {
+      host.mockRestore();
+    }
+  });
+
+  it("does not lend a thread bridge to a file it only showed, even on expand", async () => {
+    disk.sandbox = true;
+    const host = vi.spyOn(bridgeHost, "createBridgeHost");
+    try {
+      mount();
+      const inline = within(card("hello.html") as HTMLElement);
+      await inline.findByTestId("thread-html-frame");
+      expect(inline.queryByTestId("page-trust")).toBeNull();
+      fireEvent.click(inline.getByTestId("thread-html-expand"));
+      await screen.findByTestId("thread-html-lightbox-frame");
+      expect(screen.getByTestId("page-trust")).toBeTruthy();
+      expect(host.mock.calls.length).toBeGreaterThanOrEqual(2);
+      for (const [frame] of host.mock.calls) {
+        expect(frame.threadId).toBeNull();
+        expect(frame.storagePath).toBeUndefined();
+      }
     } finally {
       host.mockRestore();
     }

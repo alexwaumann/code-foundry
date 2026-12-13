@@ -48,6 +48,42 @@ afterEach(() => {
 });
 
 describe("artifact permissions in the host", () => {
+  it("trusts only the reviewed file, with a separate confirmation, and drops a stale review", async () => {
+    const file: PageAccessView = { ...access, artifactId: "", documentId: "", trustState: "sandbox", trustRevision: "first" };
+    const view = render(<ArtifactPermissions access={file} />);
+    fireEvent.click(screen.getByTestId("page-trust"));
+    expect(screen.getByText("~/board.html")).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("page-trust"));
+    view.rerender(<ArtifactPermissions access={{ ...file, trustRevision: "next", trustHistory: "replace" }} />);
+    expect(screen.queryByText("Trust page")).toBeNull();
+    fireEvent.click(screen.getByTestId("page-trust"));
+    expect(screen.getByText(/remove the previous/)).toBeTruthy();
+    run.mockResolvedValue(null);
+    fireEvent.click(screen.getByText("Trust page"));
+    await screen.findByRole("alert");
+    expect(run).toHaveBeenCalledExactlyOnceWith("page.trust.set", { path: access.path, revision: "next", action: "trust" }, { inView: true });
+    expect(get).not.toHaveBeenCalled();
+    expect(usePageAnswers.getState().byPath[access.path]).toBe(1);
+  });
+
+  it("withdraws trust from the Permissions panel and never offers bridge access to SDK files", async () => {
+    const manual: PageAccessView = { ...access, trustState: "manual", trustRevision: "reviewed", artifactSdk: true };
+    get.mockResolvedValue(review("reviewed"));
+    run.mockResolvedValue({});
+    render(<ArtifactPermissions access={manual} />);
+    open();
+    await screen.findByRole("switch", { name: "Read pull requests" });
+    expect(screen.queryByText("Code Foundry bridge")).toBeNull();
+    fireEvent.click(screen.getByText("Stop trusting"));
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Return to sandbox"));
+    await waitFor(() => { expect(screen.queryByTestId("artifact-permissions-panel")).toBeNull(); });
+    expect(run).toHaveBeenCalledExactlyOnceWith("page.trust.set", { path: access.path, revision: "reviewed", action: "untrust" }, { inView: true });
+  });
+
   it("never treats bridge approval or thread ownership as verification", () => {
     const { rerender } = render(<ArtifactPermissions access={null} />);
     for (const consent of ["allowed","owned","refused"] as const) {
