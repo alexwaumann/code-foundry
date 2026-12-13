@@ -3,6 +3,7 @@ syntax = "proto3";
 package codefoundry.v1;
 
 import "codefoundry/v1/heartbeat.proto";
+import "codefoundry/v1/plugin.proto";
 
 // PageService answers for the HTML pages the GUI shows in frames with the bridge
 // (docs/notes/page-ownership-daemon.md): who owns a page file, whether the user allowed a
@@ -26,6 +27,9 @@ service PageService {
   rpc WatchArtifactResource(WatchArtifactResourceRequest) returns (stream ArtifactResource) {}
   // Subscribe to one SDK event source for this verified edition.
   rpc WatchArtifactEvents(WatchArtifactEventsRequest) returns (stream ArtifactEvent) {}
+  // One gesture, an optional host question, then one result. Never reconnect.
+  rpc InvokeArtifactAction(InvokeArtifactActionRequest) returns (stream ArtifactActionResponse) {}
+  rpc ApproveArtifactAction(ApproveArtifactActionRequest) returns (ApproveArtifactActionResponse) {}
   // PageStorage is what a page keeps with cf.storage: one JSON object per page file,
   // whichever thread the page acts for and whether or not a thread owns it
   // (docs/notes/page-storage-per-file.md), handed back to the page as it loads. Any page
@@ -141,6 +145,29 @@ message GetPageResponse {
   // requesting them must fail closed if an older daemon omits the field.
   optional bytes artifact_html = 2;
 }
+
+message InvokeArtifactActionRequest {
+  string path = 1;
+  string artifact_id = 2;
+  string document_id = 3;
+  string command = 4;
+  string args_json = 5;
+}
+
+message ArtifactActionResponse {
+  oneof value {
+    FrontendConfirmation question = 1;
+    string data_json = 2;
+  }
+}
+
+// Only the originating shell receives the ID. Dismissal cancels the stream.
+message ApproveArtifactActionRequest {
+  string document_id = 1;
+  string confirmation_id = 2;
+}
+
+message ApproveArtifactActionResponse {}
 
 message WatchArtifactEventsRequest {
   string path = 1;

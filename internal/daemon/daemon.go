@@ -283,7 +283,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// Plugins subscribe to the same events (events/subscribe).
 	plugins.SetEvents(api.NewPluginFeed(eventsAPI, log.With("component", "plugins")))
 	// page.check renders a page in the app's hidden shot window (docs/notes/page-self-check.md).
-	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithEvents(eventsAPI)
+	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithEvents(eventsAPI).WithArtifactCommands(commands)
 	if err := all.Register(commands, all.Deps{
 		Daemon: command.DaemonInfo{
 			PID: os.Getpid(), Version: opts.Version, Started: started, Home: p.Home(), Socket: p.Socket(),

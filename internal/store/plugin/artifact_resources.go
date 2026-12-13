@@ -13,7 +13,7 @@ import (
 func ArtifactReadGroup(name string, watch bool) (string, error) {
 	spec, ok := pluginsdk.PageCommand(name)
 	if ok && spec.ReadOnly && (!watch || spec.Resource && !spec.OneShot) {
-		for _, group := range artifactReadGroups {
+		for _, group := range artifactCapabilities {
 			if spec.Resource && group.Name == "pr.read" && slices.Contains(group.PageOnly, name) {
 				return group.Name, nil
 			}
@@ -25,7 +25,7 @@ func ArtifactReadGroup(name string, watch bool) (string, error) {
 	return "", fmt.Errorf("%w: unavailable artifact resource", ErrInvalidArgument)
 }
 
-var artifactReadGroups = pluginsdk.Capabilities()
+var artifactCapabilities = pluginsdk.Capabilities()
 
 // ReadArtifactResource uses the same argument checks, size limits and
 // providers as plugin reads. The caller owns the revocable context.

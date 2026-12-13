@@ -1,11 +1,13 @@
+import { artifactActionGroup, runArtifactAction } from "@/api/artifactActions";
 import type { ArtifactDocument } from "@/api/artifactPermissions";
-import { artifactReadGroup, type ReadGroup } from "@/api/artifactReads";
+import { artifactReadGroup } from "@/api/artifactReads";
 import {
   artifactAccessLost, artifactWatchUnavailable, readArtifactResource, watchArtifactEvents, watchArtifactResource,
-  type ArtifactEvent, type ArtifactQuery, type ArtifactResult,
+  type ArtifactEvent, type ArtifactResult,
 } from "@/api/artifactResources";
 import { errorMessage, runStream, type StreamHandlers } from "@/api/stream";
 import type { ArtifactCapability, Source } from "@/pagelib/view";
+import { confirmAction } from "@/components/plugin/confirmAction";
 import type { PageHandle } from "./NativePage";
 
 const revoked = { ok: false, error: "Access is unavailable. Check Permissions.", revoked: true };
@@ -22,7 +24,7 @@ type Subscription = { group: string; start: () => () => void; fail: (reason: Fai
 /** Owned by one mounted native document. Keep subscription intent when
  * access is revoked so a regrant starts a fresh watch with no old data. */
 export class ArtifactResources {
-  private readonly pending = new Map<number, { group: ReadGroup; controller: AbortController }>();
+  private readonly pending = new Map<number, { group: string; controller: AbortController }>();
   private readonly watches = new Map<number | string, Subscription>();
   private resourceCount = 0;
 
@@ -58,19 +60,20 @@ export class ArtifactResources {
       this.remove(id);
       return;
     }
-    if (type === "cf:view:cancelRead") {
+    if (type === "cf:view:cancelRead" || type === "cf:view:cancelInvoke") {
       this.pending.get(id)?.controller.abort();
       this.pending.delete(id);
       return;
     }
     const watch = type === "cf:view:watchResource";
-    if (!watch && type !== "cf:view:read") return;
+    const invoke = type === "cf:view:invoke";
+    if (!watch && !invoke && type !== "cf:view:read") return;
     if (this.watches.has(id) || this.pending.has(id)) return;
-    const group = typeof command === "string" && artifactReadGroup(command, watch);
-    if (msg.version !== 1 || !group ||
+    const group = typeof command === "string" && (invoke ? artifactActionGroup(command) : artifactReadGroup(command, watch));
+    if (msg.version !== 1 || !group || (invoke && !this.port.present()) ||
         !args || typeof args !== "object" || Array.isArray(args) ||
         (watch ? this.resourceCount >= 16 : this.pending.size >= 8)) {
-      this.respond(id, watch, { ok: false, error: "Invalid or unavailable artifact resource" });
+      this.respond(id, watch, { ok: false, error: invoke ? "Action unavailable for this page or gesture" : "Invalid or unavailable artifact resource" });
       return;
     }
     const query = { ...this.identity, resource: command, argsJson: JSON.stringify(args) };
@@ -80,17 +83,17 @@ export class ArtifactResources {
         result => { this.respond(id, true, result); },
         failure => { this.respond(id, true, { ok: false, ...failure }); });
     } else {
-      // Even a previously denied caller may have been granted access from
-      // another window. The daemon checks again for every one-shot read.
-      void this.read(id, query, group);
+      void this.call(id, group, signal => invoke
+        ? runArtifactAction(this.identity, command, query.argsJson, signal, confirmAction)
+        : readArtifactResource(query, signal));
     }
   }
 
-  private async read(id: number, query: ArtifactQuery, group: ReadGroup) {
+  private async call(id: number, group: string, run: (signal: AbortSignal) => Promise<object>) {
     const controller = new AbortController();
     this.pending.set(id, { controller, group });
     try {
-      const result = await readArtifactResource(query, controller.signal);
+      const result = await run(controller.signal);
       if (!controller.signal.aborted) this.respond(id, false, result);
     } catch (err) {
       if (!controller.signal.aborted) this.respond(id, false, artifactAccessLost(err) ? revoked : { ok: false, error: errorMessage(err) });

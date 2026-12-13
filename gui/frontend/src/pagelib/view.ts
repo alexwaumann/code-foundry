@@ -150,9 +150,10 @@ export interface PageCommands {
   "companion.open": [[args: { task: string }], null];
   "companion.focus": [[args: { task: string }], null];
   "companion.detach": [[args: { task: string }], null];
-  "thread.pin": [[args: { pinned: boolean }], null];
-  "thread.rename": [[args: { name: string }], null];
-  "thread.archive": [[args?: Record<string, never>], null];
+  /** Artifacts must supply id. Linked plugin pages omit it and use the host's target. */
+  "thread.pin": [[args: { pinned: boolean; id?: string }], null];
+  "thread.rename": [[args: { name: string; id?: string }], null];
+  "thread.archive": [[args?: { id?: string }], null];
 }
 
 export type HostResult<T> =

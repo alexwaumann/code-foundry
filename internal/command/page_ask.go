@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -31,6 +32,10 @@ const (
 // is never below the fold. Past it the call is refused, not cut, since a cut call is not
 // what the user would be agreeing to.
 const pageAskMax = 800
+
+// ErrPageQuestionTooLong lets a document suggest shortening an action
+// without forwarding the registry's other errors or any argument values.
+var ErrPageQuestionTooLong = errors.New("this call is too long to show the user")
 
 // Untrusted reports whether the caller may not run a PageRuns command unasked: a page, or
 // a caller that did not say who it is (internal/api marks those OriginUnknown). The GUI's
@@ -98,7 +103,7 @@ func (c *Command) pageConfirm(msg string, a Args) (string, error) {
 // pageAskFits refuses a question too long to show whole (pageAskMax).
 func (c *Command) pageAskFits(msg string) error {
 	if n := utf8.RuneCountInString(msg); n > pageAskMax {
-		return Failed(fmt.Errorf("%s: this call is too long to show the user (%d characters, at most %d)", c.Name, n, pageAskMax))
+		return Failed(fmt.Errorf("%s: %w (%d characters, at most %d)", c.Name, ErrPageQuestionTooLong, n, pageAskMax))
 	}
 	return nil
 }

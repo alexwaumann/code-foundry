@@ -35,6 +35,7 @@ var _ PageStore = (*page.Store)(nil)
 type Page struct {
 	store     PageStore
 	resources ArtifactResources
+	actions   artifactActions
 	events    *Events
 	home      string
 	fetch     *proxyfetch.Client
