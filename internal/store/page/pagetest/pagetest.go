@@ -40,7 +40,26 @@ type Backend struct {
 	mu    sync.Mutex
 	Pages map[string]page.Access
 	// Err answers a path not in Pages; nil: a page no one owns and not asked about.
-	Err error
+	Err       error
+	Review    page.PermissionSnapshot
+	Requested []string
+	Change    page.PermissionChange
+}
+
+// ArtifactPermissions captures the requested groups and returns Review.
+func (b *Backend) ArtifactPermissions(_ context.Context, _ string, request []string) (page.PermissionSnapshot, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.Requested = request
+	return b.Review, b.Err
+}
+
+// SetArtifactPermissions captures the submitted answers and returns Review.
+func (b *Backend) SetArtifactPermissions(_ context.Context, _ string, change page.PermissionChange) (page.PermissionSnapshot, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.Change = change
+	return b.Review, b.Err
 }
 
 // Access implements command.PageBackend.

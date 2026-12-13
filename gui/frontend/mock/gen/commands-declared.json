@@ -853,6 +853,30 @@
         }
       }
     },
+    "page.permissions.get": {
+      "page": "runs",
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
+        }
+      }
+    },
+    "page.permissions.set": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "artifact": {
+          "required": true
+        },
+        "path": {
+          "required": true
+        },
+        "revision": {
+          "required": true
+        }
+      }
+    },
     "pane.close": {
       "page": "state",
       "args": {

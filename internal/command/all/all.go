@@ -135,7 +135,7 @@ type Deps struct {
 	// Unimplemented. The view.open.* verbs, view.pullrequests, view.projects, thread.focus and
 	// ui.focus.terminal also open their tabs in it; nil: the classic window's intent alone.
 	Layout layoutstore.Store
-	// Pages backs page.get, page.allow and page.disallow; nil registers them failing with
+	// Pages backs page owner, consent and permission commands; nil registers them failing with
 	// Unimplemented. PageShown records a page view.open.page showed (ViewDeps.PageShown).
 	Pages     command.PageBackend
 	PageShown func(ctx context.Context, threadID, path string)

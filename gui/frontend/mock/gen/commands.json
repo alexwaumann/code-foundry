@@ -2828,6 +2828,47 @@
       "noIndex": true
     },
     {
+      "name": "page.permissions.set",
+      "title": "Change Artifact Permissions",
+      "description": "Save Allow or Deny for one or more groups together. Use the artifact and revision from page.permissions.get. Only for the app or a CLI outside a thread.",
+      "category": "Pages",
+      "args": [
+        {
+          "name": "path",
+          "type": "ARG_TYPE_PATH",
+          "required": true,
+          "description": "The page: an .html or .htm file under the home directory (absolute, ~/…, or relative to the current directory)",
+          "positional": true
+        },
+        {
+          "name": "artifact",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Artifact ID from the review"
+        },
+        {
+          "name": "revision",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Revision from the review"
+        },
+        {
+          "name": "allow",
+          "type": "ARG_TYPE_STRING",
+          "description": "A capability group to allow. Repeat for several.",
+          "repeatable": true
+        },
+        {
+          "name": "deny",
+          "type": "ARG_TYPE_STRING",
+          "description": "A capability group to deny or revoke. Repeat for several.",
+          "repeatable": true
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "page.check",
       "title": "Check Page",
       "description": "Render an HTML page once in the app, off screen and unseen, as its thread's card would show it, and say what that render saw: whether it loaded, script, compile and import errors with where, files that did not load, cf.run / cf.fetch / cf.storage / cf.on calls the app refused or that failed, what the frame cannot do (alert, confirm, downloads), the card's height and how long the page took to settle. Run it after showing a page and after each edit, and fix what it reports. Only what the page does as it loads runs: nothing that needs a click, no question to the user, and cf.storage writes are not saved. Needs the app open. Exits 1 when it found a problem. --shot out.png also writes a PNG of the card (CLI).",
@@ -2867,6 +2908,30 @@
       ],
       "readOnly": true,
       "noPalette": true
+    },
+    {
+      "name": "page.permissions.get",
+      "title": "Review Artifact Permissions",
+      "description": "Show the saved answers for a verified HTML artifact. Include requested groups to see which still need an answer. Only for the app or a CLI outside a thread.",
+      "category": "Pages",
+      "args": [
+        {
+          "name": "path",
+          "type": "ARG_TYPE_PATH",
+          "required": true,
+          "description": "The page: an .html or .htm file under the home directory (absolute, ~/…, or relative to the current directory)",
+          "positional": true
+        },
+        {
+          "name": "request",
+          "type": "ARG_TYPE_STRING",
+          "description": "A capability group to review, e.g. pr.read. Repeat for several.",
+          "repeatable": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
     },
     {
       "name": "page.get",

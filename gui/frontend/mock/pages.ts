@@ -21,6 +21,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { create } from "@bufbuild/protobuf";
 import { PageAccessSchema, PageConsent, PageOwnerSource, type CheckPageResponseSchema, type PageEventSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { HOME } from "./filesystem";
+import artifactGroups from "./gen/artifact-groups.json";
 import { cleanAbs, guarded } from "./fsRules";
 import { pageCheckError, type MockShots } from "./shots";
 
@@ -53,6 +54,7 @@ export class MockPages {
   /** Owners recorded by view.open.page and scripted by tests, per page and thread, with when each first did (ms). */
   private owners = new Map<string, Map<string, { how: How; at: number }>>();
   private answers = new Map<string, Answer>();
+  private artifacts = new Map<string, { id: string; revision: string; decisions: Map<string, "allow" | "deny"> }>();
   private unavailable = new Map<string, string>();
   private storage = new Map<string, Record<string, string>>();
   /** page.allow / page.disallow calls, for tests: "allow /path". */
@@ -63,6 +65,7 @@ export class MockPages {
   reset(): void {
     this.owners.clear();
     this.answers.clear();
+    this.artifacts.clear();
     this.unavailable.clear();
     this.storage.clear();
     this.calls = [];
@@ -123,6 +126,7 @@ export class MockPages {
     const first = owners[0];
     return {
       path: abs,
+      artifactId: this.artifacts.get(abs)?.id ?? "",
       ownerThread: first?.thread ?? "",
       ownerSource: first ? sourceOf(first.how) : PageOwnerSource.UNSPECIFIED,
       owners: owners.map((o) => ({ threadId: o.thread, source: sourceOf(o.how) })),
@@ -228,8 +232,8 @@ export class MockPages {
     }
   }
 
-  /** POST /__mock/page: scripts one page's owner, answer or unavailability. */
-  script(path: string, q: { owner?: string | null; how?: string | null; at?: string | null; consent?: string | null; unavailable?: string | null }): PageAccessInit {
+  /** POST /__mock/page scripts one page's verified identity, owner, answer or unavailability. */
+  script(path: string, q: { artifact?: string | null; owner?: string | null; how?: string | null; at?: string | null; consent?: string | null; unavailable?: string | null }): PageAccessInit {
     const abs = path.startsWith("~/") ? HOME + path.slice(1) : path;
     if (q.unavailable != null) {
       this.unavailable.set(abs, q.unavailable);
@@ -237,6 +241,11 @@ export class MockPages {
     }
     this.unavailable.delete(abs);
     const real = this.world?.resolve(abs) ?? abs;
+    if (q.artifact === "") this.artifacts.delete(real);
+    else if (q.artifact) {
+      const old = this.artifacts.get(real);
+      this.artifacts.set(real, { id: q.artifact, revision: crypto.randomUUID(), decisions: old?.id === q.artifact ? old.decisions : new Map<string, "allow" | "deny">() });
+    }
     if (q.owner === "") this.owners.delete(real);
     else if (q.owner) {
       const recorded = this.owners.get(real) ?? new Map<string, { how: How; at: number }>();
@@ -247,6 +256,40 @@ export class MockPages {
     else if (q.consent === "not-asked") this.answers.delete(real);
     this.publish({ paths: [real] });
     return this.previewPage(abs);
+  }
+
+  /** page.permissions.get and .set. Only an explicit scripted identity can have decisions. */
+  permissions(args: Record<string, string>, save: boolean) {
+    const names = (s?: string) => (s ? s.split("\n") : []);
+    const allow = names(save ? args.allow : args.request);
+    const deny = save ? names(args.deny) : [];
+    const requested = new Set<string>();
+    if (allow.length + deny.length > artifactGroups.length) throw new ConnectError("invalid argument: too many artifact permissions", Code.InvalidArgument);
+    for (const name of [...allow, ...deny]) {
+      if (!artifactGroups.some((g) => g.name === name)) throw new ConnectError("invalid argument: unknown or plugin-only artifact permission", Code.InvalidArgument);
+      if (requested.has(name)) throw new ConnectError(`invalid argument: repeated artifact permission ${JSON.stringify(name)}`, Code.InvalidArgument);
+      requested.add(name);
+    }
+    if (save && !requested.size) throw new ConnectError("invalid argument: specify the artifact, revision and at least one decision", Code.InvalidArgument);
+    const path = this.resolved(args.path ?? "");
+    const doc = this.artifacts.get(path);
+    if (!doc) throw new ConnectError("this page is not a verified artifact", Code.FailedPrecondition);
+    if (save) {
+      if (doc.id !== args.artifact || doc.revision !== args.revision) throw new ConnectError("review the artifact permissions again because the document or a decision changed", Code.Aborted);
+      let changed = false;
+      for (const name of requested) {
+        const answer = allow.includes(name) ? "allow" : "deny";
+        if (doc.decisions.get(name) !== answer) changed = true;
+        doc.decisions.set(name, answer);
+      }
+      if (changed) {
+        doc.revision = crypto.randomUUID();
+        this.publish({ paths: [path] });
+      }
+    }
+    const groups = artifactGroups.filter((g) => doc.decisions.has(g.name) || requested.has(g.name))
+      .map((g) => ({ ...g, decision: doc.decisions.get(g.name) ?? g.decision }));
+    return { path, artifact_id: doc.id, revision: doc.revision, groups };
   }
 
   /** page.allow / page.disallow (page.Store.SetConsent): the user's answer for the page, published when it changed. */

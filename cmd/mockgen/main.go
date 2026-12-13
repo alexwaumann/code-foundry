@@ -33,6 +33,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/model"
 	"github.com/alexwaumann/code-foundry/internal/skills"
+	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 )
@@ -118,6 +119,7 @@ func run(ctx context.Context, out string) error {
 		writeJSON(filepath.Join(out, "models.json"), models()),
 		writeJSON(filepath.Join(out, "capabilities.json"), caps),
 		writeJSON(filepath.Join(out, "plugin-facts.json"), plugin.HostFactNames()),
+		writeJSON(filepath.Join(out, "artifact-groups.json"), page.ArtifactGroups()),
 	)
 }
 

@@ -41,7 +41,8 @@ import (
 //     it put the guide over its budget.
 //   - The user's answers for pages no thread owns (page.allow, page.disallow) and page.get,
 //     which shows them: the user's, asked by the GUI (docs/notes/page-ownership-daemon.md);
-//     listing them put the guide over its budget.
+//     listing them put the guide over its budget. Artifact permission reviews and decisions
+//     are likewise user-only.
 //   - tab.close-others: the user's tidying from a tab's menu (a model closes tabs by id with
 //     tab.close); listing it put the guide over its budget.
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns
@@ -58,6 +59,7 @@ var noIndex = []string{
 	"file.export", "layout.threads-open-as.preview",
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
 	"notification.seen", "notification.snooze", "notification.withdraw", "page.allow", "page.disallow", "page.get",
+	"page.permissions.get", "page.permissions.set",
 	"pane.focus", "pane.focus.down", "pane.focus.left", "pane.focus.right", "pane.focus.up", "pane.fullscreen", "pane.move.down",
 	"pane.move.left", "pane.move.right", "pane.move.up", "pane.split", "pr.goto", "space.move", "tab.auto-name", "tab.close-others", "tab.closes-with-thread", "tab.next", "tab.previous", "tab.rename", "tab.reopen",
 	"terminal.cycle", "terminal.detach-companion", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",

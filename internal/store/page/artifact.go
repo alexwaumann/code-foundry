@@ -22,10 +22,12 @@ import (
 const artifactFile = "artifact.json"
 
 type artifactRecord struct {
-	ID     string `json:"id"`
-	File   string `json:"file"`
-	Digest string `json:"digest"`
-	Size   int64  `json:"size"`
+	ID        string          `json:"id"`
+	File      string          `json:"file"`
+	Digest    string          `json:"digest"`
+	Size      int64           `json:"size"`
+	Revision  string          `json:"revision,omitempty"`
+	Decisions map[string]bool `json:"decisions,omitempty"`
 }
 
 func contentDigest(content string) string {
@@ -88,6 +90,11 @@ func readArtifact(dir string) (artifactRecord, error) {
 	if err := json.Unmarshal(b, &doc); err != nil || doc.ID == "" || doc.Digest == "" || doc.File == "" {
 		return artifactRecord{}, errors.New("invalid artifact record")
 	}
+	// The first generation records predate permissions. Give them a stable
+	// initial revision without rewriting anything on read.
+	if doc.Revision == "" {
+		doc.Revision = contentDigest(doc.ID + ":" + doc.File + ":" + doc.Digest)
+	}
 	return doc, nil
 }
 
@@ -105,21 +112,34 @@ func (s *Store) GeneratedID(ctx context.Context, path string) string {
 }
 
 func (s *Store) generatedID(ctx context.Context, real string) string {
+	_, doc, _ := s.verifiedArtifact(ctx, real)
+	return doc.ID
+}
+
+// Hash outside the shared storage lock. A writer must check the revision
+// again under the lock before applying any changes.
+func (s *Store) verifiedArtifact(ctx context.Context, real string) (string, artifactRecord, error) {
 	s.storeMu.Lock()
 	dir, _ := s.storageOf(real)
 	s.storeMu.Unlock()
 	if dir == "" {
-		return ""
+		return "", artifactRecord{}, ErrUnverifiedArtifact
 	}
 	doc, err := readArtifact(dir)
-	if err != nil || doc.ID == "" {
-		return ""
+	if err != nil {
+		return "", artifactRecord{}, err
+	}
+	if doc.ID == "" {
+		return "", artifactRecord{}, ErrUnverifiedArtifact
 	}
 	got, err := fingerprint(ctx, real, doc.Size)
 	if err != nil || doc.File != got.File || doc.Digest != got.Digest {
-		return ""
+		if ctx.Err() != nil {
+			return "", artifactRecord{}, ctx.Err()
+		}
+		return "", artifactRecord{}, ErrUnverifiedArtifact
 	}
-	return doc.ID
+	return dir, doc, nil
 }
 
 // RecordGeneration accepts only an observed creation, or an edit of an
@@ -159,19 +179,27 @@ func (s *Store) recordGeneration(ctx context.Context, real, priorID string, orig
 	if original != nil && (priorID == "" || old.ID != priorID || old.Digest != contentDigest(*original)) {
 		return errors.New("the previous artifact does not match")
 	}
-	if original != nil || (old.File == doc.File && old.Digest == doc.Digest) {
-		doc.ID = old.ID
-	} else {
+	doc.Revision = rand.Text()
+	switch {
+	case old.File == doc.File && old.Digest == doc.Digest:
+		return nil
+	case original != nil:
+		doc.ID, doc.Decisions = old.ID, old.Decisions
+	default:
 		doc.ID = rand.Text()
-	}
-	b, err := json.Marshal(doc)
-	if err != nil {
-		return err
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	if err := pagestorage.WriteAtomic(filepath.Join(dir, pathFile), []byte(keptAs)); err != nil {
+		return err
+	}
+	return writeArtifact(dir, doc)
+}
+
+func writeArtifact(dir string, doc artifactRecord) error {
+	b, err := json.Marshal(doc)
+	if err != nil {
 		return err
 	}
 	return pagestorage.WriteAtomic(filepath.Join(dir, artifactFile), b)

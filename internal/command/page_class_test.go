@@ -51,7 +51,7 @@ var pageState = []string{
 	"ember.request.add", "ember.request.link", "ember.task.cancel", "ember.task.done", "ember.task.revise",
 	"file.find", "file.find.text", "file.save", "file.search", "file.search.next", "file.search.previous", "memory.clear", "memory.remove", "notifications.test",
 	"notification.clear", "notification.dismiss", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
-	"page.allow", "page.disallow",
+	"page.allow", "page.disallow", "page.permissions.set",
 	"plugin.act", "plugin.browse", "plugin.disable", "plugin.reload", "plugin.restart",
 	"plugin.surface", "pr.close", "pr.draft", "pr.goto", "pr.open", "pr.ready", "pr.refresh", "pr.reopen", "project.add",
 	"project.create", "project.files.include", "project.refresh", "project.rename", "project.unregister", "search.clear",
