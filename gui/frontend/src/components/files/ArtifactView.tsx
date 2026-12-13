@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { AlertTriangle } from "lucide-react";
 import { artifactActions } from "@/api/artifactActions";
 import type { ArtifactDocument } from "@/api/artifactPermissions";
@@ -6,6 +6,7 @@ import { artifactReads } from "@/api/artifactReads";
 import { getArtifactDocument } from "@/api/page";
 import { errorMessage } from "@/api/stream";
 import { documentSource } from "@/components/plugin/documentSource";
+import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
 import { Button } from "@/components/ui/button";
 import { frameChordOf } from "@/keys/frameKeys";
 import { useActiveTheme } from "@/lib/theme";
@@ -19,12 +20,15 @@ import type { HtmlFrame } from "./HtmlFrame";
 import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
 import { FileEmptyState, FileLoading } from "./states";
 
+const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
+
 type Props = ArtifactDocument & Pick<ComponentProps<typeof HtmlFrame>, "name" | "testId" | "className" | "onKey">;
 
 /** Keyed by the host's verified edition. Never fall back to the preview URL
  * on failure. Every retry creates a separate channel and document. */
 export function ArtifactView({ path, artifactId, documentId, name, testId, className, onKey }: Props) {
   const pane = useShellPane();
+  const { prompt: askThread, request: threadDialog } = useThreadPrompt();
   const hidden = !!pane?.background;
   const paneId = pane?.paneId ?? null;
   const [retry, setRetry] = useState(0);
@@ -51,9 +55,9 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
 
   const attach = useCallback((port: PageHandle | null) => {
     session.current?.close();
-    session.current = port ? new ArtifactSession({ path, artifactId, documentId }, port, setPrompt) : null;
+    session.current = port ? new ArtifactSession({ path, artifactId, documentId }, port, setPrompt, askThread) : null;
     setReady(null);
-  }, [path, artifactId, documentId]);
+  }, [path, artifactId, documentId, askThread]);
   useEffect(() => {
     if (!ready || session.current?.port !== ready) return;
     ready.post({
@@ -93,10 +97,11 @@ export function ArtifactView({ path, artifactId, documentId, name, testId, class
   return (
     <div className={cn("relative w-full", className)} data-testid={testId + "-box"}>
       <NativePage
-        srcDoc={entry.source} name={name} testId={testId} blocked={!ready || !!prompt}
+        srcDoc={entry.source} name={name} testId={testId} blocked={!ready || !!prompt || !!threadDialog}
         scheme={theme.scheme} background={theme.slots["--cf-surface"] ?? "Canvas"}
         attach={attach} onMessage={receive} onLoad={() => {}} onEnter={() => { focusOwnPane(paneId); }} onFailed={fail}
       />
+      {threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
       {prompt && <ArtifactPromptDialog path={path} prompt={prompt} />}
     </div>
   );

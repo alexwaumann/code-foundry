@@ -24,7 +24,10 @@ function fixture() {
     if (name === "pr.revert" && !yes) throw new ConfirmNeeded(name, "Revert", "Revert?", "Revert", {}, "", { digest: "bound" });
     return { message: "private", resultJson: '{"number":8,"body":"private"}' };
   });
-  const api = artifactActionHandlers({ pages, events, invoke } as unknown as World);
+  const apply = vi.fn(() => ({ result: { existing: true, thread: "private" } }));
+  const detail = { pullRequest: { repoSlug: "org/repo", number: 7 }, body: "[Guide](https://example.org/guide)" };
+  const gh = { prDetails: { get: () => detail } };
+  const api = artifactActionHandlers({ pages, events, invoke, layout: { apply }, gh } as unknown as World);
   function decide(allow: string, deny: string) {
     const { revision } = pages.permissions({ path }, false);
     pages.permissions({ path, artifact: artifactId, revision, allow, deny }, true);
@@ -38,7 +41,7 @@ function fixture() {
   async function approve(confirmationId: string) {
     return await api.approveArtifactAction(create(ApproveArtifactActionRequestSchema, { documentId, confirmationId }), ctx);
   }
-  return { run, invoke, decide, approve, events };
+  return { run, invoke, decide, approve, events, apply, detail };
 }
 
 it("requires the correct grant and accepts just the public arguments", async () => {
@@ -77,4 +80,48 @@ it.each([true, false])("honors an answer only for a live grant (%s)", async allo
   await expect(approve(id)).rejects.toMatchObject({ code: Code.FailedPrecondition });
   await action.return?.();
   expect(events.size).toBe(0);
+});
+
+it.each([true, false])("keeps the thread chooser separate from reading PRs and withdraws pending access (%s)", async allowed => {
+  const { run, decide, invoke, approve, events } = fixture();
+  decide("pr.tasks", "pr.read");
+  await expect(run("pr.show").next()).rejects.toMatchObject({ code: Code.PermissionDenied });
+  await expect(run("pr.thread.ask", { repo: "org/repo", number: 7, question: "forged" }).next()).rejects.toMatchObject({ code: Code.InvalidArgument });
+  const task = run("pr.thread.ask");
+  const first = (await task.next()).value as { value: { case: string; value: { id: string; dataJson: string } } };
+  expect(first.value.case).toBe("navigation");
+  expect(JSON.parse(first.value.value.dataJson)).toEqual({ repo: "org/repo", number: 7, caller: 'HTML artifact "dashboard.html"' });
+  const id = first.value.value.id;
+  const pending = task.next();
+  if (allowed) {
+    await approve(id);
+    expect((await pending).value).toEqual({ value: { case: "dataJson", value: "null" } });
+  } else {
+    decide("pr.read", "pr.tasks");
+    await expect(pending).rejects.toMatchObject({ code: Code.PermissionDenied });
+  }
+  await expect(approve(id)).rejects.toMatchObject({ code: Code.FailedPrecondition });
+  await task.return?.();
+  expect(invoke).not.toHaveBeenCalled();
+  expect(events.size).toBe(0);
+});
+
+it("opens an unlinked diff once and revalidates a link before handing it to the browser", async () => {
+  const { run, decide, apply, detail, approve } = fixture();
+  decide("pr.read", "pr.tasks");
+  const target = { repo: "Org/Repo", number: 7 };
+  await expect(run("pr.diff.show", { ...target, path: "../bad" }).next()).rejects.toThrow();
+  const tab = run("pr.diff.show", { ...target, path: "src/main.go" });
+  expect((await tab.next()).value).toEqual({ value: { case: "dataJson", value: '{"existing":true,"focused":true}' } });
+  expect(apply).toHaveBeenCalledExactlyOnceWith({
+    op: "open_surface", focus: true, user: false,
+    tab: { id: "", kind: "prdiff", title: "Diff #7", params: { slug: "org/repo", number: "7", path: "src/main.go" } },
+  }, "", {}, false);
+  await tab.return?.();
+  const link = run("pr.link.open", { ...target, url: "https://example.org/guide" });
+  const first = (await link.next()).value as { value: { value: { id: string } } };
+  const pending = link.next();
+  detail.body = "`https://example.org/guide`";
+  await approve(first.value.value.id);
+  await expect(pending).rejects.toMatchObject({ code: Code.FailedPrecondition });
 });

@@ -158,7 +158,15 @@ message ArtifactActionResponse {
   oneof value {
     FrontendConfirmation question = 1;
     string data_json = 2;
+    ArtifactNavigation navigation = 3;
   }
+}
+
+// A host-only destination. A nonempty ID keeps the original call open
+// while the shell asks the user, then checks the destination again.
+message ArtifactNavigation {
+  string data_json = 1;
+  string id = 2;
 }
 
 // Only the originating shell receives the ID. Dismissal cancels the stream.

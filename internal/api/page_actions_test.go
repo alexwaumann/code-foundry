@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"os"
@@ -18,6 +19,26 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
 )
+
+type testNavigation struct{ links atomic.Int32 }
+
+func (n *testNavigation) NavigateArtifact(_ context.Context, caller, name, args string) (json.RawMessage, error) {
+	if caller != `HTML artifact "activity.html"` || !strings.Contains(args, `"number":7`) {
+		return nil, errors.New("private")
+	}
+	switch name {
+	case "pr.show":
+		return json.RawMessage(`{"existing":true,"focused":true,"thread":"private"}`), nil
+	case "pr.thread.ask":
+		return json.RawMessage(`{"repo":"org/repo","number":7,"caller":"host"}`), nil
+	case "pr.link.open":
+		if n.links.Add(1) == 1 {
+			return json.RawMessage(`{"url":"https://example.org/check","caller":"host"}`), nil
+		}
+		return nil, errors.New("private")
+	}
+	return nil, errors.New("unexpected command")
+}
 
 func TestArtifactActions(t *testing.T) {
 	e := newPageEnv(t)
@@ -80,7 +101,7 @@ func TestArtifactActions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h := NewPage(e.store, e.root, nil).WithArtifactCommands(reg)
+	h := NewPage(e.store, e.root, nil).WithArtifactCommands(reg).WithArtifactNavigation(&testNavigation{})
 	srv := httptest.NewServer(h.Route().Handler)
 	t.Cleanup(srv.Close)
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
@@ -189,6 +210,37 @@ func TestArtifactActions(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
+	// Navigation shares the same document and single-use question lifetime,
+	// but never runs through the command registry.
+	navigation := func(s *stream) string {
+		t.Helper()
+		if !s.Receive() || s.Msg().GetNavigation().GetId() == "" || !strings.Contains(s.Msg().GetNavigation().DataJson, "host") {
+			t.Fatalf("expected host navigation, got %v %v", s.Msg(), s.Err())
+		}
+		return s.Msg().GetNavigation().Id
+	}
+	grant("pr.tasks", true)
+	fail(invoke(ctx, "pr.show", target), connect.CodePermissionDenied)
+	task := invoke(ctx, "pr.thread.ask", target)
+	id = navigation(task)
+	approve("other", id, connect.CodeFailedPrecondition)
+	approve(p.DocumentID, id, 0)
+	result(task, "null")
+	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
+	task = invoke(ctx, "pr.thread.ask", target)
+	id = navigation(task)
+	grant("pr.tasks", false)
+	grant("pr.tasks", true)
+	fail(task, connect.CodePermissionDenied)
+	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
+
+	grant("pr.read", true)
+	result(invoke(ctx, "pr.show", target), `{"existing":true,"focused":true}`)
+	link := invoke(ctx, "pr.link.open", `{"repo":"org/repo","number":7,"url":"https://example.org/check"}`)
+	approve(p.DocumentID, navigation(link), 0)
+	// A refresh removed the link before the user accepted the prompt.
+	fail(link, connect.CodeFailedPrecondition)
+
 	changed := invoke(ctx, "pr.revert", target)
 	id = question(changed)
 	if err := os.WriteFile(path, []byte(html+"!"), 0600); err != nil {

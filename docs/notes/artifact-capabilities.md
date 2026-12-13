@@ -33,10 +33,10 @@ The [daemon and CLI](artifact-permissions.md) support saved decisions.
 The [Permissions panel](artifact-permissions-panel.md) edits them in the
 app. [SDK requests](artifact-requests.md) now return and observe those
 decisions in self-contained HTML. [PR resources](artifact-resources.md),
-[one-time reads](artifact-reads.md), [live events](artifact-events.md) and
-[thread and PR actions](artifact-actions.md) enforce the saved group for
-each operation. PR navigation, task dialogs and extended background
-activity follow.
+[one-time reads](artifact-reads.md), [live events](artifact-events.md),
+[thread and PR actions](artifact-actions.md) and
+[PR navigation and task dialogs](artifact-navigation.md) enforce the
+saved group for each operation. Extended background activity follows.
 
 - A trusted artifact can request all required groups together on first open,
   even across services. Code Foundry presents one list with **Allow** and

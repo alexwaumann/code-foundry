@@ -38,7 +38,7 @@ type artifactAction struct {
 	yes chan struct{}
 }
 
-func (a *artifactActions) begin(document, name string, args map[string]string) (*artifactAction, func(), error) {
+func (a *artifactActions) begin(document, name string, args any) (*artifactAction, func(), error) {
 	raw, err := json.Marshal(args)
 	if err != nil {
 		return nil, nil, err
@@ -69,6 +69,24 @@ func (a *artifactActions) begin(document, name string, args map[string]string) (
 	}, nil
 }
 
+func (a *artifactActions) question(slot *artifactAction) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	slot.id = rand.Text()
+	return slot.id
+}
+
+func (slot *artifactAction) wait(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return pageError(context.Cause(ctx))
+	case <-time.After(95 * time.Second):
+		return connect.NewError(connect.CodeDeadlineExceeded, errors.New("confirmation timed out"))
+	case <-slot.yes:
+		return nil
+	}
+}
+
 func (h *Page) ApproveArtifactAction(_ context.Context, req *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error) {
 	h.actions.mu.Lock()
 	defer h.actions.mu.Unlock()
@@ -85,13 +103,13 @@ func (h *Page) ApproveArtifactAction(_ context.Context, req *connect.Request[v1.
 
 func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1.InvokeArtifactActionRequest], stream *connect.ServerStream[v1.ArtifactActionResponse]) error {
 	q := req.Msg
-	group, err := plugin.ArtifactActionGroup(q.Command)
-	if err != nil {
-		return pluginError(err)
-	}
-	reg := h.actions.commands
-	if reg == nil {
-		return connect.NewError(connect.CodeUnimplemented, nil)
+	group, navigation := plugin.ArtifactNavigationGroup(q.Command)
+	if !navigation {
+		var err error
+		group, err = plugin.ArtifactActionGroup(q.Command)
+		if err != nil {
+			return pluginError(err)
+		}
 	}
 	doc := page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId}
 	active, release, err := h.store.BeginArtifactUse(ctx, doc, group)
@@ -99,6 +117,14 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 		return pageError(err)
 	}
 	defer release()
+	caller := fmt.Sprintf("HTML artifact %q", filepath.Base(doc.Path))
+	if navigation {
+		return h.navigateArtifact(active, doc, group, caller, q, stream)
+	}
+	reg := h.actions.commands
+	if reg == nil {
+		return connect.NewError(connect.CodeUnimplemented, nil)
+	}
 	cmd, ok := reg.Get(q.Command)
 	if !ok || cmd.Name != q.Command {
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("artifact action unavailable"))
@@ -124,23 +150,15 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 		if err := check(); err != nil {
 			return pageError(err)
 		}
-		id := rand.Text()
-		h.actions.mu.Lock()
-		slot.id = id
-		h.actions.mu.Unlock()
 		question := &v1.FrontendConfirmation{
-			Id: id, Caller: fmt.Sprintf("HTML artifact %q", filepath.Base(doc.Path)),
+			Id: h.actions.question(slot), Caller: caller,
 			Title: ce.Title, Message: ce.Message, Label: ce.Label, Tone: ce.Tone,
 		}
 		if err := stream.Send(&v1.ArtifactActionResponse{Value: &v1.ArtifactActionResponse_Question{Question: question}}); err != nil {
 			return err
 		}
-		select {
-		case <-active.Done():
-			return pageError(context.Cause(active))
-		case <-time.After(95 * time.Second):
-			return connect.NewError(connect.CodeDeadlineExceeded, errors.New("confirmation timed out"))
-		case <-slot.yes:
+		if err := slot.wait(active); err != nil {
+			return err
 		}
 		if err := check(); err != nil {
 			return pageError(err)

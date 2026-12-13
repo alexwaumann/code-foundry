@@ -8,6 +8,7 @@ import {
 import { errorMessage, runStream, type StreamHandlers } from "@/api/stream";
 import type { ArtifactCapability, Source } from "@/pagelib/view";
 import { confirmAction } from "@/components/plugin/confirmAction";
+import { runPRWindowAction, type ThreadPrompt } from "@/components/plugin/prWindowAction";
 import type { PageHandle } from "./NativePage";
 
 const revoked = { ok: false, error: "Access is unavailable. Check Permissions.", revoked: true };
@@ -28,7 +29,7 @@ export class ArtifactResources {
   private readonly watches = new Map<number | string, Subscription>();
   private resourceCount = 0;
 
-  constructor(private readonly identity: ArtifactDocument, private readonly port: PageHandle, private readonly recheck: () => void) {}
+  constructor(private readonly identity: ArtifactDocument, private readonly port: PageHandle, private readonly recheck: () => void, private readonly askThread?: ThreadPrompt) {}
 
   get activeGroups(): Set<string> {
     const groups = new Set<string>();
@@ -84,7 +85,8 @@ export class ArtifactResources {
         failure => { this.respond(id, true, { ok: false, ...failure }); });
     } else {
       void this.call(id, group, signal => invoke
-        ? runArtifactAction(this.identity, command, query.argsJson, signal, confirmAction)
+        ? runArtifactAction(this.identity, command, query.argsJson, signal, confirmAction,
+          (data, active, check) => runPRWindowAction(command, data, active, check, this.askThread))
         : readArtifactResource(query, signal));
     }
   }

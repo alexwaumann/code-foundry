@@ -93,8 +93,10 @@ of the future artifact library. These are plans for the public SDK.
    and [live events](notes/artifact-events.md) use the same SDK with
    independent grants. [Artifact actions](notes/artifact-actions.md) support
    explicit thread targets and PR commands with host confirmations.
-   PR navigation and task dialogs still need host integration. Include
-   artifacts in the shared background budget after the action work.
+   [PR navigation and task dialogs](notes/artifact-navigation.md) share
+   the host's tab placement, links, clipboard and thread chooser with
+   installed plugins. Next, include artifacts in the shared budget for
+   **Keep active while open**.
 7. Provide private credentials, explicit sharing and authenticated requests
    through the host. Keep raw credentials out of JavaScript.
 8. Give HTML created in Code Foundry a trusted identity independent of its

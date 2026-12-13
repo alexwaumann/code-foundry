@@ -84,8 +84,9 @@ func run(ctx context.Context, out string) error {
 	defer st.Close()
 	listed := reg.List(command.Context{}, true)
 	type action struct {
-		Group string   `json:"group"`
-		Args  []string `json:"args"`
+		Group      string   `json:"group"`
+		Args       []string `json:"args"`
+		Navigation bool     `json:"navigation,omitempty"`
 	}
 	actions := map[string]action{}
 	infos := make([]settings.CommandInfo, len(listed))
@@ -96,11 +97,20 @@ func run(ctx context.Context, out string) error {
 			if spec.Thread {
 				args = append(args, "id")
 			}
-			actions[l.Name] = action{group, args}
+			actions[l.Name] = action{Group: group, Args: args}
 		}
 		infos[i] = settings.CommandInfo{
 			Name: l.Name, Title: l.Title, Description: l.Description, Category: l.Category, Keybindings: l.DefaultKeybindings,
 			NoKeybinding: l.NoKeybinding, KeybindingsYield: l.KeybindingsYield,
+		}
+	}
+	// Navigation is a page operation, outside the command registry.
+	for _, c := range pluginsdk.Capabilities() {
+		for _, name := range c.PageOnly {
+			if group, ok := plugin.ArtifactNavigationGroup(name); ok {
+				spec, _ := pluginsdk.PageCommand(name)
+				actions[name] = action{Group: group, Args: spec.Args, Navigation: true}
+			}
 		}
 	}
 	st.SetCommands(infos)

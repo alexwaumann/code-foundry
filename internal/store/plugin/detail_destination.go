@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"slices"
 	"strings"
 	"unicode"
 
@@ -36,8 +35,8 @@ type linkedDetail struct {
 	ReviewThreads []struct{ Comments []linkedComment }
 }
 
-func (m *Manager) detailDestination(ctx context.Context, g pageGrant, command, repo string, number int32, link, head string) (FrontendResult, error) {
-	if !slices.Contains(g.page.Reads, "pr.detail") {
+func (m *Manager) detailDestination(ctx context.Context, caller navigationCaller, command, repo string, number int32, link, head string) (FrontendResult, error) {
+	if !caller.detail {
 		return FrontendResult{}, fmt.Errorf("%w: this action also needs pr.detail", ErrFailedPrecondition)
 	}
 	copyBranch := command == "pr.branch.copy"
@@ -77,7 +76,7 @@ func (m *Manager) detailDestination(ctx context.Context, g pageGrant, command, r
 	raw, err := json.Marshal(struct {
 		URL    string `json:"url"`
 		Caller string `json:"caller"`
-	}{link, g.actor.frontend.manifest.DisplayNameOr()})
+	}{link, caller.name})
 	return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
 }
 

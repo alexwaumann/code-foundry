@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import type { ThreadOutcome, ThreadPrompt } from "./frontendAction";
+import { useCallback, useRef, useState } from "react";
+import type { ThreadOutcome, ThreadPrompt } from "./prWindowAction";
 
 export interface ThreadRequest {
   intent: Parameters<ThreadPrompt>[0];
@@ -12,7 +12,7 @@ export interface ThreadRequest {
 export function useThreadPrompt() {
   const [request, show] = useState<ThreadRequest | null>(null);
   const active = useRef(false);
-  const prompt: ThreadPrompt = (intent, signal, recheck) => new Promise(resolve => {
+  const prompt = useCallback<ThreadPrompt>((intent, signal, recheck) => new Promise(resolve => {
     if (signal.aborted || active.current) {
       resolve("cancelled");
       return;
@@ -50,6 +50,6 @@ export function useThreadPrompt() {
       });
     }
     show({ intent, accept, cancel: () => { finish("declined"); } });
-  });
+  }), []);
   return { prompt, request };
 }

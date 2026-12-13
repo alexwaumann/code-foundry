@@ -77,7 +77,8 @@ A linked plugin still omits the ID and uses its host target. Pin requires
 a boolean `pinned`. Archive only archives. PR actions require `repo` and
 a positive `number`. Supply the reviewed `headSha` and merge method when
 merging or enabling auto-merge. Request read access separately to display
-the underlying records. PR task dialogs and navigation are separate work.
+the underlying records. See [PR navigation and task dialogs](artifact-navigation.md)
+for opening tabs, copying links and choosing a thread.
 
 ## Host behavior
 
