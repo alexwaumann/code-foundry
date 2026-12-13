@@ -1237,7 +1237,7 @@ declare module "@cf/view" {
   export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tasks" | "threads.read" | "threads.manage" | "projects.read" | "app.read" | "background.active";
   export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
   export interface ViewClient {
-      /** UI 2 plugin pages. Values stay in the native editor and the Keychain. */
+      /** UI 2 plugin pages and verified artifacts. Values stay in the native editor and the Keychain. */
       readonly credentials?: {
           /** Checks for a saved entry without reading the secret. */
           status(key: string, signal?: AbortSignal): Promise<BackendResult<{

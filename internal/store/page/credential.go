@@ -1,0 +1,183 @@
+package page
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/alexwaumann/code-foundry/internal/pagestorage"
+)
+
+// CredentialStore has no raw read operation. Its service is separate from
+// installed plugins, even if a plugin claims an identical account name.
+type CredentialStore interface {
+	Set(ctx context.Context, owner, ref, value string) error
+	Delete(ctx context.Context, owner, ref string) error
+}
+
+type ArtifactCredentialRequest struct {
+	ArtifactDocument
+	Key, Revision string
+	Value         *string
+	Remove        bool
+}
+
+type CredentialStatus struct {
+	Saved          bool
+	Revision       string
+	MaxBytes       int
+	CleanupPending bool
+}
+
+const markerPrefix = "credential-"
+
+var credentialKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
+var credentialRef = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// ArtifactCredential checks a named entry, stores a native submission or
+// removes an entry from a reviewed list. Never use a path or thread owner
+// alone. A page whose next verified edit drops the SDK can still have its
+// keys removed through the host's Permissions panel.
+func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequest) (CredentialStatus, error) {
+	if !credentialKey.MatchString(q.Key) || (q.Value != nil && (q.Remove || len(*q.Value) == 0 || len(*q.Value) > s.o.CredentialMaxBytes || !utf8.ValidString(*q.Value))) {
+		return CredentialStatus{}, ErrInvalidArgument
+	}
+	if s.o.Credentials == nil || q.DocumentID == "" || q.ArtifactID == "" || s.o.StorageRoot == "" {
+		return CredentialStatus{}, ErrRefused
+	}
+	real, err := s.Resolve(q.Path)
+	if err != nil || real != q.Path {
+		return CredentialStatus{}, ErrRefused
+	}
+	s.sweepMu.RLock()
+	defer s.sweepMu.RUnlock()
+	dir, doc, err := s.verifiedArtifact(ctx, real, q.DocumentID, nil)
+	if err != nil {
+		return CredentialStatus{}, err
+	}
+	if doc.ID != q.ArtifactID || (!q.Remove && (!doc.SDK || doc.Size > MaxArtifactDocument)) {
+		return CredentialStatus{}, ErrRefused
+	}
+	old := doc.Credentials[q.Key]
+	if q.Value == nil && !q.Remove {
+		return CredentialStatus{Saved: old != "", Revision: doc.Revision, MaxBytes: s.o.CredentialMaxBytes}, nil
+	}
+	if q.Revision != doc.Revision || (q.Remove && old == "") {
+		return CredentialStatus{}, ErrStalePermissions
+	}
+	// Every replacement uses a fresh immutable item. A losing edit can
+	// discard only its own write, never another window's winning value.
+	ref := ""
+	if q.Value != nil {
+		if old == "" && len(doc.Credentials) >= 64 {
+			return CredentialStatus{}, ErrInvalidArgument
+		}
+		ref = contentDigest(doc.ID + ":" + rand.Text())
+		if err := pagestorage.WriteAtomic(filepath.Join(dir, markerPrefix+ref), nil); err != nil {
+			return CredentialStatus{}, err
+		}
+		if err := s.o.Credentials.Set(ctx, filepath.Base(dir), ref, *q.Value); err != nil {
+			s.discardCredential(ctx, dir, ref)
+			return CredentialStatus{}, errors.New("could not save artifact credential")
+		}
+		// File changes outside the app do not advance the registry revision.
+		checked, _, err := s.verifiedArtifact(ctx, real, q.DocumentID, nil)
+		if err != nil || checked != dir {
+			s.discardCredential(ctx, dir, ref)
+			return CredentialStatus{}, ErrStalePermissions
+		}
+	}
+	doc.Revision = rand.Text()
+	if doc.Credentials == nil {
+		doc.Credentials = make(map[string]string)
+	}
+	if q.Remove {
+		delete(doc.Credentials, q.Key)
+	} else {
+		doc.Credentials[q.Key] = ref
+	}
+	if err := s.commitCredential(ctx, dir, q, doc); err != nil {
+		if ref != "" {
+			s.discardCredential(ctx, dir, ref)
+		}
+		return CredentialStatus{}, err
+	}
+	s.publish(real)
+	pending := old != "" && !s.discardCredential(ctx, dir, old)
+	return CredentialStatus{Saved: ref != "", Revision: doc.Revision, MaxBytes: s.o.CredentialMaxBytes, CleanupPending: pending}, nil
+}
+
+func (s *Store) commitCredential(ctx context.Context, dir string, q ArtifactCredentialRequest, doc artifactRecord) error {
+	s.storeMu.Lock()
+	defer s.storeMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	current, err := readArtifact(dir)
+	if err != nil {
+		return err
+	}
+	if current.ID != q.ArtifactID || current.DocumentID != q.DocumentID || current.Revision != q.Revision {
+		return ErrStalePermissions
+	}
+	// Preserve the same missing-file grace period as a page storage write,
+	// even if the HTML was generated months before the user saved a key.
+	now := s.o.Now()
+	if err := os.Chtimes(filepath.Join(dir, pathFile), now, now); err != nil {
+		return err
+	}
+	return s.saveArtifact(dir, doc)
+}
+
+// A marker is written before Set. Only references in the verified artifact
+// record are live. Keep the marker if deletion fails so startup can retry.
+func (s *Store) discardCredential(ctx context.Context, dir, ref string) bool {
+	if s.o.Credentials == nil || !credentialRef.MatchString(ref) {
+		return false
+	}
+	cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer stop()
+	if err := s.o.Credentials.Delete(cleanup, filepath.Base(dir), ref); err != nil {
+		s.o.Log.Warn("artifact Keychain cleanup pending")
+		return false
+	}
+	err := os.Remove(filepath.Join(dir, markerPrefix+ref))
+	return err == nil || errors.Is(err, os.ErrNotExist)
+}
+
+// Sweep runs once during startup, before any credential editors are active.
+// Collect interrupted writes, superseded items and expired artifacts.
+func (s *Store) sweepCredentials(ctx context.Context, dir string, keep bool) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	var live map[string]bool
+	ok := true
+	for _, entry := range entries {
+		ref, marked := strings.CutPrefix(entry.Name(), markerPrefix)
+		if !marked || !credentialRef.MatchString(ref) {
+			continue
+		}
+		if keep && live == nil {
+			doc, err := readArtifact(dir)
+			if err != nil {
+				return false
+			}
+			live = make(map[string]bool, len(doc.Credentials))
+			for _, item := range doc.Credentials {
+				live[item] = true
+			}
+		}
+		if !live[ref] && !s.discardCredential(ctx, dir, ref) {
+			ok = false
+		}
+	}
+	return ok
+}

@@ -1,0 +1,301 @@
+package page
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+type testKeychain struct {
+	values  map[string]string
+	onWrite func()
+	locked  bool
+}
+
+func (k *testKeychain) Set(_ context.Context, owner, ref, value string) error {
+	k.values[owner+"/"+ref] = value
+	if f := k.onWrite; f != nil {
+		k.onWrite = nil
+		f()
+	}
+	return nil
+}
+
+func (k *testKeychain) Delete(_ context.Context, owner, ref string) error {
+	if k.locked {
+		return errors.New("keychain locked")
+	}
+	delete(k.values, owner+"/"+ref)
+	return nil
+}
+
+const sdkPage = "<!-- cf:artifact --><title>Tracker</title>"
+
+func credentialFixture(t *testing.T) (*env, *testKeychain, ArtifactCredentialRequest) {
+	t.Helper()
+	e := newEnv(t)
+	k := &testKeychain{values: make(map[string]string)}
+	e.s.o.Credentials, e.s.o.CredentialMaxBytes = k, 1800
+	path := e.file(e.home, "tracker.html")
+	if err := os.WriteFile(path, []byte(sdkPage), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.RecordGeneration(t.Context(), path, "", nil, sdkPage); err != nil {
+		t.Fatal(err)
+	}
+	p := e.review(path)
+	return e, k, ArtifactCredentialRequest{ArtifactDocument: ArtifactDocument{Path: p.Path, ArtifactID: p.ArtifactID, DocumentID: p.DocumentID}, Key: "tracker-token", Revision: p.Revision}
+}
+
+func TestArtifactCredentialOwnership(t *testing.T) {
+	e, k, q := credentialFixture(t)
+	ctx := t.Context()
+	status, err := e.s.ArtifactCredential(ctx, q)
+	if err != nil || status.Saved || status.Revision != q.Revision || status.MaxBytes != 1800 {
+		t.Fatalf("empty status: %+v, %v", status, err)
+	}
+	for _, bad := range []string{"", strings.Repeat("a", 1801), "\xff"} {
+		q.Value = &bad
+		if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrInvalidArgument) {
+			t.Fatalf("invalid value: %v", err)
+		}
+	}
+	value := "fixture-value-λ"
+	q.Value = &value
+	for _, mutate := range []func(*ArtifactCredentialRequest){
+		func(r *ArtifactCredentialRequest) { r.Key = "other/token" },
+		func(r *ArtifactCredentialRequest) { r.Remove = true },
+		func(r *ArtifactCredentialRequest) { r.Revision = "" },
+		func(r *ArtifactCredentialRequest) { r.ArtifactID = "other" },
+		func(r *ArtifactCredentialRequest) { r.DocumentID = "other" },
+		func(r *ArtifactCredentialRequest) { r.Path = e.file(e.home, "other.html") },
+	} {
+		other := q
+		mutate(&other)
+		if _, err := e.s.ArtifactCredential(ctx, other); err == nil || len(k.values) != 0 {
+			t.Errorf("invalid submission accepted: %v", err)
+		}
+	}
+	saved, err := e.s.ArtifactCredential(ctx, q)
+	if err != nil || !saved.Saved || saved.Revision == q.Revision {
+		t.Fatalf("save: %+v, %v", saved, err)
+	}
+	q.Key, q.Revision = "api", saved.Revision
+	if _, err := e.s.ArtifactCredential(ctx, q); err != nil {
+		t.Fatal(err)
+	}
+	e.open()
+	e.s.o.Credentials, e.s.o.CredentialMaxBytes = k, 1800
+	q.Value = nil
+	status, err = e.s.ArtifactCredential(ctx, q)
+	review := e.review(q.Path)
+	if err != nil || !status.Saved || review.Revision != status.Revision || !slices.Equal(review.CredentialKeys, []string{"api", "tracker-token"}) {
+		t.Fatalf("restart: %+v, %v", review, err)
+	}
+	dir := e.s.storageDir(q.Path)
+	doc, err := readArtifact(dir)
+	if err != nil || len(k.values) != 2 || k.values[filepath.Base(dir)+"/"+doc.Credentials["api"]] != value {
+		t.Fatalf("missing key: %v", err)
+	}
+	b, err := json.Marshal(review)
+	if err != nil || strings.Contains(string(b), doc.Credentials["api"]) || strings.Contains(string(b), value) {
+		t.Fatal("review exposed private data")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil || strings.Contains(string(data), value) {
+			t.Fatalf("unexpected storage in %s: %v", entry.Name(), err)
+		}
+	}
+}
+
+func TestArtifactCredentialStaleWrites(t *testing.T) {
+	e, k, q := credentialFixture(t)
+	ctx := t.Context()
+	loser, winner := "late", "winner"
+	q.Value = &loser
+	// Advance the review after the first Keychain write but before its commit.
+	k.onWrite = func() {
+		next := q
+		next.Value = &winner
+		if _, err := e.s.ArtifactCredential(ctx, next); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) {
+		t.Fatalf("late save: %v", err)
+	}
+	doc, err := readArtifact(e.s.storageDir(q.Path))
+	if err != nil || len(k.values) != 1 || k.values[filepath.Base(e.s.storageDir(q.Path))+"/"+doc.Credentials[q.Key]] != winner {
+		t.Fatalf("lost winning value: %v", err)
+	}
+	q.Value, q.Remove = nil, true
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) {
+		t.Fatalf("stale remove: %v", err)
+	}
+	q.Revision, q.Remove, q.Value = doc.Revision, false, &loser
+	k.onWrite = func() {
+		if err := os.WriteFile(q.Path, []byte("other content"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) || len(k.values) != 1 {
+		t.Fatalf("file changed during save: %v", err)
+	}
+	q.Value = nil
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrUnverifiedArtifact) {
+		t.Fatalf("external edit: %v", err)
+	}
+}
+
+func TestArtifactCredentialPermissionChange(t *testing.T) {
+	e, k, q := credentialFixture(t)
+	ctx := t.Context()
+	value := "original"
+	q.Value = &value
+	saved, err := e.s.ArtifactCredential(ctx, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.Revision = saved.Revision
+	k.onWrite = func() {
+		if _, err := e.s.SetArtifactPermissions(ctx, q.Path, PermissionChange{ArtifactID: q.ArtifactID, Revision: q.Revision, Deny: []string{"pr.read"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	value = "replacement"
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) {
+		t.Fatalf("stale replace: %v", err)
+	}
+	p := e.review(q.Path)
+	if !slices.Equal(decisions(p), []string{"pr.read=deny"}) || len(k.values) != 1 {
+		t.Fatal("overwrote a permission change or leaked a temporary entry")
+	}
+	q.Revision = p.Revision
+	if _, err := e.s.ArtifactCredential(ctx, q); err != nil {
+		t.Fatal(err)
+	}
+	if len(k.values) != 1 {
+		t.Fatal("old value was not retired")
+	}
+	for _, v := range k.values {
+		if v != value {
+			t.Fatal("replacement missing")
+		}
+	}
+}
+
+func TestArtifactCredentialGeneration(t *testing.T) {
+	e, k, q := credentialFixture(t)
+	ctx := t.Context()
+	value := "first"
+	q.Value = &value
+	if _, err := e.s.ArtifactCredential(ctx, q); err != nil {
+		t.Fatal(err)
+	}
+	original := sdkPage
+	const plain = "<title>Without SDK</title>"
+	if err := os.WriteFile(q.Path, []byte(plain), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.RecordGeneration(ctx, q.Path, q.ArtifactID, &original, plain); err != nil {
+		t.Fatal(err)
+	}
+	p := e.review(q.Path)
+	if p.ArtifactID != q.ArtifactID || !slices.Equal(p.CredentialKeys, []string{q.Key}) {
+		t.Fatal("lost keys on verified edit")
+	}
+	q.Value = nil
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrUnverifiedArtifact) {
+		t.Fatalf("old document: %v", err)
+	}
+	q.Revision, q.DocumentID = p.Revision, p.DocumentID
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrRefused) {
+		t.Fatalf("plain page: %v", err)
+	}
+	q.Remove = true
+	if _, err := e.s.ArtifactCredential(ctx, q); err != nil || len(k.values) != 0 {
+		t.Fatalf("host removal: %v", err)
+	}
+}
+
+func TestArtifactCredentialReplacement(t *testing.T) {
+	e, k, q := credentialFixture(t)
+	ctx := t.Context()
+	value := "first"
+	q.Value = &value
+	if _, err := e.s.ArtifactCredential(ctx, q); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(q.Path+".new", []byte(sdkPage), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(q.Path+".new", q.Path); err != nil {
+		t.Fatal(err)
+	}
+	q.Value = nil
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrUnverifiedArtifact) {
+		t.Fatalf("replacement: %v", err)
+	}
+	if err := e.s.RecordGeneration(ctx, q.Path, "", nil, sdkPage); err != nil {
+		t.Fatal(err)
+	}
+	if p := e.review(q.Path); p.ArtifactID == q.ArtifactID || len(p.CredentialKeys) > 0 || len(k.values) > 0 {
+		t.Fatal("new artifact inherited a credential")
+	}
+}
+
+func TestArtifactCredentialCleanup(t *testing.T) {
+	e, k, q := credentialFixture(t)
+	ctx := t.Context()
+	value := "first"
+	q.Value = &value
+	saved, err := e.s.ArtifactCredential(ctx, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k.locked = true
+	q.Value, q.Remove, q.Revision = nil, true, saved.Revision
+	deleted, err := e.s.ArtifactCredential(ctx, q)
+	if err != nil || !deleted.CleanupPending || len(k.values) != 1 || len(e.review(q.Path).CredentialKeys) != 0 {
+		t.Fatalf("pending deletion: %+v, %v", deleted, err)
+	}
+	q.Value, q.Remove, q.Revision = &value, false, deleted.Revision
+	if _, err := e.s.ArtifactCredential(ctx, q); err != nil {
+		t.Fatal(err)
+	}
+	k.locked = false
+	e.s.Sweep(ctx)
+	if len(k.values) != 1 {
+		t.Fatal("sweep should delete only retired item")
+	}
+	if err := os.Remove(q.Path); err != nil {
+		t.Fatal(err)
+	}
+	e.now = e.now.Add(SweepAfter - time.Hour)
+	e.s.Sweep(ctx)
+	if len(k.values) != 1 {
+		t.Fatal("deleted a temporarily missing file's credential")
+	}
+	e.now = e.now.Add(2 * time.Hour)
+	k.locked = true
+	e.s.Sweep(ctx)
+	if len(k.values) != 1 {
+		t.Fatal("locked Keychain")
+	}
+	k.locked = false
+	e.s.Sweep(ctx)
+	if _, err := os.Stat(e.s.storageDir(q.Path)); !errors.Is(err, os.ErrNotExist) || len(k.values) != 0 {
+		t.Fatalf("expired cleanup: %v", err)
+	}
+}

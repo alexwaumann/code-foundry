@@ -166,6 +166,9 @@ type Options struct {
 	// StorageRoot holds every page's storage, a directory per page file
 	// (paths.Paths.PageFileStorage). Empty: none kept.
 	StorageRoot string
+	// Credentials uses its own Keychain service for this config home.
+	Credentials        CredentialStore
+	CredentialMaxBytes int
 	// ThreadStorageRoot holds each thread's own page storage of before storage was per
 	// file (paths.Paths.PageStorage, <root>/<thread id>/storage.json): New carries it into
 	// the pages' storage once (carry.go) and never writes it. Empty: nothing carried.
@@ -187,7 +190,8 @@ type Options struct {
 // concurrent use.
 type Store struct {
 	o       Options
-	homes   []string // Home as given and resolved
+	homes   []string     // Home as given and resolved
+	sweepMu sync.RWMutex // keep the startup sweep away from pending Keychain writes
 	storeMu sync.Mutex
 	active  map[*artifactUse]struct{} // protected by storeMu
 }
@@ -709,7 +713,9 @@ func (s *Store) goneLong(real, dir string) bool {
 // (no permission, its volume away) is not known to be gone: its storage stays. Owners and
 // answers stay: they are rows, not files, and a file that comes back at its path is the
 // same page. New runs it once.
-func (s *Store) Sweep(_ context.Context) {
+func (s *Store) Sweep(ctx context.Context) {
+	s.sweepMu.Lock()
+	defer s.sweepMu.Unlock()
 	if s.o.StorageRoot == "" {
 		return
 	}
@@ -728,12 +734,15 @@ func (s *Store) Sweep(_ context.Context) {
 		}
 		dir := filepath.Join(s.o.StorageRoot, e.Name())
 		b, err := os.ReadFile(filepath.Join(dir, pathFile))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			continue // unreadable metadata is not evidence of an abandoned credential
+		}
 		keep := false
 		if err == nil {
 			real := string(b)
 			keep = filepath.IsAbs(real) && s.storageDir(real) == dir && !s.goneLong(real, dir)
 		}
-		if keep {
+		if !s.sweepCredentials(ctx, dir, keep) || keep {
 			continue
 		}
 		if err := os.RemoveAll(dir); err != nil {

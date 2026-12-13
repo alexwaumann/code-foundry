@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Settings2, X } from "lucide-react";
+import { KeyRound, Settings2, X } from "lucide-react";
 import { getArtifactReview, type ArtifactIdentity, type ArtifactPermission, type ArtifactReview } from "@/api/artifactPermissions";
+import { removeArtifactCredential } from "@/api/pageCredential";
 import type { PageAccessView } from "@/api/page";
 import { errorMessage } from "@/api/stream";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ function PermissionsBody({ path, artifactId, documentId }: ArtifactIdentity) {
   const [state, setState] = useState<{ review?: ArtifactReview; error?: string; changes: number; retry: number }>();
   const [failure, setFailure] = useState("");
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<{ key: string; revision: string }>();
   const writing = useRef(false);
   const stale = !state || state.changes !== changes || state.retry !== retry;
   useEffect(() => {
@@ -56,6 +58,25 @@ function PermissionsBody({ path, artifactId, documentId }: ArtifactIdentity) {
   }, [path, artifactId, documentId, changes, retry]);
 
   const review = state?.review;
+  async function remove(key: string) {
+    if (!documentId || !review || writing.current || stale || removing?.revision !== review.revision || removing.key !== key) return;
+    writing.current = true;
+    setSaving(true);
+    setFailure("");
+    try {
+      const pending = await removeArtifactCredential({ path, artifactId, documentId }, key, review.revision);
+      if (pending) setFailure("The artifact lost access. Code Foundry will retry Keychain cleanup on the next daemon start.");
+      pageAnswered(path);
+    } catch {
+      setFailure("Credential wasn’t removed. Check the current list and try again.");
+      setRetry(n => n + 1);
+    } finally {
+      writing.current = false;
+      setRemoving(undefined);
+      setSaving(false);
+    }
+  }
+
   async function change(name: string, allow: boolean) {
     if (!review || writing.current || stale) return;
     writing.current = true;
@@ -90,11 +111,29 @@ function PermissionsBody({ path, artifactId, documentId }: ArtifactIdentity) {
   return (
     <>
       {failure && <p role="alert" className="px-4 pt-3 text-caption text-cf-error-text">{failure}</p>}
-      {review.groups.length === 0 ? (
+      {review.groups.length === 0 && !review.credentialKeys?.length ? (
         <p className="px-4 py-4 text-body-sm text-cf-text-muted">No permissions saved for this artifact.</p>
       ) : (
         <ul className="min-h-0 divide-y divide-cf-divider overflow-y-auto" aria-busy={stale || saving}>
           {review.groups.map((group) => <PermissionRow key={group.name} group={group} busy={stale || saving} change={(name, on) => { void change(name, on); }} />)}
+          {review.credentialKeys?.map(key => {
+            const confirm = removing?.revision === review.revision && removing.key === key;
+            return (
+              <li key={"credential:" + key} className="flex items-center gap-3 px-4 py-3">
+                <KeyRound className="size-4 shrink-0 text-cf-text-muted" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <div className="break-all text-body font-medium text-cf-text">{key}</div>
+                  <p className="mt-0.5 text-caption text-cf-text-muted">{confirm ? "Remove from Keychain?" : "Saved in Keychain"}</p>
+                </div>
+                {confirm && <Button size="xs" variant="ghost" disabled={saving} onClick={() => { setRemoving(undefined); }}>Cancel</Button>}
+                <Button size="xs" variant={confirm ? "destructive" : "outline"} disabled={stale || saving || !documentId}
+                  aria-label={confirm ? `Confirm removal of ${key}` : `Remove ${key}`}
+                  onClick={() => { if (confirm) void remove(key); else setRemoving({ key, revision: review.revision }); }}>
+                  {confirm ? "Remove" : "Remove…"}
+                </Button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </>

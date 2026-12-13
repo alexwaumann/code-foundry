@@ -12,6 +12,8 @@ import "C"
 import (
 	"context"
 	"errors"
+	"fmt"
+	"path/filepath"
 	"runtime/cgo"
 	"time"
 	"unsafe"
@@ -35,7 +37,7 @@ func (s *DaemonService) ConfigurePageCredential(ctx context.Context, pageID, ins
 	if err != nil {
 		return false, errors.New("could not verify the plugin credential")
 	}
-	value, err := promptCredential(ctx, pageID, key, before.Msg)
+	value, err := promptCredential(ctx, pageID, before.Msg.Plugin, key, before.Msg.UpdatedAtMs != 0, before.Msg.BackendAccess, before.Msg.MaxBytes)
 	if err != nil || value == "" {
 		return false, err
 	}
@@ -50,17 +52,48 @@ func (s *DaemonService) ConfigurePageCredential(ctx context.Context, pageID, ins
 	return true, nil
 }
 
-func promptCredential(ctx context.Context, pageID, key string, info *v1.PageCredentialResponse) (string, error) {
+// ConfigureArtifactCredential uses the same native sheet. The daemon
+// verifies the actual file before prompting and again on submission.
+func (s *DaemonService) ConfigureArtifactCredential(ctx context.Context, pageID, path, artifactID, documentID, key string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	c, err := s.connect(ctx)
+	if err != nil {
+		return false, errors.New("credential service unavailable")
+	}
+	req := &v1.ArtifactCredentialRequest{Path: path, ArtifactId: artifactID, DocumentId: documentID, Key: key}
+	before, err := c.Page.ArtifactCredential(ctx, connect.NewRequest(req))
+	if err != nil {
+		return false, errors.New("could not verify this HTML artifact")
+	}
+	// Quote control characters in filenames, including text direction overrides.
+	owner := fmt.Sprintf("artifact %q", filepath.Base(path))
+	value, err := promptCredential(ctx, pageID, owner, key, before.Msg.Saved, false, before.Msg.MaxBytes)
+	if err != nil || value == "" {
+		return false, err
+	}
+	req.Revision = before.Msg.Revision
+	req.Value = &value
+	if _, err := c.Page.ArtifactCredential(ctx, connect.NewRequest(req)); err != nil {
+		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
+			return false, errors.New("the artifact or credential changed. Open the editor again")
+		}
+		return false, errors.New("could not save the credential in Keychain")
+	}
+	return true, nil
+}
+
+func promptCredential(ctx context.Context, pageID, owner, key string, replace, backend bool, maxBytes int32) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	id, name, k := C.CString(pageID), C.CString(info.Plugin), C.CString(key)
+	id, name, k := C.CString(pageID), C.CString(owner), C.CString(key)
 	defer C.free(unsafe.Pointer(id))
 	defer C.free(unsafe.Pointer(name))
 	defer C.free(unsafe.Pointer(k))
 	ch := make(chan string, 1)
 	token := C.uintptr_t(cgo.NewHandle(ch))
-	C.cfEditCredential(token, id, name, k, C.bool(info.UpdatedAtMs != 0), C.bool(info.BackendAccess), C.int(info.MaxBytes))
+	C.cfEditCredential(token, id, name, k, C.bool(replace), C.bool(backend), C.int(maxBytes))
 	select {
 	case <-ctx.Done():
 		C.cfCancelCredential(token)

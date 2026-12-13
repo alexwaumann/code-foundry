@@ -234,6 +234,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// once from the threads' own. The preview's floor is theirs too: a file the preview
 	// refuses never gets an owner or an answer.
 	pages, err := page.New(ctx, page.Options{
+		Credentials: plugin.Keychain{Service: pluginKeychainService(p) + "-artifact"}, CredentialMaxBytes: plugin.MaxSecretBytes,
 		DB: st.db, Home: st.home, PagesRoot: p.Pages(), StorageRoot: p.PageFileStorage(), ThreadStorageRoot: p.PageStorage(), Guarded: grants.Guarded,
 		ThreadExists: func(id string) bool { _, ok := st.thread.Snapshot().Thread(id); return ok },
 		Log:          log.With("store", "page"), Bus: events,

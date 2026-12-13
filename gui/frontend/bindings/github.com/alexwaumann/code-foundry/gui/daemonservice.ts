@@ -15,6 +15,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * ConfigureArtifactCredential uses the same native sheet. The daemon
+ * verifies the actual file before prompting and again on submission.
+ */
+export function ConfigureArtifactCredential(pageID: string, path: string, artifactID: string, documentID: string, key: string): $CancellablePromise<boolean> {
+    return $Call.ByID(2087081196, pageID, path, artifactID, documentID, key);
+}
+
+/**
  * ConfigurePageCredential opens a secure sheet for the mounted document.
  * Only an accepted/cancelled result crosses the Wails bridge.
  */

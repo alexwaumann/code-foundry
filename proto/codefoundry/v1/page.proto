@@ -56,6 +56,9 @@ service PageService {
   // message says so) or no thread owns the page and the user has not allowed it; the path
   // errors of GetPage; DeadlineExceeded when the app did not answer in time.
   rpc CheckPage(CheckPageRequest) returns (CheckPageResponse) {}
+  // The owner and document come from the verified mount. Only the secure
+  // field sends a value. Removal belongs to the host permissions panel.
+  rpc ArtifactCredential(ArtifactCredentialRequest) returns (ArtifactCredentialResponse) {}
 }
 
 // The user's answer for a page, and whether the page may use the bridge.
@@ -358,4 +361,22 @@ message PageCheckProblem {
   // Where: "page.html:42:13", or the URL that did not load.
   string where = 5;
   int32 count = 6;
+}
+
+message ArtifactCredentialRequest {
+  string path = 1;
+  string artifact_id = 2;
+  string document_id = 3;
+  string key = 4;
+  string revision = 5;
+  optional string value = 6;
+  bool remove = 7;
+}
+
+message ArtifactCredentialResponse {
+  bool saved = 1;
+  string revision = 2;
+  int32 max_bytes = 3;
+  // The key is unlinked. Retry deletion of the retired item on startup.
+  bool cleanup_pending = 4;
 }
