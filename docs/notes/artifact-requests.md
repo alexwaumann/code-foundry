@@ -38,8 +38,10 @@ object clears earlier decisions if verification fails. Call the function
 returned by `subscribe` to stop listening.
 
 An approved `pr.read` lets the artifact [read and watch PR resources](artifact-resources.md).
-The daemon checks each operation independently. Other groups can record
-decisions but do not yet unlock data, actions or extra background time.
+Artifacts can also [read thread summaries, project and workspace lists,
+and PR checks](artifact-reads.md). The daemon checks each operation
+independently. Other groups can record decisions but do not yet unlock
+data, actions or extra background time.
 
 ## How the prompt works
 

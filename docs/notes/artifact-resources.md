@@ -49,8 +49,9 @@ The [SDK types](../../gui/frontend/src/pagelib/view.ts) describe each result.
 The shell supplies the canonical path, artifact ID and document ID. The
 daemon checks the marker, file identity, bytes and saved grant before a
 provider lookup and before delivering data, including cached snapshots.
-Only read-only resources in the SDK's `pr.read` group are eligible. Commands,
-navigation, backend requests and keep-active behavior remain separate.
+The PR resources above require `pr.read`. [Additional one-time reads](artifact-reads.md)
+have their own group checks. Actions, navigation, backend requests and
+keep-active behavior remain separate.
 
 Denying access or generating a new edition cancels outstanding work.
 An external file change fails the next identity check. A later approval

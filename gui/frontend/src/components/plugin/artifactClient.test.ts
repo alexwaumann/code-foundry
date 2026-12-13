@@ -38,6 +38,15 @@ it("allows early artifact reads and leaves startup checks in place for plugins",
   expect(post).toHaveBeenCalledTimes(1);
 });
 
+it("forwards an artifact's explicit thread id without adding a caller", async () => {
+  const { sdk, post, receive } = load(true);
+  const read = sdk.read("thread.get", { id: "s-1" });
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:read", id: 1, command: "thread.get", args: { id: "s-1" }, version: 1 });
+  const result = { ok: true, asked: false, data: { id: "s-1" }, exitCode: 0, message: "" };
+  receive("response", { id: 1, result });
+  await expect(read).resolves.toEqual(result);
+});
+
 it("can ask on first script execution and receive decisions on the private port", async () => {
   const { sdk, post, receive } = load(true);
   const permissions = sdk.permissions;

@@ -89,8 +89,10 @@ of the future artifact library. These are plans for the public SDK.
    [Self-contained SDK artifacts](notes/artifact-requests.md) can request
    groups in one prompt and observe changes across open views. The host
    enforces `pr.read` for [PR resources and subscriptions](notes/artifact-resources.md).
-   Next, extend enforcement to the other reads and actions, then include
-   artifacts in the shared background budget.
+   [Thread, project, workspace and PR check reads](notes/artifact-reads.md)
+   use the same SDK with independent grants. Next, extend enforcement to
+   event streams and actions, then include artifacts in the shared
+   background budget.
 7. Provide private credentials, explicit sharing and authenticated requests
    through the host. Keep raw credentials out of JavaScript.
 8. Give HTML created in Code Foundry a trusted identity independent of its

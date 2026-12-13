@@ -62,7 +62,7 @@ export class ArtifactSession {
   private async update() {
     if (this.isClosed()) return;
     const groups = new Set(this.requested);
-    if (this.resources.active) groups.add("pr.read");
+    for (const group of this.resources.activeGroups) groups.add(group);
     if (!groups.size) return;
     this.refresh?.abort();
     const controller = this.refresh = new AbortController();
@@ -74,7 +74,7 @@ export class ArtifactSession {
       // last reported decisions. Never send those of the replacing file.
     }
     if (controller.signal.aborted) return;
-    if (groups.has("pr.read")) this.resources.setAccess(current["pr.read"] === "allow");
+    for (const group of groups) this.resources.setAccess(group, current[group] === "allow");
     // A denied watch can trigger a recheck on its own. Never notify a
     // listener twice for the same answers or a retry can feed back into it.
     const changed = [...this.requested].some(name => groups.has(name) && current[name] !== this.reported[name]);
@@ -138,7 +138,7 @@ export class ArtifactSession {
       for (const name of groups) this.requested.add(name);
       const data = decisions(review);
       this.reported = { ...this.reported, ...data };
-      if (groups.includes("pr.read") && !this.isClosed()) this.resources.setAccess(data["pr.read"] === "allow");
+      if (!this.isClosed()) for (const group of groups) this.resources.setAccess(group, data[group] === "allow");
       return { ok: true, data };
     }
     return cancelled;

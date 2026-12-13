@@ -36,17 +36,17 @@ describe("artifact document permissions", () => {
   it("checks an active watch on page changes without disclosing extra groups to permission listeners", async () => {
     const { session, post } = open();
     const access = vi.spyOn(session.resources, "setAccess");
-    vi.spyOn(session.resources, "active", "get").mockReturnValue(true);
+    vi.spyOn(session.resources, "activeGroups", "get").mockReturnValue(new Set(["pr.read"]));
     invoke.mockResolvedValueOnce(result({ "app.read": "deny" }))
       .mockResolvedValue(result({ "app.read": "allow", "pr.read": "allow" }));
     session.request(1, ["app.read"]);
     await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
     pageAnswered(doc.path);
-    await vi.waitFor(() => { expect(access).toHaveBeenCalledWith(true); });
+    await vi.waitFor(() => { expect(access).toHaveBeenCalledWith("pr.read", true); });
     expect(post).toHaveBeenLastCalledWith({ type: "cf:view:permissions", decisions: { "app.read": "allow" } }, "*");
     invoke.mockResolvedValue(result({ "app.read": "allow", "pr.read": "allow" }, "new", "replacement"));
     pageAnswered(doc.path);
-    await vi.waitFor(() => { expect(access).toHaveBeenLastCalledWith(false); });
+    await vi.waitFor(() => { expect(access).toHaveBeenLastCalledWith("pr.read", false); });
     expect(post).toHaveBeenLastCalledWith({ type: "cf:view:permissions", decisions: {} }, "*");
   });
 

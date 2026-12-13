@@ -79,6 +79,19 @@ func TestArtifactResourceDelivery(t *testing.T) {
 		t.Fatalf("owner bypassed permission: %v", err)
 	}
 	set(true)
+	for _, tc := range []struct {
+		name string
+		code connect.Code
+	}{
+		{"thread.get", connect.CodePermissionDenied}, {"thread.list", connect.CodePermissionDenied},
+		{"workspace.list", connect.CodePermissionDenied}, {"project.list", connect.CodePermissionDenied},
+		{"thread.archive", connect.CodeInvalidArgument}, {"pr.close", connect.CodeInvalidArgument},
+	} {
+		other := &v1.ArtifactResourceQuery{Path: path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Resource: tc.name, ArgsJson: "{}"}
+		if _, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: other})); connect.CodeOf(err) != tc.code || len(provider.reading) != 0 {
+			t.Fatalf("pr.read reached %s: %v", tc.name, err)
+		}
+	}
 	read := make(chan error, 1)
 	go func() {
 		_, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: q}))
