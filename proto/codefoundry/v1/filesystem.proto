@@ -9,8 +9,12 @@ import "codefoundry/v1/page.proto";
 // the user's home directory.
 service FilesystemService {
   // ViewableFiles checks up to 64 paths using the viewer's read permissions and
-  // file type detection. Missing or inaccessible entries are silently omitted.
+  // file type detection. Only confirmed misses are eligible for inference.
   rpc ViewableFiles(ViewableFilesRequest) returns (ViewableFilesResponse) {}
+
+  // InferFiles searches missing relative paths in the primary checkout first,
+  // then across the remaining workspace members. Uses the file finder index.
+  rpc InferFiles(InferFilesRequest) returns (InferFilesResponse) {}
 
   // ListDirectories completes a typed path prefix ("~", "~/co", "/Users/me/co") to the
   // directories it could name. The prefix's last segment is matched case-insensitively
@@ -593,4 +597,24 @@ message ViewableFilesRequest {
 message ViewableFilesResponse {
   // As supplied, without file contents or resolved symlink targets.
   repeated string paths = 1;
+  repeated string missing = 2;
+}
+
+message InferFilesRequest {
+  repeated FileSource sources = 1;
+  // Up to 64 distinct relative paths, or one when requesting choices.
+  repeated string paths = 2;
+  // Normally stop at two verified matches. Fetch choices on demand.
+  bool choices = 3;
+  uint32 offset = 4;
+}
+
+message InferredFile {
+  string path = 1;
+  repeated FileMatch matches = 2;
+  bool more = 3;
+}
+
+message InferFilesResponse {
+  repeated InferredFile results = 1;
 }

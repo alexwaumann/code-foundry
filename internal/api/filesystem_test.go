@@ -151,6 +151,9 @@ func TestViewableFiles(t *testing.T) {
 	if err != nil || !slices.Equal(res.Msg.Paths, want) {
 		t.Fatalf("got %v, %v", res, err)
 	}
+	if !slices.Equal(res.Msg.Missing, []string{"~/missing.md"}) {
+		t.Fatalf("unexpected inference candidates %v", res.Msg.Missing)
+	}
 	if _, err := h.ViewableFiles(t.Context(), connect.NewRequest(&v1.ViewableFilesRequest{Paths: make([]string, 65)})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("oversize batch: %v", err)
 	}
@@ -194,4 +197,54 @@ func BenchmarkViewableFiles(b *testing.B) {
 			}
 		}
 	})
+}
+
+func TestInferFilesRPC(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects := projecttest.New(nil)
+	var sources []*v1.FileSource
+	for _, name := range []string{"main", "other"} {
+		dir := filepath.Join(root, name)
+		if err := os.Mkdir(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		projects.Put(project.Project{ID: name, Path: dir})
+		sources = append(sources, &v1.FileSource{ProjectId: name, Path: dir})
+	}
+	for i := range 51 {
+		dir := filepath.Join(sources[1].Path, fmt.Sprintf("dir%02d", i))
+		if err := os.Mkdir(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "thing.ts"), []byte("x"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, handler := codefoundryv1connect.NewFilesystemServiceHandler(NewFilesystem(root, projects, testGrants(root)))
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+	client := codefoundryv1connect.NewFilesystemServiceClient(srv.Client(), srv.URL)
+	for _, tc := range []struct {
+		choices bool
+		offset  uint32
+		count   int
+		more    bool
+	}{{false, 0, 2, false}, {true, 0, 50, true}, {true, 50, 1, false}} {
+		res, err := client.InferFiles(t.Context(), connect.NewRequest(&v1.InferFilesRequest{Sources: sources, Paths: []string{"thing.ts"}, Choices: tc.choices, Offset: tc.offset}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		row := res.Msg.Results[0]
+		if len(row.Matches) != tc.count || row.More != tc.more || row.Matches[0].ProjectId != "other" || row.Matches[0].Checkout != sources[1].Path || row.Matches[0].Path != fmt.Sprintf("dir%02d/thing.ts", tc.offset) {
+			t.Fatalf("%+v: %v", tc, row)
+		}
+	}
+	for _, p := range []string{"../thing.ts", "/thing.ts", "~/thing.ts", "x/../thing.ts", ""} {
+		if _, err := client.InferFiles(t.Context(), connect.NewRequest(&v1.InferFilesRequest{Sources: sources, Paths: []string{p}})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("accepted %q: %v", p, err)
+		}
+	}
 }

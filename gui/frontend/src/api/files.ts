@@ -1,4 +1,5 @@
 import { FilesystemService, type ReadFileResponse } from "@/gen/codefoundry/v1/filesystem_pb";
+import type { FinderSourceView } from "./filesystem";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { orOutdatedDaemon } from "./errors";
 import { toPageAccessView, type PageAccessView } from "./page";
@@ -298,7 +299,24 @@ export async function streamFile(baseDir: string, path: string, conn: DaemonConn
 }
 
 /** Resolved candidate paths that the daemon can open in the File tab. */
-export async function viewableFiles(paths: string[]): Promise<string[]> {
+export async function viewableFiles(paths: string[]): Promise<{ paths: string[]; missing: string[] }> {
   const client = await daemon.client(FilesystemService);
-  return (await client.viewableFiles({ paths })).paths;
+  const response = await client.viewableFiles({ paths });
+  return { paths: response.paths, missing: response.missing };
+}
+
+export interface InferredTarget {
+  project: string;
+  base: string;
+  path: string;
+}
+
+export async function inferFiles(sources: FinderSourceView[], paths: string[], offset?: number, signal?: AbortSignal) {
+  const client = await daemon.client(FilesystemService);
+  const { results } = await client.inferFiles({ sources, paths, choices: offset !== undefined, offset: offset ?? 0 }, { signal });
+  return results.map((r) => ({
+    path: r.path,
+    more: r.more,
+    matches: r.matches.map((m): InferredTarget => ({ project: m.projectId, base: m.checkout, path: m.path })),
+  }));
 }

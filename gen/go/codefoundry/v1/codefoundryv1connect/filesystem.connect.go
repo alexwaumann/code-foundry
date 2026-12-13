@@ -36,6 +36,9 @@ const (
 	// FilesystemServiceViewableFilesProcedure is the fully-qualified name of the FilesystemService's
 	// ViewableFiles RPC.
 	FilesystemServiceViewableFilesProcedure = "/codefoundry.v1.FilesystemService/ViewableFiles"
+	// FilesystemServiceInferFilesProcedure is the fully-qualified name of the FilesystemService's
+	// InferFiles RPC.
+	FilesystemServiceInferFilesProcedure = "/codefoundry.v1.FilesystemService/InferFiles"
 	// FilesystemServiceListDirectoriesProcedure is the fully-qualified name of the FilesystemService's
 	// ListDirectories RPC.
 	FilesystemServiceListDirectoriesProcedure = "/codefoundry.v1.FilesystemService/ListDirectories"
@@ -68,8 +71,11 @@ const (
 // FilesystemServiceClient is a client for the codefoundry.v1.FilesystemService service.
 type FilesystemServiceClient interface {
 	// ViewableFiles checks up to 64 paths using the viewer's read permissions and
-	// file type detection. Missing or inaccessible entries are silently omitted.
+	// file type detection. Only confirmed misses are eligible for inference.
 	ViewableFiles(context.Context, *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error)
+	// InferFiles searches missing relative paths in the primary checkout first,
+	// then across the remaining workspace members. Uses the file finder index.
+	InferFiles(context.Context, *connect.Request[v1.InferFilesRequest]) (*connect.Response[v1.InferFilesResponse], error)
 	// ListDirectories completes a typed path prefix ("~", "~/co", "/Users/me/co") to the
 	// directories it could name. The prefix's last segment is matched case-insensitively
 	// against the entries of its parent directory; a prefix ending in "/" lists that
@@ -244,6 +250,12 @@ func NewFilesystemServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(filesystemServiceMethods.ByName("ViewableFiles")),
 			connect.WithClientOptions(opts...),
 		),
+		inferFiles: connect.NewClient[v1.InferFilesRequest, v1.InferFilesResponse](
+			httpClient,
+			baseURL+FilesystemServiceInferFilesProcedure,
+			connect.WithSchema(filesystemServiceMethods.ByName("InferFiles")),
+			connect.WithClientOptions(opts...),
+		),
 		listDirectories: connect.NewClient[v1.ListDirectoriesRequest, v1.ListDirectoriesResponse](
 			httpClient,
 			baseURL+FilesystemServiceListDirectoriesProcedure,
@@ -304,6 +316,7 @@ func NewFilesystemServiceClient(httpClient connect.HTTPClient, baseURL string, o
 // filesystemServiceClient implements FilesystemServiceClient.
 type filesystemServiceClient struct {
 	viewableFiles         *connect.Client[v1.ViewableFilesRequest, v1.ViewableFilesResponse]
+	inferFiles            *connect.Client[v1.InferFilesRequest, v1.InferFilesResponse]
 	listDirectories       *connect.Client[v1.ListDirectoriesRequest, v1.ListDirectoriesResponse]
 	listSkills            *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
 	searchFiles           *connect.Client[v1.SearchFilesRequest, v1.SearchFilesResponse]
@@ -318,6 +331,11 @@ type filesystemServiceClient struct {
 // ViewableFiles calls codefoundry.v1.FilesystemService.ViewableFiles.
 func (c *filesystemServiceClient) ViewableFiles(ctx context.Context, req *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error) {
 	return c.viewableFiles.CallUnary(ctx, req)
+}
+
+// InferFiles calls codefoundry.v1.FilesystemService.InferFiles.
+func (c *filesystemServiceClient) InferFiles(ctx context.Context, req *connect.Request[v1.InferFilesRequest]) (*connect.Response[v1.InferFilesResponse], error) {
+	return c.inferFiles.CallUnary(ctx, req)
 }
 
 // ListDirectories calls codefoundry.v1.FilesystemService.ListDirectories.
@@ -368,8 +386,11 @@ func (c *filesystemServiceClient) StreamFile(ctx context.Context, req *connect.R
 // FilesystemServiceHandler is an implementation of the codefoundry.v1.FilesystemService service.
 type FilesystemServiceHandler interface {
 	// ViewableFiles checks up to 64 paths using the viewer's read permissions and
-	// file type detection. Missing or inaccessible entries are silently omitted.
+	// file type detection. Only confirmed misses are eligible for inference.
 	ViewableFiles(context.Context, *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error)
+	// InferFiles searches missing relative paths in the primary checkout first,
+	// then across the remaining workspace members. Uses the file finder index.
+	InferFiles(context.Context, *connect.Request[v1.InferFilesRequest]) (*connect.Response[v1.InferFilesResponse], error)
 	// ListDirectories completes a typed path prefix ("~", "~/co", "/Users/me/co") to the
 	// directories it could name. The prefix's last segment is matched case-insensitively
 	// against the entries of its parent directory; a prefix ending in "/" lists that
@@ -540,6 +561,12 @@ func NewFilesystemServiceHandler(svc FilesystemServiceHandler, opts ...connect.H
 		connect.WithSchema(filesystemServiceMethods.ByName("ViewableFiles")),
 		connect.WithHandlerOptions(opts...),
 	)
+	filesystemServiceInferFilesHandler := connect.NewUnaryHandler(
+		FilesystemServiceInferFilesProcedure,
+		svc.InferFiles,
+		connect.WithSchema(filesystemServiceMethods.ByName("InferFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
 	filesystemServiceListDirectoriesHandler := connect.NewUnaryHandler(
 		FilesystemServiceListDirectoriesProcedure,
 		svc.ListDirectories,
@@ -598,6 +625,8 @@ func NewFilesystemServiceHandler(svc FilesystemServiceHandler, opts ...connect.H
 		switch r.URL.Path {
 		case FilesystemServiceViewableFilesProcedure:
 			filesystemServiceViewableFilesHandler.ServeHTTP(w, r)
+		case FilesystemServiceInferFilesProcedure:
+			filesystemServiceInferFilesHandler.ServeHTTP(w, r)
 		case FilesystemServiceListDirectoriesProcedure:
 			filesystemServiceListDirectoriesHandler.ServeHTTP(w, r)
 		case FilesystemServiceListSkillsProcedure:
@@ -627,6 +656,10 @@ type UnimplementedFilesystemServiceHandler struct{}
 
 func (UnimplementedFilesystemServiceHandler) ViewableFiles(context.Context, *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.ViewableFiles is not implemented"))
+}
+
+func (UnimplementedFilesystemServiceHandler) InferFiles(context.Context, *connect.Request[v1.InferFilesRequest]) (*connect.Response[v1.InferFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.InferFiles is not implemented"))
 }
 
 func (UnimplementedFilesystemServiceHandler) ListDirectories(context.Context, *connect.Request[v1.ListDirectoriesRequest]) (*connect.Response[v1.ListDirectoriesResponse], error) {

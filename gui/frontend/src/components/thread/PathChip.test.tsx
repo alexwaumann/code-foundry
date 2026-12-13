@@ -5,7 +5,7 @@ import { plainText } from "./cite/citeDom";
 import { ThreadContext } from "./context";
 
 const check = vi.hoisted(() => vi.fn<(paths: string[]) => Promise<string[]>>());
-vi.mock("@/api/files", () => ({ viewableFiles: check }));
+vi.mock("@/api/files", () => ({ viewableFiles: async (paths: string[]) => ({ paths: await check(paths), missing: [] }) }));
 
 afterEach(() => {
   cleanup();

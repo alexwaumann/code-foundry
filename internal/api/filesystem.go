@@ -549,14 +549,58 @@ func (h *Filesystem) ViewableFiles(ctx context.Context, req *connect.Request[v1.
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		f, err := fsx.ReadFile(h.readRoots(), "", p, 1)
-		if err != nil || f.NotFound || f.IsDir {
-			continue
+		ok, missing := h.readRoots().Probe("", p)
+		if missing {
+			out.Missing = append(out.Missing, p)
 		}
-		picture := strings.HasPrefix(f.MIMEType, "image/") || f.MIMEType == "application/pdf"
-		if f.Media || !f.Binary || (picture && f.Size <= fsx.MaxBinaryReadBytes) {
+		if ok {
 			out.Paths = append(out.Paths, p)
 		}
+	}
+	return connect.NewResponse(out), nil
+}
+
+// InferFiles is the slow path for relative markdown references only. Bound
+// automatic probes to two hits. An open chooser pages through verified results.
+func (h *Filesystem) InferFiles(ctx context.Context, req *connect.Request[v1.InferFilesRequest]) (*connect.Response[v1.InferFilesResponse], error) {
+	m := req.Msg
+	if len(m.Sources) == 0 || len(m.Sources) > fsx.MaxSearchSources || len(m.Paths) == 0 || len(m.Paths) > 64 || (m.Choices && len(m.Paths) != 1) || (!m.Choices && m.Offset != 0) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid file inference batch"))
+	}
+	for _, p := range m.Paths {
+		if !filepath.IsLocal(p) || filepath.Clean(p) != p || p == "." || strings.HasPrefix(p, "~/") || len(p) > 4096 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expected a checkout-relative file path"))
+		}
+	}
+	sources, meta, err := h.searchSources(m.Sources)
+	if err != nil && len(m.Sources) > 1 {
+		// A removed workspace member cannot establish uniqueness among
+		// siblings. A confirmed match in the primary still takes priority.
+		sources, meta, err = h.searchSources(m.Sources[:1])
+	}
+	if err != nil {
+		return nil, err
+	}
+	limit := 2
+	if m.Choices {
+		limit = 51
+	}
+	rows, err := h.files.InferFiles(ctx, h.readRoots(), sources, m.Paths, int(m.Offset), limit)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.InferFilesResponse{}
+	for i, row := range rows {
+		result := &v1.InferredFile{Path: m.Paths[i]}
+		if m.Choices && len(row) == limit {
+			result.More = true
+			row = row[:limit-1]
+		}
+		for _, hit := range row {
+			src := meta[hit.Source]
+			result.Matches = append(result.Matches, &v1.FileMatch{Path: hit.Path, ProjectId: src.projectID, Checkout: src.checkout, Ignored: hit.Ignored})
+		}
+		out.Results = append(out.Results, result)
 	}
 	return connect.NewResponse(out), nil
 }
