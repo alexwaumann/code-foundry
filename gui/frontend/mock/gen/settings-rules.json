@@ -84,6 +84,7 @@
     "appearance.backdrop_file": "backdropFile",
     "ember.worker_models": "modelList",
     "files.include_ignored": "includeIgnored",
+    "plugins.paused_background": "pausedBackground",
     "plugins.pull_request_view": "pluginView",
     "plugins.pull_requests_view": "pluginView",
     "plugins.registries": "registries",

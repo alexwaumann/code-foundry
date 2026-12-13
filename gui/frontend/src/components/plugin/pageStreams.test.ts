@@ -48,3 +48,27 @@ it("never restarts a cancelled or disposed watch, even when paused", () => {
   expect(start).toHaveBeenCalledTimes(2);
   expect(stop).toHaveBeenCalledTimes(2);
 });
+
+it("keeps active feeds beyond grace and immediately follows pause and readmission", () => {
+  const feeds = new PageStreams();
+  const stop = vi.fn();
+  const start = vi.fn(() => stop);
+  const hide = vi.fn();
+  feeds.subscribe(start, hide);
+  feeds.setHidden(true, 20);
+  feeds.setHidden(true, 20, true);
+  feeds.subscribe(start);
+  vi.advanceTimersByTime(500);
+  expect(hide).toHaveBeenCalledOnce();
+  expect(start).toHaveBeenCalledTimes(2);
+  expect(stop).not.toHaveBeenCalled();
+  feeds.setHidden(true, 20, false);
+  expect(stop).toHaveBeenCalledTimes(2);
+  const drop = feeds.subscribe(start);
+  drop();
+  feeds.setHidden(true, 20, true);
+  feeds.setHidden(false, 20);
+  expect(start).toHaveBeenCalledTimes(4);
+  feeds.dispose();
+  expect(stop).toHaveBeenCalledTimes(4);
+});

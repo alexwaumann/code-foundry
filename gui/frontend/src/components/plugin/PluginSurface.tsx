@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CircleAlert, Puzzle, RotateCcw, TriangleAlert } from "lucide-react";
 import type { UiContextView } from "@/api/command";
 import type { PluginStateView, ViewNode } from "@/api/plugin";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { runCommand, useCommandsStore } from "@/stores/commands";
 import { runPluginAction, usePluginRegistryStore } from "@/stores/pluginRegistry";
 import { contextKey, emptyContext, getUiContext } from "@/stores/context";
-import { retitleTab, useCurrentTarget, type Tab } from "@/shell/host";
+import { retitleTab, targetOf, type Tab } from "@/shell/host";
 import { surfaceManifestOf, usePluginsStore } from "@/stores/plugins";
 import { chooserKeyOf, startSurfaceWatch, useChoice, useSurfaceEntry, watchKeyOf } from "@/stores/pluginSurfaces";
 import { useUiStore, type Selection } from "@/stores/ui";
@@ -94,7 +94,13 @@ const downWords: Partial<Record<PluginStateView, string>> = {
 
 /** The selection a plugin tab draws for: its linked thread (panel key `thread:<id>`), else the window's. */
 function useTabSelection(linked: string): Selection {
-  const windowSelection = useUiStore((s) => s.selection);
+  // A space switch also changes the window selection. A retained tab must
+  // keep watching the instance it opened, never follow the new foreground.
+  const current = useUiStore(s => s.selection);
+  const hidden = useShellPane()?.background;
+  const [lastShown, setLastShown] = useState(current);
+  if (!hidden && current !== lastShown) setLastShown(current);
+  const windowSelection = hidden ? lastShown : current;
   const thread = linked.startsWith("thread:") ? linked.slice("thread:".length) : "";
   return useMemo<Selection>(() => (thread ? { kind: "thread", id: thread } : windowSelection), [thread, windowSelection]);
 }
@@ -108,20 +114,26 @@ export function PluginSurface({ tab }: { tab: Tab }) {
   // A tab linked to a thread draws for its thread wherever the window's selection is; an unlinked
   // one for the window's selection.
   const linked = usePanelKey();
-  const current = useCurrentTarget();
+  const selection = useTabSelection(linked);
   const scope = tab.params.scope ?? "";
   const target = scope.startsWith("pr:") || scope.startsWith("item:") ? scope : "";
-  const panelKey = linked || (current ?? "");
-  // A pinned tab stays mounted when selection moves in another pane.
-  const watchKey = watchKeyOf(target ? linked : panelKey, tab.id);
+  const panelKey = linked || (targetOf(selection) ?? "");
+  // Unconditional global dashboards have no selection in their daemon
+  // context. Changing focus (including on return) must not restart them.
+  const globalDashboard = usePluginsStore(s => {
+    const m = surfaceManifestOf(tab.kind, s);
+    if (m?.scope !== "global" || m.when) return false;
+    const p = s.byName[m.plugin];
+    return !!p?.granted?.capabilities.includes("background.active") && p.permissions.capabilities.includes("background.active");
+  });
+  const watchKey = watchKeyOf(target || globalDashboard ? linked : panelKey, tab.id);
   const { plugin, surface } = parseKind(tab.kind);
   const loaded = usePluginsStore((s) => s.loaded);
   const known = usePluginsStore((s) => {
     const m = surfaceManifestOf(tab.kind, s);
     return Boolean(m?.title) || Boolean(m?.icon);
   });
-  const selection = useTabSelection(linked);
-  const uiContext = useMemo(() => target && !linked ? emptyContext : getUiContext(selection), [target, linked, selection]);
+  const uiContext = useMemo(() => globalDashboard || (target && !linked) ? emptyContext : getUiContext(selection), [globalDashboard, target, linked, selection]);
   const ctxKey = contextKey(uiContext);
   const show = useShowState(tab.kind, selection);
   // Turned off: its commands, the show command among them, left with it.

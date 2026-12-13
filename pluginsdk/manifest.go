@@ -374,6 +374,8 @@ func (m Manifest) Validate() error {
 	for i, name := range m.Permissions.Capabilities {
 		if c := lookupCapability(name); c == nil {
 			bad(fmt.Sprintf("permissions.capabilities[%d]", i), "unknown capability %q", name)
+		} else if name == BackgroundActive && m.UIVersion != UIVersion {
+			bad(fmt.Sprintf("permissions.capabilities[%d]", i), "%q needs UI %d", name, UIVersion)
 		} else if len(c.Commands) == 0 && len(c.Events) == 0 && !m.FrontendOnly() {
 			bad(fmt.Sprintf("permissions.capabilities[%d]", i), "%q needs a frontend-only plugin", name)
 		}

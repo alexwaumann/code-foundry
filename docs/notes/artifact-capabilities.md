@@ -50,15 +50,12 @@ keeps existing data feeds for 15 seconds after hiding and can retain the
 document for three minutes. Pausing feeds does not terminate JavaScript.
 On resume, reconcile with the latest snapshot before relying on old state.
 
-**Planned permission — Keep active while open.** Let a trusted artifact or
-frontend plugin request continued subscriptions and refreshes beyond the
-normal grace period while hidden. Show when it is active or paused and
-let the user stop it. The grant persists across sessions. Work ends on
-closing the last tab. Use one bounded budget shared by plugins and artifacts
-across windows. Measure live dashboards under load to size the budget.
-Cover capacity, inactive spaces, sleep, memory pressure, recovery and
-catch-up before promising a refresh interval. A Go backend remains the
-path for independent jobs.
+[Keep active while open](active-plugin-tabs.md) lets a frontend-only
+plugin request continued subscriptions and reads while hidden. Trusted
+artifacts should use the same budget and host controls when their grant
+model lands. The grant persists across sessions. Work ends when the tab
+closes. There is no refresh guarantee during sleep or memory pressure.
+A Go backend remains the path for independent jobs.
 
 ## Future artifact library
 

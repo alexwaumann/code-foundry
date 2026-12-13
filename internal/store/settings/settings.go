@@ -273,6 +273,8 @@ type Plugins struct {
 	// Kind of the selected plugin surface, or empty for the original view.
 	PullRequestsView string
 	PullRequestView  string
+	BackgroundTabs   int
+	PausedBackground string // comma-separated plugin names
 }
 
 // Advanced holds executable overrides and logging.

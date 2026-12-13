@@ -17,8 +17,9 @@ The dashboard above cannot merge a PR or start an agent task.
 
 The [SDK catalog](../../pluginsdk/capabilities.go) also covers reading
 threads, managing threads, reading projects, opening companion terminals
-and reading application events. The authoring skill generates its table
-from `pluginsdk.Capabilities()`. Choose the smallest set of groups that
+and reading application events. A UI 2 frontend-only plugin can also ask
+for [Keep active while open](active-plugin-tabs.md) with `background.active`.
+The authoring skill generates its table from `pluginsdk.Capabilities()`. Choose the smallest set of groups that
 covers the feature. For a UI 2 frontend-only plugin, opening another of
 its own surfaces is standard. The host chooses the installation and
 validates the destination, parameters and gesture.

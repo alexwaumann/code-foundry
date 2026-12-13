@@ -4,6 +4,8 @@ import { useFullscreenPane } from "@/shell/fullscreen";
 import { shellFrame } from "@/shell/geometry/rails";
 import { panesOf, type Frame, type GeoNode } from "@/shell/geometry/types";
 import { dragSizes, evenSizes, gutterCursor, gutterReach, sizesArg, startDrag, withSizes, type GutterDrag } from "@/shell/resize";
+import { useBackgroundPanes } from "@/shell/pageCache";
+import { useSettingValue } from "@/stores/settings";
 import { reportViewport } from "@/shell/viewport";
 import { geoTree, useCurrentSpaceId, useLayoutStore, useTree, type LayoutState } from "@/stores/layout";
 import { setShellFrame } from "@/stores/shellView";
@@ -38,7 +40,7 @@ function fullscreenFrame(pane: string, w: number, h: number): Frame {
  * daemon (SetViewport) for placement. A space with no pane shows the composer (EmptySpace).
  * When the area cannot keep every pane at its minimum, panes fold to rails (shell/geometry/rails:
  * derived per frame, the stored layout unchanged). In full screen only the focused pane is drawn,
- * over the whole area; the others mount nothing. See docs/notes/shell-19-rails-fullscreen.md.
+ * over the whole area. Approved background documents can stay mounted. See docs/notes/shell-19-rails-fullscreen.md.
  */
 export function PaneGrid() {
   const spaceId = useCurrentSpaceId();
@@ -102,6 +104,7 @@ export function PaneGrid() {
       });
   };
 
+  const background = useBackgroundPanes(useSettingValue("plugins.background_tabs"), useSettingValue("plugins.paused_background"));
   const panes = useMemo(() => (full ? [full] : panesOf(shown).map((p) => p.id)), [shown, full]);
   // Each gutter's cursor (docs/notes/shell-model.md, "Dividers"): which ways it can still move, from
   // what is drawn; the one being dragged from where the drag took it.
@@ -124,11 +127,10 @@ export function PaneGrid() {
   return (
     <div ref={ref} className="relative min-h-0 min-w-0 flex-1" data-testid="shell-grid" data-space-id={spaceId}>
       {tree === null && <EmptySpace />}
-      {frame &&
-        panes.map((id) => {
-          const r = frame.rects[id];
-          return r ? <PaneView key={id} paneId={id} rect={r} focused={id === focus} /> : null;
-        })}
+      {[...new Set([...panes, ...background])].map(id => {
+        const rect = frame?.rects[id];
+        return rect || background.includes(id) ? <PaneView key={id} paneId={id} rect={rect} focused={!!rect && id === focus} /> : null;
+      })}
       {frame &&
         frame.gutters.map((g) => (
           <Gutter

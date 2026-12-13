@@ -4,6 +4,7 @@ import type { CommandView } from "@/api/command";
 import type { IndexEntryView, InstallProgressView, PluginEnvironmentView, PluginPermissionsView, PluginView, RegistryView } from "@/api/plugin";
 import type { SettingPageView, SettingsSchemaView } from "@/api/settings";
 import type { ThreadView } from "@/api/threads";
+import * as settings from "@/stores/settings";
 import { useCommandsStore } from "@/stores/commands";
 import { usePluginRegistryStore } from "@/stores/pluginRegistry";
 import { usePluginSecretsStore } from "@/stores/pluginSecrets";
@@ -652,6 +653,37 @@ describe("Settings → Plugins: the page menu", () => {
     await waitFor(() => {
       expect(m.load).toHaveBeenCalledWith(true);
     });
+  });
+
+  it("only lists approved background plugins and preserves other pause choices", async () => {
+    const requested = { ...none, capabilities: ["background.active"] };
+    setPlugins([
+      plugin({ name: "live", permissions: requested, granted: requested }),
+      plugin({ name: "pending", permissions: requested, needsConsent: true }),
+      plugin({ name: "removed", granted: requested }),
+    ]);
+    const prior = settings.useSettingsStore.getState().snapshot;
+    const save = vi.spyOn(settings, "saveSettings").mockResolvedValue({ ok: true });
+    try {
+      const values = { "plugins.background_tabs": "3", "plugins.paused_background": "other" };
+      settings.useSettingsStore.setState({ snapshot: { values, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+      const fields: SettingsSchemaView["fields"] = [{
+        key: "plugins.background_tabs", title: "Background tab limit", group: "plugins", page: "plugins", section: "background",
+        type: "int", defaultValue: "3", unit: "", min: 0, max: 5, restartRequired: false,
+        enumDescriptions: [], enumLabels: [], enumValues: [], enumExamples: [],
+        description: "", placeholder: "", dependsOn: "", dependsOnValue: "", row: "",
+      }];
+      const sections = [{ id: "background", title: "Keep active while open", description: "" }];
+      const view = render(<PluginsPage schema={{ ...schema, fields }} page={{ ...page, sections }} />);
+      const toggles = screen.getAllByTestId("plugin-background-switch");
+      expect(toggles).toHaveLength(1);
+      fireEvent.click(screen.getByRole("switch", { name: "Keep live active while open" }));
+      await waitFor(() => { expect(save).toHaveBeenCalledWith({ "plugins.paused_background": "live,other" }); });
+      view.unmount();
+    } finally {
+      save.mockRestore();
+      settings.useSettingsStore.setState({ snapshot: prior });
+    }
   });
 
   it("Registries lists each one, its failure in words, and the page's settings", async () => {

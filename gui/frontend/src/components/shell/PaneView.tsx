@@ -81,12 +81,17 @@ function surfaceKey(e: KeyboardEvent<HTMLElement>, tab: TabEntry | undefined): v
   e.stopPropagation();
 }
 
-/**
- * One pane of the grid at its drawn rectangle: folded to a rail (PaneRail: no body, no stream), or
- * open (OpenPane). Switching between the two unmounts the other.
- */
-export function PaneView({ paneId, rect, focused }: { paneId: string; rect: PaneRect; focused: boolean }) {
-  return rect.rail ? <PaneRail paneId={paneId} rect={rect} focused={focused} /> : <OpenPane paneId={paneId} rect={rect} focused={focused} />;
+// Keep the keyed body in place across rail, space and full screen changes.
+// A parked pane contains only previously mounted, opted-in documents.
+export function PaneView({ paneId, rect, focused }: { paneId: string; rect: PaneRect | undefined; focused: boolean }) {
+  const parked = !rect || rect.rail;
+  const retained = useRetainedPages(paneId, parked);
+  return (
+    <>
+      {rect?.rail && <PaneRail paneId={paneId} rect={rect} focused={focused} />}
+      {(!parked || retained.length > 0) && <OpenPane paneId={paneId} rect={parked ? undefined : rect} focused={!parked && focused} retained={retained} />}
+    </>
+  );
 }
 
 /**
@@ -97,10 +102,11 @@ export function PaneView({ paneId, rect, focused }: { paneId: string; rect: Pane
  * its active surface's own (surfaceKey). Full screen, a linked tab's thread composer floats over
  * the body (FloatingComposer), writing to its target (a child's lead unless the child is open).
  */
-function OpenPane({ paneId, rect, focused }: { paneId: string; rect: PaneRect; focused: boolean }) {
+function OpenPane({ paneId, rect, focused, retained }: { paneId: string; rect: PaneRect | undefined; focused: boolean; retained: string[] }) {
   const pane = usePane(paneId);
-  const retained = useRetainedPages(paneId);
-  const tab = useTab(pane?.active ?? "");
+  const tab = useTab(rect ? pane?.active ?? "" : "");
+  const ids = retained.filter(id => id !== tab?.id && pane?.tabIds.includes(id));
+  if (tab) ids.unshift(tab.id);
   const bodyRef = useRef<HTMLDivElement>(null);
   const request = useShellViewStore((s) => (s.focusRequest.paneId === paneId ? s.focusRequest.seq : 0));
   const kind = tab?.kind ?? "";
@@ -109,7 +115,7 @@ function OpenPane({ paneId, rect, focused }: { paneId: string; rect: PaneRect; f
   // A child's surface writes to its lead unless the child (or a thread between) is open in the space.
   const floating = useFloatingTarget(full ? floatingThreadOf(tab) : "");
   useEffect(() => {
-    if (!bodyRef.current || !takeFocusRequest(request, "open")) return;
+    if (!rect || !bodyRef.current || !takeFocusRequest(request, "open")) return;
     // A dialog that opened after the request (the update dialog over a launch) keeps the keyboard.
     if (heldByModal(document.activeElement, bodyRef.current)) return;
     focusInto(bodyRef.current, kind);
@@ -133,16 +139,18 @@ function OpenPane({ paneId, rect, focused }: { paneId: string; rect: PaneRect; f
         focused ? "border-cf-accent/60" : "border-cf-divider",
         dragged && "opacity-60",
       )}
-      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+      style={rect ? { left: rect.x, top: rect.y, width: rect.w, height: rect.h } : { display: "none" }}
+      hidden={!rect}
+      inert={!rect}
       aria-label={tab ? undefined : "Pane"}
       aria-labelledby={tab ? shellTabDomId(tab.id) : undefined}
-      data-testid="shell-pane"
-      data-pane-id={paneId}
+      data-testid={rect && "shell-pane"}
+      data-pane-id={rect && paneId}
       data-focused={focused || undefined}
       data-fullscreen={full || undefined}
       data-dragging={dragged || undefined}
       // Popups keep inside it, and a surface part that closes hands it the keyboard (shell/paneBox.ts).
-      data-pane-box
+      data-pane-box={rect && true}
       onPointerDownCapture={takeFocus}
       onKeyDown={(e) => {
         surfaceKey(e, tab);
@@ -152,11 +160,11 @@ function OpenPane({ paneId, rect, focused }: { paneId: string; rect: PaneRect; f
         if (lastInputWasKeyboard()) takeFocus();
       }}
     >
-      {headed && tab ? <ThreadPaneHeader tabId={tab.id} focused={focused} fullscreen={full} /> : <PaneTabStrip paneId={paneId} focused={focused} fullscreen={full} />}
+      {rect && (headed && tab ? <ThreadPaneHeader tabId={tab.id} focused={focused} fullscreen={full} /> : <PaneTabStrip paneId={paneId} focused={focused} fullscreen={full} />)}
       {tab && <LinkedRow tab={tab} />}
-      <div ref={bodyRef} id={shellBodyDomId(paneId)} role="tabpanel" className="relative flex min-h-0 min-w-0 flex-1 flex-col outline-none" data-testid="shell-pane-body">
-        {tab && pane && [tab.id, ...retained.filter(id => id !== tab.id && pane.tabIds.includes(id))].map(id => (
-          <PaneTabBody key={id} tabId={id} pane={ctx} background={id !== tab.id} />
+      <div ref={bodyRef} id={rect && shellBodyDomId(paneId)} role="tabpanel" className="relative flex min-h-0 min-w-0 flex-1 flex-col outline-none" data-testid={rect && "shell-pane-body"}>
+        {ids.map(id => (
+          <PaneTabBody key={id} tabId={id} pane={ctx} background={id !== tab?.id} />
         ))}
       </div>
       {floating && <FloatingComposer key={floating} threadId={floating} paneId={paneId} />}

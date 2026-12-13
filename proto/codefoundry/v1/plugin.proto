@@ -524,6 +524,9 @@ message FrontendPage {
   // Host-only identity of this running installation and immutable package.
   // Empty disables native view reuse. Never a substitute for a page binding.
   string package_session = 8;
+  // Host-only plugin name. Empty unless this running package was granted
+  // background.active. Never supplied by the page or its model.
+  string background_owner = 9;
 }
 
 message RequestPageBackendRequest {

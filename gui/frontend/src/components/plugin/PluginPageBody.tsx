@@ -83,20 +83,20 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
   const [dashboard] = useState(() => new DashboardPrefetch());
   const [feeds] = useState(() => new PageStreams());
   const cacheable = loaded && !capture && id && page.bundle && !page.packaged;
-  useCacheablePage(tabId, cacheable ? ready?.evict : undefined);
+  const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner);
   useLayoutEffect(() => {
-    feeds.setHidden(hidden, pageCachePolicy.subscribeMs);
+    feeds.setHidden(hidden, pageCachePolicy.subscribeMs, background);
     if (!hidden) return;
     dashboard.hint(null);
     // A prompt belongs to the document that was visible at the gesture.
     // Settle its promise as well as dismissing any native confirmation.
     for (const [seq, call] of calls.current) {
-      if (call.readOnly) continue;
+      if (call.readOnly && background !== false) continue;
       call.controller.abort();
       calls.current.delete(seq);
-      handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: "Action cancelled" } }, "*");
+      handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: call.readOnly ? "Read cancelled" : "Action cancelled" } }, "*");
     }
-  }, [hidden, feeds, dashboard]);
+  }, [hidden, feeds, dashboard, background]);
   const resources = useRef(new Map<number, () => void>());
   const streams = useRef(new Map<string, () => void>());
   const attach = useCallback((h: PageHandle | null) => {
@@ -261,7 +261,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       const allowed = backend ? page.details?.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       if (!id || !allowed || typeof command !== "string" || !allowed.includes(command) ||
-        (hidden && !watch) || (!readOnly && (capture || !port.present())) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
+        (hidden && !watch && !(readOnly && background)) || (!readOnly && (capture || !port.present())) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {

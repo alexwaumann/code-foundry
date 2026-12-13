@@ -129,3 +129,21 @@ func TestCapabilityConsent(t *testing.T) {
 		t.Fatal("mutated declaration")
 	}
 }
+
+func TestBackgroundActive(t *testing.T) {
+	m := capabilityPage(BackgroundActive)
+	if m.Permissions.Within(Permissions{Commands: []string{"*"}}) {
+		t.Fatal("commands cannot authorize background use")
+	}
+	if p := m.RuntimePermissions(); len(p.Events) != 0 || !slices.Equal(p.Commands, []string{"surface.open"}) {
+		t.Fatalf("acquired data access: %+v", p)
+	}
+	m.UIVersion = 0
+	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), BackgroundActive) {
+		t.Fatalf("legacy page: %v", err)
+	}
+	m.UIVersion, m.Exec = UIVersion, []string{"bin/demo"}
+	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), "frontend-only") {
+		t.Fatalf("executable: %v", err)
+	}
+}

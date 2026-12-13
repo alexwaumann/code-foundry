@@ -17,7 +17,7 @@ import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { seedWorld } from "@/test/projectsWorld";
 import { PageCaptureContext, type PageCapture } from "./pageCapture";
 import { ShellPaneContext } from "@/shell/paneContext";
-import { pageCachePolicy } from "@/shell/pageCache";
+import { pageCachePolicy, useBackgroundPanes } from "@/shell/pageCache";
 import { PluginSurface } from "./PluginSurface";
 import { DefaultView } from "./DefaultView";
 import { useSettingsStore } from "@/stores/settings";
@@ -291,6 +291,25 @@ describe("PluginSurface", () => {
 
 // The tab is a thin caller of PluginSurfaceBody (the shot page's too): what it decides itself.
 describe("PluginSurface's own states", () => {
+  it("does not rebind a global monitor when switching spaces changes selection", async () => {
+    const permissions = { capabilities: ["background.active"] };
+    const monitor = { ...hello, granted: permissions, permissions,
+      surfaces: hello.surfaces.map(s => ({ ...s, scope: "global" })) } as PluginView;
+    usePluginsStore.setState({ byName: { hello: monitor } });
+    const tab = makeTab("plugin.hello.demo", "Monitor");
+    const mounted = render(<PluginSurface tab={tab} />);
+    await tick();
+    const stream = surfaces.streams[0];
+    expect(stream?.ref.context.activeThreadId).toBe("");
+    await act(async () => {
+      useUiStore.getState().select({ kind: "thread", id: "s-4" });
+      await layoutSettled();
+    });
+    expect(surfaces.streams).toHaveLength(1);
+    expect(surfaces.streams[0]).toBe(stream);
+    mounted.unmount();
+  });
+
   it("restores the pinned scope when there is no shortcut and keeps its stream across selection changes", async () => {
     useCommandsStore.setState({ commands: daemon.commands.map((c) => ({ ...c, available: false })) });
     const tab = makeTab("plugin.hello.demo", "PR #42", { scope: "pr:owner/repo#42" });
@@ -933,6 +952,62 @@ describe("custom plugin pages", () => {
     expect(screen.queryByTestId("plugin-document")).toBeNull();
     expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
     expect(messages.at(-1)).toMatchObject({ type: "close", id });
+  });
+
+  it("continues approved reads across grace, blocks hidden actions and responds to a live pause", async () => {
+    enable();
+    const tab = makeTab("plugin.hello.demo", "Hello Demo");
+    function Dashboard({ hidden, paused = "" }: { hidden: boolean; paused?: string }) {
+      useBackgroundPanes("1", paused);
+      return (
+        <ShellPaneContext.Provider value={{ paneId: "pane", focused: !hidden, background: hidden }}>
+          <PluginSurface tab={tab} />
+        </ShellPaneContext.Provider>
+      );
+    }
+    const view = render(<Dashboard hidden={false} />);
+    await tick();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const api = vi.mocked(callFrontend).mockClear().mockResolvedValue({ ok: true, exitCode: 0, asked: false, message: "", data: {} });
+    const watch = vi.mocked(watchFrontendResource).mockClear().mockImplementation(async function* (_request, signal) {
+      yield { ok: true, data: {} };
+      await new Promise<void>(resolve => { signal.addEventListener("abort", () => { resolve(); }); });
+    });
+    const page = { key: "custom", title: "Dashboard", html, preferencesId: "key",
+      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", events: [], reads: ["pr.viewer"], commands: ["thread.pin"] } };
+    await send(
+      { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
+      { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
+    );
+    const id = mount();
+    receive(id, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    const msg = { type: "cf:view:watchResource", id: 10, command: "pr.viewer", version: 2, args: {} };
+    receive(id, msg);
+    await tick();
+    vi.useFakeTimers();
+    try {
+      view.rerender(<Dashboard hidden />);
+      act(() => { useUiStore.getState().select({ kind: "thread", id: "s-4" }); });
+      act(() => { vi.advanceTimersByTime(pageCachePolicy.subscribeMs * 2); });
+      expect(mount()).toBe(id);
+      expect(watch.mock.calls[0]?.[1].aborted).toBe(false);
+      receive(id, { ...msg, type: "cf:view:invoke", command: "thread.pin", id: 11 }, true);
+      expect(api).not.toHaveBeenCalled();
+      receive(id, { ...msg, type: "cf:view:read", id: 12 });
+      expect(api).toHaveBeenCalledOnce();
+      view.rerender(<Dashboard hidden paused="hello" />);
+      expect(watch.mock.calls[0]?.[1].aborted).toBe(true);
+      expect(api.mock.calls[0]?.[1].aborted).toBe(true);
+      receive(id, { ...msg, type: "cf:view:read", id: 13 });
+      expect(api).toHaveBeenCalledOnce();
+      view.rerender(<Dashboard hidden />);
+      expect(watch).toHaveBeenCalledTimes(2);
+      view.unmount();
+      expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("allows background reads, requires a gesture for mutations and cancels on removal", async () => {
