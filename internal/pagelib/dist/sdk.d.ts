@@ -1042,6 +1042,7 @@ declare module "@cf/view" {
   } | {
       ok: false;
       error: string;
+      revoked?: boolean;
   };
   type ResourceReads = {
       [K in keyof PageResources]: [
@@ -1203,6 +1204,7 @@ declare module "@cf/view" {
   export type HostResult<T> = {
       ok: false;
       error: string;
+      revoked?: boolean;
       reason?: "declined" | "cancelled" | "timeout" | "failed";
   } | {
       ok: true;

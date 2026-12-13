@@ -113,13 +113,19 @@ func (m *Manager) readResource(ctx context.Context, q ResourceQuery) ResourceSna
 	return ResourceSnapshot{Data: data}
 }
 
+// An installation page or an artifact edition owns a subscription budget.
+type resourceOwner struct {
+	page             *FrontendPage
+	artifactDocument string
+}
+
 // Each query has one producer and a latest-value mailbox per subscriber.
 // Slow documents skip superseded revisions. Dropping the final subscription
 // cancels any outstanding request and drops the snapshot immediately.
 type resourcePool struct {
 	mu     sync.Mutex
 	active map[ResourceQuery]*resourceFeed
-	counts map[*FrontendPage]int
+	counts map[resourceOwner]int
 }
 type resourceFeed struct {
 	cancel    context.CancelFunc
@@ -140,14 +146,20 @@ func (m *Manager) WatchFrontendResource(ctx context.Context, req FrontendCall) (
 	if err != nil {
 		return nil, err
 	}
+	return m.watchResource(ctx, q, resourceOwner{page: g.page}, g.page.done, g.page.owner.stop)
+}
+
+// Both callers authorize before entering the shared pool. Each subscriber
+// has its own lifetime, even when the underlying PR query is identical.
+func (m *Manager) watchResource(ctx context.Context, q ResourceQuery, owner resourceOwner, done, stop <-chan struct{}) (<-chan ResourceSnapshot, error) {
 	p := &m.resources
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.active == nil {
 		p.active = make(map[ResourceQuery]*resourceFeed)
-		p.counts = make(map[*FrontendPage]int)
+		p.counts = make(map[resourceOwner]int)
 	}
-	if p.counts[g.page] >= 16 {
+	if p.counts[owner] >= 16 {
 		return nil, fmt.Errorf("%w: too many subscriptions for this page", ErrFailedPrecondition)
 	}
 	f := p.active[q]
@@ -159,22 +171,22 @@ func (m *Manager) WatchFrontendResource(ctx context.Context, req FrontendCall) (
 	}
 	ch := make(chan ResourceSnapshot, 1)
 	f.listeners[ch] = struct{}{}
-	p.counts[g.page]++
+	p.counts[owner]++
 	if f.latest.Data != nil || f.latest.Err != nil {
 		ch <- f.latest
 	}
 	go func() {
 		select {
 		case <-ctx.Done():
-		case <-g.page.done:
-		case <-g.page.owner.stop:
+		case <-done:
+		case <-stop:
 		}
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		delete(f.listeners, ch)
-		p.counts[g.page]--
-		if p.counts[g.page] == 0 {
-			delete(p.counts, g.page)
+		p.counts[owner]--
+		if p.counts[owner] == 0 {
+			delete(p.counts, owner)
 		}
 		if len(f.listeners) == 0 {
 			delete(p.active, q)

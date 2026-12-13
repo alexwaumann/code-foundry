@@ -222,7 +222,7 @@ func (s *Store) recordGeneration(ctx context.Context, real, priorID string, orig
 	if err := pagestorage.WriteAtomic(filepath.Join(dir, pathFile), []byte(keptAs)); err != nil {
 		return err
 	}
-	return writeArtifact(dir, doc)
+	return s.saveArtifact(dir, doc)
 }
 
 func writeArtifact(dir string, doc artifactRecord) error {

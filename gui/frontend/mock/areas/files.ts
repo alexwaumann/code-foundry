@@ -16,6 +16,7 @@ import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_
 import { CheckPageResponseSchema, PageAccessSchema, PageConsent, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { ThreadService, type ShowThreadHtmlResponse } from "../../src/gen/codefoundry/v1/thread_pb";
+import { artifactResource, watchArtifactResource } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { resolveCheckout } from "../filesystem";
@@ -384,6 +385,8 @@ export const filesystemService: AreaService<typeof FilesystemService> = (world) 
 
 export const pageService: AreaService<typeof PageService> = (world) => ({
   getPage: (req) => world.pages.getPage(req.path, req.documentId),
+  readArtifactResource: (req) => ({ dataJson: artifactResource(world, req.query) }),
+  watchArtifactResource: (req, ctx) => watchArtifactResource(world, req.query, ctx.signal),
   pageStorage: (req) => world.pages.pageStorage(req.path),
   setPageStorage: (req) => world.pages.setPageStorage(req.path, req.key, req.value),
   checkPage: (req, ctx) => world.pages.checkPage(world.shots, req, ctx.signal),

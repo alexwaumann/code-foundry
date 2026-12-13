@@ -37,10 +37,9 @@ the current decisions for groups requested by this document. An empty
 object clears earlier decisions if verification fails. Call the function
 returned by `subscribe` to stop listening.
 
-The current version supports requesting and observing decisions. Approved
-groups do not yet expose plugin data, actions, or extended background time
-to artifacts. The host must check each operation separately when those
-APIs land. The SDK's local copy of a decision cannot authorize anything.
+An approved `pr.read` lets the artifact [read and watch PR resources](artifact-resources.md).
+The daemon checks each operation independently. Other groups can record
+decisions but do not yet unlock data, actions or extra background time.
 
 ## How the prompt works
 

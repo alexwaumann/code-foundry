@@ -4,13 +4,15 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { StreamHeartbeat } from "./heartbeat_pb";
+import { file_codefoundry_v1_heartbeat } from "./heartbeat_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file codefoundry/v1/page.proto.
  */
 export const file_codefoundry_v1_page: GenFile = /*@__PURE__*/
-  fileDesc("Chljb2RlZm91bmRyeS92MS9wYWdlLnByb3RvEg5jb2RlZm91bmRyeS52MSJPCglQYWdlT3duZXISEQoJdGhyZWFkX2lkGAEgASgJEi8KBnNvdXJjZRgCIAEoDjIfLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lclNvdXJjZSLjAgoKUGFnZUFjY2VzcxIMCgRwYXRoGAEgASgJEhQKDG93bmVyX3RocmVhZBgCIAEoCRI1Cgxvd25lcl9zb3VyY2UYAyABKA4yHy5jb2RlZm91bmRyeS52MS5QYWdlT3duZXJTb3VyY2USLAoHY29uc2VudBgEIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDb25zZW50EisKBmFuc3dlchgFIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDb25zZW50EhoKEnVuYXZhaWxhYmxlX3JlYXNvbhgGIAEoCRIpCgZvd25lcnMYByADKAsyGS5jb2RlZm91bmRyeS52MS5QYWdlT3duZXISGAoQc3RvcmFnZV9wZXJfZmlsZRgIIAEoCBITCgthcnRpZmFjdF9pZBgJIAEoCRITCgtkb2N1bWVudF9pZBgKIAEoCRIUCgxhcnRpZmFjdF9zZGsYCyABKAgiMwoOR2V0UGFnZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRITCgtkb2N1bWVudF9pZBgCIAEoCSJpCg9HZXRQYWdlUmVzcG9uc2USKAoEcGFnZRgBIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLlBhZ2VBY2Nlc3MSGgoNYXJ0aWZhY3RfaHRtbBgCIAEoDEgAiAEBQhAKDl9hcnRpZmFjdF9odG1sIiYKFlBhZ2VGaWxlU3RvcmFnZVJlcXVlc3QSDAoEcGF0aBgBIAEoCSKNAQoXUGFnZUZpbGVTdG9yYWdlUmVzcG9uc2USQwoGdmFsdWVzGAEgAygLMjMuY29kZWZvdW5kcnkudjEuUGFnZUZpbGVTdG9yYWdlUmVzcG9uc2UuVmFsdWVzRW50cnkaLQoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJUChlTZXRQYWdlRmlsZVN0b3JhZ2VSZXF1ZXN0EgwKBHBhdGgYASABKAkSCwoDa2V5GAIgASgJEhIKBXZhbHVlGAMgASgJSACIAQFCCAoGX3ZhbHVlIpMBChpTZXRQYWdlRmlsZVN0b3JhZ2VSZXNwb25zZRJGCgZ2YWx1ZXMYASADKAsyNi5jb2RlZm91bmRyeS52MS5TZXRQYWdlRmlsZVN0b3JhZ2VSZXNwb25zZS5WYWx1ZXNFbnRyeRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBItkBChVQYWdlUHJveHlGZXRjaFJlcXVlc3QSDAoEcGF0aBgBIAEoCRILCgN1cmwYAiABKAkSDgoGbWV0aG9kGAMgASgJEkMKB2hlYWRlcnMYBCADKAsyMi5jb2RlZm91bmRyeS52MS5QYWdlUHJveHlGZXRjaFJlcXVlc3QuSGVhZGVyc0VudHJ5EgwKBGJvZHkYBSABKAwSEgoKdGltZW91dF9tcxgGIAEoDRouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLOAQoWUGFnZVByb3h5RmV0Y2hSZXNwb25zZRIOCgZzdGF0dXMYASABKA0SRAoHaGVhZGVycxgCIAMoCzIzLmNvZGVmb3VuZHJ5LnYxLlBhZ2VQcm94eUZldGNoUmVzcG9uc2UuSGVhZGVyc0VudHJ5EgwKBGJvZHkYAyABKAwSCwoDdXJsGAQgASgJEhMKC3N0YXR1c190ZXh0GAUgASgJGi4KDEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlYKCVBhZ2VFdmVudBINCgVwYXRocxgBIAMoCRIWCg5yZW1vdmVkX3RocmVhZBgCIAEoCRILCgNhbGwYAyABKAgSFQoNc3RvcmFnZV9wYXRocxgEIAMoCSJiChBDaGVja1BhZ2VSZXF1ZXN0EgwKBHBhdGgYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJEg0KBXdpZHRoGAMgASgFEhEKCXNldHRsZV9tcxgEIAEoBRILCgNwbmcYBSABKAgigQEKEUNoZWNrUGFnZVJlc3BvbnNlEi8KBnJlcG9ydBgBIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDaGVja1JlcG9ydBILCgNwbmcYAiABKAwSDQoFd2lkdGgYAyABKAUSEQoJdGhyZWFkX2lkGAQgASgJEgwKBHBhdGgYBSABKAkimQIKD1BhZ2VDaGVja1JlcG9ydBIOCgZsb2FkZWQYASABKAgSDgoGbG9hZGVyGAIgASgJEjIKCHByb2JsZW1zGAMgAygLMiAuY29kZWZvdW5kcnkudjEuUGFnZUNoZWNrUHJvYmxlbRIOCgZoZWlnaHQYBCABKAUSEwoLcGFnZV9oZWlnaHQYBSABKAUSDwoHcmVzaXplZBgGIAEoCBIRCglzZXR0bGVfbXMYByABKAUSDwoHc2V0dGxlZBgIIAEoCBIMCgRidXN5GAkgASgFEhYKDnN0b3JhZ2Vfd3JpdGVzGAogASgFEg0KBWNhbGxzGAsgASgFEg8KB2ZhaWx1cmUYDCABKAkSEgoKc2hvdF9lcnJvchgNIAEoCSJrChBQYWdlQ2hlY2tQcm9ibGVtEgwKBGtpbmQYASABKAkSDAoEY2FsbBgCIAEoCRIMCgRjb2RlGAMgASgJEg8KB21lc3NhZ2UYBCABKAkSDQoFd2hlcmUYBSABKAkSDQoFY291bnQYBiABKAUqsQEKC1BhZ2VDb25zZW50EhwKGFBBR0VfQ09OU0VOVF9VTlNQRUNJRklFRBAAEhYKElBBR0VfQ09OU0VOVF9PV05FRBABEhgKFFBBR0VfQ09OU0VOVF9BTExPV0VEEAISGAoUUEFHRV9DT05TRU5UX1JFRlVTRUQQAxIaChZQQUdFX0NPTlNFTlRfTk9UX0FTS0VEEAQSHAoYUEFHRV9DT05TRU5UX1VOQVZBSUxBQkxFEAUqlwEKD1BhZ2VPd25lclNvdXJjZRIhCh1QQUdFX09XTkVSX1NPVVJDRV9VTlNQRUNJRklFRBAAEhsKF1BBR0VfT1dORVJfU09VUkNFX1NIT1dOEAESHQoZUEFHRV9PV05FUl9TT1VSQ0VfV1JJVFRFThACEiUKIVBBR0VfT1dORVJfU09VUkNFX1BBR0VTX0RJUkVDVE9SWRADMtsDCgtQYWdlU2VydmljZRJMCgdHZXRQYWdlEh4uY29kZWZvdW5kcnkudjEuR2V0UGFnZVJlcXVlc3QaHy5jb2RlZm91bmRyeS52MS5HZXRQYWdlUmVzcG9uc2UiABJgCgtQYWdlU3RvcmFnZRImLmNvZGVmb3VuZHJ5LnYxLlBhZ2VGaWxlU3RvcmFnZVJlcXVlc3QaJy5jb2RlZm91bmRyeS52MS5QYWdlRmlsZVN0b3JhZ2VSZXNwb25zZSIAEmkKDlNldFBhZ2VTdG9yYWdlEikuY29kZWZvdW5kcnkudjEuU2V0UGFnZUZpbGVTdG9yYWdlUmVxdWVzdBoqLmNvZGVmb3VuZHJ5LnYxLlNldFBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlIgASXQoKUHJveHlGZXRjaBIlLmNvZGVmb3VuZHJ5LnYxLlBhZ2VQcm94eUZldGNoUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLlBhZ2VQcm94eUZldGNoUmVzcG9uc2UiABJSCglDaGVja1BhZ2USIC5jb2RlZm91bmRyeS52MS5DaGVja1BhZ2VSZXF1ZXN0GiEuY29kZWZvdW5kcnkudjEuQ2hlY2tQYWdlUmVzcG9uc2UiAELBAQoSY29tLmNvZGVmb3VuZHJ5LnYxQglQYWdlUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw");
+  fileDesc("Chljb2RlZm91bmRyeS92MS9wYWdlLnByb3RvEg5jb2RlZm91bmRyeS52MSJPCglQYWdlT3duZXISEQoJdGhyZWFkX2lkGAEgASgJEi8KBnNvdXJjZRgCIAEoDjIfLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lclNvdXJjZSLjAgoKUGFnZUFjY2VzcxIMCgRwYXRoGAEgASgJEhQKDG93bmVyX3RocmVhZBgCIAEoCRI1Cgxvd25lcl9zb3VyY2UYAyABKA4yHy5jb2RlZm91bmRyeS52MS5QYWdlT3duZXJTb3VyY2USLAoHY29uc2VudBgEIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDb25zZW50EisKBmFuc3dlchgFIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDb25zZW50EhoKEnVuYXZhaWxhYmxlX3JlYXNvbhgGIAEoCRIpCgZvd25lcnMYByADKAsyGS5jb2RlZm91bmRyeS52MS5QYWdlT3duZXISGAoQc3RvcmFnZV9wZXJfZmlsZRgIIAEoCBITCgthcnRpZmFjdF9pZBgJIAEoCRITCgtkb2N1bWVudF9pZBgKIAEoCRIUCgxhcnRpZmFjdF9zZGsYCyABKAgiMwoOR2V0UGFnZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRITCgtkb2N1bWVudF9pZBgCIAEoCSJpCg9HZXRQYWdlUmVzcG9uc2USKAoEcGFnZRgBIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLlBhZ2VBY2Nlc3MSGgoNYXJ0aWZhY3RfaHRtbBgCIAEoDEgAiAEBQhAKDl9hcnRpZmFjdF9odG1sInQKFUFydGlmYWN0UmVzb3VyY2VRdWVyeRIMCgRwYXRoGAEgASgJEhMKC2FydGlmYWN0X2lkGAIgASgJEhMKC2RvY3VtZW50X2lkGAMgASgJEhAKCHJlc291cmNlGAQgASgJEhEKCWFyZ3NfanNvbhgFIAEoCSJTChtSZWFkQXJ0aWZhY3RSZXNvdXJjZVJlcXVlc3QSNAoFcXVlcnkYASABKAsyJS5jb2RlZm91bmRyeS52MS5BcnRpZmFjdFJlc291cmNlUXVlcnkiMQocUmVhZEFydGlmYWN0UmVzb3VyY2VSZXNwb25zZRIRCglkYXRhX2pzb24YASABKAkiVAocV2F0Y2hBcnRpZmFjdFJlc291cmNlUmVxdWVzdBI0CgVxdWVyeRgBIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0UmVzb3VyY2VRdWVyeSJoChBBcnRpZmFjdFJlc291cmNlEhEKCWRhdGFfanNvbhgBIAEoCRINCgVlcnJvchgCIAEoCRIyCgloZWFydGJlYXQYAyABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQiJgoWUGFnZUZpbGVTdG9yYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJIo0BChdQYWdlRmlsZVN0b3JhZ2VSZXNwb25zZRJDCgZ2YWx1ZXMYASADKAsyMy5jb2RlZm91bmRyeS52MS5QYWdlRmlsZVN0b3JhZ2VSZXNwb25zZS5WYWx1ZXNFbnRyeRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlQKGVNldFBhZ2VGaWxlU3RvcmFnZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRILCgNrZXkYAiABKAkSEgoFdmFsdWUYAyABKAlIAIgBAUIICgZfdmFsdWUikwEKGlNldFBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlEkYKBnZhbHVlcxgBIAMoCzI2LmNvZGVmb3VuZHJ5LnYxLlNldFBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlLlZhbHVlc0VudHJ5Gi0KC1ZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEi2QEKFVBhZ2VQcm94eUZldGNoUmVxdWVzdBIMCgRwYXRoGAEgASgJEgsKA3VybBgCIAEoCRIOCgZtZXRob2QYAyABKAkSQwoHaGVhZGVycxgEIAMoCzIyLmNvZGVmb3VuZHJ5LnYxLlBhZ2VQcm94eUZldGNoUmVxdWVzdC5IZWFkZXJzRW50cnkSDAoEYm9keRgFIAEoDBISCgp0aW1lb3V0X21zGAYgASgNGi4KDEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIs4BChZQYWdlUHJveHlGZXRjaFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoDRJECgdoZWFkZXJzGAIgAygLMjMuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXNwb25zZS5IZWFkZXJzRW50cnkSDAoEYm9keRgDIAEoDBILCgN1cmwYBCABKAkSEwoLc3RhdHVzX3RleHQYBSABKAkaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiVgoJUGFnZUV2ZW50Eg0KBXBhdGhzGAEgAygJEhYKDnJlbW92ZWRfdGhyZWFkGAIgASgJEgsKA2FsbBgDIAEoCBIVCg1zdG9yYWdlX3BhdGhzGAQgAygJImIKEENoZWNrUGFnZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSDQoFd2lkdGgYAyABKAUSEQoJc2V0dGxlX21zGAQgASgFEgsKA3BuZxgFIAEoCCKBAQoRQ2hlY2tQYWdlUmVzcG9uc2USLwoGcmVwb3J0GAEgASgLMh8uY29kZWZvdW5kcnkudjEuUGFnZUNoZWNrUmVwb3J0EgsKA3BuZxgCIAEoDBINCgV3aWR0aBgDIAEoBRIRCgl0aHJlYWRfaWQYBCABKAkSDAoEcGF0aBgFIAEoCSKZAgoPUGFnZUNoZWNrUmVwb3J0Eg4KBmxvYWRlZBgBIAEoCBIOCgZsb2FkZXIYAiABKAkSMgoIcHJvYmxlbXMYAyADKAsyIC5jb2RlZm91bmRyeS52MS5QYWdlQ2hlY2tQcm9ibGVtEg4KBmhlaWdodBgEIAEoBRITCgtwYWdlX2hlaWdodBgFIAEoBRIPCgdyZXNpemVkGAYgASgIEhEKCXNldHRsZV9tcxgHIAEoBRIPCgdzZXR0bGVkGAggASgIEgwKBGJ1c3kYCSABKAUSFgoOc3RvcmFnZV93cml0ZXMYCiABKAUSDQoFY2FsbHMYCyABKAUSDwoHZmFpbHVyZRgMIAEoCRISCgpzaG90X2Vycm9yGA0gASgJImsKEFBhZ2VDaGVja1Byb2JsZW0SDAoEa2luZBgBIAEoCRIMCgRjYWxsGAIgASgJEgwKBGNvZGUYAyABKAkSDwoHbWVzc2FnZRgEIAEoCRINCgV3aGVyZRgFIAEoCRINCgVjb3VudBgGIAEoBSqxAQoLUGFnZUNvbnNlbnQSHAoYUEFHRV9DT05TRU5UX1VOU1BFQ0lGSUVEEAASFgoSUEFHRV9DT05TRU5UX09XTkVEEAESGAoUUEFHRV9DT05TRU5UX0FMTE9XRUQQAhIYChRQQUdFX0NPTlNFTlRfUkVGVVNFRBADEhoKFlBBR0VfQ09OU0VOVF9OT1RfQVNLRUQQBBIcChhQQUdFX0NPTlNFTlRfVU5BVkFJTEFCTEUQBSqXAQoPUGFnZU93bmVyU291cmNlEiEKHVBBR0VfT1dORVJfU09VUkNFX1VOU1BFQ0lGSUVEEAASGwoXUEFHRV9PV05FUl9TT1VSQ0VfU0hPV04QARIdChlQQUdFX09XTkVSX1NPVVJDRV9XUklUVEVOEAISJQohUEFHRV9PV05FUl9TT1VSQ0VfUEFHRVNfRElSRUNUT1JZEAMyvQUKC1BhZ2VTZXJ2aWNlEkwKB0dldFBhZ2USHi5jb2RlZm91bmRyeS52MS5HZXRQYWdlUmVxdWVzdBofLmNvZGVmb3VuZHJ5LnYxLkdldFBhZ2VSZXNwb25zZSIAEnMKFFJlYWRBcnRpZmFjdFJlc291cmNlEisuY29kZWZvdW5kcnkudjEuUmVhZEFydGlmYWN0UmVzb3VyY2VSZXF1ZXN0GiwuY29kZWZvdW5kcnkudjEuUmVhZEFydGlmYWN0UmVzb3VyY2VSZXNwb25zZSIAEmsKFVdhdGNoQXJ0aWZhY3RSZXNvdXJjZRIsLmNvZGVmb3VuZHJ5LnYxLldhdGNoQXJ0aWZhY3RSZXNvdXJjZVJlcXVlc3QaIC5jb2RlZm91bmRyeS52MS5BcnRpZmFjdFJlc291cmNlIgAwARJgCgtQYWdlU3RvcmFnZRImLmNvZGVmb3VuZHJ5LnYxLlBhZ2VGaWxlU3RvcmFnZVJlcXVlc3QaJy5jb2RlZm91bmRyeS52MS5QYWdlRmlsZVN0b3JhZ2VSZXNwb25zZSIAEmkKDlNldFBhZ2VTdG9yYWdlEikuY29kZWZvdW5kcnkudjEuU2V0UGFnZUZpbGVTdG9yYWdlUmVxdWVzdBoqLmNvZGVmb3VuZHJ5LnYxLlNldFBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlIgASXQoKUHJveHlGZXRjaBIlLmNvZGVmb3VuZHJ5LnYxLlBhZ2VQcm94eUZldGNoUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLlBhZ2VQcm94eUZldGNoUmVzcG9uc2UiABJSCglDaGVja1BhZ2USIC5jb2RlZm91bmRyeS52MS5DaGVja1BhZ2VSZXF1ZXN0GiEuY29kZWZvdW5kcnkudjEuQ2hlY2tQYWdlUmVzcG9uc2UiAELBAQoSY29tLmNvZGVmb3VuZHJ5LnYxQglQYWdlUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_codefoundry_v1_heartbeat]);
 
 /**
  * PageOwner is one thread that owns a page.
@@ -190,6 +192,125 @@ export const GetPageResponseSchema: GenMessage<GetPageResponse> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_page, 3);
 
 /**
+ * @generated from message codefoundry.v1.ArtifactResourceQuery
+ */
+export type ArtifactResourceQuery = Message<"codefoundry.v1.ArtifactResourceQuery"> & {
+  /**
+   * Canonical path and both IDs supplied by the host, never by HTML.
+   *
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: string artifact_id = 2;
+   */
+  artifactId: string;
+
+  /**
+   * @generated from field: string document_id = 3;
+   */
+  documentId: string;
+
+  /**
+   * @generated from field: string resource = 4;
+   */
+  resource: string;
+
+  /**
+   * @generated from field: string args_json = 5;
+   */
+  argsJson: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.ArtifactResourceQuery.
+ * Use `create(ArtifactResourceQuerySchema)` to create a new message.
+ */
+export const ArtifactResourceQuerySchema: GenMessage<ArtifactResourceQuery> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 4);
+
+/**
+ * @generated from message codefoundry.v1.ReadArtifactResourceRequest
+ */
+export type ReadArtifactResourceRequest = Message<"codefoundry.v1.ReadArtifactResourceRequest"> & {
+  /**
+   * @generated from field: codefoundry.v1.ArtifactResourceQuery query = 1;
+   */
+  query?: ArtifactResourceQuery | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.ReadArtifactResourceRequest.
+ * Use `create(ReadArtifactResourceRequestSchema)` to create a new message.
+ */
+export const ReadArtifactResourceRequestSchema: GenMessage<ReadArtifactResourceRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 5);
+
+/**
+ * @generated from message codefoundry.v1.ReadArtifactResourceResponse
+ */
+export type ReadArtifactResourceResponse = Message<"codefoundry.v1.ReadArtifactResourceResponse"> & {
+  /**
+   * @generated from field: string data_json = 1;
+   */
+  dataJson: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.ReadArtifactResourceResponse.
+ * Use `create(ReadArtifactResourceResponseSchema)` to create a new message.
+ */
+export const ReadArtifactResourceResponseSchema: GenMessage<ReadArtifactResourceResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 6);
+
+/**
+ * @generated from message codefoundry.v1.WatchArtifactResourceRequest
+ */
+export type WatchArtifactResourceRequest = Message<"codefoundry.v1.WatchArtifactResourceRequest"> & {
+  /**
+   * @generated from field: codefoundry.v1.ArtifactResourceQuery query = 1;
+   */
+  query?: ArtifactResourceQuery | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.WatchArtifactResourceRequest.
+ * Use `create(WatchArtifactResourceRequestSchema)` to create a new message.
+ */
+export const WatchArtifactResourceRequestSchema: GenMessage<WatchArtifactResourceRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 7);
+
+/**
+ * @generated from message codefoundry.v1.ArtifactResource
+ */
+export type ArtifactResource = Message<"codefoundry.v1.ArtifactResource"> & {
+  /**
+   * @generated from field: string data_json = 1;
+   */
+  dataJson: string;
+
+  /**
+   * A provider refresh can fail without revoking the subscription.
+   *
+   * @generated from field: string error = 2;
+   */
+  error: string;
+
+  /**
+   * @generated from field: codefoundry.v1.StreamHeartbeat heartbeat = 3;
+   */
+  heartbeat?: StreamHeartbeat | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.ArtifactResource.
+ * Use `create(ArtifactResourceSchema)` to create a new message.
+ */
+export const ArtifactResourceSchema: GenMessage<ArtifactResource> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 8);
+
+/**
  * @generated from message codefoundry.v1.PageFileStorageRequest
  */
 export type PageFileStorageRequest = Message<"codefoundry.v1.PageFileStorageRequest"> & {
@@ -204,7 +325,7 @@ export type PageFileStorageRequest = Message<"codefoundry.v1.PageFileStorageRequ
  * Use `create(PageFileStorageRequestSchema)` to create a new message.
  */
 export const PageFileStorageRequestSchema: GenMessage<PageFileStorageRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 4);
+  messageDesc(file_codefoundry_v1_page, 9);
 
 /**
  * @generated from message codefoundry.v1.PageFileStorageResponse
@@ -223,7 +344,7 @@ export type PageFileStorageResponse = Message<"codefoundry.v1.PageFileStorageRes
  * Use `create(PageFileStorageResponseSchema)` to create a new message.
  */
 export const PageFileStorageResponseSchema: GenMessage<PageFileStorageResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 5);
+  messageDesc(file_codefoundry_v1_page, 10);
 
 /**
  * @generated from message codefoundry.v1.SetPageFileStorageRequest
@@ -252,7 +373,7 @@ export type SetPageFileStorageRequest = Message<"codefoundry.v1.SetPageFileStora
  * Use `create(SetPageFileStorageRequestSchema)` to create a new message.
  */
 export const SetPageFileStorageRequestSchema: GenMessage<SetPageFileStorageRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 6);
+  messageDesc(file_codefoundry_v1_page, 11);
 
 /**
  * @generated from message codefoundry.v1.SetPageFileStorageResponse
@@ -271,7 +392,7 @@ export type SetPageFileStorageResponse = Message<"codefoundry.v1.SetPageFileStor
  * Use `create(SetPageFileStorageResponseSchema)` to create a new message.
  */
 export const SetPageFileStorageResponseSchema: GenMessage<SetPageFileStorageResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 7);
+  messageDesc(file_codefoundry_v1_page, 12);
 
 /**
  * @generated from message codefoundry.v1.PageProxyFetchRequest
@@ -323,7 +444,7 @@ export type PageProxyFetchRequest = Message<"codefoundry.v1.PageProxyFetchReques
  * Use `create(PageProxyFetchRequestSchema)` to create a new message.
  */
 export const PageProxyFetchRequestSchema: GenMessage<PageProxyFetchRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 8);
+  messageDesc(file_codefoundry_v1_page, 13);
 
 /**
  * @generated from message codefoundry.v1.PageProxyFetchResponse
@@ -366,7 +487,7 @@ export type PageProxyFetchResponse = Message<"codefoundry.v1.PageProxyFetchRespo
  * Use `create(PageProxyFetchResponseSchema)` to create a new message.
  */
 export const PageProxyFetchResponseSchema: GenMessage<PageProxyFetchResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 9);
+  messageDesc(file_codefoundry_v1_page, 14);
 
 /**
  * PageEvent says which pages the daemon may now answer otherwise for (an owner, the user's
@@ -419,7 +540,7 @@ export type PageEvent = Message<"codefoundry.v1.PageEvent"> & {
  * Use `create(PageEventSchema)` to create a new message.
  */
 export const PageEventSchema: GenMessage<PageEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 10);
+  messageDesc(file_codefoundry_v1_page, 15);
 
 /**
  * @generated from message codefoundry.v1.CheckPageRequest
@@ -467,7 +588,7 @@ export type CheckPageRequest = Message<"codefoundry.v1.CheckPageRequest"> & {
  * Use `create(CheckPageRequestSchema)` to create a new message.
  */
 export const CheckPageRequestSchema: GenMessage<CheckPageRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 11);
+  messageDesc(file_codefoundry_v1_page, 16);
 
 /**
  * @generated from message codefoundry.v1.CheckPageResponse
@@ -511,7 +632,7 @@ export type CheckPageResponse = Message<"codefoundry.v1.CheckPageResponse"> & {
  * Use `create(CheckPageResponseSchema)` to create a new message.
  */
 export const CheckPageResponseSchema: GenMessage<CheckPageResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 12);
+  messageDesc(file_codefoundry_v1_page, 17);
 
 /**
  * PageCheckReport is what one render of a page saw (the GUI's src/lib/pageCheck.ts).
@@ -613,7 +734,7 @@ export type PageCheckReport = Message<"codefoundry.v1.PageCheckReport"> & {
  * Use `create(PageCheckReportSchema)` to create a new message.
  */
 export const PageCheckReportSchema: GenMessage<PageCheckReport> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 13);
+  messageDesc(file_codefoundry_v1_page, 18);
 
 /**
  * PageCheckProblem is one thing that went wrong, repeats counted.
@@ -668,7 +789,7 @@ export type PageCheckProblem = Message<"codefoundry.v1.PageCheckProblem"> & {
  * Use `create(PageCheckProblemSchema)` to create a new message.
  */
 export const PageCheckProblemSchema: GenMessage<PageCheckProblem> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 14);
+  messageDesc(file_codefoundry_v1_page, 19);
 
 /**
  * The user's answer for a page, and whether the page may use the bridge.
@@ -794,6 +915,25 @@ export const PageService: GenService<{
     methodKind: "unary";
     input: typeof GetPageRequestSchema;
     output: typeof GetPageResponseSchema;
+  },
+  /**
+   * The shell binds both calls to the verified document it delivered.
+   * The daemon checks the corresponding group before access and delivery.
+   *
+   * @generated from rpc codefoundry.v1.PageService.ReadArtifactResource
+   */
+  readArtifactResource: {
+    methodKind: "unary";
+    input: typeof ReadArtifactResourceRequestSchema;
+    output: typeof ReadArtifactResourceResponseSchema;
+  },
+  /**
+   * @generated from rpc codefoundry.v1.PageService.WatchArtifactResource
+   */
+  watchArtifactResource: {
+    methodKind: "server_streaming";
+    input: typeof WatchArtifactResourceRequestSchema;
+    output: typeof ArtifactResourceSchema;
   },
   /**
    * PageStorage is what a page keeps with cf.storage: one JSON object per page file,

@@ -58,22 +58,25 @@
     const cancelled = type === "read" ? "Read cancelled" : "Action cancelled";
     if (signal?.aborted) return Promise.resolve({ ok: false, error: cancelled, reason: "cancelled" });
     const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
-    if (!snapshot || !allowed?.includes(command) || calls.size >= 8) {
+    // An artifact may complete a permission request inside its first
+    // script, before DOMContentLoaded. The host still checks the operation.
+    const startupRead = artifact && type === "read" && !snapshot;
+    if ((!startupRead && !allowed?.includes(command)) || calls.size >= 8) {
       return Promise.resolve({ ok: false, error: "Command unavailable or too many pending calls", reason: "failed" });
     }
     // Fail locally before an oversized request can be dropped by the
     // native relay. The host independently checks each field and body.
-    if (type === "invoke") {
-      const limit = command === "pr.review" || command === "pr.comment" ? 392 : 8;
+    if (type === "invoke" || (artifact && type === "read")) {
+      const limit = type === "invoke" && (command === "pr.review" || command === "pr.comment") ? 392 : 8;
       try {
         if (new TextEncoder().encode(JSON.stringify(args)).length > limit * 1024) {
-          return Promise.resolve({ ok: false, reason: "failed", error: "Action arguments exceed " + String(limit) + " KiB" });
+          return Promise.resolve({ ok: false, reason: "failed", error: (type === "read" ? "Read" : "Action") + " arguments exceed " + String(limit) + " KiB" });
         }
       } catch {
         return Promise.resolve({ ok: false, reason: "failed", error: "Invalid arguments" });
       }
     }
-    const { version } = snapshot;
+    const version = snapshot?.version ?? 1;
     const id = ++seq;
     return new Promise((resolve) => {
       /** @param {string} error @param {string} reason */
@@ -146,6 +149,10 @@
       return;
     }
     try {
+      if (artifact && new TextEncoder().encode(JSON.stringify(sub.args)).length > 8192) {
+        sub.listener({ ok: false, error: "Resource arguments exceed 8 KiB" });
+        return;
+      }
       if (capture) loading.add("resource:" + String(id));
       send("watchResource", { id, command: sub.name, args: sub.args, version: snapshot.version });
     } catch {

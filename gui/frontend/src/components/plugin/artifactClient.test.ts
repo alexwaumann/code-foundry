@@ -26,6 +26,18 @@ it("only includes the permission interface for self-contained artifact documents
   expect(src).not.toContain("cf-package://");
 });
 
+it("allows early artifact reads and leaves startup checks in place for plugins", async () => {
+  const { sdk, post, receive } = load(true);
+  const read = sdk.read("pr.viewer");
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:read", id: 1, command: "pr.viewer", args: {}, version: 1 });
+  const result = { ok: true, asked: false, data: { authenticated: false }, exitCode: 0, message: "" };
+  receive("response", { id: 1, result });
+  await expect(read).resolves.toEqual(result);
+  await expect(load(false).sdk.read("pr.viewer")).resolves.toMatchObject({ ok: false });
+  await expect(sdk.read("pr.branch", { repo: "a/b", branch: "b".repeat(8192) })).resolves.toMatchObject({ ok: false });
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
 it("can ask on first script execution and receive decisions on the private port", async () => {
   const { sdk, post, receive } = load(true);
   const permissions = sdk.permissions;

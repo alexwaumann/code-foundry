@@ -20,6 +20,8 @@ import (
 // commands use it (docs/notes/page-ownership-daemon.md).
 type PageStore interface {
 	Access(ctx context.Context, path string) (page.Access, error)
+	BeginArtifactUse(context.Context, page.ArtifactDocument, string) (context.Context, func(), error)
+	CheckArtifactUse(context.Context, page.ArtifactDocument, string) error
 	OpenArtifact(ctx context.Context, path, documentID string) (page.Access, []byte, error)
 	Allow(ctx context.Context, path string) (page.Access, error)
 	SetConsent(ctx context.Context, path string, allowed bool) (page.Access, error)
@@ -31,10 +33,11 @@ var _ PageStore = (*page.Store)(nil)
 
 // Page implements codefoundryv1connect.PageServiceHandler over the page store.
 type Page struct {
-	store PageStore
-	home  string
-	fetch *proxyfetch.Client
-	shots *shot.Broker // nil: CheckPage is unimplemented (WithChecks)
+	store     PageStore
+	resources ArtifactResources
+	home      string
+	fetch     *proxyfetch.Client
+	shots     *shot.Broker // nil: CheckPage is unimplemented (WithChecks)
 }
 
 var _ codefoundryv1connect.PageServiceHandler = (*Page)(nil)
