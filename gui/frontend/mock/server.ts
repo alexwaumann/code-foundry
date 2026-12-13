@@ -480,6 +480,7 @@ mockFiles.treeChildren = (abs) => treeChildren(abs);
 world.readFile = (baseDir, path) => mockFiles.readFile(baseDir, path, 1n);
 world.pages.publish = (v) => world.events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: v } } });
 world.pages.world = {
+  bytesAt: (path) => mockFiles.bytesAt(path),
   resolve: (path) => mockFiles.realOf(path),
   kindAt: (path) => mockFiles.kindAt(path),
   shownBy: (abs) => world.logs.shownBy(abs),

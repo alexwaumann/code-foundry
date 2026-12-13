@@ -10,6 +10,14 @@ describe("saved artifact decisions", () => {
     expect(readArtifactReview(JSON.stringify(valid), identity)).toEqual({ ...identity, revision: "r1", groups: [group] });
   });
 
+  it("requires the current edition when the daemon advertises one", () => {
+    const current = { ...identity, documentId: "d1" };
+    const saved = JSON.stringify({ ...valid, document_id: "d1" });
+    expect(readArtifactReview(saved, current)).toMatchObject(current);
+    expect(() => readArtifactReview(JSON.stringify(valid), current)).toThrow(/verify/);
+    expect(() => readArtifactReview(saved, { ...current, documentId: "d2" })).toThrow(/verify/);
+  });
+
   it.each([
     ["invalid JSON", "{"],
     ["no response", "null"],

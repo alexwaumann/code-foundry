@@ -20,6 +20,7 @@ import (
 // commands use it (docs/notes/page-ownership-daemon.md).
 type PageStore interface {
 	Access(ctx context.Context, path string) (page.Access, error)
+	OpenArtifact(ctx context.Context, path, documentID string) (page.Access, []byte, error)
 	Allow(ctx context.Context, path string) (page.Access, error)
 	SetConsent(ctx context.Context, path string, allowed bool) (page.Access, error)
 	Storage(ctx context.Context, path string) (map[string]string, error)
@@ -65,7 +66,15 @@ func (h *Page) path(p string) string { return ExpandPagePath(h.home, p) }
 
 // GetPage implements PageService.
 func (h *Page) GetPage(ctx context.Context, req *connect.Request[v1.GetPageRequest]) (*connect.Response[v1.GetPageResponse], error) {
-	a, err := h.store.Access(ctx, h.path(req.Msg.GetPath()))
+	path := h.path(req.Msg.GetPath())
+	if id := req.Msg.GetDocumentId(); id != "" {
+		a, doc, err := h.store.OpenArtifact(ctx, path, id)
+		if err != nil {
+			return nil, pageError(err)
+		}
+		return connect.NewResponse(&v1.GetPageResponse{Page: PageAccessProto(a), ArtifactHtml: doc}), nil
+	}
+	a, err := h.store.Access(ctx, path)
 	if err != nil {
 		return nil, pageError(err)
 	}
@@ -116,7 +125,7 @@ func (h *Page) ProxyFetch(ctx context.Context, req *connect.Request[v1.PageProxy
 
 // PageAccessProto is a page's access as the API says it.
 func PageAccessProto(a page.Access) *v1.PageAccess {
-	out := &v1.PageAccess{Path: a.Path, ArtifactId: a.ArtifactID, OwnerThread: a.Owner, OwnerSource: ownerSourceProto(a.How()), Answer: consentProto(a.Consent), StoragePerFile: true}
+	out := &v1.PageAccess{Path: a.Path, ArtifactId: a.ArtifactID, DocumentId: a.DocumentID, OwnerThread: a.Owner, OwnerSource: ownerSourceProto(a.How()), Answer: consentProto(a.Consent), StoragePerFile: true}
 	for _, o := range a.Owners {
 		out.Owners = append(out.Owners, &v1.PageOwner{ThreadId: o.Thread, Source: ownerSourceProto(o.How)})
 	}
@@ -173,7 +182,9 @@ func pageError(err error) error {
 		code = connect.CodeNotFound
 	case errors.Is(err, page.ErrGuarded), errors.Is(err, page.ErrRefused):
 		code = connect.CodePermissionDenied
-	case errors.Is(err, page.ErrNotAsked):
+	case errors.Is(err, page.ErrArtifactTooLarge):
+		code = connect.CodeResourceExhausted
+	case errors.Is(err, page.ErrNotAsked), errors.Is(err, page.ErrUnverifiedArtifact):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, context.Canceled):
 		code = connect.CodeCanceled

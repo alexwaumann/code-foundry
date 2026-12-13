@@ -114,14 +114,22 @@ message PageAccess {
   // For a verified generated revision only. An opaque identity, never a
   // permission or evidence that this caller can act for the document.
   string artifact_id = 9;
+  // Names the specific verified entry, independent of permission changes.
+  string document_id = 10;
 }
 
 message GetPageRequest {
   string path = 1;
+  // Supply PageAccess.document_id to load that verified entry, up to 16 MiB.
+  // Leaving it empty requests metadata only.
+  string document_id = 2;
 }
 
 message GetPageResponse {
   PageAccess page = 1;
+  // Exact entry bytes, present only for a matching document_id. A host
+  // requesting them must fail closed if an older daemon omits the field.
+  optional bytes artifact_html = 2;
 }
 
 message PageFileStorageRequest {

@@ -22,12 +22,13 @@ import (
 const artifactFile = "artifact.json"
 
 type artifactRecord struct {
-	ID        string          `json:"id"`
-	File      string          `json:"file"`
-	Digest    string          `json:"digest"`
-	Size      int64           `json:"size"`
-	Revision  string          `json:"revision,omitempty"`
-	Decisions map[string]bool `json:"decisions,omitempty"`
+	ID         string          `json:"id"`
+	File       string          `json:"file"`
+	Digest     string          `json:"digest"`
+	Size       int64           `json:"size"`
+	DocumentID string          `json:"document_id,omitempty"`
+	Revision   string          `json:"revision,omitempty"`
+	Decisions  map[string]bool `json:"decisions,omitempty"`
 }
 
 func contentDigest(content string) string {
@@ -38,7 +39,7 @@ func contentDigest(content string) string {
 // Identify the same regular file and bytes. A replacement with identical
 // contents is still a different document. Validate an open descriptor and
 // check its name again after reading to reject a concurrent replacement.
-func fingerprint(ctx context.Context, real string, size int64) (artifactRecord, error) {
+func fingerprint(ctx context.Context, real string, size int64, capture io.Writer) (artifactRecord, error) {
 	if err := ctx.Err(); err != nil {
 		return artifactRecord{}, err
 	}
@@ -56,13 +57,17 @@ func fingerprint(ctx context.Context, real string, size int64) (artifactRecord, 
 		return artifactRecord{}, ErrInvalidArgument
 	}
 	sum := sha256.New()
+	var dst io.Writer = sum
+	if capture != nil {
+		dst = io.MultiWriter(sum, capture)
+	}
 	// An external replacement may be arbitrarily large. Read no more
 	// than the observed size and stop if the caller has gone away.
 	for left := fi.Size(); left > 0; {
 		if err := ctx.Err(); err != nil {
 			return artifactRecord{}, err
 		}
-		n, err := io.CopyN(sum, f, min(left, 256<<10))
+		n, err := io.CopyN(dst, f, min(left, 256<<10))
 		if err != nil {
 			return artifactRecord{}, err
 		}
@@ -90,8 +95,11 @@ func readArtifact(dir string) (artifactRecord, error) {
 	if err := json.Unmarshal(b, &doc); err != nil || doc.ID == "" || doc.Digest == "" || doc.File == "" {
 		return artifactRecord{}, errors.New("invalid artifact record")
 	}
-	// The first generation records predate permissions. Give them a stable
-	// initial revision without rewriting anything on read.
+	// Derive stable IDs for older records without rewriting them on read.
+	// Document identity stays independent of permission changes.
+	if doc.DocumentID == "" {
+		doc.DocumentID = contentDigest("document:" + doc.ID + ":" + doc.File + ":" + doc.Digest)
+	}
 	if doc.Revision == "" {
 		doc.Revision = contentDigest(doc.ID + ":" + doc.File + ":" + doc.Digest)
 	}
@@ -108,17 +116,13 @@ func (s *Store) GeneratedID(ctx context.Context, path string) string {
 	if err != nil {
 		return ""
 	}
-	return s.generatedID(ctx, real)
-}
-
-func (s *Store) generatedID(ctx context.Context, real string) string {
-	_, doc, _ := s.verifiedArtifact(ctx, real)
+	_, doc, _ := s.verifiedArtifact(ctx, real, "", nil)
 	return doc.ID
 }
 
 // Hash outside the shared storage lock. A writer must check the revision
 // again under the lock before applying any changes.
-func (s *Store) verifiedArtifact(ctx context.Context, real string) (string, artifactRecord, error) {
+func (s *Store) verifiedArtifact(ctx context.Context, real, documentID string, capture io.Writer) (string, artifactRecord, error) {
 	s.storeMu.Lock()
 	dir, _ := s.storageOf(real)
 	s.storeMu.Unlock()
@@ -129,15 +133,33 @@ func (s *Store) verifiedArtifact(ctx context.Context, real string) (string, arti
 	if err != nil {
 		return "", artifactRecord{}, err
 	}
-	if doc.ID == "" {
+	if doc.ID == "" || (documentID != "" && doc.DocumentID != documentID) {
 		return "", artifactRecord{}, ErrUnverifiedArtifact
 	}
-	got, err := fingerprint(ctx, real, doc.Size)
+	if capture != nil && doc.Size > MaxArtifactDocument {
+		return "", artifactRecord{}, ErrArtifactTooLarge
+	}
+	got, err := fingerprint(ctx, real, doc.Size, capture)
 	if err != nil || doc.File != got.File || doc.Digest != got.Digest {
 		if ctx.Err() != nil {
 			return "", artifactRecord{}, ctx.Err()
 		}
 		return "", artifactRecord{}, ErrUnverifiedArtifact
+	}
+	// An edit and a revert can leave identical bytes in the same file.
+	// Check the generation again before delivering a captured document.
+	// A permission-only edit leaves the document ID intact.
+	if capture != nil {
+		s.storeMu.Lock()
+		current, err := readArtifact(dir)
+		s.storeMu.Unlock()
+		if err != nil {
+			return "", artifactRecord{}, err
+		}
+		if current.ID != doc.ID || current.DocumentID != doc.DocumentID {
+			return "", artifactRecord{}, ErrUnverifiedArtifact
+		}
+		doc = current
 	}
 	return dir, doc, nil
 }
@@ -162,7 +184,7 @@ func (s *Store) RecordGeneration(ctx context.Context, path, priorID string, orig
 }
 
 func (s *Store) recordGeneration(ctx context.Context, real, priorID string, original *string, content string) error {
-	doc, err := fingerprint(ctx, real, int64(len(content)))
+	doc, err := fingerprint(ctx, real, int64(len(content)), nil)
 	if err != nil {
 		return err
 	}
@@ -179,6 +201,7 @@ func (s *Store) recordGeneration(ctx context.Context, real, priorID string, orig
 	if original != nil && (priorID == "" || old.ID != priorID || old.Digest != contentDigest(*original)) {
 		return errors.New("the previous artifact does not match")
 	}
+	doc.DocumentID = rand.Text()
 	doc.Revision = rand.Text()
 	switch {
 	case old.File == doc.File && old.Digest == doc.Digest:

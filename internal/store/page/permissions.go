@@ -27,6 +27,7 @@ type ArtifactPermission struct {
 type PermissionSnapshot struct {
 	Path       string               `json:"path"`
 	ArtifactID string               `json:"artifact_id"`
+	DocumentID string               `json:"document_id"`
 	Revision   string               `json:"revision"`
 	Groups     []ArtifactPermission `json:"groups"`
 }
@@ -67,7 +68,7 @@ func groupSet(allow, deny []string) (map[string]bool, error) {
 }
 
 func (doc artifactRecord) snapshot(real string, request map[string]bool) PermissionSnapshot {
-	s := PermissionSnapshot{Path: real, ArtifactID: doc.ID, Revision: doc.Revision, Groups: []ArtifactPermission{}}
+	s := PermissionSnapshot{Path: real, ArtifactID: doc.ID, DocumentID: doc.DocumentID, Revision: doc.Revision, Groups: []ArtifactPermission{}}
 	for _, g := range artifactGroups {
 		allowed, decided := doc.Decisions[g.Name]
 		if !decided && !request[g.Name] {
@@ -95,7 +96,7 @@ func (s *Store) ArtifactPermissions(ctx context.Context, path string, request []
 	if err != nil {
 		return PermissionSnapshot{}, err
 	}
-	_, doc, err := s.verifiedArtifact(ctx, real)
+	_, doc, err := s.verifiedArtifact(ctx, real, "", nil)
 	if err != nil {
 		return PermissionSnapshot{}, err
 	}
@@ -122,7 +123,7 @@ func (s *Store) SetArtifactPermissions(ctx context.Context, path string, change 
 	if err != nil {
 		return PermissionSnapshot{}, err
 	}
-	dir, doc, err := s.verifiedArtifact(ctx, real)
+	dir, doc, err := s.verifiedArtifact(ctx, real, "", nil)
 	if err != nil {
 		return PermissionSnapshot{}, err
 	}

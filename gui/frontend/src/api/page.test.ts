@@ -1,14 +1,49 @@
 import { create } from "@bufbuild/protobuf";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PageAccessSchema, PageConsent, PageOwnerSource } from "@/gen/codefoundry/v1/page_pb";
-import { pageAccessFromJson, toPageAccessView } from "./page";
+import type { DaemonConnection } from "./endpoint";
+import { getArtifactDocument, pageAccessFromJson, toPageAccessView } from "./page";
 
 it("carries a verified artifact ID independently of the legacy bridge and owners", () => {
-  const p = create(PageAccessSchema, { path: "/h/a.html", artifactId: "doc", consent: PageConsent.NOT_ASKED });
-  expect(toPageAccessView(p)).toMatchObject({ artifactId: "doc", consent: "not-asked", owners: [] });
-  const command = { path: p.path, artifact_id: p.artifactId, consent: "allowed" };
-  expect(pageAccessFromJson(JSON.stringify(command))?.artifactId).toBe("doc");
+  const p = create(PageAccessSchema, { path: "/h/a.html", artifactId: "doc", documentId: "d1", consent: PageConsent.NOT_ASKED });
+  expect(toPageAccessView(p)).toMatchObject({ artifactId: "doc", documentId: "d1", consent: "not-asked", owners: [] });
+  const command = { path: p.path, artifact_id: p.artifactId, document_id: p.documentId, consent: "allowed" };
+  expect(pageAccessFromJson(JSON.stringify(command))).toMatchObject({ artifactId: "doc", documentId: "d1" });
+  expect(pageAccessFromJson(JSON.stringify({ ...command, artifact_id: "" }))?.documentId).toBeUndefined();
   expect(pageAccessFromJson(JSON.stringify({ ...command, artifact_id: 3 }))?.artifactId).toBeUndefined();
+});
+
+describe("loading the verified HTML entry", () => {
+  const identity = { path: "/h/a.html", artifactId: "a", documentId: "d" };
+  const signal = new AbortController().signal;
+  function client(response: object) {
+    const getPage = vi.fn().mockResolvedValue(response);
+    const conn = { client: () => Promise.resolve({ getPage }) } as unknown as DaemonConnection;
+    return { getPage, conn };
+  }
+
+  it("requests a particular document and accepts even an empty entry", async () => {
+    const artifactHtml = new Uint8Array();
+    const { getPage, conn } = client({ page: identity, artifactHtml });
+    await expect(getArtifactDocument(identity, signal, conn)).resolves.toBe(artifactHtml);
+    expect(getPage).toHaveBeenCalledWith({ path: identity.path, documentId: "d" }, { signal });
+  });
+
+  it.each([
+    ["an older daemon", { page: identity }],
+    ["missing metadata", { artifactHtml: Uint8Array.of(1) }],
+    ["path", { page: { ...identity, path: "/h/b.html" }, artifactHtml: Uint8Array.of(1) }],
+    ["artifact", { page: { ...identity, artifactId: "b" }, artifactHtml: Uint8Array.of(1) }],
+    ["document", { page: { ...identity, documentId: "e" }, artifactHtml: Uint8Array.of(1) }],
+  ] as const)("rejects a mismatch or omission for %s", async (_why, reply) => {
+    await expect(getArtifactDocument(identity, signal, client(reply).conn)).rejects.toThrow(/verify/);
+  });
+
+  it("never downgrades a missing document ID to a metadata request", async () => {
+    const { getPage, conn } = client({});
+    await expect(getArtifactDocument({ ...identity, documentId: "" }, signal, conn)).rejects.toThrow(/identity/);
+    expect(getPage).not.toHaveBeenCalled();
+  });
 });
 
 // A page's owners and where its storage is (docs/notes/page-storage-per-file.md), as the GUI

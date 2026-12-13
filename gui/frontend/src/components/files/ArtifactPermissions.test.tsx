@@ -25,11 +25,11 @@ function deferred<T>() {
 }
 
 const access: PageAccessView = {
-  path: "/Users/me/board.html", artifactId: "a1", consent: "owned", answer: "not-asked", ownerThread: "s-1",
+  path: "/Users/me/board.html", artifactId: "a1", documentId: "d1", consent: "owned", answer: "not-asked", ownerThread: "s-1",
   ownerSource: "written", owners: [], storagePerFile: true, unavailableReason: "",
 };
 function review(revision: string, allowed = true): ArtifactReview {
-  return { path: access.path, artifactId: "a1", revision, groups: [
+  return { path: access.path, artifactId: "a1", documentId: "d1", revision, groups: [
     { name: "pr.read", description: "read pull requests", decision: allowed ? "allow" : "deny" },
     { name: "background.active", description: "keep tabs active", decision: "deny" },
   ] };
@@ -62,7 +62,7 @@ describe("artifact permissions in the host", () => {
     open();
     expect(await screen.findByText("board.html")).toBeTruthy();
     await screen.findByRole("switch", { name: "Read pull requests" });
-    expect(get).toHaveBeenCalledWith({ path: access.path, artifactId: "a1" }, expect.anything(), expect.any(AbortSignal));
+    expect(get).toHaveBeenCalledWith({ path: access.path, artifactId: "a1", documentId: "d1" }, expect.anything(), expect.any(AbortSignal));
     expect(read().getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("switch", { name: "Keep active while open" }).getAttribute("aria-checked")).toBe("false");
     fireEvent.click(read());
@@ -111,13 +111,16 @@ describe("artifact permissions in the host", () => {
     expect(read().getAttribute("aria-checked")).toBe("false");
   });
 
-  it("closes and cancels in-flight reads when a different artifact replaces the file", async () => {
+  it.each([
+    ["a different artifact replaces the file", { artifactId: "new" }],
+    ["a verified edit changes the document", { documentId: "d2" }],
+  ] as const)("closes and cancels in-flight reads when %s", async (_why, change) => {
     const pending = deferred<ArtifactReview>();
     get.mockReturnValue(pending.promise);
     const { rerender } = render(<ArtifactPermissions access={access} />);
     open();
     const signal = get.mock.calls[0]?.[2] as AbortSignal;
-    rerender(<ArtifactPermissions access={{ ...access, artifactId: "new" }} />);
+    rerender(<ArtifactPermissions access={{ ...access, ...change }} />);
     expect(signal.aborted).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
     await act(async () => { pending.resolve(review("r1")); await pending.promise; });

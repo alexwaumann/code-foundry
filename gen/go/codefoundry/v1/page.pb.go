@@ -230,7 +230,9 @@ type PageAccess struct {
 	StoragePerFile bool `protobuf:"varint,8,opt,name=storage_per_file,json=storagePerFile,proto3" json:"storage_per_file,omitempty"`
 	// For a verified generated revision only. An opaque identity, never a
 	// permission or evidence that this caller can act for the document.
-	ArtifactId    string `protobuf:"bytes,9,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
+	ArtifactId string `protobuf:"bytes,9,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
+	// Names the specific verified entry, independent of permission changes.
+	DocumentId    string `protobuf:"bytes,10,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -328,9 +330,19 @@ func (x *PageAccess) GetArtifactId() string {
 	return ""
 }
 
+func (x *PageAccess) GetDocumentId() string {
+	if x != nil {
+		return x.DocumentId
+	}
+	return ""
+}
+
 type GetPageRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// Supply PageAccess.document_id to load that verified entry, up to 16 MiB.
+	// Leaving it empty requests metadata only.
+	DocumentId    string `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -372,9 +384,19 @@ func (x *GetPageRequest) GetPath() string {
 	return ""
 }
 
+func (x *GetPageRequest) GetDocumentId() string {
+	if x != nil {
+		return x.DocumentId
+	}
+	return ""
+}
+
 type GetPageResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          *PageAccess            `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Page  *PageAccess            `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	// Exact entry bytes, present only for a matching document_id. A host
+	// requesting them must fail closed if an older daemon omits the field.
+	ArtifactHtml  []byte `protobuf:"bytes,2,opt,name=artifact_html,json=artifactHtml,proto3,oneof" json:"artifact_html,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -412,6 +434,13 @@ func (*GetPageResponse) Descriptor() ([]byte, []int) {
 func (x *GetPageResponse) GetPage() *PageAccess {
 	if x != nil {
 		return x.Page
+	}
+	return nil
+}
+
+func (x *GetPageResponse) GetArtifactHtml() []byte {
+	if x != nil {
+		return x.ArtifactHtml
 	}
 	return nil
 }
@@ -1278,7 +1307,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x19codefoundry/v1/page.proto\x12\x0ecodefoundry.v1\"a\n" +
 	"\tPageOwner\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x127\n" +
-	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\xa0\x03\n" +
+	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\xc1\x03\n" +
 	"\n" +
 	"PageAccess\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
@@ -1290,11 +1319,18 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x06owners\x18\a \x03(\v2\x19.codefoundry.v1.PageOwnerR\x06owners\x12(\n" +
 	"\x10storage_per_file\x18\b \x01(\bR\x0estoragePerFile\x12\x1f\n" +
 	"\vartifact_id\x18\t \x01(\tR\n" +
-	"artifactId\"$\n" +
+	"artifactId\x12\x1f\n" +
+	"\vdocument_id\x18\n" +
+	" \x01(\tR\n" +
+	"documentId\"E\n" +
 	"\x0eGetPageRequest\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"A\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
+	"\vdocument_id\x18\x02 \x01(\tR\n" +
+	"documentId\"}\n" +
 	"\x0fGetPageResponse\x12.\n" +
-	"\x04page\x18\x01 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04page\",\n" +
+	"\x04page\x18\x01 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04page\x12(\n" +
+	"\rartifact_html\x18\x02 \x01(\fH\x00R\fartifactHtml\x88\x01\x01B\x10\n" +
+	"\x0e_artifact_html\",\n" +
 	"\x16PageFileStorageRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"\xa1\x01\n" +
 	"\x17PageFileStorageResponse\x12K\n" +
@@ -1467,6 +1503,7 @@ func file_codefoundry_v1_page_proto_init() {
 	if File_codefoundry_v1_page_proto != nil {
 		return
 	}
+	file_codefoundry_v1_page_proto_msgTypes[3].OneofWrappers = []any{}
 	file_codefoundry_v1_page_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

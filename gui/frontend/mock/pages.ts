@@ -33,6 +33,7 @@ export const PAGES_ROOT = `${HOME}/.code-foundry/pages`;
 
 /** What the mock needs from the rest of the world. */
 export interface PageWorld {
+  bytesAt: (path: string) => Uint8Array | undefined;
   /** The path as the daemon resolves it (links followed). */
   resolve: (path: string) => string;
   /** What is at the path: a file, a folder, or nothing (undefined). */
@@ -54,7 +55,7 @@ export class MockPages {
   /** Owners recorded by view.open.page and scripted by tests, per page and thread, with when each first did (ms). */
   private owners = new Map<string, Map<string, { how: How; at: number }>>();
   private answers = new Map<string, Answer>();
-  private artifacts = new Map<string, { id: string; revision: string; decisions: Map<string, "allow" | "deny"> }>();
+  private artifacts = new Map<string, { id: string; documentId: string; bytes: Uint8Array; revision: string; decisions: Map<string, "allow" | "deny"> }>();
   private unavailable = new Map<string, string>();
   private storage = new Map<string, Record<string, string>>();
   /** page.allow / page.disallow calls, for tests: "allow /path". */
@@ -117,8 +118,16 @@ export class MockPages {
     return out;
   }
 
+  // A mock disk write installs a new byte array. Keep the verified one
+  // until the next scripted identity, just as the daemon remembers a file.
+  private artifactAt(abs: string) {
+    const doc = this.artifacts.get(abs);
+    return doc && doc.bytes === this.world?.bytesAt(abs) ? doc : undefined;
+  }
+
   /** PageAccess for a resolved page. */
   private accessOf(abs: string): PageAccessInit {
+    const doc = this.artifactAt(abs);
     const owners = this.ownersOf(abs);
     const answer = this.answers.get(abs);
     const answered = answer === "allowed" ? PageConsent.ALLOWED : answer === "refused" ? PageConsent.REFUSED : PageConsent.NOT_ASKED;
@@ -126,7 +135,8 @@ export class MockPages {
     const first = owners[0];
     return {
       path: abs,
-      artifactId: this.artifacts.get(abs)?.id ?? "",
+      artifactId: doc?.id ?? "",
+      documentId: doc?.documentId ?? "",
       ownerThread: first?.thread ?? "",
       ownerSource: first ? sourceOf(first.how) : PageOwnerSource.UNSPECIFIED,
       owners: owners.map((o) => ({ threadId: o.thread, source: sourceOf(o.how) })),
@@ -147,8 +157,14 @@ export class MockPages {
     }
   }
 
-  getPage(path: string): { page: PageAccessInit } {
-    return { page: this.accessOf(this.resolved(path)) };
+  getPage(path: string, documentId = ""): { page: PageAccessInit; artifactHtml?: Uint8Array } {
+    const abs = this.resolved(path);
+    const page = this.accessOf(abs);
+    if (!documentId) return { page };
+    const doc = this.artifactAt(abs);
+    if (!doc || doc.documentId !== documentId) throw new ConnectError("this page is not a verified artifact", Code.FailedPrecondition);
+    if (doc.bytes.length > 16 << 20) throw new ConnectError("verified artifact document exceeds 16 MiB", Code.ResourceExhausted);
+    return { page, artifactHtml: doc.bytes.slice() };
   }
 
   /** The page's storage key once a thread owns it or the user allowed it; the daemon's consent errors otherwise. */
@@ -244,7 +260,13 @@ export class MockPages {
     if (q.artifact === "") this.artifacts.delete(real);
     else if (q.artifact) {
       const old = this.artifacts.get(real);
-      this.artifacts.set(real, { id: q.artifact, revision: crypto.randomUUID(), decisions: old?.id === q.artifact ? old.decisions : new Map<string, "allow" | "deny">() });
+      const bytes = this.world?.bytesAt(real);
+      if (bytes && (old?.id !== q.artifact || old.bytes !== bytes)) {
+        this.artifacts.set(real, {
+          id: q.artifact, bytes, documentId: crypto.randomUUID(), revision: crypto.randomUUID(),
+          decisions: old?.id === q.artifact ? old.decisions : new Map<string, "allow" | "deny">(),
+        });
+      }
     }
     if (q.owner === "") this.owners.delete(real);
     else if (q.owner) {
@@ -272,7 +294,7 @@ export class MockPages {
     }
     if (save && !requested.size) throw new ConnectError("invalid argument: specify the artifact, revision and at least one decision", Code.InvalidArgument);
     const path = this.resolved(args.path ?? "");
-    const doc = this.artifacts.get(path);
+    const doc = this.artifactAt(path);
     if (!doc) throw new ConnectError("this page is not a verified artifact", Code.FailedPrecondition);
     if (save) {
       if (doc.id !== args.artifact || doc.revision !== args.revision) throw new ConnectError("review the artifact permissions again because the document or a decision changed", Code.Aborted);
@@ -289,7 +311,7 @@ export class MockPages {
     }
     const groups = artifactGroups.filter((g) => doc.decisions.has(g.name) || requested.has(g.name))
       .map((g) => ({ ...g, decision: doc.decisions.get(g.name) ?? g.decision }));
-    return { path, artifact_id: doc.id, revision: doc.revision, groups };
+    return { path, artifact_id: doc.id, document_id: doc.documentId, revision: doc.revision, groups };
   }
 
   /** page.allow / page.disallow (page.Store.SetConsent): the user's answer for the page, published when it changed. */

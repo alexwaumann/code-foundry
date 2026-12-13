@@ -1,0 +1,40 @@
+package page
+
+import (
+	"bytes"
+	"context"
+	"errors"
+)
+
+// MaxArtifactDocument matches the ceiling for injecting HTML in the preview
+// server. Metadata-only access and ordinary preview limits are unchanged.
+const MaxArtifactDocument = 16 << 20
+
+var ErrArtifactTooLarge = errors.New("verified artifact document exceeds 16 MiB")
+
+// OpenArtifact checks the file once and captures the exact bytes that went
+// into its digest. Never reopen the path to obtain the body after checking it.
+func (s *Store) OpenArtifact(ctx context.Context, path, documentID string) (Access, []byte, error) {
+	if documentID == "" {
+		return Access{}, nil, ErrUnverifiedArtifact
+	}
+	real, err := s.Resolve(path)
+	if err != nil {
+		return Access{}, nil, err
+	}
+	var body bytes.Buffer
+	_, doc, err := s.verifiedArtifact(ctx, real, documentID, &body)
+	if err != nil {
+		return Access{}, nil, err
+	}
+	a, err := s.access(ctx, real)
+	if err != nil {
+		return Access{}, nil, err
+	}
+	a.ArtifactID, a.DocumentID = doc.ID, doc.DocumentID
+	// Present and empty must be distinguishable from a metadata-only reply.
+	if body.Len() == 0 {
+		return a, []byte{}, nil
+	}
+	return a, body.Bytes(), nil
+}
