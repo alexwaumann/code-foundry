@@ -63,6 +63,9 @@ test("a healthy page reloads on a write and on a touch", async ({ page }) => {
 test("a page that errored on load reloads when it is fixed, and when it is only touched", async ({ page }) => {
   await openHtmlThread(page);
   await write(broken);
+  // Simulate a verified write for the bridge error. An opaque frame
+  // deliberately redacts details of exceptions from external scripts.
+  await mockPost(`page?path=${encodeURIComponent(FILE)}&artifact=generated-broken`);
   const box = doc(page).locator("#hello");
   await expect(box).toHaveText(/^Error: .*no source project-list/);
   // Touched only: it runs (and fails) again.

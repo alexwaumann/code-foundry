@@ -21,7 +21,7 @@ establish an [artifact identity](artifact-capabilities.md).
   256 KiB cap. A replay has no authority to register a page.
 - Older files, HTML produced through unobserved shell commands, and pages
   merely found in a thread directory remain unverified. No history is
-  backfilled. A user will be able to trust an external file separately.
+  backfilled. A user can [trust an external file](trust-this-page.md) separately.
 
 ## Lifetime and limits
 
@@ -40,8 +40,9 @@ by the document.
 
 Use `code-foundry page get <absolute-path> --json` to see `artifact_id`
 when the current revision matches. The field is also available through
-PageAccess. It grants nothing. Existing bridge behavior, ordinary previews
-and inline cards are unchanged by this step.
+PageAccess. It grants nothing. A manually trusted document has the same
+kind of ID and reports `trust_state: manual`. Only a verified creation
+can continue its identity through a live tool edit.
 
 [Direct rendering](trusted-html-rendering.md) rechecks the document and
 serves the bytes captured during that check. [SDK requests](artifact-requests.md)

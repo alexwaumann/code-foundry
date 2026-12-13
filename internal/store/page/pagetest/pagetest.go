@@ -62,6 +62,18 @@ func (b *Backend) SetArtifactPermissions(_ context.Context, _ string, change pag
 	return b.Review, b.Err
 }
 
+func (b *Backend) SetTrust(ctx context.Context, path, revision, action string) (page.Access, error) {
+	a, err := b.Access(ctx, path)
+	if err != nil {
+		return a, err
+	}
+	if a.TrustRevision != revision {
+		return page.Access{}, page.ErrStaleTrust
+	}
+	a.TrustState = action
+	return a, nil
+}
+
 // Access implements command.PageBackend.
 func (b *Backend) Access(_ context.Context, path string) (page.Access, error) {
 	b.mu.Lock()

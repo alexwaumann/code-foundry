@@ -18,13 +18,14 @@ is temporary and private to this view. Use the bridge for durable state.
 * Other ordinary files, including unverified edits, larger entries and
   previews from a daemon without `direct_preview`, use the existing
   sandbox. Opening or showing a file in a thread never selects direct
-  rendering. Explicitly trusting an arbitrary file is a separate step.
+  rendering. The user can [trust a file](trust-this-page.md) explicitly.
 
-Rendering and legacy bridge access are independent. The existing thread
-ownership and per-file Allow rules still apply, even inside a sandboxed
-preview. Only the entry document is verified. Scripts that it loads from a
-local file or the network run with the page's access. Keep sensitive SDK
-features in the self-contained renderer.
+Rendering and legacy bridge access are independent. Verified generated
+pages keep the thread ownership and per-file Allow rules. Untrusted
+previews cannot borrow these grants, and a manually trusted ordinary page
+needs a separate bridge approval. Only the entry document is verified.
+Scripts that it loads from a local file or the network run with the page's
+access. Keep sensitive SDK features in the self-contained renderer.
 
 ## Loading and navigation
 

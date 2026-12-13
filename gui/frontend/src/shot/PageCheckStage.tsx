@@ -32,8 +32,8 @@ function CheckFrame({ job, height }: { job: PageCheckJob; height: number }) {
   const preview = grant.preview;
   if (!preview) return null;
   const access = preview.page;
-  const thread = job.threadId || null;
-  const page: PageBridge | undefined = !thread && access?.consent === "allowed" ? { kind: "allowed", path: access.path } : undefined;
+  const thread = access?.trustState ? null : job.threadId || null;
+  const page: PageBridge | undefined = !access?.trustState && !thread && access?.consent === "allowed" ? { kind: "allowed", path: access.path } : undefined;
   return (
     <div className="w-screen bg-cf-surface" data-testid="page-check-stage">
       <HtmlFrame

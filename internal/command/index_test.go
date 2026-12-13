@@ -59,7 +59,7 @@ var noIndex = []string{
 	"file.export", "layout.threads-open-as.preview",
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
 	"notification.seen", "notification.snooze", "notification.withdraw", "page.allow", "page.disallow", "page.get",
-	"page.permissions.get", "page.permissions.set",
+	"page.permissions.get", "page.permissions.set", "page.trust.set",
 	"pane.focus", "pane.focus.down", "pane.focus.left", "pane.focus.right", "pane.focus.up", "pane.fullscreen", "pane.move.down",
 	"pane.move.left", "pane.move.right", "pane.move.up", "pane.split", "pr.goto", "space.move", "tab.auto-name", "tab.close-others", "tab.closes-with-thread", "tab.next", "tab.previous", "tab.rename", "tab.reopen",
 	"terminal.cycle", "terminal.detach-companion", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",

@@ -99,6 +99,35 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it.each(["owned", "allowed"] as const)("does not give an untrusted file its old %s bridge", async consent => {
+  previewFile.mockResolvedValue(grant(access({
+    trustState: "sandbox", trustRevision: "rev", consent, answer: "allowed", ownerThread: "s-2",
+  })));
+  await showPage(<HtmlPreview path={TAB} text="x" name="board.html" />);
+  const page = framePage();
+  expect(page.frame.getAttribute("sandbox")).toBe(HTML_PREVIEW_SANDBOX);
+  page.say("cf:hello");
+  expect(screen.queryByTestId("page-consent")).toBeNull();
+  expect(screen.queryByTestId("file-html-consent")).toBeNull();
+  expect(footer().textContent).toContain("Untrusted · Sandboxed");
+  expect(screen.getByTestId("page-trust")).toBeTruthy();
+  expect(runCommandForResult).not.toHaveBeenCalled();
+});
+
+it("answers a manually trusted page separately and binds bridge approval to its revision", async () => {
+  previewFile.mockResolvedValue(grant(access({
+    artifactId: "external", documentId: "doc1", directPreview: true, trustState: "manual", trustRevision: "rev", ownerThread: "s-2",
+  })));
+  await showPage(<HtmlPreview path={TAB} text="x" name="board.html" />);
+  expect(footer().textContent).toContain("Trusted · No Code Foundry access");
+  framePage().say("cf:hello");
+  const allow = await screen.findByTestId("page-consent-allow");
+  runCommandForResult.mockResolvedValue({});
+  fireEvent.click(allow);
+  await waitFor(() => { expect(runCommandForResult).toHaveBeenCalledWith("page.trust.set",
+    { path: REAL, revision: "rev", action: "allow-bridge" }, { inView: true }); });
+});
+
 it("places artifact permissions in the host footer only when the daemon verifies the document", async () => {
   previewFile.mockResolvedValue(grant(access({ artifactId: "a1" })));
   await showPage(<HtmlPreview path={TAB} text="x" name="board.html" />);

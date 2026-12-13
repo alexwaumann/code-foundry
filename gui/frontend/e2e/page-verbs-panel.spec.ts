@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { CF, invocations, invokeAs, openApp, resetMock, row } from "./fixtures";
+import { CF, invocations, invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
 import { paneWith, stripTabs, threadTabOpen } from "./shell-surfaces";
 
 /**
@@ -21,6 +21,7 @@ function inS1(name: string, args: Record<string, string>): Promise<{ ok: boolean
 
 test.beforeEach(async () => {
   await resetMock();
+  await mockPost(`page?path=${encodeURIComponent(`${CF}/docs/bridge.html`)}&artifact=generated-bridge`);
 });
 
 test("view.panel.page opens the page in a tab beside the thread with its bridge, and adds no card", async ({ page }) => {

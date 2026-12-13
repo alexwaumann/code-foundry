@@ -101,7 +101,9 @@ type Owner struct {
 
 // Access is what the daemon says about one page file.
 type Access struct {
-	// ArtifactID is present only for a verified generated revision. It grants no access.
+	// Trust distinguishes manual approval from creation and legacy ownership.
+	TrustState, TrustRevision, TrustHistory string
+	// ArtifactID is present only for a verified revision. It grants no access.
 	ArtifactID string
 	// DocumentID names the exact entry bytes and changes on a verified edit.
 	DocumentID string
@@ -157,7 +159,9 @@ type StorageChanged struct {
 
 // Allowed reports whether the page may use the bridge: a thread owns it, or the user
 // allowed it.
-func (a Access) Allowed() bool { return a.Owner != "" || a.Consent == Allowed }
+func (a Access) Allowed() bool {
+	return a.Owner != "" && a.TrustState != TrustManual || a.Consent == Allowed
+}
 
 // Options configure a Store.
 type Options struct {
@@ -417,8 +421,13 @@ func (s *Store) Access(ctx context.Context, path string) (Access, error) {
 	}
 	a, err := s.access(ctx, real)
 	if err == nil {
-		_, doc, _ := s.verifiedArtifact(ctx, real, "", nil)
-		a.setDocument(doc)
+		_, doc, verifyErr := s.verifiedArtifact(ctx, real, "", nil)
+		if verifyErr == nil {
+			a.setDocument(doc)
+		} else if s.o.StorageRoot != "" {
+			a.TrustState = TrustSandbox
+			s.reviewFile(ctx, &a)
+		}
 	}
 	return a, err
 }
@@ -556,14 +565,16 @@ func (s *Store) SetConsent(ctx context.Context, path string, allowed bool) (Acce
 // owns it, or the user allowed it. ErrNotAsked or ErrRefused otherwise, and Resolve's
 // errors.
 func (s *Store) Allow(ctx context.Context, path string) (Access, error) {
-	// Legacy bridge calls do not consume an artifact ID. Avoid hashing
-	// the document on every fetch or storage operation.
+	// A manual approval has its own document-bound bridge decision.
 	real, err := s.Resolve(path)
 	if err != nil {
 		return Access{}, err
 	}
 	a, err := s.access(ctx, real)
 	if err != nil {
+		return Access{}, err
+	}
+	if err := s.checkManualBridge(ctx, &a); err != nil {
 		return Access{}, err
 	}
 	switch {

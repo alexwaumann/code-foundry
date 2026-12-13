@@ -877,6 +877,21 @@
         }
       }
     },
+    "page.trust.set": {
+      "page": "state",
+      "noKeybinding": true,
+      "args": {
+        "action": {
+          "required": true
+        },
+        "path": {
+          "required": true
+        },
+        "revision": {
+          "required": true
+        }
+      }
+    },
     "pane.close": {
       "page": "state",
       "args": {

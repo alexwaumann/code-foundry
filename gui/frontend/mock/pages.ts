@@ -55,7 +55,8 @@ export class MockPages {
   /** Owners recorded by view.open.page and scripted by tests, per page and thread, with when each first did (ms). */
   private owners = new Map<string, Map<string, { how: How; at: number }>>();
   private answers = new Map<string, Answer>();
-  private artifacts = new Map<string, { id: string; documentId: string; bytes: Uint8Array; revision: string; decisions: Map<string, "allow" | "deny"> }>();
+  private reviews = new Map<string, { bytes: Uint8Array; token: string; previous: string }>();
+  private artifacts = new Map<string, { manual?: boolean; suspended?: boolean; bridge?: Answer; id: string; documentId: string; bytes: Uint8Array; revision: string; decisions: Map<string, "allow" | "deny"> }>();
   private unavailable = new Map<string, string>();
   private storage = new Map<string, Record<string, string>>();
   /** page.allow / page.disallow calls, for tests: "allow /path". */
@@ -67,6 +68,7 @@ export class MockPages {
     this.owners.clear();
     this.answers.clear();
     this.artifacts.clear();
+    this.reviews.clear();
     this.unavailable.clear();
     this.storage.clear();
     this.calls = [];
@@ -122,19 +124,59 @@ export class MockPages {
   // until the next scripted identity, just as the daemon remembers a file.
   private artifactAt(abs: string) {
     const doc = this.artifacts.get(abs);
-    return doc && doc.bytes === this.world?.bytesAt(abs) ? doc : undefined;
+    return doc && !doc.suspended && doc.bytes === this.world?.bytesAt(abs) ? doc : undefined;
+  }
+
+  private trustInfo(abs: string): Pick<PageAccessInit, "trustState" | "trustRevision" | "trustHistory"> {
+    const active = this.artifactAt(abs);
+    if (active) return active.manual ? { trustState: "manual", trustRevision: active.revision } : {};
+    const bytes = this.world?.bytesAt(abs);
+    if (!bytes || bytes.length > 16 << 20) return { trustState: "sandbox" };
+    const old = this.artifacts.get(abs);
+    const previous = old?.revision ?? "";
+    let review = this.reviews.get(abs);
+    if (review?.bytes !== bytes || review.previous !== previous) {
+      review = { bytes, previous, token: crypto.randomUUID() };
+      this.reviews.set(abs, review);
+    }
+    return { trustState: "sandbox", trustRevision: review.token, trustHistory: old?.decisions.size ? (old.bytes === bytes ? "restore" : "replace") : "" };
+  }
+
+  setTrust(args: Record<string, string>): PageAccessInit {
+    const abs = this.resolved(args.path ?? "");
+    const a = this.accessOf(abs);
+    const bytes = this.world?.bytesAt(abs);
+    if (!bytes || !a.trustRevision || a.trustRevision !== args.revision) throw new ConnectError("review the current file again", Code.Aborted);
+    const doc = this.artifacts.get(abs);
+    if (args.action === "trust" && a.trustState === "sandbox") {
+      this.artifacts.set(abs, {
+        manual: true, bytes, documentId: crypto.randomUUID(), revision: crypto.randomUUID(),
+        ...(doc?.bytes === bytes ? { id: doc.id, decisions: doc.decisions } : { id: crypto.randomUUID(), decisions: new Map() }),
+      });
+    } else if (doc && a.trustState === "manual") {
+      if (args.action === "untrust") {
+        doc.suspended = true;
+        doc.documentId = crypto.randomUUID();
+      } else if (!a.artifactSdk && (args.action === "allow-bridge" || args.action === "deny-bridge")) {
+        doc.bridge = args.action === "allow-bridge" ? "allowed" : "refused";
+      } else throw new ConnectError("invalid trust decision", Code.InvalidArgument);
+      doc.revision = crypto.randomUUID();
+    } else throw new ConnectError("review the current file again", Code.Aborted);
+    this.publish({ paths: [abs] });
+    return this.accessOf(abs);
   }
 
   /** PageAccess for a resolved page. */
   private accessOf(abs: string): PageAccessInit {
     const doc = this.artifactAt(abs);
     const owners = this.ownersOf(abs);
-    const answer = this.answers.get(abs);
+    const answer = doc?.manual ? doc.bridge : this.answers.get(abs);
     const answered = answer === "allowed" ? PageConsent.ALLOWED : answer === "refused" ? PageConsent.REFUSED : PageConsent.NOT_ASKED;
     const sourceOf = (how: string) => (how === "shown" ? PageOwnerSource.SHOWN : how === "written" ? PageOwnerSource.WRITTEN : PageOwnerSource.PAGES_DIRECTORY);
     const first = owners[0];
     return {
       path: abs,
+      ...this.trustInfo(abs),
       artifactId: doc?.id ?? "",
       documentId: doc?.documentId ?? "",
       artifactSdk: !!doc && /^[ \t\r\n]*<!-- cf:artifact -->/.test(new TextDecoder().decode(doc.bytes)),
@@ -142,7 +184,7 @@ export class MockPages {
       ownerSource: first ? sourceOf(first.how) : PageOwnerSource.UNSPECIFIED,
       owners: owners.map((o) => ({ threadId: o.thread, source: sourceOf(o.how) })),
       storagePerFile: true,
-      consent: first ? PageConsent.OWNED : answered,
+      consent: first && !doc?.manual ? PageConsent.OWNED : answered,
       answer: answered,
     };
   }
@@ -171,6 +213,10 @@ export class MockPages {
   /** The page's storage key once a thread owns it or the user allowed it; the daemon's consent errors otherwise. */
   private allowed(path: string): string {
     const abs = this.resolved(path);
+    if (this.artifacts.get(abs)?.manual) {
+      if (this.artifactAt(abs)?.bridge !== "allowed") throw new ConnectError("refused", Code.PermissionDenied);
+      return abs;
+    }
     if (this.ownersOf(abs).length > 0) return abs;
     const a = this.answers.get(abs);
     if (a === "refused") throw new ConnectError(`refused: the user did not allow ${abs} to use Code Foundry`, Code.PermissionDenied);
