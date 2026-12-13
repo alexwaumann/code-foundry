@@ -13,7 +13,7 @@ const HELLO = "<!doctype html>\n<h1 id=hello>Hello</h1>\n<button id=wave>Wave</b
 // The daemon's file reads: hello.html is there (a grant, its source), gone.html is not (a test
 // may write it, or delete hello.html).
 const disk = vi.hoisted(() => {
-  const d = { files: new Set(["hello.html"]), there: (path: string) => [...d.files].some((f) => path.endsWith(`/${f}`)) };
+  const d = { artifactId: "", files: new Set(["hello.html"]), there: (path: string) => [...d.files].some((f) => path.endsWith(`/${f}`)) };
   return d;
 });
 vi.mock("@/api/files", async (orig) => {
@@ -26,7 +26,12 @@ vi.mock("@/api/files", async (orig) => {
     readFile: (_base: string, path: string) => Promise.resolve(read(path)),
     statFile: (_base: string, abs: string) => Promise.resolve(disk.there(abs) ? "1:1" : ""),
     previewFile: (_base: string, path: string) =>
-      disk.there(path) ? Promise.resolve({ url: `http://127.0.0.1:1/preview/g/${path}`, scope: CF, singleFile: false }) : Promise.reject(new ConnectError(`${CF}/${path} does not exist`, Code.NotFound)),
+      disk.there(path)
+        ? Promise.resolve({
+            url: `http://127.0.0.1:1/preview/g/${path}`, scope: CF, singleFile: false,
+            ...(disk.artifactId && { page: { path: `${CF}/${path}`, artifactId: disk.artifactId, consent: "owned", ownerThread: "s-1", owners: [] } }),
+          })
+        : Promise.reject(new ConnectError(`${CF}/${path} does not exist`, Code.NotFound)),
   };
 });
 
@@ -119,6 +124,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  disk.artifactId = "";
   disk.files = new Set(["hello.html"]);
   openFileInPanel.mockClear();
   useThreadStore.setState({ logs: {}, expanded: {}, folds: {}, pageModals: {} });
@@ -252,6 +258,17 @@ describe("the turn's fold never touches a page", () => {
 });
 
 describe("the open page (Expand)", () => {
+  it("keeps the permissions control in the expanded page, outside the inline document", async () => {
+    disk.artifactId = "verified";
+    mount();
+    const inline = within(card("hello.html") as HTMLElement);
+    await inline.findByTestId("thread-html-frame");
+    expect(inline.queryByTestId("artifact-permissions")).toBeNull();
+    fireEvent.click(inline.getByTestId("thread-html-expand"));
+    const panel = await screen.findByTestId("thread-html-lightbox");
+    expect(await within(panel).findByRole("button", { name: "Permissions" })).toBeTruthy();
+  });
+
   it("keeps inline cards in the timeline and grants input only to the expanded document under its own dialog", async () => {
     const messages: Record<string, unknown>[] = [];
     vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });

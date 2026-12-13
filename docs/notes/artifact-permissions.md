@@ -1,8 +1,8 @@
 # Reviewing artifact permissions
 
 The daemon can remember capability decisions for a
-[verified HTML artifact](artifact-identity.md). This step provides the
-host commands behind the [planned permission controls](artifact-capabilities.md).
+[verified HTML artifact](artifact-identity.md). These commands power the
+[Permissions panel](artifact-permissions-panel.md).
 Recording an answer does not enable any new page APIs. The existing page
 bridge and its own consent rules are unchanged.
 

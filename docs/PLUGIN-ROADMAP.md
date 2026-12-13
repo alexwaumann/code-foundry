@@ -83,9 +83,10 @@ of the future artifact library. These are plans for the public SDK.
    [Generated HTML identity](notes/artifact-identity.md) now distinguishes
    a verified creation from opening a file. The daemon can now
    [review a batch and remember Allow or Deny](notes/artifact-permissions.md).
-   Next, bind SDK requests to the served document, show one prompt and a
-   host-owned Permissions control, enforce changes across tabs and include
-   artifacts in the same background budget.
+   Users can review and edit saved decisions in the [Permissions
+   panel](notes/artifact-permissions-panel.md). Next, bind SDK requests to
+   the served document, prompt once for undecided groups, enforce changes
+   across tabs and include artifacts in the same background budget.
 7. Provide private credentials, explicit sharing and authenticated requests
    through the host. Keep raw credentials out of JavaScript.
 8. Give HTML created in Code Foundry a trusted identity independent of its

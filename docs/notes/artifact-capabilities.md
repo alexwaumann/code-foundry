@@ -30,7 +30,8 @@ identity across tabs, threads, app restarts and WebKit replacements. A path
 alone must never transfer trust to an unrelated replacement.
 
 The [daemon and CLI](artifact-permissions.md) support saved decisions.
-The request flow and toolbar below are the planned experience.
+The [Permissions panel](artifact-permissions-panel.md) edits them in the
+app. SDK requests and live enforcement are still planned.
 
 - A trusted artifact can request all required groups together on first open,
   even across services. Code Foundry presents one list with **Allow** and
