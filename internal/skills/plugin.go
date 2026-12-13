@@ -46,6 +46,7 @@ func placeholders(src Sources) map[string]string {
 		"reservedNames": codeList(pluginsdk.ReservedNames),
 		"reservedArgs":  codeList(pluginsdk.ReservedArgNames),
 		"eventSources":  codeList(pluginsdk.EventSources),
+		"capabilities":  capabilityTable(),
 		"limits":        viewLimits(),
 		"eventVariants": eventVariants(),
 		"iconNames":     strings.Join(ui.Icons, " "),
@@ -53,6 +54,16 @@ func placeholders(src Sources) map[string]string {
 		"bridgeErrors":  codeList(bridge.ErrorCodes),
 		"removals":      removalsTable(pluginsdk.Removals),
 	}
+}
+
+// Generate the author reference from the same catalog used for consent.
+func capabilityTable() string {
+	var b strings.Builder
+	b.WriteString("| Group | Shared operations | Additional page operations | Event sources |\n|---|---|---|---|")
+	for _, c := range pluginsdk.Capabilities() {
+		fmt.Fprintf(&b, "\n| `%s` | %s | %s | %s |", c.Name, codeList(c.Commands), codeList(c.PageOnly), codeList(c.Events))
+	}
+	return b.String()
 }
 
 // removalsTable is the SDK's removal list (pluginsdk.Removals) as a table, so the skill
@@ -357,8 +368,9 @@ var hostSplitCategories = []string{"Thread", "View"}
 func hostCommandsReference(w io.Writer, src Sources) {
 	header(w, "Commands a plugin may run (host/invoke, command buttons)", "commands", src)
 	fmt.Fprint(w, `
-A plugin runs these with `+"`Host.Invoke`"+` (or a view's command button) when its manifest's
-`+"`permissions.commands`"+` globs match the name: `+"`*`"+` matches within one dotted segment, `+"`**`"+` across
+A plugin runs these with `+"`Host.Invoke`"+` or a view's command button when a shared
+capability covers the command (see manifest.md) or `+"`permissions.commands`"+` matches it.
+Globs work as follows. `+"`*`"+` matches within one dotted segment, `+"`**`"+` across
 segments (`+"`thread.send`, `view.open.*`, `action.**`"+`). The host's own `+"`plugin.*`"+` verbs are always refused.
 Args travel as strings by name: the flag names `+"`code-foundry help <command>`"+` prints (booleans "true" or
 "false"). Commands shown with `+"`--yes`"+` ask the user first: Invoke fails with -32003 and InvokeAsk hands

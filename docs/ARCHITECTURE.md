@@ -1387,6 +1387,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   separately from executable protocol 1. Every surface has a packaged document.
   A backend sends models and independent actions through `Host.UpdatePage`.
   The Go layout schema remains available for legacy installations during migration.
+* **[Capability groups](notes/plugin-capabilities.md).** The host compares
+  declared permissions at consent and expands the running manifest into
+  exact operations. Page-only operations stay scoped to the mounted view.
+  Opening another UI 2 page of the same frontend installation is built in.
 * **Frontend only.** Omit `exec` and set each panel's `entry` under `ui/`. The
   daemon holds the assets in memory and serves scoped views with live event
   subscriptions. Each surface independently chooses its scope. A global tab
@@ -1428,8 +1432,8 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   links a folder there (`--watch` reloads pages or rebuilds the executable).
   Registry installs unpack a release tarball there. A
   plugin found on disk is disabled until the user consents to its permissions
-  (`commands` globs, `events` sources, `threadStatus`, `sessionEnv`, `secrets`,
-  `threads`, `terminals`, `api`: the registry entry's keys). Adding permissions or
+  (`capabilities`, `commands`, `events`, `threadStatus`, `sessionEnv`, `secrets`,
+  `threads`, `terminals`, `notifications`, `api`). Adding permissions or
   changing runtime disables it again until they consent. An optional `minHostVersion` names the
   oldest Code Foundry a version runs on (`update.AtLeast`: a dev build runs anything, a
   tip counts as its base version); an older one neither installs, offers as an update

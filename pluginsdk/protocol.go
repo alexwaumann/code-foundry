@@ -55,7 +55,7 @@ type SecretChanged struct {
 // Plugin → host methods.
 const (
 	// MethodHostInvoke (request): InvokeParams → CommandResult. Needs the command in
-	// Permissions.Commands.
+	// the runtime permissions after resolving capabilities.
 	MethodHostInvoke = "host/invoke"
 	// MethodLog (notification): LogParams, into the plugin's log.
 	MethodLog = "log"

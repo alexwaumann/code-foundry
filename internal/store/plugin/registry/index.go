@@ -168,6 +168,11 @@ func Parse(data []byte) (Index, []string, error) {
 // shape, and every artifact's platform, URL and hash. The rest (display name,
 // description, protocol) is shown as is; the install checks the protocol.
 func (e Entry) Validate() error {
+	for _, name := range e.Permissions.Capabilities {
+		if !pluginsdk.KnownCapability(name) {
+			return fmt.Errorf("unknown capability %q", name)
+		}
+	}
 	switch {
 	case !ValidName(e.Name):
 		return fmt.Errorf("name %q must match %s", e.Name, namePattern)

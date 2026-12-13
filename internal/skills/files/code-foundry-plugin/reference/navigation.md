@@ -14,11 +14,11 @@ Give each destination its own surface. A plugin can offer all of these at once.
 | `item` | `item` | A plugin-defined resource such as a build |
 
 For example, add the following entries to a UI 2 frontend-only manifest.
-The three command permissions are independent. Remove any you do not use.
+Opening your own surface is built in. Add "pr.read" for PR and diff links.
 
 ```json
 {
-  "permissions": {"commands": ["surface.open", "pr.show", "pr.diff.show"]},
+  "permissions": {"capabilities": ["pr.read"]},
   "surfaces": [
     {"id":"queue","scope":"global","title":"Queue","entry":"ui/index.html"},
     {"id":"detail","scope":"pr","title":"Review","entry":"ui/detail.html"},
@@ -44,8 +44,7 @@ Use `cfView.invoke("pr.show", pr)` for a row in a host dashboard to respect
 the user's detail preference. In a standalone tab, use the first call
 above to open your own detail.
 
-To copy a GitHub PR link or open it in the browser, request separate
-"pr.link.copy" and "pr.github.open" grants in the manifest. The host
+Use "pr.read" to copy or open a GitHub PR link. The host
 constructs the link. These window operations return null data on success.
 
 ```js
@@ -53,7 +52,7 @@ copy.onclick = () => cfView.invoke("pr.link.copy", pr)
 github.onclick = () => cfView.invoke("pr.github.open", pr)
 ```
 
-For a capped project list, request "pr.search.open" separately. Call
+For a capped project list, "pr.read" includes "pr.search.open". Call
 `cfView.invoke("pr.search.open", { kind: "open" })` for projectOpen or
 use `"merged"` for projectMerged. The host opens the current project
 search in the browser. The page only chooses the list. Filtered counts
@@ -68,7 +67,7 @@ regardless of whether the hint ran.
 
 ### PR detail links
 
-With "pr.detail" and separate "pr.link.open" and "pr.branch.copy" grants,
+With "pr.read",
 an interactive page can use destinations in the current PR.
 
 ```js
@@ -94,7 +93,7 @@ the current PR, open the original link in the browser.
 ### Pull request threads
 
 Offer these actions on any page with a PR target, including a standalone
-view. Grant each name separately. A click opens a Code Foundry dialog.
+view. Request "pr.tasks". A click opens a Code Foundry dialog.
 
 ```js
 ask.onclick = () => cfView.invoke("pr.thread.ask", pr)
@@ -141,8 +140,7 @@ board and each thread's detail view have independent keys. Pick a stable key
 such as `review.42` with 1–64 ASCII letters, digits, dots, underscores or hyphens.
 Start with a letter or digit. Avoid timestamps and random IDs on each click.
 
-For a single **Open terminal** button, request only
-`"commands": ["companion.open"]` inside `permissions`. Pulse uses this pattern.
+Pulse uses `"capabilities": ["threads.read", "terminals.open"]` inside `permissions`.
 In a frontend-only view, invoke directly from a click or key press.
 
 ```js
@@ -154,9 +152,9 @@ button.onclick = async () => {
 }
 ```
 
-Each operation needs its own exact grant. All take the same task argument.
+The `terminals.open` group covers these operations. All take the same task argument.
 
-| Grant | Call | Effect |
+| Operation | Call | Effect |
 | --- | --- | --- |
 | "companion.open" | `view.invoke(name, args)` | Focus the existing tab where the user placed it, or open a new shell. |
 | "companion.focus" | `view.invoke(name, args)` | Focus an existing tab. Fail if it is missing. |

@@ -81,9 +81,25 @@ The keys are fixed (the registry entry repeats the block exactly); a missing key
 false or empty. The user sees them in words before the plugin first runs, and again
 whenever a new version asks for more (the plugin is disabled until they agree).
 
+Prefer `permissions.capabilities`. A read-only PR dashboard needs only
+`"permissions": {"capabilities": ["pr.read"]}`. Add "pr.review" for reviews
+and comments. Merging and changing PR state require "pr.manage". Choose
+each group independently. Unknown groups fail validation. Using a new
+group in place of old grants requires a fresh review.
+
+{{cf.capabilities}}
+
+UI 2 frontend-only plugins can open their own views with `surface.open`
+without a grant. Each event grant covers its whole source. The runtime
+still enforces thread scope, gesture checks and confirmations. Page-only
+operations never extend an executable's `Host.Invoke`. The "pr.tasks"
+group requires a frontend-only plugin. An executable uses
+`Host.Companion` for task terminals.
+
 | Key | Type | Grants |
 |---|---|---|
-| `commands` | names or globs | Frontend-only packages use exact names from `pages.md`. Executables can use `Host.Invoke` and view command buttons for these host commands. Globs over dotted names: `*` within a segment, `**` across (`"thread.send"`, `"view.open.*"`, `"action.**"`). `plugin.<verb>` management commands are refused whatever the globs. The list: `reference/host-commands.md` and `reference/host-commands-thread-view.md`. |
+| `capabilities` | group names | The groups in the table above. |
+| `commands` | names or globs | For compatibility or narrower grants, frontend-only packages can use exact names from `pages.md`. Executables can use `Host.Invoke` and view command buttons for these host commands. Globs over dotted names: `*` within a segment, `**` across (`"thread.send"`, `"view.open.*"`, `"action.**"`). `plugin.<verb>` management commands are refused whatever the globs. The list: `reference/host-commands.md` and `reference/host-commands-thread-view.md`. |
 | `events` | sources | `Host.Subscribe` to these event sources: {{cf.eventSources}}. |
 | `threadStatus` | bool | `Host.SetFlag` (deprecated: `removals.md`), which the host shows as a notification naming the thread. A new plugin asks for `notifications`. |
 | `notifications` | bool | `Host.Notify`, `WithdrawNotification`, `FireWakeNotify`: notifications in the bell, whose buttons run the plugin's commands, send to or start a thread, or open a link (`host-api.md`). |
@@ -93,11 +109,9 @@ whenever a new version asks for more (the plugin is disabled until they agree).
 | `terminals` | bool | Plugin-owned terminals (`CreateTerminal`, `terminal` node). |
 | `api` | bool | The daemon's endpoint and token in `CODE_FOUNDRY_ENDPOINT` / `CODE_FOUNDRY_TOKEN`: full control of Code Foundry, other plugins included (the API cannot tell a plugin from the user). Avoid; the consent text warns the user. |
 
-Task terminals use exact entries in `permissions.commands` for both frontend-only
-and executable plugins. Request "companion.open" to create or reuse a user shell.
-The optional "companion.focus", "companion.status" and "companion.detach" grants
-are independent. Command globs do not confer these grants. See `pages.md` for
-the task key and lifecycle. Use `Host.Companion` in Go.
+For task terminals request `terminals.open` or individual companion
+operations for narrower access. Command globs never cover companion
+operations. See `navigation.md` for task keys and lifecycle.
 
 ## Commands
 

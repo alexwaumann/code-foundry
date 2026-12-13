@@ -35,6 +35,9 @@ func (a *actor) runFrontend(info spawnInfo) error {
 			return fmt.Errorf("%w: %w", errPermanent, err)
 		}
 	}
+	// Only the actor-local copy is expanded. The manager retains the original
+	// manifest and the user's declared grants for future consent checks.
+	info.manifest.Permissions = info.manifest.RuntimePermissions()
 	a.mu.Lock()
 	a.perms, a.logs = info.manifest.Permissions, info.logs
 	a.mu.Unlock()
@@ -107,7 +110,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	}
 	spec := m.Surfaces[i]
 	contextJSON, _ := json.Marshal(in.pctx)
-	perms := m.Permissions.Normalize()
+	perms := m.Permissions
 	pg := &FrontendPage{PackageSession: pkg.pageSession, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: perms.Events}
 	details := []ui.Pair{ui.NewPair("package", "Plugin", ui.Plain(m.DisplayNameOr()+" "+m.Version)), ui.NewPair("entry", "Page", ui.Plain(pg.Entry))}
 	if len(pg.Events) > 0 {

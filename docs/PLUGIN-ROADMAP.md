@@ -76,8 +76,10 @@ of the future artifact library. These are plans for the public SDK.
 5. [Compatible WebKit reuse](notes/plugin-view-reuse.md) preserves the
    three shared hidden slots. A displaced view can load one more document
    from the same running frontend installation with a new binding.
-6. Replace per-operation declarations with capability groups. Support one
-   request for all the groups an artifact needs, persistent Allow or Deny
+6. [Plugin capability groups](notes/plugin-capabilities.md) are available
+   for installations. Pull Requests Preview 0.8 and the Pulse starter use
+   them. Next, support one request for all the groups an artifact needs,
+   persistent Allow or Deny
    decisions and a host-owned Permissions control. Include **Keep active while
    open** for continued subscriptions under a shared resource budget. Size
    that budget with active workloads separately from view reuse.

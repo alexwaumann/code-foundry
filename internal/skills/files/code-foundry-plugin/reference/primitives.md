@@ -129,7 +129,7 @@ the problem (`nodes[2].list.rows[0].title: required`; the first 50 problems are 
 **Actions.** An `event` reaches the plugin as a `surface/act` (`act.Action` is the event
 name, `act.Data` its data, at most 1 KB). A `command` runs a command with the tab's
 context through the host, with its confirm dialog: the plugin's own
-(`plugin.<name>.<command>`) or a host command its `permissions.commands` allow (the view
+(`plugin.<name>.<command>`) or a host command its permissions allow (the view
 is refused otherwise); its `context: thread` (and project, worktree) args default from
 the tab's context, so `args` can leave them out (at most 16 args, 4 KiB together, 2 KiB
 per value: pass ids, not text), and it runs with the viewer's tab,

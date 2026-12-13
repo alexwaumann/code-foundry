@@ -56,7 +56,7 @@ replaces it, and offer to move it to the new path as part of the work.
    `code-foundry plugin new <name> <dir> --owner <github owner>` makes
    `<dir>/code-foundry-plugin-<name>` from the example, named, with the module (up to 5
    minutes). Fill in the README; ask which Actions runner to use (`publishing.md`, "Runners").
-2. **Manifest**: edit `plugin.json`, with the fewest permissions that work.
+2. **Manifest**: edit `plugin.json`, with only the groups you need (`manifest.md`).
 3. **SDK**: `plugin new` pins this build's; an existing plugin takes it with
    `go get github.com/alexwaumann/code-foundry/pluginsdk@{{cf.sdkPin}}`.
 4. **Serve**: in `main.go`, `pluginsdk.Serve(pluginsdk.Plugin{...})` with a handler for every

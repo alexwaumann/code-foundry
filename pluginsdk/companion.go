@@ -39,7 +39,7 @@ type CompanionState struct {
 }
 
 // Companion operates on a task of an open surface. Use the instance from
-// SurfaceOpen. Declare the exact operation in permissions.commands. Open
+// SurfaceOpen. Request terminals.open or the exact operation. Open
 // creates or focuses the tab. Focus never creates one. Detach keeps it alive.
 func (h *Host) Companion(ctx context.Context, instance string, op CompanionOp, task string) (CompanionState, error) {
 	var state CompanionState

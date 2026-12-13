@@ -50,7 +50,7 @@ vi.mock("@/components/settings/focus", () => ({ focusSetting: m.focusSetting }))
 
 const { PluginsPage } = await import("./PluginsPage");
 
-const none: PluginPermissionsView = { commands: [], events: [], threadStatus: false, sessionEnv: false, secrets: false, threads: false, terminals: false, api: false };
+const none: PluginPermissionsView = { capabilities: [], commands: [], events: [], threadStatus: false, sessionEnv: false, secrets: false, threads: false, terminals: false, api: false };
 
 function plugin(o: Partial<PluginView> & { name: string }): PluginView {
   return {

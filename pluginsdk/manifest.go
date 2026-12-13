@@ -66,6 +66,9 @@ type Manifest struct {
 // on every call. The keys are fixed by the plugin registry's entry schema; a missing key
 // reads as false or empty.
 type Permissions struct {
+	// Capabilities are named groups of host operations. RuntimePermissions
+	// resolves them after consent. Keep legacy grants distinct on upgrade.
+	Capabilities []string `json:"capabilities,omitempty"`
 	// Commands are host commands the plugin may invoke (host/invoke), as globs over
 	// dotted names: "*" matches within one segment, "**" across segments
 	// ("thread.send", "view.open.*", "action.**").
@@ -299,7 +302,7 @@ func jsonFieldNames(schema any) []string {
 	case Manifest:
 		return []string{"name", "displayName", "version", "description", "protocol", "uiVersion", "minHostVersion", "exec", "permissions", "commands", "surfaces", "wakes"}
 	case Permissions:
-		return []string{"commands", "events", "threadStatus", "sessionEnv", "secrets", "threads", "terminals", "api", "notifications"}
+		return []string{"capabilities", "commands", "events", "threadStatus", "sessionEnv", "secrets", "threads", "terminals", "api", "notifications"}
 	case CommandSpec:
 		return []string{"name", "title", "description", "when", "confirm", "timeoutSeconds", "args"}
 	case ArgSpec:
@@ -367,6 +370,13 @@ func (m Manifest) Validate() error {
 		m.validateFrontend(bad)
 	} else if err := validateExec(m.Exec); err != nil {
 		bad("exec", "%v", err)
+	}
+	for i, name := range m.Permissions.Capabilities {
+		if c := lookupCapability(name); c == nil {
+			bad(fmt.Sprintf("permissions.capabilities[%d]", i), "unknown capability %q", name)
+		} else if len(c.Commands) == 0 && len(c.Events) == 0 && !m.FrontendOnly() {
+			bad(fmt.Sprintf("permissions.capabilities[%d]", i), "%q needs a frontend-only plugin", name)
+		}
 	}
 	for i, g := range m.Permissions.Commands {
 		if !globPattern.MatchString(g) {
@@ -595,6 +605,12 @@ func (p Permissions) AllowsCommand(name string) bool {
 // set that granted lacks. An update whose permissions are not Within the granted ones
 // needs consent again.
 func (p Permissions) Within(granted Permissions) bool {
+	// Never infer a group grant from individual commands or a wildcard.
+	for _, name := range p.Capabilities {
+		if !KnownCapability(name) || !slices.Contains(granted.Capabilities, name) {
+			return false
+		}
+	}
 	for _, g := range p.Commands {
 		if !slices.Contains(granted.Commands, g) {
 			return false
@@ -632,6 +648,7 @@ func (p Permissions) Normalize() Permissions {
 		slices.Sort(out)
 		return slices.Compact(out)
 	}
+	p.Capabilities = norm(p.Capabilities)
 	p.Commands, p.Events = norm(p.Commands), norm(p.Events)
 	return p
 }
@@ -640,6 +657,11 @@ func (p Permissions) Normalize() Permissions {
 // commands: thread.send"). Empty for no permissions.
 func (p Permissions) Describe() []string {
 	var out []string
+	for _, c := range capabilities {
+		if slices.Contains(p.Capabilities, c.Name) {
+			out = append(out, c.Description)
+		}
+	}
 	var commands []string
 	for _, name := range p.Commands {
 		var grant string

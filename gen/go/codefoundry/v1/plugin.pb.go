@@ -359,6 +359,8 @@ type PluginPermissions struct {
 	Api bool `protobuf:"varint,8,opt,name=api,proto3" json:"api,omitempty"`
 	// Posts notifications to the bell (docs/notes/notifications-2-plugins.md).
 	Notifications bool `protobuf:"varint,9,opt,name=notifications,proto3" json:"notifications,omitempty"`
+	// User-approved groups, kept separate from legacy command and event names.
+	Capabilities  []string `protobuf:"bytes,10,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -454,6 +456,13 @@ func (x *PluginPermissions) GetNotifications() bool {
 		return x.Notifications
 	}
 	return false
+}
+
+func (x *PluginPermissions) GetCapabilities() []string {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
 }
 
 // PluginCommand is one manifest command, registered as name.
@@ -6388,7 +6397,7 @@ var File_codefoundry_v1_plugin_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\n" +
-	"\x1bcodefoundry/v1/plugin.proto\x12\x0ecodefoundry.v1\x1a\x1ccodefoundry/v1/command.proto\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\x02\n" +
+	"\x1bcodefoundry/v1/plugin.proto\x12\x0ecodefoundry.v1\x1a\x1ccodefoundry/v1/command.proto\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x02\n" +
 	"\x11PluginPermissions\x12\x1a\n" +
 	"\bcommands\x18\x01 \x03(\tR\bcommands\x12\x16\n" +
 	"\x06events\x18\x02 \x03(\tR\x06events\x12#\n" +
@@ -6399,7 +6408,9 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\athreads\x18\x06 \x01(\bR\athreads\x12\x1c\n" +
 	"\tterminals\x18\a \x01(\bR\tterminals\x12\x10\n" +
 	"\x03api\x18\b \x01(\bR\x03api\x12$\n" +
-	"\rnotifications\x18\t \x01(\bR\rnotifications\"[\n" +
+	"\rnotifications\x18\t \x01(\bR\rnotifications\x12\"\n" +
+	"\fcapabilities\x18\n" +
+	" \x03(\tR\fcapabilities\"[\n" +
 	"\rPluginCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
