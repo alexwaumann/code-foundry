@@ -7,6 +7,10 @@ import { useShellPane } from "./paneContext";
 // slots. A short-lived cache is separate from explicitly active tabs.
 export const pageCachePolicy = { capacity: 3, keepMs: 180_000, subscribeMs: 15_000 };
 
+// Plugin names cannot contain a colon. Group artifacts for counts only.
+// The Permissions control on each document governs its own eligibility.
+export const artifactOwner = ":artifacts";
+
 interface Page {
   tabId: string;
   paneId: string;

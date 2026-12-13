@@ -8,6 +8,8 @@ import { useLayoutStore } from "@/stores/layout";
 
 export interface ShellPane {
   paneId: string;
+  /** The layout tab mounted here, including when retained offscreen. */
+  tabId?: string;
   /** The pane has the space's focus. */
   focused: boolean;
   /** An inactive tab retained for a warm return. It never serves focus. */

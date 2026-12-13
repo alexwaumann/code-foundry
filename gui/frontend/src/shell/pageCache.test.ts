@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createPageCache } from "./pageCache";
+import { artifactOwner, createPageCache } from "./pageCache";
 
 function fixture() {
   const { store, register } = createPageCache({ capacity: 2, keepMs: 100, subscribeMs: 10 });
@@ -101,6 +101,24 @@ it("keeps admitted tabs across panes and promotes only a still-warm waiter", asy
   await Promise.resolve();
   expect(ids()).toEqual(["visible"]);
   expect(retired).toHaveBeenCalledOnce();
+});
+
+it("admits artifacts and plugins from one queue and yields slots across spaces", () => {
+  const cache = createPageCache({ capacity: 3, keepMs: 100, subscribeMs: 10 });
+  const active = () => cache.store.getState().filter(s => s.active).map(s => s.tabId);
+  cache.configure(1, new Set());
+  const revoke = cache.register({ tabId: "board", paneId: "a", hidden: true, owner: artifactOwner });
+  cache.register({ tabId: "monitor", paneId: "b", hidden: true, owner: "plugin" });
+  cache.register({ tabId: "report", paneId: "c", hidden: true, owner: artifactOwner });
+  expect(active()).toEqual(["board"]);
+  revoke?.();
+  expect(active()).toEqual(["monitor"]);
+  cache.configure(1, new Set(["plugin"]));
+  expect(active()).toEqual(["report"]);
+  cache.configure(1, new Set());
+  expect(active()).toEqual(["report"]);
+  cache.pressure();
+  expect(cache.store.getState()).toEqual([]);
 });
 
 it("bounds sustained activity even for a malformed limit and expires excess pages", async () => {

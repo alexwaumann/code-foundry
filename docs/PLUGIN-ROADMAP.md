@@ -61,7 +61,7 @@ Moving any other feature still needs a separate decision.
 ## Shared SDK and rendering roadmap
 
 The [artifact and plugin design](notes/artifact-capabilities.md) records the
-agreed experience, the planned background permission and the scope
+agreed experience, the shared background permission and the scope
 of the future artifact library. These are plans for the public SDK.
 
 1. Document two rendering modes and one capability model for trusted HTML
@@ -95,8 +95,8 @@ of the future artifact library. These are plans for the public SDK.
    explicit thread targets and PR commands with host confirmations.
    [PR navigation and task dialogs](notes/artifact-navigation.md) share
    the host's tab placement, links, clipboard and thread chooser with
-   installed plugins. Next, include artifacts in the shared budget for
-   **Keep active while open**.
+   installed plugins. [HTML artifact tabs](notes/active-artifact-tabs.md)
+   now share the **Keep active while open** budget with plugins.
 7. Provide private credentials, explicit sharing and authenticated requests
    through the host. Keep raw credentials out of JavaScript.
 8. Give HTML created in Code Foundry a trusted identity independent of its

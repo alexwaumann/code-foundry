@@ -32,7 +32,7 @@ function SurfaceBody({ tab }: { tab: TabEntry }) {
 
 function PaneTabBody({ tabId, pane, background }: { tabId: string; pane: ShellPane; background: boolean }) {
   const tab = useTab(tabId);
-  const ctx = useMemo(() => background ? { ...pane, focused: false, background: true } : pane, [pane, background]);
+  const ctx = useMemo(() => background ? { ...pane, tabId, focused: false, background: true } : { ...pane, tabId }, [pane, tabId, background]);
   if (!tab || tab.paneId !== pane.paneId) return null;
   return (
     <ShellPaneContext.Provider value={ctx}>
@@ -96,7 +96,7 @@ export function PaneView({ paneId, rect, focused }: { paneId: string; rect: Pane
 
 /**
  * An open pane: its tab strip (a thread pane's header row under Threads open as Panes or
- * Single: ThreadPaneHeader), then its active tab and any retained plugin documents. A pointer press or the keyboard (Tab)
+ * Single: ThreadPaneHeader), then its active tab and any retained documents. A pointer press or the keyboard (Tab)
  * entering it focuses it (pane.focus, shown at once); a focus request (a direction key, a closed
  * tab, a click on a rail's icon) moves the keyboard into its active tab. A key inside it may be
  * its active surface's own (surfaceKey). Full screen, a linked tab's thread composer floats over

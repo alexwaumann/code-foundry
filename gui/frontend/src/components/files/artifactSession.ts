@@ -32,18 +32,21 @@ export class ArtifactSession {
   private readonly stop: () => void;
   private readonly requested = new Set<string>();
   private reported: Record<string, string> = {};
-  private readonly lifetime = new AbortController();
+  private closed = false;
+  private foreground = new AbortController();
+  private paused = false;
   private refresh: AbortController | undefined;
   private prompt: ArtifactPrompt | undefined;
   private busy = false;
   private dismissed = false;
-  private isClosed() { return this.lifetime.signal.aborted; }
+  private isClosed() { return this.closed; }
 
   constructor(
     private readonly identity: ArtifactDocument,
     readonly port: PageHandle,
     private readonly show: (prompt: ArtifactPrompt | null) => void,
     askThread?: ThreadPrompt,
+    private readonly background?: (allowed: boolean) => void,
   ) {
     this.resources = new ArtifactResources(identity, port, () => { void this.update(); }, askThread);
     this.stop = usePageAnswers.subscribe((state, previous) => {
@@ -53,10 +56,33 @@ export class ArtifactSession {
     });
   }
 
+  setHidden(hidden: boolean, active?: boolean) {
+    if (hidden && !this.foreground.signal.aborted) {
+      this.foreground.abort();
+      this.prompt?.answer("cancelled");
+    } else if (!hidden && this.foreground.signal.aborted) {
+      this.foreground = new AbortController();
+    }
+    // Losing a slot or permission must never restart the ordinary grace.
+    if (!hidden || active) this.paused = false;
+    else if (active === false) this.paused = true;
+    this.resources.setHidden(hidden, this.paused ? false : active);
+  }
+
+  private setAccess(group: string, allowed: boolean) {
+    if (group === "background.active") {
+      if (!allowed && this.reported[group] === "allow" && this.foreground.signal.aborted) this.setHidden(true, false);
+      this.background?.(allowed);
+    } else {
+      this.resources.setAccess(group, allowed);
+    }
+  }
+
   close() {
+    this.foreground.abort();
     this.stop();
     this.resources.close();
-    this.lifetime.abort();
+    this.closed = true;
     this.refresh?.abort();
     this.prompt?.answer("cancelled");
   }
@@ -76,7 +102,7 @@ export class ArtifactSession {
       // last reported decisions. Never send those of the replacing file.
     }
     if (controller.signal.aborted) return;
-    for (const group of groups) this.resources.setAccess(group, current[group] === "allow");
+    for (const group of groups) this.setAccess(group, current[group] === "allow");
     // A denied watch can trigger a recheck on its own. Never notify a
     // listener twice for the same answers or a retry can feed back into it.
     const changed = [...this.requested].some(name => groups.has(name) && current[name] !== this.reported[name]);
@@ -95,6 +121,11 @@ export class ArtifactSession {
     const reply = (result: object) => {
       if (!this.isClosed()) this.port.post({ type: "cf:view:response", id, result }, "*");
     };
+    const { signal } = this.foreground;
+    if (signal.aborted) {
+      reply(cancelled);
+      return;
+    }
     if (this.busy || !validPermissionRequest(groups)) {
       reply(failed);
       return;
@@ -102,26 +133,29 @@ export class ArtifactSession {
     this.busy = true;
     next = next.then(async () => {
       try {
-        if (!this.isClosed()) reply(await this.review(groups));
+        if (!this.isClosed()) reply(await this.review(groups, signal));
       } catch {
-        reply(failed);
+        reply(signal.aborted ? cancelled : failed);
       } finally {
         this.busy = false;
       }
     });
   }
 
-  private async review(groups: string[]): Promise<object> {
+  private async review(groups: string[], signal: AbortSignal): Promise<object> {
     const { path, artifactId } = this.identity;
-    while (!this.isClosed()) {
+    for (;;) {
+      signal.throwIfAborted();
       const before = pageChanges(usePageAnswers.getState(), path, []);
-      let review = await getArtifactRequest(this.identity, groups, getUiContext(), this.lifetime.signal);
-      if (this.isClosed() || before !== pageChanges(usePageAnswers.getState(), path, [])) continue;
+      let review = await getArtifactRequest(this.identity, groups, getUiContext(), signal);
+      signal.throwIfAborted();
+      if (before !== pageChanges(usePageAnswers.getState(), path, [])) continue;
       const unanswered = review.groups.filter(g => g.decision === "ask");
       if (unanswered.length) {
         if (this.dismissed) return cancelled;
         const choice = await this.ask(unanswered);
-        if (this.isClosed() || choice === "cancelled") {
+        if (signal.aborted) return cancelled;
+        if (choice === "cancelled") {
           this.dismissed = true;
           return cancelled;
         }
@@ -139,11 +173,10 @@ export class ArtifactSession {
       }
       for (const name of groups) this.requested.add(name);
       const data = decisions(review);
+      if (!this.isClosed()) for (const group of groups) this.setAccess(group, data[group] === "allow");
       this.reported = { ...this.reported, ...data };
-      if (!this.isClosed()) for (const group of groups) this.resources.setAccess(group, data[group] === "allow");
       return { ok: true, data };
     }
-    return cancelled;
   }
 
   private ask(groups: RequestedPermission[]): Promise<Choice> {

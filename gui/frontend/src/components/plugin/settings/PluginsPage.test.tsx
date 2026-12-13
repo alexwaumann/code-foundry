@@ -679,6 +679,9 @@ describe("Settings → Plugins: the page menu", () => {
       expect(toggles).toHaveLength(1);
       fireEvent.click(screen.getByRole("switch", { name: "Keep live active while open" }));
       await waitFor(() => { expect(save).toHaveBeenCalledWith({ "plugins.paused_background": "live,other" }); });
+      act(() => { setPlugins([]); });
+      expect(screen.queryByTestId("plugin-background-switch")).toBeNull();
+      expect(screen.getByText("Background tab limit")).toBeTruthy();
       view.unmount();
     } finally {
       save.mockRestore();

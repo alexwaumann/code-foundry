@@ -10,12 +10,12 @@ vi.mock("@/stores/commands", () => ({ runCommandForResult: save }));
 
 const doc = { path: "/home/board.html", artifactId: "a", documentId: "d" };
 const sessions: ArtifactSession[] = [];
-function open() {
+function open(background?: (approved: boolean) => void) {
   const post = vi.fn();
   const focusShell = vi.fn();
   const show = vi.fn<(value: ArtifactPrompt | null) => void>();
   const port = { post, focusShell } as unknown as PageHandle;
-  const session = new ArtifactSession(doc, port, show);
+  const session = new ArtifactSession(doc, port, show, undefined, background);
   sessions.push(session);
   return { session, post, show, focusShell, current: () => show.mock.lastCall?.[0] };
 }
@@ -118,6 +118,54 @@ describe("artifact document permissions", () => {
     await vi.waitFor(() => { expect(next.post).toHaveBeenCalledTimes(2); });
     expect(next.focusShell).toHaveBeenCalledTimes(1);
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("withdraws visible and queued questions on hide without suppressing a later foreground request", async () => {
+    const a = open(), b = open();
+    invoke.mockResolvedValue(result({ "background.active": "ask" }));
+    a.session.request(1, ["background.active"]);
+    b.session.request(2, ["background.active"]);
+    await vi.waitFor(() => { expect(a.current()).toBeTruthy(); });
+    const stale = a.current();
+    b.session.setHidden(true);
+    b.session.setHidden(false);
+    a.session.setHidden(true);
+    stale?.answer("allow");
+    await vi.waitFor(() => { expect(b.post).toHaveBeenCalledTimes(1); });
+    expect(b.show).not.toHaveBeenCalled();
+    expect(a.current()).toBeNull();
+    expect(a.post.mock.lastCall?.[0]).toMatchObject({ id: 1, result: { reason: "cancelled" } });
+    a.session.request(3, ["background.active"]);
+    expect(a.post.mock.lastCall?.[0]).toMatchObject({ id: 3, result: { reason: "cancelled" } });
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(save).not.toHaveBeenCalled();
+    a.session.setHidden(false);
+    a.session.request(4, ["background.active"]);
+    await vi.waitFor(() => { expect(a.current()).toBeTruthy(); });
+    a.current()?.answer("cancelled");
+    await vi.waitFor(() => { expect(a.post).toHaveBeenCalledTimes(3); });
+  });
+
+  it("uses only requested verified grants and stops immediately when the document changes", async () => {
+    const allowed = vi.fn(), { session, post } = open(allowed);
+    const feeds = vi.spyOn(session.resources, "setHidden");
+    const answers = { "pr.read": "allow", "background.active": "allow" };
+    invoke.mockResolvedValue(result(answers));
+    session.request(1, ["pr.read"]);
+    await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
+    expect(allowed).not.toHaveBeenCalled();
+    session.request(2, ["background.active"]);
+    await vi.waitFor(() => { expect(allowed).toHaveBeenLastCalledWith(true); });
+    session.setHidden(true, true);
+    invoke.mockResolvedValue(result(answers, "r2", "replaced"));
+    pageAnswered(doc.path);
+    await vi.waitFor(() => { expect(allowed).toHaveBeenLastCalledWith(false); });
+    expect(feeds).toHaveBeenLastCalledWith(true, false);
+    session.setHidden(true);
+    expect(feeds).toHaveBeenLastCalledWith(true, false);
+    session.setHidden(false);
+    session.setHidden(true);
+    expect(feeds).toHaveBeenLastCalledWith(true, undefined);
   });
 
   it("does not notify again for a denial already returned by request or a prior refresh", async () => {

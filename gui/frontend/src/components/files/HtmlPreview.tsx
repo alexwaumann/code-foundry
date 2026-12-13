@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { tildify } from "@/lib/path";
 import type { PageError } from "@/lib/pageErrors";
 import { cn } from "@/lib/utils";
+import { useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { answerPage } from "@/stores/pageAnswers";
 import { useThreadsStore } from "@/stores/threads";
@@ -45,6 +46,7 @@ import { FileEmptyState, FileLoading } from "./states";
 export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path: string; text: string; name: string; page?: { title: string } | undefined; /** The user's Refresh presses: each loads the page again, as written. */ reloads?: number }) {
   const grant = usePreviewGrant("", path);
   const panelKey = usePanelKey();
+  const pane = useShellPane();
   const page = usePageThread(path, own, grant.preview);
   const access = page.access;
   // A new key remounts the frame when the text changes (derived state, not an effect, so the first render loads once).
@@ -69,6 +71,8 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
     grant.retry();
   }
 
+  // A replacement file cannot inherit the old document's hidden slot.
+  if (pane?.background && !access?.artifactSdk) return null;
   if (grant.loading)
     return (
       <div className="flex min-h-0 flex-1 flex-col" data-testid="file-html">
@@ -101,6 +105,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
       {asking && <PageConsentBand busy={answering} onAnswer={answer} />}
       <DedicatedHtml
         access={access}
+        cacheTabId={pane?.tabId}
         key={`${String(version)}:${String(reloads)}`}
         url={grant.preview.url}
         scope={grant.preview.singleFile ? null : grant.preview.scope}

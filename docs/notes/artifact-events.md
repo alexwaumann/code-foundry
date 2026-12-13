@@ -80,4 +80,5 @@ snapshot messages, then live changes. Reconnects and queue overflow use fresh
 snapshots. Replace the corresponding state on each snapshot. The daemon
 checks the document and grant before delivering data. Revoking a group
 stops its streams in every open copy. Reapproval starts fresh snapshots
-without replaying missed changes. This API adds no background time.
+without replaying missed changes. Request [Keep active while open](active-artifact-tabs.md)
+to keep a hidden tab subscribed beyond the ordinary 15-second grace period.

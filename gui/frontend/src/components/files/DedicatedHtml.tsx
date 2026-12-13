@@ -10,7 +10,7 @@ import { FileEmptyState } from "./states";
 
 /** Full pages in the Mac app must never execute in the shell. Only the
  * standalone development browser lacks a native window by design. */
-export function DedicatedHtml({ access, ...props }: Omit<ComponentProps<typeof HtmlFrame>, "onNativeFailure"> & { access?: PageAccessView | null | undefined }) {
+export function DedicatedHtml({ access, cacheTabId, ...props }: Omit<ComponentProps<typeof HtmlFrame>, "onNativeFailure"> & { access?: PageAccessView | null | undefined; cacheTabId?: string | undefined }) {
   const available = usePagePortAvailable();
   const [failed, setFailed] = useState(false);
   if (!available && !inWails() && !access?.artifactSdk) return <HtmlFrame {...props} />;
@@ -25,7 +25,7 @@ export function DedicatedHtml({ access, ...props }: Omit<ComponentProps<typeof H
   }
   if (access?.artifactSdk && access.path && access.artifactId && access.documentId) {
     const { path, artifactId, documentId } = access;
-    return <ArtifactView key={JSON.stringify([path, artifactId, documentId])} {...props} path={path} artifactId={artifactId} documentId={documentId} />;
+    return <ArtifactView key={JSON.stringify([path, artifactId, documentId])} {...props} cacheTabId={cacheTabId} path={path} artifactId={artifactId} documentId={documentId} />;
   }
   return <HtmlFrame {...props} onNativeFailure={() => { setFailed(true); }} />;
 }
