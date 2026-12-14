@@ -1,7 +1,7 @@
-import { createElement as h, useMemo } from 'react'
+import { createElement as h, useEffect, useMemo } from 'react'
 import { Pin, PinOff } from '@cf/icons'
 import { Button } from '@cf/ui'
-import { Sortable, VirtualList, useDraft, usePreference, useThreads } from '@cf/view'
+import { Sortable, VirtualList, useDraft, usePreference, useThreads, view } from '@cf/view'
 import { lastActive, mount, Status, status, time } from './app.js'
 
 /**
@@ -37,6 +37,12 @@ function Overview() {
   const [filter, setFilter] = useDraft('filter', 'All')
   const [pins, setPins] = usePreference('pins', emptyPins)
   const data = useMemo(() => threads && groupThreads(threads, pins), [threads, pins])
+  // Let the shell own tab actions and keyboard handling. These complement
+  // the on-page controls so the same filter works in compact panes.
+  useEffect(() => view.setTabMenu?.([
+    { id: 'waiting', label: 'Show threads needing attention', onSelect: () => setFilter('Needs attention') },
+    { id: 'all', label: 'Show all threads', disabled: filter === 'All', onSelect: () => setFilter('All') },
+  ]), [filter, setFilter])
   if (!data) return h('p', { role: 'status' }, 'Loading threads…')
 
   const { byId, pinned, saved: pinSet, groups, all } = data

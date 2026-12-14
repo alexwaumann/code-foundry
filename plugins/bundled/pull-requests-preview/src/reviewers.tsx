@@ -1,18 +1,30 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, Search, Users, X } from "@cf/icons";
+import { Button, Popover, PopoverContent, PopoverTrigger, Command, CommandInput, CommandList, CommandGroup, CommandItem } from "@cf/ui";
+import { useEffect, useState } from "react";
+import { Check, Plus, Users, X } from "@cf/icons";
 import { usePreference, useView, view, type ReviewerCandidate } from "@cf/view";
 import { Avatar } from "./images.js";
-import { Modal, type EditorProps } from "./compose.js";
+import type { EditorProps } from "./compose.js";
 import { rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "./feedback.js";
 
 export function ReviewerPicker(props: EditorProps) {
+  return <Popover>
+    <PopoverTrigger asChild>
+      <Button size="icon-xs" variant="ghost" title="Manage reviewers" aria-label="Manage reviewers"
+        disabled={!props.writable || !!props.actions.busy}><Plus /></Button>
+    </PopoverTrigger>
+    <PopoverContent align="start" sideOffset={4} className="reviewer-picker w-72 p-0" aria-label="Manage reviewers">
+      <ReviewerSearch {...props} />
+    </PopoverContent>
+  </Popover>;
+}
+
+function ReviewerSearch(props: EditorProps) {
   const { target, detail, actions, login } = props;
   const [input, setInput] = useState("");
   const [result, setResult] = useState<{ query: string; candidates?: ReviewerCandidate[]; error?: string }>();
   const shared = useView()?.controls?.recentReviewers;
   const [local, setRecent] = usePreference<Reviewer[]>("recentReviewers", []);
   const [confirmed, setConfirmed] = useState(new Map<string, boolean>());
-  const list = useRef<HTMLDivElement>(null);
   const term = input.trim().replace(/^@/, "");
   const team = teamLogin(target.repo, term);
   const query = term.length < 2 || term.includes("/") ? "" : term;
@@ -51,19 +63,18 @@ export function ReviewerPicker(props: EditorProps) {
 
   function group(title: string, rows: typeof available) {
     if (!rows.length) return null;
-    return <section>
-      <h3 className="text-label muted">{title}</h3>
+    return <CommandGroup heading={title}>
       {rows.map(({ person, requested: pending, label }) => {
         const key = reviewerKey(person);
         const requested = confirmed.get(key) ?? pending;
         const action = requested ? "Withdraw" : label === "Re-request" ? label : "Request";
         return <div className="candidate" key={key}>
-          <button className="pick" aria-label={action + " review from @" + person.login}
-            aria-disabled={!!actions.busy} onClick={e => { if (e.detail < 2) void toggle(person, !requested); }}>
+          <CommandItem value={key} className="min-w-0 flex-1" aria-label={action + " review from @" + person.login}
+            disabled={!!actions.busy} onSelect={() => void toggle(person, !requested)}>
             {person.kind === "team" ? <Users /> : requested ? <Check className="success" /> : <Avatar login={person.login} />}
             <span><strong>@{person.login}</strong>{person.name && <small>{person.name}</small>}</span>
             <span className="push text-caption">{actions.busy === key ? "Updating…" : action}</span>
-          </button>
+          </CommandItem>
           {!requested && label === "Recent" && <button className="icon" aria-label={"Forget @" + person.login}
             onClick={() => {
               if (shared) view.forgetReviewer?.(person.login, person.kind);
@@ -71,28 +82,12 @@ export function ReviewerPicker(props: EditorProps) {
             }}><X /></button>}
         </div>;
       })}
-    </section>;
+    </CommandGroup>;
   }
-  return <Modal {...props} title="Manage reviewers">
-    <div className="search">
-      <Search />
-      <input data-focus placeholder="Find people or enter org/team" aria-label="Find reviewers"
-        value={input} disabled={!permitted} onChange={e => setInput(e.target.value)}
-        onKeyDown={e => {
-          if (e.key === "ArrowDown") {
-            e.preventDefault();
-            list.current?.querySelector<HTMLButtonElement>(".pick")?.focus();
-          }
-        }} />
-    </div>
-    <div className="candidates" ref={list} onKeyDown={e => {
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-      e.preventDefault();
-      const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(".pick")];
-      const next = buttons.indexOf(document.activeElement as HTMLButtonElement) + (e.key === "ArrowDown" ? 1 : -1);
-      if (next < 0) e.currentTarget.parentElement?.querySelector("input")?.focus();
-      else buttons[next]?.focus();
-    }}>
+  return <Command shouldFilter={false} label="Manage reviewers">
+    <CommandInput placeholder="Find people or enter org/team" aria-label="Find reviewers"
+      value={input} disabled={!permitted} onValueChange={setInput} />
+    <CommandList>
       {!permitted ? <p className="warning">A current, open pull request and write access are required.</p> :
         term.includes("/") && !team ? <p>Enter a team as {target.repo.split("/")[0]}/team.</p> :
         result?.query !== query ? <p role="status">Finding reviewers…</p> :
@@ -101,6 +96,6 @@ export function ReviewerPicker(props: EditorProps) {
           {!available.length && <p role="status" className="muted">{query || team ? "No other matches" : "Type at least two characters to search."}</p>}
           {group("Review requests", requested)}
         </>}
-    </div>
-  </Modal>;
+    </CommandList>
+  </Command>;
 }

@@ -5,10 +5,12 @@ body {
   font: 13px/18px system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+@layer base {
 button, select { cursor: pointer }
 button:disabled { opacity: .55; cursor: default }
 button:focus-visible, select:focus-visible, .search:focus-within, summary:focus-visible { outline: 2px solid var(--cf-focus); outline-offset: 2px }
 svg { display: inline-block; flex: none; width: 15px; height: 15px; stroke-width: 1.8 }
+}
 code, kbd { font-family: ui-monospace, monospace; font-size: .93em }
 strong { font-weight: 550 }
 .muted, time, .meta, .count { color: var(--cf-text-muted) }
@@ -17,7 +19,7 @@ strong { font-weight: 550 }
 .warning { color: var(--cf-warning-text) }
 .accent { color: var(--cf-link) }
 .merged { color: var(--cf-info-text) }
-.headline, .meta, .tabs, .filters, .tools, .branches, .commit, .check, .detail-nav, .notice, .labels {
+.headline, .meta, .filters, .tools, .branches, .commit, .check, .detail-nav, .notice, .labels {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap
 }
 .push { margin-left: auto }
@@ -139,43 +141,35 @@ select { max-width: 38%; text-overflow: ellipsis }
 .status svg { width: 16px; height: 16px }
 .review-header .readiness { margin-top: 8px; flex-wrap: wrap }
 .decisions { gap: 6px }
-.drop { position: relative; flex: none }
-.drop > .icon, .metadata .icon { min-height: 24px; height: 24px; width: 24px; justify-content: center; padding: 0; color: var(--cf-text-muted) }
-.choices {
-  position: absolute; z-index: 8; top: calc(100% + 4px); right: 0; width: min(245px, 92vw); max-height: 80vh;
-  overflow: auto; border-radius: 10px; border: 1px solid var(--cf-border); box-shadow: 0 6px 24px #0002;
-  background: var(--cf-surface-raised); padding: 4px
-}
-.choices > span { display: block; padding: 5px 8px }
-.choices > button + span { border-top: 1px solid var(--cf-divider); margin-top: 4px }
-.choices button { display: flex; align-items: center; gap: 8px; width: 100%; border: none; text-align: left; font: inherit; min-height: 28px; padding: 3px 8px; border-radius: 6px; color: inherit }
-.choices button:is(:hover,:focus-visible) { outline: none; background: var(--cf-control-hover) }
-.decisions .control, .merge-split > .drop > .icon { min-height: 28px; padding: 3px 8px; font-size: 14px; line-height: 20px }
-.control.merge, .merge-split > .drop > .icon { color: var(--cf-success-foreground); background-color: var(--cf-success); border-color: transparent }
-.control.merge:hover, .merge-split > .drop > .icon:hover { filter: brightness(.93) }
+.review { container-type: inline-size }
+@media (max-width: 480px) { .diff .file-count { display: none } }
+@media (max-width: 380px) { .diff .changes { display: none } }
+.menu-trigger { color: var(--cf-text-muted) }
+.pr-actions { width: 20rem; max-width: calc(var(--radix-popper-available-width) - 8px) }
 .merge-split { display: flex; align-items: stretch }
-.merge-split .control { border-radius: 6px 0 0 6px }
-.merge-split > .drop > .icon { border-radius: 0 6px 6px 0; width: 24px; height: 100%; padding: 0; border-left-color: #ffffff45 }
-.merge-split .choices { max-height: 40vh }
+.merge, .merge-split .menu-trigger { color: var(--cf-success-foreground); background-color: var(--cf-success); border-color: transparent }
+.merge:hover, .merge-split .menu-trigger:hover { filter: brightness(.93) }
+.merge-split .merge { border-radius: 6px 0 0 6px }
+.merge-split .menu-trigger { border-radius: 0 6px 6px 0; width: 24px; height: auto; border-left: 1px solid #ffffff45 }
+.reviewer-picker { max-width: calc(100vw - 16px); max-height: var(--radix-popover-content-available-height); overflow: auto }
+.reviewer-picker [cmdk-list] { max-height: min(320px, calc(var(--radix-popover-content-available-height) - 48px)) }
+.reviewer-picker p { padding: 12px; font-size: 12px }
+.candidate { display: flex; gap: 6px; align-items: center }
+.candidate small { display: block; color: var(--cf-text-muted) }
 .detail-nav { position: sticky; top: 0; z-index: 2; background: var(--cf-surface); padding: 8px 16px; border-bottom: 1px solid var(--cf-divider); gap: 6px }
-.tabs { gap: 2px; background: color-mix(in srgb, var(--cf-text) 3%, transparent); border-radius: 10px; padding: 2px }
-.tabs button { border-radius: 6px; padding: 2px 10px; height: 24px; color: var(--cf-text-muted) }
-.tabs button:hover, .tabs button[aria-pressed=true] { color: var(--cf-text) }
-.tabs button[aria-pressed=true] { background: var(--cf-surface); box-shadow: 0 1px 3px #0001 }
-.diff.control, .requirement .control, .decisions .control:not(.primary,.merge) {
+.requirement .control {
   border-color: color-mix(in srgb,var(--cf-text) 4%,transparent); background-color: var(--cf-control);
   color: var(--cf-text); box-shadow: 0 1px 2px #0001
 }
-.diff.control, .requirement .control { min-height: 24px; padding: 2px 7px; line-height: 18px; font-size: 13px }
-.diff.control:hover, .requirement .control:hover, .decisions .control:not(.primary,.merge):hover { background: var(--cf-control-hover) }
+.requirement .control { min-height: 24px; padding: 2px 7px; line-height: 18px; font-size: 13px }
+.requirement .control:hover { background: var(--cf-control-hover) }
 .overview { display: grid; grid-template-columns: minmax(0, 1fr) 216px; min-height: calc(100vh - 166px) }
 .overview .body { min-width: 0; grid-column: 1; grid-row: 1; padding: 12px 16px 32px }
 .metadata {
   grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-direction: column;
   gap: 16px; padding: 14px 14px 20px; border-left: 1px solid var(--cf-divider)
 }
-.metadata h2 { margin-bottom: 6px; color: var(--cf-text-muted) }
-.metadata section, .commit, .reviewer { overflow-wrap: anywhere; min-width: 0 }
+.metadata > div, .commit, .reviewer { overflow-wrap: anywhere; min-width: 0 }
 .metadata .reviewer { display: flex; gap: 8px; margin-bottom: 6px }
 .metadata .login { color: var(--cf-text) }
 .metadata .avatar { width: 20px; height: 20px }
@@ -253,46 +247,8 @@ button.commit { width: 100%; text-align: left }
 .commit { font-size: 12px; color: var(--cf-text-secondary); padding: 10px 2px }
 .commit span:first-of-type { flex: 1 1 160px }
 .comment strong { color: var(--cf-text) }
-.control.danger { color: var(--cf-error-text) }
 .outcome { border-top: 1px solid var(--cf-divider); padding-top: 8px; margin-top: 9px; font-size: 12px }
 .outcome > span { flex: 1 1 140px }
-.review:has(.editor[open]) > .notice { display: none }
-.merge-target { margin-bottom: 13px }
-.merge-target code { color: var(--cf-text-secondary) }
-.merge-note { display: flex; gap: 8px; margin-top: 16px; align-items: flex-start }
-.merge-note input { margin-top: 3px; accent-color: var(--cf-accent); appearance: auto }
-.merge-note small { display: block; font-size: 12px; color: var(--cf-text-muted); margin-top: 2px }
-.control.primary { background: var(--cf-accent); color: var(--cf-accent-foreground); border-color: transparent }
-.control.primary:hover:enabled { filter: brightness(.93) }
-.editor {
-  background: var(--cf-surface-raised); color: var(--cf-text); margin: auto; border: 1px solid var(--cf-border);
-  border-radius: 12px; padding: 18px 20px; width: min(500px, 100vw - 24px); max-width: none;
-  max-height: calc(100dvh - 24px); box-shadow: 0 12px 44px #0003; overflow-wrap: anywhere
-}
-.editor::backdrop { background: #0005 }
-.editor .subject { margin: -2px 0 16px; font-size: 12px }
-.editor:has(.candidates) .editor-feedback { min-height: 32px }
-.editor .notice { position: static; margin-block: 0; transform: none; width: 100%; border: none; box-shadow: none; padding: 8px 0 0 }
-.editor .notice button { margin-left: auto }
-.verdicts { display: flex; flex-wrap: wrap; gap: 5px }
-.verdicts .control { justify-content: center; flex: auto }
-.writing { margin-block: 16px 7px }
-.hint { margin-top: 6px }
-.editor textarea, .body-preview {
-  display: block; resize: vertical; width: 100%; padding: 10px 12px; min-height: min(145px, 30vh);
-  border: 1px solid var(--cf-border); border-radius: 7px; font: inherit; background: var(--cf-input)
-}
-.editor textarea:focus { outline: 2px solid var(--cf-focus); outline-offset: 1px }
-.editor footer { margin-top: 20px }
-.editor .search { width: 100%; min-height: 34px }
-.candidates { margin-top: 14px; max-height: min(380px, 50dvh); overflow: auto }
-.candidates section + section, .candidates p + section { border-top: 1px solid var(--cf-divider); margin-top: 9px; padding-top: 12px }
-.candidate, .pick { display: flex; gap: 8px; align-items: center }
-.pick { padding: 8px; text-align: left; flex: 1; min-width: 0; border-radius: 5px }
-.pick small { display: block; font-size: 12px; color: var(--cf-text-muted) }
-.pick .push { color: var(--cf-link); flex: none }
-.pick:hover { background: var(--cf-control-hover) }
-.pick:focus-visible { outline-offset: -2px }
 @media (prefers-reduced-motion: no-preference) {
   .spin { animation: turn 1s linear infinite }
   @keyframes turn { to { transform: rotate(360deg) } }
@@ -324,15 +280,13 @@ button.commit { width: 100%; text-align: left }
 @media (max-width: 679px) {
   .overview { display: flex; flex-direction: column }
   .metadata { flex-flow: row wrap; align-items: center; border: none; gap: 8px 20px; padding: 12px 16px 0 }
-  .metadata section { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px }
-  .metadata h2, .metadata .reviewer { margin: 0 }
+  .metadata .reviewer { margin: 0 }
   .commits button { display: none }
   .review-header .readiness { gap: 6px 9px }
   .check-actions { flex-direction: column }
 }
 @media (max-width: 480px) {
   .detail-nav, .metadata, .overview .body, .review-header { padding-inline: 12px }
-  .tabs button { padding-inline: 7px }
   .requirement { flex-wrap: wrap; row-gap: 6px }
   .condition { flex-basis: calc(100% - 24px) }
   .requirement > .control, .check-actions { margin-left: 24px; flex-direction: row }
@@ -341,15 +295,10 @@ button.commit { width: 100%; text-align: left }
   .file-tools .search { flex-basis: 100% }
   .patch { font-size: 11px }
   .code-line > span { width: 4ch; margin-right: .5ch }
-  .editor { padding: 12px }
-  .editor footer { gap: 6px }
-  .editor footer .text-link { flex-basis: 100%; text-align: left }
-  .verdicts .control { padding-inline: 5px }
 }
 @media (max-height: 480px) {
   .review-header { padding-block: 2px 6px }
   .review-header .readiness { margin-top: 4px }
-  .choices { max-height: calc(100vh - 44px) }
 }
 
 .identity { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere }

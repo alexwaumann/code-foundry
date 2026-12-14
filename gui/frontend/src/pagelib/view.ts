@@ -175,6 +175,43 @@ export type BackendResult<T> = { ok: true; data: T } | { ok: false; error: strin
 export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tasks" | "threads.read" | "threads.manage" | "projects.read" | "app.read" | "background.active";
 export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
 
+export interface DialogChoice {
+  id: string;
+  label: string;
+  confirm?: string;
+  hint?: string;
+  placeholder?: string;
+  tone?: "neutral" | "success" | "danger";
+  disabled?: boolean;
+  optionalText?: boolean;
+}
+
+/** A window dialog uses host controls. It never runs plugin code in the shell. */
+export interface WindowDialog {
+  kind: "confirm" | "compose";
+  title: string;
+  confirm: string;
+  subject?: string;
+  description?: string;
+  note?: string;
+  choices?: readonly DialogChoice[];
+  checkbox?: { label: string; hint?: string; disabled?: boolean };
+  placeholder?: string;
+  /** Keeps unsent text private to this tab. A change of context requires acknowledgement. */
+  draftContext?: string;
+  /** Context of a previously submitted value supplied as initial text. */
+  initialContext?: string;
+  markdown?: boolean;
+}
+
+export interface DialogValue { text: string; choice: string; checked: boolean }
+export type DialogResult = BackendResult<DialogValue> & { draftSaved?: boolean; discarded?: boolean };
+export interface WindowDialogs {
+  register(name: string, dialog: WindowDialog): () => void;
+  open(name: string, initial?: Partial<DialogValue>, signal?: AbortSignal): Promise<DialogResult>;
+}
+
+
 export interface TabMenuItem {
   id: string;
   label: string;
@@ -184,6 +221,8 @@ export interface TabMenuItem {
 }
 
 export interface ViewClient {
+  /** Registered window dialogs are available to installed pages only. */
+  dialogs?: WindowDialogs;
   /** Replace this document's tab actions. Dispose to remove this exact registration. */
   setTabMenu?(items: readonly TabMenuItem[]): () => void;
   /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */

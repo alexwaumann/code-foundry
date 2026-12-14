@@ -14,7 +14,7 @@ declare module "@cf/internal/components/ui/badge" {
    * status pills are, so a page's status needs no colours of its own (docs/notes/pages-tab-polish.md).
    */
   const badgeVariants: (props?: ({
-      variant?: "error" | "default" | "secondary" | "destructive" | "outline" | "success" | "warning" | null | undefined;
+      variant?: "error" | "default" | "success" | "secondary" | "destructive" | "outline" | "warning" | null | undefined;
   } & import("class-variance-authority/types").ClassProp) | undefined) => string;
   function Badge({ className, variant, asChild, ...props }: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & {
       asChild?: boolean;
@@ -164,6 +164,13 @@ declare module "@cf/internal/components/ui/dropdown-menu" {
   }): React.JSX.Element;
   function DropdownMenuItem({ className, variant, onPointerLeave, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
       variant?: "default" | "destructive";
+  }): React.JSX.Element;
+  export function DropdownMenuItemContent({ title, hint, busy, busyTestId, children }: {
+      title: string;
+      hint?: React.ReactNode;
+      busy?: boolean;
+      busyTestId?: string;
+      children?: React.ReactNode;
   }): React.JSX.Element;
   function DropdownMenuCheckboxItem({ className, children, checked, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>): React.JSX.Element;
   function DropdownMenuRadioGroup({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>): React.JSX.Element;
@@ -1440,6 +1447,50 @@ declare module "@cf/view" {
   };
   export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tasks" | "threads.read" | "threads.manage" | "projects.read" | "app.read" | "background.active";
   export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
+  export interface DialogChoice {
+      id: string;
+      label: string;
+      confirm?: string;
+      hint?: string;
+      placeholder?: string;
+      tone?: "neutral" | "success" | "danger";
+      disabled?: boolean;
+      optionalText?: boolean;
+  }
+  /** A window dialog uses host controls. It never runs plugin code in the shell. */
+  export interface WindowDialog {
+      kind: "confirm" | "compose";
+      title: string;
+      confirm: string;
+      subject?: string;
+      description?: string;
+      note?: string;
+      choices?: readonly DialogChoice[];
+      checkbox?: {
+          label: string;
+          hint?: string;
+          disabled?: boolean;
+      };
+      placeholder?: string;
+      /** Keeps unsent text private to this tab. A change of context requires acknowledgement. */
+      draftContext?: string;
+      /** Context of a previously submitted value supplied as initial text. */
+      initialContext?: string;
+      markdown?: boolean;
+  }
+  export interface DialogValue {
+      text: string;
+      choice: string;
+      checked: boolean;
+  }
+  export type DialogResult = BackendResult<DialogValue> & {
+      draftSaved?: boolean;
+      discarded?: boolean;
+  };
+  export interface WindowDialogs {
+      register(name: string, dialog: WindowDialog): () => void;
+      open(name: string, initial?: Partial<DialogValue>, signal?: AbortSignal): Promise<DialogResult>;
+  }
   export interface TabMenuItem {
       id: string;
       label: string;
@@ -1448,6 +1499,8 @@ declare module "@cf/view" {
       onSelect: () => void;
   }
   export interface ViewClient {
+      /** Registered window dialogs are available to installed pages only. */
+      dialogs?: WindowDialogs;
       /** Replace this document's tab actions. Dispose to remove this exact registration. */
       setTabMenu?(items: readonly TabMenuItem[]): () => void;
       /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */

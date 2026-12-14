@@ -74,7 +74,8 @@
     // An artifact may complete a permission request inside its first
     // script, before DOMContentLoaded. The host still checks the operation.
     const startupRead = artifact && type === "read" && !snapshot;
-    const available = type === "dictate" ? !artifact && !capture && snapshot?.controls?.dictation
+    const available = type === "dialog" ? !artifact && !capture && !!snapshot
+      : type === "dictate" ? !artifact && !capture && snapshot?.controls?.dictation
       : credential ? !!snapshot && !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
       : startupRead || allowed?.includes(command);
     if (!available || calls.size >= 8) {
@@ -82,8 +83,8 @@
     }
     // Fail locally before an oversized request can be dropped by the
     // native relay. The host independently checks each field and body.
-    if (type === "invoke" || (artifact && type === "read")) {
-      const limit = type === "invoke" && (command === "pr.review" || command === "pr.comment") ? 392 : 8;
+    if (type === "dialog" || type === "invoke" || (artifact && type === "read")) {
+      const limit = type === "dialog" || type === "invoke" && (command === "pr.review" || command === "pr.comment") ? 392 : 8;
       try {
         if (new TextEncoder().encode(JSON.stringify(args)).length > limit * 1024) {
           return Promise.resolve({ ok: false, reason: "failed", error: (type === "read" ? "Read" : "Action") + " arguments exceed " + String(limit) + " KiB" });
@@ -104,7 +105,7 @@
       };
       const abort = () => { stop(cancelled, "cancelled"); };
       // The host bounds the prompt separately from each RPC.
-      const timer = setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : 16000);
+      const timer = type === "dialog" ? undefined : setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : 16000);
       calls.set(id, (result) => {
         signal?.removeEventListener("abort", abort);
         clearTimeout(timer);
@@ -208,9 +209,26 @@
     },
   });
 
+  /** @type {Map<string, import("../../pagelib/view").WindowDialog>} */
+  const dialogs = new Map();
   window.cfView = Object.freeze({
     ...(artifact && { permissions }),
     ...(!artifact && {
+      dialogs: Object.freeze({
+        /** @param {string} name @param {import("../../pagelib/view").WindowDialog} spec */
+        register(name, spec) {
+          if (!/^[a-zA-Z0-9._-]{1,64}$/.test(name) || (!dialogs.has(name) && dialogs.size >= 32)) throw new TypeError("Invalid dialog name");
+          const copy = structuredClone(spec);
+          dialogs.set(name, copy);
+          return () => { if (dialogs.get(name) === copy) dialogs.delete(name); };
+        },
+        /** @param {string} name @param {Partial<import("../../pagelib/view").DialogValue>} [initial] @param {AbortSignal} [signal] */
+        open(name, initial = {}, signal) {
+          const spec = dialogs.get(name);
+          if (!spec) return Promise.resolve({ ok: false, reason: "failed", error: "Unknown dialog" });
+          return call("dialog", name, { spec, initial }, signal);
+        },
+      }),
       /** @param {readonly import("../../pagelib/view").TabMenuItem[]} items */
       setTabMenu(items) {
         if (items.length > 12 || new Set(items.map(i => i.id)).size !== items.length ||
@@ -389,7 +407,7 @@
 
   host.onmessage = (e) => {
     /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:permissions", decisions: Record<string, "allow" | "deny">} | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:permissions", decisions: Record<string, "allow" | "deny">} | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply, selection?: string} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (!item || item.disabled) return;
@@ -408,7 +426,10 @@
       resources.get(msg.id)?.listener(msg.result);
       reportPaint();
     } else if (msg?.type === "cf:view:response") {
+      // Only the first continuation of a confirmed dialog inherits its gesture.
+      if (msg.selection && calls.has(msg.id)) selection = msg.selection;
       calls.get(msg.id)?.(msg.result);
+      if (msg.selection) queueMicrotask(() => { selection = ""; });
       calls.delete(msg.id);
       reportPaint();
     } else if (msg?.type === "cf:view:events" && capture) {

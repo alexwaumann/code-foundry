@@ -54,7 +54,7 @@ export function useActions() {
         return false;
     }
     const message = notice && (_jsxs("div", { role: notice.error ? "alert" : "status", className: "notice text-body-sm " + (notice.error ? "error" : "success"), children: [notice.error ? _jsx(CircleAlert, {}) : _jsx(Check, {}), notice.message, _jsx("button", { className: "icon", "aria-label": "Dismiss", onClick: () => setNotice(undefined), children: _jsx(X, {}) })] }));
-    return { run, busy, message, clear: () => setNotice(undefined) };
+    return { run, busy, message, fail: (message) => setNotice({ error: true, message }), clear: () => setNotice(undefined) };
 }
 export function PullIcon({ pr }) {
     if (pr.state === "PULL_REQUEST_STATE_MERGED")

@@ -45,6 +45,7 @@
  "DropdownMenuCheckboxItem",
  "DropdownMenuContent",
  "DropdownMenuItem",
+ "DropdownMenuItemContent",
  "DropdownMenuLabel",
  "DropdownMenuRadioGroup",
  "DropdownMenuRadioItem",

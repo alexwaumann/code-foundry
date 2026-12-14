@@ -101,6 +101,7 @@ These draw inside the page's viewer, never over the app: give the page room for 
 - `DropdownMenu`: a menu on a button.
 - `DropdownMenuTrigger`: what opens it (`asChild` around a `Button`).
 - `DropdownMenuContent`: the menu; `align` start, center or end.
+- `DropdownMenuItemContent`: a menu row with `title`, optional `hint`, `busy` spinner and trailing children.
 - `DropdownMenuItem`: an entry; `onSelect`; `variant` destructive; `disabled`.
 - `DropdownMenuCheckboxItem`: a ticked entry; `checked` + `onCheckedChange`.
 - `DropdownMenuRadioGroup`: one-pick entries; `value` (the picked one's) + `onValueChange`.
