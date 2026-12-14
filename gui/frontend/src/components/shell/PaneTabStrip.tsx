@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactElement, type Ref } from "react";
 import { Maximize2, Minimize2, X } from "lucide-react";
+import { PluginTabItems } from "@/components/plugin/PluginTabItems";
 import { ContextMenu, ContextMenuContent, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Tip } from "@/components/ui/tooltip";
 import { PANE_HEADER_HEIGHT } from "@/components/window/titleBand";
@@ -170,6 +171,7 @@ export function TabContextMenu({ tab, children, wrap = (trigger) => trigger }: {
   const closes = hasClosesSwitch(tab);
   const menu = (t: TabEntry) => (
     <>
+      <PluginTabItems tabId={t.id} />
       {own?.(t, placesClose ? <TabCloseOthersItem tab={t} /> : null)}
       {own && closes && <ContextMenuSeparator />}
       {closes && <ClosesWithThreadItem tabId={t.id} />}

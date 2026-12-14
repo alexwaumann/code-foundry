@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
+import { frameNonce } from "@/lib/bridge";
+import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
 import { PageStreams } from "./pageStreams";
 import { DashboardPrefetch } from "./dashboardPrefetch";
 import { pluginDiffWarm } from "./pluginDiffWarm";
@@ -47,8 +49,23 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
   const { mergeMethod, recentReviewers } = review.controls;
   const canDictate = !!page.preferencesId && !capture && dictation.available;
   const handle = useRef<PageHandle | null>(null);
+  const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
+  const selection = useRef<{ port: PageHandle; token: string; until: number; version: number } | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
   const id = page.preferencesId;
+  useLayoutEffect(() => {
+    if (!menu?.items.length || hidden || capture || !ready || menu.port !== ready) return;
+    const remove = bindTabMenu(tabId, "contribution", {
+      items: menu.items, owner: provider ?? caller ?? instance,
+      select(key) {
+        if (handle.current !== ready) return;
+        const token = frameNonce();
+        selection.current = { port: ready, token, until: performance.now() + 1500, version };
+        ready.post({ type: "cf:view:tabSelected", revision: menu.revision, id: key, selection: token }, "*");
+      },
+    });
+    return () => { remove(); selection.current = null; };
+  }, [tabId, menu, hidden, capture, ready, caller, provider, instance, version]);
   const saved = useRef<unknown>(tabState(identity)?.state ?? null);
   const [loaded, setLoaded] = useState(!id);
   // Read once for the document, in parallel with WebKit startup. A model
@@ -178,6 +195,20 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       return;
     }
     if (!loaded || ready !== port) return;
+    if (msg.type === "cf:view:tabMenu") {
+      if (!id || capture || typeof msg.revision !== "number" || !Number.isSafeInteger(msg.revision)) return;
+      const items = parseMenu(msg.items);
+      if (items) setMenu({ port, revision: msg.revision, items });
+      return;
+    }
+    // Context-menu picks originate in the shell. Consume one receipt for
+    // this exact visible document. All ordinary grant checks still apply.
+    function gesture() {
+      const pick = selection.current;
+      if (!pick || pick.token !== msg.selection) return port?.present();
+      selection.current = null;
+      return pick.port === port && !hidden && !capture && pick.version === version && performance.now() <= pick.until;
+    }
     if (msg.type === "cf:view:pong") {
       if (probe.current?.id === msg.id) probe.current = null;
       return;
@@ -267,7 +298,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
         ? input && (service || !hidden) && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
         : allowed?.includes(command));
       if (!id || !permitted ||
-        (hidden && !watch && !(readOnly && background)) || (!readOnly && (capture || !port.present())) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
+        (hidden && !watch && !(readOnly && background)) || (!readOnly && (capture || !gesture())) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {
@@ -374,7 +405,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
     const { watches, pending } = usePluginSurfacesStore.getState();
     const entry = watches[watchKey];
     if (
-      !port.present() || entry?.phase !== "live" || entry.error || entry.instance !== instance ||
+      !gesture() || entry?.phase !== "live" || entry.error || entry.instance !== instance ||
       entry.version !== version || msg.version !== version || typeof msg.key !== "string" ||
       pending[watchKey]?.[msg.key] || !entry.view?.page?.actions?.includes(msg.key)
     ) {
@@ -449,10 +480,10 @@ export function PluginPageBody({ page, version, identity, tabId, children, provi
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
   const [mode, setMode] = useState<"custom" | "standard" | "failed" | "stalled">(() => tabState(identity)?.standard ? "standard" : "custom");
-  function switchTo(mode: "standard" | "custom") {
+  const switchTo = useCallback((mode: "standard" | "custom") => {
     rememberTab(tabId, identity, { standard: mode === "standard" });
     setMode(mode);
-  }
+  }, [tabId, identity]);
   const fail = useCallback((reason?: "stalled") => { setMode(reason ?? "failed"); }, []);
   const failed = mode === "failed" || mode === "stalled";
   useEffect(() => {
@@ -460,21 +491,31 @@ export function PluginPageBody({ page, version, identity, tabId, children, provi
     else if (failed) capture?.publish({ error: "the custom page failed to load or render" });
   }, [available, failed, capture]);
   const fallback = !provider && page.details ? <PageDetails page={page} version={version} /> : children;
-  if (hidden && (!available || mode !== "custom")) return null;
-  if (!available) return fallback;
+
   const custom = mode === "custom";
   // A frontend-only version identifies the package. For an executable
   // the version belongs to the model. NativePage reloads on new assets.
   const frontendOnly = page.bundle && !page.packaged;
+  const fullPage = !!(provider || frontendOnly || page.details);
+  const other = provider ? "Original" : "Details";
+  useLayoutEffect(() => {
+    if (capture || hidden || !available || !fullPage) return;
+    return bindTabMenu(tabId, "fallback", {
+      title: custom ? (provider ? "Switch to Original" : "Plugin details") : "Show " + (provider ?? page.title),
+      run: () => { switchTo(custom ? "standard" : "custom"); },
+    });
+  }, [capture, hidden, available, fullPage, tabId, custom, provider, page.title, switchTo]);
+  if (hidden && (!available || mode !== "custom")) return null;
+  if (!available) return fallback;
   return (
     <>
-      <div className="flex shrink-0 items-center gap-1 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
+      {(!fullPage || failed || (!custom && !provider)) && <div className="flex shrink-0 items-center gap-1 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
         <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
           <span className="truncate">{failed ? "Retry " : ""}{provider ?? page.title}</span>
         </Button>
-        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{provider ? "Original" : frontendOnly || page.details ? "Details" : "Standard"}</Button>
+        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{fullPage ? other : "Standard"}</Button>
         {failed && <span role="status" className="text-caption text-cf-text-muted">{mode === "stalled" ? "Custom view stopped responding" : "Custom view failed"}</span>}
-      </div>
+      </div>}
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
       {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} provider={provider} fail={fail} /> : fallback}
     </>

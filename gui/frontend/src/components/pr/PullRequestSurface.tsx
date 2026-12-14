@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
-import { cn } from "@/lib/utils";
+import { SegmentedTabs } from "@/components/ui/panel";
 import { pullRequestDetailResource, pullRequestKey } from "@/stores/gh";
 import { useCurrentTarget } from "@/shell/host";
 import { pullRequestDiffResource, warmPullRequestDiff } from "@/stores/prDiff";
@@ -25,9 +25,9 @@ import { detailFresh, statusTone } from "./readiness";
 import { seedDetail } from "./seed";
 import { useSeedRow } from "./useSeedRow";
 
-const innerTabs: { id: PrInnerTab; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "activity", label: "Activity" },
+const innerTabs: { id: PrInnerTab; label: string; testId: string }[] = [
+  { id: "overview", label: "Overview", testId: "pr-tab-overview" },
+  { id: "activity", label: "Activity", testId: "pr-tab-activity" },
 ];
 
 /**
@@ -46,29 +46,7 @@ function InnerTabBar({ d, prRef, target, tabKey, inner }: { d: PullRequestDetail
   const stat = useMemo(() => (pr ? { files: pr.changedFiles, added: pr.additions, deleted: pr.deletions } : null), [pr]);
   return (
     <div className="sticky top-0 z-10 flex h-11 min-w-0 items-center gap-2 border-b border-cf-divider bg-cf-surface px-4 @max-[340px]:gap-1.5 @max-[340px]:px-3" data-testid="pr-inner-bar">
-      <div role="tablist" aria-label="Pull request views" className="flex shrink-0 items-center gap-0.5 rounded-lg bg-cf-surface-sunken/60 p-0.5 dark:bg-cf-surface-sunken/40">
-        {innerTabs.map((t) => {
-          const active = t.id === inner;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              data-testid={`pr-tab-${t.id}`}
-              className={cn(
-                "h-6 rounded-md px-2.5 text-body-sm outline-none focus-visible:ring-1 focus-visible:ring-cf-focus @max-[340px]:px-2",
-                active ? "bg-cf-surface text-cf-text shadow-xs dark:bg-cf-control-hover" : "text-cf-text-muted hover:text-cf-text",
-              )}
-              onClick={() => {
-                setInnerTab(tabKey, t.id);
-              }}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedTabs label="Pull request views" items={innerTabs} value={inner} onChange={id => { setInnerTab(tabKey, id); }} />
       {d && inner === "activity" && (
         <div className="flex min-w-0 items-center gap-2 overflow-hidden" data-testid="pr-inner-bar-activity">
           <span className="flex shrink-0 items-center gap-2 text-caption whitespace-nowrap tabular-nums @max-[640px]:hidden" data-testid="pr-timeline-counts">

@@ -244,6 +244,28 @@ declare module "@cf/internal/components/ui/menuItemLeave" {
    */
   export function itemLeaveWhileClosing<E extends HTMLElement>(onPointerLeave?: React.PointerEventHandler<E>): React.PointerEventHandler<E>;
 }
+declare module "@cf/internal/components/ui/panel" {
+  import type { ReactNode } from "react";
+  /** Compact panel navigation. The parent owns the panel content and its lifetime. */
+  export function SegmentedTabs<T extends string>({ label, items, value, onChange, className }: {
+      label: string;
+      items: readonly {
+          id: T;
+          label: string;
+          testId?: string;
+      }[];
+      value: T;
+      onChange: (id: T) => void;
+      className?: string;
+  }): import("react").JSX.Element;
+  /** A metadata label and value in a query container. At 680px the label stacks above the value. */
+  export function MetadataField({ label, children, testId, className }: {
+      label: string;
+      children: ReactNode;
+      testId?: string;
+      className?: string;
+  }): import("react").JSX.Element;
+}
 declare module "@cf/internal/components/ui/popover" {
   import * as React from "react";
   import { Popover as PopoverPrimitive } from "radix-ui";
@@ -1086,6 +1108,7 @@ declare module "@cf/ui" {
   export * from "@cf/internal/components/ui/input";
   export * from "@cf/internal/components/ui/kbd";
   export * from "@cf/internal/components/ui/label";
+  export * from "@cf/internal/components/ui/panel";
   export * from "@cf/internal/components/ui/popover";
   export * from "@cf/internal/components/ui/progress";
   export * from "@cf/internal/components/ui/radio-group";
@@ -1417,7 +1440,16 @@ declare module "@cf/view" {
   };
   export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tasks" | "threads.read" | "threads.manage" | "projects.read" | "app.read" | "background.active";
   export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
+  export interface TabMenuItem {
+      id: string;
+      label: string;
+      disabled?: boolean;
+      /** A tab-menu selection can start one synchronous privileged call. */
+      onSelect: () => void;
+  }
   export interface ViewClient {
+      /** Replace this document's tab actions. Dispose to remove this exact registration. */
+      setTabMenu?(items: readonly TabMenuItem[]): () => void;
       /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
       dictate?(signal?: AbortSignal): Promise<BackendResult<string>>;
       /** Gesture required. Applies to the current repository in this window. */

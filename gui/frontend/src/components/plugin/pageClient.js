@@ -46,9 +46,19 @@
   // runs. Keep replies off the document's public message event stream.
   const { port1: host, port2 } = new MessageChannel();
   window.postMessage("cf:view:connect", "*", [port2]);
+  /** @type {readonly import("../../pagelib/view").TabMenuItem[]} */
+  let menu = [];
+  let menuRevision = 0;
+  let selection = "";
+  function publishMenu() {
+    if (!snapshot || !menuRevision || capture) return;
+    send("tabMenu", { revision: menuRevision, items: menu.map(({ id, label, disabled }) => ({ id, label, disabled: !!disabled })) });
+  }
   /** @param {string} type @param {object} [fields] */
   const send = (type, fields) => {
-    host.postMessage({ type: "cf:view:" + type, ...fields });
+    const action = selection && (type === "invoke" || type === "request" || type === "act" || type === "dialog");
+    host.postMessage({ type: "cf:view:" + type, ...fields, ...(action && { selection }) });
+    if (action) selection = "";
   };
 
   /** @typedef {{ok: boolean, error?: string, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
@@ -201,6 +211,21 @@
   window.cfView = Object.freeze({
     ...(artifact && { permissions }),
     ...(!artifact && {
+      /** @param {readonly import("../../pagelib/view").TabMenuItem[]} items */
+      setTabMenu(items) {
+        if (items.length > 12 || new Set(items.map(i => i.id)).size !== items.length ||
+            items.some(i => !/^[a-zA-Z0-9._-]{1,64}$/.test(i.id) || !i.label.trim() || i.label.length > 80 ||
+              /[\p{Cc}\p{Cf}]/u.test(i.label) || typeof i.onSelect !== "function")) throw new TypeError("Invalid tab menu");
+        const revision = ++menuRevision;
+        menu = items.map(item => ({ ...item }));
+        publishMenu();
+        return () => {
+          if (menuRevision !== revision) return;
+          menuRevision++;
+          menu = [];
+          publishMenu();
+        };
+      },
       /** @param {AbortSignal} [signal] */
       dictate(signal) { return call("dictate", "dictate", {}, signal); },
       /** @param {string} method */
@@ -364,8 +389,13 @@
 
   host.onmessage = (e) => {
     /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
-    const msg = /** @type {Update | {type: "cf:view:permissions", decisions: Record<string, "allow" | "deny">} | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
-    if (msg?.type === "cf:view:permissions" && artifact) {
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:permissions", decisions: Record<string, "allow" | "deny">} | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
+    if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
+      const item = menu.find(i => i.id === msg.id);
+      if (!item || item.disabled) return;
+      selection = msg.selection;
+      try { item.onSelect(); } finally { selection = ""; }
+    } else if (msg?.type === "cf:view:permissions" && artifact) {
       for (const notify of permissionListeners) notify(msg.decisions);
     } else if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id });
@@ -411,6 +441,7 @@
       // Only a new document needs the shell's initial state.
       const { state, draft } = snapshot ?? msg;
       snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
+      if (initial) publishMenu();
       if (initial) for (const [id, sub] of [...resources]) startResource(id, sub);
       for (const listener of listeners) listener(snapshot);
       for (const notify of observers) notify();

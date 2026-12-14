@@ -1,3 +1,4 @@
+import { MetadataField as Field } from "@/components/ui/panel";
 import { ArrowDownUp, ChevronDown, ChevronRight, ExternalLink, FileCode2 } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import type { PullRequestCommentView, PullRequestDetailView, PullRequestLabelView, PullRequestReviewerView, ReviewThreadView } from "@/api/gh";
@@ -96,19 +97,6 @@ function Reviewer({ r }: { r: PullRequestReviewerView }) {
         </span>
       </span>
     </span>
-  );
-}
-
-/**
- * One block of the details: a small heading and its value. Narrow, heading and value on one
- * line in a wrapping strip; in the side column (680px and up), the heading over the value.
- */
-function Field({ label, children, testId, className }: { label: string; children: ReactNode; testId: string; className?: string }) {
-  return (
-    <div className={cn("flex min-w-0 items-center gap-2 @min-[680px]:flex-col @min-[680px]:items-stretch @min-[680px]:gap-1.5", className)} data-testid={testId}>
-      <span className="shrink-0 text-caption text-cf-text-muted">{label}</span>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">{children}</div>
-    </div>
   );
 }
 

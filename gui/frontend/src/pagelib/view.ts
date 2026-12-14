@@ -175,7 +175,17 @@ export type BackendResult<T> = { ok: true; data: T } | { ok: false; error: strin
 export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tasks" | "threads.read" | "threads.manage" | "projects.read" | "app.read" | "background.active";
 export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
 
+export interface TabMenuItem {
+  id: string;
+  label: string;
+  disabled?: boolean;
+  /** A tab-menu selection can start one synchronous privileged call. */
+  onSelect: () => void;
+}
+
 export interface ViewClient {
+  /** Replace this document's tab actions. Dispose to remove this exact registration. */
+  setTabMenu?(items: readonly TabMenuItem[]): () => void;
   /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
   dictate?(signal?: AbortSignal): Promise<BackendResult<string>>;
   /** Gesture required. Applies to the current repository in this window. */

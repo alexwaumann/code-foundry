@@ -40,8 +40,8 @@ respect the user's preferred detail view. Use `surface.open` or
 `plugin open` for a separate, explicit plugin tab. Diff navigation still
 uses the host diff viewer, including file selection.
 
-Choose **Original** to see the existing implementation in this tab.
-Select the plugin again to switch back. Reset the setting to change all
+Right-click the tab and choose **Switch to Original** to see the existing implementation in this tab.
+Use the tab menu again to switch back. Reset the setting to change all
 tabs. A missing or disabled package, pending consent, an incompatible
 update or a failed page leaves the original available. The saved setting
 survives so an enabled, compatible package can take over again.
