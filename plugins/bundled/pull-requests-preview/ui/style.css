@@ -2,29 +2,27 @@ body {
   margin: 0;
   background: var(--cf-surface);
   color: var(--cf-text);
-  font: 13px/1.5 system-ui, sans-serif;
+  font: 13px/18px system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-#app { max-width: 1152px; padding: 22px clamp(14px, 3vw, 40px) 48px; margin: auto }
 button, select { cursor: pointer }
 button:disabled { opacity: .55; cursor: default }
 button:focus-visible, select:focus-visible, .search:focus-within, summary:focus-visible { outline: 2px solid var(--cf-focus); outline-offset: 2px }
 svg { display: inline-block; flex: none; width: 15px; height: 15px; stroke-width: 1.8 }
 code, kbd { font-family: ui-monospace, monospace; font-size: .93em }
 strong { font-weight: 550 }
-.muted, time, .meta, .count, .rollup { color: var(--cf-text-muted) }
+.muted, time, .meta, .count { color: var(--cf-text-muted) }
 .error { color: var(--cf-error-text) }
 .success { color: var(--cf-success-text) }
 .warning { color: var(--cf-warning-text) }
 .accent { color: var(--cf-link) }
 .merged { color: var(--cf-info-text) }
-.headline, .meta, .tabs, .filters, .tools, .branches, .commit, .check, .reviewer, .detail-nav, .notice, .labels {
+.headline, .meta, .tabs, .filters, .tools, .branches, .commit, .check, .detail-nav, .notice, .labels {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap
 }
 .push { margin-left: auto }
-.headline > svg, .queue-row > svg { width: 17px; height: 17px }
-.changes, .rollup, time, .count, .spark { font-variant-numeric: tabular-nums; white-space: nowrap }
-.rollup, .changes, .control, .icon, .search { display: inline-flex; align-items: center; gap: 5px }
+.changes, time, .count { font-variant-numeric: tabular-nums; white-space: nowrap }
+.changes, .control, .icon, .search { display: inline-flex; align-items: center; gap: 5px }
 .control, .search, .icon, select {
   color: var(--cf-text-secondary); border: 1px solid var(--cf-border); border-radius: 6px;
   padding: 4px 9px; min-height: 30px; background-color: transparent; font-size: 12px; line-height: 18px
@@ -34,107 +32,195 @@ strong { font-weight: 550 }
 .control[aria-pressed=true] { color: var(--cf-accent-surface-foreground); background: var(--cf-accent-surface); border-color: var(--cf-focus) }
 .icon { padding: 6px; border-color: transparent }
 .tools { gap: 4px }
-.thread-actions { justify-content: flex-end; margin-top: 10px; gap: 6px }
-.thread-actions .control { border-color: transparent }
-.thread-actions .control:hover { border-color: var(--cf-border) }
-.headline [aria-expanded=true].control svg { transform: rotate(180deg) }
 .alert, .notice { border-radius: 6px; padding: 9px 12px; margin-block: 12px; background: var(--cf-warning-surface); overflow-wrap: anywhere }
 .notice { position: fixed; bottom: 12px; z-index: 3; left: 50%; transform: translateX(-50%); width: max-content; max-width: 90vw; background: var(--cf-surface-raised); border: 1px solid var(--cf-border); box-shadow: 0 4px 14px #0002 }
 .notice .icon { padding: 2px; min-height: 0 }
 .empty { padding: 68px 12px; display: grid; justify-items: center; gap: 7px; text-align: center; overflow-wrap: anywhere }
 .empty svg { width: 23px; height: 23px; color: var(--cf-icon-muted); margin-bottom: 4px }
-.charts {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 15px;
-  border: 1px solid var(--cf-divider); border-radius: 10px; padding: 13px 18px 10px; gap: 8px 18px
+/* Dashboard. The same column measurements apply to headings and rows
+   even when a section is longer than the virtual window. */
+.queue-title {
+  position: sticky; top: 0; z-index: 3; min-height: 44px; gap: 12px; padding: 4px 20px;
+  border-bottom: 1px solid var(--cf-divider); background: var(--cf-surface)
 }
-.chart { display: flex; align-items: center; gap: 16px; min-width: 0 }
-.chart + .chart { border-left: 1px solid var(--cf-divider); padding-left: 18px }
-.chart-total { flex: none; color: var(--cf-text-muted) }
-.chart strong { color: var(--cf-text); font-variant-numeric: tabular-nums }
-.spark { display: flex; flex: 1; min-width: 0; gap: 2px; justify-content: end }
-.spark button {
-  position: relative; flex: 1; min-width: 0; max-width: 65px; border-radius: 5px;
-  color: var(--cf-text-muted); font-size: 11px; padding: 17px 0 2px
+.queue-title > svg { width: 16px; height: 16px }
+.queue-title .icon { min-height: 24px; padding: 4px }
+.freshness { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.freshness code, .freshness time, .metadata time { color: inherit; font-size: inherit }
+.board { max-width: 1152px; margin: auto; padding: 16px 0 40px; width: calc(100% - 40px) }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px }
+.chart, .queue-groups button { border: 1px solid var(--cf-border); border-radius: 10px; min-width: 0 }
+.chart { padding: 12px 16px; --line: light-dark(#2a78d6, #3987e5) }
+.chart.merged { color: inherit; --line: light-dark(#eb6834, #d95926) }
+.chart h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 4px }
+.chart h2::before { content: ""; width: 14px; height: 2px; border-radius: 4px; background: var(--line) }
+.plot { position: relative; height: 92px; font-variant-numeric: tabular-nums }
+.plot svg { display: block; color: var(--line); width: 100%; height: 92px; stroke-width: 1; overflow: visible }
+.plot text { fill: var(--cf-text-muted); font-size: 12px }
+.plot .value { fill: var(--cf-text); font-weight: 600 }
+.plot button { position: absolute; top: 10px; bottom: 22px; cursor: crosshair }
+.plot .selected { background: color-mix(in srgb, var(--cf-text) 4%, transparent) }
+.chart-tip {
+  position: absolute; display: none; z-index: 2; top: 80%; width: max-content;
+  padding: 8px 12px; text-align: left; pointer-events: none; border: 1px solid var(--cf-border);
+  background: var(--cf-surface-raised); border-radius: 6px; box-shadow: 0 4px 12px #0002
 }
-.spark .selected { background: var(--cf-control); color: var(--cf-text) }
-.spark .bar { display: flex; align-items: end; height: 39px; border-bottom: 1px solid var(--cf-divider); margin-bottom: 3px }
-.bar span { margin: auto auto 0; border-radius: 3px 3px 0 0; width: 55%; background: var(--cf-accent); opacity: .72 }
-.merged .bar span { background: var(--cf-success) }
-.selected .bar span { opacity: 1 }
-.partial .bar span { background-image: repeating-linear-gradient(-45deg, transparent 0 2px, var(--cf-surface) 2px 4px) }
-.point { position: absolute; left: 50%; transform: translateX(-50%); top: 0; font-weight: 550; color: var(--cf-text) }
-.period { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 2px 10px; justify-content: space-between; font-variant-numeric: tabular-nums }
-.period strong { color: var(--cf-text) }
-.queue-groups { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 14px 0 2px }
+.plot .selected:is(:hover,:focus) .chart-tip { display: grid }
+.queue-groups { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px }
 .queue-groups button {
-  display: grid; align-content: start; border: 1px solid var(--cf-divider); border-radius: 8px;
-  text-align: left; overflow-wrap: anywhere; font-size: 12px; font-weight: 500; gap: 2px; padding: 9px 12px
+  display: grid; grid-template-columns: minmax(0,1fr); align-content: start;
+  padding: 12px 14px; text-align: left; gap: 2px; font-variant-numeric: tabular-nums
 }
+.queue-groups button > * { text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
 .queue-groups button:enabled:hover { background: var(--cf-control-hover) }
-.queue-groups button[aria-pressed=true] { border-color: var(--cf-focus); background: var(--cf-accent-surface); color: var(--cf-accent-surface-foreground) }
-.queue-groups strong { font-size: 20px; line-height: 1.3; font-variant-numeric: tabular-nums }
-.queue-groups small { font-size: 11px; font-weight: 400 }
-.repo-group { display: flex; gap: 8px; padding: 8px 6px; background: var(--cf-control); overflow-wrap: anywhere }
-.cap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 6px }
-.cap button, .comment-count { display: inline-flex; align-items: center; gap: 4px }
-.cap svg, .comment-count svg { width: 13px; height: 13px }
-.filters { margin-block: 20px 10px; gap: 8px }
+.queue-groups button[aria-pressed=true] { border-color: var(--cf-focus); box-shadow: 0 0 0 1px var(--cf-focus) }
+.queue-groups:has([aria-pressed=true]) [aria-pressed=false]:not(:hover) { opacity: .58 }
+.filters { margin-bottom: 16px; gap: 8px }
 .search { flex: 1 1 155px; background: var(--cf-input); color: var(--cf-icon-muted) }
 .search input { color: var(--cf-text); flex: 1; min-width: 40px; outline: none }
 kbd { border: 1px solid var(--cf-border); padding-inline: 4px; border-radius: 4px }
 select { max-width: 38%; text-overflow: ellipsis }
-.tabs { border-bottom: 1px solid var(--cf-divider); gap: 20px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: thin }
-.tabs button { flex: none; font-size: 13px; font-weight: 500; padding-block: 9px; border-bottom: 2px solid transparent; color: var(--cf-text-muted) }
-.tabs button:focus-visible { outline-offset: -2px }
-.tabs button:hover, .tabs button[aria-pressed=true] { color: var(--cf-text) }
-.tabs button[aria-pressed=true] { border-color: var(--cf-accent) }
-.count { font-size: 11px; font-weight: 500; padding: 1px 5px; border-radius: 6px; background: var(--cf-control) }
-.section { display: flex; align-items: center; gap: 8px; padding: 21px 0 9px; border-bottom: 1px solid var(--cf-divider) }
-.section .muted { font-size: 12px; font-weight: 400 }
-.queue-row {
-  display: grid; width: 100%; align-items: center; text-align: left; padding: 8px 6px; gap: 12px;
-  grid-template-columns: 18px minmax(0, 1fr) minmax(100px, auto) 94px 56px;
-  border-bottom: 1px solid var(--cf-divider); scroll-margin-block: 12px
-}
-.queue-row:hover, .queue-row:focus-visible { background: var(--cf-control-hover) }
+.section { display: flex; align-items: baseline; gap: 2px 8px; flex-wrap: wrap; padding: 24px 0 6px }
+.section span { color: var(--cf-text-muted); font-size: 13px; font-weight: 400 }
+.queue-head, .queue-row, .repo-group, .cap { border-inline: 1px solid var(--cf-border); padding-inline: 10px }
+.queue-head, .queue-row { display: grid; width: 100%; align-items: center; text-align: left; gap: 12px }
+.queue-head { padding-block: 4px; color: var(--cf-text-muted); border-block: 1px solid var(--cf-border); border-radius: 10px 10px 0 0 }
+.queue-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.right, .cell:has(time), .cell:has(.changes) { text-align: right }
+.queue-row { position: relative; height: 28px; scroll-margin: 50px 0; font-variant-numeric: tabular-nums }
+.queue-row.last, .cap { border-radius: 0 0 10px 10px; border-bottom: 1px solid var(--cf-border) }
+.queue-row.last { padding-bottom: 2px; height: 31px }
+.queue-row:is(:hover,:focus-visible) { background: var(--cf-control-hover) }
 .queue-row:focus-visible { outline-offset: -2px }
-.description { min-width: 0; display: grid; gap: 3px }
-.description strong { color: var(--cf-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
-.meta { column-gap: 10px; row-gap: 3px; overflow-wrap: anywhere }
-.row-status, .queue-row time { text-align: right }
-.numbers { display: grid; justify-items: end; gap: 1px }
-time { font-size: 12px }
-.repo, h1, .commit, .reviewer { overflow-wrap: anywhere }
-.review h1 { margin-block: 14px 10px; line-height: 1.32 }
-.summary { gap: 6px 12px }
-.branches { gap: 5px; min-width: 0 }
-.branches code, .markdown :not(pre) > code { border-radius: 4px; padding: 1px 5px; background: var(--cf-code-background); color: var(--cf-code-foreground); overflow-wrap: anywhere }
-.status, .labels span { padding: 2px 7px; border-radius: 6px; background: var(--cf-control); font-weight: 500 }
-.status { background: color-mix(in srgb, currentColor 10%, transparent) }
-.detail-nav { margin: 20px 0; padding-bottom: 1px; border-bottom: 1px solid var(--cf-divider) }
-.detail-nav .tabs { border-bottom: 0; margin-bottom: -2px }
-.overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(218px, 27%); gap: 32px }
-.overview h2, summary { margin-bottom: 11px }
-.overview aside { min-width: 0; grid-column: 2; grid-row: 1 }
-aside section, aside details { padding-bottom: 17px; margin-bottom: 17px; border-bottom: 1px solid var(--cf-divider) }
-summary { cursor: pointer }
-summary .rollup { font-size: 12px; font-weight: 400; margin-left: 6px }
-.check, .reviewer { margin-top: 7px; font-size: 12px; gap: 6px }
-.check { flex-wrap: nowrap }
-.check span { overflow-wrap: anywhere }
-.check > .text-caption { flex: none; max-width: 48%; text-align: right; margin-left: auto }
-.reviewer { justify-content: space-between }
+.queue-row[data-quiet=true]:not(:hover,:focus-visible) .cell { opacity: .6 }
+.cell, .cell > span, .pill > span { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cell > span { line-height: 20px }
+.cell svg { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px }
+.cell .changes { display: inline-flex; gap: 6px }
+.cell .pill { display: flex; align-items: center; border-radius: 4px; font-weight: 500; padding-inline: 6px; background: color-mix(in srgb, currentColor 10%, transparent) }
+.cell .pill svg { width: 12px; height: 12px }
+.row-title small { font-size: 12px; margin-right: 6px; border-radius: 4px; padding: 0 4px; color: var(--cf-text-muted); background: var(--cf-surface-sunken) }
+.repo-group { display: flex; gap: 8px; padding-block: 6px; background: var(--cf-surface-sunken); overflow-wrap: anywhere }
+.cap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 9px }
+.cap button { display: inline-flex; align-items: center; gap: 4px }
+@media (max-width: 800px) { .charts { grid-template-columns: 1fr } }
+@media (max-width: 680px) { .queue-groups { grid-template-columns: repeat(3,minmax(0,1fr)) } }
+@media (max-width: 490px) {
+  .board { width: calc(100% - 24px) }
+  .queue-title { padding-inline: 12px; gap: 2px 8px }
+  .freshness { flex-basis: 100% }
+  .queue-groups { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px }
+  .queue-groups button { padding: 6px 9px }
+  .queue-groups button:last-child, .queue-groups strong { grid-column: 1/-1 }
+  .filters .search { flex-basis: 100% }
+  select { max-width: calc(100% - 145px) }
+}
+
+/* PR details. Keep secondary operations out of the review/merge row. */
+.review-header {
+  --wash: transparent; padding: 6px 12px 10px 16px;
+  background: linear-gradient(color-mix(in srgb, var(--wash) 11%, transparent), color-mix(in srgb, var(--wash) 4%, transparent));
+  border-bottom: 1px solid var(--cf-divider)
+}
+.wash-warning { --wash: var(--cf-warning) }
+.wash-success { --wash: var(--cf-success) }
+.wash-error { --wash: var(--cf-error) }
+.wash-merged { --wash: var(--cf-highlight) }
+.wash-accent { --wash: var(--cf-accent) }
+.review-header .headline { flex-wrap: nowrap; gap: 8px }
+.repo, .branches span, .commits button { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.repo { margin-right: auto }
+.repo span { color: var(--cf-text-secondary) }
+.review h1 { overflow-wrap: anywhere }
+.branches { margin-top: 2px; display: flex; gap: 4px; flex-wrap: nowrap; font-family: ui-monospace, monospace }
+.branches span:first-child { flex-shrink: 0; max-width: 40% }
+.branches svg, .detail-nav svg { width: 12px; height: 12px }
+.status { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; font-weight: 500 }
+.status svg { width: 16px; height: 16px }
+.review-header .readiness { margin-top: 8px; flex-wrap: wrap }
+.decisions { gap: 6px }
+.drop { position: relative; flex: none }
+.drop > .icon, .metadata .icon { min-height: 24px; height: 24px; width: 24px; justify-content: center; padding: 0; color: var(--cf-text-muted) }
+.choices {
+  position: absolute; z-index: 8; top: calc(100% + 4px); right: 0; width: min(245px, 92vw); max-height: 80vh;
+  overflow: auto; border-radius: 10px; border: 1px solid var(--cf-border); box-shadow: 0 6px 24px #0002;
+  background: var(--cf-surface-raised); padding: 4px
+}
+.choices > span { display: block; padding: 5px 8px }
+.choices > button + span { border-top: 1px solid var(--cf-divider); margin-top: 4px }
+.choices button { display: flex; align-items: center; gap: 8px; width: 100%; border: none; text-align: left; font: inherit; min-height: 28px; padding: 3px 8px; border-radius: 6px; color: inherit }
+.choices button:is(:hover,:focus-visible) { outline: none; background: var(--cf-control-hover) }
+.decisions .control, .merge-split > .drop > .icon { min-height: 28px; padding: 3px 8px; font-size: 14px; line-height: 20px }
+.control.merge, .merge-split > .drop > .icon { color: var(--cf-success-foreground); background-color: var(--cf-success); border-color: transparent }
+.control.merge:hover, .merge-split > .drop > .icon:hover { filter: brightness(.93) }
+.merge-split { display: flex; align-items: stretch }
+.merge-split .control { border-radius: 6px 0 0 6px }
+.merge-split > .drop > .icon { border-radius: 0 6px 6px 0; width: 24px; height: 100%; padding: 0; border-left-color: #ffffff45 }
+.merge-split .choices { max-height: 40vh }
+.detail-nav { position: sticky; top: 0; z-index: 2; background: var(--cf-surface); padding: 8px 16px; border-bottom: 1px solid var(--cf-divider); gap: 6px }
+.tabs { gap: 2px; background: color-mix(in srgb, var(--cf-text) 3%, transparent); border-radius: 10px; padding: 2px }
+.tabs button { border-radius: 6px; padding: 2px 10px; height: 24px; color: var(--cf-text-muted) }
+.tabs button:hover, .tabs button[aria-pressed=true] { color: var(--cf-text) }
+.tabs button[aria-pressed=true] { background: var(--cf-surface); box-shadow: 0 1px 3px #0001 }
+.diff.control, .requirement .control, .decisions .control:not(.primary,.merge) {
+  border-color: color-mix(in srgb,var(--cf-text) 4%,transparent); background-color: var(--cf-control);
+  color: var(--cf-text); box-shadow: 0 1px 2px #0001
+}
+.diff.control, .requirement .control { min-height: 24px; padding: 2px 7px; line-height: 18px; font-size: 13px }
+.diff.control:hover, .requirement .control:hover, .decisions .control:not(.primary,.merge):hover { background: var(--cf-control-hover) }
+.overview { display: grid; grid-template-columns: minmax(0, 1fr) 216px; min-height: calc(100vh - 166px) }
+.overview .body { min-width: 0; grid-column: 1; grid-row: 1; padding: 12px 16px 32px }
+.metadata {
+  grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-direction: column;
+  gap: 16px; padding: 14px 14px 20px; border-left: 1px solid var(--cf-divider)
+}
+.metadata h2 { margin-bottom: 6px; color: var(--cf-text-muted) }
+.metadata section, .commit, .reviewer { overflow-wrap: anywhere; min-width: 0 }
+.metadata .reviewer { display: flex; gap: 8px; margin-bottom: 6px }
+.metadata .login { color: var(--cf-text) }
+.metadata .avatar { width: 20px; height: 20px }
+.metadata .reviewer .avatar { outline: 1px solid currentColor; outline-offset: 1px }
+.metadata .warning .avatar { outline-color: var(--cf-warning) }
+.commits button { display: block; width: 100%; text-align: left; margin-top: 4px }
+.commits button:hover { color: var(--cf-link) }
 .labels { gap: 5px }
-.markdown { line-height: 1.6; overflow-wrap: anywhere }
+.labels span, .thread .success { border: 1px solid var(--cf-border); border-radius: 999px; padding: 0 8px; overflow-wrap: anywhere }
+.labels span { color: var(--cf-text-muted) }
+.requirements { display: grid; gap: 8px; margin-bottom: 10px }
+.requirements:empty { display: none }
+.requirement { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--cf-border); border-radius: 10px; padding: 8px 12px; min-width: 0 }
+.requirement > svg { margin-top: 1px; width: 14px; height: 14px }
+.condition { flex: 1 1 100px; overflow-wrap: anywhere; min-width: 0 }
+.condition p { margin-top: 2px }
+.requirement > .control { align-self: center }
+.check-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end }
+.check-actions [aria-expanded=true] svg { transform: rotate(180deg) }
+.check { flex-wrap: nowrap; margin-top: 6px; gap: 8px }
+.check-link { min-width: 0; overflow-wrap: anywhere }
+.check-link svg, .permalink { opacity: 0 }
+.check-link:is(:focus-visible,:hover) svg, .comment:is(:focus-within,:hover) .permalink { opacity: 1 }
+.check .push { flex: none; max-width: 42%; text-align: right }
+.files, .timeline { padding-inline: 16px }
+.timeline { padding-top: 12px }
+.disclosure { display: flex; align-items: center; gap: 6px; text-align: left; min-height: 28px; font-weight: 500; font-size: 14px; color: var(--cf-text-muted) }
+button.disclosure:hover, .sort:hover { color: var(--cf-text) }
+.disclosure[aria-expanded=false] svg { transform: rotate(-90deg) }
+.sort { display: flex; align-items: center; gap: 4px; color: var(--cf-text-muted) }
+.sort svg { width: 12px; height: 12px }
+.markdown :not(pre) > code { border-radius: 4px; padding: 1px 5px; background: var(--cf-code-background); color: var(--cf-code-foreground); overflow-wrap: anywhere }
+.meta { column-gap: 6px; row-gap: 3px; overflow-wrap: anywhere }
+.count { font-size: 13px; font-weight: 400 }
+time { font-variant-numeric: tabular-nums }
+.markdown { line-height: 1.5; overflow-wrap: anywhere }
 .markdown > :first-child { margin-top: 0 }
-.markdown :is(h1, h2, h3, h4) { margin-block: 16px 6px; font-weight: 600; font-size: 14px }
+.markdown :is(h1, h2, h3, h4) { margin-block: 10px 6px; font-weight: 600; font-size: 14px }
 .markdown :is(h1, h2) { font-size: 16px }
-.markdown :is(p, ul, ol, pre, blockquote, table) { margin-block: 10px }
+.markdown :is(p, ul, ol, pre, blockquote, table) { margin-block: 6px }
 .markdown :is(ul, ol) { padding-left: 22px; list-style: revert }
 .markdown li + li { margin-top: 3px }
 .markdown li > :is(ul, ol) { margin-block: 3px }
-.markdown li.task-list-item { list-style: none; margin-left: -19px }
-.markdown input { margin-right: 3px; vertical-align: -1px; accent-color: var(--cf-accent) }
+.markdown li.task-list-item { list-style: none; margin-left: -22px }
+.markdown input { width: 16px; height: 16px; margin-right: 5px; vertical-align: -1px; accent-color: var(--cf-accent) }
 .markdown input:enabled { cursor: pointer }
 .markdown pre { padding: 12px; border-radius: 6px; background: var(--cf-code-background); overflow-x: auto }
 .markdown blockquote { padding-left: 12px; border-left: 3px solid var(--cf-quote-border); color: var(--cf-text-secondary) }
@@ -142,8 +228,7 @@ summary .rollup { font-size: 12px; font-weight: 400; margin-left: 6px }
 .markdown td, .markdown th { border: 1px solid var(--cf-border); padding: 6px 10px; text-align: left }
 .discussion > .headline { margin-bottom: 10px }
 .discussion h2 { margin-bottom: 0 }
-.overview .body { min-width: 0; grid-column: 1; grid-row: 1 }
-.overview .discussion { padding-top: 14px; margin-top: 19px; border-top: 1px solid var(--cf-divider) }
+.overview .discussion { margin-top: 16px }
 .check-link, .permalink { display: inline-flex; min-width: 0; align-items: center; gap: 4px; text-align: left }
 .check-link:hover, .permalink:hover, button.commit:hover { color: var(--cf-link) }
 .check-link svg, .permalink svg { width: 13px; height: 13px; color: var(--cf-icon-muted) }
@@ -155,25 +240,19 @@ button.commit { width: 100%; text-align: left }
 .markdown .text-link { display: inline; white-space: normal; text-align: left }
 .discussion > ul > li + li { padding-top: 10px }
 .discussion :is(article, .commit):focus-visible { outline: 2px solid var(--cf-focus); outline-offset: -2px }
-article { border: 1px solid var(--cf-divider); border-radius: 10px; overflow: hidden }
-.thread, .comment, .commit { padding: 12px 14px }
+.conversation { border: 1px solid var(--cf-divider); border-radius: 10px; overflow: hidden }
+.thread { padding: 6px 10px; font-family: ui-monospace, monospace }
+.thread .text-link { color: inherit }
+.thread .success { margin-left: auto; font-family: system-ui, sans-serif }
+.comment { padding-block: 3px }
+.conversation .comment { padding: 8px 10px }
+.comment .markdown { margin-left: 26px }
+.comment .markdown > :first-child { margin-top: 6px }
+.comment .markdown > :last-child { margin-bottom: 0 }
 .comment + .comment, .thread + .comment { border-top: 1px solid var(--cf-divider) }
 .commit { font-size: 12px; color: var(--cf-text-secondary); padding: 10px 2px }
 .commit span:first-of-type { flex: 1 1 160px }
 .comment strong { color: var(--cf-text) }
-.readiness {
-  margin-top: 16px; padding: 10px 14px; border: 1px solid var(--cf-divider);
-  border-radius: 9px; background: var(--cf-surface-raised); overflow-wrap: anywhere
-}
-.disclosure { display: flex; align-items: center; gap: 8px; text-align: left; min-height: 28px }
-button.disclosure:hover { color: var(--cf-link) }
-.disclosure[aria-expanded=true] .muted { transform: rotate(180deg) }
-.requirements { display: grid; gap: 8px; font-size: 12px; padding: 10px 0 2px; margin-top: 8px; border-top: 1px solid var(--cf-divider) }
-.requirement { display: flex; gap: 8px; align-items: flex-start; min-width: 0 }
-.requirement svg { margin-top: 2px }
-.requirement > span { min-width: 0; overflow-wrap: anywhere }
-.requirement .text-link { flex: none; font-size: inherit }
-.requirements .tools { margin-top: 4px; gap: 7px }
 .control.danger { color: var(--cf-error-text) }
 .outcome { border-top: 1px solid var(--cf-divider); padding-top: 8px; margin-top: 9px; font-size: 12px }
 .outcome > span { flex: 1 1 140px }
@@ -183,11 +262,8 @@ button.disclosure:hover { color: var(--cf-link) }
 .merge-note { display: flex; gap: 8px; margin-top: 16px; align-items: flex-start }
 .merge-note input { margin-top: 3px; accent-color: var(--cf-accent); appearance: auto }
 .merge-note small { display: block; font-size: 12px; color: var(--cf-text-muted); margin-top: 2px }
-.decisions { gap: 6px; padding-bottom: 4px }
 .control.primary { background: var(--cf-accent); color: var(--cf-accent-foreground); border-color: transparent }
 .control.primary:hover:enabled { filter: brightness(.93) }
-.manage h2 { margin: 0 }
-.manage { min-height: 30px; margin-block: -5px 4px }
 .editor {
   background: var(--cf-surface-raised); color: var(--cf-text); margin: auto; border: 1px solid var(--cf-border);
   border-radius: 12px; padding: 18px 20px; width: min(500px, 100vw - 24px); max-width: none;
@@ -222,7 +298,7 @@ button.disclosure:hover { color: var(--cf-link) }
   @keyframes turn { to { transform: rotate(360deg) } }
 }
 .file-tools, .patch-tools { gap: 6px; margin-block: 12px }
-.patch-pages { position: sticky; top: 0; z-index: 1; background: var(--cf-surface); padding-block: 6px; font-size: 12px }
+.patch-pages { position: sticky; top: 45px; z-index: 1; background: var(--cf-surface); padding-block: 6px; font-size: 12px }
 .file-row, .file-name { display: flex; align-items: center; gap: 12px; padding: 12px 4px; width: 100%; text-align: left; overflow-wrap: anywhere }
 .file-row { border-bottom: 1px solid var(--cf-divider) }
 .file-row:hover { background: var(--cf-control-hover) }
@@ -245,70 +321,35 @@ button.disclosure:hover { color: var(--cf-link) }
 .code-line.addition > span { color: var(--cf-diff-addition) }
 .code-line.deletion { background: color-mix(in srgb, var(--cf-diff-deletion-surface) 15%, transparent) }
 .code-line.deletion > span { color: var(--cf-diff-deletion) }
-@media (max-width: 820px) {
-  .queue-groups { grid-template-columns: repeat(3, minmax(0, 1fr)) }
-  .queue-groups button { padding: 7px 9px }
-  .chart { gap: 6px }
-  .charts { padding-inline: 10px; column-gap: 9px }
-  .chart + .chart { padding-left: 9px }
-  .decisions { margin-left: 0 }
-  .queue-row { grid-template-columns: 16px 1fr minmax(80px, auto) 46px }
-  .numbers { grid-column: 2; grid-row: 2; display: flex; gap: 8px; flex-wrap: wrap }
-  .overview { gap: 20px }
-}
-@media (max-width: 650px) {
+@media (max-width: 679px) {
   .overview { display: flex; flex-direction: column }
-  .tabs { gap: 13px }
-  .detail-nav { padding-bottom: 7px }
-  .queue-row { grid-template-columns: 16px 1fr auto; gap: 3px 9px }
-  .numbers { grid-row: 3 }
-  .row-status { grid-row: 2; grid-column: 2; text-align: left }
-  .charts { grid-template-columns: 1fr; padding: 9px; gap: 6px }
-  .chart + .chart { padding: 6px 0 0; border: none; border-top: 1px solid var(--cf-divider) }
-  .chart-total { width: 82px }
-  .chart-total .text-label { font-size: 12px }
-  .bar span { max-width: 29px }
-  .spark .bar { height: 26px }
-  .queue-groups small { display: none }
-  .queue-groups strong { font-size: 16px }
-  .queue-groups button { align-content: space-between }
+  .metadata { flex-flow: row wrap; align-items: center; border: none; gap: 8px 20px; padding: 12px 16px 0 }
+  .metadata section { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px }
+  .metadata h2, .metadata .reviewer { margin: 0 }
+  .commits button { display: none }
+  .review-header .readiness { gap: 6px 9px }
+  .check-actions { flex-direction: column }
 }
-@media (max-width: 460px) {
-  .queue-groups { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .queue-groups button { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px }
-  .queue-groups button:last-child { grid-column: 1/-1 }
-  .spark button { font-size: 10px }
-  .chart-total strong { font-size: 22px }
-  .period { display: grid }
-  .filters .search { flex-basis: 100% }
-  select { max-width: calc(100% - 145px) }
-  .tools { margin-left: 0 }
-  .review > header .tools { gap: 3px }
-  .review > header .control { padding-inline: 6px }
-  .review > header .icon { padding-inline: 4px }
-  .thread-actions { justify-content: flex-start }
+@media (max-width: 480px) {
+  .detail-nav, .metadata, .overview .body, .review-header { padding-inline: 12px }
+  .tabs button { padding-inline: 7px }
+  .requirement { flex-wrap: wrap; row-gap: 6px }
+  .condition { flex-basis: calc(100% - 24px) }
+  .requirement > .control, .check-actions { margin-left: 24px; flex-direction: row }
   .file-row { gap: 6px }
   .file-status { width: 54px }
   .file-tools .search { flex-basis: 100% }
   .patch { font-size: 11px }
   .code-line > span { width: 4ch; margin-right: .5ch }
-  .requirement { flex-wrap: wrap; row-gap: 2px }
-  .requirement > span { flex: 1 1 calc(100% - 23px) }
-  .requirement .text-link { margin-left: 23px }
-  .readiness { padding: 9px 10px }
-  .readiness > .headline { gap: 6px 9px }
-  .readiness .headline > div.push { margin-left: 0 }
-  .readiness .tools .control { padding-inline: 6px }
-  .readiness .headline > div.push:empty { display: none }
   .editor { padding: 12px }
   .editor footer { gap: 6px }
   .editor footer .text-link { flex-basis: 100%; text-align: left }
   .verdicts .control { padding-inline: 5px }
-  .decisions { width: 100%; gap: 5px }
-  .decisions .control { padding-inline: 6px }
-  .detail-nav { align-items: flex-start; flex-direction: column-reverse }
-  .detail-nav .control { margin: 0 }
-  .detail-nav .tabs { margin-bottom: -8px }
+}
+@media (max-height: 480px) {
+  .review-header { padding-block: 2px 6px }
+  .review-header .readiness { margin-top: 4px }
+  .choices { max-height: calc(100vh - 44px) }
 }
 
 .identity { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere }
@@ -320,9 +361,31 @@ button.disclosure:hover { color: var(--cf-link) }
 .avatar img { width: 100%; height: 100%; object-fit: cover }
 .attachment { display: inline-block; max-width: 100%; vertical-align: middle; min-height: 1em; min-width: 1em }
 .attachment img { display: block; max-width: 100%; height: auto; border-radius: 6px }
-.timeline > ul > li { padding-left: 17px; border-left: 1px solid var(--cf-divider); margin-left: 7px }
-.timeline > ul > li::before {
-  content: ""; position: absolute; width: 9px; height: 9px; margin: 16px 0 0 -22px; border-radius: 50%;
-  background: var(--cf-surface); border: 2px solid var(--cf-border); box-sizing: border-box
+.activity-count { display: flex; align-items: center; gap: 6px }
+.timeline > ul > li { position: relative; padding: 8px 4px; min-height: 48px }
+.timeline > ul > li:not(:last-child)::before {
+  content: ""; position: absolute; left: 20px; width: 1px; top: 24px; bottom: -24px;
+  background: color-mix(in srgb, var(--cf-text) 20%, transparent)
 }
-.review-line { outline: 2px solid var(--cf-focus); outline-offset: -2px; background: var(--cf-accent-surface) }
+.timeline .commit, .timeline .comment { position: relative; padding: 4px 4px 4px 44px; font-size: 13px; color: var(--cf-text) }
+.timeline .commit { align-items: flex-start; gap: 0 }
+.timeline .commit:hover { background: var(--cf-control-hover); border-radius: 6px }
+.timeline .commit strong { display: block; margin-bottom: 2px }
+.timeline .commit code { color: var(--cf-text-muted); margin-right: 6px }
+.timeline .avatar, .timeline .commit > svg {
+  position: absolute; left: 4px; top: 4px; width: 24px; height: 24px;
+  box-shadow: 0 0 0 4px var(--cf-surface); background-color: var(--cf-surface)
+}
+.timeline .avatar { background-color: var(--cf-accent-surface) }
+.timeline .commit > svg { padding: 4px }
+.timeline .comment .markdown { margin-left: 0 }
+@media (max-width: 685px) {
+  .activity-count { display: none }
+  .detail-nav .sort span { display: none }
+  .detail-nav .sort { width: 22px; height: 24px; justify-content: center }
+}
+@media (max-width: 440px) {
+  .detail-nav { position: static }
+  .patch-pages { top: 0 }
+}
+.review-line { scroll-margin-top: 110px; outline: 2px solid var(--cf-focus); outline-offset: -2px; background: var(--cf-accent-surface) }

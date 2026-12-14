@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, CircleAlert, CircleCheck, CircleDashed, CircleX, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
+import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
 import type { HostResult, PullRequest } from "@cf/view";
 import { age } from "./model.js";
 
@@ -64,22 +64,13 @@ export function PullIcon({ pr }: { pr: PullRequest }) {
   return <GitPullRequest className="success" aria-label="Open" />;
 }
 
-export function Rollup({ pr }: { pr: PullRequest }) {
-  const c = pr.checks;
-  if (!c || !c.total) return null;
-  const summary = [c.passed + " passed", c.failed + " failed", c.pending + " pending", c.skipped + " skipped"].join(", ");
-  return <span className="rollup" title={summary} aria-label={summary}>
-    {c.failed ? <CircleX className="error" /> : c.total === c.skipped ? <CircleDashed className="muted" /> : c.pending ? <CircleDashed className="warning" /> : <CircleCheck className="success" />}
-    {c.total === c.skipped ? "Skipped" : c.passed + "/" + (c.total - c.skipped)}
-  </span>;
-}
-
 export function Changes({ pr }: { pr: PullRequest }) {
-  return <span className="changes"><span className="success">+{pr.additions}</span> <span className="error">−{pr.deletions}</span></span>;
+  return <span className="changes text-code"><span className="success">+{pr.additions.toLocaleString()}</span> <span className="error">−{pr.deletions.toLocaleString()}</span></span>;
 }
 
-export function Time({ value, now }: { value?: string; now: number }) {
-  return value ? <time dateTime={value} title={new Date(value).toLocaleString()}>{age(value, now)}</time> : null;
+export function Time({ value, now, relative }: { value?: string; now: number; relative?: boolean }) {
+  const text = age(value, now);
+  return value ? <time dateTime={value} title={new Date(value).toLocaleString()}>{text}{relative && /^\d+[mhd]$/.test(text) && " ago"}</time> : null;
 }
 
 export function Empty({ title, detail }: { title: string; detail?: string }) {

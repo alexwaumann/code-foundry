@@ -37,7 +37,7 @@ Opening a current review sends no task.
 
 ## Differences to evaluate
 
-The preview groups these actions under **Threads** and beside readiness
+The preview groups these actions under **⋯** and beside readiness
 rows. The host dialog adds a confirmation step even when there is just
 one destination. The original can start a task directly. The preview
 shows thread names, review routing and clone hints only inside the host

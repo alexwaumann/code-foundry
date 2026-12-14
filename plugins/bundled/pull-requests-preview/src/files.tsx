@@ -158,7 +158,7 @@ export function Files({ target, baseSha, diff, location, clearLocation }: {
     {error} <button className="text-link" onClick={() => { setError(""); reload(retry+1); }}>Retry</button>
   </div>;
   if (!result) return <Empty title="Loading changes…" />;
-  return <div ref={region}>
+  return <div className="files" ref={region}>
     {result.truncated && <p className="alert warning">The patch was cut at 4 MiB. Some files or changes may be missing.</p>}
     {location && !file && <p className="alert warning">{location.path} is no longer in this patch.</p>}
     {file ? <Patch location={location} file={file} target={target} diff={diff} truncated={result.truncated} back={() => choose("")} /> : <>
