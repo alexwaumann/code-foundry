@@ -12,8 +12,8 @@ coexist. Read `reference/pages.md` before building a page.
 
 - **Frontend only.** Start with `code-foundry plugin new <name> <dir> --template checklist`
   for HTML, CSS and plain JavaScript or use `--frontend` for React. Use the
-  public SDK for host data and operations. React, TypeScript and components
-  are optional. Prefer the app's theme tokens and keyboard conventions.
+  public SDK for host data and operations. React and TypeScript
+  are optional. Prefer `@cf/ui` controls when using React.
 - **Frontend with a backend.** Add an executable for external integrations,
   credentials, commands and long-running work. The default starter uses
   Go ({{cf.version}}) and a packaged frontend. Publish data and available
@@ -27,7 +27,7 @@ coexist. Read `reference/pages.md` before building a page.
 | Find an icon name (search it, do not read it) | `icons.md` |
 | Build a page, add actions or migrate an older layout | `pages.md` |
 | Open tabs, target PRs or items, reuse terminals | `navigation.md` |
-| Maintain a legacy UI 1 plugin during migration | `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
+| Maintain UI 1 | `legacy-pages.md`, `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |
 | React to daemon events | `events.md` |
 | Let agents wait on the plugin instead of polling | `wakes.md` |

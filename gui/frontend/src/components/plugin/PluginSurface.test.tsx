@@ -1,3 +1,5 @@
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { PluginTabItems } from "./PluginTabItems";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
@@ -444,6 +446,13 @@ describe("custom plugin pages", () => {
     kind: "view", instance: INSTANCE, version, hostRendered: false,
     view: { ...demoView("overview"), page: { key: "custom", title: "Compare", html: document, model: { data: "</script>" }, actions: ["click"] } },
   });
+  function chooseTabItem(tabId: string, name: string) {
+    const menu = render(<ContextMenu><ContextMenuTrigger>Test tab</ContextMenuTrigger>
+      <ContextMenuContent><PluginTabItems tabId={tabId} /></ContextMenuContent></ContextMenu>);
+    fireEvent.contextMenu(screen.getByText("Test tab"));
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+    menu.unmount();
+  }
   function mount() {
     const message = messages.filter((m) => m.type === "mount").at(-1);
     if (typeof message?.id !== "string") throw new Error("missing mount");
@@ -492,10 +501,11 @@ describe("custom plugin pages", () => {
     expect(screen.queryByText(original)).toBeNull();
     expect(screen.queryByTestId("plugin-top")).toBeNull();
     const first = mount();
-    fireEvent.click(screen.getByRole("button", { name: "Original" }));
+    expect(screen.queryByRole("button", { name: "Original" })).toBeNull();
+    chooseTabItem("host-pr", "Switch to Original");
     expect(messages).toContainEqual({ type: "close", id: first });
     expect(screen.getByText(original)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Hello" }));
+    chooseTabItem("host-pr", "Show Hello");
     receive(mount(), { type: "cf:view:failed" });
     expect(screen.getByText(original)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Retry Hello" }));
@@ -605,7 +615,7 @@ describe("custom plugin pages", () => {
 
   it("starts one feed per granted source, releasing it on unsubscribe and when the page leaves", async () => {
     enable();
-    await openDemo();
+    const demoTab = await openDemo();
     const api = vi.mocked(watchFrontendEvents);
     api.mockImplementation(async function* (_instance, _version, _source, signal) {
       yield { snapshot: true, event: { threadList: { snapshot: {} } } };
@@ -629,10 +639,38 @@ describe("custom plugin pages", () => {
     receive(id, { type: "cf:view:unwatch", source: "threads" });
     expect(api.mock.calls[0]?.[3].aborted).toBe(true);
     receive(id, watch);
-    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    chooseTabItem(demoTab.id, "Plugin details");
     expect(api.mock.calls[1]?.[3].aborted).toBe(true);
     expect(screen.getByTestId("plugin-body")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Page" }));
+  });
+
+  it("routes a live tab menu pick once, through the usual command checks", async () => {
+    enable();
+    const tab = await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const api = vi.mocked(callFrontend);
+    api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
+    const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
+      bundle: { entry: "ui/index.html", assets: {}, events: [], commands: ["thread.pin"] } };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    expect(screen.queryByTestId("plugin-top")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
+    receive(doc, { type: "cf:view:tabMenu", revision: 42, items: [{ id: "pin", label: "Pin thread" }] });
+    chooseTabItem(tab.id, "Pin thread");
+    const pick = lastPost()?.data as { selection: string };
+    expect(pick).toMatchObject({ type: "cf:view:tabSelected", revision: 42, id: "pin" });
+    expect(pick.selection).toMatch(/^[a-f0-9]{32}$/);
+    const invoke = { type: "cf:view:invoke", version: 2, args: { pinned: true }, command: "thread.pin" };
+    receive(doc, { ...invoke, id: 1, selection: "fake" });
+    expect(api).not.toHaveBeenCalled();
+    receive(doc, { ...invoke, id: 2, selection: pick.selection });
+    receive(doc, { ...invoke, id: 3, selection: pick.selection });
+    expect(api).toHaveBeenCalledTimes(1);
+    await tick();
   });
 
   it("exposes current UI 2 actions through Details without layout nodes", async () => {
@@ -898,7 +936,7 @@ describe("custom plugin pages", () => {
 
   it("binds resource subscriptions in the shell and cancels only the matching request", async () => {
     enable();
-    await openDemo();
+    const demoTab = await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue("");
     const watch = vi.mocked(watchFrontendResource);
     watch.mockImplementation(async function* (_request, signal) {
@@ -931,7 +969,7 @@ describe("custom plugin pages", () => {
     expect(watch.mock.calls[0]?.[1].aborted).toBe(true);
     receive(doc, { ...msg, id: 8 });
     await tick();
-    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    chooseTabItem(demoTab.id, "Plugin details");
     expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
   });
 
@@ -1052,7 +1090,7 @@ describe("custom plugin pages", () => {
 
   it("allows background reads, requires a gesture for mutations and cancels on removal", async () => {
     enable();
-    await openDemo();
+    const demoTab = await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue("");
     const api = vi.mocked(callFrontend);
     const result = { ok: true, asked: false, exitCode: 0, message: "found", data: { id: "s-3" } };
@@ -1088,7 +1126,7 @@ describe("custom plugin pages", () => {
     expect(api).toHaveBeenLastCalledWith({ instance: INSTANCE, binding: "key", version: 2, readOnly: false, command: "thread.pin", argsJson: '{"pinned":true}' }, expect.any(AbortSignal));
     const signal = api.mock.calls[1]?.[1];
     expect(signal?.aborted).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    chooseTabItem(demoTab.id, "Plugin details");
     expect(signal?.aborted).toBe(true);
     const sent = messages.length;
     finish(result);

@@ -37,6 +37,8 @@ import { Archive } from "@cf/icons";
 - `CardContent`: the body, padded on the sides.
 - `CardFooter`: a row at the bottom.
 - `Tabs`: `defaultValue` or `value` + `onValueChange`; holds a `TabsList` and a `TabsContent` per value.
+- `SegmentedTabs`: compact panel navigation. Pass `label`, `items` (each has an `id` and `label`), `value` and `onChange`.
+- `MetadataField`: a muted `label` and a primary value as children. Set `container-type: inline-size` on the parent for side columns at 680px.
 - `TabsList`: the row of triggers.
 - `TabsTrigger`: one tab; `value`.
 - `TabsContent`: what a tab shows; `value`.

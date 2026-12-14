@@ -171,7 +171,7 @@ static NSRect boundsOf(NSDictionary *box, CGFloat zoom) {
 static void deliver(CFPageView *view, NSDictionary *packet) {
     if ([packet[@"type"] isEqual:@"theme"]) {
         view.darkScheme = [packet[@"scheme"] isEqual:@"dark"];
-        if (view.source.previewID) {
+        if (view.direct) {
             view.appearance = [NSAppearance appearanceNamed:view.darkScheme ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
         }
     }

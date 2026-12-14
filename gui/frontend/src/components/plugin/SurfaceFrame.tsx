@@ -51,10 +51,10 @@ export function SurfaceFrame({ top, toolbar, footer, stale = false, document, ch
   );
   return (
     <>
-      <div className="shrink-0 bg-cf-surface" data-testid="plugin-top">
+      {!(document?.page.details || (document?.page.bundle && !document.page.packaged)) && <div className="shrink-0 bg-cf-surface" data-testid="plugin-top">
         {top}
         {toolbar.length > 0 && <ToolbarBar nodes={toolbar} stale={stale} />}
-      </div>
+      </div>}
       {document ? <PluginPageBody key={document.identity} {...document}>{body}</PluginPageBody> : body}
       {footer.length > 0 && <FooterBar nodes={footer} stale={stale} />}
     </>
