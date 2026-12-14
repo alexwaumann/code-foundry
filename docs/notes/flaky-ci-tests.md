@@ -395,3 +395,22 @@ Verified (`-race` binary, 12 processes at once at GOMAXPROCS default, 2 and 1, l
 before, 37 of 120 runs of `TestMarkUnread` failed with the sweep's message. After, 0 of 264
 (120 of the table, then 144 of every `TestMarkUnread*` test). `TestMarkUnreadAfterAPendingFocus`:
 20 of 20 failed without the fix, 0 of 20 with it.
+
+## TestLayoutGlueCatchesUpAfterDroppedEvents (internal/daemon)
+
+The sweep after #1171 reported “the glue never started the fresh shell.”
+The fake shell could start before the test returned from opening the
+thread. Its nonblocking send on an unbuffered channel then discarded the
+only signal. The test timed out while the glue ran past the point where
+the event buffers were meant to fill.
+
+Seed the remembered shell and free tabs before the glue subscribes so
+setup needs no settling sleep. The shell now waits for the test to
+receive its signal, then waits until the test has published the burst.
+Cancellation releases either wait if the test exits early. The five-second
+deadline and assertions on terminal cleanup and space membership remain.
+
+A temporary test overlay made the receiver wait for the shell callback to
+start. With one scheduler thread the old version reproduced the timeout.
+The fix passed 100 runs with that ordering and 300 ordinary runs across
+one, four and twelve scheduler threads, all with the race detector.
