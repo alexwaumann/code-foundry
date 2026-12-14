@@ -1,6 +1,6 @@
 import * as React from "react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
-import { CheckIcon, ChevronRightIcon } from "lucide-react"
+import { CheckIcon, ChevronRightIcon, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { itemLeaveWhileClosing } from "@/components/ui/menuItemLeave"
 
@@ -47,6 +47,19 @@ function DropdownMenuItem({ className, variant = "default", onPointerLeave, ...p
       {...props}
     />
   )
+}
+
+export function DropdownMenuItemContent({ title, hint, busy, busyTestId, children }: { title: string; hint?: React.ReactNode; busy?: boolean; busyTestId?: string; children?: React.ReactNode }) {
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span>{title}</span>
+        {hint && <span className="text-caption">{hint}</span>}
+      </span>
+      {busy && <Loader2 className="animate-spin" aria-hidden data-testid={busyTestId} />}
+      {children}
+    </>
+  );
 }
 
 function DropdownMenuCheckboxItem({ className, children, checked, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>) {

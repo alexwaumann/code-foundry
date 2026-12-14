@@ -66,6 +66,7 @@ export function PanelComposer({
   text,
   onTextChange,
   placeholder,
+  maxLength,
   hint,
   hintIsStatus,
   submitKey,
@@ -84,6 +85,7 @@ export function PanelComposer({
   text: string;
   onTextChange: (text: string) => void;
   placeholder: string;
+  maxLength?: number;
   hint: string;
   /** The hint reports a state (another surface is sending): role=status. */
   hintIsStatus?: boolean;
@@ -191,6 +193,7 @@ export function PanelComposer({
         id={inputId}
         ref={ref}
         rows={3}
+        maxLength={maxLength}
         value={text}
         readOnly={locked}
         placeholder={dictation.listening ? LISTENING_PLACEHOLDER : placeholder}

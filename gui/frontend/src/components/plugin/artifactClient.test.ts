@@ -112,3 +112,28 @@ it("can ask on first script execution and receive decisions on the private port"
   await expect(permissions.request(["pr.read","pr.read"])).resolves.toMatchObject({ ok: false });
   expect(post).toHaveBeenCalledTimes(1);
 });
+
+it("registers named dialogs only for plugins and consumes a confirmed gesture once", async () => {
+  expect(load(true).sdk.dialogs).toBeUndefined();
+  const { sdk, post, receive } = load(false);
+  if (!sdk.dialogs) throw new Error("Missing dialog client");
+  receive("snapshot", { instance: "demo", version: 1, theme: {}, events: [], commands: ["pr.refresh"], scheme: "light" });
+  const spec = { kind: "confirm", title: "Sync", confirm: "Continue" } as const;
+  const remove = sdk.dialogs.register("sync", spec);
+  const current = sdk.dialogs.register("sync", { ...spec, title: "Refresh now?" });
+  remove();
+  const answer = sdk.dialogs.open("sync");
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:dialog", id: 1, version: 1, command: "sync", args: { spec: { ...spec, title: "Refresh now?" }, initial: {} } });
+  const action = answer.then(result => {
+    if (!result.ok) throw new Error("Expected confirmation");
+    void sdk.invoke("pr.refresh", { repo: "owner/repo", number: 1 });
+    void sdk.invoke("pr.refresh", { repo: "owner/repo", number: 1 });
+  });
+  receive("response", { id: 1, result: { ok: true, data: {} }, selection: "once" });
+  await action;
+  expect(post.mock.calls.at(-2)?.[0]).toMatchObject({ selection: "once" });
+  expect(post.mock.calls.at(-1)?.[0]).not.toHaveProperty("selection");
+  for (const id of [2, 3]) receive("response", { id, result: { ok: true } });
+  current();
+  await expect(sdk.dialogs.open("sync")).resolves.toMatchObject({ ok: false });
+});

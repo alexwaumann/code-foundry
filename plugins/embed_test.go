@@ -127,3 +127,47 @@ func TestReleaseScriptChecksTheTag(t *testing.T) {
 		t.Errorf("output %q lacks %q", out, want)
 	}
 }
+
+// Apply the shared UI convention to shipped plugins only. Authors of local
+// packages can still use plain JavaScript or a different component library.
+func TestBundledViewsUseSharedUI(t *testing.T) {
+	dirs, err := filepath.Glob("bundled/*/plugin.json")
+	if err != nil || len(dirs) == 0 {
+		t.Fatalf("bundled plugin manifests: %v", err)
+	}
+	for _, file := range dirs {
+		root := filepath.Join(filepath.Dir(file), "ui")
+		var scripts, pages strings.Builder
+		err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return err
+			}
+			var target *strings.Builder
+			switch filepath.Ext(path) {
+			case ".js", ".mjs":
+				target = &scripts
+			case ".html":
+				target = &pages
+			default:
+				return nil
+			}
+			content, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			target.Write(content)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, module := range []string{"react-dom/client", "@cf/ui"} {
+			if !strings.Contains(scripts.String(), `"`+module+`"`) && !strings.Contains(scripts.String(), "'"+module+"'") {
+				t.Errorf("%s: preinstalled views need the public %s module", file, module)
+			}
+		}
+		if !strings.Contains(pages.String(), "cf-sdk://v1/ui.css") {
+			t.Errorf("%s: include the shared UI stylesheet", file)
+		}
+	}
+}

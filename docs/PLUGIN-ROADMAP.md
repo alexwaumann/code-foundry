@@ -48,6 +48,10 @@ is the first opt-in package (step 6). The step 7 work covers
 [file inspection and navigation](notes/preview-files.md),
 [dashboard navigation and counts](notes/preview-dashboard.md) and
 [detail links and conversations](notes/preview-detail-links.md).
+[Tab actions, shared controls](notes/plugin-window-controls.md) and
+[window dialogs](notes/plugin-window-dialogs.md) bring the opt-in preview
+closer to Original. Preinstalled views use React and the public UI library.
+The public avatar service and broader subscription work remain separate.
 
 **Paused at the step 8 decision.** The [native comparison](notes/preview-benchmark.md)
 and [measurements](benchmarks/preview-0.7.csv) cover Preview 0.7. Keep

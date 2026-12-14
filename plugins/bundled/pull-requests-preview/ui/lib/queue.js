@@ -1,5 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@cf/ui";
 import { ExternalLink, GitPullRequest, Search, X } from "@cf/icons";
 import { VirtualList, useDraft, useResource, view } from "@cf/view";
 import { columns } from "./columns.js";
@@ -36,6 +37,18 @@ function Board({ data, error, hosted }) {
     const layouts = useMemo(() => new Map(groups.map(g => [g, columns(g, width)])), [width]);
     const [showFilters, toggleFilters] = useState(false);
     const search = useRef(null);
+    useEffect(() => view.setTabMenu?.([
+        { id: "filter", label: "Filter pull requests", onSelect: () => {
+                toggleFilters(true);
+                requestAnimationFrame(() => search.current?.focus());
+            } },
+        { id: "clear", label: "Clear filters", disabled: !query && !repository && !attention && group === "all", onSelect: () => {
+                setQuery("");
+                setRepository("");
+                setAttention(false);
+                setGroup("all");
+            } },
+    ]), [query, repository, attention, group]);
     const [cursor, setCursor] = useDraft("cursor", "");
     const [focus, setFocus] = useState();
     const rows = useMemo(() => queues(data), [data]);
@@ -142,7 +155,7 @@ function Board({ data, error, hosted }) {
     const fetchedAt = updated(data);
     const stale = fetchedAt && now - Date.parse(fetchedAt) > 300000;
     const partial = summary.projects.capped || summary.merged.capped;
-    return _jsxs(_Fragment, { children: [_jsxs("header", { className: "headline queue-title", children: [_jsx(GitPullRequest, { className: "muted" }), _jsx("h1", { className: "text-heading", children: "Pull Requests" }), _jsx("button", { className: "icon push", "aria-label": "Filter pull requests", "aria-keyshortcuts": "/", title: "Filter pull requests (/)", "aria-expanded": showFilters || filters, onClick: () => {
+    return _jsxs(_Fragment, { children: [_jsxs("header", { className: "headline queue-title", children: [_jsx(GitPullRequest, { className: "muted" }), _jsx("h1", { className: "text-heading", children: "Pull Requests" }), _jsx(Button, { size: "icon-xs", variant: "ghost", className: "push", "aria-label": "Filter pull requests", "aria-keyshortcuts": "/", title: "Filter pull requests (/)", "aria-expanded": showFilters || filters, onClick: () => {
                             if (filters)
                                 search.current?.focus();
                             else

@@ -673,6 +673,48 @@ describe("custom plugin pages", () => {
     await tick();
   });
 
+  it("anchors window dialogs to a visible gesture, returns one receipt and cancels pending forms", async () => {
+    enable();
+    await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
+      bundle: { entry: "ui/index.html", assets: {}, events: [], commands: ["thread.pin"] } };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    const dialog = { type: "cf:view:dialog", version: 2, command: "pin",
+      args: { spec: { kind: "confirm", title: "Pin this thread?", confirm: "Pin" }, initial: {} } };
+    receive(doc, { ...dialog, id: 1 });
+    expect(lastPost()?.data).toMatchObject({ id: 1, result: { ok: false } });
+    receive(doc, { ...dialog, id: 2, version: 1 }, true);
+    expect(lastPost()?.data).toMatchObject({ id: 2, result: { ok: false } });
+    receive(doc, { ...dialog, id: 3 }, true);
+    const prompt = await screen.findByTestId("plugin-window-dialog");
+    expect(prompt.textContent).toContain("Pin this thread?");
+    expect(prompt.dataset.theme).toMatch(/^github-(light|dark)$/);
+    expect(prompt.style.getPropertyValue("--cf-surface")).toBeTruthy();
+    const confirm = within(prompt).getByRole("button", { name: "Pin" });
+    expect(confirm.hasAttribute("disabled")).toBe(true);
+    await waitFor(() => { expect(confirm.hasAttribute("disabled")).toBe(false); });
+    fireEvent.click(confirm);
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ id: 3, result: { ok: true } }); });
+    const response = lastPost()?.data as { selection: string };
+    const selection = response.selection;
+    expect(selection).toMatch(/^[a-f0-9]{32}$/);
+    const api = vi.mocked(callFrontend);
+    api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
+    const invoke = { type: "cf:view:invoke", version: 2, selection, command: "thread.pin", args: { pinned: true } };
+    receive(doc, { ...invoke, id: 4 });
+    receive(doc, { ...invoke, id: 5 });
+    expect(api).toHaveBeenCalledTimes(1);
+    await tick();
+    receive(doc, { ...dialog, id: 6 }, true);
+    await screen.findByTestId("plugin-window-dialog");
+    receive(doc, { type: "cf:view:cancelInvoke", id: 6 });
+    expect(screen.queryByTestId("plugin-window-dialog")).toBeNull();
+  });
+
   it("exposes current UI 2 actions through Details without layout nodes", async () => {
     enable();
     await openDemo();

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@cf/ui";
 import { ExternalLink, GitPullRequest, Search, X } from "@cf/icons";
 import { VirtualList, useDraft, useResource, view, type GetDashboardResponse } from "@cf/view";
 import { columns } from "./columns.js";
@@ -34,6 +35,15 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
   const layouts = useMemo(() => new Map(groups.map(g => [g, columns(g, width)])), [width]);
   const [showFilters, toggleFilters] = useState(false);
   const search = useRef<HTMLInputElement>(null);
+  useEffect(() => view.setTabMenu?.([
+    { id: "filter", label: "Filter pull requests", onSelect: () => {
+      toggleFilters(true);
+      requestAnimationFrame(() => search.current?.focus());
+    } },
+    { id: "clear", label: "Clear filters", disabled: !query && !repository && !attention && group === "all", onSelect: () => {
+      setQuery(""); setRepository(""); setAttention(false); setGroup("all");
+    } },
+  ]), [query, repository, attention, group]);
   const [cursor, setCursor] = useDraft("cursor", "");
   const [focus, setFocus] = useState<string>();
   const rows = useMemo(() => queues(data), [data]);
@@ -125,11 +135,11 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
   return <>
     <header className="headline queue-title">
       <GitPullRequest className="muted" /><h1 className="text-heading">Pull Requests</h1>
-      <button className="icon push" aria-label="Filter pull requests" aria-keyshortcuts="/" title="Filter pull requests (/)"
+      <Button size="icon-xs" variant="ghost" className="push" aria-label="Filter pull requests" aria-keyshortcuts="/" title="Filter pull requests (/)"
         aria-expanded={showFilters || filters} onClick={() => {
           if (filters) search.current?.focus();
           else toggleFilters(!showFilters);
-        }}><Search /></button>
+        }}><Search /></Button>
       <span className="text-caption muted freshness">
         {data.viewer?.login && <><code>@{data.viewer.login}</code> · </>}
         <span className={stale ? "warning" : ""}>

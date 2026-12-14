@@ -4,7 +4,7 @@ This is a standalone UI 2 plugin. It uses only the public page SDK.
 The app supplies GitHub data, the theme, React, icons and Markdown.
 You can run the packaged UI without a build step.
 
-Version 0.9.1 uses the same four groups as 0.8. The plugin requests four capability groups to read PRs, submit reviews,
+Version 0.10 keeps the same four capability groups as 0.8. They let the plugin read PRs, submit reviews,
 manage PR state and open dialogs for thread tasks. Upgrading from 0.7
 requires a new approval because the groups also cover branch lookup,
 checks and GitHub events.
@@ -13,8 +13,10 @@ Enable the plugin in Settings → Plugins. Open **Show Pull Requests Preview**
 from the command palette to try it separately. In a standalone queue, a
 row opens this package's own Review tab. Choose **Open in app** to go to
 the usual PR tab. When you choose the dashboard under **Default views**,
-rows respect the separate preference for individual PRs. **Original**
-switches the current host tab back to Code Foundry.
+rows respect the separate preference for individual PRs. Right-click the tab and
+choose **Switch to Original** to return to the built-in view. The same
+menu offers Refresh, Copy link and Open on GitHub on PRs, or filter
+actions on the queue.
 
 Select the search icon or press `/` to filter by repository, author,
 title, branch, status or number. Navigate with the arrow keys or J and K, Home and End,
@@ -34,10 +36,9 @@ the open PR. Use **Review** next to the merge status for a formal review.
 You can also tick tasks in the description. The Comment verdict inside Review submits a
 formal review. Preview Markdown, submit with ⌘Enter, or press Escape to
 keep your draft in this tab. Closing the tab discards both drafts.
-With dictation enabled and its model installed, choose **Dictate**.
-Start the microphone, correct the transcript, then choose **Insert**
-to replace the selected text or insert at the caret. In **Ask a question**,
-dictate directly in the host composer. A failed start keeps the question
+Review, Comment and merge options open across the window. If an account
+or commit changes, check the context before resuming a draft. Use the
+microphone to dictate at the caret in a composer. A failed start keeps the question
 available for retry while the dialog remains open.
 
 Use **+** under **Reviewers** to search by name, request a team

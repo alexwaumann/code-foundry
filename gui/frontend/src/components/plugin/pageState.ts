@@ -1,3 +1,4 @@
+import type { DialogDraft } from "./windowDialog";
 import { pagePreferences } from "@/api/plugin";
 import { errorMessage } from "@/api/stream";
 import { notify } from "@/lib/notify";
@@ -7,6 +8,7 @@ interface TabState {
   tabId: string;
   standard?: boolean;
   draft?: unknown;
+  dialogs?: Map<string, DialogDraft>;
   scroll?: { x: number; y: number };
   // Compatibility with older daemons without preference storage.
   state?: unknown;

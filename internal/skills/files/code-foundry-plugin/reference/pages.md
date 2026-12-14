@@ -379,6 +379,55 @@ app. Keep React external so your code and the SDK use the same React runtime.
 For releases package the manifest and public assets. Keep `node_modules` outside
 the release directory.
 
+## Window dialogs
+
+Use the dialogs API on `cfView` (or the React SDK view) for a window-wide
+confirmation or composer. The user sees the caller, and the host manages
+focus, keyboard input and dictation. Keep pickers anchored in the page with
+`@cf/ui` Popover and Command. A document-local dialog stays inside its pane.
+Preinstalled views use React and the shared components. Third-party views
+can use either frontend style.
+
+Register a name for the document. Replace a registration to refresh its
+labels. The disposer removes only that registration. Call open directly
+from a click, key or tab menu action. Pass an AbortSignal as the third
+argument if the subject can change. The first continuation of a successful
+answer can immediately start one permitted operation. Check the result and
+recheck the target. All usual permissions and host confirmations still apply.
+
+```js
+const dialogs = cfView.dialogs
+if (dialogs) {
+  const dispose = dialogs.register("rename", {
+    kind: "compose", title: "Rename item", confirm: "Rename",
+    placeholder: "New name", draftContext: item.id
+  })
+  rename.onclick = async () => {
+    const result = await dialogs.open("rename", { text: item.name })
+    if (result.ok) updateName(result.data.text)
+    else if (result.reason !== "cancelled") showError(result.error)
+  }
+  // Call dispose() when removing this control.
+}
+```
+
+Use plain text. Supply a title (80 characters), confirm label (40),
+optional subject, description and note. Both `confirm` and `compose`
+accept up to five choices with distinct IDs, labels and optional hints,
+confirm labels, disabled flags and a neutral, success or danger tone.
+Use `checkbox` for a single independent option. The result returns
+`choice`, `checked` and `text`. Compose supports Markdown preview
+(`markdown: true`) and text up to 65,536 characters. Set `optionalText`
+on a choice to permit a blank response.
+
+With `draftContext` the host keeps edits in the tab on Cancel or Escape.
+Cancelled replies never contain the text. The user can discard the draft.
+Changing the context requires acknowledgement. For a retry after a failed
+operation supply the previous value and `initialContext`. A confirmed
+dialog releases its draft, so retain the submitted text until success.
+A hidden or detached view loses its prompt. Captures and artifacts cannot
+open one. Feature-detect `dialogs` for older hosts.
+
 ## Pair a packaged frontend with a Go backend
 
 Keep `exec` and declare an entry for **every** surface. A standalone board

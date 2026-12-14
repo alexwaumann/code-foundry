@@ -1,166 +1,95 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check, MessageSquare, Mic, X } from "@cf/icons";
-import { Markdown, phraseAtCaret, useDraft, useView, view, type PullRequestDetail, type PullRequestTarget } from "@cf/view";
+import { useLayoutEffect, useRef } from "react";
+import { useDraft, view, type DialogValue, type PullRequestDetail, type PullRequestTarget, type WindowDialog } from "@cf/view";
 import type { useActions } from "./common.js";
-import { bodyLimit, bodyStatus, reviewAccess, verdicts, type ReviewDraft, type Verdict } from "./feedback.js";
+import { bodyStatus, reviewAccess, verdicts, type ReviewDraft, type Verdict } from "./feedback.js";
 
-export type Editor = "comment" | "review" | "reviewers";
 export interface EditorProps {
   target: PullRequestTarget;
   detail: PullRequestDetail;
   login: string;
   writable: boolean;
   actions: ReturnType<typeof useActions>;
-  close: () => void;
 }
 
-export function Modal({ title, children, actions, close, target }: Pick<EditorProps, "actions" | "close" | "target"> & {
-  title: string; children: ReactNode;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const el = dialog.current!;
-    const previous = document.activeElement;
-    el.showModal();
-    el.querySelector<HTMLElement>("[data-focus]")?.focus();
-    return () => {
-      el.close();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
-    };
-  }, []);
-  return <dialog ref={dialog} className="editor" aria-labelledby="editor-title"
-    onCancel={e => { e.preventDefault(); if (!actions.busy) close(); }}
-    onKeyDown={e => {
-      if (e.key === "Escape" && !e.nativeEvent.isComposing) {
-        e.preventDefault();
-        if (!actions.busy) close();
-      }
-    }}>
-    <header className="headline">
-      <h2 className="text-heading" id="editor-title">{title}</h2>
-      <button className="push icon" disabled={!!actions.busy} onClick={close} aria-label="Close"><X /></button>
-    </header>
-    <p className="muted subject">{target.repo} #{target.number}</p>
-    {children}
-    <div className="editor-feedback">{actions.message}</div>
-  </dialog>;
-}
-
-export function Feedback(props: EditorProps & { mode: "review" | "comment" }) {
-  const { detail, target, login, actions, mode, close, writable } = props;
-  const review = mode === "review";
-  const pr = detail.pullRequest!;
-  const access = reviewAccess(detail, login);
-  const [saved, save] = useDraft<ReviewDraft | null>(mode, null);
-  const [initial] = useState<ReviewDraft>(() => saved ?? {
-    login, head: pr.headSha, body: "", verdict: review ? access.choose() : "comment",
-  });
-  const draft = saved ?? initial;
-  const verdict = review ? access.choose(draft.verdict) : "comment";
-  const field = useRef<HTMLTextAreaElement>(null);
-  const canDictate = useView()?.controls?.dictation && !!view.dictate;
-  const recording = useRef<AbortController | null>(null);
-  const [listening, listen] = useState(false);
-  const [failure, fail] = useState("");
-  useLayoutEffect(() => () => recording.current?.abort(), []);
-  const [preview, setPreview] = useState(false);
-  const { body, length, problem } = bodyStatus(draft.body, verdict);
-  const changed = review && draft.head !== pr.headSha;
-  const unavailable = !writable || (review && !access.review);
-  const accountChanged = draft.login.toLowerCase() !== login.toLowerCase();
-  const busy = listening || !!actions.busy;
-  const disabled = busy || unavailable || changed || accountChanged || !!problem;
-  const update = (patch: Partial<ReviewDraft>) => save({ ...draft, verdict, ...patch });
-  async function dictate() {
-    const el = field.current;
-    if (!el || !view.dictate || busy || recording.current) return;
-    const { selectionStart: start, selectionEnd: end, value } = el;
+// Register at the gesture so the dialog describes the exact snapshot the
+// user saw. Abandon an outstanding prompt when its target changes.
+export function usePrompt(actions: EditorProps["actions"], identity: string) {
+  const active = useRef<AbortController | undefined>(undefined);
+  useLayoutEffect(() => () => active.current?.abort(), [identity]);
+  return (name: string, spec: WindowDialog, initial: Partial<DialogValue>, submit: (answer: DialogValue) => void,
+    cancel?: (saved: boolean, discarded: boolean) => void) => {
+    if (active.current || actions.busy) return;
+    const dialogs = view.dialogs;
+    if (!dialogs) {
+      actions.fail("Update Code Foundry to use window dialogs.");
+      return;
+    }
+    actions.clear();
     const request = new AbortController();
-    recording.current = request;
-    listen(true);
-    fail("");
-    let caret = end;
-    try {
-      const result = await view.dictate(request.signal);
+    active.current = request;
+    const remove = dialogs.register(name, spec);
+    void dialogs.open(name, initial, request.signal).then(result => {
+      remove();
+      active.current = undefined;
       if (request.signal.aborted) return;
-      if (result.ok && el.value === value) {
-        const left = value.slice(0, start), right = value.slice(end);
-        const insert = phraseAtCaret(result.data, left.slice(left.lastIndexOf("\n") + 1), right.split("\n", 1)[0]);
-        if (insert) {
-          update({ body: left + insert + right });
-          caret = start + insert.length;
-        }
-      } else if (!result.ok && result.reason !== "cancelled") fail(result.error);
-    } finally {
-      recording.current = null;
-      if (!request.signal.aborted) {
-        listen(false);
-        requestAnimationFrame(() => {
-          if (el.isConnected) {
-            el.focus();
-            el.setSelectionRange(caret === end && el.value === value ? start : caret, caret);
-          }
-        });
+      if (result.ok) submit(result.data);
+      else if (result.reason === "cancelled") cancel?.(!!result.draftSaved, !!result.discarded);
+      else actions.fail(result.error);
+    });
+  };
+}
+
+export function useFeedback(mode: "comment" | "review", detail: PullRequestDetail | undefined, target: PullRequestTarget,
+  login: string, writable: boolean, actions: EditorProps["actions"]) {
+  const review = mode === "review";
+  const pr = detail?.pullRequest;
+  const access = pr && detail && reviewAccess(detail, login);
+  const [saved, save] = useDraft<ReviewDraft | null>(mode, null);
+  const [pending, resume] = useDraft(mode + "-pending", false);
+  const enabled = !!pr && !!access && writable && (!review || access.review);
+  // A routine refresh must not close a dialog mid-sentence. Only a different
+  // target invalidates the draft. Recheck authority at the moment of posting.
+  const canPost = useRef(enabled);
+  useLayoutEffect(() => { canPost.current = enabled; }, [enabled]);
+  const prompt = usePrompt(actions, JSON.stringify([target.repo, target.number, pr?.headSha, login]));
+  function open() {
+    if (!enabled || !pr || !access) return;
+    const context = (who: string, head: string) => "@" + who + (review ? " · " + head : "");
+    const clean = (label: string) => label.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, 500);
+    prompt(mode, {
+      kind: "compose", title: review ? "Review" : "Comment", subject: target.repo + " #" + target.number,
+      description: clean(pr.title) || "Pull request", confirm: review ? "Submit review" : "Post comment",
+      draftContext: context(login, pr.headSha), markdown: true, placeholder: "Leave a comment…",
+      ...(saved && { initialContext: context(saved.login, saved.head) }),
+      ...(review && {
+        choices: [
+          { id: "comment", label: "Comment" },
+          { id: "approve", label: "Approve", confirm: "Approve", optionalText: true, tone: "success", disabled: access.own, placeholder: "Leave a comment (optional)…" },
+          { id: "request-changes", label: "Request changes", confirm: "Request changes", tone: "danger", disabled: access.own, placeholder: "What should change before merging?" },
+        ],
+        ...(access.own && { note: "You can only comment on your own pull request." }),
+      }),
+    }, { text: saved?.body ?? "", choice: review ? access.choose(saved?.verdict) : "" }, answer => {
+      const verdict: Verdict = review && (answer.choice === "approve" || answer.choice === "request-changes") ? answer.choice : "comment";
+      const { body, problem } = bodyStatus(answer.text, verdict);
+      save({ body: answer.text, head: pr.headSha, login, verdict });
+      resume(false);
+      if (!canPost.current) {
+        actions.fail("Posting unavailable. Refresh and resume your draft.");
+        return;
       }
-    }
+      if (problem || (access.own && verdict !== "comment")) {
+        actions.fail(problem || "You can only comment on your own pull request.");
+        return;
+      }
+      void actions.run(mode, () => review
+        ? view.invoke("pr.review", { ...target, verdict, body })
+        : view.invoke("pr.comment", { ...target, body }), review ? verdicts[verdict].done : "Comment posted")
+        .then(ok => { if (ok) save(null); });
+    }, (kept, discarded) => {
+      resume(kept);
+      if (discarded) save(null);
+    });
   }
-  async function submit() {
-    if (disabled) return;
-    const ok = await actions.run(mode, () => review
-      ? view.invoke("pr.review", { ...target, verdict, body })
-      : view.invoke("pr.comment", { ...target, body }), review ? verdicts[verdict].done : "Comment posted");
-    if (ok) {
-      save(null);
-      close();
-    }
-  }
-  return <Modal {...props} title={review ? "Review changes" : "Add a comment"}>
-    {review && <>
-      <div className="verdicts" role="group" aria-label="Review decision">
-        {(Object.keys(verdicts) as Verdict[]).map(v =>
-          <button key={v} className="control" aria-pressed={v === verdict} disabled={busy || (access.own && v !== "comment")}
-            onClick={() => update({ verdict: v })}>{verdicts[v].label}</button>)}
-      </div>
-      {access.own && <p className="muted hint">You can only comment on your own pull request.</p>}
-    </>}
-    <div className="headline writing">
-      <label className="text-label" htmlFor="feedback-body">Markdown{verdict === "approve" && " (optional)"}</label>
-      {!preview && canDictate && <button className="control push" disabled={busy} onClick={() => void dictate()}>
-        <Mic />Dictate
-      </button>}
-      <button className={!preview && canDictate ? "text-link" : "push text-link"} disabled={busy || (!preview && !body)} onClick={() => setPreview(!preview)}>
-        {preview ? "Edit" : "Preview"}
-      </button>
-    </div>
-    {preview ? <div className="markdown body-preview"><Markdown text={body} /></div> :
-      <textarea ref={field} id="feedback-body" data-focus disabled={busy} rows={7} value={draft.body}
-        placeholder={verdict === "request-changes" ? "What should change before merging?" : "Leave a comment…"}
-        onChange={e => update({ body: e.target.value })}
-        onKeyDown={e => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            if (!e.repeat) void submit();
-          }
-        }} />}
-    <div className="meta text-caption hint">
-      <span className={length > bodyLimit ? "error" : ""}>{problem || "⌘↵ submit · Esc keep draft"}</span>
-      <span className="push">{length.toLocaleString()} / {bodyLimit.toLocaleString()}</span>
-    </div>
-    {failure && <p role="alert" className="alert warning">{failure}</p>}
-    {unavailable ? <p className="alert warning">Posting unavailable. Check your access and refresh the pull request.</p> :
-      accountChanged || changed ? <div role="alert" className="alert warning">
-        {accountChanged ? "GitHub account changed." : "New commits since you started this review."}{" "}
-        <button className="text-link" onClick={() => update({ head: pr.headSha, login })}>
-          Continue as @{login} on {pr.headSha.slice(0, 7)}
-        </button>
-      </div> : null}
-    <footer className="headline">
-      {saved && <button className="text-link" disabled={busy} onClick={() => { save(null); close(); }}>Discard draft</button>}
-      <button className="control push" disabled={busy} onClick={close}>Cancel</button>
-      <button className="control primary" disabled={disabled} onClick={() => void submit()}>
-        {verdict === "approve" ? <Check /> : <MessageSquare />}
-        {actions.busy ? "Posting…" : !review ? "Post comment" : verdict === "comment" ? "Submit review" : verdicts[verdict].label}
-      </button>
-    </footer>
-  </Modal>;
+  return { open, draft: pending || !!saved };
 }

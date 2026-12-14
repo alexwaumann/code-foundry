@@ -5,6 +5,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuItemContent,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
@@ -30,21 +31,8 @@ import { sameLogin } from "./review";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { COPY_LINK_CHORD, POPUP_COLLISION_PADDING, POPUP_FIT, stopPlainKeys, usePanelBoundary } from "./keys";
 
-/**
- * A menu item's body: its title and a one-line hint under it (the Review menu shares it). Text only, like
- * every menu; a spinner at the right while `busy`.
- */
-export function Item({ title, hint, busy, children }: { title: string; hint?: ReactNode; busy?: boolean; children?: ReactNode }) {
-  return (
-    <>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span>{title}</span>
-        {hint && <span className="text-caption">{hint}</span>}
-      </span>
-      {busy && <Loader2 className="animate-spin" aria-hidden data-testid="pr-menu-busy" />}
-      {children}
-    </>
-  );
+export function Item(props: { title: string; hint?: ReactNode; busy?: boolean; children?: ReactNode }) {
+  return <DropdownMenuItemContent {...props} busyTestId="pr-menu-busy" />;
 }
 
 function RefreshHint({ fetchedAtMs, lastError, busy }: { fetchedAtMs: number | null; lastError: string; busy: boolean }) {

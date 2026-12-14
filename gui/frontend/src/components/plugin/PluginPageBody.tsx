@@ -8,6 +8,7 @@ import { pluginDiffWarm } from "./pluginDiffWarm";
 import { credentialArgs } from "./credentialArgs";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
 import { followRevert, runFrontendCall } from "./frontendAction";
+import { useWindowDialog } from "./windowDialog";
 import { usePageDictation } from "./usePageDictation";
 import { useReviewPreferences } from "./reviewPreferences";
 import { useThreadPrompt } from "./useThreadPrompt";
@@ -28,6 +29,7 @@ import { PageCaptureContext } from "./pageCapture";
 import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
 import { documentSource } from "./documentSource";
 
+const WindowPrompt = lazy(() => import("./WindowPrompt"));
 const ComposeDialog = lazy(() => import("./ComposeDialog"));
 const ThreadDialog = lazy(() => import("./ThreadDialog"));
 
@@ -44,15 +46,17 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
   const theme = useMemo(() => capture ? { slots: capture.theme.vars, scheme: capture.theme.scheme } : active, [active, capture]);
   const { prompt, request: dialog } = useThreadPrompt();
   const caller = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
+  const windowDialog = useWindowDialog(tabId, identity, provider ?? caller ?? instance, version);
   const dictation = usePageDictation(provider ?? caller ?? instance, !!page.preferencesId && !capture && !hidden);
   const review = useReviewPreferences(page, !!capture);
   const { mergeMethod, recentReviewers } = review.controls;
   const canDictate = !!page.preferencesId && !capture && dictation.available;
   const handle = useRef<PageHandle | null>(null);
   const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
-  const selection = useRef<{ port: PageHandle; token: string; until: number; version: number } | null>(null);
+  const selection = useRef<{ port: PageHandle; token: string; until: number; version: number; fromMenu: boolean } | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
   const id = page.preferencesId;
+  useLayoutEffect(() => () => { selection.current = null; }, [ready, hidden, capture, version]);
   useLayoutEffect(() => {
     if (!menu?.items.length || hidden || capture || !ready || menu.port !== ready) return;
     const remove = bindTabMenu(tabId, "contribution", {
@@ -60,11 +64,11 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       select(key) {
         if (handle.current !== ready) return;
         const token = frameNonce();
-        selection.current = { port: ready, token, until: performance.now() + 1500, version };
+        selection.current = { port: ready, token, until: performance.now() + 1500, version, fromMenu: true };
         ready.post({ type: "cf:view:tabSelected", revision: menu.revision, id: key, selection: token }, "*");
       },
     });
-    return () => { remove(); selection.current = null; };
+    return () => { remove(); if (selection.current?.fromMenu) selection.current = null; };
   }, [tabId, menu, hidden, capture, ready, caller, provider, instance, version]);
   const saved = useRef<unknown>(tabState(identity)?.state ?? null);
   const [loaded, setLoaded] = useState(!id);
@@ -201,13 +205,13 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       if (items) setMenu({ port, revision: msg.revision, items });
       return;
     }
-    // Context-menu picks originate in the shell. Consume one receipt for
+    // Tab picks and dialog confirmations originate in the shell. Consume one receipt for
     // this exact visible document. All ordinary grant checks still apply.
     function gesture() {
       const pick = selection.current;
       if (!pick || pick.token !== msg.selection) return port?.present();
       selection.current = null;
-      return pick.port === port && !hidden && !capture && pick.version === version && performance.now() <= pick.until;
+      return (msg.type !== "cf:view:dialog" || pick.fromMenu) && pick.port === port && !hidden && !capture && pick.version === version && performance.now() <= pick.until;
     }
     if (msg.type === "cf:view:pong") {
       if (probe.current?.id === msg.id) probe.current = null;
@@ -278,11 +282,12 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       }
       return;
     }
+    const windowPrompt = msg.type === "cf:view:dialog";
     const dictate = msg.type === "cf:view:dictate";
     const backend = msg.type === "cf:view:request";
     const service = msg.type === "cf:view:credentialFetch";
     const credential = service || msg.type === "cf:view:credential" || msg.type === "cf:view:credentialStatus";
-    if (dictate || credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || msg.type === "cf:view:watchResource") {
+    if (windowPrompt || dictate || credential || backend || msg.type === "cf:view:read" || msg.type === "cf:view:invoke" || msg.type === "cf:view:watchResource") {
       const { id: seq, command, args } = msg;
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
       const watch = msg.type === "cf:view:watchResource";
@@ -294,11 +299,12 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       const readOnly = service || watch || msg.type === "cf:view:read" || msg.type === "cf:view:credentialStatus";
       const allowed = backend ? page.details?.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
-      const permitted = typeof command === "string" && (dictate ? canDictate && !dialog : credential
+      const permitted = typeof command === "string" && (windowPrompt ? !dictation.request && !dialog
+        : dictate ? canDictate && !dialog && !windowDialog.request : credential
         ? input && (service || !hidden) && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
         : allowed?.includes(command));
       if (!id || !permitted ||
-        (hidden && !watch && !(readOnly && background)) || (!readOnly && (capture || !gesture())) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
+        (hidden && !watch && !(readOnly && background)) || (!readOnly && (capture || !(credential || dictate ? port.present() : gesture()))) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {
@@ -329,7 +335,8 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       const cancel = () => { controller.abort(); };
       if (watch) resources.current.set(seq, cancel);
       else calls.current.set(seq, { controller, readOnly });
-      const promise = dictate ? dictation.start(controller.signal) : input?.url
+      const promise = windowPrompt ? windowDialog.open(command, args, controller.signal)
+        : dictate ? dictation.start(controller.signal) : input?.url
         ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
         : credential
         ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
@@ -339,7 +346,11 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       void promise
         .then(result => {
           if (controller.signal.aborted) return;
-          respond(result);
+          if (windowPrompt && result.ok && handle.current === port) {
+            const token = frameNonce();
+            selection.current = { port, token, until: performance.now() + 1500, version, fromMenu: false };
+            port.post({ type: "cf:view:response", id: seq, result, selection: token }, "*");
+          } else respond(result);
           if (!("exitCode" in result) || !result.ok || result.exitCode || result.asked) return;
           if (msg.type === "cf:view:read" && command === "pr.reviewers") review.searched(args, result.data);
           if (msg.type !== "cf:view:invoke") return;
@@ -433,6 +444,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
         onLoad={() => {}}
         onFailed={fail}
       />
+      {!hidden && windowDialog.request && <Suspense fallback={null}><WindowPrompt {...windowDialog.request} scheme={theme.scheme} /></Suspense>}
       {!hidden && dictation.request && <Suspense fallback={null}><ComposeDialog {...dictation.request} /></Suspense>}
       {!hidden && dialog && <Suspense fallback={null}><ThreadDialog {...dialog} /></Suspense>}
       {(!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
