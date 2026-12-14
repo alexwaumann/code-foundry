@@ -1,5 +1,5 @@
 import type { GetDashboardResponse, ProjectPullRequests } from "@cf/view";
-import { groups, key, type Row, type Section } from "./model.js";
+import { groups, key, statusLabel, type Row, type Section } from "./model.js";
 
 type Rows = Record<Section, Row[]>;
 type Search = "open" | "merged";
@@ -35,8 +35,14 @@ const join = (...parts: (string | number)[]) => parts.filter(Boolean).join(" · 
 export function summaries(d: GetDashboardResponse, rows: Rows, filtered: boolean): Record<Section, Summary> {
   const requested = rows.needs.filter(r => r.reason === "Requested" || r.reason === "Team request").length;
   const again = rows.needs.length - requested;
-  const blocked = rows.authored.filter(r => r.status.rank <= 5).length;
-  const ready = rows.authored.filter(r => r.status.label === "Ready to merge").length;
+  const counts = new Map<string, number>();
+  const rank = (r: Row) => r.status.label === "Ready to merge" ? 5.5 : r.status.rank;
+  for (const { status } of [...rows.authored].sort((a, b) => rank(a) - rank(b))) {
+    const label = statusLabel(status.label).split(" · ")[0]!;
+    const key = label.startsWith("CI ") ? label : label === "Conflicts" ? "with conflicts" : label.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const authored = [...counts].slice(0, 2).map(([name, n]) => n + " " + name).join(" · ");
   const mine = rows.merged.filter(r => r.involved);
   // The project search counts even the viewer's merges missing from its
   // returned page. Remove only those in tracked repos from the hidden count.
@@ -47,10 +53,10 @@ export function summaries(d: GetDashboardResponse, rows: Rows, filtered: boolean
   const more = merged - mine.length;
   return {
     needs: { count: rows.needs.length, subtitle: join(requested && requested + " requested", again && again + " to review again") || "Nothing waiting" },
-    reviewed: { count: rows.reviewed.length, subtitle: "Waiting on the author" },
-    authored: { count: rows.authored.length, subtitle: join(blocked && blocked + (blocked === 1 ? " needs action" : " need action"), ready && ready + " ready") || "No action needed" },
+    reviewed: { count: rows.reviewed.length, subtitle: "open, waiting on the author" },
+    authored: { count: rows.authored.length, subtitle: authored || "none open" },
     projects: {
-      count: rows.projects.length + (filtered ? 0 : hidden(d.projectOpen)), subtitle: "Past month in projects",
+      count: rows.projects.length + (filtered ? 0 : hidden(d.projectOpen)), subtitle: "in your projects, updated in the last month",
       capped: hidden(d.projectOpen) > 0, search: d.projectOpen?.searchUrl ? "open" : undefined,
     },
     merged: {
@@ -97,4 +103,13 @@ export function queueItems(rows: Rows, summary: Record<Section, Summary>, group:
     }
   }
   return { entries, links, ids: [...entries.keys()] };
+}
+
+// Whole-count ticks, on the same scale as the app's activity plots.
+export function countScale(max: number) {
+  const raw = Math.max(1, max / 4);
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.floor(([1, 2, 2.5, 5, 10].find(n => n * magnitude >= raw) ?? 10) * magnitude);
+  const top = Math.max(1, Math.ceil(max / step)) * step;
+  return { top, ticks: Array.from({ length: top / step + 1 }, (_, i) => i * step) };
 }

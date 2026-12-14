@@ -1,0 +1,51 @@
+import { expect, it } from "bun:test";
+import type { CheckRun, PullRequest, PullRequestDetail } from "@cf/view";
+import { checksBadge, columns } from "../src/columns";
+import { countScale } from "../src/dashboard";
+import { groups } from "../src/model";
+import { checkSummary } from "../src/readiness";
+
+it("keeps the review reason and title aligned when less important columns drop out", () => {
+  expect(columns("needs", 1152).names).toEqual(["Repository", "#", "Author", "Title", "Why", "Checks", "Diff", "Age"]);
+  expect(columns("authored", 1152).names).toEqual(["Repository", "#", "Title", "Status", "Checks", "Comments", "Diff", "Age"]);
+  expect(columns("reviewed", 320).names).toEqual(["#", "Title", "Your review"]);
+  expect(columns("projects", 320).names).toEqual(["#", "Title", "Status"]);
+  expect(columns("merged", 320).names).toEqual(["#", "Title", "Merged"]);
+  for (const group of groups) {
+    let previous = columns(group, 280).names;
+    for (let width = 320; width < 1200; width += 40) {
+      const { names, style } = columns(group, width);
+      expect(names.filter(n => previous.includes(n))).toEqual(previous);
+      expect(style.gridTemplateColumns.split(" ")).toHaveLength(names.length);
+      previous = names;
+    }
+  }
+});
+
+it("uses the original dashboard's whole-count axis for empty and populated plots", () => {
+  expect(countScale(0)).toEqual({ top: 1, ticks: [0, 1] });
+  expect(countScale(9).ticks).toEqual([0, 2, 4, 6, 8, 10]);
+  expect(countScale(28).ticks).toEqual([0, 10, 20, 30]);
+  expect(countScale(121).ticks).toEqual([0, 50, 100, 150]);
+});
+
+it("counts failing or pending checks instead of successful runs in the dashboard badge", () => {
+  const checks = { state: "CHECK_ROLLUP_STATE_SUCCESS", total: 6, passed: 5, skipped: 1, pending: 0, failed: 0 } as const;
+  expect(checksBadge(checks).text).toBe("6/6 passed");
+  expect(checksBadge({ ...checks, passed: 2, pending: 3 }).text).toBe("3/6 pending");
+  expect(checksBadge({ ...checks, passed: 4, failed: 1 }).text).toBe("1/6 failing");
+  expect(checksBadge(undefined).text).toBe("no checks");
+});
+
+it("separates workflow approvals, running checks and aggregate-only failures", () => {
+  const checks = [
+    { conclusion: "CHECK_CONCLUSION_ACTION_REQUIRED" },
+    { conclusion: "CHECK_CONCLUSION_UNSPECIFIED", status: "CHECK_STATUS_IN_PROGRESS" },
+    { conclusion: "CHECK_CONCLUSION_SUCCESS" },
+  ] as CheckRun[];
+  const pullRequest = { checks: { pending: 2, total: 3 } } as PullRequest;
+  const detail = { checks, pullRequest } as PullRequestDetail;
+  expect(checkSummary(detail)).toMatchObject({ text: "1 check running", detail: "1 passed", approvals: 1 });
+  pullRequest.checks!.failed = 1;
+  expect(checkSummary(detail)).toMatchObject({ text: "1 check failing", failure: true });
+});

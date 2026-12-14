@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, MessageSquare, Search, X } from "@cf/icons";
+import { ExternalLink, GitPullRequest, Search, X } from "@cf/icons";
 import { VirtualList, useDraft, useResource, view, type GetDashboardResponse } from "@cf/view";
+import { columns } from "./columns.js";
+import { Cells, TableHeading } from "./queueTable.js";
+import { useWidth } from "./width.js";
 import { Charts } from "./charts.js";
-import { Changes, Empty, PullIcon, Rollup, Time, useActions, useClock } from "./common.js";
+import { Empty, Time, useActions, useClock } from "./common.js";
 import { queueItems, summaries, updated } from "./dashboard.js";
 import { filtered, groups, key, queues, sections, target, type Section } from "./model.js";
 
@@ -27,6 +30,9 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
   const [repository, setRepository] = useDraft("repo", "");
   const [group, setGroup] = useDraft<Section | "all">("group", "all");
   const [attention, setAttention] = useDraft("attention", false);
+  const [board, width] = useWidth();
+  const layouts = useMemo(() => new Map(groups.map(g => [g, columns(g, width)])), [width]);
+  const [showFilters, toggleFilters] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const [cursor, setCursor] = useDraft("cursor", "");
   const [focus, setFocus] = useState<string>();
@@ -39,6 +45,10 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
   useEffect(() => { if (selected !== group) setGroup("all"); }, [selected, group, setGroup]);
   const items = useMemo(() => queueItems(matches, summary, selected, filters), [matches, summary, selected, filters]);
   const active = items.entries.has(cursor) ? cursor : items.links[0];
+
+  useLayoutEffect(() => {
+    if (showFilters) search.current?.focus();
+  }, [showFilters]);
 
   useLayoutEffect(() => {
     if (!focus) return;
@@ -54,14 +64,15 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === "/") {
         e.preventDefault();
+        toggleFilters(true);
         search.current?.focus();
         search.current?.select();
         return;
       }
-      if (e.key === "Escape" && (filters || selected !== "all")) {
+      if (e.key === "Escape" && (showFilters || filters || selected !== "all")) {
         e.preventDefault();
         if (selected !== "all") setGroup("all");
-        else { setQuery(""); setRepository(""); setAttention(false); }
+        else { setQuery(""); setRepository(""); setAttention(false); toggleFilters(false); }
         return;
       }
       const { links } = items;
@@ -85,7 +96,7 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
     // Consume local shortcuts before unhandled chords reach the shell.
     document.addEventListener("keydown", navigate);
     return () => document.removeEventListener("keydown", navigate);
-  }, [items, active, setCursor, filters, selected, setGroup, setQuery, setRepository, setAttention]);
+  }, [items, active, setCursor, filters, showFilters, selected, setGroup, setQuery, setRepository, setAttention]);
 
   // WebKit can synthesize a pointer move under a stationary mouse after
   // a keyboard jump. Let the focused row keep its dwell while scrolling.
@@ -111,20 +122,28 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
   const fetchedAt = updated(data);
   const stale = fetchedAt && now - Date.parse(fetchedAt) > 300000;
   const partial = summary.projects.capped || summary.merged.capped;
-  return <div className="board">
-    <header className="headline">
-      <h1 className="text-title">Pull requests</h1>
-      <span className="text-body muted">{data.viewer?.login && "@" + data.viewer.login}</span>
-      <span className={"push text-caption " + (stale ? "warning" : "muted")}>
-        {fetchedAt ? <>Updated <Time value={fetchedAt} now={now} />{stale && " · Stale"}</> : "Waiting for GitHub…"}
+  return <>
+    <header className="headline queue-title">
+      <GitPullRequest className="muted" /><h1 className="text-heading">Pull Requests</h1>
+      <button className="icon push" aria-label="Filter pull requests" aria-keyshortcuts="/" title="Filter pull requests (/)"
+        aria-expanded={showFilters || filters} onClick={() => {
+          if (filters) search.current?.focus();
+          else toggleFilters(!showFilters);
+        }}><Search /></button>
+      <span className="text-caption muted freshness">
+        {data.viewer?.login && <><code>@{data.viewer.login}</code> · </>}
+        <span className={stale ? "warning" : ""}>
+          {fetchedAt ? <>updated <Time value={fetchedAt} now={now} relative />{stale && " · stale"}</> : "Waiting for GitHub…"}
+        </span>
       </span>
     </header>
+    <div className="board" ref={board}>
     {(!data.authenticated || !!issues.length) && <div className="alert warning" role="status">
       {!data.authenticated && <p>GitHub is disconnected. Showing cached results. Run <code>gh auth login</code> to reconnect.</p>}
       {issues.map(issue => <p key={issue}>{issue}</p>)}
     </div>}
     <Charts data={data} now={now} />
-    <div className="filters">
+    {(showFilters || filters) && <div className="filters">
       <label className="search"><Search /><input type="search" ref={search} placeholder="Filter pull requests…" aria-label="Filter pull requests" maxLength={180}
         value={query} onChange={e => setQuery(e.target.value)}
         onKeyDown={e => {
@@ -132,7 +151,7 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
           if (e.key === "Escape") {
             e.preventDefault();
             if (query) setQuery("");
-            else e.currentTarget.blur();
+            else { e.currentTarget.blur(); toggleFilters(false); }
           } else if (e.key === "ArrowDown" && items.links[0]) {
             e.preventDefault();
             setFocus(items.links[0]);
@@ -146,27 +165,27 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
       </select>
       <button type="button" className="control" aria-pressed={attention}
         onClick={() => { setAttention(!attention); setGroup("all"); }}>Needs action</button>
-      {(filters || selected !== "all") && <button className="icon" aria-label="Clear filters" onClick={() => {
-        setQuery(""); setRepository(""); setAttention(false); setGroup("all");
-      }}><X /></button>}
-    </div>
+      <button className="icon" aria-label="Clear filters" onClick={() => {
+        setQuery(""); setRepository(""); setAttention(false); setGroup("all"); toggleFilters(false);
+      }}><X /></button>
+    </div>}
     <nav className="queue-groups" aria-label="Pull request lists">
       {groups.map(g => <button key={g} aria-pressed={selected === g} disabled={!summary[g].count}
         onClick={() => setGroup(selected === g ? "all" : g)}>
-        <span>{sections[g]}</span>
-        <strong className={g === "needs" && summary[g].count ? "warning" : ""}>{summary[g].count.toLocaleString()}</strong>
-        <small className="muted">{summary[g].subtitle}</small>
+        <span className="text-body-sm muted">{sections[g]}</span>
+        <strong className={"text-display-sm" + (g === "needs" && summary[g].count ? " warning" : "")}>{summary[g].count.toLocaleString()}</strong>
+        <small className="muted text-caption" title={summary[g].subtitle}>{summary[g].subtitle}</small>
       </button>)}
     </nav>
     {message}
     {filters && partial && <p className="muted text-caption">Filters and counts cover loaded results only. Clear filters to see the full project searches.</p>}
     {!items.ids.length && <Empty title={filters ? "No matches" : "Nothing waiting here"}
       detail={filters ? "Clear the filters to see all pull requests." : undefined} />}
-    <VirtualList label="Pull requests" items={items.ids} activeItem={focus ?? active} estimateSize={57} renderItem={id => {
+    <VirtualList label="Pull requests" items={items.ids} activeItem={focus ?? active} estimateSize={28} renderItem={(id, index) => {
       const item = items.entries.get(id);
       if (!item) return null;
       const nav = { id, tabIndex: id === active ? 0 : -1, onFocus: () => { if (cursor !== id) setCursor(id); } };
-      if (item.kind === "section") return <h2 className="section text-heading">{sections[item.section]} <span className="muted">{summary[item.section].count}</span></h2>;
+      if (item.kind === "section") return <TableHeading section={item.section} layout={layouts.get(item.section)!} {...summary[item.section]} />;
       if (item.kind === "repo") return <h3 className="repo-group text-label">{item.slug} <span className="muted">{item.count}</span></h3>;
       if (item.kind === "cap") {
         const { search, section } = item;
@@ -176,10 +195,15 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
             See all on GitHub <ExternalLink /></button>}
         </div>;
       }
-      const { pr, status, reason, involved } = item.row;
+      const { pr, involved } = item.row;
+      const layout = layouts.get(item.section)!;
+      const next = items.ids[index + 1];
+      const last = !next || items.entries.get(next)?.kind === "section";
       const external = () => void run("github", () => view.invoke("pr.github.open", target(pr)));
-      const comments = pr.commentCount + pr.reviewCount;
-      return <button {...nav} className="queue-row" aria-keyshortcuts="Meta+Enter"
+      return <button {...nav} className={"queue-row text-body" + (last ? " last" : "")} style={layout.style}
+        data-quiet={item.section === "reviewed" || (item.section === "merged" && !involved)}
+        aria-description={[key(pr), pr.author, involved && "involving you", pr.partial && "partial data"].filter(Boolean).join(", ")}
+        aria-keyshortcuts="Meta+Enter"
         onPointerMove={e => {
           if (pointer.current === id || (!e.movementX && !e.movementY) || performance.now() < scrolling.current) return;
           pointer.current = id;
@@ -201,21 +225,9 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
         }}
         onClick={e => e.metaKey ? external() : void run("open", () => hosted ? view.invoke("pr.show", target(pr)) :
           view.invoke("surface.open", { surface: "detail", ...target(pr) }))}>
-        <PullIcon pr={pr} />
-        <span className="description">
-          <strong className="text-label">{pr.title || key(pr)}</strong>
-          <span className="meta text-caption">
-            <span>{key(pr)}</span>{pr.author && <span>@{pr.author}</span>}
-            {reason && <span className="accent">{reason}</span>}
-            {involved && <span className="accent">Involving you</span>}
-            {pr.partial && status.label !== "Partial data" && <span>Partial data</span>}
-            {item.section === "authored" && !pr.partial && <span className="comment-count" aria-label={comments + " comments and reviews"}><MessageSquare />{comments}</span>}
-          </span>
-        </span>
-        <span className={"row-status text-caption " + status.tone}>{status.label}</span>
-        <span className="numbers text-caption"><Rollup pr={pr} />{!pr.partial && <Changes pr={pr} />}</span>
-        <Time now={now} value={pr.mergedAt || pr.updatedAt} />
+        <Cells layout={layout} row={item.row} viewer={data.viewer?.login} now={now} />
       </button>;
     }} />
-  </div>;
+    </div>
+  </>;
 }

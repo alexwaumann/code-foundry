@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ExternalLink, GitCommitHorizontal, GitMerge, GitPullRequest, GitPullRequestClosed } from "@cf/icons";
+import { ArrowDownUp, ChevronDown, ExternalLink, FileCode2, GitMerge, GitPullRequest, GitPullRequestClosed } from "@cf/icons";
 import { Markdown, VirtualList, useDraft, type MarkdownProps, type PullRequestReviewThread, type PullRequestComment, type PullRequestDetail } from "@cf/view";
 import { Avatar } from "./images.js";
 import { Empty, Time } from "./common.js";
-import { activity, conversation } from "./model.js";
+import { type activity, conversation } from "./model.js";
 
 export interface Links {
   external: (url: string) => void;
@@ -12,16 +12,16 @@ export interface Links {
   markdown: Pick<MarkdownProps, "onLink" | "onExternalLink" | "linkBase" | "image">;
 }
 
-function Comment({ comment, now, links }: { comment: PullRequestComment; now: number; links: Links }) {
+function Comment({ comment, now, links, timeline }: { timeline?: boolean; comment: PullRequestComment; now: number; links: Links }) {
   const review = comment.kind === "PULL_REQUEST_COMMENT_KIND_REVIEW";
   return <div className="comment">
     <div className="meta text-caption">
       <Avatar login={comment.author} url={comment.authorAvatarUrl} />
-      <strong>@{comment.author || "unknown"}</strong>
-      {comment.reviewState === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? <span className="success">Approved</span> :
+      <strong>{comment.author || "unknown"}</strong>
+      {comment.reviewState === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? <span className="success">approved</span> :
         comment.reviewState === "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" ? <span className="error">Changes requested</span> :
-        comment.reviewState === "PULL_REQUEST_REVIEW_STATE_DISMISSED" ? "Review dismissed" : review ? "Reviewed" : "Commented"}
-      <Time value={comment.createdAt} now={now} />
+        comment.reviewState === "PULL_REQUEST_REVIEW_STATE_DISMISSED" ? "Review dismissed" : review ? "reviewed" : timeline ? "commented" : null}
+      <Time value={comment.createdAt} now={now} relative />
       {comment.url && <button className="permalink push" title="Open on GitHub"
         aria-label={"Open " + (review ? "review" : "comment") + " by " + comment.author + " on GitHub"}
         onClick={() => links.external(comment.url)}><ExternalLink /></button>}
@@ -30,14 +30,14 @@ function Comment({ comment, now, links }: { comment: PullRequestComment; now: nu
   </div>;
 }
 
-export function Discussion({ detail, now, links, timeline = false }: {
-  detail: PullRequestDetail; now: number; links: Links; timeline?: boolean;
+export function Discussion({ detail, now, links, timeline }: {
+  detail: PullRequestDetail; now: number; links: Links; timeline?: ReturnType<typeof activity>;
 }) {
-  const [oldest, setOldest] = useDraft(timeline ? "oldest" : "oldestComments", false);
+  const [oldest, setOldest] = useDraft("oldestComments", false);
   const [collapsed, setCollapsed] = useDraft("hideComments", false);
-  const rows = useMemo(() => timeline ? activity(detail, oldest) : conversation(detail, oldest), [timeline, detail, oldest]);
+  const rows = useMemo(() => timeline ?? conversation(detail, oldest), [timeline, detail, oldest]);
   const items = useMemo(() => rows.map(row => row.id), [rows]);
-  const count = timeline ? rows.length : rows.reduce((n, row) => n + (row.kind === "thread" ? row.thread.comments.length : 1), 0);
+  const count = rows.reduce((n, row) => n + (row.kind === "thread" ? row.thread.comments.length : 1), 0);
   // End's animated native scroll can stop early when virtual rows
   // replace estimates with measured heights. Mount its target directly.
   const [jump, setJump] = useState(false);
@@ -67,15 +67,15 @@ export function Discussion({ detail, now, links, timeline = false }: {
   const name = timeline ? "Activity" : "Comments";
   const truncated = detail.commentsTruncated || (timeline ? detail.commitCount > detail.commits.length : detail.reviewThreadsTruncated);
   return <section className={timeline ? "discussion timeline" : "discussion"}>
-    <div className="headline">
-      <h2 className="text-heading">{timeline ? <>Activity <span className="count">{count}</span></> :
+    {!timeline && <div className="headline">
+      <h2 className="text-heading">
         <button className="disclosure" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-          Comments <span className="count">{count}</span><ChevronDown className="muted" />
-        </button>}
+          Comments ({count})<ChevronDown className="muted" />
+        </button>
       </h2>
-      {(timeline || !collapsed) && rows.length > 1 && <button className="control push" onClick={() => setOldest(!oldest)}
-        title={"Show " + (oldest ? "newest" : "oldest") + " first"}>{oldest ? "Oldest first" : "Newest first"}</button>}
-    </div>
+      {!collapsed && rows.length > 1 && <button className="sort push" onClick={() => setOldest(!oldest)}
+        title={"Show " + (oldest ? "newest" : "oldest") + " first"}><ArrowDownUp />{oldest ? "Oldest first" : "Newest first"}</button>}
+    </div>}
     {(timeline || !collapsed) && <>
       {truncated && <p className="alert warning">Showing part of the history. <button className="text-link" onClick={links.github}>See all on GitHub</button></p>}
       {items.length === 0 && (timeline ? <Empty title="No activity yet" /> : <p className="muted">No comments yet.</p>)}
@@ -86,26 +86,26 @@ export function Discussion({ detail, now, links, timeline = false }: {
         if (row.kind === "event") {
           const Icon = row.id === "merged" ? GitMerge : row.id === "closed" ? GitPullRequestClosed : GitPullRequest;
           return <div className="commit" ref={atEnd} tabIndex={-1}>
-            <Icon className={row.id === "closed" ? "error" : row.id === "merged" ? "merged" : "success"} />
-            <span>{row.label}</span>
-            {row.actor && <span className="muted">@{row.actor}</span>}
-            <Time value={row.at} now={now} />
+            <Icon className={row.id === "closed" ? "error" : row.id === "merged" ? "merged" : "muted"} />
+            <span><strong>{row.actor && row.actor + "  "}{row.label}</strong>
+              <Time value={row.at} now={now} relative />
+            </span>
           </div>;
         }
         if (row.kind === "commit") {
           const { commit } = row;
           return <button className="commit" ref={atEnd} title={commit.sha}
             onClick={() => links.external("https://github.com/" + detail.pullRequest!.repoSlug + "/commit/" + commit.sha)}>
-            <GitCommitHorizontal /><code>{commit.sha.slice(0, 7)}</code>
-            <span>{commit.headline}</span>
-            <span className="muted">{commit.authorLogin || commit.authorName}</span>
-            <Time value={row.at} now={now} />
+            <Avatar login={commit.authorLogin || commit.authorName} />
+            <span><strong>{commit.headline}</strong>
+              <code>{commit.sha.slice(0, 7)}</code> <Time value={row.at} now={now} relative />
+            </span>
           </button>;
         }
-        if (row.kind === "comment") return <article ref={atEnd} tabIndex={-1}><Comment comment={row.comment} now={now} links={links} /></article>;
+        if (row.kind === "comment") return <article ref={atEnd} tabIndex={-1}><Comment comment={row.comment} timeline={!!timeline} now={now} links={links} /></article>;
         const { thread } = row;
-        return <article ref={atEnd} tabIndex={-1}>
-          <div className="meta thread">
+        return <article className="conversation" ref={atEnd} tabIndex={-1}>
+          <div className="meta thread"><FileCode2 />
             <button className="text-link" onClick={() => links.thread(thread)}>{thread.path}{thread.line > 0 && ":" + thread.line}</button>
             {thread.isResolved && <span className="success">Resolved</span>}
             {thread.isOutdated && <span>Outdated</span>}

@@ -7,7 +7,7 @@ Plugins after upgrading. The dashboard and detail providers remain independent.
 ## What the page does
 
 The status row uses the viewer and PR detail watches already open for
-feedback. Expand it to see checks, workflow approvals, reviews, unresolved
+feedback. Overview shows checks, workflow approvals, reviews, unresolved
 conversations, conflicts, outdated branches and branch protection. GitHub's
 merge state determines whether optional failures are advisory. Use the
 existing GitHub button to inspect a workflow that needs approval.

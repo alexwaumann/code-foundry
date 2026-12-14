@@ -5,13 +5,16 @@ export function key(pr) {
     return pr.repoSlug.toLowerCase() + "#" + pr.number;
 }
 export const sections = {
-    needs: "Needs review",
+    needs: "Needs your review",
     reviewed: "Reviewed by you",
     authored: "Your pull requests",
-    projects: "Other open",
+    projects: "Everything else open",
     merged: "Merged · 7 days",
 };
 export const groups = Object.keys(sections);
+export function statusLabel(label) {
+    return label.replace(/^Checks /, "CI ");
+}
 export function state(pr) {
     function status(label, tone = "muted", rank = 6) {
         return { label, tone, rank };
@@ -124,7 +127,7 @@ export function filtered(rows, query, repo, attention) {
                 return false;
             if (attention && group !== "needs" && !(group === "authored" && status.rank <= 5))
                 return false;
-            const text = [key(pr), pr.title, "@" + pr.author, pr.headRef, reason, status.label].join(" ").toLowerCase();
+            const text = [key(pr), pr.title, "@" + pr.author, pr.headRef, reason, status.label, statusLabel(status.label)].join(" ").toLowerCase();
             return words.every(word => text.includes(word));
         });
     }

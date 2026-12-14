@@ -13,7 +13,7 @@ export type Change = "ready" | "draft" | "close" | "reopen" | "revert" | "cancel
 export const taskLabels: Record<PullRequestTaskKind, string> = {
   checks: "Fix", review: "Address", conversations: "Address", conflicts: "Resolve", behind: "Update", "review-request": "Review",
 };
-export interface Requirement { link?: string; task?: PullRequestTaskKind; text: string; detail?: string; tone: Tone }
+export interface Requirement { requested?: boolean; check?: "rollup" | "approval"; link?: string; task?: PullRequestTaskKind; text: string; detail?: string; tone: Tone }
 export interface Readiness {
   title: string;
   tone: Tone;
@@ -67,18 +67,18 @@ function requirements(d: PullRequestDetail, login: string) {
   const rows: Requirement[] = [];
   const checks = pr.checks;
   const waiting = d.checks.filter(c => checkTone(c) === "approval");
-  if (waiting.length) rows.push({ tone: "warning", text: "Workflow approval needed", link: waiting.find(c => c.url)?.url, detail: waiting.map(c => c.name).join(", ") });
+  if (waiting.length) rows.push({ check: "approval", tone: "warning", text: "Workflow approval needed", link: waiting.find(c => c.url)?.url, detail: waiting.map(c => c.name).join(", ") });
   const failed = d.checks.filter(c => checkTone(c) === "error");
   if (failed.length || checks?.failed || checks?.state === "CHECK_ROLLUP_STATE_ERROR" || checks?.state === "CHECK_ROLLUP_STATE_FAILURE") {
-    rows.push({ tone: "error", text: "Checks failing", task: "checks", detail: failed.slice(0, 3).map(c => c.name).join(", ") });
+    rows.push({ check: "rollup", tone: "error", text: "Checks failing", task: "checks", detail: failed.slice(0, 3).map(c => c.name).join(", ") });
   }
   if (checks?.pending || checks?.state === "CHECK_ROLLUP_STATE_PENDING" || checks?.state === "CHECK_ROLLUP_STATE_EXPECTED" ||
-    d.checks.some(c => checkTone(c) === "pending")) rows.push({ tone: "warning", text: "Waiting on checks" });
+    d.checks.some(c => checkTone(c) === "pending")) rows.push({ check: "rollup", tone: "warning", text: "Waiting on checks" });
   if (checks?.total && !rows.length && checks.passed + checks.skipped === checks.total) {
     const passed = checks.passed === 1 ? "1 check passed" : checks.passed + " checks passed";
-    rows.push({ tone: checks.passed ? "success" : "muted", text: passed + (checks.skipped ? " · " + checks.skipped + " skipped" : "") });
+    rows.push({ check: "rollup", tone: checks.passed ? "success" : "muted", text: passed + (checks.skipped ? " · " + checks.skipped + " skipped" : "") });
   }
-  if (d.checksTruncated) rows.push({ tone: "muted", text: "Some checks are only available on GitHub" });
+  if (d.checksTruncated) rows.push({ check: "rollup", tone: "muted", text: "Some checks are only available on GitHub" });
 
   const pending = d.reviewers.filter(r => r.requested).map(r => "@" + r.login).join(", ");
   const required = pr.reviewDecision === "REVIEW_DECISION_REVIEW_REQUIRED";
@@ -90,7 +90,7 @@ function requirements(d: PullRequestDetail, login: string) {
   }
   const { requested } = reviewAccess(d, login);
   if (required || pending) {
-    rows.push({ tone: required || requested ? "warning" : "accent", task: requested ? "review-request" : undefined, text: required ? "Review required" : "Review requested", detail: pending });
+    rows.push({ requested, tone: required || requested ? "warning" : "accent", task: requested ? "review-request" : undefined, text: required ? "Review required" : "Review requested", detail: pending });
   }
   if (login && d.reviewers.some(r => r.stale && !r.isTeam && r.login.toLowerCase() === login.toLowerCase())) {
     rows.push({ tone: "warning", task: requested ? undefined : "review-request", text: "New commits since your review" });
@@ -174,4 +174,27 @@ export function mergeGuard(previous: PullRequestDetail, current: PullRequestDeta
   if (!method || !allowedMethods(current.mergeMethodsAllowed).includes(method)) return "Choose an available method.";
   if (deleteBranch && (operation !== "merge" || keepBranchReason(current))) return "Branch deletion is unavailable. Review the latest status.";
   return "";
+}
+
+// The aggregate and the list of runs can be from different instants.
+// Never hide an aggregate failure just because its run isn't listed.
+export function checkSummary(d: PullRequestDetail) {
+  const rollup = d.pullRequest?.checks;
+  const runs = d.checks;
+  const count = (tone: ReturnType<typeof checkTone>) => runs.filter(c => checkTone(c) === tone).length;
+  const approvals = count("approval");
+  const total = Math.max(rollup?.total ?? 0, runs.length);
+  const failed = Math.max(rollup?.failed ?? 0, count("error"));
+  const pending = Math.max((rollup?.pending ?? 0) - approvals, count("pending"));
+  const passed = total === runs.length ? count("success") : rollup?.passed ?? 0;
+  const skipped = total === runs.length ? count("skipped") : rollup?.skipped ?? 0;
+  const failure = failed || rollup?.state === "CHECK_ROLLUP_STATE_FAILURE" || rollup?.state === "CHECK_ROLLUP_STATE_ERROR";
+  const waiting = pending || (!approvals && (rollup?.state === "CHECK_ROLLUP_STATE_PENDING" || rollup?.state === "CHECK_ROLLUP_STATE_EXPECTED"));
+  const label = (n: number, what: string) => n + (n === 1 ? " check " : " checks ") + what;
+  const text = failure ? failed ? label(failed, "failing") : "Checks failing" :
+    waiting ? pending ? label(pending, "running") : "Waiting on checks" :
+    passed ? label(passed, "passed") : skipped ? label(skipped, "skipped") : "Checks";
+  const detail = [failure && pending && pending + " running", (failure || waiting) && passed && passed + " passed",
+    (failure || waiting || passed) && skipped && skipped + " skipped"].filter(Boolean).join(" · ");
+  return { total, text, detail, failure: !!failure, waiting: !!waiting, approvals, passed };
 }

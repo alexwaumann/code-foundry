@@ -1,6 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useRef, useState } from "react";
-import { Check, CircleAlert, CircleCheck, CircleDashed, CircleX, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
+import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
 import { age } from "./model.js";
 export function useClock() {
     const [now, setNow] = useState(Date.now);
@@ -65,18 +65,12 @@ export function PullIcon({ pr }) {
         return _jsx(GitPullRequestDraft, { className: "muted", "aria-label": "Draft" });
     return _jsx(GitPullRequest, { className: "success", "aria-label": "Open" });
 }
-export function Rollup({ pr }) {
-    const c = pr.checks;
-    if (!c || !c.total)
-        return null;
-    const summary = [c.passed + " passed", c.failed + " failed", c.pending + " pending", c.skipped + " skipped"].join(", ");
-    return _jsxs("span", { className: "rollup", title: summary, "aria-label": summary, children: [c.failed ? _jsx(CircleX, { className: "error" }) : c.total === c.skipped ? _jsx(CircleDashed, { className: "muted" }) : c.pending ? _jsx(CircleDashed, { className: "warning" }) : _jsx(CircleCheck, { className: "success" }), c.total === c.skipped ? "Skipped" : c.passed + "/" + (c.total - c.skipped)] });
-}
 export function Changes({ pr }) {
-    return _jsxs("span", { className: "changes", children: [_jsxs("span", { className: "success", children: ["+", pr.additions] }), " ", _jsxs("span", { className: "error", children: ["\u2212", pr.deletions] })] });
+    return _jsxs("span", { className: "changes text-code", children: [_jsxs("span", { className: "success", children: ["+", pr.additions.toLocaleString()] }), " ", _jsxs("span", { className: "error", children: ["\u2212", pr.deletions.toLocaleString()] })] });
 }
-export function Time({ value, now }) {
-    return value ? _jsx("time", { dateTime: value, title: new Date(value).toLocaleString(), children: age(value, now) }) : null;
+export function Time({ value, now, relative }) {
+    const text = age(value, now);
+    return value ? _jsxs("time", { dateTime: value, title: new Date(value).toLocaleString(), children: [text, relative && /^\d+[mhd]$/.test(text) && " ago"] }) : null;
 }
 export function Empty({ title, detail }) {
     return _jsxs("div", { className: "empty", role: "status", children: [_jsx(GitPullRequest, {}), _jsx("h2", { className: "text-heading", children: title }), detail && _jsx("p", { className: "text-body muted", children: detail })] });

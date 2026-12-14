@@ -9,10 +9,10 @@ export function key(pr: PullRequest) {
 }
 
 export const sections = {
-  needs: "Needs review",
+  needs: "Needs your review",
   reviewed: "Reviewed by you",
   authored: "Your pull requests",
-  projects: "Other open",
+  projects: "Everything else open",
   merged: "Merged · 7 days",
 };
 export type Section = keyof typeof sections;
@@ -24,6 +24,10 @@ export interface Row {
   status: Status;
   reason?: string;
   involved?: boolean;
+}
+
+export function statusLabel(label: string) {
+  return label.replace(/^Checks /, "CI ");
 }
 
 export function state(pr: PullRequest): Status {
@@ -112,7 +116,7 @@ export function filtered(rows: ReturnType<typeof queues>, query: string, repo: s
     matches[group] = rows[group].filter(({ pr, reason, status }) => {
       if (repo && pr.repoSlug.toLowerCase() !== repo.toLowerCase()) return false;
       if (attention && group !== "needs" && !(group === "authored" && status.rank <= 5)) return false;
-      const text = [key(pr), pr.title, "@" + pr.author, pr.headRef, reason, status.label].join(" ").toLowerCase();
+      const text = [key(pr), pr.title, "@" + pr.author, pr.headRef, reason, status.label, statusLabel(status.label)].join(" ").toLowerCase();
       return words.every(word => text.includes(word));
     });
   }
