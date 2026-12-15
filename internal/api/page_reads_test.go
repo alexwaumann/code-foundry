@@ -1,0 +1,237 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/workspace"
+)
+
+var updateReads = flag.Bool("update-page-reads", false, "rewrite the results in internal/pageop/testdata")
+
+// pageReadCase is one read whose result is written down in internal/pageop/testdata, as
+// <operation>/<name>.json, or .plugin.json and .trusted.json where the two kinds of page
+// differ.
+type pageReadCase struct {
+	op, name string
+	// args are both pages' arguments; plugin, if it is not "", a plugin's own.
+	args, plugin string
+	inThread     bool // the plugin's page is a thread's tab
+	watch        bool // the first value of a watch is the same
+	set          func(*operationPages)
+}
+
+var readAt = time.Date(2026, 12, 14, 9, 30, 15, 120_000_000, time.UTC)
+
+const (
+	readHead  = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	readBase  = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	readPhoto = "https://github.com/user-attachments/assets/photo"
+	pngBytes  = "\x89PNG\r\n\x1a\n"
+)
+
+func readDetail() gh.FullPullRequest {
+	d := detailFixture(readAt)
+	d.PullRequest.HeadSHA, d.PullRequest.BaseSHA = readHead, readBase
+	d.PullRequest.HeadRepoSlug, d.PullRequest.HeadRef = "fork/repo", "Feature/One"
+	d.Body = "Fix \"quotes\" & <tags> \\ é \U0001F63A\n\n![photo](" + readPhoto + ")"
+	return d
+}
+
+// readThread has a value for everything a page might want of a thread.
+func readThread() thread.Thread {
+	return thread.Thread{
+		ID: tabThread, ClaudeSessionID: "claude-session", ProjectID: "p-1", ProjectIDs: []string{"p-1", "p-2"}, WorktreePath: "/w/one",
+		CheckoutPaths: map[string]string{"p-1": "/w/one", "p-2": "/w/two"}, Name: "Fix <b> & \"quotes\"", AutoNamed: true, Model: "claude-opus-5-5", Effort: "high",
+		State: thread.StateConnected, Status: thread.StatusNeedsAttention, StatusReason: "permission: Bash", StatusChangedAt: readAt.Add(time.Second),
+		CreatedAt: readAt, LastActivityAt: readAt.Add(1500 * time.Microsecond), PermissionMode: thread.PermissionMode(2), BaseRef: "main", CreatedWorktree: true,
+		Branch: "Feature/One", WorkspaceID: "w-1", Pinned: true, ArchivedAt: readAt.Truncate(time.Second),
+		SnoozedUntil: readAt.Add(time.Hour), SavedAt: readAt.Add(time.Minute),
+		LinkedPullRequests: []thread.LinkedPullRequest{{Slug: "o/r", Number: 7, URL: "https://github.com/o/r/pull/7", LinkedAt: readAt, Role: thread.LinkReview}},
+		Usage:              []thread.UsageBucket{{Model: "claude-opus-5-5"}},
+		CreatedBy:          "s-00000000b002", CreatedByName: "Lead", Brief: "a brief with the prompt", Labels: []string{"api", "ui"},
+		Report:    thread.Report{Summary: "a summary", Data: `{"a":1}`, At: readAt},
+		BudgetUSD: 5, BusyTool: "Bash(ls)", BackgroundShellsRunning: 1, ContextTokens: 1000, LastError: "an error",
+	}
+}
+
+// pageReads are the reads of pluginsdk/pageapi with results worth keeping. pr.branch has its
+// own tests beside these.
+func pageReads() []pageReadCase {
+	target := `{"repo":"O/R","number":7}`
+	at := func(more string) string { return `{"repo":"O/R","number":7,"headSha":"` + readHead + `"` + more + `}` }
+	viewer := gh.ViewerState{Authenticated: true, Viewer: &gh.Viewer{ID: "node", Login: "ada", Name: "Ada", AvatarURL: "https://avatars.githubusercontent.com/u/1", URL: "https://github.com/ada"}, FetchedAt: readAt}
+	detail := func(p *operationPages) { p.gh.SetFullPullRequest("o/r", readDetail()) }
+	checks := func(p *operationPages) {
+		p.gh.SetPullRequest("o/r", gh.PullRequestDetail{
+			PullRequest: gh.PullRequest{Number: 7, Repo: "o/r", URL: "https://github.com/o/r/pull/7", HeadSHA: readHead},
+			Checks: []gh.CheckRun{
+				{Name: "test & <lint>", Workflow: "CI", Status: gh.StatusCompleted, Conclusion: gh.ConclusionFailure, App: "github-actions",
+					URL: "https://github.com/o/r/actions/runs/1/job/2", StartedAt: readAt, CompletedAt: readAt.Add(time.Minute)},
+				{Name: "deploy", Status: gh.StatusQueued},
+			}, FetchedAt: readAt, LastError: "stale",
+		})
+	}
+	threads := func(p *operationPages) {
+		p.threads.Put(readThread())
+		p.threads.Put(thread.Thread{ID: "s-00000000b002", Name: "Lead", State: thread.StateDisconnected, Status: thread.StatusIdle, CreatedAt: readAt.Add(-time.Hour)})
+	}
+	return []pageReadCase{
+		{op: "pr.viewer", name: "signed-out", args: `{}`, watch: true, set: func(p *operationPages) {
+			p.gh.SetViewer(gh.ViewerState{LastError: "not signed in: run `gh auth login`"})
+		}},
+		{op: "pr.viewer", name: "signed-in", args: `{}`, watch: true, set: func(p *operationPages) { p.gh.SetViewer(viewer) }},
+		{op: "pr.dashboard", name: "unpolled", args: `{}`, watch: true},
+		{op: "pr.dashboard", name: "full", args: `{"projects":true}`, watch: true, set: func(p *operationPages) {
+			p.gh.SetViewer(viewer)
+			pr := branchStates()["full"].PullRequests[0]
+			p.gh.SetDashboard(gh.Dashboard{Authored: []gh.PullRequest{pr}, ReviewRequested: []gh.PullRequest{readDetail().PullRequest}, FetchedAt: readAt, LastError: "partial"})
+			p.gh.SetProjects(gh.ProjectPullRequests{Open: gh.ProjectList{PullRequests: []gh.PullRequest{pr}, Total: 90, WebQuery: "is:pr is:open (repo:o/r OR repo:o/s)"}, FetchedAt: readAt})
+		}},
+		{op: "pr.detail", name: "full", args: target, watch: true, set: detail},
+		{op: "pr.reviewers", name: "found", args: `{"repo":"O/R","number":7,"query":"T"}`, watch: true, set: func(p *operationPages) {
+			detail(p)
+			p.gh.SetReviewerCandidates("o/r", 7, gh.ReviewerCandidates{Candidates: []gh.ReviewerCandidate{
+				{ID: "U_1", Kind: gh.ReviewerUser, Login: "Tess", Name: "Tess & co", AvatarURL: "https://avatars.githubusercontent.com/u/2", Requested: true},
+				{ID: "T_1", Kind: gh.ReviewerTeam, Login: "acme/tools"},
+			}})
+		}},
+		{op: "pr.diff", name: "whole", args: at(""), set: func(p *operationPages) {
+			detail(p)
+			p.gh.SetPullRequestDiff("o/r", 7, gh.PullRequestDiff{HeadSHA: readHead, BaseSHA: readBase, Diff: "diff --git a/a b/a\n-<a>\n+é\n", FetchedAt: readAt})
+		}},
+		{op: "pr.diff", name: "empty", args: at(`,"part":0`), set: func(p *operationPages) {
+			detail(p)
+			p.gh.SetPullRequestDiff("o/r", 7, gh.PullRequestDiff{HeadSHA: readHead, BaseSHA: readBase, Truncated: true})
+		}},
+		{op: "pr.file", name: "text", args: at(`,"path":"src/a.go"`), set: func(p *operationPages) {
+			detail(p)
+			p.gh.SetPullRequestFile("fork/repo", readHead, "src/a.go", gh.PullRequestFile{Contents: []byte("package a\n"), Truncated: true, Binary: true})
+		}},
+		{op: "pr.file", name: "absent", args: at(`,"path":"src/b.go"`), set: func(p *operationPages) {
+			detail(p)
+			p.gh.SetPullRequestFile("fork/repo", readHead, "src/b.go", gh.PullRequestFile{NotFound: true})
+		}},
+		{op: "pr.image", name: "photo", args: `{"repo":"O/R","number":7,"url":"` + readPhoto + `"}`, set: detail},
+		{op: "pr.checks", name: "named", args: `{"repo-slug":"O/R","number":7}`, set: checks},
+		{op: "pr.checks", name: "thread", args: `{"repo-slug":"o/r","number":7}`, plugin: `{}`, inThread: true, set: checks},
+		{op: "thread.list", name: "full", args: `{"archived":true}`, set: threads},
+		{op: "thread.list", name: "none", args: `{"status":"busy"}`, set: threads},
+		{op: "thread.get", name: "full", args: `{"id":"` + tabThread + `"}`, plugin: `{}`, inThread: true, set: threads},
+		{op: "project.list", name: "full", args: `{}`, set: func(p *operationPages) {
+			p.projects.Put(project.Project{ID: "p-1", Path: "/src/one", Name: "One & <two>", RegisteredAt: readAt, DefaultBranch: "main", GitHubSlug: "o/r",
+				OriginPath: "o/r", Remotes: []string{"origin"}, Git: true, IncludeIgnored: []string{".env"}, Error: "an error",
+				Worktrees: []project.Worktree{{ProjectID: "p-1", Path: "/src/one", Branch: "main", Head: readHead, IsMain: true}}})
+			p.projects.Put(project.Project{ID: "p-2", Path: "/src/two", Name: "two"})
+		}},
+		{op: "project.list", name: "none", args: `{}`},
+		{op: "workspace.list", name: "full", args: `{}`, set: func(p *operationPages) {
+			p.workspaces.Put(workspace.Workspace{ID: "w-1", Name: "Both", RootPath: "/src", Members: []string{"p-1", "p-2"}, DefaultPrimary: "p-1", ManagedDir: "/managed/w-1",
+				CreatedAt: readAt, Instructions: "the instructions", Skills: []string{"deploy"}})
+		}},
+		{op: "workspace.list", name: "none", args: `{}`},
+	}
+}
+
+func compact(raw string) string {
+	var b bytes.Buffer
+	if err := json.Compact(&b, []byte(raw)); err != nil {
+		return raw
+	}
+	return b.String()
+}
+
+type cannedImage struct{}
+
+func (cannedImage) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.String() != readPhoto {
+		return &http.Response{StatusCode: http.StatusNotFound, Body: http.NoBody}, nil
+	}
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(pngBytes))}, nil
+}
+
+// What each read gives each kind of page, byte for byte.
+func TestPageReads(t *testing.T) {
+	direct := http.DefaultTransport
+	http.DefaultTransport = cannedImage{}
+	t.Cleanup(func() { http.DefaultTransport = direct })
+	for _, tc := range pageReads() {
+		t.Run(tc.op+"/"+tc.name, func(t *testing.T) {
+			p := newOperationPages(t)
+			if tc.set != nil {
+				tc.set(p)
+			}
+			if tc.inThread {
+				p.mounted = p.mount("thread", command.Context{ActiveThreadID: tabThread})
+			}
+			p.mounted.Command, p.file.Resource = tc.op, tc.op
+			args := [2]string{tc.args, tc.args}
+			if tc.plugin != "" {
+				args[0] = tc.plugin
+			}
+			got, errs := p.readEach(args)
+			for i, err := range errs {
+				if err != nil {
+					t.Fatalf("page %d: %v", i, err)
+				}
+				got[i] = compact(got[i])
+			}
+			base := filepath.Join("..", "pageop", "testdata", tc.op, tc.name)
+			if *updateReads {
+				writeReads(t, base, got)
+			}
+			want := [2]string{readResult(t, base, "plugin"), readResult(t, base, "trusted")}
+			if got != want {
+				t.Errorf("plugin's page\n%s\nwant\n%s\ntrusted file\n%s\nwant\n%s", got[0], want[0], got[1], want[1])
+			}
+			if tc.watch {
+				if first := p.watch(t.Context(), tc.args)(); first != want {
+					t.Errorf("watch\n%q\nwant\n%q", first, want)
+				}
+			}
+		})
+	}
+}
+
+func readResult(t *testing.T, base, page string) string {
+	t.Helper()
+	raw, err := os.ReadFile(base + ".json")
+	if err != nil {
+		if raw, err = os.ReadFile(base + "." + page + ".json"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return string(raw)
+}
+
+func writeReads(t *testing.T, base string, got [2]string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(base), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{"": got[0]}
+	if got[0] != got[1] {
+		files = map[string]string{".plugin": got[0], ".trusted": got[1]}
+	}
+	for _, kind := range []string{"", ".plugin", ".trusted"} {
+		path := base + kind + ".json"
+		_ = os.Remove(path)
+		if text, ok := files[kind]; ok {
+			if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

@@ -1,0 +1,1 @@
+{"id":"s-00000000a001","projectId":"p-1","name":"Fix <b> & \"quotes\"","model":"claude-opus-5-5","status":"THREAD_STATUS_NEEDS_ATTENTION","createdAt":"2026-12-14T09:30:15.120Z","lastActivityAt":"2026-12-14T09:30:15.121500Z","statusReason":"permission: Bash","branch":"Feature/One","pinned":true,"archivedAt":"2026-12-14T09:30:15Z"}
