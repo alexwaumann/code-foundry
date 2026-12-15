@@ -45,6 +45,18 @@ describe("highlightFile", () => {
   });
 });
 
+describe("the library's own highlighting", () => {
+  it("still meets what no slice has prepared, between slices and after them", async () => {
+    const highlighter = await getSharedHighlighter({ themes: ["slices"], langs: ["rust"] });
+    const small = (contents: string) => () => renderFileWithHighlighter({ name: "b.rs", contents }, highlighter, options);
+    const steps = highlightFile({ name: "a.rs", contents: "let a = 1;\nlet b = 2;" }, highlighter, options, clock(8));
+    steps.next();
+    expect(small("/* a */ fn f() {}")).not.toThrow();
+    while (!steps.next().done);
+    expect(small('#[test]\nimpl<\'a> T<\'a> { fn g(&self) -> &str { r#"x"# } }')).not.toThrow();
+  });
+});
+
 describe("SliceWorker", () => {
   it("stops a file nobody shows any more", async () => {
     const worker = new SliceWorker(() => undefined);
