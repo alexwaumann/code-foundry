@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 // PageCredentialRequest carries the same document binding as preferences.
@@ -95,7 +94,7 @@ type credentialSlot struct {
 // document valid, but closing its surface or changing the actor does not.
 func (m *Manager) lockCredential(ctx context.Context, req PageCredentialRequest) (*credentialSlot, error) {
 	in := m.surf.lookup(req.Instance)
-	if in == nil || req.Binding == "" {
+	if in == nil {
 		return nil, staleVersionError{}
 	}
 	release, err := m.secretOwners.acquire(ctx, in.plugin)
@@ -108,26 +107,13 @@ func (m *Manager) lockCredential(ctx context.Context, req PageCredentialRequest)
 			release()
 		}
 	}()
-	in.mu.Lock()
-	page := in.page
-	live := !in.hostRendered && len(in.watchers) > 0 && in.state.Phase == PhaseLive && page.session != "" && page.id() == req.Binding
-	in.mu.Unlock()
-	if !live {
-		return nil, staleVersionError{}
+	page, err := m.mountedPage(in, req.Binding)
+	if err != nil {
+		return nil, err
 	}
-	m.mu.Lock()
-	e := m.entries[in.plugin]
-	if m.closed || e == nil || !e.row.Enabled || e.state != StateRunning || e.actor == nil || e.actor.stopping() || e.actor.pageSession != page.session || e.manifest.UIVersion != pluginsdk.UIVersion {
-		m.mu.Unlock()
-		return nil, staleVersionError{}
-	}
-	a := e.actor
-	source := e.row.Origin
-	backend := !e.manifest.FrontendOnly() && a.permissions().Secrets
-	m.mu.Unlock()
 
-	slot := &credentialSlot{actor: a, source: source, backend: backend, release: release}
-	err = m.opts.DB.QueryRowContext(ctx, `SELECT origin,grant_id FROM plugin_credential_services WHERE plugin=? AND key=? AND source=?`, in.plugin, req.Key, source).Scan(&slot.origin, &slot.id)
+	slot := &credentialSlot{actor: page.actor, source: page.source, backend: page.backend, release: release}
+	err = m.opts.DB.QueryRowContext(ctx, `SELECT origin,grant_id FROM plugin_credential_services WHERE plugin=? AND key=? AND source=?`, in.plugin, req.Key, page.source).Scan(&slot.origin, &slot.id)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}

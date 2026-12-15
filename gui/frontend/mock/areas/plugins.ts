@@ -632,5 +632,9 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     install: (req) => plugins.install({ ref: req.ref, force: req.force, enable: req.enable, consent: req.consent }),
     update: async (req) => ({ updates: await plugins.update(req.name, req.check) }),
     uninstall: (req) => plugins.uninstall(req.name, req.purge),
+    // A page fetches through its mounted document, and no mock plugin has one.
+    proxyFetch: () => {
+      throw new ConnectError("the view changed before this action reached it; try again", Code.FailedPrecondition);
+    },
   };
 };

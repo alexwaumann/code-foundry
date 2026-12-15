@@ -105,6 +105,9 @@ const (
 	// PluginServicePageCredentialProcedure is the fully-qualified name of the PluginService's
 	// PageCredential RPC.
 	PluginServicePageCredentialProcedure = "/codefoundry.v1.PluginService/PageCredential"
+	// PluginServiceProxyFetchProcedure is the fully-qualified name of the PluginService's ProxyFetch
+	// RPC.
+	PluginServiceProxyFetchProcedure = "/codefoundry.v1.PluginService/ProxyFetch"
 )
 
 // PluginServiceClient is a client for the codefoundry.v1.PluginService service.
@@ -199,6 +202,10 @@ type PluginServiceClient interface {
 	Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error)
 	// PageCredential checks one key or saves a value from the native editor.
 	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
+	// ProxyFetch is ThreadService.ProxyFetch for a mounted plugin page (the page SDK's
+	// fetch): the same rules, limits and errors, at most 8 requests at once per plugin (more
+	// wait). It needs no grant. FailedPrecondition once the page is closed or replaced.
+	ProxyFetch(context.Context, *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error)
 }
 
 // NewPluginServiceClient constructs a client for the codefoundry.v1.PluginService service. By
@@ -380,6 +387,12 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("PageCredential")),
 			connect.WithClientOptions(opts...),
 		),
+		proxyFetch: connect.NewClient[v1.PluginProxyFetchRequest, v1.PluginProxyFetchResponse](
+			httpClient,
+			baseURL+PluginServiceProxyFetchProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("ProxyFetch")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -413,6 +426,7 @@ type pluginServiceClient struct {
 	update                *connect.Client[v1.UpdatePluginsRequest, v1.UpdatePluginsResponse]
 	uninstall             *connect.Client[v1.UninstallPluginRequest, v1.UninstallPluginResponse]
 	pageCredential        *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
+	proxyFetch            *connect.Client[v1.PluginProxyFetchRequest, v1.PluginProxyFetchResponse]
 }
 
 // List calls codefoundry.v1.PluginService.List.
@@ -555,6 +569,11 @@ func (c *pluginServiceClient) PageCredential(ctx context.Context, req *connect.R
 	return c.pageCredential.CallUnary(ctx, req)
 }
 
+// ProxyFetch calls codefoundry.v1.PluginService.ProxyFetch.
+func (c *pluginServiceClient) ProxyFetch(ctx context.Context, req *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error) {
+	return c.proxyFetch.CallUnary(ctx, req)
+}
+
 // PluginServiceHandler is an implementation of the codefoundry.v1.PluginService service.
 type PluginServiceHandler interface {
 	// List returns every plugin found, by name.
@@ -647,6 +666,10 @@ type PluginServiceHandler interface {
 	Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error)
 	// PageCredential checks one key or saves a value from the native editor.
 	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
+	// ProxyFetch is ThreadService.ProxyFetch for a mounted plugin page (the page SDK's
+	// fetch): the same rules, limits and errors, at most 8 requests at once per plugin (more
+	// wait). It needs no grant. FailedPrecondition once the page is closed or replaced.
+	ProxyFetch(context.Context, *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error)
 }
 
 // NewPluginServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -824,6 +847,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("PageCredential")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginServiceProxyFetchHandler := connect.NewUnaryHandler(
+		PluginServiceProxyFetchProcedure,
+		svc.ProxyFetch,
+		connect.WithSchema(pluginServiceMethods.ByName("ProxyFetch")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/codefoundry.v1.PluginService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PluginServiceListProcedure:
@@ -882,6 +911,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceUninstallHandler.ServeHTTP(w, r)
 		case PluginServicePageCredentialProcedure:
 			pluginServicePageCredentialHandler.ServeHTTP(w, r)
+		case PluginServiceProxyFetchProcedure:
+			pluginServiceProxyFetchHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1001,4 +1032,8 @@ func (UnimplementedPluginServiceHandler) Uninstall(context.Context, *connect.Req
 
 func (UnimplementedPluginServiceHandler) PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.PageCredential is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) ProxyFetch(context.Context, *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ProxyFetch is not implemented"))
 }

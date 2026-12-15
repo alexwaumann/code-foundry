@@ -1260,7 +1260,7 @@ declare module "@cf/view" {
           part?: number;
           revision?: string;
       }, signal?: AbortSignal], DiffPart];
-      /** A GitHub-hosted raster image from the current PR detail. No general network access. */
+      /** A GitHub-hosted raster image from the current PR detail. */
       "pr.image": [[target: PullRequestTarget & {
           url: string;
       }, signal?: AbortSignal], {
@@ -1445,6 +1445,30 @@ declare module "@cf/view" {
       error: string;
       reason?: "cancelled" | "timeout" | "failed";
   };
+  export interface PageFetchInit {
+      /** GET by default. GET and HEAD take no body. */
+      method?: string;
+      /** Cookie, Origin, Host and the connection headers are refused. */
+      headers?: Headers | [string, string][] | Record<string, string | number>;
+      /** Text, a form, or an object or array sent as JSON. 1 MiB at most. */
+      body?: string | URLSearchParams | object;
+      /** Milliseconds, 30,000 by default and 120,000 at most. */
+      timeout?: number;
+      signal?: AbortSignal;
+  }
+  export interface PageFetchResponse {
+      status: number;
+      statusText: string;
+      /** True for a 2xx status. */
+      ok: boolean;
+      /** The URL that answered, after redirects. */
+      url: string;
+      /** Lower-case names. No cookies. */
+      headers: Record<string, string>;
+      text(): string;
+      /** Throws a SyntaxError if the body is not JSON. */
+      json(): unknown;
+  }
   export type ArtifactCapability = "pr.read" | "pr.review" | "pr.manage" | "pr.tasks" | "threads.read" | "threads.manage" | "projects.read" | "app.read" | "background.active";
   export type ArtifactDecisions = Partial<Record<ArtifactCapability, "allow" | "deny">>;
   export interface DialogChoice {
@@ -1508,6 +1532,12 @@ declare module "@cf/view" {
       /** Gesture required. Applies to the current repository in this window. */
       selectMergeMethod?(method: "merge" | "squash" | "rebase"): void;
       forgetReviewer?(login: string, kind: "user" | "team"): void;
+      /**
+       * An HTTP request made by Code Foundry, for a service whose CORS rules refuse the page's own
+       * fetch. Resolves with ok for every HTTP status, so check data.ok too. No gesture or grant.
+       * Text up to 8 MiB. This Mac's own services are refused: use fetch for localhost.
+       */
+      fetch(url: string | URL, init?: PageFetchInit): Promise<BackendResult<PageFetchResponse>>;
       /** UI 2 plugin pages and verified artifacts. The SDK never returns a stored credential. */
       readonly credentials?: {
           /** Checks for a saved entry without reading the secret. */

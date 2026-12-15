@@ -38,7 +38,8 @@ Omit `exec`. Each panel surface needs an `entry` such as `ui/index.html`.
 Use relative URLs like `./app.js` and `./style.css`. Everything under `ui/` is
 public to the package. Keep it to 4 MiB and 256 files and directories including
 `ui/`. Use UTF-8 HTML, JS, MJS, CSS or SVG, common web images, WOFF and WOFF2.
-Avoid symlinks, hidden files, spaces and escaped paths. Network access is off.
+Avoid symlinks, hidden files, spaces and escaped paths. A page can also use the
+network with no grant: see `network.md`.
 
 The injected client works from a module or an inline script. For this example,
 ask for `"capabilities": ["threads.read", "terminals.open"]` inside
@@ -580,9 +581,11 @@ effort and can be evicted. Closing a tab or restarting the app clears them.
   decline the request. A timeout also returns false. Check the next model before
   retrying a request with side effects.
 - The document runs in a sandbox with an opaque origin. Inline scripts and
-  styles, data fonts, and data or blob images work. Put network requests and
-  long-running work in the plugin process. There is no Wails or thread-page API.
-  The document can disappear whenever the tab leaves the screen.
+  styles, data fonts, and data or blob images work, and so does the network
+  (`network.md`). `eval`, `new Function`, frames, forms, storage, pop-ups and
+  navigation stay blocked. There is no Wails or thread-page API.
+  The document can disappear whenever the tab leaves the screen. Put work that
+  must go on without it in the plugin process.
 - The executable's model, actions, nodes and any inline HTML share the 256 KiB
   encoded view budget (excluding log text). Packaged files have a separate
   4 MiB budget across all entries. Give the page a unique key and a short

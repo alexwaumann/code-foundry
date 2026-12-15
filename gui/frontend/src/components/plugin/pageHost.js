@@ -18,6 +18,8 @@
   function messageLimit(data) {
     if (data.type === "cf:view:dialog") return 400 * 1024;
     if (data.type === "cf:view:draft") return 808 * 1024;
+    // A 1 MiB body grows when its control characters are escaped.
+    if (data.type === "cf:view:fetch") return 8 * 1024 * 1024;
     if (data.type === "cf:view:invoke" && (data.command === "pr.review" || data.command === "pr.comment")) return 400 * 1024;
     return 16 * 1024;
   }

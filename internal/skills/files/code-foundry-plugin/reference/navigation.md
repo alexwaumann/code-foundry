@@ -110,7 +110,7 @@ For a GitHub PR link in Markdown, use `parsePullRequestUrl(url)` from
 Use the usual PR tab command for an in-app link. To preserve an anchor in
 the current PR, open the original link in the browser.
 
-Raw HTML and remote images stay inert by default. Pass an `image(src, alt)`
+`Markdown` leaves raw HTML and remote images inert by default. Pass an `image(src, alt)`
 renderer to enable sanitized GitHub HTML and handle HTTPS image sources.
 
 Use the one-shot `view.read("pr.image", { repo, number, url }, signal)` under
@@ -118,8 +118,8 @@ Use the one-shot `view.read("pr.image", { repo, number, url }, signal)` under
 review thread or reviewer avatar. The host checks redirects and sends no
 GitHub credentials. The result contains `mime` and base64 `contents` for
 PNG, JPEG, GIF or WebP up to 1,571,840 bytes. Load on visibility, bound
-concurrency and show alt text if unavailable. No network access from WebKit
-is required.
+concurrency and show alt text if unavailable. Prefer it to a direct image URL,
+which fails for a private repository.
 
 ### Pull request threads
 

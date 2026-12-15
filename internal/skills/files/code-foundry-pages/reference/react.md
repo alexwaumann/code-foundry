@@ -4,7 +4,8 @@
 
 For the code-foundry-pages skill: a page as a React app with the app's own components, no
 build step; a mockup that looks like another product; the Tailwind runtime. Everything is
-served by Code Foundry under `/cf/`, offline: never a CDN, never npm.
+served by Code Foundry under `/cf/` and works offline: never take React, Babel or Tailwind from
+a CDN. Another library (a chart, a map) may come from one by its full URL at an exact version.
 
 ## What a page can load
 
@@ -16,7 +17,7 @@ served by Code Foundry under `/cf/`, offline: never a CDN, never npm.
 | `<script src="/cf/jsx.js"></script>` | the import map below, then compiles and runs every `text/tsx` script |
 | `<script src="/cf/tailwind.js"></script>` | optional: any Tailwind utility, generated in the page |
 
-Imports (`/cf/jsx.js` maps them; nothing else resolves, no other package exists):
+Imports (`/cf/jsx.js` maps them; no other bare name resolves):
 
 - `react` and `react-dom/client` (`createRoot`): React 19, the app's own.
 - `react-dom` (`createPortal`, `flushSync`); `react/jsx-runtime` is what JSX compiles to.

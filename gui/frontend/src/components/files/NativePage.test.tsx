@@ -70,8 +70,9 @@ describe("direct artifact documents", () => {
   };
   function Tab({ page }: { page: PageAccessView }) {
     const navigation = usePreviewNavigation(page.documentId, "1");
-    return <DedicatedHtml navigation={navigation} name="board" testId="board" url={url} access={page} />;
+    return <DedicatedHtml navigation={navigation} name="board" testId="board" url={url} access={page} onPageErrors={pageErrors} />;
   }
+  const pageErrors = vi.fn();
   const tab = (page = access) => <Tab page={page} />;
   const entry = new TextEncoder().encode("<!-- cf:artifact -->\n<main>Verified entry</main>");
   const ask = { type: "message", origin: "null", json: JSON.stringify({
@@ -104,6 +105,29 @@ describe("direct artifact documents", () => {
     deliver(mount.id, ask);
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(documentBytes).toHaveBeenCalledTimes(2);
+  });
+
+  it("lists the failures a document survived until it loads again, and shows an error only for one that broke it", async () => {
+    documentBytes.mockResolvedValue(entry);
+    pageErrors.mockReset();
+    const view = render(tab());
+    await screen.findByTestId("board");
+    expect(screen.getByTestId("file-loading")).toBeTruthy();
+    const say = (id: string, msg: object) => { deliver(id, { type: "message", origin: "null", json: JSON.stringify(msg) }); };
+    const mounted = () => String(messages.filter(m => m.type === "mount").at(-1)?.id);
+    const id = mounted();
+    say(id, { type: "cf:view:ready" });
+    expect(screen.queryByTestId("file-loading")).toBeNull();
+    const failure = { type: "cf:view:error", kind: "rejection", message: "TypeError: Load failed", where: "" };
+    say(id, failure);
+    say(id, failure);
+    expect(pageErrors).toHaveBeenLastCalledWith([expect.objectContaining({ call: "Unhandled rejection", message: "TypeError: Load failed", count: 2 })]);
+    expect(screen.queryByTestId("artifact-error")).toBeNull();
+    view.rerender(tab({ ...access, documentId: "next" }));
+    expect(pageErrors).toHaveBeenLastCalledWith([]);
+    await waitFor(() => { expect(messages.filter(m => m.type === "mount")).toHaveLength(2); });
+    say(mounted(), { type: "cf:view:failed", message: "x" });
+    expect(screen.getByTestId("artifact-error")).toBeTruthy();
   });
 
   it("retains one verified binding across hide and admission, releasing it under pressure", async () => {

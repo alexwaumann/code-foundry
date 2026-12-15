@@ -3,6 +3,7 @@ import { PluginTabItems } from "./PluginTabItems";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
+import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
 import { callFrontend, getFrontendSnapshot, pagePreferences, requestPageBackend, watchFrontendEvents, watchFrontendResource, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
@@ -26,6 +27,7 @@ import { DefaultView } from "./DefaultView";
 import { useSettingsStore } from "@/stores/settings";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
+vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/pageCredential", () => ({ pageCredential: vi.fn(), credentialFetch: vi.fn() }));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn(), requestPageBackend: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
@@ -611,6 +613,8 @@ describe("custom plugin pages", () => {
     expect(publish).not.toHaveBeenCalled();
     receive(doc, { type: "cf:view:painted", documentId: "other", version: 2, overflow: 3, overflowX: 17 });
     expect(publish).toHaveBeenCalledWith({ documentId: doc, version: 2, overflow: 3, overflowX: 17 });
+    receive(doc, { type: "cf:view:failed", message: "TypeError: Load failed" });
+    expect(publish).toHaveBeenLastCalledWith({ error: "the custom page failed to load or render: TypeError: Load failed" });
   });
 
   it("starts one feed per granted source, releasing it on unsubscribe and when the page leaves", async () => {
@@ -908,6 +912,74 @@ describe("custom plugin pages", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("keeps the placeholder over a document that waits for a remote script instead of failing it", async () => {
+    enable();
+    await openDemo();
+    vi.useFakeTimers();
+    try {
+      await act(async () => { push([update(2)]); await vi.advanceTimersByTimeAsync(0); });
+      const id = mount();
+      act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type: "ready" } } })); });
+      receive(id, { type: "cf:view:loading" });
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(screen.queryByText("Custom view failed")).toBeNull();
+      expect(screen.getByRole("status", { name: "Loading view" })).toBeTruthy();
+      receive(id, { type: "cf:view:ready" });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.queryByRole("status", { name: "Loading view" })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a page up after a failure it survived, and lists it on a dev plugin or beside Details", async () => {
+    enable();
+    const setDev = (dev: boolean) => { act(() => { usePluginsStore.setState(s => applyPluginEvent(s, { kind: "snapshot", plugins: [{ ...hello, dev }] })); }); };
+    const tab = await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const page = { key: "custom", title: "Tracker", html, preferencesId: "bound", details: { summary: "", labels: {} }, bundle: { entry: "ui/index.html", assets: {}, events: [] } };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    receive(doc, { type: "cf:view:error", kind: "rejection", message: "TypeError: Load failed", where: "" });
+    expect(screen.queryByText("Custom view failed")).toBeNull();
+    expect(screen.getByTestId("plugin-document")).toBeTruthy();
+    expect(screen.queryByTestId("page-errors")).toBeNull();
+    setDev(true);
+    fireEvent.click(screen.getByRole("button", { name: "1 page error" }));
+    expect(screen.getByTestId("page-error").textContent).toContain("TypeError: Load failed");
+    expect(screen.queryByTestId("page-errors-ask")).toBeNull();
+    setDev(false);
+    expect(screen.queryByTestId("page-errors")).toBeNull();
+    chooseTabItem(tab.id, "Plugin details");
+    expect(screen.getByTestId("page-errors")).toBeTruthy();
+    chooseTabItem(tab.id, "Show Tracker");
+    expect(screen.queryByTestId("page-errors")).toBeNull();
+  });
+
+  it("fetches for the live document with the shell's binding, and stops when it leaves", async () => {
+    enable();
+    await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const fetch = vi.mocked(documentFetch).mockReset().mockReturnValue(new Promise(() => {}));
+    const page = { key: "custom", title: "Tracker", html, preferencesId: "bound", bundle: { entry: "ui/index.html", assets: {}, events: [] } };
+    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
+    const doc = mount();
+    const args = { url: "https://api.test/", method: "GET", headers: {}, body: "", timeout: 1000 };
+    const msg = { type: "cf:view:fetch", id: 1, args, instance: "other", binding: "forged" };
+    receive(doc, msg);
+    expect(fetch).not.toHaveBeenCalled();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    receive(doc, msg, false, "https://api.test");
+    expect(fetch).not.toHaveBeenCalled();
+    receive(doc, msg);
+    expect(fetch).toHaveBeenCalledWith({ instance: INSTANCE, binding: "bound" }, expect.objectContaining({ url: args.url }), expect.any(AbortSignal));
+    cleanup();
+    expect(fetch.mock.calls[0]?.[2].aborted).toBe(true);
   });
 
   it("uses the live binding and a fresh gesture for a secure credential sheet", async () => {

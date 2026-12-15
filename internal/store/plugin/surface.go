@@ -213,6 +213,8 @@ type Surfaces interface {
 	CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error)
 	// PageCredential looks up metadata or saves a native editor submission.
 	PageCredential(ctx context.Context, req PageCredentialRequest) (PageCredentialInfo, error)
+	// PagePlugin names the plugin of a page a window shows now, from the shell's binding.
+	PagePlugin(instance, binding string) (string, error)
 	// PagePreferences reads the bound page's saved JSON, or replaces it when state is set.
 	PagePreferences(instance, id string, state *string) (string, error)
 	// SurfaceElements lists the acting elements of an instance's view version (0: the

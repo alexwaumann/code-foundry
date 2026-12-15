@@ -61,7 +61,7 @@ describe("PageErrors", () => {
     fireEvent.click(within(pop).getByTestId("page-errors-ask"));
     expect(onAsk).toHaveBeenCalledOnce();
     const text = getDraft(threadDraftKey("s-1")).text;
-    expect(text).toMatch(/^The page Bridge check \(.*bridge\.html\) got these errors from Code Foundry/);
+    expect(text).toMatch(/^The page Bridge check \(.*bridge\.html\) got these errors\. Please fix/);
     expect(text).toMatch(/thread\.list: invalid: .*archivd.* \(2 times\)/);
     expect(invocationsOf("thread.send")).toEqual([]);
   });

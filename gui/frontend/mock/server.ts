@@ -623,9 +623,9 @@ function routes(base: ConnectRouter): void {
       ),
   }));
 
-  // A page no thread owns fetches only once the user allowed it; the rest is the files area's (mock/areas/files.ts).
+  // A page no thread owns fetches only once the user allowed it, a self-contained one while it is trusted; the rest is the files area's (mock/areas/files.ts).
   router.service(PageService, areaService(PageService, world, {
-    proxyFetch: (req, ctx) => (world.pages.checkFetch(req.path), mockProxyFetch(req, ctx.signal)),
+    proxyFetch: (req, ctx) => (world.pages.checkFetch(req), mockProxyFetch(req, ctx.signal)),
   }));
   // GhService is mock/areas/github.ts's.
   router.service(GhService, areaService(GhService, world, {}));

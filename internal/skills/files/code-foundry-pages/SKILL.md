@@ -32,7 +32,7 @@ code-foundry-plugin skill). One answer: a reply.
    it in Bash: THREAD_STATUS_IDLE, ISO times, zero fields left out). `cf.on` sends the app's
    view models: lower-case values (idle), times as epoch ms in `…AtMs` (`new Date(ms)`), every
    field there. Use only names from `--json` or `reference/sources.md`; never guess.
-3. One file, no build step, no CDN: React (below), or plain DOM for something tiny (`reference/examples.md`).
+3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/ui.css`'s classes or `/cf/theme.css`'s `--cf-<name>` variables:
    `canvas`, `surface`, `surface-raised`, `text`, `text-muted`, `accent`, `border`, and `success`,
    `warning`, `error` (text `-text`, tint `-surface`). Each is a class: `bg-`, `text-`, `border-cf-<name>`

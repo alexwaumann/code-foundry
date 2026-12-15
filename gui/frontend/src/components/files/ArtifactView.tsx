@@ -9,6 +9,7 @@ import { documentSource } from "@/components/plugin/documentSource";
 import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
 import { Button } from "@/components/ui/button";
 import { frameChordOf } from "@/keys/frameKeys";
+import { addPageError, documentErrorOf, type PageError } from "@/lib/pageErrors";
 import { useActiveTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { artifactOwner, useCacheablePage } from "@/shell/pageCache";
@@ -23,11 +24,11 @@ import { FileEmptyState, FileLoading } from "./states";
 
 const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
 
-type Props = ArtifactDocument & { cacheTabId?: string | undefined } & Pick<ComponentProps<typeof HtmlFrame>, "name" | "testId" | "className" | "onKey">;
+type Props = ArtifactDocument & { cacheTabId?: string | undefined } & Pick<ComponentProps<typeof HtmlFrame>, "name" | "testId" | "className" | "onKey" | "onPageErrors">;
 
 /** Keyed by the host's verified edition. Never fall back to the preview URL
  * on failure. Every retry creates a separate channel and document. */
-export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, testId, className, onKey }: Props) {
+export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, testId, className, onKey, onPageErrors }: Props) {
   const pane = useShellPane();
   const { prompt: askThread, request: threadDialog } = useThreadPrompt();
   const hidden = !!pane?.background;
@@ -59,12 +60,22 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     return () => { controller.abort(); };
   }, [path, artifactId, documentId, retry]);
 
+  // The uncaught failures this document survived.
+  const errors = useRef<readonly PageError[]>([]);
+  const errorsRef = useRef(onPageErrors);
+  useEffect(() => { errorsRef.current = onPageErrors; });
+  const report = useCallback((list: readonly PageError[]) => {
+    if (list.length === 0 && errors.current.length === 0) return;
+    errors.current = list;
+    errorsRef.current?.(list);
+  }, []);
   const attach = useCallback((port: PageHandle | null) => {
     session.current?.close();
     setApproved(false);
     session.current = port ? new ArtifactSession({ path, artifactId, documentId }, port, setPrompt, askThread, setApproved) : null;
     setReady(null);
-  }, [path, artifactId, documentId, askThread]);
+    report([]);
+  }, [path, artifactId, documentId, askThread, report]);
   useLayoutEffect(() => {
     session.current?.setHidden(hidden, active);
   }, [hidden, active, ready]);
@@ -87,7 +98,10 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     if (msg.type === "cf:view:ready") setReady(port);
     else if (msg.type === "cf:view:failed") fail();
     else if (msg.type === "cf:view:permissions") current.request(msg.id, msg.groups);
-    else {
+    else if (msg.type === "cf:view:error") {
+      const error = documentErrorOf(msg);
+      if (error) report(addPageError(errors.current, error));
+    } else {
       current.resources.receive(msg);
       if (hidden) return;
       const chord = frameChordOf(data);
@@ -112,6 +126,8 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
         scheme={theme.scheme} background={theme.slots["--cf-surface"] ?? "Canvas"}
         attach={attach} onMessage={receive} onLoad={() => {}} onEnter={() => { focusOwnPane(paneId); }} onFailed={fail}
       />
+      {/* The native page has nothing to draw while a remote script holds it up. */}
+      {!ready && <div className="absolute inset-0 flex bg-cf-surface"><FileLoading /></div>}
       {!hidden && threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
       {!hidden && prompt && <ArtifactPromptDialog path={path} prompt={prompt} />}
     </div>

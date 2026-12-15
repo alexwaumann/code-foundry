@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
@@ -18,9 +19,10 @@ import (
 // Plugin implements codefoundryv1connect.PluginServiceHandler over a plugin.Store.
 type Plugin struct {
 	store    plugin.Store
-	surfaces plugin.Surfaces // nil: WatchSurface, GetSurface and Act are unimplemented
-	shots    *shot.Broker    // nil: ShotSurface is unimplemented (WithShots)
-	beat     time.Duration   // WatchSurface's heartbeat interval; zero is HeartbeatInterval
+	surfaces plugin.Surfaces    // nil: WatchSurface, GetSurface and Act are unimplemented
+	shots    *shot.Broker       // nil: ShotSurface is unimplemented (WithShots)
+	fetch    *proxyfetch.Client // ProxyFetch's client (WithFetch)
+	beat     time.Duration      // WatchSurface's heartbeat interval; zero is HeartbeatInterval
 	// The plugins dir and the parent of the data dirs, as List reports them (WithDirs).
 	pluginsDir, dataDir string
 }

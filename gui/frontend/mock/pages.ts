@@ -304,8 +304,13 @@ export class MockPages {
   }
 
   /** Throws unless the page may fetch (PageService.ProxyFetch's consent errors). */
-  checkFetch(path: string): void {
-    this.allowed(path);
+  checkFetch({ path, artifactId, documentId }: { path: string; artifactId: string; documentId: string }): void {
+    if (!documentId) {
+      this.allowed(path);
+      return;
+    }
+    const { page } = this.getPage(path, documentId);
+    if (!page.artifactSdk || page.artifactId !== artifactId) throw new ConnectError("refused", Code.PermissionDenied);
   }
 
   /** view.open.page from a thread: it showed the page. */

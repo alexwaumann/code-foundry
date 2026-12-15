@@ -1675,6 +1675,10 @@ without giving its content to the shell.
   makes the request, so a page reaches an API that does not allow the pages origin. No
   cookies, Origin or Code Foundry token; never to loopback, link-local or the daemon's own
   ports (`docs/notes/bridge-fetch.md`).
+  `cfView.fetch` is the same client for a plugin page (`PluginService.ProxyFetch`, checked
+  against the mounted document) and a trusted self-contained page (`PageService.ProxyFetch`
+  with its document id). Those two may also use WebKit's own network; untrusted HTML has
+  neither `cfView` nor this.
 * **Page checks** (`page.check`, `PageService.CheckPage`; `docs/notes/page-self-check.md`):
   the app's host renders the page once in its hidden shot window (a `ShotRequest` with a
   `page`, `internal/shot`), in a card's frame acting for its thread, and the frame reports what

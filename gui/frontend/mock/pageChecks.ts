@@ -57,6 +57,7 @@ const jsxScript = /<script[^>]*\btype\s*=\s*["']?text\/(tsx|jsx|babel)\b/i;
 const libImport = /\bfrom\s*["'](react|react-dom|react-dom\/client|@cf\/ui|@cf\/icons)["']/;
 const uiImport = /["'](@cf\/ui|\/cf\/ui\.js)["']/;
 const cdnLib = /src\s*=\s*["']https?:\/\/[^"']*(react|babel|tailwind)/i;
+const selfContained = /^\uFEFF?[ \t\r\n]*<!-- cf:artifact -->/;
 const plainCall = /\b([A-Za-z_$][\w$]*)\s*\(/g;
 
 /** How far pollsCfRun reads a timer's arguments, or a function's head, when its brackets do not close. */
@@ -372,7 +373,7 @@ const pageChecks: [string, (p: Page) => boolean][] = [
   [WARN_NO_BRIDGE, (p) => !p.hasBridge && bridgeCall.test(p.text)],
   [WARN_NO_JSX_LOADER, (p) => !p.text.includes(JSX) && (jsxScript.test(p.text) || (libImport.test(p.text) && !p.text.includes('type="importmap"')))],
   [WARN_NO_UI_CSS, (p) => uiImport.test(p.text) && !p.text.includes(UI_CSS)],
-  [WARN_CDN, (p) => cdnLib.test(p.text)],
+  [WARN_CDN, (p) => cdnLib.test(p.text) && !selfContained.test(p.text)],
   [WARN_POLLING, (p) => pollsCfRun(p.text)],
   [WARN_CONFIRM, (p) => confirmCall.test(p.text)],
   [WARN_RESERVED_ARG, (p) => reservedArg.test(p.text)],

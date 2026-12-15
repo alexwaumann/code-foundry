@@ -275,7 +275,8 @@ After the first snapshot, check `result.data.origin` from a successful
 `status` before refreshing an existing connection. Use lowercase ASCII
 hosts without a trailing slash. GET only, JSON up to 512 KiB, 12 seconds,
 no redirects, headers or cookies from the page. Both calls take an optional
-final `AbortSignal`. Verified SDK artifacts use the same methods.
+final `AbortSignal`. Verified SDK artifacts use the same methods. For a request
+without a saved token, use `cfView.fetch` (`network.md`).
 
 ## Secrets (permission `secrets`)
 

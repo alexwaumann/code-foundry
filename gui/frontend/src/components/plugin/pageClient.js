@@ -121,10 +121,121 @@
     });
   }
 
+  // Requests made by the daemon, where no CORS check applies. They wait in
+  // their own line, so a burst of them cannot use up the eight host calls.
+  const maxFetches = 8;
+  const maxBody = 1024 * 1024;
+  /** @type {Map<number, (result: Reply) => void>} */
+  const fetches = new Map();
+  /** @type {Map<number, object>} */
+  const waiting = new Map();
+  function pumpFetches() {
+    if (!snapshot) return;
+    for (const [id, args] of waiting) {
+      if (fetches.size - waiting.size >= maxFetches) return;
+      waiting.delete(id);
+      send("fetch", { id, args });
+    }
+  }
+  /** @param {string | URL} url @param {import("../../pagelib/view").PageFetchInit} init */
+  function fetchArgs(url, init) {
+    const target = new URL(url);
+    if (target.protocol !== "http:" && target.protocol !== "https:") throw new TypeError("Only http and https URLs can be fetched");
+    const method = (init.method ?? "GET").toUpperCase();
+    /** @type {Record<string, string>} */
+    const headers = {};
+    // Headers would drop the names a browser forbids. The daemon refuses
+    // them with a reason instead.
+    const pairs = init.headers instanceof Headers || Array.isArray(init.headers) ? [...init.headers] : Object.entries(init.headers ?? {});
+    for (const [name, value] of pairs) headers[name] = String(value);
+    let body = init.body ?? "";
+    let mime = "";
+    if (body instanceof URLSearchParams) {
+      body = body.toString();
+      mime = "application/x-www-form-urlencoded;charset=UTF-8";
+    } else if (typeof body === "object") {
+      if (!Array.isArray(body) && Object.prototype.toString.call(body) !== "[object Object]") throw new TypeError("A request body must be text, a form or JSON");
+      body = JSON.stringify(body);
+      mime = "application/json";
+    }
+    if (typeof body !== "string") throw new TypeError("A request body must be text, a form or JSON");
+    if (mime && !Object.keys(headers).some(name => name.toLowerCase() === "content-type")) headers["Content-Type"] = mime;
+    if (body && (method === "GET" || method === "HEAD")) throw new TypeError("A " + method + " request has no body");
+    if (new TextEncoder().encode(body).length > maxBody) throw new TypeError("The request body exceeds 1 MiB");
+    const timeout = init.timeout && init.timeout > 0 ? Math.min(init.timeout, 120000) : 30000;
+    return { url: target.href, method, headers, body, timeout };
+  }
+  /** @param {string} host @param {{status: number, statusText: string, url: string, headers: Record<string, string>, body: string}} answer */
+  function fetched(host, { status, statusText, url, headers, body }) {
+    return {
+      status, statusText, url, headers, ok: status >= 200 && status < 300,
+      text: () => body,
+      json: () => {
+        try {
+          return /** @type {unknown} */ (JSON.parse(body));
+        } catch {
+          throw new SyntaxError(host + " answered " + String(status) + " with no JSON: " + body.slice(0, 80));
+        }
+      },
+    };
+  }
+  /** @param {string | URL} url @param {import("../../pagelib/view").PageFetchInit} [init] @returns {Promise<import("../../pagelib/view").BackendResult<import("../../pagelib/view").PageFetchResponse>>} */
+  function fetchPage(url, init = {}) {
+    let args;
+    try {
+      args = fetchArgs(url, init);
+    } catch (err) {
+      return Promise.resolve({ ok: false, reason: "failed", error: err instanceof Error ? err.message : "Invalid request" });
+    }
+    const { signal } = init;
+    if (signal?.aborted) return Promise.resolve({ ok: false, reason: "cancelled", error: "Request cancelled" });
+    const id = ++seq;
+    const { host } = new URL(args.url);
+    return new Promise(resolve => {
+      /** @param {"cancelled" | "timeout"} reason @param {string} error */
+      const stop = (reason, error) => {
+        if (!waiting.delete(id)) send("cancelFetch", { id });
+        fetches.get(id)?.({ ok: false, reason, error });
+      };
+      const abort = () => { stop("cancelled", "Request cancelled"); };
+      // The daemon's own timeout answers first. This also ends the wait
+      // for a place and for the host.
+      const timer = setTimeout(() => { stop("timeout", host + " did not answer in time"); }, args.timeout + 5000);
+      fetches.set(id, result => {
+        fetches.delete(id);
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", abort);
+        resolve(result.ok
+          ? { ok: true, data: fetched(host, /** @type {Parameters<typeof fetched>[1]} */ (result.data)) }
+          : { ok: false, reason: result.reason === "cancelled" || result.reason === "timeout" ? result.reason : "failed", error: result.error ?? "Request failed" });
+        pumpFetches();
+        reportPaint();
+      });
+      waiting.set(id, args);
+      signal?.addEventListener("abort", abort, { once: true });
+      pumpFetches();
+    });
+  }
+
   // Only offscreen documents report a paint. Wait for the initial model,
   // the complete source snapshots, any reads they start, fonts and React's
   // render. The shell owns the timeout and the actual WebKit snapshot.
   let capture = false;
+  // A remote host may never answer. After this long, well inside the
+  // shell's own limit, show what the page has without it.
+  const remoteWait = 4000;
+  let late = false;
+  /** @type {Promise<void>} */
+  let remote = Promise.resolve();
+  function limitRemote() {
+    remote = new Promise(resolve => {
+      setTimeout(() => {
+        late = true;
+        resolve();
+        reportPaint();
+      }, remoteWait);
+    });
+  }
   const loading = new Set();
   /** @param {string} source */
   function watch(source) {
@@ -137,15 +248,15 @@
     const generation = ++paint;
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
     void (async () => {
-      if (document.readyState !== "complete") await new Promise((resolve) => { addEventListener("load", resolve, { once: true }); });
+      if (document.readyState !== "complete") await Promise.race([remote, new Promise((resolve) => { addEventListener("load", resolve, { once: true }); })]);
       await frame();
-      await document.fonts.ready;
+      await Promise.race([remote, document.fonts.ready]);
       await frame();
       await frame();
       // Lazy SDK components (e.g. Markdown) can still be showing their
       // Suspense fallback after data and fonts are ready.
       while (generation === paint && document.querySelector("[data-cf-loading]")) await frame();
-      if (!snapshot || generation !== paint || loading.size || calls.size || pending.size) return;
+      if (!snapshot || generation !== paint || loading.size || calls.size || pending.size || (fetches.size && !late)) return;
       const root = document.scrollingElement || document.documentElement;
       send("painted", {
         version: snapshot.version,
@@ -251,6 +362,7 @@
       /** @param {string} login @param {string} kind */
       forgetReviewer(login, kind) { send("reviewPreference", { action: "forget", login, kind, version: snapshot?.version }); },
     }),
+    fetch: fetchPage,
     credentials: Object.freeze({
       /** @param {string} key @param {AbortSignal} [signal] */
       status(key, signal) { return call("credentialStatus", key, {}, signal); },
@@ -399,7 +511,9 @@
     const timer = setTimeout(stop, 5000);
     for (const type of ["wheel", "touchstart", "keydown", "scroll"]) addEventListener(type, stop, { passive: true });
     observer.observe(document.documentElement);
-    observer.observe(document.body);
+    // A remote script in the head can hold up the body.
+    const body = document.querySelector("body");
+    if (body) observer.observe(body);
   }
   addEventListener("scroll", () => {
     if (snapshot) send("scroll", { x: window.scrollX, y: window.scrollY });
@@ -426,6 +540,7 @@
       resources.get(msg.id)?.listener(msg.result);
       reportPaint();
     } else if (msg?.type === "cf:view:response") {
+      fetches.get(msg.id)?.(msg.result);
       // Only the first continuation of a confirmed dialog inherits its gesture.
       if (msg.selection && calls.has(msg.id)) selection = msg.selection;
       calls.get(msg.id)?.(msg.result);
@@ -452,6 +567,7 @@
       if (snapshot?.version === msg.version && JSON.stringify(snapshot.controls) === JSON.stringify(msg.controls)) return;
       const initial = !snapshot;
       capture = !!msg.capture;
+      if (initial && capture) limitRemote();
       if (!snapshot) {
         if (msg.scroll) restoreScroll(msg.scroll);
         for (const source of sources.keys()) {
@@ -463,9 +579,11 @@
       const { state, draft } = snapshot ?? msg;
       snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
       if (initial) publishMenu();
+      pumpFetches();
       if (initial) for (const [id, sub] of [...resources]) startResource(id, sub);
       for (const listener of listeners) listener(snapshot);
       for (const notify of observers) notify();
+      if (initial) draws();
       reportPaint();
     }
   };
@@ -473,7 +591,91 @@
     if (!e.isTrusted || e.isComposing || e.repeat || e.defaultPrevented || !(e.metaKey || e.ctrlKey || e.key === "Escape")) return;
     host.postMessage({ type: "cf:chord", key: e.key, code: e.code, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey });
   });
-  addEventListener("error", () => { send("failed"); });
-  addEventListener("unhandledrejection", () => { send("failed"); });
-  addEventListener("DOMContentLoaded", () => { send("ready"); }, { once: true });
+  // An uncaught failure ends a document only if it leaves nothing to show. A page that has
+  // drawn its content stays up, and the shell lists the failure for whoever is debugging it.
+  // A picture of a page that failed is never taken.
+  let started = false;
+  let drawn = false;
+  let reports = 0;
+  /** @typedef {{ kind: "error" | "rejection", message: string, where: string, event: Event }} Problem */
+  /** @type {Problem[]} */
+  let held = [];
+  /** @param {Problem} problem */
+  function failed({ message, where }) { send("failed", { message, where }); }
+  function content() {
+    const body = document.querySelector("body");
+    if (!body) return false;
+    if (body.innerText.trim()) return true;
+    return [...body.querySelectorAll("img,svg,canvas,video,input,textarea,select,button")].some(el => {
+      const { width, height } = el.getBoundingClientRect();
+      return width > 0 && height > 0;
+    });
+  }
+  /** @param {boolean} last */
+  function judge(last) {
+    // The page's own handler may have taken it.
+    held = held.filter(problem => !problem.event.defaultPrevented);
+    if (!held.length) return;
+    if (content()) {
+      // A failure in a loop must not flood the shell.
+      for (const { kind, message, where } of held) if (reports++ < 100) send("error", { kind, message, where });
+      held = [];
+    } else if (last) failed(held[0]);
+  }
+  function weigh() {
+    // React empties a root that threw, so look after the current work. A page
+    // can also still be loading what it shows.
+    setTimeout(judge, 50, false);
+    setTimeout(judge, 2000, true);
+  }
+  /** @param {Problem} problem */
+  function fail(problem) {
+    // A script that throws before anything is drawn did not finish setting the page up. A
+    // rejection says less: offline, a fetch can fail before the page had a chance to draw.
+    if (capture || (!drawn && problem.kind === "error")) {
+      failed(problem);
+      return;
+    }
+    if (held.length < 20) held.push(problem);
+    if (drawn) weigh();
+  }
+  function draws() {
+    if (!started || !snapshot || drawn) return;
+    if (capture && held.length) failed(held[0]);
+    const done = () => {
+      if (drawn) return;
+      drawn = true;
+      if (held.length) weigh();
+    };
+    requestAnimationFrame(() => { requestAnimationFrame(done); });
+    // A hidden document gets no frames.
+    setTimeout(done, 1000);
+  }
+  /** @param {unknown} text */
+  const clip = text => String(text).slice(0, 1000);
+  addEventListener("error", event => {
+    const { message, filename, lineno, colno } = event;
+    fail({ kind: "error", message: clip(message || "Script error"), where: filename ? clip(filename + ":" + String(lineno) + ":" + String(colno)) : "", event });
+  });
+  addEventListener("unhandledrejection", event => {
+    const reason = /** @type {unknown} */ (event.reason);
+    const error = reason instanceof Error ? reason : null;
+    const where = /[a-z-]+:\/\/\S+?:\d+:\d+/.exec(error?.stack ?? "")?.[0] ?? "";
+    fail({ kind: "rejection", message: clip(reason), where: clip(where), event });
+  });
+  // A slow remote script must not look like a document that never starts.
+  function ready() {
+    if (started) return;
+    started = true;
+    send("ready");
+    draws();
+  }
+  addEventListener("DOMContentLoaded", ready, { once: true });
+  setTimeout(() => {
+    if (started) return;
+    send("loading");
+    // WebKit draws no frame while a script or style holds up the first
+    // paint. The shell keeps its placeholder over the document until then.
+    requestAnimationFrame(ready);
+  }, 1500);
 })();

@@ -108,13 +108,14 @@ func (h *Page) SetPageStorage(ctx context.Context, req *connect.Request[v1.SetPa
 }
 
 // ProxyFetch implements PageService: ThreadService.ProxyFetch for a page no thread owns,
-// once the daemon has checked the user allowed it, capped per page file.
+// once the daemon has checked the user allowed it, or for a trusted self-contained one.
+// Capped per page file.
 func (h *Page) ProxyFetch(ctx context.Context, req *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error) {
 	if h.fetch == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon does not fetch for pages"))
 	}
 	m := req.Msg
-	a, err := h.store.Allow(ctx, h.path(m.GetPath()))
+	a, err := h.fetcher(ctx, m)
 	if err != nil {
 		return nil, pageError(err)
 	}
@@ -128,6 +129,21 @@ func (h *Page) ProxyFetch(ctx context.Context, req *connect.Request[v1.PageProxy
 	return connect.NewResponse(&v1.PageProxyFetchResponse{
 		Status: uint32(res.Status), StatusText: res.StatusText, Headers: res.Header, Body: res.Body, Url: res.URL,
 	}), nil
+}
+
+// fetcher is the page a request is for: the trusted self-contained page whose document it
+// names, or the page at its path when the user allowed that one the bridge.
+func (h *Page) fetcher(ctx context.Context, m *v1.PageProxyFetchRequest) (page.Access, error) {
+	path := h.path(m.GetPath())
+	if m.GetDocumentId() == "" {
+		return h.store.Allow(ctx, path)
+	}
+	// What the shell passed to get this document: trust in the path, and the bytes there now.
+	a, _, err := h.store.OpenArtifact(ctx, path, m.GetDocumentId())
+	if err == nil && (!a.ArtifactSDK || a.ArtifactID != m.GetArtifactId()) {
+		err = page.ErrRefused
+	}
+	return a, err
 }
 
 // PageAccessProto is a page's access as the API says it.

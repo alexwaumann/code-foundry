@@ -5,6 +5,7 @@ import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
 import { PageStreams } from "./pageStreams";
 import { DashboardPrefetch } from "./dashboardPrefetch";
 import { pluginDiffWarm } from "./pluginDiffWarm";
+import { PageFetches } from "./pageFetch";
 import { credentialArgs } from "./credentialArgs";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
 import { followRevert, runFrontendCall } from "./frontendAction";
@@ -16,14 +17,17 @@ import { getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFron
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
+import { PageErrors } from "@/components/files/PageErrors";
 import { usePagePortAvailable } from "@/components/files/pagePort";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf } from "@/keys/frameKeys";
 import { notify } from "@/lib/notify";
+import { addPageError, documentErrorOf, type PageError } from "@/lib/pageErrors";
 import { useActiveTheme } from "@/lib/theme";
 import { useShellPane } from "@/shell/paneContext";
 import { actOnElement, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
+import { usePluginsStore } from "@/stores/plugins";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
 import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
@@ -35,7 +39,15 @@ const ThreadDialog = lazy(() => import("./ThreadDialog"));
 
 const probeInterval = 3000;
 
-function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBodyProps & { provider: string | undefined; fail: (reason?: "stalled") => void }) {
+type DocumentProps = PageBodyProps & {
+  provider: string | undefined;
+  /** The document is gone, with what it said last. */
+  fail: (reason?: "stalled" | { message: string }) => void;
+  /** Every uncaught failure the document in view survived. */
+  onErrors: (change: (list: readonly PageError[]) => readonly PageError[]) => void;
+};
+
+function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors }: DocumentProps) {
   const { instance, watchKey } = useViewCtx();
   const inHostTab = !!provider;
   const pane = useShellPane();
@@ -55,6 +67,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
   const [menu, setMenu] = useState<{ port: PageHandle; revision: number; items: PageMenuItem[] }>();
   const selection = useRef<{ port: PageHandle; token: string; until: number; version: number; fromMenu: boolean } | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const id = page.preferencesId;
   useLayoutEffect(() => () => { selection.current = null; }, [ready, hidden, capture, version]);
   useLayoutEffect(() => {
@@ -93,12 +106,14 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
   const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean }>());
   const [dashboard] = useState(() => new DashboardPrefetch());
   const [feeds] = useState(() => new PageStreams());
+  const [fetches] = useState(() => new PageFetches());
   const cacheable = loaded && !capture && id && page.bundle && !page.packaged;
   const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner);
   useLayoutEffect(() => {
     feeds.setHidden(hidden, pageCachePolicy.subscribeMs, background);
     if (!hidden) return;
     dashboard.hint(null);
+    if (background === false) fetches.stop(handle.current);
     // A prompt belongs to the document that was visible at the gesture.
     // Settle its promise as well as dismissing any native confirmation.
     for (const [seq, call] of calls.current) {
@@ -107,7 +122,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       calls.current.delete(seq);
       handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: call.readOnly ? "Read cancelled" : "Action cancelled" } }, "*");
     }
-  }, [hidden, feeds, dashboard, background]);
+  }, [hidden, feeds, fetches, dashboard, background]);
   const resources = useRef(new Map<number, () => void>());
   const streams = useRef(new Map<string, () => void>());
   const attach = useCallback((h: PageHandle | null) => {
@@ -118,20 +133,26 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
     for (const call of calls.current.values()) call.controller.abort();
     calls.current.clear();
     feeds.dispose();
+    fetches.stop();
     capture?.publish(null);
     handle.current = h;
     // A reconnect can deliver a new package with the same version number.
-    if (h) setReady(null);
-  }, [capture, feeds]);
+    if (h) {
+      setReady(null);
+      setWaiting(false);
+      onErrors(() => []);
+    }
+  }, [capture, feeds, fetches, onErrors]);
   const lastChord = useRef(-Infinity);
   const assetEntry = page.bundle?.entry;
   const srcDoc = useMemo(() => documentSource(page.html, { entry: assetEntry }), [page.html, assetEntry]);
   // A stream of fresh models must not keep a broken document loading forever.
+  // One that runs but waits for a remote script is not broken: WebKit ends that wait.
   useEffect(() => {
-    if (ready && loaded) return;
+    if (ready ? loaded : waiting) return;
     const timeout = setTimeout(fail, 5000);
     return () => { clearTimeout(timeout); };
-  }, [ready, loaded, fail]);
+  }, [ready, waiting, loaded, fail]);
 
   // Probe the plugin's event loop. Keep one request in
   // flight and give a suspended window a fresh chance when it wakes.
@@ -191,7 +212,16 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
     if (!port || origin !== "null" || typeof data !== "object" || data === null) return;
     const msg = data as Record<string, unknown>;
     if (msg.type === "cf:view:failed") {
-      fail();
+      fail(typeof msg.message === "string" && msg.message ? { message: msg.message.slice(0, 300) } : undefined);
+      return;
+    }
+    if (msg.type === "cf:view:error") {
+      const error = documentErrorOf(msg);
+      if (error) onErrors(list => addPageError(list, error));
+      return;
+    }
+    if (msg.type === "cf:view:loading") {
+      setWaiting(true);
       return;
     }
     if (msg.type === "cf:view:ready") {
@@ -274,6 +304,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail }: PageBo
       }
       return;
     }
+    if (fetches.receive(msg, port, { instance, binding: id ?? "" }, !id ? "This page cannot make requests" : hidden && !background && "Requests are paused while this tab is hidden")) return;
     if (msg.type === "cf:view:reviewPreference") {
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       if (id && !capture && !hidden && entry?.phase === "live" && !entry.error && entry.instance === instance &&
@@ -496,12 +527,21 @@ export function PluginPageBody({ page, version, identity, tabId, children, provi
     rememberTab(tabId, identity, { standard: mode === "standard" });
     setMode(mode);
   }, [tabId, identity]);
-  const fail = useCallback((reason?: "stalled") => { setMode(reason ?? "failed"); }, []);
+  const [lastWords, setLastWords] = useState("");
+  const fail = useCallback((reason?: "stalled" | { message: string }) => {
+    setLastWords(typeof reason === "object" ? ": " + reason.message : "");
+    setMode(reason === "stalled" ? reason : "failed");
+  }, []);
+  // Whoever develops the plugin sees them on the page, everyone else next to its details.
+  const [errors, setErrors] = useState<readonly PageError[]>([]);
+  const { watchKey } = useViewCtx();
+  const plugin = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
+  const dev = usePluginsStore(s => !!plugin && !!s.byName[plugin]?.dev);
   const failed = mode === "failed" || mode === "stalled";
   useEffect(() => {
     if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
-    else if (failed) capture?.publish({ error: "the custom page failed to load or render" });
-  }, [available, failed, capture]);
+    else if (failed) capture?.publish({ error: "the custom page failed to load or render" + lastWords });
+  }, [available, failed, capture, lastWords]);
   const fallback = !provider && page.details ? <PageDetails page={page} version={version} /> : children;
 
   const custom = mode === "custom";
@@ -521,15 +561,16 @@ export function PluginPageBody({ page, version, identity, tabId, children, provi
   if (!available) return fallback;
   return (
     <>
-      {(!fullPage || failed || (!custom && !provider)) && <div className="flex shrink-0 items-center gap-1 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
+      {(!fullPage || failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom))) && <div className="flex shrink-0 items-center gap-1 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
         <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
           <span className="truncate">{failed ? "Retry " : ""}{provider ?? page.title}</span>
         </Button>
         <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{fullPage ? other : "Standard"}</Button>
         {failed && <span role="status" className="text-caption text-cf-text-muted">{mode === "stalled" ? "Custom view stopped responding" : "Custom view failed"}</span>}
+        {!failed && <PageErrors errors={errors} threadId={null} page={page.title} className="ml-auto" />}
       </div>}
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} provider={provider} fail={fail} /> : fallback}
+      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} provider={provider} fail={fail} onErrors={setErrors} /> : fallback}
     </>
   );
 }

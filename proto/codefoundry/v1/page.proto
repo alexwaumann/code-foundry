@@ -44,7 +44,9 @@ service PageService {
   rpc SetPageStorage(SetPageFileStorageRequest) returns (SetPageFileStorageResponse) {}
   // ProxyFetch is ThreadService.ProxyFetch for a page no thread owns: the same rules,
   // limits and errors, at most 8 requests at once per page file (more wait). The consent
-  // errors of PageStorage.
+  // errors of PageStorage. With document_id, for the page SDK's fetch from a trusted
+  // self-contained page instead: the path's trust decides, not the consent, and the id must
+  // be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
   rpc ProxyFetch(PageProxyFetchRequest) returns (PageProxyFetchResponse) {}
   // CheckPage has the app render the page once, off screen, as a card of the thread it acts
   // for would show it, and answers what that render saw (page.check;
@@ -268,6 +270,10 @@ message PageProxyFetchRequest {
   bytes body = 5;
   // 30 s when zero; at most 120 s.
   uint32 timeout_ms = 6;
+  // The trusted self-contained page asking and the document the shell delivered, never the
+  // page's own word.
+  string artifact_id = 7;
+  string document_id = 8;
 }
 
 message PageProxyFetchResponse {
