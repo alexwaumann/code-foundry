@@ -26,9 +26,10 @@ async function seed(root: Node, focus: string): Promise<void> {
   expect(res.ok).toBe(true);
 }
 
-/** Renames s-1 as the user does (thread.rename runs on the thread in context). */
+/** Renames s-1 as the user does, with the app's own context: without a view in it the daemon asks "Run this?" first. */
 async function renameS1(page: Page, name: string): Promise<void> {
-  await page.evaluate(`__cfModule("/src/stores/commands.ts").then((m) => m.runCommandForResult("thread.rename", ${JSON.stringify({ name })}, { quiet: true, ctx: { activeThreadId: "s-1" } }))`);
+  await page.evaluate(`Promise.all([__cfModule("/src/stores/commands.ts"), __cfModule("/src/stores/context.ts")]).then(([commands, context]) =>
+    commands.runCommandForResult("thread.rename", ${JSON.stringify({ name })}, { quiet: true, ctx: context.getUiContext({ kind: "thread", id: "s-1" }) }))`);
 }
 
 const paneEl = (page: Page, id: string) => page.locator(`[data-testid="shell-pane"][data-pane-id="${id}"]`);
