@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,28 +12,17 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
-	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
-	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
-	"github.com/alexwaumann/code-foundry/internal/preview"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// deps are enough to make the providers, not to read.
-func deps() pageop.Deps {
-	b := bus.New()
-	none := func(string) bool { return false }
-	return pageop.Deps{
-		Bus: b, Git: projecttest.NewGitStatuses(b), Files: &fsx.Reader{Refused: none, Sweep: func() func(string) bool { return none }}, Links: &preview.PageLinks{}, Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}, Thread: codefoundryv1connect.UnimplementedThreadServiceHandler{},
-		Project: codefoundryv1connect.UnimplementedProjectServiceHandler{}, Workspace: codefoundryv1connect.UnimplementedWorkspaceServiceHandler{},
-		ThreadPullRequest: func(context.Context, string) (string, int, bool) { return "", 0, false },
-	}
-}
+func deps() pageop.Deps { return pageoptest.Deps() }
 
 func providers(t *testing.T, d pageop.Deps) []plugin.Provider {
 	t.Helper()
@@ -43,9 +33,9 @@ func providers(t *testing.T, d pageop.Deps) []plugin.Provider {
 	return out
 }
 
-// Every declared read has exactly one provider, every provider a declaration, and what each
-// answers with the declared fields.
-func TestEveryReadHasAProvider(t *testing.T) {
+// Every declared read and action has exactly one provider, every provider a declaration, and
+// what each read answers with the declared fields.
+func TestEveryOperationHasAProvider(t *testing.T) {
 	if err := plugintest.CheckProviders(providers(t, deps())); err != nil {
 		t.Fatal(err)
 	}
@@ -106,16 +96,18 @@ type noWindows struct{}
 func (noWindows) Emit(*v1.UiIntent) int { return 0 }
 func (noWindows) Windows() int          { return 0 }
 
-// An action runs the command of its name, which has its arguments, of the same type.
+// A command that answers an action exists and has the action's arguments, of the same type.
 func TestActionsMatchTheirCommands(t *testing.T) {
 	reg := command.NewRegistry()
 	if err := all.Register(reg, all.Deps{Emitter: noWindows{}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, op := range pageapi.Operations() {
-		if op.Kind != pageapi.Action || strings.HasPrefix(op.Name, "companion.") {
-			continue // a provider's, or the host's own
+	for _, p := range providers(t, deps()) {
+		fixed, ok := p.Command()
+		if !ok {
+			continue
 		}
+		op := p.Operation()
 		cmd, ok := reg.Get(op.Name)
 		if !ok || cmd.ReadOnly {
 			t.Errorf("%s: command found %v, read-only %v", op.Name, ok, cmd.ReadOnly)
@@ -124,6 +116,22 @@ func TestActionsMatchTheirCommands(t *testing.T) {
 		for _, f := range op.OutsideArgs() {
 			if err := matches(cmd, f); err != nil {
 				t.Errorf("%s: %v", op.Name, err)
+			}
+		}
+		for name := range fixed {
+			if !slices.ContainsFunc(cmd.Args, func(a command.ArgSpec) bool { return a.Name == name }) {
+				t.Errorf("%s: the command has no argument --%s", op.Name, name)
+			}
+		}
+	}
+}
+
+// The longest comment a page may send is the longest that GitHub takes.
+func TestCommentLimit(t *testing.T) {
+	for _, op := range []pageapi.Operation{pageapi.PRComment.Operation, pageapi.PRReview.Operation} {
+		for _, f := range op.Args() {
+			if f.Name == "body" && f.Max != gh.MaxCommentChars {
+				t.Errorf("%s takes %d characters, GitHub %d", op.Name, f.Max, gh.MaxCommentChars)
 			}
 		}
 	}

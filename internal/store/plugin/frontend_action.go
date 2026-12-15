@@ -2,26 +2,9 @@ package plugin
 
 import (
 	"crypto/rand"
-	"encoding/json"
 	"fmt"
-	"maps"
 	"sync"
 	"time"
-)
-
-// FrontendConfirmation goes only to the shell. A page sees the eventual result.
-// Keep any registry bind arguments here, outside the wire response.
-type FrontendConfirmation struct {
-	ID, Caller, Title, Message, Label, Tone string
-	bind                                    map[string]string
-}
-
-type confirmationMode int
-
-const (
-	handoff confirmationMode = iota // executables and headless callers
-	inWindow
-	approvedInWindow
 )
 
 // Each installed, mounted page owns this set. Closing its watch or
@@ -33,8 +16,8 @@ type frontendActions struct {
 }
 
 type actionKey struct {
-	version       uint64
-	command, args string
+	version uint64
+	action  string
 }
 
 type actionSlot struct {
@@ -42,15 +25,12 @@ type actionSlot struct {
 	expires  time.Time
 }
 
-// begin checks duplicate clicks as well as duplicate replies. Canonicalize
-// the validated registry arguments (including the host-supplied target).
-// A changed target cannot consume a pending approval.
-func (a *frontendActions) begin(req FrontendCall, args map[string]string, now time.Time) (confirmationMode, func(*FrontendConfirmation), error) {
-	raw, err := json.Marshal(args)
-	if err != nil {
-		return 0, nil, err
-	}
-	key := actionKey{req.Version, req.Command, string(raw)}
+// begin admits a call of an action, or the user's answer to its question. It refuses a
+// duplicate click as well as a duplicate answer, and an answer to a call that differs from the
+// one the user was asked about. It returns what to run, nil if the user said no, and how to
+// tell that it ended, with a question or without.
+func (a *frontendActions) begin(req FrontendCall, act *PageAction, now time.Time) (*PageAction, func(*FrontendConfirmation), error) {
+	key := actionKey{req.Version, act.Key()}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.active == nil {
@@ -62,25 +42,23 @@ func (a *frontendActions) begin(req FrontendCall, args map[string]string, now ti
 		}
 	}
 	s, found := a.active[key]
-	mode := inWindow
 	switch {
 	case req.ConfirmationID != "":
 		if s.question == nil || s.question.ID != req.ConfirmationID {
-			return 0, nil, fmt.Errorf("%w: approval expired or does not match this action", ErrFailedPrecondition)
+			return nil, nil, fmt.Errorf("%w: approval expired or does not match this action", ErrFailedPrecondition)
 		}
 		if !req.Approved {
 			delete(a.active, key)
-			return 0, nil, nil
+			return nil, nil, nil
 		}
-		maps.Copy(args, s.question.bind)
-		mode = approvedInWindow
+		act = s.question.Yes
 	case found:
-		return 0, nil, fmt.Errorf("%w: this action is already in progress", ErrFailedPrecondition)
+		return nil, nil, fmt.Errorf("%w: this action is already in progress", ErrFailedPrecondition)
 	case len(a.active) >= 8:
-		return 0, nil, fmt.Errorf("%w: too many pending actions", ErrFailedPrecondition)
+		return nil, nil, fmt.Errorf("%w: too many pending actions", ErrFailedPrecondition)
 	}
 	a.active[key] = actionSlot{}
-	return mode, func(q *FrontendConfirmation) {
+	return act, func(q *FrontendConfirmation) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if q == nil {

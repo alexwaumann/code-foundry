@@ -1,0 +1,336 @@
+package plugin
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"reflect"
+	"strings"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// Actor provides one declared action (pluginsdk/pageapi) with code of its own. Its arguments
+// are an A and its result is an R. As with a Reader, the manager has checked the arguments
+// against the declaration, decides who may act, and does not tell who asks.
+//
+// Whatever answers an action, a page gets to run it only just after a click in the page: the
+// app's window sees to that for every call that is not a read.
+type Actor[A, R any] interface {
+	// Normalize is a Reader's. Two calls with the same arguments after it are the same
+	// action, and the second is refused while the first runs or asks.
+	Normalize(*A) error
+	// Act does it. The text of an error is for the page, which takes it that nothing was
+	// done and may let the user try again.
+	Act(context.Context, A) (R, error)
+}
+
+// Asker is an Actor that asks the user first, in the app's own dialog, like a command with a
+// confirmation of its own.
+type Asker[A any] interface {
+	// Ask is the question, nil if there is none this time. Act gets the arguments as Ask
+	// leaves them, so it can add what the user was shown and Act must find again. An error
+	// refuses the action.
+	Ask(context.Context, *A) (*Question, error)
+}
+
+// Question is what the dialog asks. Label is on the button that says yes. Tone is one of the
+// commands' (command.ConfirmToneSuccess), and empty a warning.
+type Question struct{ Title, Message, Label, Tone string }
+
+// Action provides an action with an Actor.
+func Action[A, R any](op pageapi.ActionOp[A, R], actor Actor[A, R]) Provider {
+	return Provider{op: op.Operation, act: func(m *Manager, call pageCall) (*PageAction, error) {
+		args, err := actionArgs(op, call, actor.Normalize)
+		if err != nil {
+			return nil, err
+		}
+		return &PageAction{key: keyOf(op.Operation, args), step: actorStep(m, op, actor, args, false)}, nil
+	}}
+}
+
+// ByCommand provides an action with the app's command of the same name. The command has the
+// action's arguments (CommandArg) and asks the user what it asks them anywhere. normalize is
+// an Actor's, and nil if the declaration says it all. fixed are the arguments of the command
+// that a page does not choose.
+//
+// The page gets the fields that the command's result shares with the declared one. That
+// result is a pointer, since a command does not promise any, or there is none.
+func ByCommand[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, fixed map[string]string) Provider {
+	return Provider{op: op.Operation, command: true, fixed: fixed, act: func(m *Manager, call pageCall) (*PageAction, error) {
+		args, err := actionArgs(op, call, normalize)
+		if err != nil {
+			return nil, err
+		}
+		// A command takes the end of a thread's id for the whole, and that could be another
+		// thread once the user has answered.
+		if id := pageapi.ThreadOf(&args); id != nil && !call.plugin && !wholeThreadID(string(*id)) {
+			return nil, fmt.Errorf("%w: supply an explicit thread id", ErrInvalidArgument)
+		}
+		given, err := commandArgs(args)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(given, fixed)
+		return &PageAction{key: keyOf(op.Operation, args), step: commandStep(m, op, given, false)}, nil
+	}}
+}
+
+func actionArgs[A, R any](op pageapi.ActionOp[A, R], call pageCall, normalize func(*A) error) (A, error) {
+	args, err := decodeArgs[A](op.Operation, call)
+	if err == nil && normalize != nil {
+		if err := normalize(&args); err != nil {
+			return args, argumentError(err)
+		}
+	}
+	return args, err
+}
+
+// actionStep does an action, or returns the question that comes first.
+type actionStep func(context.Context, actionCaller) (stepResult, error)
+
+type stepResult struct {
+	ActionResult
+	asks *Question
+	// yes does it once the user has agreed.
+	yes actionStep
+	// confirm is the question of a command, which a page without a window hands to one.
+	confirm *commandConfirm
+}
+
+type commandConfirm struct {
+	err  *command.ConfirmError
+	args map[string]string
+}
+
+func actorStep[A, R any](m *Manager, op pageapi.ActionOp[A, R], actor Actor[A, R], args A, agreed bool) actionStep {
+	return func(ctx context.Context, _ actionCaller) (stepResult, error) {
+		if asker, ok := actor.(Asker[A]); ok && !agreed {
+			q, err := asker.Ask(ctx, &args)
+			if err != nil {
+				return stepResult{}, err
+			}
+			if q != nil {
+				return stepResult{asks: q, yes: actorStep(m, op, actor, args, true)}, nil
+			}
+		}
+		r, err := actor.Act(ctx, args)
+		if err != nil {
+			return stepResult{}, err
+		}
+		return stepResult{ActionResult: ActionResult{Data: m.actionData(op.Operation, func() (any, error) { return r, nil })}}, nil
+	}
+}
+
+func commandStep[A, R any](m *Manager, op pageapi.ActionOp[A, R], args map[string]string, agreed bool) actionStep {
+	return func(ctx context.Context, by actionCaller) (stepResult, error) {
+		res, err := m.invoke(ctx, by, op.Name, args, agreed)
+		var ce *command.ConfirmError
+		// A question with Args or Declined is about something that the command has done in
+		// part already, which no declared action has an answer for.
+		if !agreed && errors.As(err, &ce) && ce.Command == op.Name && len(ce.Args) == 0 && ce.Declined == nil {
+			bound := maps.Clone(args)
+			maps.Copy(bound, ce.Bind)
+			return stepResult{
+				asks:    &Question{Title: ce.Title, Message: ce.Message, Label: ce.Label, Tone: ce.Tone},
+				yes:     commandStep(m, op, bound, true),
+				confirm: &commandConfirm{err: ce, args: args},
+			}, nil
+		}
+		if err != nil {
+			m.invokeFailed(by, op.Name, err)
+			return stepResult{}, invokeError(err)
+		}
+		out := ActionResult{Message: res.Message, ExitCode: res.ExitCode}
+		if res.ExitCode == 0 && res.JSON != nil {
+			out.Data = m.actionData(op.Operation, func() (any, error) { return commandResult[R](res.JSON) })
+		}
+		return stepResult{ActionResult: out}, nil
+	}
+}
+
+// actionData is what value returns as the page gets it, nil for an action without a result.
+// The action is done by now. A result that is not the declared one is a mistake of the app,
+// for the log: an error would have the page do it again, so it gets null.
+func (m *Manager) actionData(op pageapi.Operation, value func() (any, error)) json.RawMessage {
+	if op.Result() == reflect.TypeFor[pageapi.None]() {
+		return nil
+	}
+	v, err := value()
+	var data json.RawMessage
+	if err == nil {
+		data, err = EncodeResult(v, op.Name)
+	}
+	if err == nil && len(data) > MaxReadBytes {
+		err = errors.New("result exceeds 2 MiB")
+	}
+	if err != nil {
+		m.log.Error("a page's action ran, and its result is not the declared one", "operation", op.Name, "err", err)
+		return nil
+	}
+	return data
+}
+
+// commandResult is the members of a command's result that R, a pointer to the declared one,
+// has too.
+func commandResult[R any](result any) (R, error) {
+	var out R
+	raw, err := json.Marshal(result)
+	if message, ok := result.(proto.Message); ok {
+		raw, err = ProtoJSON(message)
+	}
+	if err != nil {
+		return out, err
+	}
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &members); err != nil {
+		return out, err
+	}
+	for _, f := range pageapi.Fields(reflect.TypeFor[R]().Elem()) {
+		if members[f.Name] == nil && !f.Optional {
+			return out, fmt.Errorf("the command's result has no %s", f.Name)
+		}
+	}
+	return out, json.Unmarshal(raw, &out)
+}
+
+// CommandArg is the registry's name for a page's argument: the same words with hyphens, and
+// repo-slug for a repository.
+func CommandArg(name string) string {
+	if name == "repo" {
+		return "repo-slug"
+	}
+	var b strings.Builder
+	for _, r := range name {
+		if 'A' <= r && r <= 'Z' {
+			b.WriteByte('-')
+			r += 'a' - 'A'
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// commandArgs are an action's arguments as the registry takes them. What the declaration
+// leaves out when it has no value is left to the command.
+func commandArgs(args any) (map[string]string, error) {
+	raw, err := json.Marshal(args)
+	if err != nil {
+		return nil, err
+	}
+	decode := json.NewDecoder(bytes.NewReader(raw))
+	decode.UseNumber()
+	var members map[string]any
+	if err := decode.Decode(&members); err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(members))
+	for name, v := range members {
+		switch v.(type) {
+		case string, json.Number, bool:
+			out[CommandArg(name)] = fmt.Sprint(v)
+		default:
+			return nil, fmt.Errorf("a command has no argument like %s", name)
+		}
+	}
+	return out, nil
+}
+
+func wholeThreadID(id string) bool {
+	return len(id) > 2 && strings.HasPrefix(id, "s-") && !strings.ContainsAny(id, " ,\t\r\n")
+}
+
+// actionCaller is the page that asks for an action: what the user knows it by, and the
+// context its commands run in. A plugin's page has the plugin's actor, for its log.
+type actionCaller struct {
+	name    string
+	context command.Context
+	actor   *actor
+}
+
+// PageAction is an action that a page has asked for, checked and not done yet.
+type PageAction struct {
+	key  readKey
+	step actionStep
+	by   actionCaller
+	log  *slog.Logger
+}
+
+// ActionResult is what an action did, or the question to ask the user first.
+type ActionResult struct {
+	// Data is the declared result, nil for null.
+	Data json.RawMessage
+	// Message is the words of a command for the user. A trusted HTML file does not get them.
+	Message  string
+	ExitCode int
+	Question *FrontendConfirmation
+}
+
+// FrontendConfirmation is a question that only the app's window gets. The page hears how its
+// action ended.
+type FrontendConfirmation struct {
+	ID, Caller, Title, Message, Label, Tone string
+	// Yes is the action as the user was asked about it, to run if they agree.
+	Yes     *PageAction
+	confirm *commandConfirm
+}
+
+// action is the call of an action, checked and ready to run. This and Run are the one way to
+// an action, for a plugin's page and a trusted HTML file, and whatever provides it.
+func (m *Manager) action(op pageapi.Operation, call pageCall, by actionCaller) (a *PageAction, err error) {
+	p, ok := m.providers[op.Name]
+	if !ok || p.act == nil {
+		return nil, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, op.Name)
+	}
+	log := m.log.With("operation", op.Name)
+	if err := guard(log, func() (err error) {
+		a, err = p.act(m, call)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	a.by, a.log = by, log
+	return a, nil
+}
+
+// Key is the same for two calls that would do the same.
+func (a *PageAction) Key() string { return a.key.op + " " + a.key.args }
+
+// maxActionTime bounds one run of an action. The user's answer has its own time.
+const maxActionTime = 15 * time.Second
+
+// Run does the action. If it has a question for the user, it has done nothing and returns
+// that, and the question's Yes does it.
+func (a *PageAction) Run(ctx context.Context) (ActionResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, maxActionTime)
+	defer cancel()
+	var out stepResult
+	err := guard(a.log, func() (err error) {
+		out, err = a.step(ctx, a.by)
+		return err
+	})
+	switch {
+	case err == nil && out.asks != nil:
+		q, yes := *out.asks, *a
+		yes.step = out.yes
+		out.Question = &FrontendConfirmation{
+			Caller: a.by.name, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone,
+			Yes: &yes, confirm: out.confirm,
+		}
+		return out.ActionResult, nil
+	case err == nil:
+		return out.ActionResult, nil
+	case pluginsdk.ErrorCode(err) == pluginsdk.CodeInvalidParams, ReadErrorCode(err) == pageapi.Invalid:
+		return ActionResult{}, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
+	}
+	return ActionResult{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
+}

@@ -1,0 +1,292 @@
+package plugin_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// These tests hold the host to its contract with actions of their own, one answered by a
+// command of the registry and one by code of its own.
+
+type stampArgs struct {
+	Place string `json:"place"`
+	Times int32  `json:"times,omitempty" min:"1"`
+	Text  string `json:"text,omitempty" max:"2000"`
+	Seen  string `json:"seen,omitempty"`
+}
+
+type stamped struct {
+	Times int32 `json:"times" min:"1"`
+	How   mood  `json:"how,omitempty"`
+}
+
+var (
+	byCommand = pageapi.NewAction[stampArgs, *stamped]("test.command", pageapi.AnyPage)
+	byActor   = pageapi.NewAction[stampArgs, *stamped]("test.actor", pageapi.AnyPage)
+	inThread  = pageapi.NewAction[pageapi.OnThread, pageapi.None]("test.thread", pageapi.LinkedThread)
+)
+
+// stamper asks before it stamps a "desk". It pins what the user was shown.
+type stamper struct {
+	ran    *[]stampArgs
+	result func(stampArgs) (*stamped, error)
+}
+
+func (stamper) Normalize(a *stampArgs) error {
+	a.Place = strings.TrimSpace(a.Place)
+	if a.Seen != "" {
+		return errors.New("seen is the host's")
+	}
+	return nil
+}
+
+func (stamper) Ask(_ context.Context, a *stampArgs) (*plugin.Question, error) {
+	if a.Place != "desk" {
+		return nil, nil
+	}
+	a.Seen = "clean"
+	return &plugin.Question{Title: "Stamp", Message: "Stamp the desk?", Label: "Stamp it", Tone: command.ConfirmToneSuccess}, nil
+}
+
+func (s stamper) Act(_ context.Context, a stampArgs) (*stamped, error) {
+	*s.ran = append(*s.ran, a)
+	return s.result(a)
+}
+
+// stampEnv has the two actions above, which do the same, and a command behind the first.
+func stampEnv(t *testing.T, ran *[]stampArgs, result func(stampArgs) (*stamped, error)) (*env, *commandtest.Emitter) {
+	t.Helper()
+	emit := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
+	s := stamper{ran: ran, result: result}
+	e := newEnv(t, func(o *plugin.Options) {
+		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
+		o.Emitter = emit
+		o.Providers = []plugin.Provider{plugin.ByCommand(byCommand, s.Normalize, nil), plugin.Action(byActor, s)}
+		o.Operations = []pageapi.Operation{byActor.Operation, byCommand.Operation}
+	})
+	err := e.reg.Register(command.Command{
+		Name: "test.command", Title: "Stamp", Category: "Test",
+		Args:    []command.ArgSpec{{Name: "place", Type: command.String, Required: true}, {Name: "times", Type: command.Int}, {Name: "text", Type: command.String}, {Name: "seen", Type: command.String}},
+		Confirm: "Stamp the {place}?", ConfirmLabel: "Stamp it", ConfirmTone: command.ConfirmToneSuccess,
+		ConfirmIf:   func(_ context.Context, _ command.Context, a command.Args) bool { return a.String("place") == "desk" },
+		BindConfirm: "seen", ConfirmBind: func(context.Context, command.Context, command.Args, string) string { return "clean" },
+		Run: func(ctx context.Context, _ command.Context, a command.Args) (command.Result, error) {
+			out, err := s.Act(ctx, stampArgs{Place: a.String("place"), Times: int32(a.Int("times")), Text: a.String("text"), Seen: a.String("seen")})
+			if err != nil || out == nil {
+				return command.Result{}, err
+			}
+			return command.Result{JSON: map[string]any{"times": out.Times, "how": out.How, "private": true}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e, emit
+}
+
+// An action asks the user, is refused twice over and gives its result alike, whatever
+// answers it and whichever page has it.
+func TestActionsAskAlike(t *testing.T) {
+	var ran []stampArgs
+	e, emit := stampEnv(t, &ran, func(stampArgs) (*stamped, error) { return &stamped{Times: 3, How: "loud"}, nil })
+	page, _, _, call := e.frontendCalls()
+	denied := plugin.ErrFailedPrecondition
+	const desk, wall, done = `{"place":"desk"}`, `{"place":" wall "}`, `{"times":3,"how":"loud"}`
+	for _, name := range []string{byCommand.Name, byActor.Name} {
+		t.Run(name, func(t *testing.T) {
+			ran = nil
+			click := page
+			click.Interactive = true
+
+			// Without a question it runs at once.
+			if r := call(click, false, name, wall, nil); r.Asked || string(r.JSON) != done || len(ran) != 1 || ran[0] != (stampArgs{Place: "wall"}) {
+				t.Fatalf("%+v ran %+v", r, ran)
+			}
+
+			r := call(click, false, name, desk, nil)
+			q := r.Confirmation
+			if !r.Asked || q == nil || q.ID == "" || q.Caller != "demo" || q.Title != "Stamp" || q.Message != "Stamp the desk?" || q.Label != "Stamp it" || q.Tone != "success" || r.JSON != nil {
+				t.Fatalf("%+v %+v", r, q)
+			}
+			call(click, false, name, desk, denied) // it already asks
+			yes := click
+			yes.ConfirmationID, yes.Approved = q.ID, true
+			call(yes, false, name, `{"place":"desk","times":2}`, denied) // not what the user was asked
+			if len(ran) != 1 {
+				t.Fatalf("ran before the answer: %+v", ran)
+			}
+			if r := call(yes, false, name, desk, nil); r.Asked || string(r.JSON) != done || len(ran) != 2 || ran[1] != (stampArgs{Place: "desk", Seen: "clean"}) {
+				t.Fatalf("%+v ran %+v", r, ran)
+			}
+			call(yes, false, name, desk, denied) // one answer, one run
+
+			no := click
+			no.ConfirmationID = call(click, false, name, desk, nil).Confirmation.ID
+			if r := call(no, false, name, desk, nil); r.Message != "Action declined" || len(ran) != 2 {
+				t.Fatalf("declined: %+v ran %+v", r, ran)
+			}
+
+			// A trusted file's action is the same one, with the file's name on the question.
+			a, err := e.m.ArtifactAction(name, desk, "a file")
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := a.Run(t.Context())
+			if err != nil || res.Question == nil || res.Question.Caller != "a file" || res.Question.Message != "Stamp the desk?" || len(ran) != 2 {
+				t.Fatalf("%+v %v ran %+v", res, err, ran)
+			}
+			res, err = res.Question.Yes.Run(t.Context())
+			if err != nil || res.Question != nil || string(res.Data) != done || len(ran) != 3 || ran[2].Seen != "clean" {
+				t.Fatalf("%+v %v ran %+v", res, err, ran)
+			}
+		})
+	}
+
+	// No window shows the page. The app's other windows can run a command, and so can ask
+	// about it; they know nothing of a provider.
+	if r := call(page, false, byCommand.Name, desk, nil); !r.Asked || r.Confirmation != nil || r.JSON != nil {
+		t.Errorf("a command without a window: %+v", r)
+	}
+	if in := emit.Intents(); len(in) != 1 || in[0].GetInvokeCommand().GetArgs()["place"] != "desk" || in[0].GetInvokeCommand().GetArgs()["seen"] != "" {
+		t.Errorf("handed over: %v", in)
+	}
+	before := len(ran)
+	call(page, false, byActor.Name, desk, denied)
+	if len(ran) != before {
+		t.Error("it ran without the user's yes")
+	}
+	call(page, false, byActor.Name, wall, nil)
+}
+
+// What an action was given, refused before anything runs.
+func TestActionLimits(t *testing.T) {
+	var ran []stampArgs
+	e, _ := stampEnv(t, &ran, func(stampArgs) (*stamped, error) { return nil, nil })
+	m := e.start()
+	long, shared := strings.Repeat("\u0001", 2000), strings.Repeat(" ", pageapi.SharedArgs)
+	escaped, _ := json.Marshal(long) // six bytes a character
+	for _, name := range []string{byCommand.Name, byActor.Name} {
+		for raw, want := range map[string]string{
+			`{"place":"wall"}`: "",
+			`{"place":"wall","times":1,"text":` + string(escaped) + `}`:   "",
+			`{"place":"wall","times":0}`:                                  `expected at least 1`,
+			`{"place":"wall","times":-1}`:                                 `expected at least 1`,
+			`{"place":"wall","text":"` + strings.Repeat("é", 2001) + `"}`: `expected at most 2000 characters`,
+			`{"place":"wall"` + shared + `}`:                              `the arguments other than text exceed 8 KiB`,
+			`{"place":"` + strings.Repeat("x", 20<<10) + `"}`:             `at most 19 KiB`,
+			`{"place":"wall","seen":"dirty"}`:                             `seen is the host's`,
+			`{"times":1}`:                                                 `needs "place"`,
+			`{"place":"wall","why":""}`:                                   `does not accept "why"`,
+		} {
+			_, err := m.ArtifactAction(name, raw, "a file")
+			if (want == "") != (err == nil) || err != nil && (!errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), want)) {
+				t.Errorf("%s %.40s: %v, want %q", name, raw, err, want)
+			}
+		}
+	}
+}
+
+// An action that has run never fails for its result, or the page would have it run again.
+func TestActionResults(t *testing.T) {
+	var ran []stampArgs
+	var result *stamped
+	var fails error
+	e, _ := stampEnv(t, &ran, func(stampArgs) (*stamped, error) {
+		if result == nil && fails == nil {
+			return nil, nil
+		}
+		return result, fails
+	})
+	m := e.start()
+	for _, name := range []string{byCommand.Name, byActor.Name} {
+		for _, tc := range []struct {
+			result *stamped
+			fails  error
+			want   string
+			err    error
+		}{
+			{&stamped{Times: 1}, nil, `{"times":1}`, nil},
+			{&stamped{Times: 0}, nil, "", nil},
+			{&stamped{Times: 1, How: "sad"}, nil, "", nil},
+			{nil, fmt.Errorf("%w: no ink", command.ErrInvalidArgs), "", plugin.ErrInvalidArgument},
+			{nil, errors.New("no ink"), "", plugin.ErrFailedPrecondition},
+		} {
+			if name == byActor.Name && errors.Is(tc.fails, command.ErrInvalidArgs) {
+				tc.fails = pageapi.Errorf(pageapi.Invalid, "no ink")
+			}
+			result, fails = tc.result, tc.fails
+			a, err := m.ArtifactAction(name, `{"place":"wall"}`, "a file")
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := a.Run(t.Context())
+			if string(res.Data) != tc.want || !errors.Is(err, tc.err) || err != nil && !strings.HasSuffix(plugin.PageErrorText(err), "no ink") {
+				t.Errorf("%s %+v %v: %s %v", name, tc.result, tc.fails, res.Data, err)
+			}
+		}
+	}
+	// A command's result that lacks a declared field is not completed with a guess.
+	result, fails = nil, nil
+	for name, want := range map[string]string{byCommand.Name: "", byActor.Name: "null"} {
+		a, err := m.ArtifactAction(name, `{"place":"wall"}`, "a file")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res, err := a.Run(t.Context()); err != nil || string(res.Data) != want {
+			t.Errorf("%s without a result: %q %v", name, res.Data, err)
+		}
+	}
+}
+
+// panics is an action whose code does, in one of its parts.
+type panics struct{ in string }
+
+func (p panics) Normalize(*pageapi.OnThread) error { p.at("normalize"); return nil }
+func (p panics) Ask(context.Context, *pageapi.OnThread) (*plugin.Question, error) {
+	p.at("ask")
+	return nil, nil
+}
+func (p panics) Act(context.Context, pageapi.OnThread) (pageapi.None, error) {
+	p.at("act")
+	return pageapi.None{}, nil
+}
+func (p panics) at(part string) {
+	if p.in == part {
+		panic("secret")
+	}
+}
+
+// A panic fails the one call, and a plugin's page acts on its tab's thread.
+func TestActionPanics(t *testing.T) {
+	for _, in := range []string{"normalize", "ask", "act", ""} {
+		e := newEnv(t, func(o *plugin.Options) {
+			o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
+			o.Providers = []plugin.Provider{plugin.Action(inThread, panics{in})}
+			o.Operations = []pageapi.Operation{inThread.Operation}
+		})
+		_, page, _, call := e.frontendCalls()
+		page.Interactive = true
+		if in == "" {
+			if r := call(page, false, inThread.Name, "{}", nil); r.JSON != nil || r.Asked {
+				t.Errorf("%+v", r)
+			}
+			call(page, false, inThread.Name, `{"id":"s-2"}`, plugin.ErrInvalidArgument)
+			continue
+		}
+		page.Command, page.ArgsJSON = inThread.Name, "{}"
+		for range 2 { // the call before it left nothing behind
+			if _, err := e.m.CallFrontend(t.Context(), page); err == nil || plugin.PageErrorText(err) != "the operation failed unexpectedly" {
+				t.Errorf("in %s: %v", in, err)
+			}
+		}
+	}
+}

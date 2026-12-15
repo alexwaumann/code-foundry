@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ type answers[R any] struct{ value R }
 func (answers[R]) Normalize(*pageapi.None) error                   { return nil }
 func (a answers[R]) Read(context.Context, pageapi.None) (R, error) { return a.value, nil }
 
-// Each declared read has one provider that can answer it. The table here is the test's own:
+// Each declared read and action has one provider that can answer it. The table here is the test's own:
 // the daemon's is checked where it is made (TestPageProviders).
 func TestCheckProviders(t *testing.T) {
 	read := func(name string, needs pageapi.Needs) (pageapi.Operation, Provider) {
@@ -30,8 +31,10 @@ func TestCheckProviders(t *testing.T) {
 	_, byOther := read("test.other", pageapi.AnyPage)
 	own, byOwn := read("test.own", pageapi.InstalledPlugin)
 	companion, _ := read("companion.status", pageapi.InstalledPlugin)
-	action := pageapi.Operation{Name: "test.act", Kind: pageapi.Action}
-	ops, all := []pageapi.Operation{one, two, companion, action}, []Provider{byOne, byTwo}
+	act, number := pageapi.NewAction[pageapi.None, pageapi.None]("test.act", pageapi.AnyPage), pageapi.NewAction[pageapi.None, leaf]("test.number", pageapi.AnyPage)
+	byAct := ByCommand(act, nil, nil)
+	show := pageapi.Operation{Name: "test.show", Kind: pageapi.Navigation} // the host's own
+	ops, all := []pageapi.Operation{one, two, companion, act.Operation, show}, []Provider{byOne, byTwo, byAct}
 	for _, tc := range []struct {
 		want      string
 		ops       []pageapi.Operation
@@ -39,11 +42,13 @@ func TestCheckProviders(t *testing.T) {
 	}{
 		{"", ops, all},
 		{"test.two has no provider", ops, []Provider{byOne}},
+		{"test.act has no provider", ops, []Provider{byOne, byTwo}},
 		{"two providers for test.one", ops, []Provider{byOne, byTwo, byOne}},
-		{`a provider for "test.other", which is not declared`, ops, append(all[:2:2], byOther)},
-		{`a provider for "", which is not declared`, ops, append(all[:2:2], Provider{})},
-		{"a provider for test.own, which is about the plugin that calls: no provider is told which", append(ops[:4:4], own), append(all[:2:2], byOwn)},
-		{"test.own is about the plugin that calls, and its actor does not answer it", append(ops[:4:4], own), all},
+		{`a provider for "test.other", which is not declared`, ops, append(slices.Clone(all), byOther)},
+		{`a provider for "", which is not declared`, ops, append(slices.Clone(all), Provider{})},
+		{"a provider for test.own, which is about the plugin that calls: no provider is told which", append(slices.Clone(ops), own), append(slices.Clone(all), byOwn)},
+		{"test.own is about the plugin that calls, and its actor does not answer it", append(slices.Clone(ops), own), all},
+		{"the command test.number may have no such result to give: declare it as a pointer", append(slices.Clone(ops), number.Operation), append(slices.Clone(all), ByCommand(number, nil, nil))},
 	} {
 		err := checkProviders(tc.ops, tc.providers)
 		if got := errorText(err); got != tc.want {

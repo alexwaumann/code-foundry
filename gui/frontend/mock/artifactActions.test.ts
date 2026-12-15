@@ -122,3 +122,28 @@ it("opens an unlinked diff once and revalidates a link before handing it to the 
   await approve(first.value.value.id);
   await expect(pending).rejects.toMatchObject({ code: Code.FailedPrecondition });
 });
+
+it("holds an action to its declared limits and to what its provider checks", async () => {
+  const { run, invoke } = fixture();
+  const at = { repo: "org/repo", number: 7 }, headSha = "a".repeat(40), body = "é".repeat(65536);
+  for (const [command, args] of [
+    ["pr.comment", { ...at, body: body + "x" }], ["pr.comment", { repo: "o/" + "r".repeat(8192), number: 7, body: "x" }],
+    ["pr.close", { ...at, number: 0 }], ["pr.close", { repo: "org", number: 7 }], ["pr.checkbox", { ...at, index: -1, text: "", checked: true }],
+    ["pr.merge", { ...at, method: "squash", headSha: "abc" }], ["pr.merge", { ...at, method: "octopus", headSha }],
+    ["pr.auto-merge", at], ["pr.auto-merge", { ...at, off: true, headSha }],
+  ] as const) await expect(run(command, args).next(), `${command} ${JSON.stringify(args).slice(0, 80)}`).rejects.toMatchObject({ code: Code.InvalidArgument });
+  expect(invoke).not.toHaveBeenCalled();
+  for (const [command, args, given] of [
+    ["pr.comment", { ...at, body }, { "repo-slug": "org/repo", number: "7", body }],
+    ["pr.checkbox", { ...at, index: 0, text: "", checked: true }, { "repo-slug": "org/repo", number: "7", index: "0", text: "", checked: "true" }],
+    ["pr.auto-merge", { ...at, off: true }, { "repo-slug": "org/repo", number: "7", off: "true" }],
+    ["pr.auto-merge", { ...at, method: "squash", headSha }, { "repo-slug": "org/repo", number: "7", method: "squash", "head-sha": headSha }],
+    ["thread.archive", { id: "s-1" }, { id: "s-1", archived: "true" }],
+  ] as const) {
+    const action = run(command, args);
+    // None of these has a result, whatever its command returns.
+    expect((await action.next()).value).toEqual({ value: { case: "dataJson", value: "null" } });
+    expect(invoke).toHaveBeenLastCalledWith(command, expect.anything(), given, false, true, expect.anything());
+    await action.return?.();
+  }
+});

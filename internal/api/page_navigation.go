@@ -30,7 +30,8 @@ func (h *Page) navigateArtifact(ctx context.Context, doc page.ArtifactDocument, 
 	if len(q.ArgsJson) > 8<<10 || json.Unmarshal([]byte(q.ArgsJson), &args) != nil || args == nil {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("invalid navigation arguments"))
 	}
-	slot, finish, err := h.actions.begin(doc.DocumentID, q.Command, args)
+	key, _ := json.Marshal(args) // the same whatever the order of its members
+	slot, finish, err := h.actions.begin(doc.DocumentID, q.Command+" "+string(key))
 	if err != nil {
 		return err
 	}

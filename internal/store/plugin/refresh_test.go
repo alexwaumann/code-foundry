@@ -42,7 +42,7 @@ func refreshTest(t *testing.T, f func(d details, refresh func() func(any), next 
 		d := details{next: make(chan *v1.PullRequestDetail), reads: new(int)}
 		m := &Manager{log: slog.Default(), providers: map[string]Provider{"pr.detail": WatchedMessage(pageapi.PRDetail, d)}}
 		refresh := func() func(any) {
-			return m.refreshing(map[string]string{"repo-slug": "org/repo", "number": "12"})
+			return m.refreshing("pr.refresh", map[string]string{"repo-slug": "org/repo", "number": "12"})
 		}
 		if refresh() != nil {
 			t.Fatal("a refresh that nobody watches has somebody to tell")

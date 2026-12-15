@@ -34,6 +34,7 @@ func (a *actor) askUser(err error, p pluginsdk.InvokeParams) (pluginsdk.CommandR
 			Origin: command.OriginPlugin,
 		},
 	}}})
+	a.m.log.Info("command invoked", "caller", "plugin:"+a.name, "command", p.Command, "asked", true)
 	a.hostLog("host/invoke %s: handed to the GUI to confirm (%d window(s))", p.Command, windows)
 	js, _ := json.Marshal(pluginsdk.AskedResult{Asked: true, Windows: windows, Receivers: n, Delivered: n})
 	return pluginsdk.CommandResult{Message: "asked the user to confirm " + p.Command, JSON: js}, true

@@ -1,81 +1,102 @@
 package plugin_test
 
 import (
+	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-func TestArtifactActionCatalog(t *testing.T) {
-	r := command.NewRegistry()
-	if err := command.RegisterThreadLifecycle(r, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := command.RegisterPullRequest(r, nil, nil); err != nil {
-		t.Fatal(err)
-	}
+// calls records what reaches the registry and runs nothing.
+type calls struct {
+	plugin.CommandHost
+	uctx   command.Context
+	name   string
+	args   map[string]string
+	result command.Result
+}
+
+func (c *calls) Invoke(_ context.Context, uctx command.Context, name string, raw map[string]string, _ ...command.InvokeOption) (command.Result, error) {
+	c.uctx, c.name, c.args = uctx, name, raw
+	return c.result, nil
+}
+
+// What a trusted HTML file's action asks of the command of its name.
+func TestArtifactActions(t *testing.T) {
+	e := newEnv(t, func(o *plugin.Options) { o.Providers = appActions(t) })
+	reg := &calls{CommandHost: e.reg}
+	e.opts.Commands = reg
+	m := e.start()
 	const target = `{"repo":"ORG/repo","number":7`
 	sha := strings.Repeat("a", 40)
-	for _, tc := range []struct{ name, raw string }{
-		{"thread.pin", `{"id":"s-abc","pinned":false}`},
-		{"thread.rename", `{"id":"s-abc","name":"New name"}`},
-		{"thread.archive", `{"id":"s-abc"}`},
-		{"pr.refresh", target + "}"},
-		{"pr.review", target + `,"verdict":"approve"}`},
-		{"pr.comment", target + `,"body":"A comment"}`},
-		{"pr.review.request", target + `,"kind":"user","login":"alex","requested":true}`},
-		{"pr.close", target + "}"}, {"pr.reopen", target + "}"},
-		{"pr.draft", target + "}"}, {"pr.ready", target + "}"},
-		{"pr.revert", target + "}"},
-		{"pr.checkbox", target + `,"index":0,"text":"task","checked":true}`},
-		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":false}`},
-		{"pr.auto-merge", target + `,"headSha":"` + sha + `","method":"squash"}`},
-		{"pr.auto-merge", target + `,"off":true}`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if !plugin.ArtifactAction(tc.name) {
-				t.Fatal("refused")
-			}
-			cmd, ok := r.Get(tc.name)
-			if !ok {
-				t.Fatal("command missing")
-			}
-			args, err := plugin.ArtifactActionArgs(cmd, tc.raw)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if strings.HasPrefix(tc.name, "pr.") && (args["repo-slug"] != "org/repo" || args["number"] != "7") {
-				t.Fatalf("target %+v", args)
-			}
-			if tc.name == "thread.archive" && args["archived"] != "true" {
-				t.Fatal("archive must never toggle")
-			}
-		})
+	pr := func(more map[string]string) map[string]string {
+		out := map[string]string{"repo-slug": "org/repo", "number": "7"}
+		maps.Copy(out, more)
+		return out
 	}
-	for _, name := range []string{"pr.viewer", "pr.thread.ask", "thread.get", "terminal.new", "thread.remove", "plugin.enable", "surface.open", "companion.open", "pr.merge "} {
-		if plugin.ArtifactAction(name) {
-			t.Errorf("admitted %s", name)
+	tried := map[string]bool{}
+	for _, tc := range []struct {
+		name, raw string
+		args      map[string]string
+	}{
+		{"thread.pin", `{"id":"s-abc","pinned":false}`, map[string]string{"id": "s-abc", "pinned": "false"}},
+		{"thread.rename", `{"id":"s-abc","name":"New name"}`, map[string]string{"id": "s-abc", "name": "New name"}},
+		// The command toggles without archived.
+		{"thread.archive", `{"id":"s-abc"}`, map[string]string{"id": "s-abc", "archived": "true"}},
+		{"pr.refresh", target + "}", pr(nil)},
+		{"pr.review", target + `,"verdict":"approve"}`, pr(map[string]string{"verdict": "approve"})},
+		{"pr.review", target + `,"verdict":"comment","body":" <why> "}`, pr(map[string]string{"verdict": "comment", "body": "<why>"})},
+		{"pr.comment", target + `,"body":"A comment"}`, pr(map[string]string{"body": "A comment"})},
+		{"pr.review.request", target + `,"kind":"user","login":"ada","requested":true}`, pr(map[string]string{"kind": "user", "login": "ada", "requested": "true"})},
+		// Left out is not false: the command asks for the review.
+		{"pr.review.request", target + `,"login":"ada","kind":""}`, pr(map[string]string{"login": "ada"})},
+		{"pr.review.request", target + `,"login":"ada","requested":false}`, pr(map[string]string{"login": "ada", "requested": "false"})},
+		{"pr.close", target + "}", pr(nil)}, {"pr.reopen", target + "}", pr(nil)},
+		{"pr.draft", target + "}", pr(nil)}, {"pr.ready", target + "}", pr(nil)},
+		{"pr.revert", target + "}", pr(nil)},
+		{"pr.checkbox", target + `,"index":0,"text":"","checked":false}`, pr(map[string]string{"index": "0", "text": "", "checked": "false"})},
+		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":false}`, pr(map[string]string{"head-sha": sha, "method": "merge"})},
+		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":true}`, pr(map[string]string{"head-sha": sha, "method": "merge", "delete-branch": "true"})},
+		{"pr.auto-merge", target + `,"headSha":"` + sha + `","method":"squash"}`, pr(map[string]string{"head-sha": sha, "method": "squash"})},
+		{"pr.auto-merge", target + `,"off":true}`, pr(map[string]string{"off": "true"})},
+	} {
+		tried[tc.name] = true
+		a, err := m.ArtifactAction(tc.name, tc.raw, "a file")
+		if err != nil {
+			t.Errorf("%s %s: %v", tc.name, tc.raw, err)
+			continue
+		}
+		if _, err := a.Run(t.Context()); err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		if reg.name != tc.name || !maps.Equal(reg.args, tc.args) || reg.uctx != (command.Context{Origin: command.OriginPage}) {
+			t.Errorf("%s %s ran %s %v as %+v, want %v", tc.name, tc.raw, reg.name, reg.args, reg.uctx, tc.args)
 		}
 	}
+	for _, op := range pageapi.Operations() {
+		if plugin.ArtifactAction(op.Name) && !tried[op.Name] {
+			t.Errorf("%s is not among these tests", op.Name)
+		}
+	}
+	reg.name = ""
 	for _, tc := range []struct{ name, raw string }{
-		{"thread.pin", `{"id":"s-abc"}`}, {"thread.pin", `{"id":"suffix","pinned":true}`},
+		{"pr.viewer", "{}"}, {"pr.thread.ask", target + "}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
+		{"plugin.enable", `{"name":"demo"}`}, {"surface.open", `{"surface":"main"}`}, {"companion.open", `{"task":"a"}`}, {"pr.merge ", target + "}"},
+		{"thread.pin", `{"id":"s-abc"}`}, {"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"id":"s-abc","archived":false}`}, {"thread.archive", `{"ids":"s-a,s-b"}`},
 		{"pr.merge", target + `,"method":"merge"}`}, {"pr.comment", target + `,"body":true}`},
-		{"pr.revert", target + `,"confirmed":true}`}, {"pr.close", `{"repo":"org/repo","number":0}`},
+		{"pr.revert", target + `,"confirmed":true}`}, {"pr.close", `{"repo":"org/repo","number":0}`}, {"pr.close", `{"repo":"","number":7}`}, {"pr.close", `{"number":7}`},
 	} {
-		cmd, _ := r.Get(tc.name)
-		if _, err := plugin.ArtifactActionArgs(cmd, tc.raw); !errors.Is(err, plugin.ErrInvalidArgument) {
-			t.Errorf("accepted %s %s", tc.name, tc.raw)
+		if _, err := m.ArtifactAction(tc.name, tc.raw, "a file"); !errors.Is(err, plugin.ErrInvalidArgument) {
+			t.Errorf("%s %s: %v", tc.name, tc.raw, err)
 		}
 	}
-	res := command.Result{JSON: map[string]any{"merged": true, "branchDeleted": false, "private": "value"}}
-	if got := plugin.ArtifactActionData("pr.merge", res); got != `{"merged":true,"branchDeleted":false}` {
-		t.Fatal(got)
-	}
-	if got := plugin.ArtifactActionData("pr.merge", command.Result{}); got != "null" {
-		t.Fatal(got)
+	if reg.name != "" {
+		t.Errorf("a refused action ran %s", reg.name)
 	}
 }

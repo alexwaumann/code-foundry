@@ -161,12 +161,16 @@ func guard(log *slog.Logger, f func() error) (err error) {
 	return f()
 }
 
-// Provider is a declared read with the code that answers it. OneShot or Watched makes one
-// from a Reader or a Watcher of the declared result, whose fields the compiler then checks.
+// Provider is a declared read or action with what answers it. OneShot or Watched makes one
+// from a Reader or a Watcher of the declared result, whose fields the compiler then checks,
+// Action from an Actor, and ByCommand from the app's command of the same name.
 type Provider struct {
 	op      pageapi.Operation
 	message proto.Message
-	open    func(pageCall) (pageRead, error)
+	open    func(pageCall) (pageRead, error)              // a read's
+	act     func(*Manager, pageCall) (*PageAction, error) // an action's
+	command bool
+	fixed   map[string]string
 }
 
 // Operation is the one it answers.
@@ -175,6 +179,10 @@ func (p Provider) Operation() pageapi.Operation { return p.op }
 // Message is an empty message of the type it answers with, nil if it answers with the
 // declared type itself.
 func (p Provider) Message() proto.Message { return p.message }
+
+// Command reports that the command of the operation's name answers it, and the arguments it
+// gets that are not the page's, by their names in the registry.
+func (p Provider) Command() (fixed map[string]string, ok bool) { return p.fixed, p.command }
 
 // OneShot provides a read that cannot be watched.
 func OneShot[A, R any](op pageapi.ReadOp[A, R], r Reader[A, R]) Provider {
@@ -529,6 +537,9 @@ func byName(ops map[string]pageapi.Operation, providers []Provider) (map[string]
 		if op, ok := ops[p.op.Name]; !ok || op != p.op {
 			return nil, fmt.Errorf("a provider for %q, which is not declared", p.op.Name)
 		}
+		if t := p.op.Result(); p.command && t != reflect.TypeFor[pageapi.None]() && t.Kind() != reflect.Pointer {
+			return nil, fmt.Errorf("the command %s may have no such result to give: declare it as a pointer", p.op.Name)
+		}
 		if p.op.Needs == pageapi.InstalledPlugin {
 			return nil, fmt.Errorf("a provider for %s, which is about the plugin that calls: no provider is told which", p.op.Name)
 		}
@@ -540,8 +551,8 @@ func byName(ops map[string]pageapi.Operation, providers []Provider) (map[string]
 	return out, nil
 }
 
-// CheckProviders reports a declared read that none of these providers answers, or that two
-// of them do, so that a declaration without its provider is found by a test.
+// CheckProviders reports a declared read or action that none of these providers answers, or
+// that two of them do, so that a declaration without its provider is found by a test.
 // plugintest.CheckProviders also checks what they answer with.
 func CheckProviders(providers []Provider) error {
 	return checkProviders(pageapi.Operations(), providers)
@@ -556,7 +567,7 @@ func checkProviders(ops []pageapi.Operation, providers []Provider) error {
 	for _, op := range ops {
 		_, provided := all[op.Name]
 		switch {
-		case op.Kind != pageapi.Read:
+		case op.Kind == pageapi.Navigation:
 		case op.Needs == pageapi.InstalledPlugin:
 			if !pluginsdk.CompanionOp(op.Name).Valid() {
 				return fmt.Errorf("%s is about the plugin that calls, and its actor does not answer it", op.Name)
