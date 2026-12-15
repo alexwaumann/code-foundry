@@ -106,27 +106,32 @@ func TestApplyPersistsAndReloads(t *testing.T) {
 	apply(t, m, &core.SetInfo{Thread: "s-1", Open: false})
 	// A tab the user closed is in its space's reopen history, which is stored with the space.
 	apply(t, m, &core.CloseTab{Tab: prs, Record: true})
+	// What a thread opened while it was not on screen is stored with the thread, to show after a restart.
+	apply(t, m, &core.OpenSurface{Tab: &core.Tab{Kind: "file", Thread: "s-2", Params: map[string]string{"path": "/r/b.go"}}, By: "s-2"})
 	want := m.Snapshot()
 	if err := m.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := metaValue(t, db, metaRev); got != "6" {
-		t.Errorf("rev on disk %s; want 6", got)
+	if got := metaValue(t, db, metaRev); got != "7" {
+		t.Errorf("rev on disk %s; want 7", got)
 	}
 	m2 := open(t, db, nil, nil)
 	got := m2.Snapshot()
-	if got.Rev != 6 || !reflect.DeepEqual(got.State, want.State) {
-		t.Errorf("reloaded rev %d %+v; want rev 6 %+v", got.Rev, got.State, want.State)
+	if got.Rev != 7 || !reflect.DeepEqual(got.State, want.State) {
+		t.Errorf("reloaded rev %d %+v; want rev 7 %+v", got.Rev, got.State, want.State)
 	}
 	if ts := got.State.Threads["s-1"]; ts == nil || ts.Info == nil || *ts.Info {
 		t.Errorf("reloaded s-1 %+v; want its info card hidden", ts)
+	}
+	if ts := got.State.Threads["s-2"]; ts == nil || len(ts.Opened) != 1 || got.State.OpenedTab(ts.Opened[0].Tab) == nil {
+		t.Errorf("reloaded s-2 %+v; want the file it opened", ts)
 	}
 	if h := got.State.Space(got.State.DefaultSpace).Closed; len(h) != 1 || h[0].Tabs[0].Kind != "prs" {
 		t.Errorf("reloaded reopen history %+v; want the closed Pull Requests tab", h)
 	}
 	// Revs go on from the stored one.
-	if c := apply(t, m2, &core.SwitchSpace{Space: "sp-n2"}); c.Rev != 7 {
-		t.Errorf("next rev %d; want 7", c.Rev)
+	if c := apply(t, m2, &core.SwitchSpace{Space: "sp-n2"}); c.Rev != 8 {
+		t.Errorf("next rev %d; want 8", c.Rev)
 	}
 }
 

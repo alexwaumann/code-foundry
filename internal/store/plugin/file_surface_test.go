@@ -232,7 +232,7 @@ func TestFileSurfaceRefusals(t *testing.T) {
 	// It draws the app's File tabs and has none of its own.
 	for _, target := range []string{"", "file:/wt/one/a.go"} {
 		ref := plugin.SurfaceRef{Plugin: "reader", Surface: "file", Target: target}
-		if _, err := e.m.OpenPluginTab(t.Context(), ref, "", false); !errors.Is(err, plugin.ErrFailedPrecondition) || !strings.Contains(err.Error(), "no tab of its own") {
+		if _, err := e.m.OpenPluginTab(t.Context(), ref, plugin.Placement{}); !errors.Is(err, plugin.ErrFailedPrecondition) || !strings.Contains(err.Error(), "no tab of its own") {
 			t.Fatalf("a tab of its own for %q: %v", target, err)
 		}
 	}

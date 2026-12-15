@@ -1,0 +1,79 @@
+{
+  "doc": "A snooze that ends on its own puts the thread's tab back behind the user's, and what it opened waits for the user to go there.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {"id":"t-a","kind":"thread","thread":"th-a"},
+            {"id":"t-b","kind":"thread","thread":"th-b"}
+          ],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-b": {
+        "space": "sp-a",
+        "remembered": {
+          "tabs": [
+            {
+              "tab": {"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}},
+              "pane": "",
+              "index": 0
+            }
+          ]
+        },
+        "opened": [{"tab":"t-f"}],
+        "snoozed": true
+      }
+    }
+  },
+  "op": {"op":"set_snoozed","thread":"th-b"},
+  "options": {"w":1600,"h":900},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {"id":"t-a","kind":"thread","thread":"th-a"},
+            {"id":"t-b","kind":"thread","thread":"th-b"}
+          ],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-b": {
+        "space": "sp-a",
+        "remembered": {
+          "tabs": [
+            {
+              "tab": {"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}},
+              "pane": "",
+              "index": 0
+            }
+          ]
+        },
+        "opened": [{"tab":"t-f"}]
+      }
+    }
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-b"}
+}

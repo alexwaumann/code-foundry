@@ -1,0 +1,84 @@
+{
+  "doc": "The user goes to a thread that opened again a file that was open behind another: it comes to the front.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [
+                {"id":"t-a","kind":"thread","thread":"th-a"},
+                {"id":"t-b","kind":"thread","thread":"th-b"}
+              ],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-g","kind":"file","thread":"th-a","params":{"path":"/a.go"}},
+                {"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}}
+              ],
+              "active": "t-g"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {"th-b":{"space":"sp-a","opened":[{"tab":"t-f"}]}}
+  },
+  "op": {"op":"focus_tab","tab":"t-b"},
+  "options": {"no_smart_swap":true,"w":1600,"h":900},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [
+                {"id":"t-a","kind":"thread","thread":"th-a"},
+                {"id":"t-b","kind":"thread","thread":"th-b"}
+              ],
+              "active": "t-b"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-g","kind":"file","thread":"th-a","params":{"path":"/a.go"}},
+                {"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}}
+              ],
+              "active": "t-f"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a",
+        "mru": ["t-b"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-b"}
+}

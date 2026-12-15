@@ -1,0 +1,94 @@
+{
+  "doc": "The user goes to the space a thread is showing in: what it opened there meanwhile opens.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      },
+      {
+        "id": "sp-b",
+        "name": "Space B",
+        "root": {
+          "t": "pane",
+          "id": "p-b",
+          "tabs": [{"id":"t-b","kind":"thread","thread":"th-b"}],
+          "active": "t-b"
+        },
+        "focus": "p-b"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-b": {
+        "space": "sp-b",
+        "remembered": {
+          "tabs": [
+            {
+              "tab": {"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}},
+              "pane": "",
+              "index": 0
+            }
+          ]
+        },
+        "opened": [{"tab":"t-f"}]
+      }
+    }
+  },
+  "op": {"op":"switch_space","space":"sp-b"},
+  "options": {"w":1600,"h":900},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      },
+      {
+        "id": "sp-b",
+        "name": "Space B",
+        "root": {
+          "t": "split",
+          "id": "s-n1",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [{"id":"t-b","kind":"thread","thread":"th-b"}],
+              "active": "t-b"
+            },
+            {
+              "t": "pane",
+              "id": "p-n1",
+              "tabs": [{"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}}],
+              "active": "t-f"
+            }
+          ],
+          "sizes": [0.65,0.35]
+        },
+        "focus": "p-b"
+      }
+    ],
+    "current_space": "sp-b",
+    "default_space": "sp-a",
+    "threads": {"th-b":{"space":"sp-b"}}
+  },
+  "result": {"space":"sp-b","placed":["t-f"]}
+}

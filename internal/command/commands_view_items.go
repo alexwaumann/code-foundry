@@ -335,7 +335,7 @@ func (d ViewDeps) runPanelPR(ctx context.Context, uctx Context, a Args) (Result,
 	}
 	o := tabs{d.Layout}
 	focus := wantsFocus(uctx, a)
-	c, err := o.open(ctx, itemTab(tabPR, "", params), a.String("pane"), focus, uctx.FromUser())
+	c, err := o.open(ctx, uctx, itemTab(tabPR, "", params), a.String("pane"), focus)
 	if err != nil {
 		return Result{}, err
 	}

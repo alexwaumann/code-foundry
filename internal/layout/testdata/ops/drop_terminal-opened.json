@@ -1,0 +1,57 @@
+{
+  "doc": "A terminal that exits before its thread was on screen leaves no tab to open.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-b": {
+        "space": "sp-a",
+        "remembered": {
+          "tabs": [
+            {
+              "tab": {"id":"t-t","kind":"terminal","thread":"th-b","params":{"terminal":"term-1"}},
+              "pane": "",
+              "index": 0
+            }
+          ]
+        },
+        "opened": [{"tab":"t-t"}]
+      }
+    }
+  },
+  "op": {"op":"drop_terminal","terminal":"term-1"},
+  "options": {"w":1600,"h":900},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {}
+}

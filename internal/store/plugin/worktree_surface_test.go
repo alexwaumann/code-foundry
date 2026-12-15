@@ -103,7 +103,7 @@ func TestWorktreeTargetRefusals(t *testing.T) {
 	}
 	// No page or link opens the app's Diff tab as one of the plugin's.
 	ref := plugin.SurfaceRef{Plugin: "reader", Surface: "diff", Target: "worktree:/wt/one"}
-	if _, err := e.m.OpenPluginTab(t.Context(), ref, "", false); !errors.Is(err, plugin.ErrFailedPrecondition) {
+	if _, err := e.m.OpenPluginTab(t.Context(), ref, plugin.Placement{}); !errors.Is(err, plugin.ErrFailedPrecondition) {
 		t.Errorf("a tab of its own: %v", err)
 	}
 }

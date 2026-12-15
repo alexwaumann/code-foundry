@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -52,7 +53,7 @@ func fileTab(id, thread string) *core.Tab {
 	return &core.Tab{ID: id, Kind: "file", Thread: thread, Key: "file:/wt/a.go", Params: map[string]string{"path": "/wt/a.go"}}
 }
 
-// An item verb from a thread whose own tab is open in no space: the tab goes to the focused
+// The user's item verb, from a shell, for a thread whose own tab is open in no space: the tab goes to the focused
 // pane of the thread's space (as the user's Open ▸ does), or by smart placement to a pane holding
 // tabs of its kind, and the message says so instead of
 // "beside the thread". Before any window has loaded the layout, the first load takes it into
@@ -103,7 +104,8 @@ func TestViewOpenForAThreadWhoseTabIsNotOpen(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, store := whereFixture(t, tt.st, tt.imported)
-			res, err := reg.Invoke(context.Background(), selfCLI, "view.open.file", map[string]string{"path": "/wt/a.go"})
+			res, err := reg.Invoke(context.Background(), command.Context{Origin: command.OriginCLI}, "view.open.file",
+				map[string]string{"path": "/wt/a.go", "thread": self, "focus": "false"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -128,6 +130,49 @@ func TestViewOpenForAThreadWhoseTabIsNotOpen(t *testing.T) {
 				t.Errorf("thread %s remembers %+v, want the file tab", self, ts)
 			}
 		})
+	}
+}
+
+// A thread's own item verb while the user is on another thread: nothing in the window changes, and
+// the thread hears what it always does. The tab is there when the user goes to the thread, in
+// front with what the newest call asked for. Closed by the thread meanwhile, it never shows.
+func TestViewOpenWhileTheThreadIsNotOnScreen(t *testing.T) {
+	ctx := context.Background()
+	reg, store := whereFixture(t, oneSpace(threadTab("t-o", other), threadTab("t-a", self)), true)
+	window := func() []*core.Space { return store.Snapshot().State.Spaces }
+	before := window()
+	run := func(verb string, args map[string]string) command.Result {
+		t.Helper()
+		res, err := reg.Invoke(ctx, selfCLI, verb, args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	for _, want := range []string{
+		"opened tab t-n1 beside thread " + self + "; windows=1",
+		"thread " + self + "'s tab t-n1 is already open (nothing new opened); windows=1",
+	} {
+		if got := run("view.open.file", map[string]string{"path": "/wt/a.go"}).Message; got != want {
+			t.Errorf("message = %q\nwant      %q", got, want)
+		}
+	}
+	run("view.open.mcp", nil)
+	run("tab.keep", map[string]string{"tab": "t-n2"})
+	run("tab.close", map[string]string{"tab": "t-n2"})
+	if !reflect.DeepEqual(window(), before) {
+		t.Fatalf("the window changed: %+v", window()[0].Root)
+	}
+	if _, err := store.Apply(ctx, &core.FocusTab{Tab: "t-a"}, layoutstore.ApplyOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	st := store.Snapshot().State
+	_, p, tb := st.FindTab("t-n1")
+	if tb == nil || p.Active != "t-n1" || p.ID == "p-main" || st.Spaces[0].Focus != "p-main" {
+		t.Errorf("the file is not beside its thread: %+v", st.Spaces[0].Root)
+	}
+	if _, _, tb := st.FindTab("t-n2"); tb != nil || len(st.Threads) != 0 {
+		t.Errorf("left over: tab %+v, threads %+v", tb, st.Threads)
 	}
 }
 

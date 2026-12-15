@@ -28,12 +28,13 @@ import { CommandError, wrapError } from "../errors";
 import { SETTING_PAGES } from "../gen";
 import type { InvokeOut } from "../gitops";
 import { goReadValue } from "../goJson";
-import { blankArg, callerIsUser, callerThread, callerUnnamed, fromWindow, givenArg, goQuote } from "../invoke";
+import { askingThread, blankArg, callerIsUser, callerThread, callerUnnamed, fromWindow, givenArg, goQuote } from "../invoke";
 import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
 import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
 import { conformPreview, GO_CONFORMED, GO_RESULT, goG, goSpaces, goStruct, goTab, goThreads, identify, layoutRpcError, panes, parseMode, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
-import { Layout, lastOpen, type Edge } from "../layoutcore/model";
+import { Layout, lastOpen, spaceOf, type Edge } from "../layoutcore/model";
+import { openedTab } from "../layoutcore/opened";
 import type { World } from "../world";
 import type { AreaCommands } from "./area";
 import * as B from "./lifecycleBackend";
@@ -195,7 +196,12 @@ function tabArg(st: State, ctx: Ctx, a: Args, arg: string): { sp: Space; pane: N
     const tab = (pane.tabs ?? []).find((t) => t.id === pane.active) ?? precondition("no tab has the focus");
     return { sp, pane, tab };
   }
-  return findTab(st, id) ?? notFound(`no tab ${id}`);
+  const hit = findTab(st, id);
+  if (hit) return hit;
+  // Opened by a thread that is not on screen: its tab as any other, in no pane yet.
+  const tab = openedTab(st, id);
+  const sp = tab && st.spaces.find((s) => s.id === spaceOf(st, tab.thread));
+  return tab && sp ? { sp, pane: { t: "pane", id: "" }, tab } : notFound(`no tab ${id}`);
 }
 
 /** strconv.ParseFloat's syntax (decimal, hex with a p exponent, inf, infinity, nan); null where it errs. */
@@ -934,7 +940,11 @@ function panelMessage(r: PanelResult): string {
   let msg = r.thread ? `opened tab ${r.tab ?? ""} in pane ${r.pane ?? ""} for thread ${r.thread}` : `opened tab ${r.tab ?? ""} (of no thread) in pane ${r.pane ?? ""} of space ${r.space ?? ""}`;
   const phrase = RULE_PHRASES[r.rule ?? ""];
   if (phrase) msg += ` (${phrase})`;
-  if (r.existing && !r.tab_thread) {
+  if (!r.pane && r.existing) {
+    msg = `thread ${r.tab_thread ?? ""}'s tab ${r.tab ?? ""} is already open (nothing new opened)`;
+  } else if (!r.pane) {
+    msg = `opened tab ${r.tab ?? ""} beside thread ${r.thread}`;
+  } else if (r.existing && !r.tab_thread) {
     msg = `tab ${r.tab ?? ""} (of no thread) is already open in pane ${r.pane ?? ""} (nothing new opened)`;
   } else if (r.existing) {
     msg = `thread ${r.tab_thread ?? ""}'s tab ${r.tab ?? ""} is already open in pane ${r.pane ?? ""} (nothing new opened)`;
@@ -962,7 +972,7 @@ function itemTab(kind: string, thread: string, params: Record<string, string>): 
 /** tabs.open: an open_surface op, the user's when FromUser. */
 function openTab(world: World, ctx: Ctx, tab: Tab, pane: string, focus: boolean): Commit {
   try {
-    return world.layout.apply({ op: "open_surface", tab, ...(pane ? { pane } : {}), focus, user: callerIsUser(ctx) }, "", focus ? {} : { keep_focus: true }, fromWindow(ctx));
+    return world.layout.apply({ op: "open_surface", tab, ...(pane ? { pane } : {}), focus, user: callerIsUser(ctx), by: askingThread(ctx) }, "", focus ? {} : { keep_focus: true }, fromWindow(ctx));
   } catch (err) {
     const e = layoutRpcError(err);
     if (e instanceof ConnectError) throw new ConnectError(`could not open its tab: ${e.rawMessage}`, e.code);
@@ -978,7 +988,11 @@ function threadTabOpen(st: State, thread: string): boolean {
 function where(world: World, r: PanelResult, thread: string): void {
   const st = world.layout.state();
   const hit = findTab(st, r.tab ?? "");
-  if (!hit) return;
+  if (!hit) {
+    const thread = openedTab(st, r.tab ?? "")?.thread;
+    if (thread) r.tab_thread = thread;
+    return;
+  }
   if (hit.tab.thread) r.tab_thread = hit.tab.thread;
   if (threadTabOpen(st, thread) || r.existing) return;
   r.thread_not_open = true;

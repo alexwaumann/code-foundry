@@ -1,0 +1,74 @@
+{
+  "doc": "Closing the thread on screen shows the one behind it, with what it opened.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {"id":"t-a","kind":"thread","thread":"th-a"},
+            {"id":"t-b","kind":"thread","thread":"th-b"}
+          ],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-b": {
+        "space": "sp-a",
+        "remembered": {
+          "tabs": [
+            {
+              "tab": {"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}},
+              "pane": "",
+              "index": 0
+            }
+          ]
+        },
+        "opened": [{"tab":"t-f"}]
+      }
+    }
+  },
+  "op": {"op":"close_thread","thread":"th-a"},
+  "options": {"w":1600,"h":900},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-n1",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-b","kind":"thread","thread":"th-b"}],
+              "active": "t-b"
+            },
+            {
+              "t": "pane",
+              "id": "p-n1",
+              "tabs": [{"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}}],
+              "active": "t-f"
+            }
+          ],
+          "sizes": [0.65,0.35]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-a","closed":["t-a"],"placed":["t-f"]}
+}

@@ -201,7 +201,7 @@ type Surfaces interface {
 	// whether that is only for now (its when clause waits on a fact not known yet).
 	SurfaceAvailable(plugin, surface string, uctx command.Context) Availability
 	// OpenPluginTab validates a deep link and finds or creates a tab.
-	OpenPluginTab(context.Context, SurfaceRef, string, bool) (ShowResult, error)
+	OpenPluginTab(context.Context, SurfaceRef, Placement) (ShowResult, error)
 	// WatchSurface opens (or joins) the instance ref names and streams its updates until
 	// ctx ends; it returns the instance key. The channel closes when ctx ends.
 	WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-chan SurfaceUpdate, error)

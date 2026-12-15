@@ -323,6 +323,13 @@ when the first working version is whole. Nothing partial is released.
   that is joined is never resized. In 2 to 4, a pane of terminals that a tab of another kind would
   not fit in (its minimum would rise and the result would not fit) is skipped. Terminal tabs follow these
   same rules: there is no separate rule for terminals and no "below" default.
+- **What a thread opens** while it is not on screen opens when the user goes to it: nothing in the
+  window changes before then. On screen means its tab is in front in a pane of the current space that
+  is not collapsed, focused or not; a thread whose lead is on screen counts too. The op that brings
+  the thread (or its lead) on screen places its tabs by the rules above, in the order it opened them,
+  without the focus; a tab that is open already comes to the front then. The thread is answered as
+  for any other open. The user's own opens, `--focus` and tabs of no thread open at once
+  (`internal/layout/opened.go`).
 - **Where a thread's own tab opens** (a sidebar click, `thread.open` from the CLI or a link, a new
   thread's tab, the New thread composer and a draft's row, a reopened thread tab whose pane is
   gone), when nothing chose a pane, by **smart placement**:

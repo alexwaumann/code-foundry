@@ -75,6 +75,13 @@ func TestClosesWithThreadStartingValue(t *testing.T) {
 					}
 				}
 			}
+			if ts := f.state().Threads[threadA]; got == nil && ts != nil && ts.Remembered != nil {
+				for _, rt := range ts.Remembered.Tabs { // the thread's own call, while it is not on screen
+					if rt.Tab.Params[core.TerminalParam] == id {
+						got = rt.Tab
+					}
+				}
+			}
 			if got == nil || got.Stays != tc.want {
 				t.Errorf("tab %+v, want stays %v", got, tc.want)
 			}

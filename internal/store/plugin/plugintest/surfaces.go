@@ -61,7 +61,7 @@ func (s *Surfaces) SurfaceAvailable(p, surface string, _ command.Context) plugin
 	return plugin.Availability{Unknown: s.Unknown[p+"/"+surface], Reason: s.Why}
 }
 
-func (s *Surfaces) OpenPluginTab(context.Context, plugin.SurfaceRef, string, bool) (plugin.ShowResult, error) {
+func (s *Surfaces) OpenPluginTab(context.Context, plugin.SurfaceRef, plugin.Placement) (plugin.ShowResult, error) {
 	return plugin.ShowResult{}, plugin.ErrUnavailable
 }
 

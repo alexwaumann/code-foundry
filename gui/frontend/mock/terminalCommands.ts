@@ -13,7 +13,7 @@ import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
-import { callerIsUser, callerUnnamed, givenArg, goQuote } from "./invoke";
+import { askingThread, callerIsUser, callerUnnamed, givenArg, goQuote } from "./invoke";
 import { GO_RESULT, goStruct, layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
 import type { World } from "./world";
 
@@ -267,10 +267,11 @@ export function openTerminalTab(world: World, ctx: UiContext | undefined, thread
   const focus = callerIsUser(ctx);
   let c: ReturnType<typeof apply>;
   try {
-    c = apply(world, { op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind: "terminal", ...(thread ? { thread } : {}), params: { terminal: id } }, focus, user: focus }, !focus);
+    c = apply(world, { op: "open_surface", ...(pane ? { pane } : {}), tab: { id: "", kind: "terminal", ...(thread ? { thread } : {}), params: { terminal: id } }, focus, user: focus, by: askingThread(ctx) }, !focus);
   } catch (err) {
     throw new CommandError("unavailable", `created terminal ${id}, but could not open its tab: ${(err as Error).message}`);
   }
+  if (!c.result.pane) return `; tab ${c.result.tab ?? ""} beside thread ${thread}`;
   return `; tab ${c.result.tab ?? ""} in pane ${c.result.pane ?? ""}`;
 }
 

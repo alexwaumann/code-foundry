@@ -1184,7 +1184,7 @@ export class World {
     registries: () => this.settings.value("plugins.registries"),
     hostVersion: () => this.update.status.currentVersion,
     showView: (name) => this.emitTo({ intent: { case: "showView", value: { name } } }),
-    openTab: (tab, focus, pane) => this.layout.apply({ op: "open_surface", tab, focus, ...(pane ? { pane } : {}) }, "", { keep_focus: !focus }).result,
+    openTab: (tab, focus, pane, by) => this.layout.apply({ op: "open_surface", tab, focus, by, ...(pane ? { pane } : {}) }, "", { keep_focus: !focus }).result,
     thread: (id) => {
       const t = this.threads.get(id);
       const pr = t?.linkedPullRequests[0];

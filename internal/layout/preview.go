@@ -92,12 +92,12 @@ func (o *KeepTab) apply(t *tx) (Result, error) {
 			return Result{}, fmt.Errorf("thread %q has no open tab: %w", o.Thread, ErrNotFound)
 		}
 	}
-	sp, p, tb, err := t.tab(id)
+	res, tb, err := t.tabAnywhere(id)
 	if err != nil {
 		return Result{}, err
 	}
 	keepTab(tb)
-	return Result{Space: sp.ID, Pane: p.ID, Tab: tb.ID}, nil
+	return res, nil
 }
 
 // SetSnoozed tells the layout whether a thread is snoozed, as the daemon's glue sees it

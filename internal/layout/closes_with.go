@@ -22,7 +22,7 @@ type SetClosesWithThread struct {
 func (*SetClosesWithThread) OpName() string { return "set_closes_with_thread" }
 
 func (o *SetClosesWithThread) apply(t *tx) (Result, error) {
-	sp, p, tb, err := t.tab(o.Tab)
+	res, tb, err := t.tabAnywhere(o.Tab)
 	if err != nil {
 		return Result{}, err
 	}
@@ -30,5 +30,5 @@ func (o *SetClosesWithThread) apply(t *tx) (Result, error) {
 		return Result{}, fmt.Errorf("tab %s is not linked to a thread: %w", tb.ID, ErrInvalidArgument)
 	}
 	tb.Stays = !o.On
-	return Result{Space: sp.ID, Pane: p.ID, Tab: tb.ID}, nil
+	return res, nil
 }

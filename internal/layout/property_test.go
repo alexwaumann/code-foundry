@@ -224,6 +224,9 @@ func randomOp(s *bytesrc, st *State) Op {
 		if s.n(4) == 0 {
 			o.Pane = pick(s, panes...)
 		}
+		if s.n(2) == 0 {
+			o.By = pick(s, threads...)
+		}
 		o.W, o.H = viewportOf(s)
 	case *OpenThread:
 		o.Thread, o.Focus = pick(s, threads...), s.n(3) != 0
@@ -313,7 +316,7 @@ func runOps(t *testing.T, data []byte, maxSteps int) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		opts := Options{NoSmartSwap: s.n(4) == 0, NoSmartPlacement: s.n(4) == 0, KeepFocus: s.n(3) == 0}
+		opts := Options{NoSmartSwap: s.n(4) == 0, NoSmartPlacement: s.n(4) == 0, KeepFocus: s.n(3) == 0, Creators: map[string]string{"th-2": "th-1"}}
 		next, res, err := ApplyWith(st, op, ids, opts)
 		opJSON, _ := EncodeOp(op)
 		if after, _ := Encode(st); string(after) != string(before) {
@@ -338,6 +341,7 @@ func runOps(t *testing.T, data []byte, maxSteps int) {
 		}
 		checkPlacement(t, step, string(opJSON), st, next, res)
 		checkDrafts(t, step, string(opJSON), next, res)
+		checkOpened(t, step, string(opJSON), op, opts, st, next, res)
 		checkCollapsed(t, step, string(opJSON), op, opts, st, next)
 		checkRoom(t, step, string(opJSON), op, st, next, res)
 		enc, err := Encode(next)
@@ -417,7 +421,7 @@ func checkRoom(t *testing.T, step int, opJSON string, op Op, before, after *Stat
 
 // checkPlacement pins what placement and the thread ops promise on any state: a pane that is
 // joined is never resized (rules 2, 3, 4, 6, the kind rules and the caller's or focused pane
-// change no split), a kept tab is in its thread's remembered set, and the tabs a thread brought
+// change no split), a kept tab is in a remembered set, and the tabs a thread brought
 // back are open.
 func checkPlacement(t *testing.T, step int, opJSON string, before, after *State, res Result) {
 	t.Helper()
@@ -427,14 +431,41 @@ func checkPlacement(t *testing.T, step int, opJSON string, before, after *State,
 		}
 	}
 	for _, tb := range res.Kept {
-		ts := after.Threads[tb.Thread]
-		if ts == nil || ts.Remembered == nil || !slices.ContainsFunc(ts.Remembered.Tabs, func(rt RememberedTab) bool { return rt.Tab.ID == tb.ID }) {
+		kept := false
+		for _, ts := range after.Threads { // the thread's set, or that of one up its creator chain
+			kept = kept || ts.Remembered != nil && slices.ContainsFunc(ts.Remembered.Tabs, func(rt RememberedTab) bool { return rt.Tab.ID == tb.ID })
+		}
+		if !kept {
 			t.Fatalf("step %d %s: kept tab %s is not remembered", step, opJSON, tb.ID)
 		}
 	}
 	for _, id := range append(slices.Clone(res.Back), res.Placed...) {
 		if _, _, tb := after.FindTab(id); tb == nil {
 			t.Fatalf("step %d %s: restored tab %s is not open", step, opJSON, id)
+		}
+	}
+}
+
+// checkOpened pins what a thread opens while it is not on screen: the window stays as it is, the
+// tab is open or remembered, and none is left of a thread that is on screen (or whose lead is)
+// and not snoozed.
+func checkOpened(t *testing.T, step int, opJSON string, op Op, opts Options, before, after *State, res Result) {
+	t.Helper()
+	if _, ok := op.(*OpenSurface); ok && after.OpenedTab(res.Tab) != nil {
+		b, _ := json.Marshal(before.Spaces)
+		if a, _ := json.Marshal(after.Spaces); string(a) != string(b) {
+			t.Fatalf("step %d %s: the window changed:\n%s\n%s", step, opJSON, b, a)
+		}
+	}
+	look := &tx{st: after, opts: opts}
+	for id, ts := range after.Threads {
+		for _, o := range ts.Opened {
+			if _, _, tb := after.FindTab(o.Tab); tb == nil && after.OpenedTab(o.Tab) == nil {
+				t.Fatalf("step %d %s: thread %s opened tab %s, which is nowhere", step, opJSON, id, o.Tab)
+			}
+			if lead := look.ownerOnScreen(id); lead != "" && !ts.Snoozed {
+				t.Fatalf("step %d %s: thread %s is on screen (%s) without its tab %s", step, opJSON, id, lead, o.Tab)
+			}
 		}
 	}
 }

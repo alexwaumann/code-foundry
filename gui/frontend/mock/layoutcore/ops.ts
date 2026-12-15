@@ -64,6 +64,7 @@ import {
   type ThreadsOpenAs,
 } from "./model";
 import { conform, newPane, paneFor, refold, singleBeside, surfacePane } from "./modes";
+import { bringOut, openedTab, showOpened, tabAnywhere, takeRemembered } from "./opened";
 import { hostPane, openSurface, place } from "./place";
 import { closeOtherTabs, recordPane, recordTab, reopenClosed } from "./reopen";
 import {
@@ -196,6 +197,7 @@ function splitPane(t: Tx, o: Op): Result {
 
 function moveTab(t: Tx, oIn: Op): Result {
   let o = oIn;
+  bringOut(t, str(o, "tab"));
   const { sp: from, pane: src, tab: tb } = t.tab(str(o, "tab"));
   if (str(o, "edge") && !validEdge(str(o, "edge"))) fail("invalid_argument", `edge ${q(str(o, "edge"))}`);
   let to = from;
@@ -380,6 +382,11 @@ function swapPane(t: Tx, o: Op): Result {
 }
 
 function closeTab(t: Tx, o: Op): Result {
+  const held = openedTab(t.st, str(o, "tab"));
+  if (held) {
+    takeRemembered(t.st, held.id);
+    return { space: t.spaceOf(held.thread), closed: [held] };
+  }
   const { sp, pane, tab: tb } = t.tab(str(o, "tab"));
   if (bool(o, "record")) recordTab(sp, pane, tb);
   const wasFocused = focusedTab(sp) === tb.id;
@@ -453,6 +460,10 @@ function setSizes(t: Tx, o: Op): Result {
 }
 
 function focusTabOp(t: Tx, o: Op): Result {
+  const held = openedTab(t.st, str(o, "tab"));
+  // In front once its thread is on screen.
+  if (held && t.opts.keep_focus) return { space: t.spaceOf(held.thread), tab: held.id };
+  bringOut(t, str(o, "tab"));
   const { sp, pane, tab } = t.tab(str(o, "tab"));
   t.focusTab(sp, pane, tab.id);
   t.st.current_space = sp.id;
@@ -490,13 +501,13 @@ function setTabParams(t: Tx, o: Op): Result {
 }
 
 function renameTab(t: Tx, o: Op): Result {
-  const { sp, pane, tab: tb } = t.tab(str(o, "tab"));
+  const { res, tab: tb } = tabAnywhere(t, str(o, "tab"));
   const k = tryIdentify(tb);
   if (!k?.kind.renameable) fail("failed_precondition", `a ${tb.kind} tab takes no name`);
   const name = str(o, "name").trim();
   if (name) tb.name = name;
   else delete tb.name;
-  return { space: sp.id, pane: pane.id, tab: tb.id };
+  return res;
 }
 
 // ---- ops_space.go ----
@@ -1071,6 +1082,7 @@ export function applyWith(st: State, o: Op, ids: IdSource, opts: Options = {}): 
     const s = smartSwap(t.st, after.space, after.thread);
     if (s.length) res.swapped = s;
   }
+  showOpened(t, res);
   return { state: t.st, result: res };
 }
 

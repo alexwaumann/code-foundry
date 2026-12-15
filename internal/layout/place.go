@@ -72,6 +72,10 @@ func viewport(w, h float64) (float64, float64) {
 // while no owner of it has its own tab open in the space starts with "Closes with thread" off
 // (Tab.Stays; docs/notes/tab-closes-with-thread.md). Every other new linked tab starts on.
 //
+// By is the thread that asked, for a call from inside one that does not take the focus: a linked
+// tab then opens once its thread, or that one, is on screen (opened.go). The daemon's commands
+// set it; it is not in the proto.
+//
 // Merge says that Tab has only the params that were asked for, "" for one to take away. An open
 // tab of its identity keeps the others, and its title (mergeTab).
 type OpenSurface struct {
@@ -85,6 +89,7 @@ type OpenSurface struct {
 	Focus  bool    `json:"focus,omitempty"`
 	Behind string  `json:"behind,omitempty"`
 	User   bool    `json:"user,omitempty"`
+	By     string  `json:"by,omitempty"`
 	Merge  bool    `json:"merge,omitempty"`
 	W      float64 `json:"w,omitempty"`
 	H      float64 `json:"h,omitempty"`
@@ -127,6 +132,9 @@ func (o *OpenSurface) apply(t *tx) (Result, error) {
 		if sp, err = t.space(""); err != nil {
 			return Result{}, err
 		}
+	}
+	if o.By != "" && !o.Focus && tb.IsLinked() && tb.Kind != "compose" && t.ownerOnScreen(tb.Thread) == "" && t.ownerOnScreen(o.By) == "" {
+		return t.openLater(sp, tb, o.Merge, o.Pane, o.By)
 	}
 	if o.Merge {
 		k, key, err := Identify(tb)
@@ -181,13 +189,7 @@ func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64,
 		if panes && same.Kind == "compose" {
 			chosen = nil // a composer is focused where it is: it never joins another pane
 		}
-		// Opening Diff without a particular file resumes the current one.
-		// An explicit file (including a conversation link) still takes precedence.
-		if tb.Kind == "prdiff" && tb.Params["path"] == "" && same.Params["path"] != "" {
-			tb.Params["path"] = same.Params["path"]
-		}
-		keepSeq(same, tb)
-		reopenFile(same, tb)
+		carryOver(same, tb)
 		return t.placeExisting(sp, chosen, same, tb, focus), nil
 	}
 	if panes && tb.Kind == "compose" {
@@ -308,12 +310,7 @@ func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64,
 // tab open elsewhere in its space; otherwise the tab is focused where it is. Params and title
 // given with the request replace the open tab's, as add_tab does.
 func (t *tx) placeExisting(sp *Space, chosen *Node, same, req *Tab, focus bool) Result {
-	if req.Params != nil {
-		same.Params = req.Params
-	}
-	if req.Title != "" {
-		same.Title = req.Title
-	}
+	takeRequest(same, req)
 	ssp, sp2, _ := t.st.FindTab(same.ID)
 	if chosen != nil && !same.IsLinked() && ssp == sp && sp2 != chosen {
 		detach(sp, sp2, same.ID)
@@ -322,6 +319,28 @@ func (t *tx) placeExisting(sp *Space, chosen *Node, same, req *Tab, focus bool) 
 	}
 	t.show(ssp, sp2, same.ID, focus)
 	return Result{Space: ssp.ID, Pane: sp2.ID, Tab: same.ID, Existing: true, ExistingThread: same.Thread, Rule: "1"}
+}
+
+// carryOver gives req what the open tab same of its identity is in the middle of and req does
+// not name.
+func carryOver(same, req *Tab) {
+	// Opening Diff without a particular file resumes the current one.
+	// An explicit file (including a conversation link) still takes precedence.
+	if req.Kind == "prdiff" && req.Params["path"] == "" && same.Params["path"] != "" {
+		req.Params["path"] = same.Params["path"]
+	}
+	keepSeq(same, req)
+	reopenFile(same, req)
+}
+
+// takeRequest gives the open tab same the params and the title of a request to open it again.
+func takeRequest(same, req *Tab) {
+	if req.Params != nil {
+		same.Params = req.Params
+	}
+	if req.Title != "" {
+		same.Title = req.Title
+	}
 }
 
 // kindHost is where smart placement puts tb by its kind (docs/notes/placement-by-kind.md), and

@@ -102,7 +102,9 @@ func surfaceRef(uctx Context, a Args) (*v1.SurfaceRef, error) {
 
 // PluginTabBackend opens a validated plugin target in the daemon layout.
 type PluginTabBackend interface {
-	OpenPluginTab(context.Context, *v1.SurfaceRef, string, bool) (Result, error)
+	// OpenPluginTab opens ref's tab in pane ("" places it), for the thread by when one asked
+	// (Context.AskingThread).
+	OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, pane string, focus bool, by string) (Result, error)
 }
 
 func pluginOpen(b PluginSurfaceBackend) Command {
@@ -125,7 +127,7 @@ func pluginOpen(b PluginSurfaceBackend) Command {
 			if a.Given("focus") {
 				focus = a.Bool("focus")
 			}
-			return backend.OpenPluginTab(ctx, ref, a.String("pane"), focus)
+			return backend.OpenPluginTab(ctx, ref, a.String("pane"), focus, c.AskingThread())
 		},
 	}
 }

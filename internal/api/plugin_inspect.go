@@ -20,11 +20,11 @@ import (
 var _ command.PluginPageBackend = (*Plugin)(nil)
 var _ command.PluginTabBackend = (*Plugin)(nil)
 
-func (h *Plugin) OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, pane string, focus bool) (command.Result, error) {
+func (h *Plugin) OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, pane string, focus bool, by string) (command.Result, error) {
 	if err := h.needSurfaces(); err != nil {
 		return command.Result{}, err
 	}
-	result, err := h.surfaces.OpenPluginTab(ctx, surfaceRefFromProto(ref), pane, focus)
+	result, err := h.surfaces.OpenPluginTab(ctx, surfaceRefFromProto(ref), plugin.Placement{Pane: pane, Focus: focus, By: by})
 	if err != nil {
 		return command.Result{}, pluginError(err)
 	}

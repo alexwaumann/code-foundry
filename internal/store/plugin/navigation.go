@@ -84,12 +84,12 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 
 // OpenPluginTab is shared by direct deep links, linked PR shortcuts and
 // a page opening another surface of its own plugin.
-func (m *Manager) OpenPluginTab(ctx context.Context, ref SurfaceRef, pane string, focus bool) (ShowResult, error) {
+func (m *Manager) OpenPluginTab(ctx context.Context, ref SurfaceRef, at Placement) (ShowResult, error) {
 	tb, err := m.surfaceTab(ref)
 	if err != nil {
 		return ShowResult{}, err
 	}
-	return m.placeTab(ctx, tb, Placement{Pane: pane, Focus: focus})
+	return m.placeTab(ctx, tb, at)
 }
 
 func (m *Manager) surfaceTab(ref SurfaceRef) (*layout.Tab, error) {

@@ -14,6 +14,6 @@ import (
 type pluginTabs struct{ layout layoutstore.Store }
 
 func (p pluginTabs) OpenTab(ctx context.Context, tb *core.Tab, at plugin.Placement) (core.Result, error) {
-	c, err := p.layout.Apply(ctx, &core.OpenSurface{Pane: at.Pane, Tab: tb, Focus: at.Focus, Merge: at.Merge}, layoutstore.ApplyOptions{KeepFocus: !at.Focus})
+	c, err := p.layout.Apply(ctx, &core.OpenSurface{Pane: at.Pane, Tab: tb, Focus: at.Focus, By: at.By, Merge: at.Merge}, layoutstore.ApplyOptions{KeepFocus: !at.Focus})
 	return c.Result, err
 }

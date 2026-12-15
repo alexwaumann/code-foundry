@@ -201,6 +201,10 @@ func (l layout) tab(st *core.State, uctx Context, a Args, arg string) (*core.Spa
 	}
 	sp, p, tb := st.FindTab(id)
 	if tb == nil {
+		// Opened by a thread that is not on screen: its tab as any other, in no pane yet.
+		if tb = st.OpenedTab(id); tb != nil {
+			return st.Space(st.SpaceOf(tb.Thread)), &core.Node{}, tb, nil
+		}
 		return nil, nil, nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no tab %s", id))
 	}
 	return sp, p, tb, nil
@@ -297,6 +301,13 @@ func RegisterLayout(r *Registry, d LayoutDeps) error {
 				add(tb.ID)
 			}
 		})
+		for _, ts := range st.Threads {
+			for _, o := range ts.Opened {
+				if st.OpenedTab(o.Tab) != nil {
+					add(o.Tab)
+				}
+			}
+		}
 	}))
 	r.SetIDLister(PaneID, l.ids(func(st *core.State, add func(string)) {
 		eachNode(st, func(n *core.Node) {

@@ -317,6 +317,19 @@ func (t *tx) restore(sp *Space, thread string, w, h float64, res *Result) error 
 	}
 	rem := ts.Remembered
 	ts.Remembered = nil
+	// What the thread opened while it was not on screen has no place to come back to: it is
+	// placed once the thread is on screen (opened.go).
+	later := func(rt RememberedTab) bool { return rt.Pane == "" && rt.Tab != nil && t.isOpened(rt.Tab.ID) }
+	if slices.ContainsFunc(rem.Tabs, later) {
+		kept := &Remembered{}
+		for _, rt := range rem.Tabs {
+			if later(rt) {
+				kept.Tabs = append(kept.Tabs, rt)
+			}
+		}
+		rem.Tabs = slices.DeleteFunc(rem.Tabs, later)
+		ts.Remembered = kept
+	}
 	tid := threadTabID(t.st, thread)
 	_, tp, _ := t.st.FindTab(tid)
 	same := tp != nil && tp.ID == rem.Pane

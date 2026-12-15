@@ -171,6 +171,16 @@ func (c Context) FromUser() bool {
 	return (c.Origin == originApp || c.Origin == OriginCLI) && (c.ActiveView != "" || c.CallerThreadID == "")
 }
 
+// AskingThread is the thread whose own CLI asked, or "". What it opens waits until it, or the
+// tab's thread, is on screen (layout.OpenSurface.By). A page or a plugin is not one: the user is
+// looking at the page that asks.
+func (c Context) AskingThread() string {
+	if c.FromUser() || c.Origin == OriginPage || c.Origin == OriginPlugin {
+		return ""
+	}
+	return c.CallerThreadID
+}
+
 // FromWindow reports whether a window's own controls asked (its keys, palette or buttons): the
 // app's origin with a view. A page, a plugin and any CLI (a thread's too) are not a window.
 func (c Context) FromWindow() bool {

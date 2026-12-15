@@ -83,7 +83,7 @@ func TestPullRequestTabOfItsOwn(t *testing.T) {
 	store.Put(stateOf(t, `{"v":1,"current_space":"sp-a","default_space":"sp-a","spaces":[{"id":"sp-a","name":"Main","focus":"p-1","root":{"t":"pane","id":"p-1","active":"t-1","tabs":[{"id":"t-1","kind":"thread","thread":"s-1"}]}}]}`))
 	e := newReaderEnvWith(t, func(o *plugin.Options) { o.Tabs = tabsOver{store} })
 	ref := plugin.SurfaceRef{Plugin: "reader", Surface: "pr", Target: "pr:acme/web#7", Context: command.Context{ActiveThreadID: "s-1"}}
-	opened, err := e.m.OpenPluginTab(t.Context(), ref, "", false)
+	opened, err := e.m.OpenPluginTab(t.Context(), ref, plugin.Placement{})
 	if err != nil {
 		t.Fatal(err)
 	}

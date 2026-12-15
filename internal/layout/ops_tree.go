@@ -194,6 +194,7 @@ type MoveTab struct {
 func (*MoveTab) OpName() string { return "move_tab" }
 
 func (o *MoveTab) apply(t *tx) (Result, error) {
+	t.bringOut(o.Tab)
 	from, src, tb, err := t.tab(o.Tab)
 	if err != nil {
 		return Result{}, err
@@ -574,6 +575,10 @@ type CloseTab struct {
 func (*CloseTab) OpName() string { return "close_tab" }
 
 func (o *CloseTab) apply(t *tx) (Result, error) {
+	if tb := t.st.OpenedTab(o.Tab); tb != nil {
+		t.takeRemembered(tb.ID)
+		return Result{Space: t.st.SpaceOf(tb.Thread), Closed: []*Tab{tb}}, nil
+	}
 	sp, pane, tb, err := t.tab(o.Tab)
 	if err != nil {
 		return Result{}, err
@@ -713,6 +718,10 @@ type FocusTab struct {
 func (*FocusTab) OpName() string { return "focus_tab" }
 
 func (o *FocusTab) apply(t *tx) (Result, error) {
+	if tb := t.st.OpenedTab(o.Tab); tb != nil && t.opts.KeepFocus {
+		return Result{Space: t.st.SpaceOf(tb.Thread), Tab: tb.ID}, nil // in front once its thread is on screen
+	}
+	t.bringOut(o.Tab)
 	sp, pane, tb, err := t.tab(o.Tab)
 	if err != nil {
 		return Result{}, err
@@ -802,7 +811,7 @@ type RenameTab struct {
 func (*RenameTab) OpName() string { return "rename_tab" }
 
 func (o *RenameTab) apply(t *tx) (Result, error) {
-	sp, pane, tb, err := t.tab(o.Tab)
+	res, tb, err := t.tabAnywhere(o.Tab)
 	if err != nil {
 		return Result{}, err
 	}
@@ -810,5 +819,5 @@ func (o *RenameTab) apply(t *tx) (Result, error) {
 		return Result{}, fmt.Errorf("a %s tab takes no name: %w", tb.Kind, ErrFailedPrecondition)
 	}
 	tb.Name = strings.TrimSpace(o.Name)
-	return Result{Space: sp.ID, Pane: pane.ID, Tab: tb.ID}, nil
+	return res, nil
 }
