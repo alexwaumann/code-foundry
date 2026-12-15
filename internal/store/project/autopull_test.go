@@ -102,7 +102,7 @@ func (r *pullRecorder) hooks() AutoPull {
 			if r.fail.Load() {
 				return errors.New("Not possible to fast-forward, aborting.")
 			}
-			_, err := ExecRunner{}.Run(context.Background(), w.Path, "pull", "-q", "--ff-only")
+			_, err := ExecRunner{}.Run(context.Background(), w.Path, "merge", "-q", "--ff-only", "@{upstream}")
 			return err
 		},
 	}
@@ -148,17 +148,18 @@ func TestAutoPullPass(t *testing.T) {
 		t.Fatalf("pulled %d times while off or idle", n)
 	}
 
-	// Live but busy.
-	h.store.SetLiveWorktrees([]string{f.project})
+	// Live but busy. Busy first: a pass may start at any time.
 	r.busy.Store(true)
+	h.store.SetLiveWorktrees([]string{f.project})
 	fetches(2)
 	if n := r.count(); n != 0 {
 		t.Fatalf("pulled %d times while busy", n)
 	}
 
-	// A refused pull is tried again after the next fetch.
-	r.busy.Store(false)
+	// A refused pull is tried again after the next fetch. Refuse first: the pass that finds
+	// the checkout free would pull it, and leave nothing to try again.
 	r.fail.Store(true)
+	r.busy.Store(false)
 	eventually(t, "a retried pull", 5*time.Second, func() bool { return r.count() >= 2 })
 	r.fail.Store(false)
 

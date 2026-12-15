@@ -264,8 +264,9 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 		t.Errorf("slow: %v", err)
 	}
 
+	e.waitLog("hello", "stderr  stray stdout line") // stderr has a reader of its own
 	logs := e.logText("hello")
-	for _, want := range []string{"log info started data=true", "stderr  stray stdout line", "host debug host/invoke thread.send",
+	for _, want := range []string{"log info started data=true", "host debug host/invoke thread.send",
 		"host  host/invoke thread.archive failed: Archive it?",
 		"host  refused view/update: no open surface instance", "host  secret set: word"} {
 		if !strings.Contains(logs, want) {
@@ -688,9 +689,7 @@ func TestPythonPlugin(t *testing.T) {
 	if err != nil || r.Message != "sent: sent to t-9" {
 		t.Fatalf("send = %+v, %v", r, err)
 	}
-	if !strings.Contains(e.logText("pyecho"), "stderr  pyecho ready") {
-		t.Error("stderr not logged")
-	}
+	e.waitLog("pyecho", "stderr  pyecho ready")
 	// Wake sources over the bare protocol: wake/subscribed arms, wake/fire answers.
 	for _, s := range []plugin.WakeSub{
 		{ID: "sub-high", Plugin: "pyecho", Source: "bell", ThreadID: "t-9", Args: map[string]string{"tone": "high"}},
