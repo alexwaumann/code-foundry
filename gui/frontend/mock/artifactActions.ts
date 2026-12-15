@@ -11,7 +11,7 @@ import { navigations, type Args, type Destination } from "./artifactNavigation";
 import { authorized } from "./artifactResources";
 import { daemonCommand } from "./gen";
 import { isCommitSha, normalizeSlug } from "./ghRules";
-import { pageReadRefused } from "./pageReadFailed";
+import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { declaredArgs, declaredResult } from "./pageResults";
 import { ConfirmNeeded, type World } from "./world";
 
@@ -36,6 +36,8 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "pr.auto-merge": (a) => a.off
     ? (!!a.method || !!a.headSha) && "omit method and headSha when turning off auto-merge"
     : (!a.method || !isSha(a.headSha)) && "pr.auto-merge needs a method and the full headSha shown in the review",
+  "pr.comment": (a) => !String(a.body).trim() && "a body is required",
+  "pr.review": (a) => a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
   "pr.branch.copy": (a) => !isSha(a.headSha) && "expected the full pull request head SHA",
   "pr.diff.show": (a) => !!a.path && !isRepoPath(String(a.path)) && "expected a repository-relative file path",
   "pr.link.open": (a) => !isWeb(String(a.url)) && "expected an http or https address without a user name or a password",
@@ -84,7 +86,11 @@ function byCommand(world: World, name: string, args: Args, pagePath: string): Ru
       if (typeof result === "string") return { result: { message: result } };
       return { result: { message: result.message, ...dataJson(name, JSON.parse(result.resultJson || "null")) } };
     } catch (error) {
-      if (!(error instanceof ConfirmNeeded) || error.command !== name || error.declined || Object.keys(error.args).length) throw error;
+      if (!(error instanceof ConfirmNeeded)) throw error;
+      // A command may ask again about what it has done in part, which no action has an answer for.
+      if (yes || error.command !== name || error.declined || Object.keys(error.args).length) {
+        throw pageReadFailed(`${error.command} asks the user first: ${error.message}`);
+      }
       Object.assign(given, error.bind);
       return { question: { title: error.title, message: error.message, label: error.confirmLabel, tone: error.tone } };
     }
@@ -143,8 +149,7 @@ export function artifactActionHandlers(world: World): Handlers {
         yield { result: done.result ?? {} };
       } catch (err) {
         check();
-        if (err instanceof ConnectError && err.code === Code.PermissionDenied) throw err;
-        throw new ConnectError(command + " could not complete", Code.FailedPrecondition);
+        throw pageCallError(err);
       } finally {
         calls.delete(key);
         if (!calls.size) active.delete(documentId);

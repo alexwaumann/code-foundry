@@ -5,7 +5,7 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { GetDashboardResponseSchema, PullRequestDetailSchema } from "../src/gen/codefoundry/v1/gh_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
-import { isCommitSha } from "./ghRules";
+import { isCommitSha, prDetailCall } from "./ghRules";
 import { pageReadFailed } from "./pageReadFailed";
 import type { World } from "./world";
 
@@ -47,7 +47,7 @@ const target = ({ repo, number }: Args) => ({ slug: String(repo), number: String
 const address = (a: Args) => `https://github.com/${String(a.repo)}/pull/${String(a.number)}`;
 
 function currentDetail(world: World, a: Args) {
-  const d = create(PullRequestDetailSchema, world.gh.prDetails.get(String(a.repo), Number(a.number), false));
+  const d = create(PullRequestDetailSchema, prDetailCall(() => world.gh.prDetails.get(String(a.repo), Number(a.number), false)));
   const { pullRequest } = d;
   if (pullRequest?.repoSlug !== a.repo || pullRequest?.number !== a.number) throw pageReadFailed("pull request unavailable", "unavailable");
   return { ...d, headSha: pullRequest?.headSha ?? "", headRef: pullRequest?.headRef ?? "" };

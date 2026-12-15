@@ -163,7 +163,7 @@ export class ArtifactResources {
       if (!controller.signal.aborted) this.respond(id, false, result);
     } catch (err) {
       if (!controller.signal.aborted) this.respond(id, false, artifactAccessLost(err) ? revoked
-        : { ok: false, ...(kind === "read" ? pageFailure(err) : { error: errorMessage(err) }) });
+        : { ok: false, ...(kind === "read" ? pageFailure(err) : { reason: "failed", error: errorMessage(err) }) });
     } finally {
       if (this.pending.get(id)?.controller === controller) this.pending.delete(id);
     }

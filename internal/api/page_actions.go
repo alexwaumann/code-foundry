@@ -144,13 +144,8 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 	if err := check(); err != nil {
 		return pageError(err)
 	}
-	// Never expose a registry error, log message, or second-stage question to
-	// the document. A write that already ran must not be automatically retried.
-	if errors.Is(err, plugin.ErrInvalidArgument) {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("invalid artifact action arguments"))
-	}
-	if err != nil || res.ExitCode != 0 {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s could not complete", q.Command))
+	if err != nil {
+		return pageCallError(err)
 	}
 	return stream.Send(&v1.ArtifactActionResponse{Result: pageActionResult(res)})
 }

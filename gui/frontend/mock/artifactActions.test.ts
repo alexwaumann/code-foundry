@@ -8,6 +8,7 @@ import { ApproveArtifactActionRequestSchema, InvokeArtifactActionRequestSchema }
 import { pageOperations } from "../src/api/pageOperations";
 import { artifactActionHandlers } from "./artifactActions";
 import { navigations } from "./artifactNavigation";
+import { CommandError } from "./errors";
 import { EventHub } from "./eventHub";
 import { HOME } from "./filesystem";
 import { MockPages } from "./pages";
@@ -140,6 +141,22 @@ it("opens an unlinked diff once and revalidates a link before handing it to the 
   const copied = run("pr.link.copy", target);
   expect((await copied.next()).value).toEqual({ result: { handover: { value: { case: "copy", value: "https://github.com/org/repo/pull/7" } } } });
   await copied.return?.();
+});
+
+it("says why an action failed, as the daemon does", async () => {
+  const { run, invoke, detail } = fixture();
+  invoke.mockImplementation(() => { throw new CommandError("unavailable", "the thread is archived"); });
+  const at = { repo: "org/repo", number: 7 };
+  for (const [command, args, rawMessage, code] of [
+    ["thread.pin", { id: "s-1", pinned: true }, "the thread is archived", Code.FailedPrecondition],
+    ["thread.pin", { id: "short", pinned: true }, "supply an explicit thread id", Code.InvalidArgument],
+    ["pr.close", { repo: "org", number: 7 }, "repo must be owner/name", Code.InvalidArgument],
+    ["pr.merge", { ...at, method: "squash", headSha: "a" }, "pr.merge needs the full headSha shown in the review", Code.InvalidArgument],
+    ["pr.link.open", { ...at, url: "file:///x" }, "expected an http or https address without a user name or a password", Code.InvalidArgument],
+    ["pr.link.open", { ...at, url: "https://example.org/other" }, "link unavailable, refresh the pull request", Code.FailedPrecondition],
+  ] as const) await expect(run(command, args).next(), command).rejects.toMatchObject({ code, rawMessage });
+  detail.pullRequest.number = 8;
+  await expect(run("pr.branch.copy", { ...at, headSha: "a".repeat(40) }).next()).rejects.toMatchObject({ rawMessage: "pull request unavailable" });
 });
 
 it("holds an action to its declared limits and to what its provider checks", async () => {

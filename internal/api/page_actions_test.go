@@ -115,7 +115,7 @@ func TestArtifactActions(t *testing.T) {
 				<-ctx.Done()
 				return command.Result{}, ctx.Err()
 			}
-			return command.Result{}, errors.New("private")
+			return command.Result{}, errors.New("the comment is locked")
 		},
 	}); err != nil {
 		t.Fatal(err)
@@ -198,7 +198,18 @@ func TestArtifactActions(t *testing.T) {
 	approve(old, id, connect.CodeFailedPrecondition)
 
 	// A command with no confirmation of its own runs without a question, whatever its length.
-	fail(invoke(ctx, "pr.comment", `{"repo":"org/repo","number":7,"body":"`+strings.Repeat("x", 801)+`"}`), connect.CodeFailedPrecondition)
+	// The page hears why it failed, in the words a plugin's page gets.
+	comment := func(body string) *stream {
+		return invoke(ctx, "pr.comment", `{"repo":"org/repo","number":7,"body":"`+body+`"}`)
+	}
+	for body, want := range map[string]string{
+		strings.Repeat("x", 801): "failed_precondition: the comment is locked",
+		" ":                      "invalid_argument: a body is required",
+	} {
+		if s := comment(body); s.Receive() || s.Err() == nil || s.Err().Error() != want {
+			t.Fatalf("got %v %v, want %s", s.Msg(), s.Err(), want)
+		}
+	}
 	if runs.Load() != 3 {
 		t.Fatal("unexpected invocation count")
 	}

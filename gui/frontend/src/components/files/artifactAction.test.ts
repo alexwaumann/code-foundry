@@ -134,3 +134,13 @@ it("does what the daemon leaves to the window, and the page learns only that it 
   for (const [message] of post.mock.calls) expect(message).toMatchObject({ result: { ok: true, data: null } });
   expect(JSON.stringify(post.mock.calls)).not.toContain(url);
 });
+
+it("tells the page why its action failed", async () => {
+  const { session, post } = open();
+  rpc.invokeArtifactAction.mockReturnValue({ [Symbol.asyncIterator]: () => ({
+    next: () => Promise.reject(new ConnectError("the branch is protected", Code.FailedPrecondition)),
+  }) });
+  session.receive(request);
+  await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
+  expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: { ok: false, reason: "failed", error: "the branch is protected" } });
+});
