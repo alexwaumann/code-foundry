@@ -404,7 +404,7 @@ func TestRevertPullRequest(t *testing.T) {
 	f := (&fakeRunner{}).serve(g)
 	s := startStore(t, testOptions(openTestDB(t), f, b))
 	ctx := context.Background()
-	firstPollLanded(t, s)
+	firstPollDone(t, s)
 
 	// Not merged: refused without calling the mutation (after a fresh look).
 	_, err := s.RevertPullRequest(ctx, "o/r", 1)
@@ -467,7 +467,7 @@ func TestRevertWithNoDetailCached(t *testing.T) {
 	g, _ := changeDrivenWorld() // #3 merged
 	f := (&fakeRunner{}).serve(g)
 	s := startStore(t, testOptions(openTestDB(t), f, b))
-	firstPollLanded(t, s)
+	firstPollDone(t, s)
 	drain(events)
 	if res, err := s.RevertPullRequest(context.Background(), "o/r", 3); err != nil || res.Number != 901 {
 		t.Fatalf("revert = %+v, %v", res, err)
@@ -478,17 +478,6 @@ func TestRevertWithNoDetailCached(t *testing.T) {
 	if drain(events) != 1 {
 		t.Error("want a detail event for the reverted PR")
 	}
-}
-
-// firstPollLanded waits until the poll every store starts with has listed
-// changeDrivenWorld's merged pull request. Until then an action on it reads the detail to
-// learn its state and node id; from then on it takes them from the list.
-func firstPollLanded(t *testing.T, s *Store) {
-	t.Helper()
-	waitFor(t, "the first poll's lists", func() bool {
-		p, ok := s.summaries.get(fullKey{"o/r", 3})
-		return ok && p.State == PullRequestMerged && p.ID != "" && !p.Partial
-	})
 }
 
 // A poll that sees a pull request's fingerprint unchanged confirms its cached detail,

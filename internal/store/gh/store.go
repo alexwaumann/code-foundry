@@ -445,8 +445,8 @@ func (s *Store) PullRequest(ctx context.Context, slug string, number int) (PullR
 	}
 	k := fullKey{key, number}
 	now := s.opts.Now()
-	cached, fetchSeq, ok, fromMem := s.cachedPullRequestDetail(k)
-	if ok && now.Sub(cached.FetchedAt) < s.opts.DetailTTL && !s.moved.movedSinceSeq(k, cached.FetchedAt, fetchSeq) {
+	cached, moved, ok, fromMem := s.cachedPullRequestDetail(k)
+	if ok && now.Sub(cached.FetchedAt) < s.opts.DetailTTL && !moved {
 		return cached, nil
 	}
 	if !fromMem {
@@ -475,9 +475,9 @@ func (s *Store) PullRequest(ctx context.Context, slug string, number int) (PullR
 }
 
 // cachedPullRequestDetail returns k's best in-memory PullRequestDetail from prDetails
-// or a non-stale s.full entry without touching SQLite.
-func (s *Store) cachedPullRequestDetail(k fullKey) (d PullRequestDetail, fetchSeq uint64, ok, fromMem bool) {
-	d, fetchSeq, ok = s.prDetails.getWithSeq(k)
+// or a non-stale s.full entry without touching SQLite, and whether k moved since.
+func (s *Store) cachedPullRequestDetail(k fullKey) (d PullRequestDetail, moved, ok, fromMem bool) {
+	d, fetchSeq, ok := s.prDetails.getWithSeq(k)
 	fromMem = ok
 	if e, hasFull := s.full.entry(k); hasFull && !e.stale && !e.checksStale && !e.written && !e.d.ChecksTruncated && e.d.LastError == "" {
 		fromFull := PullRequestDetail{
@@ -486,10 +486,10 @@ func (s *Store) cachedPullRequestDetail(k fullKey) (d PullRequestDetail, fetchSe
 			FetchedAt:   e.d.FetchedAt,
 		}
 		if !ok || fromFull.FetchedAt.After(d.FetchedAt) {
-			return clonePullRequestDetail(fromFull), e.fetchSeq, true, true
+			return clonePullRequestDetail(fromFull), s.moved.movedSinceFull(k, e.d.FetchedAt, e.fetchSeq), true, true
 		}
 	}
-	return d, fetchSeq, ok, fromMem
+	return d, ok && s.moved.movedSinceSeq(k, d.FetchedAt, fetchSeq), ok, fromMem
 }
 
 // submit queues an on-demand job (coalescing with an identical queued one) and waits
