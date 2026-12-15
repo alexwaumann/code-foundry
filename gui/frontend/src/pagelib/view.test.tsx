@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { pageOperations } from "../api/pageOperations";
 import { testPageChannel } from "../components/plugin/testPageChannel";
 import clientScript from "../components/plugin/pageClient.js?raw";
 import { Sortable } from "./Sortable";
@@ -242,20 +243,18 @@ describe("the plugin SDK and injected client", () => {
     expect(await b).toMatchObject({ ok: false, error: "Out of range" });
   });
 
-  it("allows full review bodies and rejects oversized actions before the native relay", async () => {
+  it("sends the largest arguments an action declares and stops what the native relay would drop", async () => {
     const { view, deliver, counts } = await loadSDK();
-    deliver("snapshot", { instance: "detail", version: 1, reads: [], commands: ["pr.review", "pr.comment", "pr.checkbox"], actions: [], events: [], theme: {} });
-    const target = { repo: "org/repo", number: 7 };
-    const body = "\u0001".repeat(65536);
-    const submit = view.invoke("pr.review", { ...target, body, verdict: "comment" });
-    const post = view.invoke("pr.comment", { ...target, body });
-    expect(counts("invoke")).toBe(2);
+    const largest = Math.max(...[...pageOperations.values()].filter(op => op.kind !== "read").map(op => op.argsLimit));
+    deliver("snapshot", { instance: "detail", version: 1, reads: [], commands: ["pr.review"], actions: [], events: [], theme: {} });
+    const args = { repo: "org/repo", number: 7, verdict: "comment", body: "" } as const;
+    const body = "x".repeat(largest - JSON.stringify(args).length);
+    const submit = view.invoke("pr.review", { ...args, body });
+    expect(counts("invoke")).toBe(1);
     deliver("response", { id: 1, result: { ok: true } });
-    deliver("response", { id: 2, result: { ok: true } });
-    expect((await submit).ok && (await post).ok).toBe(true);
-    expect(await view.invoke("pr.comment", { ...target, body: body + " ".repeat(8192) })).toMatchObject({ ok: false, reason: "failed" });
-    expect(await view.invoke("pr.checkbox", { ...target, text: "é".repeat(4096), index: 0, checked: true })).toMatchObject({ ok: false, reason: "failed" });
-    expect(counts("invoke")).toBe(2);
+    expect((await submit).ok).toBe(true);
+    expect(await view.invoke("pr.review", { ...args, body: body + "x" })).toMatchObject({ ok: false, reason: "failed" });
+    expect(counts("invoke")).toBe(1);
   });
 
   it("sends a typed action without host authority and ignores its result after cancellation", async () => {

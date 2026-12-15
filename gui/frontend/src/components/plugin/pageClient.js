@@ -119,9 +119,10 @@
     if (!waits && calls.size >= maxCalls) return Promise.resolve(failure("Too many actions are running", "unavailable"));
     if (waits && line.size >= maxWaiting) return Promise.resolve(failure("Too many calls are waiting", "unavailable"));
     // Fail locally before an oversized request can be dropped by the
-    // native relay. The host independently checks each field and body.
+    // native relay. This has room for every action: the daemon holds each one to
+    // what it declares (pageOperations) and says what is wrong with it.
     if (type === "dialog" || type === "invoke" || (artifact && type === "read")) {
-      const limit = type === "dialog" || type === "invoke" && (command === "pr.review" || command === "pr.comment") ? 392 : 8;
+      const limit = type === "read" ? 8 : 392;
       try {
         if (new TextEncoder().encode(JSON.stringify(args)).length > limit * 1024) {
           return Promise.resolve(failure((type === "read" ? "Read" : "Action") + " arguments exceed " + String(limit) + " KiB", "invalid"));
