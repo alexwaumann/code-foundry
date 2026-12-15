@@ -53,6 +53,12 @@ describe("diffTab", () => {
     expect(diffTab(target({ thread: "s1", heading: "Review" })).id).not.toBe(framed.id);
   });
 
+  it("keeps at which opening it is, and nothing that is none", () => {
+    expect(diffOfTab(diffTab(target({ file: "a.ts", seq: 12 })))).toEqual(target({ file: "a.ts", seq: 12 }));
+    expect(diffTab(target()).params).not.toHaveProperty("seq");
+    for (const seq of ["0", "-1", "x", ""]) expect(diffOfTab({ params: { project: "web", worktree: "/w", seq } })).not.toHaveProperty("seq");
+  });
+
   it("round-trips what a thread sets; a part it cannot hide is dropped", () => {
     const t = target({ thread: "s1", paths: ["a.ts", "src"], heading: "Review", note: "Why", hide: ["compare", "files"] });
     expect(diffOfTab(diffTab(t))).toEqual(t);

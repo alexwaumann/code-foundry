@@ -60,6 +60,16 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 106496,
   }],
+  ["diff.show", {
+    kind: "navigation", watch: false, needs: "", args: {
+      projectId: { type: "string", required: true },
+      worktree: { type: "string", required: true },
+      base: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
+      head: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
+      path: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
   ["editor.open", {
     kind: "action", watch: false, needs: "", args: {
       path: { type: "string", required: true },

@@ -18,11 +18,21 @@ import (
 // surface's. CommandService.List carries both to the GUI (and the CLI), so the GUI
 // learns which plugin tabs a selection offers from the command list it already syncs.
 
-// TabOpener opens a tab in the window shell's layout: in pane when one is given (a pane's "+"
-// menu), else by the placement rules (focused where it is when its identity is open), taking
-// the user's focus only with focus. The daemon adapts the layout store.
+// TabOpener opens a tab in the window shell's layout. The daemon adapts the layout store.
 type TabOpener interface {
-	OpenTab(ctx context.Context, tb *layout.Tab, pane string, focus bool) (layout.Result, error)
+	OpenTab(ctx context.Context, tb *layout.Tab, at Placement) (layout.Result, error)
+}
+
+// Placement is how a tab opens.
+type Placement struct {
+	// Pane is where (a pane's "+" menu). Without one the placement rules say where, and a tab
+	// of the same identity that is open is shown where it is.
+	Pane string
+	// Focus takes the user's focus to the tab.
+	Focus bool
+	// Merge: the tab has only the params that were asked for, and an open one keeps its others
+	// (layout.OpenSurface.Merge).
+	Merge bool
 }
 
 // ShowResult is a show command's JSON when it opened a tab.
@@ -208,7 +218,7 @@ func (m *Manager) openSurfaceTab(ctx context.Context, uctx command.Context, a co
 	if spec.Scope == pluginsdk.ScopePR {
 		out, err = m.OpenPluginTab(ctx, SurfaceRef{Plugin: name, Surface: spec.ID, Context: uctx}, a.String("pane"), focus)
 	} else {
-		out, err = m.placeTab(ctx, tb, a.String("pane"), focus)
+		out, err = m.placeTab(ctx, tb, Placement{Pane: a.String("pane"), Focus: focus})
 	}
 	if err != nil {
 		return command.Result{}, err

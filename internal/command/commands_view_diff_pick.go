@@ -151,7 +151,7 @@ func (d ViewDeps) pickIn(ctx context.Context, open *core.Tab, asker string, aske
 	}
 	setOrDrop(mine, "base", base)
 	setOrDrop(mine, "head", head)
-	mine["path"] = file
+	mine["path"], mine[core.SeqParam] = file, asked[core.SeqParam]
 	if oldPath == file {
 		oldPath = ""
 	}

@@ -422,7 +422,14 @@ func TestSurfaceTarget(t *testing.T) {
 	if ref := b.Requests()[2].(*v1.GetSurfaceRequest).Ref; ref.Target != "file:/wt/a.go" || ref.Context.ActiveThreadId != "" {
 		t.Fatal(ref)
 	}
+	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", map[string]string{"name": "demo", "surface": "changes", "worktree": "/wt", "thread": "s-2"}); err != nil {
+		t.Fatal(err)
+	}
+	if ref := b.Requests()[3].(*v1.GetSurfaceRequest).Ref; ref.Target != "worktree:/wt" || ref.Context.ActiveThreadId != "s-2" || ref.Context.ActiveWorktreePath != "" {
+		t.Fatal(ref)
+	}
 	for _, bad := range []map[string]string{
+		{"worktree": ""}, {"worktree": "/wt", "file": "/wt/a.go"}, {"worktree": "/wt", "project": "p-2"},
 		{"file": ""}, {"file": "/wt/a.go", "item": "a"}, {"file": "/wt/a.go", "project": "p-2"},
 		{"repo": "A/b"}, {"number": "3"}, {"number": "0", "repo": "a/b"}, {"number": "4294967297", "repo": "a/b"}, {"repo": "a/b", "number": "3", "item": "4"}, {"item": "a", "project": "p-2"}, {"item": ""},
 	} {

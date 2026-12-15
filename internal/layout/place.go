@@ -71,6 +71,9 @@ func viewport(w, h float64) (float64, float64) {
 // User says the user asked (a window, or the CLI outside a thread): a linked tab it opens new
 // while no owner of it has its own tab open in the space starts with "Closes with thread" off
 // (Tab.Stays; docs/notes/tab-closes-with-thread.md). Every other new linked tab starts on.
+//
+// Merge says that Tab has only the params that were asked for, "" for one to take away. An open
+// tab of its identity keeps the others, and its title (mergeTab).
 type OpenSurface struct {
 	// ResumeCompanion is a daemon-only selector. Resolve an existing task
 	// instead of passing a snapshot of a possibly moved or reset terminal.
@@ -82,6 +85,7 @@ type OpenSurface struct {
 	Focus  bool    `json:"focus,omitempty"`
 	Behind string  `json:"behind,omitempty"`
 	User   bool    `json:"user,omitempty"`
+	Merge  bool    `json:"merge,omitempty"`
 	W      float64 `json:"w,omitempty"`
 	H      float64 `json:"h,omitempty"`
 }
@@ -123,6 +127,13 @@ func (o *OpenSurface) apply(t *tx) (Result, error) {
 		if sp, err = t.space(""); err != nil {
 			return Result{}, err
 		}
+	}
+	if o.Merge {
+		k, key, err := Identify(tb)
+		if err != nil {
+			return Result{}, err
+		}
+		mergeTab(t.sameTab(sp, k, key, ""), tb)
 	}
 	w, h := viewport(o.W, o.H)
 	var keep *Node
@@ -175,6 +186,7 @@ func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64,
 		if tb.Kind == "prdiff" && tb.Params["path"] == "" && same.Params["path"] != "" {
 			tb.Params["path"] = same.Params["path"]
 		}
+		keepSeq(same, tb)
 		reopenFile(same, tb)
 		return t.placeExisting(sp, chosen, same, tb, focus), nil
 	}

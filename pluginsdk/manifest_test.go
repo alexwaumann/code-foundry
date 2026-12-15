@@ -197,6 +197,10 @@ func TestProvidedViews(t *testing.T) {
 		{ViewFile, ScopeItem, "", nil, false},
 		{ViewFile, ScopeFile, "thread", nil, false},
 		{ViewPullRequests, ScopeFile, "", nil, false},
+		{ViewDiff, ScopeWorktree, "", nil, true},
+		{ViewDiff, ScopeThread, "", nil, false},
+		{ViewPullRequestDiff, ScopePR, "", nil, true},
+		{ViewPullRequestDiff, ScopeWorktree, "", nil, false},
 		{"", ScopeItem, "", nil, true},
 		{"unknown", ScopeGlobal, "", nil, false},
 	} {
@@ -225,7 +229,7 @@ func TestViewRoles(t *testing.T) {
 			t.Errorf("incomplete or declared twice: %+v", r)
 		}
 		names[r.Name], settings[r.Setting] = true, true
-		if got, ok := ViewRoleNamed(r.Name); !ok || got != r {
+		if got, ok := ViewRoleNamed(r.Name); !ok || !reflect.DeepEqual(got, r) {
 			t.Errorf("ViewRoleNamed(%q) = %+v, %v", r.Name, got, ok)
 		}
 	}

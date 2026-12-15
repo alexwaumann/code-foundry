@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CircleAlert, Puzzle, RotateCcw, TriangleAlert } from "lucide-react";
 import type { UiContextView } from "@/api/command";
 import type { PluginStateView, ViewNode } from "@/api/plugin";
-import type { ViewLocation } from "@/pagelib/view";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -19,7 +18,8 @@ import { useShowState } from "@/surfaces/plugin";
 import { ViewContext, type ViewCtx } from "./context";
 import { SurfaceHeader } from "./Header";
 import { NodeList } from "./NodeList";
-import { PluginPageBody } from "./PluginPageBody";
+import type { LocationWrite } from "./locationWrites";
+import { PluginPageBody, type PageLocation } from "./PluginPageBody";
 import { SurfaceFrame } from "./SurfaceFrame";
 import { ViewTabsBar } from "./ViewTabsBar";
 
@@ -189,8 +189,13 @@ export interface PluginSurfaceBodyProps {
   tabId?: string;
   /** For a user-selected provider, the original body of this host tab. */
   originalView?: ReactNode;
-  /** For a view with places, where its tab was opened (Snapshot.location). */
-  location?: ViewLocation | null | undefined;
+  /** What the app says above that provider's page, or what comes before it. */
+  above?: ReactNode;
+  /** What part of its target that tab shows (Snapshot.location), and how the page changes it. */
+  location?: PageLocation | undefined;
+  setLocation?: LocationWrite | undefined;
+  /** The provider's page can go on with another target (pluginsdk.ViewRole.Reuse). */
+  reusable?: boolean;
   /** The watch the view comes from (stores/pluginSurfaces): the caller starts and stops it. */
   watchKey: string;
   plugin: string;
@@ -212,12 +217,10 @@ export interface PluginSurfaceBodyProps {
  * available here). docs/notes/plugins-layout-3-chrome.md has the strips. A plugin
  * tab (PluginSurface) and the shot page (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, location, plugin, surface, context: uiContext, unavailable = false, off = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, above, location, setLocation, reusable, plugin, surface, context: uiContext, unavailable = false, off = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
-  // What a page of a file surface is promised, and does (reference/views.md in the plugin skill).
-  const reusable = usePluginsStore((s) => surfaceManifestOf(kind, s)?.scope === "file");
   const pluginName = usePluginsStore((s) => s.byName[plugin]?.displayName ?? plugin);
 
   const phase = useSurfaceEntry(watchKey, (e) => e?.phase ?? "connecting");
@@ -294,10 +297,10 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, lo
   // showing the original so recovery does not require changing settings.
   if (originalView !== undefined) {
     if (banner || hostRendered || (phase === "live" && view && !view.page)) return originalView;
-    if (!pageDocument) return <Opening late />;
+    if (!pageDocument) return <>{above}<Opening late /></>;
     return (
       <ViewContext.Provider value={ctx}>
-        <PluginPageBody key={pageDocument.identity} {...pageDocument} provider={pluginName} location={location} reusable={reusable}>{originalView}</PluginPageBody>
+        <PluginPageBody key={pageDocument.identity} {...pageDocument} provider={pluginName} above={above} location={location} setLocation={setLocation} reusable={reusable}>{originalView}</PluginPageBody>
       </ViewContext.Provider>
     );
   }

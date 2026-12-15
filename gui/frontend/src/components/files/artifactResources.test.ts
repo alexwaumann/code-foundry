@@ -261,7 +261,7 @@ it("continues existing feeds for 15 seconds and starts deferred watches with fre
   client.receive({ type: "cf:view:watch", source: "settings" });
   client.receive(read);
   expect(readArtifactResource).not.toHaveBeenCalled();
-  expect(post.mock.lastCall?.[0]).toMatchObject({ result: { ok: false, code: "unavailable", error: "Reads are paused while this tab is hidden." } });
+  expect(post.mock.lastCall?.[0]).toEqual({ type: "cf:view:held", id: 1 });
   await vi.advanceTimersByTimeAsync(pageCachePolicy.subscribeMs - 1);
   expect(events).toHaveBeenCalledOnce();
   expect(resources.mock.calls[0]?.[1].aborted).toBe(false);
@@ -271,6 +271,7 @@ it("continues existing feeds for 15 seconds and starts deferred watches with fre
   expect(events.mock.calls[0]?.[2].aborted).toBe(true);
   client.receive({ type: "cf:view:unwatch", source: "threads" });
   client.setHidden(false);
+  expect(post.mock.calls.filter(([message]) => (message as { type: string }).type === "cf:view:resume")).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(0);
   expect(events.mock.calls.map(([, source]) => source)).toEqual(["threads", "settings"]);
   expect(resources).toHaveBeenCalledTimes(2);
@@ -302,8 +303,9 @@ it("needs a slot to read in the background and never runs actions even with a st
   client.setHidden(true, false);
   expect(vi.mocked(readArtifactResource).mock.calls[0]?.[1].aborted).toBe(true);
   expect(events.mock.calls[0]?.[2].aborted).toBe(true);
-  expect(post.mock.lastCall?.[0]).toMatchObject({ result: { reason: "cancelled" } });
+  expect(post.mock.lastCall?.[0]).toEqual({ type: "cf:view:held", id: 1 });
   client.setHidden(true, true);
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:resume" }, "*");
   expect(events).toHaveBeenCalledTimes(2);
   hold.resolve(result);
   await hold.promise;
@@ -360,5 +362,38 @@ it.each([
   expect(holdArtifact).toHaveBeenCalledTimes(2);
   expect(readArtifactResource).not.toHaveBeenCalled();
   expect(lost).toHaveBeenCalledTimes(2 * reloads);
+  client.close();
+});
+
+it("gives every read that meets a hidden page back to it, also one of a connected service, and no action", async () => {
+  const { post, client } = open();
+  const compare = pendingRead();
+  vi.mocked(readArtifactResource).mockReturnValueOnce(compare.promise);
+  vi.mocked(credentialFetch).mockReturnValue(new Promise(() => {}));
+  const service = { ...read, command: "tracker", type: "cf:view:credentialFetch", args: { url: "https://api.test/" } };
+  const told = () => post.mock.calls.map(([msg]) => msg as { type: string; id?: number }).map(msg => [msg.type.slice("cf:view:".length), msg.id]);
+  client.receive(read);
+  client.receive({ ...service, id: 2 });
+  client.setHidden(true);
+  // The service is the user's: it is not asked for a page out of view, and not left to finish.
+  expect(vi.mocked(credentialFetch).mock.calls[0]?.[3].aborted).toBe(true);
+  compare.resolve(result);
+  await vi.waitFor(() => { expect(told()).toEqual([["held", 2], ["response", 1]]); });
+  client.receive({ ...read, id: 3 });
+  client.receive({ ...service, id: 4 });
+  client.receive({ ...service, type: "cf:view:credentialStatus", args: {}, id: 5 });
+  client.receive({ ...service, type: "cf:view:credential", args: {}, id: 6 });
+  client.receive({ ...read, type: "cf:view:invoke", command: "pr.show", id: 7 });
+  expect(told().slice(2)).toEqual([["held", 3], ["held", 4], ["held", 5], ["response", 6], ["response", 7]]);
+  client.setHidden(false);
+  expect(told().slice(7)).toEqual([["resume", undefined]]);
+  expect(readArtifactResource).toHaveBeenCalledOnce();
+  // A page that works in the background goes on with all of them.
+  vi.mocked(artifactCredential).mockReturnValue(new Promise(() => {}));
+  client.receive({ ...service, type: "cf:view:credentialStatus", args: {}, id: 8 });
+  client.setHidden(true, true);
+  client.receive({ ...service, id: 9 });
+  expect(vi.mocked(artifactCredential).mock.calls[0]?.[4].aborted).toBe(false);
+  expect(told()).toHaveLength(8);
   client.close();
 });

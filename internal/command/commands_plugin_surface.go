@@ -55,6 +55,7 @@ func surfaceArgs() []ArgSpec {
 		{Name: "number", Type: Int, Description: "Pull request number for --repo"},
 		{Name: "item", Type: String, Description: "Stable id for an item surface"},
 		{Name: "file", Type: Path, Description: "File for a file surface (with --thread as the thread of its tab)"},
+		{Name: "worktree", Type: Path, Description: "Checkout for a worktree surface, as the app's Diff tab gives it (with --thread as the thread of its tab)"},
 		{Name: "project", Type: String, Context: ContextProject, Description: "Project a project scoped surface is for"},
 	}
 }
@@ -63,31 +64,32 @@ func surfaceArgs() []ArgSpec {
 // Only a deliberate --thread can link the tab to a thread.
 func surfaceRef(uctx Context, a Args) (*v1.SurfaceRef, error) {
 	ref := &v1.SurfaceRef{Plugin: a.String("name"), Surface: a.String("surface"), Context: UiContextToProto(uctx)}
-	for _, name := range []string{"item", "repo", "number", "file"} {
+	var given []string // the kinds of target
+	for _, name := range []string{"file", "worktree", "item", "repo", "number"} {
 		if a.Blank(name) {
 			return nil, InvalidArg(name, "expected a non-empty target")
 		}
+		if a.Has(name) && (name != "number" || !a.Has("repo")) {
+			given = append(given, name)
+		}
 	}
-	if !a.Has("item") && !a.Has("repo") && !a.Has("number") && !a.Has("file") {
+	if len(given) == 0 {
 		return ref, nil
 	}
+	if len(given) > 1 {
+		return nil, InvalidArg(given[0], "choose one of --file, --worktree, --item, or --repo and --number")
+	}
 	if a.Given("project") {
-		return nil, InvalidArg("project", "cannot combine a project with an item, file or pull request")
+		return nil, InvalidArg("project", "cannot combine a project with an item, file, worktree or pull request")
 	}
 	ref.Context = &v1.UiContext{Origin: uctx.Origin}
 	if a.Given("thread") {
 		ref.Context.ActiveThreadId = uctx.ActiveThreadID
 	}
-	switch {
-	case a.Has("file"):
-		if a.Has("item") || a.Has("repo") || a.Has("number") {
-			return nil, InvalidArg("file", "choose one of --file, --item, or --repo and --number")
-		}
-		ref.Target = "file:" + a.Path("file")
-	case a.Has("item"):
-		if a.Has("repo") || a.Has("number") {
-			return nil, InvalidArg("item", "choose either --item or --repo and --number")
-		}
+	switch kind := given[0]; kind {
+	case "file", "worktree":
+		ref.Target = kind + ":" + a.Path(kind)
+	case "item":
 		ref.Target = "item:" + a.String("item")
 	default:
 		if a.String("repo") == "" || a.Int("number") < 1 || a.Int("number") > 1<<31-1 {
@@ -107,7 +109,7 @@ func pluginOpen(b PluginSurfaceBackend) Command {
 	return Command{
 		Name: "plugin.open", Title: "Open Plugin Tab", Category: "Plugin", NoPalette: true, NoKeybinding: true,
 		Description: "Open or find a plugin tab. Address a pull request with --repo and --number, or a plugin item with --item. Link it with --thread if desired.",
-		Args: append(slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return a.Name == "project" || a.Name == "file" }),
+		Args: append(slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return slices.Contains([]string{"project", "file", "worktree"}, a.Name) }),
 			ArgSpec{Name: "pane", Type: String, ID: PaneID, Description: "Place a new tab in this pane" + IDHelp},
 			ArgSpec{Name: "focus", Type: Bool, Description: "Take focus when the user asks to see the tab"}),
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {

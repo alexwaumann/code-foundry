@@ -1,23 +1,29 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { GitCompare, TriangleAlert } from "lucide-react";
 import { compareWorktree, listCompareCommits, type CompareCommitView, type CompareLogView, type CompareSource, type CompareTarget, type CompareView } from "@/api/compare";
 import { FileEmptyState, FileLoading, NoticeBar } from "@/components/files/states";
 import { useOnWindowVisible, useTabRead, useThrottled, useWorktreeChanges } from "@/components/files/useTabRead";
 import { Button } from "@/components/ui/button";
+import { DefaultView } from "@/components/plugin/DefaultView";
 import { listPace, REFRESH_DEBOUNCE_MS } from "@/lib/pace";
 import { useHeight, useWidth } from "@/lib/useWidth";
-import { retitleTab, setTabParams } from "@/shell/host";
+import type { DiffLocation, LocationChange } from "@/pagelib/view";
+import { setTabParams } from "@/shell/host";
+import { useShellPane } from "@/shell/paneContext";
+import { usePanelKey } from "@/shell/panelKeyContext";
 import { findWorktree, useProjectsStore } from "@/stores/projects";
-import { diffOfTab, diffTab, FROM_THREAD, sameSource, sourceParam, type DiffTarget } from "@/surfaces/diffTarget";
+import { diffOfTab, diffTab, sameSource, sourceParam, type DiffTarget } from "@/surfaces/diffTarget";
+import { diffLocation, diffViewTarget, movedDiff } from "@/surfaces/pageLocation";
 import { CommitBand } from "./CommitBand";
 import { CommitList } from "./CommitList";
 import { commitsHeight, commitsShown, leaveCommit, listSides, viewCommit } from "./commits";
 import { CompareBar } from "./CompareBar";
 import { compareLogCache, compareWorktreeCache, invalidateWorktreeDiffCaches } from "./diffCaches";
 import { DiffFile } from "./DiffFile";
+import { DiffBand, PageFrame } from "./DiffFrame";
+import { useDiffName } from "./diffName";
 import { FileList } from "./FileList";
-import { buildFileRows, diffTitle, inProject, pickRow, shortRef, sourceLabel, type FileRow } from "./files";
-import { ModelBand } from "./ModelBand";
+import { buildFileRows, diffTitle, pickRow, shortRef, sourceLabel, type FileRow } from "./files";
 import { useIndexChanges, useStatusChanges } from "./useStatusChanges";
 
 /** Below this the panel cannot hold a rail beside a readable diff: the list goes on top. Its real width, not the window's. */
@@ -27,7 +33,27 @@ const NO_REMOTES: readonly string[] = [];
 const NO_PATHS: readonly string[] = [];
 const NO_COMMITS: readonly CompareCommitView[] = [];
 
-function Comparison({ tabId, tabTitle, target }: { tabId: string; tabTitle: string; target: DiffTarget }) {
+interface DiffViewProps {
+  tabId: string;
+  tabTitle: string;
+  target: DiffTarget;
+}
+
+/**
+ * Changes what the tab shows and keeps: nothing about that opens or activates it. Each change goes
+ * over the tab's newest params (one still on its way included, the seam's queue), not the ones of a
+ * render, so two changes in a row (a filter, then a swap) both stand.
+ */
+function useKeep(tabId: string, target: DiffTarget) {
+  return useCallback(
+    (t: Partial<DiffTarget>) => {
+      setTabParams("current", tabId, (now) => diffTab({ ...(diffOfTab({ params: now }) ?? target), ...t }).params);
+    },
+    [target, tabId],
+  );
+}
+
+function Comparison({ tabId, tabTitle, target }: DiffViewProps) {
   const { project, worktree, base, head } = target;
   const compare = useMemo<CompareTarget>(() => ({ projectId: project, worktree, base, head }), [project, worktree, base, head]);
   const paths = target.paths ?? NO_PATHS;
@@ -84,22 +110,10 @@ function Comparison({ tabId, tabTitle, target }: { tabId: string; tabTitle: stri
   const name = useProjectsStore((s) => s.byId[project]?.name ?? project);
   const branch = useProjectsStore((s) => findWorktree(s, project, worktree)?.branch ?? "");
 
-  const place = { project: name, own: target.own };
-  const compareName = view ? diffTitle(view, { branch, remotes, ...place }) : "";
-  const named = target.heading ? inProject(target.heading, place) : !view ? tabTitle : target.thread ? `${FROM_THREAD} · ${compareName}` : compareName;
-  useEffect(() => {
-    if (named !== tabTitle) retitleTab("current", tabId, named);
-  }, [named, tabTitle, tabId]);
+  useDiffName(tabId, tabTitle, target, view ? diffTitle(view, { branch, remotes, project: name, own: target.own }) : "");
 
-  // What the tab shows and keeps as it is used: nothing about that opens or activates it. Each
-  // change goes over the tab's newest params (one still on its way included, the seam's queue),
-  // not the ones this render read, so two changes in a row (a filter, then a swap) both stand.
-  const keep = useCallback(
-    (t: Partial<DiffTarget>) => {
-      setTabParams("current", tabId, (now) => diffTab({ ...(diffOfTab({ params: now }) ?? target), ...t }).params);
-    },
-    [target, tabId],
-  );
+  // What the tab shows and keeps as it is used.
+  const keep = useKeep(tabId, target);
   const go = keep;
   // The first file shown is the tab's from here on, or the next one to sort above it takes over.
   useEffect(() => {
@@ -137,27 +151,12 @@ function Comparison({ tabId, tabTitle, target }: { tabId: string; tabTitle: stri
     </Button>
   );
   const hide = target.hide ?? [];
-  const band = Boolean(target.heading) || Boolean(target.note) || hide.length > 0 || paths.length > 0;
   const commits = showCommits && log.data ? log.data.commits : NO_COMMITS;
   const commitsOpen = target.commitsOpen ?? false;
   const shownCommit = target.commit ? (commits.find((c) => c.sha === target.commit?.sha) ?? null) : null;
   return (
     <div ref={ref} className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="diff-surface" data-project={project} data-path={worktree} data-loading={read.loading || undefined}>
-      {band && (
-        <ModelBand
-          thread={target.thread ?? ""}
-          heading={target.heading ?? ""}
-          note={target.note ?? ""}
-          paths={paths}
-          hidden={hide.length > 0}
-          onReveal={() => {
-            go({ hide: [], paths: [] });
-          }}
-          onDismiss={() => {
-            keep({ note: "" });
-          }}
-        />
-      )}
+      <DiffBand target={target} keep={keep} />
       {!hide.includes("compare") && (
         <CompareBar
           projectId={project}
@@ -252,19 +251,56 @@ function Comparison({ tabId, tabTitle, target }: { tabId: string; tabTitle: stri
   );
 }
 
+/** The tab for whoever draws it: a plugin's page with the role "diff" if one is chosen in Settings (pluginsdk/view_role.go), or `children`. */
+function ProvidedDiff({ children, ...props }: DiffViewProps & { children: ReactNode }) {
+  const { tabId, target } = props;
+  const panelKey = usePanelKey();
+  const pane = useShellPane();
+  const keep = useKeep(tabId, target);
+  const of = diffViewTarget(target);
+  const json = JSON.stringify(diffLocation(target));
+  const location = useMemo(() => JSON.parse(json) as DiffLocation, [json]);
+  const keepPage = useCallback(
+    (change: LocationChange) => {
+      setTabParams("current", tabId, (now) => {
+        const t = diffOfTab({ params: now });
+        return t && diffViewTarget(t) === of ? diffTab(movedDiff(t, change)).params : now;
+      });
+    },
+    [tabId, of],
+  );
+  return (
+    <DefaultView
+      view="diff"
+      tabId={pane?.tabId ?? tabId}
+      threadId={panelKey.startsWith("thread:") ? panelKey.slice("thread:".length) : ""}
+      target={of}
+      location={location}
+      keep={keepPage}
+      above={<PageFrame {...props} keep={keep} />}
+    >
+      {children}
+    </DefaultView>
+  );
+}
+
 /**
  * The Diff surface (surfaces/diff.ts): two sources of one checkout, compared
  * file by file. The list comes from ProjectService.CompareWorktree and only the file on
  * screen is read. It is a rail beside the diff when the panel is wide and a list above it
  * when narrow. It does not take focus when it mounts. docs/notes/diff-viewer-2.md.
  */
-export function DiffView({ tabId, tabTitle, target }: { tabId: string; tabTitle: string; target: DiffTarget }) {
-  const { project, worktree } = target;
+export function DiffView(props: DiffViewProps) {
+  const { project, worktree } = props.target;
   const known = useProjectsStore((s) => s.byId[project] !== undefined);
   const git = useProjectsStore((s) => s.byId[project]?.git !== false);
   const exists = useProjectsStore((s) => findWorktree(s, project, worktree) !== undefined);
   if (!known) return <FileEmptyState icon={TriangleAlert} heading="Project not found" testId="diff-no-project" />;
   if (!git) return <FileEmptyState icon={GitCompare} heading="Not a git repository" detail="There are no changes to list." testId="diff-nogit" />;
   if (!exists) return <FileEmptyState icon={GitCompare} heading="This worktree is gone" detail="Removed, or not made yet." testId="diff-missing" />;
-  return <Comparison key={worktree} tabId={tabId} tabTitle={tabTitle} target={target} />;
+  return (
+    <ProvidedDiff {...props}>
+      <Comparison key={worktree} {...props} />
+    </ProvidedDiff>
+  );
 }

@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -196,7 +197,11 @@ func TestPanelDiff(t *testing.T) {
 				openedNothing(t, reg, emit)
 				return
 			}
-			openedTab(t, reg, emit, res, "s-aaaaaaaaaaa1", tt.wantParams)
+			want := maps.Clone(tt.wantParams)
+			if want["path"] != "" {
+				want["seq"] = "*" // opened at a file
+			}
+			openedTab(t, reg, emit, res, "s-aaaaaaaaaaa1", want)
 			reqs := tt.diffs.Requests()
 			req, ok := reqs[len(reqs)-1].(*v1.CompareWorktreeRequest)
 			if !ok {

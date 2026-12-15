@@ -21,7 +21,7 @@ export const artifactSources: readonly string[] = [
   "threads", "thread", "gh", "project", "workspace", "action", "gitops", "settings", "plugin", "update",
 ] satisfies readonly Source[];
 
-// A read or a credential request may go on while the tab works in the background.
+// A read, also one of a connected service, may go on while the tab works in the background.
 type Call = "read" | "invoke" | "credential" | "service";
 type Failure = PageFailure & { revoked?: boolean };
 
@@ -32,6 +32,8 @@ export class ArtifactResources {
   private readonly feeds = new PageStreams();
   private readonly fetches = new PageFetches();
   private active = false;
+  /** The page was given a read back that met it hidden, and asks nothing until it hears that it is in view. */
+  private parked = false;
   private readonly watches = new Map<number | string, () => void>();
   private resourceCount = 0;
   private held?: { ready: Promise<void>; stop: () => void } | undefined;
@@ -43,6 +45,10 @@ export class ArtifactResources {
   setHidden(hidden: boolean, active?: boolean) {
     this.active = hidden && active === true;
     this.feeds.setHidden(hidden, pageCachePolicy.subscribeMs, active);
+    if (this.parked && (!hidden || active)) {
+      this.parked = false;
+      this.port.post({ type: "cf:view:resume" }, "*");
+    }
     if (!hidden) return;
     if (active === false) this.fetches.stop(this.port);
     for (const [id, call] of this.pending) {
@@ -53,8 +59,15 @@ export class ArtifactResources {
       }
       call.controller.abort();
       this.pending.delete(id);
-      this.respond(id, false, { ok: false, reason: "cancelled", error: call.kind === "invoke" || call.kind === "credential" ? "Action cancelled" : "Read cancelled" });
+      if (call.kind === "invoke" || call.kind === "credential") this.respond(id, false, { ok: false, reason: "cancelled", error: "Action cancelled" });
+      else this.park(id);
     }
+  }
+
+  /** Gives a read back to a page behind another tab, which asks again once it is in view. */
+  private park(id: number) {
+    this.parked = true;
+    this.port.post({ type: "cf:view:held", id }, "*");
   }
 
   private respond(id: number, watch: boolean, result: object) {
@@ -90,14 +103,18 @@ export class ArtifactResources {
       if (this.watches.has(id) || this.pending.has(id)) return;
       const edit = type === "cf:view:credential";
       const input = credentialArgs(type, args);
-      if (msg.version !== 1 || (this.feeds.hidden && !(input?.url && this.active)) || this.pending.size >= 8 || (edit && !this.port.present()) ||
+      if (this.feeds.hidden && !this.active && !edit) {
+        this.park(id);
+        return;
+      }
+      if (msg.version !== 1 || (this.feeds.hidden && edit) || this.pending.size >= 8 || (edit && !this.port.present()) ||
           typeof command !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(command) ||
           !input) {
         this.respond(id, false, { ok: false, reason: "failed", error: "Credential unavailable for this page or gesture" });
         return;
       }
       const { url, origin } = input;
-      void this.call(id, url ? "service" : "credential", signal => url
+      void this.call(id, edit ? "credential" : "service", signal => url
         ? credentialFetch(this.identity, command, url, signal)
         : artifactCredential(this.port.id, this.identity, command, edit, signal, origin));
       return;
@@ -107,7 +124,7 @@ export class ArtifactResources {
     if (!watch && !invoke && type !== "cf:view:read") return;
     if (this.watches.has(id) || this.pending.has(id)) return;
     if (this.feeds.hidden && !watch && !invoke && !this.active) {
-      this.respond(id, false, { ok: false, code: "unavailable", error: "Reads are paused while this tab is hidden." });
+      this.park(id);
       return;
     }
     if (msg.version !== 1 || typeof command !== "string" || !(invoke ? artifactActions.includes(command) : isArtifactRead(command, watch)) || (invoke && (this.feeds.hidden || !this.port.present())) ||

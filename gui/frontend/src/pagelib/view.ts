@@ -15,7 +15,7 @@ export { copyText } from "./copyText";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
 
-import type { CommandTypes, PageErrorCode, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "./operations";
+import type { CommandTypes, DiffSource, PageErrorCode, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "./operations";
 export type * from "./operations";
 
 /** What a page shows. */
@@ -38,7 +38,7 @@ export interface ViewContext {
   view?: string;
 }
 
-/** Where in its target a page was opened. */
+/** Where in its file a page with the role "file" was opened. */
 export interface ViewLocation {
   /** 1-based. */
   line: number;
@@ -49,8 +49,42 @@ export interface ViewLocation {
   seq: number;
 }
 
+/** What a page with the role "diff" shows of its checkout. */
+export interface DiffLocation {
+  /** The two sides, as "git.compare" takes them. */
+  base: DiffSource;
+  head: DiffSource;
+  /** The file to show, as the comparison's files have it. Left out when none was picked. */
+  path?: string;
+  /** Its path on the base side, if it was renamed and the app knows. */
+  oldPath?: string;
+  /** List only these files and folders: `paths` of "git.compare". Left out for all of them. */
+  paths?: readonly string[];
+  /** What to leave out: "compare", the choice of the two sides, and "files", the list. The app's
+   * band above the page says who asked for it, and has the way to bring them back. Ignore a value
+   * that you do not know: a later app may have more, also kinds of sides. */
+  hide?: readonly ("compare" | "files")[];
+  /** Another number each time the tab is opened at a file, also at the same one, and 0 before
+   * that. Go to the file when there is a path and this is not the one last followed. It stays when
+   * the path goes, and with what the page sets. */
+  seq: number;
+}
+
+/** What a page with the role "pull-request-diff" shows of its pull request. */
+export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq">;
+
+/** What a page can set of its location (setLocation). Null is what a new tab has. */
+export interface LocationChange {
+  base?: DiffSource | null;
+  head?: DiffSource | null;
+  /** One that the view's own read takes: "git.file", or "pr.file" for a pull request. */
+  path?: string | null;
+  /** A path without it has none. It needs a path, here or already in the tab. */
+  oldPath?: string | null;
+}
+
 export type Source = "project" | "workspace" | "threads" | "thread" | "gh" | "gitops" | "settings" | "update" | "action" | "plugin";
-export interface Snapshot<Model = ViewContext> {
+export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
   /** Live host controls. Repository preferences require a PR-scoped view. */
   controls?: {
     dictation?: boolean;
@@ -65,8 +99,15 @@ export interface Snapshot<Model = ViewContext> {
   /** Of this instance. It says nothing about another one's. */
   version: number;
   model: Model;
-  /** On a file scope: the line the file was opened at, or null when it was opened without one. */
-  location?: ViewLocation | null;
+  /**
+   * Which part of the target the app's tab shows, for a page that draws one with a role. "file":
+   * a ViewLocation, the line the file was opened at, or null without one. "diff": a DiffLocation.
+   * "pull-request-diff": a PullRequestDiffLocation. It changes while `instance` stays, and the
+   * same object comes back until it does. A page behind another tab hears of the last change once
+   * it is in view again, when its reads run. Left out where there is no such tab: in a tab of the
+   * plugin's own, and for a page that the CLI draws.
+   */
+  location?: Location | null;
   /** This target's own saved value (remember). */
   state: unknown;
   /** This target's own draft (rememberDraft). */
@@ -259,14 +300,19 @@ export interface ViewClient {
   };
   /** Send an object to a request declared by this revision of the page's own backend. */
   request<T = unknown>(name: string, input: object, signal?: AbortSignal): Promise<BackendResult<T>>;
-  /** Subscribe to the current snapshot and subsequent changes. Returns the unsubscribe function. */
+  /**
+   * Calls back with the current value and again when it changes. Returns what stops it. Behind
+   * another tab it stops after some seconds, and gives its value again once the tab is back, also
+   * one that has the same `revision` as before.
+   */
   watch<K extends keyof PageResources>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<PageResources[K][1]>) => void): () => void;
+  /** Reads once. Behind another tab it waits, with no time limit, and runs once the tab is in view. */
   read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
   invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: AbortSignal | InvokeOptions]): Promise<HostResult<PageCommands[K][1]>>;
   /** A hint for a row in a live dashboard. Pass null to cancel the dwell. */
   prefetchPullRequest(target: PullRequestTarget | null): void;
-  getSnapshot: <Model = ViewContext>() => Snapshot<Model> | null;
-  subscribe<Model = ViewContext>(listener: (snapshot: Snapshot<Model>) => void): () => void;
+  getSnapshot: <Model = ViewContext, Location = ViewLocation>() => Snapshot<Model, Location> | null;
+  subscribe<Model = ViewContext, Location = ViewLocation>(listener: (snapshot: Snapshot<Model, Location>) => void): () => void;
   /** Artifact streams report interruption and revocation separately from data. */
   on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void, onError?: (failure: { error: string; revoked?: boolean }) => void): () => void;
   /**
@@ -278,6 +324,16 @@ export interface ViewClient {
   remember(value: unknown, instance?: string): void;
   /** Keep a JSON draft for one target while its tab is open, in memory only. `instance` is as for `remember`. */
   rememberDraft(value: unknown, instance?: string): void;
+  /**
+   * Set what the app's tab shows, for a page that draws one with a role: on "diff" the two sides
+   * and the file, on "pull-request-diff" the file. It is kept with the tab, across restarts, so a
+   * page opens again where the user left it. Only the members named change. The page gets the
+   * change back as another `location`, once the tab has it. One that the app does not take changes
+   * nothing and is an error of the page, in the plugin's log. A page in a tab behind others sets
+   * nothing. `instance` is as for `remember`: a late call goes to the tab of the target it names.
+   * Throws for anything but an object. Installed pages only.
+   */
+  setLocation?(change: LocationChange, instance?: string): void;
   /**
    * Keep values for every target of this surface: 8 KiB of JSON at most together, across
    * restarts. Only the members named change, and null removes one. Every open page of the
@@ -297,8 +353,8 @@ export async function parsePatch(text: string): Promise<PatchFile[]> {
 }
 
 /** Returns null until the host delivers the first snapshot. */
-export function useView<Model = ViewContext>(): Snapshot<Model> | null {
-  return useSyncExternalStore(client.observe, view.getSnapshot<Model>);
+export function useView<Model = ViewContext, Location = ViewLocation>(): Snapshot<Model, Location> | null {
+  return useSyncExternalStore(client.observe, view.getSnapshot<Model, Location>);
 }
 
 /** A new key starts empty. A transient error preserves the last value for

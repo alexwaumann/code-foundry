@@ -21,7 +21,7 @@ async function openPage(files: Record<string, Entry>, pageSize = 100) {
   const asked: Ask[] = [];
   let revision = 0;
   const page = {
-    ...sdk, watches, asked, ms: 10, fail: null as { error: string; code: string } | null,
+    ...sdk, watches, asked, ms: 10, hidden: false, fail: null as { error: string; code: string } | null,
     count: (command: string) => asked.filter((one) => one.command === command).length,
     change(next: Record<string, Entry | null>) {
       for (const [path, entry] of Object.entries(next)) {
@@ -54,6 +54,10 @@ async function openPage(files: Record<string, Entry>, pageSize = 100) {
       setTimeout(() => { sdk.deliver("resource", { id, result: { ok: true, data: { revision: String(revision) } } }); });
     }
     if (type !== "cf:view:read" || !args) return;
+    if (page.hidden) {
+      setTimeout(() => { sdk.deliver("held", { id }); });
+      return;
+    }
     asked.push({ ...args, command });
     setTimeout(() => {
       const result = page.fail ? { ok: false, ...page.fail } : command === "git.compare" ? compare(args) : file(args);
@@ -163,6 +167,31 @@ describe("useComparison", () => {
     result.current.data?.files[0]?.load?.();
     await pass(20);
     expect(result.current.data?.files[0]).toMatchObject({ base: "1", head: "4" });
+  });
+
+  it("waits behind another tab without an error, and is up to date once the tab is back", async () => {
+    const page = await openPage({ "a.ts": { base: "1", head: "2" } });
+    const result = compare(page);
+    await pass(20);
+    page.hidden = true;
+    // Its sides are asked for, and then it is another file.
+    result.current.data?.files[0]?.load?.();
+    page.change({ "a.ts": { base: "1", head: "3" } });
+    await pass(60_000);
+    page.change({ "b.ts": { base: "1", head: "2" } });
+    await pass(1000);
+    expect(result.current).toMatchObject({ loading: false, data: { files: [{ path: "a.ts", headRevision: "r:2" }] } });
+    page.hidden = false;
+    page.deliver("resume", {});
+    await pass(20);
+    expect(result.current.data?.files).toMatchObject([{ path: "a.ts", headRevision: "r:3" }, { path: "b.ts" }]);
+    await pass(4000);
+    result.current.data?.files[0]?.load?.();
+    await pass(20);
+    expect(result.current.data?.files[0]).toMatchObject({ base: "1", head: "3" });
+    expect(result.current.error ?? result.current.data?.files[0]?.error).toBeUndefined();
+    // The first, the one that waited, and one for the change that came while it did.
+    expect(page.count("git.compare")).toBe(3);
   });
 
   it("tells a failure as one, never as no changes, and keeps what was", async () => {

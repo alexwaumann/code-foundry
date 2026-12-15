@@ -21,6 +21,7 @@ import {
   shellReplaceTab,
   shellRetitleTab,
   shellSetTabParams,
+  shellTabParamsSent,
   threadOfShellTarget,
 } from "./hostShell";
 import { seamTab } from "./kinds";
@@ -152,6 +153,11 @@ export function retitleTab(target: TabTarget, id: string, title: string): void {
  */
 export function setTabParams(target: TabTarget, id: string, params: Tab["params"] | ((old: Tab["params"]) => Tab["params"])): void {
   shellSetTabParams(target, id, params);
+}
+
+/** Resolves once the layout has what setTabParams was given for a tab so far. */
+export function tabParamsSent(target: TabTarget, id: string): Promise<void> {
+  return shellTabParamsSent(target, id);
 }
 
 /** Puts `tab` where tab `id` is (a tab that became another file); if `tab` is already open, `id` just closes. */

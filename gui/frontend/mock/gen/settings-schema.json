@@ -916,6 +916,26 @@
       "userOnly": true
     },
     {
+      "key": "plugins.diff_view",
+      "title": "Diff viewer",
+      "description": "How the changes in a checkout are shown.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_STRING",
+      "page": "plugins",
+      "section": "views",
+      "userOnly": true
+    },
+    {
+      "key": "plugins.pull_request_diff_view",
+      "title": "Pull request diff",
+      "description": "How the changes in a pull request are shown.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_STRING",
+      "page": "plugins",
+      "section": "views",
+      "userOnly": true
+    },
+    {
       "key": "plugins.background_tabs",
       "title": "Background tab limit",
       "description": "Shared across all spaces. Set to 0 to pause extended background updates.",

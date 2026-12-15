@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -702,6 +703,33 @@ func TestCompareRefusals(t *testing.T) {
 	}
 	if _, err := f.h.store.CompareWorktree(ctx, CompareRequest{ProjectID: f.id, Path: f.path, Paths: make([]string, comparePathsMax+1)}); !errors.Is(err, ErrInvalidArgument) {
 		t.Errorf("too many paths: err = %v", err)
+	}
+}
+
+// TestComparedPath has the cases that the window and the mock are held to as well
+// (gui/frontend/src/lib/repoPath.test.ts).
+func TestComparedPath(t *testing.T) {
+	data, err := os.ReadFile("testdata/compared_paths.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Path, Want, Refused string
+		Times               int
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range cases {
+		times := max(tt.Times, 1)
+		got, err := ComparedPath(strings.Repeat(tt.Path, times))
+		if tt.Refused != "" {
+			if !errors.Is(err, ErrInvalidArgument) || !strings.HasSuffix(err.Error(), ": "+tt.Refused) {
+				t.Errorf("%q: err = %v, want %q", tt.Path, err, tt.Refused)
+			}
+		} else if want := strings.Repeat(tt.Want, times); err != nil || got != want {
+			t.Errorf("%q = %q, %v, want %q", tt.Path, got, err, want)
+		}
 	}
 }
 

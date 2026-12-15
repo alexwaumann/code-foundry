@@ -5,9 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
-	"strconv"
-	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/layout"
@@ -23,39 +20,6 @@ type location struct {
 	scope string
 	model pluginsdk.UiContext
 	facts map[string]json.RawMessage
-}
-
-var itemID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
-
-func parseTarget(scope, target string) (pluginsdk.UiContext, error) {
-	var model pluginsdk.UiContext
-	kind, value, ok := strings.Cut(target, ":")
-	if !ok || scope != kind {
-		return model, fmt.Errorf("%w: target does not match %s surface", ErrInvalidArgument, scope)
-	}
-	switch kind {
-	case pluginsdk.ScopeItem:
-		if !itemID.MatchString(value) {
-			return model, fmt.Errorf("%w: expected an item id of 1 to 128 letters, digits, dots, underscores or hyphens starting with a letter or digit", ErrInvalidArgument)
-		}
-		model.Item = value
-	case pluginsdk.ScopePR:
-		slug, raw, found := strings.Cut(value, "#")
-		repo, err := gh.NormalizeSlug(slug)
-		n, parseErr := strconv.ParseInt(raw, 10, 32)
-		if !found || err != nil || parseErr != nil || n < 1 || strconv.FormatInt(n, 10) != raw {
-			return model, fmt.Errorf("%w: expected owner/name and a positive pull request number", ErrInvalidArgument)
-		}
-		model.Repo, model.Number = repo, int32(n)
-	case pluginsdk.ScopeFile:
-		if err := checkFilePath(value); err != nil {
-			return model, err
-		}
-		model.Path = value
-	default:
-		return model, fmt.Errorf("%w: a %s surface takes no target", ErrInvalidArgument, scope)
-	}
-	return model, nil
 }
 
 func (m *Manager) locate(ref SurfaceRef) (location, error) {
@@ -89,19 +53,11 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 		}
 	}
 	if target != "" {
-		model, err := parseTarget(spec.Scope, target)
+		scope, model, err := m.target(spec.Scope, target, ref.Context)
 		if err != nil {
 			return l, err
 		}
-		l.model, l.scope = model, target
-		if model.Repo != "" {
-			l.scope = fmt.Sprintf("pr:%s#%d", model.Repo, model.Number)
-		}
-		if model.Path != "" {
-			if l.scope, l.model, err = m.fileSurface(model.Path, ref.Context); err != nil {
-				return l, err
-			}
-		}
+		l.scope, l.model = scope, model
 	}
 	pred, err := m.predicate(spec.When)
 	if err != nil {
@@ -133,7 +89,7 @@ func (m *Manager) OpenPluginTab(ctx context.Context, ref SurfaceRef, pane string
 	if err != nil {
 		return ShowResult{}, err
 	}
-	return m.placeTab(ctx, tb, pane, focus)
+	return m.placeTab(ctx, tb, Placement{Pane: pane, Focus: focus})
 }
 
 func (m *Manager) surfaceTab(ref SurfaceRef) (*layout.Tab, error) {
@@ -167,11 +123,11 @@ func (m *Manager) surfaceTab(ref SurfaceRef) (*layout.Tab, error) {
 	return tb, nil
 }
 
-func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, pane string, focus bool) (ShowResult, error) {
+func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, at Placement) (ShowResult, error) {
 	if m.opts.Tabs == nil {
 		return ShowResult{}, fmt.Errorf("%w: no layout available", ErrFailedPrecondition)
 	}
-	r, err := m.opts.Tabs.OpenTab(ctx, tb, pane, focus)
+	r, err := m.opts.Tabs.OpenTab(ctx, tb, at)
 	if err != nil {
 		return ShowResult{}, fmt.Errorf("%w: could not open tab: %w", ErrFailedPrecondition, err)
 	}
@@ -179,7 +135,7 @@ func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, pane string, foc
 	if r.Existing {
 		thread = r.ExistingThread
 	}
-	return ShowResult{Thread: thread, Space: r.Space, Pane: r.Pane, Tab: r.Tab, Existing: r.Existing, Focused: focus}, nil
+	return ShowResult{Thread: thread, Space: r.Space, Pane: r.Pane, Tab: r.Tab, Existing: r.Existing, Focused: at.Focus}, nil
 }
 
 // openSurface is surface.open, which the manager answers itself since it is about the plugin
@@ -216,7 +172,7 @@ func openSurface() Provider {
 			if err != nil {
 				return stepResult{}, err
 			}
-			return m.openedTab(ctx, op, by, tb)
+			return m.openedTab(ctx, op, by, tb, false)
 		}}, nil
 	}}
 }

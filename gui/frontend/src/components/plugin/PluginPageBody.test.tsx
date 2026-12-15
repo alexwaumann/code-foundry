@@ -118,6 +118,20 @@ it("keeps what the page says of a target for that one, also after it was left", 
   expect(posts("snapshot").at(-1)).toMatchObject({ instance: A, draft: "half a comment", scroll: { x: 0, y: 700 } });
 });
 
+it("sets no location in a tab that has none, and says so for the target that the page is on", async () => {
+  const tab = await opened();
+  const change = { path: "b.ts" };
+  receive(A, { type: "cf:view:location", change });
+  await tick();
+  expect(vi.mocked(reportPageErrors).mock.calls.at(-1)?.[1]).toMatchObject([{ message: "setLocation: this tab has no location" }]);
+  tab.rerender(view(B));
+  await tick();
+  vi.mocked(reportPageErrors).mockClear();
+  for (const instance of [A, "reader/file/file:1:/w/c.ts", undefined]) receive(instance, { type: "cf:view:location", change });
+  await tick();
+  expect(reportPageErrors).not.toHaveBeenCalled();
+});
+
 it("runs no late call for the new target, whose version is the same, and answers it", async () => {
   const tab = await opened();
   tab.rerender(view(B));

@@ -13,7 +13,7 @@ import { openUrl, pullRequestDetailResource, pullRequestKey } from "@/stores/gh"
 import { pullRequestDiffResource, pullRequestFileLoader, refreshPullRequestDiff } from "@/stores/prDiff";
 import { pullRequestUrl } from "@/stores/prPanel";
 import { useResource } from "@/stores/resource";
-import { prDiffTab, type PrDiffTarget } from "@/surfaces/prDiffTarget";
+import { prDiffOfTab, prDiffTab, type PrDiffTarget } from "@/surfaces/prDiffTarget";
 import type { FileDiffContentsLoader } from "@pierre/diffs";
 import { StyleSwitch } from "./CompareBar";
 import { DiffCode } from "./DiffFile";
@@ -153,9 +153,9 @@ function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabI
   // What the tab shows is its params, kept over its newest ones: nothing about that opens or activates it.
   const keep = useCallback(
     (file: string) => {
-      setTabParams("current", tabId, (now) => prDiffTab({ slug: now.slug ?? target.slug, number: Number(now.number ?? target.number), file }).params);
+      setTabParams("current", tabId, (now) => prDiffTab({ ...(prDiffOfTab({ params: now }) ?? target), file }).params);
     },
-    [tabId, target.slug, target.number],
+    [tabId, target],
   );
   // The first file shown is the tab's from here on, or the next one to sort above it would take over.
   useEffect(() => {

@@ -296,14 +296,14 @@ func (f *fakeFacts) Checkout(path string) (string, string, string) {
 	defer f.mu.Unlock()
 	in := ""
 	for dir := range f.checkouts {
-		if strings.HasPrefix(path, dir+"/") && len(dir) > len(in) {
+		if strings.HasPrefix(path+"/", dir+"/") && len(dir) > len(in) {
 			in = dir
 		}
 	}
 	if in == "" {
 		return "", "", ""
 	}
-	return f.checkouts[in], in, strings.TrimPrefix(path, in+"/")
+	return f.checkouts[in], in, strings.TrimPrefix(strings.TrimPrefix(path, in), "/")
 }
 
 func (f *fakeFacts) Thread(id string) (plugin.ThreadFacts, bool) {

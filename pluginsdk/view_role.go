@@ -14,13 +14,20 @@ type ViewRole struct {
 	Setting string
 	// Title and Description are the setting's, as Settings shows them.
 	Title, Description string
+	// Reuse: a page that draws the view can be given another target while it is open, and
+	// follows what reference/views.md of the plugin skill says about that. It is a promise of
+	// every page with this role, so a role that has shipped without it never gets it.
+	Reuse bool
+	// Keeps are the members of the page's location that the tab keeps, and the page may set
+	// (cfView.setLocation). The place in the app that draws the view checks the values.
+	Keeps []string
 }
 
 // ViewRoles is the one declaration of the replaceable views. The manifest validation, the
-// settings (internal/store/settings) and the frontend (cmd/viewrolegen) all read it, so a new
-// view is an entry here and the place in the app that draws it (DefaultView). Settings lists
-// them in this order. A name or a setting that has shipped never changes: manifests and
-// settings files hold them.
+// settings (internal/store/settings), the plugin skill and the frontend (cmd/viewrolegen) all
+// read it, so a new view is an entry here and the place in the app that draws it (DefaultView).
+// Settings lists them in this order. A name or a setting that has shipped never changes:
+// manifests and settings files hold them.
 var ViewRoles = []ViewRole{
 	{
 		Name: ViewPullRequests, Scope: ScopeGlobal, Setting: "plugins.pull_requests_view",
@@ -33,6 +40,17 @@ var ViewRoles = []ViewRole{
 	{
 		Name: ViewFile, Scope: ScopeFile, Setting: "plugins.file_view",
 		Title: "File viewer", Description: "How an open file is shown. Editing and HTML pages stay with Code Foundry.",
+		Reuse: true,
+	},
+	{
+		Name: ViewDiff, Scope: ScopeWorktree, Setting: "plugins.diff_view",
+		Title: "Diff viewer", Description: "How the changes in a checkout are shown.",
+		Reuse: true, Keeps: []string{"base", "head", "path", "oldPath"},
+	},
+	{
+		Name: ViewPullRequestDiff, Scope: ScopePR, Setting: "plugins.pull_request_diff_view",
+		Title: "Pull request diff", Description: "How the changes in a pull request are shown.",
+		Reuse: true, Keeps: []string{"path"},
 	},
 }
 

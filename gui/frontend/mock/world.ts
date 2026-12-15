@@ -1212,7 +1212,7 @@ export class World {
     diskText: (path) => this.files?.textOf(path) ?? null,
     checkout: (path) => {
       const all = [...this.projects.values()].flatMap((p) => p.worktrees.map((w) => ({ projectId: p.id, worktreePath: w.path })));
-      return all.filter((w) => path.startsWith(`${w.worktreePath}/`)).sort((a, b) => b.worktreePath.length - a.worktreePath.length)[0];
+      return all.filter((w) => `${path}/`.startsWith(`${w.worktreePath}/`)).sort((a, b) => b.worktreePath.length - a.worktreePath.length)[0];
     },
     helloShell: () => {
       // owned.shell: the running Clock terminal, else a new one.

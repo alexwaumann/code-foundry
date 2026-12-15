@@ -83,6 +83,8 @@ vi.mock("@/stores/gh", async (orig) => ({
   },
 }));
 vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/project")>()), listRefs: () => Promise.resolve({ refs: ["main", "origin/main", "v1.2"], defaultRef: "origin/main", branches: [], defaultBranch: "main" }) }));
+// The list here answers at once. Measured on a busy machine it did not, and the next one was read later than a test waits.
+vi.mock("@/lib/pace", async (orig) => ({ ...(await orig<typeof import("@/lib/pace")>()), listPace: () => 250 }));
 vi.mock("@/lib/useWidth", () => ({ useWidth: () => [{ current: null }, api.width], useHeight: () => api.height }));
 vi.mock("@/components/code/CodeDiff", () => ({
   CodeDiff: ({ fileDiff }: { fileDiff: FileDiffMetadata }) => <div data-testid="code-diff" data-old={fileDiff.prevName ?? ""} data-new={fileDiff.name} data-diff={fileDiff.cacheKey} />,

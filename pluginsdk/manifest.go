@@ -231,9 +231,11 @@ type SurfaceSpec struct {
 
 // Views which can be provided by an unconditional UI 2 panel.
 const (
-	ViewPullRequests = "pull-requests"
-	ViewPullRequest  = "pull-request"
-	ViewFile         = "file"
+	ViewPullRequests    = "pull-requests"
+	ViewPullRequest     = "pull-request"
+	ViewFile            = "file"
+	ViewDiff            = "diff"
+	ViewPullRequestDiff = "pull-request-diff"
 )
 
 // EventSources are the sources a plugin may subscribe to.

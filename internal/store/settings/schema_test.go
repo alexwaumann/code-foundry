@@ -457,7 +457,7 @@ func TestBranchPrefix(t *testing.T) {
 // The settings a page, a plugin or a thread may not change. A new one that names a program,
 // a command or where code comes from belongs here (docs/notes/settings-user-only.md).
 func TestUserOnlyFields(t *testing.T) {
-	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries, "plugins.pull_requests_view", "plugins.pull_request_view", "plugins.file_view", KeyBackgroundTabs, KeyPausedBackground, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
+	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries, "plugins.pull_requests_view", "plugins.pull_request_view", "plugins.file_view", "plugins.diff_view", "plugins.pull_request_diff_view", KeyBackgroundTabs, KeyPausedBackground, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
 	var got []string
 	for _, f := range staticFields {
 		if f.UserOnly {
@@ -526,7 +526,10 @@ func TestSnoozeEventsField(t *testing.T) {
 // The choices of Settings › Plugins › Default views come from pluginsdk.ViewRoles. The keys
 // are in people's settings files, so they are written out here.
 func TestDefaultPluginViews(t *testing.T) {
-	keys := map[string]string{pluginsdk.ViewPullRequests: "plugins.pull_requests_view", pluginsdk.ViewPullRequest: "plugins.pull_request_view", pluginsdk.ViewFile: "plugins.file_view"}
+	keys := map[string]string{
+		pluginsdk.ViewPullRequests: "plugins.pull_requests_view", pluginsdk.ViewPullRequest: "plugins.pull_request_view", pluginsdk.ViewFile: "plugins.file_view",
+		pluginsdk.ViewDiff: "plugins.diff_view", pluginsdk.ViewPullRequestDiff: "plugins.pull_request_diff_view",
+	}
 	if len(keys) != len(pluginsdk.ViewRoles) {
 		t.Errorf("%d roles, and %d keys here", len(pluginsdk.ViewRoles), len(keys))
 	}

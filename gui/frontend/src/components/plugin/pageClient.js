@@ -2,7 +2,7 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
-  /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: import("../../pagelib/view").ViewLocation | null, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
+  /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: unknown, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
   // What each target that this document has shown keeps of its own. The shell has all of it,
@@ -98,7 +98,12 @@
   };
 
   /** @typedef {{ok: boolean, error?: string, code?: import("../../pagelib/view").PageErrorCode, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
-  /** @type {Map<number, (result: Reply) => void>} */
+  /**
+   * A call in the line or with the host. finish: own says that it ended by itself, so there is no
+   * answer for those that wait with it.
+   * @typedef {{start: () => void, hold: () => void, finish: (result: Reply, own?: boolean) => void, done: boolean, read: boolean, connected: () => boolean, asks: unknown, same: Waiting[]}} Waiting
+   */
+  /** @type {Map<number, Waiting>} */
   const calls = new Map();
   // The host runs eight calls of a page at once and refuses a ninth, so the rest wait here.
   // An action never waits for one that is running: the host takes it only just after the
@@ -110,16 +115,20 @@
   const maxWaiting = 64;
   // A page can call before it is connected, in its first script.
   const connectWait = 16000;
-  /** @typedef {{start: () => void, finish: (result: Reply) => void, read: boolean, connected: () => boolean}} Waiting */
   /** @type {Set<Waiting>} */
   const line = new Set();
+  // The host runs no reads for a page behind another tab. It gives one back, and from then on they
+  // all wait in the line, for as long as it takes, until it says that the page is in view. A watch
+  // that still runs can make a page ask the same over and over meanwhile, so the same read waits
+  // once: it runs after all of them were asked, so its answer is theirs too.
+  let parked = false;
   let reading = 0;
   /** When the last reads started, a second's worth. @type {number[]} */
   const readTimes = [];
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let pace;
   function readRoom() {
-    if (reading >= maxReads || calls.size >= maxCalls) return false;
+    if (parked || reading >= maxReads || calls.size >= maxCalls) return false;
     const wait = readTimes.length < maxReadsPerSecond ? 0 : 1000 - (performance.now() - readTimes[0]);
     if (wait > 0) pace ??= setTimeout(() => { pace = undefined; pumpCalls(); }, wait);
     return wait <= 0;
@@ -153,8 +162,10 @@
     const unavailable = "Command unavailable: " + command;
     if (connected() && !available()) return Promise.resolve(failure(unavailable, "failed"));
     const waits = read || !connected();
+    const asks = { type, command, args };
+    const like = read && parked ? [...line].find(call => sameJson(call.asks, asks)) : undefined;
     if (!waits && calls.size >= maxCalls) return Promise.resolve(failure("Too many actions are running", "unavailable"));
-    if (waits && line.size >= maxWaiting) return Promise.resolve(failure("Too many calls are waiting", "unavailable"));
+    if (waits && !like && line.size >= maxWaiting) return Promise.resolve(failure("Too many calls are waiting", "unavailable"));
     // Fail locally before an oversized request can be dropped by the
     // native relay. This has room for every action: the daemon holds each one to
     // what it declares (pageOperations) and says what is wrong with it.
@@ -173,20 +184,37 @@
       let id = 0;
       /** @type {ReturnType<typeof setTimeout> | undefined} */
       let timer;
-      /** @param {Reply} result */
-      const finish = (result) => {
-        signal?.removeEventListener("abort", abort);
+      const leave = () => {
         clearTimeout(timer);
         line.delete(waiting);
         if (calls.delete(id) && read) reading--;
+      };
+      /** @param {Reply} result */
+      const finish = (result, own = false) => {
+        if (waiting.done) return;
+        waiting.done = true;
+        signal?.removeEventListener("abort", abort);
+        leave();
         resolve(type !== "read" && !result.ok && !result.reason ? { ...result, reason: "failed" } : result);
+        const same = waiting.same.filter(call => !call.done);
+        if (!own) for (const call of same) call.finish(structuredClone(result));
+        else if (same.length) {
+          const [next, ...rest] = same;
+          next.same.push(...rest);
+          line.add(next);
+        }
         pumpCalls();
       };
       /** @param {string} error @param {string} reason */
       const stop = (error, reason) => {
         if (id) send(read ? "cancelRead" : "cancelInvoke", { id });
-        finish(reason === "timeout" ? { ...failure(error, "unavailable"), reason } : { ok: false, error, reason });
+        finish(reason === "timeout" ? { ...failure(error, "unavailable"), reason } : { ok: false, error, reason }, true);
         reportPaint();
+      };
+      const hold = () => {
+        leave();
+        id = 0;
+        line.add(waiting);
       };
       const abort = () => { stop(cancelled, "cancelled"); };
       const start = () => {
@@ -203,17 +231,19 @@
         }
         // The host bounds the prompt separately from each RPC.
         timer = type === "dialog" ? undefined : setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : 16000);
-        calls.set(id, finish);
+        calls.set(id, waiting);
         try {
           send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }) });
         } catch {
           finish({ ok: false, error: "Invalid arguments", ...(type === "read" && { code: "invalid" }) });
         }
       };
-      const waiting = { start, finish, read, connected };
+      /** @type {Waiting} */
+      const waiting = { start, hold, finish, done: false, read, connected, asks, same: [] };
       signal?.addEventListener("abort", abort, { once: true });
       if (!connected()) timer = setTimeout(() => { if (!connected()) stop("The page did not connect to Code Foundry", "timeout"); }, connectWait);
-      line.add(waiting);
+      if (like) like.same.push(waiting);
+      else line.add(waiting);
       pumpCalls();
     });
   }
@@ -419,7 +449,7 @@
   }
   /** Ends every call there is, and says whether there was one. */
   function endCalls() {
-    const open = [...[...line].map(call => call.finish), ...calls.values(), ...fetches.values()];
+    const open = [...[...line, ...calls.values()].map(call => call.finish), ...fetches.values()];
     const acts = [...pending.values()];
     line.clear();
     waiting.clear();
@@ -532,6 +562,15 @@
         send("shared", { patch, seq: ++sharedWrites });
         tellObservers();
         return true;
+      },
+      // The location changes once the tab has it, in another snapshot.
+      /** @param {import("../../pagelib/view").LocationChange} change @param {string} [instance] */
+      setLocation(change, instance) {
+        const json = /** @type {string | undefined} */ (JSON.stringify(change));
+        const asked = /** @type {unknown} */ (JSON.parse(json ?? "null"));
+        if (typeof asked !== "object" || !asked || Array.isArray(asked)) throw new TypeError("setLocation takes an object with the members to change");
+        const of = typeof instance === "string" ? instance : snapshot?.instance;
+        if (of !== undefined && kept.has(of)) send("location", { change: asked, instance: of });
       },
       /** @param {AbortSignal} [signal] */
       dictate(signal) { return call("dictate", "dictate", {}, signal); },
@@ -732,7 +771,7 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply, selection?: string} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply, selection?: string} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:resume"} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (!item || item.disabled) return;
@@ -752,9 +791,15 @@
       fetches.get(msg.id)?.(msg.result);
       // Only the first continuation of a confirmed dialog inherits its gesture.
       if (msg.selection && calls.has(msg.id)) selection = msg.selection;
-      calls.get(msg.id)?.(msg.result);
+      calls.get(msg.id)?.finish(msg.result);
       if (msg.selection) queueMicrotask(() => { selection = ""; });
       reportPaint();
+    } else if (msg?.type === "cf:view:held") {
+      parked = true;
+      calls.get(msg.id)?.hold();
+    } else if (msg?.type === "cf:view:resume") {
+      parked = false;
+      pumpCalls();
     } else if (msg?.type === "cf:view:events" && capture) {
       loading.delete(msg.source);
       for (const event of msg.events) deliver({ source: msg.source, event, snapshot: true });
@@ -801,15 +846,22 @@
       });
     });
   }
+  // The native relay does not keep the order of an object's members.
+  /** @param {unknown} a @param {unknown} b @returns {boolean} */
+  function sameJson(a, b) {
+    if (a === b || typeof a !== "object" || typeof b !== "object" || !a || !b) return a === b;
+    const [left, right] = [/** @type {Record<string, unknown>} */ (a), /** @type {Record<string, unknown>} */ (b)];
+    const names = Object.keys(left);
+    return Array.isArray(a) === Array.isArray(b) && names.length === Object.keys(right).length &&
+      names.every(name => Object.hasOwn(right, name) && sameJson(left[name], right[name]));
+  }
   /** @param {Update} msg */
   function show(msg) {
     if (msg.covered) tellDrawn(msg.instance);
     const root = document.documentElement;
     root.style.colorScheme = msg.scheme;
     for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
-    // The native relay does not keep the order of an object's members.
-    const place = msg.location && { line: msg.location.line, ...(msg.location.endLine && { endLine: msg.location.endLine }), seq: msg.location.seq };
-    const same = JSON.stringify(snapshot?.location) === JSON.stringify(place);
+    const same = sameJson(snapshot?.location, msg.location);
     const moved = !!snapshot && snapshot.instance !== msg.instance;
     if (!moved && same && snapshot?.version === msg.version && JSON.stringify(snapshot.controls) === JSON.stringify(msg.controls)) return;
     const initial = !snapshot;
@@ -832,7 +884,7 @@
     kept.set(msg.instance, values);
     if (kept.size > maxKept) kept.delete(/** @type {string} */ (kept.keys().next().value));
     if (initial || moved) restoreScroll(values.scroll);
-    const location = same && !moved ? snapshot?.location : place;
+    const location = same && !moved ? snapshot?.location : msg.location;
     snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), events: msg.events, reads: msg.reads, commands: msg.commands };
     if (initial) {
       for (const source of sources.keys()) if (msg.events.includes(source)) watch(source);

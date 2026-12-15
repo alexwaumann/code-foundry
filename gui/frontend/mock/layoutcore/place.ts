@@ -13,6 +13,7 @@ import {
   focusedPane,
   holdsLinked,
   holdsThread,
+  identify,
   insertBeside,
   isLinked,
   Layout,
@@ -51,6 +52,10 @@ export function openSurface(t: Tx, o: Op): Result {
   } else if (str(o, "space")) sp = t.space(str(o, "space"));
   else if (isLinked(tb)) sp = t.space(t.spaceOf(tb.thread));
   else sp = t.space("");
+  if (o.merge === true) {
+    const { kind, key } = identify(tb);
+    mergeTab(t.sameTab(sp, kind, key, ""), tb);
+  }
   const [w, h] = viewport(num(o, "w"), num(o, "h"));
   const behind = str(o, "behind");
   const focus = o.focus === true;
@@ -80,6 +85,10 @@ export function placeBy(t: Tx, sp: Space, chosenIn: Node | null, tb: Tab, focus:
   }
   if (same) {
     if (inPanes && same.kind === "compose") chosen = null;
+    // A pull request's diff opened without a file goes on at the one it shows.
+    if (tb.kind === "prdiff" && tb.params && !tb.params.path && same.params?.path) tb.params.path = same.params.path;
+    // keepSeq (merge.go): the number of a diff's last opening never goes back.
+    if ((same.kind === "diff" || same.kind === "prdiff") && tb.params && !tb.params.seq && same.params?.seq) tb.params.seq = same.params.seq;
     reopenFile(same, tb);
     return placeExisting(t, sp, chosen, same, tb, focus);
   }
@@ -162,6 +171,24 @@ export function placeBy(t: Tx, sp: Space, chosenIn: Node | null, tb: Tab, focus:
 
   // Rule 6: the thread's own pane, right after the thread's tab.
   return put(tp, tabIndex(tp, threadTabId(t.st, anchor)) + 1, "6");
+}
+
+// diffBack (merge.go): a Diff tab's params while it shows one commit, and those they put back.
+const DIFF_BACK = { commit: "", backBase: "base", backHead: "head", backPath: "path", backOldPath: "oldPath" };
+
+/** mergeTab: what an op with merge does not name is the open tab's, and "" takes a param away. */
+function mergeTab(same: Tab | null, req: Tab): void {
+  const params = new Map(Object.entries(same?.params ?? {}));
+  if (same) req.title = same.title;
+  const asked = req.params ?? {};
+  if (same?.kind === "diff" && params.get("commit") && ["base", "head", "path"].some((name) => name in asked)) {
+    for (const [from, to] of Object.entries(DIFF_BACK)) {
+      if (to) params.set(to, params.get(from) ?? "");
+      params.delete(from);
+    }
+  }
+  for (const [name, v] of Object.entries(asked)) params.set(name, v);
+  req.params = Object.fromEntries([...params].filter(([, v]) => v));
 }
 
 // fileKept (file.go): what a File tab is in the middle of, each after the param it belongs to.

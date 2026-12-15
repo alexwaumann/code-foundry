@@ -13,6 +13,8 @@ export const PR_DIFF_TITLE = "Pull request diff";
 export interface PrDiffTarget extends PrRef {
   /** The file shown, as the diff names it; "" until the tab has shown one, when it takes the first and keeps it. */
   file: string;
+  /** The number of the last opening at a file (pr.diff.show); absent before one. Only a page that draws the tab reads it. */
+  seq?: number;
 }
 
 /** The id of a pull request's diff tab: one however the slug is spelled (shell/identity.ts prdiff). */
@@ -20,11 +22,12 @@ export function prDiffTabId(slug: string, number: number | string): string {
   return tabId(PR_DIFF_KIND, { number: String(number), slug: slug.toLowerCase() });
 }
 
-/** The tab for a pull request's diff: params { slug, number, path? }, titled "Diff #<number>". The slug param keeps its spelling. */
-export function prDiffTab(t: PrRef & { file?: string }): Tab {
+/** The tab for a pull request's diff: params { slug, number, path?, seq? }, titled "Diff #<number>". The slug param keeps its spelling. */
+export function prDiffTab(t: PrRef & { file?: string; seq?: number | undefined }): Tab {
   const number = String(t.number);
   const params: Record<string, string> = { slug: t.slug, number };
   if (t.file) params.path = t.file;
+  if (t.seq) params.seq = String(t.seq);
   return { id: prDiffTabId(t.slug, number), kind: PR_DIFF_KIND, title: `Diff #${number}`, params };
 }
 
@@ -33,5 +36,6 @@ export function prDiffOfTab(tab: Pick<Tab, "params">): PrDiffTarget | null {
   const slug = tab.params.slug ?? "";
   const number = Number(tab.params.number);
   if (!slug.includes("/") || !Number.isInteger(number) || number <= 0) return null;
-  return { slug, number, file: tab.params.path ?? "" };
+  const seq = Number(tab.params.seq);
+  return { slug, number, file: tab.params.path ?? "", ...(seq > 0 ? { seq } : {}) };
 }

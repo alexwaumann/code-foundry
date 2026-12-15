@@ -22,6 +22,7 @@ import type { PreviewFileResponseSchema, ReadFileResponseSchema, StreamFileRespo
 import { DiffSourceKind, type CompareWorktreeResponseSchema, type DiffSource, type GetWorktreeCompareFileResponseSchema, type ListCompareCommitsResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { comparePath as checkedPath } from "../src/lib/repoPath";
 import { HOME } from "./filesystem";
 import { cleanPath } from "./ghRules";
 import { goQuote } from "./invoke";
@@ -533,24 +534,13 @@ function deriveRow(c: Committed, now: Uint8Array | null): ChangedFile | undefine
 
 /** comparePath: a worktree-relative path, cleaned, not climbing out and not in .git (the store's checks). */
 function comparePath(p: string): string {
-  if (Buffer.byteLength(p, "utf8") > 1024) throw invalidArg(`path is ${String(Buffer.byteLength(p, "utf8"))} bytes, at most 1024`);
-  if (p.includes("\0")) throw invalidArg(`file ${JSON.stringify(p)} holds a NUL`);
-  // worktreeRelative: cleaned, and local (not absolute, not climbing out).
-  const segs: string[] = [];
-  let escapes = false;
-  for (const x of p.split("/")) {
-    if (x === "" || x === ".") continue;
-    if (x !== "..") segs.push(x);
-    else if (segs.pop() === undefined) escapes = true;
-  }
-  const c = segs.join("/") || ".";
-  if (p === "" || p.startsWith("/") || escapes) throw invalidArg(`file ${JSON.stringify(p)} must be a path inside the worktree`);
-  if (c.split("/").some((x) => x.toLowerCase() === ".git")) throw invalidArg(`file ${JSON.stringify(p)} is inside .git`);
-  return c;
+  const { path, refused } = checkedPath(p);
+  if (refused !== undefined) throw invalidArg(refused);
+  return path;
 }
 
 /** checkSource: a ref side names one revision; any other side names none. */
-function checkSource(s: CompareSide): void {
+export function checkSource(s: CompareSide): void {
   if (!s) return;
   if (s.kind !== DiffSourceKind.REF) {
     if (s.ref !== "") throw invalidArg(`ref ${JSON.stringify(s.ref)} given for a source that is not a ref`);

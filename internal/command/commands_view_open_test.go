@@ -276,6 +276,18 @@ func TestViewOpenIdentity(t *testing.T) {
 	}
 }
 
+// openedAtFile is tb's params without seq, which it has exactly when a call picked another file
+// than the tab had as before.
+func openedAtFile(t *testing.T, tb *core.Tab, before map[string]string) map[string]string {
+	t.Helper()
+	got := maps.Clone(tb.Params)
+	if picked := got["path"] != before["path"]; (got["seq"] != "") != picked {
+		t.Errorf("seq %q of a tab at %q that was at %q", got["seq"], got["path"], before["path"])
+	}
+	delete(got, "seq")
+	return got
+}
+
 // The checkout's own diff is the user's: a thread's call that only picks a file (no asker) shows
 // it as the user has it (filter, folds) with the file picked there when the user's sides list it
 // (asked only when they differ from the call's), out of a commit the user was in; otherwise the
@@ -329,13 +341,14 @@ func TestViewOpenDiffPicksInTheUsersTab(t *testing.T) {
 				diffs.Unlisted = func(base, path string) bool { return base == "v1" && path == "a.go" }
 			}
 			out := f.run(t, selfCLI, "view.open.diff", tt.args).JSON.(command.PanelResult)
+			numbered := func(tb *core.Tab) map[string]string { return openedAtFile(t, tb, tt.mine) }
 			// The call's own check compares once; the pick asks again only for other sides.
 			if n := len(diffs.Requests()) - before - 1; n != tt.compares {
 				t.Errorf("%d comparisons for the pick, want %d", n, tt.compares)
 			}
 			tabs = f.tabsOf("diff")
-			if !maps.Equal(tabs[0].Params, tt.want) {
-				t.Errorf("the user's tab = %v, want %v", tabs[0].Params, tt.want)
+			if got := numbered(tabs[0]); !maps.Equal(got, tt.want) {
+				t.Errorf("the user's tab = %v, want %v", got, tt.want)
 			}
 			if tt.own == nil {
 				if len(tabs) != 1 || !out.Existing {
@@ -343,7 +356,7 @@ func TestViewOpenDiffPicksInTheUsersTab(t *testing.T) {
 				}
 				return
 			}
-			if len(tabs) != 2 || !maps.Equal(tabs[1].Params, tt.own) || out.Existing {
+			if len(tabs) != 2 || !maps.Equal(numbered(tabs[1]), tt.own) || out.Existing {
 				t.Errorf("diff tabs = %+v, want the thread's own with %v", tabs, tt.own)
 			}
 		})
@@ -406,8 +419,8 @@ func TestViewOpenDiffPickKeepsAChangeMadeWhileItCompares(t *testing.T) {
 				t.Errorf("%d comparisons for the pick, want %d", n, tt.compares)
 			}
 			tabs := f.tabsOf("diff")
-			if !maps.Equal(tabs[0].Params, tt.want) {
-				t.Errorf("the user's tab = %v, want %v", tabs[0].Params, tt.want)
+			if got := openedAtFile(t, tabs[0], tt.changed); !maps.Equal(got, tt.want) {
+				t.Errorf("the user's tab = %v, want %v", got, tt.want)
 			}
 			if got := len(tabs) == 2; got != tt.own {
 				t.Errorf("diff tabs = %+v, want a tab of the thread's own: %v", tabs, tt.own)

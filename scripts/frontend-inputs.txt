@@ -29,6 +29,7 @@ internal/preview/frame.js
 internal/skills/files/code-foundry-pages/reference/
 internal/store/gh/testdata/task_items.json
 internal/store/plugin/testdata/hello-demo/
+internal/store/project/testdata/compared_paths.json
 internal/store/thread/testdata/rendered_text.json
 internal/theme/
 plugins/bundled/

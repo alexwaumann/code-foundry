@@ -1,0 +1,115 @@
+{
+  "doc": "A file asked for in a Diff tab that shows one commit is of the comparison the commit was picked in.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-b","kind":"prs"},
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "title": "main vs HEAD~3",
+                  "thread": "th-a",
+                  "params": {
+                    "project": "pr-1",
+                    "worktree": "/w",
+                    "base": "ref:c1",
+                    "head": "ref:c2",
+                    "path": "a.go",
+                    "oldPath": "b.go",
+                    "commit": "c2",
+                    "backBase": "merge-base",
+                    "backHead": "staged",
+                    "backPath": "z.go"
+                  }
+                }
+              ],
+              "active": "t-b"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {
+    "op": "open_surface",
+    "tab": {
+      "kind": "diff",
+      "title": "Diff",
+      "thread": "th-a",
+      "params": {"project":"pr-1","worktree":"/w","path":"c.go","oldPath":""}
+    },
+    "merge": true,
+    "focus": true
+  },
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-b","kind":"prs"},
+                {
+                  "id": "t-d",
+                  "kind": "diff",
+                  "thread": "th-a",
+                  "params": {
+                    "base": "merge-base",
+                    "head": "staged",
+                    "path": "c.go",
+                    "project": "pr-1",
+                    "worktree": "/w"
+                  },
+                  "title": "main vs HEAD~3"
+                }
+              ],
+              "active": "t-d"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-b",
+        "mru": ["t-d"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-b","tab":"t-d","existing":true,"rule":"1"}
+}

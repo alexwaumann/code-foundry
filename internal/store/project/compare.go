@@ -185,6 +185,10 @@ func checkRef(ref string) error {
 	return nil
 }
 
+// Check is nil for a side that CompareWorktree may take. Whether its ref names anything only
+// git can tell.
+func (s DiffSource) Check() error { return checkSource(s) }
+
 func checkSource(s DiffSource) error {
 	if s.Kind == SourceRef {
 		return checkRef(s.Ref)
@@ -224,6 +228,17 @@ func comparePath(p string) (string, error) {
 		return "", fmt.Errorf("%w: file %q is inside .git", ErrInvalidArgument, p)
 	}
 	return c, nil
+}
+
+// ComparedPath is a file of a comparison as CompareWorktree lists it, from what a caller names:
+// cleaned, and refused where a read of the file would be. A repository inside the checkout that is
+// not added ends in / in the list.
+func ComparedPath(p string) (string, error) {
+	c, err := comparePath(p)
+	if err == nil && strings.HasSuffix(p, "/") {
+		c += "/"
+	}
+	return c, err
 }
 
 // comparison is two sources resolved in one worktree.

@@ -18,6 +18,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
 // The item verbs that open one item of a thread: a file (File tab), a changed file's diff
@@ -267,9 +268,12 @@ func fileLine(a Args) (int, error) {
 // numbers the window's own).
 func atLine(params map[string]string, line int) {
 	if line > 0 {
-		params["line"], params["seq"] = strconv.Itoa(line), strconv.FormatInt(time.Now().UnixMilli(), 10)
+		params["line"], params[core.SeqParam] = strconv.Itoa(line), openedNow()
 	}
 }
+
+// openedNow is the number of this opening, a tab's seq.
+func openedNow() string { return strconv.FormatInt(time.Now().UnixMilli(), 10) }
 
 // fileCheck is view.open.file's check: the file exists (and is not a directory) where
 // the File tab would read it, under the home directory or in a temp folder (ReadFile

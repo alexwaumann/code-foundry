@@ -29,6 +29,10 @@ func (p fileOpen) Normalize(a *pageapi.FileOpenArgs) error {
 	return p.fileTarget(&a.FileTarget)
 }
 
+// openedNow is a tab's seq, which makes the same place asked for again another request
+// (view.open.file and view.open.diff do so too).
+func openedNow() string { return strconv.FormatInt(time.Now().UnixMilli(), 10) }
+
 func (p fileOpen) Find(_ context.Context, a pageapi.FileOpenArgs) (*layout.Tab, error) {
 	c, err := p.somethingAt(a.Path)
 	switch {
@@ -45,8 +49,7 @@ func (p fileOpen) Find(_ context.Context, a pageapi.FileOpenArgs) (*layout.Tab, 
 	}
 	tb := &layout.Tab{Kind: "file", Title: filepath.Base(c.Path), Params: map[string]string{"project": project, "base": base, "path": c.Path}}
 	if a.Line > 0 {
-		// seq makes the same line asked for again another request (view.open.file does so too).
-		tb.Params["line"], tb.Params["seq"] = strconv.Itoa(a.Line), strconv.FormatInt(time.Now().UnixMilli(), 10)
+		tb.Params["line"], tb.Params[layout.SeqParam] = strconv.Itoa(a.Line), openedNow()
 	}
 	if a.EndLine > a.Line {
 		tb.Params["endLine"] = strconv.Itoa(a.EndLine)

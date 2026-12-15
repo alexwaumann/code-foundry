@@ -37,7 +37,8 @@ import { PageCaptureContext } from "./pageCapture";
 import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
 import { documentSource } from "./documentSource";
 import { changeShared, surfaceOf, useSharedPreferences, type SharedValues } from "./sharedPreferences";
-import type { ViewLocation } from "@/pagelib/view";
+import type { DiffLocation, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
+import type { LocationWrite } from "./locationWrites";
 
 const WindowPrompt = lazy(() => import("./WindowPrompt"));
 const ComposeDialog = lazy(() => import("./ComposeDialog"));
@@ -59,11 +60,13 @@ const answers: Readonly<Record<string, "response" | "resource" | "result">> = {
 /** What stays with a document when another tab takes it. */
 interface DocumentMemory {
   /** Every target it was given, with where its values are kept and the last write to them that was heard. */
-  targets: Map<string, { tabId: string; identity: string; id: string | undefined; writes: number }>;
+  targets: Map<string, { tabId: string; identity: string; id: string | undefined; setLocation?: LocationWrite | undefined; writes: number }>;
   /** Its last write to the shared values. It skips what it hears before its own. */
   sharedSeq: number;
   /** Files it asked for that are not in its package. */
   missing: string[];
+  /** It was given a read back that met a hidden page, and asks nothing until it hears that it is in view. */
+  parked?: boolean;
   menu?: { revision: number; items: PageMenuItem[] };
 }
 const memories = new WeakMap<PageDocument, DocumentMemory>();
@@ -71,6 +74,13 @@ function memoryOf(doc: PageDocument): DocumentMemory {
   const memory = memories.get(doc) ?? { targets: new Map(), sharedSeq: 0, missing: [] };
   memories.set(doc, memory);
   return memory;
+}
+
+/** Gives a read back to a page behind another tab, which asks again once it is in view (cf:view:resume). */
+function park(port: PageHandle | null, id: number) {
+  if (!port) return;
+  memoryOf(port.document).parked = true;
+  port.post({ type: "cf:view:held", id }, "*");
 }
 
 type DocumentProps = PageBodyProps & {
@@ -83,7 +93,7 @@ type DocumentProps = PageBodyProps & {
 
 /** A page for one target. Another target, or the same one in another tab, is another body, also
  * when it goes on with the same document. So nothing that is known here of one is left for the next. */
-function DocumentBody({ page, version, identity, tabId, provider, location, reusable, onFail, onErrors }: DocumentProps) {
+function DocumentBody({ page, version, identity, tabId, provider, location, setLocation, reusable, onFail, onErrors }: DocumentProps) {
   const { instance, watchKey } = useViewCtx();
   const inHostTab = !!provider;
   const pane = useShellPane();
@@ -168,6 +178,10 @@ function DocumentBody({ page, version, identity, tabId, provider, location, reus
   // The same package, running, in the same pane.
   const group = reusable && id && session && paneId && !capture && !page.packaged ? JSON.stringify([paneId, surfaceOf(instance), page.key, session]) : undefined;
   const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner, group);
+  // Behind another tab a page reads nothing, so it could not follow to another location. It hears of
+  // the last one once it is in view again.
+  const [told, setTold] = useState(location);
+  if (told !== location && (!hidden || background)) setTold(location);
   useLayoutEffect(() => {
     feeds.setHidden(hidden, pageCachePolicy.subscribeMs, background);
     if (!hidden) return;
@@ -183,7 +197,8 @@ function DocumentBody({ page, version, identity, tabId, provider, location, reus
       }
       call.controller.abort();
       calls.current.delete(seq);
-      handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: call.readOnly ? "Read cancelled" : "Action cancelled" } }, "*");
+      if (call.readOnly) park(handle.current, seq);
+      else handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: "Action cancelled" } }, "*");
     }
   }, [hidden, feeds, fetches, dashboard, background]);
   const resources = useRef(new Map<number, () => void>());
@@ -273,7 +288,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, reus
     if (!loaded || !ready || ready !== handle.current) return;
     const { targets } = memoryOf(ready.document);
     const writes = targets.get(instance)?.writes ?? 0;
-    targets.set(instance, { tabId, identity, id, writes });
+    targets.set(instance, { tabId, identity, id, setLocation, writes });
     const tab = tabState(identity);
     ready.post({
       type: "cf:view:snapshot",
@@ -288,7 +303,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, reus
       reads: page.bundle?.reads ?? [],
       commands: page.bundle?.commands ?? [],
       version,
-      location,
+      location: told,
       theme: theme.slots,
       scheme: theme.scheme,
       state: saved.current,
@@ -297,7 +312,16 @@ function DocumentBody({ page, version, identity, tabId, provider, location, reus
       writes,
       ...(isCovered() && { covered: true }),
     }, "*");
-  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, location, canDictate, mergeMethod, recentReviewers]);
+  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, told, setLocation, canDictate, mergeMethod, recentReviewers]);
+
+  // After the snapshot, so a page with another target has ended what waited.
+  useEffect(() => {
+    if (!ready || ready !== handle.current || (hidden && !background)) return;
+    const memory = memoryOf(ready.document);
+    if (!memory.parked) return;
+    memory.parked = false;
+    ready.post({ type: "cf:view:resume" }, "*");
+  }, [ready, hidden, background]);
 
   /** Keeps what a page says of one target, which may be one that it has left since. */
   function keep(msg: Record<string, unknown>, of: string, { tabId, identity, id }: { tabId: string; identity: string; id: string | undefined }) {
@@ -373,6 +397,12 @@ function DocumentBody({ page, version, identity, tabId, provider, location, reus
       if (typeof msg.write === "number") target.writes = msg.write;
       // Only a visible interactive document keeps anything.
       if (!capture && !hidden) keep(msg, msg.instance as string, target);
+      return;
+    }
+    if (msg.type === "cf:view:location") {
+      if (!target || capture || hidden) return;
+      const refused = target.setLocation ? target.setLocation(msg.change) : "this tab has no location";
+      if (refused && msg.instance === instance) onErrors(list => addPageError(list, { call: "setLocation", code: "invalid", message: refused, atMs: Date.now() }));
       return;
     }
     if (msg.instance !== instance && !ofDocument.has(String(msg.type))) {
@@ -477,18 +507,22 @@ function DocumentBody({ page, version, identity, tabId, provider, location, reus
       };
       const input = credential ? credentialArgs(msg.type, args) : null;
       const readOnly = service || watch || msg.type === "cf:view:read" || msg.type === "cf:view:credentialStatus";
+      if (hidden && !background && readOnly && !watch) {
+        park(port, seq);
+        return;
+      }
       const allowed = backend ? page.details?.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       const permitted = typeof command === "string" && (windowPrompt ? !dictation.request && !dialog
         : dictate ? canDictate && !dialog && !windowDialog.request : credential
-        ? input && (service || !hidden) && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
+        ? input && (readOnly || !hidden) && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
         : allowed?.includes(command));
       if (!id || !permitted ||
-        (hidden && !watch && !(readOnly && background)) || (!readOnly && (capture || !(credential || dictate ? port.present() : gesture()))) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
+        (hidden && !readOnly) || (!readOnly && (capture || !(credential || dictate ? port.present() : gesture()))) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {
-        respond({ ok: false, error: "Command unavailable for this page or gesture", ...(hostRead && { code: hidden ? "unavailable" : "failed" }) });
+        respond({ ok: false, error: "Command unavailable for this page or gesture", ...(hostRead && { code: "failed" }) });
         return;
       }
       const argsJson = JSON.stringify(args);
@@ -651,19 +685,23 @@ function PageDetails({ page, version }: { page: PluginPage; version: number }) {
   );
 }
 
+/** What a role's page is told of the part its tab shows (Snapshot.location). */
+export type PageLocation = ViewLocation | DiffLocation | PullRequestDiffLocation | null;
+
 export interface PageBodyProps {
   tabId: string;
   identity: string;
   page: PluginPage;
   version: number;
-  location?: ViewLocation | null | undefined;
+  location?: PageLocation | undefined;
+  setLocation?: LocationWrite | undefined;
   /** The page's document can be given another target, so the next tab of the surface can have it. */
   reusable?: boolean | undefined;
 }
 
 /** The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. A screenshot must never pass off a fallback as the page. */
-export function PluginPageBody({ page, version, identity, tabId, location, reusable, children, provider }: PageBodyProps & { children: ReactNode; provider?: string }) {
+export function PluginPageBody({ page, version, identity, tabId, location, setLocation, reusable, above, children, provider }: PageBodyProps & { above?: ReactNode; children: ReactNode; provider?: string }) {
   const available = usePagePortAvailable();
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
@@ -725,8 +763,9 @@ export function PluginPageBody({ page, version, identity, tabId, location, reusa
         </div>
         {reason && <p className="mt-1 line-clamp-4 wrap-anywhere text-caption text-cf-text-muted select-text" data-testid="page-failure">{reason}</p>}
       </div>}
+      {custom && above}
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={documentKey} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} reusable={reusable} onFail={fail} onErrors={setErrors} /> : fallback}
+      {custom ? <DocumentBody key={documentKey} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} setLocation={setLocation} reusable={reusable} onFail={fail} onErrors={setErrors} /> : fallback}
     </>
   );
 }

@@ -186,7 +186,7 @@ belong in the same object.
 
 Use the commit SHA from the detail the user reviewed. If the head changed,
 show fresh detail and wait for a new decision. Keep the button disabled
-while its call is pending. A watcher can keep the displayed data current.
+while its call is pending.
 
 ```js
 button.onclick = async () => {
@@ -226,10 +226,9 @@ const stop = cfView.watch("pr.dashboard", {}, result => {
 // Call stop() when leaving the queue.
 ```
 
-`watch` can run before the first snapshot. Each successful update is a
-complete value. Keep the last good value across transient errors. Stop
-watching targets you no longer display. Each page can watch up to 16
-resources. For React, import `useResource` from `@cf/view`.
+Each successful update is a complete value. Keep the last good value across
+transient errors. Stop watching targets you no longer display. Each page can
+watch up to 16 resources. For React, import `useResource` from `@cf/view`.
 
 ```tsx
 function Title({ target }) {
@@ -271,6 +270,13 @@ app may have more: treat one you do not know as `failed`.
 `code` can be missing: an older app sends none, and neither does a read you cancelled.
 Only reads and watches have one. For an action use `reason`.
 
+### Behind another tab
+
+A read waits there until the tab is in view, with no time limit, and then runs. That is no
+error. An action fails. A watch stops after some seconds and gives its value again once the tab
+is back. A value given again can have the same `revision`, so in React depend on the result
+object (`data`), not on its `revision`.
+
 ## Reading patches and files
 
 Disk files: `files.md`.
@@ -294,7 +300,7 @@ if (!file.binary && !file.truncated && !file.notFound) showSource(file.text)
 
 Handle rejected reads, including a changed head or base. Compare the
 head file against the hunks before expanding surrounding context.
-The helpers work without React. For the raw injected client
+For the raw injected client
 use `cfView.read("pr.diff", target, signal)`, then pass the first
 `revision` and an incrementing `part` starting at 1 while `more` is true.
 Decode the base64 `contents` of each part with a streaming UTF-8 decoder.
@@ -365,10 +371,9 @@ for the next animation frame. A detail view skips renders for unrelated deltas.
 Use `useEvent` or `view.on("threads", callback)` for every event in order.
 A live page fills the tab. Right-click its tab for **Plugin details** or
 **Switch to Original** in a provider tab. Code Foundry owns those actions
-and Close. A hidden document can be retained but loses access to input.
+and Close.
 
 To add to the tab menu, see [tab menu actions](navigation.md#tab-menu-actions).
-`cfView` is the vanilla equivalent of `view` from `@cf/view`.
 
 If the page fails or stops answering, the tab says why and offers Retry
 (`testing.md`, "When a page fails"). Save important edits as they happen.
@@ -394,8 +399,6 @@ Use the dialogs API on `cfView` (or the React SDK view) for a window-wide
 confirmation or composer. The user sees the caller, and the host manages
 focus, keyboard input and dictation. Keep pickers anchored in the page with
 `@cf/ui` Popover and Command. A document-local dialog stays inside its pane.
-Preinstalled views use React and the shared components. Third-party views
-can use either frontend style.
 
 Register a name for the document. Replace a registration to refresh its
 labels. The disposer removes only that registration. Call open directly
