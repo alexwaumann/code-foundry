@@ -290,12 +290,17 @@ type mcpCheck struct {
 }
 
 // checkMcp asks Claude for its MCP servers off the runner goroutine (system/init, whose
-// mcp_servers fill in what the answer lacks) and settles the answer (settleMcp).
+// mcp_servers fill in what the answer lacks) and settles the answer (settleMcp). Shutdown
+// ends it and waits for it, as for the polls: the answer is saved.
 func (r *runner) checkMcp(init []claudestream.McpServerInit) {
 	c := mcpCheck{conn: r.st.conn, log: r.st.log, id: r.id, trigger: McpTriggerTurn, init: init, turn: true}
 	m := r.m
+	if !m.track() {
+		return
+	}
 	go func() {
-		s, first, err := m.fetchMcp(context.Background(), c, false)
+		defer m.wg.Done()
+		s, first, err := m.fetchMcp(m.ctx, c, false)
 		if err != nil {
 			m.warnMcp(c.id, err)
 			return
@@ -316,14 +321,20 @@ func (m *Manager) settleMcp(c mcpCheck, s *McpStatus, first bool) {
 		return
 	}
 	c.trigger, c.server = McpTriggerRefresh, ""
+	if !m.track() {
+		return
+	}
 	go func() {
+		defer m.wg.Done()
 		for poll := 1; poll <= mcpPendingPolls; poll++ {
 			select {
 			case <-c.conn.Done():
 				return
+			case <-m.ctx.Done():
+				return
 			case <-time.After(m.opts.McpPollInterval):
 			}
-			s, _, err := m.fetchMcp(context.Background(), c, poll == mcpPendingPolls)
+			s, _, err := m.fetchMcp(m.ctx, c, poll == mcpPendingPolls)
 			if err != nil {
 				m.warnMcp(c.id, err)
 				return
@@ -336,7 +347,7 @@ func (m *Manager) settleMcp(c mcpCheck, s *McpStatus, first bool) {
 }
 
 func (m *Manager) warnMcp(id string, err error) {
-	if !errors.Is(err, claudestream.ErrClosed) {
+	if !errors.Is(err, claudestream.ErrClosed) && m.ctx.Err() == nil {
 		m.log.Warn("check MCP servers", "thread", id, "err", err)
 	}
 }

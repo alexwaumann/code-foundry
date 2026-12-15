@@ -1076,17 +1076,13 @@ func (r *runner) beginClose() {
 	r.m.update(r.id, true, func(rec *record) { rec.s.State = StateClosing })
 	r.log().info("closing thread")
 	busy := st.sd.busy || st.sd.compacting
-	conn, w := st.conn, st.proj.w
-	go func() {
-		if busy {
-			// Not started as a turn on the way out: held, then not sent (cancel.go).
-			holdUserQueued(context.Background(), w, conn, streamControlTimeout, r.m.log.With("thread", r.id))
-			ctx, cancel := context.WithTimeout(context.Background(), streamControlTimeout)
-			_ = conn.Interrupt(ctx)
-			cancel()
-		}
-		_ = conn.CloseStdin()
-	}()
+	conn := st.conn
+	if busy {
+		// Not started as a turn on the way out: held, then not sent (cancel.go).
+		r.interruptHolding(func(error) { _ = conn.CloseStdin() })
+	} else {
+		go func() { _ = conn.CloseStdin() }()
+	}
 	r.closeStep = 1
 	r.closeTimer = time.NewTimer(r.m.opts.CloseTimeout)
 }
