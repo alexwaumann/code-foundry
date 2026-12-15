@@ -231,6 +231,25 @@ func (f *resourceFeed) publish(next ResourceSnapshot) {
 	}
 }
 
+// missedUpdates returns a check for events sub dropped since the last check.
+// A dropped event may have been the only one for this query. One read started
+// after the check covers it and everything still queued, since stores publish
+// after they change, so the check also empties the queue. Another miss then
+// takes another full queue, which bounds the reads in a storm.
+func missedUpdates[T any](sub *bus.Subscription[T]) func() bool {
+	var seen uint64
+	return func() bool {
+		if sub.Dropped() == seen {
+			return false
+		}
+		for range len(sub.C()) {
+			<-sub.C()
+		}
+		seen = sub.Dropped()
+		return true
+	}
+}
+
 // Subscribe before reading. A change that races a slow initial load is
 // observed on the next pass. The regular GitHub poller owns network work.
 func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceFeed) {
@@ -241,6 +260,7 @@ func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceF
 	var polled <-chan gh.Polled
 	var detail <-chan gh.PullRequestDetailUpdated
 	var branch <-chan gh.BranchPullRequestsUpdated
+	var missed func() bool // set with detail and branch, whose events are filtered
 	switch q.Name {
 	case "pr.dashboard":
 		sub := bus.Subscribe[gh.DashboardUpdated](b, 1)
@@ -254,11 +274,11 @@ func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceF
 	case "pr.detail", "pr.reviewers":
 		sub := bus.Subscribe[gh.PullRequestDetailUpdated](b, 64)
 		defer sub.Close()
-		detail = sub.C()
+		detail, missed = sub.C(), missedUpdates(sub)
 	case "pr.branch":
 		sub := bus.Subscribe[gh.BranchPullRequestsUpdated](b, 64)
 		defer sub.Close()
-		branch = sub.C()
+		branch, missed = sub.C(), missedUpdates(sub)
 	}
 	// Keep host interest alive only while a tab is watching. Do not
 	// re-run a search or force an uncached GitHub refresh on a timer.
@@ -289,11 +309,11 @@ func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceF
 			case <-polled:
 			case <-renew:
 			case e := <-detail:
-				if e.Slug != q.Repo || e.Number != int(q.Number) || (q.Name == "pr.reviewers" && e.Unchanged) {
+				if !missed() && (e.Slug != q.Repo || e.Number != int(q.Number) || (q.Name == "pr.reviewers" && e.Unchanged)) {
 					continue
 				}
 			case e := <-branch:
-				if e.Slug != q.Repo || e.HeadRef != q.Branch {
+				if !missed() && (e.Slug != q.Repo || e.HeadRef != q.Branch) {
 					continue
 				}
 			}
