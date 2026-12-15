@@ -183,16 +183,22 @@ func newReadLaneStore(t *testing.T, mod func(*Options)) (*fakeGitHub, *readLaneR
 	if err := s.Track("o/r"); err != nil {
 		t.Fatal(err)
 	}
-	// Run initial poll to warm viewer & state, then drain.
+	// Run initial polls to warm viewer & state, then drain.
 	if err := s.Refresh(context.Background(), ""); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case <-polled.C():
-	case <-time.After(5 * time.Second):
-		t.Fatal("initial poll did not finish")
+	// A store polls once as it starts, and Track and Refresh are followed by another poll
+	// when that one was planned without them. A test that started between the two would
+	// take the second one's Polled for that of the poll it asks for itself. The next poll
+	// is scheduled after Polled is out, so once it is an hour away every event is here.
+	waitFor(t, "the initial polls", func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return !s.pollAgain && s.pollNext.After(s.opts.Now())
+	})
+	if drain(polled) == 0 {
+		t.Fatal("the initial polls announced nothing")
 	}
-	drain(polled)
 	r.mu.Lock()
 	r.maxInflight = 0
 	r.readWhileWr = false
