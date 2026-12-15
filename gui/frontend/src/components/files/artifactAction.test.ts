@@ -135,6 +135,30 @@ it("does what the daemon leaves to the window, and the page learns only that it 
   expect(JSON.stringify(post.mock.calls)).not.toContain(url);
 });
 
+it.each([
+  ["tells a page that its own tab has covered how that went", "file.open", {}, { ok: true, data: null }],
+  ["asks nothing for a page that is covered by now", "pr.link.open", { asked: true, confirmation: question }, { ok: false, reason: "cancelled" }],
+  ["opens nothing for a page that is covered by now", "pr.github.open", { handover: { value: { case: "openUrl", value: "https://github.com" } } }, { ok: false, reason: "cancelled" }],
+  ["does not wait for a change of a page that is covered", "pr.close", {}, { ok: false, reason: "cancelled" }],
+])("%s", async (_name, name, more, result) => {
+  const { session, post } = open();
+  let answer!: () => void;
+  const answered = new Promise<void>(resolve => { answer = resolve; });
+  rpc.invokeArtifactAction.mockImplementation(async function* () {
+    await answered;
+    yield reply(more);
+    await new Promise(() => {});
+  });
+  session.receive({ ...request, command: name });
+  await vi.waitFor(() => { expect(rpc.invokeArtifactAction).toHaveBeenCalledOnce(); });
+  session.setHidden(true, true);
+  answer();
+  await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
+  expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result });
+  expect(useConfirmStore.getState().pending).toBeNull();
+  expect(rpc.external).not.toHaveBeenCalled();
+});
+
 it("tells the page why its action failed", async () => {
   const { session, post } = open();
   rpc.invokeArtifactAction.mockReturnValue({ [Symbol.asyncIterator]: () => ({

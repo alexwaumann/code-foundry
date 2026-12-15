@@ -12,6 +12,7 @@ import { followRevert, runFrontendCall } from "./frontendAction";
 import { useWindowDialog } from "./windowDialog";
 import { usePageDictation } from "./usePageDictation";
 import { useReviewPreferences } from "./reviewPreferences";
+import { navigationAsks } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
 import { pageFailure } from "@/api/pageFailure";
@@ -120,7 +121,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
     });
     return () => { controller.abort(); };
   }, [instance, id, fail]);
-  const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean }>());
+  const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean; asks?: AbortController | undefined }>());
   const [dashboard] = useState(() => new DashboardPrefetch());
   const [feeds] = useState(() => new PageStreams());
   const [fetches] = useState(() => new PageFetches());
@@ -135,6 +136,10 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
     // Settle its promise as well as dismissing any native confirmation.
     for (const [seq, call] of calls.current) {
       if (call.readOnly && background !== false) continue;
+      if (call.asks) {
+        call.asks.abort();
+        continue;
+      }
       call.controller.abort();
       calls.current.delete(seq);
       handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: call.readOnly ? "Read cancelled" : "Action cancelled" } }, "*");
@@ -437,8 +442,9 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
       }
       const controller = new AbortController();
       const cancel = () => { controller.abort(); };
+      const asks = msg.type === "cf:view:invoke" ? navigationAsks(command) : undefined;
       if (watch) resources.current.set(seq, cancel);
-      else calls.current.set(seq, { controller, readOnly });
+      else calls.current.set(seq, { controller, readOnly, asks });
       const promise = windowPrompt ? windowDialog.open(command, args, controller.signal)
         : dictate ? dictation.start(controller.signal) : input?.url
         ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
@@ -446,7 +452,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
         ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
         : backend
         ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson }, controller.signal)
-        : runFrontendCall({ ...request, command, readOnly }, controller.signal, prompt);
+        : runFrontendCall({ ...request, command, readOnly }, controller.signal, prompt, asks?.signal);
       void promise
         .then(result => {
           if (controller.signal.aborted) return;

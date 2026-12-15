@@ -1,7 +1,7 @@
 import { callFrontend, type FrontendCall } from "@/api/plugin";
 import { endAction, type ThreadPrompt } from "./pageAction";
 
-export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, prompt?: ThreadPrompt) {
+export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, prompt?: ThreadPrompt, asks?: AbortSignal) {
   const reply = await callFrontend(req, signal);
   if (req.readOnly && (reply.question || reply.handover)) throw new Error("Invalid answer to a read");
   const confirmationId = reply.question?.id ?? "";
@@ -10,7 +10,7 @@ export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, pr
     // Release the slot even after the originating document disappears.
     // A lost dismissal expires on the daemon and can never run the command.
     withdraw: () => { void callFrontend(req, new AbortController().signal, { confirmationId, approved: false }).catch(() => {}); },
-  }, prompt);
+  }, prompt, asks);
 }
 
 // A PR provider follows a successful revert in the same repository. The
