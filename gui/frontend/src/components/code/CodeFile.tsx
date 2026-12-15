@@ -1,5 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import type { SupportedLanguages } from "@pierre/diffs";
+import { memo, useCallback, useEffect, useEffectEvent, useMemo, useState, type RefObject } from "react";
+import type { FileContents, SupportedLanguages } from "@pierre/diffs";
 import { EditProvider, File, type EditorFactory, type FileEditChangeHandler, type FileOptions, type SelectedLineRange } from "@pierre/diffs/react";
 import { createCodeEditor, editorHandle, type CodeEditor, type EditorHandle } from "@/lib/codeEditor";
 import { useCodeTheme } from "@/lib/codeTheme";
@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { useCodeViewStore } from "@/stores/codeView";
 import { CODE_SHADOW_CSS } from "./codeCss";
 import { LargeFile } from "./LargeFile";
-import { isLargeFile } from "./largeFiles";
+import { holdLargeFile, isLargeFile, largeFile, largeFileHighlighted, largeFilesReady } from "./largeFiles";
 import { hasLongLine } from "./longLines";
 import { useCodeHost } from "./useCodeHost";
 import "./code.css";
@@ -82,24 +82,76 @@ export const CodeFile = memo(function CodeFile({ name, contents, lang, wrap, lin
     (): FileOptions<undefined, undefined> => ({ theme, themeType, disableFileHeader: true, disableLineNumbers: !lineNumbers, overflow, unsafeCSS: CODE_SHADOW_CSS }),
     [theme, themeType, lineNumbers, overflow],
   );
-  // Once large it stays so: the two draw their rows apart, and a change would start the view over.
-  const isLarge = useMemo(() => isLargeFile(contents), [contents]);
-  const [large, setLarge] = useState(isLarge);
-  if (isLarge && !large) setLarge(true);
-  const View = large ? LargeFile : File;
   const host = useCodeHost();
+  const [large, shown] = useLarge(file, edit?.active ?? false, host);
+  const View = large ? LargeFile : File;
   return (
     <div ref={host} className={cn("cf-code-view", className)} data-code-editor={edit?.active ? edit.stateKey : undefined}>
       {edit ? (
-        <EditableFile View={View} file={file} options={options} selectedLines={selectedLines} edit={edit} />
+        <EditableFile View={View} file={shown} options={options} selectedLines={selectedLines} edit={edit} />
       ) : selectedLines === undefined ? (
-        <View file={file} options={options} />
+        <View file={shown} options={options} />
       ) : (
-        <View file={file} options={options} selectedLines={selectedLines} />
+        <View file={shown} options={options} selectedLines={selectedLines} />
       )}
     </div>
   );
 });
+
+/**
+ * Whether a file is drawn as a large one, and what to draw. Once large it stays so: the two
+ * draw their rows apart, and a change starts the view over. One that grows past the limit
+ * while it shows keeps its rows until the large view has the colours of the new text. It then
+ * starts with them, in a box that stays as tall as it was, or the reader's place would be lost
+ * between the two. One that is being edited stays with its editor.
+ */
+function useLarge(file: FileContents, editing: boolean, box: RefObject<HTMLDivElement | null>): [large: boolean, shown: FileContents] {
+  const isLarge = useMemo(() => isLargeFile(file.contents), [file.contents]);
+  const [large, setLarge] = useState(isLarge);
+  const [last, setLast] = useState(file);
+  // The text the large view starts with; there may be a newer one by then.
+  const [start, setStart] = useState<FileContents | null>(null);
+  const grown = isLarge && !large && !editing;
+  if (!grown && last !== file) setLast(file);
+  const now = useEffectEvent(() => largeFile(file));
+  useEffect(() => {
+    if (!grown) return;
+    let live = true;
+    const next = now();
+    const release = holdLargeFile(next);
+    void largeFilesReady()
+      .then(() => largeFileHighlighted(next))
+      .then(() => {
+        if (!live) return;
+        const el = box.current;
+        if (el) el.style.minHeight = `${String(el.offsetHeight)}px`;
+        setStart(next);
+        setLarge(true);
+      });
+    return () => {
+      live = false;
+      release();
+    };
+  }, [grown, box]);
+  useEffect(() => {
+    if (!start) return;
+    const done = () => {
+      if (box.current) box.current.style.minHeight = "";
+    };
+    // The frame after the one that shows the new rows.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        done();
+        setStart(null);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      done();
+    };
+  }, [start, box]);
+  return [large, start ?? (grown ? last : file)];
+}
 
 /** The File tab's view of a file: the library's File under its editor context. */
 function EditableFile({ View, file, options, selectedLines, edit }: { View: typeof LargeFile; file: { name: string; contents: string; lang?: SupportedLanguages }; options: FileOptions<undefined, undefined>; selectedLines: SelectedLineRange | null | undefined; edit: CodeFileEdit }) {

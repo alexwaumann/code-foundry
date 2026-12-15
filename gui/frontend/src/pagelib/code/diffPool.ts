@@ -8,6 +8,7 @@
  */
 import { areLanguagesAttached, getFiletypeFromFileName, getHighlighterIfLoaded, renderDiffWithHighlighter, type FileDiffMetadata } from "@pierre/diffs";
 import { WorkerPoolManager } from "@pierre/diffs/worker";
+import { keptLines } from "./carryRows";
 import { breakEmptyLines } from "./emptyLines";
 import { highlightDiff, paint, piecesOf, type Node, type Pieces } from "./highlightDiff";
 import { SliceWorker } from "./highlightSlices";
@@ -45,14 +46,9 @@ function workOf(diff: FileDiffMetadata): number {
   return work;
 }
 
-/** The colours of lines that became others, for the lines at the start and the end that stayed. */
+/** The colours that a side's lines had before it changed, for those that stayed. */
 function carried(colours: (line: number) => Pieces | undefined, before: readonly string[], after: readonly string[]): (Pieces | undefined)[] {
-  const out: (Pieces | undefined)[] = [];
-  const both = Math.min(before.length, after.length);
-  let first = 0;
-  for (; first < both && before[first] === after[first]; first++) out[first] = colours(first);
-  for (let last = 1; last <= both - first && before[before.length - last] === after[after.length - last]; last++) out[after.length - last] = colours(before.length - last);
-  return out;
+  return keptLines(before, after).map((was) => (was < 0 ? undefined : colours(was)));
 }
 
 /** What the library appends to the key of a patch's diff once it has the whole files. */
