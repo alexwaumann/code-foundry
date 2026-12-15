@@ -36,15 +36,12 @@ func (a *actor) runFrontend(info spawnInfo) error {
 			return fmt.Errorf("%w: %w", errPermanent, err)
 		}
 	}
-	// Only the actor-local copy is expanded. The manager retains the original
-	// manifest and the user's declared grants for future consent checks.
 	var backgroundOwner string
-	if slices.Contains(info.manifest.Permissions.Capabilities, pluginsdk.BackgroundActive) {
+	if keepsBackgroundTabs(info.manifest) {
 		backgroundOwner = a.name
 	}
-	info.manifest.Permissions = info.manifest.RuntimePermissions()
 	a.mu.Lock()
-	a.perms, a.logs = info.manifest.Permissions, info.logs
+	a.logs = info.logs
 	a.mu.Unlock()
 	pkg := &frontendPackage{pageSession: a.pageSession, backgroundOwner: backgroundOwner, manifest: info.manifest, files: files, stop: a.stopCh}
 	now := a.m.opts.Now()
@@ -56,6 +53,15 @@ func (a *actor) runFrontend(info spawnInfo) error {
 	<-a.stopCh
 	return nil
 }
+
+// keepsBackgroundTabs reports whether the manifest declares that its pages keep running
+// while hidden.
+func keepsBackgroundTabs(m pluginsdk.Manifest) bool {
+	return m.FrontendOnly() && m.UIVersion == pluginsdk.UIVersion && slices.Contains(m.Permissions.Capabilities, pluginsdk.BackgroundActive)
+}
+
+// BackgroundTabs reports whether the plugin's open tabs keep running while hidden.
+func (p Plugin) BackgroundTabs() bool { return p.Enabled && keepsBackgroundTabs(p.Manifest) }
 
 func (m *Manager) frontend(name string) *frontendPackage {
 	m.mu.Lock()
@@ -116,15 +122,11 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	}
 	spec := m.Surfaces[i]
 	contextJSON, _ := json.Marshal(in.pctx)
-	perms := m.Permissions
-	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: perms.Events}
+	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: slices.Clone(pluginsdk.EventSources)}
 	details := []ui.Pair{ui.NewPair("package", "Plugin", ui.Plain(m.DisplayNameOr()+" "+m.Version)), ui.NewPair("entry", "Page", ui.Plain(pg.Entry))}
-	if len(pg.Events) > 0 {
-		details = append(details, ui.NewPair("events", "Event access", ui.Plain(strings.Join(pg.Events, ", "))))
-	}
-	for _, name := range perms.Commands {
-		spec, ok := pluginsdk.PageCommand(name)
-		if !ok || (spec.Thread && in.pctx.ThreadID == "") {
+	for _, name := range pluginsdk.PageCommands() {
+		spec, _ := pluginsdk.PageCommand(name)
+		if spec.Thread && in.pctx.ThreadID == "" {
 			continue
 		}
 		if spec.ReadOnly {
@@ -133,20 +135,12 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 			pg.Commands = append(pg.Commands, name)
 		}
 	}
-	if len(pg.Reads) > 0 {
-		details = append(details, ui.NewPair("reads", "Reads", ui.Plain(strings.Join(pg.Reads, ", "))))
-	}
-	if len(pg.Commands) > 0 {
-		details = append(details, ui.NewPair("commands", "Commands", ui.Plain(strings.Join(pg.Commands, ", "))))
-	}
 	v := &ui.View{Header: &ui.Header{Title: spec.Title}, Nodes: []ui.Node{ui.NewPairs("details", details...)}}
 	var buttons []ui.Button
 	if in.pctx.ThreadID != "" && strings.HasPrefix(in.scope, "thread:") {
 		for _, tab := range linkedTabs {
-			if m.Permissions.AllowsCommand(tab.command) {
-				pg.Actions = append(pg.Actions, tab.key)
-				buttons = append(buttons, ui.EventButton(tab.key, tab.label, tab.key))
-			}
+			pg.Actions = append(pg.Actions, tab.key)
+			buttons = append(buttons, ui.EventButton(tab.key, tab.label, tab.key))
 		}
 	}
 	if len(buttons) > 0 {

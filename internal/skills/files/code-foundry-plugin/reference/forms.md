@@ -115,7 +115,7 @@ cannot read drafts: to follow what the user enters before submit, give the field
 `change` event.
 
 **Secrets.** A secret input never carries a value. With `store: "<key>"` (letters, digits,
-`.`, `_`, `-`, at most 64; permission `secrets`) the host writes the submitted value into the plugin's Keychain namespace
+`.`, `_`, `-`, at most 64) the host writes the submitted value into the plugin's Keychain namespace
 (before the plugin sees the submit, even if the plugin then refuses the other fields) and
 `act.Values[name]` is `{"key": "<key>", "stored": true}`: `sk, ok := act.Stored(name)`.
 The plugin reads the value with `h.Secrets().Get(ctx, key)` when it needs it. A secret left

@@ -102,7 +102,7 @@ func (f *Fake) get(name string) (plugin.Plugin, error) {
 	return p, nil
 }
 
-// Enable implements plugin.Store: consent is needed when Granted is nil.
+// Enable implements plugin.Store: consent is needed while NeedsConsent is set.
 func (f *Fake) Enable(_ context.Context, name string, consent bool) (plugin.EnableResult, error) {
 	f.mu.Lock()
 	f.calls = append(f.calls, fmt.Sprintf("enable %s consent=%v", name, consent))
@@ -117,10 +117,9 @@ func (f *Fake) Enable(_ context.Context, name string, consent bool) (plugin.Enab
 	}
 	if p.NeedsConsent && !consent {
 		f.mu.Unlock()
-		return plugin.EnableResult{Plugin: p, NeedsConsent: true, Consent: plugin.ConsentText(p.Manifest)}, nil
+		return plugin.EnableResult{Plugin: p, NeedsConsent: true, Consent: p.Consent}, nil
 	}
-	g := p.Manifest.Permissions
-	p.Enabled, p.State, p.NeedsConsent, p.Granted = true, plugin.StateRunning, false, &g
+	p.Enabled, p.State, p.NeedsConsent, p.Consent = true, plugin.StateRunning, false, ""
 	f.mu.Unlock()
 	f.Put(p)
 	return plugin.EnableResult{Plugin: p}, nil
@@ -129,11 +128,11 @@ func (f *Fake) Enable(_ context.Context, name string, consent bool) (plugin.Enab
 // EnableShown implements plugin.Store: a shown digest other than the consent text's
 // (command.ConfirmDigest) is refused while consent is needed.
 func (f *Fake) EnableShown(ctx context.Context, name, shown string) (plugin.EnableResult, error) {
-	if p, err := f.getLocked(name); err == nil && p.NeedsConsent && shown != "" && command.ConfirmDigest(plugin.ConsentText(p.Manifest)) != shown {
+	if p, err := f.getLocked(name); err == nil && p.NeedsConsent && shown != "" && command.ConfirmDigest(p.Consent) != shown {
 		f.mu.Lock()
 		f.calls = append(f.calls, fmt.Sprintf("enable %s refused: consent text changed", name))
 		f.mu.Unlock()
-		return plugin.EnableResult{}, fmt.Errorf("%w: plugin %s: its permissions changed since you were asked; review them again", plugin.ErrFailedPrecondition, name)
+		return plugin.EnableResult{}, fmt.Errorf("%w: plugin %s: it changed since you were asked; review it again", plugin.ErrFailedPrecondition, name)
 	}
 	return f.Enable(ctx, name, true)
 }
@@ -178,7 +177,7 @@ func (f *Fake) Dev(ctx context.Context, dir string, consent, dryRun, _ bool) (pl
 	}
 	if dryRun {
 		p, _ := f.getLocked(name)
-		return plugin.EnableResult{Plugin: p, NeedsConsent: p.NeedsConsent, Consent: plugin.ConsentText(p.Manifest)}, nil
+		return plugin.EnableResult{Plugin: p, NeedsConsent: p.NeedsConsent, Consent: p.Consent}, nil
 	}
 	return f.Enable(ctx, name, consent)
 }

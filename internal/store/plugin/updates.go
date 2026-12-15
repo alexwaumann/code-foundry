@@ -263,9 +263,6 @@ type PluginUpdate struct {
 	// Updated: Update installed it. Error: it failed (the others still ran).
 	Updated bool
 	Error   string
-	// Disabled says why an enabled plugin was left disabled after the update (it asks
-	// for more permissions than were granted: enable it again to review them).
-	Disabled string
 	// InstalledFrom, when set, makes this no offer: Registry lists Version, newer, but the
 	// plugin was installed from another source (SourceLabel), so it is not offered and
 	// Update skips it (RelationOtherSource; `plugin install --force` switches).
@@ -327,8 +324,7 @@ func (m *Manager) CheckUpdates(ctx context.Context, refresh bool) ([]PluginUpdat
 }
 
 // Update installs the offered update of one plugin (name) or of every plugin with one.
-// An enabled plugin stays enabled unless the new version asks for more permissions than
-// were granted. check only reports the offers. A dev plugin is never updated.
+// An enabled plugin stays enabled, whatever its new version asks for. check only reports the offers. A dev plugin is never updated.
 func (m *Manager) Update(ctx context.Context, name string, check, refresh bool) ([]PluginUpdate, error) {
 	if name != "" {
 		p, ok := m.Snapshot().Plugin(name)
@@ -354,10 +350,6 @@ func (m *Manager) Update(ctx context.Context, name string, check, refresh bool) 
 		if u.InstalledFrom != "" || u.NeedsHost != "" {
 			continue // not an offer (another source lists it, or it needs a newer Code Foundry)
 		}
-		wasEnabled := false
-		if p, ok := m.Snapshot().Plugin(u.Name); ok {
-			wasEnabled = p.Enabled
-		}
 		ref := u.Name
 		if u.Ref != "" {
 			ref = u.Ref
@@ -368,9 +360,6 @@ func (m *Manager) Update(ctx context.Context, name string, check, refresh bool) 
 			continue
 		}
 		u.Updated, u.Version = res.Changed, res.Version
-		if wasEnabled && !res.Plugin.Enabled {
-			u.Disabled = res.Plugin.DisabledReason
-		}
 	}
 	return offers, nil
 }

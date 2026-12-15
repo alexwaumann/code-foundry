@@ -1,7 +1,7 @@
 package pluginsdk
 
 import (
-	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -45,16 +45,6 @@ func (m Manifest) validateFrontend(bad func(string, string, ...any)) {
 	if len(m.Commands) > 0 || len(m.Wakes) > 0 {
 		bad("exec", "commands and wakes need an executable")
 	}
-	p := m.Permissions
-	p.Capabilities, p.Events, p.Commands = nil, nil, nil
-	if !p.Empty() {
-		bad("permissions", "frontend-only plugins can only request capabilities, events and supported page commands")
-	}
-	for i, cmd := range m.Permissions.Commands {
-		if _, ok := PageCommand(cmd); !ok && cmd != "terminal.new" && cmd != "thread.open" {
-			bad(fmt.Sprintf("permissions.commands[%d]", i), "%q is not a supported page command", cmd)
-		}
-	}
 }
 
 func (s SurfaceSpec) validateEntry(f string, bad func(string, string, ...any)) {
@@ -81,71 +71,64 @@ type PageCommandSpec struct {
 	Args       []string
 }
 
-// PageCommand is the exact subset of host commands exposed to packaged
-// documents. Linked tab actions keep their original, argument-free API.
+// pageCommands is every host operation a page may call, by name. A page cannot reach a
+// command that is not listed here.
+var pageCommands = map[string]PageCommandSpec{
+	"surface.open":          {Navigation: true, Args: []string{"surface", "repo", "number", "item"}},
+	"pr.link.open":          {Navigation: true, Args: []string{"repo", "number", "url"}},
+	"pr.branch.copy":        {Navigation: true, Args: []string{"repo", "number", "headSha"}},
+	"pr.search.open":        {Navigation: true, Args: []string{"kind"}},
+	"pr.diff.show":          {Navigation: true, Args: []string{"repo", "number", "path"}},
+	"pr.thread.task":        {Navigation: true, Args: []string{"repo", "number", "kind"}},
+	"pr.show":               {Navigation: true, Args: []string{"repo", "number"}},
+	"pr.github.open":        {Navigation: true, Args: []string{"repo", "number"}},
+	"pr.link.copy":          {Navigation: true, Args: []string{"repo", "number"}},
+	"pr.thread.link":        {Navigation: true, Args: []string{"repo", "number"}},
+	"pr.thread.ask":         {Navigation: true, Args: []string{"repo", "number"}},
+	"pr.thread.explain":     {Navigation: true, Args: []string{"repo", "number"}},
+	"pr.thread.fix":         {Navigation: true, Args: []string{"repo", "number"}},
+	"pr.diff":               {Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "headSha", "part", "revision"}},
+	"pr.image":              {Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "url"}},
+	"pr.file":               {Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "headSha", "path"}},
+	"pr.viewer":             {Resource: true, ReadOnly: true},
+	"pr.dashboard":          {Resource: true, ReadOnly: true, Args: []string{"projects"}},
+	"pr.branch":             {Resource: true, ReadOnly: true, Args: []string{"repo", "branch"}},
+	"pr.detail":             {Resource: true, ReadOnly: true, Args: []string{"repo", "number"}},
+	"pr.reviewers":          {Resource: true, ReadOnly: true, Args: []string{"repo", "number", "query"}},
+	"pr.refresh":            {Args: []string{"repo", "number"}},
+	"pr.close":              {Args: []string{"repo", "number"}},
+	"pr.reopen":             {Args: []string{"repo", "number"}},
+	"pr.ready":              {Args: []string{"repo", "number"}},
+	"pr.draft":              {Args: []string{"repo", "number"}},
+	"pr.revert":             {Args: []string{"repo", "number"}},
+	"pr.checkbox":           {Args: []string{"repo", "number", "index", "text", "checked"}},
+	"pr.review.request":     {Args: []string{"repo", "number", "login", "kind", "requested"}},
+	"pr.review":             {Args: []string{"repo", "number", "verdict", "body"}},
+	"pr.comment":            {Args: []string{"repo", "number", "body"}},
+	"pr.merge":              {Args: []string{"repo", "number", "headSha", "method", "deleteBranch"}},
+	"pr.auto-merge":         {Args: []string{"repo", "number", "headSha", "method", "off"}},
+	"project.list":          {ReadOnly: true},
+	"workspace.list":        {ReadOnly: true},
+	"thread.list":           {ReadOnly: true, Args: []string{"archived", "status", "state", "project", "workspace", "label", "limit"}},
+	"pr.checks":             {ReadOnly: true, Args: []string{"repo-slug", "number"}},
+	"thread.get":            {ReadOnly: true, Thread: true},
+	"thread.rename":         {Thread: true, Args: []string{"name"}},
+	"thread.pin":            {Thread: true, Args: []string{"pinned"}},
+	"thread.archive":        {Thread: true},
+	string(CompanionStatus): {ReadOnly: true, Args: []string{"task"}},
+	string(CompanionOpen):   {Args: []string{"task"}},
+	string(CompanionFocus):  {Args: []string{"task"}},
+	string(CompanionDetach): {Args: []string{"task"}},
+}
+
+// PageCommand is the named page operation.
 func PageCommand(name string) (PageCommandSpec, bool) {
-	if op := CompanionOp(name); op.Valid() {
-		return PageCommandSpec{ReadOnly: op == CompanionStatus, Args: []string{"task"}}, true
-	}
-	switch name {
-	case "surface.open":
-		return PageCommandSpec{Navigation: true, Args: []string{"surface", "repo", "number", "item"}}, true
-	case "pr.link.open":
-		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number", "url"}}, true
-	case "pr.branch.copy":
-		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number", "headSha"}}, true
-	case "pr.search.open":
-		return PageCommandSpec{Navigation: true, Args: []string{"kind"}}, true
-	case "pr.diff.show":
-		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number", "path"}}, true
-	case "pr.thread.task":
-		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number", "kind"}}, true
-	case "pr.show", "pr.github.open", "pr.link.copy", "pr.thread.link", "pr.thread.ask", "pr.thread.explain", "pr.thread.fix":
-		return PageCommandSpec{Navigation: true, Args: []string{"repo", "number"}}, true
-	case "pr.diff":
-		return PageCommandSpec{Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "headSha", "part", "revision"}}, true
-	case "pr.image":
-		return PageCommandSpec{Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "url"}}, true
-	case "pr.file":
-		return PageCommandSpec{Resource: true, ReadOnly: true, OneShot: true, Args: []string{"repo", "number", "headSha", "path"}}, true
-	case "pr.viewer":
-		return PageCommandSpec{Resource: true, ReadOnly: true}, true
-	case "pr.dashboard":
-		return PageCommandSpec{Resource: true, ReadOnly: true, Args: []string{"projects"}}, true
-	case "pr.branch":
-		return PageCommandSpec{Resource: true, ReadOnly: true, Args: []string{"repo", "branch"}}, true
-	case "pr.detail":
-		return PageCommandSpec{Resource: true, ReadOnly: true, Args: []string{"repo", "number"}}, true
-	case "pr.reviewers":
-		return PageCommandSpec{Resource: true, ReadOnly: true, Args: []string{"repo", "number", "query"}}, true
-	case "pr.refresh", "pr.close", "pr.reopen", "pr.ready", "pr.draft", "pr.revert":
-		return PageCommandSpec{Args: []string{"repo", "number"}}, true
-	case "pr.checkbox":
-		return PageCommandSpec{Args: []string{"repo", "number", "index", "text", "checked"}}, true
-	case "pr.review.request":
-		return PageCommandSpec{Args: []string{"repo", "number", "login", "kind", "requested"}}, true
-	case "pr.review":
-		return PageCommandSpec{Args: []string{"repo", "number", "verdict", "body"}}, true
-	case "pr.comment":
-		return PageCommandSpec{Args: []string{"repo", "number", "body"}}, true
-	case "pr.merge":
-		return PageCommandSpec{Args: []string{"repo", "number", "headSha", "method", "deleteBranch"}}, true
-	case "pr.auto-merge":
-		return PageCommandSpec{Args: []string{"repo", "number", "headSha", "method", "off"}}, true
-	case "project.list", "workspace.list":
-		return PageCommandSpec{ReadOnly: true}, true
-	case "thread.list":
-		return PageCommandSpec{ReadOnly: true, Args: []string{"archived", "status", "state", "project", "workspace", "label", "limit"}}, true
-	case "pr.checks":
-		return PageCommandSpec{ReadOnly: true, Args: []string{"repo-slug", "number"}}, true
-	case "thread.get":
-		return PageCommandSpec{ReadOnly: true, Thread: true}, true
-	case "thread.rename":
-		return PageCommandSpec{Thread: true, Args: []string{"name"}}, true
-	case "thread.pin":
-		return PageCommandSpec{Thread: true, Args: []string{"pinned"}}, true
-	case "thread.archive":
-		return PageCommandSpec{Thread: true}, true
-	}
-	return PageCommandSpec{}, false
+	spec, ok := pageCommands[name]
+	spec.Args = slices.Clone(spec.Args)
+	return spec, ok
+}
+
+// PageCommands names every page operation, sorted.
+func PageCommands() []string {
+	return slices.Sorted(maps.Keys(pageCommands))
 }

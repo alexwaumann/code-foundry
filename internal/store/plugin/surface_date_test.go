@@ -13,7 +13,7 @@ func TestDateFieldValues(t *testing.T) {
 	v, _, errs := validateView(json.RawMessage(`{"nodes": [{"key": "f", "form": {"fields": [
 		{"key": "d", "name": "due", "input": {"kind": "date", "min": "2026-11-01", "max": "2026-11-30"}, "change": {"event": "due"}},
 		{"key": "o", "name": "open", "input": {"kind": "date"}}],
-		"submit": {"key": "s", "label": "Save", "action": {"event": "save"}}}}]}`), "p", everyPerms)
+		"submit": {"key": "s", "label": "Save", "action": {"event": "save"}}}}]}`), "p")
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}

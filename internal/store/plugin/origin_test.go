@@ -79,7 +79,7 @@ func (g *regRig) assertPurged(ctx context.Context, m *plugin.Manager) {
 
 // TestTakeoverByAGitHubRelease: a release of another repository whose plugin is also
 // called hello does not get the installed hello's consent, secrets and data. Without
-// --force it is refused; with it they are deleted and the new package asks for consent.
+// --force it is refused; with it they are deleted, and the one consent covers the new package.
 func TestTakeoverByAGitHubRelease(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
@@ -100,7 +100,7 @@ func TestTakeoverByAGitHubRelease(t *testing.T) {
 	g.assertSecretKept(ctx, m)
 
 	res, err := m.Install(ctx, plugin.InstallRequest{Ref: "evil/hello", Force: true, Enable: true, Consent: true})
-	if err != nil || !res.Changed || res.Version != "0.9.0" || !res.NeedsConsent || res.Plugin.Enabled ||
+	if err != nil || !res.Changed || res.Version != "0.9.0" || res.NeedsConsent || !res.Plugin.Enabled ||
 		len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "replaced plugin hello from the registry") {
 		t.Fatalf("forced takeover = %+v, %v", res, err)
 	}
@@ -108,10 +108,7 @@ func TestTakeoverByAGitHubRelease(t *testing.T) {
 	if !strings.Contains(g.logText("hello"), "taken over by the releases of evil/hello: deleted") {
 		t.Errorf("log:\n%s", g.logText("hello"))
 	}
-	// The new package starts empty once consented to.
-	if _, err := m.Enable(ctx, "hello", true); err != nil {
-		t.Fatal(err)
-	}
+	// The new package starts empty.
 	g.waitState("hello", plugin.StateRunning)
 	if r, _ := g.invoke("plugin.hello.recall", nil, command.Context{}); r.Message != "nothing" {
 		t.Errorf("recall after the takeover = %q", r.Message)
@@ -216,7 +213,6 @@ func TestNoUpdateFromAnotherRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.Permissions = basePerms
 	b, _ := json.Marshal(map[string]any{"schema": 1, "plugins": []pack.Entry{e}})
 	if err := os.WriteFile(filepath.Join(g.served, "index2.json"), b, 0o644); err != nil {
 		t.Fatal(err)

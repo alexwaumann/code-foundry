@@ -551,7 +551,7 @@ export const commands: AreaCommands = (world) => {
     }),
     verb("plugin.install", {
       confirmIf: (_ctx, a) => yes(a, "enable"),
-      confirm: (_ctx, a) => installConsent(world, a.ref ?? ""),
+      confirm: (_ctx, a) => installConsent(world, a.ref ?? "", yes(a, "force")),
       run: async (_ctx, a) => {
         const enable = yes(a, "enable");
         const res = await plugins.install({ ref: a.ref ?? "", force: yes(a, "force"), enable, consent: enable });
@@ -582,22 +582,26 @@ export const commands: AreaCommands = (world) => {
   return [...entries, ...plugins.commands()];
 };
 
-/** installConsent: what plugin install --enable asks, with the registry entry's permissions when it names one. */
-function installConsent(world: World, ref: string): string {
-  const name = ref.split("@")[0] ?? "";
-  if (!/[/~]/.test(ref)) {
+/** installConsent: what plugin install --enable asks: what is added, where it comes from, and that it may run programs. */
+function installConsent(world: World, ref: string, force: boolean): string {
+  let what = ref;
+  let runs = "It can run programs as you.";
+  if (ref.startsWith("/") || ref.startsWith("~")) what = `the plugin in ${ref}`;
+  else if (ref.includes("/")) what += " from its GitHub releases";
+  else {
+    const [name = "", version = ""] = ref.split("@");
     try {
       const e = (world.plugins.registry.browse(false).entries ?? []).find((x) => x.name === name);
       if (e) {
-        const lines = e.permissionLines ?? [];
-        const head = `Install and enable ${e.displayName ?? ""} ${e.version ?? ""} from ${e.registry ?? ""}? It runs as you`;
-        return lines.length === 0 ? `${head} and asks for no permissions.` : `${head} and may:${lines.map((l) => `\n  - ${l}`).join("")}`;
+        what = `${e.displayName ?? ""} ${(version || (e.version ?? "")).replace(/^v/, "")} from ${e.registry ?? ""}`;
+        if (e.bundled) runs = "It adds pages that can use Code Foundry for you.";
       }
     } catch {
-      // as the daemon: no entry, the general question
+      // as the daemon: no entry, the reference as given
     }
   }
-  return `Install ${ref} and enable it? Its permissions are only known after the download: install it without --enable to review them (plugin enable lists them).`;
+  const takes = force ? " If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted." : "";
+  return `Install and enable ${what}? ${runs}${takes}`;
 }
 
 // -------------------------------------------------------------------------------------

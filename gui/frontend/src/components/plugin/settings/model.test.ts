@@ -3,8 +3,6 @@ import type { PluginView } from "@/api/plugin";
 import type { OverflowItem } from "@/components/projects/OverflowMenu";
 import { entryNames, groupedIds, hasUpdate, hostNeedSentence, matchesEntry, NOT_AVAILABLE, pluginGroup, pluginMain, pluginMenu, registriesSummary, rowPill, searchedIds, updatablePlugins } from "./model";
 
-const none = { capabilities: [], commands: [], events: [], threadStatus: false, sessionEnv: false, secrets: false, threads: false, terminals: false, api: false };
-
 function plugin(o: Partial<PluginView> & { name: string }): PluginView {
   return {
     displayName: o.name,
@@ -12,14 +10,11 @@ function plugin(o: Partial<PluginView> & { name: string }): PluginView {
     description: "",
     state: "running",
     enabled: true,
-    disabledReason: "",
     dev: false,
     devPath: "",
     dir: "",
     lastError: "",
     issues: [],
-    permissions: none,
-    granted: none,
     consentedAtMs: null,
     needsConsent: false,
     consentText: "",
@@ -52,7 +47,6 @@ describe("the groups", () => {
     ["failed", { state: "failed" as const }, "needs"],
     ["disabled", { state: "disabled" as const, enabled: false }, "disabled"],
     ["new, never enabled", { state: "disabled" as const, enabled: false, needsConsent: true }, "disabled"],
-    ["consent it lost", { state: "disabled" as const, enabled: false, needsConsent: true, disabledReason: "It asks for more." }, "needs"],
   ])("%s", (_name, o, want) => {
     expect(pluginGroup(plugin({ name: "x", ...o }), {})).toBe(want);
   });
@@ -91,7 +85,6 @@ describe("a row", () => {
     ["crashed", { state: "crashed" as const }, "Crashed"],
     ["failed", { state: "failed" as const }, "Failed"],
     ["starting", { state: "starting" as const }, "Starting"],
-    ["consent it lost", { state: "disabled" as const, enabled: false, needsConsent: true, disabledReason: "why" }, "Needs consent"],
   ])("pill: %s", (_name, o, want) => {
     expect(rowPill(plugin({ name: "x", ...o }))?.label ?? null).toBe(want);
   });
@@ -140,12 +133,10 @@ describe("the row's menu", () => {
   const labels = (items: readonly OverflowItem[]) => items.map((i) => (i === "separator" ? "---" : i.label));
 
   it.each([
-    ["a running plugin", plugin({ name: "p" }), ["Restart", "Logs", "---", "Uninstall"]],
-    ["a disabled one", plugin({ name: "p", enabled: false, surfaces: [surface("a")] }), ["Logs", "---", "Uninstall"]],
-    ["with surfaces", plugin({ name: "p", surfaces: [surface("a"), surface("b")] }), ["Open A", "Open B", "Restart", "Logs", "---", "Uninstall"]],
-    ["asking for secrets", plugin({ name: "p", permissions: { ...none, secrets: true } }), ["Restart", "Logs", "Secrets", "---", "Uninstall"]],
-    ["once granted secrets", plugin({ name: "p", granted: { ...none, secrets: true } }), ["Restart", "Logs", "Secrets", "---", "Uninstall"]],
-    ["a dev plugin", plugin({ name: "p", dev: true }), ["Restart", "Logs", "Reload", "---", "Uninstall"]],
+    ["a running plugin", plugin({ name: "p" }), ["Restart", "Logs", "Secrets", "---", "Uninstall"]],
+    ["a disabled one", plugin({ name: "p", enabled: false, surfaces: [surface("a")] }), ["Logs", "Secrets", "---", "Uninstall"]],
+    ["with surfaces", plugin({ name: "p", surfaces: [surface("a"), surface("b")] }), ["Open A", "Open B", "Restart", "Logs", "Secrets", "---", "Uninstall"]],
+    ["a dev plugin", plugin({ name: "p", dev: true }), ["Restart", "Logs", "Secrets", "Reload", "---", "Uninstall"]],
   ])("%s", (_name, p, want) => {
     expect(labels(menu(p))).toEqual(want);
   });

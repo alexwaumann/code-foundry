@@ -1,7 +1,6 @@
 // Command hello is the example Code Foundry plugin (plugin.json beside it). It shows
 // the SDK end to end: commands with args and context, a host command run on the
-// user's behalf (thread.send through host/invoke, allowed by the manifest's
-// permissions.commands), the secrets API, logging, surfaces (surface.go: a demo of every
+// user's behalf (thread.send through host/invoke), the secrets API, logging, surfaces (surface.go: a demo of every
 // view node kind, one a context fact makes available, and one gated on a pull request's
 // GitHub Actions checks), an event subscription (the thread list), a notification about
 // a thread (mark), the session environment (every new thread gets CF_HELLO=1), and a Claude

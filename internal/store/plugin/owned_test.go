@@ -446,27 +446,6 @@ func TestPluginThreadsAndTerminals(t *testing.T) {
 	}
 }
 
-// Without the permissions, thread/* and terminal/* are refused.
-func TestPluginThreadsNeedThePermission(t *testing.T) {
-	owned := newFakeOwned()
-	e := newEnv(t, func(o *plugin.Options) { o.Threads, o.Terminals = owned, fakeTerms{owned} })
-	e.install(e.opts.Dir, "owned", "owned", ownedManifest("owned", pluginsdk.Permissions{}))
-	m := e.start()
-	if _, err := m.Enable(context.Background(), "owned", true); err != nil {
-		t.Fatal(err)
-	}
-	e.waitState("owned", plugin.StateRunning)
-	for _, cmd := range []string{"create", "threads", "term"} {
-		r, err := e.invoke("plugin.owned."+cmd, map[string]string{"p": `{"title":"x","argv":["sh"]}`}, command.Context{})
-		if err != nil || !strings.HasPrefix(r.Message, "code "+strconv.Itoa(pluginsdk.CodePermissionDenied)) {
-			t.Errorf("%s = %+v, %v", cmd, r, err)
-		}
-	}
-	if len(owned.specs) != 0 {
-		t.Errorf("created: %+v", owned.specs)
-	}
-}
-
 // A plugin disabled while the daemon was stopped has its threads archived at start.
 func TestStartArchivesThreadsOfDisabledPlugins(t *testing.T) {
 	owned := newFakeOwned()

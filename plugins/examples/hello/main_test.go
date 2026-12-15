@@ -48,8 +48,7 @@ func TestCommands(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	h := plugintest.Start(t, plugin(), plugintest.Options{
-		Name:    "hello",
-		Granted: pluginsdk.Permissions{Commands: []string{"thread.send"}, Secrets: true, Events: []string{"threads"}, Notifications: true, SessionEnv: true},
+		Name: "hello",
 		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
 			return pluginsdk.CommandResult{Message: "to " + p.Context.ThreadID + ": " + p.Args["text"]}, nil
 		},

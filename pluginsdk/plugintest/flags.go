@@ -38,7 +38,7 @@ func (h *Host) flagNote(f pluginsdk.Flag) pluginsdk.Notification {
 	return pluginsdk.Notification{Key: flagKey(f.ThreadID, f.UntilSeen), Level: level, Title: title, ThreadID: f.ThreadID}
 }
 
-// setFlag serves thread/setFlag (permission checked).
+// setFlag serves thread/setFlag.
 func (h *Host) setFlag(f pluginsdk.Flag) (pluginsdk.FlagResult, error) {
 	invalid := func(format string, a ...any) error {
 		return pluginsdk.NewError(pluginsdk.CodeInvalidParams, pluginsdk.MethodThreadSetFlag+": "+format, a...)

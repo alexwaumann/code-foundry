@@ -2,7 +2,7 @@
 
 {{cf.provenance}}
 
-Subscribe and OnEvent: the daemon's events (capability groups in `manifest.md` or `permissions.events`).
+Subscribe and OnEvent: the daemon's events.
 
 ```go
 pluginsdk.Plugin{
@@ -21,7 +21,7 @@ pluginsdk.Plugin{
 }
 ```
 
-- Sources (each needs a grant): `threads` (the thread list: every
+- Sources: `threads` (the thread list: every
   thread's state), `thread` (threads' pending questions and permissions), `project`
   (projects and worktrees), `workspace`, `gh` (GitHub polling: pull requests, checks),
   `gitops` (git operations per worktree), `settings`, `update`, `action` (project

@@ -634,7 +634,7 @@ type Fieldset struct {
 	Fields []Field `json:"fields"`
 }
 
-// Thread renders a plugin-owned Claude thread (permission threads; Host.CreateThread)
+// Thread renders a plugin-owned Claude thread (Host.CreateThread)
 // with the host's rendered thread view and its composer. A thread that is gone (removed,
 // or not the plugin's) shows a muted empty state; an archived one still renders. Each
 // Thread or Terminal node is a live stream the GUI attaches while it is on screen. A view
@@ -650,7 +650,7 @@ type Thread struct {
 	Height Height `json:"height,omitzero"`
 }
 
-// Terminal renders a plugin-owned terminal (permission terminals; Host.CreateTerminal)
+// Terminal renders a plugin-owned terminal (Host.CreateTerminal)
 // with the host's terminal view and an "Open in a tab" button, which shows it as a
 // terminal tab (the node steps aside while that tab shows it). A terminal that is gone shows a
 // muted empty state.

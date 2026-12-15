@@ -42,7 +42,7 @@ func TestParse(t *testing.T) {
 		{name: "entries sorted, unknown fields ignored", body: `{"schema":1,"x":2,"plugins":[` + entryJSON("zed", "1.0.0") + `,` + entryJSON("alpha", "0.1.0") + `]}`,
 			wantNames: []string{"alpha", "zed"}},
 		{name: "capability groups", body: `{"plugins":[` + strings.Replace(entryJSON("demo", "1.0.0"), `"events":["threads","gh"]`, `"capabilities":["pr.read"]`, 1) + `]}`, wantNames: []string{"demo"}},
-		{name: "unknown group", body: `{"plugins":[` + strings.Replace(entryJSON("demo", "1.0.0"), `"events":["threads","gh"]`, `"capabilities":["pr.*"]`, 1) + `]}`, wantIssues: []string{"unknown capability"}},
+		{name: "old permissions", body: `{"plugins":[` + strings.Replace(entryJSON("demo", "1.0.0"), `"events":["threads","gh"]`, `"capabilities":["pr.*"]`, 1) + `]}`, wantNames: []string{"demo"}},
 		{name: "bad entries skipped", body: `{"schema":1,"plugins":[` + entryJSON("ok", "1.0.0") + `,` + entryJSON("Bad", "1.0.0") + `,` +
 			entryJSON("v", "v1.0.0") + `,{"name":"noart","version":"1.0.0"},` + entryJSON("ok", "2.0.0") + `,7]}`,
 			wantNames: []string{"ok"}, wantIssues: []string{"plugins[1] (Bad): name", "plugins[2] (v): version", "plugins[3] (noart): no artifacts", "plugins[4]: ok is listed twice", "plugins[5]: json"}},

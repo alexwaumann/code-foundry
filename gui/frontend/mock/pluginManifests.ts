@@ -3,24 +3,16 @@
  * plugin.json, read from plugins/examples/hello so its commands, surfaces and wake sources
  * are the real ones; the other installed plugins' and the dev folders plugin.dev and a
  * folder install can link. Also what the daemon derives from a manifest: the consent text
- * (plugin.ConsentText), the permissions in words (Permissions.Describe), whether a grant
- * covers them (Within), and a wake source's subscribe line (WakeSubscribeLine).
+ * (plugin.ConsentText) and a wake source's subscribe line (WakeSubscribeLine).
  */
 import { readFileSync } from "node:fs";
 import { HOME } from "./filesystem";
 import { readManifest } from "./pluginSource";
 
-/** pluginsdk.Permissions. */
+/** The fields of pluginsdk.Permissions that still tell the host something; none limits a plugin. */
 export interface Perms {
-  commands: string[];
-  events: string[];
-  threadStatus: boolean;
-  sessionEnv: boolean;
-  secrets: boolean;
-  threads: boolean;
-  terminals: boolean;
-  api: boolean;
-  notifications: boolean;
+  capabilities?: string[];
+  sessionEnv?: boolean;
 }
 
 /** pluginsdk.ArgSpec of a manifest command or wake source. */
@@ -70,27 +62,12 @@ export interface Manifest {
   description: string;
   protocol?: number;
   exec: string[];
-  permissions: Perms;
+  permissions?: Perms;
   commands: ManifestCommand[];
   surfaces: ManifestSurface[];
   wakes: ManifestWake[];
   uiVersion?: number;
   minHostVersion?: string;
-}
-
-/** A permissions object with every field (a manifest's JSON leaves the false ones out). */
-export function perms(p: Partial<Perms> = {}): Perms {
-  return {
-    commands: [...(p.commands ?? [])],
-    events: [...(p.events ?? [])],
-    threadStatus: p.threadStatus ?? false,
-    sessionEnv: p.sessionEnv ?? false,
-    secrets: p.secrets ?? false,
-    threads: p.threads ?? false,
-    terminals: p.terminals ?? false,
-    api: p.api ?? false,
-    notifications: p.notifications ?? false,
-  };
 }
 
 /** A manifest with its lists filled (LoadManifest's defaults). */
@@ -103,7 +80,6 @@ export function manifest(m: Partial<Manifest> & Pick<Manifest, "name" | "version
     wakes: [],
     protocol: 1,
     ...m,
-    permissions: perms(m.permissions),
   };
 }
 
@@ -112,52 +88,23 @@ export function displayName(m: Manifest): string {
   return m.displayName || m.name;
 }
 
-/** Permissions.Normalize: the lists sorted and deduplicated. */
-function normalize(p: Perms): Perms {
-  const norm = (s: string[]) => [...new Set(s)].sort();
-  return { ...p, commands: norm(p.commands), events: norm(p.events) };
-}
-
-/** Permissions.Describe, in its order. */
-export function describePerms(p: Perms): string[] {
-  const out: string[] = [];
-  if (p.commands.length > 0) out.push(`run Code Foundry commands: ${p.commands.join(", ")}`);
-  if (p.events.length > 0) out.push(`read events: ${p.events.join(", ")}`);
-  if (p.threadStatus) out.push("raise threads to needs-attention or error");
-  if (p.notifications) out.push("post notifications, whose buttons can run its commands, send text to a thread, start a thread or open a link");
-  if (p.sessionEnv) out.push("add environment variables, PATH entries and directories to new Claude sessions");
-  if (p.secrets) out.push("keep secrets in your Keychain (its own, under code-foundry-plugin)");
-  if (p.threads) out.push("start and drive its own Claude threads");
-  if (p.terminals) out.push("open its own terminals");
-  if (p.api) out.push("full control of Code Foundry, including managing other plugins and deleting their secrets (it gets the daemon's endpoint and token)");
-  return out;
-}
-
-/** The manager's describe: the permissions in one line, for the log. */
-export function describeLine(p: Perms): string {
-  const d = describePerms(normalize(p));
-  return d.length === 0 ? "no permissions" : d.join("; ");
+/** originWords: an origin ("<kind>:<source>") as a message says it. */
+export function originWords(origin: string): string {
+  const i = origin.indexOf(":");
+  const kind = origin.slice(0, i);
+  const src = origin.slice(i + 1);
+  if (kind === "registry") return `the registry ${src}`;
+  if (kind === "github") return `the releases of ${src}`;
+  if (kind === "path") return `the folder ${src}`;
+  if (kind === "manual") return `a package put in ${src} by hand`;
+  return origin;
 }
 
 /** plugin.ConsentText. */
-export function consentText(m: Manifest): string {
-  const head = `Enable ${displayName(m)} ${m.version}? It runs ${m.exec.join(" ")} as you`;
-  const d = describePerms(normalize(m.permissions));
-  return d.length === 0 ? `${head} and asks for no permissions.` : `${head} and may:${d.map((x) => `\n  - ${x}`).join("")}`;
-}
-
-/** Permissions.Within: everything p asks for is in granted. */
-export function within(p: Perms, granted: Perms): boolean {
-  if (!p.commands.every((c) => granted.commands.includes(c))) return false;
-  if (!p.events.every((e) => granted.events.includes(e))) return false;
-  const flags = (x: Perms) => [x.threadStatus, x.sessionEnv, x.secrets, x.threads, x.terminals, x.api, x.notifications];
-  const g = flags(granted);
-  return flags(p).every((f, i) => !f || g[i]);
-}
-
-/** needsConsent: nothing granted yet, or the manifest asks for more. */
-export function needsConsent(m: Manifest, granted: Perms | null): boolean {
-  return granted === null || !within(m.permissions, granted);
+export function consentText(m: Manifest, origin: string): string {
+  const from = origin ? `comes from ${originWords(origin)} and ` : "";
+  const what = m.exec.length === 0 ? "adds pages that can use Code Foundry for you. It runs no program of its own." : `runs programs as you (${m.exec.join(" ")}).`;
+  return `Enable ${displayName(m)} ${m.version}? It ${from}${what}`;
 }
 
 const PLAIN_WORD = /^[A-Za-z0-9._/#:=@%+,-]+$/;
@@ -210,7 +157,6 @@ export function devFolder(path: string): Manifest | undefined {
       displayName: "Echo",
       version: "0.0.1",
       description: "Says back what it is told.",
-      permissions: perms({ commands: ["thread.send"] }),
       commands: [{ name: "say", title: "Echo", description: "Say the text back.", args: [{ name: "text", positional: true, required: true, description: "What to say" }] }],
     });
   }

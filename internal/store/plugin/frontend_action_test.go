@@ -32,7 +32,7 @@ func actionEnv(t *testing.T) (*env, *commandtest.Gh, *atomic.Int64) {
 
 func TestFrontendPRActions(t *testing.T) {
 	e, gh, _ := actionEnv(t)
-	req, _, _, call := e.frontendCalls("pr.auto-merge", "pr.checkbox", "pr.close", "pr.comment", "pr.draft", "pr.merge", "pr.ready", "pr.refresh", "pr.reopen", "pr.revert", "pr.review", "pr.review.request")
+	req, _, _, call := e.frontendCalls()
 	req.Interactive = true
 	bad := plugin.ErrInvalidArgument
 	const target = `{"repo":"Org/Repo","number":7`
@@ -87,7 +87,7 @@ func TestFrontendPRActions(t *testing.T) {
 
 func TestPageReviewBodyBudget(t *testing.T) {
 	e, gh, _ := actionEnv(t)
-	req, _, _, call := e.frontendCalls("pr.checkbox", "pr.comment", "pr.review")
+	req, _, _, call := e.frontendCalls()
 	req.Interactive = true
 	const target = `{"repo":"o/r","number":7,`
 	emoji := strings.Repeat("🧪", 65536)
@@ -115,7 +115,7 @@ func TestPageReviewBodyBudget(t *testing.T) {
 
 func TestFrontendConfirmation(t *testing.T) {
 	e, gh, clock := actionEnv(t)
-	board, linked, w, call := e.frontendCalls("pr.close", "pr.merge", "pr.revert")
+	board, linked, w, call := e.frontendCalls()
 	board.Interactive, linked.Interactive = true, true
 	denied := plugin.ErrFailedPrecondition
 	const target = `{"repo":"owner/repo","number":7}`
@@ -183,7 +183,7 @@ func TestFrontendConfirmation(t *testing.T) {
 
 func TestPageLifecycleResults(t *testing.T) {
 	e, gh, _ := actionEnv(t)
-	req, _, _, call := e.frontendCalls("pr.merge", "pr.revert")
+	req, _, _, call := e.frontendCalls()
 	req.Interactive = true
 	gh.Merge = &v1.MergePullRequestResponse{Message: "Accepted, still open", Sha: "private"}
 	const target = `{"repo":"owner/repo","number":7}`
@@ -219,7 +219,7 @@ func TestFrontendConcurrentApproval(t *testing.T) {
 		}}); err != nil {
 		t.Fatal(err)
 	}
-	_, req, _, call := e.frontendCalls("thread.rename")
+	_, req, _, call := e.frontendCalls()
 	req.Command, req.ArgsJSON, req.Interactive = "thread.rename", `{"name":"next"}`, true
 	req.ConfirmationID = call(req, false, req.Command, req.ArgsJSON, nil).Confirmation.ID
 	req.Approved = true

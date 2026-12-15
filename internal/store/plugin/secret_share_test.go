@@ -25,7 +25,6 @@ func newSharing(t *testing.T) sharingFixture {
 	m.opts.DataDir = t.TempDir()
 	m.entries[owner.name].row.Origin = "github:team/notes"
 	client := newActor(m, "tracker")
-	client.perms.Secrets = true
 	m.entries[client.name] = &entry{name: client.name, actor: client, state: StateRunning, row: row{Enabled: true, Origin: "registry:company"}}
 	if _, err := owner.secretSet(t.Context(), json.RawMessage(setToken)); err != nil {
 		t.Fatal(err)
@@ -136,7 +135,7 @@ func TestSharedSecretIsolation(t *testing.T) {
 		{"retargeted dev link", func(_, r *entry) { r.dev = true; r.dir = "/elsewhere" }},
 		{"disabled owner", func(o, _ *entry) { o.row.Enabled = false }},
 		{"disabled recipient", func(_, r *entry) { r.row.Enabled = false }},
-		{"retired caller", func(_, r *entry) { r.actor = newActor(m, r.name); r.actor.perms.Secrets = true }},
+		{"retired caller", func(_, r *entry) { r.actor = newActor(m, r.name) }},
 		{"frontend only", func(_, r *entry) { r.manifest.Surfaces = []pluginsdk.SurfaceSpec{{Entry: "ui/main.html"}} }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -146,9 +145,6 @@ func TestSharedSecretIsolation(t *testing.T) {
 			f.denied(f.client, pluginsdk.MethodSecretGetShared, sharedRead)
 		})
 	}
-	f.client.perms.Secrets = false
-	f.denied(f.client, pluginsdk.MethodSecretGetShared, sharedRead)
-	f.client.perms.Secrets = true
 	f.denied(f.client, pluginsdk.MethodSecretGetShared, `{"owner":"notes","key":"unrelated"}`)
 	for _, raw := range []string{`{"owner":"tracker","key":"token","access":"read"}`, `{"owner":"notes","key":"../x","access":"read"}`, `{"owner":"notes","key":"token","access":"delete"}`} {
 		if _, err := f.client.handle(ctx, pluginsdk.MethodSecretRequestAccess, json.RawMessage(raw)); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {

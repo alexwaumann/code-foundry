@@ -13,7 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// Event subscriptions (events/subscribe, events/unsubscribe, permission events;
+// Event subscriptions (events/subscribe, events/unsubscribe;
 // docs/notes/plugins-3-events-flags-env.md): a plugin asks for some of the daemon's
 // event sources and gets the same events the GUI's EventService stream carries, as
 // events/event notifications (the protojson of codefoundry.v1.Event), each source's
@@ -58,11 +58,9 @@ const (
 	maxSubscriptions = 16
 )
 
-func eventsGranted(p pluginsdk.Permissions) bool { return len(p.Events) > 0 }
-
 func init() {
-	hostMethods[pluginsdk.MethodEventsSubscribe] = hostMethod{perm: eventsGranted, permName: "events", handle: (*actor).subscribe}
-	hostMethods[pluginsdk.MethodEventsUnsubscribe] = hostMethod{handle: (*actor).unsubscribe}
+	hostMethods[pluginsdk.MethodEventsSubscribe] = (*actor).subscribe
+	hostMethods[pluginsdk.MethodEventsUnsubscribe] = (*actor).unsubscribe
 	hostCapabilities = append(hostCapabilities, "events")
 }
 
@@ -330,12 +328,10 @@ func (a *actor) subscribe(_ context.Context, params json.RawMessage) (any, error
 	if err != nil {
 		return nil, err
 	}
-	granted := a.permissions().Events
 	var sources []string
 	for _, s := range sp.Sources {
-		if !slices.Contains(granted, s) {
-			a.hostLog("refused events/subscribe %s: not in permissions.events", s)
-			return nil, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: event source %q is not in plugin.json's permissions.events", s)
+		if !slices.Contains(pluginsdk.EventSources, s) {
+			return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "events/subscribe: unknown source %q (want one of %s)", s, strings.Join(pluginsdk.EventSources, ", "))
 		}
 		if !slices.Contains(sources, s) {
 			sources = append(sources, s)

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PluginEventSchema, PluginSchema, PluginSecretSchema, PluginState, SurfacePhase, SurfaceUpdateSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { demoJson, demoView } from "@/test/pluginFixtures";
 import { HEARTBEAT } from "./stream";
-import { childLists, consentLines, inlineSpans, inlineText, nodeKind, NODE_KINDS, parseView, VIEW_LISTS, viewNodes, withChildLists, toPluginEventView, toPluginView, toSecretView, toSurfaceUpdateView, type PluginPage, type ViewNode } from "./plugin";
+import { childLists, inlineSpans, inlineText, nodeKind, NODE_KINDS, parseView, VIEW_LISTS, viewNodes, withChildLists, toPluginEventView, toPluginView, toSecretView, toSurfaceUpdateView, type PluginPage, type ViewNode } from "./plugin";
 
 function allNodes(nodes: readonly ViewNode[]): ViewNode[] {
   return nodes.flatMap((n) => [n, ...childLists(n).flatMap((l) => allNodes(l))]);
@@ -86,15 +86,6 @@ describe("view model", () => {
     expect(inlineSpans(v)).toEqual(spans);
     expect(inlineText(v)).toBe(text);
   });
-
-  it("splits the daemon's consent text into its lead and permissions", () => {
-    const t = "Enable Hello 0.1.0? It runs bin/hello as you and may:\n  - run Code Foundry commands: thread.send\n  - keep secrets in your Keychain (its own, under code-foundry-plugin)";
-    expect(consentLines(t)).toEqual({
-      lead: "Enable Hello 0.1.0? It runs bin/hello as you and may:",
-      items: ["run Code Foundry commands: thread.send", "keep secrets in your Keychain (its own, under code-foundry-plugin)"],
-    });
-    expect(consentLines("Enable X 1.0.0? It runs bin/x as you and asks for no permissions.").items).toEqual([]);
-  });
 });
 
 describe("mapping", () => {
@@ -105,15 +96,13 @@ describe("mapping", () => {
     state: PluginState.CRASHED,
     enabled: true,
     restarts: 2,
-    permissions: { capabilities: ["projects.read"], commands: ["thread.send"], secrets: true },
     nextRestartAt: timestampFromMs(5000),
     surfaces: [{ id: "demo", title: "Hello Demo", icon: "sparkles", scope: "thread", showCommand: "plugin.hello.show.demo", kind: "plugin.hello.demo" }],
   });
 
   it("maps a plugin, its display name falling back to the name", () => {
     const p = toPluginView(plugin);
-    expect(p).toMatchObject({ name: "hello", displayName: "hello", state: "crashed", restarts: 2, granted: null, nextRestartAtMs: 5000, startedAtMs: null });
-    expect(p.permissions).toEqual({ capabilities: ["projects.read"], commands: ["thread.send"], events: [], threadStatus: false, sessionEnv: false, secrets: true, threads: false, terminals: false, api: false });
+    expect(p).toMatchObject({ name: "hello", displayName: "hello", state: "crashed", restarts: 2, nextRestartAtMs: 5000, startedAtMs: null });
     expect(p.surfaces[0]).toEqual({ id: "demo", provides: "", title: "Hello Demo", icon: "sparkles", scope: "thread", when: "", showCommand: "plugin.hello.show.demo", kind: "plugin.hello.demo" });
   });
 

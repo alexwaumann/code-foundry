@@ -15,15 +15,14 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// Thread flags (thread/setFlag, permission threadStatus; deprecated, pluginsdk.Removals;
+// Thread flags (thread/setFlag; deprecated, pluginsdk.Removals;
 // docs/notes/plugin-flag-retirement.md): a plugin raises an attention or error flag with
 // a one-line reason on a thread. The host shows it as a notification naming the thread,
 // under the plugin's source, which the daemon posts (ThreadFlags adapts the notification
-// and thread stores). This side checks the permission, the reason and the rate, and names
+// and thread stores). This side checks the reason and the rate, and names
 // the plugin. The flag's notification goes like the plugin's others when it is disabled
 // or removed (release); initialize hands the plugin its live flags, read back from the
-// notifications, to reconcile. Only threadStatus is needed: a plugin whose manifest
-// predates the notifications permission keeps its flags.
+// notifications, to reconcile.
 
 // FlagSpec is one plugin's flag as the daemon gets it.
 type FlagSpec struct {
@@ -55,10 +54,8 @@ const MaxFlagReason = 80
 // (clearing is never limited).
 const flagInterval = time.Second
 
-func threadStatusGranted(p pluginsdk.Permissions) bool { return p.ThreadStatus }
-
 func init() {
-	hostMethods[pluginsdk.MethodThreadSetFlag] = hostMethod{perm: threadStatusGranted, permName: "threadStatus", handle: (*actor).setFlag}
+	hostMethods[pluginsdk.MethodThreadSetFlag] = (*actor).setFlag
 	hostCapabilities = append(hostCapabilities, "flags")
 }
 

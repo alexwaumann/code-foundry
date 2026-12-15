@@ -50,7 +50,7 @@ func TestNotifications(t *testing.T) {
 	ctx := context.Background()
 	var opened []string
 	h := plugintest.Start(t, notifier(&opened), plugintest.Options{Name: "ci", Commands: notifierCommands,
-		Granted: pluginsdk.Permissions{Notifications: true}, Wakes: []pluginsdk.WakeSpec{{Name: "done", Title: "Done"}}})
+		Wakes: []pluginsdk.WakeSpec{{Name: "done", Title: "Done"}}})
 	post := func(cmd string, args map[string]string) (pluginsdk.NotifyResult, error) {
 		if args["command"] == "" {
 			args["command"] = "open"
@@ -136,26 +136,6 @@ func TestNotifications(t *testing.T) {
 	}
 	if got := len(h.ActiveNotifications()); got != 2 { // done, urgent
 		t.Errorf("%d active", got)
-	}
-}
-
-// Without permissions.notifications every call is refused, and a fire carrying a
-// notification does not go.
-func TestNotificationsPermission(t *testing.T) {
-	ctx := context.Background()
-	var opened []string
-	h := plugintest.Start(t, notifier(&opened), plugintest.Options{Name: "ci", Wakes: []pluginsdk.WakeSpec{{Name: "done", Title: "Done"}}})
-	if _, err := h.SubscribeWake("done", nil, pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
-		t.Fatal(err)
-	}
-	for _, cmd := range []string{"post", "withdraw", "fire"} {
-		_, err := h.Command(ctx, cmd, map[string]string{"key": "k", "title": "T", "command": "open"}, pluginsdk.UiContext{})
-		if !isCode(err, pluginsdk.CodePermissionDenied) {
-			t.Errorf("%s: %v, want permission denied", cmd, err)
-		}
-	}
-	if d := h.WakeDelivered(); len(d) != 1 || d[0] != 0 {
-		t.Errorf("the refused fire was delivered: %v", d)
 	}
 }
 

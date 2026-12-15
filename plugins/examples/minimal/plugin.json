@@ -6,7 +6,6 @@
   "protocol": 1,
   "uiVersion": 2,
   "exec": ["bin/minimal"],
-  "permissions": {},
   "commands": [
     {
       "name": "hello",

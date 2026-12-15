@@ -5,15 +5,7 @@
   "description": "The example plugin: greets, sends a message to a thread through the host, keeps a word in the Keychain, follows the thread list, marks threads with a notification, gives new threads CF_HELLO=1, runs a Claude thread and a terminal of its own, ticks for subscribed threads, and posts notifications.",
   "protocol": 1,
   "exec": ["bin/hello"],
-  "permissions": {
-    "commands": ["thread.send", "pr.checks", "plugin.hello.show.demo"],
-    "events": ["threads"],
-    "sessionEnv": true,
-    "secrets": true,
-    "threads": true,
-    "terminals": true,
-    "notifications": true
-  },
+  "permissions": {"sessionEnv": true},
   "commands": [
     {
       "name": "greet",

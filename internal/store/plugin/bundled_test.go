@@ -16,11 +16,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-func bundleRelease(t *testing.T, version string, commands ...string) fstest.MapFS {
+func bundleRelease(t *testing.T, version string) fstest.MapFS {
 	t.Helper()
 	mf := pluginsdk.Manifest{Name: "sample", DisplayName: "Sample", Protocol: 1, UIVersion: 2, Version: version,
-		Permissions: pluginsdk.Permissions{Commands: commands},
-		Surfaces:    []pluginsdk.SurfaceSpec{{ID: "board", Title: "Board", Entry: "ui/index.html", Scope: "global"}}}
+		Surfaces: []pluginsdk.SurfaceSpec{{ID: "board", Title: "Board", Entry: "ui/index.html", Scope: "global"}}}
 	data, err := json.Marshal(mf)
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +37,7 @@ func bundledEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return newEnv(t, func(o *plugin.Options) { o.Home = home; o.Bundled = bundleRelease(t, "1.0.0", "pr.show") })
+	return newEnv(t, func(o *plugin.Options) { o.Home = home; o.Bundled = bundleRelease(t, "1.0.0") })
 }
 
 func bundleView(t *testing.T, m *plugin.Manager, name string) string {
@@ -85,7 +84,7 @@ func TestBundleUpgradeAndConsent(t *testing.T) {
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
-	e.opts.Bundled = bundleRelease(t, "1.1.0", "pr.show")
+	e.opts.Bundled = bundleRelease(t, "1.1.0")
 	m = e.start()
 	e.waitState("sample", plugin.StateRunning)
 	if got := bundleView(t, m, "sample"); got != "1.1.0" {
@@ -94,11 +93,10 @@ func TestBundleUpgradeAndConsent(t *testing.T) {
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
-	e.opts.Bundled = bundleRelease(t, "2.0.0", "pr.show", "pr.diff.show")
+	e.opts.Bundled = bundleRelease(t, "2.0.0")
 	m = e.start()
-	p, ok = m.Snapshot().Plugin("sample")
-	if !ok || p.Enabled || !p.NeedsConsent || p.DisabledReason == "" {
-		t.Fatalf("permission growth %+v", p)
+	if p := e.waitState("sample", plugin.StateRunning); !p.Enabled || p.NeedsConsent {
+		t.Fatalf("after a major update %+v", p)
 	}
 	if _, err := m.Disable(ctx, "sample"); err != nil {
 		t.Fatal(err)
@@ -128,7 +126,7 @@ func TestBundleRemoveAndRestore(t *testing.T) {
 		if err := m.Close(); err != nil {
 			t.Fatal(err)
 		}
-		e.opts.Bundled = bundleRelease(t, "1.2.0", "pr.show")
+		e.opts.Bundled = bundleRelease(t, "1.2.0")
 		m = e.start()
 		if _, ok := m.Snapshot().Plugin("sample"); ok {
 			t.Fatal("reinstalled after upgrade")
@@ -173,7 +171,7 @@ func TestBundleEditableCopy(t *testing.T) {
 		t.Fatalf("modified existing folder: %v %v", files, err)
 	}
 	p, err := m.CopyBundled(ctx, "sample", "", "")
-	if err != nil || p.Name != "my-sample" || p.Manifest.DisplayName != "My Sample" || p.Enabled || p.Granted != nil || !p.Dev || p.DevPath != filepath.Join(e.opts.Home, "code-foundry-plugin-my-sample") {
+	if err != nil || p.Name != "my-sample" || p.Manifest.DisplayName != "My Sample" || p.Enabled || !p.NeedsConsent || !p.Dev || p.DevPath != filepath.Join(e.opts.Home, "code-foundry-plugin-my-sample") {
 		t.Fatalf("copy: %+v %v", p, err)
 	}
 	if text, err := os.ReadFile(filepath.Join(p.DevPath, "README.md")); err != nil || string(text) != "Editing instructions" {
@@ -203,7 +201,7 @@ func TestBundleEditableCopy(t *testing.T) {
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
-	e.opts.Bundled = bundleRelease(t, "1.2.0", "pr.show")
+	e.opts.Bundled = bundleRelease(t, "1.2.0")
 	m = e.start()
 	e.waitState("sample", plugin.StateRunning)
 	e.waitState(p.Name, plugin.StateRunning)
@@ -228,7 +226,7 @@ func TestBundleCollision(t *testing.T) {
 	ctx := t.Context()
 	e := bundledEnv(t)
 	pkg := filepath.Join(e.opts.Dir, "sample")
-	local := bundleRelease(t, "0.2.0", "pr.show")
+	local := bundleRelease(t, "0.2.0")
 	src, err := fs.Sub(local, "bundled/sample")
 	if err != nil {
 		t.Fatal(err)
@@ -278,7 +276,7 @@ func TestBundledPreviewCopy(t *testing.T) {
 	m := e.start()
 	const name = "pull-requests-preview"
 	original, ok := m.Snapshot().Plugin(name)
-	if !ok || original.Enabled || original.Granted != nil || !original.Manifest.FrontendOnly() {
+	if !ok || original.Enabled || !original.NeedsConsent || !original.Manifest.FrontendOnly() {
 		t.Fatalf("expected disabled frontend-only preview, got %+v", original)
 	}
 	if _, err := m.Enable(t.Context(), name, true); err != nil {
@@ -288,7 +286,7 @@ func TestBundledPreviewCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.Dev || c.Enabled || c.Granted != nil || len(c.Manifest.Surfaces) != 2 ||
+	if !c.Dev || c.Enabled || !c.NeedsConsent || len(c.Manifest.Surfaces) != 2 ||
 		c.Manifest.Surfaces[0].Provides != pluginsdk.ViewPullRequests || c.Manifest.Surfaces[1].Provides != pluginsdk.ViewPullRequest {
 		t.Fatalf("expected independent queue and detail views, got %+v", c)
 	}

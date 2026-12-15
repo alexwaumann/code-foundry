@@ -1,6 +1,6 @@
 // Package plugin is the plugin store: it finds plugin packages under
 // ~/.code-foundry/plugins/<name>/plugin.json, keeps the user's choices about them in
-// SQLite (migration 0029: enabled, the permissions consented to, the dev link), and runs
+// SQLite (migration 0029: enabled, when they consented, the dev link), and runs
 // one actor per enabled plugin. An actor starts the plugin's process (internal/childproc),
 // speaks the plugin protocol with it over stdio (pluginsdk: newline-delimited JSON-RPC
 // 2.0), pings it, restarts it with backoff when it crashes or hangs, and stops it with
@@ -10,7 +10,7 @@
 // A plugin's manifest commands are registered in the command registry as
 // plugin.<name>.<command> (Registry.ReplacePrefix) while it is enabled, also while it is
 // down: invoking one then fails saying why. The plugin reaches the host through the
-// methods in host.go: host/invoke (the manifest's permissions.commands globs; it never
+// methods in host.go: host/invoke (any command but the plugin.* management ones; it never
 // confirms on the user's behalf), log, and secret/* (the Keychain, namespaced per
 // plugin). An unknown method answers -32601.
 //
@@ -61,8 +61,7 @@ func (e causedError) Unwrap() error { return e.cause }
 type State int
 
 const (
-	// StateDisabled: found, not enabled (new, disabled by the user, or its permissions
-	// grew; see Plugin.DisabledReason).
+	// StateDisabled: found, not enabled (new, or disabled by the user).
 	StateDisabled State = iota + 1
 	// StateStarting: spawned, initialize in flight.
 	StateStarting
@@ -119,15 +118,12 @@ type Plugin struct {
 	// Issues are manifest warnings (unknown fields) and registration problems.
 	Issues  []string
 	Enabled bool
-	// DisabledReason says why an enabled plugin was turned off by the daemon
-	// ("permissions changed").
-	DisabledReason string
-	// Granted is what the user consented to; nil when never.
-	Granted     *pluginsdk.Permissions
+	// ConsentedAt is when the user agreed to add it; zero when never.
 	ConsentedAt time.Time
-	// NeedsConsent: enabling asks the user first (never consented, or the manifest asks
-	// for more than Granted).
+	// NeedsConsent: enabling asks the user first, with Consent (ConsentText). Asked once:
+	// no update, rescan or manifest change asks again.
 	NeedsConsent bool
+	Consent      string
 	State        State
 	PID          int
 	StartedAt    time.Time
@@ -224,7 +220,7 @@ type Store interface {
 	// Snapshot returns the current immutable snapshot. It never returns nil.
 	Snapshot() *Snapshot
 	// Enable turns a plugin on. Without consent it only reports what needs consent
-	// (when anything does); with consent it records the grant and starts it.
+	// (when anything does); with consent it records that and starts it.
 	Enable(ctx context.Context, name string, consent bool) (EnableResult, error)
 	// EnableShown is Enable with consent bound to what the user was shown: shown is
 	// command.ConfirmDigest of the consent text they agreed to, and when the plugin needs
@@ -264,23 +260,18 @@ type Store interface {
 	Environments(name string) ([]Environment, error)
 }
 
-// ConsentText is what the user consents to when enabling m: who it runs as and every
-// permission in words.
-func ConsentText(m pluginsdk.Manifest) string {
-	var b strings.Builder
+// ConsentText is the one question a plugin is added with: what it is, where it comes from
+// (origin, as in the plugins row; "" when not known) and, for an executable, that it
+// runs programs as the user. Installing it is trusting it: from then on it may use the
+// whole plugin API, so there is nothing more to list.
+func ConsentText(m pluginsdk.Manifest, origin string) string {
+	from := ""
+	if origin != "" {
+		from = "comes from " + originWords(origin) + " and "
+	}
+	what := fmt.Sprintf("runs programs as you (%s).", strings.Join(m.Exec, " "))
 	if m.FrontendOnly() {
-		fmt.Fprintf(&b, "Enable %s %s? It opens packaged pages in a sandbox", m.DisplayNameOr(), m.Version)
-	} else {
-		fmt.Fprintf(&b, "Enable %s %s? It runs %s as you", m.DisplayNameOr(), m.Version, strings.Join(m.Exec, " "))
+		what = "adds pages that can use Code Foundry for you. It runs no program of its own."
 	}
-	perms := m.Permissions.Normalize().Describe()
-	if len(perms) == 0 {
-		b.WriteString(" and asks for no permissions.")
-		return b.String()
-	}
-	b.WriteString(" and may:")
-	for _, p := range perms {
-		b.WriteString("\n  - " + p)
-	}
-	return b.String()
+	return fmt.Sprintf("Enable %s %s? It %s%s", m.DisplayNameOr(), m.Version, from, what)
 }

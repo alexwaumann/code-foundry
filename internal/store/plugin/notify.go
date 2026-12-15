@@ -11,11 +11,11 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// Notifications (permission notifications; docs/notes/notifications-2-plugins.md): a
+// Notifications (docs/notes/notifications-2-plugins.md): a
 // plugin posts notifications to the bell and withdraws them by key. The notification
 // store keeps them (the daemon adapts it as NotificationSink) under source = the
 // plugin's name, so a plugin only ever reaches its own keys. This side checks the
-// permission and the rate, checks that a command action names one of the plugin's own
+// rate, checks that a command action names one of the plugin's own
 // manifest commands (with args that command declares), routes a notification attached to
 // wake/fire (wakes.go), and withdraws a plugin's notifications when it is disabled or
 // removed (release). A restart or an update keeps them.
@@ -41,11 +41,9 @@ type NotificationSink interface {
 // counts; withdrawing is never limited).
 const maxNotifyPerSecond = 10
 
-func notificationsGranted(p pluginsdk.Permissions) bool { return p.Notifications }
-
 func init() {
-	hostMethods[pluginsdk.MethodNotificationPost] = hostMethod{perm: notificationsGranted, permName: "notifications", handle: (*actor).notificationPost}
-	hostMethods[pluginsdk.MethodNotificationWithdraw] = hostMethod{perm: notificationsGranted, permName: "notifications", handle: (*actor).notificationWithdraw}
+	hostMethods[pluginsdk.MethodNotificationPost] = (*actor).notificationPost
+	hostMethods[pluginsdk.MethodNotificationWithdraw] = (*actor).notificationWithdraw
 	hostCapabilities = append(hostCapabilities, pluginsdk.NotificationsCapability)
 }
 

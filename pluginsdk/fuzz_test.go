@@ -256,16 +256,7 @@ func FuzzParseManifest(f *testing.F) {
 			return
 		}
 		verr := m.Validate()
-		p := m.Permissions
-		if !p.Within(p) || !p.Equal(p.Normalize()) {
-			t.Fatalf("permissions are not within or equal to themselves: %+v", p)
-		}
-		_ = p.Describe()
 		_ = m.DisplayNameOr()
-		for _, g := range p.Commands {
-			_ = MatchCommand(g, "thread.send")
-			_ = MatchCommand(g, g)
-		}
 		if verr != nil {
 			return
 		}
@@ -304,22 +295,4 @@ func checkDefault(a ArgSpec) error {
 		return nil
 	}
 	return parseArgValue(a.Type, a.Enum, a.Default)
-}
-
-func FuzzMatchCommand(f *testing.F) {
-	f.Add("thread.*", "thread.send")
-	f.Add("**", "a.b.c")
-	f.Add("a**b*", "a.x.b")
-	f.Fuzz(func(t *testing.T, glob, name string) {
-		got := MatchCommand(glob, name)
-		if got && !globPattern.MatchString(glob) {
-			t.Fatalf("an invalid glob %q matched", glob)
-		}
-		if globPattern.MatchString(glob) && !strings.Contains(glob, "*") && got != (glob == name) {
-			t.Fatalf("literal glob %q vs %q = %v", glob, name, got)
-		}
-		if got && !strings.Contains(glob, "**") && strings.Count(name, ".") != strings.Count(glob, ".") {
-			t.Fatalf("%q matched %q across segments", glob, name)
-		}
-	})
 }

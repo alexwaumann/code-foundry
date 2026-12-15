@@ -40,7 +40,6 @@ type actor struct {
 	pageCalls rateLimiter      // shared across the installation’s mounted pages
 	mu        sync.Mutex
 	conn      *pluginsdk.Conn
-	perms     pluginsdk.Permissions // the running manifest's
 	logs      *logBuffer
 	ignored   map[string]bool // unknown notifications already logged this run
 	// removalsLogged are the deprecated or retired methods logged this run (removals.go).
@@ -88,19 +87,12 @@ func (a *actor) running() *pluginsdk.Conn {
 	return a.conn
 }
 
-func (a *actor) permissions() pluginsdk.Permissions {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.perms
-}
-
 // spawnInfo is what one attempt needs, read from the entry at the attempt.
 type spawnInfo struct {
 	bundle   *bundle
 	dir      string
 	dev      bool
 	manifest pluginsdk.Manifest
-	granted  pluginsdk.Permissions
 	logs     *logBuffer
 }
 
@@ -111,11 +103,7 @@ func (m *Manager) spawnInfo(a *actor) (spawnInfo, bool) {
 	if e == nil || e.actor != a || e.loadErr != "" {
 		return spawnInfo{}, false
 	}
-	info := spawnInfo{bundle: e.bundle, dir: e.dir, dev: e.dev, manifest: e.manifest, logs: e.logs}
-	if e.row.Granted != nil {
-		info.granted = *e.row.Granted
-	}
-	return info, true
+	return spawnInfo{bundle: e.bundle, dir: e.dir, dev: e.dev, manifest: e.manifest, logs: e.logs}, true
 }
 
 // run starts the plugin and restarts it after a crash with exponential backoff, until
@@ -247,7 +235,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 		return fmt.Errorf("data dir: %w", err)
 	}
 	a.mu.Lock()
-	a.perms, a.logs, a.ignored, a.removalsLogged = mf.RuntimePermissions(), info.logs, map[string]bool{}, map[string]bool{}
+	a.logs, a.ignored, a.removalsLogged = info.logs, map[string]bool{}, map[string]bool{}
 	a.mu.Unlock()
 	a.m.update(a.name, a, func(e *entry) { e.state = StateStarting })
 
@@ -300,7 +288,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 	err = conn.Call(ictx, pluginsdk.MethodInitialize, pluginsdk.InitializeParams{
 		Protocol: pluginsdk.ProtocolVersion,
 		Host:     pluginsdk.HostInfo{Version: o.HostVersion, Capabilities: hostCapabilities},
-		Plugin:   pluginsdk.PluginInfo{Name: a.name, Dir: info.dir, DataDir: dataDir, Granted: info.granted, Dev: info.dev},
+		Plugin:   pluginsdk.PluginInfo{Name: a.name, Dir: info.dir, DataDir: dataDir, Granted: pluginsdk.AllPermissions(), Dev: info.dev},
 		//lint:ignore SA1019 the host still reports the deprecated flags (pluginsdk/removals.go)
 		Flags: a.m.liveFlags(a.name),
 	}, &res)
@@ -453,7 +441,8 @@ func resolveExec(dir string, exec []string) ([]string, error) {
 }
 
 // minimalEnv are the daemon's variables a plugin inherits; everything else is left out
-// (never a thread's or the daemon's endpoint unless the api permission is granted).
+// (never a thread's endpoint, and the daemon's only for a manifest declaring
+// permissions.api).
 var minimalEnv = []string{"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "TZ", "SSH_AUTH_SOCK", "__CF_USER_TEXT_ENCODING"}
 
 func isMinimalEnv(k string) bool {
@@ -467,7 +456,7 @@ func (m *Manager) pluginEnv(name string, info spawnInfo, dataDir string) []strin
 		pluginsdk.EnvPluginDir+"="+info.dir,
 		pluginsdk.EnvPluginData+"="+dataDir,
 	)
-	if info.manifest.Permissions.API && info.granted.API {
+	if info.manifest.Permissions.API {
 		env = append(env, m.opts.APIEnv...)
 	}
 	return env

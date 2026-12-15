@@ -35,7 +35,7 @@ func TestResourceRead(t *testing.T) {
 		got = q
 		return json.RawMessage(`{"authenticated":true}`), nil
 	})
-	board, _, _, call := e.frontendCalls("pr.branch", "pr.dashboard", "pr.detail", "pr.reviewers", "pr.viewer")
+	board, _, _, call := e.frontendCalls()
 	for _, tc := range []struct {
 		name, args string
 		want       plugin.ResourceQuery
@@ -62,13 +62,13 @@ func TestResourceRead(t *testing.T) {
 	}
 }
 
-func TestPRSourceGrants(t *testing.T) {
+func TestPRSource(t *testing.T) {
 	var got plugin.ResourceQuery
 	e := resources(t, func(_ context.Context, q plugin.ResourceQuery) (json.RawMessage, error) {
 		got = q
 		return json.RawMessage(`{}`), nil
 	})
-	board, _, _, call := e.frontendCalls("pr.diff", "pr.file")
+	board, _, _, call := e.frontendCalls()
 	head := strings.Repeat("a", 40)
 	rev := strings.Repeat("f", 64)
 	target := `{"repo":"O/R","number":7,"headSha":"` + head + `"`
@@ -88,7 +88,6 @@ func TestPRSourceGrants(t *testing.T) {
 	}
 	call(board, true, "pr.file", `{"repo":"o/r","number":7,"path":"a","headSha":"HEAD"}`, plugin.ErrInvalidArgument)
 	call(board, true, "pr.diff", `{"repo":"o/r","number":7}`, plugin.ErrInvalidArgument)
-	call(board, true, "pr.detail", target+"}", plugin.ErrFailedPrecondition)
 	for _, cmd := range []string{"pr.file", "pr.diff"} {
 		board.Command, board.ReadOnly = cmd, true
 		if _, err := e.m.WatchFrontendResource(t.Context(), board); !errors.Is(err, plugin.ErrFailedPrecondition) {
@@ -131,7 +130,7 @@ func TestResourceWatch(t *testing.T) {
 		}
 		return json.RawMessage(fmt.Sprint(n)), nil
 	})
-	board, detail, w, _ := e.frontendCalls("pr.detail", "thread.list")
+	board, detail, w, _ := e.frontendCalls()
 	request := func(req plugin.FrontendCall, repo string) plugin.FrontendCall {
 		req.ReadOnly, req.Command, req.ArgsJSON = true, "pr.detail", fmt.Sprintf(`{"number":7,"repo":%q}`, repo)
 		return req
@@ -141,7 +140,6 @@ func TestResourceWatch(t *testing.T) {
 		func(q *plugin.FrontendCall) { q.Binding = detail.Binding },
 		func(q *plugin.FrontendCall) { q.Version++ },
 		func(q *plugin.FrontendCall) { q.Command = "thread.list" },
-		func(q *plugin.FrontendCall) { q.Command = "pr.dashboard" },
 		func(q *plugin.FrontendCall) { q.ReadOnly = false },
 	} {
 		req := board
@@ -151,7 +149,7 @@ func TestResourceWatch(t *testing.T) {
 		}
 	}
 	if calls.Load() != 0 {
-		t.Fatal("ungranted read reached host")
+		t.Fatal("a refused read reached the host")
 	}
 	first, err := e.m.WatchFrontendResource(t.Context(), board)
 	if err != nil {
@@ -203,7 +201,7 @@ func TestResourceLastConsumerCancelsRead(t *testing.T) {
 		close(stopped)
 		return nil, ctx.Err()
 	})
-	req, _, _, _ := e.frontendCalls("pr.dashboard")
+	req, _, _, _ := e.frontendCalls()
 	req.Command, req.ReadOnly, req.ArgsJSON = "pr.dashboard", true, "{}"
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -232,7 +230,7 @@ func TestResourceLimits(t *testing.T) {
 		}
 		return json.RawMessage("true"), nil
 	})
-	req, _, _, call := e.frontendCalls("pr.dashboard")
+	req, _, _, call := e.frontendCalls()
 	call(req, true, "pr.dashboard", `{"projects":true}`, plugin.ErrFailedPrecondition)
 	req.Command, req.ReadOnly, req.ArgsJSON = "pr.dashboard", true, "{}"
 	for i := 0; i < 16; i++ {
@@ -261,7 +259,7 @@ func TestResourceInitialReadRace(t *testing.T) {
 		}
 		return json.RawMessage("2"), nil
 	})
-	req, _, _, _ := e.frontendCalls("pr.dashboard")
+	req, _, _, _ := e.frontendCalls()
 	req.Command, req.ReadOnly, req.ArgsJSON = "pr.dashboard", true, "{}"
 	ch, err := e.m.WatchFrontendResource(t.Context(), req)
 	if err != nil {
@@ -288,7 +286,7 @@ func TestDashboardUnchangedPoll(t *testing.T) {
 	e := resources(t, func(context.Context, plugin.ResourceQuery) (json.RawMessage, error) {
 		return json.RawMessage(fmt.Sprintf(`{"fetchedAt":%d}`, calls.Add(1))), nil
 	})
-	req, _, _, _ := e.frontendCalls("pr.dashboard")
+	req, _, _, _ := e.frontendCalls()
 	req.Command, req.ReadOnly, req.ArgsJSON = "pr.dashboard", true, "{}"
 	ch, err := e.m.WatchFrontendResource(t.Context(), req)
 	if err != nil {
@@ -312,7 +310,7 @@ func TestDashboardSearch(t *testing.T) {
 		return json.RawMessage(data), nil
 	})
 	const op = "pr.search.open"
-	req, _, _, call := e.frontendCalls(op)
+	req, _, _, call := e.frontendCalls()
 	call(req, false, op, `{"kind":"open"}`, plugin.ErrInvalidArgument)
 	req.Interactive = true
 	for _, kind := range []string{"open", "merged"} {

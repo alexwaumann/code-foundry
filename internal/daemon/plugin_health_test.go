@@ -28,7 +28,6 @@ func helloPlugin(mut func(p *plugin.Plugin)) plugin.Plugin {
 
 // Every state: which posts, which clears, which keeps the card as it is.
 func TestPluginHealth(t *testing.T) {
-	const permissions = "its permissions changed: enable it again to review them"
 	for _, tt := range []struct {
 		name       string
 		mut        func(p *plugin.Plugin)
@@ -60,14 +59,6 @@ func TestPluginHealth(t *testing.T) {
 			p.State, p.LastError = plugin.StateFailed, "manifest: unexpected end of JSON input"
 		}, kind: healthPost, level: notification.LevelError, title: "Hello stopped", body: "Manifest: unexpected end of JSON input",
 			wantVerbs: []string{"plugin.restart", "view.settings"}, wantLabels: []string{"Restart", "Open plugins"}},
-		{name: "turned off by the daemon", mut: func(p *plugin.Plugin) {
-			p.Enabled, p.State, p.DisabledReason, p.NeedsConsent = false, plugin.StateDisabled, permissions, true
-		}, kind: healthPost, level: notification.LevelWarning, title: "Hello was turned off", body: "Its permissions changed: enable it again to review them",
-			wantVerbs: []string{"view.settings"}, wantLabels: []string{"Open plugins"}},
-		{name: "turned off by the daemon, then its manifest broke", mut: func(p *plugin.Plugin) {
-			p.Enabled, p.State, p.DisabledReason, p.LastError = false, plugin.StateFailed, permissions, "manifest: bad"
-		}, kind: healthPost, level: notification.LevelWarning, title: "Hello was turned off", body: "Its permissions changed: enable it again to review them",
-			wantVerbs: []string{"view.settings"}, wantLabels: []string{"Open plugins"}},
 		{name: "turned off by the user", mut: func(p *plugin.Plugin) { p.Enabled, p.State = false, plugin.StateDisabled }, kind: healthClear},
 		{name: "never enabled", mut: func(p *plugin.Plugin) {
 			p.Enabled, p.State, p.NeedsConsent = false, plugin.StateDisabled, true
@@ -301,18 +292,6 @@ func TestPluginHealthGlue(t *testing.T) {
 	put(func(p *plugin.Plugin) { p.Enabled, p.State = false, plugin.StateDisabled })
 	if _, ok := card(); ok {
 		t.Fatal("user disable: the card stayed")
-	}
-
-	// The daemon turns it off: a warning; enabled again and running: withdrawn.
-	put(func(p *plugin.Plugin) {
-		p.Enabled, p.State, p.DisabledReason = false, plugin.StateDisabled, "its permissions changed: enable it again to review them"
-	})
-	if n, ok := card(); !ok || n.Level != notification.LevelWarning || n.Title != "Hello was turned off" {
-		t.Fatalf("daemon disable: %+v %v", n, ok)
-	}
-	put(nil)
-	if _, ok := card(); ok {
-		t.Fatal("enabled again: the card stayed")
 	}
 
 	// Removed while failed: withdrawn.

@@ -33,7 +33,7 @@ type FrontendResult struct {
 	Confirmation *FrontendConfirmation
 }
 
-type pageGrant struct {
+type pageCaller struct {
 	in    *instance
 	page  *FrontendPage
 	actor *actor
@@ -41,25 +41,26 @@ type pageGrant struct {
 	spec  pluginsdk.PageCommandSpec
 }
 
-// authorizePage checks identity and the exact grant before any lookup in
+// authorizePage checks that the document is the one mounted and that a page may run
+// the command, before any lookup in
 // shared caches. A restart can reuse an instance name and revision.
-func (m *Manager) authorizePage(req FrontendCall) (pageGrant, error) {
+func (m *Manager) authorizePage(req FrontendCall) (pageCaller, error) {
 	in := m.surf.lookup(req.Instance)
 	if in == nil {
-		return pageGrant{}, staleVersionError{}
+		return pageCaller{}, staleVersionError{}
 	}
 	in.mu.Lock()
 	pg, uctx := in.frontend, in.pctx
 	live := pg != nil && len(in.watchers) > 0 && in.state.Phase == PhaseLive && in.version == req.Version && req.Binding != "" && req.Binding == in.page.id()
 	in.mu.Unlock()
 	if !live {
-		return pageGrant{}, staleVersionError{}
+		return pageCaller{}, staleVersionError{}
 	}
 	m.mu.Lock()
 	e := m.entries[in.plugin]
 	if e == nil || e.state != StateRunning || e.actor == nil || e.actor.frontend != pg.owner {
 		m.mu.Unlock()
-		return pageGrant{}, staleVersionError{}
+		return pageCaller{}, staleVersionError{}
 	}
 	a := e.actor
 	m.mu.Unlock()
@@ -69,12 +70,12 @@ func (m *Manager) authorizePage(req FrontendCall) (pageGrant, error) {
 	}
 	spec, ok := pluginsdk.PageCommand(req.Command)
 	if !ok || spec.ReadOnly != req.ReadOnly || !slices.Contains(allowed, req.Command) || (spec.Thread && uctx.ThreadID == "") {
-		return pageGrant{}, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, req.Command)
+		return pageCaller{}, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, req.Command)
 	}
 	if !a.pageCalls.allow(m.opts.Now(), 32) {
-		return pageGrant{}, fmt.Errorf("%w: too many plugin page commands", ErrFailedPrecondition)
+		return pageCaller{}, fmt.Errorf("%w: too many plugin page commands", ErrFailedPrecondition)
 	}
-	return pageGrant{in: in, page: pg, actor: a, uctx: uctx, spec: spec}, nil
+	return pageCaller{in: in, page: pg, actor: a, uctx: uctx, spec: spec}, nil
 }
 
 // pageFields decodes the exact public argument names, including the
@@ -96,7 +97,7 @@ func pageFields(req FrontendCall, spec pluginsdk.PageCommandSpec, into map[strin
 	return fields, nil
 }
 
-// CallFrontend runs an explicitly granted operation on a mounted page.
+// CallFrontend runs one operation on a mounted page.
 func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error) {
 	if req.Interactive && req.ReadOnly {
 		return FrontendResult{}, fmt.Errorf("%w: a read cannot ask for confirmation", ErrInvalidArgument)

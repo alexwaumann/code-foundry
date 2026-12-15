@@ -14,11 +14,9 @@ Give each destination its own surface. A plugin can offer all of these at once.
 | `item` | `item` | A plugin-defined resource such as a build |
 
 For example, add the following entries to a UI 2 frontend-only manifest.
-Opening your own surface is built in. Add "pr.read" for PR and diff links.
 
 ```json
 {
-  "permissions": {"capabilities": ["pr.read"]},
   "surfaces": [
     {"id":"queue","scope":"global","title":"Queue","entry":"ui/index.html"},
     {"id":"detail","scope":"pr","title":"Review","entry":"ui/detail.html"},
@@ -58,7 +56,7 @@ use `"merged"` for projectMerged. The host opens the current project
 search in the browser. The page only chooses the list. Filtered counts
 can describe loaded rows only.
 
-With a live "pr.dashboard" subscription and the "pr.detail" grant, call
+With a live "pr.dashboard" subscription, call
 `cfView.prefetchPullRequest(pr)` when the pointer or keyboard rests on a
 dashboard row. Pass `null` on leave, blur or scroll. This optional hint
 returns no data. The host validates membership and applies the same
@@ -77,8 +75,7 @@ Cancel on unmount. The page receives no audio or partial transcript.
 ### Repository preferences
 
 For a PR-scoped frontend, `snapshot.controls` can include the repository's
-`recentReviewers` (detail, reviewer search and review request grants) and
-`mergeMethod` (detail and merge or auto-merge). These preferences are shared
+`recentReviewers` and `mergeMethod`. These preferences are shared
 with Original. The host records successful requests. From a user gesture
 call `view.forgetReviewer(login, kind)` or `view.selectMergeMethod(method)`.
 Check for the corresponding field first. An unset method is null.
@@ -87,8 +84,7 @@ can follow the new PR with a separate "pr.show" check. Keep a manual link.
 
 ### PR detail links
 
-With "pr.read",
-an interactive page can use destinations in the current PR.
+An interactive page can use destinations in the current PR.
 
 ```js
 copyBranch.onclick = () => cfView.invoke("pr.branch.copy", { ...pr, headSha })
@@ -98,7 +94,7 @@ checkButton.onclick = () => cfView.invoke("pr.link.open", { ...pr, url: check.ur
 The host copies the branch for the expected full SHA. It accepts HTTP(S)
 links in PR Markdown, checks, comment permalinks and commit pages for
 commits in the current detail. Other origins than HTTPS github.com need
-confirmation. The host rechecks the destination and the grant on approval.
+confirmation. The host rechecks the destination when the user agrees.
 The page receives null on success. Handle failure and cancellation.
 
 In `Markdown`, `onLink(url)` handles HTTP(S) clicks. Use `linkBase` to
@@ -144,8 +140,7 @@ or cancelled action and never retry it automatically.
 
 ### Opening tabs
 
-On the destination read `snapshot.model` and use separate grants for the
-data. For Go surfaces the same fields are on `SurfaceOpen.Context`. Item
+On the destination read `snapshot.model`. For Go surfaces the same fields are on `SurfaceOpen.Context`. Item
 IDs use 1–128 ASCII letters, digits, dots, underscores or hyphens starting
 with a letter or digit. Pick stable public IDs. They appear in the saved
 layout. Repository case is normalized. A file path in a diff is optional.
@@ -171,7 +166,6 @@ board and each thread's detail view have independent keys. Pick a stable key
 such as `review.42` with 1–64 ASCII letters, digits, dots, underscores or hyphens.
 Start with a letter or digit. Avoid timestamps and random IDs on each click.
 
-Pulse uses `"capabilities": ["threads.read", "terminals.open"]` inside `permissions`.
 In a frontend-only view, invoke directly from a click or key press.
 
 ```js
@@ -201,7 +195,7 @@ On a thread surface the shell starts in the linked checkout. Other surfaces
 use the user's home directory. The user can move the tab, change **Closes
 with thread** or choose **Detach**. Closing the plugin leaves the terminal
 alone. Opening the same task after detach starts a separate shell. These
-grants expose no terminal ID, shell input or output.
+operations expose no terminal ID, shell input or output.
 
 In an executable plugin, handle a surface action in Go. Use the instance
 from `SurfaceOpen` and check `h.HasCapability(pluginsdk.CompanionCapability)`.
@@ -215,4 +209,4 @@ state, err := h.Companion(ctx, instance, pluginsdk.CompanionOpen, "review.42")
 The Go method returns the link state after the operation. The other operations
 are `pluginsdk.CompanionFocus`, `pluginsdk.CompanionStatus` and
 `pluginsdk.CompanionDetach`. To run a tool in a plugin-owned terminal, see
-`owned.md` for the separate terminal permission.
+`owned.md`.

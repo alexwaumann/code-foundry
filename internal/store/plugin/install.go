@@ -26,11 +26,10 @@ import (
 // An install resolves its ref (a registry name, a GitHub release, or a folder), downloads
 // this platform's tarball into plugins/.staging/<name>-*/, checks its SHA-256 (the index
 // entry's, or the release's checksums file), unpacks it, validates the package (name,
-// version, protocol, exec, and permissions within what the registry entry lists), then
+// version, protocol, exec), then
 // swaps it in for plugins/<name> under opMu and re-applies the plugin: an enabled plugin
-// restarts on the new package and stays enabled unless it now asks for more than was
-// granted (then it is disabled until the user consents again, as on any rescan). A new
-// plugin is disabled until enabled with consent. The data dir is never touched.
+// restarts on the new package and stays enabled. A new plugin is disabled until enabled
+// with consent. The data dir is never touched.
 
 // StagingDir is plugins/<StagingDir>: downloads and unpacked packages before the swap,
 // and replaced packages until they are deleted. Discovery skips dot directories.
@@ -95,8 +94,8 @@ type InstallRequest struct {
 	// Force replaces a dev link with the package (or a package with a link), and
 	// reinstalls the version already installed.
 	Force bool
-	// Enable turns the plugin on afterwards; Consent consents to its permissions
-	// (without it, a plugin that needs consent stays disabled and the result says so).
+	// Enable turns the plugin on afterwards; Consent is the user's
+	// (without it, a plugin that needs it stays disabled and the result says so).
 	Enable, Consent bool
 	// Refresh reads the registries again instead of their cached indexes (1 h).
 	Refresh bool
@@ -282,9 +281,7 @@ type plan struct {
 	artifact      registry.Artifact
 	kind          InstallKind
 	source        string
-	// perms, when set, bounds the manifest's permissions (the registry entry's).
-	perms    *pluginsdk.Permissions
-	warnings []string
+	warnings      []string
 }
 
 func (m *Manager) stagingRoot() (string, error) {
@@ -368,8 +365,7 @@ func (m *Manager) resolve(ctx context.Context, ref parsedRef, refresh bool) (pla
 	if !ok {
 		return plan{}, fmt.Errorf("%w: %s %s has no %s build", ErrNotFound, e.Name, e.Version, platform)
 	}
-	perms := e.Permissions
-	return plan{name: e.Name, version: e.Version, artifact: art, kind: KindRegistry, source: e.Registry, perms: &perms}, nil
+	return plan{name: e.Name, version: e.Version, artifact: art, kind: KindRegistry, source: e.Registry}, nil
 }
 
 func registryURLs(m registry.Merged) []string {
@@ -554,11 +550,6 @@ func (m *Manager) install(ctx context.Context, req InstallRequest, p plan) (Inst
 		}
 	}
 	res.Changed = true
-	if took != nil {
-		// A takeover is never enabled on the install's consent: enabling shows the
-		// permissions again.
-		req.Consent = false
-	}
 	return m.finishLocked(ctx, req, res, p.name)
 }
 
@@ -584,8 +575,7 @@ func (m *Manager) finishLocked(ctx context.Context, req InstallRequest, res Inst
 
 // checkPackage validates an unpacked package against its plan: the manifest (the SDK's
 // validator), its name and version, the protocol, the Code Foundry it needs (host is
-// this one's version; a *NeedsHostError), exec, and permissions within the registry
-// entry's.
+// this one's version; a *NeedsHostError) and exec.
 func checkPackage(dir string, p plan, host string) ([]string, error) {
 	mf, warnings, err := readManifest(dir)
 	if err != nil {
@@ -600,8 +590,6 @@ func checkPackage(dir string, p plan, host string) ([]string, error) {
 		return nil, fmt.Errorf("it speaks protocol %d, this Code Foundry speaks %d", mf.Protocol, pluginsdk.ProtocolVersion)
 	case !update.AtLeast(host, mf.MinHostVersion):
 		return nil, &NeedsHostError{Name: mf.Name, Version: mf.Version, MinHost: mf.MinHostVersion, Host: host}
-	case p.perms != nil && !mf.Permissions.Within(*p.perms):
-		return nil, fmt.Errorf("plugin.json asks for permissions its registry entry does not list (%s)", describe(mf.Permissions))
 	}
 	real, err := filepath.EvalSymlinks(dir) // resolveExec compares resolved paths
 	if err != nil {
@@ -690,7 +678,6 @@ func (m *Manager) installLinkLocked(ctx context.Context, dir string, req Install
 	if took != nil {
 		res.Warnings = append(res.Warnings, fmt.Sprintf("replaced plugin %s from %s: %s", name, originWords(took.from), took.done()))
 		res.RemovedThreads = took.removed
-		req.Consent = false
 	}
 	if cur, ok := m.Snapshot().Plugin(name); ok {
 		res.Previous = cur.Manifest.Version
@@ -804,7 +791,7 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 	var logs *logBuffer
 	if ok {
 		logs = e.logs
-		m.update(name, nil, func(e *entry) { e.row, e.disabledReason = r, "" })
+		m.update(name, nil, func(e *entry) { e.row = r })
 		m.stopActor(e, StateDisabled)
 		m.unregister(name)
 	}

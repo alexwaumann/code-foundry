@@ -12,7 +12,7 @@ import (
 )
 
 // Host is the plugin's handle on Code Foundry. Every method is one protocol call over
-// stdio; the host checks each against the manifest's permissions.
+// stdio. Every installed plugin may use all of it.
 type Host struct {
 	conn *Conn
 	log  *slog.Logger
@@ -48,7 +48,8 @@ func (h *Host) Dir() string { return h.info().Plugin.Dir }
 // DataDir is the plugin's own state directory (0700), kept across updates.
 func (h *Host) DataDir() string { return h.info().Plugin.DataDir }
 
-// Granted is what the user consented to.
+// Granted is no longer needed: every plugin may use the whole host API, and the host
+// reports every permission as granted. An older host still reports what the user allowed.
 func (h *Host) Granted() Permissions { return h.info().Plugin.Granted }
 
 // Dev reports whether the plugin runs in dev mode (plugin dev).
@@ -87,7 +88,7 @@ func (h *Host) InvokeAsk(ctx context.Context, command string, args map[string]st
 	return res, err
 }
 
-// SetFlag raises or clears the plugin's flag on a thread (permission threadStatus). The
+// SetFlag raises or clears the plugin's flag on a thread. The
 // host shows it as a notification naming the thread (Flag).
 //
 // Deprecated: use Host.Notify with ThreadID and a key of your own, and
@@ -112,15 +113,14 @@ func (h *Host) SetContext(p ContextParams) error {
 	return h.conn.Notify(MethodContextSet, p)
 }
 
-// SetEnvironment pushes the plugin's contribution to new Claude sessions (permission
-// sessionEnv). Push it again whenever it changes; an empty Environment withdraws it.
+// SetEnvironment pushes the plugin's contribution to new Claude sessions. Push it again whenever it changes; an empty Environment withdraws it.
 func (h *Host) SetEnvironment(ctx context.Context, env Environment) (EnvironmentResult, error) {
 	var res EnvironmentResult
 	err := h.conn.Call(ctx, MethodSetEnvironment, env, &res)
 	return res, err
 }
 
-// Subscribe asks for events from sources (permission events); they arrive in
+// Subscribe asks for events from sources; they arrive in
 // Plugin.OnEvent, each source's snapshot first. It returns the subscription id (the
 // first events may reach OnEvent before Subscribe returns). Subscriptions end with the
 // plugin's process.
@@ -199,7 +199,7 @@ func (h *Host) appendLog(p ViewAppendParams) error {
 	return h.conn.Call(ctx, MethodViewAppend, p, nil)
 }
 
-// CreateThread makes a Claude thread the plugin owns (permission threads) and returns
+// CreateThread makes a Claude thread the plugin owns and returns
 // its id: hidden from the user's thread list, rendered by ui.Thread nodes, archived when
 // the plugin is disabled or uninstalled. It runs like any thread: a message starts its
 // Claude, which stops again once its prompt cache expires, and its cost counts.
@@ -211,7 +211,7 @@ func (h *Host) CreateThread(ctx context.Context, p ThreadCreateParams) (string, 
 
 // SendThread sends a message to one of the plugin's threads (starting its Claude when
 // it is stopped). To write to the user's own thread instead, Invoke thread.send with
-// its id (permissions.commands).
+// its id.
 func (h *Host) SendThread(ctx context.Context, threadID, text string) error {
 	return h.conn.Call(ctx, MethodThreadSend, ThreadSendParams{ThreadID: threadID, Text: text}, nil)
 }
@@ -231,7 +231,7 @@ func (h *Host) Threads(ctx context.Context) ([]PluginThread, error) {
 	return res.Threads, nil
 }
 
-// CreateTerminal starts a terminal the plugin owns (permission terminals) and returns
+// CreateTerminal starts a terminal the plugin owns and returns
 // its id, for a ui.Terminal node. It is closed when the plugin is disabled or
 // uninstalled and does not outlive the daemon.
 func (h *Host) CreateTerminal(ctx context.Context, p TerminalCreateParams) (string, error) {
@@ -285,7 +285,7 @@ func (h *Host) Terminals(ctx context.Context) ([]PluginTerminal, error) {
 // Values travel host → plugin only; the host never logs or shows them.
 func (h *Host) Secrets() Secrets { return Secrets{h: h} }
 
-// Secrets reads and writes the plugin's secrets (permission secrets).
+// Secrets reads and writes the plugin's secrets.
 type Secrets struct{ h *Host }
 
 // RequestAccess asks the user in Settings → Plugins for read or replacement

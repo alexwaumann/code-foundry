@@ -60,7 +60,7 @@ function RestartButton({ plugin, label }: { plugin: string; label: string }) {
   );
 }
 
-/** Turns a disabled plugin on (plugin.enable, with its consent dialog when the permissions need one). */
+/** Turns a disabled plugin on (plugin.enable, with its consent dialog the first time). */
 function EnableButton({ plugin }: { plugin: string }) {
   const busy = usePluginRegistryStore((s) => plugin in s.busy);
   return (
@@ -123,8 +123,7 @@ export function PluginSurface({ tab }: { tab: Tab }) {
   const globalDashboard = usePluginsStore(s => {
     const m = surfaceManifestOf(tab.kind, s);
     if (m?.scope !== "global" || m.when) return false;
-    const p = s.byName[m.plugin];
-    return !!p?.granted?.capabilities.includes("background.active") && p.permissions.capabilities.includes("background.active");
+    return !!s.byName[m.plugin]?.backgroundTabs;
   });
   const watchKey = watchKeyOf(target || globalDashboard ? linked : panelKey, tab.id);
   const { plugin, surface } = parseKind(tab.kind);
@@ -210,7 +209,6 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, pl
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
   const pluginName = usePluginsStore((s) => s.byName[plugin]?.displayName ?? plugin);
-  const disabledReason = usePluginsStore((s) => s.byName[plugin]?.disabledReason ?? "");
 
   const phase = useSurfaceEntry(watchKey, (e) => e?.phase ?? "connecting");
   const message = useSurfaceEntry(watchKey, (e) => e?.message ?? "");
@@ -232,8 +230,8 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, pl
   let banner: ReactNode = null;
   if (off) {
     banner = (
-      <StateNotice tone={disabledReason ? "attention" : "neutral"} heading={`${pluginName} is turned off`} testId="plugin-off" action={<EnableButton plugin={plugin} />}>
-        {disabledReason ? `${disabledReason.charAt(0).toUpperCase()}${disabledReason.slice(1)}.` : `Turn it on to use ${title}.`}
+      <StateNotice tone="neutral" heading={`${pluginName} is turned off`} testId="plugin-off" action={<EnableButton plugin={plugin} />}>
+        Turn it on to use {title}.
       </StateNotice>
     );
   } else if (unavailable) {

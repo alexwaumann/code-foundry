@@ -19,8 +19,7 @@ func withRemovals(t *testing.T, rs ...pluginsdk.Removal) {
 }
 
 // The host's side of the removal list: a deprecated method is served and logged once per
-// run; a retired one is answered without acting (its handler never runs, so not even its
-// permission is checked) and logged once per run; a retired notification is dropped.
+// run; a retired one is answered without acting (its handler never runs) and logged once per run; a retired notification is dropped.
 func TestRemovalMethods(t *testing.T) {
 	withRemovals(t,
 		pluginsdk.Removal{Symbols: []string{"Host.Gone"}, Method: "test/gone", Replacement: "Host.Notify", Hint: "post one",
@@ -37,19 +36,19 @@ func TestRemovalMethods(t *testing.T) {
 	ctx := context.Background()
 	call := func(method string) (any, error) {
 		t.Helper()
-		return a.handle(ctx, method, []byte(`{"key":"k"}`))
+		return a.handle(ctx, method, []byte(`{"key":""}`))
 	}
 	for range 2 {
 		// Retired, no handler: an empty answer.
 		if res, err := call("test/gone"); err != nil || res != (struct{}{}) {
 			t.Fatalf("test/gone = %v, %v", res, err)
 		}
-		// Retired with a handler: answered without acting (no permission refusal).
+		// Retired with a handler: answered without acting.
 		if res, err := call(pluginsdk.MethodSecretList); err != nil || res != (struct{}{}) {
 			t.Fatalf("secret/list = %v, %v", res, err)
 		}
-		// Deprecated: served (here refused for want of the secrets permission).
-		if _, err := call(pluginsdk.MethodSecretGet); pluginsdk.ErrorCode(err) != pluginsdk.CodePermissionDenied {
+		// Deprecated: served (here refused for its key).
+		if _, err := call(pluginsdk.MethodSecretGet); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {
 			t.Fatalf("secret/get = %v", err)
 		}
 		a.notify(ctx, "test/note", nil)

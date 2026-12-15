@@ -11,7 +11,7 @@ code-foundry plugin install minimal                         # from a registry yo
 code-foundry plugin install <owner>/code-foundry-plugin-minimal   # straight from the latest release
 ```
 
-Code Foundry shows what the plugin may do and asks before it runs.
+Code Foundry asks once before it adds the plugin, which runs programs as you.
 
 ## What it adds
 
@@ -20,11 +20,10 @@ Code Foundry shows what the plugin may do and asks before it runs.
 | `code-foundry plugin minimal hello [name]` | "Hello, name!" (palette: *Say Hello*) |
 | **Minimal** tab (each thread's side panel) | the thread's id, when the tab opened, and a counter with Count and Reset |
 
-## Permissions and why
+## What it touches
 
-It asks for none. (List each permission `plugin.json` asks for and what needs it, in the
-user's words: "`notifications`: posts a notification when a thread's tests fail". Say what leaves the Mac,
-if anything.)
+Nothing outside its own tab. (Say in the user's words what the plugin does on their behalf:
+"posts a notification when a thread's tests fail". Say what leaves the Mac, if anything.)
 
 ## How it works
 

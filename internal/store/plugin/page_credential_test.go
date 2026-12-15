@@ -83,9 +83,9 @@ func TestPageCredentialService(t *testing.T) {
 
 func TestPageCredential(t *testing.T) {
 	for _, tc := range []struct {
-		name         string
-		backend, raw bool
-	}{{"frontend", false, false}, {"backend", true, false}, {"granted", true, true}} {
+		name    string
+		backend bool
+	}{{"frontend", false}, {"backend", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
 			e := newEnv(t, nil)
@@ -93,7 +93,6 @@ func TestPageCredential(t *testing.T) {
 				Surfaces: []pluginsdk.SurfaceSpec{{ID: "requests", Title: "Editor", Entry: "ui/index.html", Scope: pluginsdk.ScopeGlobal}}}
 			if tc.backend {
 				mf.Exec = []string{"bin/plugin"}
-				mf.Permissions.Secrets = tc.raw
 			}
 			dir := e.install(e.opts.Dir, "surf", "", mf)
 			if err := os.MkdirAll(filepath.Join(dir, "ui"), 0700); err != nil {
@@ -124,7 +123,7 @@ func TestPageCredential(t *testing.T) {
 				}
 				return got
 			}
-			if got := call(req, nil); got.Plugin != "surf" || got.BackendAccess != tc.raw || got.UpdatedAtMS != 0 {
+			if got := call(req, nil); got.Plugin != "surf" || got.BackendAccess != tc.backend || got.UpdatedAtMS != 0 {
 				t.Fatalf("unexpected initial metadata: %+v", got)
 			}
 			invalid := req

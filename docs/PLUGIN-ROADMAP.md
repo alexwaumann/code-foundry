@@ -1,9 +1,9 @@
 # Plugin views, artifacts and Pull Requests Preview
 
 A bundled feature must be possible to build, install, modify and run independently
-using the public SDK and the same permissions available to any other author.
-Distribution can be special. Access to data, actions and navigation follows
-the same rules for every installation.
+using the public SDK available to any other author. Distribution can be
+special. Data, actions and navigation work the same for every installation:
+an enabled plugin may use the whole API, with no permissions to ask for.
 
 ## Decisions and sequence
 
@@ -20,7 +20,7 @@ are the starting point.
 | 2 | UI contract and migration | Declare a UI version. Separate data, actions and fallback metadata from layout. Deprecate the Go component schema. Ship working examples, author guidance, a compatibility check and migration tooling. |
 | 3 | Public data and actions | Shared, typed resources, cancellable reads, subscriptions, confirmation outcomes and validated requests to an optional backend. Exercise headless parity. |
 | 4 | Navigation | Parameterized tabs, stable identity, deep links, restoration, focus and explicit operations for opening related views. |
-| 5 | Preinstalled packages | Ordinary plugin grants, update and removal behavior, editable copies and a user-selected default for each supported view. |
+| 5 | Preinstalled packages | Ordinary plugin consent, update and removal behavior, editable copies and a user-selected default for each supported view. |
 | 6 | Pull Requests Preview | Ship an opt-in frontend-only package alongside the current implementation. Start with a useful live dashboard and detail flow. |
 | 7 | Close parity gaps | Test the dashboard, detail, diff, review controls and entry points against the existing workflows below. Record every remaining difference. |
 | 8 | Benchmark and report | Compare both implementations in the same macOS app. **Stop for the product owner's decision before changing the default or removing the original.** |
@@ -80,9 +80,8 @@ of the future artifact library. These are plans for the public SDK.
 5. [Compatible WebKit reuse](notes/plugin-view-reuse.md) preserves the
    three shared hidden slots. A displaced view can load one more document
    from the same running frontend installation with a new binding.
-6. [Plugin capability groups](notes/plugin-capabilities.md) are available
-   for installations. Pull Requests Preview 0.8 and the Pulse starter use
-   them. Frontend-only plugins can request [Keep active while
+6. Plugins have no permissions: enabling one is the only consent.
+   Frontend-only plugins can declare [Keep active while
    open](notes/active-plugin-tabs.md) under a measured, shared budget.
    [Generated HTML identity](notes/artifact-identity.md) now distinguishes
    a verified creation from opening a file. The daemon can now
@@ -163,7 +162,7 @@ Changing a number alone cannot convert a legacy layout.
    Make forms, dynamic arguments and backend replies possible without a second
    layout. Update scaffolding and the agent skill for both authoring paths.
 2. Track migration of **all four published plugins**. Verify released packages
-   on the new contract, permissions, data retention and upgrade behavior.
+   on the new contract, data retention and upgrade behavior.
    Keep the legacy renderer until all four have migrated. The removal gate is
    independent of the PR benchmark and is not tied to a release date.
 3. At retirement, gracefully disable incompatible UI plugins, including local
@@ -174,7 +173,7 @@ Changing a number alone cannot convert a legacy layout.
    version and an actionable explanation in Settings and the CLI. Offer an
    update when available. Otherwise link to migration instructions for an
    author or agent. Distinguish a plugin requiring a newer host. Preserve a
-   user's explicit disabled choice and review changed permissions on upgrade.
+   user's explicit disabled choice on upgrade.
 4. Remove the legacy renderer, layout builders, validators and obsolete
    authoring references. Keep the version check, useful diagnostics and the
    migration guide. Test a local unversioned plugin after removal.
@@ -186,14 +185,14 @@ in #1114). It establishes gaps, not measured performance.
 
 | Area | Present behavior and work required |
 | --- | --- |
-| Data | The plugin `gh` feed gives change notifications. Its initial events cannot populate the dashboard. `pr.checks` works for a known target. An executable can force `pr.refresh`, which loses cached-first behavior. Expose viewer, dashboard, branch, detail and reviewer resources with explicit grants, stable keys, loading, freshness, partial errors and truncation. Reuse host polling, caching, watch leases and invalidation. |
+| Data | The plugin `gh` feed gives change notifications. Its initial events cannot populate the dashboard. `pr.checks` works for a known target. An executable can force `pr.refresh`, which loses cached-first behavior. Expose viewer, dashboard, branch, detail and reviewer resources with stable keys, loading, freshness, partial errors and truncation. Reuse host polling, caching, watch leases and invalidation. |
 | Identity | Today's PR scope resolves the first linked PR of a thread. Pass a typed repository and number independently of selection. Keep dashboard identity per space, detail and diff identities per space and case-normalized repo/number, and file selection independent of tab identity. |
-| Actions | Executable pages activate fixed button keys. Editable review text and search require validated inputs. Confirmation handoff currently tells the caller that a question was asked. Return correlated completion, refusal, cancellation and failure. Recheck current head, revision and permissions in the host. Never replay a mutation on remount. |
+| Actions | Executable pages activate fixed button keys. Editable review text and search require validated inputs. Confirmation handoff currently tells the caller that a question was asked. Return correlated completion, refusal, cancellation and failure. Recheck current head and revision in the host. Never replay a mutation on remount. |
 | Scale | A standard view is capped at 256 KiB. Frontend arguments and drafts each have 8 KiB limits. The 2 MiB result limit is smaller than a 4 MiB diff. Use paged or bounded reads, file identity by commit, cancellation and appropriate draft storage. The first description task has index zero, which the current positive-integer bridge rejects. |
-| Shell | Provide permissioned navigation to native PR and diff views, links and clipboard. Support keyboard reveal, shortcuts, sidebar counts, palette and composer discovery, tab icons, focus and restoration. Keep worktree creation, agent routing, destructive prompts and GitHub access in the host. |
+| Shell | Provide navigation to native PR and diff views, links and clipboard. Support keyboard reveal, shortcuts, sidebar counts, palette and composer discovery, tab icons, focus and restoration. Keep worktree creation, agent routing, destructive prompts and GitHub access in the host. |
 | Distribution | Embedded starter sources are not an installation lifecycle. Give bundled packages a stable identity. Preserve consent, disablement, explicit removal and user-owned installations across upgrades. Keep editable copies independent. |
 
-Useful starting points include the [frontend grants](../pluginsdk/frontend.go),
+Useful starting points include the [page operations](../pluginsdk/frontend.go),
 [bridge validation](../internal/store/plugin/frontend_call.go), [page actions](../pluginsdk/ui/page.go),
 [scope resolution](../internal/store/plugin/surface.go), [GitHub resources](../gui/frontend/src/stores/gh.ts),
 [dashboard](../gui/frontend/src/components/prs/PullRequestsPage.tsx),
@@ -203,7 +202,7 @@ Useful starting points include the [frontend grants](../pluginsdk/frontend.go),
 ## A plugin anyone can fork
 
 Expose the bundled source in Settings → Plugins. **Create editable copy**
-should create an independent package with its own identity, grants and
+should create an independent package with its own identity and
 development path. Updates must never overwrite it. Let users choose a
 compatible implementation for each supported view. Retain the user's choice
 across upgrades and provide a working fallback if it becomes unavailable.
@@ -217,7 +216,7 @@ open diff, open on GitHub, copy link and a real mutation such as the first
 description checkbox. Initially the plugin can hand off review and diff to
 existing host views. Identify each handoff in the results. No private store
 imports, unrestricted daemon access, duplicate GitHub polling or bundled-only
-permissions.
+access.
 
 ## Replacement evidence
 
@@ -238,7 +237,7 @@ host handoffs, missing behavior and untested risks.
   binary and truncated files, linking, Ask, Explain, Fix and task routing.
 - Compare restored tabs, multiple spaces, keyboard-only paths, focus, IME,
   dictation, screen-reader labels, narrow layouts, both themes and crash
-  recovery. Test install, fork, grants, upgrades, disable and removal.
+  recovery. Test install, fork, upgrades, disable and removal.
 - Use matched fixtures, build settings, hardware, window sizes and cache
   states. Separate cold open, cached open, refresh and rapid switching.
   Report sample counts, median and tail latency, scroll frame times, memory

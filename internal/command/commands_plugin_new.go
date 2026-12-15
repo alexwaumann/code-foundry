@@ -37,7 +37,7 @@ func RegisterPluginNew(r *Registry, s PluginScaffolder) error {
 		Args: []ArgSpec{
 			{Name: "name", Type: String, Required: true, Positional: true, Description: "The plugin's name: lowercase letters, digits and single hyphens, a letter first"},
 			{Name: "dir", Type: Path, Required: true, Positional: true, Description: "The folder to make the repository in, inside your home directory"},
-			{Name: "template", Type: Enum, Enum: []string{"minimal", "checklist", "pulse"}, Description: "minimal (default Go plugin), checklist (standalone HTML with no permissions), or pulse (React board and linked thread)"},
+			{Name: "template", Type: Enum, Enum: []string{"minimal", "checklist", "pulse"}, Description: "minimal (default Go plugin), checklist (standalone HTML with no host data), or pulse (React board and linked thread)"},
 			{Name: "frontend", Type: Bool, Description: "Create a frontend-only plugin with packaged HTML, CSS and JavaScript"},
 			{Name: "owner", Type: String, Description: "GitHub owner for the module path github.com/<owner>/" + pluginscaffold.DirPrefix + "<name> (default: a bare module path)"},
 		},

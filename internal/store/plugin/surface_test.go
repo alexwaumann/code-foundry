@@ -101,8 +101,8 @@ func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	}
 	switch act.Action {
 	case "companion":
-		if _, err := p.h.Companion(ctx, p.inst, pluginsdk.CompanionDetach, "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodePermissionDenied {
-			return fmt.Errorf("unexpected detach result: %v", err)
+		if _, err := p.h.Companion(ctx, p.inst, "erase", "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {
+			return fmt.Errorf("unexpected unknown operation result: %v", err)
 		}
 		if _, err := p.h.Companion(ctx, p.inst+"/other", pluginsdk.CompanionOpen, "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodeNotFound {
 			return fmt.Errorf("unexpected foreign instance result: %v", err)
@@ -260,7 +260,6 @@ func surfacePlugin() pluginsdk.Plugin {
 func surfaceManifest() pluginsdk.Manifest {
 	return pluginsdk.Manifest{
 		Name: "surf", DisplayName: "Surf", Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"},
-		Permissions: pluginsdk.Permissions{Commands: []string{"thread.archive", "companion.*", "companion.open"}, Secrets: true},
 		Commands: []pluginsdk.CommandSpec{
 			{Name: "on", Title: "On"}, {Name: "off", Title: "Off"}, {Name: "ask", Title: "Ask"},
 			{Name: "toast", Title: "Toast", Args: []pluginsdk.ArgSpec{{Name: "instance"}, {Name: "description"}}},

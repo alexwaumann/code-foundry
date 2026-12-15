@@ -19,14 +19,12 @@ import {
   type InstallPluginResponseSchema,
   type PluginEnvironmentSchema,
   type PluginLogsResponseSchema,
-  type PluginPermissionsSchema,
   type PluginSchema,
   type PluginUpdateSchema,
   type SurfaceStateSchema,
 } from "../src/gen/codefoundry/v1/plugin_pb";
 
 type PluginInit = MessageInitShape<typeof PluginSchema>;
-type PermsInit = MessageInitShape<typeof PluginPermissionsSchema>;
 type LogsInit = MessageInitShape<typeof PluginLogsResponseSchema>;
 type EnvInit = MessageInitShape<typeof PluginEnvironmentSchema>;
 type SurfaceInit = MessageInitShape<typeof GetSurfaceResponseSchema>;
@@ -105,24 +103,6 @@ export function enabledMessage(p: PluginInit): string {
   return msg;
 }
 
-/** permissionSummary. */
-export function permissionSummary(p: PermsInit | undefined): string {
-  const out: string[] = [];
-  if ((p?.commands ?? []).length > 0) out.push(`commands(${(p?.commands ?? []).join(",")})`);
-  if ((p?.events ?? []).length > 0) out.push(`events(${(p?.events ?? []).join(",")})`);
-  const flags: [boolean | undefined, string][] = [
-    [p?.threadStatus, "threadStatus"],
-    [p?.sessionEnv, "sessionEnv"],
-    [p?.secrets, "secrets"],
-    [p?.threads, "threads"],
-    [p?.terminals, "terminals"],
-    [p?.api, "api"],
-    [p?.notifications, "notifications"],
-  ];
-  for (const [on, name] of flags) if (on) out.push(name);
-  return out.length === 0 ? "-" : out.join(" ");
-}
-
 /** tildePath: p with the home directory as "~". */
 function tildePath(p: string): string {
   if (p === HOME) return "~";
@@ -136,7 +116,7 @@ export function formatPlugins(ps: PluginInit[], dir: string): string {
     const where = clean === "" ? "the plugins folder" : `${tildePath(clean)}/<name>`;
     return `no plugins (put one in ${where}, or: code-foundry plugin dev <folder>)`;
   }
-  const lines = ["NAME\tVERSION\tSTATE\tPERMISSIONS\tCOMMANDS\tSURFACES\tWAKES\tNOTE"];
+  const lines = ["NAME\tVERSION\tSTATE\tCOMMANDS\tSURFACES\tWAKES\tNOTE"];
   for (const p of ps) {
     let state = pluginStateWord(p.state);
     if (p.devWatch) state += " (dev, watching)";
@@ -145,15 +125,14 @@ export function formatPlugins(ps: PluginInit[], dir: string): string {
     if (p.state === PluginState.CRASHED || p.state === PluginState.FAILED) note = p.lastError ?? "";
     const b = p.devBuild;
     if (p.devWatch && b?.state === PluginDevBuildState.FAILED && note === "") note = `build failed (exit ${String(b.exitCode ?? 0)}): code-foundry plugin logs ${p.name ?? ""}`;
-    if (p.disabledReason) note = p.disabledReason;
-    else if (!p.enabled && p.needsConsent && note === "") note = `new: code-foundry plugin enable ${p.name ?? ""}`;
+    if (!p.enabled && p.needsConsent && note === "") note = `new: code-foundry plugin enable ${p.name ?? ""}`;
     else if (p.state === PluginState.CRASHED && p.nextRestartAt) note = `${note} (restart ${String(p.restarts ?? 0)})`;
     else if (p.updateAvailable && note === "") note = `${p.updateVersion ?? ""} available: code-foundry plugin update ${p.name ?? ""}`;
     else if (p.heldUpdate && note === "") note = `${p.heldUpdate.version ?? ""} needs Code Foundry ${p.heldUpdate.minHostVersion ?? ""} (this is ${p.heldUpdate.hostVersion ?? ""})`;
     else if (note === "") note = p.issues?.[0] ?? "";
     const surfaces = (p.surfaces ?? []).length === 0 ? "-" : (p.surfaces ?? []).map((s) => `${s.id ?? ""}(${s.available ? "on" : s.unknown ? "unknown" : "off"})`).join(" ");
     const wakes = (p.wakes ?? []).length === 0 ? "-" : (p.wakes ?? []).map((w) => w.name ?? "").join(" ");
-    lines.push([p.name ?? "", p.version ?? "", state, permissionSummary(p.permissions), String((p.commands ?? []).length), surfaces, wakes, note].join("\t"));
+    lines.push([p.name ?? "", p.version ?? "", state, String((p.commands ?? []).length), surfaces, wakes, note].join("\t"));
   }
   return tabulate(lines).replace(/\n+$/, "");
 }
@@ -346,8 +325,7 @@ export function installedMessage(r: InstallInit, enable: boolean): string {
   for (const w of r.warnings ?? []) lines.push(`warning: ${w}`);
   if (enable && r.needsConsent) lines.push(`not enabled: it needs your consent\n${r.consentText ?? ""}`);
   else if (enable || p.enabled) lines.push(enabledMessage(p));
-  else if (p.disabledReason) lines.push(`disabled: ${p.disabledReason}`);
-  else lines.push(`disabled until you enable it: code-foundry plugin enable ${p.name ?? ""} (lists its permissions)`);
+  else lines.push(`disabled until you enable it: code-foundry plugin enable ${p.name ?? ""}`);
   return lines.join("\n");
 }
 
@@ -365,11 +343,7 @@ export function formatUpdates(ups: UpdateInit[], check: boolean): string {
     for (const u of offers) {
       if (u.error) lines.push(`${u.name ?? ""}: update to ${u.version ?? ""} failed: ${u.error}`);
       else if (!u.updated) lines.push(`${u.name ?? ""} ${u.version ?? ""} is installed already`);
-      else {
-        let l = `updated ${u.name ?? ""} ${u.currentVersion ?? ""} → ${u.version ?? ""}`;
-        if (u.disabledReason) l += `; disabled: ${u.disabledReason} (code-foundry plugin enable ${u.name ?? ""})`;
-        lines.push(l);
-      }
+      else lines.push(`updated ${u.name ?? ""} ${u.currentVersion ?? ""} → ${u.version ?? ""}`);
     }
   }
   for (const u of held) lines.push(`not offered: ${u.name ?? ""} ${u.version ?? ""} needs Code Foundry ${u.needsHost ?? ""} or newer; this is ${u.hostVersion ?? ""} (update Code Foundry first: code-foundry update)`);
@@ -394,7 +368,7 @@ export function formatBrowse(r: BrowseInit): string {
   let out = "";
   if (entries.length === 0) out += "no plugins in the registries\n";
   else {
-    const lines = ["NAME\tVERSION\tINSTALLED\tPERMISSIONS\tDESCRIPTION"];
+    const lines = ["NAME\tVERSION\tINSTALLED\tDESCRIPTION"];
     for (const e of entries) {
       let inst = "-";
       if (e.installed) {
@@ -404,7 +378,7 @@ export function formatBrowse(r: BrowseInit): string {
       let version = e.version ?? "";
       if (!e.available) version += ` (no ${r.platform ?? ""} build)`;
       if (e.needsHost) version += ` (needs Code Foundry ${e.needsHost.minHostVersion ?? ""})`;
-      lines.push(`${e.name ?? ""}\t${version}\t${inst}\t${permissionSummary(e.permissions)}\t${truncateRunes(e.description ?? "", 60)}`);
+      lines.push(`${e.name ?? ""}\t${version}\t${inst}\t${truncateRunes(e.description ?? "", 60)}`);
     }
     out += `${tabulate(lines)
       .split("\n")

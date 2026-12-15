@@ -52,7 +52,7 @@ import { confirmDigest as confirmDigestOf, goQuote, type CallContext } from "./i
 import { predicateIssues } from "./pluginPredicate";
 import { loadManifest, readManifest, type PluginSource } from "./pluginSource";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
-import { consentText, describeLine, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, needsConsent, perms, wakeSubscribeLine, type Manifest, type ManifestSurface, type Perms } from "./pluginManifests";
+import { consentText, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, originWords, wakeSubscribeLine, type Manifest, type ManifestSurface } from "./pluginManifests";
 import { DemoInstance, fuzzControl, HELLO_TERMINAL, HELLO_THREAD, minimalView, simpleView, type DemoAct, type SurfaceUpdateInit } from "./plugins";
 import { actionName, actValues, findElement, MAX_ACT_VALUES, rowOpValue, searchQuery, sortDir, surfaceElements, withChange } from "./pluginSurface";
 import { threadsWords } from "./pluginFormat";
@@ -104,11 +104,6 @@ const VALID_VERSION = /^\d+\.\d+\.\d+$/;
 const SECRET_KEY = /^[A-Za-z0-9._-]{1,128}$/;
 
 /** Go's %q of a string. */
-/** granted: what consent stores, as pluginsdk.Permissions.Normalize leaves it (commands and events sorted, no repeats). */
-function granted(p: Perms): Perms {
-  return { ...p, commands: [...new Set(p.commands)].sort(), events: [...new Set(p.events)].sort() };
-}
-
 function q(s: string): string {
   return JSON.stringify(s);
 }
@@ -144,7 +139,6 @@ interface InstallRecord {
 
 /** The plugin's row: consent and where the consent belongs; it outlives an uninstall until a purge. */
 interface Row {
-  granted: Perms | null;
   consentedAt: Date | null;
   origin: string;
 }
@@ -158,7 +152,6 @@ interface MockPlugin {
   devPath: string;
   devWatch: boolean;
   devBuild: string;
-  disabledReason: string;
   lastError: string;
   restarts: number;
   pid: number;
@@ -258,7 +251,6 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     devPath: "",
     devWatch: false,
     devBuild: "",
-    disabledReason: "",
     lastError: "",
     restarts: 0,
     pid: 0,
@@ -274,7 +266,7 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     displayName: "Acme Data",
     version: "1.2.0",
     description: "Signs you in to Acme's data warehouse and gives new threads a read-only token.",
-    permissions: perms({ commands: ["thread.send"], sessionEnv: true, secrets: true }),
+    permissions: { sessionEnv: true },
     surfaces: [{ id: "access", title: "Data access", icon: "database", scope: "global" }],
   });
   const crasher = manifest({ name: "crasher", displayName: "Crasher", version: "0.0.1", description: "Exits at start: a plugin the daemon keeps restarting." });
@@ -283,7 +275,6 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
     displayName: "Test Watcher",
     version: "0.0.9",
     description: "Runs the project's tests in a thread's worktree whenever files change, shows failures and output in a tab beside the thread, flags the thread while tests fail, and sends failures to Claude.",
-    permissions: perms({ commands: ["thread.send"], events: ["project", "threads"], threadStatus: true }),
     surfaces: [{ id: "runs", title: "Test runs", icon: "flask-conical", scope: "global" }],
     wakes: [{ name: "tests-finished", title: "Tests finished" }],
   });
@@ -309,7 +300,7 @@ function seedPlugins(): { plugins: MockPlugin[]; rows: Map<string, Row> } {
   for (const p of plugins) {
     if (!p.enabled) continue;
     const origin = p.dev ? `path:${p.devPath}` : `registry:${p.install?.source ?? ""}`;
-    rows.set(p.name, { granted: granted(p.manifest.permissions), consentedAt: new Date(started.getTime() - 86_400_000), origin });
+    rows.set(p.name, { consentedAt: new Date(started.getTime() - 86_400_000), origin });
   }
   return { plugins, rows };
 }
@@ -507,7 +498,7 @@ export class MockPlugins {
   }
 
   private needs(p: MockPlugin): boolean {
-    return needsConsent(p.manifest, this.rows.get(p.name)?.granted ?? null);
+    return !this.rows.get(p.name)?.consentedAt;
   }
 
   msg(p: MockPlugin, ctx?: UiContext | "none"): PluginInit {
@@ -520,17 +511,15 @@ export class MockPlugins {
       description: m.description,
       state: p.state,
       enabled: p.enabled,
-      disabledReason: p.disabledReason,
       dev: p.dev,
       devPath: p.devPath,
       dir: p.dev ? p.devPath : this.link(p.name),
       lastError: p.loadErr || p.lastError,
       issues: [...(p.warnings ?? []), ...predicateIssues(m)],
-      permissions: { ...m.permissions },
-      ...(row?.granted ? { granted: { ...row.granted } } : {}),
       ...(row?.consentedAt ? { consentedAt: timestampFromDate(row.consentedAt) } : {}),
       needsConsent: !p.loadErr && this.needs(p),
-      consentText: m.name ? consentText(m) : "",
+      consentText: !p.loadErr && this.needs(p) ? consentText(m, row?.origin || this.currentOrigin(p)) : "",
+      backgroundTabs: p.enabled && m.exec.length === 0 && m.uiVersion === 2 && (m.permissions?.capabilities ?? []).includes("background.active"),
       pid: p.pid,
       ...(p.startedAt ? { startedAt: timestampFromDate(p.startedAt) } : {}),
       ...(p.state === PluginState.CRASHED ? { nextRestartAt: timestampFromDate(this.nextRestart(p)) } : {}),
@@ -636,7 +625,7 @@ export class MockPlugins {
       return r.length <= max ? s : `${r.slice(0, max - 1).join("").trim()}…`;
     };
     // healthCard: the name on one line, clipped so the title fits; the reason clipped to the body's cap.
-    const card = (p: MockPlugin, level: "warning" | "error", what: string, reason: string, actions: MockNotificationAction[]) => {
+    const card = (p: MockPlugin, level: "error", what: string, reason: string, actions: MockNotificationAction[]) => {
       const name = clip(displayName(p.manifest).split(/\p{Cc}+/u).filter(Boolean).join(" "), 120 - what.length - 1);
       return { source: "plugins", key: p.name, level, title: `${name} ${what}`, body: clip(sentence(reason), 1000), actions };
     };
@@ -644,10 +633,8 @@ export class MockPlugins {
     const posts: ReturnType<typeof card>[] = [];
     const retire: string[] = [];
     for (const p of this.plugins.values()) {
-      if (p.state === PluginState.RUNNING || (!p.enabled && !p.disabledReason)) {
+      if (p.state === PluginState.RUNNING || !p.enabled) {
         if (keys.includes(p.name)) retire.push(p.name);
-      } else if (!p.enabled) {
-        posts.push(card(p, "warning", "was turned off", p.disabledReason, [open]));
       } else if (p.state === PluginState.FAILED && p.lastError.trim()) {
         const restart: MockNotificationAction = { label: "Restart", kind: "command", arg: "plugin.restart", args: { name: p.name }, resolves: false };
         posts.push(card(p, "error", "stopped", p.lastError, [restart, open]));
@@ -943,25 +930,21 @@ export class MockPlugins {
     else finish();
   }
 
-  /** Enable (EnableShown with a digest): consent first when the manifest asks for more than was granted. */
+  /** Enable (EnableShown with a digest): consent first when the user never agreed to add it. */
   enable(name: string, consent: boolean, shown = ""): { plugin: PluginInit; needsConsent?: boolean; consentText?: string } {
     const p = this.plugins.get(name);
     if (!p) throw notFound(`no plugin ${q(name)} in ${this.dirs().pluginsDir}`);
     const needs = this.needs(p);
-    const text = consentText(p.manifest);
-    if (needs && !consent) return { plugin: this.msg(p), needsConsent: true, consentText: text };
-    if (needs && shown && confirmDigestOf(text) !== shown) throw precondition(`plugin ${name}: its permissions changed since you were asked; review them again`);
-    const row = this.rows.get(name) ?? { granted: null, consentedAt: null, origin: "" };
-    if (needs) {
-      row.granted = granted(p.manifest.permissions);
-      row.consentedAt = new Date();
-    }
+    const row = this.rows.get(name) ?? { consentedAt: null, origin: "" };
     if (!row.origin) row.origin = this.currentOrigin(p);
+    const text = consentText(p.manifest, row.origin);
+    if (needs && !consent) return { plugin: this.msg(p), needsConsent: true, consentText: text };
+    if (needs && shown && confirmDigestOf(text) !== shown) throw precondition(`plugin ${name}: it changed since you were asked; review it again`);
+    if (needs) row.consentedAt = new Date();
     this.rows.set(name, row);
-    if (needs) this.log(name, `enabled with consent to: ${describeLine(p.manifest.permissions)}`);
+    if (needs) this.log(name, `enabled with your consent, from ${originWords(row.origin)}`);
     const wasEnabled = p.enabled;
     p.enabled = true;
-    p.disabledReason = "";
     if (!wasEnabled || (p.state !== PluginState.RUNNING && p.state !== PluginState.STARTING && p.state !== PluginState.CRASHED)) this.start(p);
     else this.changed(p);
     return { plugin: this.msg(p) };
@@ -971,7 +954,6 @@ export class MockPlugins {
   disable(name: string): PluginInit {
     const p = this.plugin(name);
     p.enabled = false;
-    p.disabledReason = "";
     // Manager.Disable waits for the process to stop, so its answer is already disabled.
     this.stop(p, PluginState.DISABLED, undefined, true);
     this.forget(p, "the plugin was disabled");
@@ -1014,9 +996,8 @@ export class MockPlugins {
 
   /**
    * Manager.apply: the entry takes what its folder has (published), then a plugin whose
-   * manifest no longer loads fails, a disabled one stays stopped, one asking for more than
-   * was granted is turned off, and an enabled one starts, or restarts when the package
-   * changed (or always, for a Restart).
+   * manifest no longer loads fails, a disabled one stays stopped, and an enabled one
+   * starts, or restarts when the package changed (or always, for a Restart).
    */
   private reapply(p: MockPlugin, f: { m: Manifest; err: string; warnings?: string[] }, restart: boolean): void {
     const changed = JSON.stringify(p.manifest) !== JSON.stringify(f.m) || !p.loadErr !== !f.err;
@@ -1032,10 +1013,6 @@ export class MockPlugins {
     }
     if (!p.enabled) {
       this.stop(p, PluginState.DISABLED, undefined, true);
-      return;
-    }
-    if (this.needs(p)) {
-      this.apply(p);
       return;
     }
     // register: its commands registered again, published.
@@ -1105,7 +1082,7 @@ export class MockPlugins {
     const terms = this.deps.pluginTerminals(p.name);
     for (const id of terms) this.deps.closeTerminal(id);
     if (terms.length > 0) this.log(p.name, `closed its terminals: ${String(terms.length)}`);
-    if (p.manifest.permissions.sessionEnv) this.log(p.name, "session environment dropped: new threads no longer get it");
+    if (p.manifest.permissions?.sessionEnv) this.log(p.name, "session environment dropped: new threads no longer get it");
     const n = this.deps.notes.withdrawAll(p.name);
     if (n > 0) this.log(p.name, `withdrew its notifications: ${String(n)}`);
     const w = this.deps.endWakes(p.name, displayName(p.manifest), why);
@@ -1177,30 +1154,21 @@ export class MockPlugins {
 
   /**
    * The plugin-health control's shortcut (POST /__mock/notifications/plugin-health): the
-   * plugin comes back (running), goes down (crashed, failed: with `reason` as its last error)
-   * or is turned off by the daemon (off: disabled with `reason`), as the daemon's own
-   * transitions leave it, and its health card follows.
+   * plugin comes back (running) or goes down (crashed, failed: with `reason` as its last
+   * error), as the daemon's own transitions leave it, and its health card follows.
    */
   setState(name: string, state: string, reason = ""): void {
     const p = this.plugin(name);
     switch (state) {
       case "running":
         p.enabled = true;
-        p.disabledReason = "";
-        p.state = PluginState.RUNNING;
+          p.state = PluginState.RUNNING;
         p.lastError = "";
         p.nextRestartAt = null;
         p.startedAt = new Date();
         p.pid = 50_000 + Math.floor(Math.random() * 1000);
         this.changed(p);
         this.pluginUp(p);
-        return;
-      case "off":
-        p.enabled = false;
-        p.disabledReason = reason || "its permissions changed: enable it again to review them";
-        this.stop(p, PluginState.DISABLED);
-        this.forget(p, "the plugin was turned off");
-        this.changed(p);
         return;
       case "crashed":
       case "failed":
@@ -1212,7 +1180,7 @@ export class MockPlugins {
         this.pluginDown(p);
         return;
       default:
-        throw invalid(`state is running, crashed, failed or off, not ${q(state)}`);
+        throw invalid(`state is running, crashed or failed, not ${q(state)}`);
     }
   }
 
@@ -1224,7 +1192,7 @@ export class MockPlugins {
     const row = this.rows.get(name);
     if (!row?.origin || row.origin === origin) return null;
     const what: string[] = [];
-    if (row.granted) what.push("the consent you gave it");
+    if (row.consentedAt) what.push("the consent you gave it");
     const n = (this.secrets.get(name) ?? []).length;
     if (n > 0) what.push(`its ${String(n)} secret(s) in the Keychain`);
     if (this.dataDirs.has(name)) what.push(`its data in ${this.dirs().dataDir}/${name}`);
@@ -1242,7 +1210,7 @@ export class MockPlugins {
   /** claimLocked with a takeover: what the old source left is deleted, and its threads removed. */
   private claim(name: string, origin: string, force: boolean): { warning: string; removed: string[] } | null {
     const t = this.checkOrigin(name, origin, force);
-    const row = this.rows.get(name) ?? { granted: null, consentedAt: null, origin: "" };
+    const row = this.rows.get(name) ?? { consentedAt: null, origin: "" };
     if (!t) {
       row.origin = origin;
       this.rows.set(name, row);
@@ -1251,7 +1219,7 @@ export class MockPlugins {
     const removed = this.discard(this.plugins.get(name), name, "the plugin was replaced");
     this.secrets.delete(name);
     this.dataDirs.delete(name);
-    this.rows.set(name, { granted: null, consentedAt: null, origin });
+    this.rows.set(name, { consentedAt: null, origin });
     const done: string[] = [];
     if (t.what.length > 0) done.push(`deleted ${andList(t.what)}`);
     if (removed.length > 0) done.push(`removed ${threadsWords(removed.length)}`);
@@ -1297,7 +1265,6 @@ export class MockPlugins {
       devPath: "",
       devWatch: false,
       devBuild: "",
-      disabledReason: "",
       lastError: "",
       restarts: 0,
       pid: 0,
@@ -1325,22 +1292,9 @@ export class MockPlugins {
     return p;
   }
 
-  /**
-   * apply after a package changed: an enabled plugin whose new manifest asks for more than
-   * was granted is turned off with a reason; an enabled one restarts; a disabled one stays.
-   */
+  /** apply after a package changed: an enabled plugin restarts; a disabled one stays. */
   private apply(p: MockPlugin): void {
     if (!p.enabled) {
-      this.changed(p);
-      return;
-    }
-    if (this.needs(p)) {
-      // stopActor waits for the actor before the entry takes the saved row (enabled off).
-      this.stop(p, PluginState.DISABLED, undefined, true);
-      p.enabled = false;
-      this.forget(p, "the plugin was disabled: its permissions changed");
-      p.disabledReason = "its permissions changed: enable it again to review them";
-      this.log(p.name, "disabled: the manifest asks for permissions that were not granted");
       this.changed(p);
       return;
     }
@@ -1360,8 +1314,8 @@ export class MockPlugins {
     const origin = `path:${real}`;
     const took = this.checkOrigin(name, origin, o.force);
     const row = this.rows.get(name);
-    const needs = took !== null || needsConsent(m, row?.granted ?? null);
-    let text = consentText(m);
+    const needs = took !== null || !row?.consentedAt;
+    let text = consentText(m, origin);
     if (took) {
       const what = took.what.length > 0 ? `deletes ${andList(took.what)}` : "";
       const threads = took.threads > 0 ? `removes ${threadsWords(took.threads)}` : "";
@@ -1375,7 +1329,7 @@ export class MockPlugins {
         consentText: text,
       };
     }
-    if (needs && o.shown && confirmDigestOf(text) !== o.shown) throw precondition(`plugin ${name}: its permissions changed since you were asked; review them again`);
+    if (needs && o.shown && confirmDigestOf(text) !== o.shown) throw precondition(`plugin ${name}: it changed since you were asked; review it again`);
     const claimed = this.claim(name, origin, o.force);
     const p = this.place(m, real, { kind: "path", source: real, version: m.version, sha256: "", installedAt: new Date() });
     p.warnings = warnings;
@@ -1385,7 +1339,7 @@ export class MockPlugins {
     }
     if (o.build) p.devBuild = o.build;
     else if (o.watch === undefined && o.build === undefined) p.devBuild = p.devBuild || "";
-    const res = this.enable(name, true, o.shown ? confirmDigestOf(consentText(m)) : "");
+    const res = this.enable(name, true, o.shown ? confirmDigestOf(consentText(m, origin)) : "");
     return { ...res, ...(claimed ? { removedThreadIds: claimed.removed } : {}) };
   }
 
@@ -1458,7 +1412,7 @@ export class MockPlugins {
       await this.registry.download(req.ref, e, this.link(name));
       const took = this.claim(name, origin, req.force);
       const warnings = took ? [took.warning] : [];
-      const p = this.place({ ...e.manifest, permissions: { ...e.manifest.permissions } }, "", { kind, source, version, sha256: "0".repeat(64), installedAt: new Date() });
+      const p = this.place({ ...e.manifest }, "", { kind, source, version, sha256: "0".repeat(64), installedAt: new Date() });
       if (took) p.enabled = false;
       this.apply(p);
       this.log(name, previous ? `updated ${previous} → ${version} from ${source}` : `installed ${version} from ${source}`);
@@ -1534,12 +1488,10 @@ export class MockPlugins {
     if (check) return offers;
     for (const u of offers) {
       if (u.installedFrom || u.needsHost) continue;
-      const wasEnabled = this.plugins.get(u.name ?? "")?.enabled ?? false;
       try {
         const res = await this.install({ ref: u.name ?? "", force: false, enable: false, consent: false });
         u.updated = res.changed ?? false;
         u.version = res.version ?? u.version;
-        if (wasEnabled && !res.plugin?.enabled) u.disabledReason = res.plugin?.disabledReason ?? "";
       } catch (err) {
         u.error = err instanceof Error ? err.message.replace(/^\[\w+\] /, "") : String(err);
       }
@@ -1561,7 +1513,6 @@ export class MockPlugins {
     const row = this.rows.get(name);
     if (p) {
       p.enabled = false;
-      p.disabledReason = "";
       if (p.state === PluginState.RUNNING || p.state === PluginState.STARTING) this.pluginDown(p);
     }
     const removedThreadIds = this.discard(p, name, "the plugin was uninstalled");
@@ -2253,20 +2204,3 @@ function stateWord(s: PluginState): string {
   return PluginState[s].toLowerCase();
 }
 
-/** originWords. */
-function originWords(origin: string): string {
-  const i = origin.indexOf(":");
-  const kind = origin.slice(0, i);
-  const src = origin.slice(i + 1);
-  switch (kind) {
-    case "registry":
-      return `the registry ${src}`;
-    case "github":
-      return `the releases of ${src}`;
-    case "path":
-      return `the folder ${src}`;
-    case "manual":
-      return `a package put in ${src} by hand`;
-  }
-  return origin;
-}

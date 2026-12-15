@@ -7,7 +7,7 @@ or a workplace's private one) whose `plugins/<name>.json` entries name each plug
 tarballs and their SHA-256 sums, checked by its `scripts/validate.py` in CI. Code Foundry
 configures no registry by default: a user lists the ones they trust in the
 `plugins.registries` setting (comma-separated). Code Foundry installs from the registry
-for the user (download, hash check, consent); the author's part ends with the registry
+for the user (download, hash check, one question); the author's part ends with the registry
 pull request, to a registry the user chose ("Which registry").
 
 Do every step that publishes (creating the repository, pushing a tag, opening the
@@ -31,7 +31,7 @@ scripts/registry-entry.go   used by make registry-entry (build-ignored)
 .github/workflows/release.yml  make release on a pushed v<version> tag
                      (no .github/ while the user has no runner: "Runners")
 README.md            the example's template filled in: what it does, how to install it,
-                     its permissions and why, development
+                     development
 ```
 
 `plugin new` puts the example's files where the repository wants them (`.github/workflows/`
@@ -79,8 +79,6 @@ actions run may need `actions/checkout` and `actions/setup-go` allowed.
   and logs; `TestManifest` fails when the two differ). Bump both in the same commit as
   the change: patch for fixes,
   minor for features, major when commands, args or settings break.
-- A version that asks for more permissions than the user granted disables the plugin on
-  update until they consent again: say why in the release notes.
 - A version that needs a newer Code Foundry than the one it was first written for (a host
   command, view node or SDK call a Code Foundry release added) sets `minHostVersion` in
   `plugin.json` to that release (`"0.31.0"`, no `v`; `manifest.md`). Users on an older
@@ -127,7 +125,7 @@ toolchain, other file times), so the registry entry's hashes must come from the
 release's own `SHA256SUMS`, never a local one (`make registry-entry` downloads it). To try a release by hand, unpack it into a
 folder **under the home directory** and `code-foundry plugin dev <folder> --yes`
 (`plugin dev` refuses folders elsewhere, `/tmp` included; a plugin linked from another
-folder before needs `--force`, which deletes that link's secrets, data and consent).
+folder before needs `--force`, which deletes that link's secrets and data and asks again).
 
 ## The registry entry
 
@@ -158,8 +156,9 @@ downloads the release's `SHA256SUMS` and writes `dist/<name>.json`:
 }
 ```
 
-`name`, `version`, `minHostVersion` (only when `plugin.json` has one) and `permissions`
-(all eight keys) come from `plugin.json`, which the registry's CI compares with the
+`permissions` is for Code Foundry versions that still enforce it: `make registry-entry`
+writes all eight keys, and newer versions ignore them. It, `name`, `version` and
+`minHostVersion` (only when `plugin.json` has one) come from `plugin.json`, which the registry's CI compares with the
 `plugin.json` inside each tarball. Code Foundry reads the entry's `minHostVersion` before
 it downloads anything, so an entry whose `plugin.json` says one must say it too.
 
@@ -213,9 +212,9 @@ the release: it checks each tarball against the release's `SHA256SUMS` (or
 `checksums.txt`, pluginpack's name; either is accepted) and later offers that
 repository's newer releases as updates.
 
-To try the install as a user would (`plugin install <owner>/<repo>`, the consent dialog),
+To try the install as a user would (`plugin install <owner>/<repo>`, the question it asks),
 remove a dev link first with `plugin uninstall <name> --purge`: without `--purge` the
-consent, secrets and data stay and the reinstall asks nothing; installing the same name
+secrets, data and the user's yes stay and the reinstall asks nothing; installing the same name
 from another source than before needs `--force`, which deletes them.
 
 **Updating**: release the new version, `make registry-entry` again, and a pull request

@@ -91,7 +91,7 @@ func readBundle(root fs.FS, name string) (*bundle, error) {
 
 // includeBundles adds virtual packages to normal discovery. Existing user
 // installations keep their identity. A manually dropped folder must never
-// start with the bundled package's grant, even if a later app omits it.
+// start with the bundled package's consent, even if a later app omits it.
 func (m *Manager) includeBundles(pkgs map[string]found, rows map[string]row) {
 	origin := originOf(KindBundled, bundleSource)
 	for name, f := range pkgs {
@@ -148,7 +148,7 @@ func (m *Manager) browseBundles(snap *Snapshot, out *BrowseResult) {
 		mf := b.manifest
 		e := BrowseEntry{Entry: registry.Entry{Name: name, DisplayName: mf.DisplayName, Description: mf.Description,
 			Version: mf.Version, Protocol: mf.Protocol, MinHostVersion: mf.MinHostVersion,
-			Permissions: mf.Permissions, Registry: bundleSource},
+			Registry: bundleSource},
 			Bundled: true, Relation: RelationNotInstalled, Host: m.HostVersion(), NeedsHost: !m.hostRuns(mf.MinHostVersion)}
 		if p, ok := snap.Plugin(name); ok {
 			e.Installed = &p

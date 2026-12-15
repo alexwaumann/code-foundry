@@ -21,7 +21,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// permissions is pluginsdk.Permissions with every key written, as the registry wants.
+// permissions is pluginsdk.Permissions with every key written, for Code Foundry versions
+// that still enforce it.
 type permissions struct {
 	Capabilities []string `json:"capabilities,omitempty"`
 	Commands     []string `json:"commands"`

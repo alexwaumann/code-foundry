@@ -64,9 +64,9 @@ func TestRenderPluginSkill(t *testing.T) {
 		t.Error("publishing.md lacks the example's installed path")
 	}
 	manifest := string(files[skills.Plugin+"/reference/manifest.md"])
-	for _, c := range pluginsdk.Capabilities() {
-		if !strings.Contains(manifest, "`"+c.Name+"`") {
-			t.Errorf("manifest.md lacks capability %s", c.Name)
+	for _, name := range pluginsdk.PageCommands() {
+		if !strings.Contains(manifest, "`"+name+"`") {
+			t.Errorf("manifest.md lacks page operation %s", name)
 		}
 	}
 	for _, fact := range src.Facts {

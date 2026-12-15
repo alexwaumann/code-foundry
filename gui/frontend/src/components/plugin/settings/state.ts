@@ -1,7 +1,7 @@
 import type { PluginStateView, PluginView, Tone } from "@/api/plugin";
 
 /** A plugin's state as its pill says it, with the pill's tone. */
-export function statePill(p: Pick<PluginView, "state" | "enabled" | "needsConsent" | "disabledReason">): { label: string; tone: Tone } {
+export function statePill(p: Pick<PluginView, "state" | "enabled">): { label: string; tone: Tone } {
   const words: Record<PluginStateView, { label: string; tone: Tone }> = {
     running: { label: "Running", tone: "ok" },
     starting: { label: "Starting", tone: "" },
@@ -12,7 +12,6 @@ export function statePill(p: Pick<PluginView, "state" | "enabled" | "needsConsen
     disabled: { label: "Disabled", tone: "muted" },
     unknown: { label: "Unknown", tone: "muted" },
   };
-  if (p.state === "disabled" && p.needsConsent && p.disabledReason) return { label: "Needs consent", tone: "attention" };
   return words[p.state];
 }
 
@@ -28,9 +27,4 @@ export function processLine(p: Pick<PluginView, "pid" | "restarts" | "state">): 
 export function scopeWords(names: readonly string[], noProject: boolean): string {
   const base = names.length === 0 ? "every project" : names.join(", ");
   return noProject ? `${base} and threads without a project` : base;
-}
-
-/** Both the host editor and a permissioned executable can create Keychain entries. */
-export function keepsSecrets(p: Pick<PluginView, "permissions" | "granted" | "pageCredentials">): boolean {
-  return !!p.pageCredentials || p.permissions.secrets || !!p.granted?.secrets;
 }

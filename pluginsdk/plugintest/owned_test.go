@@ -34,7 +34,7 @@ func TestOwnedThreadsTerminalsAndActContext(t *testing.T) {
 			},
 		},
 	}
-	h := plugintest.Start(t, p, plugintest.Options{Granted: pluginsdk.Permissions{Threads: true, Terminals: true}})
+	h := plugintest.Start(t, p, plugintest.Options{})
 
 	id, err := host.CreateThread(ctx, pluginsdk.ThreadCreateParams{Title: "Assistant", Env: map[string]string{"A": "1"}})
 	if err != nil || id == "" {
@@ -88,18 +88,6 @@ func TestOwnedThreadsTerminalsAndActContext(t *testing.T) {
 	}
 }
 
-func TestOwnedNeedsPermissions(t *testing.T) {
-	var host *pluginsdk.Host
-	plugintest.Start(t, pluginsdk.Plugin{Init: func(_ context.Context, h *pluginsdk.Host) error { host = h; return nil }}, plugintest.Options{})
-	var perr *pluginsdk.Error
-	if _, err := host.CreateThread(context.Background(), pluginsdk.ThreadCreateParams{Title: "x"}); !errors.As(err, &perr) || perr.Code != pluginsdk.CodePermissionDenied {
-		t.Fatalf("CreateThread without threads: %v", err)
-	}
-	if _, err := host.Terminals(context.Background()); !errors.As(err, &perr) || perr.Code != pluginsdk.CodePermissionDenied {
-		t.Fatalf("Terminals without terminals: %v", err)
-	}
-}
-
 // A terminal's exit reaches OnTerminalExit, and ReadTerminal answers its screen.
 func TestTerminalExitAndRead(t *testing.T) {
 	ctx := context.Background()
@@ -109,7 +97,7 @@ func TestTerminalExitAndRead(t *testing.T) {
 		Init:           func(_ context.Context, h *pluginsdk.Host) error { host = h; return nil },
 		OnTerminalExit: func(_ context.Context, _ *pluginsdk.Host, ex pluginsdk.TerminalExited) { exits <- ex },
 	}
-	h := plugintest.Start(t, p, plugintest.Options{Granted: pluginsdk.Permissions{Terminals: true}})
+	h := plugintest.Start(t, p, plugintest.Options{})
 	term, err := host.CreateTerminal(ctx, pluginsdk.TerminalCreateParams{Argv: []string{"go", "test", "./..."}})
 	if err != nil {
 		t.Fatal(err)

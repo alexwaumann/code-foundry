@@ -21,7 +21,7 @@ import {
   type PluginIndexEntrySchema,
   type PluginSchema,
 } from "../src/gen/codefoundry/v1/plugin_pb";
-import { describePerms, manifest, perms, type Manifest } from "./pluginManifests";
+import { manifest, type Manifest } from "./pluginManifests";
 
 type EntryInit = MessageInitShape<typeof PluginIndexEntrySchema>;
 type BrowseInit = MessageInitShape<typeof BrowsePluginsResponseSchema>;
@@ -88,7 +88,6 @@ function seedEntries(): Entry[] {
         displayName: "GitHub Actions",
         version: "0.1.0",
         description: "GitHub Actions runs, jobs and failed-step logs for the selected thread's pull request: rerun, cancel, send a failure to Claude, and a thread flag when a run fails.",
-        permissions: perms({ commands: ["pr.checks", "thread.send", "view.open.url"], events: ["gh", "threads"], threadStatus: true }),
       },
       "alexwaumann/code-foundry-plugin-gh-actions",
       FIXTURE_REGISTRY,
@@ -99,7 +98,6 @@ function seedEntries(): Entry[] {
         displayName: "Test Watcher",
         version: "0.1.0",
         description: "Runs the project's tests in a thread's worktree whenever files change, shows failures and output in a tab beside the thread, flags the thread while tests fail, and sends failures to Claude.",
-        permissions: perms({ commands: ["thread.send"], events: ["project", "threads"], threadStatus: true }),
         surfaces: [{ id: "runs", title: "Test runs", icon: "flask-conical", scope: "global" }],
         wakes: [{ name: "tests-finished", title: "Tests finished" }],
       },
@@ -112,13 +110,12 @@ function seedEntries(): Entry[] {
         displayName: "Linear Triage",
         version: "0.3.0",
         description: "Files a Linear issue from a failing thread, with the failure and the branch.",
-        permissions: perms({ commands: ["thread.send"], events: ["threads"], secrets: true }),
       },
       "alexwaumann/code-foundry-plugin-linear-triage",
       FIXTURE_REGISTRY,
     ),
     entry(
-      { name: "linear-board", displayName: "Linear Board", version: "0.1.2", description: "Shows your Linear cycle in a tab.", permissions: perms({ secrets: true }) },
+      { name: "linear-board", displayName: "Linear Board", version: "0.1.2", description: "Shows your Linear cycle in a tab." },
       "alexwaumann/code-foundry-plugin-linear-board",
       FIXTURE_REGISTRY,
     ),
@@ -136,13 +133,12 @@ function seedEntries(): Entry[] {
         version: "1.0.0",
         minHostVersion: "0.31.0",
         description: "Watch deploys from a pane: each environment, what is on it and who shipped it.",
-        permissions: perms({ events: ["project"] }),
       },
       "alexwaumann/code-foundry-plugin-deploy-board",
       FIXTURE_REGISTRY,
     ),
     entry(
-      { name: "deps-radar", displayName: "Deps Radar", version: "1.1.0", description: "Flags a branch that adds a dependency with a known advisory.", permissions: perms({ events: ["project"], threadStatus: true }) },
+      { name: "deps-radar", displayName: "Deps Radar", version: "1.1.0", description: "Flags a branch that adds a dependency with a known advisory." },
       "alexwaumann/code-foundry-plugin-deps-radar",
       FIXTURE_REGISTRY,
     ),
@@ -157,7 +153,7 @@ function loopbackEntries(): Entry[] {
         displayName: "Acme Data",
         version: "1.3.0",
         description: "Signs you in to Acme's data warehouse and gives new threads a read-only token.",
-        permissions: perms({ commands: ["thread.send"], sessionEnv: true, secrets: true }),
+        permissions: { sessionEnv: true },
         surfaces: [{ id: "access", title: "Data access", icon: "database", scope: "global" }],
       },
       "acme-corp/code-foundry-plugin-acme-data",
@@ -169,7 +165,6 @@ function loopbackEntries(): Entry[] {
         displayName: "Test Watcher",
         version: "0.2.0",
         description: "A fork of the test watcher.",
-        permissions: perms({ commands: ["thread.send"], events: ["project", "threads"], threadStatus: true }),
         surfaces: [{ id: "runs", title: "Test runs", icon: "flask-conical", scope: "global" }],
       },
       "someone/code-foundry-plugin-test-watcher",
@@ -350,8 +345,6 @@ export class MockRegistry {
         repo: e.repo,
         version: m.version,
         protocol: m.protocol ?? 1,
-        permissions: { ...m.permissions },
-        permissionLines: describePerms(m.permissions),
         artifacts: ["darwin/arm64", "darwin/amd64"].map((platform) => ({
           platform,
           url: artifactUrl(e, platform),

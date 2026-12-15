@@ -421,29 +421,17 @@ func TestDevWatchResumesAfterStart(t *testing.T) {
 	}
 }
 
-// A manifest asking for more permissions turns the plugin off (as any restart does); the
-// log and the settle say how to consent, and the watch stops until then.
-func TestDevWatchPermissionsGrew(t *testing.T) {
+// A manifest that changes what it declares restarts the plugin like any edit: it stays
+// enabled and watched.
+func TestDevWatchManifestChange(t *testing.T) {
 	r := newDevRig(t, "true", nil)
-	r.manifest(pluginsdk.Permissions{Secrets: true})
-	err := r.m.DevSettle(context.Background(), "w")
-	want := "code-foundry plugin dev " + r.plugin().DevPath + " --yes"
-	if err == nil || !strings.Contains(err.Error(), want) {
-		t.Fatalf("settle: %v", err)
-	}
-	if !strings.Contains(r.logText(), "its permissions grew, so it was disabled: run `"+want+"`") {
-		t.Errorf("log:\n%s", r.logText())
-	}
-	p := r.plugin()
-	if p.Enabled || p.DevWatch || r.m.devWatcher("w") != nil {
-		t.Errorf("after growing: enabled %v watch %v", p.Enabled, p.DevWatch)
-	}
-	// Consenting again resumes the watch.
-	if _, err := r.m.Dev(context.Background(), r.dir, true, false, false); err != nil {
+	r.manifest(pluginsdk.Permissions{Secrets: true, API: true})
+	if err := r.m.DevSettle(context.Background(), "w"); err != nil {
 		t.Fatal(err)
 	}
-	if p := r.waitState(StateRunning); !p.DevWatch || r.m.devWatcher("w") == nil {
-		t.Errorf("after consent: watch %v", p.DevWatch)
+	p := r.waitState(StateRunning)
+	if !p.Enabled || !p.Manifest.Permissions.API || !p.DevWatch || r.m.devWatcher("w") == nil {
+		t.Errorf("after the change: enabled %v watch %v %+v", p.Enabled, p.DevWatch, p.Manifest.Permissions)
 	}
 }
 

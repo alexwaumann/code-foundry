@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
-import type { IndexEntryView, InstallProgressView, PluginEnvironmentView, PluginPermissionsView, PluginView, RegistryView } from "@/api/plugin";
+import type { IndexEntryView, InstallProgressView, PluginEnvironmentView, PluginView, RegistryView } from "@/api/plugin";
 import type { SettingPageView, SettingsSchemaView } from "@/api/settings";
 import type { ThreadView } from "@/api/threads";
 import * as settings from "@/stores/settings";
@@ -55,8 +55,6 @@ vi.mock("@/components/settings/focus", () => ({ focusSetting: m.focusSetting }))
 
 const { PluginsPage } = await import("./PluginsPage");
 
-const none: PluginPermissionsView = { capabilities: [], commands: [], events: [], threadStatus: false, sessionEnv: false, secrets: false, threads: false, terminals: false, api: false };
-
 function plugin(o: Partial<PluginView> & { name: string }): PluginView {
   return {
     displayName: o.name,
@@ -64,14 +62,11 @@ function plugin(o: Partial<PluginView> & { name: string }): PluginView {
     description: "",
     state: "running",
     enabled: true,
-    disabledReason: "",
     dev: false,
     devPath: "",
     dir: "",
     lastError: "",
     issues: [],
-    permissions: none,
-    granted: none,
     consentedAtMs: null,
     needsConsent: false,
     consentText: "",
@@ -105,13 +100,11 @@ const PLUGINS: PluginView[] = [
     state: "disabled",
     enabled: false,
     needsConsent: true,
-    granted: null,
-    permissions: { ...none, commands: ["thread.send"], sessionEnv: true, secrets: true },
     surfaces: [{ id: "access", title: "Data access", icon: "database", scope: "global", when: "", showCommand: "plugin.acme-data.show.access", kind: "plugin.acme-data.access" }],
     install: install("https://plugins.acme.dev/index.json"),
   }),
   plugin({ name: "crasher", displayName: "Crasher", version: "0.0.1", state: "crashed", lastError: "exited with status 1: crasher: cannot read config", restarts: 3 }),
-  plugin({ name: "hello", displayName: "Hello", version: "0.1.0", dev: true, pid: 48213, permissions: { ...none, secrets: true } }),
+  plugin({ name: "hello", displayName: "Hello", version: "0.1.0", dev: true, pid: 48213 }),
   plugin({
     name: "test-watcher",
     displayName: "Test Watcher",
@@ -134,15 +127,12 @@ const installed = (name: string): HTMLElement => {
   return el;
 };
 
-const perms = none;
 const entry = (o: Partial<IndexEntryView>): IndexEntryView => ({
   name: "x",
   displayName: "X",
   description: "",
   repo: "",
   version: "1.0.0",
-  permissions: perms,
-  permissionLines: [],
   registry: "https://github.com/o/reg",
   available: true,
   installedVersion: null,
@@ -159,7 +149,7 @@ const ENTRIES = [
   entry({ name: "test-watcher", displayName: "Test Watcher", version: "0.1.0", installedVersion: "0.0.9", relation: "update", repo: "o/test-watcher" }),
   entry({ name: "acme-data", displayName: "Acme Data", version: "1.3.0", installedVersion: "1.2.0", relation: "other-source", installedFrom: "plugins.acme.dev/index.json" }),
   entry({ name: "hello", displayName: "Hello", installedVersion: "0.1.0", relation: "dev" }),
-  entry({ name: "gh-actions", displayName: "GitHub Actions", version: "0.1.0", description: "Runs and jobs", repo: "o/gh-actions", permissionLines: ["run commands", "follow events"] }),
+  entry({ name: "gh-actions", displayName: "GitHub Actions", version: "0.1.0", description: "Runs and jobs", repo: "o/gh-actions" }),
   entry({ name: "linear-board", displayName: "Linear Board", available: false }),
 ];
 
@@ -310,14 +300,12 @@ describe("Settings → Plugins: the default list", () => {
     expect(within(installed("test-watcher")).getByTestId("plugin-version").textContent).toBe("0.0.9, 0.1.0 available");
   });
 
-  it("a disabled reason and a plugin's issues show in its details", () => {
-    setPlugins([plugin({ name: "x", state: "disabled", enabled: false, needsConsent: true, disabledReason: "It asks for more than you allowed.", issues: ["bad manifest field"] })]);
+  it("a plugin's issues show in its details, and a new one waits among the disabled", () => {
+    setPlugins([plugin({ name: "x", state: "disabled", enabled: false, needsConsent: true, issues: ["bad manifest field"] })]);
     show();
-    expect(groups()).toEqual(["needs"]);
-    expect(within(installed("x")).getByTestId("plugin-pill").textContent).toBe("Needs consent");
-    const d = details("x").getByText("It asks for more than you allowed.");
-    expect(d).toBeTruthy();
-    expect(screen.getByText("bad manifest field")).toBeTruthy();
+    expect(groups()).toEqual(["disabled"]);
+    expect(within(installed("x")).queryByTestId("plugin-pill")).toBeNull();
+    expect(details("x").getByText("bad manifest field")).toBeTruthy();
   });
 
   it("a newer version needing a newer Code Foundry: said where Update would be, why in the details, with the app's update check", () => {
@@ -540,7 +528,7 @@ describe("Settings → Plugins: a row's menu", () => {
     show();
     fireEvent.contextMenu(installed("crasher"));
     const menu = await screen.findByTestId("plugin-row-menu-context");
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Restart", "Logs", "Uninstall"]);
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Restart", "Logs", "Secrets", "Uninstall"]);
   });
 });
 
@@ -636,10 +624,8 @@ describe("Settings → Plugins: searching and Browse all", () => {
     fireEvent.click(screen.getByTestId("plugin-browse-all"));
     const r = within(entryRow("gh-actions"));
     fireEvent.click(r.getByTestId("catalog-chevron"));
-    expect(r.getByTestId("registry-permissions").textContent).toBe("May run commands; follow events.");
     expect(r.getByTestId("catalog-details").textContent).toContain("0.1.0 · o/gh-actions · from o/reg");
     fireEvent.click(within(entryRow("hello")).getByTestId("catalog-chevron"));
-    expect(within(entryRow("hello")).getByTestId("registry-permissions").textContent).toBe("Asks for no permissions.");
   });
 
   it("an install's steps and its failure show under the row", () => {
@@ -712,12 +698,10 @@ describe("Settings → Plugins: the page menu", () => {
     });
   });
 
-  it("only lists approved background plugins and preserves other pause choices", async () => {
-    const requested = { ...none, capabilities: ["background.active"] };
+  it("only lists plugins that keep tabs active and preserves other pause choices", async () => {
     setPlugins([
-      plugin({ name: "live", permissions: requested, granted: requested }),
-      plugin({ name: "pending", permissions: requested, needsConsent: true }),
-      plugin({ name: "removed", granted: requested }),
+      plugin({ name: "live", backgroundTabs: true }),
+      plugin({ name: "plain" }),
     ]);
     const prior = settings.useSettingsStore.getState().snapshot;
     const save = vi.spyOn(settings, "saveSettings").mockResolvedValue({ ok: true });
@@ -831,15 +815,7 @@ describe("Settings → Plugins: Update all", () => {
 });
 
 describe("Settings → Plugins: a plugin's secrets", () => {
-  it("offers Keychain management to page owners without granting backend access", async () => {
-    const tracker = plugin({ name: "tracker", displayName: "Tracker", pageCredentials: true });
-    setPlugins([tracker]);
-    show();
-    await pick("tracker", "plugin-menu-secrets");
-    await waitFor(() => { expect(m.secrets).toHaveBeenCalledWith("tracker", expect.anything()); });
-  });
-
-  it("only a plugin that keeps secrets has the item; it opens the row on them, by name and when they were set", async () => {
+  it("Secrets opens the row on them, by name and when they were set", async () => {
     const now = Date.now();
     m.secrets.mockImplementation((name: string) =>
       Promise.resolve(

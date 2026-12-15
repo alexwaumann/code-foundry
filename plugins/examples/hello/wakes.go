@@ -106,7 +106,7 @@ func (t *ticker) fire(ctx context.Context, h *pluginsdk.Host, every string, time
 	t.mu.Unlock()
 	match, title := map[string]string{"every": every}, fmt.Sprintf("tick %d (every %s)", n, every)
 	payload := map[string]any{"n": n, "every": every, "at": time.Now().UTC().Format(time.RFC3339)}
-	if !h.HasCapability(pluginsdk.NotificationsCapability) || !h.Granted().Notifications {
+	if !h.HasCapability(pluginsdk.NotificationsCapability) {
 		d, err := h.FireWake(ctx, "tick", match, title, payload)
 		return d, nil, err
 	}

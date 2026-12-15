@@ -15,13 +15,13 @@ import (
 )
 
 func TestPluginRegistryCommands(t *testing.T) {
-	hello := &v1.Plugin{Name: "hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED, Permissions: &v1.PluginPermissions{}}
+	hello := &v1.Plugin{Name: "hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED}
 	browse := &v1.BrowsePluginsResponse{Platform: "darwin/arm64",
 		Entries: []*v1.PluginIndexEntry{
 			{Name: "hello", DisplayName: "Hello", Version: "0.1.1", Description: "Greets.", Available: true, Registry: "https://github.com/o/reg",
-				Permissions: &v1.PluginPermissions{Secrets: true}, PermissionLines: []string{"keep secrets"}, Installed: hello, UpdateAvailable: true,
+				Installed: hello, UpdateAvailable: true,
 				Relation: v1.PluginIndexRelation_PLUGIN_INDEX_RELATION_UPDATE},
-			{Name: "jobs", DisplayName: "Jobs", Version: "1.0.0", Permissions: &v1.PluginPermissions{}},
+			{Name: "jobs", DisplayName: "Jobs", Version: "1.0.0"},
 		},
 		Registries: []*v1.PluginRegistry{{Url: "https://github.com/o/reg", Plugins: 2, Cached: true, FetchedAt: timestamppb.Now()},
 			{Url: "https://x.example/index.json", Error: "HTTP 502", Issues: []string{"plugins[0]: bad"}}},
@@ -41,13 +41,13 @@ func TestPluginRegistryCommands(t *testing.T) {
 		want      proto.Message
 	}{
 		{name: "browse", cmd: "plugin.browse", args: map[string]string{"refresh": "true"}, want: &v1.BrowsePluginsRequest{Refresh: true},
-			wantMsg: []string{"NAME   VERSION                        INSTALLED       PERMISSIONS  DESCRIPTION\nhello  0.1.1                          0.1.0 (update)  secrets      Greets.\njobs   1.0.0 (no darwin/arm64 build)  -               -\n", "registry https://github.com/o/reg: 2 plugin(s), fetched", "(cached)", "  error: HTTP 502", "  issue: plugins[0]: bad"}},
+			wantMsg: []string{"NAME   VERSION                        INSTALLED       DESCRIPTION\nhello  0.1.1                          0.1.0 (update)  Greets.\njobs   1.0.0 (no darwin/arm64 build)  -", "registry https://github.com/o/reg: 2 plugin(s), fetched", "(cached)", "  error: HTTP 502", "  issue: plugins[0]: bad"}},
 		{name: "browse names another source's install", cmd: "plugin.browse",
 			browse: &v1.BrowsePluginsResponse{Platform: "darwin/arm64", Registries: []*v1.PluginRegistry{{Url: "https://github.com/o/reg"}},
-				Entries: []*v1.PluginIndexEntry{{Name: "acme", Version: "2.0.0", Available: true, Permissions: &v1.PluginPermissions{},
+				Entries: []*v1.PluginIndexEntry{{Name: "acme", Version: "2.0.0", Available: true,
 					Installed: &v1.Plugin{Name: "acme", Version: "1.0.0"}, Relation: v1.PluginIndexRelation_PLUGIN_INDEX_RELATION_OTHER_SOURCE,
 					InstalledFrom: "127.0.0.1:8765/index.json"}}},
-			wantMsg: []string{"acme  2.0.0    1.0.0 (installed from 127.0.0.1:8765/index.json)  -"}},
+			wantMsg: []string{"acme  2.0.0    1.0.0 (installed from 127.0.0.1:8765/index.json)"}},
 		{name: "browse with no registry configured", cmd: "plugin.browse", browse: &v1.BrowsePluginsResponse{Platform: "darwin/arm64"},
 			wantMsg: []string{"no plugin registry is configured; add one in Settings → Plugins → Registries"}},
 		{name: "browse an empty registry", cmd: "plugin.browse",
@@ -56,10 +56,12 @@ func TestPluginRegistryCommands(t *testing.T) {
 		{name: "install", cmd: "plugin.install", args: map[string]string{"ref": "hello"}, want: &v1.InstallPluginRequest{Ref: "hello"},
 			install: &v1.InstallPluginResponse{Plugin: hello, Kind: "registry", Source: "https://github.com/o/reg", Version: "0.1.0", Changed: true, Warnings: []string{"unverified"}},
 			wantMsg: []string{"installed hello 0.1.0 from https://github.com/o/reg\nwarning: unverified\ndisabled until you enable it: code-foundry plugin enable hello"}},
-		{name: "install --enable asks with the entry's permissions", cmd: "plugin.install", args: map[string]string{"ref": "hello", "enable": "true"},
-			wantErr: "Install and enable Hello 0.1.1 from https://github.com/o/reg? It runs as you and may:\n  - keep secrets"},
+		{name: "install --enable asks, naming the registry", cmd: "plugin.install", args: map[string]string{"ref": "hello", "enable": "true"},
+			wantErr: "Install and enable Hello 0.1.1 from https://github.com/o/reg? It can run programs as you."},
 		{name: "install --enable of a release asks", cmd: "plugin.install", args: map[string]string{"ref": "o/hello", "enable": "true"},
-			wantErr: "Install o/hello and enable it? Its permissions are only known after the download"},
+			wantErr: "Install and enable o/hello from its GitHub releases? It can run programs as you."},
+		{name: "install --enable --force says what it replaces", cmd: "plugin.install", args: map[string]string{"ref": "/src/hello", "enable": "true", "force": "true"},
+			wantErr: "Install and enable the plugin in /src/hello? It can run programs as you. If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted."},
 		{name: "install --enable --yes", cmd: "plugin.install", args: map[string]string{"ref": "hello", "enable": "true", "force": "true"}, confirmed: true,
 			want:    &v1.InstallPluginRequest{Ref: "hello", Enable: true, Consent: true, Force: true},
 			install: &v1.InstallPluginResponse{Plugin: &v1.Plugin{Name: "hello", Version: "0.1.1", Enabled: true, State: v1.PluginState_PLUGIN_STATE_STARTING}, Source: "s", Version: "0.1.1", PreviousVersion: "0.1.0", Changed: true},
@@ -93,10 +95,10 @@ func TestPluginRegistryCommands(t *testing.T) {
 		{name: "update none", cmd: "plugin.update", wantMsg: []string{"every plugin is up to date"}},
 		{name: "update", cmd: "plugin.update", args: map[string]string{"name": "hello"}, want: &v1.UpdatePluginsRequest{Name: "hello"},
 			update: &v1.UpdatePluginsResponse{Updates: []*v1.PluginUpdate{
-				{Name: "hello", CurrentVersion: "0.1.0", Version: "0.1.1", Updated: true, DisabledReason: "its permissions changed"},
+				{Name: "hello", CurrentVersion: "0.1.0", Version: "0.1.1", Updated: true},
 				{Name: "jobs", Version: "2.0.0", Error: "sha256 mismatch"},
 			}},
-			wantMsg: []string{"updated hello 0.1.0 → 0.1.1; disabled: its permissions changed (code-foundry plugin enable hello)\njobs: update to 2.0.0 failed: sha256 mismatch"}},
+			wantMsg: []string{"updated hello 0.1.0 → 0.1.1\njobs: update to 2.0.0 failed: sha256 mismatch"}},
 		{name: "uninstall asks", cmd: "plugin.uninstall", args: map[string]string{"name": "hello"}, wantErr: "Uninstall plugin hello? Its data, secrets and consent stay"},
 		{name: "uninstall purge asks", cmd: "plugin.uninstall", args: map[string]string{"name": "hello", "purge": "true"}, wantErr: "Uninstall plugin hello and delete its data"},
 		{name: "uninstall", cmd: "plugin.uninstall", args: map[string]string{"name": "hello", "purge": "true"}, confirmed: true,

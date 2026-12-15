@@ -14,17 +14,17 @@ import (
 
 func TestPluginWakes(t *testing.T) {
 	b := &commandtest.Plugin{Plugins: []*v1.Plugin{
-		{Name: "gh", DisplayName: "GitHub", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true, Permissions: &v1.PluginPermissions{},
+		{Name: "gh", DisplayName: "GitHub", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true,
 			Wakes: []*v1.PluginWake{{Name: "checks-done", Title: "Checks done", Description: "Every check on the head completed.", Scope: "pr",
 				SubscribeLine: "code-foundry thread subscribe --plugin gh/checks-done",
 				Args: []*v1.PluginWakeArg{
 					{Name: "pr", Type: "string", Required: true, Context: "pr", Description: "owner/name#123"},
 					{Name: "conclusion", Type: "enum", EnumValues: []string{"success", "failure"}},
 				}}}},
-		{Name: "hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED, Permissions: &v1.PluginPermissions{},
+		{Name: "hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED,
 			Wakes: []*v1.PluginWake{{Name: "tick", Title: "Tick", Scope: "global", SubscribeLine: "code-foundry thread subscribe --plugin hello/tick",
 				Args: []*v1.PluginWakeArg{{Name: "every", Type: "duration", DefaultValue: "10s", Description: "How often"}}}}},
-		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true, Permissions: &v1.PluginPermissions{}},
+		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true},
 	}}
 	reg := command.NewRegistry()
 	if err := command.RegisterPlugin(reg, b); err != nil {

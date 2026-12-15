@@ -3,24 +3,21 @@ package plugin
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
-
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 // Persistence for the plugins and plugin_secrets tables (migration 0029).
 
 // row is one plugins row.
 type row struct {
-	Name         string
-	Enabled      bool
-	FrontendOnly bool                   // the runtime the user consented to
-	Granted      *pluginsdk.Permissions // nil: never consented
-	ConsentedAt  time.Time
-	DevPath      string
+	Name    string
+	Enabled bool
+	// ConsentedAt is when the user agreed to add the plugin; zero when never. It holds
+	// for every later version. (granted_json is no longer read or written.)
+	ConsentedAt time.Time
+	DevPath     string
 	// Origin is the source the consent, secrets and data belong to (origin.go, migration
 	// 0033); "" when not known.
 	Origin string
@@ -30,15 +27,8 @@ type row struct {
 	DevBuild string
 }
 
-// Existing grants belong to executables. Switching runtime needs fresh
-// consent even if the new manifest requests fewer API permissions.
-type savedGrant struct {
-	pluginsdk.Permissions
-	FrontendOnly bool `json:"frontendOnly,omitempty"`
-}
-
 func loadRows(ctx context.Context, db *sql.DB) (map[string]row, error) {
-	rows, err := db.QueryContext(ctx, `SELECT name, enabled, granted_json, consented_at, dev_path, origin, dev_watch, dev_build FROM plugins`)
+	rows, err := db.QueryContext(ctx, `SELECT name, enabled, consented_at, dev_path, origin, dev_watch, dev_build FROM plugins`)
 	if err != nil {
 		return nil, fmt.Errorf("plugin: load: %w", err)
 	}
@@ -47,19 +37,12 @@ func loadRows(ctx context.Context, db *sql.DB) (map[string]row, error) {
 	for rows.Next() {
 		var r row
 		var enabled int
-		var granted string
 		var consented int64
 		var watch int
-		if err := rows.Scan(&r.Name, &enabled, &granted, &consented, &r.DevPath, &r.Origin, &watch, &r.DevBuild); err != nil {
+		if err := rows.Scan(&r.Name, &enabled, &consented, &r.DevPath, &r.Origin, &watch, &r.DevBuild); err != nil {
 			return nil, fmt.Errorf("plugin: load: %w", err)
 		}
 		r.Enabled, r.DevWatch = enabled != 0, watch != 0
-		if granted != "" {
-			var p savedGrant
-			if err := json.Unmarshal([]byte(granted), &p); err == nil {
-				r.Granted, r.FrontendOnly = &p.Permissions, p.FrontendOnly
-			}
-		}
 		if consented > 0 {
 			r.ConsentedAt = time.UnixMilli(consented)
 		}
@@ -72,14 +55,6 @@ func loadRows(ctx context.Context, db *sql.DB) (map[string]row, error) {
 }
 
 func saveRow(ctx context.Context, db *sql.DB, r row, now time.Time) error {
-	granted := ""
-	if r.Granted != nil {
-		b, err := json.Marshal(savedGrant{r.Granted.Normalize(), r.FrontendOnly})
-		if err != nil {
-			return fmt.Errorf("plugin: save %s: %w", r.Name, err)
-		}
-		granted = string(b)
-	}
 	var consented int64
 	if !r.ConsentedAt.IsZero() {
 		consented = r.ConsentedAt.UnixMilli()
@@ -91,12 +66,12 @@ func saveRow(ctx context.Context, db *sql.DB, r row, now time.Time) error {
 	if r.DevWatch {
 		watch = 1
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO plugins (name, enabled, granted_json, consented_at, dev_path, origin, dev_watch, dev_build, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (name) DO UPDATE SET enabled = excluded.enabled, granted_json = excluded.granted_json,
+	if _, err := db.ExecContext(ctx, `INSERT INTO plugins (name, enabled, consented_at, dev_path, origin, dev_watch, dev_build, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (name) DO UPDATE SET enabled = excluded.enabled,
 			consented_at = excluded.consented_at, dev_path = excluded.dev_path, origin = excluded.origin,
 			dev_watch = excluded.dev_watch, dev_build = excluded.dev_build, updated_at = excluded.updated_at`,
-		r.Name, enabled, granted, consented, r.DevPath, r.Origin, watch, r.DevBuild, now.UnixMilli()); err != nil {
+		r.Name, enabled, consented, r.DevPath, r.Origin, watch, r.DevBuild, now.UnixMilli()); err != nil {
 		return fmt.Errorf("plugin: save %s: %w", r.Name, err)
 	}
 	return nil

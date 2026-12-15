@@ -513,23 +513,8 @@ func (w *devWatcher) build(assetsOnly bool) (first, settle error) {
 	}
 	sub := bus.Subscribe[Event](m.opts.Bus, 64)
 	defer sub.Close()
-	p, err := m.Restart(w.ctx, w.name)
-	if err != nil {
+	if _, err := m.Restart(w.ctx, w.name); err != nil {
 		logs.add("host", "", fmt.Sprintf("build ok in %s; restart failed: %v", roundDuration(res.took), err))
-		return err, err
-	}
-	if !p.Enabled {
-		dir := cfg.dir
-		if p.DevPath != "" {
-			dir = p.DevPath
-		}
-		reason := "its permissions grew"
-		if cfg.frontend != p.Manifest.FrontendOnly() {
-			reason = "its runtime changed"
-		}
-		grew := fmt.Sprintf("%s, so it was disabled: run `code-foundry plugin dev %s --yes` to grant access again", reason, dir)
-		logs.add("host", "", "build ok in "+roundDuration(res.took)+"; "+grew)
-		err := fmt.Errorf("%w: plugin %s: %s", ErrFailedPrecondition, w.name, grew)
 		return err, err
 	}
 	logs.add("host", "", fmt.Sprintf("build ok in %s; restarted", roundDuration(res.took)))

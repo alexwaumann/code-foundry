@@ -23,7 +23,7 @@ coexist. Read `reference/pages.md` before building a page.
 
 | To | Read (in `reference/`) |
 |---|---|
-| Declare commands, surfaces, permissions, `when` clauses | `manifest.md` |
+| Declare commands, surfaces, `when` clauses | `manifest.md` |
 | Find an icon name (search it, do not read it) | `icons.md` |
 | Build a page, add actions or migrate an older layout | `pages.md` |
 | Open tabs, target PRs or items, reuse terminals | `navigation.md` |
@@ -57,7 +57,8 @@ replaces it, and offer to move it to the new path as part of the work.
    `code-foundry plugin new <name> <dir> --owner <github owner>` makes
    `<dir>/code-foundry-plugin-<name>` from the example, named, with the module (up to 5
    minutes). Fill in the README; ask which Actions runner to use (`publishing.md`, "Runners").
-2. **Manifest**: edit `plugin.json`, with only the groups you need (`manifest.md`).
+2. **Manifest**: edit `plugin.json` (`manifest.md`). An enabled plugin may use the whole
+   API: there are no permissions to ask for.
 3. **SDK**: `plugin new` pins this build's; an existing plugin takes it with
    `go get github.com/alexwaumann/code-foundry/pluginsdk@{{cf.sdkPin}}`.
 4. **Serve**: in `main.go`, `pluginsdk.Serve(pluginsdk.Plugin{...})` with a handler for every
@@ -66,9 +67,8 @@ replaces it, and offer to move it to the new path as part of the work.
 5. **Run**: `code-foundry plugin dev "$PWD" --watch --follow=false` builds (`make build`)
    and restarts it after source edits. Edits confined to packaged `ui/` files reload
    the frontend in place. See `reference/pages.md` for the page lifecycle.
-   The first time, and when permissions grow, it prints the consent text and exits 2. A
-   plugin you wrote here that asks for no permissions: re-run with `--yes`. One that asks for
-   any: show the user that text and re-run only after they say yes. `plugin list` must say
+   The first time it prints a question (what is enabled and from where) and exits 2: show
+   the user that text and re-run with `--yes` once they say yes. Later edits never ask again. `plugin list` must say
    `running (dev, watching)`.
 6. **Check** stderr and refusals with `code-foundry plugin logs <name> --lines 50`.
    Drive `plugin <name> <command>`, `plugin surface` and `plugin act` (see

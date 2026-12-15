@@ -15,28 +15,20 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// hostMethod is one plugin → host request this host serves.
-type hostMethod struct {
-	// perm reports whether the running manifest grants the method; nil: always.
-	perm func(pluginsdk.Permissions) bool
-	// permName names the manifest key perm reads, for the refusal.
-	permName string
-	handle   func(a *actor, ctx context.Context, params json.RawMessage) (any, error)
-}
+// hostMethod serves one plugin → host request.
+type hostMethod func(a *actor, ctx context.Context, params json.RawMessage) (any, error)
 
-func secretsGranted(p pluginsdk.Permissions) bool { return p.Secrets }
-
-// hostMethods are the requests this protocol step serves. Adding a method is a new
-// entry, not a branch.
+// hostMethods are the requests this host serves, to every plugin that runs. Adding a
+// method is a new entry (the other files add theirs in init), not a branch.
 var hostMethods = map[string]hostMethod{
-	pluginsdk.MethodHostInvoke:          {handle: (*actor).hostInvoke},
-	pluginsdk.MethodSecretRequestAccess: {perm: secretsGranted, permName: "secrets", handle: (*actor).requestSecretAccess},
-	pluginsdk.MethodSecretGetShared:     {perm: secretsGranted, permName: "secrets", handle: (*actor).getSharedSecret},
-	pluginsdk.MethodSecretReplaceShared: {perm: secretsGranted, permName: "secrets", handle: (*actor).replaceSharedSecret},
-	pluginsdk.MethodSecretGet:           {perm: secretsGranted, permName: "secrets", handle: (*actor).secretGet},
-	pluginsdk.MethodSecretSet:           {perm: secretsGranted, permName: "secrets", handle: (*actor).secretSet},
-	pluginsdk.MethodSecretDelete:        {perm: secretsGranted, permName: "secrets", handle: (*actor).secretDelete},
-	pluginsdk.MethodSecretList:          {perm: secretsGranted, permName: "secrets", handle: (*actor).secretList},
+	pluginsdk.MethodHostInvoke:          (*actor).hostInvoke,
+	pluginsdk.MethodSecretRequestAccess: (*actor).requestSecretAccess,
+	pluginsdk.MethodSecretGetShared:     (*actor).getSharedSecret,
+	pluginsdk.MethodSecretReplaceShared: (*actor).replaceSharedSecret,
+	pluginsdk.MethodSecretGet:           (*actor).secretGet,
+	pluginsdk.MethodSecretSet:           (*actor).secretSet,
+	pluginsdk.MethodSecretDelete:        (*actor).secretDelete,
+	pluginsdk.MethodSecretList:          (*actor).secretList,
 }
 
 // hostNotifications are the notifications this protocol step serves.
@@ -56,17 +48,11 @@ func (a *actor) handle(ctx context.Context, method string, params json.RawMessag
 		// The SDK's removal list says it does nothing now: answer without acting.
 		return struct{}{}, nil
 	}
-	h, ok := hostMethods[method]
-	switch {
-	case ok:
-		if h.perm != nil && !h.perm(a.permissions()) {
-			a.hostLog("refused %s: plugin.json does not grant permissions.%s", method, h.permName)
-			return nil, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: %s needs \"%s\": true in plugin.json's permissions", method, h.permName)
-		}
-		return h.handle(a, ctx, params)
-	default:
+	serve, ok := hostMethods[method]
+	if !ok {
 		return nil, pluginsdk.NewError(pluginsdk.CodeMethodNotFound, "unknown method %q", method)
 	}
+	return serve(a, ctx, params)
 }
 
 // notify serves a plugin's notification.
@@ -189,9 +175,6 @@ func (a *actor) invokeCommand(ctx context.Context, p pluginsdk.InvokeParams, mod
 	case managementVerb(p.Command):
 		a.hostLog("refused host/invoke %s: plugins cannot run plugin management commands", p.Command)
 		return FrontendResult{}, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: plugins cannot run %s", p.Command)
-	case !a.permissions().AllowsCommand(p.Command):
-		a.hostLog("refused host/invoke %s: not in permissions.commands", p.Command)
-		return FrontendResult{}, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: %s is not in plugin.json's permissions.commands", p.Command)
 	}
 	uctx := command.Context{
 		ActiveThreadID: p.Context.ThreadID, ActiveProjectID: p.Context.ProjectID, ActiveWorktreePath: p.Context.WorktreePath,

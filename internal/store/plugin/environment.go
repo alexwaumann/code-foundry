@@ -19,12 +19,13 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// The session environment hook (session/setEnvironment, permission sessionEnv;
+// The session environment hook (session/setEnvironment;
 // docs/notes/plugins-3-events-flags-env.md, design ARCHITECTURE.md §C.7): a plugin
 // pushes what new Claude threads get, environment variables, PATH entries and --add-dir
 // directories, optionally limited to some projects, whenever it changes. The store
 // validates it, keeps it in memory and in SQLite (the last push per plugin, so a daemon
-// restart spawns with it before the plugin pushes again), and the thread store reads it
+// restart spawns with it before the plugin pushes again, for a plugin whose manifest
+// declares permissions.sessionEnv), and the thread store reads it
 // at every spawn through SessionEnvironment (the daemon's spawn extras): a map lookup,
 // except that a spawn may wait up to EnvWait for a plugin still starting. Plugins apply
 // in name order; a key an earlier plugin sets is dropped with an issue. Disabling or
@@ -49,8 +50,7 @@ const (
 // reservedEnv are keys no plugin may set; reservedEnvPrefixes are prefixes.
 // injectionEnv and injectionEnvPrefixes are refused too: they load code into every
 // process the thread starts (the dynamic loader, node, python, perl, ruby, shells,
-// ssh's askpass). ANTHROPIC_* and AWS_* stay allowed: auth plugins set them, and the
-// sessionEnv consent says the plugin adds environment variables to Claude sessions.
+// ssh's askpass). ANTHROPIC_* and AWS_* stay allowed: auth plugins set them.
 var (
 	reservedEnv          = []string{"CLAUDECODE", "CLAUDE_CONFIG_DIR", "CLAUDE_EFFORT", "PATH", "HOME", "SHELL", "USER", "TMPDIR"}
 	reservedEnvPrefixes  = []string{"CODE_FOUNDRY_", "CLAUDE_CODE_"}
@@ -153,10 +153,8 @@ type envState struct {
 	byID map[string]Environment // validated, before conflicts
 }
 
-func sessionEnvGranted(p pluginsdk.Permissions) bool { return p.SessionEnv }
-
 func init() {
-	hostMethods[pluginsdk.MethodSetEnvironment] = hostMethod{perm: sessionEnvGranted, permName: "sessionEnv", handle: (*actor).setEnvironment}
+	hostMethods[pluginsdk.MethodSetEnvironment] = (*actor).setEnvironment
 	hostCapabilities = append(hostCapabilities, "sessionEnv")
 }
 
@@ -398,14 +396,13 @@ func (m *Manager) environment(name string) (Environment, bool) {
 	return all[i], true
 }
 
-// resolved is every live contribution (an enabled plugin granted sessionEnv), applied
-// in name order.
+// resolved is every live contribution (an enabled plugin's), applied in name order.
 func (m *Manager) resolved() []Environment {
 	snap := m.Snapshot()
 	m.env.mu.Lock()
 	var envs []Environment
 	for name, e := range m.env.byID {
-		if p, ok := snap.Plugin(name); ok && p.Enabled && p.Granted != nil && p.Granted.SessionEnv && p.Manifest.Permissions.SessionEnv {
+		if p, ok := snap.Plugin(name); ok && p.Enabled && !p.Manifest.FrontendOnly() {
 			envs = append(envs, e)
 		}
 	}
@@ -474,7 +471,7 @@ func (m *Manager) waitEnvironments(ctx context.Context, thread string) {
 	var wait []pending
 	m.mu.Lock()
 	for name, e := range m.entries {
-		if e.actor == nil || !e.manifest.Permissions.SessionEnv || e.row.Granted == nil || !e.row.Granted.SessionEnv {
+		if e.actor == nil || !e.manifest.Permissions.SessionEnv {
 			continue
 		}
 		if e.state != StateStarting && e.state != StateRunning {

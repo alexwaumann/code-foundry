@@ -54,12 +54,11 @@ func TestPluginSecretShares(t *testing.T) {
 
 func helloPlugin() plugin.Plugin {
 	return plugin.Plugin{
-		Name: "hello", State: plugin.StateDisabled, NeedsConsent: true, LogPath: "/logs/hello.log",
+		Name: "hello", State: plugin.StateDisabled, NeedsConsent: true, Consent: "Enable Hello 0.1.0?", LogPath: "/logs/hello.log",
 		Manifest: pluginsdk.Manifest{
 			Name: "hello", DisplayName: "Hello", Version: "0.1.0", Protocol: 1, Exec: []string{"bin/hello"},
-			Permissions: pluginsdk.Permissions{Commands: []string{"thread.send"}, Secrets: true},
-			Commands:    []pluginsdk.CommandSpec{{Name: "greet", Title: "Greet"}},
-			Surfaces:    []pluginsdk.SurfaceSpec{{ID: "main", Title: "Hello", Scope: "thread", Placement: []string{"panel"}}},
+			Commands: []pluginsdk.CommandSpec{{Name: "greet", Title: "Greet"}},
+			Surfaces: []pluginsdk.SurfaceSpec{{ID: "main", Title: "Hello", Scope: "thread", Placement: []string{"panel"}}},
 		},
 	}
 }
@@ -75,9 +74,9 @@ func TestPluginService(t *testing.T) {
 	}
 	p := list.Msg.GetPlugins()[0]
 	if p.GetName() != "hello" || p.GetDisplayName() != "Hello" || p.GetState() != v1.PluginState_PLUGIN_STATE_DISABLED ||
-		!p.GetNeedsConsent() || p.GetGranted() != nil || !p.GetPermissions().GetSecrets() ||
+		!p.GetNeedsConsent() ||
 		p.GetCommands()[0].GetName() != "plugin.hello.greet" || p.GetSurfaces()[0].GetId() != "main" ||
-		!strings.Contains(p.GetConsentText(), "run Code Foundry commands: thread.send") {
+		p.GetConsentText() != "Enable Hello 0.1.0?" {
 		t.Fatalf("List = %v", p)
 	}
 
@@ -86,8 +85,7 @@ func TestPluginService(t *testing.T) {
 		t.Fatalf("Enable without consent = %v, %v", res, err)
 	}
 	res, err = c.Enable(ctx, connect.NewRequest(&v1.EnablePluginRequest{Name: "hello", Consent: true}))
-	if err != nil || res.Msg.GetNeedsConsent() || res.Msg.GetPlugin().GetState() != v1.PluginState_PLUGIN_STATE_RUNNING ||
-		!res.Msg.GetPlugin().GetGranted().GetSecrets() {
+	if err != nil || res.Msg.GetNeedsConsent() || res.Msg.GetPlugin().GetState() != v1.PluginState_PLUGIN_STATE_RUNNING {
 		t.Fatalf("Enable = %v, %v", res, err)
 	}
 	if _, err := c.Enable(ctx, connect.NewRequest(&v1.EnablePluginRequest{Name: "nope"})); connect.CodeOf(err) != connect.CodeNotFound {

@@ -30,7 +30,7 @@ func flagger() pluginsdk.Plugin {
 // dismisses an until-seen one; Options.Flags start active.
 func TestSetFlagIsANotification(t *testing.T) {
 	ctx := context.Background()
-	h := plugintest.Start(t, flagger(), plugintest.Options{Name: "ci", Granted: pluginsdk.Permissions{ThreadStatus: true, Notifications: true},
+	h := plugintest.Start(t, flagger(), plugintest.Options{Name: "ci",
 		Flags: []pluginsdk.Flag{{ThreadID: "s-0", Level: pluginsdk.FlagError, Reason: "old"}}})
 	flag := func(args map[string]string) {
 		t.Helper()
@@ -66,15 +66,11 @@ func TestSetFlagIsANotification(t *testing.T) {
 	if len(h.Flags()) != 4 {
 		t.Errorf("Flags() recorded %d calls, want 4", len(h.Flags()))
 	}
-	// A plugin's own key may not use the flags' prefix; no threadStatus, no flag.
+	// A plugin's own key may not use the flags' prefix.
 	if _, err := h.Command(ctx, "flag", map[string]string{"thread": "s-1", "level": "loud"}, pluginsdk.UiContext{}); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {
 		t.Errorf("bad level: %v", err)
 	}
 	if _, err := h.Command(ctx, "post", map[string]string{"key": "flag:s-1"}, pluginsdk.UiContext{}); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {
 		t.Errorf("a plugin's own flag: key: %v", err)
-	}
-	mute := plugintest.Start(t, flagger(), plugintest.Options{})
-	if _, err := mute.Command(ctx, "flag", map[string]string{"thread": "s-1", "level": "attention", "reason": "x"}, pluginsdk.UiContext{}); pluginsdk.ErrorCode(err) != pluginsdk.CodePermissionDenied {
-		t.Errorf("no threadStatus: %v", err)
 	}
 }

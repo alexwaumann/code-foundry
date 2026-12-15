@@ -24,7 +24,7 @@ func TestPageUpdate(t *testing.T) {
 	if err != nil || el.label != "Refresh runs" || el.actionName() != "refresh" || el.kind != pluginsdk.ActClick || len(idx.order) != 1 {
 		t.Fatalf("action: %+v, %v", el, err)
 	}
-	if _, _, errs := validateView(canon, "w", pluginsdk.Permissions{}); len(errs) == 0 {
+	if _, _, errs := validateView(canon, "w"); len(errs) == 0 {
 		t.Error("UI 1 forged host details")
 	}
 	for _, bad := range []string{

@@ -40,11 +40,11 @@ func TestFrontendLifecycle(t *testing.T) {
 		}
 	}
 	write("ui/index.html", "first")
-	write("plugin.json", `{"name":"demo","protocol":1,"version":"1.0.0","permissions":{"events":["threads"],"commands":["terminal.new"]},"surfaces":[{"id":"board","title":"Board","entry":"ui/index.html"}]}`)
+	write("plugin.json", `{"name":"demo","protocol":1,"version":"1.0.0","surfaces":[{"id":"board","title":"Board","entry":"ui/index.html"}]}`)
 	ctx := t.Context()
 	m := e.start()
 	res, err := m.Enable(ctx, "demo", false)
-	if err != nil || !res.NeedsConsent || !strings.Contains(res.Consent, "sandbox") || !strings.Contains(res.Consent, "threads") {
+	if err != nil || !res.NeedsConsent || !strings.Contains(res.Consent, "adds pages") || strings.Contains(res.Consent, "runs programs") {
 		t.Fatalf("consent: %+v %v", res, err)
 	}
 	if _, err := m.Enable(ctx, "demo", true); err != nil {
@@ -62,14 +62,14 @@ func TestFrontendLifecycle(t *testing.T) {
 	w := watcher{t: t, key: key, ch: ch, cancel: cancel}
 	first := w.view("first", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
 	pg := first.Frontend
-	if pg.BackgroundOwner != "" || string(pg.Files[pg.Entry].Data) != "first" || !slices.Equal(pg.Actions, []string{"open-terminal"}) || !strings.Contains(string(pg.Context), "s-1") {
+	if pg.BackgroundOwner != "" || string(pg.Files[pg.Entry].Data) != "first" || !slices.Equal(pg.Actions, []string{"open-thread", "open-terminal"}) || !strings.Contains(string(pg.Context), "s-1") {
 		t.Fatalf("page: %+v", pg)
 	}
 	_, err = m.Act(ctx, plugin.ActRequest{Instance: key, Version: first.Version, Key: "open-terminal", Context: command.Context{ActiveThreadID: "s-2"}})
 	if err != nil || owner != "s-1" {
 		t.Fatalf("linked terminal for %q: %v", owner, err)
 	}
-	for _, req := range []plugin.ActRequest{{Key: "open-thread"}, {Key: "open-terminal", Version: first.Version + 1}, {Key: "open-terminal", Values: map[string]any{"run": "bad"}}, {Key: "terminal.new"}} {
+	for _, req := range []plugin.ActRequest{{Key: "open-terminal", Version: first.Version + 1}, {Key: "open-terminal", Values: map[string]any{"run": "bad"}}, {Key: "terminal.new"}} {
 		req.Instance = key
 		if _, err := m.Act(ctx, req); err == nil {
 			t.Errorf("accepted %+v", req)
@@ -78,10 +78,10 @@ func TestFrontendLifecycle(t *testing.T) {
 	deny := func(ver uint64, source string) {
 		t.Helper()
 		if _, err := m.WatchFrontendEvents(ctx, key, ver, source); err == nil {
-			t.Errorf("granted %s for version %d", source, ver)
+			t.Errorf("accepted %s for version %d", source, ver)
 		}
 	}
-	deny(first.Version, "thread")
+	deny(first.Version, "unknown")
 	deny(first.Version+1, "threads")
 	watch := func(ver uint64) <-chan plugin.FeedEvent {
 		t.Helper()
@@ -137,14 +137,14 @@ func TestFrontendLifecycle(t *testing.T) {
 	cancel()
 	closed(evs)
 	deny(second.Version, "threads")
-	// Consent survives a daemon restart but cannot authorize a later executable.
+	// Consent survives a daemon restart and a switch to an executable.
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
 	write("plugin.json", `{"name":"demo","protocol":1,"version":"1.0.1","exec":["bin/local"]}`)
 	m = e.start()
-	p := e.waitState("demo", plugin.StateDisabled)
-	if !p.NeedsConsent || p.Enabled {
+	p := e.waitState("demo", plugin.StateFailed) // there is no bin/local
+	if p.NeedsConsent || !p.Enabled {
 		t.Fatalf("runtime change: %+v", p)
 	}
 }
@@ -161,7 +161,7 @@ func TestFrontendIndependentViews(t *testing.T) {
 	}
 	for path, content := range map[string]string{
 		"ui/board.html": "board", "ui/thread.html": "thread",
-		"plugin.json": `{"name":"demo","protocol":1,"version":"1.0.0","uiVersion":2,"permissions":{"capabilities":["background.active"],"commands":["thread.open"]},"surfaces":[
+		"plugin.json": `{"name":"demo","protocol":1,"version":"1.0.0","uiVersion":2,"permissions":{"capabilities":["background.active"]},"surfaces":[
             {"id":"overview","title":"Activity","scope":"global","entry":"ui/board.html"},
             {"id":"detail","title":"Details","scope":"thread","entry":"ui/thread.html"}]}`,
 	} {
@@ -190,7 +190,7 @@ func TestFrontendIndependentViews(t *testing.T) {
 	if board.BackgroundOwner != "demo" || detail.BackgroundOwner != "demo" || board.Entry != "ui/board.html" || string(board.Context) != "{}" || len(board.Actions) != 0 || key != fromThread || board != alsoBoard {
 		t.Fatalf("global view %q %q: %+v", key, fromThread, board)
 	}
-	if detailKey == key || detail.Entry != "ui/thread.html" || !strings.Contains(string(detail.Context), "s-1") || !slices.Equal(detail.Actions, []string{"open-thread"}) {
+	if detailKey == key || detail.Entry != "ui/thread.html" || !strings.Contains(string(detail.Context), "s-1") || !slices.Equal(detail.Actions, []string{"open-thread", "open-terminal"}) {
 		t.Fatalf("linked view %q: %+v", detailKey, detail)
 	}
 	if _, err := m.Act(ctx, plugin.ActRequest{Instance: key, Key: "open-thread", Context: command.Context{ActiveThreadID: "s-1"}}); err == nil {
@@ -229,7 +229,7 @@ func TestHeadlessSurfaceLifetime(t *testing.T) {
 	}
 	for path, content := range map[string]string{
 		"ui/index.html": "page",
-		"plugin.json":   `{"name":"demo","protocol":1,"version":"1.0.0","permissions":{"events":["threads"],"commands":["thread.open"]},"surfaces":[{"id":"detail","title":"Detail","entry":"ui/index.html"}]}`,
+		"plugin.json":   `{"name":"demo","protocol":1,"version":"1.0.0","surfaces":[{"id":"detail","title":"Detail","entry":"ui/index.html"}]}`,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0600); err != nil {
 			t.Fatal(err)
@@ -269,7 +269,7 @@ func TestHeadlessSurfaceLifetime(t *testing.T) {
 		version         uint64
 		binding, source string
 	}{
-		{v.Version, "", "threads"}, {v.Version, "stale", "threads"}, {v.Version + 1, v.PreferencesID, "threads"}, {v.Version, v.PreferencesID, "settings"},
+		{v.Version, "", "threads"}, {v.Version, "stale", "threads"}, {v.Version + 1, v.PreferencesID, "threads"}, {v.Version, v.PreferencesID, "unknown"},
 	} {
 		if _, err := m.FrontendSnapshot(ctx, v.Instance, tc.version, tc.binding, tc.source); err == nil {
 			t.Errorf("accepted %+v", tc)

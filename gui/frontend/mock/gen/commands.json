@@ -3115,7 +3115,7 @@
     {
       "name": "plugin.browse",
       "title": "Browse Plugins",
-      "description": "List the plugins the registries offer (settings plugins.registries; the first registry listing a name wins): version, what is installed, the permissions each asks for, and each registry's state.",
+      "description": "List the plugins the registries offer (settings plugins.registries; the first registry listing a name wins): version, what is installed, and each registry's state.",
       "category": "Plugin",
       "args": [
         {
@@ -3129,7 +3129,7 @@
     {
       "name": "plugin.copy",
       "title": "Create Editable Copy",
-      "description": "Copy a bundled plugin to a new folder and link it as a disabled dev plugin. The copy has its own permissions, preferences and data.",
+      "description": "Copy a bundled plugin to a new folder and link it as a disabled dev plugin. The copy has its own preferences and data.",
       "category": "Plugin",
       "args": [
         {
@@ -3212,7 +3212,7 @@
         {
           "name": "consent-digest",
           "type": "ARG_TYPE_STRING",
-          "description": "Set by the consent prompt: the digest of the permissions you were shown; enabling refuses if the plugin asks for anything else by then (--yes alone consents to what it asks)"
+          "description": "Set by the consent prompt: the digest of the text you were shown; enabling refuses if the plugin is another one by then (--yes alone consents to it as it is)"
         }
       ],
       "requiresConfirmation": true,
@@ -3237,7 +3237,7 @@
     {
       "name": "plugin.enable",
       "title": "Enable Plugin",
-      "description": "Enable a plugin: start it and register its commands. The first time, and whenever an update asks for more permissions, it lists what the plugin may do and asks for consent (--yes consents).",
+      "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again.",
       "category": "Plugin",
       "args": [
         {
@@ -3250,7 +3250,7 @@
         {
           "name": "consent-digest",
           "type": "ARG_TYPE_STRING",
-          "description": "Set by the consent prompt: the digest of the permissions you were shown; enabling refuses if the plugin asks for anything else by then (--yes alone consents to what it asks)"
+          "description": "Set by the consent prompt: the digest of the text you were shown; enabling refuses if the plugin is another one by then (--yes alone consents to it as it is)"
         }
       ],
       "requiresConfirmation": true,
@@ -3259,7 +3259,7 @@
     {
       "name": "plugin.install",
       "title": "Install Plugin",
-      "description": "Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub release (the tarball <name>-<version>-darwin-<arch>.tar.gz, checked against the release's checksums file: checksums.txt, SHA256SUMS, sha256sums.txt, <name>-<version>-checksums.txt or <tarball>.sha256), or an absolute folder, linked like plugin dev. It downloads, checks the SHA-256 and installs into ~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you enable it (plugin enable lists its permissions); --enable --yes enables it at once. For a removed bundled plugin, its name restores the app version without a download.",
+      "description": "Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub release (the tarball <name>-<version>-darwin-<arch>.tar.gz, checked against the release's checksums file: checksums.txt, SHA256SUMS, sha256sums.txt, <name>-<version>-checksums.txt or <tarball>.sha256), or an absolute folder, linked like plugin dev. It downloads, checks the SHA-256 and installs into ~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you enable it; --enable --yes enables it at once. For a removed bundled plugin, its name restores the app version without a download.",
       "category": "Plugin",
       "args": [
         {
@@ -3272,12 +3272,12 @@
         {
           "name": "enable",
           "type": "ARG_TYPE_BOOL",
-          "description": "Enable it afterwards, consenting to its permissions (asks; --yes confirms)"
+          "description": "Enable it afterwards (asks; --yes confirms)"
         },
         {
           "name": "force",
           "type": "ARG_TYPE_BOOL",
-          "description": "Replace a dev link, reinstall the version already installed, or take the name from a plugin of another source (deleting its secrets, data and consent and removing its threads; enabling asks again)"
+          "description": "Replace a dev link, reinstall the version already installed, or take the name from a plugin of another source (deleting its secrets, data and consent and removing its threads)"
         },
         {
           "name": "refresh",
@@ -3386,7 +3386,7 @@
         {
           "name": "template",
           "type": "ARG_TYPE_ENUM",
-          "description": "minimal (default Go plugin), checklist (standalone HTML with no permissions), or pulse (React board and linked thread)",
+          "description": "minimal (default Go plugin), checklist (standalone HTML with no host data), or pulse (React board and linked thread)",
           "enumValues": [
             "minimal",
             "checklist",
@@ -3669,7 +3669,7 @@
     {
       "name": "plugin.update",
       "title": "Update Plugins",
-      "description": "Install the newer versions the registries list, of one plugin or of every installed plugin; --check only lists them. A plugin updates only from the source it was installed from: its registry, or for <owner>/<repo> a registry entry of that repository, else the repository's latest release. Another source's newer version is listed as not offered (plugin install --force switches). An enabled plugin stays enabled unless the new version asks for more permissions (then enable it again to review them). Dev plugins are never updated.",
+      "description": "Install the newer versions the registries list, of one plugin or of every installed plugin; --check only lists them. A plugin updates only from the source it was installed from: its registry, or for <owner>/<repo> a registry entry of that repository, else the repository's latest release. Another source's newer version is listed as not offered (plugin install --force switches). An enabled plugin stays enabled. Dev plugins are never updated.",
       "category": "Plugin",
       "args": [
         {

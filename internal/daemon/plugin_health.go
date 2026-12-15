@@ -49,8 +49,7 @@ type healthVerdict struct {
 	post notification.Post
 }
 
-// pluginHealth is what p's state asks for. Running clears. Turned off with a reason (the
-// daemon's: its permissions grew) posts a warning; turned off without one (the user, or a
+// pluginHealth is what p's state asks for. Running clears. Turned off (the user, or a
 // plugin never enabled) clears. Enabled and failed (a bad manifest, an unsupported
 // protocol, a missing executable, a newer Code Foundry needed, or crashed CrashLimit times
 // in CrashWindow) posts an error. Anything else is on its way and keeps the card: in
@@ -63,9 +62,6 @@ func pluginHealth(p plugin.Plugin) healthVerdict {
 	switch {
 	case p.State == plugin.StateRunning:
 		return healthVerdict{kind: healthClear}
-	case !p.Enabled && p.DisabledReason != "":
-		return healthVerdict{kind: healthPost, post: healthCard(p, notification.LevelWarning, "was turned off", p.DisabledReason,
-			[]notification.ActionSpec{openPluginsAction})}
 	case !p.Enabled:
 		return healthVerdict{kind: healthClear}
 	case p.State == plugin.StateFailed && strings.TrimSpace(p.LastError) != "":

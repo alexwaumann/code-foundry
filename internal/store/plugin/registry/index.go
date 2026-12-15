@@ -6,7 +6,7 @@
 //
 // where an entry is a plugin's name, display name, description, source repository,
 // latest version, protocol, the oldest Code Foundry it runs on (minHostVersion, optional,
-// equal to its manifest's), permissions (equal to its manifest's) and one release
+// equal to its manifest's) and one release
 // tarball per platform ("darwin/arm64": {url, sha256}). Clients tolerate unknown fields;
 // an entry that does not parse or validate is skipped with an issue, never the whole
 // index.
@@ -31,7 +31,6 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/store/update"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 // IndexFile is the registry's index file name.
@@ -63,9 +62,6 @@ type Entry struct {
 	// semver, no leading v; empty for any). Browse and the update check read it before
 	// anything is downloaded.
 	MinHostVersion string `json:"minHostVersion,omitempty"`
-	// Permissions equal the manifest's (the registry's CI checks it), so Browse shows
-	// what a plugin will ask for before anything is downloaded.
-	Permissions pluginsdk.Permissions `json:"permissions"`
 	// Artifacts by platform ("darwin/arm64", "darwin/amd64").
 	Artifacts map[string]Artifact `json:"artifacts"`
 
@@ -157,7 +153,6 @@ func Parse(data []byte) (Index, []string, error) {
 			continue
 		}
 		seen[e.Name] = true
-		e.Permissions = e.Permissions.Normalize()
 		idx.Plugins = append(idx.Plugins, e)
 	}
 	slices.SortFunc(idx.Plugins, func(a, b Entry) int { return strings.Compare(a.Name, b.Name) })
@@ -168,11 +163,6 @@ func Parse(data []byte) (Index, []string, error) {
 // shape, and every artifact's platform, URL and hash. The rest (display name,
 // description, protocol) is shown as is; the install checks the protocol.
 func (e Entry) Validate() error {
-	for _, name := range e.Permissions.Capabilities {
-		if !pluginsdk.KnownCapability(name) {
-			return fmt.Errorf("unknown capability %q", name)
-		}
-	}
 	switch {
 	case !ValidName(e.Name):
 		return fmt.Errorf("name %q must match %s", e.Name, namePattern)

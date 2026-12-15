@@ -19,7 +19,7 @@
  *   POST /__mock/notifications/seed[?quiet=1&seen=0|1]   (the sketch's five, one time-sensitive and
  *        two naming s-4, and one snoozed; quiet: as a snapshot, no arrivals, so nothing toasts;
  *        seen: whether they are seen, by default as quiet says)
- *   POST /__mock/notifications/plugin-health?name=hello&state=failed|crashed|off|running[&reason=…]
+ *   POST /__mock/notifications/plugin-health?name=hello&state=failed|crashed|running[&reason=…]
  *        (a shortcut that sets the plugin's state, mock/pluginStore.ts setState; the plugin store
  *        posts and withdraws the cards of source "plugins" as internal/daemon/plugin_health.go:
  *        failed: the error card with Restart and Open plugins, off: the warning one the daemon

@@ -156,7 +156,6 @@ function PluginDetails({ p, env, secrets }: { p: PluginView; env: PluginEnvironm
         </div>
       )}
       {p.heldUpdate && !p.dev && <HostNeedLine need={p.heldUpdate} />}
-      {p.disabledReason && <p className="text-caption-sm text-cf-warning-text">{p.disabledReason}</p>}
       {p.lastError && p.state !== "running" && (
         <p className="font-mono text-caption-sm break-words text-cf-error-text" data-testid="plugin-last-error">
           {p.lastError}
@@ -356,9 +355,6 @@ export function EntryRow({ name, first, open, onToggle }: { name: string; first:
         <>
           {e.description && <p className="text-caption break-words">{e.description}</p>}
           {action === "needs-host" && e.needsHost && <HostNeedLine need={e.needsHost} />}
-          <p className="text-caption-sm break-words" data-testid="registry-permissions">
-            {e.permissionLines.length === 0 ? "Asks for no permissions." : `May ${e.permissionLines.join("; ")}.`}
-          </p>
           <p className="truncate font-mono text-caption-sm">
             {e.version} · {e.repo ? `${e.repo} · ` : ""}from {shortSource(e.registry)}
           </p>

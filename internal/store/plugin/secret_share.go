@@ -106,9 +106,8 @@ func (o *secretOwners) pair(ctx context.Context, x, y string) (func(), error) {
 	return func() { second(); first() }, nil
 }
 
-// Both parties must be enabled. An explicit grant cannot stand in for
-// consent to run a backend with permissions.secrets. During initialization
-// the recipient may already be asking for its saved decision.
+// Both parties must be enabled. Only a backend receives another
+// plugin's secret. During initialization the recipient may already be asking for its saved decision.
 func (m *Manager) shareOrigins(owner, recipient string, caller *actor) (string, string, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -119,7 +118,7 @@ func (m *Manager) shareOrigins(owner, recipient string, caller *actor) (string, 
 			(!e.dev || e.row.Origin == originOf(KindPath, e.dir))
 	}
 	if m.closed || !live(from) || !live(to) ||
-		(caller != nil && to.actor != caller) || !to.actor.permissions().Secrets || to.manifest.FrontendOnly() {
+		(caller != nil && to.actor != caller) || to.manifest.FrontendOnly() {
 		return "", "", false
 	}
 	return from.row.Origin, to.row.Origin, true

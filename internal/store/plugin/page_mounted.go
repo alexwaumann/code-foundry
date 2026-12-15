@@ -25,7 +25,7 @@ func (m *Manager) mountedPage(in *instance, binding string) (mountedPage, error)
 	if m.closed || e == nil || !e.row.Enabled || e.state != StateRunning || e.actor == nil || e.actor.stopping() || e.actor.pageSession != page.session || e.manifest.UIVersion != pluginsdk.UIVersion {
 		return mountedPage{}, staleVersionError{}
 	}
-	return mountedPage{actor: e.actor, source: e.row.Origin, backend: !e.manifest.FrontendOnly() && e.actor.permissions().Secrets}, nil
+	return mountedPage{actor: e.actor, source: e.row.Origin, backend: !e.manifest.FrontendOnly()}, nil
 }
 
 // PagePlugin names the plugin of a mounted page, for what every plugin page may do.

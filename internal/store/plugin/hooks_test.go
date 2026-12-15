@@ -77,7 +77,7 @@ func envPlugin(mode string) pluginsdk.Plugin {
 func hooksManifest(name string) pluginsdk.Manifest {
 	return pluginsdk.Manifest{
 		Name: name, DisplayName: "Hooks " + name, Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"},
-		Permissions: pluginsdk.Permissions{Events: []string{"threads"}, ThreadStatus: true, SessionEnv: true},
+		Permissions: pluginsdk.Permissions{SessionEnv: true},
 		Commands: []pluginsdk.CommandSpec{
 			{Name: "events", Title: "Events"},
 			{Name: "flag", Title: "Flag", Args: []pluginsdk.ArgSpec{{Name: "level", Default: "attention"}}},

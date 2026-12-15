@@ -34,10 +34,7 @@ function PluginActivity({ name, enabled, limited, busy, change }: {
 }
 
 export function BackgroundTabs({ section }: { section: SectionFields }) {
-  const owners = usePluginsStore(useShallow(s => s.order.filter(name => {
-    const p = s.byName[name];
-    return p?.enabled && !p.needsConsent && p.permissions.capabilities.includes("background.active") && p.granted?.capabilities.includes("background.active");
-  })));
+  const owners = usePluginsStore(useShallow(s => s.order.filter(name => s.byName[name]?.backgroundTabs)));
   const limit = section.fields.find(f => f.key === "plugins.background_tabs");
   const paused = useSettingValue("plugins.paused_background");
   const limited = useSettingValue("plugins.background_tabs") === "0";

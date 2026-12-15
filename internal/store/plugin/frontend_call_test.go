@@ -2,7 +2,6 @@ package plugin_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -50,14 +49,13 @@ func TestFrontendCalls(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	board, detail, w, call := e.frontendCalls("thread.list", "thread.pin", "thread.rename")
+	board, detail, w, call := e.frontendCalls()
 	if r := call(board, true, "thread.list", `{"archived":true,"limit":3,"status":"idle"}`, nil); r.Message != "found" || string(r.JSON) != `{"count":2}` || r.Asked {
 		t.Fatal(r)
 	}
 	denied := plugin.ErrFailedPrecondition
 	call(board, false, "thread.pin", `{"pinned":false}`, denied)
 	call(detail, true, "thread.pin", `{"pinned":false}`, denied)
-	call(detail, true, "thread.get", "{}", denied)
 	call(detail, false, "plugin.enable", "{}", denied)
 	call(detail, false, "thread.list", "{}", denied)
 	for _, raw := range []string{`{"limit":1.5}`, `{"limit":-1}`, `{"archived":"true"}`, `{"status":"wrong"}`, `{"all":true}`, "null", "[]", "{", strings.Repeat(" ", 8192) + "{}"} {
@@ -105,13 +103,11 @@ func TestFrontendCompanions(t *testing.T) {
 		o.Companions = record
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
 	})
-	board, detail, w, call := e.frontendCalls("companion.open", "companion.status")
+	board, detail, w, call := e.frontendCalls()
 	const task = `{"task":"review.42"}`
 	denied := plugin.ErrFailedPrecondition
 	call(board, true, "companion.open", task, denied)
 	call(board, false, "companion.status", task, denied)
-	call(detail, false, "companion.focus", task, denied)
-	call(detail, false, "companion.detach", task, denied)
 	stale := detail
 	stale.Binding = board.Binding
 	call(stale, false, "companion.open", task, denied)
@@ -146,11 +142,10 @@ func TestFrontendCompanions(t *testing.T) {
 type frontendCaller func(plugin.FrontendCall, bool, string, string, error) plugin.FrontendResult
 
 // Load both scopes with the same active thread and bind each document separately.
-func (e *env) frontendCalls(commands ...string) (plugin.FrontendCall, plugin.FrontendCall, *watcher, frontendCaller) {
+func (e *env) frontendCalls() (plugin.FrontendCall, plugin.FrontendCall, *watcher, frontendCaller) {
 	t := e.t
 	t.Helper()
 	ctx := t.Context()
-	grants, _ := json.Marshal(commands)
 	dir := filepath.Join(e.opts.Dir, "demo")
 	if err := os.MkdirAll(filepath.Join(dir, "ui"), 0700); err != nil {
 		t.Fatal(err)
@@ -158,13 +153,13 @@ func (e *env) frontendCalls(commands ...string) (plugin.FrontendCall, plugin.Fro
 	if err := os.WriteFile(filepath.Join(dir, "ui", "index.html"), []byte("ok"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"name":"demo","protocol":1,"version":"1.0.0","permissions":{"commands":`+string(grants)+`},"surfaces":[
+	if err := os.WriteFile(filepath.Join(dir, "plugin.json"), []byte(`{"name":"demo","protocol":1,"version":"1.0.0","surfaces":[
 	{"id":"overview","title":"Activity","scope":"global","entry":"ui/index.html"},
 	{"id":"detail","title":"Details","scope":"thread","entry":"ui/index.html"}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	m := e.start()
-	if consent, err := m.Enable(ctx, "demo", false); err != nil || !consent.NeedsConsent || !strings.Contains(consent.Consent, commands[0]) {
+	if consent, err := m.Enable(ctx, "demo", false); err != nil || !consent.NeedsConsent {
 		t.Fatal(consent, err)
 	}
 	if _, err := m.Enable(ctx, "demo", true); err != nil {
@@ -182,7 +177,7 @@ func (e *env) frontendCalls(commands ...string) (plugin.FrontendCall, plugin.Fro
 		w := &watcher{t: t, key: key, ch: ch, cancel: cancel}
 		v := w.view("bound page", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
 		var reads, writes []string
-		for _, name := range commands {
+		for _, name := range pluginsdk.PageCommands() {
 			spec, _ := pluginsdk.PageCommand(name)
 			if spec.Thread && surface == "overview" {
 				continue

@@ -77,7 +77,7 @@ type Options struct {
 	// HostVersion is sent in initialize.
 	HostVersion string
 	// APIEnv ("KEY=VALUE": the loopback endpoint and token) is added to the environment of
-	// a plugin granted the api permission.
+	// a plugin whose manifest declares permissions.api.
 	APIEnv []string
 	// Environ is the daemon's environment the plugin's minimal one is taken from
 	// (default os.Environ()).
@@ -249,15 +249,14 @@ type entry struct {
 	regErr   string
 	row      row
 
-	disabledReason string
-	state          State
-	pid            int
-	startedAt      time.Time
-	nextRestartAt  time.Time
-	restarts       int
-	lastError      string
-	protocol       int
-	caps           []string
+	state         State
+	pid           int
+	startedAt     time.Time
+	nextRestartAt time.Time
+	restarts      int
+	lastError     string
+	protocol      int
+	caps          []string
 
 	actor *actor
 	logs  *logBuffer
@@ -301,6 +300,9 @@ func (m *Manager) Start(ctx context.Context) error {
 	if err := m.loadInstalls(ctx); err != nil {
 		return err
 	}
+	if err := m.reviveWaiting(ctx); err != nil {
+		m.log.Warn("plugin: plugins an update turned off", "err", err)
+	}
 	if err := m.Reload(ctx); err != nil {
 		return err
 	}
@@ -333,8 +335,8 @@ func (m *Manager) publishLocked(e *entry) {
 func (m *Manager) publicLocked(e *entry) Plugin {
 	p := Plugin{
 		Name: e.name, Dir: e.dir, Dev: e.dev, Manifest: e.manifest, Enabled: e.row.Enabled,
-		DisabledReason: e.disabledReason, ConsentedAt: e.row.ConsentedAt,
-		State: e.state, PID: e.pid, StartedAt: e.startedAt, NextRestartAt: e.nextRestartAt,
+		ConsentedAt: e.row.ConsentedAt,
+		State:       e.state, PID: e.pid, StartedAt: e.startedAt, NextRestartAt: e.nextRestartAt,
 		Restarts: e.restarts, LastError: e.lastError, Protocol: e.protocol, Capabilities: slices.Clone(e.caps),
 		LogPath: e.logs.file.Path(),
 	}
@@ -344,11 +346,9 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 		p.DevBuild = e.devBuild
 		p.DevBuild.Command = devBuildCommand(e.row.DevBuild, e.manifest.FrontendOnly())
 	}
-	if e.row.Granted != nil {
-		g := *e.row.Granted
-		p.Granted = &g
+	if e.loadErr == "" && e.row.ConsentedAt.IsZero() {
+		p.NeedsConsent, p.Consent = true, ConsentText(e.manifest, cmp.Or(e.row.Origin, m.currentOriginLocked(e.name)))
 	}
-	p.NeedsConsent = e.loadErr == "" && needsConsent(e.manifest, e.row)
 	p.Issues = slices.Clone(e.warnings)
 	if e.regErr != "" {
 		p.Issues = append(p.Issues, e.regErr)
@@ -364,11 +364,6 @@ func (m *Manager) publicLocked(e *entry) Plugin {
 		m.installInfo(&p)
 	}
 	return p
-}
-
-// needsConsent: never consented, runtime changed, or asking for more than was granted.
-func needsConsent(m pluginsdk.Manifest, r row) bool {
-	return r.Granted == nil || m.FrontendOnly() != r.FrontendOnly || !m.Permissions.Within(*r.Granted)
 }
 
 // update runs fn on the entry a belongs to and publishes it; nothing happens when the
@@ -520,8 +515,7 @@ func (m *Manager) reloadLocked(ctx context.Context) error {
 }
 
 // apply brings the entry for name in line with what is on disk and in the database:
-// it records the manifest, turns the plugin off when its manifest broke or its
-// permissions grew, registers its commands, and starts, restarts (when the package
+// it records the manifest, turns the plugin off when its manifest broke, registers its commands, and starts, restarts (when the package
 // changed, or always with restart) or leaves its actor. opMu held.
 func (m *Manager) apply(ctx context.Context, name string, f found, r row, restart bool) {
 	defer m.syncDevWatch(name)
@@ -552,23 +546,6 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 	case !r.Enabled:
 		m.stopActor(e, StateDisabled)
 		m.unregister(name)
-	case needsConsent(f.manifest, r):
-		r.Enabled = false
-		if err := saveRow(ctx, m.opts.DB, r, m.opts.Now()); err != nil {
-			m.log.Warn("plugin: cannot record a permission change", "plugin", name, "err", err)
-		}
-		m.stopActor(e, StateDisabled)
-		m.unregister(name)
-		reason := "its permissions changed"
-		if r.FrontendOnly != f.manifest.FrontendOnly() {
-			reason = "the plugin switched between packaged pages and an executable"
-		}
-		m.forget(ctx, name, e.logs, "the plugin was disabled: "+reason)
-		m.update(name, nil, func(e *entry) {
-			e.row = r
-			e.disabledReason = reason + ". Enable it again to review access."
-		})
-		e.logs.add("host", "", "disabled: "+reason)
 	default:
 		m.register(e)
 		m.dropUndeclaredWakes(name, f.manifest, e.logs)
@@ -577,6 +554,12 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 			running = false
 		}
 		if !running {
+			if !f.manifest.Permissions.SessionEnv {
+				// Only a declared session environment outlives the run that pushed it.
+				if err := m.dropEnvironment(ctx, name); err != nil {
+					m.log.Warn("plugin: cannot drop an old session environment", "plugin", name, "err", err)
+				}
+			}
 			m.startActor(e)
 		}
 	}
@@ -597,7 +580,7 @@ func (m *Manager) startActor(e *entry) {
 		return
 	}
 	e.actor = a
-	e.state, e.restarts, e.lastError, e.disabledReason, e.nextRestartAt = StateStarting, 0, "", "", time.Time{}
+	e.state, e.restarts, e.lastError, e.nextRestartAt = StateStarting, 0, "", time.Time{}
 	m.publishLocked(e)
 	m.mu.Unlock()
 	go a.run()
@@ -644,7 +627,7 @@ func (m *Manager) EnableShown(ctx context.Context, name, shown string) (EnableRe
 // errConsentChanged refuses a consent given to another consent text than the plugin's
 // current one (EnableShown, DevShown).
 func errConsentChanged(name string) error {
-	return fmt.Errorf("%w: plugin %s: its permissions changed since you were asked; review them again", ErrFailedPrecondition, name)
+	return fmt.Errorf("%w: plugin %s: it changed since you were asked; review it again", ErrFailedPrecondition, name)
 }
 
 func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, shown string) (EnableResult, error) {
@@ -661,22 +644,21 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 	if loadErr != "" {
 		return EnableResult{}, fmt.Errorf("%w: plugin %s cannot run: %s", ErrFailedPrecondition, name, loadErr)
 	}
-	needs := needsConsent(mf, r)
-	if needs && !consent {
-		return EnableResult{Plugin: m.public(name), NeedsConsent: true, Consent: ConsentText(mf)}, nil
-	}
-	if needs && shown != "" && command.ConfirmDigest(ConsentText(mf)) != shown {
-		return EnableResult{}, errConsentChanged(name)
-	}
 	r.Name, r.Enabled = name, true
-	if needs {
-		g := mf.Permissions.Normalize()
-		r.FrontendOnly = mf.FrontendOnly()
-		r.Granted, r.ConsentedAt = &g, m.opts.Now().Truncate(time.Millisecond)
-	}
 	if r.Origin == "" {
 		// Consent binds to the package's source (origin.go).
 		r.Origin = m.currentOrigin(name)
+	}
+	needs := r.ConsentedAt.IsZero()
+	if needs {
+		text := ConsentText(mf, r.Origin)
+		if !consent {
+			return EnableResult{Plugin: m.public(name), NeedsConsent: true, Consent: text}, nil
+		}
+		if shown != "" && command.ConfirmDigest(text) != shown {
+			return EnableResult{}, errConsentChanged(name)
+		}
+		r.ConsentedAt = m.opts.Now().Truncate(time.Millisecond)
 	}
 	if err := saveRow(ctx, m.opts.DB, r, m.opts.Now()); err != nil {
 		return EnableResult{}, err
@@ -686,18 +668,10 @@ func (m *Manager) enableLocked(ctx context.Context, name string, consent bool, s
 	f := found{link: e.link, dir: e.dir, dev: e.dev, manifest: e.manifest, warnings: e.warnings, bundle: e.bundle}
 	m.mu.Unlock()
 	if needs {
-		e.logs.add("host", "", "enabled with consent to: "+describe(mf.Permissions))
+		e.logs.add("host", "", "enabled with your consent, from "+originWords(r.Origin))
 	}
 	m.apply(ctx, name, f, r, false)
 	return EnableResult{Plugin: m.public(name)}, nil
-}
-
-func describe(p pluginsdk.Permissions) string {
-	d := p.Normalize().Describe()
-	if len(d) == 0 {
-		return "no permissions"
-	}
-	return strings.Join(d, "; ")
 }
 
 func (m *Manager) public(name string) Plugin {
@@ -723,7 +697,7 @@ func (m *Manager) Disable(ctx context.Context, name string) (Plugin, error) {
 	if err := saveRow(ctx, m.opts.DB, r, m.opts.Now()); err != nil {
 		return Plugin{}, err
 	}
-	m.update(name, nil, func(e *entry) { e.row, e.disabledReason = r, "" })
+	m.update(name, nil, func(e *entry) { e.row = r })
 	m.stopActor(e, StateDisabled)
 	m.syncDevWatch(name)
 	m.unregister(name)
@@ -816,8 +790,8 @@ func (m *Manager) dev(ctx context.Context, dir string, consent, dryRun, force bo
 		return EnableResult{}, err
 	}
 	r := rows[name]
-	needs := took != nil || needsConsent(mf, r)
-	text := ConsentText(mf)
+	needs := took != nil || r.ConsentedAt.IsZero()
+	text := ConsentText(mf, origin)
 	if took != nil {
 		text += takeoverConsent(name, took)
 	}
@@ -833,7 +807,7 @@ func (m *Manager) dev(ctx context.Context, dir string, consent, dryRun, force bo
 	}
 	if shown != "" {
 		// Enabling re-reads plugin.json after linking: bind it to the manifest checked here.
-		shown = command.ConfirmDigest(ConsentText(mf))
+		shown = command.ConfirmDigest(ConsentText(mf, origin))
 	}
 	took, err = m.claimLocked(ctx, name, origin, force)
 	if err != nil {

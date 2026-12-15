@@ -10,7 +10,6 @@ import (
 func validManifest() Manifest {
 	return Manifest{
 		Name: "hello", Version: "0.1.0", Protocol: 1, Exec: []string{"bin/hello"},
-		Permissions: Permissions{Commands: []string{"thread.send"}, Secrets: true},
 		Commands: []CommandSpec{
 			{Name: "greet", Title: "Greet", Args: []ArgSpec{{Name: "name", Positional: true}}},
 			{Name: "send", Title: "Send", Confirm: "Send {text}?", Args: []ArgSpec{
@@ -50,9 +49,6 @@ func TestManifestValidate(t *testing.T) {
 		{name: "exec absolute", mutate: func(m *Manifest) { m.Exec = []string{"/bin/sh"} }, want: "relative"},
 		{name: "exec escapes", mutate: func(m *Manifest) { m.Exec = []string{"../other/bin"} }, want: "leaves"},
 		{name: "exec escapes after clean", mutate: func(m *Manifest) { m.Exec = []string{"bin/../../x"} }, want: "leaves"},
-		{name: "glob ok", mutate: func(m *Manifest) { m.Permissions.Commands = []string{"view.open.*", "action.**"} }},
-		{name: "glob bad", mutate: func(m *Manifest) { m.Permissions.Commands = []string{"Thread Send"} }, want: "permissions.commands[0]"},
-		{name: "unknown event source", mutate: func(m *Manifest) { m.Permissions.Events = []string{"terminal"} }, want: "unknown event source"},
 		{name: "command name bad", mutate: func(m *Manifest) { m.Commands[0].Name = "Greet" }, want: "commands[0].name"},
 		{name: "command dotted", mutate: func(m *Manifest) { m.Commands[0].Name = "run.rerun-failed" }},
 		{name: "command show reserved", mutate: func(m *Manifest) { m.Commands[0].Name = "show.main" }, want: "reserved for surfaces"},
@@ -97,7 +93,6 @@ func TestManifestValidate(t *testing.T) {
 
 func TestParseManifestWarnsUnknownFields(t *testing.T) {
 	data := `{"name":"hello","version":"0.1.0","protocol":1,"exec":["bin/hello"],"icon":"x",
-	  "permissions":{"commands":["thread.send"],"mcpServers":true},
 	  "commands":[{"name":"greet","title":"Greet","keybindings":["cmd+g"],"args":[{"name":"x","hint":"y"}]}]}`
 	m, warnings, err := LoadManifest([]byte(data))
 	if err != nil {
@@ -106,7 +101,7 @@ func TestParseManifestWarnsUnknownFields(t *testing.T) {
 	if m.Name != "hello" || len(m.Commands) != 1 {
 		t.Fatalf("manifest %+v", m)
 	}
-	want := []string{"icon: unknown field", "permissions.mcpServers: unknown field",
+	want := []string{"icon: unknown field",
 		"commands[0].keybindings: unknown field", "commands[0].args[0].hint: unknown field"}
 	for _, w := range want {
 		if !slices.Contains(warnings, w) {
@@ -120,7 +115,7 @@ func TestParseManifestWarnsUnknownFields(t *testing.T) {
 
 // TestJSONFieldNames keeps the hand-written field lists in step with the struct tags.
 func TestJSONFieldNames(t *testing.T) {
-	for _, schema := range []any{Manifest{}, Permissions{}, CommandSpec{}, ArgSpec{}, SurfaceSpec{}, WakeSpec{}, WakeArgSpec{}} {
+	for _, schema := range []any{Manifest{}, CommandSpec{}, ArgSpec{}, SurfaceSpec{}, WakeSpec{}, WakeArgSpec{}} {
 		var tags []string
 		rt := reflect.TypeOf(schema)
 		for i := range rt.NumField() {
@@ -133,60 +128,36 @@ func TestJSONFieldNames(t *testing.T) {
 	}
 }
 
-func TestMatchCommand(t *testing.T) {
+// A published manifest's permissions load whatever they hold, and are read only for the
+// parts that still set something up.
+func TestPermissionsAnyContent(t *testing.T) {
 	tests := []struct {
-		glob, name string
-		want       bool
+		name, json string
+		want       Permissions
 	}{
-		{"thread.send", "thread.send", true},
-		{"thread.send", "thread.sends", false},
-		{"thread.*", "thread.send", true},
-		{"thread.*", "thread.mcp.reconnect", false},
-		{"thread.**", "thread.mcp.reconnect", true},
-		{"**", "anything.at.all", true},
-		{"view.open.*", "view.open.url", true},
-		{"*.list", "thread.list", true},
-		{"*.list", "action.runs", false},
-		{"thread.se*", "thread.send", true},
-		{"Thread.send", "thread.send", false},
-		{"thread.send", "threadxsend", false},
+		{"absent", ``, Permissions{}},
+		{"null", `"permissions":null,`, Permissions{}},
+		{"empty", `"permissions":{"commands":[],"events":[]},`, Permissions{}},
+		{"declared", `"permissions":{"capabilities":["background.active"],"commands":["pr.*"],"api":true,"sessionEnv":true},`,
+			Permissions{Capabilities: []string{BackgroundActive}, Commands: []string{"pr.*"}, API: true, SessionEnv: true}},
+		{"unknown names", `"permissions":{"capabilities":["made.up"],"commands":["Not A Glob"],"events":["moon"],"mcpServers":true},`,
+			Permissions{Capabilities: []string{"made.up"}, Commands: []string{"Not A Glob"}, Events: []string{"moon"}}},
+		{"wrong types", `"permissions":{"api":"yes","commands":"all","secrets":1,"events":["gh",4],"threads":true},`, Permissions{Events: []string{"gh"}, Threads: true}},
+		{"not an object", `"permissions":["api"],`, Permissions{}},
 	}
 	for _, tt := range tests {
-		if got := MatchCommand(tt.glob, tt.name); got != tt.want {
-			t.Errorf("MatchCommand(%q, %q) = %v, want %v", tt.glob, tt.name, got, tt.want)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			m, warnings, err := LoadManifest([]byte(`{` + tt.json + `"name":"hello","version":"0.1.0","protocol":1,"exec":["bin/hello"]}`))
+			if err != nil || len(warnings) != 0 {
+				t.Fatalf("load: %v %q", err, warnings)
+			}
+			if !reflect.DeepEqual(m.Permissions, tt.want) {
+				t.Errorf("permissions %+v, want %+v", m.Permissions, tt.want)
+			}
+		})
 	}
-}
-
-func TestPermissionsWithin(t *testing.T) {
-	granted := Permissions{Commands: []string{"thread.send", "view.open.*"}, Events: []string{"gh"}, Secrets: true}
-	tests := []struct {
-		name string
-		p    Permissions
-		want bool
-	}{
-		{"none", Permissions{}, true},
-		{"same", granted, true},
-		{"fewer", Permissions{Commands: []string{"thread.send"}}, true},
-		{"new command", Permissions{Commands: []string{"thread.archive"}}, false},
-		{"new event", Permissions{Events: []string{"thread"}}, false},
-		{"new flag", Permissions{API: true}, false},
-		{"kept flag", Permissions{Secrets: true}, true},
-		{"notifications", Permissions{Notifications: true}, false},
-	}
-	for _, tt := range tests {
-		if got := tt.p.Within(granted); got != tt.want {
-			t.Errorf("%s: Within = %v, want %v", tt.name, got, tt.want)
-		}
-	}
-	if !(Permissions{}).Empty() || granted.Empty() {
-		t.Error("Empty")
-	}
-	if len(granted.Describe()) != 3 {
-		t.Errorf("Describe = %q", granted.Describe())
-	}
-	if d := (Permissions{Notifications: true}).Describe(); len(d) != 1 || !strings.HasPrefix(d[0], "post notifications") {
-		t.Errorf("Describe notifications = %q", d)
+	if p := (Permissions{Commands: []string{"b", "a", "b"}}).Normalize(); !slices.Equal(p.Commands, []string{"a", "b"}) {
+		t.Errorf("Normalize = %+v", p)
 	}
 }
 
@@ -202,19 +173,6 @@ func TestCheckProvider(t *testing.T) {
 	for _, tt := range tests {
 		if got := CheckProvider(tt.app, tt.url); got != tt.want {
 			t.Errorf("CheckProvider(%q, %q) = %q, want %q", tt.app, tt.url, got, tt.want)
-		}
-	}
-}
-
-func TestCompanionConsent(t *testing.T) {
-	p := Permissions{Commands: []string{"thread.open", "companion.open", "companion.focus", "companion.status", "companion.detach"}}
-	lines := p.Describe()
-	if len(lines) != 5 || !slices.Contains(lines, "run Code Foundry commands: thread.open") {
-		t.Fatalf("consent: %v", lines)
-	}
-	for _, name := range p.Commands[1:] {
-		if !slices.ContainsFunc(lines, func(s string) bool { return strings.Contains(s, name) && strings.Contains(s, "terminal") }) {
-			t.Errorf("missing %s explanation: %v", name, lines)
 		}
 	}
 }

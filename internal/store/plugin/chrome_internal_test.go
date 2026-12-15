@@ -11,7 +11,7 @@ import (
 )
 
 // The host walks the toolbar and footer like the body (ui.View.NodeLists) and containers
-// like sections: the strips' buttons act and are held to the plugin's permissions, their
+// like sections: the strips' buttons act and are checked, their
 // lists and a container's are [] in the canonical form, and the invalid-view notice keeps
 // them.
 func TestStripsAndContainerWalked(t *testing.T) {
@@ -23,7 +23,7 @@ func TestStripsAndContainerWalked(t *testing.T) {
 	    {"key": "empty-ct", "container": {}}],
 	  "footer": [{"key": "bar", "actions": {"align": "end", "buttons": [
 	    {"key": "send", "label": "Send", "action": {"command": {"name": "thread.send", "args": {"text": "hi"}}}}]}}]}`
-	v, canon, errs := validateView(json.RawMessage(raw), "p", everyPerms)
+	v, canon, errs := validateView(json.RawMessage(raw), "p")
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -43,19 +43,13 @@ func TestStripsAndContainerWalked(t *testing.T) {
 		t.Errorf("fields %+v", fs)
 	}
 
-	// A footer command the plugin may not run, and a toolbar secret without the secrets
-	// permission, are refused like the body's.
+	// A footer command the plugin may not run is refused like the body's.
 	for _, tt := range []struct{ name, view, want string }{
-		{"foreign command in the footer", strings.Replace(raw, `"thread.send"`, `"project.remove"`, 1), `send: command "project.remove" is neither plugin.p.* nor`},
-		{"store without secrets in the toolbar", strings.Replace(raw, `"name": "q", "input": {}`, `"name": "q", "input": {"kind": "secret", "store": "tok"}`, 1), "qf: a secret input's store needs"},
+		{"management command in the footer", strings.Replace(raw, `"thread.send"`, `"plugin.enable"`, 1), `send: a plugin cannot run plugin.enable`},
 		{"a list in the toolbar", strings.Replace(raw, `{"key": "st", "chips": {}}`, `{"key": "st", "list": {"rows": []}}`, 1), "toolbar[1]: a list node cannot be in the toolbar"},
 		{"seven in the footer", strings.Replace(raw, `"footer": [`, `"footer": [`+sevenTexts()+",", 1), "footer: 8 nodes, at most 6"},
 	} {
-		perms := everyPerms
-		if strings.Contains(tt.name, "secrets") {
-			perms = pluginsdk.Permissions{Commands: []string{"thread.send"}}
-		}
-		if _, _, errs := validateView(json.RawMessage(tt.view), "p", perms); !strings.Contains(strings.Join(errs, "\n"), tt.want) {
+		if _, _, errs := validateView(json.RawMessage(tt.view), "p"); !strings.Contains(strings.Join(errs, "\n"), tt.want) {
 			t.Errorf("%s: %v, want %q", tt.name, errs, tt.want)
 		}
 	}

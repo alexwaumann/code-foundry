@@ -2,14 +2,11 @@
 // pluginsdk.Plugin over in-memory pipes, performs the handshake, and records what the
 // plugin asks of the host; the test drives it with Command, Event and Shutdown.
 //
-//	h := plugintest.Start(t, myPlugin(), plugintest.Options{Granted: pluginsdk.Permissions{Secrets: true}})
+//	h := plugintest.Start(t, myPlugin(), plugintest.Options{Secrets: map[string]string{"token": "x"}})
 //	res, err := h.Command(ctx, "greet", map[string]string{"name": "Ada"}, pluginsdk.UiContext{})
 //
-// Permissions are enforced like the real host: host/invoke needs a matching
-// permissions.commands glob, secret/* needs permissions.secrets, thread/setFlag
-// threadStatus, session/setEnvironment sessionEnv, events/subscribe each source in
-// permissions.events, thread/* threads and terminal/* terminals (owned.go: kept in
-// memory, nothing runs), notification/* notifications. Wake sources (wakes.go):
+// A plugin may use the whole host API, as on the real host. Its threads and terminals
+// (owned.go) are kept in memory and nothing runs. Wake sources (wakes.go):
 // SubscribeWake sends wake/subscribed as an agent's subscription would, WakeFires records
 // wake/fire. Notifications (notify.go) follow the host's key rules and routing;
 // Notifications reads what the plugin posted, PressAction presses a button. Start announces the real
@@ -41,11 +38,12 @@ type Options struct {
 	Name string
 	// DataDir is the plugin's data dir (default t.TempDir()).
 	DataDir string
+	// Granted does nothing: every plugin may use the whole host API.
 	Granted pluginsdk.Permissions
-	// Invoke answers host/invoke calls the permissions allow. Nil answers
+	// Invoke answers host/invoke calls. Nil answers
 	// CodeNotFound ("unknown command").
 	Invoke func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error)
-	// Companion answers surface/companion requests with an exact grant.
+	// Companion answers surface/companion requests.
 	Companion func(context.Context, pluginsdk.CompanionParams) (pluginsdk.CompanionState, error)
 	// Capabilities are the host capabilities announced in initialize: nil announces
 	// HostCapabilities (the real host's), an empty list none.
@@ -164,7 +162,7 @@ func Start(t testing.TB, p pluginsdk.Plugin, opts Options) *Host {
 	if err := h.conn.Call(ctx, pluginsdk.MethodInitialize, pluginsdk.InitializeParams{
 		Protocol: pluginsdk.ProtocolVersion,
 		Host:     pluginsdk.HostInfo{Version: "test", Capabilities: opts.Capabilities},
-		Plugin:   pluginsdk.PluginInfo{Name: opts.Name, DataDir: opts.DataDir, Granted: opts.Granted},
+		Plugin:   pluginsdk.PluginInfo{Name: opts.Name, DataDir: opts.DataDir, Granted: pluginsdk.AllPermissions()},
 		Flags:    opts.Flags,
 	}, &res); err != nil {
 		t.Fatalf("plugintest: initialize: %v", err)
@@ -342,7 +340,7 @@ func (h *Host) record(fn func()) {
 	h.mu.Unlock()
 }
 
-// Invocations returns the host/invoke calls the plugin made (allowed or not).
+// Invocations returns the host/invoke calls the plugin made.
 func (h *Host) Invocations() []pluginsdk.InvokeParams {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -464,15 +462,14 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 	if res, ok, err := h.handleNotifications(ctx, method, params); ok {
 		return res, err
 	}
-	g := h.opts.Granted
 	switch method {
 	case pluginsdk.MethodSurfaceCompanion:
 		p, err := decode[pluginsdk.CompanionParams](params)
 		if err != nil {
 			return nil, err
 		}
-		if !p.Op.Valid() || !slices.Contains(g.Commands, string(p.Op)) {
-			return nil, denied(string(p.Op))
+		if !p.Op.Valid() {
+			return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "unknown companion operation %q", p.Op)
 		}
 		if h.opts.Companion == nil {
 			return nil, pluginsdk.NewError(pluginsdk.CodeUnavailable, "companion tabs unavailable")
@@ -484,36 +481,21 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 			return nil, err
 		}
 		h.record(func() { h.invocations = append(h.invocations, p) })
-		if !g.AllowsCommand(p.Command) {
-			return nil, denied("command " + p.Command)
-		}
 		if h.opts.Invoke == nil {
 			return nil, pluginsdk.NewError(pluginsdk.CodeNotFound, "unknown command %q", p.Command)
 		}
 		return h.opts.Invoke(ctx, p)
 	case pluginsdk.MethodSecretRequestAccess, pluginsdk.MethodSecretGetShared, pluginsdk.MethodSecretReplaceShared:
-		if !g.Secrets {
-			return nil, denied("secrets")
-		}
 		return h.sharedSecret(method, params)
 	case pluginsdk.MethodSecretGet, pluginsdk.MethodSecretSet, pluginsdk.MethodSecretDelete, pluginsdk.MethodSecretList:
-		if !g.Secrets {
-			return nil, denied("secrets")
-		}
 		return h.secret(method, params)
 	case pluginsdk.MethodThreadSetFlag:
-		if !g.ThreadStatus {
-			return nil, denied("threadStatus")
-		}
 		f, err := decode[pluginsdk.Flag](params)
 		if err != nil {
 			return nil, err
 		}
 		return h.setFlag(f)
 	case pluginsdk.MethodSetEnvironment:
-		if !g.SessionEnv {
-			return nil, denied("sessionEnv")
-		}
 		e, err := decode[pluginsdk.Environment](params)
 		if err != nil {
 			return nil, err
@@ -526,8 +508,8 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 			return nil, err
 		}
 		for _, s := range p.Sources {
-			if !slices.Contains(g.Events, s) {
-				return nil, denied("events " + s)
+			if !slices.Contains(pluginsdk.EventSources, s) {
+				return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "unknown event source %q", s)
 			}
 		}
 		var id string

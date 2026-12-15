@@ -22,7 +22,8 @@ const (
 	CodeMethodNotFound = -32601
 	CodeInvalidParams  = -32602
 	CodeInternal       = -32603
-	// CodePermissionDenied: the manifest does not grant what the call needs.
+	// CodePermissionDenied: not the plugin's to do (another plugin's secret, a plugin
+	// management command), or an older host's refusal of an undeclared permission.
 	CodePermissionDenied = -32001
 	// CodeUnavailable: the command is not available in that context (its message says why).
 	CodeUnavailable = -32002
