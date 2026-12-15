@@ -1,4 +1,4 @@
-import type { Commit, DiffLocation, DiffSource, LocationChange, ResolvedSource } from "@cf/view";
+import type { Commit, DiffCommit, DiffLocation, DiffSource, LocationChange, ResolvedSource } from "@cf/view";
 
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
@@ -21,25 +21,23 @@ export function sideName({ kind, ref = "" }: DiffSource | ResolvedSource, mergeB
 /** What a tab shows that nothing was asked of: all that the branch changed, committed or not. */
 export const fresh: DiffLocation = { base: { kind: "merge-base" }, head: { kind: "working-tree" }, seq: 0 };
 
-/** `now` after a change, as the app makes it when a page sets one: null is what a new tab has, and a path without an `oldPath` has none. */
-export function moved(now: DiffLocation, { base = now.base, head = now.head, path, oldPath }: LocationChange): DiffLocation {
-  const to = path === undefined ? { path: now.path, oldPath: now.oldPath } : { path, oldPath };
-  return { seq: now.seq, base: base ?? fresh.base, head: head ?? fresh.head, ...(to.path && { path: to.path }), ...(to.path && to.oldPath && { oldPath: to.oldPath }) };
+/** `now` after a change, as the app makes it when a page sets one: null is what a new tab has, a path without an `oldPath` has none, and another side leaves the commit. */
+export function moved(now: DiffLocation, { base: toBase = now.base, head: toHead = now.head, path, oldPath, commit }: LocationChange): DiffLocation {
+  const base = toBase ?? fresh.base, head = toHead ?? fresh.head;
+  const file = path === undefined ? { path: now.path, oldPath: now.oldPath } : { path, oldPath };
+  const at = commit === undefined && sameSide(base, now.base) && sameSide(head, now.head) ? now.commit : commit;
+  return { seq: now.seq, base, head, ...(file.path && { path: file.path }), ...(file.path && file.oldPath && { oldPath: file.oldPath }), ...(at && { commit: at }) };
 }
 
-type Sides = Pick<DiffLocation, "base" | "head">;
-/** What the tab showed before a commit of the list, for the way back. */
-export interface Visit { commit: string; base: DiffSource; back: Pick<DiffLocation, "base" | "head" | "path" | "oldPath"> }
-
-/** A commit beside its first parent. */
-export const commitSides = ({ commit, parents: [parent] }: Pick<Commit, "commit" | "parents">): Sides =>
-  ({ base: parent ? { kind: "ref", ref: parent } : { kind: "empty" }, head: { kind: "ref", ref: commit } });
-
-/** The visit that the tab is at. Once it has other sides, whoever chose them, the visit is over. */
-export const visitAt = (visit: Visit | null, { base, head }: Sides): Visit | null =>
-  visit && sameSide(visit.base, base) && head.kind === "ref" && head.ref === visit.commit ? visit : null;
-
-/** Going on to another commit keeps the way back to where the first one was chosen. */
-export function visitTo(commit: Commit, from: Visit | null, { base, head, path, oldPath }: DiffLocation): Visit {
-  return { commit: commit.commit, base: commitSides(commit).base, back: from?.back ?? { base, head, ...(path && { path }), ...(oldPath && { oldPath }) } };
+/** To a commit of the list, beside its first parent. Going on to another keeps the way back to where the first one was chosen. */
+export function toCommit({ commit, parents: [parent] }: Pick<Commit, "commit" | "parents">, { base, head, path, oldPath, commit: from }: DiffLocation): LocationChange {
+  return {
+    base: parent ? { kind: "ref", ref: parent } : { kind: "empty" },
+    head: { kind: "ref", ref: commit },
+    path: null,
+    commit: { sha: commit, back: from?.back ?? { base, head, ...(path && { path }), ...(oldPath && { oldPath }) } },
+  };
 }
+
+/** From a commit back to what the tab showed before. */
+export const allChanges = ({ back }: DiffCommit): LocationChange => ({ path: null, ...back, commit: null });

@@ -8,8 +8,8 @@ import { CompareBar } from "./compareBar.js";
 import { FileList } from "./fileList.js";
 import { FileView } from "./fileView.js";
 import { useLook } from "./layout.js";
-import { count, inOrder } from "./rows.js";
-import { commitSides, sideName, visitAt, visitTo, type Visit } from "./sides.js";
+import { count } from "./rows.js";
+import { allChanges, sideName, toCommit } from "./sides.js";
 import { Notice, State } from "./states.js";
 import { open, useAct } from "./useAct.js";
 import { useLocation } from "./useLocation.js";
@@ -33,7 +33,7 @@ function notesOf({ skippedNames, refusedFiles }: CheckoutComparison): string[] {
 export function Checkout({ model, given }: { model: ViewContext & Required<Pick<ViewContext, "projectId" | "worktreePath">>; given: Partial<DiffLocation> | null | undefined }) {
   const { projectId, worktreePath: worktree } = model;
   const { location, go } = useLocation(given);
-  const { base, head, paths, hide = [] } = location;
+  const { base, head, paths, hide = [], commit: visit } = location;
   const beside = useWidthOver(BESIDE);
   const height = useHeight();
   const look = useLook();
@@ -41,8 +41,6 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const [query, setQuery] = useDraft("filter", "");
   const [folded, setFolded] = usePreference<boolean | null>("folded", null);
   const [commitsOpen, setCommitsOpen] = usePreference("commits", false);
-  const [lastVisit, setVisit] = usePreference<Visit | null>("visit", null);
-  const visit = visitAt(lastVisit, location);
 
   const target = { projectId, worktree, base, head, ...(paths && { paths }) };
   const { data, error, reload } = useComparison(target);
@@ -51,8 +49,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   if (data && data !== last?.data) setLast({ data, visit: !!visit });
   const listed = data ?? (!error && (visit || last?.visit) ? last?.data : undefined);
 
-  const listedFiles = useMemo(() => inOrder(listed?.files ?? none), [listed]);
-  const files = data ? listedFiles : none;
+  const files = data?.files ?? none;
   const path = location.path ?? files[0]?.path;
   const found = files.find((file) => file.path === path);
   // A tab that lists only some paths can still be opened at another file.
@@ -79,10 +76,8 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const { log, reload: readLog } = useCommits(hasCommits ? { projectId, worktree, base: of.base, head: of.head } : null, stamp);
   const commits = log?.commits ?? [];
   const pickCommit = useCallback((commit: Commit) => {
-    if (commit.commit === visit?.commit) return;
-    setVisit(visitTo(commit, visit, location));
-    go({ ...commitSides(commit), path: null });
-  }, [visit, location, go, setVisit]);
+    if (commit.commit !== location.commit?.sha) go(toCommit(commit, location));
+  }, [location, go]);
 
   const setSides = (toBase: DiffSource, toHead: DiffSource) => {
     // A rename runs the other way once the sides are swapped.
@@ -120,12 +115,12 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
     if (data && !path && !visit && !commits.length) return shown();
     return <div className={beside ? "columns" : "stack"}>
       {/* A list of its own at each place, so that it opens at the file that is shown. */}
-      {!hide.includes("files") && <FileList key={String(beside)} files={listedFiles} current={found?.path} onPick={pick} beside={beside} height={height} query={query} onQuery={setQuery}
+      {!hide.includes("files") && <FileList key={String(beside)} files={listed.files} current={found?.path} onPick={pick} beside={beside} height={height} query={query} onQuery={setQuery}
         folded={folded} onFold={setFolded} totals={listed.totals} notes={notes}
         footHeight={commits.length ? commitsHeight(commits.length, height, beside, commitsOpen) : 0}
-        foot={log && commits.length > 0 && <CommitList log={log} current={visit?.commit} open={commitsOpen} onOpen={setCommitsOpen} onPick={pickCommit} beside={beside} height={height} />} />}
+        foot={log && commits.length > 0 && <CommitList log={log} current={visit?.sha} open={commitsOpen} onOpen={setCommitsOpen} onPick={pickCommit} beside={beside} height={height} />} />}
       <div className="right">
-        {visit && <CommitBand key={visit.commit} projectId={projectId} worktree={worktree} sha={visit.commit} commit={commits.find(({ commit }) => commit === visit.commit)} onUrl={(url) => void act(view.invoke("url.open", { url }))} />}
+        {visit && <CommitBand key={visit.sha} projectId={projectId} worktree={worktree} sha={visit.sha} commit={commits.find(({ commit }) => commit === visit.sha)} onUrl={(url) => void act(view.invoke("url.open", { url }))} />}
         {shown()}
       </div>
     </div>;
@@ -133,7 +128,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
 
   return <main>
     {!hide.includes("compare") && <CompareBar projectId={projectId} base={base} head={head} names={names} wide={beside} look={look} onSides={setSides}
-      onAll={visit ? () => go({ base: visit.back.base, head: visit.back.head, path: visit.back.path ?? null, ...(visit.back.oldPath && { oldPath: visit.back.oldPath }) }) : undefined} />}
+      onAll={visit ? () => go(allChanges(visit)) : undefined} />}
     {problem && <Notice>{problem}</Notice>}
     {data && error && <Notice>Refresh failed: {error}</Notice>}
     {body()}

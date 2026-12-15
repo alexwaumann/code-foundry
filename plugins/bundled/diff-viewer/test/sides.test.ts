@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { commitSides, moved, sideName, visitAt, visitTo } from "../src/sides.ts";
+import { allChanges, moved, sideName, toCommit } from "../src/sides.ts";
 
 const sha = (c: string) => c.repeat(40);
 const commit = (c: string, ...parents: string[]) => ({ commit: sha(c), shortCommit: c.repeat(7), parents: parents.map(sha), shallow: false, subject: c, author: "" });
@@ -14,21 +14,23 @@ test("what a side is called", () => {
 });
 
 test("a commit is compared with its first parent, and the first commit with nothing", () => {
-  expect(commitSides(commit("b", "a", "c"))).toEqual({ base: { kind: "ref", ref: sha("a") }, head: { kind: "ref", ref: sha("b") } });
-  expect(commitSides(commit("a")).base).toEqual({ kind: "empty" });
+  expect(moved(tab, toCommit(commit("b", "a", "c"), tab))).toMatchObject({ base: { kind: "ref", ref: sha("a") }, head: { kind: "ref", ref: sha("b") }, commit: { sha: sha("b") } });
+  expect(toCommit(commit("a"), tab).base).toEqual({ kind: "empty" });
 });
 
 test("the way back leads to where the first commit was chosen", () => {
-  const first = visitTo(commit("b", "a"), null, tab);
-  const second = visitTo(commit("c", "b"), first, { ...tab, ...commitSides(commit("b", "a")), path: "other.ts" });
-  expect(second.back).toEqual({ base: tab.base, head: tab.head, path: "new.ts", oldPath: "old.ts" });
+  const first = moved(tab, toCommit(commit("b", "a"), tab));
+  expect(first).not.toHaveProperty("path");
+  const second = moved(first, toCommit(commit("c", "b"), { ...first, path: "other.ts" }));
+  expect(second.commit).toEqual({ sha: sha("c"), back: { base: tab.base, head: tab.head, path: "new.ts", oldPath: "old.ts" } });
+  expect(moved(second, allChanges(second.commit!))).toEqual(tab);
 });
 
-test("other sides end the visit", () => {
-  const visit = visitTo(commit("b", "a"), null, tab);
-  expect(visitAt(visit, commitSides(commit("b", "a")))).toBe(visit);
-  expect(visitAt(visit, tab)).toBeNull();
-  expect(visitAt(visit, { ...commitSides(commit("b", "a")), base: { kind: "merge-base" } })).toBeNull();
+test("other sides leave the commit, and a file does not", () => {
+  const at = moved(tab, toCommit(commit("b", "a"), tab));
+  expect(moved(at, { path: "a.ts", head: at.head }).commit).toBe(at.commit);
+  expect(moved(at, { base: { kind: "merge-base" } })).not.toHaveProperty("commit");
+  expect(moved(at, { commit: null })).toEqual({ base: at.base, head: at.head, seq: 2 });
 });
 
 test("only what a change names is another", () => {

@@ -2773,7 +2773,8 @@ func (x *PluginSnapshot) GetPlugins() []*Plugin {
 // instance key from them: <plugin>/<surface>/<scope id>, where the scope id is
 // "global", "thread:<id>", "project:<id>", "worktree:<path>", "item:<id>", "pr:<owner>/<repo>#<n>"
 // or "file:<context>:<path>", where <context> stands for the tab's thread and the file's
-// checkout: the same file opened from two threads is two instances.
+// checkout: the same file opened from two threads is two instances. So is a pull request, as
+// "pr:<context>:<owner>/<repo>#<n>", for a surface that draws one of the app's views.
 type SurfaceRef struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Plugin  string                 `protobuf:"bytes,1,opt,name=plugin,proto3" json:"plugin,omitempty"`

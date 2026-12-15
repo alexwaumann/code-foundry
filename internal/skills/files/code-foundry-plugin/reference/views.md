@@ -15,6 +15,11 @@ plugin is off, starting, failed or no longer answers, and yours again once it is
 **Switch to Original** in the tab's menu shows the built-in one until the user switches back.
 `snapshot.inHostTab` is true in a tab of the app.
 
+If the tab belongs to a thread, `snapshot.model` has its `threadId`, in every view but
+`pull-requests`. The app's band above the page names the same thread. It is never the thread
+that is only selected, and a tab without a thread leaves it out. With it the page also gets the
+operations on [the linked thread](pages.md#reading-and-changing-application-data).
+
 ## A file viewer
 
 ```json
@@ -76,6 +81,7 @@ It changes while the page and its `instance` stay:
 | --- | --- |
 | `base`, `head` | The two sides, as "git.compare" takes them. |
 | `path`, `oldPath` | The file to show, and its path on the base side if it was renamed and the app knows. Not there while none is picked. The file can have left the comparison since. |
+| `commit` | The commit that the two sides are, if the user chose one: `{ sha, back }`. `back` has the `base`, `head`, `path` and `oldPath` to go back to. Not there for any other sides. |
 | `paths` | List only these files and folders: pass them to "git.compare". Not there for all of them. |
 | `hide` | What to leave out: "compare", your controls for the two sides, and "files", the list. Not there if you show both. |
 | `seq` | Another number each time the tab is opened at a file, also at the same one, and 0 before that. It stays when the `path` goes. Go to the file when there is a `path` and `seq` is not the one you last followed. |
@@ -105,8 +111,16 @@ page with `plugin surface <name> <id> --worktree <absolute path> --thread <id> -
 ## A pull request's diff
 
 A `pr` surface with `provides: "pull-request-diff"` draws the Diff tab of a pull request, which
-"pr.diff.show" opens. `snapshot.model` has `repo` and `number`, and `snapshot.location` is
-`{ path?, seq }`, with the meaning above. A plugin can offer this view without `pull-request`.
+"pr.diff.show" opens. `snapshot.model` has `repo`, `number` and the tab's `threadId` if it has a
+thread, and `snapshot.location` is `{ path?, seq }`, with the meaning above. A plugin can offer
+this view without `pull-request`, whose `snapshot.model` has the same three.
+
+One pull request open from two threads is two instances, as a file is. What you keep with
+`usePreference` is the pull request's: both have it. A `pr` surface without `provides` stays one
+instance for every viewer and is told of no thread.
+
+In React, `usePullRequestDiff` gives an `error` its `code`. "too-large" means that GitHub writes no
+patch of this pull request, so offer the way to GitHub and not a retry.
 
 ## Set what the tab shows
 
@@ -120,6 +134,8 @@ cfView.setLocation({ path: file.path, oldPath: file.oldPath ?? null })
 
 - Only the members that you name change. Null is what a new tab has. A `path` without `oldPath`
   removes the old one. The table at the top says which members each view can set.
+- A `commit` goes with a `head` that is that commit, in the same call or already in the tab. Another
+  `base` or `head` without a `commit` leaves it.
 - Draw from `snapshot.location`. Nothing changes at the call: the new location comes a moment
   later, in the next snapshot, and `seq` stays.
 - A path is one that the view's own read takes: "git.file" for a checkout, "pr.file" for a pull
@@ -129,6 +145,26 @@ cfView.setLocation({ path: file.path, oldPath: file.oldPath ?? null })
 - It is for what the user picks, not for where they scroll. Keep the rest with `usePreference`.
 - A page behind another tab sets nothing. After an `await`, pass the instance that you started
   with: `cfView.setLocation(change, instance)`.
+
+For a list of commits, go to one and back like this. The built-in view goes on from either, and so
+does your page when the user was at a commit there:
+
+```js
+function toCommit({ commit, parents: [parent] }) {
+  const { base, head, path, oldPath, commit: from } = cfView.getSnapshot().location
+  cfView.setLocation({
+    base: parent ? { kind: "ref", ref: parent } : { kind: "empty" },
+    head: { kind: "ref", ref: commit },
+    path: null,
+    commit: { sha: commit, back: from?.back ?? { base, head, path, oldPath } },
+  })
+}
+
+function allChanges() {
+  const { commit } = cfView.getSnapshot().location
+  if (commit) cfView.setLocation({ path: null, ...commit.back, commit: null })
+}
+```
 
 ## Keep a choice for all files
 

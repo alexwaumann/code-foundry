@@ -186,7 +186,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | `thread` | thread | the thread, its project, worktree, workspace | `--thread <id>` (default: yours) |
 | `project` | project | the project | `--project <id>` |
 | `worktree` | worktree, and for a Diff tab (UI 2, with `provides: "diff"`) tab | the worktree; for a Diff tab its project and the tab's thread too | `--context-worktree <path>`, or `--worktree /absolute/path` as a Diff tab |
-| `pr` | pull request | UI 2 supplies `repo` and `number` | `--repo owner/name --number 42` or a linked `--thread` |
+| `pr` | pull request, and with `provides` (UI 2) thread | UI 2 supplies `repo` and `number`, and with `provides` the tab's thread | `--repo owner/name --number 42` or a linked `--thread` |
 | `item` | plugin item (UI 2) | `item` | `--item build-7` |
 | `file` | file and thread (UI 2, with `provides: "file"`) | `path`, the project and worktree that hold it, the tab's thread | `--file /absolute/path` |
 
@@ -196,7 +196,7 @@ Use the same flags with `plugin surface` and `plugin act`. The global
 examples of opening related tabs from a page.
 
 **One instance, many viewers.** A `pr` instance serves every viewer of
-that pull request. The instance ID is `<plugin>/<surface>/<scope id>`
+that pull request, unless the surface draws one of the app's views ([views](views.md)). The instance ID is `<plugin>/<surface>/<scope id>`
 (for example `reviews/detail/pr:octo/app#12` or `minimal/status/thread:s-1f2e3d4c5b6a`).
 `SurfaceOpen.Facts` carries the facts the surface's `when` clause reads.
 For PRs it also includes the repo, number and URL in `Facts["pr"]`.

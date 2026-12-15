@@ -7,8 +7,8 @@ import type { CompareSource } from "@/api/compare";
 import { viewRoles } from "@/api/viewRoles";
 import { comparedPath, isRepoPath, type CheckedPath } from "@/lib/repoPath";
 import type { DiffSource } from "@/pagelib/operations";
-import type { DiffLocation, LocationChange, PullRequestDiffLocation } from "@/pagelib/view";
-import { DEFAULT_BASE, DEFAULT_HEAD, EMPTY_TREE, sameSource, type DiffTarget } from "./diffTarget";
+import type { DiffCommit, DiffLocation, LocationChange, PullRequestDiffLocation } from "@/pagelib/view";
+import { DEFAULT_BASE, DEFAULT_HEAD, EMPTY_TREE, sameSource, sourceOfParam, type DiffTarget } from "./diffTarget";
 import type { PrDiffTarget } from "./prDiffTarget";
 
 /** A side of a Diff tab as git.compare takes it. */
@@ -30,26 +30,46 @@ export function diffViewTarget({ worktree, thread = "", heading = "" }: DiffTarg
   return `worktree:${thread || heading ? `${encodeURIComponent(`${thread}:${heading}`)}:` : ""}${worktree}`;
 }
 
+/** The sides and the file of a tab, or of what it goes back to from a commit. */
+const shownOf = ({ base, head, file, oldPath }: Pick<DiffTarget, "base" | "head" | "file" | "oldPath">) => ({
+  base: sideOf(base),
+  head: sideOf(head),
+  ...(file && { path: file }),
+  ...(file && oldPath && { oldPath }),
+});
+
 export function diffLocation(t: DiffTarget): DiffLocation {
   return {
-    base: sideOf(t.base),
-    head: sideOf(t.head),
-    ...(t.file && { path: t.file }),
-    ...(t.file && t.oldPath && { oldPath: t.oldPath }),
+    ...shownOf(t),
+    ...(t.commit && { commit: { sha: t.commit.sha, back: shownOf(t.commit) } }),
     ...(t.paths?.length && { paths: [...t.paths] }),
     ...(t.hide?.length && { hide: [...t.hide] }),
     seq: t.seq ?? 0,
   };
 }
 
-/** t after what a page set. A side that is another one leaves the commit that the tab was at. */
+/** t after what a page set. A side that is another one leaves the commit that the tab was at, unless the page names one. */
 export function movedDiff(t: DiffTarget, change: LocationChange): DiffTarget {
   const side = (given: DiffSource | null | undefined, none: CompareSource, now: CompareSource) => (given === undefined ? now : given === null ? none : sourceOf(given));
   const next = { ...t, base: side(change.base, DEFAULT_BASE, t.base), head: side(change.head, DEFAULT_HEAD, t.head) };
   if (change.path !== undefined) next.file = change.path ?? "";
   if (change.oldPath !== undefined) next.oldPath = change.oldPath ?? "";
-  if (!sameSource(next.base, t.base) || !sameSource(next.head, t.head)) delete next.commit;
+  if (change.commit) {
+    const { sha, back } = change.commit;
+    next.commit = { sha, base: sourceOf(back.base), head: sourceOf(back.head), file: back.path ?? "", oldPath: back.oldPath ?? "" };
+  } else if (change.commit === null || !sameSource(next.base, t.base) || !sameSource(next.head, t.head)) delete next.commit;
   return next;
+}
+
+/** Two changes as one. The commit of the first is left by another side in the second, as it is when the tab has it (movedDiff). */
+export function joinedChanges(first: LocationChange, then: LocationChange): LocationChange {
+  const other = (["base", "head"] as const).some((side) => then[side] !== undefined && JSON.stringify(then[side]) !== JSON.stringify(first[side]));
+  return { ...first, ...then, ...(first.commit && then.commit === undefined && other && { commit: null }) };
+}
+
+/** What of a tab, whichever view it is of, says if a change fits it (checkedChange). */
+export function changeableNow({ path, head }: Readonly<Record<string, string>>): Pick<LocationChange, "path" | "head"> {
+  return { path: path ?? null, head: sideOf(sourceOfParam(head, DEFAULT_HEAD)) };
 }
 
 export function prDiffLocation(t: PrDiffTarget): PullRequestDiffLocation {
@@ -82,15 +102,23 @@ function fileOf(view: Role, value: unknown): CheckedPath {
   return comparedPath(value);
 }
 
-/**
- * What a page asks for of its location, with the members that the role `view` lets a page set, or
- * the text of why not. It comes from the page's document, so nothing of it is trusted. `file` is
- * the one that the tab shows by then. A path without an oldPath has none.
- */
-export function checkedChange(view: Role, change: unknown, file = ""): LocationChange | string {
-  const keeps: readonly string[] = viewRoles[view].keeps;
-  if (keeps.length === 0) return "a page cannot set the location of this view";
-  if (typeof change !== "object" || change === null || Array.isArray(change)) return "expected an object with the members to change";
+const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+/** A commit that a page sets, or the text of why not. `head` is the side that the tab has by then. */
+function commitOf(value: unknown, head: DiffSource | null | undefined): DiffCommit | string {
+  const { sha, back, ...rest } = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  if (typeof sha !== "string" || !FULL_SHA.test(sha) || typeof back !== "object" || back === null || Object.keys(rest).length > 0) return "commit needs its full sha and the way back, and nothing else";
+  if (head?.kind !== "ref" || head.ref !== sha) return "commit goes with a head that is this commit";
+  const shown = checkedMembers("diff", back as Record<string, unknown>, ["base", "head", "path", "oldPath"]);
+  if (typeof shown === "string") return `commit.back: ${shown}`;
+  const { base, head: backHead, path, oldPath } = shown;
+  if (!base || !backHead) return "commit.back needs a base and a head";
+  if (oldPath && !path) return "commit.back: oldPath goes with a path";
+  return { sha, back: { base, head: backHead, ...(path && { path }), ...(oldPath && { oldPath }) } };
+}
+
+/** The sides and the files of a change, each by itself. */
+function checkedMembers(view: Role, change: Readonly<Record<string, unknown>>, keeps: readonly string[]): LocationChange | string {
   const out: LocationChange = {};
   for (const [name, value] of Object.entries(change)) {
     if (!keeps.includes(name)) return `${name.slice(0, 40)} is not for the page to set`;
@@ -98,13 +126,33 @@ export function checkedChange(view: Role, change: unknown, file = ""): LocationC
       const { path = null, refused } = value === null ? { path: null } : fileOf(view, value);
       if (refused !== undefined) return `${name}: ${refused}`;
       out[name] = path;
-    } else {
+    } else if (name === "base" || name === "head") {
       const problem = value === null ? "" : sideProblem(value);
       if (problem) return `${name} ${problem}`;
-      out[name as "base" | "head"] = value as DiffSource | null;
+      out[name] = value as DiffSource | null;
     }
   }
-  if (out.oldPath && !(out.path === undefined ? file : out.path)) return "oldPath goes with a path, and the tab is at no file";
+  return out;
+}
+
+/**
+ * What a page asks for of its location, with the members that the role `view` lets a page set, or
+ * the text of why not. It comes from the page's document, so nothing of it is trusted. `now` is what
+ * the tab shows by then.
+ */
+export function checkedChange(view: Role, change: unknown, now: Pick<LocationChange, "path" | "head"> = {}): LocationChange | string {
+  const keeps: readonly string[] = viewRoles[view].keeps;
+  if (keeps.length === 0) return "a page cannot set the location of this view";
+  if (typeof change !== "object" || change === null || Array.isArray(change)) return "expected an object with the members to change";
+  const out = checkedMembers(view, change as Record<string, unknown>, keeps);
+  if (typeof out === "string") return out;
+  const { commit } = change as { commit?: unknown };
+  if (commit !== undefined) {
+    const checked = commit === null ? null : commitOf(commit, out.head === undefined ? now.head : out.head);
+    if (typeof checked === "string") return checked;
+    out.commit = checked;
+  }
+  if (out.oldPath && !(out.path === undefined ? now.path : out.path)) return "oldPath goes with a path, and the tab is at no file";
   if (keeps.includes("oldPath") && "path" in out && !("oldPath" in out)) out.oldPath = null;
   return out;
 }

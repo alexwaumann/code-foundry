@@ -32,7 +32,7 @@ export function PullRequest({ target, threadId, given }) {
     const { data: answer, error: unread } = useResource("pr.detail", target);
     const detail = answer?.detail;
     const pr = detail?.pullRequest;
-    const { data, error: failed, reload } = usePullRequestDiff(pr ? { ...target, headSha: pr.headSha } : null);
+    const { data, error: failed, code, reload } = usePullRequestDiff(pr ? { ...target, headSha: pr.headSha } : null);
     const error = failed ?? (pr ? undefined : unread ?? detail?.lastError);
     const files = data?.files;
     const totals = useMemo(() => ({ files: files?.length ?? 0, added: files?.reduce((n, { added = 0 }) => n + added, 0) ?? 0, deleted: files?.reduce((n, { deleted = 0 }) => n + deleted, 0) ?? 0 }), [files]);
@@ -48,7 +48,7 @@ export function PullRequest({ target, threadId, given }) {
     function body() {
         if (!files)
             return error
-                ? _jsx(State, { icon: TriangleAlert, title: "Cannot load the diff", detail: error, children: _jsxs("span", { className: "row", children: [_jsx(Button, { variant: "outline", size: "sm", onClick: refresh, children: "Retry" }), _jsx(Button, { variant: "outline", size: "sm", onClick: onGitHub, children: "Open on GitHub" })] }) })
+                ? _jsx(State, { icon: TriangleAlert, title: "Cannot load the diff", detail: error, children: _jsxs("span", { className: "row", children: [code !== "too-large" && _jsx(Button, { variant: "outline", size: "sm", onClick: refresh, children: "Retry" }), _jsx(Button, { variant: "outline", size: "sm", onClick: onGitHub, children: "Open on GitHub" })] }) })
                 : _jsx("p", { className: "loading text-caption", children: "Loading\u2026" });
         if (!path || !files.length)
             return _jsx(State, { icon: GitCompare, title: "No changes", detail: "This pull request changes no files." });

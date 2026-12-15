@@ -45,7 +45,7 @@ var ViewRoles = []ViewRole{
 	{
 		Name: ViewDiff, Scope: ScopeWorktree, Setting: "plugins.diff_view",
 		Title: "Diff viewer", Description: "How the changes in a checkout are shown.",
-		Reuse: true, Keeps: []string{"base", "head", "path", "oldPath"},
+		Reuse: true, Keeps: []string{"base", "head", "path", "oldPath", "commit"},
 	},
 	{
 		Name: ViewPullRequestDiff, Scope: ScopePR, Setting: "plugins.pull_request_diff_view",

@@ -107,7 +107,9 @@ const { data, error } = usePullRequestDiff(headSha ? { repo, number, headSha } :
 ```
 
 `data` has `files` for `Diff`, `headSha`, `baseSha` and `truncated`. While another head is
-read the last one stays, so compare `data.headSha` before you act on a line.
+read the last one stays, so compare `data.headSha` before you act on a line. An `error` can have a
+[`code`](pages.md#why-a-read-failed): "too-large" when GitHub writes no patch of it, which a retry
+does not help.
 
 `Diff` fills its parent and scrolls inside it, so give the parent a height. It needs `ui.css`.
 

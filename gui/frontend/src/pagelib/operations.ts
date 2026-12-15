@@ -538,7 +538,7 @@ export interface CommitDetails {
 export interface GitComparison {
   base: ResolvedSource;
   head: ResolvedSource;
-  /** Files with conflicts first, then tracked ones, then untracked ones, each by path. Up to 2000 on a page. */
+  /** Files with conflicts first, then all the others, each by path, as the app lists them. Up to 2000 on a page. */
   files: ComparedFile[];
   /** Give it to git.compare as after for the files that follow. Left out on the last page. */
   next?: string;

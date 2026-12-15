@@ -115,6 +115,24 @@ test("lines that are selected go to the message with their file, their numbers a
   expect(await invoked(page)).toEqual([["composer.stage", { text: "src/b.ts:3-4, in the diff of Working tree against origin/main\n> +const b3 = 3; // now another\n>  const b4 = 4;" }]]);
 });
 
+test("at a commit that the app's viewer went to, All changes goes back to what that one showed", async ({ page }) => {
+  const at = (commit: string, parent: string) => ({ commit, shortCommit: commit.slice(0, 7), parents: [parent], shallow: false, subject: `Commit ${commit.slice(0, 1)}`, author: "o" });
+  const [b, c] = ["b".repeat(40), "c".repeat(40)];
+  const ref = (name: string) => ({ kind: "ref", ref: name });
+  const all = { ...answers(files), "git.log": { base: sides.base, head: sides.head, commits: [at(c, b), at(b, sha)], total: 2 }, "git.commit": { ...at(c, b), body: "" } };
+  const back = { base: sides.base, head: sides.head, path: "src/b.ts" };
+  await serve(page, { model: checkout, location: { ...sides, base: ref(sha), head: ref(b), commit: { sha: b, back } }, answers: all });
+  await expect(title(page)).toHaveText("guide.md");
+  // On to another commit, which keeps the way back.
+  await page.getByRole("button", { name: /^Commits/ }).click();
+  await page.getByText("Commit c").click();
+  await expect(page.getByRole("region", { name: "Commit" })).toContainText("Commit c");
+  await page.getByRole("button", { name: "All changes" }).click();
+  await expect(title(page)).toHaveText("b.ts");
+  await expect(page.getByRole("region", { name: "Commit" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "All changes" })).toHaveCount(0);
+});
+
 test("a pull request opens at a file, shows more of it around a change, and lists its files in a menu when it is narrow", async ({ page }) => {
   const patch = [
     "diff --git a/docs/guide.md b/docs/guide.md", "--- a/docs/guide.md", "+++ b/docs/guide.md", "@@ -1,2 +1,2 @@", " One", "-Two", "+Three",
@@ -123,7 +141,7 @@ test("a pull request opens at a file, shows more of it around a change, and list
   ].join("\n");
   await page.setViewportSize({ width: 450, height: 640 });
   await serve(page, {
-    model: { repo: "o/r", number: 7 }, location: { path: "src/a.ts", seq: 1 },
+    model: { repo: "o/r", number: 7, threadId: "s-1" }, location: { path: "src/a.ts", seq: 1 },
     answers: {
       "pr.detail": { detail: { pullRequest: { number: 7, title: "Seven", headSha: sha, headRef: "seven", baseRef: "main", state: "PULL_REQUEST_STATE_OPEN", author: "o", url: "https://github.com/o/r/pull/7" }, reviewers: [], viewerCanUpdate: false } },
       "pr.diff": { headSha: sha, baseSha: "b".repeat(40), revision: "1", contents: btoa(patch), more: false, truncated: false },
@@ -137,6 +155,11 @@ test("a pull request opens at a file, shows more of it around a change, and list
   // Beside its icon, whose inside Playwright takes for something in front.
   await page.locator("diffs-container").locator("[data-expand-button]").first().click({ position: { x: 3, y: 3 } });
   await expect(line(page, 38)).toHaveText(code[37] ?? "");
+  const number = page.locator("diffs-container").locator('[data-column-number="40"]').last();
+  await number.click();
+  await page.getByRole("button", { name: "Add to message" }).click();
+  await expect(page.getByRole("status")).toHaveText("Added to the message");
+  expect(await invoked(page)).toEqual([["composer.stage", { text: "src/a.ts:40, in the diff of o/r#7\n> +changed();" }]]);
 
   await expect(list(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Files: 3" }).click();

@@ -35,3 +35,29 @@ it("takes the source of a rename only with a file, the tab's or the one on its w
   expect(write({ path: null })).toBeUndefined();
   expect(write({ oldPath: "a.ts" })).toMatch(/^oldPath goes with a path/);
 });
+
+it("puts the tab at a commit, and a side that comes after it leaves it", async () => {
+  const sha = "c".repeat(40);
+  const commit = { sha, back: { base: { kind: "merge-base" }, head: { kind: "working-tree" } } } as const;
+  const sides = { base: { kind: "empty" }, head: { kind: "ref", ref: sha } } as const;
+  const kept: LocationChange[] = [];
+  const write = locationWrites("diff", "t-1", (change) => kept.push(change));
+  tab.params = {};
+  expect(write({ commit })).toMatch(/^commit goes with a head/);
+  tab.params = { head: "ref:" + sha };
+  expect(write({ commit })).toBeUndefined();
+  tab.params = {};
+  const rest = async () => {
+    sent.answers.at(-1)?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    return kept.at(-1);
+  };
+  expect(write({ ...sides, commit })).toBeUndefined();
+  expect(write({ path: "a.ts" })).toBeUndefined();
+  expect(write({ head: sides.head })).toBeUndefined();
+  expect(await rest()).toEqual({ ...sides, commit, path: "a.ts", oldPath: null });
+  expect(write({ ...sides, commit })).toBeUndefined();
+  expect(write({ base: { kind: "index" } })).toBeUndefined();
+  expect(await rest()).toEqual({ ...sides, base: { kind: "index" }, commit: null });
+});
