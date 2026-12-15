@@ -9,7 +9,7 @@ var (
 		Threads []ThreadSummary `json:"threads,omitempty"`
 	}]("thread.list", AnyPage, "The user's threads, all or those a filter matches.")
 	// ThreadGet is thread.get.
-	ThreadGet = read[None, ThreadSummary]("thread.get", LinkedThread, "One thread.")
+	ThreadGet = read[OnThread, ThreadSummary]("thread.get", LinkedThread, "One thread.")
 	// ProjectList is project.list.
 	ProjectList = read[None, struct {
 		Projects []ProjectSummary `json:"projects,omitempty"`
@@ -21,7 +21,7 @@ var (
 
 	_ = action[ThreadRenameArgs, None]("thread.rename", LinkedThread, "Renames the thread.")
 	_ = action[ThreadPinArgs, None]("thread.pin", LinkedThread, "Pins the thread in the sidebar, or unpins it.")
-	_ = action[None, None]("thread.archive", LinkedThread, "Archives the thread.")
+	_ = action[OnThread, None]("thread.archive", LinkedThread, "Archives the thread.")
 )
 
 // ThreadFilter narrows thread.list.
@@ -38,11 +38,13 @@ type ThreadFilter struct {
 // ThreadRenameArgs are thread.rename's.
 type ThreadRenameArgs struct {
 	Name string `json:"name"`
+	OnThread
 }
 
 // ThreadPinArgs are thread.pin's.
 type ThreadPinArgs struct {
 	Pinned bool `json:"pinned"`
+	OnThread
 }
 
 // ThreadActivity is what a thread is doing, as thread.list filters it.

@@ -26,6 +26,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Defaults for Options (ARCHITECTURE.md §B.2 and §C.2 of the plugin design).
@@ -62,6 +63,9 @@ type Options struct {
 	// Bundled is the app's read-only filesystem with one plugin per
 	// bundled/<name>/ directory. Nil omits bundled packages.
 	Bundled fs.FS
+	// Operations are what a page can call. Default: pageapi.Operations(); a test may have its
+	// own (pageapi.NewRead).
+	Operations []pageapi.Operation
 	// Providers answer the page operations of the host (internal/pageop).
 	Providers []Provider
 	// Resources answers those that have no provider yet (legacy_resources.go).
@@ -184,6 +188,9 @@ func (o *Options) defaults() {
 	if o.Log == nil {
 		o.Log = slog.Default()
 	}
+	if o.Operations == nil {
+		o.Operations = pageapi.Operations()
+	}
 	if o.Now == nil {
 		o.Now = time.Now
 	}
@@ -203,6 +210,7 @@ func (o *Options) defaults() {
 // Manager is the Store: discovery, consent, and one actor per enabled plugin.
 type Manager struct {
 	resources    resourcePool
+	operations   map[string]pageapi.Operation
 	providers    map[string]Provider
 	secretOwners secretOwners
 	shareMu      sync.Mutex // serializes the host's credential sharing record
@@ -284,13 +292,13 @@ func New(opts Options) (*Manager, error) {
 			return nil, fmt.Errorf("plugin: %w", err)
 		}
 	}
-	m := &Manager{opts: opts, log: opts.Log, entries: map[string]*entry{}}
+	m := &Manager{opts: opts, log: opts.Log, entries: map[string]*entry{}, operations: operations(opts.Operations)}
 	providers := opts.Providers
 	if opts.Resources != nil {
 		providers = append(legacyProviders(m), providers...)
 	}
 	var err error
-	if m.providers, err = byName(providers); err != nil {
+	if m.providers, err = byName(m.operations, providers); err != nil {
 		return nil, fmt.Errorf("plugin: %w", err)
 	}
 	m.bundles = loadBundles(opts.Bundled, opts.Log)

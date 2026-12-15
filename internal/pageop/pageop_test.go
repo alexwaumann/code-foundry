@@ -1,13 +1,17 @@
 package pageop_test
 
 import (
+	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
@@ -16,46 +20,94 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Every declared read has exactly one provider, and every provider a declaration.
+// deps are enough to make the providers, not to read.
+func deps() pageop.Deps {
+	return pageop.Deps{Bus: bus.New(), Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}}
+}
+
+func providers(t *testing.T, d pageop.Deps) []plugin.Provider {
+	t.Helper()
+	out, err := pageop.Providers(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// Every declared read has exactly one provider, every provider a declaration, and what each
+// answers with the declared fields.
 func TestEveryReadHasAProvider(t *testing.T) {
-	if err := plugin.CheckProviders(pageop.Providers(pageop.Deps{})); err != nil {
+	if err := plugintest.CheckProviders(providers(t, deps())); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// The declared results that are the app's own messages have the same fields and values. A
-// field added to a message is a decision about the page API: declare it, or stop sending it.
-func TestResultsMatchTheirMessages(t *testing.T) {
+// Without one of its sources a provider would fail at the first page that asks.
+func TestDepsAreRequired(t *testing.T) {
+	for i := range reflect.TypeFor[pageop.Deps]().NumField() {
+		d := deps()
+		reflect.ValueOf(&d).Elem().Field(i).SetZero()
+		name := reflect.TypeFor[pageop.Deps]().Field(i).Name
+		if _, err := pageop.Providers(d); err == nil || !strings.Contains(err.Error(), "Deps."+name+" is nil") {
+			t.Errorf("without %s: %v", name, err)
+		}
+	}
+	d := deps()
+	d.Gh = (*codefoundryv1connect.UnimplementedGhServiceHandler)(nil)
+	if _, err := pageop.Providers(d); err == nil {
+		t.Error("a nil pointer for the GitHub service")
+	}
+}
+
+// The reads that the bridge still answers with the app's own messages.
+func TestBridgedResultsMatchTheirMessages(t *testing.T) {
 	for _, tc := range []struct {
 		op      pageapi.Operation
 		message proto.Message
 	}{
-		{pageapi.PRBranch.Operation, &v1.GetBranchPullRequestsResponse{}},
 		{pageapi.PRDashboard.Operation, &v1.GetDashboardResponse{}},
 		{pageapi.PRDetail.Operation, &v1.GetPullRequestDetailResponse{}},
 		{pageapi.PRFile.Operation, &v1.GetPullRequestFileResponse{}},
 		{pageapi.PRReviewers.Operation, &v1.ListReviewerCandidatesResponse{}},
 		{pageapi.PRViewer.Operation, &v1.GetViewerResponse{}},
 	} {
-		t.Run(tc.op.Name, func(t *testing.T) {
-			check := func(every bool) {
-				t.Helper()
-				raw, err := plugin.ProtoJSON(tc.message)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := plugintest.CheckResult(tc.op, raw, every); err != nil {
-					t.Fatal(err)
-				}
-			}
-			check(false)
-			for n := range 12 { // more than any enum has values
-				proto.Reset(tc.message)
-				plugintest.Fill(tc.message, n)
-				check(true)
-			}
-		})
+		if err := plugintest.CheckMessage(tc.op, tc.message); err != nil {
+			t.Error(err)
+		}
 	}
+}
+
+// A message that is not the declared result is found here, not by a page.
+func TestAnotherMessageIsFound(t *testing.T) {
+	for _, tc := range []struct {
+		op      pageapi.Operation
+		message proto.Message
+		want    string
+	}{
+		{pageapi.PRBranch.Operation, &v1.GetViewerResponse{}, "pr.branch"},
+		{pageapi.PRViewer.Operation, &v1.GetBranchPullRequestsResponse{}, "pr.viewer"},
+	} {
+		if err := plugintest.CheckMessage(tc.op, tc.message); err == nil || !strings.HasPrefix(err.Error(), tc.want) {
+			t.Errorf("%s as a %T: %v", tc.op.Name, tc.message, err)
+		}
+	}
+	all := providers(t, deps())
+	for i, p := range all {
+		if p.Operation() == pageapi.PRBranch.Operation {
+			all[i] = plugin.WatchedMessage(pageapi.PRBranch, wrongMessage{})
+		}
+	}
+	if err := plugintest.CheckProviders(all); err == nil {
+		t.Error("a provider that answers with another message")
+	}
+}
+
+type wrongMessage struct{}
+
+func (wrongMessage) Normalize(*pageapi.PRBranchArgs) error        { return nil }
+func (wrongMessage) Changes(pageapi.PRBranchArgs) []plugin.Change { return nil }
+func (wrongMessage) Read(context.Context, pageapi.PRBranchArgs) (*v1.GetViewerResponse, error) {
+	return nil, nil
 }
 
 type noWindows struct{}
@@ -70,7 +122,7 @@ func TestOperationsMatchTheirCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	provided := map[string]bool{}
-	for _, p := range pageop.Providers(pageop.Deps{}) {
+	for _, p := range providers(t, deps()) {
 		provided[p.Operation().Name] = true
 	}
 	for _, op := range pageapi.Operations() {

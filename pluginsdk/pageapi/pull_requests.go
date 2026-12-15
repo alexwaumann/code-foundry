@@ -96,10 +96,11 @@ type PRImageArgs struct {
 	URL string `json:"url"`
 }
 
-// PRChecksArgs are pr.checks's.
+// PRChecksArgs are pr.checks's: a pull request, or without one that of the tab's thread.
 type PRChecksArgs struct {
 	RepoSlug string `json:"repo-slug,omitempty" doc:"owner/name"`
 	Number   int32  `json:"number,omitempty"`
+	Thread   Thread `json:"thread,omitempty"`
 }
 
 // PRMergeArgs are pr.merge's.

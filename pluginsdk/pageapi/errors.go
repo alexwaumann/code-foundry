@@ -3,7 +3,8 @@ package pageapi
 import "fmt"
 
 // ErrorCode says why a read or a watch failed, for a page that has to decide what to do
-// next. It comes beside the message, which is for people and may change.
+// next. It comes beside the message, which is for people and may change. Pages are told to
+// treat a code they do not know as Failed, so one can be added.
 type ErrorCode string
 
 const (
@@ -14,8 +15,9 @@ const (
 	// Changed: what the arguments pin, such as a commit, is no longer current. Read it again
 	// and start over.
 	Changed ErrorCode = "changed"
-	// Unavailable: it cannot be read now: offline, signed out, rate limited or too slow.
-	// A watch tries again by itself.
+	// Unavailable: it cannot be read now: offline, signed out, rate limited, too slow or
+	// asked for too often. A watch tries again by itself, at the next change or after about
+	// a minute.
 	Unavailable ErrorCode = "unavailable"
 	// TooLarge: the result is over the host's limit.
 	TooLarge ErrorCode = "too-large"

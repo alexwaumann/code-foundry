@@ -10,7 +10,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -25,7 +24,7 @@ func (h *Gh) readPRSource(ctx context.Context, q plugin.ResourceQuery) (json.Raw
 	if q.Part == 0 {
 		res, err := h.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{RepoSlug: q.Repo, Number: q.Number}))
 		if err != nil {
-			return pageop.GitHub(res, err)
+			return gitHubJSON(res, err)
 		}
 		pr := res.Msg.GetDetail().GetPullRequest()
 		if !strings.EqualFold(pr.GetHeadSha(), q.HeadSHA) || q.HeadSHA == "" {
@@ -36,12 +35,12 @@ func (h *Gh) readPRSource(ctx context.Context, q plugin.ResourceQuery) (json.Raw
 			if repo == "" {
 				repo = q.Repo
 			}
-			return pageop.GitHub(h.GetPullRequestFile(ctx, connect.NewRequest(&v1.GetPullRequestFileRequest{RepoSlug: repo, Ref: q.HeadSHA, Path: q.Path})))
+			return gitHubJSON(h.GetPullRequestFile(ctx, connect.NewRequest(&v1.GetPullRequestFileRequest{RepoSlug: repo, Ref: q.HeadSHA, Path: q.Path})))
 		}
 	}
 	res, err := h.GetPullRequestDiff(ctx, connect.NewRequest(&v1.GetPullRequestDiffRequest{RepoSlug: q.Repo, Number: q.Number}))
 	if err != nil {
-		return pageop.GitHub(res, err)
+		return gitHubJSON(res, err)
 	}
 	d := res.Msg
 	if !strings.EqualFold(d.HeadSha, q.HeadSHA) || q.HeadSHA == "" {

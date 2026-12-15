@@ -10,8 +10,12 @@ import (
 // ArtifactRead reports a read, or with watch a snapshot to follow, that a trusted HTML page
 // may ask for (pageapi's operations).
 func ArtifactRead(name string, watch bool) bool {
-	op, ok := pageapi.Lookup(name)
-	return ok && op.Kind == pageapi.Read && op.Needs != pageapi.InstalledPlugin && (op.Watch || !watch)
+	op, _ := pageapi.Lookup(name)
+	return artifactRead(op, watch)
+}
+
+func artifactRead(op pageapi.Operation, watch bool) bool {
+	return op.Kind == pageapi.Read && op.Needs != pageapi.InstalledPlugin && (op.Watch || !watch)
 }
 
 var errNoArtifactResource = fmt.Errorf("%w: unavailable artifact resource", ErrInvalidArgument)
@@ -19,14 +23,14 @@ var errNoArtifactResource = fmt.Errorf("%w: unavailable artifact resource", ErrI
 // ReadArtifactResource uses the same argument checks, size limits and
 // providers as plugin reads. The caller owns the revocable context.
 func (m *Manager) ReadArtifactResource(ctx context.Context, name, args string) ResourceSnapshot {
-	if !ArtifactRead(name, false) {
+	if !artifactRead(m.operations[name], false) {
 		return ResourceSnapshot{Err: errNoArtifactResource}
 	}
 	p, ok := m.providers[name]
 	if !ok {
 		return m.readArtifactCommand(ctx, name, args)
 	}
-	r, err := p.open(args)
+	r, err := m.open(p, pageCall{args: args})
 	if err != nil {
 		return ResourceSnapshot{Err: err}
 	}
@@ -36,14 +40,14 @@ func (m *Manager) ReadArtifactResource(ctx context.Context, name, args string) R
 // WatchArtifactResource shares the consumer limit across copies of one
 // edition, and the producer with all authorized viewers of this query.
 func (m *Manager) WatchArtifactResource(ctx context.Context, documentID, name, args string) (<-chan ResourceSnapshot, error) {
-	if !ArtifactRead(name, true) {
+	if !artifactRead(m.operations[name], true) {
 		return nil, errNoArtifactResource
 	}
 	p, ok := m.providers[name]
 	if !ok || documentID == "" {
 		return nil, fmt.Errorf("%w: missing artifact document or provider", ErrFailedPrecondition)
 	}
-	r, err := p.open(args)
+	r, err := m.open(p, pageCall{args: args})
 	if err != nil {
 		return nil, err
 	}

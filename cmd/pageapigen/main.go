@@ -56,7 +56,7 @@ func types(ops []pageapi.Operation) string {
 	}
 	var b strings.Builder
 	b.WriteString(header)
-	b.WriteString("\n/** Why a read or a watch failed. */\nexport type PageErrorCode =")
+	b.WriteString("\n/** Why a read or a watch failed. Treat one you do not know as \"failed\": a later app may have more. */\nexport type PageErrorCode =")
 	for _, code := range pageapi.ErrorCodes {
 		fmt.Fprintf(&b, "\n  | %s", quote(string(code)))
 	}

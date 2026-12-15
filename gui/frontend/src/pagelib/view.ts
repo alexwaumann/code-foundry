@@ -63,7 +63,14 @@ export type SurfaceTarget =
   | ({ surface: string; item?: never } & PullRequestTarget);
 
 type Declared = ReadTypes & CommandTypes;
-type Narrowed<T extends { [K in keyof Declared]?: Declared[K][0] }> = T;
+type KeysOf<T> = T extends unknown ? keyof T : never;
+/** T accepts only what is declared, and names every declared argument: one that a declaration
+ * gains does not compile until it is here too. */
+type Narrowed<T extends {
+  [K in keyof T]: K extends keyof Declared
+    ? [KeysOf<Declared[K][0]>, KeysOf<T[K]>] extends [KeysOf<T[K]>, KeysOf<Declared[K][0]>] ? Declared[K][0] : { undeclaredOrMissing: never }
+    : never;
+}> = T;
 /** Arguments that depend on each other, which a declaration cannot say. */
 type DependentArgs = Narrowed<{
   "surface.open": SurfaceTarget;

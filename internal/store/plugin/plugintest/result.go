@@ -13,8 +13,50 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
+
+// CheckProviders is plugin.CheckProviders, and holds each provider that answers with a
+// protobuf message to its operation's declared result. The others return the declared type.
+func CheckProviders(providers []plugin.Provider) error {
+	if err := plugin.CheckProviders(providers); err != nil {
+		return err
+	}
+	for _, p := range providers {
+		if m := p.Message(); m != nil {
+			if err := CheckMessage(p.Operation(), m); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// CheckMessage reports how m's type, as a page gets it, differs from the operation's
+// declared result. A field added to a message is a decision about the page API: declare it,
+// or stop sending it.
+func CheckMessage(op pageapi.Operation, m proto.Message) error {
+	check := func(every bool) error {
+		raw, err := plugin.ProtoJSON(m)
+		if err != nil {
+			return err
+		}
+		return CheckResult(op, raw, every)
+	}
+	proto.Reset(m)
+	if err := check(false); err != nil {
+		return err
+	}
+	for n := range 12 { // more than any enum has values
+		proto.Reset(m)
+		fill(m.ProtoReflect(), n)
+		if err := check(true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 // CheckResult reports how data, a provider's value, differs from the operation's declared
 // result: a field that is not declared, one that is missing, a wrong type, an unknown enum
@@ -113,10 +155,8 @@ func checkValue(t reflect.Type, v any, at string, every bool) error {
 	return nil
 }
 
-// Fill gives every field of m a value, and one element to every list. An enum gets its nth
+// fill gives every field of m a value, and one element to every list. An enum gets its nth
 // value, counted around, so that a few rounds see them all.
-func Fill(m proto.Message, n int) { fill(m.ProtoReflect(), n) }
-
 func fill(m protoreflect.Message, n int) {
 	fields := m.Descriptor().Fields()
 	for i := range fields.Len() {

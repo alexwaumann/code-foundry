@@ -44,6 +44,22 @@ func TestDeclarations(t *testing.T) {
 }
 
 func checkArgs(op Operation) error {
+	var threads []Field
+	for _, f := range Fields(op.args) {
+		if f.Type == reflect.TypeFor[Thread]() {
+			threads = append(threads, f)
+		}
+	}
+	switch {
+	case op.Needs == LinkedThread:
+		if len(threads) != 1 || threads[0].Optional || threads[0].Name != "id" {
+			return fmt.Errorf("an operation on a thread embeds OnThread, not %+v", threads)
+		}
+	case len(threads) > 0 && op.Needs == InstalledPlugin:
+		return fmt.Errorf("an operation on the plugin has a thread")
+	case len(threads) > 1 || len(threads) == 1 && !threads[0].Optional:
+		return fmt.Errorf("a thread that is only a default is optional: %+v", threads)
+	}
 	seen := map[string]bool{}
 	for _, f := range op.OutsideArgs() {
 		if f.Name == "" || seen[f.Name] {
@@ -56,6 +72,9 @@ func checkArgs(op Operation) error {
 		switch f.Type.Kind() {
 		case reflect.Bool, reflect.Int, reflect.Int32:
 		case reflect.String:
+			if f.Type == reflect.TypeFor[Thread]() {
+				continue
+			}
 			if err := checkEnum(f.Type, f.Name); err != nil {
 				return err
 			}
@@ -98,6 +117,11 @@ func checkType(t reflect.Type, at string, above []reflect.Type) error {
 		}
 		return checkType(t.Elem(), at+"[]", above)
 	case reflect.Struct:
+		for i := range t.NumField() {
+			if f := t.Field(i); !f.IsExported() {
+				return fmt.Errorf("%s.%s is not exported, so the host cannot write it", at, f.Name)
+			}
+		}
 		seen := map[string]bool{}
 		for _, f := range Fields(t) {
 			name := at + "." + f.Name
@@ -126,9 +150,52 @@ func checkType(t reflect.Type, at string, above []reflect.Type) error {
 	return fmt.Errorf("%s is a %s", at, t)
 }
 
+// TestThreadArguments: the host's checks of a thread among the arguments, and what a page
+// sees of it.
+func TestThreadArguments(t *testing.T) {
+	type must struct {
+		Note string `json:"note"`
+		OnThread
+	}
+	type may struct {
+		Number int32  `json:"number,omitempty"`
+		Thread Thread `json:"thread,omitempty"`
+	}
+	for _, tc := range []struct {
+		op           Operation
+		ok           bool
+		args, others []string
+	}{
+		{NewRead[must, None]("test", LinkedThread).Operation, true, []string{"note"}, []string{"note", "id"}},
+		{NewRead[may, None]("test", AnyPage).Operation, true, []string{"number"}, []string{"number"}},
+		{NewRead[None, None]("test", LinkedThread).Operation, false, nil, nil},
+		{NewRead[may, None]("test", LinkedThread).Operation, false, nil, nil},
+		{NewRead[must, None]("test", AnyPage).Operation, false, nil, nil},
+		{NewRead[may, None]("test", InstalledPlugin).Operation, false, nil, nil},
+	} {
+		if err := checkArgs(tc.op); (err == nil) != tc.ok {
+			t.Errorf("%s with %q: %v", tc.op.args, tc.op.Needs, err)
+		}
+		if tc.ok && (!slices.Equal(Names(tc.op.Args()), tc.args) || !slices.Equal(Names(tc.op.OutsideArgs()), tc.others)) {
+			t.Errorf("%s: a plugin gives %v, another page %v", tc.op.args, tc.op.Args(), tc.op.OutsideArgs())
+		}
+	}
+	args := must{Note: "n"}
+	*ThreadOf(&args) = "s-1"
+	if args.ID != "s-1" || ThreadOf(&None{}) != nil || ThreadOf(&PRBranchArgs{}) != nil {
+		t.Errorf("%+v", args)
+	}
+	if _, ok := Lookup("test"); ok {
+		t.Error("a test's operation is declared")
+	}
+}
+
 // TestCheckType: the checks above refuse what they are for.
 func TestCheckType(t *testing.T) {
 	type named string
+	type hidden struct {
+		A string `json:"a"`
+	}
 	for name, typ := range map[string]reflect.Type{
 		"a map":             reflect.TypeFor[map[string]string](),
 		"anything":          reflect.TypeFor[struct{ A any }](),
@@ -137,6 +204,7 @@ func TestCheckType(t *testing.T) {
 			PullRequestTarget
 			Again string `json:"repo"`
 		}](),
+		"an embedded type of the package": reflect.TypeFor[struct{ hidden }](),
 		"an int64": reflect.TypeFor[struct {
 			N int64 `json:"n"`
 		}](),

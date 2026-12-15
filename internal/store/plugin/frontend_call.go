@@ -69,14 +69,19 @@ func (m *Manager) authorizePage(req FrontendCall) (pageCaller, error) {
 	if req.ReadOnly {
 		allowed = pg.Reads
 	}
-	op, ok := pageapi.Lookup(req.Command)
+	op, ok := m.operations[req.Command]
 	if !ok || (op.Kind == pageapi.Read) != req.ReadOnly || !slices.Contains(allowed, req.Command) || (op.Needs == pageapi.LinkedThread && uctx.ThreadID == "") {
 		return pageCaller{}, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, req.Command)
 	}
 	if !a.pageCalls.allow(m.opts.Now(), 32) {
-		return pageCaller{}, fmt.Errorf("%w: too many plugin page commands", ErrFailedPrecondition)
+		return pageCaller{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "too many plugin page commands"))
 	}
 	return pageCaller{in: in, page: pg, actor: a, uctx: uctx, op: op}, nil
+}
+
+// call is req as its provider gets it.
+func (g pageCaller) call(req FrontendCall) pageCall {
+	return pageCall{args: req.ArgsJSON, plugin: true, thread: g.uctx.ThreadID}
 }
 
 // pageFields decodes the exact public argument names, including the
@@ -130,7 +135,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		return m.navigate(ctx, g, req)
 	}
 	if p, ok := m.providers[req.Command]; ok {
-		r, err := p.open(req.ArgsJSON)
+		r, err := m.open(p, g.call(req))
 		if err != nil {
 			return FrontendResult{}, err
 		}

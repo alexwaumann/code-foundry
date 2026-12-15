@@ -251,14 +251,15 @@ code-foundry plugin surface my-board board --read pr.detail \
 ### Why a read failed
 
 A failed `read`, `watch` update or `useResource` value has a `code` beside `error`. Show
-`error` to people and decide on `code`. Its text may change. The codes do not.
+`error` to people and decide on `code`. Its text may change. The codes do not, but a later
+app may have more: treat one you do not know as `failed`.
 
 | `code` | Meaning | What to do |
 | --- | --- | --- |
 | `invalid` | The arguments cannot be right. | Fix the call. It fails again as it is. |
 | `not-found` | Nothing is there, or the account may not see it. | Show that. |
 | `changed` | A pinned value, such as a head commit, is no longer current. | Read it again and start over. |
-| `unavailable` | It cannot be read now: offline, signed out, rate limited or too slow. | Keep the last good value. A watch tries again by itself. |
+| `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Keep the last good value. A watch tries again by itself, within about a minute. Make a single read again later. |
 | `too-large` | The result is over the host's limit. | Ask for less. |
 | `failed` | Anything else. | Show `error`. |
 

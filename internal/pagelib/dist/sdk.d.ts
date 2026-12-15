@@ -856,7 +856,7 @@ declare module "@cf/internal/pagelib/VirtualList" {
   export function VirtualList(props: VirtualListProps): import("react").JSX.Element;
 }
 declare module "@cf/internal/pagelib/operations" {
-  /** Why a read or a watch failed. */
+  /** Why a read or a watch failed. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "too-large" | "failed";
   /** The reads a page can also watch. */
   export type WatchName = "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.viewer";
@@ -1642,8 +1642,13 @@ declare module "@cf/view" {
       item?: never;
   } & PullRequestTarget);
   type Declared = ReadTypes & CommandTypes;
+  type KeysOf<T> = T extends unknown ? keyof T : never;
+  /** T accepts only what is declared, and names every declared argument: one that a declaration
+   * gains does not compile until it is here too. */
   type Narrowed<T extends {
-      [K in keyof Declared]?: Declared[K][0];
+      [K in keyof T]: K extends keyof Declared ? [KeysOf<Declared[K][0]>, KeysOf<T[K]>] extends [KeysOf<T[K]>, KeysOf<Declared[K][0]>] ? Declared[K][0] : {
+          undeclaredOrMissing: never;
+      } : never;
   }> = T;
   /** Arguments that depend on each other, which a declaration cannot say. */
   type DependentArgs = Narrowed<{

@@ -9,15 +9,20 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 )
 
 // A read declared in pluginsdk/pageapi without its provider, or with two, is a page's call
-// that fails in the app. The plugin store takes the daemon's list as it is.
+// that fails in the app, and so is one whose provider has nothing to read from or answers
+// with other fields than declared. The plugin store takes the daemon's list as it is.
 func TestPageProviders(t *testing.T) {
 	events := bus.New()
 	github := api.NewGh(ghtest.New(events))
-	providers := pageProviders(events, github)
-	if err := plugin.CheckProviders(providers); err != nil {
+	providers, err := pageProviders(events, github)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plugintest.CheckProviders(providers); err != nil {
 		t.Fatal(err)
 	}
 	m, err := plugin.New(plugin.Options{

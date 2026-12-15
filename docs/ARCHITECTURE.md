@@ -1446,12 +1446,16 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   line of documentation. `cmd/pageapigen` (in `make mockgen`) writes the SDK's types and the
   bridge's and the mock's lists from it. A read's work is one provider file in
   `internal/pageop`, which registers itself: it normalizes the arguments, reads, and names
-  the changes that make a running feed read again. The plugin store knows no operation. It
-  decodes the arguments, checks the listener, shares one read among equal watches, keeps
-  only the newest value for a slow one, and cancels the read when the last one leaves
-  (`provider.go`, `resources.go`). `CheckProviders` refuses a read without a provider and a
-  provider without a read. Only `pr.branch` has moved so far; `legacy_resources.go` bridges
-  the rest and goes with the last of them.
+  the changes that make a running feed read again. It returns the declared result type, or
+  with `OneShotMessage` and `WatchedMessage` one of the app's protobuf messages, whose
+  fields a test holds to the declared ones. The plugin store knows no operation. It decodes
+  the arguments, puts the thread of the page's tab among them, checks the listener, shares
+  one read among equal watches, keeps only the newest value for a slow one, and cancels the
+  read when the last one leaves (`provider.go`, `resources.go`). A watch that is
+  `unavailable`, or whose changes cannot be followed, tries again each minute while somebody
+  watches, and a provider that panics fails that call alone. `plugintest.CheckProviders`
+  refuses a read without a provider and a provider without a read. Only `pr.branch` has
+  moved so far; `legacy_resources.go` bridges the rest and goes with the last of them.
 * **[Live resources](notes/plugin-resources.md).** Frontend-only pages can
   read or watch typed GitHub snapshots. The daemon
   shares matching queries across pages and stops work when the

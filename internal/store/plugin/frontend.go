@@ -125,7 +125,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	contextJSON, _ := json.Marshal(in.pctx)
 	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: slices.Clone(pluginsdk.EventSources)}
 	details := []ui.Pair{ui.NewPair("package", "Plugin", ui.Plain(m.DisplayNameOr()+" "+m.Version)), ui.NewPair("entry", "Page", ui.Plain(pg.Entry))}
-	for _, op := range pageapi.Operations() {
+	for _, op := range in.h.m.opts.Operations {
 		if op.Needs == pageapi.LinkedThread && in.pctx.ThreadID == "" {
 			continue
 		}

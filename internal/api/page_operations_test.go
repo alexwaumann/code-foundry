@@ -41,8 +41,18 @@ type operationPages struct {
 
 func newOperationPages(t *testing.T) *operationPages {
 	t.Helper()
+	return operationPagesOf(t, func(h *Gh) codefoundryv1connect.GhServiceHandler { return h })
+}
+
+// operationPagesOf is newOperationPages with another GitHub service in front of the app's.
+func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhServiceHandler) *operationPages {
+	t.Helper()
 	events, root := bus.New(), t.TempDir()
 	p := &operationPages{t: t, gh: ghtest.New(events), pages: newPageEnv(t)}
+	providers, err := pageop.Providers(pageop.Deps{Bus: events, Gh: service(NewGh(p.gh))})
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := filepath.Join(root, "plugins", "demo", "ui")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -58,7 +68,7 @@ func newOperationPages(t *testing.T) *operationPages {
 	m, err := plugin.New(plugin.Options{
 		Dir: filepath.Join(root, "plugins"), DataDir: filepath.Join(root, "data"), LogDir: filepath.Join(root, "logs"),
 		DB: dbtest.Open(t), Commands: command.NewRegistry(), Secrets: plugintest.NewSecrets(), Bus: events,
-		Providers: pageop.Providers(pageop.Deps{Bus: events, Gh: NewGh(p.gh)}),
+		Providers: providers,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -116,8 +126,20 @@ func (p *operationPages) read(args string) (data [2]string, errs [2]error) {
 	return data, errs
 }
 
-// watch follows the operation as each kind of page. next returns what the next message of
-// each has.
+// told is what a watch's message tells the page: the value, or a failure as code: text.
+// A heartbeat tells it nothing.
+func told(m interface {
+	GetDataJson() string
+	GetError() string
+	GetCode() string
+}) string {
+	if m.GetError() != "" || m.GetCode() != "" {
+		return m.GetCode() + ": " + m.GetError()
+	}
+	return m.GetDataJson()
+}
+
+// watch follows the operation as each kind of page. next returns the next update of each.
 func (p *operationPages) watch(ctx context.Context, args string) (next func() [2]string) {
 	p.t.Helper()
 	p.file.ArgsJson = args
@@ -136,16 +158,42 @@ func (p *operationPages) watch(ctx context.Context, args string) (next func() [2
 			if !mounted.Receive() {
 				p.t.Fatalf("plugin page: %v", mounted.Err())
 			}
-			out[0] = mounted.Msg().DataJson + mounted.Msg().Error
+			out[0] = told(mounted.Msg())
 		}
 		for out[1] == "" {
 			if !file.Receive() {
 				p.t.Fatalf("trusted file: %v", file.Err())
 			}
-			out[1] = file.Msg().DataJson + file.Msg().Error
+			out[1] = told(file.Msg())
 		}
 		return out
 	}
+}
+
+// refusedWatch is how the watch of each kind of page ends when it does not start.
+func (p *operationPages) refusedWatch(args string) (errs [2]error) {
+	p.t.Helper()
+	p.file.ArgsJson = args
+	mounted, err := p.client.plugin.WatchFrontendResource(p.t.Context(), connect.NewRequest(&v1.WatchFrontendResourceRequest{
+		Instance: p.mounted.Instance, Version: p.mounted.Version, Binding: p.mounted.Binding, Resource: p.mounted.Command, ArgsJson: args}))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	file, err := p.client.page.WatchArtifactResource(p.t.Context(), connect.NewRequest(&v1.WatchArtifactResourceRequest{Query: p.file}))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	for mounted.Receive() {
+		if got := told(mounted.Msg()); got != "" {
+			p.t.Errorf("a refused plugin page got %q", got)
+		}
+	}
+	for file.Receive() {
+		if got := told(file.Msg()); got != "" {
+			p.t.Errorf("a refused file got %q", got)
+		}
+	}
+	return [2]error{mounted.Err(), file.Err()}
 }
 
 const featureOne = `{"repo":"o/r","branch":"Feature/One"}`
@@ -255,23 +303,30 @@ func TestBranchOperationErrors(t *testing.T) {
 				t.Errorf("%s: %v (%q)", args, err, failureCode(t, err))
 			}
 		}
+		// A watch that is refused says as much as a read.
+		for i, err := range p.refusedWatch(args) {
+			if err == nil || err.Error() != errs[i].Error() || failureCode(t, err) != "invalid" {
+				t.Errorf("watch %s: %v (%q), want %v", args, err, failureCode(t, err), errs[i])
+			}
+		}
 	}
 	for err, code := range map[error]string{
 		gh.ErrNotFound: "not-found", gh.ErrPermissionDenied: "not-found", gh.ErrNetwork: "unavailable",
 		gh.ErrNotAuthenticated: "unavailable", gh.ErrRateLimited: "unavailable", gh.ErrServerTimeout: "unavailable",
 		gh.ErrFailedPrecondition: "failed",
 	} {
-		read := readFailing{NewGh(p.gh), err}
-		provider := pageop.Providers(pageop.Deps{Bus: bus.New(), Gh: read})
-		m, merr := plugin.New(plugin.Options{Dir: t.TempDir(), DataDir: t.TempDir(), LogDir: t.TempDir(), DB: dbtest.Open(t), Commands: command.NewRegistry(), Providers: provider})
-		if merr != nil {
-			t.Fatal(merr)
+		p := operationPagesOf(t, func(h *Gh) codefoundryv1connect.GhServiceHandler { return readFailing{h, err} })
+		_, errs := p.read(featureOne)
+		want := "failed precondition: " + ghError(err).Error()
+		for _, got := range errs {
+			if got == nil || connect.CodeOf(got) != connect.CodeFailedPrecondition || got.Error() != "failed_precondition: "+want || failureCode(t, got) != code {
+				t.Errorf("read: %v (%q), want %s (%s)", got, failureCode(t, got), want, code)
+			}
 		}
-		got := m.ReadArtifactResource(t.Context(), "pr.branch", featureOne)
-		if string(plugin.ReadErrorCode(got.Err)) != code {
-			t.Errorf("%v: code %q, want %s", got.Err, plugin.ReadErrorCode(got.Err), code)
+		// A watch goes on, and each message about a failure has both.
+		if got := p.watch(t.Context(), featureOne)(); got != [2]string{code + ": " + want, code + ": " + want} {
+			t.Errorf("watch: %q, want %s (%s)", got, want, code)
 		}
-		_ = m.Close()
 	}
 }
 

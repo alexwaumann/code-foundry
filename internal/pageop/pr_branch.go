@@ -2,7 +2,6 @@ package pageop
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 
@@ -15,7 +14,7 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.PRBranch, prBranch{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.WatchedMessage(pageapi.PRBranch, prBranch{d}) })
 }
 
 // prBranch is the user's pull requests for one branch, from the GitHub store's cache. A read
@@ -35,7 +34,7 @@ func (prBranch) Normalize(a *pageapi.PRBranchArgs) error {
 	return nil
 }
 
-func (p prBranch) Read(ctx context.Context, a pageapi.PRBranchArgs) (json.RawMessage, error) {
+func (p prBranch) Read(ctx context.Context, a pageapi.PRBranchArgs) (*v1.GetBranchPullRequestsResponse, error) {
 	return GitHub(p.Gh.GetBranchPullRequests(ctx, connect.NewRequest(&v1.GetBranchPullRequestsRequest{RepoSlug: a.Repo, HeadRef: a.Branch})))
 }
 

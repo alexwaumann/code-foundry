@@ -38,6 +38,32 @@ func Fields(t reflect.Type) []Field {
 	return out
 }
 
+// Thread is a thread's id among an operation's arguments. The host puts it there, so that the
+// provider knows the thread like any other argument and pages of two threads never share a
+// read. A plugin's page cannot give one.
+//
+// An operation that Needs a LinkedThread embeds OnThread. One that only takes its default from
+// the thread has an optional field of its own (omitempty): the tab's thread, or "" without
+// one, and always "" for a page that is not a plugin's.
+type Thread string
+
+// OnThread is the argument of an operation on one thread.
+type OnThread struct {
+	ID Thread `json:"id" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+}
+
+// ThreadOf is the Thread in args, a pointer to an operation's arguments, to read or to set.
+// It is nil if they have none.
+func ThreadOf(args any) *Thread {
+	v := reflect.ValueOf(args).Elem()
+	for _, f := range reflect.VisibleFields(v.Type()) {
+		if f.Type == reflect.TypeFor[Thread]() {
+			return v.FieldByIndex(f.Index).Addr().Interface().(*Thread)
+		}
+	}
+	return nil
+}
+
 // Enum is a string type that has only the values it lists.
 type Enum interface{ Values() []string }
 

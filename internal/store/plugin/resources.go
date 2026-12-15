@@ -16,6 +16,8 @@ const (
 	maxReadBytes = 2 << 20
 	// maxWatches is how many watches one page may have at a time.
 	maxWatches = 16
+	// watchRetry is when a watch that is unavailable tries again without a change.
+	watchRetry = time.Minute
 )
 
 // ResourceSnapshot holds one complete value or an error, never a delta.
@@ -24,10 +26,41 @@ type ResourceSnapshot struct {
 	Err  error
 }
 
+// same: a page that has the one learns nothing from the other.
+func (s ResourceSnapshot) same(as ResourceSnapshot) bool {
+	if s.Err != nil && as.Err != nil {
+		return s.Err.Error() == as.Err.Error() && ReadErrorCode(s.Err) == ReadErrorCode(as.Err)
+	}
+	return s.Err == nil && as.Err == nil && bytes.Equal(s.Data, as.Data)
+}
+
 func (r pageRead) run(ctx context.Context) ResourceSnapshot {
 	ctx, cancel := context.WithTimeout(ctx, maxReadTime)
 	defer cancel()
-	return resourceResult(r.read(ctx))
+	var data json.RawMessage
+	err := guard(r.log, func() (err error) {
+		data, err = r.read(ctx)
+		return err
+	})
+	return resourceResult(data, err)
+}
+
+// listen starts everything that may change the value, or nothing and says why.
+func (r pageRead) listen(ctx context.Context, changed func()) (err error) {
+	ctx, stop := context.WithCancel(context.WithValue(ctx, logKey{}, r.log))
+	defer func() {
+		if err != nil {
+			stop()
+		}
+	}()
+	return guard(r.log, func() error {
+		for _, start := range r.changes() {
+			if err := start(ctx, changed); err != nil {
+				return fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "%w", err))
+			}
+		}
+		return nil
+	})
 }
 
 func resourceResult(data json.RawMessage, err error) ResourceSnapshot {
@@ -74,7 +107,7 @@ func (m *Manager) WatchFrontendResource(ctx context.Context, req FrontendCall) (
 	if !ok || !g.op.Watch {
 		return nil, fmt.Errorf("%w: %q is not a readable resource", ErrFailedPrecondition, req.Command)
 	}
-	r, err := p.open(req.ArgsJSON)
+	r, err := m.open(p, g.call(req))
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +179,7 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 // that started with an older cached value.
 func (f *resourceFeed) publish(next ResourceSnapshot) {
 	f.revision++
-	if next.Err == nil && f.latest.Err == nil && bytes.Equal(next.Data, f.latest.Data) {
+	if next.same(f.latest) {
 		return
 	}
 	f.latest = next
@@ -160,7 +193,8 @@ func (f *resourceFeed) publish(next ResourceSnapshot) {
 }
 
 // produce reads r, and again after each change, until ctx ends. It listens for changes
-// before the first read, so one that races a slow read is a reason for the next.
+// before the first read, so one that races a slow read is a reason for the next. While the
+// value is unavailable, or the changes cannot be listened to, it also tries again by itself.
 func (p *resourcePool) produce(ctx context.Context, r pageRead, f *resourceFeed) {
 	stale := make(chan struct{}, 1)
 	changed := func() {
@@ -169,22 +203,49 @@ func (p *resourcePool) produce(ctx context.Context, r pageRead, f *resourceFeed)
 		default:
 		}
 	}
-	for _, listen := range r.changes() {
-		listen(ctx, changed)
-	}
+	listening := false
 	for ctx.Err() == nil {
+		if !listening {
+			if err := r.listen(ctx, changed); err != nil {
+				p.mu.Lock()
+				f.publish(ResourceSnapshot{Err: err})
+				p.mu.Unlock()
+				wait(ctx, nil, time.After(watchRetry))
+				continue
+			}
+			listening = true
+		}
+		// The read that starts now makes up for every change until here.
+		select {
+		case <-stale:
+		default:
+		}
 		p.mu.Lock()
 		revision := f.revision
 		p.mu.Unlock()
 		next := r.run(ctx)
 		p.mu.Lock()
-		if revision == f.revision {
+		superseded := revision != f.revision
+		if !superseded {
 			f.publish(next)
 		}
 		p.mu.Unlock()
-		select {
-		case <-ctx.Done():
-		case <-stale:
+		if superseded {
+			// Which of the two is newer is not known, so ask again.
+			continue
 		}
+		var retry <-chan time.Time
+		if next.Err != nil && ReadErrorCode(next.Err) == pageapi.Unavailable {
+			retry = time.After(watchRetry)
+		}
+		wait(ctx, stale, retry)
+	}
+}
+
+func wait(ctx context.Context, stale <-chan struct{}, retry <-chan time.Time) {
+	select {
+	case <-ctx.Done():
+	case <-stale:
+	case <-retry:
 	}
 }

@@ -49,17 +49,15 @@ type Needs string
 const (
 	// AnyPage needs nothing more than trust.
 	AnyPage Needs = ""
-	// LinkedThread acts on one thread. A plugin's page has it from its tab and cannot name
-	// another, so without a thread in its tab it does not get the operation. A trusted HTML
-	// file has no tab of its own and names the thread with the argument id (ThreadID).
+	// LinkedThread acts on one thread, the Thread among its arguments (OnThread). A plugin's
+	// page has it from its tab and cannot name another, so without a thread in its tab it
+	// does not get the operation. A trusted HTML file has no tab of its own and names the
+	// thread itself.
 	LinkedThread Needs = "thread"
-	// InstalledPlugin works on the plugin itself, so a trusted HTML file does not get it.
+	// InstalledPlugin works on the plugin itself, so a trusted HTML file does not get it. The
+	// plugin's own actor answers it, never a provider.
 	InstalledPlugin Needs = "plugin"
 )
-
-// ThreadID is the argument that names the thread of a LinkedThread operation, for a page
-// that is not a plugin's.
-const ThreadID = "id"
 
 // None is the arguments or the result of an operation that has none.
 type None struct{}
@@ -76,11 +74,27 @@ type Operation struct {
 	args, result reflect.Type
 }
 
-// ReadOp is a declared read that cannot be watched, with its arguments' type.
-type ReadOp[A any] struct{ Operation }
+// ReadOp is a read that cannot be watched, with the types of its arguments and its result.
+type ReadOp[A, R any] struct{ Operation }
 
-// WatchOp is a declared read that can also be watched, with its arguments' type.
-type WatchOp[A any] struct{ Operation }
+// WatchOp is a read that can also be watched, with the types of its arguments and its result.
+type WatchOp[A, R any] struct{ Operation }
+
+// NewRead makes a read without declaring it, for the host's own tests: no page has it and
+// nothing is generated from it.
+func NewRead[A, R any](name string, needs Needs) ReadOp[A, R] {
+	return ReadOp[A, R]{operation[A, R](Operation{Name: name, Kind: Read, Needs: needs})}
+}
+
+// NewWatch is NewRead for a read that can also be watched.
+func NewWatch[A, R any](name string, needs Needs) WatchOp[A, R] {
+	return WatchOp[A, R]{operation[A, R](Operation{Name: name, Kind: Read, Watch: true, Needs: needs})}
+}
+
+func operation[A, R any](op Operation) Operation {
+	op.args, op.result = reflect.TypeFor[A](), reflect.TypeFor[R]()
+	return op
+}
 
 var declared = map[string]Operation{}
 
@@ -88,7 +102,7 @@ var declared = map[string]Operation{}
 var duplicates []string
 
 func declare[A, R any](op Operation) Operation {
-	op.args, op.result = reflect.TypeFor[A](), reflect.TypeFor[R]()
+	op = operation[A, R](op)
 	if _, ok := declared[op.Name]; ok {
 		duplicates = append(duplicates, op.Name)
 	}
@@ -96,12 +110,12 @@ func declare[A, R any](op Operation) Operation {
 	return op
 }
 
-func read[A, R any](name string, needs Needs, doc string) ReadOp[A] {
-	return ReadOp[A]{declare[A, R](Operation{Name: name, Kind: Read, Needs: needs, Doc: doc})}
+func read[A, R any](name string, needs Needs, doc string) ReadOp[A, R] {
+	return ReadOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Needs: needs, Doc: doc})}
 }
 
-func watch[A, R any](name string, needs Needs, doc string) WatchOp[A] {
-	return WatchOp[A]{declare[A, R](Operation{Name: name, Kind: Read, Watch: true, Needs: needs, Doc: doc})}
+func watch[A, R any](name string, needs Needs, doc string) WatchOp[A, R] {
+	return WatchOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Watch: true, Needs: needs, Doc: doc})}
 }
 
 func action[A, R any](name string, needs Needs, doc string) Operation {
@@ -128,19 +142,27 @@ func Operations() []Operation {
 	return out
 }
 
-// Args are the arguments, in the order they are declared.
-func (o Operation) Args() []Field { return Fields(o.args) }
+// Args are the arguments a plugin's page gives, in the order they are declared. A Thread is
+// not one of them: the host has it.
+func (o Operation) Args() []Field { return o.arguments(false) }
 
-// OutsideArgs are the arguments of a page that is not a plugin's: Args, and for an
-// operation on a thread the id of it.
-func (o Operation) OutsideArgs() []Field {
-	if o.Needs != LinkedThread {
-		return o.Args()
+// OutsideArgs are the arguments of a page that is not a plugin's: Args, and for an operation
+// on a thread the thread. The types for authors are written from these, where the thread is
+// optional since a plugin's page leaves it out; the host requires it of any other page.
+func (o Operation) OutsideArgs() []Field { return o.arguments(o.Needs == LinkedThread) }
+
+func (o Operation) arguments(thread bool) []Field {
+	var out []Field
+	for _, f := range Fields(o.args) {
+		if f.Type == reflect.TypeFor[Thread]() {
+			if !thread {
+				continue
+			}
+			f.Optional = true
+		}
+		out = append(out, f)
 	}
-	return append(o.Args(), Field{
-		Name: ThreadID, Type: reflect.TypeFor[string](), Optional: true,
-		Doc: "The thread. A plugin's page has one from its tab and leaves this out; any other page names it.",
-	})
+	return out
 }
 
 // Names are the fields' names.
