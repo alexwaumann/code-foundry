@@ -19,7 +19,7 @@ import (
 // ArtifactActor has the actions and the navigations of a trusted HTML file, the same as a
 // plugin's page has.
 type ArtifactActor interface {
-	ArtifactAction(name, args, caller string) (*plugin.PageAction, error)
+	ArtifactAction(name, args, caller string, yes bool) (*plugin.PageAction, error)
 }
 
 func (h *Page) WithArtifactActions(a ArtifactActor) *Page {
@@ -114,7 +114,7 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 	if h.actions.actor == nil {
 		return connect.NewError(connect.CodeUnimplemented, nil)
 	}
-	action, err := h.actions.actor.ArtifactAction(q.Command, q.ArgsJson, fmt.Sprintf("HTML artifact %q", filepath.Base(doc.Path)))
+	action, err := h.actions.actor.ArtifactAction(q.Command, q.ArgsJson, fmt.Sprintf("HTML artifact %q", filepath.Base(doc.Path)), q.Yes)
 	if err != nil {
 		return pageCallError(err)
 	}

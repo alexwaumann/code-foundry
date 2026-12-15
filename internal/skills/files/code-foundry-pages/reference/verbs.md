@@ -28,6 +28,13 @@ Args by name, values after them in plain text; `code-foundry help <verb>` has th
 | `theme.reset` | `slot` dark or light (default: the one in use) back to the default theme; the user's themes stay |
 | `file.export` (asks to replace a file) | `path` a file name, or a path in this thread's checkout to a folder that exists (no name starting with a dot); `text`, or `base64` for bytes; at most 256 KiB of call (about 190 KiB as `base64`) |
 
+**Skipping the question.** Where the table says "asks", the app's dialog asks on the click.
+`cf.run("pr.merge", {…}, {yes: true})` says yes to it up front and merges at once. Only when the
+page has its own clear step for exactly this (a button that says "Merge now", naming the PR) or
+the user asked for no question; otherwise leave it out. It goes beside the args, never among
+them, and still needs the click. It answers what the CLI's `--yes` does: deleting uncommitted
+work is asked all the same, and so is installing or enabling a plugin.
+
 A page cannot download: an Export button saves into this thread's checkout, and the result's
 `json.path` says where. Build the contents in the handler and show the path:
 

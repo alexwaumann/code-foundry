@@ -7,13 +7,14 @@
  *   cf.ready                      Promise, resolved once the app said hello (cf:ready)
  *   cf.thread {id, name} | null   the thread the page acts for; null: none (errors-and-limits.md)
  *   cf.theme {id, scheme, vars}   the app's theme; cf.onTheme(fn) on every change
- *   cf.run(verb, args?, opts?)    Promise of {text, json}; rejects with {code, message}
+ *   cf.run(verb, args?, opts?)    Promise of {text, json}; rejects with {code, message}; opts {timeout, yes}
  *   cf.on(source, fn) / cf.off    live data, fn(value, source): now, then on change; on returns an unsubscribe
  *   cf.resize(height?)            the card follows the page's height by itself
  *   cf.storage(prefix?)           the page file's storage, kept across restarts; .onChange(fn) hears other copies
  *   cf.fetch(url, init?)          Promise of {status, ok, headers, text(), json()}; the app makes it: no CORS
  *
- * A verb that is not read-only runs only within 5 s of a click or key press in the page.
+ * A verb that is not read-only runs only within 5 s of a click or key press in the page. One
+ * that asks first is asked in the app's dialog, unless opts.yes is true.
  * Every call is a postMessage to the app, which runs it as the page's thread would. A call
  * waiting on the app's confirm dialog does not time out; cf.on throws for an unknown source.
  * At most 32 runs and fetches are at the app at once (more wait here, their timeouts running)
@@ -193,6 +194,7 @@
     // Decided now: an await before the check would let the gesture expire.
     var gesture = inGesture();
     var timeout = opts && typeof opts.timeout === "number" ? opts.timeout : RUN_MS;
+    var yes = !!opts && opts.yes === true;
     var clean;
     try {
       if (typeof verb !== "string" || verb === "") throw cfError("invalid", "verb must be a command name");
@@ -211,7 +213,9 @@
       if (!readOnly[verb] && !gesture && known && !readyMsg.refusal) throw refused(verb, gestureError(verb));
       return new Promise(function (resolve, reject) {
         var id = nextId();
-        var p = { resolve: resolve, reject: reject, timer: 0, left: timeout, until: 0, verb: verb, total: timeout, msg: { type: "cf:run", id: id, verb: verb, args: clean }, sent: false };
+        var msg = { type: "cf:run", id: id, verb: verb, args: clean };
+        if (yes) msg.yes = true;
+        var p = { resolve: resolve, reject: reject, timer: 0, left: timeout, until: 0, verb: verb, total: timeout, msg: msg, sent: false };
         pending[id] = p;
         arm(id, p);
         queue.push(id);

@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { daemonCommand, declaredCommand } from "./gen";
-import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, type CallContext, type IdKind } from "./invoke";
+import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, type Answer, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry } from "./command";
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
@@ -571,6 +571,7 @@ export interface Invocation {
   context: Omit<UiContext, "$typeName" | "$unknown" | "origin" | "pagePath"> | null;
   args: Record<string, string>;
   confirmed: boolean;
+  yes?: boolean;
   at: string;
 }
 
@@ -1257,7 +1258,7 @@ export class World {
   readonly notifications = new MockNotifications({
     publish: (v) => this.events.publish({ source: EventSource.NOTIFICATION, event: { event: { case: "notification", value: v } } }),
     hasThread: (id) => this.threads.has(id),
-    invoke: (name, args, ctx, confirmed) => this.invoke(name, ctx, args, confirmed, true),
+    invoke: (name, args, ctx, answer) => this.invoke(name, ctx, args, answer, true),
     pluginState: (name, state, reason) => {
       this.plugins.setState(name, state, reason);
     },
@@ -6481,7 +6482,7 @@ export class World {
    * over CommandService.Invoke: only such a caller can be an unnamed one (Context.Unnamed);
    * the mock's own calls are the app's.
    */
-  invoke(name: string, ctx: UiContext | undefined, raw: Record<string, string>, confirmed = false, fromRpc = false, signal?: AbortSignal): string | Promise<InvokeOut> {
+  invoke(name: string, ctx: UiContext | undefined, raw: Record<string, string>, answer: Answer = false, fromRpc = false, signal?: AbortSignal): string | Promise<InvokeOut> {
     const entry = this.effectiveRegistry().find((e) => e.cmd.name === name);
     this.invocations.push({
       name,
@@ -6496,7 +6497,8 @@ export class World {
           }
         : null,
       args: raw,
-      confirmed,
+      confirmed: answer === true,
+      ...(answer === "yes" && { yes: true }),
       at: new Date().toISOString(),
     });
     if (!entry) throw new CommandError("notfound", `unknown command ${goQuote(name)}`);
@@ -6519,7 +6521,10 @@ export class World {
     checkRequired(name, cmd.args, decl, args);
     const isUnnamed = fromRpc && unnamed(ctx);
     const caller = ctx?.activeThreadId ?? "";
-    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal };
+    // A yes up front does not count for consent, nor from a caller that does not say who it is.
+    if (answer === "yes" && (decl?.consent || isUnnamed)) answer = false;
+    const confirmed = answer !== false;
+    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, answer, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal };
     const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
     // ConfirmError.Title is the command's own Title, not its DynamicTitle.

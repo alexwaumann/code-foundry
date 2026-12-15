@@ -35,6 +35,10 @@
  * oldest is a minute old: past those a call is refused `invalid`, with the seconds to wait.
  * A yes holds nothing back. These last across its documents.
  *
+ * A page that says yes up front (`yes` beside the args) is not asked what the daemon takes it
+ * for an answer to (command.Yes): no question, so none of the above. It needs the gesture as
+ * before, and whatever the daemon asks all the same is asked here.
+ *
  * A `cf:fetch` (docs/notes/bridge-fetch.md) goes to PageService.ProxyFetch under the page's
  * file: the daemon makes the request, so the API's CORS rules do not apply. It
  * counts with the runs, `cf:cancel` and a new document abort it, and only its `invalid`,
@@ -85,6 +89,7 @@ import {
   parsePageMessage,
   readyMessage,
   unknownVerb,
+  yesInArgs,
   type BridgeError,
   type BridgeErrorCode,
   type CallId,
@@ -460,7 +465,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     return tid ? `${name} in thread ${quotedName(useThreadsStore.getState().byId[tid]?.name || tid)}` : `${name} at ${tildify(path)}`;
   };
 
-  const run = async (forDoc: number, id: CallId, verb: string, args: Record<string, string>, present: boolean) => {
+  const run = async (forDoc: number, { id, verb, args, yes }: Extract<PageMessage, { kind: "run" }>, present: boolean) => {
     frame.check?.call();
     if (page.kind === "refused") {
       fail(forDoc, id, verb, page.error, null, QUIET);
@@ -489,11 +494,16 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
         fail(forDoc, id, verb, needsGesture(verb));
         return;
       }
+      if ("yes" in args && spec && !spec.args.some((a) => a.name === "yes")) {
+        fail(forDoc, id, verb, yesInArgs(verb));
+        return;
+      }
       const cwd = tid ? (useThreadsStore.getState().byId[tid]?.worktreePath ?? "") : "";
       const callArgs = spec ? fillPageArgs(args, spec.args, { threadId: tid, cwd }) : args;
       if (abort.signal.aborted) return;
       const res = await invokeConfirmed(verb, callArgs, pageContext(tid, path), undefined, {
         signal: abort.signal,
+        ...(yes && { yes }),
         ask: async (req) => {
           // A later stage of a run is the same question going on, not a new one.
           const why = asked.started ? null : askRefusal();
@@ -643,7 +653,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       case "run":
         // Now, not after the await for the verb's spec.
         // Nobody is at a page check, whatever took the hidden window's focus.
-        void run(forDoc, m.id, m.verb, m.args, !frame.check && frame.userPresent());
+        void run(forDoc, m, !frame.check && frame.userPresent());
         return;
       case "on":
         on(forDoc, m.id, m.source);

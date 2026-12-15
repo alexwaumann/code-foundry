@@ -116,7 +116,7 @@ func TestNavigationToATab(t *testing.T) {
 		t.Error("a refused navigation changed the layout")
 	}
 
-	a, err := e.m.ArtifactAction(toTab.Name, `{"to":"file"}`, "a file")
+	a, err := e.m.ArtifactAction(toTab.Name, `{"to":"file"}`, "a file", false)
 	if err != nil {
 		t.Fatal(err)
 	}

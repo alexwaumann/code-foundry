@@ -66,7 +66,7 @@ func postOf(source string, n pluginsdk.Notification) (notification.Post, error) 
 	}
 	for _, a := range n.Actions {
 		p.Actions = append(p.Actions, notification.ActionSpec{Action: notification.Action{
-			Label: a.Label, Kind: notification.ActionKind(a.Kind), Command: a.Command, Args: a.Args,
+			Label: a.Label, Kind: notification.ActionKind(a.Kind), Command: a.Command, Args: a.Args, Yes: a.Yes,
 			ThreadID: a.ThreadID, Text: a.Text, Prompt: a.Prompt, ProjectID: a.ProjectID, URL: a.URL,
 		}, Resolves: a.Resolves})
 	}

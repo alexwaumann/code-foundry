@@ -70,7 +70,7 @@ func (h *Host) Log() *slog.Logger { return h.log }
 // Invoke runs a Code Foundry command as the plugin: `thread.send` with
 // UiContext{ThreadID: id} and args {"text": "…"}. A shared capability or a command glob
 // must grant the operation. A command that asks the user first fails with
-// CodeConfirmationRequired; a plugin never confirms on the user's behalf.
+// CodeConfirmationRequired: InvokeAsk has the app ask, and InvokeYes says yes.
 func (h *Host) Invoke(ctx context.Context, command string, args map[string]string, uctx UiContext) (CommandResult, error) {
 	var res CommandResult
 	err := h.conn.Call(ctx, MethodHostInvoke, InvokeParams{Command: command, Args: args, Context: uctx}, &res)
@@ -85,6 +85,15 @@ func (h *Host) Invoke(ctx context.Context, command string, args map[string]strin
 func (h *Host) InvokeAsk(ctx context.Context, command string, args map[string]string, uctx UiContext) (CommandResult, error) {
 	var res CommandResult
 	err := h.conn.Call(ctx, MethodHostInvoke, InvokeParams{Command: command, Args: args, Context: uctx, Confirm: ConfirmAsk}, &res)
+	return res, err
+}
+
+// InvokeYes runs a command and says yes to the question it may ask first (ConfirmYes), as
+// the CLI's --yes does. Only for what the user has clearly chosen already: they pressed a
+// button that says "Merge now", or told the plugin not to ask. Otherwise use InvokeAsk.
+func (h *Host) InvokeYes(ctx context.Context, command string, args map[string]string, uctx UiContext) (CommandResult, error) {
+	var res CommandResult
+	err := h.conn.Call(ctx, MethodHostInvoke, InvokeParams{Command: command, Args: args, Context: uctx, Confirm: ConfirmYes}, &res)
 	return res, err
 }
 

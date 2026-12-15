@@ -79,11 +79,15 @@ type Command struct {
 	// Run executes the command with validated args.
 	Run func(ctx context.Context, uctx Context, args Args) (Result, error)
 	// Confirm, when set, makes the command destructive: Invoke refuses to run it unless
-	// the caller passes Confirmed(true), returning a *ConfirmError whose message is this
+	// the caller passes Confirmed(true) or Yes, returning a *ConfirmError whose message is this
 	// template with each {arg-name} replaced by the arg's value, e.g.
 	// "Remove worktree {path}? This deletes files on disk." The GUI shows the message in
 	// a dialog and the CLI prompts (or takes --yes), then they invoke again.
 	Confirm string
+	// Consent, when set with Confirm, says that the question is the user's consent to run
+	// somebody's code: a page or a plugin cannot give it for them, so their Yes leaves it
+	// asked (TestConsentIsNeverGivenForTheUser keeps the list).
+	Consent bool
 	// DynamicConfirm, when set with Confirm and returning non-empty, replaces the
 	// rendered Confirm message at invoke time (e.g. "Close 3 threads and restart the
 	// daemon?"). It sees the effective context and validated args.
@@ -331,6 +335,9 @@ func (c *Command) validate() error {
 	}
 	if c.ConfirmBind != nil && c.BindConfirm == "" {
 		return invalid("ConfirmBind without BindConfirm")
+	}
+	if c.Consent && c.Confirm == "" {
+		return invalid("Consent without Confirm")
 	}
 	if c.ConfirmLabel != "" && c.Confirm == "" {
 		return invalid("ConfirmLabel without Confirm")

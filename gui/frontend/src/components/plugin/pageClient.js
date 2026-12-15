@@ -131,8 +131,8 @@
       call.start();
     }
   }
-  /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
-  function call(type, command, args, signal) {
+  /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {boolean} [yes] @returns {Promise<Reply>} */
+  function call(type, command, args, signal, yes) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
     const cancelled = read ? "Read cancelled" : "Action cancelled";
@@ -204,7 +204,7 @@
         timer = type === "dialog" ? undefined : setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : 16000);
         calls.set(id, finish);
         try {
-          send(type, { id, version: snapshot?.version ?? 1, command, args });
+          send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }) });
         } catch {
           finish({ ok: false, error: "Invalid arguments", ...(type === "read" && { code: "invalid" }) });
         }
@@ -565,8 +565,11 @@
     },
     /** @param {string} command @param {object} [args] @param {AbortSignal} [signal] */
     read(command, args = {}, signal) { return call("read", command, args, signal); },
-    /** @param {string} command @param {object} [args] @param {AbortSignal} [signal] */
-    invoke(command, args = {}, signal) { return call("invoke", command, args, signal); },
+    /** @param {string} command @param {object} [args] @param {AbortSignal | import("../../pagelib/view").InvokeOptions} [options] */
+    invoke(command, args = {}, options) {
+      const { signal, yes } = options && "aborted" in options ? { signal: options } : options ?? {};
+      return call("invoke", command, args, signal, yes === true);
+    },
     /** @param {string} name @param {object} input @param {AbortSignal} [signal] */
     request(name, input, signal) {
       // Check before postMessage so input exceeding the frame's message

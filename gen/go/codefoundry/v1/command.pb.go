@@ -657,7 +657,10 @@ type InvokeCommandRequest struct {
 	Context *UiContext             `protobuf:"bytes,2,opt,name=context,proto3" json:"context,omitempty"`
 	Args    map[string]string      `protobuf:"bytes,3,rep,name=args,proto3" json:"args,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// The user confirmed a destructive command (Command.requires_confirmation).
-	Confirmed     bool `protobuf:"varint,4,opt,name=confirmed,proto3" json:"confirmed,omitempty"`
+	Confirmed bool `protobuf:"varint,4,opt,name=confirmed,proto3" json:"confirmed,omitempty"`
+	// A page's or a plugin's yes to that question, given before anybody asked. It answers what
+	// the CLI's --yes does, except the user's consent to run somebody's code (plugin.enable).
+	Yes           bool `protobuf:"varint,5,opt,name=yes,proto3" json:"yes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -716,6 +719,13 @@ func (x *InvokeCommandRequest) GetArgs() map[string]string {
 func (x *InvokeCommandRequest) GetConfirmed() bool {
 	if x != nil {
 		return x.Confirmed
+	}
+	return false
+}
+
+func (x *InvokeCommandRequest) GetYes() bool {
+	if x != nil {
+		return x.Yes
 	}
 	return false
 }
@@ -1022,12 +1032,13 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +
 	"\x14ListCommandsResponse\x123\n" +
-	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\xfa\x01\n" +
+	"\bcommands\x18\x01 \x03(\v2\x17.codefoundry.v1.CommandR\bcommands\"\x8c\x02\n" +
 	"\x14InvokeCommandRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
 	"\acontext\x18\x02 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12B\n" +
 	"\x04args\x18\x03 \x03(\v2..codefoundry.v1.InvokeCommandRequest.ArgsEntryR\x04args\x12\x1c\n" +
-	"\tconfirmed\x18\x04 \x01(\bR\tconfirmed\x1a7\n" +
+	"\tconfirmed\x18\x04 \x01(\bR\tconfirmed\x12\x10\n" +
+	"\x03yes\x18\x05 \x01(\bR\x03yes\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x8b\x01\n" +

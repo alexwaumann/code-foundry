@@ -499,7 +499,7 @@ func TestWithdrawOwnOnly(t *testing.T) {
 func TestAct(t *testing.T) {
 	ctx := context.Background()
 	actions := []notification.ActionSpec{
-		{Action: notification.Action{Label: "Retry", Kind: notification.KindCommand, Command: "retry", Args: map[string]string{"job": "7"}}},
+		{Action: notification.Action{Label: "Retry", Kind: notification.KindCommand, Command: "retry", Args: map[string]string{"job": "7"}, Yes: true}},
 		{Action: notification.Action{Label: "Logs", Kind: notification.KindOpen, URL: "https://ci.example.com/7"}},
 	}
 	ran := func(got *[]string, fail error) func(context.Context, notification.Notification, notification.Action) error {

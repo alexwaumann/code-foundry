@@ -29,11 +29,11 @@ func TestPluginNotifications(t *testing.T) {
 		err          error
 	}{
 		{name: "posted", source: "ci", n: pluginsdk.Notification{Key: "build", Title: "Build failed", ThreadID: "s-1", Level: pluginsdk.NotifyError,
-			Actions: []pluginsdk.NotificationAction{pluginsdk.CommandAction("Open", "open", map[string]string{"item": "7"}),
+			Actions: []pluginsdk.NotificationAction{{Label: "Open", Kind: pluginsdk.ActionCommand, Command: "open", Args: map[string]string{"item": "7"}, Yes: true},
 				{Label: "Logs", Kind: pluginsdk.ActionOpen, URL: "https://example.com", Resolves: &yes}}},
 			want: pluginsdk.NotifyPosted, wantStatus: "shown"},
 		{name: "same content", source: "ci", n: pluginsdk.Notification{Key: "build", Title: "Build failed", ThreadID: "s-1", Level: pluginsdk.NotifyError,
-			Actions: []pluginsdk.NotificationAction{pluginsdk.CommandAction("Open", "open", map[string]string{"item": "7"}),
+			Actions: []pluginsdk.NotificationAction{{Label: "Open", Kind: pluginsdk.ActionCommand, Command: "open", Args: map[string]string{"item": "7"}, Yes: true},
 				{Label: "Logs", Kind: pluginsdk.ActionOpen, URL: "https://example.com", Resolves: &yes}}},
 			want: pluginsdk.NotifyUnchanged, wantStatus: "shown"},
 		{name: "the same key from another plugin", source: "deploy", n: pluginsdk.Notification{Key: "build", Title: "Deployed"},
@@ -59,7 +59,7 @@ func TestPluginNotifications(t *testing.T) {
 	}
 	n, ok := s.Active("ci", "build")
 	if !ok || n.Level != notification.LevelError || len(n.Actions) != 2 || n.Actions[0].Kind != notification.KindCommand ||
-		n.Actions[0].Args["item"] != "7" || !n.Actions[0].Resolves || !n.Actions[1].Resolves {
+		n.Actions[0].Args["item"] != "7" || !n.Actions[0].Yes || n.Actions[1].Yes || !n.Actions[0].Resolves || !n.Actions[1].Resolves {
 		t.Errorf("stored %+v", n)
 	}
 

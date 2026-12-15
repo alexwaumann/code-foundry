@@ -78,13 +78,13 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 - `cf.run(verb, args)`: the dotted verb (`pr.merge`) and its flags by name, without the
   dashes, positional ones too: `cf.run("pr.merge", {"repo-slug": pr.repoSlug, number:
   pr.number, method: "squash", "head-sha": pr.headSha})`. Values are strings, numbers or
-  booleans. Never pass `yes` or `force`: the app's dialog decides.
+  booleans. Never pass `force`.
 - **Reads run any time** (on load, from `cf.on`): `cf.readOnly` lists them (thread.get, thread.list, usage.show, pr.checks, settings.get).
 - **Every other verb runs only from a click or key press in the page**: in the `click` (or
   `submit`) handler, never on load, from a timer or from `cf.on`. The press counts for 5 seconds:
   start the call before any slow await. For several, start them all in the handler: `await Promise.all(items.map((x) => cf.run(…)))`; a slider on `change`, not `input`.
-- **The app asks the user** before a merge, delete, restart or file replaced, in its own dialog: add no `confirm()`. Any other verb (push, comment, terminal) runs on the click. One question at a time, 5 s apart, 3 a minute (more reject `invalid`): ask from one button, not a loop.
-- **On success** update that row at once, in your own words: never print `text`.
+- **The app asks the user** before a merge, delete, restart or replaced file: add no `confirm()`. A third arg `{yes: true}` skips it, for a button like "Merge now" (`verbs.md`). Others (push, comment) run on the click. One question at a time, 5 s apart, 3 a minute (more reject `invalid`): no loop.
+- **On success** update that row at once, in your words: never print `text`.
 - **This thread**: pass `id` (`id: cf.thread?.id` for the page's own: without one, archive, remove and snooze
   refuse it). Leave `cf.thread?.id` out of lists of threads to act on: archiving it closes the page.
   It may archive any thread; unarchive (or message, pin, snooze an archived one) only those this one created.

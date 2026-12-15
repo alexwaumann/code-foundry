@@ -79,7 +79,8 @@ refused for want of a permission, and no update, edit or switch between a fronte
 and an executable package asks again. Turning the plugin off, or installing another
 plugin over its name, ends that.
 
-What still applies to every plugin: the confirmation of a command that has one, the native
+What still applies to every plugin: the confirmation of a command that has one (it
+may say yes to that itself: `host-api.md`, "When to say yes"), the native
 gesture a page needs to write, argument checks, rate limits, and ownership (a plugin
 drives the threads and terminals it made; another plugin's saved key needs the user's
 yes, `host-api.md`).
@@ -121,7 +122,7 @@ Each becomes `plugin.<name>.<command>`: a palette entry under the display name, 
 | `title` | Required, up to 80 characters, Title Case ("Rerun Failed Jobs"). The palette entry. |
 | `description` | One or two sentences; the CLI's help and the palette's detail. |
 | `when` | A clause (below) deciding where the command is available; elsewhere it is unavailable, and running it says why. Default: always. |
-| `confirm` | Makes it ask first: the host shows this text and runs it only on yes; the CLI needs `--yes`. The plugin never confirms for the user. `{arg}` placeholders take the arg's value after defaults (a bool `true`/`false`); an arg neither given nor defaulted shows `(none)`. The text is rendered before the plugin runs, so it cannot name what the plugin would pick ("the newest run"): word it to read well with `(none)`, or leave the placeholder out. |
+| `confirm` | Makes it ask first: the host shows this text and runs it only on yes; the CLI needs `--yes`. A button or a call of the plugin can say yes to it (`host-api.md`, "When to say yes"). `{arg}` placeholders take the arg's value after defaults (a bool `true`/`false`); an arg neither given nor defaulted shows `(none)`. The text is rendered before the plugin runs, so it cannot name what the plugin would pick ("the newest run"): word it to read well with `(none)`, or leave the placeholder out. |
 | `timeoutSeconds` | How long one run may take: default 30, at most 600. |
 | `args` | Below. |
 

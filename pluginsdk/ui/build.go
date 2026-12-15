@@ -81,6 +81,9 @@ func (b Button) WithIcon(icon string) Button { b.Icon = icon; return b }
 // WithStyle returns b with a style.
 func (b Button) WithStyle(s ButtonStyle) Button { b.Style = s; return b }
 
+// WithYes returns b answering the question its command asks first (Command.Yes).
+func (b Button) WithYes() Button { b.Action = b.Action.withYes(); return b }
+
 // WithData returns b with data for its event (at most 1 KB; act.Data in Surface.Act),
 // such as the id of the row the button is on.
 func (b Button) WithData(data string) Button {

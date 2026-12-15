@@ -140,6 +140,9 @@ message InvokeCommandRequest {
   map<string, string> args = 3;
   // The user confirmed a destructive command (Command.requires_confirmation).
   bool confirmed = 4;
+  // A page's or a plugin's yes to that question, given before anybody asked. It answers what
+  // the CLI's --yes does, except the user's consent to run somebody's code (plugin.enable).
+  bool yes = 5;
 }
 
 message InvokeCommandResponse {

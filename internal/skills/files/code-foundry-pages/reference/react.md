@@ -54,7 +54,8 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
   cf.storage("board")`, `useState(() => s.get("cards") ?? [])`, `useEffect(() => s.onChange(() =>
   setCards(s.get("cards") ?? [])), [])`; on a change, `s.set("cards", next)` and `setCards(next)`.
 - Call `cf.run` straight from the `onClick` (a press counts for 5 seconds): no `confirm()`,
-  no Dialog that asks before merging or archiving: the app's own dialog does.
+  no Dialog that asks before merging or archiving: the app's own dialog does (`{yes: true}`
+  in place of it: `verbs.md`).
 - Keep the row's id from when it was drawn, as in plain pages; rows stay put.
 - `Dialog`, `Popover`, menus and toasts draw inside the card, not over the app: give the
   root a `min-h-112` when a dialog opens. Wrap the app in `<TooltipProvider>` for

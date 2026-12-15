@@ -113,14 +113,16 @@ const MAX_CONFIRM_STAGES = 3;
  * aborts the call. `asked`: the app's own dialog already put this exact call to the user
  * (the pull request page's merge dialog), so the first invoke goes confirmed and the
  * command's own question is not asked again; a second stage still asks. Never for a call
- * the user did not make in that dialog (a page's or a plugin's).
+ * the user did not make in that dialog (a page's or a plugin's). `yes`: a trusted page or a
+ * plugin's button says yes to the command's own question up front; the daemon decides what that
+ * answers (command.Yes), and what it does not is asked here as ever.
  */
 export async function invokeConfirmed(
   name: string,
   args: Record<string, string> = {},
   ctx: UiContextView = getUiContext(),
   caller?: string,
-  opts: { ask?: ConfirmPresenter; signal?: AbortSignal; asked?: boolean } = {},
+  opts: { ask?: ConfirmPresenter; signal?: AbortSignal; asked?: boolean; yes?: boolean } = {},
 ): Promise<Awaited<ReturnType<typeof invokeCommand>> | null> {
   let callArgs = args;
   let confirmed = opts.asked === true;
@@ -128,8 +130,8 @@ export async function invokeConfirmed(
     try {
       // A restart waits for what must be saved first (the drafts' attachments being staged).
       if (isRestart(name)) await beforeRestart();
-      const sent = confirmed || opts.signal ? invokeCommand(name, ctx, callArgs, undefined, { confirmed, ...(opts.signal ? { signal: opts.signal } : {}) }) : invokeCommand(name, ctx, callArgs);
-      return await sent;
+      if (!confirmed && !opts.yes && !opts.signal) return await invokeCommand(name, ctx, callArgs);
+      return await invokeCommand(name, ctx, callArgs, undefined, { confirmed, ...(opts.yes && { yes: true }), ...(opts.signal && { signal: opts.signal }) });
     } catch (err) {
       const confirm = confirmationOf(err);
       if (!confirm || stage >= MAX_CONFIRM_STAGES) throw err;
@@ -250,13 +252,14 @@ export async function runCommand(name: string, args: Record<string, string> = {}
  * own way, and so does `inView` (CommandSource); failures are toasted, after `onError` (for
  * callers that also show the failure in place), unless `expected` says the failure is one
  * the caller handles itself. `asked`: the caller's own dialog already asked the user for
- * exactly this call (invokeConfirmed). Undo replays commands with guards but without
- * adding a next thread or offering another Undo.
+ * exactly this call (invokeConfirmed). `yes`: the plugin whose button it is said yes to the
+ * command's question (the same). Undo replays commands with guards but without adding a next
+ * thread or offering another Undo.
  */
 export async function runCommandForResult(
   name: string,
   args: Record<string, string> = {},
-  opts: { ctx?: UiContextView; quiet?: boolean; onError?: (message: string) => void; expected?: (err: unknown) => boolean; caller?: string; asked?: boolean; undo?: boolean } & CommandSource = {},
+  opts: { ctx?: UiContextView; quiet?: boolean; onError?: (message: string) => void; expected?: (err: unknown) => boolean; caller?: string; asked?: boolean; yes?: boolean; undo?: boolean } & CommandSource = {},
 ): Promise<CommandResult | null> {
   const title = useCommandsStore.getState().commands.find((c) => c.name === name)?.title ?? name;
   try {
@@ -268,7 +271,7 @@ export async function runCommandForResult(
     const guarded = opts.caller === undefined ? guardCommand(name, args, ctx) : true;
     if (guarded !== true && !(await guarded)) return null;
     // `asked` is the app's own dialog's yes, never a caller's (invokeConfirmed).
-    const res = await invokeConfirmed(name, args, ctx, opts.caller, { asked: opts.asked === true && opts.caller === undefined });
+    const res = await invokeConfirmed(name, args, ctx, opts.caller, { asked: opts.asked === true && opts.caller === undefined, ...(opts.yes && { yes: true }) });
     if (!res) return null;
     const batch = threadBatch(name, args, res);
     const result = batch ? { ...res, batch } : res;

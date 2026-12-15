@@ -220,7 +220,7 @@ describe("a row's menu", () => {
 
   it.each([
     ["an event item acts on the plugin with its key", "start", () => host.acts.map((a) => a.key), ["start"]],
-    ["a command item runs the command", "send", () => host.commands.map((c) => c.slice(0, 4)), [["w", "send", "thread.send", { text: "CF-407" }]]],
+    ["a command item runs the command", "send", () => host.commands.map((c) => c.slice(0, 4)), [["w", "send", { name: "thread.send", args: { text: "CF-407" } }, emptyContext]]],
     ["a URL item opens it", "open", () => host.urls, ["https://jira.example.com/CF-407"]],
     ["a copy item copies", "copy", () => host.copies, ["CF-407"]],
   ] as const)("%s, not the row's own action", async (_, key, got, want) => {

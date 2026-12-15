@@ -6,6 +6,8 @@ describe("parsePageMessage", () => {
   const cases: { name: string; data: unknown; want: PageMessage | null }[] = [
     { name: "a run", data: { cf: 1, type: "cf:run", id: "r1", verb: "thread.list", args: { archived: "true" } }, want: { kind: "run", id: "r1", verb: "thread.list", args: { archived: "true" } } },
     { name: "a run without args", data: { cf: 1, type: "cf:run", id: 7, verb: " ui.notify " }, want: { kind: "run", id: 7, verb: "ui.notify", args: {} } },
+    { name: "a run that says yes", data: { cf: 1, type: "cf:run", id: 7, verb: "pr.merge", yes: true }, want: { kind: "run", id: 7, verb: "pr.merge", args: {}, yes: true } },
+    { name: "a run whose yes is not true", data: { cf: 1, type: "cf:run", id: 7, verb: "pr.merge", yes: "true" }, want: { kind: "run", id: 7, verb: "pr.merge", args: {} } },
     { name: "a run whose arg is not a string", data: { cf: 1, type: "cf:run", id: "r", verb: "x", args: { n: 5 } }, want: { kind: "bad", id: "r", call: "x", message: "cf:run arg n must be a string" } },
     { name: "a run whose args are an array", data: { cf: 1, type: "cf:run", id: "r", verb: "x", args: ["a"] }, want: { kind: "bad", id: "r", call: "x", message: "cf:run args must be an object of strings" } },
     { name: "a run without a verb", data: { cf: 1, type: "cf:run", id: "r", verb: "" }, want: { kind: "bad", id: "r", call: "cf.run", message: "cf:run needs a verb" } },

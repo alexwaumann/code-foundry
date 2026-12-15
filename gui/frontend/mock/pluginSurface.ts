@@ -13,7 +13,7 @@ type Node = Json & { key: string };
 /** ui.Action. */
 export interface UiAction {
   event?: string;
-  command?: { name: string; args?: Record<string, string> };
+  command?: { name: string; args?: Record<string, string>; yes?: boolean };
   openUrl?: string;
   copy?: string;
   data?: string;
@@ -317,10 +317,10 @@ export function buildIndex(v: Json): ActionIndex {
 }
 
 /** SurfaceElements: the elements, then the row acts, as GetSurface lists them. */
-export function surfaceElements(idx: ActionIndex): { key: string; kind: string; action: string; label: string; form: string; args: Record<string, string>; node: string }[] {
+export function surfaceElements(idx: ActionIndex): { key: string; kind: string; action: string; label: string; form: string; args: Record<string, string>; node: string; yes?: boolean }[] {
   const out = idx.order.map((k) => {
     const e = idx.elements.get(k) as Element;
-    return { key: e.key, kind: e.kind, action: actionName(e), label: e.label, form: e.form, args: { ...(e.action?.command?.args ?? {}) }, node: e.node };
+    return { key: e.key, kind: e.kind, action: actionName(e), label: e.label, form: e.form, args: { ...(e.action?.command?.args ?? {}) }, node: e.node, ...(e.action?.command?.yes === true && { yes: true }) };
   });
   for (const k of idx.opOrder) {
     const e = idx.ops.get(k) as Element;

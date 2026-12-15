@@ -127,7 +127,7 @@ export class ArtifactResources {
     } else {
       const asks = invoke ? navigationAsks(command) : undefined;
       void this.call(id, invoke ? "invoke" : "read", signal => invoke
-        ? runArtifactAction(this.identity, command, query.argsJson, signal,
+        ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true }, signal,
           (reply, active, answer) => endAction(command, reply, active, answer, this.askThread, asks?.signal))
         : needsOpenPage(command)
           ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))

@@ -218,6 +218,7 @@ For a native view, omit `--model` to see the host nodes and element keys.
   JSON in `--args` (up to 8 KiB). The host derives the target thread.
   A command returns its own result. If `asked` is true, approval is still
   pending in the app. Do not report success or retry the command automatically.
+  `--yes` answers the command's question, so nothing is pending.
 
 For example, a test plugin that declares "thread.get" and "thread.pin" can
 pin a scratch thread and verify the result. Inspect the current version

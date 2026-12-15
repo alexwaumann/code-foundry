@@ -409,12 +409,14 @@ func (x *GetPageResponse) GetArtifactHtml() []byte {
 }
 
 type InvokeArtifactActionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	ArtifactId    string                 `protobuf:"bytes,2,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
-	DocumentId    string                 `protobuf:"bytes,3,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
-	Command       string                 `protobuf:"bytes,4,opt,name=command,proto3" json:"command,omitempty"`
-	ArgsJson      string                 `protobuf:"bytes,5,opt,name=args_json,json=argsJson,proto3" json:"args_json,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Path       string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	ArtifactId string                 `protobuf:"bytes,2,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
+	DocumentId string                 `protobuf:"bytes,3,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	Command    string                 `protobuf:"bytes,4,opt,name=command,proto3" json:"command,omitempty"`
+	ArgsJson   string                 `protobuf:"bytes,5,opt,name=args_json,json=argsJson,proto3" json:"args_json,omitempty"`
+	// The page says yes to the command's question up front (InvokeCommandRequest.yes).
+	Yes           bool `protobuf:"varint,6,opt,name=yes,proto3" json:"yes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -482,6 +484,13 @@ func (x *InvokeArtifactActionRequest) GetArgsJson() string {
 		return x.ArgsJson
 	}
 	return ""
+}
+
+func (x *InvokeArtifactActionRequest) GetYes() bool {
+	if x != nil {
+		return x.Yes
+	}
+	return false
 }
 
 // What a plugin's page gets for the same action. A response with a confirmation is followed by
@@ -2256,7 +2265,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x0fGetPageResponse\x12.\n" +
 	"\x04page\x18\x01 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04page\x12(\n" +
 	"\rartifact_html\x18\x02 \x01(\fH\x00R\fartifactHtml\x88\x01\x01B\x10\n" +
-	"\x0e_artifact_html\"\xaa\x01\n" +
+	"\x0e_artifact_html\"\xbc\x01\n" +
 	"\x1bInvokeArtifactActionRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vartifact_id\x18\x02 \x01(\tR\n" +
@@ -2264,7 +2273,8 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\vdocument_id\x18\x03 \x01(\tR\n" +
 	"documentId\x12\x18\n" +
 	"\acommand\x18\x04 \x01(\tR\acommand\x12\x1b\n" +
-	"\targs_json\x18\x05 \x01(\tR\bargsJson\"\\\n" +
+	"\targs_json\x18\x05 \x01(\tR\bargsJson\x12\x10\n" +
+	"\x03yes\x18\x06 \x01(\bR\x03yes\"\\\n" +
 	"\x16ArtifactActionResponse\x12<\n" +
 	"\x06result\x18\x04 \x01(\v2$.codefoundry.v1.CallFrontendResponseR\x06resultJ\x04\b\x01\x10\x04\"h\n" +
 	"\x1cApproveArtifactActionRequest\x12\x1f\n" +

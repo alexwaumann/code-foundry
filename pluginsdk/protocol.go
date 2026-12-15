@@ -225,18 +225,24 @@ type InvokeParams struct {
 	Command string            `json:"command"`
 	Args    map[string]string `json:"args,omitempty"`
 	Context UiContext         `json:"context"`
-	// Confirm is ConfirmNever (default: a command that asks the user first fails with
-	// CodeConfirmationRequired) or ConfirmAsk: the host hands it to the GUI, which runs
-	// it through its own confirm dialog, and answers at once with AskedResult as JSON
-	// (still CodeConfirmationRequired when no GUI is connected). The plugin learns the
-	// outcome from events.
+	// Confirm says what happens to the question of a command that asks the user first:
+	// ConfirmNever (default), ConfirmAsk or ConfirmYes.
 	Confirm string `json:"confirm,omitempty"`
 }
 
 // InvokeParams.Confirm values.
 const (
+	// ConfirmNever: such a command fails with CodeConfirmationRequired.
 	ConfirmNever = "never"
-	ConfirmAsk   = "ask"
+	// ConfirmAsk: the host hands it to the GUI, which runs it through its own confirm dialog,
+	// and answers at once with AskedResult as JSON (still CodeConfirmationRequired when no GUI
+	// is connected). The plugin learns the outcome from events.
+	ConfirmAsk = "ask"
+	// ConfirmYes: the plugin answers it, as the CLI's --yes does, and the command runs without
+	// a question. A second question, about uncommitted work that a removal would delete, still
+	// fails with CodeConfirmationRequired: only the argument it names (force) answers that. An
+	// older host takes it for ConfirmNever (HasCapability("invoke.yes")).
+	ConfirmYes = "yes"
 )
 
 // AskedResult is the JSON of host/invoke's result when a command was handed to the

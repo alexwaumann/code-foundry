@@ -120,8 +120,10 @@ type Action struct {
 	Label string     `json:"label"`
 	Kind  ActionKind `json:"kind"`
 	// KindCommand: the plugin's manifest command name and its args.
+	// Yes is the plugin's to the question that command asks first (command.Yes).
 	Command string            `json:"command,omitempty"`
 	Args    map[string]string `json:"args,omitempty"`
+	Yes     bool              `json:"yes,omitempty"`
 	// KindSend: the thread and the text.
 	ThreadID string `json:"thread_id,omitempty"`
 	Text     string `json:"text,omitempty"`

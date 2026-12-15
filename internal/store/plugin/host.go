@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -155,8 +156,9 @@ func managementVerb(name string) bool {
 	return !nested || slices.Contains(pluginsdk.ReservedNames, verb)
 }
 
-// hostInvoke runs a command for the plugin through the registry, as caller
-// plugin:<name>. It never confirms on the user's behalf.
+// hostInvoke runs a command for the plugin through the registry, as caller plugin:<name>.
+// With confirm "yes" the plugin answers the command's question itself; what that leaves to ask
+// fails as with "never".
 func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, error) {
 	p, err := decodeParams[pluginsdk.InvokeParams](pluginsdk.MethodHostInvoke, params)
 	if err != nil {
@@ -170,6 +172,7 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 		return nil, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: plugins cannot run %s", p.Command)
 	}
 	by := a.caller(p.Context)
+	by.yes = p.Confirm == pluginsdk.ConfirmYes
 	res, err := a.m.invoke(ctx, by, p.Command, p.Args, false)
 	if err != nil {
 		asked, ok := a.askUser(err, p)
@@ -204,16 +207,25 @@ func (a *actor) caller(in pluginsdk.UiContext) actionCaller {
 }
 
 // invoke is how a plugin and a page enter the registry. agreed: the user has said yes to the
-// command's question in the app's window, which nobody does for them.
+// command's question in the app's window. by.yes is the caller's own, which answers less
+// (command.Yes).
 func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args map[string]string, agreed bool) (command.Result, error) {
 	refreshed := m.refreshing(name, args)
-	res, err := m.opts.Commands.Invoke(ctx, by.context, name, args, command.Confirmed(agreed))
+	opts := []command.InvokeOption{command.Confirmed(agreed)}
+	if by.yes {
+		opts = append(opts, command.Yes(by.logged()))
+	}
+	res, err := m.opts.Commands.Invoke(ctx, by.context, name, args, opts...)
 	if err != nil {
 		return res, err
 	}
 	// A plugin sweeping (gh-actions asks pr.checks every few seconds) would fill the logs.
 	m.log.Debug("command invoked", "caller", by.logged(), "command", name)
-	if by.actor != nil {
+	switch {
+	case by.actor == nil:
+	case by.yes:
+		by.actor.hostLog("host/invoke %s, with yes to its question", name)
+	default:
 		by.actor.hostDebug("host/invoke %s", name)
 	}
 	if refreshed != nil && res.ExitCode == 0 {
@@ -244,7 +256,13 @@ func invokeError(err error) error {
 	switch {
 	case errors.As(err, &ce):
 		e := pluginsdk.NewError(pluginsdk.CodeConfirmationRequired, "%s asks the user first: %s", ce.Command, ce.Message)
-		e.Data, _ = json.Marshal(map[string]string{"message": ce.Message})
+		data := map[string]any{"message": ce.Message}
+		if len(ce.Args) > 0 {
+			// A second question, that only these arguments answer.
+			e.Message += fmt.Sprintf(" (yes does not answer this; the arguments %s do)", argWords(ce.Args))
+			data["args"] = ce.Args
+		}
+		e.Data, _ = json.Marshal(data)
 		return e
 	case errors.Is(err, command.ErrUnknownCommand):
 		return pluginsdk.NewError(pluginsdk.CodeNotFound, "%v", err)
@@ -255,6 +273,15 @@ func invokeError(err error) error {
 	default:
 		return pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
 	}
+}
+
+// argWords is args as an error names them: "force=true".
+func argWords(args map[string]string) string {
+	out := make([]string, 0, len(args))
+	for _, k := range slices.Sorted(maps.Keys(args)) {
+		out = append(out, k+"="+args[k])
+	}
+	return strings.Join(out, " ")
 }
 
 func checkSecretKey(key string) error {

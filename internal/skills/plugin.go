@@ -373,8 +373,8 @@ func hostCommandsReference(w io.Writer, src Sources) {
 A plugin runs these with `+"`Host.Invoke`"+` or a view's command button. Every enabled
 plugin may run all of them. The host's own `+"`plugin.*`"+` verbs are always refused.
 Args travel as strings by name: the flag names `+"`code-foundry help <command>`"+` prints (booleans "true" or
-"false"). Commands shown with `+"`--yes`"+` ask the user first: Invoke fails with -32003 and InvokeAsk hands
-the question to the GUI. A plugin's own commands are `+"`plugin.<name>.<command>`"+`.
+"false"). Commands shown with `+"`--yes`"+` ask the user first: Invoke fails with -32003, InvokeAsk hands
+the question to the GUI and InvokeYes answers it. A plugin's own commands are `+"`plugin.<name>.<command>`"+`.
 
 The thread and view commands (`+"`thread.*`, `view.*`"+` and others in those categories) are in
 `+"`host-commands-thread-view.md`"+`.

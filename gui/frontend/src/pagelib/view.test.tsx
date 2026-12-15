@@ -256,6 +256,27 @@ describe("the plugin SDK and injected client", () => {
     expect(await next).toMatchObject({ ok: false, reason: "declined" });
   });
 
+  it("says yes to a command's question beside its arguments, with a signal or without", async () => {
+    const { view, deliver, post } = await loadSDK();
+    deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.close"], actions: [], events: [], theme: {} });
+    const target = { repo: "a/b", number: 42 };
+    const sent = { type: "cf:view:invoke", version: 1, command: "pr.close", args: target };
+    const controller = new AbortController();
+    const { signal } = controller;
+    void view.invoke("pr.close", target, { yes: true });
+    void view.invoke("pr.close", target, { yes: false });
+    void view.invoke("pr.close", target, { yes: "true" } as never);
+    void view.invoke("pr.close", target, {});
+    const both = view.invoke("pr.close", target, { yes: true, signal });
+    const alone = view.invoke("pr.close", target, { signal });
+    expect(post.mock.calls.slice(-6).map(([msg]) => msg)).toEqual([
+      { ...sent, id: 1, yes: true }, { ...sent, id: 2 }, { ...sent, id: 3 }, { ...sent, id: 4 }, { ...sent, id: 5, yes: true }, { ...sent, id: 6 },
+    ]);
+    controller.abort();
+    expect(await both).toMatchObject({ ok: false, reason: "cancelled" });
+    expect(await alone).toMatchObject({ ok: false, reason: "cancelled" });
+  });
+
   it("cancels an outstanding search, ignores late replies and releases its slot", async () => {
     const { view, deliver, counts, post } = await loadSDK();
     deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], events: [], theme: {} });

@@ -6,8 +6,9 @@ import "fmt"
 // (Row.Menu), the header's (Header.Menu), or a button's own (Button.Menu, a "Rebuild ▾").
 // Items are text only: no icons and no shortcuts (a plugin has no keybindings). Picking an
 // item runs its Action as a button's would: an event reaches the plugin as a click act
-// with the item's key and Data, a command goes through the host's confirm dialog, a URL
-// opens and text is copied by the host. In JSON: {"items": [...]}.
+// with the item's key and Data, a command goes through the host's confirm dialog (unless
+// Command.Yes answers), a URL opens and text is copied by the host. In JSON:
+// {"items": [...]}.
 //
 // Use a menu for a row's or a view's less frequent actions (Open in…, Copy link, Move to ▸,
 // Delete); keep the one or two things a user does most as Row.Actions buttons. On a row
@@ -94,6 +95,9 @@ func PickGroup(group, checked string, items ...MenuItem) []MenuItem {
 
 // AsDanger returns it drawn in the destructive red.
 func (it MenuItem) AsDanger() MenuItem { it.Danger = true; return it }
+
+// WithYes returns it answering the question its command asks first (Command.Yes).
+func (it MenuItem) WithYes() MenuItem { it.Action = it.Action.withYes(); return it }
 
 // AsDisabled returns it inert, dimmed.
 func (it MenuItem) AsDisabled() MenuItem { it.Disabled = true; return it }

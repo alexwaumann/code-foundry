@@ -273,6 +273,9 @@ type actionCaller struct {
 	actor   *actor
 	// window: the app's window asks, just after a click in the page it shows.
 	window bool
+	// yes: the page or the plugin says yes to a command's question up front (command.Yes).
+	// What else there is to ask stays: an Asker's question, and which thread (ToThread).
+	yes bool
 }
 
 // PageAction is an action or a navigation that a page has asked for, checked and not done yet.

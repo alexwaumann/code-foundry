@@ -10,7 +10,8 @@
  * the fragment: the fragment is the page's own (`#/route`, `:target`; docs/notes/page-frame-states.md).
  *
  * Page → host (every message carries `cf: 1` and `nonce`):
- * - `{ type: "cf:run", id, verb, args }`, args an object of strings
+ * - `{ type: "cf:run", id, verb, args, yes }`, args an object of strings; yes: true is the
+ *   page's answer to the question the command asks first, left out otherwise
  * - `{ type: "cf:on", id, source }`, `{ type: "cf:off", id }`
  * - `{ type: "cf:hello" }`: the script started; the only message `cf:ready` answers
  * - `{ type: "cf:bye" }`: the document goes (pagehide); its calls and subscriptions stop
@@ -63,7 +64,7 @@ export type CallId = string | number;
 
 /** A page message the host acts on; `bad` is one with an id whose rest does not parse (answered `invalid`). */
 export type PageMessage =
-  | { kind: "run"; id: CallId; verb: string; args: Record<string, string> }
+  | { kind: "run"; id: CallId; verb: string; args: Record<string, string>; yes?: true }
   | { kind: "on"; id: CallId; source: string }
   | { kind: "off"; id: CallId }
   | { kind: "hello" }
@@ -184,7 +185,7 @@ export function parsePageMessage(data: unknown): PageMessage | null {
     if (typeof v !== "string") return { kind: "bad", id, call: verb, message: `cf:run arg ${k} must be a string` };
     args[k] = v;
   }
-  return { kind: "run", id, verb, args };
+  return { kind: "run", id, verb, args, ...(m.yes === true && { yes: true }) };
 }
 
 /** A cf:fetch, or null past BRIDGE_LIMITS.fetchChars (ignored, as any message too large). */
@@ -390,6 +391,11 @@ export function needsGesture(verb: string): BridgeError {
 /** The refusal of a name that is no command, whatever the gesture: the page's author guessed or misspelt it. */
 export function unknownVerb(verb: string): BridgeError {
   return { code: "unavailable", message: `unknown command ${JSON.stringify(verb)}: cf.readOnly lists the reads, and code-foundry help the rest` };
+}
+
+/** The refusal of `yes` among a command's args, where the CLI's `--yes` would be. */
+export function yesInArgs(verb: string): BridgeError {
+  return { code: "invalid", message: `${verb} has no arg yes: say it beside them, cf.run(${JSON.stringify(verb)}, args, { yes: true })` };
 }
 
 /** The refusal of a call that needs the page's thread, from a page no thread owns. */

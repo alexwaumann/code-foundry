@@ -63,8 +63,12 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 	if err := h.checkPage(ctx, req.Msg.GetContext().GetPagePath()); err != nil {
 		return nil, err
 	}
-	res, err := h.reg.Invoke(ctx, callerContext(req.Msg.GetContext()), req.Msg.GetName(), req.Msg.GetArgs(),
-		command.Confirmed(req.Msg.GetConfirmed()))
+	uctx := callerContext(req.Msg.GetContext())
+	opts := []command.InvokeOption{command.Confirmed(req.Msg.GetConfirmed())}
+	if req.Msg.GetYes() {
+		opts = append(opts, command.Yes(yesFrom(uctx)))
+	}
+	res, err := h.reg.Invoke(ctx, uctx, req.Msg.GetName(), req.Msg.GetArgs(), opts...)
 	if err != nil {
 		return nil, commandError(req.Msg.GetName(), err)
 	}
@@ -206,6 +210,20 @@ func callerContext(c *v1.UiContext) command.Context {
 		uctx.Origin = command.OriginUnknown
 	}
 	return uctx
+}
+
+// yesFrom is who says yes to a command's question up front, as the log names it: not which
+// page, since the log does not name a user's file.
+func yesFrom(uctx command.Context) string {
+	switch uctx.Origin {
+	case command.OriginPage:
+		return "page"
+	case command.OriginPlugin:
+		return "plugin"
+	case command.OriginCLI:
+		return "cli"
+	}
+	return "app"
 }
 
 func contextFromProto(c *v1.UiContext) command.Context {

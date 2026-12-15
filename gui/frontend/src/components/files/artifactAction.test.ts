@@ -57,7 +57,7 @@ it("requires presence and routes only the host identity and an offered operation
   session.receive({ ...request, documentId: "forged", approved: true });
   session.receive(request);
   await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: question.caller, message: question.message }); });
-  expect(rpc.invokeArtifactAction).toHaveBeenCalledExactlyOnceWith({ ...doc, command, argsJson: JSON.stringify(args) }, expect.anything());
+  expect(rpc.invokeArtifactAction).toHaveBeenCalledExactlyOnceWith({ ...doc, command, argsJson: JSON.stringify(args), yes: false }, expect.anything());
   expect(post).toHaveBeenCalledTimes(4);
   answerConfirm(true);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(5); });
@@ -86,9 +86,27 @@ it.each(["closed", "cancelled", "declined", "lost", "hidden"] as const)("withdra
   else await vi.waitFor(() => { expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: reason === "declined" ? { reason } : reason === "hidden" ? { reason: "cancelled" } : { revoked: true } }); });
 });
 
+it("hands the page's yes to the daemon, and asks what the daemon asks all the same", async () => {
+  const { session, post, present } = open();
+  present.mockReturnValueOnce(false);
+  session.receive({ ...request, yes: true });
+  expect(rpc.invokeArtifactAction).not.toHaveBeenCalled();
+  rpc.invokeArtifactAction.mockReturnValueOnce((async function* () { yield await Promise.resolve(reply({ dataJson: '{"number":8}' })); })());
+  session.receive({ ...request, yes: true });
+  await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+  expect(rpc.invokeArtifactAction).toHaveBeenCalledExactlyOnceWith({ ...doc, command, argsJson: JSON.stringify(args), yes: true }, expect.anything());
+  expect(post.mock.lastCall?.[0]).toMatchObject({ id: 1, result: { ok: true, data: { number: 8 } } });
+  expect(useConfirmStore.getState().pending).toBeNull();
+
+  prompt();
+  session.receive({ ...request, id: 2, yes: "true" });
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ message: question.message }); });
+  expect(rpc.invokeArtifactAction).toHaveBeenLastCalledWith(expect.objectContaining({ yes: false }), expect.anything());
+});
+
 it("treats a lost result as an error without replaying the command", async () => {
   rpc.invokeArtifactAction.mockReturnValue({ [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ done: true }) }) });
-  await expect(runArtifactAction(doc, command, "{}", new AbortController().signal, vi.fn())).rejects.toThrow("without a result");
+  await expect(runArtifactAction(doc, { command, argsJson: "{}", yes: false }, new AbortController().signal, vi.fn())).rejects.toThrow("without a result");
   expect(rpc.invokeArtifactAction).toHaveBeenCalledOnce();
 });
 

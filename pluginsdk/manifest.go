@@ -151,7 +151,7 @@ type CommandSpec struct {
 	// does not hold the command is listed as unavailable (and says why when run).
 	When string `json:"when,omitempty"`
 	// Confirm makes the command destructive: the host asks the user with this text first
-	// ({arg} placeholders allowed). A plugin can never confirm on the user's behalf.
+	// ({arg} placeholders allowed), unless who runs it answers: the CLI's --yes, ConfirmYes.
 	Confirm string `json:"confirm,omitempty"`
 	// TimeoutSeconds bounds one invocation (default 30, at most 600).
 	TimeoutSeconds int       `json:"timeoutSeconds,omitempty"`

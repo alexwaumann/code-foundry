@@ -203,6 +203,36 @@ describe("commandSuccessNotice", () => {
   });
 });
 
+// A plugin's button whose author wrote yes on it (docs of command.Yes).
+describe("yes up front", () => {
+  beforeEach(() => {
+    invokeCommand.mockReset();
+  });
+
+  it("goes with the call in place of a question, and leaves the second stage and the window's own guards", async () => {
+    const { registerCommandGuard } = await import("./commandGuards");
+    const { runCommandForResult } = await import("./commands");
+    const run = () => runCommandForResult("project.worktree.remove", { path: "/w/a" }, { ctx, yes: true, quiet: true });
+    invokeCommand.mockResolvedValue(ok);
+    await expect(run()).resolves.toEqual(ok);
+    expect(invokeCommand).toHaveBeenCalledExactlyOnceWith("project.worktree.remove", ctx, { path: "/w/a" }, undefined, { confirmed: false, yes: true });
+    expect(useConfirmStore.getState().pending).toBeNull();
+
+    invokeCommand.mockReset();
+    invokeCommand.mockRejectedValueOnce(second).mockResolvedValue(ok);
+    const done = run();
+    await answer(second.confirm.message, true);
+    await expect(done).resolves.toEqual(ok);
+    expect(invokeCommand).toHaveBeenLastCalledWith("project.worktree.remove", ctx, { path: "/w/a", force: "true" }, undefined, { confirmed: true, yes: true });
+
+    invokeCommand.mockReset();
+    const stop = registerCommandGuard("project.worktree.remove", () => Promise.resolve(false));
+    await expect(run()).resolves.toBeNull();
+    expect(invokeCommand).not.toHaveBeenCalled();
+    stop();
+  });
+});
+
 describe("command guards", () => {
   beforeEach(() => {
     invokeCommand.mockReset();

@@ -67,6 +67,7 @@ function checkedArgs(name: string, json: string): Args {
 interface Outcome extends Pick<Destination, "question"> { result?: MessageInitShape<typeof CallFrontendResponseSchema> }
 
 // One call as internal/store/plugin runs it: yes is the user's answer to the question it had.
+// The page's own (said) answers a command's question alone.
 type Run = (yes: boolean, signal: AbortSignal) => Promise<Outcome>;
 
 const dataJson = (name: string, value: unknown) => {
@@ -89,11 +90,11 @@ function launch(world: World, name: string, args: Args): Run {
 }
 
 // The command of the action's name does it (internal/store/plugin ByCommand).
-function byCommand(world: World, name: string, args: Args, pagePath: string): Run {
+function byCommand(world: World, name: string, args: Args, pagePath: string, said: boolean): Run {
   const given = { ...Object.fromEntries(Object.entries(args).map(([key, value]) => [commandArg(key), String(value)])), ...fixed[name] };
   return async (yes, signal) => {
     try {
-      const result = await world.invoke(name, create(UiContextSchema, { origin: CallOrigin.PAGE, pagePath }), given, yes, true, signal);
+      const result = await world.invoke(name, create(UiContextSchema, { origin: CallOrigin.PAGE, pagePath }), given, yes || (said && "yes"), true, signal);
       if (typeof result === "string") return { result: { message: result } };
       return { result: { message: result.message, ...dataJson(name, JSON.parse(result.resultJson || "null")) } };
     } catch (error) {
@@ -131,7 +132,7 @@ export function artifactActionHandlers(world: World): Handlers {
       check();
       const args = checkedArgs(command, req.argsJson);
       const run = spec.kind === "navigation" ? navigation(world, command, args)
-        : command in launches ? launch(world, command, args) : byCommand(world, command, args, req.path);
+        : command in launches ? launch(world, command, args) : byCommand(world, command, args, req.path, req.yes);
       const key = command + JSON.stringify(args, Object.keys(args).sort());
       const calls = active.get(documentId) ?? new Set<string>();
       if (calls.has(key) || calls.size >= 8) throw new ConnectError("action already pending or too many active actions", Code.FailedPrecondition);

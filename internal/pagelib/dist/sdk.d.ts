@@ -2255,6 +2255,17 @@ declare module "@cf/view" {
       /** A tab-menu selection can start one synchronous privileged call. */
       onSelect: () => void;
   }
+  export interface InvokeOptions {
+      signal?: AbortSignal;
+      /**
+       * Answers yes to the question the command asks first, as the CLI's --yes does, so it runs at
+       * once. For a page with a clear step of its own, such as a button that says "Merge now", or a
+       * user who asked for no question. Leave it out otherwise, and the app's dialog asks. It is
+       * still an action: it needs the click. What else there is to ask is asked: a second question,
+       * about uncommitted work, which thread gets the work, where a link leads.
+       */
+      yes?: boolean;
+  }
   export interface ViewClient {
       /** Registered window dialogs are available to installed pages only. */
       dialogs?: WindowDialogs;
@@ -2307,7 +2318,7 @@ declare module "@cf/view" {
       /** Subscribe to the current snapshot and subsequent changes. Returns the unsubscribe function. */
       watch<K extends keyof PageResources>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<PageResources[K][1]>) => void): () => void;
       read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
-      invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], signal?: AbortSignal]): Promise<HostResult<PageCommands[K][1]>>;
+      invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: AbortSignal | InvokeOptions]): Promise<HostResult<PageCommands[K][1]>>;
       /** A hint for a row in a live dashboard. Pass null to cancel the dwell. */
       prefetchPullRequest(target: PullRequestTarget | null): void;
       getSnapshot: <Model = ViewContext>() => Snapshot<Model> | null;

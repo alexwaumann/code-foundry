@@ -81,8 +81,12 @@ func notificationAct(r *Registry, s notification.Store) Command {
 					return connect.NewError(connect.CodeUnimplemented, fmt.Errorf("a %s action cannot run in this version", act.Kind))
 				}
 				name, raw := call(n, act)
+				opts := []InvokeOption{answerIn(ctx).passOn()}
+				if act.Yes {
+					opts = append(opts, Yes("plugin:"+n.Source))
+				}
 				var err error
-				res, err = r.Invoke(ctx, Context{ActiveView: uctx.ActiveView, Origin: uctx.Origin}, name, raw, Confirmed(ConfirmedIn(ctx)))
+				res, err = r.Invoke(ctx, Context{ActiveView: uctx.ActiveView, Origin: uctx.Origin}, name, raw, opts...)
 				return err
 			})
 			if err != nil {

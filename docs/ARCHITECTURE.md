@@ -439,7 +439,11 @@ Services (v1):
   `args` to merge (removing a worktree would delete uncommitted work: `force`) and
   optionally the result that stands if the user declines; the GUI asks again, the CLI
   prompts again on a terminal, and `--yes` never answers it
-  (`docs/notes/dirty-worktree-confirm.md`).
+  (`docs/notes/dirty-worktree-confirm.md`). A page or a plugin can say the same yes up
+  front (`yes` on the call, `confirm: yes` in `host/invoke`). `Registry.Invoke` is the one
+  place that decides what it answers (`command.Yes`): not consent to run somebody's code
+  (`Command.Consent`: a plugin installed or enabled), nothing for a caller that does not say
+  who it is, and it logs each question it skipped with its caller.
 * `UiService` — WatchIntents (server stream: focus thread, open palette, …); PublishTheme
   (the GUI's active theme and its resolved slots, §13) and GetTheme (the theme last
   published, for the dictation overlay's page); PublishThemeReport (the GUI's contrast
@@ -1496,7 +1500,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   the app's command of the same name (`plugin.ByCommand`) or code of its own
   (`plugin.Action`). `action.go` is the one way to either, for a plugin's page and a trusted
   HTML file: it checks the declared limits, asks the user what the command or the provider
-  asks, runs the action with the arguments the user was asked about, and gives the page the
+  asks (a page's yes up front answers the command's question, never the provider's), runs the action with the arguments the user was asked about, and gives the page the
   declared result and nothing else. `plugintest.CheckProviders` refuses a read or an action
   without a provider and a provider without one. What the host itself
   checks before it opens or copies a link for a page it asks the app's GitHub service
@@ -1568,8 +1572,8 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 * **Protocol.** Newline-delimited JSON-RPC 2.0 over the plugin's stdio, proxy-only (no
   token unless `api`). Host → plugin: `initialize`, `initialized`, `ping`, `shutdown`,
   `command/invoke`, `surface/open|visibility|close|act`, `events/event`. Plugin → host:
-  `log`, `host/invoke` (the manifest's command globs; never a confirm on the user's
-  behalf; `confirm: ask` hands it to the GUI), `secret/*`, `view/update|append|toast`,
+  `log`, `host/invoke` (a command's question fails it; `confirm: ask` hands it to the
+  GUI, `confirm: yes` answers it), `secret/*`, `view/update|append|toast`,
   `context/set`, `thread/setFlag`, `events/subscribe`, `session/setEnvironment`,
   `thread/create|send|archive|list`, `terminal/create|close|list`, `wake/fire`,
   `notification/post|withdraw`. A `surface/act`
@@ -1779,7 +1783,8 @@ without giving its content to the shell.
   changes nothing, and only the user ends it. A trusted page has the whole page API at once:
   `cf.*`, and `cfView` with the operations declared in `pluginsdk/pageapi` for a
   self-contained one. It runs a command as a plugin does: from a click, with no question but the
-  command's own (`Command.Confirm`), which the host's dialog asks with the page named. Only a
+  command's own (`Command.Confirm`), which the host's dialog asks with the page named, unless
+  the page said yes on the call. Only a
   caller that does not say who it is is asked before every command that is not read-only
   (`internal/command/unnamed_ask.go`). An untrusted page has nothing, whichever thread owns or
   shows it: the GUI gives it an opaque frame and a bridge that refuses every call

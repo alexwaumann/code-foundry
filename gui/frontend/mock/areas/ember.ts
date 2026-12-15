@@ -14,7 +14,7 @@ import { resetCommands } from "../emberReset";
 import { recalledChat, type Evidence } from "../emberRecall";
 import { CommandError, wrapError } from "../errors";
 import { goJSON } from "../goJson";
-import { callerIsUser, callerThread, confirmedIn, givenArg, goQuote } from "../invoke";
+import { callerIsUser, answerIn, callerThread, givenArg, goQuote } from "../invoke";
 import { table } from "../tabwriter";
 import type { World } from "../world";
 import type { AreaCommands } from "./area";
@@ -721,7 +721,7 @@ function taskStart(world: World): CommandEntry {
       const worker = p.existing ? `the worker did not start; task ${p.id} stays ${p.state}` : "the worker did not start, so no task was added";
       let out: { message: string; resultJson: string };
       try {
-        const r = world.invoke("thread.new", c, raw, confirmedIn(c));
+        const r = world.invoke("thread.new", c, raw, answerIn(c));
         out = typeof r === "string" ? { message: r, resultJson: "" } : await r;
       } catch (err) {
         throw wrapError(worker, err);

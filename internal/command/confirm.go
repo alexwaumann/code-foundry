@@ -21,7 +21,7 @@ var ErrNeedsConfirmation = errors.New("confirmation required")
 // second-stage confirmation (removing a worktree turned out to delete uncommitted work).
 // If the user agrees, the client invokes again with Args merged over its args and
 // confirmed set. Clients never accept one on the user's behalf: the CLI's --yes does
-// not, so an agent passes the flag (--force) itself.
+// not and nor does Yes, so an agent passes the flag (--force) itself.
 type ConfirmError struct {
 	Command string
 	Title   string
@@ -105,8 +105,10 @@ func renderConfirm(tmpl string, specs []ArgSpec, a Args) string {
 // InvokeOption modifies one Invoke call.
 type InvokeOption func(*invokeOptions)
 
+// invokeOptions is what a call says to its command's question before anybody asks it.
 type invokeOptions struct {
 	confirmed bool
+	yes       string
 }
 
 // Confirmed marks the call as confirmed by the user, so commands with Confirm run.
@@ -114,15 +116,37 @@ func Confirmed(yes bool) InvokeOption {
 	return func(o *invokeOptions) { o.confirmed = yes }
 }
 
-type confirmedKey struct{}
-
-// ConfirmedIn reports whether the Invoke that runs a command was confirmed by the user
-// (Confirmed(true)), for a command that runs another for the user and passes the
-// confirmation on (plugin.act pressing a view's command button).
-func ConfirmedIn(ctx context.Context) bool {
-	yes, _ := ctx.Value(confirmedKey{}).(bool)
-	return yes
+// Yes says yes up front to the command's own question, as the CLI's --yes does, for code the
+// user trusts: a page, a plugin or a button of one. by is who says it, for the log; "" says
+// nothing. Nobody was asked, so it answers less than Confirmed: a command with Consent still
+// asks, and so does any command of a caller that did not say who it is (Context.Unnamed).
+func Yes(by string) InvokeOption {
+	return func(o *invokeOptions) {
+		if by != "" {
+			o.yes = by
+		}
+	}
 }
+
+// answered reports whether the call's command is to run without its question.
+func (o invokeOptions) answered() bool { return o.confirmed || o.yes != "" }
+
+// passOn is o for another call that the command makes for the same caller.
+func (o invokeOptions) passOn() InvokeOption { return func(to *invokeOptions) { *to = o } }
+
+type answerKey struct{}
+
+// answerIn is how the Invoke that runs a command was answered, for a command that runs another
+// for the caller and passes the answer on (plugin.act pressing a view's command button). What a
+// Yes does not answer there is asked there.
+func answerIn(ctx context.Context) invokeOptions {
+	o, _ := ctx.Value(answerKey{}).(invokeOptions)
+	return o
+}
+
+// ConfirmedIn reports whether the Invoke that runs a command was answered before it ran: the
+// user agreed (Confirmed(true)), or the caller said yes up front (Yes).
+func ConfirmedIn(ctx context.Context) bool { return answerIn(ctx).answered() }
 
 // ConfirmToneSuccess is Command.ConfirmTone for a step forward the user asked for (a
 // merge): the GUI asks in the success tone instead of a warning's.

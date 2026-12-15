@@ -103,7 +103,7 @@ first view first. An error from the factory or from `Act` is shown to the user
 | Method | Kind | Params → result | SDK |
 |---|---|---|---|
 | `log` | notification | `{level: debug\|info\|warn\|error, msg, attrs}` | `h.Log()` (slog) |
-| `host/invoke` | request | `{command, args, context, confirm: never\|ask}` → `CommandResult` | `Invoke`, `InvokeAsk` |
+| `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult` | `Invoke`, `InvokeAsk`, `InvokeYes` |
 | `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `{secrets: [{key, updatedAt}]}` | `h.Secrets()` |
 | `surface/companion` | request | `{instance, op, task}` → `{state, retained}` | `h.Companion(ctx, instance, op, task)` |
 | `view/update` | request (or notification) | `{instance, view}` → `{version}` | `UpdateView` |
@@ -136,7 +136,7 @@ serve answers -32601.
 | -32603 | `CodeInternal` | any other error, a panic |
 | -32001 | `CodePermissionDenied` | the call is never open to a plugin (a `plugin.<verb>` management command) |
 | -32002 | `CodeUnavailable` | not available in that context (the message says why), an archived thread |
-| -32003 | `CodeConfirmationRequired` | the command asks the user first (`data.message`); use `InvokeAsk` |
+| -32003 | `CodeConfirmationRequired` | the command asks the user first (`data.message`); use `InvokeAsk`, or `InvokeYes` (`host-api.md`). With `data.args`, only those arguments answer it |
 | -32004 | `CodeNotFound` | no such command, surface, instance or thread |
 | -32005 | `CodeRateLimited` | too fast (flags, toasts) |
 
@@ -149,7 +149,7 @@ code; `pluginsdk.ErrClosed` means the host went away (Serve is ending).
 ## Capabilities
 
 `initialize` lists what the host supports, so a plugin can work with older and newer
-hosts: `invoke`, `invoke.ask`, `secrets`, `log`, `surfaces`, `surface.companion.v1`, `view.v1`, `view.page.v1` (inline), `view.page.packaged.v1` (surface entry, see `pages.md`), `view.append`,
+hosts: `invoke`, `invoke.ask`, `invoke.yes`, `secrets`, `log`, `surfaces`, `surface.companion.v1`, `view.v1`, `view.page.v1` (inline), `view.page.packaged.v1` (surface entry, see `pages.md`), `view.append`,
 `view.node.<kind>` for each node kind it renders, `view.tabs`, `view.fieldset`,
 `view.optionsSource`, `view.duration`, `view.hint`, `view.input.multiline`,
 `view.input.number`, `view.input.live`, `view.select.search`, `view.input.date`, `view.log.ansi`, `context`, `events`, `flags`, `sessionEnv`,

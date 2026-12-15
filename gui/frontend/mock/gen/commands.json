@@ -2984,7 +2984,7 @@
         {
           "name": "invoke",
           "type": "ARG_TYPE_STRING",
-          "description": "Run one frontend command listed by plugin surface --model and print its result. Confirmation stays with the app."
+          "description": "Run one frontend command listed by plugin surface --model and print its result. A question it has goes to the app's window, unless --yes answers it."
         },
         {
           "name": "args",

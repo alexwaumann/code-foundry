@@ -127,7 +127,7 @@ keep a list current follow the `threads` events: a thread has the same fields th
 
 Call `view.invoke(name, args)` directly from a click or key press. The app allows one
 action per gesture. The host supplies the linked thread. A page cannot set
-the linked thread ID, confirm a prompt itself or pass extra CLI flags.
+the linked thread ID or pass extra CLI flags.
 
 | Command | Arguments |
 | --- | --- |
@@ -140,10 +140,11 @@ has a `code` (see "Why a read failed").
 On a mounted page, `view.invoke(name, args)` waits for the user to answer a confirmation
 in that window and for the command to finish. On failure, handle `reason`
 when present. It can be `declined`, `cancelled`, `timeout` or `failed`.
-A confirmation times out after 90 seconds. Pass an optional `AbortSignal`
-as the third argument to withdraw a pending question. Cancelling after
-submission stops waiting and may leave a completed change. Never retry
-automatically. Read the current state before offering another attempt.
+A confirmation times out after 90 seconds. An `AbortSignal` as the third
+argument withdraws it; `{ yes: true }` there
+[answers it up front](navigation.md#saying-yes-up-front). Cancelling after
+submission may leave a completed change. Never retry automatically.
+Read the current state first.
 
 On success, check `asked` for compatibility with older hosts and headless
 calls. If true, confirmation is still pending. Otherwise inspect `message`,

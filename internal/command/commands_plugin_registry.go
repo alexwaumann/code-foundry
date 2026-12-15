@@ -100,6 +100,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				refreshArg,
 			},
 			Confirm:      "Install {ref} and enable it?",
+			Consent:      true,
 			ConfirmLabel: "Install",
 			ConfirmIf:    func(_ context.Context, _ Context, a Args) bool { return a.Bool("enable") },
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
