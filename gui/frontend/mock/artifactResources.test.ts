@@ -4,11 +4,12 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, it, vi } from "vitest";
 import { pageOperations } from "../src/api/pageOperations";
-import { ArtifactResourceQuerySchema } from "../src/gen/codefoundry/v1/page_pb";
+import { ArtifactResourceQuerySchema, WatchArtifactEventsRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
   CheckoutChanges, CommitDetails, DiffPart, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary,
 } from "../src/pagelib/operations";
+import { watchArtifactEvents } from "./artifactEvents";
 import { artifactResource, watchArtifactResource } from "./artifactResources";
 import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
@@ -145,6 +146,22 @@ it("reads threads, checks and patches of the mock's world", async () => {
   const whole = await read<DiffPart>("pr.diff", { repo, number, headSha });
   expect(whole).toMatchObject({ headSha, more: false });
   expect(Buffer.from(whole.contents, "base64").toString()).toContain("diff --git");
+});
+
+it("says in an event about a thread what a read of it says", async () => {
+  const { world, query, read } = trustedPage();
+  const linked = [...world.threads.values()].find(t => t.linkedPullRequests.length > 0 && !t.archivedAt);
+  if (!linked) throw new Error("no thread with a pull request");
+  const thread = await read<ThreadSummary>("thread.get", { id: linked.id });
+  expect(thread.linkedPullRequests?.[0]).toEqual({ repo: expect.stringContaining("/") as string, number: expect.any(Number) as number, url: expect.any(String) as string });
+  const { path, artifactId, documentId } = query("thread.list", {});
+  const stop = new AbortController();
+  const events = watchArtifactEvents(world, create(WatchArtifactEventsRequestSchema, { source: "threads", path, artifactId, documentId }), stop.signal);
+  const next = async () => JSON.parse(((await events.next()).value as { eventJson: string }).eventJson) as { threadList: { snapshot?: ThreadListResult; updated?: ThreadSummary } };
+  expect((await next()).threadList.snapshot?.threads.find(t => t.id === linked.id)).toEqual(thread);
+  world.publishThread(linked);
+  expect((await next()).threadList.updated).toEqual(thread);
+  stop.abort();
 });
 
 it("gives only images that the pull request shows", async () => {

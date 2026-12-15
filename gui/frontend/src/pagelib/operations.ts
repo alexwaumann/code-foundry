@@ -1070,7 +1070,7 @@ export type ThreadStatus = "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD
 /** LinkedPullRequest is a pull request of a thread. */
 export interface LinkedPullRequest {
   /** owner/name */
-  slug: string;
+  repo: string;
   number: number;
   url: string;
 }

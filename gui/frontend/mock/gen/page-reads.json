@@ -767,7 +767,7 @@
     "LinkedPullRequest": {
       "fields": [
         {
-          "name": "slug",
+          "name": "repo",
           "type": "string"
         },
         {

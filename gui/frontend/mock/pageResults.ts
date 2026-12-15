@@ -69,6 +69,9 @@ export function declaredResult(name: string, value: unknown): unknown {
   return shaped(result, value, name);
 }
 
+/** The same for an event about what a read returns: type is the name of the read's result. */
+export const declaredValue = (type: string, value: unknown) => shaped(type, value, type);
+
 function shaped(type: string, value: unknown, at: string): unknown {
   if (type.endsWith("[]")) {
     if (value === undefined || value === null) return [];

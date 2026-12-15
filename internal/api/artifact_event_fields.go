@@ -1,13 +1,16 @@
 package api
 
 import (
+	"fmt"
 	"reflect"
 
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
 // A nil leaf permits a scalar or timestamp, never an arbitrary submessage.
@@ -25,17 +28,34 @@ func leaves(names ...string) eventFields {
 type artifactEventSource struct {
 	Field  string      `json:"field"`
 	Fields eventFields `json:"fields"`
+	// Results are the changes whose value is what a read returns, with the name of that
+	// result's type, so that a page can follow a list it has read.
+	Results map[string]string `json:"results,omitempty"`
 }
 
-// declared are the fields of a page operation's result. An event about the same thing has the
-// same ones, so that a page can follow a list it has read.
-func declared(t reflect.Type) eventFields {
-	out := eventFields{}
-	for _, f := range pageapi.Fields(t) {
-		out[f.Name] = nil
-		if f.Type.Kind() == reflect.Slice && f.Type.Elem().Kind() == reflect.Struct {
-			out[f.Name] = declared(f.Type.Elem())
-		}
+// pageResult is m as a page reads it, nil for a message that no read is about.
+func pageResult(m proto.Message) any {
+	switch m := m.(type) {
+	case *v1.ThreadListSnapshot:
+		return pageop.ThreadListResult(m.GetThreads())
+	case *v1.Thread:
+		return pageop.ThreadSummary(m)
+	case *v1.ProjectSnapshot:
+		return pageop.ProjectListResult(m.GetProjects())
+	case *v1.Project:
+		return pageop.ProjectSummary(m)
+	case *v1.WorkspaceSnapshot:
+		return pageop.WorkspaceListResult(m.GetWorkspaces())
+	case *v1.Workspace:
+		return pageop.WorkspaceSummary(m)
+	}
+	return nil
+}
+
+func results(changes map[string]proto.Message) map[string]string {
+	out := map[string]string{}
+	for name, m := range changes {
+		out[name] = reflect.TypeOf(pageResult(m)).Name()
 	}
 	return out
 }
@@ -43,11 +63,8 @@ func declared(t reflect.Type) eventFields {
 // ArtifactEventSources are the event sources an HTML page may follow, with the
 // fields it gets of each. mockgen shares this exact field list with the development daemon.
 func ArtifactEventSources() map[string]artifactEventSource {
-	thread := declared(reflect.TypeFor[pageapi.ThreadSummary]())
 	pending := leaves("threadId", "seq")
 	pending["pending"] = leaves("requestId", "itemId", "question", "toolName", "fromThreadId")
-	project := declared(reflect.TypeFor[pageapi.ProjectSummary]())
-	workspace := declared(reflect.TypeFor[pageapi.WorkspaceSummary]())
 	op := leaves("id", "kind", "state", "worktreePath", "projectId", "branch", "queuedAt", "startedAt", "finishedAt", "durationMs")
 	action := leaves("id", "projectId", "name", "icon", "inTerminal", "onWorktreeCreate", "position")
 	run := leaves("id", "actionId", "actionName", "projectId", "mode", "state", "exitCode", "startedAt", "finishedAt", "trigger")
@@ -55,42 +72,40 @@ func ArtifactEventSources() map[string]artifactEventSource {
 	changed := leaves("repoSlug", "number", "url", "headRef")
 	changed["changes"] = leaves("kind")
 	return map[string]artifactEventSource{
-		"threads": {"threadList", eventFields{
-			"snapshot": {"threads": thread}, "updated": thread, "removedId": nil,
-		}},
-		"thread": {"thread", eventFields{
+		"threads": {Field: "threadList", Fields: leaves("removedId"),
+			Results: results(map[string]proto.Message{"snapshot": &v1.ThreadListSnapshot{}, "updated": &v1.Thread{}})},
+		"thread": {Field: "thread", Fields: eventFields{
 			"pendingSnapshot": {"threads": pending}, "pending": pending,
 		}},
-		"project": {"project", eventFields{
-			"snapshot": {"projects": project}, "projectUpdated": project, "projectRemovedId": nil,
+		"project": {Field: "project", Fields: eventFields{
+			"projectRemovedId":      nil,
 			"worktreeUpdated":       leaves("projectId", "path", "branch", "head", "isMain", "detached"),
 			"worktreeRemoved":       leaves("projectId", "path"),
 			"worktreeDetailUpdated": leaves("projectId", "path", "computedAt"),
 			"worktreeFilesChanged":  leaves("projectId", "path", "truncated"),
-		}},
-		"workspace": {"workspace", eventFields{
-			"snapshot": {"workspaces": workspace}, "updated": workspace, "removedId": nil,
-		}},
-		"gitops": {"gitops", eventFields{
+		}, Results: results(map[string]proto.Message{"snapshot": &v1.ProjectSnapshot{}, "projectUpdated": &v1.Project{}})},
+		"workspace": {Field: "workspace", Fields: leaves("removedId"),
+			Results: results(map[string]proto.Message{"snapshot": &v1.WorkspaceSnapshot{}, "updated": &v1.Workspace{}})},
+		"gitops": {Field: "gitops", Fields: eventFields{
 			"snapshot": {"ops": op}, "queued": op, "started": op, "finished": op,
 		}},
-		"action": {"action", eventFields{
+		"action": {Field: "action", Fields: eventFields{
 			"snapshot": {"actions": action, "runs": run}, "updated": action, "removedId": nil,
 			"runUpdated": run, "runRemovedId": nil,
 			"runFinished": leaves("runId", "actionId", "actionName", "projectId", "exitCode", "mode", "trigger"),
 		}},
-		"gh": {"gh", eventFields{
+		"gh": {Field: "gh", Fields: eventFields{
 			"viewerUpdated": leaves("fetchedAt"), "dashboardUpdated": leaves("fetchedAt"),
 			"repoActivityUpdated":       leaves("repoSlug", "fetchedAt"),
 			"branchPullRequestsUpdated": leaves("repoSlug", "headRef", "fetchedAt"),
 			"polled":                    leaves("fetchedAt", "projectsFetchedAt"),
 			"pullRequestDetailUpdated":  leaves("repoSlug", "number"), "pullRequestChanged": changed,
 		}},
-		"settings": {"settings", eventFields{"snapshot": leaves("revision", "restartPending")}},
-		"update": {"update", eventFields{
+		"settings": {Field: "settings", Fields: eventFields{"snapshot": leaves("revision", "restartPending")}},
+		"update": {Field: "update", Fields: eventFields{
 			"status": leaves("state", "currentVersion", "enabled", "checking", "lastCheckedAt", "latestVersion", "targetVersion", "channel"),
 		}},
-		"plugin": {"plugin", eventFields{
+		"plugin": {Field: "plugin", Fields: eventFields{
 			"snapshot": {"plugins": pkg}, "updated": pkg, "removedName": nil, "availabilityEpoch": nil, "registryEpoch": nil,
 			"installProgress": leaves("name", "version", "phase", "bytes"),
 		}},
@@ -140,8 +155,20 @@ func (s artifactEventSource) encode(ev *v1.Event) ([]byte, error) {
 	if field == nil || !src.Has(field) {
 		return nil, nil
 	}
+	change := src.Get(field).Message()
+	for name := range s.Results {
+		fd := change.Descriptor().Fields().ByJSONName(name)
+		if !change.Has(fd) {
+			continue
+		}
+		value, err := plugin.EncodeResult(pageResult(change.Get(fd).Message().Interface()), name)
+		if err != nil {
+			return nil, err
+		}
+		return fmt.Appendf(nil, `{%q:{%q:%s}}`, s.Field, name, value), nil
+	}
 	out := &v1.Event{}
-	if !projectEventFields(out.ProtoReflect().Mutable(field).Message(), src.Get(field).Message(), s.Fields) {
+	if !projectEventFields(out.ProtoReflect().Mutable(field).Message(), change, s.Fields) {
 		return nil, nil
 	}
 	return protojson.Marshal(out)

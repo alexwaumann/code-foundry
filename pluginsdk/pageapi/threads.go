@@ -113,9 +113,8 @@ type ThreadSummary struct {
 
 // LinkedPullRequest is a pull request of a thread.
 type LinkedPullRequest struct {
-	Slug   string `json:"slug" doc:"owner/name"`
-	Number int32  `json:"number"`
-	URL    string `json:"url"`
+	PullRequestTarget
+	URL string `json:"url"`
 }
 
 // ProjectSummary is a project of project.list, and of the app's project events.

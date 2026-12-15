@@ -1799,7 +1799,7 @@ declare module "@cf/internal/pagelib/operations" {
   /** LinkedPullRequest is a pull request of a thread. */
   export interface LinkedPullRequest {
       /** owner/name */
-      slug: string;
+      repo: string;
       number: number;
       url: string;
   }

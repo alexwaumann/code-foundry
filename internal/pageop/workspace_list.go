@@ -20,13 +20,22 @@ type workspaceList struct{ Deps }
 func (workspaceList) Normalize(*pageapi.None) error { return nil }
 
 func (p workspaceList) Read(ctx context.Context, _ pageapi.None) (pageapi.WorkspaceListResult, error) {
-	var out pageapi.WorkspaceListResult
 	res, err := answer(p.Workspace.List(ctx, connect.NewRequest(&v1.ListWorkspacesRequest{})))
 	if err != nil {
-		return out, err
+		return pageapi.WorkspaceListResult{}, err
 	}
-	for _, w := range res.GetWorkspaces() {
-		out.Workspaces = append(out.Workspaces, pageapi.WorkspaceSummary{ID: w.GetId(), Name: w.GetName(), Members: w.GetMembers(), RootPath: w.GetRootPath()})
+	return WorkspaceListResult(res.GetWorkspaces()), nil
+}
+
+// WorkspaceListResult is what a page gets of several workspaces.
+func WorkspaceListResult(list []*v1.Workspace) (out pageapi.WorkspaceListResult) {
+	for _, w := range list {
+		out.Workspaces = append(out.Workspaces, WorkspaceSummary(w))
 	}
-	return out, nil
+	return out
+}
+
+// WorkspaceSummary is what a page gets of a workspace, from a read and from an event.
+func WorkspaceSummary(w *v1.Workspace) pageapi.WorkspaceSummary {
+	return pageapi.WorkspaceSummary{ID: w.GetId(), Name: w.GetName(), Members: w.GetMembers(), RootPath: w.GetRootPath()}
 }

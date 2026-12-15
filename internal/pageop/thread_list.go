@@ -34,18 +34,22 @@ func (threadList) Normalize(a *pageapi.ThreadFilter) error {
 }
 
 func (p threadList) Read(ctx context.Context, a pageapi.ThreadFilter) (pageapi.ThreadListResult, error) {
-	var out pageapi.ThreadListResult
 	res, err := answer(p.Thread.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: &v1.ThreadFilter{
 		IncludeArchived: a.Archived, Status: command.ThreadListStatus(string(a.Status)), State: command.ThreadListState(string(a.State)),
 		Project: a.Project, Workspace: a.Workspace, Labels: labels(a.Label), Limit: *a.Limit,
 	}})))
 	if err != nil {
-		return out, err
+		return pageapi.ThreadListResult{}, err
 	}
-	for _, t := range res.GetThreads() {
-		out.Threads = append(out.Threads, threadSummary(t))
+	return ThreadListResult(res.GetThreads()), nil
+}
+
+// ThreadListResult is what a page gets of several threads.
+func ThreadListResult(list []*v1.Thread) (out pageapi.ThreadListResult) {
+	for _, t := range list {
+		out.Threads = append(out.Threads, ThreadSummary(t))
 	}
-	return out, nil
+	return out
 }
 
 func labels(list string) []string {

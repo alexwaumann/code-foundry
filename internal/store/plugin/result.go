@@ -16,13 +16,17 @@ import (
 // one, an enum with another value than the declared ones is an error, and a time is spelled
 // as in the app's protobuf messages, which a page gets from the other reads and its events.
 func encodeResult[R any](op pageapi.Operation) func(R) (json.RawMessage, error) {
-	return func(r R) (json.RawMessage, error) {
-		var w resultWriter
-		if err := w.value(reflect.ValueOf(&r).Elem(), op.Name); err != nil {
-			return nil, err
-		}
-		return w.Bytes(), nil
+	return func(r R) (json.RawMessage, error) { return EncodeResult(r, op.Name) }
+}
+
+// EncodeResult writes a value of a declared result type, also for an event that has what a
+// read returns. An error names the value by what.
+func EncodeResult(result any, what string) (json.RawMessage, error) {
+	var w resultWriter
+	if err := w.value(reflect.ValueOf(result), what); err != nil {
+		return nil, err
 	}
+	return w.Bytes(), nil
 }
 
 // resultWriter writes what encoding/json would, but for the differences above.

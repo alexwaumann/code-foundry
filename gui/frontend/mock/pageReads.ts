@@ -76,6 +76,17 @@ function files({ files }: World) {
   return files;
 }
 
+type Json = Record<string, unknown>;
+
+/** The app's thread with the names it has for a page (internal/pageop ThreadSummary). */
+export function threadSummary(thread: unknown): Json {
+  const { linkedPullRequests = [], ...rest } = thread as Json & { linkedPullRequests?: Json[] };
+  return { ...rest, linkedPullRequests: linkedPullRequests.map(({ slug, ...l }) => ({ ...l, repo: slug })) };
+}
+
+/** The same for a list of them. */
+export const threadList = (list: unknown) => ({ threads: ((list as { threads?: unknown[] }).threads ?? []).map(threadSummary) });
+
 const reads: Record<string, Answer> = {
   "file.stat": ({ world, args }) => fileStat(files(world), args),
   "file.read": ({ world, args }) => fileRead(files(world), args),
@@ -156,14 +167,14 @@ const reads: Record<string, Answer> = {
     return command(read, "pr.checks", { "repo-slug": repo, number });
   },
 
-  "thread.list": (read) => {
+  "thread.list": async (read) => {
     if (Number(read.args.limit ?? 50) < 1) throw pageReadRefused("limit must be a positive integer");
-    return command(read, "thread.list", read.args);
+    return threadList(await command(read, "thread.list", read.args));
   },
   "thread.get": ({ world, args }) => {
     const id = text(args.id).trim();
     if (!id) throw pageReadRefused("name a thread with id");
-    return message(ThreadSchema, getThread(world, resolveId("thread", id, [...world.threads.keys()]), false));
+    return threadSummary(message(ThreadSchema, getThread(world, resolveId("thread", id, [...world.threads.keys()]), false)));
   },
   "project.list": (read) => command(read, "project.list", {}),
   "workspace.list": (read) => command(read, "workspace.list", {}),

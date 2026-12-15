@@ -42,12 +42,13 @@ func (p threadGet) Read(ctx context.Context, a pageapi.OnThread) (pageapi.Thread
 	if err != nil {
 		return pageapi.ThreadSummary{}, err
 	}
-	return threadSummary(res.GetThread()), nil
+	return ThreadSummary(res.GetThread()), nil
 }
 
-// threadSummary is what a page gets of a thread. The thread has much more, such as what it
-// was asked and what it reported: a field comes here by being declared, never by being there.
-func threadSummary(t *v1.Thread) pageapi.ThreadSummary {
+// ThreadSummary is what a page gets of a thread, from a read and from an event. The thread
+// has much more, such as what it was asked and what it reported: a field comes here by being
+// declared, never by being there.
+func ThreadSummary(t *v1.Thread) pageapi.ThreadSummary {
 	out := pageapi.ThreadSummary{
 		ID: t.GetId(), ProjectID: t.GetProjectId(), ProjectIDs: t.GetProjectIds(), WorktreePath: t.GetWorktreePath(),
 		Name: t.GetName(), Model: t.GetModel(), Effort: t.GetEffort(),
@@ -63,7 +64,9 @@ func threadSummary(t *v1.Thread) pageapi.ThreadSummary {
 		out.Status = pageapi.ThreadStatus(t.GetStatus().String())
 	}
 	for _, l := range t.GetLinkedPullRequests() {
-		out.LinkedPullRequests = append(out.LinkedPullRequests, pageapi.LinkedPullRequest{Slug: l.GetSlug(), Number: l.GetNumber(), URL: l.GetUrl()})
+		out.LinkedPullRequests = append(out.LinkedPullRequests, pageapi.LinkedPullRequest{
+			PullRequestTarget: pageapi.PullRequestTarget{Repo: l.GetSlug(), Number: l.GetNumber()}, URL: l.GetUrl(),
+		})
 	}
 	return out
 }
