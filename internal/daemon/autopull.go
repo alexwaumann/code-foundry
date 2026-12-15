@@ -54,7 +54,8 @@ func autoPullEnabled(st *settings.Store) func() bool {
 
 // checkoutBusy reports whether something works in the checkout at path (symlinks
 // resolved): a thread on a turn (busy, not merely connected), a running action, or a
-// queued or running git operation (which would put the pull behind it).
+// queued or running git operation started from any directory of it (which would put the
+// pull behind it, gitops.Checkout). Launching an app holds up no pull.
 func checkoutBusy(path string, threads *thread.Snapshot, actions *action.Snapshot, ops *gitops.Snapshot) bool {
 	if threads != nil {
 		for _, th := range threads.Threads {
@@ -72,7 +73,7 @@ func checkoutBusy(path string, threads *thread.Snapshot, actions *action.Snapsho
 	}
 	if ops != nil {
 		for _, o := range ops.Ops {
-			if !o.State.Finished() && samePath(o.WorktreePath, path) {
+			if !o.State.Finished() && !o.Kind.Launch() && gitops.Checkout(o.WorktreePath) == gitops.Checkout(path) {
 				return true
 			}
 		}

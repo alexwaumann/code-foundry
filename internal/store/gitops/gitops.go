@@ -2,13 +2,15 @@
 // request create/open) and hands worktrees or URLs to other apps (editor, Finder,
 // browser).
 //
-// Operations on one worktree run one at a time, in request order; different worktrees
-// run in parallel on a bounded number of workers. Each operation has a deadline, runs
-// with GIT_TERMINAL_PROMPT=0 and without a controlling terminal, and records every
-// command it ran with its output. Queued, Started and Finished events are published on
-// the bus (one topic, gitops.Event) and an immutable Snapshot holds the running and
-// recent operations. After fetch, pull, push and PR create the project store is asked to
-// Refresh, so ahead/behind updates without waiting for its poll.
+// Git operations in one checkout run one at a time, in request order, whichever of its
+// directories they were started from (Checkout); different checkouts run in parallel on
+// a bounded number of workers. Launching an app waits for no Git operation. Each
+// operation has a deadline, runs with GIT_TERMINAL_PROMPT=0 and without a controlling
+// terminal, and records every command it ran with its output. Queued, Started and
+// Finished events are published on the bus (one topic, gitops.Event) and an immutable
+// Snapshot holds the running and recent operations. After fetch, pull, push and PR
+// create the project store is asked to Refresh, so ahead/behind updates without waiting
+// for its poll.
 //
 // A failed operation is a result, not an error: methods return the finished Op with
 // State Failed. Errors are reserved for bad requests (ErrInvalidArgument) and a closed
@@ -60,6 +62,13 @@ func (k Kind) String() string {
 	return "unspecified"
 }
 
+// Launch reports whether k only opens another app (the editor, Finder or the browser)
+// and so reads and writes nothing in the checkout. Opening a pull request is not one: it
+// reads the checked-out branch first.
+func (k Kind) Launch() bool {
+	return k == KindOpenEditor || k == KindReveal || k == KindOpenURL
+}
+
 // State is an operation's lifecycle state. Values match codefoundry.v1.GitOpState.
 type State int
 
@@ -109,7 +118,7 @@ type EventType int
 
 // Event types.
 const (
-	// Queued: the op waits behind another op on the same worktree.
+	// Queued: the op waits behind another op in the same checkout.
 	Queued EventType = iota + 1
 	// Started: the op is running.
 	Started

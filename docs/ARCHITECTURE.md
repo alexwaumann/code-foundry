@@ -124,7 +124,7 @@ internal/
     thread/                threads: claude -p over stream-json, items, naming, status, resume
     project/               registered projects, worktrees, git status, FSEvents stream
     gh/                    GitHub GraphQL/REST polling over HTTP (token via gh), PR/CI cache
-    gitops/                git/gh operations per worktree (fetch, pull, push, PR); editor, Finder, browser
+    gitops/                git/gh operations, one at a time per checkout (fetch, pull, push, PR); editor, Finder, browser
     clone/                 gh repo clone into the projects dir with streamed output, then register
     newproject/            new projects in the projects dir (git init, register); gh repo create to publish
     backdrop/              the user's backdrop images: copies named by content, selected through settings

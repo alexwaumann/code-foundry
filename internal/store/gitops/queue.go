@@ -2,7 +2,7 @@ package gitops
 
 import "sync"
 
-// lanes runs jobs one at a time per key (a worktree path), in submission order, with at
+// lanes runs jobs one at a time per key (see lane), in submission order, with at
 // most `workers` jobs running across all keys. A lane exists while it has a running or
 // waiting job; its goroutine drains it and then removes it.
 type lanes struct {

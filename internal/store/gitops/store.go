@@ -321,7 +321,18 @@ type worktreeToucher interface {
 	TouchNow(path string)
 }
 
-// submit runs b on t's lane and waits for it. The operation runs on the store's
+// lane is the queue an operation of kind k started in path runs on. Git operations share
+// their checkout's. Launching an app touches no checkout, so a launch only takes turns
+// with launches from the same directory: on the checkout's lane, Finder and the editor
+// would wait for every Git operation in it.
+func lane(k Kind, path string) string {
+	if k.Launch() {
+		return "launch:" + path // no checkout: those are absolute paths
+	}
+	return Checkout(path)
+}
+
+// submit runs b on its lane and waits for it. The operation runs on the store's
 // context, not ctx: once queued it completes even if the caller goes away (a push
 // should not be half-cancelled because a CLI was interrupted). ctx only bounds the wait.
 func (m *Manager) submit(ctx context.Context, kind Kind, title string, t target, post postOp, b body) (Op, error) {
@@ -336,13 +347,14 @@ func (m *Manager) submit(ctx context.Context, kind Kind, title string, t target,
 		QueuedAt:     m.opts.Now(),
 	}
 	done := make(chan Op, 1)
+	key := lane(kind, t.path) // reads the disk: before taking mu
 	m.mu.Lock()
 	if m.closed {
 		m.mu.Unlock()
 		return Op{}, ErrClosed
 	}
 	m.active = append(m.active, op)
-	waits := m.lanes.submit(t.path, func() { done <- m.execute(op, post, b) })
+	waits := m.lanes.submit(key, func() { done <- m.execute(op, post, b) })
 	if waits {
 		m.publishLocked(Queued, *op)
 	}
