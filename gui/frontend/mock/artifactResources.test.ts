@@ -1,48 +1,23 @@
 // @vitest-environment node
+import { readdirSync, readFileSync } from "node:fs";
 import { create } from "@bufbuild/protobuf";
-import { Code, type ConnectError } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, it, vi } from "vitest";
+import { pageOperations } from "../src/api/pageOperations";
 import { ArtifactResourceQuerySchema } from "../src/gen/codefoundry/v1/page_pb";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import type { CheckoutChanges, CommitDetails, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees } from "../src/pagelib/operations";
+import type {
+  CheckoutChanges, CommitDetails, DiffPart, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary,
+} from "../src/pagelib/operations";
 import { artifactResource, watchArtifactResource } from "./artifactResources";
 import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
-import { MockPages } from "./pages";
+import { pageReads } from "./pageReads";
+import { declaredResult } from "./pageResults";
 import { World } from "./world";
 
-it("checks the mock page's trust before and after invocation and exposes only SDK fields", async () => {
-  const pages = new MockPages();
-  const bytes = new TextEncoder().encode("<!-- cf:artifact -->");
-  pages.world = {
-    bytesAt: () => bytes, resolve: path => path, kindAt: () => "file",
-    threadExists: () => false, shownBy: () => [],
-  };
-  const path = HOME + "/dashboard.html";
-  const artifactId = "dashboard";
-  let { documentId } = pages.script(path, { artifact: artifactId });
-  // Trusting again is another document: the one refused does not come back.
-  const decide = (trusted: boolean) => { ({ documentId } = pages.script(path, { trusted: String(trusted) })); };
-  const invoke = vi.fn().mockResolvedValue({ resultJson: '{"projects":[{"id":"p","path":"/p","remotes":["private"]}]}' });
-  const world = { pages, invoke } as unknown as World;
-  const read = (resource: string, argsJson = "{}") => artifactResource(world,
-    create(ArtifactResourceQuerySchema, { resource, argsJson, path, artifactId, documentId }), new AbortController().signal);
-  decide(false);
-  await expect(read("thread.list")).rejects.toMatchObject({ code: Code.PermissionDenied });
-  decide(true);
-  await expect(read("project.list", '{"all":true}')).rejects.toMatchObject({ code: Code.InvalidArgument });
-  expect(invoke).not.toHaveBeenCalled();
-  await expect(read("project.list")).resolves.toBe('{"projects":[{"id":"p","path":"/p"}]}');
-  const late = read("project.list");
-  decide(false);
-  await expect(late).rejects.toMatchObject({ code: Code.PermissionDenied });
-  decide(true);
-  invoke.mockResolvedValue({ resultJson: '{"id":"s","name":"Example","claudeSessionId":"private"}' });
-  await expect(read("thread.get")).rejects.toMatchObject({ code: Code.InvalidArgument });
-  await expect(read("thread.get", '{"id":"s"}')).resolves.toBe('{"id":"s","name":"Example"}');
-});
-
-it("gives a page a project's checkouts and follows them as the daemon does", async () => {
+/** A world with a trusted page, and its reads. */
+function trustedPage() {
   const world = new World();
   const { pages } = world;
   const bytes = new TextEncoder().encode("<!-- cf:artifact -->");
@@ -50,16 +25,148 @@ it("gives a page a project's checkouts and follows them as the daemon does", asy
     bytesAt: () => bytes, resolve: path => path, kindAt: () => "file",
     threadExists: () => false, shownBy: () => [],
   };
-  const path = HOME + "/worktrees.html";
-  const { documentId } = pages.script(path, { artifact: "worktrees", trusted: "true" });
+  const path = HOME + "/dashboard.html";
+  const artifactId = "dashboard";
+  let { documentId } = pages.script(path, { artifact: artifactId, trusted: "true" });
+  // Trusting again is another document: the one refused does not come back.
+  const decide = (trusted: boolean) => { ({ documentId } = pages.script(path, { trusted: String(trusted) })); };
+  const signal = new AbortController().signal;
+  const query = (resource: string, args: object | string) => create(ArtifactResourceQuerySchema, {
+    resource, argsJson: typeof args === "string" ? args : JSON.stringify(args), path, artifactId, documentId });
+  const read = async <T>(resource: string, args: object | string = {}) => JSON.parse(await artifactResource(world, query(resource, args), signal)) as T;
+  const failure = (resource: string, args: object | string = {}) => read(resource, args).then(
+    value => { throw new Error("read " + JSON.stringify(value)); },
+    (err: unknown) => {
+      const e = ConnectError.from(err);
+      return { text: e.rawMessage, code: e.findDetails(PageReadFailureSchema)[0]?.code, refused: e.code === Code.InvalidArgument };
+    });
+  return { world, decide, query, read, failure };
+}
+
+/** Two of the mock's pull requests: one with a head commit, one with checks. */
+const repo = "alexwaumann/code-foundry", number = 142, headSha = "5eb1d0a142000000000000000000000000000000";
+const withChecks = { repo, number: 145 };
+
+it("answers every read that a trusted page may call", () => {
+  const reads = [...pageOperations].filter(([, op]) => op.kind === "read" && op.needs !== "plugin").map(([name]) => name);
+  expect([...pageReads.keys()].sort()).toEqual(reads.sort());
+});
+
+// The daemon's own results, which its tests hold it to.
+const results = new URL("../../../internal/pageop/testdata/", import.meta.url);
+it.each(readdirSync(results).flatMap(op => readdirSync(new URL(op + "/", results)).map(file => [op, file] as const)))(
+  "writes %s %s as the daemon does", (op, file) => {
+    const raw = readFileSync(new URL(`${op}/${file}`, results), "utf8");
+    expect(JSON.stringify(declaredResult(op, JSON.parse(raw)))).toBe(JSON.stringify(JSON.parse(raw)));
+  });
+
+it("gives what is declared and nothing else, with the zero values the daemon writes", () => {
+  expect(declaredResult("thread.get", { id: "s", claudeSessionId: "private", brief: "private", pinned: false, labels: [], createdAt: "2026-01-01T00:00:00.12Z" }))
+    .toEqual({ id: "s", createdAt: "2026-01-01T00:00:00.120Z" });
+  expect(declaredResult("pr.checks", { repo: "o/r", number: 7, checks: [{ name: "ci", status: "queued" }] }))
+    .toEqual({ repo: "o/r", number: 7, checks: [{ name: "ci", status: "queued", provider: "" }] });
+  expect(declaredResult("thread.list", { threads: [] })).toEqual({});
+  // An empty file is not a file that is not there.
+  const file = { exists: true, revision: "r", size: 0, binary: false, submodule: false, truncated: false };
+  expect(declaredResult("git.file", { ...file, text: "" })).toEqual({ ...file, text: "" });
+  expect(declaredResult("git.file", file)).toEqual(file);
+  expect(() => declaredResult("thread.get", { id: "s", status: "ASLEEP" })).toThrow('thread.get.status: "ASLEEP" is not a ThreadStatus');
+});
+
+it("checks the page's trust before and after a read", async () => {
+  const { world, decide, read } = trustedPage();
+  const invoke = vi.spyOn(world, "invoke");
+  const projects = await read("project.list");
+  expect(projects).toHaveProperty("projects");
+  decide(false);
+  invoke.mockClear();
+  await expect(read("thread.list")).rejects.toMatchObject({ code: Code.PermissionDenied });
+  expect(invoke).not.toHaveBeenCalled();
+  decide(true);
+  const late = read("project.list");
+  decide(false);
+  await expect(late).rejects.toMatchObject({ code: Code.PermissionDenied });
+});
+
+it("refuses arguments as the daemon does", async () => {
+  const { failure } = trustedPage();
+  const big = JSON.stringify({ project: "x".repeat(8192) });
+  for (const [op, args, text] of [
+    ["thread.list", "[]", "expected an argument object of at most 8 KiB"],
+    ["thread.list", big, "expected an argument object of at most 8 KiB"],
+    ["thread.list", { all: true }, 'thread.list does not accept "all"'],
+    ["thread.list", { limit: 1.5 }, 'invalid thread.list argument "limit"'],
+    ["thread.list", { limit: 0 }, "limit must be a positive integer"],
+    ["thread.list", { status: "asleep" }, 'invalid thread.list argument "status": expected one of ["busy" "idle" "attention" "error"]'],
+    ["thread.get", {}, 'thread.get needs a thread'],
+    ["pr.detail", { repo: "nowhere", number }, "repo must be owner/name"],
+    ["pr.detail", { repo, number: 0 }, "number must be a positive integer"],
+    ["pr.diff", { repo, number, headSha: "HEAD" }, "expected the full pull request head SHA"],
+    ["pr.diff", { repo, number, headSha, part: 1 }, "expected the first diff part or its revision and a continuation"],
+    ["pr.file", { repo, number, headSha, path: "../x" }, "expected a repository-relative file path"],
+    ["pr.image", { repo, number, url: "https://example.com/x.png" }, "expected a GitHub image URL"],
+    ["pr.checks", {}, "name a pull request with repo and number"],
+    ["pr.checks", { repo, "repo-slug": repo, number }, 'pr.checks does not accept "repo-slug"'],
+    ["pr.detail", { "repo-slug": repo, number }, 'pr.detail does not accept "repo-slug"'],
+  ] as const) {
+    expect(await failure(op, args), `${op} ${JSON.stringify(args)}`).toEqual({ text, code: "invalid", refused: true });
+  }
+});
+
+it("tells a page why a read failed", async () => {
+  const { failure } = trustedPage();
+  const stale = "a".repeat(40);
+  expect(await failure("pr.detail", { repo, number: 99999 })).toEqual({
+    text: "not found on github: Could not resolve to a PullRequest with the number of 99999.", code: "not-found", refused: false });
+  expect(await failure("pr.diff", { repo, number, headSha: stale })).toMatchObject({ code: "changed", refused: false });
+  expect(await failure("pr.file", { repo, number, headSha: stale, path: "a" })).toMatchObject({ code: "changed", refused: false });
+  expect(await failure("thread.get", { id: "s-000000009999" })).toEqual({ text: "thread not found: s-000000009999", code: "not-found", refused: false });
+});
+
+it("reads threads, checks and patches of the mock's world", async () => {
+  const { read } = trustedPage();
+  const { threads = [] } = await read<ThreadListResult>("thread.list", { limit: 3 });
+  expect(threads).toHaveLength(3);
+  const [first] = threads;
+  expect(await read<ThreadSummary>("thread.get", { id: first?.id.slice(-6) })).toEqual(first);
+  expect(first).not.toHaveProperty("claudeSessionId");
+
+  const checks = await read<PullRequestChecks>("pr.checks", { ...withChecks, repo: repo.toUpperCase() });
+  expect(checks).toMatchObject(withChecks);
+  expect(checks.checks).toHaveLength(7);
+  // A page from before the argument had its name.
+  expect(await read("pr.checks", { "repo-slug": repo, number: withChecks.number })).toEqual(checks);
+
+  const whole = await read<DiffPart>("pr.diff", { repo, number, headSha });
+  expect(whole).toMatchObject({ headSha, more: false });
+  expect(Buffer.from(whole.contents, "base64").toString()).toContain("diff --git");
+});
+
+it("gives only images that the pull request shows", async () => {
+  const { world, read, failure } = trustedPage();
+  const image = (name: string) => "https://github.com/user-attachments/assets/" + name;
+  const detail = world.gh.prDetails.get(repo, number, false);
+  detail.body = `![a](${image("shown")}) and <img alt="b" src="${image("html")}"> but [c](${image("link")}) and \`![d](${image("code")})\``;
+  vi.spyOn(world.gh.prDetails, "get").mockReturnValue(detail);
+  for (const name of ["shown", "html"]) {
+    const got = await read<PullRequestImage>("pr.image", { repo, number, url: image(name) });
+    expect(got.mime).toBe("image/png");
+    expect(Buffer.from(got.contents, "base64").subarray(1, 4).toString()).toBe("PNG");
+  }
+  for (const name of ["link", "code", "other"]) {
+    expect(await failure("pr.image", { repo, number, url: image(name) })).toMatchObject({ code: "not-found", refused: false });
+  }
+});
+
+it("gives a page a project's checkouts and follows them as the daemon does", async () => {
+  const { world, query: asked, read: ask } = trustedPage();
   const project = [...world.projects.values()].find(p => p.git !== false && p.worktrees.length > 1);
   if (!project) throw new Error("no project with worktrees");
   const stop = new AbortController();
-  const query = (args: object) => create(ArtifactResourceQuerySchema, {
-    resource: "git.worktrees", argsJson: JSON.stringify(args), path, artifactId: "worktrees", documentId });
-  const read = async (args: object) => JSON.parse(await artifactResource(world, query(args), stop.signal)) as ProjectWorktrees;
+  const query = (args: object) => asked("git.worktrees", args);
+  const read = (args: object) => ask<ProjectWorktrees>("git.worktrees", args);
 
-  await expect(read({ projectId: "nowhere" })).rejects.toMatchObject({ rawMessage: 'failed precondition: no project with the id "nowhere"' });
+  await expect(read({ projectId: "nowhere" })).rejects.toMatchObject({ rawMessage: 'no project with the id "nowhere"' });
   await expect(read({})).rejects.toMatchObject({ code: Code.InvalidArgument });
   const first = await read({ projectId: project.id });
   expect(first).toMatchObject({ state: "current", defaultBranch: project.defaultBranch, remotes: project.remotes });
@@ -79,7 +186,7 @@ it("gives a page a project's checkouts and follows them as the daemon does", asy
   // A project that cannot be read is an update with its code, and the watch goes on.
   project.error = "project directory: gone";
   world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } });
-  expect(await next()).toEqual({ error: "failed precondition: cannot read the project's checkouts: project directory: gone", code: "unavailable" });
+  expect(await next()).toEqual({ error: "cannot read the project's checkouts: project directory: gone", code: "unavailable" });
   project.error = "";
   project.git = false;
   world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } });
@@ -88,15 +195,7 @@ it("gives a page a project's checkouts and follows them as the daemon does", asy
 });
 
 it("compares a checkout for a page and refuses what changed since", async () => {
-  const world = new World();
-  const { pages } = world;
-  const bytes = new TextEncoder().encode("<!-- cf:artifact -->");
-  pages.world = {
-    bytesAt: () => bytes, resolve: path => path, kindAt: () => "file",
-    threadExists: () => false, shownBy: () => [],
-  };
-  const path = HOME + "/diff.html";
-  const { documentId } = pages.script(path, { artifact: "diff", trusted: "true" });
+  const { world, query: ask, read: askOnce, failure: fails } = trustedPage();
   const worktree = `${HOME}/src/code-foundry`;
   const project = [...world.projects.values()].find(p => p.path === worktree);
   if (!project) throw new Error("no project");
@@ -109,13 +208,9 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   files.checkouts = () => [worktree];
   files.onFileTouched = at => { world.checkoutReads.publish(at); };
   const stop = new AbortController();
-  const query = (resource: string, args: object) => create(ArtifactResourceQuerySchema, {
-    resource, argsJson: JSON.stringify({ projectId: project.id, worktree, ...args }), path, artifactId: "diff", documentId });
-  const read = async <T>(resource: string, args: object = {}) => JSON.parse(await artifactResource(world, query(resource, args), stop.signal)) as T;
-  const failure = (resource: string, args: object) => read(resource, args).then(() => "", (err: unknown) => {
-    const e = err as ConnectError;
-    return `${e.findDetails(PageReadFailureSchema)[0]?.code ?? ""}: ${e.rawMessage}`;
-  });
+  const of = (args: object) => ({ projectId: project.id, worktree, ...args });
+  const read = <T>(resource: string, args: object = {}) => askOnce<T>(resource, of(args));
+  const failure = async (resource: string, args: object) => { const { code, text } = await fails(resource, of(args)); return `${code ?? ""}: ${text}`; };
 
   const all = await read<GitComparison>("git.compare");
   expect(all.files.map(f => [f.path, f.status])).toEqual([["README.md", "modified"], ["src/app.ts", "renamed"], ["aaa.txt", "untracked"]]);
@@ -128,13 +223,13 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   expect((await read<GitComparison>("git.compare", { head: { kind: "ref", ref: "HEAD" }, paths: ["src", "nope"] }))).toMatchObject({ files: [{ path: "src/app.ts" }], unmatchedPaths: ["nope"] });
 
   const readme = all.files[0];
-  const updates = watchArtifactResource(world, query("git.changes", {}), stop.signal);
+  const updates = watchArtifactResource(world, ask("git.changes", of({})), stop.signal);
   const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as CheckoutChanges;
   const first = await next();
   files.write(`${worktree}/README.md`, "# Other\n");
   expect((await next()).revision).not.toBe(first.revision);
   const now = { source: { kind: "working-tree" }, path: "README.md" };
-  expect(await failure("git.file", { ...now, revision: readme?.headRevision })).toBe("changed: failed precondition: README.md has changed since the comparison");
+  expect(await failure("git.file", { ...now, revision: readme?.headRevision })).toBe("changed: README.md has changed since the comparison");
   expect((await read<GitFileVersion>("git.file", now)).text).toBe("# Other\n");
 
   files.extraCompareFiles = 2500;
@@ -142,16 +237,17 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   expect(long.files).toHaveLength(2000);
   expect((await read<GitComparison>("git.compare", { after: long.next })).files).toHaveLength(503);
   files.extraCompareFiles = 2400;
-  expect(await failure("git.compare", { after: long.next })).toBe("changed: failed precondition: the comparison has changed since its first page");
+  expect(await failure("git.compare", { after: long.next })).toBe("changed: the comparison has changed since its first page");
 
   for (const [args, want] of [
-    [{ base: { kind: "ref" } }, 'invalid: invalid argument: a side of the kind "ref" needs a ref'],
-    [{ base: { kind: "ref", ref: "-x" } }, 'invalid: failed precondition: ref "-x" cannot start with -'],
-    [{ base: { kind: "ref", ref: "gone/x" } }, "not-found: failed precondition: gone/x does not name a commit in this checkout"],
-    [{ base: { kind: "staged" } }, "invalid: invalid artifact resource"],
-    [{ base: { kind: "index", more: 1 } }, "invalid: invalid artifact resource"],
-    [{ paths: [1] }, "invalid: invalid artifact resource"],
-    [{ worktree: "/nowhere" }, 'not-found: failed precondition: the project has no checkout at "/nowhere"'],
+    [{ base: { kind: "ref" } }, 'invalid: a side of the kind "ref" needs a ref'],
+    [{ base: { kind: "ref", ref: "-x" } }, 'invalid: ref "-x" cannot start with -'],
+    [{ base: { kind: "ref", ref: "gone/x" } }, "not-found: gone/x does not name a commit in this checkout"],
+    [{ base: { kind: "staged" } }, 'invalid: invalid git.compare argument "base.kind": expected one of ["merge-base" "working-tree" "index" "ref" "empty"]'],
+    [{ base: { kind: "index", more: 1 } }, 'invalid: git.compare base does not accept "more"'],
+    [{ base: {} }, 'invalid: git.compare argument "base" needs "kind"'],
+    [{ paths: [1] }, 'invalid: invalid git.compare argument "paths"'],
+    [{ worktree: "/nowhere" }, 'not-found: the project has no checkout at "/nowhere"'],
   ] as const) expect(await failure("git.compare", args)).toBe(want);
 
   files.extraCompareCommits = 600;
@@ -168,13 +264,12 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   const newest = await read<CommitDetails>("git.commit", { commit: log.commits[0]?.commit });
   expect(newest).toMatchObject({ ...log.commits[0], authoredAt: expect.any(String) as string, body: "Why it changed, in a few words.\n\nA second paragraph." });
   files.extraCompareCommits = 601;
-  expect(await failure("git.log", { after: log.next })).toBe("changed: failed precondition: a side is at another commit since the first page");
-  expect(await failure("git.log", { head: { kind: "ref", ref: "gone/x" } })).toBe("not-found: failed precondition: gone/x does not name a commit in this checkout");
-  expect(await failure("git.commit", { commit: "HEAD" })).toBe('invalid: failed precondition: "HEAD" is not a full sha');
-  expect(await failure("git.commit", { commit: "0".repeat(40) })).toBe("not-found: failed precondition: this commit is not in this checkout");
+  expect(await failure("git.log", { after: log.next })).toBe("changed: a side is at another commit since the first page");
+  expect(await failure("git.log", { head: { kind: "ref", ref: "gone/x" } })).toBe("not-found: gone/x does not name a commit in this checkout");
+  expect(await failure("git.commit", { commit: "HEAD" })).toBe('invalid: "HEAD" is not a full sha');
+  expect(await failure("git.commit", { commit: "0".repeat(40) })).toBe("not-found: this commit is not in this checkout");
 
-  const { refs, ...rest } = JSON.parse(await artifactResource(world, create(ArtifactResourceQuerySchema, {
-    resource: "git.refs", argsJson: JSON.stringify({ projectId: project.id }), path, artifactId: "diff", documentId }), stop.signal)) as ProjectRefs;
+  const { refs, ...rest } = await askOnce<ProjectRefs>("git.refs", { projectId: project.id });
   expect(rest).toEqual({ defaultBranch: "main", defaultRef: "main", total: refs.length });
   expect(refs.map(r => r.name)).toEqual(world.listRefs(project.id).refs);
   expect(refs.find(r => r.name === "origin/main")).toEqual({ name: "origin/main", remote: true });

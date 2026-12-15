@@ -1,10 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestWrite(t *testing.T) {
@@ -16,7 +19,7 @@ func TestWrite(t *testing.T) {
 		}
 		return string(raw)
 	}
-	for _, name := range []string{typesFile, tableFile} {
+	for _, name := range []string{typesFile, tableFile, mockFile} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -38,9 +41,38 @@ func TestWrite(t *testing.T) {
 		}
 	}
 
-	// The old name of an argument is for pages that have it already.
+	// The old name of an argument is the mock's to know, and nobody else's.
 	if strings.Contains(types+table, "repo-slug") {
 		t.Error("the types or the table have an argument's old name")
+	}
+	var mock mockFileContent
+	if err := json.Unmarshal([]byte(out(mockFile)), &mock); err != nil {
+		t.Fatal(err)
+	}
+	if got := mock.Reads["pr.checks"].Was["repo-slug"]; got != "repo" {
+		t.Errorf("the mock takes pr.checks's repo-slug for %q", got)
+	}
+
+	// The mock knows the whole of each read's result.
+	known := func(typ string) bool {
+		typ = strings.TrimSuffix(typ, "[]")
+		_, ok := mock.Types[typ]
+		return ok || typ == "string" || typ == "number" || typ == "boolean" || typ == "time"
+	}
+	for _, op := range pageapi.Operations() {
+		if op.Kind == pageapi.Read && !known(mock.Reads[op.Name].Result) {
+			t.Errorf("%s's result is a %q", op.Name, mock.Reads[op.Name].Result)
+		}
+	}
+	for name, typ := range mock.Types {
+		if (len(typ.Fields) == 0) == (len(typ.Values) == 0) {
+			t.Errorf("%s is neither an object nor an enum: %+v", name, typ)
+		}
+		for _, f := range typ.Fields {
+			if !known(f.Type) {
+				t.Errorf("%s.%s is a %q", name, f.Name, f.Type)
+			}
+		}
 	}
 
 	if err := write(dir, t.TempDir()); err == nil {

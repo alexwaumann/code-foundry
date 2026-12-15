@@ -24,6 +24,7 @@ docs/notes/shell-model.md
 internal/bridge/bridge.js
 internal/command/
 internal/layout/testdata/
+internal/pageop/testdata/
 internal/preview/frame.js
 internal/skills/files/code-foundry-pages/reference/
 internal/store/gh/testdata/task_items.json

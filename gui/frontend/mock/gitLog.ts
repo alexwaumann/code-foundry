@@ -7,8 +7,9 @@ import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { CompareWorktreeResponseSchema, ListCompareCommitsResponseSchema, type CompareCommit } from "../src/gen/codefoundry/v1/project_pb";
 import type { Commit, CommitDetails, GitHistory, ProjectRefs, ReadTypes } from "../src/pagelib/operations";
-import { asked, checkout, cursor, digest, fail, invalid, resolved, source } from "./gitCompare";
+import { asked, checkout, cursor, digest, resolved, source } from "./gitCompare";
 import { goQuote } from "./invoke";
+import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { World } from "./world";
 
 const PAGE_COMMITS = 500;
@@ -30,11 +31,11 @@ export function gitLog(world: World, a: ReadTypes["git.log"][0]): GitHistory {
     const onHead = (kind: string) => kind === "working-tree" || kind === "index";
     const sides = create(CompareWorktreeResponseSchema, files.compare(a.projectId, a.worktree, onHead(base.kind) ? at : from, onHead(head.kind) ? at : to));
     const log = create(ListCompareCommitsResponseSchema, files.compareCommits(a.projectId, a.worktree, from, to));
-    if (log.error) throw fail(log.error, "not-found");
+    if (log.error) throw pageReadFailed(log.error, "not-found");
     const ends = { base: resolved(base, sides.base?.sha, sides.baseRef), head: resolved(head, sides.head?.sha, sides.baseRef) };
     const commits = head.kind === "empty" ? [] : log.commits;
     const id = digest(JSON.stringify([a.projectId, ends.base.commit, ends.head.commit, commits.map((c) => c.sha)])).slice(0, 24);
-    if (wanted && wanted !== id) throw fail("a side is at another commit since the first page", "changed");
+    if (wanted && wanted !== id) throw pageReadFailed("a side is at another commit since the first page", "changed");
     const end = start + PAGE_COMMITS;
     return { ...ends, commits: commits.slice(start, end).map(commit), ...(end < commits.length && { next: `${String(end)}.${id}` }), total: commits.length };
   });
@@ -46,22 +47,22 @@ export function gitCommit(world: World, a: ReadTypes["git.commit"][0]): CommitDe
     const { body, error } = files.compareCommitBody(a.projectId, a.worktree, a.commit);
     const log = create(ListCompareCommitsResponseSchema, files.compareCommits(a.projectId, a.worktree, undefined, undefined));
     const found = log.commits.find((c) => c.sha === a.commit);
-    if (error || !found) throw fail(error || "this commit is not in this checkout", "not-found");
+    if (error || !found) throw pageReadFailed(error || "this commit is not in this checkout", "not-found");
     return { ...commit(found), authorEmail: "ada@example.com", body: body.trim() };
   });
 }
 
 export function gitRefs(world: World, a: ReadTypes["git.refs"][0]): ProjectRefs {
-  if (!a.projectId) throw invalid("expected a project's id");
+  if (!a.projectId) throw pageReadRefused("expected a project's id");
   const { start, id: wanted } = cursor(a.after);
   const project = world.projects.get(a.projectId);
-  if (!project) throw fail(`no project with the id ${goQuote(a.projectId)}`, "not-found");
-  if (project.error) throw fail(`cannot read the project's checkouts: ${project.error}`, "unavailable");
-  if (project.git === false) throw fail("the project's folder is not a Git repository", "not-found");
+  if (!project) throw pageReadFailed(`no project with the id ${goQuote(a.projectId)}`, "not-found");
+  if (project.error) throw pageReadFailed(`cannot read the project's checkouts: ${project.error}`, "unavailable");
+  if (project.git === false) throw pageReadFailed("the project's folder is not a Git repository", "not-found");
   const { local, remote, defaultBranch, defaultRef } = world.refsOf(a.projectId);
   const all = [...local.map((name) => ({ name, remote: false })), ...remote.map((name) => ({ name, remote: true }))];
   const id = digest(JSON.stringify([a.projectId, defaultBranch, defaultRef, all])).slice(0, 24);
-  if (wanted && wanted !== id) throw fail("the project's branches have changed since the first page", "changed");
+  if (wanted && wanted !== id) throw pageReadFailed("the project's branches have changed since the first page", "changed");
   const end = start + PAGE_REFS;
   return { ...(defaultBranch && { defaultBranch }), ...(defaultRef && { defaultRef }), refs: all.slice(start, end), ...(end < all.length && { next: `${String(end)}.${id}` }), total: all.length };
 }
