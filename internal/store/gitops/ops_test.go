@@ -137,7 +137,7 @@ func TestCreatePR(t *testing.T) {
 			if got := git(t, w.a, "rev-parse", "--abbrev-ref", "feat@{upstream}"); got != "origin/feat" {
 				t.Errorf("upstream = %q", got)
 			}
-			if !strings.Contains(op.Output, "$ git push -u origin feat") || !strings.Contains(op.Output, "$ gh pr create") {
+			if !strings.Contains(op.Output, "$ git push origin feat\n") || !strings.Contains(op.Output, "$ gh pr create") {
 				t.Errorf("transcript:\n%s", op.Output)
 			}
 		})

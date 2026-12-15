@@ -76,7 +76,7 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 			err := g.fetchRemoteBranch(ctx, m, "origin", o.Branch)
 			var ge *GitError
 			if err != nil && errors.As(err, &ge) && strings.Contains(ge.Stderr, "couldn't find remote ref") {
-				_, _ = g.runner.Run(ctx, m.Path, "update-ref", "-d", "refs/remotes/origin/"+o.Branch)
+				g.forgetRemoteRef(ctx, m, o.Branch)
 			}
 			remoteTip = g.revParse(ctx, m.Path, "refs/remotes/origin/"+o.Branch)
 			if err != nil && remoteTip == "" && (ge == nil || !strings.Contains(ge.Stderr, "couldn't find remote ref")) {
@@ -97,7 +97,7 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 	if localTip != "" {
 		// Checked above (or Force): -D, since -d would refuse a squash-merged branch
 		// whose upstream is gone. git still refuses a branch a worktree has.
-		if _, err := g.runner.Run(ctx, m.Path, "branch", "-D", o.Branch); err != nil {
+		if err := g.deleteBranchRef(ctx, m, o.Branch); err != nil {
 			return res, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 		}
 		res.Local = true

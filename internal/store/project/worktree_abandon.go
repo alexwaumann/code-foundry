@@ -126,7 +126,7 @@ func (g *Git) deleteUntouchedBranch(ctx context.Context, m *projectMeta, branch,
 		g.log.Info("branch kept: it moved since it was made", "project", m.ID, "branch", branch, "made_at", head, "tip", tip)
 		return
 	}
-	if _, err := g.runner.Run(ctx, m.Path, "branch", "-D", branch); err != nil {
+	if err := g.deleteBranchRef(ctx, m, branch); err != nil {
 		g.log.Warn("deleting a branch made for a worktree failed", "project", m.ID, "branch", branch, "err", err)
 		return
 	}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 )
 
 // Runner runs git. Every git invocation in this package goes through a Runner.
@@ -167,11 +168,14 @@ func guarded(ctx context.Context) context.Context {
 	return context.WithValue(ctx, guardedKey{}, true)
 }
 
-// killGroup kills process group pgid. A group that is gone is os.ErrProcessDone, which
+// killGroup kills process group pgid.
+func killGroup(pgid int) error { return signalGroup(pgid, syscall.SIGKILL) }
+
+// signalGroup signals process group pgid. A group that is gone is os.ErrProcessDone, which
 // tells exec.Cmd the process ended by itself. So is EPERM: macOS answers that for a group
 // of zombies, and a group git started is the daemon's own to signal.
-func killGroup(pgid int) error {
-	err := syscall.Kill(-pgid, syscall.SIGKILL)
+func signalGroup(pgid int, sig syscall.Signal) error {
+	err := syscall.Kill(-pgid, sig)
 	if errors.Is(err, syscall.ESRCH) || errors.Is(err, syscall.EPERM) {
 		return os.ErrProcessDone
 	}
@@ -238,8 +242,16 @@ func (r ExecRunner) exec(ctx context.Context, dir string, stdin []byte, stdout i
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	// A cancelled git goes with what it started (ssh, a remote helper, a filter): Setsid
 	// made it the leader of its own group, and they would outlive it otherwise.
-	cmd.Cancel = func() error { return killGroup(cmd.Process.Pid) }
-	// Children that left the group can still hold the pipes open.
+	cmd.Cancel = func() error {
+		if errors.Is(context.Cause(ctx), repolock.ErrGaveWay) {
+			// This one is stopped in the middle of things that were going well. Asked to
+			// end, git removes its lock files first.
+			return signalGroup(cmd.Process.Pid, syscall.SIGTERM)
+		}
+		return killGroup(cmd.Process.Pid)
+	}
+	// Children that left the group can still hold the pipes open; and git is killed if it
+	// has not ended by then.
 	cmd.WaitDelay = 2 * time.Second
 	var stderr bytes.Buffer
 	cmd.Stdout = stdout

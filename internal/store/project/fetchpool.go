@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 )
 
 // fetchConcurrency is how many projects the fetch loop fetches at once. The loop used
@@ -90,12 +92,11 @@ func (g *Git) fetchAsync(ctx context.Context, id string) {
 	}
 	g.wg.Go(func() {
 		defer g.fetches.release(id)
-		select {
-		case g.fetches.sem <- struct{}{}:
-		case <-ctx.Done():
+		slot, err := repolock.TakeSlot(ctx, g.fetches.sem)
+		if err != nil {
 			return
 		}
-		defer func() { <-g.fetches.sem }()
-		g.fetch(ctx, id)
+		defer slot.Release()
+		g.fetch(repolock.WithSlot(ctx, slot), id)
 	})
 }

@@ -251,7 +251,7 @@ func TestPushMinimalProjectRefresh(t *testing.T) {
 	})
 	git(t, wUp.a, "switch", "-q", "-c", "feat/set-up")
 	commit(t, wUp.a, "u.txt", "1\n", "feat: set-up")
-	// Push once without setting upstream, then push via gitops (which runs `git push -u`).
+	// Push once without setting upstream, then push via gitops (which sets it after the push).
 	git(t, wUp.a, "push", "-q", "origin", "feat/set-up")
 	wantOK(t, mustOp(t)(wUp.m.Push(ctx, PushOptions{WorktreePath: wUp.a})), "already up to date")
 	_ = wUp.m.Close()

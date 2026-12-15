@@ -22,8 +22,8 @@ type AutoPull struct {
 	// resolved): a thread on a turn, a running action, a git operation. A busy
 	// checkout is left for the next fetch.
 	Busy func(path string) bool
-	// Pull fast-forwards w (`git pull --ff-only`) and reports a refused or failed
-	// pull. It may block for the pull's duration: passes run off the fetch loop.
+	// Pull fast-forwards w to its upstream as it was just fetched and reports a refused or
+	// failed pull. It may block for the pull's duration: passes run off the fetch loop.
 	Pull func(ctx context.Context, w Worktree) error
 }
 
@@ -109,13 +109,6 @@ func (g *Git) startAutoPull(id string) bool {
 	}
 	g.autoPull.running[id] = true
 	return true
-}
-
-// autoPulling reports whether project id has an auto pull pass running.
-func (g *Git) autoPulling(id string) bool {
-	g.autoPull.mu.Lock()
-	defer g.autoPull.mu.Unlock()
-	return g.autoPull.running[id]
 }
 
 func (g *Git) endAutoPull(id string) {

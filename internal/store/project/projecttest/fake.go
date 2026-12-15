@@ -274,6 +274,18 @@ func (f *Fake) FetchBase(ctx context.Context, o project.CreateWorktreeOptions) {
 	}
 }
 
+// FetchBranch finds what SetRefs lists under Remote for the project at dir.
+func (f *Fake) FetchBranch(_ context.Context, dir, remote, branch string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for id, p := range f.projects {
+		if p.Path == dir && slices.Contains(f.refs[id].Remote, remote+"/"+branch) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s has no branch %s", project.ErrNotFound, remote, branch)
+}
+
 // baseRef is the origin branch a fetch of o's base fetches.
 func baseRef(o project.CreateWorktreeOptions) string {
 	return "origin/" + strings.TrimPrefix(cmp.Or(o.BaseRef, "main"), "origin/")

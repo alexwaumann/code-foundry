@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -139,7 +140,10 @@ type Options struct {
 	Runner clone.Runner
 	// PublishTimeout bounds one publish; DefaultPublishTimeout when zero.
 	PublishTimeout time.Duration
-	Log            *slog.Logger
+	// Repos makes a publish take turns with the other commands that write the
+	// repository's .git/config. Defaults to Locks of the store's own.
+	Repos *repolock.Locks
+	Log   *slog.Logger
 }
 
 // Store creates and publishes projects. Safe for concurrent use.
@@ -168,6 +172,9 @@ func New(opts Options) (*Store, error) {
 	}
 	if opts.PublishTimeout <= 0 {
 		opts.PublishTimeout = DefaultPublishTimeout
+	}
+	if opts.Repos == nil {
+		opts.Repos = repolock.New()
 	}
 	if opts.Log == nil {
 		opts.Log = slog.New(slog.DiscardHandler)
@@ -297,7 +304,13 @@ func (s *Store) Publish(ctx context.Context, opts PublishOptions) (project.Proje
 	runCtx, cancel := context.WithTimeout(ctx, s.opts.PublishTimeout)
 	defer cancel()
 	args := []string{"repo", "create", slug, "--source", r.Path, "--remote", "origin", "--push", "--" + string(vis)}
-	runErr := s.opts.Runner.Run(runCtx, r.Path, s.opts.Gh, args, nil)
+	// gh makes the GitHub repository, then adds origin and pushes with an upstream. When
+	// .git/config is locked as it adds origin it fails with the repository made, and a
+	// second try with "name already exists". It is one process, so the config is held for
+	// all of it: a branch being deleted in this project waits until it is published.
+	runErr := s.opts.Repos.Do(runCtx, r.Path, repolock.Config, func(ctx context.Context) error {
+		return s.opts.Runner.Run(ctx, r.Path, s.opts.Gh, args, nil)
+	})
 	dur := time.Since(start).Round(time.Millisecond).String()
 
 	refreshCtx, refreshCancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)

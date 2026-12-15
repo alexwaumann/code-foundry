@@ -130,8 +130,8 @@ func TestPushFetchPullRoundTrip(t *testing.T) {
 	if got := git(t, w.a, "rev-parse", "--abbrev-ref", "feat@{upstream}"); got != "origin/feat" {
 		t.Errorf("upstream = %q, want origin/feat", got)
 	}
-	if !strings.Contains(op.Output, "$ git push -u origin feat") {
-		t.Errorf("output lacks the push command:\n%s", op.Output)
+	if !strings.Contains(op.Output, "$ git push origin feat\n") || !strings.Contains(op.Output, "$ git config --replace-all branch.feat.merge refs/heads/feat\n") {
+		t.Errorf("output lacks the push and what sets the upstream:\n%s", op.Output)
 	}
 	if op.ProjectID != "ra" || op.Branch != "feat" || op.Title != "Push feat" || op.WorktreePath != w.a || op.Duration <= 0 {
 		t.Errorf("op = %+v", op)

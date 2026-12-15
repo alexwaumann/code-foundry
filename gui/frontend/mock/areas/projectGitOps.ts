@@ -180,7 +180,7 @@ function createPROp(world: World, path: string): Promise<GitOp> {
     () => ({
       summary: "created pull request #128",
       url: PR,
-      output: `$ git push -u origin ${t.branch}\n * [new branch]      ${t.branch} -> ${t.branch}\n$ gh pr create --head ${t.branch} --title 'Sidebar tree' --body ''\n${PR}\n`,
+      output: `$ git push origin ${t.branch}\n * [new branch]      ${t.branch} -> ${t.branch}\n$ git config --replace-all branch.${t.branch}.remote origin\n$ git config --replace-all branch.${t.branch}.merge refs/heads/${t.branch}\n$ gh pr create --head ${t.branch} --title 'Sidebar tree' --body ''\n${PR}\n`,
     }),
     () => ({ summary: "gh pr create: exit 1: GraphQL: No commits between main and the branch (createPullRequest)", output: `$ gh pr create --head ${t.branch}\nGraphQL: No commits between main and the branch (createPullRequest)\n` }),
   );

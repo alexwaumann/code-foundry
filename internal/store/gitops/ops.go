@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
@@ -48,12 +49,12 @@ func (m *Manager) Fetch(ctx context.Context, o FetchOptions) (operation.Op, erro
 	if err != nil {
 		return operation.Op{}, err
 	}
-	title := "Fetch " + t.label()
+	title, part := "Fetch "+t.label(), repolock.RemoteRefs
 	if o.Branch != "" {
-		title = "Fetch " + o.Remote + "/" + o.Branch
+		title, part = "Fetch "+o.Remote+"/"+o.Branch, repolock.RemoteRef(o.Remote, o.Branch)
 	}
 	return m.submit(ctx, operation.KindFetch, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *run) (string, string, error) {
-		res, err := x.git(ctx, args...)
+		res, err := x.gitHolding(ctx, part, args...)
 		if err != nil {
 			return "", "", err
 		}
@@ -105,8 +106,13 @@ func validRefPart(s string) bool {
 	return true
 }
 
-// Pull implements Store: `git pull --ff-only`, or `--rebase`. A rebase that stops on
-// conflicts is aborted so the worktree is left as it was.
+// errRebasing refuses a pull. The rebase is the user's, with whatever they resolved in it.
+var errRebasing = &opError{summary: "a rebase is in progress in this worktree: continue or abort it, then pull"}
+
+// Pull implements Store: `git pull --ff-only`, or `--rebase`. A rebase of the pull's that
+// stops on conflicts is aborted so the worktree is left as it was. git pull is a fetch and a
+// merge (or rebase) in one process, so other fetches in the repository wait for both. With
+// o.Fetched there is only the merge, and nobody waits for its hooks.
 func (m *Manager) Pull(ctx context.Context, o PullOptions) (operation.Op, error) {
 	t, err := m.resolveRemote(o.WorktreePath, o.Title == "")
 	if err != nil {
@@ -119,17 +125,39 @@ func (m *Manager) Pull(ctx context.Context, o PullOptions) (operation.Op, error)
 	}
 	title = cmp.Or(o.Title, title)
 	return m.submit(ctx, operation.KindPull, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *run) (string, string, error) {
-		res, err := x.git(ctx, "pull", mode)
+		if o.Fetched {
+			return x.fastForward(ctx)
+		}
+		res, err := x.gitHoldingIf(ctx, repolock.RemoteRefs, func(ctx context.Context) error {
+			if o.Rebase && x.rebaseInProgress(ctx) {
+				return errRebasing
+			}
+			return nil
+		}, "pull", mode)
 		if err == nil {
 			return pullSummary(res.Combined, o.Rebase), "", nil
 		}
-		if o.Rebase && ctx.Err() == nil && x.rebaseInProgress(ctx) {
+		if o.Rebase && err != errRebasing && ctx.Err() == nil && x.rebaseInProgress(ctx) {
 			if _, aerr := x.git(ctx, "rebase", "--abort"); aerr == nil {
 				return "", "", &opError{summary: "rebase stopped on conflicts and was aborted; the worktree is unchanged"}
 			}
 		}
 		return "", "", err
 	})
+}
+
+// fastForward is what `git pull --ff-only` does once it has fetched.
+func (x *run) fastForward(ctx context.Context) (string, string, error) {
+	res, err := x.git(ctx, "merge", "--ff-only", "@{upstream}")
+	if err != nil {
+		return "", "", err
+	}
+	if on, _ := x.probe(ctx, "config", "--type=bool", "submodule.recurse"); on == "true" {
+		if _, err := x.git(ctx, "submodule", "update", "--recursive", "--checkout"); err != nil {
+			return "", "", err
+		}
+	}
+	return pullSummary(res.Combined, false), "", nil
 }
 
 // rebaseInProgress reports whether the worktree is in the middle of a rebase.
@@ -193,15 +221,20 @@ func (x *run) branch(ctx context.Context) (string, error) {
 	return out, nil
 }
 
-// push pushes branch. Without an upstream it runs `git push -u origin <branch>`, so a
-// new feature branch (created with --no-track by the project store) gets origin/<branch>
-// as its upstream; with one it runs plain `git push`.
+// push pushes branch. Without an upstream it pushes to origin and then makes what it pushed
+// to the upstream (track), so a new feature branch (created with --no-track by the project
+// store) has one; with one it runs plain `git push`.
+//
+// The push itself holds nothing: it can take minutes (a pre-push hook, a slow network), and
+// the one thing of the repository's it writes is its branch's remote-tracking ref, without
+// minding what that was. Where remote.origin.push is set, only git knows what the branch is
+// called on origin, and `git push -u` writes the config as well, without its turn.
 func (x *run) push(ctx context.Context, branch string, force bool) (string, string, error) {
 	args := []string{"push"}
 	if force {
 		args = append(args, "--force-with-lease")
 	}
-	remote := "origin"
+	remote, track := "origin", false
 	up, hasUpstream := x.probe(ctx, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	if ctx.Err() != nil {
 		return "", "", ctx.Err()
@@ -213,8 +246,13 @@ func (x *run) push(ctx context.Context, branch string, force bool) (string, stri
 			}
 			return "", "", &opError{summary: "no upstream and no remote named origin"}
 		}
-		x.Note("# %s has no upstream: pushing to origin/%s and setting it as upstream", branch, branch)
-		args = append(args, "-u", "origin", branch)
+		x.Note("# %s has no upstream: pushing to origin and setting one", branch)
+		if _, named := x.probe(ctx, "config", "--get", "remote.origin.push"); named {
+			args = append(args, "-u")
+		} else {
+			track = true
+		}
+		args = append(args, "origin", branch)
 		x.setUpstream = true
 	} else if r, _, ok := strings.Cut(up, "/"); ok {
 		remote = r
@@ -223,7 +261,37 @@ func (x *run) push(ctx context.Context, branch string, force bool) (string, stri
 	if err != nil {
 		return "", "", err
 	}
+	if track {
+		if err := x.track(ctx, branch); err != nil {
+			return "", "", err
+		}
+	}
 	return pushSummary(res.Combined, branch, remote), "", nil
+}
+
+// track makes origin's branch the upstream of branch, which was just pushed there: what
+// `git push -u` writes after its push. It writes it as git does, rather than have `git
+// branch` work it out from a remote-tracking ref, which need not exist nor be origin's
+// branch. Failing to write it fails no push, there as here, and the transcript says why. The
+// error is that ctx ended.
+func (x *run) track(ctx context.Context, branch string) error {
+	section := "branch." + branch + "."
+	settings := [][2]string{{section + "remote", "origin"}, {section + "merge", "refs/heads/" + branch}}
+	if v, _ := x.probe(ctx, "config", "--get", "branch.autoSetupRebase"); v == "remote" || v == "always" {
+		settings = append(settings, [2]string{section + "rebase", "true"})
+	}
+	err := x.m.opts.Repos.Do(ctx, x.Dir, repolock.Config, func(ctx context.Context) error {
+		for _, s := range settings {
+			if _, err := x.git(ctx, "config", "--replace-all", s[0], s[1]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if ctx.Err() == nil {
+		return nil
+	}
+	return err
 }
 
 // CreatePR implements Store: push the branch (setting its upstream if needed), then

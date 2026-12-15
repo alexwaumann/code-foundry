@@ -32,6 +32,9 @@ type ProjectSource interface {
 	// FetchBase fetches a new branch's base ahead of CreateWorktree, while the branch
 	// still has no name.
 	FetchBase(ctx context.Context, opts project.CreateWorktreeOptions)
+	// FetchBranch fetches remote's branch into its remote-tracking ref in the repository
+	// at dir; an error when the remote has no such branch or cannot be reached.
+	FetchBranch(ctx context.Context, dir, remote, branch string) error
 	RemoveWorktree(ctx context.Context, opts project.RemoveWorktreeOptions) error
 	// AbandonWorktree removes what an add that never finished left behind.
 	AbandonWorktree(ctx context.Context, opts project.AbandonWorktreeOptions) error
@@ -104,7 +107,7 @@ type Options struct {
 	CheckoutFacts func(ctx context.Context, dir, defaultBranch string) (CheckoutFacts, bool)
 	// FetchBranch fetches origin's branch in the repository at dir and reports whether
 	// origin has it; a thread whose cleaned-up worktree is recreated looks there before
-	// making the branch again from its base (recreate.go). Default: git fetch.
+	// making the branch again from its base (recreate.go). Default: Projects.FetchBranch.
 	FetchBranch func(ctx context.Context, dir, branch string) bool
 	// WorktreeRoot is the directory the app makes worktrees in (paths.Worktrees, the
 	// project store's Options.WorktreeRoot). Only a missing cwd under it is recreated
@@ -302,7 +305,7 @@ func (o Options) withDefaults() (Options, error) {
 		o.RefExists = gitRefExists
 	}
 	if o.FetchBranch == nil {
-		o.FetchBranch = gitFetchBranch
+		o.FetchBranch = originFetcher(o.Projects)
 	}
 	def := func(d *time.Duration, v time.Duration) {
 		if *d <= 0 {

@@ -172,6 +172,10 @@ internal/
   ripgrep/                 finds the shipped ripgrep (code-foundry-rg beside the daemon; PATH
                            only for a dev build) and checks it runs
                            (docs/notes/file-search-3-ripgrep.md)
+  repolock/                the git commands of every store take turns where git does not make them:
+                           the remote-tracking refs and .git/config, which linked worktrees share.
+                           Checkout first (gitops' queue), repository second, one part at a time
+                           (Do); the project store's fetches on a timer give way to the rest (DoBackground)
   procscan/                the user's processes by working directory (sysctl + lsof), and
                            stopping process groups: what a thread left running in its worktree
   db/                      SQLite (modernc.org/sqlite, WAL) + migrations; refuses a database

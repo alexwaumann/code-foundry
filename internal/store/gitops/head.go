@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 )
 
 // readHeadBranch reads the current branch directly from the git directory's HEAD file
@@ -17,7 +19,7 @@ import (
 //   - ("", false, false): .git/HEAD could not be resolved directly (e.g., not a git
 //     repository, reftable backend, or unexpected format); callers should fall back to git.
 func readHeadBranch(dir string) (branch string, attached bool, ok bool) {
-	_, gitDir, found := findRepository(dir)
+	_, gitDir, found := repolock.Find(dir)
 	if !found || gitDir == "" {
 		return "", false, false
 	}

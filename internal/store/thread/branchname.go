@@ -280,7 +280,7 @@ func (m *Manager) userBranchExists(ctx context.Context, projectPaths []string, b
 		return true
 	}
 	for _, p := range projectPaths {
-		if m.opts.FetchBranch(ctx, p, branch) {
+		if m.originHas(ctx, p, branch) {
 			m.log.Info("branch found on origin", "path", p, "branch", branch)
 			return true
 		}

@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 )
 
 func TestChildEnv(t *testing.T) {
@@ -94,7 +96,7 @@ func TestLanes(t *testing.T) {
 	for i := range 6 {
 		key := []string{"a", "b", "c"}[i%3]
 		wg.Add(1)
-		waits := l.submit(key, func() {
+		waits := l.submit(key, func(*repolock.Slot) {
 			defer wg.Done()
 			n := running.Add(1)
 			for {

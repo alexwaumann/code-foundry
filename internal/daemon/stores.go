@@ -17,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/presence"
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/ripgrep"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/backdrop"
@@ -55,8 +56,11 @@ type stores struct {
 	// holds no resources.
 	backdrops *backdrop.Store
 	db        *sql.DB
-	project   *project.Git
-	gh        *gh.Store
+	// repos makes the stores' git commands that change what linked worktrees share take
+	// turns. It needs no closing: each store ends what it runs, and so what waits.
+	repos   *repolock.Locks
+	project *project.Git
+	gh      *gh.Store
 	// cloner clones GitHub repositories into the projects dir and registers them in
 	// project. It holds no resources: a clone in flight dies with its request.
 	cloner *clone.Cloner
@@ -182,7 +186,7 @@ type stores struct {
 // (internal/capability).
 func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv []string, endpoint string, caps *capability.Registry,
 	pres *presence.Tracker) (_ *stores, err error) {
-	s := &stores{bus: bus.New()}
+	s := &stores{bus: bus.New(), repos: repolock.New()}
 	defer func() {
 		if err != nil {
 			s.close()
@@ -230,8 +234,12 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 		return nil, err
 	}
 	convertLayoutOnModeChange(s.settings, s.layout, log.With("store", "layout"))
+	s.repos.OnWait = func(dir string, part repolock.Part) {
+		log.Debug("waiting for another git command in the repository", "dir", dir, "part", string(part))
+	}
 	if s.project, err = project.Start(ctx, project.Options{
 		DB: s.db, Bus: s.bus, Log: log, WorktreeRoot: p.Worktrees(), AllowedRoot: s.home, FetchInterval: cfg.FetchInterval(),
+		Repos: s.repos,
 	}); err != nil {
 		return nil, err
 	}
@@ -270,13 +278,13 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 		return nil, err
 	}
 	if s.newProjects, err = newproject.New(newproject.Options{
-		Root: p.Projects(), AllowedRoot: s.home, Projects: s.project, Gh: ghBin, Log: log.With("store", "project"),
+		Root: p.Projects(), AllowedRoot: s.home, Projects: s.project, Gh: ghBin, Repos: s.repos, Log: log.With("store", "project"),
 	}); err != nil {
 		return nil, err
 	}
 	s.operations = operation.NewJournal(s.bus, nil)
 	s.gitops = gitops.New(gitops.Options{
-		Journal: s.operations, Projects: s.project, GitHub: newGitOpsGitHubBridge(s.gh, log.With("store", "gitops")), Log: log.With("store", "gitops"),
+		Journal: s.operations, Projects: s.project, Repos: s.repos, GitHub: newGitOpsGitHubBridge(s.gh, log.With("store", "gitops")), Log: log.With("store", "gitops"),
 	})
 	s.desktop = desktop.New(desktop.Options{
 		Journal: s.operations, Projects: s.project, Log: log.With("store", "desktop"),
