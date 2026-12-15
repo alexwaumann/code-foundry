@@ -38,9 +38,16 @@ type Reader[A, V any] interface {
 	// spellings of the same thing must come out the same, and what comes out must be all
 	// the result depends on: a thread that does not matter after all is cleared. The text
 	// of an error is for the page's author, and its code is invalid unless it has another.
+	//
+	// An error here ends a watch: the same arguments are wrong again later. (With the code
+	// unavailable the page's window asks again.) What may become right by itself, such as a
+	// thing that is not there yet, is not for Normalize to refuse.
 	Normalize(*A) error
 	// Read returns the value. An error with a code (pageapi.Errorf) gives the page that
 	// code. The manager limits the time and the size.
+	//
+	// An error here does not end a watch: the page is told, keeps the value it has, and gets
+	// the next one that is read.
 	Read(context.Context, A) (V, error)
 }
 
@@ -50,7 +57,8 @@ type Watcher[A, V any] interface {
 	// Changes are the reasons to read again, such as On an event or Every interval. They run
 	// while somebody watches these arguments. A read that gives an equal value reaches
 	// nobody, so one reason too many costs a read and one too few a stale page. A read that
-	// is unavailable is tried again without one.
+	// is unavailable is tried again without one. Any other error stays until a change, so the
+	// changes include whatever would end it: the thing that is not-found being made.
 	Changes(A) []Change
 }
 
