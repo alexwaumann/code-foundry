@@ -19,14 +19,14 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// appActions are the providers of the app's own actions, each the command of its name.
+// appActions are the providers of the app's own actions and navigations.
 func appActions(t *testing.T) []plugin.Provider {
 	t.Helper()
 	all, err := pageop.Providers(pageoptest.Deps())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return slices.DeleteFunc(all, func(p plugin.Provider) bool { return p.Operation().Kind != pageapi.Action })
+	return slices.DeleteFunc(all, func(p plugin.Provider) bool { return p.Operation().Kind == pageapi.Read })
 }
 
 func actionEnv(t *testing.T) (*env, *commandtest.Gh, *atomic.Int64) {
@@ -217,6 +217,37 @@ func TestPageLifecycleResults(t *testing.T) {
 		if string(result.JSON) != tc.want {
 			t.Errorf("%s returned %s, want %s", tc.name, result.JSON, tc.want)
 		}
+	}
+}
+
+// A page in a thread's tab stages text in that thread, and any page in one that it names.
+func TestPagesStageText(t *testing.T) {
+	e, _, _ := actionEnv(t)
+	emit := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
+	if err := command.RegisterView(e.reg, command.ViewDeps{Emitter: emit, Thread: &commandtest.Thread{}, Viewed: func(id string) bool { return id == "s-1" }}); err != nil {
+		t.Fatal(err)
+	}
+	board, linked, _, call := e.frontendCalls()
+	board.Interactive, linked.Interactive = true, true
+	for _, tc := range []struct {
+		page       plugin.FrontendCall
+		args, want string
+	}{
+		{linked, `{"text":"a"}`, `{"staged":true,"thread":"s-1"}`},
+		{linked, `{"text":"b","thread":"s-2"}`, `{"staged":false,"thread":"s-2"}`},
+		{board, `{"text":"c","thread":"s-1"}`, `{"staged":true,"thread":"s-1"}`},
+	} {
+		if r := call(tc.page, false, "composer.stage", tc.args, nil); string(r.JSON) != tc.want || r.Asked {
+			t.Errorf("%s: %+v, want %s", tc.args, r, tc.want)
+		}
+	}
+	call(board, false, "composer.stage", `{"text":"d"}`, plugin.ErrInvalidArgument)
+	var got []string
+	for _, i := range emit.Intents() {
+		got = append(got, i.GetStageComposer().GetThreadId()+" "+i.GetStageComposer().GetText())
+	}
+	if want := []string{"s-1 a", "s-1 c"}; !slices.Equal(got, want) {
+		t.Errorf("staged %q, want %q", got, want)
 	}
 }
 

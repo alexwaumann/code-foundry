@@ -34,8 +34,8 @@ type Actor[A, R any] interface {
 	Act(context.Context, A) (R, error)
 }
 
-// Asker is an Actor that asks the user first, in the app's own dialog, like a command with a
-// confirmation of its own.
+// Asker is an Actor or a Navigator that asks the user first, in the app's own dialog, like a
+// command with a confirmation of its own.
 type Asker[A any] interface {
 	// Ask is the question, nil if there is none this time. Act gets the arguments as Ask
 	// leaves them, so it can add what the user was shown and Act must find again. An error
@@ -43,18 +43,32 @@ type Asker[A any] interface {
 	Ask(context.Context, *A) (*Question, error)
 }
 
-// Question is what the dialog asks. Label is on the button that says yes. Tone is one of the
-// commands' (command.ConfirmToneSuccess), and empty a warning.
-type Question struct{ Title, Message, Label, Tone string }
+// Question is what the dialog asks. Label is on the button that says yes. Tone is
+// command.ConfirmToneSuccess, ToneNeutral, or empty for a warning. With Thread the window asks
+// instead which thread is to have it (ToThread).
+type Question struct {
+	Title, Message, Label, Tone string
+	Thread                      *ThreadWork
+}
+
+// ToneNeutral is the tone of a question about something that does no harm.
+const ToneNeutral = "neutral"
 
 // Action provides an action with an Actor.
 func Action[A, R any](op pageapi.ActionOp[A, R], actor Actor[A, R]) Provider {
 	return Provider{op: op.Operation, act: func(m *Manager, call pageCall) (*PageAction, error) {
-		args, err := actionArgs(op, call, actor.Normalize)
+		args, err := checkedArgs(op.Operation, call, actor.Normalize)
 		if err != nil {
 			return nil, err
 		}
-		return &PageAction{key: keyOf(op.Operation, args), step: actorStep(m, op, actor, args, false)}, nil
+		act := func(ctx context.Context, _ actionCaller, a A) (stepResult, error) {
+			r, err := actor.Act(ctx, a)
+			if err != nil {
+				return stepResult{}, err
+			}
+			return stepResult{ActionResult: ActionResult{Data: m.actionData(op.Operation, func() (any, error) { return r, nil })}}, nil
+		}
+		return &PageAction{key: keyOf(op.Operation, args), step: askFirst(actor, args, act)}, nil
 	}}
 }
 
@@ -67,13 +81,13 @@ func Action[A, R any](op pageapi.ActionOp[A, R], actor Actor[A, R]) Provider {
 // result is a pointer, since a command does not promise any, or there is none.
 func ByCommand[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, fixed map[string]string) Provider {
 	return Provider{op: op.Operation, command: true, fixed: fixed, act: func(m *Manager, call pageCall) (*PageAction, error) {
-		args, err := actionArgs(op, call, normalize)
+		args, err := checkedArgs(op.Operation, call, normalize)
 		if err != nil {
 			return nil, err
 		}
 		// A command takes the end of a thread's id for the whole, and that could be another
 		// thread once the user has answered.
-		if id := pageapi.ThreadOf(&args); id != nil && !call.plugin && !wholeThreadID(string(*id)) {
+		if id := pageapi.ThreadOf(&args); id != nil && call.plugin == "" && !wholeThreadID(string(*id)) {
 			return nil, fmt.Errorf("%w: supply an explicit thread id", ErrInvalidArgument)
 		}
 		given, err := commandArgs(args)
@@ -85,8 +99,8 @@ func ByCommand[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, fi
 	}}
 }
 
-func actionArgs[A, R any](op pageapi.ActionOp[A, R], call pageCall, normalize func(*A) error) (A, error) {
-	args, err := decodeArgs[A](op.Operation, call)
+func checkedArgs[A any](op pageapi.Operation, call pageCall, normalize func(*A) error) (A, error) {
+	args, err := decodeArgs[A](op, call)
 	if err == nil && normalize != nil {
 		if err := normalize(&args); err != nil {
 			return args, argumentError(err)
@@ -112,22 +126,24 @@ type commandConfirm struct {
 	args map[string]string
 }
 
-func actorStep[A, R any](m *Manager, op pageapi.ActionOp[A, R], actor Actor[A, R], args A, agreed bool) actionStep {
-	return func(ctx context.Context, _ actionCaller) (stepResult, error) {
-		if asker, ok := actor.(Asker[A]); ok && !agreed {
-			q, err := asker.Ask(ctx, &args)
-			if err != nil {
-				return stepResult{}, err
-			}
-			if q != nil {
-				return stepResult{asks: q, yes: actorStep(m, op, actor, args, true)}, nil
-			}
-		}
-		r, err := actor.Act(ctx, args)
+// askFirst is do with args, after the question of who answers the operation, if it is an Asker
+// and has one.
+func askFirst[A any](who any, args A, do func(context.Context, actionCaller, A) (stepResult, error)) actionStep {
+	asker, ok := who.(Asker[A])
+	if !ok {
+		return func(ctx context.Context, by actionCaller) (stepResult, error) { return do(ctx, by, args) }
+	}
+	return func(ctx context.Context, by actionCaller) (stepResult, error) {
+		asked := args
+		q, err := asker.Ask(ctx, &asked)
 		if err != nil {
 			return stepResult{}, err
 		}
-		return stepResult{ActionResult: ActionResult{Data: m.actionData(op.Operation, func() (any, error) { return r, nil })}}, nil
+		yes := func(ctx context.Context, by actionCaller) (stepResult, error) { return do(ctx, by, asked) }
+		if q == nil {
+			return yes(ctx, by)
+		}
+		return stepResult{asks: q, yes: yes}, nil
 	}
 }
 
@@ -255,9 +271,11 @@ type actionCaller struct {
 	name    string
 	context command.Context
 	actor   *actor
+	// window: the app's window asks, just after a click in the page it shows.
+	window bool
 }
 
-// PageAction is an action that a page has asked for, checked and not done yet.
+// PageAction is an action or a navigation that a page has asked for, checked and not done yet.
 type PageAction struct {
 	key  readKey
 	step actionStep
@@ -269,23 +287,26 @@ type PageAction struct {
 type ActionResult struct {
 	// Data is the declared result, nil for null.
 	Data json.RawMessage
-	// Message is the words of a command for the user. A trusted HTML file does not get them.
+	// Message is the words of a command for the user.
 	Message  string
 	ExitCode int
+	// Question and Handover are for the app's window alone.
 	Question *FrontendConfirmation
+	Handover *Handover
 }
 
 // FrontendConfirmation is a question that only the app's window gets. The page hears how its
 // action ended.
 type FrontendConfirmation struct {
-	ID, Caller, Title, Message, Label, Tone string
+	ID, Caller string
+	Question
 	// Yes is the action as the user was asked about it, to run if they agree.
 	Yes     *PageAction
 	confirm *commandConfirm
 }
 
-// action is the call of an action, checked and ready to run. This and Run are the one way to
-// an action, for a plugin's page and a trusted HTML file, and whatever provides it.
+// action is the call of an action or a navigation, checked and ready to run. This and Run are
+// the one way to them, for a plugin's page and a trusted HTML file, and whatever provides them.
 func (m *Manager) action(op pageapi.Operation, call pageCall, by actionCaller) (a *PageAction, err error) {
 	p, ok := m.providers[op.Name]
 	if !ok || p.act == nil {
@@ -320,11 +341,10 @@ func (a *PageAction) Run(ctx context.Context) (ActionResult, error) {
 	})
 	switch {
 	case err == nil && out.asks != nil:
-		q, yes := *out.asks, *a
+		yes := *a
 		yes.step = out.yes
 		out.Question = &FrontendConfirmation{
-			Caller: a.by.name, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone,
-			Yes: &yes, confirm: out.confirm,
+			Caller: a.by.name, Question: *out.asks, Yes: &yes, confirm: out.confirm,
 		}
 		return out.ActionResult, nil
 	case err == nil:

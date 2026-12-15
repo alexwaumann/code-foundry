@@ -25,3 +25,11 @@ export function pageReadError(err: unknown): unknown {
   // plugin.PageErrorText: without the kind of error in front.
   return pageReadFailed(err.rawMessage.replace(/^(?:(?:invalid arguments?|failed precondition|not found|unavailable): )+/, ""), codes.get(err.code));
 }
+
+/** A failed action or navigation (internal/api pageCallError): the sentence for the page. */
+export function pageCallError(err: unknown): unknown {
+  const failed = pageReadError(err);
+  if (!(failed instanceof ConnectError)) return failed;
+  const invalid = failed.findDetails(PageReadFailureSchema)[0]?.code === "invalid";
+  return new ConnectError(failed.rawMessage, invalid ? Code.InvalidArgument : Code.FailedPrecondition);
+}

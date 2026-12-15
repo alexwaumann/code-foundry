@@ -1,15 +1,16 @@
 // Package pageop answers the page operations declared in pluginsdk/pageapi: one file per
-// read, named after it, and one per kind of action. The plugin store decides who may call,
-// shares a read between the pages that want the same one, has the user confirm an action, and
-// bounds both; a file here says what the arguments mean, how to read the value and what may
-// change it, or what the action does.
+// read, named after it, and one per kind of action or navigation. The plugin store decides who
+// may call, shares a read between the pages that want the same one, has the user confirm an
+// action, and bounds them all; a file here says what the arguments mean, how to read the value
+// and what may change it, what the action does, or where the navigation leads.
 //
-// To add a read or an action: declare it in pluginsdk/pageapi, write its file here, with an
-// init that calls provide, and run `make gen`. The daemon, the page SDK's types, the app's
-// allowlists and the mock's follow from those. An action that the app has a command for needs
-// no more than the line with plugin.ByCommand; any other is a plugin.Actor. If it uses
-// something no provider has yet, add that to Deps and to the daemon's pageProviders, whose
-// test fails until it is there.
+// To add an operation: declare it in pluginsdk/pageapi, write its file here, with an init that
+// calls provide, and run `make gen`. The daemon, the page SDK's types, the app's allowlists and
+// the mock's follow from those. An action that the app has a command for needs no more than the
+// line with plugin.ByCommand; any other is a plugin.Actor. A navigation is a plugin.Navigator,
+// provided by where it leads: plugin.ToTab, InWindow or ToThread. If it uses something no
+// provider has yet, add that to Deps and to the daemon's pageProviders, whose test fails until
+// it is there.
 package pageop
 
 import (
@@ -23,13 +24,14 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Deps is what the providers read from. Every field is required. The services answer as
+// Deps is what the providers work with. Every field is required. The services answer as
 // they answer the app, so a page and the app never disagree.
 type Deps struct {
 	Bus *bus.Bus
@@ -47,6 +49,11 @@ type Deps struct {
 	// ThreadPullRequest is the pull request a thread is about, as the command pr.checks
 	// finds it.
 	ThreadPullRequest func(ctx context.Context, threadID string) (slug string, number int, ok bool)
+	// Checkout is the registered checkout that holds the file at path, which need not be there,
+	// its project and the file's path in it. All are empty for a file outside every project.
+	Checkout func(path string) (projectID, worktreePath, file string)
+	// Desktop opens things in the user's other apps.
+	Desktop desktop.Launcher
 }
 
 var providers []func(Deps) plugin.Provider

@@ -968,6 +968,46 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
+      /** Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error. */
+      "composer.stage": [
+          {
+              /** Plain text as the user would type it, such as a path with its lines and a quote. Not blank. At most 16384 characters. */
+              text: string;
+              /** The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one. */
+              thread?: string;
+          },
+          ComposerStaged | null
+      ];
+      /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */
+      "editor.open": [
+          {
+              /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
+              path: string;
+              /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
+              base?: string;
+              /** The line to go to, counted from 1, if the editor takes one. Nothing for a folder. */
+              line?: number;
+          },
+          null
+      ];
+      /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. */
+      "file.open": [
+          {
+              /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
+              path: string;
+              /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
+              base?: string;
+              /** The line to go to, counted from 1. */
+              line?: number;
+              /** The last line of a range that begins at line. The app's own viewer marks the first alone. */
+              endLine?: number;
+              /** Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told. */
+              edit?: boolean;
+          },
+          null
+      ];
+      /** Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */
+      "file.reveal": [FileTarget, null];
       /** Merges the pull request once its requirements are met, or stops waiting with off. */
       "pr.auto-merge": [
           {
@@ -1144,6 +1184,14 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
+      /** Opens a web address in the user's browser, as a link in a thread does. */
+      "url.open": [
+          {
+              /** An absolute http or https address without a user name or a password. Any other is invalid. */
+              url: string;
+          },
+          null
+      ];
   }
   /** CompanionState is companion.status's result. */
   export interface CompanionState {
@@ -1152,6 +1200,13 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** CompanionPlace is where a companion terminal is. */
   export type CompanionPlace = "missing" | "open" | "hidden";
+  /** ComposerStaged is composer.stage's result. */
+  export interface ComposerStaged {
+      /** The text is in the composer. False when no window of the app shows the thread. */
+      staged: boolean;
+      /** The id of the thread whose composer it was for. */
+      thread: string;
+  }
   /** FilePart is file.read's result. It has text or contents, never both. */
   export interface FilePart {
       /** The file's when the read began. */

@@ -5,8 +5,22 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { GetDashboardResponseSchema, PullRequestDetailSchema } from "../src/gen/codefoundry/v1/gh_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
-import { isCommitSha } from "./ghRules";
+import { fileTabOf } from "./artifactApps";
+import { isCommitSha, prDetailCall } from "./ghRules";
+import { pageReadFailed } from "./pageReadFailed";
 import type { World } from "./world";
+
+/** Where a navigation leads (internal/store/plugin navigate.go): what the page gets of a tab
+ * that has opened, or what the window does, after its question if it has one. */
+export interface Destination {
+  data?: { existing: boolean; focused: boolean };
+  question?: { title: string; message: string; label: string; tone: string }
+    | { thread: { repo: string; number: number; operation: string; task: string } };
+  handover?: { case: "openUrl" | "copy"; value: string };
+}
+
+/** The arguments of an action or a navigation, which are plain values. */
+export type Args = Record<string, string | number | boolean | undefined>;
 
 const markdown = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
 
@@ -21,47 +35,80 @@ function contains(body: string, link: string) {
   return body && visit(markdown.runSync(markdown.parse(body)));
 }
 
-// The mock has no installed plugin for the document. Resolve destinations
-// against its own current layout and GitHub fixtures.
-export function navigateArtifact(world: World, caller: string, command: string, args: Record<string, string>): string {
-  const unavailable = () => new Error("pull request destination unavailable");
-  const { kind, path, url, headSha } = args;
-  if (command === "pr.search.open") {
-    if (kind !== "open" && kind !== "merged") throw unavailable();
-    const dashboard = create(GetDashboardResponseSchema, world.gh.getDashboard());
-    const search = (kind === "open" ? dashboard.projectOpen : dashboard.projectMerged)?.searchUrl;
-    if (dashboard.dashboardsDisabled || !search?.startsWith("https://github.com/search?")) throw unavailable();
-    return JSON.stringify(search);
-  }
-  const repo = args.repo, number = Number(args.number);
-  if (!number || !repo) throw unavailable();
-  if (command === "pr.show" || command === "pr.diff.show") {
-    const diff = command === "pr.diff.show";
-    if (path && (Buffer.byteLength(path) > 4096 || /[\r\n\0]/.test(path) || path.split("/").some(v => !v || v === "." || v === ".."))) throw unavailable();
-    const tab = {
-      id: "", kind: diff ? "prdiff" : "pullrequest", title: (diff ? "Diff #" : "#") + String(number),
-      params: { slug: repo, number: String(number), ...(path ? { path } : {}) },
-    };
-    const { result } = world.layout.apply({ op: "open_surface", tab, focus: true, user: false }, "", {}, false);
-    return JSON.stringify({ existing: !!result.existing, focused: true });
-  }
-  if (command.startsWith("pr.thread.")) {
-    if (command === "pr.thread.task" && !["checks", "review", "conversations", "conflicts", "behind", "review-request"].includes(kind ?? "")) throw unavailable();
-    return JSON.stringify({ repo, number, caller, kind });
-  }
-  if (command === "pr.github.open" || command === "pr.link.copy") return JSON.stringify("https://github.com/" + repo + "/pull/" + String(number));
-  const d = create(PullRequestDetailSchema, world.gh.prDetails.get(repo, number, false));
-  const pr = d.pullRequest;
-  if (pr?.repoSlug !== repo || pr.number !== number) throw unavailable();
-  if (command === "pr.branch.copy") {
-    if (!headSha || !isCommitSha(headSha) || pr.headSha.toLowerCase() !== headSha.toLowerCase() || !pr.headRef || /\p{Cc}/u.test(pr.headRef)) throw unavailable();
-    return JSON.stringify(pr.headRef);
-  }
-  if (command !== "pr.link.open" || !url || /[\\\p{Cc}]/u.test(url)) throw unavailable();
-  const parsed = new URL(url);
-  if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) throw unavailable();
-  const matches = (c: { url: string; body: string }) => c.url === url || contains(c.body, url);
-  if (d.checks.some(c => c.url === url) || d.commits.some(c => isCommitSha(c.sha) && url === "https://github.com/" + repo + "/commit/" + c.sha) ||
-      contains(d.body, url) || d.comments.some(matches) || d.reviewThreads.some(t => t.comments.some(matches))) return JSON.stringify({ url, caller });
-  throw unavailable();
+const openUrl = (value: string): Destination => ({ handover: { case: "openUrl", value } });
+const copy = (value: string): Destination => ({ handover: { case: "copy", value } });
+
+// The mock has no plugin's page: a trusted file's tab has no thread.
+function openTab(world: World, kind: string, title: string, params: Record<string, string>): Destination {
+  const { result } = world.layout.apply({ op: "open_surface", tab: { id: "", kind, title, params }, focus: true, user: false }, "", {}, false);
+  return { data: { existing: !!result.existing, focused: true } };
 }
+
+const target = ({ repo, number }: Args) => ({ slug: String(repo), number: String(number) });
+const address = (a: Args) => `https://github.com/${String(a.repo)}/pull/${String(a.number)}`;
+
+function currentDetail(world: World, a: Args) {
+  const d = create(PullRequestDetailSchema, prDetailCall(() => world.gh.prDetails.get(String(a.repo), Number(a.number), false)));
+  const { pullRequest } = d;
+  if (pullRequest?.repoSlug !== a.repo || pullRequest?.number !== a.number) throw pageReadFailed("pull request unavailable", "unavailable");
+  return { ...d, headSha: pullRequest?.headSha ?? "", headRef: pullRequest?.headRef ?? "" };
+}
+
+function searchOf(world: World, { kind }: Args): Destination {
+  const d = create(GetDashboardResponseSchema, world.gh.getDashboard());
+  const url = (kind === "merged" ? d.projectMerged : d.projectOpen)?.searchUrl;
+  if (d.dashboardsDisabled || !url?.startsWith("https://github.com/search?")) throw pageReadFailed("project search unavailable", "unavailable");
+  return openUrl(url);
+}
+
+function branchOf(world: World, a: Args): Destination {
+  const { headSha, headRef } = currentDetail(world, a);
+  if (headSha.toLowerCase() !== String(a.headSha).toLowerCase() || !headRef || /\p{Cc}/u.test(headRef)) {
+    throw pageReadFailed("branch unavailable or head changed, refresh the pull request", "changed");
+  }
+  return copy(headRef);
+}
+
+function linkOf(world: World, a: Args): Destination {
+  const d = currentDetail(world, a), url = String(a.url);
+  const matches = (c: { url: string; body: string }) => c.url === url || contains(c.body, url);
+  const commit = (c: { sha: string }) => isCommitSha(c.sha) && url === `https://github.com/${String(a.repo)}/commit/${c.sha}`;
+  if (!d.checks.some(c => c.url === url) && !d.commits.some(commit) && !contains(d.body, url) &&
+      !d.comments.some(matches) && !d.reviewThreads.some(t => t.comments.some(matches))) {
+    throw pageReadFailed("link unavailable, refresh the pull request", "not-found");
+  }
+  const to = new URL(url);
+  return {
+    ...openUrl(to.href),
+    ...(to.origin !== "https://github.com" && {
+      question: { title: `Open ${to.host} in your browser?`, message: to.href, label: "Open link", tone: "neutral" },
+    }),
+  };
+}
+
+const toThread = (operation: string) => (_world: World, a: Args): Destination =>
+  ({ question: { thread: { repo: String(a.repo), number: Number(a.number), operation, task: String(a.kind ?? "") } } });
+
+// file.open declares no result: the page hears that the file has opened, and no more.
+function openFile(world: World, a: Args): Destination {
+  const { title, params } = fileTabOf(world, a);
+  openTab(world, "file", title, params);
+  return {};
+}
+
+/** What answers each navigation (internal/pageop file_open.go, pr_navigation.go, pr_link.go). */
+export const navigations: Readonly<Record<string, (world: World, args: Args) => Destination>> = {
+  "file.open": openFile,
+  "pr.show": (world, a) => openTab(world, "pullrequest", "#" + String(a.number), target(a)),
+  "pr.diff.show": (world, a) => openTab(world, "prdiff", "Diff #" + String(a.number), { ...target(a), ...(a.path ? { path: String(a.path) } : {}) }),
+  "pr.search.open": searchOf,
+  "pr.github.open": (_, a) => openUrl(address(a)),
+  "pr.link.copy": (_, a) => copy(address(a)),
+  "pr.link.open": linkOf,
+  "pr.branch.copy": branchOf,
+  "pr.thread.link": toThread("link"),
+  "pr.thread.ask": toThread("ask"),
+  "pr.thread.explain": toThread("explain"),
+  "pr.thread.fix": toThread("fix"),
+  "pr.thread.task": toThread("task"),
+};

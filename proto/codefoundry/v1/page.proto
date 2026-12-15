@@ -158,19 +158,11 @@ message InvokeArtifactActionRequest {
   string args_json = 5;
 }
 
+// What a plugin's page gets for the same action. A response with a confirmation is followed by
+// another one if the user agrees.
 message ArtifactActionResponse {
-  oneof value {
-    FrontendConfirmation question = 1;
-    string data_json = 2;
-    ArtifactNavigation navigation = 3;
-  }
-}
-
-// A host-only destination. A nonempty ID keeps the original call open
-// while the shell asks the user, then checks the destination again.
-message ArtifactNavigation {
-  string data_json = 1;
-  string id = 2;
+  reserved 1 to 3;
+  CallFrontendResponse result = 4;
 }
 
 // Only the originating shell receives the ID. Dismissal cancels the stream.

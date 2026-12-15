@@ -5,9 +5,16 @@ import { expect, it, vi } from "vitest";
 import { CallOrigin } from "../src/gen/codefoundry/v1/command_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { ApproveArtifactActionRequestSchema, InvokeArtifactActionRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
+import { GitOpState } from "../src/gen/codefoundry/v1/gitops_pb";
+import { pageOperations } from "../src/api/pageOperations";
 import { artifactActionHandlers } from "./artifactActions";
+import { launches } from "./artifactApps";
+import { navigations } from "./artifactNavigation";
+import { CommandError } from "./errors";
 import { EventHub } from "./eventHub";
+import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
+import { daemonCommand } from "./gen";
 import { MockPages } from "./pages";
 import { ConfirmNeeded, type World } from "./world";
 
@@ -27,7 +34,12 @@ function fixture() {
   const apply = vi.fn(() => ({ result: { existing: true, thread: "private" } }));
   const detail = { pullRequest: { repoSlug: "org/repo", number: 7 }, body: "[Guide](https://example.org/guide)" };
   const gh = { prDetails: { get: () => detail } };
-  const api = artifactActionHandlers({ pages, events, invoke, layout: { apply }, gh } as unknown as World);
+  const files = new MockFiles(() => undefined);
+  files.writeFile({ path: HOME + "/notes/a.go", baseDir: "", contents: bytes, modifiedAt: 0n, size: 0n, force: true, create: false });
+  const projects = new Map([["p-1", { id: "p-1", path: HOME + "/notes", worktrees: [{ path: HOME + "/notes", branch: "main" }] }]]);
+  const submit = vi.fn((_kind: number, title: string) => Promise.resolve({ state: GitOpState.SUCCEEDED, title, summary: "" }));
+  const settings = { value: () => "code" };
+  const api = artifactActionHandlers({ pages, events, invoke, layout: { apply }, gh, files, projects, gitops: { submit, failNext: new Set() }, settings } as unknown as World);
   function decide(trusted: boolean) {
     // Trusting again is another document: the one refused does not come back.
     ({ documentId } = pages.script(path, { trusted: String(trusted) }));
@@ -41,8 +53,26 @@ function fixture() {
   async function approve(confirmationId: string) {
     return await api.approveArtifactAction(create(ApproveArtifactActionRequestSchema, { documentId, confirmationId }), ctx);
   }
-  return { run, invoke, decide, approve, events, apply, detail };
+  return { run, invoke, decide, approve, events, apply, detail, submit };
 }
+
+/** The question of a reply that asks one. */
+function asked(reply: unknown) {
+  const { result } = reply as { result: { asked: boolean; confirmation: { id: string } } };
+  expect(result.asked).toBe(true);
+  return result.confirmation;
+}
+
+it("answers every navigation that a trusted file can make", () => {
+  const declared = [...pageOperations].flatMap(([name, op]) => op.kind === "navigation" && op.needs !== "plugin" ? [name] : []);
+  expect(Object.keys(navigations).sort()).toEqual(declared.sort());
+});
+
+it("answers every action that a trusted file can ask for", () => {
+  const unanswered = [...pageOperations].flatMap(([name, op]) =>
+    op.kind === "action" && op.needs !== "plugin" && !(name in launches) && !daemonCommand(name) ? [name] : []);
+  expect(unanswered).toEqual([]);
+});
 
 it("requires a trusted page and accepts just the public arguments", async () => {
   const { run, decide, invoke } = fixture();
@@ -54,7 +84,7 @@ it("requires a trusted page and accepts just the public arguments", async () => 
   }
   expect(invoke).not.toHaveBeenCalled();
   const pin = run("thread.pin", { id: "s-1", pinned: false });
-  expect((await pin.next()).value).toEqual({ value: { case: "dataJson", value: "null" } });
+  expect((await pin.next()).value).toEqual({ result: { message: "private" } });
   expect(invoke).toHaveBeenCalledWith("thread.pin", expect.objectContaining({ origin: CallOrigin.PAGE }), { id: "s-1", pinned: "false" }, false, true, expect.anything());
   await pin.return?.();
 });
@@ -63,14 +93,12 @@ it.each([true, false])("honors an answer only while the page is trusted (%s)", a
   const { run, decide, invoke, approve, events } = fixture();
   const action = run();
   const first = await action.next();
-  const msg = first.value as { value: { case: string; value: { id: string } } };
-  expect(msg.value.case).toBe("question");
-  const id = msg.value.value.id;
+  const { id } = asked(first.value);
   const pending = action.next();
   await expect(run().next()).rejects.toMatchObject({ code: Code.FailedPrecondition });
   if (allowed) {
     await approve(id);
-    expect((await pending).value).toEqual({ value: { case: "dataJson", value: '{"number":8}' } });
+    expect((await pending).value).toEqual({ result: { message: "private", dataJson: '{"number":8}' } });
     expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.anything(), { "repo-slug": "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
   } else {
     decide(false);
@@ -86,14 +114,12 @@ it.each([true, false])("withdraws the thread chooser with the page's trust (%s)"
   const { run, decide, invoke, approve, events } = fixture();
   await expect(run("pr.thread.ask", { repo: "org/repo", number: 7, question: "forged" }).next()).rejects.toMatchObject({ code: Code.InvalidArgument });
   const task = run("pr.thread.ask");
-  const first = (await task.next()).value as { value: { case: string; value: { id: string; dataJson: string } } };
-  expect(first.value.case).toBe("navigation");
-  expect(JSON.parse(first.value.value.dataJson)).toEqual({ repo: "org/repo", number: 7, caller: 'HTML artifact "dashboard.html"' });
-  const id = first.value.value.id;
+  const { id, ...question } = asked((await task.next()).value);
+  expect(question).toEqual({ thread: { repo: "org/repo", number: 7, operation: "ask", task: "" }, caller: 'HTML artifact "dashboard.html"' });
   const pending = task.next();
   if (allowed) {
     await approve(id);
-    expect((await pending).value).toEqual({ value: { case: "dataJson", value: "null" } });
+    expect((await pending).value).toEqual({ result: {} });
   } else {
     decide(false);
     await expect(pending).rejects.toMatchObject({ code: Code.PermissionDenied });
@@ -109,18 +135,43 @@ it("opens an unlinked diff once and revalidates a link before handing it to the 
   const target = { repo: "Org/Repo", number: 7 };
   await expect(run("pr.diff.show", { ...target, path: "../bad" }).next()).rejects.toThrow();
   const tab = run("pr.diff.show", { ...target, path: "src/main.go" });
-  expect((await tab.next()).value).toEqual({ value: { case: "dataJson", value: '{"existing":true,"focused":true}' } });
+  expect((await tab.next()).value).toEqual({ result: { dataJson: '{"existing":true,"focused":true}' } });
   expect(apply).toHaveBeenCalledExactlyOnceWith({
     op: "open_surface", focus: true, user: false,
     tab: { id: "", kind: "prdiff", title: "Diff #7", params: { slug: "org/repo", number: "7", path: "src/main.go" } },
   }, "", {}, false);
   await tab.return?.();
-  const link = run("pr.link.open", { ...target, url: "https://example.org/guide" });
-  const first = (await link.next()).value as { value: { value: { id: string } } };
-  const pending = link.next();
-  detail.body = "`https://example.org/guide`";
-  await approve(first.value.value.id);
-  await expect(pending).rejects.toMatchObject({ code: Code.FailedPrecondition });
+  const url = "https://example.org/guide", handover = { value: { case: "openUrl", value: url } };
+  for (const gone of [false, true]) {
+    const link = run("pr.link.open", { ...target, url });
+    const question = asked((await link.next()).value);
+    expect(question).toMatchObject({ title: "Open example.org in your browser?", message: url, tone: "neutral" });
+    const pending = link.next();
+    if (gone) detail.body = "`" + url + "`";
+    await approve(question.id);
+    if (gone) await expect(pending).rejects.toMatchObject({ code: Code.FailedPrecondition });
+    else expect((await pending).value).toEqual({ result: { handover } });
+    await link.return?.();
+  }
+  const copied = run("pr.link.copy", target);
+  expect((await copied.next()).value).toEqual({ result: { handover: { value: { case: "copy", value: "https://github.com/org/repo/pull/7" } } } });
+  await copied.return?.();
+});
+
+it("says why an action failed, as the daemon does", async () => {
+  const { run, invoke, detail } = fixture();
+  invoke.mockImplementation(() => { throw new CommandError("unavailable", "the thread is archived"); });
+  const at = { repo: "org/repo", number: 7 };
+  for (const [command, args, rawMessage, code] of [
+    ["thread.pin", { id: "s-1", pinned: true }, "the thread is archived", Code.FailedPrecondition],
+    ["thread.pin", { id: "short", pinned: true }, "supply an explicit thread id", Code.InvalidArgument],
+    ["pr.close", { repo: "org", number: 7 }, "repo must be owner/name", Code.InvalidArgument],
+    ["pr.merge", { ...at, method: "squash", headSha: "a" }, "pr.merge needs the full headSha shown in the review", Code.InvalidArgument],
+    ["pr.link.open", { ...at, url: "file:///x" }, "expected an http or https address without a user name or a password", Code.InvalidArgument],
+    ["pr.link.open", { ...at, url: "https://example.org/other" }, "link unavailable, refresh the pull request", Code.FailedPrecondition],
+  ] as const) await expect(run(command, args).next(), command).rejects.toMatchObject({ code, rawMessage });
+  detail.pullRequest.number = 8;
+  await expect(run("pr.branch.copy", { ...at, headSha: "a".repeat(40) }).next()).rejects.toMatchObject({ rawMessage: "pull request unavailable" });
 });
 
 it("holds an action to its declared limits and to what its provider checks", async () => {
@@ -142,8 +193,56 @@ it("holds an action to its declared limits and to what its provider checks", asy
   ] as const) {
     const action = run(command, args);
     // None of these has a result, whatever its command returns.
-    expect((await action.next()).value).toEqual({ value: { case: "dataJson", value: "null" } });
+    expect((await action.next()).value).toEqual({ result: { message: "private" } });
     expect(invoke).toHaveBeenLastCalledWith(command, expect.anything(), given, false, true, expect.anything());
     await action.return?.();
   }
+});
+
+it("opens a file for the user, and tells the page nothing of one that it may not read", async () => {
+  const { run, apply } = fixture();
+  const opened = (title: string, params: object) => ({ op: "open_surface", focus: true, user: false, tab: { id: "", kind: "file", title, params } });
+  for (const [args, title, params] of [
+    [{ path: "a.go", base: "~/notes", line: 3, endLine: 5, edit: true }, "a.go",
+      { project: "p-1", base: HOME + "/notes", path: HOME + "/notes/a.go", line: "3", endLine: "5", edit: "1", seq: expect.any(String) as string }],
+    [{ path: "~/.ssh/none" }, "none", { project: "", base: HOME + "/.ssh", path: HOME + "/.ssh/none" }],
+  ] as const) {
+    const open = run("file.open", args);
+    expect((await open.next()).value).toEqual({ result: {} });
+    expect(apply).toHaveBeenLastCalledWith(opened(title, params), "", {}, false);
+    await open.return?.();
+  }
+  apply.mockClear();
+  for (const [args, rawMessage, code] of [
+    [{ path: "~/notes/none" }, `there is nothing at ${HOME}/notes/none`, Code.FailedPrecondition],
+    [{ path: "~/notes" }, HOME + "/notes is a folder", Code.InvalidArgument],
+    [{ path: "~/notes/a.go", endLine: 4 }, "endLine is the last line of a range, and line is its first", Code.InvalidArgument],
+  ] as const) await expect(run("file.open", args).next()).rejects.toMatchObject({ rawMessage, code });
+  expect(apply).not.toHaveBeenCalled();
+});
+
+it("has another app open what a page may read, and only a web address", async () => {
+  const { run, submit } = fixture();
+  const at = { path: HOME + "/notes", projectId: "p-1", branch: "main" };
+  for (const [command, args, title, target] of [
+    ["editor.open", { path: "~/notes/a.go", line: 2 }, "Open a.go in editor", at],
+    ["editor.open", { path: "~/notes" }, "Open notes in editor", at],
+    ["file.reveal", { path: "~/notes/a.go" }, "Open a.go in Finder", at],
+    ["url.open", { url: "https://Example.org" }, "Open https://example.org/", { path: "", projectId: "", branch: "" }],
+  ] as const) {
+    const launch = run(command, args);
+    expect((await launch.next()).value).toEqual({ result: {} });
+    expect(submit).toHaveBeenLastCalledWith(expect.any(Number), title, expect.objectContaining(target), expect.any(Function), expect.any(Function));
+    await launch.return?.();
+  }
+  submit.mockClear();
+  for (const [command, args, rawMessage] of [
+    ["editor.open", { path: "~/notes/none" }, `there is nothing at ${HOME}/notes/none`],
+    ["editor.open", { path: "~/.ssh/id" }, `pages may not read keys or Code Foundry's own data: ${HOME}/.ssh/id`],
+    ["file.reveal", { path: "~/.ssh/id" }, `pages may not read keys or Code Foundry's own data: ${HOME}/.ssh/id`],
+    ["url.open", { url: "file:///etc/hosts" }, "expected an http or https address without a user name or a password"],
+  ] as const) await expect(run(command, args).next()).rejects.toMatchObject({ rawMessage });
+  expect(submit).not.toHaveBeenCalled();
+  submit.mockResolvedValueOnce({ state: GitOpState.FAILED, title: "Open a.go in Finder", summary: "exit 1" });
+  await expect(run("file.reveal", { path: "~/notes/a.go" }).next()).rejects.toMatchObject({ rawMessage: "Open a.go in Finder failed: exit 1", code: Code.FailedPrecondition });
 });

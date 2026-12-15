@@ -19,6 +19,9 @@ var (
 	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, "Pins the thread in the sidebar, or unpins it.")
 	// ThreadArchive is thread.archive.
 	ThreadArchive = action[OnThread, None]("thread.archive", LinkedThread, "Archives the thread.")
+
+	// ComposerStage is composer.stage.
+	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, "Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error.")
 )
 
 // ThreadFilter narrows thread.list.
@@ -57,6 +60,18 @@ type ThreadRenameArgs struct {
 type ThreadPinArgs struct {
 	Pinned bool `json:"pinned"`
 	OnThread
+}
+
+// ComposerStageArgs are composer.stage's.
+type ComposerStageArgs struct {
+	Text   string `json:"text" max:"16384" doc:"Plain text as the user would type it, such as a path with its lines and a quote. Not blank."`
+	Thread string `json:"thread,omitempty" doc:"The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one."`
+}
+
+// ComposerStaged is composer.stage's result.
+type ComposerStaged struct {
+	Staged bool   `json:"staged" doc:"The text is in the composer. False when no window of the app shows the thread."`
+	Thread string `json:"thread" doc:"The id of the thread whose composer it was for."`
 }
 
 // ThreadStatusFilter is a ThreadStatus in the words that thread.list filters by.

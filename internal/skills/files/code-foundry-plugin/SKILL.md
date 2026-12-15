@@ -26,9 +26,9 @@ coexist. Read `reference/pages.md` before building a page.
 | Declare commands, surfaces, `when` | `manifest.md` |
 | Find an icon name (search, do not read) | `icons.md` |
 | Build a page, migrate an older layout | `pages.md` |
-| Read or show files | `files.md` |
+| Read, show or open files | `files.md` |
 | Draw the File or PR tabs | `views.md` |
-| Open tabs, target PRs, reuse terminals | `navigation.md` |
+| Open tabs, PRs, links, terminals, stage text | `navigation.md` |
 | Use the network | `network.md` |
 | Show Git, diffs | `git.md` |
 | Maintain UI 1 | `legacy-pages.md`, `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
@@ -39,7 +39,7 @@ coexist. Read `reference/pages.md` before building a page.
 | Debug the wire: lifecycle, errors, timeouts, crashes | `protocol.md` |
 | Test, drive the daemon, review layout and accessibility with `--design` | `testing.md` |
 | Release, runners, the registry | `publishing.md` |
-| Look up a CLI flag, or a host command it may run | `cli.md`, `host-commands.md` (threads, views: `host-commands-thread-view.md`) |
+| Look up a CLI flag or a host command | `cli.md`, `host-commands.md` (threads, views: `host-commands-thread-view.md`) |
 
 `example/` contains the backend starter and its HTML page.
 Use `go doc github.com/alexwaumann/code-foundry/pluginsdk` for the Go API.

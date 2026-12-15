@@ -23,13 +23,17 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// manager is a plugin store whose page reads d's providers answer.
-func manager(t *testing.T, d pageop.Deps) *plugin.Manager {
+// manager is a plugin store whose page operations d's providers answer.
+func manager(t *testing.T, d pageop.Deps, change ...func(*plugin.Options)) *plugin.Manager {
 	t.Helper()
-	m, err := plugin.New(plugin.Options{
+	o := plugin.Options{
 		Dir: t.TempDir(), DataDir: t.TempDir(), LogDir: t.TempDir(), DB: dbtest.Open(t), Commands: command.NewRegistry(), Bus: d.Bus,
 		Providers: providers(t, d),
-	})
+	}
+	for _, f := range change {
+		f(&o)
+	}
+	m, err := plugin.New(o)
 	if err != nil {
 		t.Fatal(err)
 	}

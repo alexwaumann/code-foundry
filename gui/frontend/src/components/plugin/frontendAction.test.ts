@@ -4,6 +4,7 @@ import { openExternal } from "@/api/app";
 import { callFrontend } from "@/api/plugin";
 import { answerConfirm, requestConfirm, useConfirmStore } from "@/stores/confirm";
 import { followRevert, runFrontendCall } from "./frontendAction";
+import type { ThreadPrompt } from "./pageAction";
 
 vi.mock("@wailsio/runtime", () => ({ Clipboard: { SetText: vi.fn() } }));
 vi.mock("@/api/app", () => ({ openExternal: vi.fn() }));
@@ -19,6 +20,8 @@ beforeEach(() => {
 afterEach(() => {
   answerConfirm(false);
   vi.useRealTimers();
+  vi.mocked(openExternal).mockReset();
+  vi.mocked(Clipboard.SetText).mockReset();
 });
 
 it("returns only the completion and sends the answer for the exact originating request", async () => {
@@ -85,93 +88,71 @@ it("surfaces a changed head after confirmation without replaying", async () => {
   expect(api).toHaveBeenCalledTimes(2);
 });
 
-it.each(["pr.link.copy", "pr.github.open", "pr.search.open"])("completes %s only for a granted, live document", async (command) => {
-  const url = command === "pr.search.open" ? "https://github.com/search?q=is%3Apr" : "https://github.com/owner/repo/pull/42";
-  const op = { ...req, command };
+it.each([["copy", "topic/one"], ["openUrl", "https://github.com/owner/repo/pull/42"]] as const)("does what the daemon leaves to the window (%s) and does not tell the page", async (to, text) => {
   const signal = new AbortController().signal;
-  vi.mocked(openExternal).mockClear();
-  vi.mocked(Clipboard.SetText).mockClear();
-  api.mockReset().mockRejectedValueOnce(new Error("Not granted")).mockResolvedValueOnce(done).mockResolvedValue({ ...done, data: url });
-  await expect(runFrontendCall(op, signal)).rejects.toThrow("Not granted");
-  await expect(runFrontendCall(op, signal)).rejects.toThrow("Invalid pull request link");
-  await expect(runFrontendCall(op, AbortSignal.abort())).rejects.toThrow();
+  api.mockReset().mockResolvedValue({ ...done, handover: { to, text } });
+  expect(await runFrontendCall(req, signal)).toEqual(done);
+  expect(to === "copy" ? Clipboard.SetText : openExternal).toHaveBeenCalledExactlyOnceWith(text);
+  expect(to === "copy" ? openExternal : Clipboard.SetText).not.toHaveBeenCalled();
+  await expect(runFrontendCall(req, AbortSignal.abort())).rejects.toThrow();
+  await expect(runFrontendCall({ ...req, readOnly: true }, signal)).rejects.toThrow("Invalid");
+  expect(vi.mocked(openExternal).mock.calls.length + vi.mocked(Clipboard.SetText).mock.calls.length).toBe(1);
+});
+
+it.each(["file:///secret", "javascript:run()", "https://a@b.example/", "topic/one"])("opens no %s", async text => {
+  api.mockReset().mockResolvedValue({ ...done, handover: { to: "openUrl", text } });
+  await expect(runFrontendCall(req, new AbortController().signal)).rejects.toThrow();
   expect(openExternal).not.toHaveBeenCalled();
-  expect(Clipboard.SetText).not.toHaveBeenCalled();
-  expect(await runFrontendCall(op, signal)).toEqual(done);
-  expect(command === "pr.link.copy" ? Clipboard.SetText : openExternal).toHaveBeenCalledExactlyOnceWith(url);
-  expect(command === "pr.link.copy" ? openExternal : Clipboard.SetText).not.toHaveBeenCalled();
 });
 
-const target = { caller: "Preview", repo: "org/repo", number: 2 };
-const task = { ...req, command: "pr.thread.task" };
-
-it("rechecks a thread operation against its bound grant and returns no caller or thread data", async () => {
-  const signal = new AbortController().signal;
-  api.mockReset().mockResolvedValue({ ...done, data: { ...target, kind: "review-request" }, message: "private" });
-  const result = await runFrontendCall(task, signal, async (intent, original, recheck) => {
-    expect(original).toBe(signal);
-    expect(intent).toEqual({ operation: "task", kind: "review-request", caller: "Preview", pr: { slug: "org/repo", number: 2 } });
-    await recheck();
-    return "done";
-  });
-  expect(api.mock.calls).toEqual([[task, signal], [task, signal]]);
-  expect(result).toEqual({ ...done, message: "" });
-});
-
-it("rejects expired grants, changed targets, invalid task kinds and cancelled calls", async () => {
-  const signal = new AbortController().signal;
-  const authorized = { ...done, data: { ...target, kind: "checks" } };
-  api.mockReset().mockResolvedValueOnce(authorized).mockResolvedValueOnce({ ...authorized, data: { ...target, kind: "review" } })
-    .mockResolvedValueOnce(authorized).mockRejectedValueOnce(new Error("disabled"))
-    .mockResolvedValueOnce({ ...done, data: { ...target, kind: "other" } }).mockResolvedValue(authorized);
-  const prompt = vi.fn<import("./frontendAction").ThreadPrompt>(async (_, __, recheck) => {
-    await recheck();
-    return "done";
-  });
-  await expect(runFrontendCall(task, signal, prompt)).rejects.toThrow("changed");
-  await expect(runFrontendCall(task, signal, prompt)).rejects.toThrow("disabled");
-  await expect(runFrontendCall(task, signal, prompt)).rejects.toThrow("Invalid");
-  await expect(runFrontendCall(task, AbortSignal.abort(), prompt)).rejects.toThrow();
-  await expect(runFrontendCall({ ...task, readOnly: true }, signal, prompt)).rejects.toThrow("Invalid");
-  expect(prompt).toHaveBeenCalledTimes(2);
-});
-
-it("only gives the host the branch and GitHub destination resolved by the daemon", async () => {
-  vi.mocked(Clipboard.SetText).mockClear();
-  vi.mocked(openExternal).mockClear();
-  const url = "https://github.com/owner/repo/actions/runs/2";
-  api.mockReset().mockResolvedValueOnce({ ...done, data: "topic/one" }).mockResolvedValueOnce({ ...done, data: { url, caller: "Queue" } });
-  const signal = new AbortController().signal;
-  expect(await runFrontendCall({ ...req, command: "pr.branch.copy" }, signal)).toEqual(done);
-  expect(Clipboard.SetText).toHaveBeenCalledExactlyOnceWith("topic/one");
-  expect(await runFrontendCall({ ...req, command: "pr.link.open" }, signal)).toEqual(done);
-  expect(openExternal).toHaveBeenCalledExactlyOnceWith(url);
-  expect(useConfirmStore.getState().pending).toBeNull();
-});
-
-it.each(["approved", "changed", "declined", "revoked", "cancelled"])("external PR link %s", async outcome => {
-  vi.mocked(openExternal).mockClear();
-  const url = "https://github.com.example.org/guide";
-  const data = { url, caller: "Queue" };
-  api.mockReset().mockResolvedValueOnce({ ...done, data });
-  if (outcome === "revoked") api.mockRejectedValueOnce(new Error("Revoked"));
-  else api.mockResolvedValueOnce({ ...done, data: outcome === "changed" ? { ...data, url: url + "2" } : data });
+it.each(["approved", "refused", "declined", "cancelled"])("asks before it opens a link: %s", async outcome => {
+  const text = "https://github.com.example.org/guide";
+  const asks = { id: "once", caller: "Queue", title: "Open github.com.example.org in your browser?", message: text, label: "Open link", tone: "neutral" };
+  api.mockReset().mockResolvedValueOnce({ ...done, asked: true, question: asks });
+  if (outcome === "refused") api.mockRejectedValueOnce(new Error("link unavailable"));
+  else api.mockResolvedValueOnce({ ...done, handover: { to: "openUrl", text } });
   const controller = new AbortController();
-  const action = runFrontendCall({ ...req, command: "pr.link.open" }, controller.signal);
+  const action = runFrontendCall(req, controller.signal);
   await Promise.resolve();
-  expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "Queue", message: url });
+  expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "Queue", message: text, confirmLabel: "Open link", tone: "neutral" });
   expect(openExternal).not.toHaveBeenCalled();
   if (outcome === "cancelled") controller.abort();
   else answerConfirm(outcome !== "declined");
-  if (outcome === "approved") {
-    expect(await action).toEqual(done);
-    expect(openExternal).toHaveBeenCalledExactlyOnceWith(url);
-    expect(api).toHaveBeenCalledTimes(2);
-  } else {
-    if (outcome === "revoked" || outcome === "changed") await expect(action).rejects.toThrow();
-    else expect(await action).toMatchObject({ ok: false, reason: outcome });
-    expect(openExternal).not.toHaveBeenCalled();
+  if (outcome === "refused") await expect(action).rejects.toThrow("link unavailable");
+  else expect(await action).toMatchObject(outcome === "approved" ? done : { ok: false, reason: outcome });
+  expect(vi.mocked(openExternal).mock.calls).toEqual(outcome === "approved" ? [[text]] : []);
+});
+
+const work = { repo: "org/repo", number: 2, operation: "task", task: "review-request" };
+const forThread = (thread = work) => ({ ...done, asked: true, message: "", question: { id: "once", caller: "Preview", title: "", message: "", label: "", tone: "", thread } });
+const nothing = { ...done, message: "" };
+
+it("lets the user pick the thread, tells the daemon before anything runs and the page nothing", async () => {
+  const signal = new AbortController().signal;
+  api.mockReset().mockResolvedValueOnce(forThread()).mockResolvedValueOnce(nothing);
+  const result = await runFrontendCall(req, signal, async (intent, original, agree) => {
+    expect(original).toBe(signal);
+    expect(intent).toEqual({ operation: "task", kind: "review-request", caller: "Preview", pr: { slug: "org/repo", number: 2 } });
+    await agree();
+    return "done";
+  });
+  expect(api.mock.calls).toEqual([[req, signal], [req, signal, { confirmationId: "once", approved: true }]]);
+  expect(result).toEqual(nothing);
+});
+
+it.each(["declined", "timeout", "cancelled", "failed"] as const)("releases a chooser that ended as %s", async outcome => {
+  api.mockReset().mockResolvedValueOnce(forThread()).mockResolvedValueOnce(nothing);
+  expect(await runFrontendCall(req, new AbortController().signal, () => Promise.resolve(outcome))).toMatchObject({ ok: false, reason: outcome });
+  expect(api.mock.calls[1]?.[2]).toEqual({ confirmationId: "once", approved: false });
+});
+
+it("opens no chooser for work it does not know", async () => {
+  const prompt = vi.fn<ThreadPrompt>();
+  for (const thread of [{ ...work, task: "other" }, { ...work, operation: "send" }, { ...work, repo: "" }, { ...work, number: 0 }]) {
+    api.mockReset().mockResolvedValueOnce(forThread(thread));
+    await expect(runFrontendCall(req, new AbortController().signal, prompt)).rejects.toThrow("Invalid thread action");
   }
+  expect(prompt).not.toHaveBeenCalled();
 });
 
 it("only follows the returned revert for the pinned PR, with a fresh pr.show check", async () => {

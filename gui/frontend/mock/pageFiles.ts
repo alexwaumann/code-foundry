@@ -17,7 +17,7 @@ const textOf = (b: Uint8Array): string | undefined => {
 };
 
 /** fsx.Reader.Resolve. */
-function resolve(args: Record<string, unknown>): string {
+export function resolve(args: Record<string, unknown>): string {
   const { path = "", base = "" } = args as { path?: string; base?: string };
   if ((base + path).includes("\0")) throw pageReadRefused("a path has no NUL");
   try {

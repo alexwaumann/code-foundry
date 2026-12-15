@@ -7,6 +7,7 @@
 import { visibleThreadDraftKey } from "./cite";
 import { getDraft, updateDraft } from "./compose";
 import { leaveSubagent } from "./subagentView";
+import { isThreadShown } from "./thread";
 import { useUiStore } from "./ui";
 
 /** Puts text in threadId's composer, after any draft, and focuses its prompt. */
@@ -23,16 +24,17 @@ export function putInThreadComposer(threadId: string, text: string): void {
 
 /**
  * composer.stage (UiIntent.StageComposer): puts text in threadId's composer when this
- * window shows the thread, replacing an empty draft, else on a new line after it, and
- * focuses its prompt. A window showing something else leaves the thread alone (the
- * daemon sends it only while some window shows the thread). False when it did nothing.
+ * window shows the thread, in any of its panes, replacing an empty draft, else on a new line
+ * after it. The daemon sends it only while some window does, and tells its caller that the
+ * text is there. The prompt takes the keyboard if the thread is the window's selection, so a
+ * page or a command elsewhere does not take it from where the user is. False when it did nothing.
  */
 export function stageInThreadComposer(threadId: string, text: string): boolean {
-  const ui = useUiStore.getState();
-  if (ui.selection.kind !== "thread" || ui.selection.id !== threadId) return false;
+  if (!isThreadShown(threadId)) return false;
   const key = visibleThreadDraftKey(threadId);
   const cur = getDraft(key).text.trimEnd();
   updateDraft(key, { text: cur ? `${cur}\n${text}` : text, error: null });
-  useUiStore.setState((s) => ({ promptFocusSeq: s.promptFocusSeq + 1 }));
+  const { selection } = useUiStore.getState();
+  if (selection.kind === "thread" && selection.id === threadId) useUiStore.setState((s) => ({ promptFocusSeq: s.promptFocusSeq + 1 }));
   return true;
 }

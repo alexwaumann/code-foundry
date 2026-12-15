@@ -10,11 +10,10 @@ import {
 import { pageFailure, type PageFailure } from "@/api/pageFailure";
 import { errorMessage, runStream, type StreamHandlers } from "@/api/stream";
 import type { Source } from "@/pagelib/view";
-import { confirmAction } from "@/components/plugin/confirmAction";
 import { PageFetches } from "@/components/plugin/pageFetch";
 import { PageStreams } from "@/components/plugin/pageStreams";
 import { pageCachePolicy } from "@/shell/pageCache";
-import { runPRWindowAction, type ThreadPrompt } from "@/components/plugin/prWindowAction";
+import { endAction, navigationAsks, type ThreadPrompt } from "@/components/plugin/pageAction";
 import type { PageHandle } from "./NativePage";
 
 const revoked = { ok: false, error: "This page is no longer trusted to use Code Foundry.", revoked: true };
@@ -29,7 +28,7 @@ type Failure = PageFailure & { revoked?: boolean };
 /** Owned by one mounted native document. `lost` hears the daemon end a
  * stream because the page, or this version of it, is no longer trusted. */
 export class ArtifactResources {
-  private readonly pending = new Map<number, { controller: AbortController; kind: Call }>();
+  private readonly pending = new Map<number, { controller: AbortController; kind: Call; asks?: AbortController | undefined }>();
   private readonly feeds = new PageStreams();
   private readonly fetches = new PageFetches();
   private active = false;
@@ -48,6 +47,10 @@ export class ArtifactResources {
     if (active === false) this.fetches.stop(this.port);
     for (const [id, call] of this.pending) {
       if ((call.kind === "read" && active !== false) || (call.kind === "service" && this.active)) continue;
+      if (call.asks) {
+        call.asks.abort();
+        continue;
+      }
       call.controller.abort();
       this.pending.delete(id);
       this.respond(id, false, { ok: false, reason: "cancelled", error: call.kind === "invoke" || call.kind === "credential" ? "Action cancelled" : "Read cancelled" });
@@ -122,12 +125,13 @@ export class ArtifactResources {
         result => { this.respond(id, true, result); },
         failure => { this.respond(id, true, { ok: false, ...failure }); });
     } else {
+      const asks = invoke ? navigationAsks(command) : undefined;
       void this.call(id, invoke ? "invoke" : "read", signal => invoke
-        ? runArtifactAction(this.identity, command, query.argsJson, signal, confirmAction,
-          (data, active, check) => runPRWindowAction(command, data, active, check, this.askThread))
+        ? runArtifactAction(this.identity, command, query.argsJson, signal,
+          (reply, active, answer) => endAction(command, reply, active, answer, this.askThread, asks?.signal))
         : needsOpenPage(command)
           ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
-          : readArtifactResource(query, signal));
+          : readArtifactResource(query, signal), asks);
     }
   }
 
@@ -156,15 +160,15 @@ export class ArtifactResources {
     return ready;
   }
 
-  private async call(id: number, kind: Call, run: (signal: AbortSignal) => Promise<object>) {
+  private async call(id: number, kind: Call, run: (signal: AbortSignal) => Promise<object>, asks?: AbortController) {
     const controller = new AbortController();
-    this.pending.set(id, { controller, kind });
+    this.pending.set(id, { controller, kind, asks });
     try {
       const result = await run(controller.signal);
       if (!controller.signal.aborted) this.respond(id, false, result);
     } catch (err) {
       if (!controller.signal.aborted) this.respond(id, false, artifactAccessLost(err) ? revoked
-        : { ok: false, ...(kind === "read" ? pageFailure(err) : { error: errorMessage(err) }) });
+        : { ok: false, ...(kind === "read" ? pageFailure(err) : { reason: "failed", error: errorMessage(err) }) });
     } finally {
       if (this.pending.get(id)?.controller === controller) this.pending.delete(id);
     }

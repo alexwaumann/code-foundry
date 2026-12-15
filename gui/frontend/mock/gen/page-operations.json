@@ -3,6 +3,9 @@
     "companion.status": {
       "result": "CompanionState"
     },
+    "composer.stage": {
+      "result": "ComposerStaged"
+    },
     "file.read": {
       "result": "FilePart"
     },
@@ -51,6 +54,9 @@
     "pr.diff": {
       "result": "DiffPart"
     },
+    "pr.diff.show": {
+      "result": "NavigationResult"
+    },
     "pr.file": {
       "result": "PullRequestFile"
     },
@@ -66,11 +72,17 @@
     "pr.reviewers": {
       "result": "ListReviewerCandidatesResponse"
     },
+    "pr.show": {
+      "result": "NavigationResult"
+    },
     "pr.viewer": {
       "result": "GetViewerResponse"
     },
     "project.list": {
       "result": "ProjectListResult"
+    },
+    "surface.open": {
+      "result": "NavigationResult"
     },
     "thread.get": {
       "result": "ThreadSummary"
@@ -363,6 +375,18 @@
         },
         {
           "name": "headRevision",
+          "type": "string"
+        }
+      ]
+    },
+    "ComposerStaged": {
+      "fields": [
+        {
+          "name": "staged",
+          "type": "boolean"
+        },
+        {
+          "name": "thread",
           "type": "string"
         }
       ]
@@ -875,6 +899,18 @@
         {
           "name": "merged",
           "type": "number"
+        }
+      ]
+    },
+    "NavigationResult": {
+      "fields": [
+        {
+          "name": "existing",
+          "type": "boolean"
+        },
+        {
+          "name": "focused",
+          "type": "boolean"
         }
       ]
     },

@@ -16,7 +16,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
-// ArtifactActor has the actions of a trusted HTML file, the same as a plugin's page has.
+// ArtifactActor has the actions and the navigations of a trusted HTML file, the same as a
+// plugin's page has.
 type ArtifactActor interface {
 	ArtifactAction(name, args, caller string) (*plugin.PageAction, error)
 }
@@ -101,8 +102,7 @@ func (h *Page) ApproveArtifactAction(_ context.Context, req *connect.Request[v1.
 
 func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1.InvokeArtifactActionRequest], stream *connect.ServerStream[v1.ArtifactActionResponse]) error {
 	q := req.Msg
-	navigation := plugin.ArtifactNavigation(q.Command)
-	if !navigation && !plugin.ArtifactAction(q.Command) {
+	if !plugin.ArtifactAction(q.Command) {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("unavailable artifact action"))
 	}
 	doc := page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId}
@@ -111,14 +111,10 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 		return pageError(err)
 	}
 	defer release()
-	caller := fmt.Sprintf("HTML artifact %q", filepath.Base(doc.Path))
-	if navigation {
-		return h.navigateArtifact(active, doc, caller, q, stream)
-	}
 	if h.actions.actor == nil {
 		return connect.NewError(connect.CodeUnimplemented, nil)
 	}
-	action, err := h.actions.actor.ArtifactAction(q.Command, q.ArgsJson, caller)
+	action, err := h.actions.actor.ArtifactAction(q.Command, q.ArgsJson, fmt.Sprintf("HTML artifact %q", filepath.Base(doc.Path)))
 	if err != nil {
 		return pageCallError(err)
 	}
@@ -133,11 +129,8 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 		if err := check(); err != nil {
 			return pageError(err)
 		}
-		question := &v1.FrontendConfirmation{
-			Id: h.actions.question(slot), Caller: asked.Caller,
-			Title: asked.Title, Message: asked.Message, Label: asked.Label, Tone: asked.Tone,
-		}
-		if err := stream.Send(&v1.ArtifactActionResponse{Value: &v1.ArtifactActionResponse_Question{Question: question}}); err != nil {
+		asked.ID = h.actions.question(slot)
+		if err := stream.Send(&v1.ArtifactActionResponse{Result: pageActionResult(res)}); err != nil {
 			return err
 		}
 		if err := slot.wait(active); err != nil {
@@ -151,17 +144,8 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 	if err := check(); err != nil {
 		return pageError(err)
 	}
-	// Never expose a registry error, log message, or second-stage question to
-	// the document. A write that already ran must not be automatically retried.
-	if errors.Is(err, plugin.ErrInvalidArgument) {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("invalid artifact action arguments"))
+	if err != nil {
+		return pageCallError(err)
 	}
-	if err != nil || res.ExitCode != 0 {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s could not complete", q.Command))
-	}
-	data := "null"
-	if res.Data != nil {
-		data = string(res.Data)
-	}
-	return stream.Send(&v1.ArtifactActionResponse{Value: &v1.ArtifactActionResponse_DataJson{DataJson: data}})
+	return stream.Send(&v1.ArtifactActionResponse{Result: pageActionResult(res)})
 }

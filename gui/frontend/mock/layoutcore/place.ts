@@ -80,6 +80,7 @@ export function placeBy(t: Tx, sp: Space, chosenIn: Node | null, tb: Tab, focus:
   }
   if (same) {
     if (inPanes && same.kind === "compose") chosen = null;
+    reopenFile(same, tb);
     return placeExisting(t, sp, chosen, same, tb, focus);
   }
   if (inPanes && tb.kind === "compose") return placeComposer(t, sp, chosen, tb, focus, w, h);
@@ -161,6 +162,21 @@ export function placeBy(t: Tx, sp: Space, chosenIn: Node | null, tb: Tab, focus:
 
   // Rule 6: the thread's own pane, right after the thread's tab.
   return put(tp, tabIndex(tp, threadTabId(t.st, anchor)) + 1, "6");
+}
+
+// fileKept (file.go): what a File tab is in the middle of, each after the param it belongs to.
+const FILE_KEPT = [["asker", "askId", "note", "askSaved", "edit"], ["page", "title"], ["heldFor"]];
+
+/** reopenFile: an open File tab keeps what it is in the middle of. */
+function reopenFile(same: Tab, req: Tab): void {
+  const { params } = req;
+  const was = same.params;
+  if (same.kind !== "file" || !params || !was) return;
+  if (was.page && !params.page) req.title = same.title;
+  for (const kept of FILE_KEPT) {
+    const first = kept[0] ?? "";
+    if (was[first] && !params[first]) for (const name of kept) if (was[name]) params[name] = was[name];
+  }
 }
 
 /** placeExisting: rule 1. */

@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"os"
@@ -18,43 +17,51 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 )
 
-type testNavigation struct{ links atomic.Int32 }
-
-func (n *testNavigation) NavigateArtifact(_ context.Context, caller, name, args string) (json.RawMessage, error) {
-	if caller != `HTML artifact "activity.html"` || !strings.Contains(args, `"number":7`) {
-		return nil, errors.New("private")
-	}
-	switch name {
-	case "pr.show":
-		return json.RawMessage(`{"existing":true,"focused":true,"thread":"private"}`), nil
-	case "pr.thread.ask":
-		return json.RawMessage(`{"repo":"org/repo","number":7,"caller":"host"}`), nil
-	case "pr.link.open":
-		if n.links.Add(1) == 1 {
-			return json.RawMessage(`{"url":"https://example.org/check","caller":"host"}`), nil
-		}
-		return nil, errors.New("private")
-	}
-	return nil, errors.New("unexpected command")
+// linkGitHub has a pull request with one check, until gone.
+type linkGitHub struct {
+	codefoundryv1connect.UnimplementedGhServiceHandler
+	gone atomic.Bool
 }
 
-// actionsOver is the plugin store with the app's actions, each a command of reg.
-func actionsOver(t *testing.T, reg *command.Registry) *plugin.Manager {
+const checkLink = "https://example.org/check"
+
+func (g *linkGitHub) GetPullRequestDetail(_ context.Context, q *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {
+	d := &v1.PullRequestDetail{PullRequest: &v1.PullRequest{RepoSlug: "org/repo", Number: q.Msg.Number}}
+	if !g.gone.Load() {
+		d.Checks = []*v1.CheckRun{{Url: checkLink}}
+	}
+	return connect.NewResponse(&v1.GetPullRequestDetailResponse{Detail: d}), nil
+}
+
+// openTabs has every tab open already, in the thread private.
+type openTabs struct{}
+
+func (openTabs) OpenTab(_ context.Context, tb *layout.Tab, _ string, focus bool) (layout.Result, error) {
+	if tb.Thread != "" || tb.Params["slug"] != "org/repo" || !focus {
+		return layout.Result{}, errors.New("wrong tab")
+	}
+	return layout.Result{Tab: "private", Existing: true}, nil
+}
+
+// actionsOver is the plugin store with the app's actions and navigations, over reg and github.
+func actionsOver(t *testing.T, reg *command.Registry, github codefoundryv1connect.GhServiceHandler) *plugin.Manager {
 	t.Helper()
 	root, deps := t.TempDir(), pageoptest.Deps()
+	deps.Gh = github
 	providers, err := pageop.Providers(deps)
 	if err != nil {
 		t.Fatal(err)
 	}
 	m, err := plugin.New(plugin.Options{
 		Dir: filepath.Join(root, "plugins"), DataDir: filepath.Join(root, "data"), LogDir: filepath.Join(root, "logs"),
-		DB: dbtest.Open(t), Commands: reg, Secrets: plugintest.NewSecrets(), Bus: deps.Bus, Providers: providers,
+		DB: dbtest.Open(t), Commands: reg, Secrets: plugintest.NewSecrets(), Bus: deps.Bus, Providers: providers, Tabs: openTabs{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -108,12 +115,13 @@ func TestArtifactActions(t *testing.T) {
 				<-ctx.Done()
 				return command.Result{}, ctx.Err()
 			}
-			return command.Result{}, errors.New("private")
+			return command.Result{}, errors.New("the comment is locked")
 		},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg)).WithArtifactNavigation(&testNavigation{})
+	github := &linkGitHub{}
+	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg, github))
 	srv := httptest.NewServer(h.Route().Handler)
 	t.Cleanup(srv.Close)
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
@@ -143,21 +151,23 @@ func TestArtifactActions(t *testing.T) {
 	}
 	result := func(s *stream, want string) {
 		t.Helper()
-		if !s.Receive() || s.Msg().GetDataJson() != want || s.Receive() || s.Err() != nil {
+		if !s.Receive() || s.Msg().GetResult().GetDataJson() != want || s.Receive() || s.Err() != nil {
 			t.Fatalf("wanted %q got %v %v", want, s.Msg(), s.Err())
 		}
 	}
-	question := func(s *stream) string {
+	asks := func(s *stream, message string) *v1.FrontendConfirmation {
 		t.Helper()
 		if !s.Receive() {
 			t.Fatalf("missing confirmation: %v", s.Err())
 		}
-		q := s.Msg().GetQuestion()
-		if q.GetId() == "" || !strings.Contains(q.Caller, "activity.html") || q.Message != "Revert #7?" {
-			t.Fatalf("wrong question %v", q)
+		r := s.Msg().GetResult()
+		q := r.GetConfirmation()
+		if !r.GetAsked() || q.GetId() == "" || q.Caller != `HTML artifact "activity.html"` || q.Message != message {
+			t.Fatalf("wrong question %v", r)
 		}
-		return q.Id
+		return q
 	}
+	question := func(s *stream) string { t.Helper(); return asks(s, "Revert #7?").Id }
 	const rename = `{"id":"s-1","name":"Example"}`
 	const target = `{"repo":"Org/Repo","number":7}`
 	fail(invoke(ctx, "plugin.enable", "{}"), connect.CodeInvalidArgument)
@@ -166,7 +176,7 @@ func TestArtifactActions(t *testing.T) {
 	fail(invoke(ctx, "thread.rename", rename), connect.CodePermissionDenied)
 	p = e.trust(t, path, true)
 	fail(invoke(ctx, "thread.rename", `{"name":"Example"}`), connect.CodeInvalidArgument)
-	result(invoke(ctx, "thread.rename", rename), "null")
+	result(invoke(ctx, "thread.rename", rename), "")
 	fail(invoke(ctx, "pr.revert", `{"repo":"org/repo","number":7,"digest":"forged"}`), connect.CodeInvalidArgument)
 	s := invoke(ctx, "pr.revert", target)
 	id := question(s)
@@ -188,7 +198,18 @@ func TestArtifactActions(t *testing.T) {
 	approve(old, id, connect.CodeFailedPrecondition)
 
 	// A command with no confirmation of its own runs without a question, whatever its length.
-	fail(invoke(ctx, "pr.comment", `{"repo":"org/repo","number":7,"body":"`+strings.Repeat("x", 801)+`"}`), connect.CodeFailedPrecondition)
+	// The page hears why it failed, in the words a plugin's page gets.
+	comment := func(body string) *stream {
+		return invoke(ctx, "pr.comment", `{"repo":"org/repo","number":7,"body":"`+body+`"}`)
+	}
+	for body, want := range map[string]string{
+		strings.Repeat("x", 801): "failed_precondition: the comment is locked",
+		" ":                      "invalid_argument: a body is required",
+	} {
+		if s := comment(body); s.Receive() || s.Err() == nil || s.Err().Error() != want {
+			t.Fatalf("got %v %v, want %s", s.Msg(), s.Err(), want)
+		}
+	}
 	if runs.Load() != 3 {
 		t.Fatal("unexpected invocation count")
 	}
@@ -236,32 +257,40 @@ func TestArtifactActions(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
-	// Navigation shares the same document and single-use question lifetime,
-	// but never runs through the command registry.
-	navigation := func(s *stream) string {
-		t.Helper()
-		if !s.Receive() || s.Msg().GetNavigation().GetId() == "" || !strings.Contains(s.Msg().GetNavigation().DataJson, "host") {
-			t.Fatalf("expected host navigation, got %v %v", s.Msg(), s.Err())
-		}
-		return s.Msg().GetNavigation().Id
-	}
+
+	// A navigation is asked and answered in the same way, and says where it leads to the
+	// window alone.
 	task := invoke(ctx, "pr.thread.ask", target)
-	id = navigation(task)
-	approve("other", id, connect.CodeFailedPrecondition)
-	approve(p.DocumentID, id, 0)
-	result(task, "null")
-	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
+	q := asks(task, "")
+	if w := q.Thread; w.GetRepo() != "org/repo" || w.GetNumber() != 7 || w.GetOperation() != "ask" {
+		t.Fatalf("wrong work %v", q)
+	}
+	approve("other", q.Id, connect.CodeFailedPrecondition)
+	approve(p.DocumentID, q.Id, 0)
+	result(task, "")
+	approve(p.DocumentID, q.Id, connect.CodeFailedPrecondition)
 	task = invoke(ctx, "pr.thread.ask", target)
-	id = navigation(task)
+	q = asks(task, "")
 	old = p.DocumentID
 	retrust()
 	fail(task, connect.CodePermissionDenied)
-	approve(old, id, connect.CodeFailedPrecondition)
+	approve(old, q.Id, connect.CodeFailedPrecondition)
 
 	result(invoke(ctx, "pr.show", target), `{"existing":true,"focused":true}`)
-	link := invoke(ctx, "pr.link.open", `{"repo":"org/repo","number":7,"url":"https://example.org/check"}`)
-	approve(p.DocumentID, navigation(link), 0)
-	// A refresh removed the link before the user accepted the prompt.
+	copied := invoke(ctx, "pr.link.copy", target)
+	if !copied.Receive() || copied.Msg().GetResult().GetHandover().GetCopy() != "https://github.com/org/repo/pull/7" || copied.Msg().GetResult().GetDataJson() != "" {
+		t.Fatalf("got %v %v", copied.Msg(), copied.Err())
+	}
+	const open = `{"repo":"org/repo","number":7,"url":"` + checkLink + `"}`
+	link := invoke(ctx, "pr.link.open", open)
+	approve(p.DocumentID, asks(link, checkLink).Id, 0)
+	if !link.Receive() || link.Msg().GetResult().GetHandover().GetOpenUrl() != checkLink {
+		t.Fatalf("got %v %v", link.Msg(), link.Err())
+	}
+	link = invoke(ctx, "pr.link.open", open)
+	q = asks(link, checkLink)
+	github.gone.Store(true)
+	approve(p.DocumentID, q.Id, 0)
 	fail(link, connect.CodeFailedPrecondition)
 
 	changed := invoke(ctx, "pr.revert", target)

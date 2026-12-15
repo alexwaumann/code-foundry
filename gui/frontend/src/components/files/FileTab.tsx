@@ -6,15 +6,17 @@ import type { CodeFileEdit } from "@/components/code/CodeFile";
 import { hasLongLine } from "@/components/code/longLines";
 import { draftText, type EditorHandle } from "@/lib/codeEditor";
 import { FinderIcon } from "@/components/icons/AppIcon";
+import { setTabParams } from "@/shell/host";
+import { paneServesFocusNow, useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { Button } from "@/components/ui/button";
 import { dirPart, fileName, relativeTo, resolvePath } from "@/lib/filePath";
 import { tildify } from "@/lib/path";
 import { setPreviewMode, useCodeViewStore } from "@/stores/codeView";
-import { discardDraft, editClock, editorDetached, editorOpening, editPath, fileEditKey, focusEditor, focusNextEditor, noteDraft, noteEditor, noteRead, observeRead, reloadDraft, saveFile, startEdit, stopEdit, useFileEdit } from "@/stores/fileEdit";
+import { discardDraft, editClock, editorDetached, editorOpening, editPath, fileEditKey, focusEditor, focusEditorLine, focusNextEditor, noteDraft, noteEditor, noteRead, observeRead, reloadDraft, saveFile, startEdit, stopEdit, useFileEdit } from "@/stores/fileEdit";
 import { noteFileKeyboard, readerPlaceOf, useFileFindOpen } from "@/stores/fileFind";
 import { canTell, dismissAsk, fileFacts, saveAndTell } from "@/stores/fileRequest";
-import { fileTab, type FileTarget } from "@/surfaces/fileTarget";
+import { fileTab, withoutParams, type FileTarget } from "@/surfaces/fileTarget";
 import { CodeBody } from "./CodeBody";
 import { openInEditor, revealInFinder, type FilePlace } from "./fileActions";
 import { ConflictBand, EditButtons, EditFailedBand, EditStatus } from "./FileEditBar";
@@ -146,9 +148,10 @@ export function FileTab({ target }: { target: FileTarget }) {
   const [refreshes, setRefreshes] = useState(0);
 
   const editable = held === null && canEdit(file) && kind?.edit !== false;
-  const startEditing = useCallback(() => {
-    if (read.data) void startEdit(editKey, { panelKey, tabId, base }, read.data, { create: wantsNew });
-  }, [read.data, editKey, panelKey, tabId, base, wantsNew]);
+  const startEditing = useCallback(
+    (): Promise<void> => (read.data ? startEdit(editKey, { panelKey, tabId, base }, read.data, { create: wantsNew }) : Promise.resolve()),
+    [read.data, editKey, panelKey, tabId, base, wantsNew],
+  );
   // Asked to open editing (the tab's `edit` param), once per asking: the pencil can turn it
   // off, and a thread's next request turns it on again (a session already there stays).
   const asked = useRef<string | null>(null);
@@ -157,13 +160,25 @@ export function FileTab({ target }: { target: FileTarget }) {
   const creating = session?.creating === true;
   // A file to make has nothing to show yet: the document is on its way, not "File not found".
   const opening = held === null && wantsEdit && wantsNew && file?.notFound === true;
+  const paneId = useShellPane()?.paneId ?? null;
+  // Opened to be edited by no thread (a page's file.open): the param goes once the editor is
+  // there, or the file turns out not to be one for it, so that the same opening later is news.
+  const openedToEdit = useCallback(async () => {
+    if (editable) {
+      if (paneServesFocusNow(paneId)) focusEditorLine(editKey, line);
+      await startEditing();
+    }
+    setTabParams(panelKey, tabId, withoutParams(["edit"]));
+  }, [editable, startEditing, paneId, editKey, line, panelKey, tabId]);
+  const isRead = read.data !== null;
   useEffect(() => {
     if (!wantsEdit) asked.current = null;
-    else if ((editable || opening) && asked.current !== asking) {
+    else if (asked.current === asking) return;
+    else if (wantsNew ? editable || opening : isRead) {
       asked.current = asking;
-      startEditing();
+      void (wantsNew ? startEditing() : openedToEdit());
     }
-  }, [wantsEdit, asking, editable, opening, startEditing]);
+  }, [wantsEdit, wantsNew, asking, editable, opening, isRead, startEditing, openedToEdit]);
   const leaveEdit = () => {
     stopEdit(editKey);
     reload();
@@ -182,7 +197,7 @@ export function FileTab({ target }: { target: FileTarget }) {
     if (editing) leaveEdit();
     else {
       focusNextEditor(editKey, readerPlaceOf(editKey));
-      startEditing();
+      void startEditing();
     }
   };
   const seed = session?.seed ?? "";

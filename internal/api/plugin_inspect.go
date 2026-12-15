@@ -152,11 +152,8 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 		}
 		out.Read, out.Invoke = q.Read, q.Invoke
 		out.Asked, out.Message, out.ExitCode = r.Asked, r.Message, r.ExitCode
-		// Navigation reports only existing and focused. Ordinary writes
-		// can contain records outside the page's read grants.
-		if op, _ := pageapi.Lookup(q.Invoke); q.Read != "" || op.Kind == pageapi.Navigation {
-			out.Data = r.JSON
-		}
+		// What the operation declares, as its page gets it.
+		out.Data = r.JSON
 		return nil
 	})
 	if err != nil {

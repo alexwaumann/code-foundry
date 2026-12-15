@@ -470,7 +470,7 @@ func TestCallFrontendConfirmation(t *testing.T) {
 		}
 		if r.ConfirmationID == "" && !r.Approved {
 			return plugin.FrontendResult{Asked: true, Confirmation: &plugin.FrontendConfirmation{
-				ID: "once", Caller: "Board", Title: "Close", Message: "Close #7?", Label: "Close pull request",
+				ID: "once", Caller: "Board", Question: plugin.Question{Title: "Close", Message: "Close #7?", Label: "Close pull request"},
 			}}, nil
 		}
 		if r.ConfirmationID != "once" || !r.Approved {

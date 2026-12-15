@@ -1264,6 +1264,39 @@ describe("custom plugin pages", () => {
     }
   });
 
+  it("tells a page how a navigation went that has covered it, and cancels its other actions", async () => {
+    enable();
+    const tab = makeTab("plugin.hello.demo", "Hello Demo");
+    const at = (hidden: boolean) => (
+      <ShellPaneContext.Provider value={{ paneId: "pane", focused: !hidden, background: hidden }}><PluginSurface tab={tab} /></ShellPaneContext.Provider>
+    );
+    const view = render(at(false));
+    await tick();
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    const done = { ok: true, exitCode: 0, asked: false, message: "", data: null };
+    let answer!: (result: typeof done) => void;
+    const answered = new Promise<typeof done>(resolve => { answer = resolve; });
+    const api = vi.mocked(callFrontend).mockClear().mockReturnValue(answered);
+    const page = { key: "custom", title: "Queue", html, preferencesId: "key",
+      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", events: [], reads: [], commands: ["file.open", "thread.pin"] } };
+    await send(
+      { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
+      { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
+    );
+    const id = mount();
+    receive(id, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    receive(id, { type: "cf:view:invoke", id: 11, command: "file.open", version: 2, args: { path: "/a.go" } }, true);
+    await tick();
+    receive(id, { type: "cf:view:invoke", id: 12, command: "thread.pin", version: 2, args: { pinned: true } }, true);
+    expect(api).toHaveBeenCalledTimes(2);
+    view.rerender(at(true));
+    expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 12, result: { ok: false, reason: "cancelled" } });
+    expect(api.mock.calls.map(([, signal]) => signal.aborted)).toEqual([false, true]);
+    answer(done);
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 11, result: done }); });
+  });
+
   it("allows background reads, requires a gesture for mutations and cancels on removal", async () => {
     enable();
     const demoTab = await openDemo();

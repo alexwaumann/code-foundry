@@ -48,18 +48,30 @@ var (
 	// PRCheckbox is pr.checkbox.
 	PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage, "Ticks or clears a task in the description.")
 
-	_ = navigation[PullRequestTarget, NavigationResult]("pr.show", AnyPage, "Opens the pull request in a tab.")
-	_ = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage, "Opens the pull request's diff in a tab, at a file.")
-	_ = navigation[PRSearchOpenArgs, None]("pr.search.open", AnyPage, "Opens the dashboard's project search on GitHub.")
-	_ = navigation[PullRequestTarget, None]("pr.github.open", AnyPage, "Opens the pull request on GitHub.")
-	_ = navigation[PRLinkOpenArgs, None]("pr.link.open", AnyPage, "Opens a link found in this pull request. Other sites require a host prompt.")
-	_ = navigation[PullRequestTarget, None]("pr.link.copy", AnyPage, "Copies the pull request's link.")
-	_ = navigation[PullRequestRevision, None]("pr.branch.copy", AnyPage, "Copies the host's branch name for the expected head.")
-	_ = navigation[PullRequestTarget, None]("pr.thread.link", AnyPage, "Links the pull request to a thread the user picks.")
-	_ = navigation[PullRequestTarget, None]("pr.thread.ask", AnyPage, "Asks a thread the user picks about the pull request.")
-	_ = navigation[PullRequestTarget, None]("pr.thread.explain", AnyPage, "Has a thread the user picks explain the pull request.")
-	_ = navigation[PullRequestTarget, None]("pr.thread.fix", AnyPage, "Has a thread the user picks fix the review's findings.")
-	_ = navigation[PRThreadTaskArgs, None]("pr.thread.task", AnyPage, "Gives a thread the user picks one task of the pull request.")
+	// PRShow is pr.show.
+	PRShow = navigation[PullRequestTarget, NavigationResult]("pr.show", AnyPage, "Opens the pull request in a tab.")
+	// PRDiffShow is pr.diff.show.
+	PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage, "Opens the pull request's diff in a tab, at a file.")
+	// PRSearchOpen is pr.search.open.
+	PRSearchOpen = navigation[PRSearchOpenArgs, None]("pr.search.open", AnyPage, "Opens the dashboard's project search on GitHub.")
+	// PRGithubOpen is pr.github.open.
+	PRGithubOpen = navigation[PullRequestTarget, None]("pr.github.open", AnyPage, "Opens the pull request on GitHub.")
+	// PRLinkOpen is pr.link.open.
+	PRLinkOpen = navigation[PRLinkOpenArgs, None]("pr.link.open", AnyPage, "Opens a link found in this pull request. Other sites require a host prompt.")
+	// PRLinkCopy is pr.link.copy.
+	PRLinkCopy = navigation[PullRequestTarget, None]("pr.link.copy", AnyPage, "Copies the pull request's link.")
+	// PRBranchCopy is pr.branch.copy.
+	PRBranchCopy = navigation[PullRequestRevision, None]("pr.branch.copy", AnyPage, "Copies the host's branch name for the expected head.")
+	// PRThreadLink is pr.thread.link.
+	PRThreadLink = navigation[PullRequestTarget, None]("pr.thread.link", AnyPage, "Links the pull request to a thread the user picks.")
+	// PRThreadAsk is pr.thread.ask.
+	PRThreadAsk = navigation[PullRequestTarget, None]("pr.thread.ask", AnyPage, "Asks a thread the user picks about the pull request.")
+	// PRThreadExplain is pr.thread.explain.
+	PRThreadExplain = navigation[PullRequestTarget, None]("pr.thread.explain", AnyPage, "Has a thread the user picks explain the pull request.")
+	// PRThreadFix is pr.thread.fix.
+	PRThreadFix = navigation[PullRequestTarget, None]("pr.thread.fix", AnyPage, "Has a thread the user picks fix the review's findings.")
+	// PRThreadTask is pr.thread.task.
+	PRThreadTask = navigation[PRThreadTaskArgs, None]("pr.thread.task", AnyPage, "Gives a thread the user picks one task of the pull request.")
 )
 
 // PullRequestTarget names a pull request.

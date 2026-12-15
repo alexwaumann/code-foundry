@@ -79,9 +79,9 @@ actions and version checks.
 ## Navigation
 
 Read `navigation.md` for independent PR or item tabs, opening another
-surface of this plugin, navigating to a native PR or diff, offering host
-dialogs for PR threads and agent tasks, and opening,
-focusing or detaching a companion terminal for a task.
+surface of this plugin, a native PR or diff, a file or a link, staging text in a
+composer, host dialogs for PR threads and agent tasks, and opening,
+focusing or detaching a companion terminal.
 
 ## Reading and changing application data
 
@@ -159,8 +159,8 @@ start when it is sent, and an aborted signal takes it out of the line. An action
 (`invoke`, `request`, a dialog) never waits behind reads. Call it directly in the
 click or key handler. With eight calls running it fails at once with
 "Too many actions are running". Arguments take up to
-8 KiB of UTF-8 JSON and responses 2 MiB. A Markdown `body` does not count: it has
-65,536 characters of its own. Pass JSON booleans and numbers directly. Use the result of
+8 KiB of UTF-8 JSON and responses 2 MiB. A Markdown `body` has 65,536
+characters of its own, and staged text 16,384. Pass JSON booleans and numbers directly. Use the result of
 `view.getSnapshot()` to check capabilities before calling a newer host API.
 
 ## Acting on a pull request

@@ -53,6 +53,31 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["composer.stage", {
+    kind: "action", watch: false, needs: "", args: {
+      text: { type: "string", required: true, max: 16384 },
+      thread: { type: "string", required: false },
+    },
+    argsLimit: 106496,
+  }],
+  ["editor.open", {
+    kind: "action", watch: false, needs: "", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
+      line: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
+      line: { type: "number", required: false, min: 1 },
+      endLine: { type: "number", required: false, min: 1 },
+      edit: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+  }],
   ["file.read", {
     kind: "read", watch: false, needs: "", args: {
       path: { type: "string", required: true },
@@ -61,6 +86,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       length: { type: "number", required: false },
       tail: { type: "boolean", required: false },
       revision: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.reveal", {
+    kind: "action", watch: false, needs: "", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -437,6 +469,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "action", watch: false, needs: "thread", args: {
       name: { type: "string", required: true },
       id: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["url.open", {
+    kind: "action", watch: false, needs: "", args: {
+      url: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],

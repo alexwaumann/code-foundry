@@ -34,6 +34,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 		{"source", map[string]string{"snapshot": "threads"}, "", []string{`"data":[{"a":1},{"b":2}]`}, false},
 		{"invoke", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, "", []string{`"asked":true`, `"message":"approval pending"`}, false},
 		{"navigate", map[string]string{"invoke": "surface.open", "args": `{"surface":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
+		{"act", map[string]string{"invoke": "composer.stage", "args": `{"text":"a"}`}, "", []string{`"data":{"staged":false,"thread":"s-1"}`}, false},
 		{"version changed", map[string]string{"invoke": "thread.pin", "version": "6"}, "", nil, true},
 		{"inline", map[string]string{"model": "true"}, `{"page":{"key":"report","html":"private-html","title":"Report","actions":["retry"],"model":9007199254740993}}`, []string{`"kind":"inline"`, `"model":9007199254740993`, `"actions":["retry"]`}, false},
 		{"packaged", map[string]string{"model": "true"}, `{"page":{"key":"compare","packaged":true,"model":[1,2]}}`, []string{`"kind":"packaged"`, `"model":[1,2]`, `"entry":"ui/compare.html"`}, false},
@@ -85,12 +86,13 @@ func TestHeadlessPluginPage(t *testing.T) {
 						t.Fatal(c)
 					}
 					out.JSON = json.RawMessage(`{"existing":true,"focused":false}`)
+				} else if c.Command == "composer.stage" {
+					out.JSON = json.RawMessage(`{"staged":false,"thread":"s-1"}`)
 				} else {
 					if c.Command != "thread.pin" || c.ArgsJSON != `{"pinned":false}` {
 						t.Fatal(c)
 					}
 					out.Asked, out.Message = true, "approval pending"
-					out.JSON = json.RawMessage(`{"private-mutation":"redacted"}`)
 				}
 				return out, nil
 			}

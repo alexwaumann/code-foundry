@@ -1,0 +1,58 @@
+package pageop
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+func init() {
+	provide(func(d Deps) plugin.Provider { return plugin.ToTab(pageapi.FileOpen, fileOpen{d}) })
+}
+
+// fileOpen is a File tab of the app, for the user and not for the page. So it may be of a file
+// that no page may read. The tab then opens without a look at the path, since a file that is
+// not there would be an error for the page, which is how it could tell.
+type fileOpen struct{ Deps }
+
+func (p fileOpen) Normalize(a *pageapi.FileOpenArgs) error {
+	if a.EndLine > 0 && (a.Line == 0 || a.EndLine < a.Line) {
+		return errors.New("endLine is the last line of a range, and line is its first")
+	}
+	return p.fileTarget(&a.FileTarget)
+}
+
+func (p fileOpen) Find(_ context.Context, a pageapi.FileOpenArgs) (*layout.Tab, error) {
+	c, err := p.somethingAt(a.Path)
+	switch {
+	case errors.Is(err, fsx.ErrRefused):
+		c.Path = fsx.OnDiskPath(a.Path)
+	case err != nil:
+		return nil, err
+	case c.IsDir:
+		return nil, pageapi.Errorf(pageapi.Invalid, "%s is a folder", c.Path)
+	}
+	project, base, _ := p.Checkout(c.Path)
+	if base == "" {
+		base = filepath.Dir(c.Path)
+	}
+	tb := &layout.Tab{Kind: "file", Title: filepath.Base(c.Path), Params: map[string]string{"project": project, "base": base, "path": c.Path}}
+	if a.Line > 0 {
+		// seq makes the same line asked for again another request (view.open.file does so too).
+		tb.Params["line"], tb.Params["seq"] = strconv.Itoa(a.Line), strconv.FormatInt(time.Now().UnixMilli(), 10)
+	}
+	if a.EndLine > a.Line {
+		tb.Params["endLine"] = strconv.Itoa(a.EndLine)
+	}
+	if a.Edit {
+		tb.Params["edit"] = "1"
+	}
+	return tb, nil
+}
