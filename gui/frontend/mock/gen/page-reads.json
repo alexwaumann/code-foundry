@@ -672,6 +672,10 @@
           "type": "number"
         },
         {
+          "name": "refusedFiles",
+          "type": "number"
+        },
+        {
           "name": "unmatchedPaths",
           "type": "string[]"
         }

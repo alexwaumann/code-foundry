@@ -296,5 +296,24 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   expect(rest).toEqual({ defaultBranch: "main", defaultRef: "main", total: refs.length });
   expect(refs.map(r => r.name)).toEqual(world.listRefs(project.id).refs);
   expect(refs.find(r => r.name === "origin/main")).toEqual({ name: "origin/main", remote: true });
+
+  // A home folder that is a project: what file.read refuses is counted and nothing more.
+  files.extraCompareFiles = 0;
+  const main = project.worktrees.find(w => w.path === worktree);
+  if (!main) throw new Error("no main checkout");
+  main.path = project.path = HOME;
+  files.checkouts = () => [HOME];
+  const homeFiles = new MockFiles(at => at === HOME ? { projectId: project.id, baseRef: "origin/main", files: [
+    { path: ".zshrc", status: "M", added: 1, deleted: 1 }, { path: ".ssh/config", status: "M", added: 5, deleted: 2 },
+    { path: "moved", oldPath: ".aws/credentials", status: "R" }, { path: ".code-foundry/daemon.token", status: "?", added: 1 },
+  ] } : undefined);
+  homeFiles.checkouts = () => [HOME];
+  world.files = homeFiles;
+  const atHome = await read<GitComparison>("git.compare", { worktree: HOME });
+  expect(atHome).toMatchObject({ files: [{ path: ".zshrc" }], totals: { files: 1, added: 1, deleted: 1 }, refusedFiles: 3 });
+  const refusal = await failure("file.read", { projectId: undefined, worktree: undefined, path: `${HOME}/.ssh/config` });
+  expect(refusal).toContain(`pages may not read keys or Code Foundry's own data: ${HOME}/.ssh/config`);
+  for (const kind of ["working-tree", "index", "merge-base"]) expect(await failure("git.file", { worktree: HOME, path: ".ssh/config", source: { kind } })).toBe(refusal);
+  expect(await failure("git.compare", { worktree: HOME, paths: [".zshrc", ".ssh/config"] })).toBe(refusal);
   stop.abort();
 });

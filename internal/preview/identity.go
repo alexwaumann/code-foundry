@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -98,7 +99,7 @@ func (f Floor) guardedByIdentity(p string) bool {
 		return true
 	}
 	fi, err := os.Stat(real)
-	return err == nil && fi.Mode().IsRegular() && links(fi) > 1 && f.hardLinkToGuarded(gs, fi)
+	return err == nil && fi.Mode().IsRegular() && links(fi) > 1 && slices.ContainsFunc(f.linkedGuarded(gs), func(g fs.FileInfo) bool { return os.SameFile(g, fi) })
 }
 
 // below reports whether real (symlinks resolved) is one of gs or lies below one, each
@@ -137,23 +138,24 @@ const (
 	hardLinkEntries = 4096
 )
 
-// hardLinkToGuarded reports whether fi (a regular file with more than one link) is the
-// same file as one in a guarded root: a guarded file itself (~/.claude.json, ~/.netrc), or
-// a regular file up to hardLinkDepth below a guarded directory, a config home's open
-// children and ~/Library skipped. A hard link has no path back to its other names, so
-// the guarded files are listed and compared; only files with more than one link pay for it.
-func (f Floor) hardLinkToGuarded(gs []guard, fi fs.FileInfo) bool {
+// linkedGuarded is the regular files with more than one link in the guarded roots: a guarded
+// file itself (~/.claude.json, ~/.netrc), and those up to hardLinkDepth below a guarded
+// directory, a config home's open children and ~/Library skipped. A hard link has no path
+// back to its other names, so the guarded files are listed to compare with; only files with
+// more than one link pay for it.
+func (f Floor) linkedGuarded(gs []guard) []fs.FileInfo {
 	library := filepath.Join(f.home, "Library")
 	budget := hardLinkEntries
-	var scan func(dir string, g guard, depth int) bool
-	scan = func(dir string, g guard, depth int) bool {
+	var out []fs.FileInfo
+	var scan func(dir string, g guard, depth int)
+	scan = func(dir string, g guard, depth int) {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
-			return false
+			return
 		}
 		for _, e := range entries {
 			if budget--; budget < 0 {
-				return false
+				return
 			}
 			info, err := e.Info()
 			if err != nil {
@@ -161,30 +163,25 @@ func (f Floor) hardLinkToGuarded(gs []guard, fi fs.FileInfo) bool {
 			}
 			switch {
 			case info.Mode().IsRegular():
-				if os.SameFile(info, fi) {
-					return true
+				if links(info) > 1 {
+					out = append(out, info)
 				}
 			case info.IsDir() && depth < hardLinkDepth && !g.opens(info):
-				if scan(filepath.Join(dir, e.Name()), g, depth+1) {
-					return true
-				}
+				scan(filepath.Join(dir, e.Name()), g, depth+1)
 			}
 		}
-		return false
 	}
 	for _, g := range gs {
 		switch {
 		case g.fi.Mode().IsRegular():
-			if os.SameFile(g.fi, fi) {
-				return true
+			if links(g.fi) > 1 {
+				out = append(out, g.fi)
 			}
 		case g.fi.IsDir() && g.path != library:
-			if scan(g.path, g, 1) {
-				return true
-			}
+			scan(g.path, g, 1)
 		}
 	}
-	return false
+	return out
 }
 
 // ancestorOf reports whether dir (stat'd) is target or a directory above it, by identity.

@@ -57,6 +57,10 @@ type SourceFileRequest struct {
 	Path      string // the worktree
 	Source    DiffSource
 	File      string // worktree-relative
+	// Check, if set, is asked about the open file on disk before anything of it is read. Its
+	// error is the read's, except that the path is opened again after fs.ErrNotExist: a
+	// file deleted since most often has another in its place.
+	Check func(f *os.File) error
 }
 
 // unsettled ends the revision of a file on disk that was written while it was looked at. No
@@ -113,6 +117,7 @@ func (g *Git) ReadSource(ctx context.Context, req SourceFileRequest) (FileVersio
 	if c.err != "" {
 		return FileVersion{}, fmt.Errorf("%w: %s", ErrNotFound, c.err)
 	}
+	c.check = req.Check
 	v, err := g.readSide(ctx, c, c.base, file)
 	if isMissingObject(err) {
 		return FileVersion{}, ErrObjectsMissing
@@ -147,7 +152,7 @@ func (c *comparison) identify(ctx context.Context, files []CompareChange, start 
 			switch {
 			case side.source.SHA == emptyTree:
 			case side.source.Kind == SourceWorkingTree && f.Submodule:
-				v, err := c.g.readWorkingSide(ctx, c.dir, strings.TrimSuffix(side.path(f), "/"))
+				v, err := c.g.readWorkingSide(ctx, c.dir, strings.TrimSuffix(side.path(f), "/"), nil)
 				if err != nil {
 					return err
 				}

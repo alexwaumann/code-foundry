@@ -88,7 +88,7 @@ func TestFloorFoldedNames(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := f.Guarded(tc.p); got != tc.guarded {
+			if got := isGuarded(t, f, tc.p); got != tc.guarded {
 				t.Errorf("Guarded(%s) = %v, want %v", tc.p, got, tc.guarded)
 			}
 		})
@@ -191,7 +191,7 @@ func TestFloorHardLinks(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := f.Guarded(h(tc.rel)); got != tc.guarded {
+			if got := isGuarded(t, f, h(tc.rel)); got != tc.guarded {
 				t.Errorf("Guarded(%s) = %v, want %v", tc.rel, got, tc.guarded)
 			}
 		})

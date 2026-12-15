@@ -5,8 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"unicode/utf8"
 
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -42,7 +45,17 @@ func (p gitFile) Read(ctx context.Context, a pageapi.GitFileArgs) (pageapi.GitFi
 	if err != nil {
 		return pageapi.GitFileVersion{}, err
 	}
-	v, err := p.Git.ReadSource(ctx, project.SourceFileRequest{ProjectID: a.ProjectID, Path: a.Worktree, Source: src, File: a.Path})
+	// Also for a side that is not on disk: what is committed at the path of a private file is
+	// a version of it.
+	path := filepath.Join(a.Worktree, a.Path)
+	if err := p.Files.Check(path); err != nil {
+		return pageapi.GitFileVersion{}, fileError(err)
+	}
+	v, err := p.Git.ReadSource(ctx, project.SourceFileRequest{ProjectID: a.ProjectID, Path: a.Worktree, Source: src, File: a.Path,
+		Check: func(f *os.File) error { return p.Files.CheckOpen(f, path) }})
+	if errors.Is(err, fsx.ErrRefused) {
+		return pageapi.GitFileVersion{}, fileError(err)
+	}
 	if err != nil {
 		return pageapi.GitFileVersion{}, compareError(ctx, err, "reading this file")
 	}

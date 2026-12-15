@@ -9,6 +9,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { CompareWorktreeResponseSchema, DiffSourceKind as Kind, DiffSourceSchema } from "../src/gen/codefoundry/v1/project_pb";
 import type { CheckoutChanges, CheckoutTarget, DiffSource, FileChange, GitComparison, GitFileVersion, ReadTypes, ResolvedSource } from "../src/pagelib/operations";
 import type { MockFiles } from "./files";
+import { checkPageRead, cleanAbs, pageRefused } from "./fsRules";
 import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { World } from "./world";
@@ -95,17 +96,23 @@ export function gitCompare(world: World, a: ReadTypes["git.compare"][0]): GitCom
   if (a.paths?.length === 0) throw pageReadRefused("paths is empty: leave it out to compare every file");
   const { start, id: wanted } = cursor(a.after);
   const files = checkout(world, a);
-  const c = asked(() => create(CompareWorktreeResponseSchema, files.compare(a.projectId, a.worktree, from, to, [...new Set(a.paths)].sort())));
+  const at = (path: string) => cleanAbs(`${a.worktree}/${path}`);
+  const paths = [...new Set(a.paths)].sort();
+  for (const path of paths) checkPageRead(at(path));
+  const c = asked(() => create(CompareWorktreeResponseSchema, files.compare(a.projectId, a.worktree, from, to, paths)));
   if (c.error) throw pageReadFailed(c.error, "not-found");
+  const refused = c.files.filter((f) => pageRefused(at(f.path)) || (f.oldPath && pageRefused(at(f.oldPath))));
+  const sum = (key: "added" | "deleted") => refused.reduce((n, f) => n + f[key], 0);
   const rank = (status: string) => (status === "U" ? 0 : status === "?" ? 2 : 1);
-  const all = c.files.sort((x, y) => rank(x.status) - rank(y.status)).map((f) => ({
+  const all = c.files.filter((f) => !refused.includes(f)).sort((x, y) => rank(x.status) - rank(y.status)).map((f) => ({
     path: f.path, ...(f.oldPath && { oldPath: f.oldPath }), status: CHANGES[f.status] ?? "modified",
     added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule,
     baseRevision: revision(version(files, a, base, f.oldPath || f.path)), headRevision: revision(version(files, a, head, f.path)),
   }));
   const whole = {
     base: resolved(base, c.base?.sha, c.baseRef), head: resolved(head, c.head?.sha, c.baseRef), files: all,
-    totals: { files: c.totalFiles, added: c.totalAdded, deleted: c.totalDeleted }, skippedNames: c.skippedNames, unmatchedPaths: c.unmatchedPaths,
+    totals: { files: all.length, added: c.totalAdded - sum("added"), deleted: c.totalDeleted - sum("deleted") },
+    skippedNames: c.skippedNames, refusedFiles: refused.length, unmatchedPaths: c.unmatchedPaths,
   };
   const id = digest(JSON.stringify([a.projectId, a.worktree, base, head, a.paths, whole])).slice(0, 24);
   if (wanted && wanted !== id) throw pageReadFailed("the comparison has changed since its first page", "changed");
@@ -117,6 +124,7 @@ export function gitFile(world: World, a: ReadTypes["git.file"][0]): GitFileVersi
   if (!a.path) throw pageReadRefused("expected a file's path in the checkout");
   source(a.source);
   const files = checkout(world, a);
+  checkPageRead(cleanAbs(`${a.worktree}/${a.path}`));
   const v = asked(() => version(files, a, a.source, a.path));
   const bytes = v.contents ?? new Uint8Array();
   const out = { exists: !!v.present, revision: revision(v), size: v.present ? bytes.length : 0, binary: !!v.binary, submodule: false, truncated: bytes.length > 1 << 20 };

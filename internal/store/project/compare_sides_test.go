@@ -322,3 +322,44 @@ func TestCheckoutRevisionFollowsASubmodule(t *testing.T) {
 		seen = append(seen, rev)
 	}
 }
+
+// Check is asked about the file that is open, before anything of it is read. A file that went
+// away meanwhile is opened again, and only a file on disk has a Check.
+func TestReadSourceChecksTheOpenFile(t *testing.T) {
+	f := newCompareFixture(t)
+	read := func(s DiffSource, file string, check func(*os.File) error) (FileVersion, error) {
+		return f.h.store.ReadSource(ctx20(t), SourceFileRequest{ProjectID: f.id, Path: f.path, Source: s, File: file, Check: check})
+	}
+	asked := 0
+	refuse := errors.New("no")
+	for _, tt := range []struct {
+		name  string
+		s     DiffSource
+		file  string
+		fails int
+		err   error
+		want  error
+		asked int
+	}{
+		{"refused", sourceWorking, "new.txt", 99, refuse, refuse, 1},
+		{"replaced once", sourceWorking, "new.txt", 1, os.ErrNotExist, nil, 2},
+		{"replaced for ever", sourceWorking, "new.txt", 99, os.ErrNotExist, os.ErrNotExist, 5},
+		{"not there", sourceWorking, "none.txt", 99, refuse, nil, 0},
+		{"staged", sourceStaged, "keep.txt", 99, refuse, nil, 0},
+		{"committed", sourceRef("HEAD"), "keep.txt", 99, refuse, nil, 0},
+	} {
+		asked = 0
+		v, err := read(tt.s, tt.file, func(file *os.File) error {
+			if filepath.Base(file.Name()) != tt.file {
+				t.Errorf("%s: asked about %s", tt.name, file.Name())
+			}
+			if asked++; asked <= tt.fails {
+				return tt.err
+			}
+			return nil
+		})
+		if !errors.Is(err, tt.want) || asked != tt.asked || err != nil && v.Present {
+			t.Errorf("%s: %v after %d, %+v", tt.name, err, asked, v)
+		}
+	}
+}

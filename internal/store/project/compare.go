@@ -239,8 +239,9 @@ type comparison struct {
 	base, head ResolvedSource
 	baseRef    string
 	mergeBase  string
-	headSHA    string // HEAD now; empty on an unborn branch
-	err        string // a source that names nothing; see WorktreeCompare.Error
+	headSHA    string               // HEAD now; empty on an unborn branch
+	err        string               // a source that names nothing; see WorktreeCompare.Error
+	check      func(*os.File) error // SourceFileRequest.Check
 }
 
 func refUsesHead(s DiffSource) bool {
@@ -980,7 +981,7 @@ func (g *Git) CompareFile(ctx context.Context, req CompareFileRequest) (CompareS
 func (g *Git) readSide(ctx context.Context, c *comparison, s ResolvedSource, file string) (FileVersion, error) {
 	switch s.Kind {
 	case SourceWorkingTree:
-		return g.readWorkingSide(ctx, c.dir, file)
+		return g.readWorkingSide(ctx, c.dir, file, c.check)
 	case SourceStaged:
 		e, ok, err := g.indexEntry(ctx, c.dir, file)
 		if err != nil || !ok {
@@ -1047,8 +1048,11 @@ func (g *Git) readRevSideIn(ctx context.Context, repoDir, commonDir, dir, rev, f
 // in the index or one embedded and not yet added, as the commit it has checked out: with
 // git's "-dirty" for a submodule with changes of its own, the only difference a dirty
 // submodule may have.
-func (g *Git) readWorkingSide(ctx context.Context, dir, file string) (FileVersion, error) {
-	v, err := readWorktreeFile(dir, file)
+func (g *Git) readWorkingSide(ctx context.Context, dir, file string, check func(*os.File) error) (FileVersion, error) {
+	v, err := readWorktreeFile(dir, file, check)
+	for try := 1; check != nil && try < 5 && errors.Is(err, fs.ErrNotExist); try++ {
+		v, err = readWorktreeFile(dir, file, check)
+	}
 	if err != nil || v.Present {
 		return v, err
 	}

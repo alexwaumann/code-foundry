@@ -1480,7 +1480,9 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   `preview.PageFiles` is the one place that says so, and `fsx.Reader` the one way to a file
   for a page: it checks the path the system has for the open file, so no swap of a symlink
   between check and open gets past it. `fsx.ReadSlice` reads a part, which always fits the
-  2 MiB limit. A watch costs one stat a second for each path, whoever watches, and a
+  2 MiB limit. `git.file` and `git.compare` ask the same `Reader` about a checkout's paths
+  (`Check`, `CheckOpen`), for a list in a form that shares what its folders have in common
+  (`CheckEach`, `Floor.Sweep`) and always agrees with the rule. A watch costs one stat a second for each path, whoever watches, and a
   checkout's file events make it faster.
 * **[Live resources](notes/plugin-resources.md).** Frontend-only pages can
   read or watch typed GitHub snapshots. The daemon

@@ -233,8 +233,9 @@ func followParents(root *os.Root, file string) (rel string, ok bool, err error) 
 // the worktree: not present. Beyond a link into .git, which comparePath cannot see in the
 // path as written: refused. os.Root would follow that one, since it stays inside.
 // Everything goes through an os.Root at the worktree, which no link leaves, and the file
-// is opened as what it was seen to be (openRegular), so nothing here can block.
-func readWorktreeFile(dir, file string) (FileVersion, error) {
+// is opened as what it was seen to be (openRegular), so nothing here can block. check is
+// SourceFileRequest.Check.
+func readWorktreeFile(dir, file string, check func(*os.File) error) (FileVersion, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return FileVersion{}, fmt.Errorf("project: read %s: %w", dir, err)
@@ -273,6 +274,11 @@ func readWorktreeFile(dir, file string) (FileVersion, error) {
 		return FileVersion{}, nil
 	}
 	defer func() { _ = f.Close() }()
+	if check != nil {
+		if err := check(f); err != nil {
+			return FileVersion{}, err
+		}
+	}
 	before, err := f.Stat()
 	if err != nil {
 		return FileVersion{}, fmt.Errorf("project: read %s: %w", file, err)

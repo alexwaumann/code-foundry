@@ -53,7 +53,7 @@ func TestFloor(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := tc.floor.Guarded(tc.p); got != tc.guarded {
+			if got := isGuarded(t, tc.floor, tc.p); got != tc.guarded {
 				t.Errorf("Guarded(%s) = %v, want %v", tc.p, got, tc.guarded)
 			}
 			if got := tc.floor.ScopeOK(tc.p); got != tc.scopeOK {
@@ -167,7 +167,7 @@ func TestFloorInConfigHomeOpenRoots(t *testing.T) {
 			if got := f.InConfigHome(tc.p); got != tc.want {
 				t.Errorf("InConfigHome(%s) = %v, want %v", tc.p, got, tc.want)
 			}
-			if got := f.Guarded(tc.p); got != tc.guarded {
+			if got := isGuarded(t, f, tc.p); got != tc.guarded {
 				t.Errorf("Guarded(%s) = %v, want %v", tc.p, got, tc.guarded)
 			}
 		})
@@ -244,7 +244,7 @@ func TestFloorOtherHomes(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := f.Guarded(tc.p); got != tc.guarded {
+			if got := isGuarded(t, f, tc.p); got != tc.guarded {
 				t.Errorf("Guarded(%s) = %v, want %v", tc.p, got, tc.guarded)
 			}
 			if got := f.ScopeOK(tc.p); got != tc.scopeOK {
@@ -338,7 +338,7 @@ func TestFloorTemp(t *testing.T) {
 	}
 	for _, tt := range guarded {
 		t.Run("guarded "+tt.name, func(t *testing.T) {
-			if got := f.Guarded(at(tt.p)); got != tt.want {
+			if got := isGuarded(t, f, at(tt.p)); got != tt.want {
 				t.Errorf("Guarded(%s) = %t, want %t", tt.p, got, tt.want)
 			}
 		})
@@ -375,14 +375,14 @@ func TestFloorTempRootMarker(t *testing.T) {
 	write(t, at("private/tmp/cfg/"+marker), "t")
 	write(t, at("private/tmp/cfg/db.sqlite"), "secret")
 	for _, p := range []string{"private/tmp/foo/page.html", "tmp/foo/page.html"} {
-		if f.Guarded(at(p)) {
+		if isGuarded(t, f, at(p)) {
 			t.Errorf("Guarded(%s) = true, want false", p)
 		}
 	}
 	if !f.ScopeOK(at("private/tmp/foo")) {
 		t.Error("ScopeOK(foo) = false: a marker in the temp folder closed its trees")
 	}
-	if !f.Guarded(at("private/tmp/cfg/db.sqlite")) {
+	if !isGuarded(t, f, at("private/tmp/cfg/db.sqlite")) {
 		t.Error("Guarded(cfg/db.sqlite) = false, want true")
 	}
 }

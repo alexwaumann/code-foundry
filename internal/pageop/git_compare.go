@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"slices"
 	"sync"
 	"time"
@@ -109,6 +110,13 @@ func (p *gitCompare) Read(ctx context.Context, a pageapi.GitCompareArgs) (pageap
 	if err := p.findCheckout(a.CheckoutTarget); err != nil {
 		return pageapi.GitComparison{}, err
 	}
+	// Not an empty result: that would say whether the private file it names differs.
+	check := p.Files.CheckEach()
+	for _, path := range a.Paths {
+		if err := check(filepath.Join(a.Worktree, path)); err != nil {
+			return pageapi.GitComparison{}, fileError(err)
+		}
+	}
 	const doing = "comparing this checkout"
 	// With the revision, so that who asks after a change does not get a comparison that
 	// began before it. A change the store has not heard of yet moves git.changes later.
@@ -139,6 +147,7 @@ func (p *gitCompare) compare(ctx context.Context, a pageapi.GitCompareArgs, args
 	if err != nil {
 		return comparison{}, err
 	}
+	refused := p.leaveOutRefused(a.Worktree, &c)
 	baseRef := c.BaseRef
 	if c.MergeBase == "" {
 		baseRef = ""
@@ -147,7 +156,7 @@ func (p *gitCompare) compare(ctx context.Context, a pageapi.GitCompareArgs, args
 		Base: resolved(*a.Base, c.Base, baseRef), Head: resolved(*a.Head, c.Head, baseRef),
 		Files:        make([]pageapi.ComparedFile, len(c.Files)),
 		Totals:       pageapi.CompareTotals{Files: c.TotalFiles, Added: c.TotalAdded, Deleted: c.TotalDeleted},
-		SkippedNames: c.SkippedNames, UnmatchedPaths: c.UnmatchedPaths,
+		SkippedNames: c.SkippedNames, RefusedFiles: refused, UnmatchedPaths: c.UnmatchedPaths,
 	}
 	for i, f := range c.Files {
 		whole.Files[i] = pageapi.ComparedFile{
@@ -160,6 +169,24 @@ func (p *gitCompare) compare(ctx context.Context, a pageapi.GitCompareArgs, args
 		return comparison{}, err
 	}
 	return comparison{args: args, id: digest(args, string(text)), whole: whole}, nil
+}
+
+// leaveOutRefused takes the files that pages may not read out of c's list and totals, also
+// one that was renamed from or to such a path, and returns how many there were.
+func (d Deps) leaveOutRefused(worktree string, c *project.WorktreeCompare) int {
+	check := d.Files.CheckEach()
+	refused := func(path string) bool { return path != "" && check(filepath.Join(worktree, path)) != nil }
+	before := len(c.Files)
+	c.Files = slices.DeleteFunc(c.Files, func(f project.CompareChange) bool {
+		if !refused(f.Path) && !refused(f.OldPath) {
+			return false
+		}
+		c.TotalFiles--
+		c.TotalAdded -= f.Added
+		c.TotalDeleted -= f.Deleted
+		return true
+	})
+	return before - len(c.Files)
 }
 
 // resolved is a side as a page gets it. baseRef is the branch that a merge base is with.

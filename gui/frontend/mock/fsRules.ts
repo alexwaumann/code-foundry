@@ -81,6 +81,11 @@ export function pageRefused(p: string): boolean {
   return inConfigHomeOutside(p, READABLE) || PAGE_REFUSED.some((c) => within(c, p));
 }
 
+/** fsx.Reader.Check of p, which a page reaches by the path asked. */
+export function checkPageRead(p: string, asked = p): void {
+  if (pageRefused(p)) throw invalidArg(`pages may not read keys or Code Foundry's own data: ${asked}`);
+}
+
 /** Floor.InConfigHome: a write may not reach p (the config home outside its checkouts, p's own directory asked too). */
 export function inConfigHome(p: string): boolean {
   const dir = p.slice(0, p.lastIndexOf("/")) || "/";

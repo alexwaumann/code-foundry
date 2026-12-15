@@ -162,7 +162,7 @@ type GitCompareArgs struct {
 	CheckoutTarget
 	Base  *DiffSource `json:"base,omitempty" doc:"The old side. {kind: \"merge-base\"} if left out."`
 	Head  *DiffSource `json:"head,omitempty" doc:"The new side. {kind: \"working-tree\"} if left out. Without both the comparison is everything the branch changed, committed or not."`
-	Paths []string    `json:"paths,omitempty" doc:"Only these files and folders, relative to the checkout. They are names, not patterns."`
+	Paths []string    `json:"paths,omitempty" doc:"Only these files and folders, relative to the checkout. They are names, not patterns. One that file.read refuses is invalid."`
 	After string      `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it."`
 }
 
@@ -175,6 +175,7 @@ type GitComparison struct {
 	Next           string         `json:"next,omitempty" doc:"Give it to git.compare as after for the files that follow. Left out on the last page."`
 	Totals         CompareTotals  `json:"totals" doc:"Of all pages."`
 	SkippedNames   int            `json:"skippedNames" doc:"Files that differ and are in neither files nor totals, since their names are not valid UTF-8."`
+	RefusedFiles   int            `json:"refusedFiles" doc:"Files that differ and are in neither files nor totals, since file.read refuses them too: keys, and Code Foundry's own data."`
 	UnmatchedPaths []string       `json:"unmatchedPaths" doc:"Those of paths where nothing differs."`
 }
 
@@ -228,7 +229,7 @@ func (FileChange) Values() []string {
 type GitFileArgs struct {
 	CheckoutTarget
 	Source   DiffSource `json:"source" doc:"The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: \"ref\", ref: commit}."`
-	Path     string     `json:"path" doc:"Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink."`
+	Path     string     `json:"path" doc:"Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side."`
 	Revision string     `json:"revision,omitempty" doc:"Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again."`
 }
 

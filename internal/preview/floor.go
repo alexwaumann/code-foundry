@@ -59,7 +59,7 @@ func NewFloor(home string, p paths.Paths) Floor { return newFloor(home, p, crede
 // page may read, and decides as Guarded does, by file identity too.
 func PageFiles(home string, p paths.Paths, temps []string) *fsx.Reader {
 	floor := newFloor(home, p, pageRefused).WithTemp(temps)
-	return &fsx.Reader{Roots: floor.roots(), Refused: floor.Guarded}
+	return &fsx.Reader{Roots: floor.roots(), Refused: floor.Guarded, Sweep: floor.Sweep}
 }
 
 func newFloor(home string, p paths.Paths, creds []string) Floor {
@@ -135,9 +135,14 @@ func isHome(dir string) bool {
 // Guarded reports whether p (absolute, cleaned) lies in a tree no grant may read. The
 // names are compared first, then file identities (guardedByIdentity): APFS folds names
 // more than any string comparison here does (~/.ßh is ~/.ssh), so the names are only a
-// fast path and the identities decide.
+// fast path and the identities decide. A link is also asked about by the names of where it
+// leads, as only these find a config home nobody named.
 func (f Floor) Guarded(p string) bool {
-	return f.guardedByName(p) || f.guardedByIdentity(p)
+	if f.guardedByName(p) || f.guardedByIdentity(p) {
+		return true
+	}
+	real := realPath(p)
+	return real != p && f.guardedByName(real)
 }
 
 // InConfigHome reports whether p (absolute, cleaned) lies in a config home outside its

@@ -140,6 +140,11 @@ refuses. Compare again, as for any `changed`.
 A list ends a page at 2000 files and has `next` if there are more. `totals` counts all pages. Files
 that cannot be listed because their name is not UTF-8 are counted in `skippedNames`.
 
+**Private files stay private.** What "file.read" refuses (see [files](files.md)) these reads
+refuse too, on every side, with the same error. It matters when the home folder is itself a
+project. "git.compare" leaves such files out of `files` and `totals` and counts them in
+`refusedFiles`, so say "3 private files are not shown" and not that nothing changed.
+
 "git.file" returns `text`, or `contents` in base64 for a binary file and for text that is
 not UTF-8. It gives at most 1 MiB, with `truncated: true` if the file is longer. A side without the
 file has `exists: false` and is no error.
@@ -147,7 +152,7 @@ file has `exists: false` and is no error.
 | Code | Meaning |
 | --- | --- |
 | `not-found` | No such project or checkout, or the ref or SHA names no commit here. |
-| `invalid` | A ref that looks like an option, a range or `HEAD:file`, a path outside the checkout or inside `.git`. |
+| `invalid` | A ref that looks like an option, a range or `HEAD:file`, a path outside the checkout or inside `.git`, or one that pages may not read. |
 | `changed` | The revision or the page is of an earlier comparison. |
 | `unavailable` | Git took more than 15 seconds, or the checkout cannot be read now. |
 | `failed` | Git failed, or a partial clone lacks the contents. A read never downloads them. |
