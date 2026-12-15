@@ -428,6 +428,17 @@ func TestPagePreferences(t *testing.T) {
 		}
 		return saved, nil
 	}
+	shared := `{"wrap":true}`
+	surfaces.Shared = func(instance, id string, patch *string) (string, error) {
+		if instance != key || id != "binding" {
+			return "", plugin.ErrFailedPrecondition
+		}
+		if patch != nil {
+			shared = *patch
+			return "", nil
+		}
+		return shared, nil
+	}
 	state := `{"order":[2,1]}`
 	req := &v1.PagePreferencesRequest{Instance: key, PreferencesId: "binding", StateJson: &state}
 	if _, err := c.PagePreferences(t.Context(), connect.NewRequest(req)); err != nil {
@@ -435,9 +446,16 @@ func TestPagePreferences(t *testing.T) {
 	}
 	req.StateJson = nil
 	got, err := c.PagePreferences(t.Context(), connect.NewRequest(req))
-	if err != nil || got.Msg.StateJson != state {
+	if err != nil || got.Msg.StateJson != state || got.Msg.SharedJson != `{"wrap":true}` {
 		t.Fatalf("read: %v, %v", got, err)
 	}
+	// A write changes the one it names.
+	patch := `{"wrap":false}`
+	req.SharedJson = &patch
+	if _, err := c.PagePreferences(t.Context(), connect.NewRequest(req)); err != nil || shared != patch || saved != state {
+		t.Fatalf("shared %s, own %s, %v", shared, saved, err)
+	}
+	req.SharedJson = nil
 	req.PreferencesId = "stale"
 	if _, err := c.PagePreferences(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatal(err)

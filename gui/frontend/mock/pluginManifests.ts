@@ -45,6 +45,8 @@ export interface ManifestSurface {
   scope?: string;
   when?: string;
   placement?: string[];
+  /** The view of the app it can draw, a role of pluginsdk/view_role.go. */
+  provides?: string;
 }
 
 export interface ManifestWake {

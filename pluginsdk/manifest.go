@@ -200,6 +200,7 @@ const (
 	ScopeWorktree = "worktree"
 	ScopePR       = "pr"
 	ScopeItem     = "item"
+	ScopeFile     = "file"
 )
 
 // Surface placements.
@@ -223,8 +224,8 @@ type SurfaceSpec struct {
 	Scope     string   `json:"scope,omitempty"`     // default ScopeThread
 	Placement []string `json:"placement,omitempty"` // default [PlacementPanel]
 	When      string   `json:"when,omitempty"`
-	// Provides offers this surface in Settings as a default view. The user
-	// chooses an implementation. It grants no extra permissions.
+	// Provides offers this surface in Settings as a default view (ViewRoles). The
+	// user chooses an implementation. It grants no extra permissions.
 	Provides string `json:"provides,omitempty"`
 }
 
@@ -232,6 +233,7 @@ type SurfaceSpec struct {
 const (
 	ViewPullRequests = "pull-requests"
 	ViewPullRequest  = "pull-request"
+	ViewFile         = "file"
 )
 
 // EventSources are the sources a plugin may subscribe to.
@@ -471,23 +473,20 @@ func (m Manifest) Validate() error {
 			bad(f+".icon", "%q is not a lucide icon name", s.Icon)
 		}
 		if s.Provides != "" {
-			switch s.Provides {
-			case ViewPullRequests, ViewPullRequest:
-				scope := ScopeGlobal
-				if s.Provides == ViewPullRequest {
-					scope = ScopePR
-				}
-				if m.UIVersion != UIVersion || s.Scope != scope || s.When != "" || (len(s.Placement) > 0 && !slices.Contains(s.Placement, PlacementPanel)) {
-					bad(f+".provides", "%q needs a UI %d panel with scope %q and no when clause", s.Provides, UIVersion, scope)
-				}
-			default:
+			if role, ok := ViewRoleNamed(s.Provides); !ok {
 				bad(f+".provides", "unknown view %q", s.Provides)
+			} else if m.UIVersion != UIVersion || s.Scope != role.Scope || s.When != "" || (len(s.Placement) > 0 && !slices.Contains(s.Placement, PlacementPanel)) {
+				bad(f+".provides", "%q needs a UI %d panel with scope %q and no when clause", s.Provides, UIVersion, role.Scope)
 			}
 		}
 		if s.Scope == ScopeItem && m.UIVersion != UIVersion {
 			bad(f+".scope", "item requires UI 2")
 		}
-		if s.Scope != "" && !slices.Contains([]string{ScopeGlobal, ScopeThread, ScopeProject, ScopeWorktree, ScopePR, ScopeItem}, s.Scope) {
+		// Only the app's File tabs have a file to give: a file surface has no tab of its own.
+		if s.Scope == ScopeFile && s.Provides != ViewFile {
+			bad(f+".scope", "file is the scope of a surface with provides %q", ViewFile)
+		}
+		if s.Scope != "" && !slices.Contains([]string{ScopeGlobal, ScopeThread, ScopeProject, ScopeWorktree, ScopePR, ScopeItem, ScopeFile}, s.Scope) {
 			bad(f+".scope", "unknown scope %q", s.Scope)
 		}
 		for _, p := range s.Placement {

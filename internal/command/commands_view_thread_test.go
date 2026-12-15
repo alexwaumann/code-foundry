@@ -86,14 +86,16 @@ func opened(t *testing.T, reg *command.Registry, res command.Result) *core.Tab {
 }
 
 // openedTab checks that res opened a tab of thread with params want and sent no intent. A
-// wanted "askId" of "*" is any fresh request id (fileAskParams makes one per call).
+// wanted "askId" or "seq" of "*" is any: fileAskParams and atLine make one per call.
 func openedTab(t *testing.T, reg *command.Registry, emit *commandtest.Emitter, res command.Result, thread string, want map[string]string) *core.Tab {
 	t.Helper()
 	sameIntents(t, emit.Intents(), nil)
 	tb := opened(t, reg, res)
 	got := maps.Clone(tb.Params)
-	if want["askId"] == "*" && got["askId"] != "" {
-		got["askId"] = "*"
+	for _, k := range []string{"askId", "seq"} {
+		if want[k] == "*" && got[k] != "" {
+			got[k] = "*"
+		}
 	}
 	if tb.Thread != thread || !maps.Equal(got, want) {
 		t.Errorf("tab of %s with %v, want one of %s with %v", tb.Thread, tb.Params, thread, want)
@@ -328,7 +330,7 @@ func TestPanelFile(t *testing.T) {
 		{name: "a file in the worktree", args: map[string]string{"path": "/wt/main.go"}, files: &commandtest.Files{Files: []string{"/wt/main.go"}},
 			wantParams: map[string]string{"path": "/wt/main.go", "project": "r1", "base": "/wt"}},
 		{name: "with a line", args: map[string]string{"path": "/wt/main.go", "line": "12"}, files: &commandtest.Files{Files: []string{"/wt/main.go"}},
-			wantParams: map[string]string{"path": "/wt/main.go", "project": "r1", "base": "/wt", "line": "12"}},
+			wantParams: map[string]string{"path": "/wt/main.go", "project": "r1", "base": "/wt", "line": "12", "seq": "*"}},
 		{name: "a file in a temp folder", args: map[string]string{"path": "/tmp/report.html"},
 			files:      &commandtest.Files{Files: []string{"/tmp/report.html"}, OutsideHome: []string{"/tmp/report.html"}},
 			wantParams: map[string]string{"path": "/tmp/report.html", "project": "r1", "base": "/wt"}},
@@ -346,9 +348,8 @@ func TestPanelFile(t *testing.T) {
 				openedNothing(t, reg, emit)
 				return
 			}
-			sameIntents(t, emit.Intents(), nil)
-			if tb := opened(t, reg, res); tb.Kind != "file" || tb.Thread != "s-aaaaaaaaaaa1" || !maps.Equal(tb.Params, tt.wantParams) {
-				t.Errorf("tab = %+v, want a file tab of s-aaaaaaaaaaa1 with %v", tb, tt.wantParams)
+			if tb := openedTab(t, reg, emit, res, "s-aaaaaaaaaaa1", tt.wantParams); tb.Kind != "file" {
+				t.Errorf("tab = %+v, want a file tab", tb)
 			}
 		})
 	}

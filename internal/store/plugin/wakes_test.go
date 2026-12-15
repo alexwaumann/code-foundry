@@ -215,6 +215,8 @@ func (wakeFacts) Project(id string) (plugin.ProjectFacts, bool) {
 	return plugin.ProjectFacts{}, false
 }
 
+func (wakeFacts) Checkout(string) (string, string, string) { return "", "", "" }
+
 func (wakeFacts) PullRequestChecks(context.Context, string, int) ([]plugin.CheckRun, error) {
 	return nil, nil
 }

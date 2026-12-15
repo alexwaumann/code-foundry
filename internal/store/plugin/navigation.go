@@ -47,6 +47,11 @@ func parseTarget(scope, target string) (pluginsdk.UiContext, error) {
 			return model, fmt.Errorf("%w: expected owner/name and a positive pull request number", ErrInvalidArgument)
 		}
 		model.Repo, model.Number = repo, int32(n)
+	case pluginsdk.ScopeFile:
+		if err := checkFilePath(value); err != nil {
+			return model, err
+		}
+		model.Path = value
 	default:
 		return model, fmt.Errorf("%w: a %s surface takes no target", ErrInvalidArgument, scope)
 	}
@@ -92,6 +97,11 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 		if model.Repo != "" {
 			l.scope = fmt.Sprintf("pr:%s#%d", model.Repo, model.Number)
 		}
+		if model.Path != "" {
+			if l.scope, l.model, err = m.fileSurface(model.Path, ref.Context); err != nil {
+				return l, err
+			}
+		}
 	}
 	pred, err := m.predicate(spec.When)
 	if err != nil {
@@ -120,6 +130,10 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 // a page opening another surface of its own plugin.
 func (m *Manager) OpenPluginTab(ctx context.Context, ref SurfaceRef, pane string, focus bool) (ShowResult, error) {
 	l, err := m.locate(ref)
+	// Before err, which without a target asks for one that no tab takes.
+	if l.spec.Scope == pluginsdk.ScopeFile {
+		return ShowResult{}, fmt.Errorf("%w: a file surface has no tab of its own: it draws the app's File tabs once it is chosen in Settings, and view.open.file opens one", ErrFailedPrecondition)
+	}
 	if err != nil {
 		return ShowResult{}, err
 	}

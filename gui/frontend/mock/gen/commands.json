@@ -2945,6 +2945,11 @@
           "description": "Stable id for an item surface"
         },
         {
+          "name": "file",
+          "type": "ARG_TYPE_PATH",
+          "description": "File for a file surface (with --thread as the thread of its tab)"
+        },
+        {
           "name": "project",
           "type": "ARG_TYPE_STRING",
           "description": "Project a project scoped surface is for (default: the active project)",
@@ -3476,6 +3481,11 @@
           "name": "item",
           "type": "ARG_TYPE_STRING",
           "description": "Stable id for an item surface"
+        },
+        {
+          "name": "file",
+          "type": "ARG_TYPE_PATH",
+          "description": "File for a file surface (with --thread as the thread of its tab)"
         },
         {
           "name": "project",

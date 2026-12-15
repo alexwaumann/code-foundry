@@ -2,10 +2,12 @@ package daemon
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -108,6 +110,34 @@ func (f pluginFacts) Project(id string) (plugin.ProjectFacts, bool) {
 		return plugin.ProjectFacts{}, false
 	}
 	return plugin.ProjectFacts{ID: p.ID, Name: p.Name, Slug: p.GitHubSlug, Git: p.Git}, true
+}
+
+// Checkout implements plugin.FactSource. A file that is not there is placed by its nearest
+// folder that is.
+func (f pluginFacts) Checkout(path string) (projectID, worktreePath, file string) {
+	return checkoutOf(f.project.Snapshot(), path)
+}
+
+func checkoutOf(s *project.Snapshot, path string) (projectID, worktreePath, file string) {
+	real := path
+	for dir := path; ; dir = filepath.Dir(dir) {
+		if r, err := filepath.EvalSymlinks(dir); err == nil {
+			real = filepath.Join(r, strings.TrimPrefix(path, dir))
+			break
+		}
+		if dir == filepath.Dir(dir) {
+			break
+		}
+	}
+	p, w, ok := s.Containing(real)
+	if !ok {
+		// The volume may ignore case, and then the path may have another one.
+		real = fsx.OnDiskPath(real)
+		if p, w, ok = s.Containing(real); !ok {
+			return "", "", ""
+		}
+	}
+	return p.ID, w.Path, strings.TrimPrefix(strings.TrimPrefix(real, w.Path), "/")
 }
 
 // PullRequestChecks implements plugin.FactSource.

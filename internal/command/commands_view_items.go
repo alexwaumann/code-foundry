@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -190,9 +191,7 @@ func (d ViewDeps) editCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 		return nil, InvalidArg("path", "%s is reached through a temp folder, so the tab cannot edit it: pass the path it leads to", path)
 	}
 	params := map[string]string{"path": path, "project": t.GetProjectId(), "base": base}
-	if line > 0 {
-		params["line"] = strconv.Itoa(line)
-	}
+	atLine(params, line)
 	maps.Copy(params, fileAskParams(asker, note, a.Bool("focus")))
 	return params, nil
 }
@@ -263,6 +262,15 @@ func fileLine(a Args) (int, error) {
 	return line, nil
 }
 
+// atLine adds the line a File tab goes to, and seq: the number of this opening, so that
+// going to the same line once more is another request (gui/frontend/src/stores/filePanel.ts
+// numbers the window's own).
+func atLine(params map[string]string, line int) {
+	if line > 0 {
+		params["line"], params["seq"] = strconv.Itoa(line), strconv.FormatInt(time.Now().UnixMilli(), 10)
+	}
+}
+
 // fileCheck is view.open.file's check: the file exists (and is not a directory) where
 // the File tab would read it, under the home directory or in a temp folder (ReadFile
 // refuses anything else, symlinks followed). The path is absolute: the CLI resolves a
@@ -291,9 +299,7 @@ func (d ViewDeps) readCheck(ctx context.Context, t *v1.Thread, a Args) (params m
 		return nil, false, InvalidArg("path", "%s is a directory, not a file", path)
 	}
 	params = map[string]string{"path": path, "project": t.GetProjectId(), "base": base}
-	if line > 0 {
-		params["line"] = strconv.Itoa(line)
-	}
+	atLine(params, line)
 	return params, res.Msg.GetOutsideHome(), nil
 }
 

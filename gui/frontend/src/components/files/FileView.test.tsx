@@ -1,0 +1,355 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { useEffect } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { lookAtPath } from "@/api/files";
+import { pagePreferences, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { PanelKeyContext } from "@/shell/panelKeyContext";
+import { ShellPaneContext } from "@/shell/paneContext";
+import { fileEditKey, useFileEditStore, type FileEdit } from "@/stores/fileEdit";
+import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
+import { useMenus } from "@/components/plugin/tabMenu";
+import { useSettingsStore } from "@/stores/settings";
+import { useUiStore } from "@/stores/ui";
+import { fileTab, type FileTarget } from "@/surfaces/fileTarget";
+import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
+import { FileView } from "./FileView";
+import { findMissing } from "./findMissing";
+
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn() }));
+vi.mock("@/api/files", async (orig) => ({ ...(await orig<typeof import("@/api/files")>()), lookAtPath: vi.fn() }));
+vi.mock("./findMissing", () => ({ findMissing: vi.fn() }));
+const viewers = vi.hoisted(() => ({ mounted: 0, gone: 0 }));
+vi.mock("./FileTab", () => ({
+  FileTab: function FileTab({ target }: { target: FileTarget }) {
+    useEffect(() => {
+      viewers.mounted += 1;
+      return () => { viewers.gone += 1; };
+    }, []);
+    return <div data-testid="viewer">{target.path}:{target.line}</div>;
+  },
+}));
+
+/** Which body a File tab has, and what the plugin chosen for it is told (FileView). */
+
+const KIND = "plugin.reader.file";
+const reader = {
+  name: "reader", displayName: "Reader", enabled: true, state: "running", needsConsent: false,
+  surfaces: [{ id: "file", title: "File", kind: KIND, provides: "file", scope: "file", when: "", icon: "", showCommand: "" }],
+} as unknown as PluginView;
+const INSTANCE = "reader/file/file:1:/w/src/a.ts";
+const file: FileTarget = { project: "p1", base: "/w", path: "src/a.ts" };
+
+const messages: Record<string, unknown>[] = [];
+const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id as string);
+const posts = () => messages.filter((m) => m.id === mounts().at(-1) && m.type === "post").map((m) => m.data as Record<string, unknown>);
+const snapshots = () => posts().filter((m) => m.type === "cf:view:snapshot");
+
+function receive(data: object) {
+  act(() => {
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "message", origin: "null", json: JSON.stringify(data) }, present: true } }));
+  });
+}
+const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+const send = async (...updates: SurfaceUpdateView[]) => {
+  act(() => { push(updates); });
+  await tick();
+};
+const state = (phase: "live" | "failed"): SurfaceUpdateView => ({ kind: "state", instance: INSTANCE, phase, message: "", pluginState: "running" });
+const page: SurfaceUpdateView = {
+  kind: "view", instance: INSTANCE, version: 1, hostRendered: false,
+  view: { nodes: [], page: { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: "binding", model: { path: "/w/src/a.ts" }, bundle: { entry: "ui/index.html", packageSession: "s", assets: {}, events: [], reads: [], commands: [] } } },
+};
+
+function plugins(...list: PluginView[]) {
+  act(() => { usePluginsStore.setState(applyPluginEvent({ byName: {}, order: [], loaded: false, epoch: 0, dirs: null }, { kind: "snapshot", plugins: list })); });
+}
+function choose(kind: string | null) {
+  act(() => { useSettingsStore.setState({ snapshot: kind === null ? null : { values: { "plugins.file_view": kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } }); });
+}
+const view = (target: FileTarget, opts: { panelKey?: string; background?: boolean; focused?: boolean } = {}) => (
+  <PanelKeyContext value={opts.panelKey ?? "thread:s-1"}>
+    <ShellPaneContext value={{ paneId: "p", tabId: "t-1", focused: opts.focused ?? true, ...(opts.background && { background: true }) }}>
+      <FileView tabId="files?path=x" target={target} />
+    </ShellPaneContext>
+  </PanelKeyContext>
+);
+
+beforeEach(() => {
+  resetSurfaces();
+  messages.length = 0;
+  viewers.mounted = viewers.gone = 0;
+  vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
+  vi.mocked(pagePreferences).mockReset().mockResolvedValue({ state: "", shared: "" });
+  vi.mocked(lookAtPath).mockReset().mockImplementation((base, path) => Promise.resolve({ path: path.startsWith("/") ? path : `${base}/${path}`, isDir: false, notFound: false }));
+  vi.mocked(findMissing).mockReset();
+  useFileEditStore.setState({ sessions: {} });
+  plugins(reader);
+  choose(KIND);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("without a plugin chosen", () => {
+  it("draws the viewer at once and asks nothing, while settings and plugins load too", async () => {
+    choose(null);
+    act(() => { usePluginsStore.setState({ byName: {}, order: [], loaded: false }); });
+    render(view(file));
+    expect(screen.getByTestId("viewer").textContent).toBe("src/a.ts:");
+    // Known now: still none, and the viewer that is up stays.
+    plugins(reader);
+    choose("");
+    await tick();
+    expect(viewers.mounted).toBe(1);
+    expect(lookAtPath).not.toHaveBeenCalled();
+    expect(surfaces.streams).toHaveLength(0);
+  });
+
+  it("draws it for a chosen plugin that is off, missing or asks for consent", () => {
+    for (const list of [[], [{ ...reader, enabled: false }], [{ ...reader, needsConsent: true }], [{ ...reader, state: "failed" as const }]]) {
+      plugins(...list);
+      render(view(file));
+      expect(screen.getByTestId("viewer")).toBeTruthy();
+      cleanup();
+    }
+    expect(lookAtPath).not.toHaveBeenCalled();
+  });
+});
+
+describe("what stays with the viewer", () => {
+  it.each<[string, Partial<FileTarget>]>([
+    ["a file a thread asked the user to edit", { edit: true, ask: { id: "1", thread: "s-1", note: "" } }],
+    ["a file opened to edit", { edit: true }],
+    ["a tab held until its thread has a checkout", { heldFor: "s-1" }],
+    ["a thread's page", { page: { title: "Report" } }],
+    ["an HTML file", { path: "out/report.html" }],
+  ])("%s", async (_name, more) => {
+    render(view({ ...file, ...more }));
+    await tick();
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    expect(surfaces.streams).toHaveLength(0);
+  });
+
+  it("a file being edited, until the edit ends", async () => {
+    const key = fileEditKey("thread:s-1", fileTab(file).id);
+    useFileEditStore.setState({ sessions: { [key]: { view: null } as FileEdit } });
+    render(view(file));
+    await tick();
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    expect(surfaces.streams).toHaveLength(0);
+    act(() => { useFileEditStore.setState({ sessions: {} }); });
+    await tick();
+    expect(surfaces.streams).toHaveLength(1);
+  });
+
+  it("a folder, and a file that cannot be read", async () => {
+    vi.mocked(lookAtPath).mockResolvedValueOnce({ path: "/w/src", isDir: true, notFound: false });
+    render(view({ ...file, path: "src" }));
+    await tick();
+    expect(screen.getByTestId("viewer").textContent).toBe("src:");
+    vi.mocked(lookAtPath).mockRejectedValueOnce(new ConnectError("outside the home directory", Code.InvalidArgument));
+    render(view({ ...file, path: "/etc/hosts" }));
+    await tick();
+    expect(screen.getByText("/etc/hosts:")).toBeTruthy();
+    expect(surfaces.streams).toHaveLength(0);
+  });
+});
+
+describe("the viewer in the page's place", () => {
+  const menu = () => useMenus.getState().get("t-1")?.fallback;
+  function editing(on: boolean) {
+    act(() => { useFileEditStore.setState({ sessions: on ? { [fileEditKey("thread:s-1", fileTab(file).id)]: { view: null } as FileEdit } : {} }); });
+  }
+
+  async function opened(from: FileTarget = file) {
+    const tab = render(view(from));
+    await tick();
+    await send(state("live"), page);
+    receive({ type: "cf:view:ready" });
+    await tick();
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    return tab;
+  }
+
+  it("stays the same one while an edit starts and ends, after a switch to the original", async () => {
+    await opened();
+    act(() => { menu()?.run(); });
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    for (const on of [true, false]) {
+      editing(on);
+      await tick();
+      expect(viewers).toEqual({ mounted: 1, gone: 0 });
+    }
+    expect(mounts()).toHaveLength(1);
+    // Back to the page from there.
+    expect(menu()?.title).toBe("Show Reader");
+    act(() => { menu()?.run(); });
+    expect(viewers).toEqual({ mounted: 1, gone: 1 });
+    expect(mounts()).toHaveLength(2);
+  });
+
+  it("stays the same one after the page failed, without the plugin's strip above an edit", async () => {
+    await opened();
+    receive({ type: "cf:view:failed" });
+    const retry = screen.getByRole("button", { name: "Retry Reader" });
+    expect(retry.closest(".hidden")).toBeNull();
+    editing(true);
+    await tick();
+    expect(retry.closest(".hidden")).toBeTruthy();
+    editing(false);
+    await tick();
+    expect(screen.getByRole("button", { name: "Retry Reader" })).toBe(retry);
+    expect(retry.closest(".hidden")).toBeNull();
+    expect(viewers).toEqual({ mounted: 1, gone: 0 });
+    fireEvent.click(retry);
+    expect(viewers.gone).toBe(1);
+  });
+
+  it("goes when the plugin is back during an edit only once that ends", async () => {
+    await opened();
+    await send(state("failed"));
+    editing(true);
+    await send(state("live"), page);
+    expect(viewers).toEqual({ mounted: 1, gone: 0 });
+    expect(surfaces.streams).toHaveLength(0);
+    editing(false);
+    await tick();
+    expect(viewers.gone).toBe(1);
+    await send(state("live"), page);
+    expect(screen.getByTestId("plugin-document")).toBeTruthy();
+  });
+
+  it("keeps the one that is up when the plugin goes off", async () => {
+    await opened();
+    await send(state("failed"));
+    plugins({ ...reader, enabled: false });
+    await tick();
+    expect(viewers).toEqual({ mounted: 1, gone: 0 });
+  });
+});
+
+describe("the plugin's page", () => {
+  it("gets the absolute path and the tab's thread, and no other context", async () => {
+    render(view(file));
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    await tick();
+    expect(surfaces.streams.map((s) => s.ref)).toEqual([expect.objectContaining({ plugin: "reader", surface: "file", target: "file:/w/src/a.ts", context: expect.objectContaining({ activeThreadId: "s-1", activeProjectId: "", activeWorktreePath: "" }) as object })]);
+    cleanup();
+    render(view(file, { panelKey: "" }));
+    await tick();
+    expect(surfaces.streams[0]?.ref.context.activeThreadId).toBe("");
+  });
+
+  it("gets the file that a wrong path meant, and a missing one as it was named", async () => {
+    vi.mocked(lookAtPath).mockResolvedValue({ path: "/w/a.ts", isDir: false, notFound: true });
+    vi.mocked(findMissing).mockResolvedValueOnce("/w/src/a.ts").mockResolvedValueOnce(null);
+    render(view({ ...file, path: "a.ts" }));
+    await tick();
+    expect(findMissing).toHaveBeenCalledWith("p1", "/w", "/w/a.ts", expect.any(AbortSignal));
+    expect(surfaces.streams[0]?.ref.target).toBe("file:/w/src/a.ts");
+    cleanup();
+    render(view({ ...file, path: "a.ts" }));
+    await tick();
+    expect(surfaces.streams[0]?.ref.target).toBe("file:/w/a.ts");
+  });
+
+  it("moves to a line, and to the same line again, in the document that is up", async () => {
+    const tab = render(view(file));
+    await tick();
+    await send(state("live"), page);
+    receive({ type: "cf:view:ready" });
+    await tick();
+    expect(snapshots().at(-1)).toMatchObject({ model: { path: "/w/src/a.ts" }, location: null });
+    tab.rerender(view({ ...file, line: 12, endLine: 30, seq: 100 }));
+    expect(snapshots().at(-1)?.location).toEqual({ line: 12, endLine: 30, seq: 100 });
+    tab.rerender(view({ ...file, line: 12, seq: 101 }));
+    expect(snapshots().at(-1)?.location).toEqual({ line: 12, seq: 101 });
+    const sent = posts().length;
+    tab.rerender(view({ ...file, line: 12, seq: 101 }));
+    expect(posts()).toHaveLength(sent);
+    // A tab from before the openings were numbered.
+    tab.rerender(view({ ...file, line: 3 }));
+    expect(snapshots().at(-1)?.location).toEqual({ line: 3, seq: 0 });
+    expect(mounts()).toHaveLength(1);
+    expect(lookAtPath).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["thread:s-1", ""])("keeps its watch and its document whatever else is selected (tab of %j)", async (panelKey) => {
+    act(() => { useUiStore.getState().select({ kind: "thread", id: "s-1" }); });
+    const tab = render(view(file, { panelKey }));
+    await tick();
+    await send(state("live"), page);
+    receive({ type: "cf:view:ready" });
+    await tick();
+    const [stream] = surfaces.streams;
+    expect(mounts()).toHaveLength(1);
+    const sent = posts().length;
+    for (const selection of [{ kind: "thread", id: "s-4" }, { kind: "none" }, { kind: "thread", id: "s-1" }] as const) {
+      act(() => { useUiStore.getState().select(selection); });
+      tab.rerender(view(file, { panelKey, focused: selection.kind === "none" }));
+      await tick();
+    }
+    expect(surfaces.streams).toEqual([stream]);
+    expect(surfaces.streams[0]).toBe(stream);
+    expect(mounts()).toHaveLength(1);
+    expect(posts()).toHaveLength(sent);
+  });
+
+  it("leaves the viewer to a file that pages may not read", async () => {
+    surfaces.refusal = new ConnectError("pages may not read this file", Code.FailedPrecondition);
+    render(view({ ...file, path: ".env" }));
+    await tick();
+    expect(screen.getByTestId("viewer").textContent).toBe(".env:");
+    expect(screen.queryByText(/may not read/)).toBeNull();
+    expect(mounts()).toHaveLength(0);
+  });
+
+  it("is another document when the file is in another checkout now", async () => {
+    const tab = render(view(file));
+    await tick();
+    await send(state("live"), page);
+    const [stream] = surfaces.streams;
+    const moved = "reader/file/file:2:/w/src/a.ts";
+    await send({ ...state("live"), instance: moved });
+    // Nothing of the old view stands in for the new one.
+    expect(messages.filter((m) => m.type === "close").map((m) => m.id)).toEqual(mounts());
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    await send({ ...page, instance: moved });
+    expect(mounts()).toHaveLength(2);
+    tab.rerender(view(file));
+    expect(surfaces.streams).toEqual([stream]);
+  });
+
+  it("gives way to the viewer when it fails, and comes back", async () => {
+    render(view({ ...file, line: 7, seq: 1 }));
+    await tick();
+    await send(state("live"), page);
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    await send(state("failed"));
+    expect(screen.getByTestId("viewer").textContent).toBe("src/a.ts:7");
+    await send(state("live"), page);
+    expect(screen.queryByTestId("viewer")).toBeNull();
+  });
+
+  it("asks again when the daemon did not answer, with the viewer meanwhile", async () => {
+    vi.useFakeTimers();
+    vi.mocked(lookAtPath).mockRejectedValueOnce(new ConnectError("gone", Code.Unavailable));
+    render(view(file));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(surfaces.streams).toHaveLength(1);
+  });
+
+  it("starts no viewer behind another tab, but keeps an HTML page that runs there", async () => {
+    plugins();
+    const tab = render(view(file, { background: true }));
+    expect(screen.queryByTestId("viewer")).toBeNull();
+    tab.rerender(view({ ...file, path: "report.html" }, { background: true }));
+    await tick();
+    expect(screen.getByTestId("viewer")).toBeTruthy();
+  });
+});

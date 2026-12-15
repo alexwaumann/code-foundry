@@ -416,7 +416,14 @@ func TestSurfaceTarget(t *testing.T) {
 	if ref := b.Requests()[1].(*v1.GetSurfaceRequest).Ref; ref.Context.ActiveThreadId != "s-2" {
 		t.Fatal(ref)
 	}
+	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", map[string]string{"name": "demo", "surface": "viewer", "file": "/wt/a.go"}); err != nil {
+		t.Fatal(err)
+	}
+	if ref := b.Requests()[2].(*v1.GetSurfaceRequest).Ref; ref.Target != "file:/wt/a.go" || ref.Context.ActiveThreadId != "" {
+		t.Fatal(ref)
+	}
 	for _, bad := range []map[string]string{
+		{"file": ""}, {"file": "/wt/a.go", "item": "a"}, {"file": "/wt/a.go", "project": "p-2"},
 		{"repo": "A/b"}, {"number": "3"}, {"number": "0", "repo": "a/b"}, {"number": "4294967297", "repo": "a/b"}, {"repo": "a/b", "number": "3", "item": "4"}, {"item": "a", "project": "p-2"}, {"item": ""},
 	} {
 		bad["name"], bad["surface"] = "demo", "detail"

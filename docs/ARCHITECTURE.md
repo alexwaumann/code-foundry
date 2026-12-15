@@ -1451,9 +1451,30 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   The host chooses available destinations, collects user input and checks
   the live page again before dispatching a command.
 * **[Default views](notes/plugin-view-defaults.md).** UI 2 panels can offer
-  the pull requests dashboard or a specific PR view. User settings select
+  the pull requests dashboard, a specific PR view or the file viewer. User settings select
   the content independently. The host owns tab identity, links and fallback
-  to the original pages. Every installation uses the same page bridge.
+  to the original pages. Every installation uses the same page bridge. A role is one entry
+  of `pluginsdk.ViewRoles`: its name, scope, setting and title. The manifest validation and
+  the settings schema read it, and `cmd/viewrolegen` (in `make mockgen`) writes it to
+  `src/api/viewRoles.ts`. The next role with a scope that exists is an entry and a
+  `DefaultView` where the view is drawn. A new scope also needs its target and context in the
+  plugin store, as `file_surface.go` has them for files.
+* **File surfaces** (`internal/store/plugin/file_surface.go`, `components/files/FileView.tsx`).
+  The frontend sends `file:<absolute path>` and the daemon derives the project and checkout.
+  These and the tab's thread are part of the instance, so a page's context never changes
+  under one instance key. When a project or a worktree comes or goes around an open file, its
+  `WatchSurface` stream goes on with the instance that the file has then. `FileView` decides
+  per tab: editing, a thread's request, HTML pages, folders and what cannot be read stay with
+  `FileTab`, and with no plugin chosen nothing is asked of the plugin store. The line is not in
+  the daemon's view: the window adds `location` from the tab's params to the page's snapshot,
+  with a `seq` that every open at a line writes, so the same line again is news and no document
+  is made for it. Values that a surface's pages share (`cf:view:shared`) are in the plugin's
+  preference file beside each target's own. When it is full, the values of the targets saved
+  longest ago go. A document may later be given another target. Every message of a page names
+  its instance, and the window (`PluginPageBody.tsx`) refuses one that names another than the
+  current one, except for a value to keep, which it stores for the target it names. What the
+  host promises then and what a page must do is in the plugin skill's `reference/views.md`, and
+  `pageClient.js` already keeps the page's side.
 * **Page operations** (`pluginsdk/pageapi`). Every read, action and navigation a page may
   ask for is declared once: its name, what it needs, its argument and result types, the
   limits of an argument and one line of documentation. `cmd/pageapigen` (in `make mockgen`)

@@ -17,6 +17,8 @@ interface Stream {
 export const surfaces = {
   streams: [] as Stream[],
   acts: [] as ActRequestView[],
+  /** Why the daemon refuses every surface (thrown by the next streams), or null. */
+  refusal: null as Error | null,
   /** The next Act's answer: the version it took, or a refusal (thrown). */
   answer: ((req: ActRequestView) => Promise.resolve(req.version)) as (req: ActRequestView) => Promise<number>,
 };
@@ -24,6 +26,7 @@ export const surfaces = {
 export function resetSurfaces(): void {
   surfaces.streams.length = 0;
   surfaces.acts.length = 0;
+  surfaces.refusal = null;
   surfaces.answer = (req) => Promise.resolve(req.version);
 }
 
@@ -38,6 +41,7 @@ export function push(updates: SurfaceUpdateView[], surface?: string): void {
 
 export const surfaceFakes = {
   watchSurface: async function* (ref: SurfaceRefView, signal: AbortSignal): AsyncGenerator<SurfaceUpdateView> {
+    if (surfaces.refusal) throw surfaces.refusal;
     const s: Stream = { ref, queue: [], wake: null };
     surfaces.streams.push(s);
     try {

@@ -61,7 +61,7 @@ function ChoiceList({ match, sources, names }: Props) {
         <DropdownMenuItem disabled>{failed ? "Couldn’t load files" : ready ? "No matching files" : "Loading files…"}</DropdownMenuItem>
       ) : page.matches.map((file) => (
         <DropdownMenuItem key={file.base + "/" + file.path} onSelect={() => {
-          openFileInPanel("current", chipTarget({ path: file.path, ...(match.line !== undefined && { line: match.line }) }, file));
+          openFileInPanel("current", chipTarget({ ...match, path: file.path }, file));
         }}>
           <FileText aria-hidden />
           <span className="shrink-0 text-cf-text-muted">{names[file.project] ?? file.project}</span>

@@ -117,6 +117,9 @@ type Options struct {
 	// commands, host/invoke with confirm "ask", toasts); nil sends none.
 	Facts   FactSource
 	Emitter command.Emitter
+	// FileRefused reports whether pages may not read the file at path, following symlinks.
+	// No file surface opens for one, so the app shows it with its own view. Nil refuses none.
+	FileRefused func(path string) bool
 	// Tabs opens a surface for a thread as a tab of the window shell's layout (the show
 	// commands of thread and pull request surfaces); nil sends their show intent instead.
 	Tabs TabOpener

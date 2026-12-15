@@ -54,6 +54,7 @@ func surfaceArgs() []ArgSpec {
 		{Name: "repo", Type: String, Description: "Repository owner/name for a pr surface (with --number)"},
 		{Name: "number", Type: Int, Description: "Pull request number for --repo"},
 		{Name: "item", Type: String, Description: "Stable id for an item surface"},
+		{Name: "file", Type: Path, Description: "File for a file surface (with --thread as the thread of its tab)"},
 		{Name: "project", Type: String, Context: ContextProject, Description: "Project a project scoped surface is for"},
 	}
 }
@@ -62,27 +63,33 @@ func surfaceArgs() []ArgSpec {
 // Only a deliberate --thread can link the tab to a thread.
 func surfaceRef(uctx Context, a Args) (*v1.SurfaceRef, error) {
 	ref := &v1.SurfaceRef{Plugin: a.String("name"), Surface: a.String("surface"), Context: UiContextToProto(uctx)}
-	for _, name := range []string{"item", "repo", "number"} {
+	for _, name := range []string{"item", "repo", "number", "file"} {
 		if a.Blank(name) {
 			return nil, InvalidArg(name, "expected a non-empty target")
 		}
 	}
-	if !a.Has("item") && !a.Has("repo") && !a.Has("number") {
+	if !a.Has("item") && !a.Has("repo") && !a.Has("number") && !a.Has("file") {
 		return ref, nil
 	}
 	if a.Given("project") {
-		return nil, InvalidArg("project", "cannot combine a project with an item or pull request")
+		return nil, InvalidArg("project", "cannot combine a project with an item, file or pull request")
 	}
 	ref.Context = &v1.UiContext{Origin: uctx.Origin}
 	if a.Given("thread") {
 		ref.Context.ActiveThreadId = uctx.ActiveThreadID
 	}
-	if a.Has("item") {
+	switch {
+	case a.Has("file"):
+		if a.Has("item") || a.Has("repo") || a.Has("number") {
+			return nil, InvalidArg("file", "choose one of --file, --item, or --repo and --number")
+		}
+		ref.Target = "file:" + a.Path("file")
+	case a.Has("item"):
 		if a.Has("repo") || a.Has("number") {
 			return nil, InvalidArg("item", "choose either --item or --repo and --number")
 		}
 		ref.Target = "item:" + a.String("item")
-	} else {
+	default:
 		if a.String("repo") == "" || a.Int("number") < 1 || a.Int("number") > 1<<31-1 {
 			return nil, InvalidArg("number", "supply --repo owner/name and a positive --number")
 		}
@@ -100,7 +107,7 @@ func pluginOpen(b PluginSurfaceBackend) Command {
 	return Command{
 		Name: "plugin.open", Title: "Open Plugin Tab", Category: "Plugin", NoPalette: true, NoKeybinding: true,
 		Description: "Open or find a plugin tab. Address a pull request with --repo and --number, or a plugin item with --item. Link it with --thread if desired.",
-		Args: append(slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return a.Name == "project" }),
+		Args: append(slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return a.Name == "project" || a.Name == "file" }),
 			ArgSpec{Name: "pane", Type: String, ID: PaneID, Description: "Place a new tab in this pane" + IDHelp},
 			ArgSpec{Name: "focus", Type: Bool, Description: "Take focus when the user asks to see the tab"}),
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {

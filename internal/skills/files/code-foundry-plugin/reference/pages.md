@@ -348,6 +348,7 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `Markdown` | Pass `text`. See [files](files.md) and [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. Map indices to booleans in `taskOverrides` while saving. Clear on source change. |
 | `copyText(text)` | Copies text after a click or key press. See [files](files.md). |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
+| `useSharedPreference(key, initial)` | The same for [all targets](views.md#keep-a-choice-for-all-files). |
 | `useDraft(key, initial)` | A value and setter for temporary tab state such as a filter. Keys share 800 KiB in memory. Keep drafts small as each change sends the whole object. |
 | `Sortable` | A vertical list. Pass `label`, `items` (unique string ids), `getLabel(id)`, `renderItem(id)` and `onReorder(ids)`. The grip supports drag, arrows, Home and End. See the starter's `ui/overview.js`. |
 
@@ -372,7 +373,7 @@ stops answering, the shell shows the standard view or package details and
 offers Retry. Save important edits as they happen. Retrying creates a fresh
 document and does not replay commands.
 
-The starter runs without installing dependencies. For TypeScript, the generated
+For TypeScript, the generated
 `sdk.d.ts` describes the same modules. Run `bun install` and `bun run check` to
 check your code. For TSX, put source under `src/` and point a module script at
 your bundled output. For example, this builds `ui/dist/app.js`.
@@ -553,7 +554,7 @@ Use `usePreference` for choices the user expects to find after reopening the
 app. Pulse saves the ordered IDs of pinned threads. Use `useDraft` for a filter
 or an unfinished edit that should survive a tab switch. The host restores the
 document scroll position. For a nested scroll area, keep its position in a
-draft. Keep hover, pointer movement and open menus in the document.
+draft.
 
 Each surface has its own preferences for each scope instance, active view tab
 and page key (the entry path for a frontend-only page). A global board always gets
@@ -563,7 +564,7 @@ have independent drafts. The last save wins. A save replaces the whole
 preference object. Use the plugin process for shared or authoritative data.
 
 The daemon keeps up to 256 KiB per plugin, including keys and JSON encoding,
-in the plugin's data directory. Keep secrets out. An ordinary uninstall keeps
+in the plugin's data directory. When they are full, the values of the pages saved longest ago go. Keep secrets out. An ordinary uninstall keeps
 the file. Purging or replacing the install source clears it. To reset this
 page, call `view.remember(null)`. To discard incompatible layouts, increment
 `preferenceVersion` on that surface in `plugin.json` (unsigned integer, default

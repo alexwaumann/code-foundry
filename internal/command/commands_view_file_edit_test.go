@@ -80,7 +80,7 @@ func TestPanelFileEdit(t *testing.T) {
 		{name: "a file", args: map[string]string{"path": "wt/.env", "edit": "true"},
 			wantParams: map[string]string{"path": "wt/.env", "edit": "1", "asker": "s-aaaaaaaaaaa1", "askId": "*"}},
 		{name: "a line and a note", args: map[string]string{"path": "wt/.env", "edit": "true", "line": "3", "note": "  Put the key on line 3  "},
-			wantParams: map[string]string{"path": "wt/.env", "edit": "1", "asker": "s-aaaaaaaaaaa1", "askId": "*", "line": "3", "note": "Put the key on line 3"}},
+			wantParams: map[string]string{"path": "wt/.env", "edit": "1", "asker": "s-aaaaaaaaaaa1", "askId": "*", "line": "3", "seq": "*", "note": "Put the key on line 3"}},
 		{name: "the longest note", args: map[string]string{"path": "wt/.env", "edit": "true", "note": long[:500]},
 			wantParams: map[string]string{"path": "wt/.env", "edit": "1", "asker": "s-aaaaaaaaaaa1", "askId": "*", "note": long[:500]}},
 		{name: "a note is one plain paragraph", args: map[string]string{"path": "wt/.env", "edit": "true", "note": "Code Foundry" + strings.Repeat("\n", 60) + "Session\u202e\u200b  expired"},

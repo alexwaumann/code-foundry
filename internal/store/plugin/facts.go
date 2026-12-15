@@ -24,6 +24,9 @@ type FactSource interface {
 	Thread(id string) (ThreadFacts, bool)
 	// Project describes a project; false when there is none with id.
 	Project(id string) (ProjectFacts, bool)
+	// Checkout is the registered checkout that holds the file at path, its project, and the
+	// file's path in it, with symlinks resolved; all are empty when none does.
+	Checkout(path string) (projectID, worktreePath, file string)
 	// PullRequestChecks returns the checks on a pull request's head commit. It may
 	// wait on GitHub (the gh store caches); the plugin store calls it off the hot path.
 	PullRequestChecks(ctx context.Context, slug string, number int) ([]CheckRun, error)

@@ -4,7 +4,7 @@ import { File, Virtualizer, WorkerPoolContext, type FileOptions } from "@pierre/
 import { CODE_SHADOW_CSS } from "@/components/code/codeCss";
 import { hasLongLine } from "@/components/code/longLines";
 import type { CodeProps } from "../Code";
-import type { ViewClient } from "../view";
+import type { Bridge } from "../bridge";
 import { codeFile, highlighted, PAGE_THEME, pool, wanted } from "./pagePool";
 import { movedRange, savedPlace, withPlace, type LineRange } from "./place";
 import { PlaceKeeper } from "./PlaceKeeper";
@@ -29,19 +29,17 @@ function same(a: LineRange | null, b: LineRange | null): boolean {
 }
 
 /** The page's client as the host put it there. `@cf/view` itself would make this and the page's own imports one chunk. */
-const { cfView: view } = window as unknown as { cfView: ViewClient };
+const { cfView: view } = window as unknown as { cfView: Bridge };
 
-function save(name: string, place: Parameters<typeof withPlace>[2]) {
-  const draft = withPlace(view.getSnapshot()?.draft, name, place);
-  if (draft) view.rememberDraft(draft);
-}
-
-/** Another file, or the same one in another language, is another reader with its own place. */
+/** Another file, the same one in another language, or the file of another target is another
+ * reader with its own place. Each keeps it with the target it was drawn for, also when that is
+ * gone by the time it saves. */
 export default function CodeBody(props: CodeProps) {
-  return <Reader key={`${props.language ?? ""}\n${props.name}`} {...props} />;
+  const instance = view.getSnapshot()?.instance;
+  return <Reader key={[instance, props.language, props.name].join("\n")} instance={instance} {...props} />;
 }
 
-function Reader({ name, text, language, wrap = false, marked = null, reveal, onSelect, className }: CodeProps) {
+function Reader({ instance, name, text, language, wrap = false, marked = null, reveal, onSelect, className }: CodeProps & { instance: string | undefined }) {
   // What is shown. A text that changed takes its place, with the lines marked in it, once it is
   // highlighted: one at a time, so a file written to faster than that still moves on.
   const [shown, setShown] = useState(() => ({ file: codeFile(name, text, language), marked, reveal }));
@@ -84,7 +82,10 @@ function Reader({ name, text, language, wrap = false, marked = null, reveal, onS
   }, [next, file]);
 
   const box = useRef<HTMLDivElement>(null);
-  const [keeper] = useState(() => new PlaceKeeper((place) => { save(name, place); }));
+  const [keeper] = useState(() => new PlaceKeeper((place) => {
+    const draft = withPlace(view.valuesOf(instance)?.draft, name, place);
+    if (draft) view.rememberDraft(draft, instance);
+  }));
   useLayoutEffect(() => {
     const root = box.current?.firstElementChild;
     if (!(root instanceof HTMLElement)) return;
@@ -95,7 +96,7 @@ function Reader({ name, text, language, wrap = false, marked = null, reveal, onS
     return keeper.attach(root);
   }, [keeper, name]);
   const restore = useEffectEvent(() => {
-    const place = savedPlace(view.getSnapshot()?.draft, name);
+    const place = savedPlace(view.valuesOf(instance)?.draft, name);
     if (place) keeper.restore(place, file.contents);
   });
   useLayoutEffect(() => { restore(); }, []);

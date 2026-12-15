@@ -28,6 +28,7 @@ type Surfaces struct {
 	Backend     func(context.Context, string, pluginsdk.PageRequest) (json.RawMessage, error)
 	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
 	Preferences func(string, string, *string) (string, error)
+	Shared      func(string, string, *string) (string, error)
 	Credential  func(context.Context, plugin.PageCredentialRequest) (plugin.PageCredentialInfo, error)
 	Mounted     func(instance, binding string) (string, error)
 	// Elements is what SurfaceElements returns.
@@ -190,6 +191,14 @@ func (s *Surfaces) PagePreferences(instance, id string, state *string) (string, 
 		return "", plugin.ErrFailedPrecondition
 	}
 	return s.Preferences(instance, id, state)
+}
+
+// SharedPreferences implements plugin.Surfaces.
+func (s *Surfaces) SharedPreferences(instance, id string, patch *string) (string, error) {
+	if s.Shared == nil {
+		return "", plugin.ErrFailedPrecondition
+	}
+	return s.Shared(instance, id, patch)
 }
 
 func (s *Surfaces) WatchFrontendResource(ctx context.Context, req plugin.FrontendCall) (<-chan plugin.ResourceSnapshot, error) {

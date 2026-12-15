@@ -225,6 +225,17 @@ export async function statFile(baseDir: string, path: string, conn: DaemonConnec
   }
 }
 
+/** What is at a path, which comes back absolute: ReadFile for one byte, as statFile. */
+export async function lookAtPath(baseDir: string, path: string, signal: AbortSignal, conn: DaemonConnection = daemon): Promise<Pick<FileReadView, "path" | "isDir" | "notFound">> {
+  const c = await conn.client(FilesystemService);
+  try {
+    const { resolvedPath, isDir, notFound } = await c.readFile({ baseDir, path, maxBytes: 1n }, { signal });
+    return { path: resolvedPath, isDir, notFound };
+  } catch (err) {
+    throw orOutdatedDaemon(err);
+  }
+}
+
 /** Where the HTML preview loads a file from (FilesystemService.PreviewFile). */
 export interface FilePreview {
   /**

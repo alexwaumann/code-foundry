@@ -25,6 +25,7 @@ import { PageCaptureContext, type PageCapture } from "./pageCapture";
 import { ShellPaneContext } from "@/shell/paneContext";
 import { pageCachePolicy, useBackgroundPanes } from "@/shell/pageCache";
 import { PluginSurface } from "./PluginSurface";
+import { changeShared } from "./sharedPreferences";
 import { DefaultView } from "./DefaultView";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -480,7 +481,7 @@ describe("custom plugin pages", () => {
     return messages.filter((m) => m.id === id && m.type === "post").at(-1);
   }
   function receive(id: string, data: object, present = false, origin = "null") {
-    const packet = { type: "message", origin, json: JSON.stringify(data) };
+    const packet = { type: "message", origin, json: JSON.stringify({ instance: INSTANCE, ...data }) };
     act(() => {
       window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet, present } }));
     });
@@ -504,7 +505,7 @@ describe("custom plugin pages", () => {
     setPlugins([installed]);
     choose("");
     const original = "Original contents";
-    const { unmount } = render(<DefaultView view="pull-request" pr={{ slug: "Owner/Repo", number: 42 }} tabId="host-pr">{original}</DefaultView>);
+    const { unmount } = render(<DefaultView view="pull-request" target="pr:owner/repo#42" tabId="host-pr">{original}</DefaultView>);
     expect(screen.getByText(original)).toBeTruthy();
     expect(surfaces.streams).toHaveLength(0);
     choose(panel.kind);
@@ -552,7 +553,7 @@ describe("custom plugin pages", () => {
     useSettingsStore.setState({ snapshot: { values: { "plugins.pull_requests_view": queue.kind, "plugins.pull_request_view": queue.kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
     const { unmount } = render(<>
       <DefaultView view="pull-requests" tabId="host-queue"><div>Original list</div></DefaultView>
-      <DefaultView view="pull-request" pr={{ slug: "owner/repo", number: 1 }} tabId="host-pr"><div>Original detail</div></DefaultView>
+      <DefaultView view="pull-request" target="pr:owner/repo#1" tabId="host-pr"><div>Original detail</div></DefaultView>
     </>);
     await tick();
     expect(screen.getByText("Original detail")).toBeTruthy();
@@ -570,7 +571,7 @@ describe("custom plugin pages", () => {
   it("keeps the running package identity in the native mount and out of plugin data", async () => {
     enable();
     await openDemo();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const entry = "ui/index.html";
     const page = {
       key: entry, title: "Page", html, preferencesId: "binding",
@@ -589,7 +590,7 @@ describe("custom plugin pages", () => {
     const publish = vi.fn();
     const theme = { id: "day", scheme: "light" as const, vars: { "--cf-surface": "#fafafa" } };
     await openDemo("overview", { theme, publish });
-    vi.mocked(pagePreferences).mockClear().mockResolvedValue('{"pins":["a"]}');
+    vi.mocked(pagePreferences).mockClear().mockResolvedValue({ state: '{"pins":["a"]}', shared: "" });
     vi.mocked(getFrontendSnapshot).mockResolvedValue([{ id: "a" }, { id: "b" }]);
     vi.mocked(watchFrontendEvents).mockClear();
     vi.mocked(callFrontend).mockClear();
@@ -665,7 +666,7 @@ describe("custom plugin pages", () => {
   it("routes a live tab menu pick once, through the usual command checks", async () => {
     enable();
     const tab = await openDemo();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const api = vi.mocked(callFrontend);
     api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
     const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
@@ -693,7 +694,7 @@ describe("custom plugin pages", () => {
   it("anchors window dialogs to a visible gesture, returns one receipt and cancels pending forms", async () => {
     enable();
     await openDemo();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
       bundle: { entry: "ui/index.html", assets: {}, events: [], commands: ["thread.pin"] } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
@@ -951,7 +952,7 @@ describe("custom plugin pages", () => {
     enable();
     const setDev = (dev: boolean) => { act(() => { usePluginsStore.setState(s => applyPluginEvent(s, { kind: "snapshot", plugins: [{ ...hello, dev }] })); }); };
     const tab = await openDemo();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const page = { key: "custom", title: "Tracker", html, preferencesId: "bound", details: { summary: "", labels: {} }, bundle: { entry: "ui/index.html", assets: {}, events: [] } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
     const doc = mount();
@@ -976,13 +977,13 @@ describe("custom plugin pages", () => {
   it("fetches for the live document with the shell's binding, and stops when it leaves", async () => {
     enable();
     await openDemo();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const fetch = vi.mocked(documentFetch).mockReset().mockReturnValue(new Promise(() => {}));
     const page = { key: "custom", title: "Tracker", html, preferencesId: "bound", bundle: { entry: "ui/index.html", assets: {}, events: [] } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
     const doc = mount();
     const args = { url: "https://api.test/", method: "GET", headers: {}, body: "", timeout: 1000 };
-    const msg = { type: "cf:view:fetch", id: 1, args, instance: "other", binding: "forged" };
+    const msg = { type: "cf:view:fetch", id: 1, args, binding: "forged" };
     receive(doc, msg);
     expect(fetch).not.toHaveBeenCalled();
     receive(doc, { type: "cf:view:ready" });
@@ -998,7 +999,7 @@ describe("custom plugin pages", () => {
   it("uses the live binding and a fresh gesture for a secure credential sheet", async () => {
     enable();
     await openDemo();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const edit = vi.mocked(pageCredential).mockReset().mockResolvedValue({ ok: true, data: { saved: true } });
     const page = { key: "custom", title: "Tracker", html, preferencesId: "bound",
       bundle: { entry: "ui/index.html", assets: {}, events: [] } };
@@ -1006,7 +1007,7 @@ describe("custom plugin pages", () => {
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    const msg = { type: "cf:view:credential", id: 1, command: "tracker", args: {}, version: 2, binding: "forged", instance: "other" };
+    const msg = { type: "cf:view:credential", id: 1, command: "tracker", args: {}, version: 2, binding: "forged" };
     receive(doc, msg);
     receive(doc, { ...msg, version: 1 }, true);
     receive(doc, { ...msg, command: "other/key" }, true);
@@ -1033,7 +1034,7 @@ describe("custom plugin pages", () => {
   it("binds backend input to the live document and requires a gesture and a declared request", async () => {
     enable();
     await openDemo();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const backend = vi.mocked(requestPageBackend);
     backend.mockReset().mockResolvedValueOnce({ ok: true, data: { previous: 3 } });
     const page = { key: "status", title: "Counter", html, preferencesId: "bound", packaged: true,
@@ -1043,7 +1044,7 @@ describe("custom plugin pages", () => {
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", requests: ["set-count"] }); });
-    const msg = { type: "cf:view:request", id: 1, command: "set-count", args: { count: 0 }, version: 2, binding: "forged", instance: "different" };
+    const msg = { type: "cf:view:request", id: 1, command: "set-count", args: { count: 0 }, version: 2, binding: "forged" };
     receive(doc, msg);
     receive(doc, { ...msg, version: 1 }, true);
     receive(doc, { ...msg, command: "count" }, true);
@@ -1064,7 +1065,7 @@ describe("custom plugin pages", () => {
   it("binds resource subscriptions in the shell and cancels only the matching request", async () => {
     enable();
     const demoTab = await openDemo();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const watch = vi.mocked(watchFrontendResource);
     watch.mockImplementation(async function* (_request, signal) {
       yield { ok: true, data: { authenticated: false } };
@@ -1110,7 +1111,7 @@ describe("custom plugin pages", () => {
     );
     const view = render(show(false));
     await tick();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const page = { key: "custom", title: "Review", html, preferencesId: "key",
       bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["pr.branch"], commands: ["thread.pin"] } };
     await send(
@@ -1158,7 +1159,7 @@ describe("custom plugin pages", () => {
     );
     const view = render(show(false));
     await tick();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const watch = vi.mocked(watchFrontendResource);
     watch.mockClear().mockImplementation(async function* (_request, signal) {
       yield { ok: true, data: {} };
@@ -1220,7 +1221,7 @@ describe("custom plugin pages", () => {
     }
     const view = render(<Dashboard hidden={false} />);
     await tick();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const api = vi.mocked(callFrontend).mockClear().mockResolvedValue({ ok: true, exitCode: 0, asked: false, message: "", data: {} });
     const watch = vi.mocked(watchFrontendResource).mockClear().mockImplementation(async function* (_request, signal) {
       yield { ok: true, data: {} };
@@ -1266,7 +1267,7 @@ describe("custom plugin pages", () => {
   it("allows background reads, requires a gesture for mutations and cancels on removal", async () => {
     enable();
     const demoTab = await openDemo();
-    vi.mocked(pagePreferences).mockResolvedValue("");
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const api = vi.mocked(callFrontend);
     const result = { ok: true, asked: false, exitCode: 0, message: "found", data: { id: "s-3" } };
     api.mockResolvedValue(result);
@@ -1281,7 +1282,7 @@ describe("custom plugin pages", () => {
       expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", reads: ["thread.get"], commands: ["thread.pin"] });
     });
     expect(lastPost()?.data).not.toHaveProperty("binding");
-    const read = { type: "cf:view:read", id: 1, version: 2, command: "thread.get", args: {}, binding: "other", instance: "other" };
+    const read = { type: "cf:view:read", id: 1, version: 2, command: "thread.get", args: {}, binding: "other" };
     receive(doc, read);
     await tick();
     expect(api).toHaveBeenCalledWith({ instance: INSTANCE, binding: "key", version: 2, command: "thread.get", argsJson: "{}", readOnly: true }, expect.any(AbortSignal));
@@ -1313,10 +1314,11 @@ describe("custom plugin pages", () => {
     const api = vi.mocked(pagePreferences);
     let read!: (json: string) => void;
     let write!: (json: string) => void;
+    type Kept = Awaited<ReturnType<typeof pagePreferences>>;
     api.mockReset()
-      .mockReturnValueOnce(new Promise<string>(resolve => { read = resolve; }))
-      .mockReturnValueOnce(new Promise<string>(resolve => { write = resolve; }))
-      .mockResolvedValue("");
+      .mockReturnValueOnce(new Promise<Kept>(resolve => { read = (state) => { resolve({ state, shared: "" }); }; }))
+      .mockReturnValueOnce(new Promise<Kept>(resolve => { write = (state) => { resolve({ state, shared: "" }); }; }))
+      .mockResolvedValue({ state: "", shared: "" });
     enable();
     await openDemo();
     const bound = (version: number, preferencesId = "binding"): SurfaceUpdateView => ({
@@ -1328,7 +1330,7 @@ describe("custom plugin pages", () => {
     receive(first, { type: "cf:view:ready" });
     expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("blocked");
     expect(messages.some(m => m.type === "post")).toBe(false);
-    expect(api).toHaveBeenCalledWith(INSTANCE, "binding", undefined, expect.any(AbortSignal));
+    expect(api).toHaveBeenCalledWith(INSTANCE, "binding", {}, expect.any(AbortSignal));
     read('[3]');
     await tick();
     expect(lastPost()?.data).toMatchObject({ state: [3], draft: null });
@@ -1341,7 +1343,7 @@ describe("custom plugin pages", () => {
     await send(bound(3));
     expect(lastPost()?.data).toMatchObject({ state: [6], version: 3 });
     expect(api).toHaveBeenCalledTimes(2);
-    expect(api).toHaveBeenLastCalledWith(INSTANCE, "binding", "[4]");
+    expect(api).toHaveBeenLastCalledWith(INSTANCE, "binding", { state: "[4]" });
     fireEvent.click(screen.getByRole("button", { name: "Standard" }));
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     receive(mount(), { type: "cf:view:ready" });
@@ -1349,8 +1351,9 @@ describe("custom plugin pages", () => {
     expect(lastPost()?.data).toMatchObject({ state: [6], draft, scroll: { x: 0, y: 200 } });
     write("");
     await tick();
-    expect(api).toHaveBeenCalledTimes(3);
-    expect(api).toHaveBeenLastCalledWith(INSTANCE, "binding", "[6]");
+    // The second document's read, then the edits that waited for the first write.
+    expect(api).toHaveBeenCalledTimes(4);
+    expect(api).toHaveBeenLastCalledWith(INSTANCE, "binding", { state: "[6]" });
     const old = mount();
     await send(bound(4, "replacement"));
     expect(mount()).not.toBe(old);
@@ -1358,12 +1361,37 @@ describe("custom plugin pages", () => {
     receive(mount(), { type: "cf:view:ready" });
     await tick();
     expect(lastPost()?.data).toMatchObject({ state: null, draft: null });
-    expect(api).toHaveBeenCalledTimes(4);
+    expect(api).toHaveBeenCalledTimes(5);
+  });
+
+  it("shares values between pages of a surface, and tells the page what was kept of its write", async () => {
+    const api = vi.mocked(pagePreferences);
+    api.mockReset().mockResolvedValue({ state: "", shared: '{"wrap":true}' });
+    enable();
+    await openDemo();
+    await send({
+      kind: "view", instance: INSTANCE, version: 2, hostRendered: false,
+      view: { nodes: [], page: { key: "ui/index.html", title: "Page", html, preferencesId: "binding", bundle: { entry: "ui/index.html", packageSession: "s", assets: {}, events: [] } } },
+    });
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await tick();
+    const shared = () => messages.filter((m) => m.id === doc && m.type === "post").map((m) => m.data as Record<string, unknown>).filter((m) => m.type === "cf:view:shared").at(-1);
+    expect(shared()).toEqual({ type: "cf:view:shared", values: { wrap: true }, seq: 0 });
+    receive(doc, { type: "cf:view:shared", patch: { wrap: false }, seq: 1 });
+    expect(shared()).toEqual({ type: "cf:view:shared", values: { wrap: false }, seq: 1 });
+    expect(api).toHaveBeenLastCalledWith(INSTANCE, "binding", { shared: '{"wrap":false}' });
+    // Another page of the surface.
+    act(() => { changeShared("hello/demo/thread:s-4", "other", { split: "side" }); });
+    expect(shared()).toEqual({ type: "cf:view:shared", values: { wrap: false, split: "side" }, seq: 1 });
+    // Too large: the page hears what is kept.
+    receive(doc, { type: "cf:view:shared", patch: { wrap: "é".repeat(8000) }, seq: 2 });
+    expect(shared()).toEqual({ type: "cf:view:shared", values: { wrap: false, split: "side" }, seq: 2 });
   });
 
   it("offers a retry after a failed read without saving over the previous preferences", async () => {
     const api = vi.mocked(pagePreferences);
-    api.mockReset().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("[2]");
+    api.mockReset().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ state: "[2]", shared: "" });
     enable();
     await openDemo();
     await send({

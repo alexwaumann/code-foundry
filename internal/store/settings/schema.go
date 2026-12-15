@@ -287,8 +287,6 @@ const (
 	KeyBackgroundTabs            = "plugins.background_tabs"
 	KeyPausedBackground          = "plugins.paused_background"
 	KeyPluginRegistries          = "plugins.registries"
-	KeyPullRequestsView          = "plugins.pull_requests_view"
-	KeyPullRequestView           = "plugins.pull_request_view"
 	KeyEmberEnabled              = "ember.enabled"
 	KeyEmberAutonomy             = "ember.autonomy"
 	KeyEmberInterruptions        = "ember.interruptions"
@@ -418,7 +416,7 @@ func KeybindingKey(command string) string { return keybindingKeyPrefix + command
 
 // staticFields are every field except the per-command keybindings, in display order:
 // by page and section as in Pages, then in order within a section.
-var staticFields = []Field{
+var staticFields = slices.Concat([]Field{
 	// General › Threads.
 	{
 		Key: KeyDefaultModel, Group: GroupThreads, Page: PageGeneral, Section: "threads", Row: "model", Type: Enum, Title: "Model",
@@ -787,20 +785,8 @@ var staticFields = []Field{
 		Placeholder: "auto-detect", UserOnly: true,
 		bind: func(s *Settings) any { return &s.GitOps.EditorCommand },
 	},
-	// Plugins › Default views. Keep the selection even while the plugin is
-	// missing, disabled or waiting on a new grant. The GUI resolves it live.
-	{
-		Key: KeyPullRequestsView, Group: GroupPlugins, Page: PagePlugins, Section: "views", Type: String, Title: "Pull requests dashboard",
-		Description: "The queue of pull requests you authored or need to review.",
-		Default:     "", UserOnly: true, check: checkPluginView,
-		bind: func(s *Settings) any { return &s.Plugins.PullRequestsView },
-	},
-	{
-		Key: KeyPullRequestView, Group: GroupPlugins, Page: PagePlugins, Section: "views", Type: String, Title: "Pull request details",
-		Description: "The overview and activity for an individual pull request.",
-		Default:     "", UserOnly: true, check: checkPluginView,
-		bind: func(s *Settings) any { return &s.Plugins.PullRequestView },
-	},
+	// Plugins › Default views.
+}, viewFields(), []Field{
 	{
 		Key: KeyBackgroundTabs, Group: GroupPlugins, Page: PagePlugins, Section: "background", Type: Int, Title: "Background tab limit",
 		Description: "Shared across all spaces. Set to 0 to pause extended background updates.",
@@ -926,7 +912,7 @@ var staticFields = []Field{
 		Enum:        []string{"debug", "info", "warn", "error"}, EnumLabels: []string{"Debug", "Info", "Warn", "Error"}, Default: "info",
 		bind: func(s *Settings) any { return &s.Advanced.LogLevel },
 	},
-}
+})
 
 // themeField is a theme slot on Appearance › Theme: an Enum of the scheme's themes, the
 // user's own first (store/usertheme), then the GUI's catalog (internal/theme), labelled
@@ -1198,15 +1184,6 @@ func checkPausedBackground(v string) error {
 		if !backgroundName.MatchString(strings.TrimSpace(name)) {
 			return fmt.Errorf("%q is not a plugin name", name)
 		}
-	}
-	return nil
-}
-
-var pluginViewPattern = regexp.MustCompile(`^plugin\.[a-z][a-z0-9]*(-[a-z0-9]+)*\.[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
-
-func checkPluginView(v string) error {
-	if v != "" && !pluginViewPattern.MatchString(v) {
-		return errors.New("choose plugin.<name>.<surface> or leave empty for the original view")
 	}
 	return nil
 }

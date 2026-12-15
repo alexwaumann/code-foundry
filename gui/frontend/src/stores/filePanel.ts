@@ -18,6 +18,7 @@ import { HOME, useUiStore } from "./ui";
  * path chip), so its bridge keeps working, and a thread's open request to edit it stays
  * until it is saved or dismissed; a new request replaces it. `behind` leaves the tab's group
  * showing what it shows; `focus: false` (a thread's call) leaves the user's focus where it is.
+ * Each opening at a line is numbered (FileTarget.seq), so the same line asked for again is news.
  * A project's file opened on a thread with no checkout yet is held (FileTarget.heldFor): it is
  * that project's own. False with no panel.
  */
@@ -31,6 +32,7 @@ export function openFileInPanel(target: TabTarget, file: FileTarget, opts: { beh
     ...(was?.page && !file.page ? { page: was.page } : {}),
     ...(was?.ask && !file.ask ? { ask: was.ask, edit: true } : {}),
     ...(held ? { heldFor: held } : {}),
+    ...(file.line ? { seq: Math.max(Date.now(), (was?.seq ?? 0) + 1) } : {}),
   };
   return openTab(target, fileTab({ ...file, ...keeps }), opts);
 }

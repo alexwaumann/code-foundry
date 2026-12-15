@@ -7,12 +7,14 @@
 package pagestorage
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 const (
@@ -96,6 +98,78 @@ func Set(dir, key string, value *string, per string, log *slog.Logger, what ...a
 		return nil, err
 	}
 	return Text(vals), nil
+}
+
+// SetLatest is Set for a storage that makes room by itself. Its file holds the members in the
+// order they were last set, so when value does not fit, it drops the ones set longest ago that
+// may go. A file that Set wrote has them in another order, and is read the same.
+func SetLatest(dir, key string, value *string, mayGo func(key string, value json.RawMessage) bool, per string, log *slog.Logger, what ...any) error {
+	vals, err := Read(dir, log, what...)
+	if err != nil {
+		return err
+	}
+	if _, ok := vals[key]; !ok && value == nil {
+		return nil
+	}
+	keys := slices.DeleteFunc(order(dir, vals), func(k string) bool { return k == key })
+	delete(vals, key)
+	if value != nil {
+		keys, vals[key] = append(keys, key), json.RawMessage(*value)
+	}
+	b := encode(keys, vals)
+	if value != nil && len(b) > Max {
+		size := len(b)
+		keys = slices.DeleteFunc(keys, func(k string) bool {
+			if size <= Max || k == key || !mayGo(k, vals[k]) {
+				return false
+			}
+			size -= len(member(k, vals[k])) + 1
+			return true
+		})
+		if b = encode(keys, vals); len(b) > Max {
+			return fmt.Errorf("%w: page storage is full (%d KiB per %s); remove something first", ErrInvalid, Max>>10, per)
+		}
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return WriteAtomic(filepath.Join(dir, File), b)
+}
+
+// order is the keys of vals in the order dir's file has them.
+func order(dir string, vals map[string]json.RawMessage) []string {
+	b, _ := os.ReadFile(filepath.Join(dir, File))
+	d := json.NewDecoder(bytes.NewReader(b))
+	_, _ = d.Token()
+	keys := make([]string, 0, len(vals))
+	seen := map[string]bool{}
+	for d.More() {
+		k, err := d.Token()
+		var v json.RawMessage
+		if err != nil || d.Decode(&v) != nil {
+			break
+		}
+		if name, _ := k.(string); vals[name] != nil && !seen[name] {
+			seen[name], keys = true, append(keys, name)
+		}
+	}
+	return keys
+}
+
+func encode(keys []string, vals map[string]json.RawMessage) []byte {
+	out := []byte{'{'}
+	for i, k := range keys {
+		if i > 0 {
+			out = append(out, ',')
+		}
+		out = append(out, member(k, vals[k])...)
+	}
+	return append(out, '}')
+}
+
+func member(key string, value json.RawMessage) []byte {
+	b, _ := json.Marshal(key)
+	return append(append(b, ':'), value...)
 }
 
 // Text is the storage as key → the value's JSON text.
