@@ -9,8 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -43,37 +41,13 @@ func newPair(t *testing.T, opts Options) pair {
 // refs and before it has downloaded anything, until release.
 func stallDownload(t *testing.T) (stalled <-chan struct{}, release func()) {
 	t.Helper()
-	dir := t.TempDir()
-	here, goOn := filepath.Join(dir, "here"), filepath.Join(dir, "go-on")
-	for _, p := range []string{here, goOn} {
-		if err := syscall.Mkfifo(p, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	hook := filepath.Join(dir, "hook")
-	script := fmt.Sprintf("#!/bin/sh\nif mkdir %q 2>/dev/null; then : > %q; cat %q >/dev/null; fi\nexec \"$@\"\n", filepath.Join(dir, "first"), here, goOn)
-	if err := os.WriteFile(hook, []byte(script), 0o755); err != nil {
+	gate, stalled, release := repolocktest.Gate(t)
+	hook := filepath.Join(t.TempDir(), "hook")
+	if err := os.WriteFile(hook, []byte("#!/bin/sh\n"+gate+"\nexec \"$@\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	git(t, dir, "config", "--global", "uploadpack.packObjectsHook", hook)
-	ch := make(chan struct{})
-	go func() {
-		_, _ = os.ReadFile(here) // until the hook opened and closed it
-		close(ch)
-	}()
-	release = sync.OnceFunc(func() {
-		if err := os.WriteFile(goOn, nil, 0o600); err != nil {
-			t.Error(err)
-		}
-	})
-	t.Cleanup(func() {
-		select {
-		case <-ch:
-			release()
-		default: // no fetch got that far
-		}
-	})
-	return ch, release
+	git(t, filepath.Dir(hook), "config", "--global", "uploadpack.packObjectsHook", hook)
+	return stalled, release
 }
 
 // async runs an operation and delivers it once it has finished.
