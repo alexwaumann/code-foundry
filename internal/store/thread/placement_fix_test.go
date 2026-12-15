@@ -37,6 +37,7 @@ func branchRefs(rr *recordingProjects) func(context.Context, string, string) boo
 // per project instead of the second failing on the first's; two whose auto-named
 // branch is alike get branch and branch-2.
 func TestParallelCreatesOnANewBranch(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		o    CreateOptions
@@ -49,6 +50,7 @@ func TestParallelCreatesOnANewBranch(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, rr := multiEnv(t, func(o *Options) {
 				p := o.Projects.(*recordingProjects)
 				p.MakeDirs = true
@@ -107,6 +109,7 @@ func TestParallelCreatesOnANewBranch(t *testing.T) {
 // Finding A5: an explicit --branch that is only on origin (not fetched yet) is fetched
 // and checked out tracking it, in every project, never made anew from the base.
 func TestCreateFetchesANamedBranch(t *testing.T) {
+	t.Parallel()
 	refs := &recreateRefs{}
 	refs.set(nil, []string{"refs/remotes/origin/feat/ro"})
 	e, rr := multiEnv(t, func(o *Options) { o.RefExists, o.FetchBranch = refs.exists, refs.fetch })
@@ -129,6 +132,7 @@ func TestCreateFetchesANamedBranch(t *testing.T) {
 // the branch and the checkout, before anything is made. A hand-made linked worktree on
 // the branch is still reused, and checkout mode runs in the main checkout as asked.
 func TestMainCheckoutOnTheBranch(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// linked: api also has a hand-made linked worktree on feat/mc.
@@ -142,6 +146,7 @@ func TestMainCheckoutOnTheBranch(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, rr := multiEnv(t, func(o *Options) {
 				o.Projects.(*recordingProjects).MakeDirs = true
 				// The branch exists: the main checkout has it.
@@ -194,6 +199,7 @@ func TestMainCheckoutOnTheBranch(t *testing.T) {
 // Finding A10: a fork that makes a removed member worktree again notes it in its
 // timeline and runs the project's on-worktree-create actions, as a start does.
 func TestForkRemakesMemberWithNoteAndHook(t *testing.T) {
+	t.Parallel()
 	hook := &createdHook{}
 	e, rr := multiEnv(t, func(o *Options) {
 		o.Projects.(*recordingProjects).MakeDirs = true
@@ -237,6 +243,7 @@ func TestForkRemakesMemberWithNoteAndHook(t *testing.T) {
 // Finding A10: a member whose project was unregistered is left out of a start with one
 // timeline note, not one per start.
 func TestUnregisteredMemberNotedOnce(t *testing.T) {
+	t.Parallel()
 	e, rr := multiEnv(t)
 	s := e.connected(CreateOptions{ProjectID: "r1", ProjectIDs: []string{"r1", "r2"}})
 	if err := rr.Unregister(e.ctx(), "r2"); err != nil {

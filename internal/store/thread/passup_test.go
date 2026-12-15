@@ -35,6 +35,7 @@ func (e *env) asked(w, question, assuming string) {
 }
 
 func TestPassUpRefusals(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		setup func(e *env, lead, w, other Thread) (by, worker, req string)
@@ -76,6 +77,7 @@ func TestPassUpRefusals(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			lead, other := e.stopped("lead"), e.stopped("other")
 			w := e.worker("worker", lead.ID)
@@ -96,6 +98,7 @@ func TestPassUpRefusals(t *testing.T) {
 // A thread ask passed up: the lead shows the worker's question as its own, the user's
 // answer reaches the worker as the lead's message, and the lead is told.
 func TestPassUpAsk(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.stopped("lead")
 	w := e.worker("Resize", lead.ID)
@@ -170,6 +173,7 @@ func TestPassUpAsk(t *testing.T) {
 
 // Skipping a passed-up ask sends the worker nothing and tells the lead it was skipped.
 func TestPassUpAskSkipped(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.stopped("lead")
 	w := e.worker("Resize", lead.ID)
@@ -197,6 +201,7 @@ func TestPassUpAskSkipped(t *testing.T) {
 // A pending question-tool prompt passed up: the user's answer answers the worker's prompt
 // exactly as in its own thread.
 func TestPassUpQuestionTool(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "ask")
 	lead := e.stopped("lead")
 	w := e.create(CreateOptions{Name: "Colour", InitialPrompt: "ask me", CreatedBy: lead.ID})
@@ -243,6 +248,7 @@ func TestPassUpQuestionTool(t *testing.T) {
 
 // What withdraws an open passed-up question, and that the lead's own process ending does not.
 func TestPassUpWithdrawn(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		act  func(e *env, lead, w Thread, workerReq string)
@@ -276,6 +282,7 @@ func TestPassUpWithdrawn(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newFixtureEnv(t, "ask")
 			lead := e.stopped("lead")
 			w := e.create(CreateOptions{Name: "Colour", InitialPrompt: "ask me", CreatedBy: lead.ID})
@@ -308,6 +315,7 @@ func TestPassUpWithdrawn(t *testing.T) {
 // The lead's own process ending keeps the question; a daemon restart withdraws it, and the
 // row never saved the overlay.
 func TestPassUpOutlivesTheLeadsProcessNotARestart(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.connected(CreateOptions{Name: "lead"})
 	w := e.worker("Resize", lead.ID)
@@ -339,6 +347,7 @@ func TestPassUpOutlivesTheLeadsProcessNotARestart(t *testing.T) {
 // A snoozed lead shows its passed-up question like any thread that needs the user, and
 // stays snoozed with the same time through the answer and the wake that tells it.
 func TestPassUpSnoozedLead(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.stopped("lead")
 	w := e.worker("Resize", lead.ID)
@@ -369,6 +378,7 @@ func TestPassUpSnoozedLead(t *testing.T) {
 // says so beside the question (BusyUnderPassUp), and not once it is idle or asks
 // something of its own, which blocks it and is shown instead.
 func TestPassUpKeepsTheLeadsBusy(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.stopped("lead")
 	w := e.worker("Resize", lead.ID)
@@ -426,6 +436,7 @@ func TestPassUpKeepsTheLeadsBusy(t *testing.T) {
 
 // A thread above the worker's lead may pass up its question too (the creator chain).
 func TestPassUpByAGrandLead(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	top := e.stopped("top")
 	lead := e.worker("lead", top.ID)
@@ -440,6 +451,7 @@ func TestPassUpByAGrandLead(t *testing.T) {
 }
 
 func TestPassUpLines(t *testing.T) {
+	t.Parallel()
 	q := &wakePending{Kind: "question", RequestID: "r", Question: "Which?"}
 	perm := &wakePending{Kind: "permission", RequestID: "r", Tool: "Bash"}
 	for _, tt := range []struct {

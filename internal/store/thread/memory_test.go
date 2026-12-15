@@ -15,6 +15,7 @@ import (
 // Every spawn reads the memory again: a restarted thread gets what was added since, and
 // a memory that cannot be read starts the thread without it.
 func TestSpawnReadsMemory(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	entries, readErr := []string{"Always open PRs as drafts"}, error(nil)
 	reads := 0
@@ -57,6 +58,7 @@ func TestSpawnReadsMemory(t *testing.T) {
 }
 
 func TestMemorySpawned(t *testing.T) {
+	t.Parallel()
 	a, b := []string{"Use tabs"}, []string{"Use spaces"}
 	fresh, resumed, fork := launch{newID: "n"}, launch{resume: "c"}, launch{resume: "c", fork: true, newID: "n"}
 	for _, tt := range []struct {
@@ -95,6 +97,7 @@ func TestMemorySpawned(t *testing.T) {
 // goes with its next message: after a start on send, a restart and a fork. The message
 // itself shows as typed; an unchanged or unreadable memory sends nothing.
 func TestMemoryRefreshOnResume(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	entries, readErr := []string{"Use tabs"}, error(nil)
 	// "three" is the second message of one process: the capture needs a turn for it

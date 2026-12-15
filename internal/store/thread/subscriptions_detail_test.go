@@ -11,6 +11,7 @@ import (
 // What a thread wake says beyond the row (docs/notes/wake-detail.md,
 // wake-final-message.md): the turn's last message whole, the pending request, the children.
 func TestWakeDetailOf(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	user := func(at time.Time) Item { return Item{Kind: KindUserMessage, Text: "do it", CreatedAt: at} }
 	said := func(text string) Item { return Item{Kind: KindAssistantText, Text: text} }
@@ -109,6 +110,7 @@ func TestWakeDetailOf(t *testing.T) {
 }
 
 func TestThreadWakeTitleDetail(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	named := func(status Status, reason string) Thread {
 		return Thread{ID: "s-1", Name: "Add LICENSE", State: StateConnected, Status: status, StatusReason: reason}
@@ -181,6 +183,7 @@ func TestThreadWakeTitleDetail(t *testing.T) {
 }
 
 func TestThreadWakeDetailJSON(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	th := Thread{ID: "s-1", State: StateConnected, Status: StatusNeedsAttention, StatusReason: "permission: Bash Push", CreatedBy: "s-p"}
 	d := wakeDetail{lastMessage: "Shall I push?", children: wakeChildren{Working: 1, Reported: 2, Total: 3},
@@ -218,6 +221,7 @@ func TestThreadWakeDetailJSON(t *testing.T) {
 // A thread wake says when the turn started (the last user message) and how long it ran:
 // to its turn end when it settled, else to the fire (e13-7).
 func TestThreadWakeRunTime(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 10, 21, 1, 36, 1, 0, time.UTC)
 	at := t0.Add(5 * time.Minute)
 	user := func(at time.Time) Item { return Item{Kind: KindUserMessage, Text: "do it", CreatedAt: at} }
@@ -262,6 +266,7 @@ func TestThreadWakeRunTime(t *testing.T) {
 // its children when it fires. An attention subscription: a settled one about a lead
 // whose workers run is held (subscriptions_hold.go).
 func TestThreadWakeDetailDelivered(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	top, lead := e.stopped("top"), e.stopped("lead")
 	var kids []Thread

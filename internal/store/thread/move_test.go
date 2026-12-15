@@ -81,6 +81,7 @@ func (e *wsEnv) noProjectThread(prompt string, stop bool) (Thread, string) {
 }
 
 func TestCheckMove(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		s    Thread
@@ -110,6 +111,7 @@ func TestCheckMove(t *testing.T) {
 // from the conversation, the row is a worktree-mode thread of the project named from
 // the conversation, the timeline says so, and the process has no start grace.
 func TestMoveStoppedIntoNewWorktree(t *testing.T) {
+	t.Parallel()
 	var hooked []string
 	e, n := newMoveEnv(t, "text-table", func(o *Options) {
 		o.WorktreeCreated = func(_, pid, path string) { hooked = append(hooked, pid+" "+path) }
@@ -164,6 +166,7 @@ func TestMoveStoppedIntoNewWorktree(t *testing.T) {
 // A live thread at its prompt moves into the project's folder at once (no restart for a
 // lone project); the name comes from the conversation, the branch is not asked.
 func TestMoveLiveIntoProjectFolder(t *testing.T) {
+	t.Parallel()
 	e, n := newMoveEnv(t, "text-table")
 	s, _ := e.noProjectThread("check the slack thread", false)
 	pid := e.pid(s.ID)
@@ -190,6 +193,7 @@ func TestMoveLiveIntoProjectFolder(t *testing.T) {
 // Mid-turn the move waits: the call returns with PendingMove, nothing is sent until the
 // turn ends, a second move is refused, then set_cwd and the row move.
 func TestMoveMidTurnWaitsForTheTurn(t *testing.T) {
+	t.Parallel()
 	e, _ := newMoveEnv(t, "write-allow")
 	s := e.create(CreateOptions{NoProject: true, InitialPrompt: "write"})
 	e.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })
@@ -220,6 +224,7 @@ func TestMoveMidTurnWaitsForTheTurn(t *testing.T) {
 // moves, then restarts (resuming, in the new cwd) with the other member and the
 // workspace's folder as --add-dir.
 func TestMoveLiveIntoWorkspace(t *testing.T) {
+	t.Parallel()
 	e, _ := newMoveEnv(t, "text-table")
 	s, cid := e.noProjectThread("check the slack thread", false)
 	got, err := e.m.Move(e.ctx(), s.ID, MoveOptions{WorkspaceID: "login", CheckoutMode: true})
@@ -244,6 +249,7 @@ func TestMoveLiveIntoWorkspace(t *testing.T) {
 // A stopped thread into a workspace's folder: the start in home already has every
 // member as --add-dir.
 func TestMoveStoppedIntoWorkspaceFolder(t *testing.T) {
+	t.Parallel()
 	e, _ := newMoveEnv(t, "text-table")
 	s, _ := e.noProjectThread("check the slack thread", true)
 	got, err := e.m.Move(e.ctx(), s.ID, MoveOptions{WorkspaceID: "w-login", ProjectID: "workspace", CheckoutMode: true})
@@ -262,6 +268,7 @@ func TestMoveStoppedIntoWorkspaceFolder(t *testing.T) {
 // An existing branch is checked out in a new worktree: the base is ignored and the
 // naming call asks only for the title.
 func TestMoveOntoExistingBranch(t *testing.T) {
+	t.Parallel()
 	e, n := newMoveEnv(t, "text-table", func(o *Options) {
 		o.RefExists = func(_ context.Context, _, ref string) bool { return ref == "refs/heads/feat/x" }
 	})
@@ -290,6 +297,7 @@ func TestMoveOntoExistingBranch(t *testing.T) {
 // move made removed (its new branch too), a note saying why, and the process the move
 // started stops.
 func TestMoveSetCwdRefusedRollsBack(t *testing.T) {
+	t.Parallel()
 	e, _ := newMoveEnv(t, "text-table", func(o *Options) {
 		o.Env = append(o.Env, "CF_FAKE_CLAUDE_SET_CWD_REFUSE=not a directory Claude can use")
 	})
@@ -318,6 +326,7 @@ func TestMoveSetCwdRefusedRollsBack(t *testing.T) {
 // project, a placement Create refuses (a main checkout on the branch), an archived
 // thread, a missing transcript. The thread is unchanged.
 func TestMoveRefusals(t *testing.T) {
+	t.Parallel()
 	e, _ := newMoveEnv(t, "text-table")
 	e.projects.Put(project.Project{ID: "r1", Path: e.wt, Name: "repo", Git: true, Worktrees: []project.Worktree{{ProjectID: "r1", Path: e.wt, IsMain: true, Branch: "feat/busy"}}})
 	inProject := e.connected(CreateOptions{ProjectID: "r1"})
@@ -370,6 +379,7 @@ func TestMoveRefusals(t *testing.T) {
 // once, no Claude starts. threads.default_worktree (new) places it in a new worktree,
 // on cf/<id> since there is nothing to name it from.
 func TestMoveWithoutConversation(t *testing.T) {
+	t.Parallel()
 	e, n := newMoveEnv(t, "text-table", func(o *Options) { o.NewWorktreeDefault = func() bool { return true } })
 	s := e.connected(CreateOptions{NoProject: true, Name: "scratch"})
 	e.exit(s.ID, 0)
@@ -389,6 +399,7 @@ func TestMoveWithoutConversation(t *testing.T) {
 
 // A failing utility model keeps the name and falls back to cf/<id>; the move goes on.
 func TestMoveNamingFails(t *testing.T) {
+	t.Parallel()
 	e, n := newMoveEnv(t, "text-table")
 	n.err = errors.New("model unavailable")
 	s, _ := e.noProjectThread("check the slack thread", true)
@@ -404,6 +415,7 @@ func TestMoveNamingFails(t *testing.T) {
 // A queued move whose Claude stops first (an archive, a crash) does not happen: Claude
 // never relocated the transcript. The worktree it made goes and the timeline says why.
 func TestMoveQueuedLostWhenClaudeStops(t *testing.T) {
+	t.Parallel()
 	e, _ := newMoveEnv(t, "write-allow")
 	s := e.create(CreateOptions{NoProject: true, InitialPrompt: "write"})
 	e.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })
@@ -434,6 +446,7 @@ func TestMoveQueuedLostWhenClaudeStops(t *testing.T) {
 // started answers needs_trust: Claude restarts (resuming, in home, with the destination's
 // folders), the move is tried once more and goes through, without a second restart.
 func TestMoveLiveRestartsForTrust(t *testing.T) {
+	t.Parallel()
 	flag := filepath.Join(t.TempDir(), "trusted")
 	e, _ := newMoveEnv(t, "text-table", func(o *Options) {
 		o.Env = append(o.Env, "CF_FAKE_CLAUDE_SET_CWD_TRUST_ONCE="+flag)
@@ -474,6 +487,7 @@ func turnEnds(items []Item) int {
 // prompt stays there instead of becoming "finished" (which would fire wakes and settle
 // thread wait).
 func TestSetCwdEmptyResultIsNotATurn(t *testing.T) {
+	t.Parallel()
 	echo, _ := filepath.Abs(filepath.Join("..", "..", "claudestream", "testdata", "set-cwd.jsonl"))
 	knob := func(o *Options) { o.Env = append(o.Env, "CF_FAKE_CLAUDE_SET_CWD_ECHO="+echo) }
 	tests := []struct {
@@ -525,8 +539,10 @@ func TestSetCwdEmptyResultIsNotATurn(t *testing.T) {
 // A thread archived while its move waits for the name never moves and never starts
 // (stopped or running when the archive came): the move fails with the usual rollback.
 func TestMoveArchivedWhileNaming(t *testing.T) {
+	t.Parallel()
 	for _, stop := range []bool{true, false} {
 		t.Run(map[bool]string{true: "stopped", false: "running"}[stop], func(t *testing.T) {
+			t.Parallel()
 			e, n := newMoveEnv(t, "text-table")
 			n.gate = make(chan struct{})
 			s, _ := e.noProjectThread("check the slack thread", stop)
@@ -568,6 +584,7 @@ func TestMoveArchivedWhileNaming(t *testing.T) {
 // moveStopped never writes the row of a thread that started (a send) after runMove saw
 // it stopped: it reports not moved, so runMove queues the move on that process.
 func TestMoveStoppedSeesAStart(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		setup func(e *wsEnv, id string) (undo func())
@@ -618,6 +635,7 @@ func TestMoveStoppedSeesAStart(t *testing.T) {
 // transcript is under the destination now, and did not when it is still in the old
 // cwd: a move is applied or rolled back, a Run in applied or dropped, accordingly.
 func TestSetCwdLostAnswer(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		run      bool // a Run in, else a move
@@ -630,6 +648,7 @@ func TestSetCwdLostAnswer(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			gate := filepath.Join(t.TempDir(), "answer")
 			knobs := func(o *Options) {
 				o.Env = append(o.Env, "CF_FAKE_CLAUDE_SET_CWD_GATE="+gate, "CF_FAKE_CLAUDE_SET_CWD_ERROR=connection lost")
@@ -694,6 +713,7 @@ func TestSetCwdLostAnswer(t *testing.T) {
 // The idle stop never cuts a move on its way: one being named (PendingMove), nor a
 // request still in the runner's channel when the idle check runs (taken first).
 func TestMoveHoldsTheIdleStop(t *testing.T) {
+	t.Parallel()
 	far := time.Now().Add(3 * time.Hour)
 	t.Run("naming", func(t *testing.T) {
 		e, n := newMoveEnv(t, "text-table")
@@ -751,6 +771,7 @@ func TestMoveHoldsTheIdleStop(t *testing.T) {
 // A caller that stops waiting once Claude is starting for the move does not fail it:
 // the move goes on and lands.
 func TestMoveOutlivesItsCaller(t *testing.T) {
+	t.Parallel()
 	gate := filepath.Join(t.TempDir(), "init")
 	if err := os.WriteFile(gate, nil, 0o644); err != nil {
 		t.Fatal(err)
@@ -782,8 +803,10 @@ func TestMoveOutlivesItsCaller(t *testing.T) {
 // A failed move stops the process started for it (it has the destination's folders),
 // recorded as an idle stop; a process started otherwise is left alone.
 func TestFailedMoveStopsItsStart(t *testing.T) {
+	t.Parallel()
 	for _, forMove := range []bool{true, false} {
 		t.Run(map[bool]string{true: "started for the move", false: "started by a send"}[forMove], func(t *testing.T) {
+			t.Parallel()
 			gate := filepath.Join(t.TempDir(), "init")
 			if err := os.WriteFile(gate, nil, 0o644); err != nil {
 				t.Fatal(err)
@@ -832,8 +855,10 @@ func TestFailedMoveStopsItsStart(t *testing.T) {
 // A title that misses SlugTimeout names the thread once it moved: at once when it moved
 // already, when the move lands when it is still queued (mid-turn).
 func TestMoveLateTitle(t *testing.T) {
+	t.Parallel()
 	for _, queued := range []bool{false, true} {
 		t.Run(map[bool]string{false: "moved already", true: "still queued"}[queued], func(t *testing.T) {
+			t.Parallel()
 			fixture := "text-table"
 			if queued {
 				fixture = "write-allow"
@@ -875,6 +900,7 @@ func TestMoveLateTitle(t *testing.T) {
 // Claude that still needs the folder's trust after the restart for it fails the move:
 // rolled back, and the process started (restarted) for the move stops.
 func TestMoveNeedsTrustTwice(t *testing.T) {
+	t.Parallel()
 	e, _ := newMoveEnv(t, "text-table", func(o *Options) { o.Env = append(o.Env, "CF_FAKE_CLAUDE_SET_CWD_NEEDS_TRUST=1") })
 	s, _ := e.noProjectThread("check the slack thread", false)
 	_, err := e.m.Move(e.ctx(), s.ID, MoveOptions{ProjectID: "r1", CheckoutMode: true})
@@ -894,6 +920,7 @@ func TestMoveNeedsTrustTwice(t *testing.T) {
 // The restart for the folder's trust fails (Claude cannot be run): the timeline says the
 // restart was for the move, and the move fails with the thread where it was.
 func TestMoveRestartFails(t *testing.T) {
+	t.Parallel()
 	link := filepath.Join(t.TempDir(), "claude")
 	if err := os.Symlink(fakeClaudeBin, link); err != nil {
 		t.Fatal(err)

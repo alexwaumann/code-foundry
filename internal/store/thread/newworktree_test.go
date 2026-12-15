@@ -59,6 +59,7 @@ func newWorktreeEnv(t *testing.T, taken []string, mutate ...func(*Options)) (*en
 }
 
 func TestCreateNewWorktree(t *testing.T) {
+	t.Parallel()
 	fixDoX := func(int, string) (string, error) { return "Title: Do x\nBranch: fix/do-x", nil }
 	prefix := &BranchNaming{Mode: BranchModePrefix, Prefix: "cf"}
 	off := func(int, string) (string, error) { return "", fmt.Errorf("%w in settings", ErrNamingOff) }
@@ -171,6 +172,7 @@ func TestCreateNewWorktree(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, rr := newWorktreeEnv(t, tt.taken, func(o *Options) {
 				if tt.cfg != nil {
 					o.BranchNaming = func() BranchNaming { return *tt.cfg }
@@ -256,6 +258,7 @@ func TestCreateNewWorktree(t *testing.T) {
 }
 
 func TestCreateNewWorktreeSlugTimeoutNamesLater(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	release := make(chan struct{})
 	e.namer = func(string) (string, error) {
@@ -289,6 +292,7 @@ func TestCreateNewWorktreeSlugTimeoutNamesLater(t *testing.T) {
 }
 
 func TestCreateNewWorktreeSlugTimeoutKeepsRename(t *testing.T) {
+	t.Parallel()
 	e, _ := newWorktreeEnv(t, nil)
 	release := make(chan struct{})
 	e.namer = func(string) (string, error) {
@@ -310,6 +314,7 @@ func TestCreateNewWorktreeSlugTimeoutKeepsRename(t *testing.T) {
 }
 
 func TestCreateNewWorktreeFailures(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		o          CreateOptions
@@ -326,6 +331,7 @@ func TestCreateNewWorktreeFailures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, rr := newWorktreeEnv(t, nil)
 			rr.err = tt.projectErr
 			o := tt.o
@@ -349,6 +355,7 @@ func TestCreateNewWorktreeFailures(t *testing.T) {
 // A project without git has only its current checkout: a new worktree is refused
 // before the namer runs, and a plain thread there still starts.
 func TestCreateNewWorktreeInProjectWithoutGit(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	dir := t.TempDir()
 	rr.Put(project.Project{ID: "plain", Path: dir, Name: "notes", Worktrees: []project.Worktree{{ProjectID: "plain", Path: dir, IsMain: true}}})
@@ -372,6 +379,7 @@ func TestCreateNewWorktreeInProjectWithoutGit(t *testing.T) {
 }
 
 func TestValidateRef(t *testing.T) {
+	t.Parallel()
 	tests := map[string]bool{
 		"":                       true,
 		"main":                   true,
@@ -393,6 +401,7 @@ func TestValidateRef(t *testing.T) {
 }
 
 func TestBuildPrompt(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		text        string
@@ -441,6 +450,7 @@ func (r resolvingProjects) CreateWorktree(ctx context.Context, o project.CreateW
 // (thread new --base-from-origin) overrides it, and the thread records the project
 // store's start point as its base.
 func TestNewWorktreeBaseFromOrigin(t *testing.T) {
+	t.Parallel()
 	on := true
 	e, rr := newWorktreeEnv(t, nil, func(o *Options) {
 		o.BaseFromOrigin = func() bool { return on }

@@ -17,6 +17,7 @@ import (
 )
 
 func TestPickStrays(t *testing.T) {
+	t.Parallel()
 	vite := procscan.Proc{PID: 7938, PPID: 1, PGID: 7918, Exe: "/opt/homebrew/bin/node"}
 	sh := procscan.Proc{PID: 7920, PPID: 1, PGID: 7918, Exe: "/bin/sh"}
 	server := procscan.Proc{PID: 8100, PPID: 1, PGID: 8100, Exe: "/usr/bin/python3"}
@@ -55,6 +56,7 @@ func TestPickStrays(t *testing.T) {
 }
 
 func TestStrayCandidate(t *testing.T) {
+	t.Parallel()
 	since := time.Date(2026, 10, 21, 1, 0, 0, 0, time.UTC)
 	tests := []struct {
 		name string
@@ -76,6 +78,7 @@ func TestStrayCandidate(t *testing.T) {
 }
 
 func TestStrayDir(t *testing.T) {
+	t.Parallel()
 	const home = "/Users/u"
 	archived := time.Date(2026, 10, 21, 1, 0, 0, 0, time.UTC)
 	th := func(id, cwd string) Thread { return Thread{ID: id, WorktreePath: cwd} }
@@ -181,6 +184,7 @@ func waitGone(t *testing.T, pid int, what string) {
 // live process in the worktree, and the strays of a worktree another live thread
 // shares.
 func TestArchiveAndRemoveStopStrays(t *testing.T) {
+	t.Parallel()
 	archive := func(e *env, id string) error { _, err := e.m.Archive(e.ctx(), id, true); return err }
 	tests := []struct {
 		name string
@@ -200,6 +204,7 @@ func TestArchiveAndRemoveStopStrays(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t, func(o *Options) { o.WorktreeRoot = o.Projects.(*projecttest.Fake).WorktreeRoot })
 			e.namer = func(string) (string, error) { return "worker", nil }
 			o := CreateOptions{Name: "worker", ProjectID: "r1", NewWorktree: &NewWorktree{}}

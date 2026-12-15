@@ -12,6 +12,7 @@ import (
 )
 
 func TestMeets(t *testing.T) {
+	t.Parallel()
 	th := func(st State, status Status, reason string) Thread {
 		return Thread{State: st, Status: status, StatusReason: reason}
 	}
@@ -46,6 +47,7 @@ func TestMeets(t *testing.T) {
 }
 
 func TestSubscribeTarget(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		o        SubscribeOptions
 		kind     TargetKind
@@ -77,6 +79,7 @@ func TestSubscribeTarget(t *testing.T) {
 }
 
 func TestThreadWakeMessage(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 17, 12, 0, 0, 5e6, time.UTC)
 	child := Thread{ID: "s-c", Name: "Write retry backoff tests", State: StateConnected, Status: StatusNeedsAttention,
 		StatusReason: "finished", ProjectID: "r1", WorktreePath: "/w", CreatedBy: "s-p", Labels: []string{"tests"},
@@ -143,6 +146,7 @@ func TestThreadWakeMessage(t *testing.T) {
 }
 
 func TestRunWakeMessage(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	out := strings.Repeat("a", 5000) + "é" + strings.Repeat("b", 4094)
 	msg := runWake(Subscription{ID: "sub-r"}, ActionRun{ID: "r-1", ActionID: "a-1", ActionName: "Test", ProjectID: "r1", Finished: true,
@@ -249,6 +253,7 @@ func (e *env) setStep(id string, s step) {
 
 // Edge-triggered: each condition fires on a transition into it, not while it holds.
 func TestSubscriptionTransitions(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		cond  Condition
@@ -277,6 +282,7 @@ func TestSubscriptionTransitions(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			for _, repeat := range []bool{true, false} {
 				e := newEnv(t)
 				parent, child := e.stopped("parent"), e.stopped("child")
@@ -306,6 +312,7 @@ func TestSubscriptionTransitions(t *testing.T) {
 }
 
 func TestSubscribeFiresAtOnce(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent, child := e.stopped("parent"), e.stopped("child")
 	e.setThread(child.ID, StateConnected, StatusNeedsAttention, "finished")
@@ -355,6 +362,7 @@ func TestSubscribeFiresAtOnce(t *testing.T) {
 }
 
 func TestSubscribeRefuses(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a, b := e.stopped("a"), e.stopped("b")
 	archived := e.stopped("archived")
@@ -396,6 +404,7 @@ func TestSubscribeRefuses(t *testing.T) {
 }
 
 func TestUnsubscribe(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a, b, c := e.stopped("a"), e.stopped("b"), e.stopped("c")
 	for _, setup := range []SubscribeOptions{
@@ -435,6 +444,7 @@ func TestUnsubscribe(t *testing.T) {
 }
 
 func TestSubscriptionsCleanup(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// act archives or removes one of the threads.
@@ -463,6 +473,7 @@ func TestSubscriptionsCleanup(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			sub, target, other := e.stopped("subscriber"), e.stopped("target"), e.stopped("other")
 			for _, s := range []Thread{target, other} {
@@ -502,6 +513,7 @@ func TestSubscriptionsCleanup(t *testing.T) {
 // Rehydrated subscriptions are armed with the targets as loaded: nothing fires at
 // startup, the next transition does. Run subscriptions are dropped.
 func TestSubscriptionsRehydrate(t *testing.T) {
+	t.Parallel()
 	runs := &fakeRuns{runs: map[string]ActionRun{"r-1": {ID: "r-1", ActionName: "Test"}}}
 	e := newEnv(t, runs.opts)
 	parent, child := e.stopped("parent"), e.stopped("child")
@@ -554,6 +566,7 @@ func (f *fakeRuns) finish(id string, code int) {
 }
 
 func TestRunSubscriptions(t *testing.T) {
+	t.Parallel()
 	runs := &fakeRuns{runs: map[string]ActionRun{
 		"r-run":  {ID: "r-run", ActionID: "a-1", ActionName: "Test"},
 		"r-done": {ID: "r-done", ActionID: "a-1", ActionName: "Test", Finished: true, ExitCode: 0},
@@ -593,6 +606,7 @@ func TestRunSubscriptions(t *testing.T) {
 }
 
 func TestCreateNotify(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent := e.stopped("parent")
 	child := e.create(CreateOptions{CreatedBy: parent.ID, Notify: true, InitialPrompt: "hello there"})
@@ -617,6 +631,7 @@ func TestCreateNotify(t *testing.T) {
 // The wake limit: past it wakes are dropped, the subscriber needs attention once per
 // window with a note, the subscription stays, and the window rolls.
 func TestWakeLimit(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(), func(o *Options) { o.WakeLimit = 2 })
 	parent, child := e.stopped("parent"), e.stopped("child")
@@ -660,6 +675,7 @@ func TestWakeLimit(t *testing.T) {
 }
 
 func TestWakeLimitStatus(t *testing.T) {
+	t.Parallel()
 	var d streamStatus
 	d.initialized()
 	d.wakeLimit = true

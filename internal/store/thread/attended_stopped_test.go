@@ -16,6 +16,7 @@ func (e *env) setSaved(id string, st Status, reason string) {
 // Every saved status against every way a stopped thread may or may not be seen: what
 // the runner's acknowledge clears goes, for good; anything else stays.
 func TestStoppedSeenStatuses(t *testing.T) {
+	t.Parallel()
 	statuses := []struct {
 		st      Status
 		reason  string
@@ -64,6 +65,7 @@ func TestStoppedSeenStatuses(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, att := attendedEnv(t, tt.attended)
 			ids := make([]string, len(statuses))
 			for i, s := range statuses {
@@ -97,6 +99,7 @@ func TestStoppedSeenStatuses(t *testing.T) {
 // The overlay stays: a stopped thread shown waiting keeps showing it, with its stamp,
 // and only its raw status is seen. What it falls back to says so.
 func TestStoppedSeenWaiting(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		attended bool
@@ -107,6 +110,7 @@ func TestStoppedSeenWaiting(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, _ := attendedEnv(t, tt.attended)
 			parent, child := e.stopped("parent"), e.stopped("child")
 			e.setStep(child.ID, step{StateConnected, StatusBusy, "working", ""})
@@ -136,6 +140,7 @@ func TestStoppedSeenWaiting(t *testing.T) {
 // A turn a timer started shows finished over the overlay; once seen it waits again
 // (waiting_reminder.go), stopped or not.
 func TestStoppedSeenReminderWaits(t *testing.T) {
+	t.Parallel()
 	e, _ := attendedEnv(t, true)
 	parent, child := e.stopped("parent"), e.stopped("child")
 	e.setStep(child.ID, step{StateConnected, StatusBusy, "working", ""})
@@ -157,10 +162,12 @@ func TestStoppedSeenReminderWaits(t *testing.T) {
 // Seeing a stopped thread is no transition into a condition: a repeating subscription
 // to it does not fire, and its subscriber gets no wake.
 func TestStoppedSeenFiresNoWake(t *testing.T) {
+	t.Parallel()
 	reasons := []string{"finished", "error: 529", ReasonBudgetReached, ReasonWakeLimit}
 	for _, cond := range []Condition{CondSettled, CondIdle, CondAttention, CondError, CondDisconnected} {
 		for _, reason := range reasons {
 			t.Run(string(cond)+" "+reason, func(t *testing.T) {
+				t.Parallel()
 				e, _ := attendedEnv(t, true)
 				target, subscriber := e.stopped("target"), e.stopped("subscriber")
 				e.setSaved(target.ID, StatusNeedsAttention, reason)
@@ -193,6 +200,7 @@ func TestStoppedSeenFiresNoWake(t *testing.T) {
 // same thread at its prompt does, so a thread subscribed to it follows, exactly as
 // when a running thread's error is seen.
 func TestStoppedSeenRewaitsSubscribers(t *testing.T) {
+	t.Parallel()
 	e, _ := attendedEnv(t, true)
 	p, lead, w := e.stopped("p"), e.stopped("lead"), e.stopped("w")
 	e.setStep(w.ID, step{StateConnected, StatusBusy, "working", ""})

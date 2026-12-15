@@ -65,8 +65,23 @@ The Go tests alone went from about 270 s to about 100 s. What bounds them now is
 
 - Groups are dealt by the order tests are listed, not by how long they take. Balancing
   by measured time would even them out (plugin's groups ran 34 s to 114 s).
-- `t.Parallel` inside the packages would do the same without extra processes, but needs
-  each test's isolation checked (package-level state, `t.Setenv`).
+- `t.Parallel` inside `plugin` and `project` would do the same without extra processes, but
+  needs each test's isolation checked (package-level state, `t.Setenv`).
 - The sweep on the runner is no faster: at 3 cores nothing is split.
 - `GO_TEST_SPLIT=` (empty) runs every package whole, for comparing or for a suspected
   interaction between groups.
+
+## `internal/store/thread` runs its tests in parallel (2026-12-15)
+
+The package had grown to 450 to 520 s on the runner, where nothing is split, and a slow
+runner took it past Go's 10 minute limit. Over half of its time was waiting: for a fake
+claude, or for a status that must not change.
+
+- The tests call `t.Parallel`, and so do the cases of most tables whose cases have a store
+  each. Serial are the tests that change or count something of the whole process: a
+  package variable, the environment, the open files, the goroutines' stacks. `TestMain` runs
+  8 at once whatever the core count (`sideBySide`).
+- It is still split, 4 groups of 3 at once on 12 cores: 41 s, against 87 s for one process
+  of 8. SQLite's allocator has one lock per process.
+- Tests that needed a busy Claude used a stuck one, and each end waited 4 s for its kill;
+  the real-git tests made their repository with eight gits each, and now clone one.

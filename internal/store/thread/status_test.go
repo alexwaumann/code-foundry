@@ -9,6 +9,7 @@ import (
 )
 
 func TestDisconnectedStatus(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		st         Status
@@ -41,6 +42,7 @@ func TestDisconnectedStatus(t *testing.T) {
 }
 
 func TestSetStatusStampsOnlyChanges(t *testing.T) {
+	t.Parallel()
 	t0, t1 := time.UnixMilli(1000), time.UnixMilli(2000)
 	var s Thread
 	if !s.setStatus(StatusBusy, "working", t0) || s.StatusChangedAt != t0 {
@@ -54,7 +56,9 @@ func TestSetStatusStampsOnlyChanges(t *testing.T) {
 	}
 }
 
-// hangFixture is a capture whose turn never ends: a thread sent a message stays busy.
+// hangFixture is a capture whose turn never ends: a thread sent a message stays busy. Unlike
+// a stuck Claude (CF_FAKE_CLAUDE_STALL, stall_test.go) it still ends when the daemon closes
+// it, so the test does not wait for the kill.
 func hangFixture(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "hang.jsonl")
@@ -99,6 +103,7 @@ func (ss statusSetup) start(t *testing.T) (*env, Thread) {
 // waiting on a request: the request dies with the process. One whose process died on
 // its own (no close, no daemon stop) crashed.
 func TestStatusSurvivesDisconnect(t *testing.T) {
+	t.Parallel()
 	type end func(e *env, s Thread)
 	exit := func(code int) end {
 		return func(e *env, s Thread) { e.exit(s.ID, code) }
@@ -155,6 +160,7 @@ func TestStatusSurvivesDisconnect(t *testing.T) {
 // TestStatusAfterDaemonCrash: every published status is persisted, so a row the daemon
 // left live is loaded with it, busy becoming interrupted.
 func TestStatusAfterDaemonCrash(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		setup      statusSetup
@@ -193,6 +199,7 @@ func TestStatusAfterDaemonCrash(t *testing.T) {
 // TestReconnectResetsTheStatus: the persisted status is cleared on reconnect; the new
 // process's stream replaces it.
 func TestReconnectResetsTheStatus(t *testing.T) {
+	t.Parallel()
 	e, s := questionSetup.start(t)
 	e.exit(s.ID, 1)
 	e.waitFor(s.ID, "disconnected", func(s Thread) bool { return s.State == StateDisconnected })

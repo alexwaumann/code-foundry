@@ -80,6 +80,7 @@ var snoozeForms = []putAwayForm{
 // not attended and nothing views the thread, so nothing acknowledges it either: a plain
 // turn ends "finished" here.
 func TestPutAwaySelfAtTurnEnd(t *testing.T) {
+	t.Parallel()
 	for _, f := range putAwayForms {
 		t.Run(f.name, func(t *testing.T) {
 			e, s := midTurnAt(t, fixturePath("write-allow"), nil, func(o *Options) { o.Attended = func() bool { return false } })
@@ -130,6 +131,7 @@ func TestPutAwaySelfAtTurnEnd(t *testing.T) {
 // The turn's end runs on its own context: the request that asked is gone by then (the
 // CLI exits at once), and with a slow exit a cancelled request cannot have mattered.
 func TestPutAwaySelfOutlivesItsRequest(t *testing.T) {
+	t.Parallel()
 	for _, f := range putAwayForms {
 		t.Run(f.name, func(t *testing.T) {
 			e, s := midTurnAt(t, fixturePath("write-allow"), []string{"CF_FAKE_CLAUDE_EXIT_DELAY=300ms"})
@@ -152,8 +154,10 @@ func TestPutAwaySelfOutlivesItsRequest(t *testing.T) {
 // is the report's failure in the one place deferring cannot help: real Claude ended the
 // request ~30 ms into a ~300 ms close.
 func TestPutAwaySelfAtPromptOutlivesItsRequest(t *testing.T) {
+	t.Parallel()
 	for _, f := range putAwayForms {
 		t.Run(f.name, func(t *testing.T) {
+			t.Parallel()
 			e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_EXIT_DELAY=300ms"})
 			s := e.create(CreateOptions{})
 			e.waitFor(s.ID, "at its prompt", func(s Thread) bool { return s.State == StateConnected && s.Status == StatusIdle })
@@ -184,6 +188,7 @@ func TestPutAwaySelfAtPromptOutlivesItsRequest(t *testing.T) {
 // The user taking over drops it, for each kind of put-away: the turn then ends like any
 // other, with the thread live and in the list.
 func TestPutAwaySelfCancelled(t *testing.T) {
+	t.Parallel()
 	takeovers := []struct {
 		name string
 		do   func(e *env, s Thread) error
@@ -221,6 +226,7 @@ func TestPutAwaySelfCancelled(t *testing.T) {
 }
 
 func TestPutAwaySelfInterrupted(t *testing.T) {
+	t.Parallel()
 	for _, f := range putAwayForms {
 		t.Run(f.name, func(t *testing.T) {
 			// interrupt-pending: the turn holds at a permission prompt until interrupted.
@@ -245,6 +251,7 @@ func TestPutAwaySelfInterrupted(t *testing.T) {
 // has the same end, by the result's terminal reason alone: is_error is off here, so the
 // failed-turn rule cannot be what drops it.
 func TestPutAwaySelfInterruptedTurnDrops(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile(fixturePath("interrupt-pending"))
 	if err != nil {
 		t.Fatal(err)
@@ -275,6 +282,7 @@ func TestPutAwaySelfInterruptedTurnDrops(t *testing.T) {
 
 // A wake is not the user: it leaves the put-away alone, and it still lands at the turn's end.
 func TestPutAwaySelfKeptByAWake(t *testing.T) {
+	t.Parallel()
 	e, s := midTurnAt(t, fixturePath("write-allow"), nil)
 	e.putAwaySelf(s, PutAway{Kind: PutAwayArchive})
 	if _, err := e.m.Send(e.ctx(), s.ID, Message{Text: "a shell ended", Origin: OriginWake, WakeTitle: "wake"}); err != nil {
@@ -289,6 +297,7 @@ func TestPutAwaySelfKeptByAWake(t *testing.T) {
 
 // The process ending mid-turn drops it, and the status stays what happened.
 func TestPutAwaySelfCrash(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		code       int
@@ -351,6 +360,7 @@ func resultFixture(t *testing.T, edit func(string) string) string {
 
 // A failed turn drops it: "error" needs the user more than the thread needs to go.
 func TestPutAwaySelfFailedTurn(t *testing.T) {
+	t.Parallel()
 	path := resultFixture(t, func(l string) string {
 		l = strings.Replace(l, `"is_error":false`, `"is_error":true`, 1)
 		return strings.Replace(l, `"subtype":"success"`, `"subtype":"error_during_execution"`, 1)
@@ -368,6 +378,7 @@ func TestPutAwaySelfFailedTurn(t *testing.T) {
 // nothing waits for the turn's end): the turn goes on, its request still pending, and ends
 // as any turn does, the thread still snoozed and running.
 func TestPutAwaySelfSnoozeAtOnce(t *testing.T) {
+	t.Parallel()
 	for _, f := range snoozeForms {
 		t.Run(f.name, func(t *testing.T) {
 			e, s := midTurnAt(t, fixturePath("write-allow"), nil)
@@ -390,6 +401,7 @@ func TestPutAwaySelfSnoozeAtOnce(t *testing.T) {
 // A snooze of itself replaces an archive of itself waiting for the turn's end: the
 // thread changed its mind.
 func TestPutAwaySelfSecondReplaces(t *testing.T) {
+	t.Parallel()
 	e, s := midTurnAt(t, fixturePath("write-allow"), nil)
 	e.putAwaySelf(s, PutAway{Kind: PutAwayArchive})
 	if _, deferred, err := e.m.PutAwaySelf(e.ctx(), s.ID, PutAway{Kind: PutAwaySnooze, Until: time.Now().Add(time.Hour)}); err != nil || deferred {
@@ -410,6 +422,7 @@ func TestPutAwaySelfSecondReplaces(t *testing.T) {
 // itself. Archiving cuts the turn off and what was pending goes with the process; snoozing
 // cuts nothing off, and drops what was pending.
 func TestPutAwaySelfOverruledByTheUser(t *testing.T) {
+	t.Parallel()
 	t.Run("archive", func(t *testing.T) {
 		e, s := midTurnAt(t, fixturePath("write-allow"), nil)
 		e.putAwaySelf(s, PutAway{Kind: PutAwayArchive})
@@ -443,6 +456,7 @@ func TestPutAwaySelfOverruledByTheUser(t *testing.T) {
 // A result with a turn queued behind it is not the end of the thread's work: the last
 // turn's is. Turn 2 here is Claude's own (a queued wake).
 func TestPutAwaySelfWaitsForQueuedTurn(t *testing.T) {
+	t.Parallel()
 	path := resultFixture(t, func(l string) string {
 		return strings.Replace(l, `"queued_turn_count":0`, `"queued_turn_count":1`, 1) + "\n" + l
 	})
@@ -464,6 +478,7 @@ func TestPutAwaySelfWaitsForQueuedTurn(t *testing.T) {
 // when that ends it takes a turn. That turn is not the user's to see: the thread was put
 // away, and its status stays what the close began with.
 func TestPutAwaySelfTurnOnTheWayOut(t *testing.T) {
+	t.Parallel()
 	second, err := os.ReadFile(fixturePath("text-table"))
 	if err != nil {
 		t.Fatal(err)
@@ -509,6 +524,7 @@ func TestPutAwaySelfTurnOnTheWayOut(t *testing.T) {
 // the turn's end closed: the new one is the user's turn, and the threads below and the
 // shells stay.
 func TestPutAwayAtTurnEndGivesWayToANewProcess(t *testing.T) {
+	t.Parallel()
 	for _, form := range []struct {
 		name string
 		p    PutAway
@@ -516,6 +532,7 @@ func TestPutAwayAtTurnEndGivesWayToANewProcess(t *testing.T) {
 		{name: "archive", p: PutAway{Kind: PutAwayArchive}},
 	} {
 		t.Run(form.name, func(t *testing.T) {
+			t.Parallel()
 			e := newFixtureEnvAt(t, fixturePath("write-allow"), nil)
 			s := e.asking(e.create(CreateOptions{Name: "Lead", InitialPrompt: "write"}).ID)
 			kid := e.asking(e.create(CreateOptions{Name: "Worker", InitialPrompt: "write", CreatedBy: s.ID}).ID)
@@ -546,8 +563,10 @@ func TestPutAwayAtTurnEndGivesWayToANewProcess(t *testing.T) {
 // A thread not mid-turn is put away at once, as any caller's would be: archived and
 // stopped, or snoozed and still running.
 func TestPutAwaySelfNotMidTurn(t *testing.T) {
+	t.Parallel()
 	for _, f := range append(slices.Clone(putAwayForms), snoozeForms...) {
 		t.Run(f.name, func(t *testing.T) {
+			t.Parallel()
 			e := newFixtureEnvAt(t, fixturePath("text-table"), nil)
 			s := e.create(CreateOptions{})
 			e.waitFor(s.ID, "at its prompt", func(s Thread) bool { return s.State == StateConnected && s.Status == StatusIdle })
@@ -565,6 +584,7 @@ func TestPutAwaySelfNotMidTurn(t *testing.T) {
 
 // What the plain calls refuse stays refused, at once, with nothing pending.
 func TestPutAwaySelfRefusals(t *testing.T) {
+	t.Parallel()
 	e, s := midTurnAt(t, fixturePath("write-allow"), nil)
 	if _, _, err := e.m.PutAwaySelf(e.ctx(), s.ID, PutAway{Kind: PutAwaySnooze, Until: time.Now().Add(-time.Minute)}); !errors.Is(err, ErrInvalidArgument) {
 		t.Errorf("a past snooze: %v", err)
@@ -596,6 +616,7 @@ func TestPutAwaySelfRefusals(t *testing.T) {
 // turn open would be a wake of its own. A hidden thread below it holds the archive up in
 // its cascade, past the debounce that publishes idle: the wakes must be gone before that.
 func TestPutAwaySelfArchiveWakesNoOne(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		putAway   bool
@@ -608,6 +629,7 @@ func TestPutAwaySelfArchiveWakesNoOne(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newFixtureEnvAt(t, fixturePath("write-allow"), []string{"CF_FAKE_CLAUDE_EXIT_DELAY=400ms"}, func(o *Options) { o.WakeBatch = -1 })
 			parent := e.stopped("Lead")
 			kid := e.create(CreateOptions{Name: "Worker", InitialPrompt: "write", CreatedBy: parent.ID})
@@ -639,6 +661,7 @@ func TestPutAwaySelfArchiveWakesNoOne(t *testing.T) {
 // thread works on, one asking still asks, an idle one is idle, and what was wrong before
 // stays. Nothing reads "interrupted" or "snoozed".
 func TestSnoozeStatus(t *testing.T) {
+	t.Parallel()
 	snooze := func(e *env, id string) (Thread, error) { return e.m.Snooze(e.ctx(), id, time.Now().Add(time.Hour)) }
 	save := func(e *env, id string) (Thread, error) { return e.m.SaveForLater(e.ctx(), id) }
 	tests := []struct {
@@ -693,6 +716,7 @@ func TestSnoozeStatus(t *testing.T) {
 // what it is: the thread is not put away, so nothing explains it otherwise. (A snooze
 // closes nothing.)
 func TestPutAwayFailedRequestReadsInterrupted(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		do   func(ctx context.Context, e *env, id string) error
@@ -701,6 +725,7 @@ func TestPutAwayFailedRequestReadsInterrupted(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newFixtureEnvAt(t, hangFixture(t), []string{"CF_FAKE_CLAUDE_EXIT_DELAY=300ms"})
 			s := e.create(CreateOptions{InitialPrompt: "go"})
 			e.waitFor(s.ID, "busy", func(s Thread) bool { return s.State == StateConnected && s.Status == StatusBusy })
@@ -723,6 +748,7 @@ func TestPutAwayFailedRequestReadsInterrupted(t *testing.T) {
 
 // endPuttingAway falls back only for a turn this very close cut off.
 func TestEndPuttingAway(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	tests := []struct {
 		name       string
@@ -743,6 +769,7 @@ func TestEndPuttingAway(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := e.stopped("away")
 			e.m.mu.Lock()

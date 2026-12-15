@@ -66,6 +66,7 @@ func writeFile(t *testing.T, path, text string) {
 // AGENTS.md) follows ThreadPrompt under one heading, the v1 env flag and prompt line are
 // gone; in the workspace's folder nothing is added.
 func TestWorkspaceThreadSpawn(t *testing.T) {
+	t.Parallel()
 	e := newWSEnv(t)
 	writeFile(t, filepath.Join(e.managed(), "AGENTS.md"), "Agents: run make check.")
 
@@ -123,6 +124,7 @@ func TestWorkspaceThreadSpawn(t *testing.T) {
 // A rooted workspace defaults to its root as the cwd, where Claude loads the files
 // itself; a thread elsewhere reads the root's CLAUDE.md through the managed dir's link.
 func TestRootedWorkspaceThread(t *testing.T) {
+	t.Parallel()
 	e := newWSEnv(t)
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "CLAUDE.md"), "Root rules.")
@@ -186,6 +188,7 @@ func hasAll(got, want []string) bool {
 }
 
 func TestCutUTF8(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		s    string
 		n    int

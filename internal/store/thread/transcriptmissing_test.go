@@ -15,6 +15,7 @@ import (
 // Threads whose transcript Claude Code deleted (transcriptmissing.go).
 
 func TestNeedsTranscript(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		s    Thread
@@ -35,6 +36,7 @@ func TestNeedsTranscript(t *testing.T) {
 }
 
 func TestTranscriptIndex(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	paths := ClaudePaths{Dir: dir}
 	cwd := filepath.Join(dir, "wt")
@@ -101,6 +103,7 @@ func (e *env) deleteTranscript(cid string) {
 // Every way to make a dead thread's Claude run is refused with the one message,
 // leaves its timeline and status as they were, spawns nothing, and flags the thread.
 func TestTranscriptMissingRefuses(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		call func(e *env, id string) error
@@ -124,6 +127,7 @@ func TestTranscriptMissingRefuses(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s, _ := e.deadThread()
 			before := e.items(s.ID).Items
@@ -162,6 +166,7 @@ func TestTranscriptMissingRefuses(t *testing.T) {
 
 // A transcript put back clears the flag at the next send, which resumes it.
 func TestTranscriptMissingRestored(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s, cid := e.deadThread()
 	if _, err := e.m.Send(e.ctx(), s.ID, Message{Text: "again"}); !errors.Is(err, ErrTranscriptMissing) {
@@ -183,6 +188,7 @@ func TestTranscriptMissingRestored(t *testing.T) {
 // Reseed is the route that starts over: the flag goes, and the next message starts a
 // new conversation. Archive and remove work on a dead thread.
 func TestTranscriptMissingReseedArchiveRemove(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s, cid := e.deadThread()
 	if _, err := e.m.Send(e.ctx(), s.ID, Message{Text: "again"}); !errors.Is(err, ErrTranscriptMissing) {
@@ -216,6 +222,7 @@ func TestTranscriptMissingReseedArchiveRemove(t *testing.T) {
 // The flag is computed at daemon start (for every stopped thread) and when the process
 // ends, not only when a start is refused.
 func TestTranscriptMissingComputed(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	alive := e.create(CreateOptions{InitialPrompt: "first"})
 	e.waitItems(alive.ID, "the first turn", turnCount(1))
@@ -265,6 +272,7 @@ func (s *syncBuffer) String() string {
 // A wake to a dead subscriber is not delivered: logged, nothing in its timeline, no
 // start.
 func TestTranscriptMissingWake(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	var logs syncBuffer
 	e := newEnv(t, clk.opts(), timerOpts, func(o *Options) { o.Log = slog.New(slog.NewTextHandler(&logs, nil)) })

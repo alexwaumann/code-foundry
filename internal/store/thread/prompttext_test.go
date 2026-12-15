@@ -3,6 +3,7 @@ package thread
 import "testing"
 
 func TestPromptText(t *testing.T) {
+	t.Parallel()
 	names := func(id string) (string, bool) {
 		switch id {
 		case "s-known":

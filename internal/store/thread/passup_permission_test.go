@@ -63,6 +63,7 @@ func (e *env) noneFor(lead string) {
 }
 
 func TestBackstopDue(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		told int64
@@ -96,6 +97,7 @@ func TestBackstopDue(t *testing.T) {
 // A lead that will not be woken (no subscription, stopped) has its worker's prompt passed
 // up at once, by the app: the same request on the lead, in Needs you, and no wake.
 func TestPassUpPermissionNoWakeReachesTheLead(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.stopped("lead")
 	w := e.writer("Writer", lead.ID)
@@ -127,6 +129,7 @@ func TestPassUpPermissionNoWakeReachesTheLead(t *testing.T) {
 // The lead is woken with the prompt and the pass-up line; the turn that wake started ends
 // without an answer, and the app passes the prompt up.
 func TestPassUpPermissionAfterTheToldTurnEnds(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.stopped("lead")
 	w := e.writer("Writer", lead.ID)
@@ -152,6 +155,7 @@ func TestPassUpPermissionAfterTheToldTurnEnds(t *testing.T) {
 
 // A lead in a turn that no wake tells (it runs thread wait) gets until that turn ends.
 func TestPassUpPermissionWaitsForTheLeadsTurn(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.leadInTurn()
 	w := e.writer("Writer", lead.ID)
@@ -168,6 +172,7 @@ func TestPassUpPermissionWaitsForTheLeadsTurn(t *testing.T) {
 // A wake that arrives while the lead is in a turn is queued: the turn already running did
 // not read it, so its end does not count (the turn the wake starts does: TestBackstopDue).
 func TestPassUpPermissionQueuedWakeDoesNotCount(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.leadInTurn()
 	w := e.writer("Writer", lead.ID)
@@ -190,6 +195,7 @@ func TestPassUpPermissionQueuedWakeDoesNotCount(t *testing.T) {
 // The lead passes the prompt up itself; the user's choice goes straight to the worker, both
 // items say it, and the lead is told what the user chose.
 func TestPassUpPermissionAnswered(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		d        Decision
@@ -203,6 +209,7 @@ func TestPassUpPermissionAnswered(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			lead := e.leadInTurn()
 			w := e.writer("Writer", lead.ID)
@@ -250,6 +257,7 @@ func TestPassUpPermissionAnswered(t *testing.T) {
 // Whoever answers first wins: the prompt answered or gone in the worker withdraws the item
 // on the lead, with no wake; and answering the withdrawn item is refused.
 func TestPassUpPermissionWithdrawn(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		act  func(e *env, w Thread, req string)
@@ -273,6 +281,7 @@ func TestPassUpPermissionWithdrawn(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			lead := e.stopped("lead")
 			w := e.writer("Writer", lead.ID)
@@ -301,6 +310,7 @@ func TestPassUpPermissionWithdrawn(t *testing.T) {
 // A daemon restart withdraws a passed-up permission prompt: the worker's went with its
 // process.
 func TestPassUpPermissionRestart(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.stopped("lead")
 	w := e.writer("Writer", lead.ID)
@@ -324,6 +334,7 @@ func TestPassUpPermissionRestart(t *testing.T) {
 // own, and goes up from it to the top by the same rules; the answer at the top reaches the
 // worker through both.
 func TestPassUpPermissionNested(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	top := e.stopped("top")
 	mid := e.worker("mid", top.ID)

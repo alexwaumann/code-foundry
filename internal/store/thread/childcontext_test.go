@@ -12,6 +12,7 @@ import (
 // Every spawn gets the protocol rules and its own TMPDIR, made at spawn; removing the
 // thread removes it, and New removes those of threads that are gone (and keeps files).
 func TestSpawnChildContext(t *testing.T) {
+	t.Parallel()
 	root := filepath.Join(t.TempDir(), "tmp")
 	pagesRoot := filepath.Join(t.TempDir(), "pages")
 	withRoot := func(o *Options) { o.TmpRoot, o.PagesRoot = root, pagesRoot }

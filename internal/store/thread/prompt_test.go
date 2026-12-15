@@ -9,6 +9,7 @@ import (
 // one), so only its prompt sends a standing preference there; a created thread's puts
 // it in the last message its creator gets (child-thread-memory-prompt.md).
 func TestUserThreadPrompt(t *testing.T) {
+	t.Parallel()
 	const add = "code-foundry memory add"
 	for _, p := range []string{ThreadPrompt, ReplyPrompt, CreatedThreadPrompt} {
 		if strings.Contains(p, add) {
@@ -56,6 +57,7 @@ func TestUserThreadPrompt(t *testing.T) {
 
 // A resident reads existing shared preferences but decides where to save its own.
 func TestResidentMemoryPrompt(t *testing.T) {
+	t.Parallel()
 	s := Thread{Kind: KindResident, ResidentName: "ember", SystemPromptAppend: "Private resident rules"}
 	got := systemPrompt(s, "", []string{"Prefer small changes"})
 	for _, fragment := range []string{UserThreadPrompt, CreatedThreadPrompt, ReplyPrompt, "memory add", "your memory files", "memory show"} {

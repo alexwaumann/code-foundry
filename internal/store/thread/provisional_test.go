@@ -14,6 +14,7 @@ import (
 // no text leaves the thread unnamed, the flag survives a restart (and the namer runs
 // again), and the first message to a thread created without a prompt names it.
 func TestProvisionalNameRules(t *testing.T) {
+	t.Parallel()
 	type step func(t *testing.T, e *env, release chan struct{}) // release unblocks the namer
 	tests := []struct {
 		name string
@@ -110,6 +111,7 @@ func TestProvisionalNameRules(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			release := make(chan struct{})
 			e.namer = func(msg string) (string, error) {
@@ -134,6 +136,7 @@ func TestProvisionalNameRules(t *testing.T) {
 
 // A fork of a thread with a provisional name keeps it, for good: no namer runs for a fork.
 func TestForkOfProvisionalName(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.namer = func(string) (string, error) { return "", errors.New("rate limit") }
 	s := e.connected(CreateOptions{InitialPrompt: "add a dark mode"})
@@ -176,6 +179,7 @@ func waitNamerCalled(t *testing.T, e *env) {
 }
 
 func TestProvisionalName(t *testing.T) {
+	t.Parallel()
 	long := "Refactor the authentication middleware so that every handler checks the session token"
 	tests := []struct {
 		name     string

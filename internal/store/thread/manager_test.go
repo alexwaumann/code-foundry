@@ -397,6 +397,7 @@ func userLine(text string) string {
 }
 
 func TestCreateSpawnsClaude(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.DisablePreTrust = false })
 	s := e.create(CreateOptions{WorktreePath: e.wt, Model: "opus", Effort: "high"})
 	if s.State != StateStarting || s.ProjectID != "r1" || s.WorktreePath != e.wt {
@@ -420,6 +421,7 @@ func TestCreateSpawnsClaude(t *testing.T) {
 }
 
 func TestCreateResolvesWorktree(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	other := t.TempDir()
 	tests := []struct {
@@ -460,11 +462,13 @@ func TestCreateResolvesWorktree(t *testing.T) {
 }
 
 func TestExitWithoutCloseDisconnects(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		code   int
 		reason string
 	}{{0, ReasonExited}, {1, ReasonCrashed}, {-1, ReasonCrashed}} {
 		t.Run(fmt.Sprint(tt.code), func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := e.connected(CreateOptions{})
 			e.exit(s.ID, tt.code)
@@ -482,6 +486,7 @@ func TestExitWithoutCloseDisconnects(t *testing.T) {
 // Close closes Claude's stdin and waits for it to exit; a thread that is gone is a
 // no-op.
 func TestCloseIsGraceful(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{})
 	if err := e.m.Close(e.ctx(), s.ID); err != nil {
@@ -498,6 +503,7 @@ func TestCloseIsGraceful(t *testing.T) {
 
 // A claude that outlives its closed stdin is terminated after CloseTimeout.
 func TestCloseTerminatesAfterTimeout(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_EXIT_DELAY=1m"},
 		func(o *Options) { o.CloseTimeout = 100 * time.Millisecond })
 	s := e.connected(CreateOptions{})
@@ -515,6 +521,7 @@ func TestCloseTerminatesAfterTimeout(t *testing.T) {
 }
 
 func TestTranscriptDiscoveryAndAutoNaming(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{})
 	cid := argOf(e.spec(s.ID).Argv, "--session-id")
@@ -545,6 +552,7 @@ func TestTranscriptDiscoveryAndAutoNaming(t *testing.T) {
 
 // The first message's naming retries a rate limit once, as the other naming calls do.
 func TestAutoNamingRetriesARateLimit(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.NamingRetryDelay = 10 * time.Millisecond })
 	calls := 0
 	e.namer = func(msg string) (string, error) {
@@ -562,6 +570,7 @@ func TestAutoNamingRetriesARateLimit(t *testing.T) {
 }
 
 func TestExplicitNameOrRenameSkipsAutoNaming(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "chosen"})
 	e.writeTranscript(argOf(e.spec(s.ID).Argv, "--session-id"), userLine("hello there"))
@@ -575,6 +584,7 @@ func TestExplicitNameOrRenameSkipsAutoNaming(t *testing.T) {
 }
 
 func TestFollowsClearViaPidFile(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{})
 	pid := e.pid(s.ID)
@@ -600,6 +610,7 @@ func (m *Manager) reconnect(ctx context.Context, id string) (Thread, error) {
 }
 
 func TestReconnectResumesOrStartsFresh(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Model: "opus", Effort: "low"})
 	if _, err := e.m.reconnect(e.ctx(), s.ID); !errors.Is(err, ErrFailedPrecondition) {
@@ -643,6 +654,7 @@ func TestReconnectResumesOrStartsFresh(t *testing.T) {
 }
 
 func TestFork(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Model: "sonnet", Name: "Base work"})
 	if _, err := e.m.Fork(e.ctx(), s.ID, ForkOptions{}); !errors.Is(err, ErrFailedPrecondition) {
@@ -670,6 +682,7 @@ func TestFork(t *testing.T) {
 }
 
 func TestRemoveClosesThenForgets(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{})
 	if err := e.m.Remove(e.ctx(), s.ID); err != nil {
@@ -696,6 +709,7 @@ func TestRemoveClosesThenForgets(t *testing.T) {
 }
 
 func TestThreadsSurviveRestartAsDisconnected(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	live := e.connected(CreateOptions{Name: "live"})
 	cid := argOf(e.spec(live.ID).Argv, "--session-id")
@@ -732,6 +746,7 @@ func TestThreadsSurviveRestartAsDisconnected(t *testing.T) {
 // Every thread has a mode: one created without one starts as auto, and a stored row
 // without one (an older thread) reads as auto and is started as auto.
 func TestAThreadWithoutAPermissionModeIsAuto(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{InitialPrompt: "hi"})
 	argv := e.spec(s.ID).Argv
@@ -757,6 +772,7 @@ func TestAThreadWithoutAPermissionModeIsAuto(t *testing.T) {
 }
 
 func TestPermissionModeIsKeptForReconnectAndFork(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{PermissionMode: PermissionAcceptEdits, InitialPrompt: "hi"})
 	argv := e.spec(s.ID).Argv
@@ -789,6 +805,7 @@ func TestPermissionModeIsKeptForReconnectAndFork(t *testing.T) {
 }
 
 func TestEventsAndSnapshot(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{})
 	var states []State

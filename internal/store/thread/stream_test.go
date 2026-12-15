@@ -60,6 +60,7 @@ func lastKind(items []Item, k ItemKind) (Item, bool) {
 func hasTurnEnd(items []Item) bool { _, ok := lastKind(items, KindTurnEnd); return ok }
 
 func TestRenderedWritePermissionEndToEnd(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "write-allow")
 	s := re.create(CreateOptions{Model: "haiku", Effort: "low", PermissionMode: PermissionSupervised,
 		InitialPrompt: "  create @cf-file://r1/hello.txt please  ", ComposerPrompt: "create [hello.txt](cf-file://r1/hello.txt) please"})
@@ -192,6 +193,7 @@ func TestRenderedWritePermissionEndToEnd(t *testing.T) {
 }
 
 func TestRenderedWatchItemsAcknowledges(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "text-table")
 	sub := bus.Subscribe[ThreadEvent](re.bus, 4096)
 	defer sub.Close()
@@ -248,6 +250,7 @@ func TestRenderedWatchItemsAcknowledges(t *testing.T) {
 }
 
 func TestRenderedQuestion(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "ask")
 	s := re.create(CreateOptions{InitialPrompt: "ask me"})
 	re.waitFor(s.ID, "question", func(s Thread) bool {
@@ -276,6 +279,7 @@ func TestRenderedQuestion(t *testing.T) {
 }
 
 func TestRenderedDenyAndSubagent(t *testing.T) {
+	t.Parallel()
 	t.Run("deny", func(t *testing.T) {
 		re := newFixtureEnv(t, "write-deny")
 		s := re.create(CreateOptions{InitialPrompt: "write"})
@@ -327,6 +331,7 @@ func TestRenderedDenyAndSubagent(t *testing.T) {
 }
 
 func TestRenderedControls(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "text-table")
 	s := re.create(CreateOptions{})
 	re.waitFor(s.ID, "connected", func(s Thread) bool { return s.State == StateConnected })
@@ -365,6 +370,7 @@ func TestRenderedControls(t *testing.T) {
 
 // TestProjectFixtures feeds each captured stream through the projector alone.
 func TestProjectFixtures(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		fixture string
 		want    []string // kind[:detail]
@@ -443,6 +449,7 @@ func firstLine(s string) string {
 }
 
 func TestRenderedFirstPromptWithImage(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	re := newFixtureEnv(t, "image", func(o *Options) { o.AttachmentsDir = filepath.Join(dir, "attachments") })
 	// A 1x1 PNG.
@@ -473,6 +480,7 @@ func TestRenderedFirstPromptWithImage(t *testing.T) {
 // TestRenderedFirstPromptWithPDFs: a short PDF goes as a document block after the
 // text; a long one only as its path line, which tells Claude to read it in pages.
 func TestRenderedFirstPromptWithPDFs(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	re := newFixtureEnv(t, "image", func(o *Options) { o.AttachmentsDir = filepath.Join(dir, "attachments") })
 	// The GUI's counts as hints: pdfinfo agrees when it is installed.
@@ -513,6 +521,7 @@ func TestRenderedFirstPromptWithPDFs(t *testing.T) {
 // error field or is_api_error_message) flags its text, streamed or not; another synthetic
 // message does not.
 func TestProjectAPIError(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		lines []string
@@ -551,6 +560,7 @@ func TestProjectAPIError(t *testing.T) {
 // TestProjectToolOutputCap: a tool result longer than maxToolOutput keeps its head
 // and a marker (the structured result is dropped over maxResultJSON already).
 func TestProjectToolOutputCap(t *testing.T) {
+	t.Parallel()
 	log := newThreadLog("s", bus.New(), time.Now, nil)
 	p := newProjector(itemWriter{log: log, save: func(Item) {}}, runningTotals{known: true})
 	p.event(claudestream.Parse([]byte(`{"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"big"}}]},"parent_tool_use_id":null}`)))
@@ -576,6 +586,7 @@ func TestProjectToolOutputCap(t *testing.T) {
 // must come right after its tool call. (The request used to reach the runner on a
 // goroutine of its own, racing the ordered events: run with -race -count=20.)
 func TestRenderedPermissionFollowsItsToolCall(t *testing.T) {
+	t.Parallel()
 	const rounds = 10
 	var lines []string
 	for i := range rounds {
@@ -625,6 +636,7 @@ func TestRenderedPermissionFollowsItsToolCall(t *testing.T) {
 // says busy and the first message is an item by then, so the GUI never sees a connected
 // thread with nothing to show between "Starting Claude…" and "Working".
 func TestRenderedConnectsBusyWithItsFirstPrompt(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "text-table")
 	s := re.create(CreateOptions{InitialPrompt: "a table please"})
 	deadline := time.After(5 * time.Second)

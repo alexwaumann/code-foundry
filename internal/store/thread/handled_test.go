@@ -14,6 +14,7 @@ import (
 // queued while a turn ran counts only at the turn end after Claude read it, or after the
 // process left it unread; subagents' items do not count.
 func TestHandledThrough(t *testing.T) {
+	t.Parallel()
 	user := func(id string) Item { return Item{ID: id, Kind: KindUserMessage} }
 	queued := func(id string) Item { return Item{ID: id, Kind: KindUserMessage, Queued: true} }
 	end := func(id string) Item { return Item{ID: id, Kind: KindTurnEnd, Turn: &TurnEnd{Subtype: "success"}} }
@@ -53,6 +54,7 @@ func TestHandledThrough(t *testing.T) {
 // the prompt's, after a second turn ending with the same status ("finished" again) the
 // second message's.
 func TestHandledThroughPublished(t *testing.T) {
+	t.Parallel()
 	const result = `{"type":"result","subtype":"success","is_error":false,"duration_ms":1,"num_turns":1,"result":"ok","session_id":"x","total_cost_usd":0,"usage":{"input_tokens":1,"output_tokens":1}}`
 	path := t.TempDir() + "/two-turns.jsonl"
 	if err := os.WriteFile(path, []byte(result+"\n"+result+"\n"), 0o600); err != nil {
@@ -76,6 +78,7 @@ func TestHandledThroughPublished(t *testing.T) {
 // first prompt), so the first prompt's turn end does not count it handled: a forward's
 // wake on it does not fire then (the capture has no turn for it, so it never is).
 func TestHandledThroughHeldWhileStarting(t *testing.T) {
+	t.Parallel()
 	gate := initGate(t)
 	e := newFixtureEnvAt(t, fixturePath("write-allow"), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
 	t.Cleanup(gate.open) // before the env's shutdown (cleanups run last first)
@@ -115,6 +118,7 @@ func TestHandledThroughHeldWhileStarting(t *testing.T) {
 // turn's end does not count it, the new process's turn that reads it does, and only
 // then does a forward's wake on it fire.
 func TestHandledThroughHeldByRestart(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "interrupt-pending")
 	parent := re.stopped("parent")
 	s := re.create(CreateOptions{PermissionMode: PermissionSupervised, InitialPrompt: "write"})

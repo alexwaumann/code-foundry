@@ -30,6 +30,7 @@ func pushedEvent(old, new string) PullRequestEvent {
 // for: the wake records the new head on its review link. A subscriber without a review
 // link gets the wake and no link; another condition records nothing.
 func TestHeadPushedWakeTakesTheReviewPush(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	prs := newFakePRs()
 	e := newEnv(t, prs.opts)
@@ -60,6 +61,7 @@ func TestHeadPushedWakeTakesTheReviewPush(t *testing.T) {
 
 // A head_pushed wake the limit drops records nothing: the push was not taken.
 func TestHeadPushedWakeDroppedRecordsNothing(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	prs := newFakePRs()
 	e, parent := limited(t, prs, newTestClock())

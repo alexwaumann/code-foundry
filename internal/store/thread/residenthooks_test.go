@@ -12,6 +12,7 @@ import (
 // A resident's own rules follow the protocol's on every spawn of it, and of no other
 // thread; its deny rules are --disallowedTools.
 func TestResidentAllowedTools(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	rules := []string{"Bash(code-foundry ember:*)", "Bash(code-foundry thread:*)"}
 	e.m.SetResidentTools("ember", ResidentTools{Allow: rules, Deny: []string{"Edit", "Write"}})
@@ -62,6 +63,7 @@ func flagList(argv []string, flag string) []string {
 
 // The create defaults fill what a creator's new thread left open, and only that.
 func TestCreateDefaults(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	creator := e.stopped("creator")
 	type call struct {
@@ -111,6 +113,7 @@ func TestCreateDefaults(t *testing.T) {
 // A wake to a resident ends with its store's note, told which threads the wake is about;
 // another thread's wake has none, nor has a resident whose note is gone or blank.
 func TestResidentWakeNote(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	r, _, err := e.m.EnsureResident(e.ctx(), "ember", ResidentOptions{Cwd: filepath.Join(e.home, "residents", "ember")})
 	if err != nil {
@@ -154,6 +157,7 @@ func TestResidentWakeNote(t *testing.T) {
 // Exercise the delivered prompt, including a change to an already running
 // resident. The user's text, pending seed and shared app memory stay distinct.
 func TestLiveResidentGuidance(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnvAt(t, repeatedCapture(t, "text-table", 3), nil)
 	res, _, err := e.m.EnsureResident(e.ctx(), "ember", ResidentOptions{Cwd: filepath.Join(e.home, "ember"), Prefix: "seed"})
 	if err != nil {

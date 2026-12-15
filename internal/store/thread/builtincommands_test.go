@@ -12,6 +12,7 @@ import (
 )
 
 func TestBuiltinSlashCommandsFilter(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		in   []claudestream.SlashCommand
@@ -64,6 +65,7 @@ func (e *env) lastArgv() []string {
 // transcript, the flag every thread passes); later ones start nothing. A thread
 // reporting another version reads it again, once per version.
 func TestBuiltinSlashCommands(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnvAt(t, writeCommandsTurn(t), []string{"CF_FAKE_CLAUDE_COMMANDS=" + fixturePath("commands"), "CF_FAKE_CLAUDE_VERSION=2.1.300"})
 	// Nothing was read: a handshake's version has nothing to refresh.
 	re.m.sawClaudeVersion("2.1.300")
@@ -129,6 +131,7 @@ func waitSpawns(t *testing.T, e *env, n int) {
 
 // A Claude that refuses --safe-mode is asked without it, and its skills are left out.
 func TestBuiltinSlashCommandsWithoutSafeMode(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnvAt(t, writeCommandsTurn(t), []string{"CF_FAKE_CLAUDE_COMMANDS=" + fixturePath("commands"), "CF_FAKE_CLAUDE_REFUSE_FLAG=--safe-mode"})
 	got, err := re.m.BuiltinSlashCommands(re.ctx())
 	if err != nil || len(got.Commands) == 0 {
@@ -150,6 +153,7 @@ func TestBuiltinSlashCommandsWithoutSafeMode(t *testing.T) {
 // A probe that fails answers with nothing and is not repeated by every request, only
 // after a while.
 func TestBuiltinSlashCommandsFailure(t *testing.T) {
+	t.Parallel()
 	var clock atomic.Int64
 	clock.Store(time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC).UnixNano())
 	re := newFixtureEnvAt(t, writeCommandsTurn(t), []string{"CF_FAKE_CLAUDE_REFUSE_FLAG=-p"},

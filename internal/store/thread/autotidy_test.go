@@ -8,6 +8,7 @@ import (
 // Auto-tidy's rules (docs/notes/auto-tidy.md) on one thread: which threads each step may
 // take, and which it leaves where they are.
 func TestAutoTidyRules(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	idleBefore := now.Add(-3 * 24 * time.Hour)  // threads.auto_save_after = 3 days
 	savedBefore := now.Add(-7 * 24 * time.Hour) // threads.auto_archive_after = 1 week
@@ -108,6 +109,7 @@ func TestAutoTidyRules(t *testing.T) {
 // AutoSave saves an idle thread for later as the user's Save for later does, marked as
 // auto-tidy's with the setting's time, and the mark survives a restart.
 func TestAutoSave(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(time.Hour))
 	s := e.stopped("idle")
@@ -154,6 +156,7 @@ func TestAutoSave(t *testing.T) {
 // Whatever the user does that ends or replaces the save clears auto-tidy's mark, and it stays
 // cleared after a restart; the user saving it again keeps the time and makes it theirs.
 func TestAutoSavedMarkCleared(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		act       func(e *env, id string) Thread
@@ -210,6 +213,7 @@ func TestAutoSavedMarkCleared(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			clk := newTestClock()
 			prs := tidyPRs()
 			e := newEnv(t, prs.opts, clk.opts(time.Hour))
@@ -237,6 +241,7 @@ func TestAutoSavedMarkCleared(t *testing.T) {
 // AutoArchive archives a thread saved for later longer than the setting, as the user's
 // archive does, and leaves a timed snooze, a pinned or a recent save alone.
 func TestAutoArchive(t *testing.T) {
+	t.Parallel()
 	week := 7 * 24 * time.Hour
 	tests := []struct {
 		name    string
@@ -292,6 +297,7 @@ func TestAutoArchive(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			clk := newTestClock()
 			e := newEnv(t, tidyPRs().opts, clk.opts(time.Hour))
 			s := tt.setup(e, clk)
@@ -321,6 +327,7 @@ func TestAutoArchive(t *testing.T) {
 // auto-tidy's idle clock again, so the next tick does not put it straight back; the time
 // survives a restart.
 func TestAutoTidyClockRestartsOnReturn(t *testing.T) {
+	t.Parallel()
 	day := 24 * time.Hour
 	tests := []struct {
 		name string
@@ -377,6 +384,7 @@ func TestAutoTidyClockRestartsOnReturn(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			clk := newTestClock()
 			prs := tidyPRs()
 			e := newEnv(t, prs.opts, clk.opts(time.Hour))

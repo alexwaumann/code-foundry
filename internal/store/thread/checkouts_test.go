@@ -18,6 +18,7 @@ import (
 // path when none is listed), a plain folder the folder; in checkout mode each member's
 // own checkout.
 func TestCheckoutsOf(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mk := func(p string) string {
 		p = filepath.Join(dir, p)
@@ -166,6 +167,7 @@ func TestCheckoutsOf(t *testing.T) {
 // missing worktree gets "", a project that has not listed its worktrees waits (unless
 // forced), an unregistered one gets "".
 func TestFillPaths(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mk := func(p string) string {
 		p = filepath.Join(dir, p)
@@ -223,6 +225,7 @@ func TestFillPaths(t *testing.T) {
 
 // Moving the cwd keeps the checkout it leaves recorded and records the one it moves to.
 func TestMovedTo(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name             string
 		t                Thread
@@ -255,6 +258,7 @@ func TestMovedTo(t *testing.T) {
 }
 
 func TestCleanProjectIDs(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		primary string
 		ids     []string
@@ -276,6 +280,7 @@ func TestCleanProjectIDs(t *testing.T) {
 // worktree on the thread's branch is not; archived threads and the thread itself hold
 // nothing. A row with nothing recorded resolves by its branch until it is filled.
 func TestHolderOf(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
 	snap := &project.Snapshot{Projects: []project.Project{{ID: "r1", Name: "repo", Path: dir, Git: true, Worktrees: []project.Worktree{
@@ -321,6 +326,7 @@ func TestHolderOf(t *testing.T) {
 // A thread placed like another shares its checkouts when it keeps its mode and branch:
 // each one on disk, of a registered project in the new set.
 func TestSharedCheckouts(t *testing.T) {
+	t.Parallel()
 	src := Thread{ID: "src", ProjectID: "web", ProjectIDs: []string{"api", "docs", "web"}, WorktreePath: "/wt/web", CreatedWorktree: true, Branch: "feat/x"}
 	cos := []Checkout{
 		{ProjectID: "api", Path: "/wt/api-moved", Registered: true},
@@ -366,6 +372,7 @@ func TestSharedCheckouts(t *testing.T) {
 // ListedCheckouts reads the snapshot alone: no CLAUDE.md lookup, and an unrecorded member
 // whose worktree is not listed on the branch has no path (no path rule).
 func TestListedCheckouts(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	wt := filepath.Join(dir, "wt")
 	if err := os.MkdirAll(wt, 0o755); err != nil {

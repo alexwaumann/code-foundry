@@ -22,6 +22,7 @@ func newStallEnv(t *testing.T, mutate ...func(*Options)) (*env, Thread) {
 // Control requests for a caller are bounded (Options.ControlTimeout): a Claude that
 // never answers fails them with a clear error instead of holding the caller forever.
 func TestControlCallsToAStuckClaude(t *testing.T) {
+	t.Parallel()
 	e, s := newStallEnv(t, func(o *Options) { o.ControlTimeout = 300 * time.Millisecond })
 	tests := []struct {
 		name, what string
@@ -57,6 +58,7 @@ func TestControlCallsToAStuckClaude(t *testing.T) {
 // says why and closes, SIGKILL ending the process that ignores SIGTERM, and archiving
 // it works.
 func TestSendToAStuckClaude(t *testing.T) {
+	t.Parallel()
 	e, s := newStallEnv(t, func(o *Options) { o.SendTimeout, o.CloseTimeout = 300*time.Millisecond, 300*time.Millisecond })
 	pid := e.pid(s.ID)
 	start := time.Now()
@@ -82,6 +84,7 @@ func TestSendToAStuckClaude(t *testing.T) {
 // Shutdown kills the process of a runner still stuck at its deadline: claude never
 // outlives the daemon.
 func TestShutdownKillsAStuckRunner(t *testing.T) {
+	t.Parallel()
 	e, s := newStallEnv(t, func(o *Options) { o.SendTimeout = time.Minute })
 	pid := e.pid(s.ID)
 	go func() { _, _ = e.m.Send(context.Background(), s.ID, Message{Text: strings.Repeat("y", 1<<20)}) }()

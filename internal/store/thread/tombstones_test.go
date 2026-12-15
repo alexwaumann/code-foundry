@@ -10,6 +10,7 @@ import (
 )
 
 func TestTombstonesExpire(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	var ts tombstones
 	ts.add(RemovedThread{ID: "s-old", RemovedAt: at})
@@ -42,6 +43,7 @@ func TestTombstonesExpire(t *testing.T) {
 }
 
 func TestFilterRemoved(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	removed := []RemovedThread{
 		{ID: "s-a", CreatedBy: "s-p", Labels: []string{"bug", "ui"}, ProjectID: "r1", RemovedAt: at},
@@ -79,6 +81,7 @@ func TestFilterRemoved(t *testing.T) {
 }
 
 func TestRemovedWakeMessage(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 19, 12, 0, 0, 5e6, time.UTC)
 	tests := []struct {
 		name      string
@@ -118,6 +121,7 @@ func TestRemovedWakeMessage(t *testing.T) {
 // Removing a thread tells its subscribers once each, with the removed wake and not the
 // closing snapshot's, and leaves a tombstone its id is looked up in.
 func TestRemoveLeavesTombstone(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent, other := e.stopped("parent"), e.stopped("other")
 	child := e.connected(CreateOptions{Name: "child", CreatedBy: parent.ID, Labels: []string{"e4"}})
@@ -179,6 +183,7 @@ func TestRemoveLeavesTombstone(t *testing.T) {
 
 // A removal that fails leaves the thread as it was, no longer Removing.
 func TestRemoveFailsClearsRemoving(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	child := e.connected(CreateOptions{Name: "child"})
 	ctx, cancel := context.WithCancel(e.ctx())

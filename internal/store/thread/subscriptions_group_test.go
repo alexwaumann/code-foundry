@@ -34,6 +34,7 @@ func (b *batchEnv) quiet() int {
 }
 
 func TestGroupWakeWaitsForTheLastThread(t *testing.T) {
+	t.Parallel()
 	b := newGroupEnv(t, 3)
 	b.setStep(b.kids[0].ID, finished)
 	b.setStep(b.kids[1].ID, finished)
@@ -53,6 +54,7 @@ func TestGroupWakeWaitsForTheLastThread(t *testing.T) {
 
 // What needs the parent does not wait, and does not let the others go.
 func TestGroupWakeComesAtOnceWhenNeeded(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		do   func(b *batchEnv, id string)
@@ -73,6 +75,7 @@ func TestGroupWakeComesAtOnceWhenNeeded(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			b := newGroupEnv(t, 2)
 			tt.do(b, b.kids[0].ID)
 			items := b.waitItems(b.parent.ID, "the wake", func(items []Item) bool { return len(wakes(items)) == 1 })
@@ -85,6 +88,7 @@ func TestGroupWakeComesAtOnceWhenNeeded(t *testing.T) {
 
 // The held wakes never strand: whatever stops the last working thread lets them go.
 func TestGroupWakeReleasedWhenTheLastThreadStopsWorking(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		end  func(b *batchEnv, id string)
@@ -99,6 +103,7 @@ func TestGroupWakeReleasedWhenTheLastThreadStopsWorking(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			b := newGroupEnv(t, 2)
 			b.setStep(b.kids[0].ID, finished)
 			if n := b.quiet(); n != 0 {
@@ -122,6 +127,7 @@ func titlesOf(ws []Item) []string {
 }
 
 func TestGroupWakeForgotten(t *testing.T) {
+	t.Parallel()
 	b := newGroupEnv(t, 2)
 	b.setStep(b.kids[0].ID, finished)
 	if n := b.quiet(); n != 0 {
@@ -139,6 +145,7 @@ func TestGroupWakeForgotten(t *testing.T) {
 
 // A thread held for its group that runs again, and settles last, comes once.
 func TestGroupWakeThreadThatRanAgainComesOnce(t *testing.T) {
+	t.Parallel()
 	b := newGroupEnv(t, 2)
 	b.setStep(b.kids[0].ID, finished)
 	if n := b.quiet(); n != 0 {
@@ -159,6 +166,7 @@ func TestGroupWakeThreadThatRanAgainComesOnce(t *testing.T) {
 
 // A bad group name fails the create: after it, a child would run with no wake at all.
 func TestGroupNameCheckedBeforeTheThreadExists(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent := e.stopped("parent")
 	if err := e.m.checkNotify(true, "not ok!", parent.ID); !errors.Is(err, ErrInvalidArgument) {
@@ -170,6 +178,7 @@ func TestGroupNameCheckedBeforeTheThreadExists(t *testing.T) {
 }
 
 func TestGroupRefusals(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a, c := e.stopped("a"), e.stopped("c")
 	tests := []struct {
@@ -193,6 +202,7 @@ func TestGroupRefusals(t *testing.T) {
 // (the busy sibling interrupted, or the idle one waiting on its shell; a lead whose
 // workers the stop cut).
 func TestHeldWakesSurviveARestart(t *testing.T) {
+	t.Parallel()
 	batch := func(o *Options) { o.WakeBatch = 20 * time.Millisecond }
 	tests := []struct {
 		name string

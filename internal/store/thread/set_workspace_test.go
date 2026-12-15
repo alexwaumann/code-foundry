@@ -12,6 +12,7 @@ import (
 // unchanged, clears it, refuses an unknown workspace, and refuses to clear or change it
 // on a thread that runs in its workspace's folder. Persisted.
 func TestSetWorkspace(t *testing.T) {
+	t.Parallel()
 	e := newWSEnv(t)
 	e.ws.Put(workspace.Workspace{ID: "w-shop", Name: "shop", Members: []string{"r1", "r2"}, DefaultPrimary: "r1"})
 	plain := e.createIn(CreateOptions{ProjectIDs: []string{"r1", "r2"}})

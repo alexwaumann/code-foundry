@@ -11,6 +11,7 @@ import (
 // File references reach claude as absolute paths in the worktree of the project they
 // name, for every way Create picks the thread's worktrees.
 func TestCreateRewritesFileRefs(t *testing.T) {
+	t.Parallel()
 	const prompt = "read @cf-file://r1/README.md and @cf-file://r2/docs/a%20b.md and @cf-file://r9/x.go"
 	tests := []struct {
 		name string
@@ -47,6 +48,7 @@ func TestCreateRewritesFileRefs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newWSEnv(t, func(o *Options) {
 				o.Projects.(*projecttest.Fake).WorktreeRoot = t.TempDir()
 			})

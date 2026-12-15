@@ -16,6 +16,7 @@ import (
 // per project; each case then runs that Create and checks it did exactly that (the
 // refusal's message, the shared checkout, the new worktree's path).
 func TestCheckPlacement(t *testing.T) {
+	t.Parallel()
 	type want struct {
 		outcome PlacementOutcome
 		path    string // "default" is DefaultWorktreePath(project, branch)
@@ -78,6 +79,7 @@ func TestCheckPlacement(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, rr := multiEnv(t, func(o *Options) {
 				o.Projects.(*recordingProjects).MakeDirs = true
 				o.RefExists = func(_ context.Context, _, ref string) bool {
@@ -161,6 +163,7 @@ func plainDocs(t *testing.T, _ *env, rr *recordingProjects) map[string]string {
 }
 
 func TestCheckPlacementInvalid(t *testing.T) {
+	t.Parallel()
 	e, _ := multiEnv(t)
 	for _, c := range []PlacementCheck{
 		{},

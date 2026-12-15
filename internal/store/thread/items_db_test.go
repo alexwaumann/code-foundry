@@ -8,6 +8,7 @@ import (
 )
 
 func TestItemsDBRoundTrip(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{})
 	at := time.UnixMilli(time.Now().UnixMilli())

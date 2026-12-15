@@ -65,6 +65,7 @@ func queuedLabel(it Item) string {
 // "send:<id>" is a message sent while Claude works (queued), "idle:<id>" one sent while it
 // does not, "wake:<id>" a wake sent while it works; anything else is a stream line.
 func TestQueuedPlacement(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		steps []string
@@ -234,6 +235,7 @@ func TestQueuedPlacement(t *testing.T) {
 // moves after what was written while it waited (where the GUI drew it, as the last row);
 // one the row still holds for the next process (Setup.Queued) stays queued.
 func TestCloseUnfinishedMarksUnsent(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		after  bool // an item was written after the message
@@ -280,6 +282,7 @@ func TestCloseUnfinishedMarksUnsent(t *testing.T) {
 // A fork renumbers the copied items in the log's order, so a placed message's place is
 // its ordinal there.
 func TestForkKeepsPlacedOrder(t *testing.T) {
+	t.Parallel()
 	parent := []Item{
 		{ID: "u1", Ordinal: 1, Kind: KindUserMessage},
 		{ID: "A", Ordinal: 3, Kind: KindToolCall, Tool: &ToolCall{ToolUseID: "A", Status: ToolDone}},
@@ -306,6 +309,7 @@ func TestForkKeepsPlacedOrder(t *testing.T) {
 // while it does not, it is not. The capture has no frames for it, so it stays queued until
 // the process ends.
 func TestSendWhileWorkingIsQueued(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "write-allow")
 	s := re.create(CreateOptions{Model: "haiku", PermissionMode: PermissionSupervised, InitialPrompt: "create hello.txt"})
 	re.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })

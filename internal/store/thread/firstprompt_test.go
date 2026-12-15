@@ -10,6 +10,7 @@ import (
 
 // A first message is on the row until Claude has it, then cleared.
 func TestFirstPromptClearedOnDelivery(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.create(CreateOptions{InitialPrompt: "a table"})
 	if s.PendingFirst == nil || s.PendingFirst.Text != "a table" {
@@ -26,6 +27,7 @@ func TestFirstPromptClearedOnDelivery(t *testing.T) {
 // e10-2: a daemon stop before Claude's handshake keeps the first message; the next
 // start (a send, a reconnect) delivers it first, then the message that started it.
 func TestFirstPromptSurvivesStop(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		start func(e *env, id string)
@@ -45,6 +47,7 @@ func TestFirstPromptSurvivesStop(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			gate := initGate(t)
 			e := newFixtureEnvAt(t, hangFixture(t), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
 			t.Cleanup(gate.open)
@@ -88,6 +91,7 @@ func TestFirstPromptSurvivesStop(t *testing.T) {
 // Only the daemon's stop keeps it: a close while starting ends it, as before, and its
 // message is not sent (Claude never got it), for the user to Re-send or Cancel.
 func TestFirstPromptGoesWithAClose(t *testing.T) {
+	t.Parallel()
 	gate := initGate(t)
 	e := newFixtureEnvAt(t, hangFixture(t), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
 	t.Cleanup(gate.open)
@@ -107,6 +111,7 @@ func TestFirstPromptGoesWithAClose(t *testing.T) {
 // stops, is not kept (only a new thread's first message is, firstprompt.go): it is not
 // sent, for the user to Re-send.
 func TestSendBeforeTheHandshakeDaemonStops(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.create(CreateOptions{NoProject: true, InitialPrompt: "first"})
 	e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -133,6 +138,7 @@ func TestSendBeforeTheHandshakeDaemonStops(t *testing.T) {
 // A message queued behind the first one writes its item; the next start does not write
 // it again.
 func TestFirstPromptQueuedItemOnce(t *testing.T) {
+	t.Parallel()
 	gate := initGate(t)
 	e := newFixtureEnvAt(t, hangFixture(t), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
 	t.Cleanup(gate.open)
@@ -157,6 +163,7 @@ func TestFirstPromptQueuedItemOnce(t *testing.T) {
 // The message that started a stopped thread, its write to Claude failing once the
 // handshake came (its staged image gone meanwhile), is not sent (runner.deliver).
 func TestFirstMessageWriteFailsIsUnsent(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "attachments")
 	withDir := func(o *Options) { o.AttachmentsDir = dir }
 	e := newEnv(t, withDir)

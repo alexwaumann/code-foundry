@@ -10,6 +10,7 @@ import (
 )
 
 func TestTurnContext(t *testing.T) {
+	t.Parallel()
 	u := &claudestream.APIUsage{InputTokens: 2, CacheReadInputTokens: 22411, CacheCreationInputTokens: 2190, OutputTokens: 180}
 	tests := []struct {
 		name   string
@@ -38,6 +39,7 @@ func TestTurnContext(t *testing.T) {
 // post-compaction size for /compact, the streamed usage for an interrupt (its result
 // reports zeros).
 func TestProjectContext(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		fixture string
 		want    []int64
@@ -86,6 +88,7 @@ func TestProjectContext(t *testing.T) {
 // A rendered thread records its context after each result, persists it, and its cache
 // expiry follows the TTL: at load, and live through SetCacheTTL (which republishes).
 func TestRenderedContextTotals(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 10, 12, 9, 0, 0, 0, time.UTC)
 	clock := func(o *Options) { o.Now = func() time.Time { return now } }
 	re := newFixtureEnv(t, "text-table")

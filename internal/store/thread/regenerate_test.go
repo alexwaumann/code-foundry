@@ -11,6 +11,7 @@ import (
 )
 
 func TestThreadNamingContext(t *testing.T) {
+	t.Parallel()
 	user := func(s string) Item { return Item{Kind: KindUserMessage, Text: s} }
 	asst := func(s string) Item { return Item{Kind: KindAssistantText, Text: s} }
 	turns := func(from, to int) []Item {
@@ -88,6 +89,7 @@ func TestThreadNamingContext(t *testing.T) {
 // Each block is cut on its own: the first message, a later user message and an
 // assistant block each to their cap, head and end kept.
 func TestThreadNamingContextPerBlockCaps(t *testing.T) {
+	t.Parallel()
 	body := func(tag string) string { return tag + "-start " + strings.Repeat("x", 3000) + " " + tag + "-end" }
 	items := []Item{
 		{Kind: KindUserMessage, Text: body("first")},
@@ -121,6 +123,7 @@ func TestThreadNamingContextPerBlockCaps(t *testing.T) {
 
 // No context is over maxNamingContext: every block at its cap, a long name, a big gap.
 func TestThreadNamingContextBound(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("é", 5000)
 	var items []Item
 	for i := 0; i < 1000; i++ {
@@ -136,6 +139,7 @@ func TestThreadNamingContextBound(t *testing.T) {
 }
 
 func TestClip(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		s    string
@@ -162,6 +166,7 @@ func TestClip(t *testing.T) {
 // explicit, shows Naming while it runs and refuses a second call meanwhile; a failure
 // keeps the name.
 func TestRegenerateName(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	var explicit []bool
 	e.restart(func(o *Options) {
@@ -232,6 +237,7 @@ func TestRegenerateName(t *testing.T) {
 }
 
 func TestRegenerateNameRefusals(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	empty := e.connected(CreateOptions{})
 	if _, err := e.m.RegenerateName(e.ctx(), empty.ID); !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "nothing to name yet") {

@@ -47,6 +47,7 @@ func (c *testClock) opts(interval ...time.Duration) func(*Options) {
 // A snooze only hides the thread (docs/notes/snooze-without-teardown.md): its process, its
 // shells and its pin stay as they are; an archived thread is unarchived.
 func TestSnooze(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		setup     func(e *env) Thread
@@ -72,6 +73,7 @@ func TestSnooze(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := tt.setup(e)
 			mine, err := e.terms.Create(e.ctx(), terminal.Spec{Argv: []string{"zsh"}, Cwd: e.wt, Labels: termlabel.Shell(s.ID, "r1", e.wt)})
@@ -129,6 +131,7 @@ func TestSnooze(t *testing.T) {
 // prompt, the same status and pending request, its pin, its shell running. A snooze in
 // either form, a running thread at its prompt, mid-turn and a stopped one.
 func TestSnoozeUndo(t *testing.T) {
+	t.Parallel()
 	snooze := func(e *env, id string) (Thread, error) { return e.m.Snooze(e.ctx(), id, time.Now().Add(time.Hour)) }
 	save := func(e *env, id string) (Thread, error) { return e.m.SaveForLater(e.ctx(), id) }
 	for _, form := range []struct {
@@ -192,6 +195,7 @@ func TestSnoozeUndo(t *testing.T) {
 }
 
 func TestSnoozeRejectsPastTimes(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts())
 	s := e.connected(CreateOptions{Name: "live"})
@@ -218,6 +222,7 @@ func (e *env) snoozed() Thread {
 }
 
 func TestUnsnooze(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// act unsnoozes thread id one way and returns the thread afterwards.
@@ -270,6 +275,7 @@ func TestUnsnooze(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := e.snoozed()
 			got := tt.act(e, s.ID)
@@ -290,6 +296,7 @@ func TestUnsnooze(t *testing.T) {
 }
 
 func TestSnoozeKeptBy(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		act  func(e *env, id string) (Thread, error)
@@ -306,6 +313,7 @@ func TestSnoozeKeptBy(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := e.snoozed()
 			got, err := tt.act(e, s.ID)
@@ -334,6 +342,7 @@ func (e *env) waitEvent(sub *bus.Subscription[Event], id, what string, cond func
 }
 
 func TestSnoozeWakes(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts())
 	s := e.snoozed()
@@ -392,6 +401,7 @@ func TestSnoozeWakes(t *testing.T) {
 }
 
 func TestSnoozeWakesAtStartup(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(time.Hour)) // no tick during the test: only the startup check
 	s := e.snoozed()
@@ -431,6 +441,7 @@ func (e *env) snoozedLive() Thread {
 // (its own status does not take it back). Clear turns it idle at its prompt; a message
 // ends it as it starts a turn.
 func TestSnoozeWakesALiveThread(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts())
 	s := e.snoozedLive()
@@ -486,6 +497,7 @@ func (e *env) wokenThread(clk *testClock) Thread {
 }
 
 func TestSnoozeEndedClearedBy(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		put  func(e *env, clk *testClock, id string) (Thread, error)
@@ -499,6 +511,7 @@ func TestSnoozeEndedClearedBy(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			clk := newTestClock()
 			e := newEnv(t, clk.opts())
 			s := e.wokenThread(clk)
@@ -521,6 +534,7 @@ func TestSnoozeEndedClearedBy(t *testing.T) {
 // Rows archived or snoozed again before Archive and Snooze cleared "snooze ended" are
 // settled at startup; a woken thread left in the list keeps it.
 func TestSnoozeEndedSettledAtStartup(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts())
 	listed := e.wokenThread(clk)
@@ -552,6 +566,7 @@ func TestSnoozeEndedSettledAtStartup(t *testing.T) {
 // ClearSnoozeEnded turns a woken thread idle at its prompt, persisted and published, and
 // leaves any other thread as it is.
 func TestClearSnoozeEnded(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		make        func(e *env, clk *testClock) Thread
@@ -566,6 +581,7 @@ func TestClearSnoozeEnded(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			clk := newTestClock()
 			e := newEnv(t, clk.opts())
 			s := tt.make(e, clk)

@@ -90,6 +90,7 @@ func notes(chs []agentChange) int {
 }
 
 func TestAgentsFromCapturedFrames(t *testing.T) {
+	t.Parallel()
 	// Up to the first turn's result: the background run is running, joined to its Agent
 	// call's input.
 	f := newTaskFeed(t, nil)
@@ -151,6 +152,7 @@ func TestAgentsFromCapturedFrames(t *testing.T) {
 // run was failed when the process went; the new process reports it stopped, which
 // replaces the error without a second note.
 func TestAgentsLeftByThePreviousProcess(t *testing.T) {
+	t.Parallel()
 	u := newThreadUsage(time.Time{}, time.Now, 0)
 	u.adopt(AgentRun{ID: fxLeftByPrev, Description: "Long wait", Background: true, SpawnDepth: 1, Status: AgentFailed,
 		Error: orphanProcessEnded + orphanSuffix, StartedAt: time.Now().Add(-time.Minute)})
@@ -166,6 +168,7 @@ func TestAgentsLeftByThePreviousProcess(t *testing.T) {
 }
 
 func TestAgentsOrphanAndCarry(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC)
 	running := func(id string, live bool) *runUsage {
 		return &runUsage{info: AgentRun{ID: id, Status: AgentRunning, Open: true}, agentLife: agentLife{live: live}}
@@ -212,6 +215,7 @@ func TestAgentsOrphanAndCarry(t *testing.T) {
 
 // Runs no task frame speaks for (an older Claude) follow their transcript.
 func TestAgentsTranscriptLife(t *testing.T) {
+	t.Parallel()
 	c := runLines(t)
 	fx := newRunFixture(t)
 	status := func(id string) AgentRun { info, _ := fx.run(id); return info }
@@ -277,6 +281,7 @@ func TestAgentsTranscriptLife(t *testing.T) {
 // agentPublishGap; the Thread and the thread log get the same list, persisted. The
 // fake replays one turn per message: a start, then progress, then the end.
 func TestAgentsPublication(t *testing.T) {
+	t.Parallel()
 	const result = `{"type":"result","subtype":"success","is_error":false,"duration_ms":1,"num_turns":1,"result":"ok","session_id":"x","total_cost_usd":0,"usage":{"input_tokens":1,"output_tokens":1}}`
 	progress := `{"type":"system","subtype":"task_progress","task_id":"a1","description":"Running ls","usage":{"total_tokens":100,"tool_uses":1,"duration_ms":50},"last_tool_name":"Bash"}`
 	turns := []string{
@@ -428,6 +433,7 @@ func turnCount(n int) func([]Item) bool {
 // background run keeps its Agent call running past the turn and ends with a note; a
 // nested pair; the background run woken by SendMessage ends with a second note.
 func TestAgentsThroughTheStream(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "agents")
 	s := e.create(CreateOptions{InitialPrompt: "launch"})
 	send := func(text string, turns int) []Item {
@@ -498,6 +504,7 @@ func TestAgentsThroughTheStream(t *testing.T) {
 // Subagents run inside the thread's process: when it ends, or the daemon stops, or the
 // daemon died, the runs it left running fail.
 func TestAgentsOrphaned(t *testing.T) {
+	t.Parallel()
 	t.Run("process ended", func(t *testing.T) {
 		e := newFixtureEnv(t, "agents")
 		s := e.create(CreateOptions{InitialPrompt: "launch"})

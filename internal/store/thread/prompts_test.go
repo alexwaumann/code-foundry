@@ -14,6 +14,7 @@ import (
 
 // The picker over rows given newest first: exclusions, runs, forks, query, limit.
 func TestPromptPicker(t *testing.T) {
+	t.Parallel()
 	t0 := time.UnixMilli(1_800_000_000_000)
 	at := func(min int) time.Time { return t0.Add(time.Duration(min) * time.Minute) }
 	threads := map[string]Thread{
@@ -132,6 +133,7 @@ func TestPromptPicker(t *testing.T) {
 // ListPrompts over real threads and rows: each scope's threads, hidden children, plugin
 // threads, archived threads, refs and errors.
 func TestListPromptsScopes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	api := filepath.Join(t.TempDir(), "api")
 	if err := os.MkdirAll(api, 0o755); err != nil {
@@ -219,6 +221,7 @@ func TestListPromptsScopes(t *testing.T) {
 // Send records the sending thread on the item, a created thread's first prompt its
 // creator, and history leaves both out.
 func TestListPromptsLeavesOutThreadSends(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.connected(CreateOptions{Name: "Lead"})
 	worker := e.connected(CreateOptions{Name: "Worker", CreatedBy: lead.ID, InitialPrompt: "do the thing"})

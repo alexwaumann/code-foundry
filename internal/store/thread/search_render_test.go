@@ -38,6 +38,7 @@ func renderedCases(t *testing.T) []renderedCase {
 // renderedText reads every shared case as the GUI does, white space runs aside (the
 // verifier and the GUI's locateQuote both ignore them).
 func TestRenderedTextMatchesTheGUI(t *testing.T) {
+	t.Parallel()
 	for _, c := range renderedCases(t) {
 		t.Run(c.Name, func(t *testing.T) {
 			got := squeeze(renderedText([]rune(c.Markdown))).String()
@@ -52,6 +53,7 @@ func TestRenderedTextMatchesTheGUI(t *testing.T) {
 // The map points every rendered rune that has a source rune at one that comes from it:
 // the rune itself, or (an entity, an escape, a path chip, a footnote) its place.
 func TestRenderedTextMap(t *testing.T) {
+	t.Parallel()
 	for _, c := range renderedCases(t) {
 		src := []rune(c.Markdown)
 		m := renderedText(src)
@@ -80,6 +82,7 @@ func TestRenderedTextMap(t *testing.T) {
 
 // Path chips: the code strictness of pathChips.ts matchPath and linkPath.
 func TestMatchAndLinkPath(t *testing.T) {
+	t.Parallel()
 	paths := []struct {
 		token string
 		ok    bool
@@ -118,6 +121,7 @@ func TestMatchAndLinkPath(t *testing.T) {
 
 // The extension and name lists are pathChips.ts's.
 func TestPathChipListsMatchTheGUI(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile("../../../gui/frontend/src/lib/pathChips.ts")
 	if err != nil {
 		t.Fatal(err)
@@ -146,6 +150,7 @@ func TestPathChipListsMatchTheGUI(t *testing.T) {
 
 // A quote that drops a list's bullets but keeps its bold maps back onto the source.
 func TestQuoteSpanMixedMarkdown(t *testing.T) {
+	t.Parallel()
 	src := []rune("Rules:\n\n- **Do not refetch** on reruns.\n- Keep the `etag`.")
 	from, to, ok := quoteSpan(src, "**Do not refetch** on reruns. Keep the `etag`", true)
 	if !ok {

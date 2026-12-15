@@ -12,6 +12,7 @@ import (
 // Reply marks on thread-to-thread messages (replies.go, docs/notes/thread-reply-mark.md).
 
 func TestCheckReply(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		msg     Message
@@ -42,6 +43,7 @@ func TestCheckReply(t *testing.T) {
 
 // What the receiver is told, by relation and mark.
 func TestFromNote(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		rel   Relation
@@ -103,6 +105,7 @@ func (e *env) send(by, id, text string, reply Reply) Item {
 // each relation. The receiver's turn ends at once (the text-table fake), so a wanted
 // reply's wake is checked by the tests below.
 func TestReplyMarkOnTheMessage(t *testing.T) {
+	t.Parallel()
 	type party int
 	const (
 		lead party = iota
@@ -128,6 +131,7 @@ func TestReplyMarkOnTheMessage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			f := e.family()
 			threads := map[party]Thread{lead: f.lead, worker: f.worker, other: f.other}
@@ -187,6 +191,7 @@ func TestReplyMarkOnTheMessage(t *testing.T) {
 
 // A message from another thread without a mark is refused before anything is written.
 func TestReplyMarkRequired(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	f := e.family()
 	_, err := e.m.Send(e.ctx(), f.worker.ID, Message{Text: "hi", ByThreadID: f.lead.ID})
@@ -205,6 +210,7 @@ func TestReplyMarkRequired(t *testing.T) {
 // message ends without an answer, so the sender is woken with its last message and told
 // so; a later answer still lands as replied.
 func TestReplyWantedTurnEndsWithoutAnswer(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.WakeBatch = -1 })
 	f := e.family()
 	ask := e.send(f.other.ID, f.lead.ID, "Which port?", ReplyWanted)
@@ -250,7 +256,8 @@ func TestReplyWantedTurnEndsWithoutAnswer(t *testing.T) {
 // ask something of its own back while the sender waits on it: two reply-waits that face
 // each other are no loop.
 func TestReplyWantedAnswered(t *testing.T) {
-	e := newFixtureEnvAt(t, fixturePath("text-table"), stalled)
+	t.Parallel()
+	e := newFixtureEnvAt(t, hangFixture(t), nil)
 	f := e.family()
 	ask := e.send(f.other.ID, f.lead.ID, "Which port?", ReplyWanted)
 	waits := e.replyWaits(f.other.ID)
@@ -288,6 +295,7 @@ func TestReplyWantedAnswered(t *testing.T) {
 // No answer will come: the receiver is archived (by the user, or by the waiting thread
 // itself, which needs no wake for its own act) or removed.
 func TestReplyWantedUnanswerable(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		end      func(e *env, f family)
@@ -309,7 +317,8 @@ func TestReplyWantedUnanswerable(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			e := newFixtureEnvAt(t, fixturePath("text-table"), stalled)
+			t.Parallel()
+			e := newFixtureEnvAt(t, hangFixture(t), nil)
 			f := e.family()
 			e.send(f.other.ID, f.lead.ID, "Which port?", ReplyWanted)
 			if len(e.replyWaits(f.other.ID)) != 1 {
@@ -344,6 +353,7 @@ func TestReplyWantedUnanswerable(t *testing.T) {
 // reply-wait brings that last message. A message with no reply wanted renews no
 // --notify subscription.
 func TestReplyToOwnWorker(t *testing.T) {
+	t.Parallel()
 	t.Run("with notify", func(t *testing.T) {
 		n := newNotifyEnv(t)
 		n.setStep(n.child.ID, step{StateDisconnected, StatusNeedsAttention, "finished", ""})
@@ -418,7 +428,8 @@ func TestReplyToOwnWorker(t *testing.T) {
 // NoNotify (thread send --wait, --notify=false) sets up no wake for a wanted reply: the
 // sender waits itself.
 func TestReplyWantedNoNotify(t *testing.T) {
-	e := newFixtureEnvAt(t, fixturePath("text-table"), stalled)
+	t.Parallel()
+	e := newFixtureEnvAt(t, hangFixture(t), nil)
 	f := e.family()
 	if _, err := e.m.Send(e.ctx(), f.lead.ID, Message{Text: "Which port?", ByThreadID: f.other.ID, Reply: ReplyWanted, NoNotify: true}); err != nil {
 		t.Fatal(err)

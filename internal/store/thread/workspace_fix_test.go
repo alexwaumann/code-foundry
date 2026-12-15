@@ -18,6 +18,7 @@ import (
 // the root's file as the cwd's parent's); a member outside it gets the root's own file;
 // a blank file or a folder named CLAUDE.md add no block (AGENTS.md is read then).
 func TestWorkspaceSpawnFixes(t *testing.T) {
+	t.Parallel()
 	e := newWSEnv(t)
 	root := filepath.Dir(e.wt) // holds r1's checkout, not r2's
 	writeFile(t, filepath.Join(root, "CLAUDE.md"), "Parent rules.")
@@ -77,6 +78,7 @@ func TestWorkspaceSpawnFixes(t *testing.T) {
 // workspace's files), one in the root is refused naming set-root, thread checkouts says
 // the root is missing.
 func TestWorkspaceRootMissing(t *testing.T) {
+	t.Parallel()
 	e := newWSEnv(t)
 	gone := filepath.Join(t.TempDir(), "moved-away")
 	e.ws.Put(workspace.Workspace{ID: "w-gone", Name: "gone", RootPath: gone, Members: []string{"r1", "r2"}, DefaultPrimary: workspace.PrimaryWorkspace})
@@ -97,6 +99,7 @@ func TestWorkspaceRootMissing(t *testing.T) {
 // A project whose name is "workspace" wins over the keyword; a project outside the
 // workspace gets a hint; an unknown project says it is not registered.
 func TestWorkspaceKeywordAndRefs(t *testing.T) {
+	t.Parallel()
 	e := newWSEnv(t)
 	for _, p := range []project.Project{{ID: "r3", Name: "workspace", Git: true}, {ID: "r4", Name: "plain", Git: true}} {
 		p.Path = filepath.Join(t.TempDir(), p.Name)
@@ -126,6 +129,7 @@ func TestWorkspaceKeywordAndRefs(t *testing.T) {
 // A spawn's cwd: a workspace's managed dir is made again; anything else missing fails
 // naming the folder, not as a missing claude.
 func TestEnsureCwd(t *testing.T) {
+	t.Parallel()
 	e := newWSEnv(t)
 	if err := os.RemoveAll(e.managed()); err != nil {
 		t.Fatal(err)

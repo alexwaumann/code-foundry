@@ -10,6 +10,7 @@ import (
 // Which wakes end a --notify subscription: a turn that ended plainly, with nothing of
 // its own still running and no current blocked or failed report.
 func TestFinishedTurn(t *testing.T) {
+	t.Parallel()
 	started := time.Date(2026, 11, 11, 10, 0, 0, 0, time.UTC)
 	th := func(status Status, reason string) Thread {
 		return Thread{State: StateConnected, Status: status, StatusReason: reason, TurnStartedAt: started}
@@ -112,6 +113,7 @@ func (e *env) storedSubs() []Subscription {
 }
 
 func TestNotifyEndsOnFinish(t *testing.T) {
+	t.Parallel()
 	errored := step{StateConnected, StatusNeedsAttention, "error: 529", ""}
 	type act func(n *notifyEnv)
 	to := func(s step) act { return func(n *notifyEnv) { n.setStep(n.child.ID, s) } }
@@ -151,6 +153,7 @@ func TestNotifyEndsOnFinish(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			n := newNotifyEnv(t)
 			for _, a := range tt.acts {
 				a(n)
@@ -179,6 +182,7 @@ func TestNotifyEndsOnFinish(t *testing.T) {
 // the child's answer wakes it once more. Nobody else's message does, nor one sent
 // with NoNotify.
 func TestNotifyRenewedBySend(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		msg   func(n *notifyEnv) Message
@@ -211,6 +215,7 @@ func TestNotifyRenewedBySend(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			n := newNotifyEnv(t)
 			before := 1 // the finish's wake
 			if tt.ask {
@@ -255,6 +260,7 @@ func TestNotifyRenewedBySend(t *testing.T) {
 // too), armed on the message; a live one is left as it is, and does not end before the
 // turn that handles the message.
 func TestRenotify(t *testing.T) {
+	t.Parallel()
 	t.Run("renews with the group, armed", func(t *testing.T) {
 		b := newGroupEnv(t, 1)
 		kid := b.kids[0].ID
@@ -359,6 +365,7 @@ func TestRenotify(t *testing.T) {
 // A group's members end with the group's wake: one that finished while a sibling works
 // is held (and listed) until the group settled, then all go together.
 func TestNotifyGroupEnds(t *testing.T) {
+	t.Parallel()
 	b := &batchEnv{env: newEnv(t, func(o *Options) { o.WakeBatch = 20 * time.Millisecond })}
 	b.parent = b.stopped("parent")
 	for i := range 2 {
@@ -396,6 +403,7 @@ func TestNotifyGroupEnds(t *testing.T) {
 // Ended records survive a restart (the stored args), and so does a live notify
 // subscription's until; archiving the child forgets both.
 func TestNotifyPersists(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent, a, b := e.stopped("parent"), e.stopped("a"), e.stopped("b")
 	for _, k := range []Thread{a, b} {
@@ -443,6 +451,7 @@ func TestNotifyPersists(t *testing.T) {
 // A finish the wake limit dropped is no wake: the subscription stays, so the next
 // finish (or the next transition) still reaches the subscriber.
 func TestNotifyFinishDroppedByTheWakeLimit(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.WakeLimit = 1 })
 	parent, a, b := e.stopped("parent"), e.stopped("a"), e.stopped("b")
 	for _, k := range []Thread{a, b} {
@@ -464,6 +473,7 @@ func TestNotifyFinishDroppedByTheWakeLimit(t *testing.T) {
 
 // Ember's workers (notify-repeat) keep today's subscription: every settle, until archived.
 func TestNotifyRepeatNeverEnds(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent, child := e.stopped("parent"), e.stopped("child")
 	e.setStep(child.ID, busy)

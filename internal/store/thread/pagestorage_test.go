@@ -8,6 +8,7 @@ import (
 
 // Removing a thread removes the storage its pages kept before it became each file's.
 func TestPageStorageGoesWithTheThread(t *testing.T) {
+	t.Parallel()
 	root := filepath.Join(t.TempDir(), "page-storage")
 	e := newEnv(t, func(o *Options) { o.PageStorageRoot = root })
 	s := e.create(CreateOptions{})

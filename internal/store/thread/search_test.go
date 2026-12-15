@@ -69,6 +69,7 @@ func (e *env) docID(itemID string) int64 {
 // subagents, a project filter; archived threads and shown orphans count; tool output and
 // the like are never found.
 func TestSearchScopes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	api := filepath.Join(t.TempDir(), "api")
 	if err := os.MkdirAll(api, 0o755); err != nil {
@@ -263,6 +264,7 @@ func TestSearchQueries(t *testing.T) {
 // Items are indexed on the write path: new items and in-place rewrites (a question's
 // answers); a removed thread's documents go with it.
 func TestSearchWritePath(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "Q"})
 	questions := `{"questions":[{"question":"Which database?","options":[{"label":"SQLite"},{"label":"Postgres"}]}]}`
@@ -326,6 +328,7 @@ func (e *env) waitHits(q SearchQuery, want []string) {
 // it in scope (the original, archived too), moving to the fork when the original is
 // removed, with no document rewritten.
 func TestSearchForks(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "Original"})
 	e.resumable(s.ID)
@@ -380,6 +383,7 @@ func TestSearchForks(t *testing.T) {
 // An older hidden child's copy does not hide the hit from the default scope: the oldest
 // holder in scope gets it (the user forked a child to take its work over).
 func TestSearchForkOfAHiddenChild(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	lead := e.connected(CreateOptions{Name: "Lead"})
 	child := e.connected(CreateOptions{Name: "Child", CreatedBy: lead.ID})
@@ -398,6 +402,7 @@ func TestSearchForkOfAHiddenChild(t *testing.T) {
 // Threads from before the index are indexed at startup from search_backfill, and the
 // list empties.
 func TestSearchBackfill(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.connected(CreateOptions{Name: "A"})
 	b := e.connected(CreateOptions{Name: "B"})
@@ -604,6 +609,7 @@ func TestSearchBackfillKeepsTheRowOnADatabaseError(t *testing.T) {
 // A holder whose row cannot be decoded is no hit, and the search goes on: another holder of
 // the same item and other documents are still found.
 func TestSearchSkipsABadHolderRow(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	older := e.connected(CreateOptions{Name: "Older"})
 	younger := e.connected(CreateOptions{Name: "Younger"})
@@ -625,6 +631,7 @@ func TestSearchSkipsABadHolderRow(t *testing.T) {
 // (item_id=? AND thread_id=?); that took 53 s for "the" on the 400k-item database
 // (docs/notes/search-3-index.md).
 func TestSearchQueryPlan(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	rows, err := e.m.opts.DB.QueryContext(e.ctx(), `EXPLAIN QUERY PLAN `+searchHitsSQL, `"needle"`, `["a","b"]`, false, 5001)
 	if err != nil {
@@ -691,6 +698,7 @@ func TestSearchCapCountsScopeOnly(t *testing.T) {
 // The index holds the text on one line, like the query side: a phrase across a line
 // break or a run of spaces is found (markdown; a question and its answer).
 func TestSearchPhraseAcrossLines(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "Lines"})
 	questions := `{"questions":[{"question":"Which database?","options":[{"label":"SQLite"}]}]}`
@@ -709,6 +717,7 @@ func TestSearchPhraseAcrossLines(t *testing.T) {
 // Queries that look like FTS5 syntax, or hold control characters, are plain text: never an
 // error, and found where the text has them.
 func TestSearchOperatorLikeQueries(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "Ops"})
 	e.putItems(s.ID, Item{ID: "o1", Kind: KindAssistantText,
@@ -741,6 +750,7 @@ func TestSearchOperatorLikeQueries(t *testing.T) {
 // Ember's chat (a resident thread, no creator) is in the default scope; the workers it
 // creates are its hidden children.
 func TestSearchEmberChat(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ember, _, err := e.m.EnsureResident(e.ctx(), "ember", ResidentOptions{Cwd: filepath.Join(e.home, "residents", "ember"), DisplayName: "Ember"})
 	if err != nil {
@@ -757,6 +767,7 @@ func TestSearchEmberChat(t *testing.T) {
 // A hit goes to the oldest holder whose own copy matches: an older copy that differs (a
 // question answered only in the fork) does not hide the younger one's match.
 func TestSearchForkAttributionMatchesFirst(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	orig := e.connected(CreateOptions{Name: "Original"})
 	fork := e.connected(CreateOptions{Name: "Fork"})
@@ -775,6 +786,7 @@ func TestSearchForkAttributionMatchesFirst(t *testing.T) {
 // A thread tag is indexed and matched as the label it was sent with: renaming the tagged
 // thread changes neither.
 func TestSearchThreadTagKeepsItsLabel(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	tagged := e.connected(CreateOptions{Name: "Provisional name"})
 	s := e.connected(CreateOptions{Name: "Asker"})

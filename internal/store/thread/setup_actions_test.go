@@ -97,6 +97,7 @@ func countTurnEnds(items []Item) int {
 }
 
 func TestRetryResumesAtTheFailedStep(t *testing.T) {
+	t.Parallel()
 	e, flaky, named := flakyEnv(t)
 	s := failedOnR2(t, e, flaky)
 	if len(s.Setup.Made) != 1 || s.Setup.Made[0].ProjectID != "r1" {
@@ -164,6 +165,7 @@ func TestRetryResumesAtTheFailedStep(t *testing.T) {
 // The turn the failure closed reads as one turn after a retry: the message, the answer,
 // one turn end. Until the answer there is no turn end for a wait to take for it.
 func TestRetryReopensTheTurn(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	s := failedOnR2(t, e, flaky)
 	if n := countTurnEnds(e.items(s.ID).Items); n != 1 {
@@ -235,6 +237,7 @@ func waitBusFor[T any](t *testing.T, sub *bus.Subscription[T], match func(T) boo
 }
 
 func TestRetryAfterCancelStartsOver(t *testing.T) {
+	t.Parallel()
 	e, flaky, named := flakyEnv(t)
 	started, release := gateFetches(flaky.recordingProjects)
 	s, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: "r1", InitialPrompt: "do x", NewWorktree: &NewWorktree{}, BackgroundSetup: true})
@@ -277,6 +280,7 @@ func TestRetryAfterCancelStartsOver(t *testing.T) {
 // A setup at its worktree when the daemon dies: the row says the add began, a retry takes
 // away what it left before going on, and what was running is the failed step.
 func TestRetryAfterARestart(t *testing.T) {
+	t.Parallel()
 	var held *heldProjects
 	e, _ := newWorktreeEnv(t, nil, func(o *Options) {
 		held = &heldProjects{recordingProjects: o.Projects.(*recordingProjects), holding: "r2"}
@@ -367,6 +371,7 @@ func noSecondNamer(t *testing.T, e *env, id string, named *atomic.Int32) {
 
 // The thread a Like copied is gone by the retry: that is a setup failure saying so.
 func TestRetryWhenLikeIsGone(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	src := e.create(CreateOptions{ProjectID: "r1", NewWorktree: &NewWorktree{}})
 	rr.mu.Lock()
@@ -401,6 +406,7 @@ func TestRetryWhenLikeIsGone(t *testing.T) {
 // A retry that fails is a failed setup like the first: what it made stays, one turn end,
 // and the next retry works.
 func TestRetryThatFails(t *testing.T) {
+	t.Parallel()
 	e, flaky, named := flakyEnv(t)
 	s := failedOnR2(t, e, flaky)
 	if _, err := e.m.RetrySetup(e.ctx(), s.ID); err != nil {
@@ -426,6 +432,7 @@ func TestRetryThatFails(t *testing.T) {
 // A spawn that failed left the placement on the row: only the start is left, even after a
 // restart, which forgets that the namer ran.
 func TestRetryAfterASpawnFailure(t *testing.T) {
+	t.Parallel()
 	e, _ := newWorktreeEnv(t, nil, func(o *Options) { o.Claude = "/nonexistent/claude" })
 	var named atomic.Int32
 	e.namer = untitledNamer(&named)
@@ -447,6 +454,7 @@ func TestRetryAfterASpawnFailure(t *testing.T) {
 
 // A worktree made by the first run that went since (by hand, with an archive) is made again.
 func TestRetryMakesAgainWhatWentMeanwhile(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	s := failedOnR2(t, e, flaky)
 	if err := flaky.RemoveWorktree(e.ctx(), project.RemoveWorktreeOptions{ProjectID: "r1", Path: s.Setup.Made[0].Path, Force: true}); err != nil {
@@ -463,6 +471,7 @@ func TestRetryMakesAgainWhatWentMeanwhile(t *testing.T) {
 }
 
 func TestRetryRefusals(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	done := e.create(CreateOptions{ProjectID: "r1", NewWorktree: &NewWorktree{}})
 	s, release := inSetup(t, e, rr, CreateOptions{InitialPrompt: "do x"})
@@ -512,8 +521,10 @@ var cancelStages = []struct {
 }
 
 func TestCancelAtEachStage(t *testing.T) {
+	t.Parallel()
 	for _, tt := range cancelStages {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			var held *heldProjects
 			e, rr := newWorktreeEnv(t, nil, func(o *Options) {
 				held = &heldProjects{recordingProjects: o.Projects.(*recordingProjects), holding: "r2"}
@@ -625,6 +636,7 @@ func TestStoppedDaemonGivesTheStepTheRestart(t *testing.T) {
 // A step the setup stopped keeps its time until the setup has ended: a cancel's cleanup
 // can take a while, and a step that lost its time looks like one that never ran.
 func TestStoppedStepsKeepTheirTimes(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, _ := inSetup(t, e, rr, CreateOptions{InitialPrompt: "do x"})
 	waitForStep(t, e, s.ID, SetupStepFetch, "r1", SetupStepRunning)
@@ -638,6 +650,7 @@ func TestStoppedStepsKeepTheirTimes(t *testing.T) {
 }
 
 func TestArchiveCancelsABackgroundSetup(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, _ := inSetup(t, e, rr, CreateOptions{InitialPrompt: "do x"}) // its fetch never ends by itself
 	got, err := e.m.Archive(e.ctx(), s.ID, true)
@@ -663,6 +676,7 @@ func TestArchiveCancelsABackgroundSetup(t *testing.T) {
 }
 
 func TestCancelRefusals(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	done := e.create(CreateOptions{ProjectID: "r1", NewWorktree: &NewWorktree{}})
 	failed := failedSetup(t, e, rr)
@@ -710,6 +724,7 @@ func TestCancelRefusals(t *testing.T) {
 // A cancel at the moment the setup lands, again and again (run with -race): it is either
 // cancelled with nothing left, or finished with the cancel told so, never half of each.
 func TestCancelRacesTheLanding(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	cancelled, late := 0, 0
 	for i := range 40 {
@@ -744,6 +759,7 @@ func TestCancelRacesTheLanding(t *testing.T) {
 // A cancel asked for just before spawn's commit wins it: the process it started goes, and
 // so does what was made. The race above rarely lands there, so this one puts it there.
 func TestCancelBeatsTheCommit(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, release := inSetup(t, e, rr, CreateOptions{InitialPrompt: "do x"})
 	e.m.mu.Lock()
@@ -775,6 +791,7 @@ func TestCancelBeatsTheCommit(t *testing.T) {
 }
 
 func TestDiscardGivesBackTheDraft(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		end     func(t *testing.T, e *env, s Thread)
@@ -791,6 +808,7 @@ func TestDiscardGivesBackTheDraft(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, flaky, _ := flakyEnv(t, func(o *Options) { o.AttachmentsDir = filepath.Join(t.TempDir(), "att") })
 			img, err := e.m.StageAttachment(e.ctx(), "a.png", "image/png", pngData, 0)
 			if err != nil {
@@ -873,6 +891,7 @@ func waitForStep(t *testing.T, e *env, id string, kind SetupStepKind, projectID 
 }
 
 func TestRemoveCleansAFinishedSetup(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		end  func(t *testing.T, e *env, flaky *flakyProjects) string
@@ -886,6 +905,7 @@ func TestRemoveCleansAFinishedSetup(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, flaky, _ := flakyEnv(t)
 			id := tt.end(t, e, flaky)
 			if n := worktreeCount(flaky.recordingProjects, "r1"); n != 2 {
@@ -910,6 +930,7 @@ func TestRemoveCleansAFinishedSetup(t *testing.T) {
 // Thread B on A's branch shares the worktree A's setup made: none of the ways to end A's
 // setup takes it from under B, nor deletes its branch.
 func TestCleanupKeepsAWorktreeAnotherThreadHolds(t *testing.T) {
+	t.Parallel()
 	ends := []struct {
 		name string
 		end  func(t *testing.T, e *env, id string)
@@ -934,6 +955,7 @@ func TestCleanupKeepsAWorktreeAnotherThreadHolds(t *testing.T) {
 	}
 	for _, tt := range ends {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			var held *heldProjects
 			e, rr := newWorktreeEnv(t, nil, func(o *Options) {
 				held = &heldProjects{recordingProjects: o.Projects.(*recordingProjects), holding: "r2"}
@@ -979,6 +1001,7 @@ func branchesOfWorktrees(rr *recordingProjects) func(context.Context, string, st
 // as its goroutine returned, which refused them for a moment after the phase showed (and
 // failed TestCleanupKeepsAWorktreeAnotherThreadHolds/discard on a loaded machine).
 func TestSetupThatEndedIsForgottenWithItsPhase(t *testing.T) {
+	t.Parallel()
 	ends := []struct {
 		name string
 		end  func(e *env, j *setupJob)
@@ -988,6 +1011,7 @@ func TestSetupThatEndedIsForgottenWithItsPhase(t *testing.T) {
 	}
 	for _, tt := range ends {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, _ := newWorktreeEnv(t, nil, func(o *Options) {
 				o.Projects = &heldProjects{recordingProjects: o.Projects.(*recordingProjects), holding: "r1"}
 			})
@@ -1038,6 +1062,7 @@ func finish(t *testing.T, e *env, id string) {
 // A thread in setup has no checkouts yet, but its setup says which worktree it is about to
 // work in.
 func TestCleanupKeepsAWorktreeASetupHolds(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	a := failedOnR2(t, e, flaky)
 	path := a.Setup.Made[0].Path
@@ -1057,6 +1082,7 @@ func TestCleanupKeepsAWorktreeASetupHolds(t *testing.T) {
 
 // A worktree that was there before the setup is not the setup's to remove.
 func TestCleanupKeepsWhatWasThereBefore(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	e.m.opts.RefExists = branchesOfWorktrees(flaky.recordingProjects)
 	wt, err := flaky.CreateWorktree(e.ctx(), project.CreateWorktreeOptions{ProjectID: "r1", Branch: "fix/old"})
@@ -1084,6 +1110,7 @@ func TestCleanupKeepsWhatWasThereBefore(t *testing.T) {
 
 // Work in a worktree stays: a cleanup never forces. Cancel and Discard say what stayed.
 func TestCleanupKeepsWork(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	s := failedOnR2(t, e, flaky)
 	path := s.Setup.Made[0].Path
@@ -1107,6 +1134,7 @@ func TestCleanupKeepsWork(t *testing.T) {
 }
 
 func TestSendDuringSetupQueues(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, release := inSetup(t, e, rr, CreateOptions{InitialPrompt: "first"})
 	second, err := e.m.Send(e.ctx(), s.ID, Message{Text: "second", ComposerText: "<second>"})
@@ -1157,6 +1185,7 @@ func TestSendDuringSetupQueues(t *testing.T) {
 // A thread created without a prompt: the first message sent during its setup is the first
 // Claude gets.
 func TestSendDuringSetupWithoutAPrompt(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, release := inSetup(t, e, rr, CreateOptions{})
 	if _, err := e.m.Send(e.ctx(), s.ID, Message{Text: "hello"}); err != nil {
@@ -1170,6 +1199,7 @@ func TestSendDuringSetupWithoutAPrompt(t *testing.T) {
 }
 
 func TestSendDuringSetupRewritesRefs(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, release := inSetup(t, e, rr, CreateOptions{InitialPrompt: "first"})
 	if _, err := e.m.Send(e.ctx(), s.ID, Message{Text: "read cf-file://r1/a.go"}); err != nil {
@@ -1181,6 +1211,7 @@ func TestSendDuringSetupRewritesRefs(t *testing.T) {
 }
 
 func TestSendDuringSetupSurvivesARestart(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, _ := inSetup(t, e, rr, CreateOptions{InitialPrompt: "first"})
 	q, err := e.m.Send(e.ctx(), s.ID, Message{Text: "second"})
@@ -1219,6 +1250,7 @@ func (m *Manager) mustLog(t *testing.T, id string) *threadLog {
 // Past spawn's commit and before the handshake the row still has what Claude does not: a
 // daemon stop there keeps it, and the next start sends it, once, behind the first message.
 func TestSendDuringSetupGoesAtTheNextStart(t *testing.T) {
+	t.Parallel()
 	gate := initGate(t)
 	var rr *recordingProjects
 	e := newFixtureEnvAt(t, hangFixture(t), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path}, func(o *Options) {
@@ -1255,6 +1287,7 @@ func TestSendDuringSetupGoesAtTheNextStart(t *testing.T) {
 }
 
 func TestSendAfterItFailedTriesAgain(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	s := failedOnR2(t, e, flaky)
 	flaky.heal()
@@ -1272,6 +1305,7 @@ func TestSendAfterItFailedTriesAgain(t *testing.T) {
 }
 
 func TestSendAfterACancelStartsOver(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, release := inSetup(t, e, rr, CreateOptions{InitialPrompt: "first"})
 	if _, _, err := e.m.CancelSetup(e.ctx(), s.ID); err != nil {
@@ -1290,6 +1324,7 @@ func TestSendAfterACancelStartsOver(t *testing.T) {
 // A wake is no user asking to try again, and an archived failed setup comes back with a
 // message.
 func TestSendToAFailedSetupWhoAsks(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	s := failedOnR2(t, e, flaky)
 	if _, err := e.m.Send(e.ctx(), s.ID, Message{Text: "woken", Origin: OriginWake}); !errors.Is(err, ErrFailedPrecondition) {
@@ -1314,6 +1349,7 @@ func TestSendToAFailedSetupWhoAsks(t *testing.T) {
 // Messages sent as the setup lands, again and again (run with -race): each reaches Claude
 // exactly once, whichever side of spawn's commit it landed on.
 func TestSendRacesTheLanding(t *testing.T) {
+	t.Parallel()
 	e, _ := newWorktreeEnv(t, nil)
 	var want []string
 	for i := range 25 {
@@ -1342,6 +1378,7 @@ func TestSendRacesTheLanding(t *testing.T) {
 // A Create that waited died with the daemon: its caller never heard of the thread, so the
 // next start takes it away with what it made. A background one stays failed.
 func TestBlockingSetupDiscardedAtStart(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	release := holdSpawn(t, flaky)
 	o := twoProjects()
@@ -1482,6 +1519,7 @@ func (t *threadLog) takenAndHandled() (int64, int64) {
 // A message behind a setup whose start fails stays queued, in the log and on disk, and
 // no turn counts it read: only Claude taking it does that. Try again sends it.
 func TestQueuedThroughAFailedStart(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil, func(o *Options) { o.Claude = "/nonexistent/claude" })
 	s, release := inSetup(t, e, rr, CreateOptions{InitialPrompt: "first"})
 	q, err := e.m.Send(e.ctx(), s.ID, Message{Text: "second"})
@@ -1524,6 +1562,7 @@ func TestQueuedThroughAFailedStart(t *testing.T) {
 
 // Through a restart too: nothing writes it as read, so the new log counts it right.
 func TestQueuedThroughARestart(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, _ := inSetup(t, e, rr, CreateOptions{InitialPrompt: "first"})
 	q, err := e.m.Send(e.ctx(), s.ID, Message{Text: "second"})
@@ -1543,6 +1582,7 @@ func TestQueuedThroughARestart(t *testing.T) {
 // A Claude that dies before its handshake ends what waited for it, the first message too:
 // the row lets go, and so does the flag, or it would read as queued for ever.
 func TestQueuedEndsWithAProcessThatNeverAnswered(t *testing.T) {
+	t.Parallel()
 	gate := initGate(t)
 	var rr *recordingProjects
 	e := newFixtureEnvAt(t, hangFixture(t), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path}, func(o *Options) {
@@ -1573,6 +1613,7 @@ func TestQueuedEndsWithAProcessThatNeverAnswered(t *testing.T) {
 }
 
 func TestRetryNewBranchTakenMeanwhile(t *testing.T) {
+	t.Parallel()
 	t.Run("a generated name in another project", func(t *testing.T) {
 		e, flaky, named := flakyEnv(t)
 		e.m.opts.RefExists = branchesOfWorktrees(flaky.recordingProjects)
@@ -1661,6 +1702,7 @@ func TestRetryNewBranchTakenMeanwhile(t *testing.T) {
 // What the first run saw stands when a retry cannot see it: origin had the branch, and now
 // cannot be reached. It is still to be checked out, not made anew from the base.
 func TestRetryRemembersTheBranchExisted(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	var reachable atomic.Bool
 	reachable.Store(true)
@@ -1692,6 +1734,7 @@ func TestRetryRemembersTheBranchExisted(t *testing.T) {
 
 // A branch nobody else has keeps its name, and a retry leaves the reservation free.
 func TestRetryKeepsAFreeName(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	e.m.opts.RefExists = branchesOfWorktrees(flaky.recordingProjects)
 	a := failedOnR2(t, e, flaky)
@@ -1721,6 +1764,7 @@ func (p abandonRefused) AbandonWorktree(context.Context, project.AbandonWorktree
 
 // An add that could not be undone is reported as kept, and stays on the record for a retry.
 func TestAddThatCouldNotBeUndone(t *testing.T) {
+	t.Parallel()
 	var held *heldProjects
 	e, rr := newWorktreeEnv(t, nil, func(o *Options) {
 		held = &heldProjects{recordingProjects: o.Projects.(*recordingProjects), holding: "r2"}
@@ -1760,6 +1804,7 @@ func TestAddThatCouldNotBeUndone(t *testing.T) {
 // A branch another thread is on stays, even when a lost add made it: only the worktree's
 // remains go, as in a rollback.
 func TestAbandonAddKeepsABranchAThreadHolds(t *testing.T) {
+	t.Parallel()
 	e, flaky, _ := flakyEnv(t)
 	b := e.create(CreateOptions{ProjectID: "r1", NewWorktree: &NewWorktree{Branch: "fix/held"}})
 	if b.Branch != "fix/held" {

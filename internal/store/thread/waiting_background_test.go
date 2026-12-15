@@ -14,6 +14,7 @@ import (
 // threads; anything that needs the user still wins, and work counts only while the
 // process runs.
 func TestWaitingOnBackgroundWork(t *testing.T) {
+	t.Parallel()
 	bg := func(depth int) AgentRun {
 		return AgentRun{ID: "a" + string(rune('0'+depth)), Status: AgentRunning, Background: true, SpawnDepth: depth}
 	}
@@ -112,6 +113,7 @@ func shown(reason string) step { return step{StateConnected, StatusIdle, reason,
 // while Claude's report is due; Claude's own turn is busy, and its end is finished
 // (the one bell, for the report).
 func TestWaitingOnBackgroundWorkUntilTheReport(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		fixture, reason string
 	}{
@@ -120,6 +122,7 @@ func TestWaitingOnBackgroundWorkUntilTheReport(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.fixture, func(t *testing.T) {
+			t.Parallel()
 			gates := t.TempDir()
 			release := func(name string) {
 				t.Helper()
@@ -163,6 +166,7 @@ func TestWaitingOnBackgroundWorkUntilTheReport(t *testing.T) {
 // Claude reports nothing after the end (no turn within WakeTimeout): the thread waits
 // on nothing any more and shows its ended turn, finished, as it did before this rule.
 func TestWaitingOnBackgroundWorkNoReport(t *testing.T) {
+	t.Parallel()
 	gates := t.TempDir()
 	e := newFixtureEnvAt(t, fixturePath("shells"), []string{"CF_FAKE_CLAUDE_UNPROMPTED=" + gates},
 		func(o *Options) { o.WakeTimeout = 150 * time.Millisecond })

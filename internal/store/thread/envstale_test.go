@@ -24,6 +24,7 @@ func extrasOf(sources ...ExtrasSource) SpawnExtras {
 // The summary names sources and variables, never values, and is empty when nothing
 // changed.
 func TestChangeSummary(t *testing.T) {
+	t.Parallel()
 	gh := func(env ...string) ExtrasSource {
 		return ExtrasSource{ID: "gh-actions", Name: "GitHub Actions", Env: env}
 	}
@@ -97,6 +98,7 @@ func (s *scopedExtras) set(project, noProject SpawnExtras) {
 // change clears it. A respawn (the effort restart, a user's restart) and the process's
 // end clear it.
 func TestPluginEnvStale(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	x := &scopedExtras{}
 	x.set(extrasOf(hello("CF_HELLO=1")), extrasOf(hello("CF_HELLO=1")))

@@ -8,6 +8,7 @@ import (
 )
 
 func TestPinPersistsAcrossRestart(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{ProjectID: "r1", Name: "driver"})
 	if s.Pinned {

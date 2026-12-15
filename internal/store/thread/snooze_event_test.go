@@ -49,6 +49,7 @@ func (e *env) woken(id string) Thread {
 }
 
 func TestSnoozeUntilEventRefusals(t *testing.T) {
+	t.Parallel()
 	open := PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4, Title: "Fix login"}
 	tests := []struct {
 		name string
@@ -80,6 +81,7 @@ func TestSnoozeUntilEventRefusals(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			var prs *fakePRs
 			if tt.pr.Number != 0 {
 				prs = newFakePRs(tt.pr)
@@ -106,6 +108,7 @@ func TestSnoozeUntilEventRefusals(t *testing.T) {
 // Each condition a snooze takes ends it on the poll's change that meets it, saying what
 // happened; nothing is sent to the thread, and the wake limit plays no part.
 func TestSnoozeUntilPullRequestEvent(t *testing.T) {
+	t.Parallel()
 	push := PullRequestChange{Kind: PRChangeHeadPushed, OldHeadSHA: "a", NewHeadSHA: "b"}
 	review := func() PullRequestEvent {
 		ev := prEvent(pending4, PullRequestChange{Kind: PRChangeReviews, OldCount: 0, NewCount: 1})
@@ -129,6 +132,7 @@ func TestSnoozeUntilPullRequestEvent(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.cond), func(t *testing.T) {
+			t.Parallel()
 			prs := newFakePRs(PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4, Title: "Fix login"})
 			clk := newTestClock()
 			e := newEnv(t, prs.opts, clk.opts(), func(o *Options) { o.WakeLimit = 1 })
@@ -175,6 +179,7 @@ func TestSnoozeUntilPullRequestEvent(t *testing.T) {
 
 // A close or merge that leaves the event unable to happen ends the snooze, saying so.
 func TestSnoozeUntilEventCannotHappen(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		cond Condition
 		ev   PullRequestEvent
@@ -186,6 +191,7 @@ func TestSnoozeUntilEventCannotHappen(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.cond), func(t *testing.T) {
+			t.Parallel()
 			prs := newFakePRs(PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4})
 			e := newEnv(t, prs.opts)
 			s := e.eventSnoozed(EventSnooze{PullRequest: snoozePR, Condition: tt.cond})
@@ -201,6 +207,7 @@ func TestSnoozeUntilEventCannotHappen(t *testing.T) {
 // a fire that matches its args (counted as delivered), or by the source going away. The
 // user's are remembered, newest first; a thread's own are not.
 func TestSnoozeUntilPlugin(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	pw := &fakePluginWakes{}
 	e.m.SetPluginWakes(pw)
@@ -255,6 +262,7 @@ func TestSnoozeUntilPlugin(t *testing.T) {
 
 // The recent list keeps the latest use of each source, newest first, at most ten.
 func TestRecentSnoozes(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts())
 	for i, target := range []string{"a/x", "b/x", "c/x", "a/x", "d/x", "e/x", "f/x", "g/x", "h/x", "i/x", "j/x", "k/x"} {
@@ -273,6 +281,7 @@ func TestRecentSnoozes(t *testing.T) {
 // The wait survives a restart: the subscription is armed again, the pull request watched,
 // and the next change ends it.
 func TestSnoozeUntilEventRestart(t *testing.T) {
+	t.Parallel()
 	prs := newFakePRs(PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4, Title: "Fix login"})
 	e := newEnv(t, prs.opts)
 	s := e.eventSnoozed(EventSnooze{PullRequest: snoozePR, Condition: CondMerged})
@@ -294,6 +303,7 @@ func TestSnoozeUntilEventRestart(t *testing.T) {
 // Every other end of the snooze drops the event: an unsnooze, a timed snooze, a save, a
 // pin, an archive and the user's message. Nothing is left watched or listed.
 func TestSnoozeUntilEventDropped(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		act  func(e *env, id string)
@@ -316,6 +326,7 @@ func TestSnoozeUntilEventDropped(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			prs := newFakePRs(PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4})
 			e := newEnv(t, prs.opts)
 			s := e.eventSnoozed(EventSnooze{PullRequest: snoozePR, Condition: CondMerged})
@@ -364,6 +375,7 @@ func (e *env) must(_ Thread, err error) {
 // A thread snoozes itself until its checks pass ("snooze this thread until checks pass on
 // #7"): it keeps running, at its prompt; the event marks it snooze ended on its runner.
 func TestSnoozeUntilEventItself(t *testing.T) {
+	t.Parallel()
 	prs := newFakePRs(PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4})
 	e := newEnv(t, prs.opts, func(o *Options) {
 		o.ThreadPullRequests = func(context.Context, Thread) []string { return []string{snoozePR} }
@@ -394,6 +406,7 @@ func (f *fakeSources) Sources(context.Context, Thread) []PluginSource { return f
 // The events read: open, non-draft pull requests newest first with their pending
 // conditions only; the running plugins' sources; the recent list.
 func TestSnoozeEvents(t *testing.T) {
+	t.Parallel()
 	prs := newFakePRs(
 		PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4, Title: "Seven"},
 		PullRequestInfo{Slug: "acme/web", Number: 12, State: "open", Checks: passed4, ReviewDecision: "APPROVED", Title: "Twelve"},
@@ -443,6 +456,7 @@ func TestSnoozeEvents(t *testing.T) {
 // The wake limit does not swallow a snooze's end: a thread whose wakes are spent still wakes
 // from its snooze when the event happens.
 func TestSnoozeUntilEventPastTheWakeLimit(t *testing.T) {
+	t.Parallel()
 	prs := newFakePRs(PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4})
 	e, parent := limited(t, prs, newTestClock())
 	spend(e, parent)

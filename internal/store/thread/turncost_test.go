@@ -15,6 +15,7 @@ import (
 )
 
 func TestTurnCosts(t *testing.T) {
+	t.Parallel()
 	type step struct {
 		start        *runningTotals // a new process starting from this base first
 		total        float64
@@ -115,6 +116,7 @@ func TestTurnCosts(t *testing.T) {
 // TestTurnCostsBounded: whatever Claude reports, a known turn cost is between zero and
 // the result's total.
 func TestTurnCostsBounded(t *testing.T) {
+	t.Parallel()
 	r := rand.New(rand.NewPCG(1, 2))
 	for range 2000 {
 		var c turnCosts
@@ -140,6 +142,7 @@ func show(v *float64) string {
 }
 
 func TestRestoredTotals(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	paths := ClaudePaths{Dir: dir}
 	write := func(id string, lines ...string) {
@@ -179,6 +182,7 @@ func TestRestoredTotals(t *testing.T) {
 }
 
 func TestProjectTurnCostAndModel(t *testing.T) {
+	t.Parallel()
 	log := newThreadLog("s", bus.New(), time.Now, nil)
 	w := itemWriter{log: log, save: func(Item) {}}
 	n := 0

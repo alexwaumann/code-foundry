@@ -12,6 +12,7 @@ import (
 
 // Every pull request state and condition, on GitHub's answer at subscribe time.
 func TestSubscribeAsksGitHub(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	info := func(state string, c PRChecks) PullRequestInfo {
 		return PullRequestInfo{Slug: "acme/web", Number: 7, State: state, Checks: c}
@@ -43,6 +44,7 @@ func TestSubscribeAsksGitHub(t *testing.T) {
 	for _, tt := range tests {
 		for _, c := range PullRequestConditions {
 			t.Run(tt.name+"/"+string(c), func(t *testing.T) {
+				t.Parallel()
 				prs := newFakePRs(tt.pr)
 				e := newEnv(t, prs.opts)
 				parent := e.stopped("parent")
@@ -83,6 +85,7 @@ func TestSubscribeAsksGitHub(t *testing.T) {
 }
 
 func TestSubscribeGitHubDidNotFind(t *testing.T) {
+	t.Parallel()
 	prs := newFakePRs()
 	prs.lookup = func(context.Context, string) (PullRequestInfo, error) { return PullRequestInfo{}, ErrNotFound }
 	e := newEnv(t, prs.opts)
@@ -100,10 +103,12 @@ func TestSubscribeGitHubDidNotFind(t *testing.T) {
 
 // A question that failed refuses nothing and fires nothing, whatever the cache holds.
 func TestSubscribeLookupFails(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	for _, cached := range []string{"", "open", "closed", "merged"} {
 		for _, c := range PullRequestConditions {
 			t.Run(cached+"/"+string(c), func(t *testing.T) {
+				t.Parallel()
 				prs := newFakePRs()
 				if cached != "" {
 					prs.set(PullRequestInfo{Slug: "acme/web", Number: 7, State: cached, Checks: passed4})
@@ -131,6 +136,7 @@ func TestSubscribeLookupFails(t *testing.T) {
 // GitHub not answering holds Subscribe a few seconds at most and no lock: the store goes
 // on, and the subscription stays with a warning.
 func TestSubscribeLookupTimesOut(t *testing.T) {
+	t.Parallel()
 	prs := newFakePRs()
 	asked := make(chan time.Time, 1)
 	timeUp := make(chan struct{}) // the question lasts until the store answered
@@ -186,6 +192,7 @@ func TestSubscribeLookupTimesOut(t *testing.T) {
 // A cached closed copy of a pull request GitHub says is open decides nothing: not the
 // subscription, not the timers' tick, and not an event about something else.
 func TestStaleCachedClosed(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	cachedClosed := PullRequestInfo{Slug: "acme/web", Number: 7, State: "closed"}
 	prs := newFakePRs(cachedClosed)
@@ -224,6 +231,7 @@ func stateEvent(state string, kind PRChangeKind) PullRequestEvent {
 // A reported close or merge: what cannot fire any more ends with one wake each, what
 // fires goes with its own wake, and what can still fire stays.
 func TestPullRequestEndsSubscriptions(t *testing.T) {
+	t.Parallel()
 	const (
 		target = "acme/web#7"
 		closed = "closed without merging, so %s can no longer fire and the subscription ended. Subscribe again if it reopens."
@@ -248,6 +256,7 @@ func TestPullRequestEndsSubscriptions(t *testing.T) {
 	for _, tt := range tests {
 		for _, c := range PullRequestConditions {
 			t.Run(tt.ev.PullRequest.State+"/"+string(c), func(t *testing.T) {
+				t.Parallel()
 				prs := newFakePRs(PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4})
 				e := newEnv(t, prs.opts)
 				parent := e.stopped("parent")
@@ -282,6 +291,7 @@ func TestPullRequestEndsSubscriptions(t *testing.T) {
 // A subscription kept because GitHub could not be asked meets its closed pull request
 // through any later change: the event's state is the poll's, so it counts.
 func TestEventOnAClosedPullRequest(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		cond  Condition
 		want  string
@@ -292,6 +302,7 @@ func TestEventOnAClosedPullRequest(t *testing.T) {
 		{CondChanged, "Pull request acme/web#7: changed (title).", true},
 	} {
 		t.Run(string(tt.cond), func(t *testing.T) {
+			t.Parallel()
 			prs := newFakePRs() // the question fails
 			e := newEnv(t, prs.opts)
 			parent := e.stopped("parent")
@@ -314,6 +325,7 @@ func TestEventOnAClosedPullRequest(t *testing.T) {
 }
 
 func TestPREndedWakePayload(t *testing.T) {
+	t.Parallel()
 	sub := Subscription{ID: "sub-1", Condition: CondComment, Note: "ship it"}
 	p := PullRequestInfo{Slug: "acme/web", Number: 7, Title: "Fix login", State: "closed"}
 	changes := []PullRequestChange{{Kind: PRChangeClosed, OldState: "open", NewState: "closed"}}
@@ -333,6 +345,7 @@ func TestPREndedWakePayload(t *testing.T) {
 // A closed pull request that reopens can be subscribed to again, and its next close is
 // told once more.
 func TestReopenedSubscribesAgain(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	prs := newFakePRs(PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4})
 	e := newEnv(t, prs.opts)
@@ -381,6 +394,7 @@ func spend(e *env, parent Thread) {
 // Over the wake limit a last wake waits: the subscription stays until one gets through,
 // and that is the only one.
 func TestFinalWakeAtTheLimit(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	tests := []struct {
 		name string
@@ -432,6 +446,7 @@ func TestFinalWakeAtTheLimit(t *testing.T) {
 // The pull request reopens while its last wake waits: the wake is off, the subscription
 // is live again.
 func TestReopeningCallsOffAFinalWake(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	clk := newTestClock()
 	prs := newFakePRs(PullRequestInfo{Slug: "acme/web", Number: 7, State: "open", Checks: pending4})
@@ -458,6 +473,7 @@ func TestReopeningCallsOffAFinalWake(t *testing.T) {
 // merged or closed already true at subscribe time, the wake dropped: it is tried again
 // like any last wake, as nothing else would ever fire it.
 func TestAtOnceWakeAtTheLimit(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	prs := newFakePRs(PullRequestInfo{Slug: "acme/web", Number: 7, State: "closed"})
 	e, parent := limited(t, prs, clk)
@@ -477,6 +493,7 @@ func TestAtOnceWakeAtTheLimit(t *testing.T) {
 // Every source at subscribe time but pull requests (TestSubscribeAsksGitHub): refused,
 // fired at once as before, or kept with a warning.
 func TestSubscribeCannotFire(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		runs   map[string]ActionRun
@@ -524,6 +541,7 @@ func TestSubscribeCannotFire(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			runs := &fakeRuns{runs: tt.runs}
 			e := newEnv(t, runs.opts)
 			pw := &statusPluginWakes{status: tt.status}
@@ -573,6 +591,7 @@ func (f *statusPluginWakes) Describe(target string) (string, string) {
 
 // A caller that gave up while the lookup ran would never see a subscription made for it.
 func TestCanceledCallerGetsNoSubscription(t *testing.T) {
+	t.Parallel()
 	prs := newFakePRs()
 	prs.lookup = func(ctx context.Context, _ string) (PullRequestInfo, error) {
 		<-ctx.Done()
@@ -592,6 +611,7 @@ func TestCanceledCallerGetsNoSubscription(t *testing.T) {
 
 // Subscribing again after an unchecked one, as its warning invites: the fresh answer fires it.
 func TestSubscribingAgainFiresWhatTheAnswerMeets(t *testing.T) {
+	t.Parallel()
 	prs := newFakePRs() // no answer: subscribed unchecked
 	e := newEnv(t, prs.opts)
 	parent := e.stopped("parent")

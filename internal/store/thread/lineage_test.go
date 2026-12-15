@@ -8,6 +8,7 @@ import (
 )
 
 func TestSubtree(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 10, 19, 9, 0, 0, 0, time.UTC)
 	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
 	// A chain s-0 → s-1 → … → s-11, each created by the one before.
@@ -99,6 +100,7 @@ func TestSubtree(t *testing.T) {
 // asked for, removed ones are never listed but keep the line, the limit keeps the most
 // recently active, and the answer is in tree order with depths.
 func TestFilterLineage(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 10, 19, 9, 0, 0, 0, time.UTC)
 	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
 	threads := []Thread{

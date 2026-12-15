@@ -12,6 +12,7 @@ import (
 )
 
 func TestResetResidentWarm(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ctx := e.ctx()
 	r, _, err := e.m.EnsureResident(ctx, "ember", ResidentOptions{
@@ -98,6 +99,7 @@ func TestResetResidentWarm(t *testing.T) {
 }
 
 func TestResetResidentScope(t *testing.T) {
+	t.Parallel()
 	clock := newManualClock()
 	e := newEnv(t, withManualClock(clock), func(o *Options) { o.WakeBatch = time.Minute })
 	ctx := e.ctx()
@@ -164,8 +166,10 @@ func TestResetResidentScope(t *testing.T) {
 }
 
 func TestResetResidentNoPartialClear(t *testing.T) {
+	t.Parallel()
 	for _, fail := range []string{"archive", "transaction"} {
 		t.Run(fail, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			ctx := e.ctx()
 			id := e.wakeResident()
@@ -217,6 +221,7 @@ func TestResetResidentNoPartialClear(t *testing.T) {
 }
 
 func TestResetResidentRefusals(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ctx := e.ctx()
 	id := e.wakeResident()
@@ -258,6 +263,7 @@ func TestResetResidentRefusals(t *testing.T) {
 }
 
 func TestResetResidentWork(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		edit func(*Thread)
@@ -274,6 +280,7 @@ func TestResetResidentWork(t *testing.T) {
 		{name: "running tool", item: Item{ID: "t", Kind: KindToolCall, Tool: &ToolCall{Status: ToolRunning}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			id := e.wakeResident()
 			if tc.edit != nil {
@@ -293,8 +300,10 @@ func TestResetResidentWork(t *testing.T) {
 // The caller has passed the point where replacing the gate could stop it.
 // Neither a Send nor a start without a prompt may cross the reset.
 func TestResetResidentInFlight(t *testing.T) {
+	t.Parallel()
 	for _, action := range []string{"send", "refresh"} {
 		t.Run(action, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			id := e.wakeResident()
 			ctx := e.ctx()
@@ -330,7 +339,8 @@ func TestResetResidentInFlight(t *testing.T) {
 
 // The status can lag the stream. The process itself has the final say.
 func TestResetResidentLiveTurn(t *testing.T) {
-	e := newFixtureEnvAt(t, fixturePath("text-table"), stalled)
+	t.Parallel()
+	e := newFixtureEnvAt(t, hangFixture(t), nil)
 	id := e.wakeResident()
 	ctx := e.ctx()
 	if _, err := e.m.Send(ctx, id, Message{Text: "keep working"}); err != nil {

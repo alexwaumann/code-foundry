@@ -19,6 +19,7 @@ import (
 )
 
 func TestTaskOfOutput(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		path, want string
 	}{
@@ -40,6 +41,7 @@ func TestTaskOfOutput(t *testing.T) {
 }
 
 func TestShellSetListKeepsWhatWasFound(t *testing.T) {
+	t.Parallel()
 	t0 := time.Unix(1000, 0)
 	s := shellSet{running: map[string]*BackgroundShell{
 		"b2": {TaskID: "b2", Command: "npm run dev", StartedAt: t0.Add(time.Second)},
@@ -150,6 +152,7 @@ func (h *shellWatchHarness) takeSets() []string {
 // are probed 1, 3 and 10 seconds after any shell starts, then every 10 seconds, with one
 // call for every group; nothing runs while no shell does.
 func TestServerWatchSchedule(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	probe := &fakeServerProbe{groups: map[string]int{"b1": 101, "b2": 102}, mapFrom: 2, ports: map[int][]int{101: {3000}}}
 	h := newShellWatchHarness(probe)
@@ -223,6 +226,7 @@ func TestServerWatchSchedule(t *testing.T) {
 // lsof missing turns the watch off at once, three failures in a row do too; a single
 // failure only skips that tick.
 func TestServerWatchFailures(t *testing.T) {
+	t.Parallel()
 	missing := &fs.PathError{Op: "fork/exec", Path: "/usr/sbin/lsof", Err: fs.ErrNotExist}
 	killed := errors.New("signal: killed")
 	tests := []struct {
@@ -265,6 +269,7 @@ func TestServerWatchFailures(t *testing.T) {
 // Through the stream: a background shell gets its group and ports on the Thread; stop
 // ends its process group and leaves a note; the shell's end drops it.
 func TestServerPortsAndStopThroughTheStream(t *testing.T) {
+	t.Parallel()
 	// A process group of its own standing in for the shell.
 	sleeper := exec.Command("sleep", "60")
 	sleeper.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -358,6 +363,7 @@ func alive(pid int) bool {
 // StopShell signals nothing unless the group it finds right before the kill is the
 // shell's, under the Claude process that started it.
 func TestStopShellRefuses(t *testing.T) {
+	t.Parallel()
 	const task = "by3gxdr0o"
 	tests := []struct {
 		name string
@@ -379,6 +385,7 @@ func TestStopShellRefuses(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			pgid, other := startGroup(t), startGroup(t)
 			probe := &fakeServerProbe{groups: map[string]int{}}
 			if g := tt.groups(pgid, other); g != 0 {

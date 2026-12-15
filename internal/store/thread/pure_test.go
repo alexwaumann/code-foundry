@@ -12,6 +12,7 @@ import (
 )
 
 func TestSetTrusted(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		in          string
@@ -56,6 +57,7 @@ func TestSetTrusted(t *testing.T) {
 }
 
 func TestSetTrustedPreservesUnrelatedValues(t *testing.T) {
+	t.Parallel()
 	in := `{"numStartups": 12, "tips": "<b>&amp;</b>", "big": 12345678901234567890, "projects": {}}`
 	out, _, err := setTrusted([]byte(in), "/w")
 	if err != nil {
@@ -69,6 +71,7 @@ func TestSetTrustedPreservesUnrelatedValues(t *testing.T) {
 }
 
 func TestTrustWorktreeFile(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "claude.json")
 	if err := os.WriteFile(cfg, []byte(`{"projects":{}}`), 0o600); err != nil {
@@ -109,6 +112,7 @@ func TestTrustWorktreeFile(t *testing.T) {
 }
 
 func TestProjectSlug(t *testing.T) {
+	t.Parallel()
 	tests := map[string]string{
 		"/Users/alex/projects/code-foundry": "-Users-alex-projects-code-foundry",
 		"/Users/alex/.t3/projects/sat-prep": "-Users-alex--t3-projects-sat-prep",
@@ -122,6 +126,7 @@ func TestProjectSlug(t *testing.T) {
 }
 
 func TestLaunchArgv(t *testing.T) {
+	t.Parallel()
 	// Every spawn speaks stream-json; the prompt is never part of argv.
 	argv := func(rest ...string) []string { return append(append([]string{"claude"}, streamArgs...), rest...) }
 	tests := []struct {
@@ -175,6 +180,7 @@ func TestLaunchArgv(t *testing.T) {
 }
 
 func TestValidateModelEffort(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		model, effort string
 		ok            bool
@@ -194,6 +200,7 @@ func TestValidateModelEffort(t *testing.T) {
 }
 
 func TestSlugify(t *testing.T) {
+	t.Parallel()
 	tests := map[string]string{
 		"pong-reply-request":                 "pong-reply-request",
 		"  Fix Login Bug \n":                 "fix-login-bug",
@@ -214,6 +221,7 @@ func TestSlugify(t *testing.T) {
 }
 
 func TestCleanTitle(t *testing.T) {
+	t.Parallel()
 	long := "Refactor the session manager so that every naming call goes through one helper"
 	tests := []struct {
 		name, in, want string
@@ -258,6 +266,7 @@ func TestCleanTitle(t *testing.T) {
 }
 
 func TestFirstUserText(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		line string
@@ -285,6 +294,7 @@ func TestFirstUserText(t *testing.T) {
 }
 
 func TestTailerSplitsLinesAcrossReads(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	paths := ClaudePaths{Dir: filepath.Join(dir, "claude")}
 	cwd := filepath.Join(dir, "wt")
@@ -336,6 +346,7 @@ func TestTailerSplitsLinesAcrossReads(t *testing.T) {
 // set_cwd relocated the transcript (a copy under the new cwd's dir, the old one gone):
 // the tailer reads on from the same offset at the new path, without a second discovery.
 func TestTailerFollowsARelocatedTranscript(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	paths := ClaudePaths{Dir: filepath.Join(dir, "claude")}
 	home, wt := filepath.Join(dir, "home"), filepath.Join(dir, "wt")
@@ -384,6 +395,7 @@ func TestTailerFollowsARelocatedTranscript(t *testing.T) {
 }
 
 func TestPidSessionID(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	paths := ClaudePaths{Dir: dir}
 	if got := pidSessionID(paths, 42); got != "" {
@@ -403,6 +415,7 @@ func TestPidSessionID(t *testing.T) {
 // Lines over maxLineBytes are skipped whether they come in one chunk or several; the
 // lines around them come whole.
 func TestLineSplitter(t *testing.T) {
+	t.Parallel()
 	big := strings.Repeat("x", maxLineBytes/2+1)
 	tests := []struct {
 		name   string

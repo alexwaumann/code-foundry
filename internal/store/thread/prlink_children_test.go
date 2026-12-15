@@ -56,6 +56,7 @@ func lineage(e *env, threads [][2]string) (ids, names map[string]string) {
 }
 
 func TestLinksPropagateUpCreatedBy(t *testing.T) {
+	t.Parallel()
 	type link struct {
 		thread string
 		nums   []int
@@ -105,6 +106,7 @@ func TestLinksPropagateUpCreatedBy(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			ids, names := lineage(e, tt.threads)
 			for _, n := range tt.archive {
@@ -159,6 +161,7 @@ func TestLinksPropagateUpCreatedBy(t *testing.T) {
 }
 
 func TestLinkPropagationStops(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		setBy map[string]string // CreatedBy forced on the records
@@ -178,6 +181,7 @@ func TestLinkPropagationStops(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			ids, names := lineage(e, [][2]string{{"a", ""}, {"b", ""}, {"c", ""}})
 			e.m.mu.Lock()
@@ -208,6 +212,7 @@ func TestLinkPropagationStops(t *testing.T) {
 // A fork (ParentID) is not a child: nothing goes from a fork to its parent or the
 // parent's creator, nor from the forked thread to its fork.
 func TestLinksNotAcrossForks(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ids, names := lineage(e, [][2]string{{"p", ""}, {"c", "p"}})
 	e.resumable(ids["c"])
@@ -231,6 +236,7 @@ func TestLinksNotAcrossForks(t *testing.T) {
 // Links saved before propagation existed are folded up once at startup, in LinkedAt
 // order, and a second start changes nothing.
 func TestFoldChildLinksAtStartup(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ids, names := lineage(e, [][2]string{{"g", ""}, {"p", "g"}, {"c", "p"}, {"d", "g"}, {"x", ""}})
 	ctx, db := e.ctx(), e.m.opts.DB

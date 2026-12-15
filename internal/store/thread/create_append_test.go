@@ -9,6 +9,7 @@ import (
 // CreateOptions.SystemPromptAppend is the thread's own append from its first spawn on
 // (theme.ask's context): after ThreadPrompt, ReplyPrompt and UserThreadPrompt, kept on the row, and out of the first message.
 func TestCreateSystemPromptAppend(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{SystemPromptAppend: "The user asked on the Themes page.", InitialPrompt: "a warm dark theme"})
 	if got, want := argOf(e.spec(s.ID).Argv, "--append-system-prompt"), ThreadPrompt+"\n\n"+ReplyPrompt+"\n\n"+UserThreadPrompt+"\n\nThe user asked on the Themes page."; got != want {

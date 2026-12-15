@@ -8,6 +8,7 @@ import (
 )
 
 func TestAskRefusals(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("x", MaxAskRunes+1)
 	tests := []struct {
 		name               string
@@ -24,6 +25,7 @@ func TestAskRefusals(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			parent, kid := e.stopped("parent"), e.stopped("kid")
 			if !tt.orphan {
@@ -43,6 +45,7 @@ func TestAskRefusals(t *testing.T) {
 // An ask reaches a stopped creator as a labelled wake, the same one again does not, and the
 // thread's row says what it asked for a creator that waits.
 func TestAskWakesTheCreator(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent, kid := e.stopped("parent"), e.stopped("kid")
 	e.m.update(kid.ID, false, func(rec *record) { rec.s.CreatedBy = parent.ID })
@@ -74,6 +77,7 @@ func TestAskWakesTheCreator(t *testing.T) {
 }
 
 func TestAskCountsAgainstTheWakeLimit(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnvAt(t, fixturePath("text-table"), nil, func(o *Options) { o.WakeLimit = 1 })
 	parent, kid := e.stopped("parent"), e.stopped("kid")
 	e.m.update(kid.ID, false, func(rec *record) { rec.s.CreatedBy = parent.ID })

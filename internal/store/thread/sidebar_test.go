@@ -8,6 +8,7 @@ import (
 )
 
 func TestInSidebar(t *testing.T) {
+	t.Parallel()
 	threads := []Thread{{ID: "p"}, {ID: "archived", ArchivedAt: time.Unix(9, 0)}, {ID: "c", CreatedBy: "p"}}
 	tests := []struct {
 		name string
@@ -51,6 +52,7 @@ func cascadeTree() []Thread {
 }
 
 func TestArchiveCascade(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		threads []Thread
@@ -82,6 +84,7 @@ func TestArchiveCascade(t *testing.T) {
 }
 
 func TestFilterArchiveCascade(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		o    ListOptions
@@ -109,6 +112,7 @@ func TestFilterArchiveCascade(t *testing.T) {
 // TestArchiveCascadeManager: archiving a thread archives every thread below it (closing
 // the live ones); unarchiving does not cascade.
 func TestArchiveCascadeManager(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent := e.connected(CreateOptions{Name: "parent"})
 	child := e.connected(CreateOptions{Name: "child", CreatedBy: parent.ID})
@@ -156,6 +160,7 @@ func TestArchiveCascadeManager(t *testing.T) {
 // Removing a thread removes every thread below it (ArchiveCascade): a live child and its
 // grandchild are closed and forgotten, an archived child too; nothing else is touched.
 func TestRemoveCascadesThroughChildren(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent := e.connected(CreateOptions{Name: "parent"})
 	child := e.connected(CreateOptions{Name: "child", CreatedBy: parent.ID})
@@ -189,6 +194,7 @@ func TestRemoveCascadesThroughChildren(t *testing.T) {
 // daemon removed the creator without one) is shown in the sidebar, derived at load with
 // nothing stored, and a later cascade from elsewhere does not reach it.
 func TestCreatorGoneIsShown(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent := e.connected(CreateOptions{Name: "parent"})
 	if err := saveThread(e.ctx(), e.m.opts.DB, Thread{ID: "s-orphan", Name: "orphan", WorktreePath: e.wt,

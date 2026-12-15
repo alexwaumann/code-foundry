@@ -10,6 +10,7 @@ import (
 )
 
 func TestParsePullRequestLink(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		in     string
 		slug   string
@@ -41,6 +42,7 @@ func TestParsePullRequestLink(t *testing.T) {
 }
 
 func TestLinkPullRequestByHand(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ids, names := lineage(e, [][2]string{{"p", ""}, {"c", "p"}})
 	c := ids["c"]
@@ -106,6 +108,7 @@ func TestLinkPullRequestByHand(t *testing.T) {
 // restart. The first source wins, except that a manual link over a branch row makes it
 // manual.
 func TestLinksIgnoreURLCase(t *testing.T) {
+	t.Parallel()
 	type step string // "manual", "claude", "branch"
 	tests := []struct {
 		order []step
@@ -120,6 +123,7 @@ func TestLinksIgnoreURLCase(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(fmt.Sprint(tt.order), func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			ids, names := lineage(e, [][2]string{{"p", ""}, {"c", "p"}})
 			c := ids["c"]
@@ -162,6 +166,7 @@ func TestLinksIgnoreURLCase(t *testing.T) {
 // request, a manual link has GitHub's URL and slug, whatever case it was typed in; a
 // pull request the cache does not hold keeps the slug as written.
 func TestManualLinkKeepsGitHubsSlug(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) {
 		o.PullRequest = func(_ context.Context, target string) (PullRequestInfo, bool) {
 			if strings.EqualFold(target, "o/r#1") {
@@ -185,6 +190,7 @@ func TestManualLinkKeepsGitHubsSlug(t *testing.T) {
 // branch link (or a child copy of one) makes the row manual, persisted and without a
 // publish, so neither SettleBranchLinks nor a member's removal drops it.
 func TestManualLinkOverBranchLinkStays(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ids, names := lineage(e, [][2]string{{"p", ""}, {"c", "p"}})
 	c, p := ids["c"], ids["p"]
@@ -228,6 +234,7 @@ func TestManualLinkOverBranchLinkStays(t *testing.T) {
 // TestLoadLinksIgnoresCaseDuplicates: rows saved before links were compared ignoring
 // case may hold one pull request twice; the first row is the link.
 func TestLoadLinksIgnoresCaseDuplicates(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "t"})
 	a, b := childLink(1), childLink(1)

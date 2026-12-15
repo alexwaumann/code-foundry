@@ -10,6 +10,7 @@ import (
 )
 
 func TestCleanRequestID(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		in, want string
 		bad      bool
@@ -29,6 +30,7 @@ func TestCleanRequestID(t *testing.T) {
 }
 
 func TestCreateOnce(t *testing.T) {
+	t.Parallel()
 	var now atomic.Pointer[time.Time]
 	t0 := time.Now()
 	now.Store(&t0)
@@ -96,6 +98,7 @@ func TestCreateOnce(t *testing.T) {
 
 // Two creates with one key at once make one thread: the second waits for the first.
 func TestCreateOnceConcurrent(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	var wg sync.WaitGroup
 	ids := make([]string, 4)

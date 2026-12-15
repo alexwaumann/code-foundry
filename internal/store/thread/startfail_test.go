@@ -11,6 +11,7 @@ import (
 // the user's message, not sent, then the error, then the daemon's turn end, also after a
 // restart (the items are persisted), so the user can Re-send or Cancel it.
 func TestCreateStartFailureKeepsThePrompt(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		env      func(t *testing.T) *env
@@ -33,6 +34,7 @@ func TestCreateStartFailureKeepsThePrompt(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := tt.env(t)
 			s := e.create(CreateOptions{InitialPrompt: "my long carefully written prompt"})
 			e.waitFor(s.ID, "the failed start", func(s Thread) bool {
@@ -57,6 +59,7 @@ func TestCreateStartFailureKeepsThePrompt(t *testing.T) {
 }
 
 func TestWakeBackoff(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		n    int
 		want time.Duration
@@ -74,6 +77,7 @@ func TestWakeBackoff(t *testing.T) {
 // with each failure) instead of starting Claude for every one; a held queue keeps a
 // subscription's latest wake. A user's message always tries.
 func TestWakesBackOffAfterAFailedStart(t *testing.T) {
+	t.Parallel()
 	const backoff = 600 * time.Millisecond
 	e := newFixtureEnv(t, "no-such-fixture", func(o *Options) { o.WakeStartBackoff = backoff })
 	s := e.create(CreateOptions{InitialPrompt: "first"})
@@ -127,6 +131,7 @@ func TestWakesBackOffAfterAFailedStart(t *testing.T) {
 
 // A start that comes up ends the backoff.
 func TestWakeBackoffEndsWhenAStartWorks(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.create(CreateOptions{NoProject: true, InitialPrompt: "first"})
 	e.waitItems(s.ID, "the first turn", turnCount(1))

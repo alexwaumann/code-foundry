@@ -10,6 +10,7 @@ import (
 // The seen hook hears when a viewer opens the thread (attended by default), and Seen says
 // so while the viewer is open.
 func TestSeenHookAndSeen(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.stopped("watched")
 	var seen []string
@@ -37,6 +38,7 @@ func TestSeenHookAndSeen(t *testing.T) {
 // LegacyFlags reads what thread_flags kept before flags became notifications, and
 // DropLegacyFlag deletes a converted row; removing the thread deletes its rows.
 func TestLegacyFlags(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a, b := e.stopped("a"), e.stopped("b")
 	for _, r := range []struct {

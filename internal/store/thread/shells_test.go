@@ -12,6 +12,7 @@ import (
 )
 
 func TestRemoveTakesTheThreadsShellsCloseDoesNot(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{})
 	spawn := func(labels map[string]string) string {
@@ -69,6 +70,7 @@ func (s stubbornShells) Kill(ctx context.Context, id string) error {
 }
 
 func TestRemoveFailsWhileAShellWillNotDie(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.Terminals = stubbornShells{o.Terminals.(*terminaltest.Fake)} })
 	s := e.connected(CreateOptions{})
 	if err := e.m.Close(e.ctx(), s.ID); err != nil {
@@ -97,6 +99,7 @@ func TestRemoveFailsWhileAShellWillNotDie(t *testing.T) {
 // after. A snooze and a save for later remove nothing and call nothing: the shell runs on
 // (docs/notes/snooze-without-teardown.md).
 func TestShellsGoingBeforeTheShellsGo(t *testing.T) {
+	t.Parallel()
 	type call struct {
 		why     ShellsGo
 		running bool
@@ -115,6 +118,7 @@ func TestShellsGoingBeforeTheShellsGo(t *testing.T) {
 		{"remove", func(e *env, id string) error { return e.m.Remove(e.ctx(), id) }, ShellsRemoved},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			var calls []call
 			var shell string
 			var e *env

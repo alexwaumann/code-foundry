@@ -91,6 +91,7 @@ func stepStatus(s Thread, kind SetupStepKind, projectID string) SetupStepStatus 
 }
 
 func TestSetupBackgroundReturnsBeforeSlowFetch(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, release := inSetup(t, e, rr, CreateOptions{InitialPrompt: "fix the login page"})
 
@@ -148,6 +149,7 @@ func TestSetupBackgroundReturnsBeforeSlowFetch(t *testing.T) {
 }
 
 func TestSetupStepsChangeAsTheyHappen(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	e.namer = func(string) (string, error) { return "Title: Fix login\nBranch: fix/login", nil }
 	sub := bus.Subscribe[Event](e.bus, 256)
@@ -205,8 +207,10 @@ func TestSetupStepsChangeAsTheyHappen(t *testing.T) {
 // The namer and the fetch of a new branch's base run side by side: each waits to see the
 // other start.
 func TestSetupNamerAndFetchRunInParallel(t *testing.T) {
+	t.Parallel()
 	for _, background := range []bool{false, true} {
 		t.Run(map[bool]string{false: "waited for", true: "background"}[background], func(t *testing.T) {
+			t.Parallel()
 			e, rr := newWorktreeEnv(t, nil, func(o *Options) { o.SlugTimeout = 5 * time.Second })
 			naming, fetching := make(chan struct{}), make(chan struct{})
 			rr.OnFetch = func(ctx context.Context, _ project.CreateWorktreeOptions) error {
@@ -247,6 +251,7 @@ func TestSetupNamerAndFetchRunInParallel(t *testing.T) {
 }
 
 func TestSetupFetches(t *testing.T) {
+	t.Parallel()
 	no := false
 	tests := []struct {
 		name string
@@ -264,6 +269,7 @@ func TestSetupFetches(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, rr := newWorktreeEnv(t, tt.refs)
 			s, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: "r1", InitialPrompt: "do x", NewWorktree: tt.nw})
 			if err != nil {
@@ -283,6 +289,7 @@ func TestSetupFetches(t *testing.T) {
 }
 
 func TestSetupFetchFailureIsAWarning(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		name          string
 		err           error
@@ -294,6 +301,7 @@ func TestSetupFetchFailureIsAWarning(t *testing.T) {
 			"Another Git command kept the repository busy", "another git command kept this repository busy: context deadline exceeded"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			at := time.Now().Add(-2 * time.Hour).Truncate(time.Second)
 			e, rr := newWorktreeEnv(t, nil)
 			rr.OnFetch = func(context.Context, project.CreateWorktreeOptions) error { return tt.err }
@@ -315,6 +323,7 @@ func TestSetupFetchFailureIsAWarning(t *testing.T) {
 }
 
 func TestSetupWaitedForFailureLeavesNoThread(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	rr.err = &project.GitError{Stderr: "fatal: no room", ExitCode: 128}
 	sub := bus.Subscribe[Event](e.bus, 256)
@@ -347,6 +356,7 @@ func TestSetupWaitedForFailureLeavesNoThread(t *testing.T) {
 
 // A start that fails after the worktree was made takes the worktree with it.
 func TestSetupWaitedForSpawnFailureRollsBack(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil, func(o *Options) { o.Claude = "/nonexistent/claude" })
 	_, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: "r1", InitialPrompt: "do x", NewWorktree: &NewWorktree{}})
 	if err == nil {
@@ -362,6 +372,7 @@ func TestSetupWaitedForSpawnFailureRollsBack(t *testing.T) {
 }
 
 func TestSetupWaitedForCancelBehavesAsBefore(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	started, release := gateFetches(rr)
 	defer release()
@@ -386,6 +397,7 @@ func TestSetupWaitedForCancelBehavesAsBefore(t *testing.T) {
 }
 
 func TestSetupBackgroundFailureStaysOnTheThread(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s := failedSetup(t, e, rr)
 	if s.State != StateDisconnected || s.Status != StatusError || s.StatusReason != ReasonSetupFailed || s.DisconnectReason != ReasonSetupFailed {
@@ -415,6 +427,7 @@ func TestSetupBackgroundFailureStaysOnTheThread(t *testing.T) {
 }
 
 func TestSetupTable(t *testing.T) {
+	t.Parallel()
 	at := time.Now()
 	tests := []struct {
 		name  string
@@ -449,6 +462,7 @@ func TestSetupTable(t *testing.T) {
 }
 
 func TestParseSetup(t *testing.T) {
+	t.Parallel()
 	draft := `{"text":"hi"}`
 	s := &Setup{Phase: SetupFailed, StartedAt: time.UnixMilli(1000), Steps: []SetupStep{{Kind: SetupStepFetch, ProjectID: "r1", Status: SetupStepWarning}},
 		Made: []SetupWorktree{{ProjectID: "r1", Path: "/w", Branch: "b", NewBranch: true}}, Request: &SetupRequest{ProjectID: "r1", DraftJSON: draft}}
@@ -480,6 +494,7 @@ func TestParseSetup(t *testing.T) {
 // A thread with nothing to make still has its one start step; forks and residents have
 // no setup, and a row from before the column loads without one.
 func TestSetupWhoHasOne(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.create(CreateOptions{InitialPrompt: "go"})
 	if s.Setup == nil || s.Setup.Phase != SetupDone || len(s.Setup.Steps) != 1 || s.Setup.Steps[0].Kind != SetupStepStart || s.Setup.Steps[0].Status != SetupStepDone {
@@ -505,6 +520,7 @@ func TestSetupWhoHasOne(t *testing.T) {
 }
 
 func TestSetupRestartFailsAThreadInSetup(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, _ := inSetup(t, e, rr, CreateOptions{InitialPrompt: "do x", DraftJSON: `{"d":1}`})
 	e.restart()
@@ -542,6 +558,7 @@ func TestSetupRestartFailsAThreadInSetup(t *testing.T) {
 
 // What a setup made before the daemon went is on the row for the next run to clean up.
 func TestSetupRecordsWhatItMade(t *testing.T) {
+	t.Parallel()
 	var picky *pickyProjects
 	e, _ := newWorktreeEnv(t, nil, func(o *Options) {
 		picky = &pickyProjects{recordingProjects: o.Projects.(*recordingProjects), failing: "r2"}
@@ -592,6 +609,7 @@ func (e *env) addGitProject(t *testing.T, id, name string) {
 }
 
 func TestSetupMultiProject(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil, func(o *Options) { o.SlugTimeout = 5 * time.Second })
 	e.addGitProject(t, "r2", "other")
 	var mu sync.Mutex
@@ -625,6 +643,7 @@ func TestSetupMultiProject(t *testing.T) {
 }
 
 func TestSetupFastRefusalsMakeNoThread(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		o    CreateOptions
@@ -641,6 +660,7 @@ func TestSetupFastRefusalsMakeNoThread(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, _ := newWorktreeEnv(t, nil)
 			tt.o.BackgroundSetup = true
 			if _, err := e.m.Create(e.ctx(), tt.o); !errors.Is(err, tt.want) {
@@ -704,6 +724,7 @@ var refusedWithoutProcess = []struct {
 // is as unplaced as any until they are made: its members are not their main checkouts,
 // whose branches would link their pull requests to it for good.
 func TestSetupWorkspaceFolderIsNoPlacement(t *testing.T) {
+	t.Parallel()
 	ws := workspacetest.New(nil)
 	ws.Dir, ws.MakeDirs = t.TempDir(), true
 	e, rr := newWorktreeEnv(t, nil, func(o *Options) { o.Workspaces = ws })
@@ -727,6 +748,7 @@ func TestSetupWorkspaceFolderIsNoPlacement(t *testing.T) {
 }
 
 func TestSetupRefusalsWhileItRuns(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	e.addGitProject(t, "r2", "other")
 	s, release := inSetup(t, e, rr, CreateOptions{InitialPrompt: "do x"})
@@ -793,6 +815,7 @@ func TestSetupRefusalsWhileItRuns(t *testing.T) {
 }
 
 func TestSetupRefusalsAfterItFailed(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	e.addGitProject(t, "r2", "other")
 	s := failedSetup(t, e, rr)
@@ -830,12 +853,14 @@ func TestSetupRefusalsAfterItFailed(t *testing.T) {
 }
 
 func TestSetupRemoveDuringIt(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		background bool
 	}{{"background", true}, {"waited for", false}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, rr := newWorktreeEnv(t, nil)
 			started, release := gateFetches(rr)
 			defer release()
@@ -874,6 +899,7 @@ func TestSetupRemoveDuringIt(t *testing.T) {
 // A Remove that lands while the worktrees are being made, again and again: nothing writes
 // to the record it took, and what was made goes with the thread (run with -race).
 func TestSetupRemoveRacesIt(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	e.namer = func(string) (string, error) { return "Title: T\nBranch: fix/t", nil }
 	for i := range 20 {
@@ -906,6 +932,7 @@ func TestSetupRemoveRacesIt(t *testing.T) {
 // A Remove during a setup that made one worktree and is making another takes the one made
 // with it: nothing else knows it.
 func TestSetupRemoveTakesWhatItMade(t *testing.T) {
+	t.Parallel()
 	var held *heldProjects
 	e, _ := newWorktreeEnv(t, nil, func(o *Options) {
 		held = &heldProjects{recordingProjects: o.Projects.(*recordingProjects), holding: "r2"}
@@ -950,6 +977,7 @@ func failedSpawn(t *testing.T, e *env) Thread {
 }
 
 func TestSetupSpawnFailureIsTheStartStep(t *testing.T) {
+	t.Parallel()
 	e, _ := newWorktreeEnv(t, nil, func(o *Options) { o.Claude = "/nonexistent/claude" })
 	s := failedSpawn(t, e)
 	st := s.Setup.step(SetupStepStart, "")
@@ -967,6 +995,7 @@ func TestSetupSpawnFailureIsTheStartStep(t *testing.T) {
 // A setup its caller waits for is that caller's: Archive waits too. A background one is
 // cancelled (TestArchiveCancelsABackgroundSetup).
 func TestSetupArchiveWaitsForABlockingOne(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	started, release := gateFetches(rr)
 	t.Cleanup(release)
@@ -1004,6 +1033,7 @@ func TestSetupArchiveWaitsForABlockingOne(t *testing.T) {
 // A stop does not fail a background setup, the next start does: the row stays running, and
 // what it made stays on it.
 func TestSetupShutdownDuringIt(t *testing.T) {
+	t.Parallel()
 	var held *heldProjects
 	e, _ := newWorktreeEnv(t, nil, func(o *Options) {
 		held = &heldProjects{recordingProjects: o.Projects.(*recordingProjects), holding: "r2"}
@@ -1037,6 +1067,7 @@ func TestSetupShutdownDuringIt(t *testing.T) {
 // A Create that waits sees a stop as ErrClosed, and leaves nothing: no thread, no row, no
 // worktree.
 func TestSetupShutdownDuringWaitedCreate(t *testing.T) {
+	t.Parallel()
 	var held *heldProjects
 	e, _ := newWorktreeEnv(t, nil, func(o *Options) {
 		held = &heldProjects{recordingProjects: o.Projects.(*recordingProjects), holding: "r2"}
@@ -1073,6 +1104,7 @@ func TestSetupShutdownDuringWaitedCreate(t *testing.T) {
 }
 
 func TestSetupCreateOnce(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	_, release := gateFetches(rr)
 	defer release()
@@ -1091,6 +1123,7 @@ func TestSetupCreateOnce(t *testing.T) {
 }
 
 func TestSetupTimelineOrder(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	parent := e.stopped("Lead")
 	s, _ := inSetup(t, e, rr, CreateOptions{InitialPrompt: "do x", CreatedBy: parent.ID})
@@ -1106,6 +1139,7 @@ func TestSetupTimelineOrder(t *testing.T) {
 }
 
 func TestSetupBackgroundRewritesRefsOnceThereAreWorktrees(t *testing.T) {
+	t.Parallel()
 	e, rr := newWorktreeEnv(t, nil)
 	s, release := inSetup(t, e, rr, CreateOptions{InitialPrompt: "read cf-file://r1/a.go"})
 	if got, _ := e.m.Snapshot().Thread(s.ID); !strings.Contains(got.PendingFirst.Prompt, "cf-file://") {
@@ -1123,6 +1157,7 @@ func TestSetupBackgroundRewritesRefsOnceThereAreWorktrees(t *testing.T) {
 // this run: a project with only the last run's (Cached) may not have the worktree the
 // Create added yet.
 func TestSetupProjectsListed(t *testing.T) {
+	t.Parallel()
 	f := projecttest.New(nil)
 	wt := []project.Worktree{{ProjectID: "listed", Path: "/w", IsMain: true, Branch: "main"}}
 	f.Put(project.Project{ID: "listed", Git: true, Worktrees: wt})

@@ -24,6 +24,7 @@ var (
 )
 
 func TestAttachmentType(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		mime    string
@@ -67,6 +68,7 @@ func TestAttachmentType(t *testing.T) {
 }
 
 func TestStageAttachment(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "attachments")
 	e := newEnv(t, func(o *Options) { o.AttachmentsDir = dir })
 	p, err := e.m.StageAttachment(e.ctx(), "../../etc/passwd.png", "image/png", pngData, 0)
@@ -272,6 +274,7 @@ func TestStageAttachmentFile(t *testing.T) {
 }
 
 func TestStagedPDFPages(t *testing.T) {
+	t.Parallel()
 	const hex = "0123456789abcdef0123456789abcdef"
 	tests := []struct {
 		name  string
@@ -307,6 +310,7 @@ func TestStagedPDFPages(t *testing.T) {
 }
 
 func TestCheckAttachments(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	dir := filepath.Join(root, "attachments")
 	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o700); err != nil {
@@ -372,6 +376,7 @@ func TestCheckAttachments(t *testing.T) {
 }
 
 func TestCreateRejectsForeignAttachments(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "attachments")
 	e := newEnv(t, func(o *Options) { o.AttachmentsDir = dir })
 	secret := filepath.Join(t.TempDir(), "id_rsa")
@@ -385,6 +390,7 @@ func TestCreateRejectsForeignAttachments(t *testing.T) {
 }
 
 func TestReapAttachmentsOnTick(t *testing.T) {
+	t.Parallel()
 	const maxAge = time.Hour
 	start := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
 	// Ages are relative to start; the clock advances by 45m before the ticks that
@@ -458,6 +464,7 @@ func TestReapAttachmentsOnTick(t *testing.T) {
 }
 
 func TestReadAttachment(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "attachments")
 	e := newEnv(t, func(o *Options) { o.AttachmentsDir = dir })
 	p, err := e.m.StageAttachment(e.ctx(), "a.jpg", "image/jpeg", jpegData, 0)
@@ -504,6 +511,7 @@ func TestReadAttachment(t *testing.T) {
 }
 
 func TestMessageAttachments(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	file := func(name string, head []byte, size int64) string {
 		p := filepath.Join(dir, name)
@@ -574,6 +582,7 @@ func TestMessageAttachments(t *testing.T) {
 }
 
 func TestReadAttachmentPDF(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "attachments")
 	e := newEnv(t, func(o *Options) { o.AttachmentsDir = dir })
 	// Over the image limit, within the PDF one.

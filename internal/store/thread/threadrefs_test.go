@@ -8,6 +8,7 @@ import (
 )
 
 func TestRewriteThreadRefs(t *testing.T) {
+	t.Parallel()
 	refs := map[string]threadRef{
 		"s-abc":     {name: "Fix resize race", transcript: "/Users/me/.claude/projects/-Users-me-x/1111.jsonl"},
 		"s-new":     {name: "Draft notes"},
@@ -78,6 +79,7 @@ func TestRewriteThreadRefs(t *testing.T) {
 // A message naming other threads reaches Claude with each thread's transcript (or the
 // CLI verb when it has none yet); the item keeps the text as sent.
 func TestSendRewritesThreadRefs(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	withTranscript := e.connected(CreateOptions{Name: "Fix resize race"})
 	e.resumable(withTranscript.ID)
@@ -105,6 +107,7 @@ func TestSendRewritesThreadRefs(t *testing.T) {
 
 // The first prompt of a new thread is rewritten the same way.
 func TestCreateRewritesThreadRefs(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	other := e.create(CreateOptions{Name: "Other"})
 	s := e.create(CreateOptions{InitialPrompt: `read [Thread "Other" (id ` + other.ID + `)]`})
@@ -118,6 +121,7 @@ func TestCreateRewritesThreadRefs(t *testing.T) {
 // A message from the GUI composer completes only the threads it tags: the same shape
 // typed or pasted as text (here a fixture's id) reaches Claude as written.
 func TestComposerMessagesRewriteOnlyTaggedThreads(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	other := e.create(CreateOptions{Name: "Other"})
 	done := `[Thread "Other" (id ` + other.ID + `); inspect with: code-foundry thread read ` + other.ID + `]`

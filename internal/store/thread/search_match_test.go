@@ -10,6 +10,7 @@ import (
 // The registry: what each kind indexes, and what is never indexed. The text is on one
 // line, and a thread tag reads as its stored label (whatever the thread is called now).
 func TestItemSearchText(t *testing.T) {
+	t.Parallel()
 	questions := `{"questions":[{"question":"Which database?","header":"DB","options":[{"label":"SQLite"},{"label":"Postgres"}]},` +
 		`{"question":"Run migrations?","options":[{"label":"Yes"}]}]}`
 	tests := []struct {
@@ -56,6 +57,7 @@ func TestItemSearchText(t *testing.T) {
 }
 
 func TestParseSearch(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		q         string
 		terms     []string
@@ -84,6 +86,7 @@ func TestParseSearch(t *testing.T) {
 }
 
 func TestSearchMatchText(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, q, text string
 		want          []MatchRange
@@ -110,6 +113,7 @@ func TestSearchMatchText(t *testing.T) {
 }
 
 func TestCutSnippet(t *testing.T) {
+	t.Parallel()
 	// snippetOf is text on one line cut around its first match, as groupHits cuts a hit.
 	snippetOf := func(q searchQuery, text string) (string, []MatchRange) {
 		r := searchLine(text)
@@ -158,6 +162,7 @@ func TestCutSnippet(t *testing.T) {
 }
 
 func TestSearchTier(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		q, text string
 		want    int

@@ -70,6 +70,7 @@ func sum(ns []int) int {
 // last one are one message; later ones are another; without batching each goes alone.
 // The window's clock is the test's: it moves only between steps.
 func TestWakeBatchWindow(t *testing.T) {
+	t.Parallel()
 	const w = 300 * time.Millisecond
 	// A plan's steps: settle child i (>= 0), move the clock, or wait for n messages.
 	type do struct {
@@ -93,6 +94,7 @@ func TestWakeBatchWindow(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			clock := newManualClock()
 			b := newBatchEnv(t, 4, func(o *Options) { o.WakeBatch = tt.batch }, withManualClock(clock))
 			for _, s := range tt.plan {
@@ -130,6 +132,7 @@ func TestWakeBatchWindow(t *testing.T) {
 // A batch is bounded: wakes that keep coming within the window still go out once
 // wakeBatchHold windows have passed since the first.
 func TestWakeBatchHoldBounded(t *testing.T) {
+	t.Parallel()
 	const w = 60 * time.Millisecond
 	clock := newManualClock()
 	b := newBatchEnv(t, 8, func(o *Options) { o.WakeBatch = w }, withManualClock(clock))
@@ -154,6 +157,7 @@ func TestWakeBatchHoldBounded(t *testing.T) {
 // One message for a burst: the header lists each thread and ends with the siblings
 // sentence; the JSON is the per-thread payloads, each with the siblings counts.
 func TestWakeBatchMessage(t *testing.T) {
+	t.Parallel()
 	clock := newManualClock()
 	b := newBatchEnv(t, 4, func(o *Options) { o.WakeBatch = 100 * time.Millisecond }, withManualClock(clock))
 	if _, err := b.m.Report(b.ctx(), b.kids[0].ID, Report{Status: ReportDone, Summary: "ok"}); err != nil {
@@ -204,6 +208,7 @@ func TestWakeBatchMessage(t *testing.T) {
 
 // A batch takes one slot of the wake limit, however many wakes it holds.
 func TestWakeBatchLimit(t *testing.T) {
+	t.Parallel()
 	clock := newManualClock()
 	b := newBatchEnv(t, 4, func(o *Options) { o.WakeBatch = 100 * time.Millisecond; o.WakeLimit = 2 }, withManualClock(clock))
 	for _, k := range b.kids[:3] {
@@ -225,6 +230,7 @@ func TestWakeBatchLimit(t *testing.T) {
 }
 
 func TestSiblingsOf(t *testing.T) {
+	t.Parallel()
 	kid := func(id string, s step) Thread {
 		return Thread{ID: id, Name: "n" + id, CreatedBy: "p", State: s.st, Status: s.status, StatusReason: s.reason, PendingRequestID: s.req}
 	}
@@ -328,6 +334,7 @@ func TestSiblingsOf(t *testing.T) {
 }
 
 func TestSiblingsSentence(t *testing.T) {
+	t.Parallel()
 	ws := func(ids ...string) []wakeSibling {
 		var out []wakeSibling
 		for _, id := range ids {
@@ -373,6 +380,7 @@ func TestSiblingsSentence(t *testing.T) {
 
 // A batch whose wakes are all held sends nothing and gives its slot back.
 func TestRefundLocked(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	s := &subscriptions{sent: map[string][]time.Time{"p": {t0, t0.Add(time.Second), t0.Add(time.Second)}}}
 	s.refundLocked("p", []time.Time{t0.Add(time.Second), t0.Add(time.Hour)})

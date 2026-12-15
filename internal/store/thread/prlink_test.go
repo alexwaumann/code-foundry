@@ -32,6 +32,7 @@ func ts(s string) time.Time {
 }
 
 func TestParsePRLink(t *testing.T) {
+	t.Parallel()
 	lines := fixtureLines(t)
 	tests := []struct {
 		name string
@@ -75,6 +76,7 @@ func link(n int) LinkedPullRequest {
 }
 
 func TestMergeLinks(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		cur, add  []LinkedPullRequest
@@ -113,6 +115,7 @@ func TestMergeLinks(t *testing.T) {
 }
 
 func TestScanPRLinks(t *testing.T) {
+	t.Parallel()
 	lines := fixtureLines(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "t.jsonl")
@@ -172,6 +175,7 @@ func linkNumbers(s Thread) []int {
 }
 
 func TestLinkedPullRequestsFromLiveTranscript(t *testing.T) {
+	t.Parallel()
 	lines := fixtureLines(t)
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "driver"})
@@ -221,6 +225,7 @@ func TestLinkedPullRequestsFromLiveTranscript(t *testing.T) {
 }
 
 func TestLinkedPullRequestsBackfillOnReconnect(t *testing.T) {
+	t.Parallel()
 	lines := fixtureLines(t)
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "driver"})
@@ -262,6 +267,7 @@ func TestLinkedPullRequestsBackfillOnReconnect(t *testing.T) {
 }
 
 func TestSaveAndLoadLinks(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.connected(CreateOptions{Name: "a"})
 	b := e.connected(CreateOptions{Name: "b"})

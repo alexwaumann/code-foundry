@@ -10,6 +10,7 @@ import (
 )
 
 func TestWaitingReason(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		reason string
 		n      int
@@ -48,6 +49,7 @@ func TestWaitingReason(t *testing.T) {
 // The overlay's rule: a plainly ended turn holding subscriptions on threads that will
 // wake it shows waiting; anything that needs the user wins.
 func TestWaitingRule(t *testing.T) {
+	t.Parallel()
 	type sub struct {
 		from, to string
 		cond     Condition
@@ -145,6 +147,7 @@ func TestWaitingRule(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			ids := map[string]string{}
 			id := func(name string) string {
@@ -225,6 +228,7 @@ func sortedKeys(m map[string]step) []string {
 // turn starts (never "finished" in between), and that turn's end is finished as ever.
 // Unsubscribing ends it too. A waiting row loads as the finished turn it stood for.
 func TestWaitingUntilWake(t *testing.T) {
+	t.Parallel()
 	for _, live := range []bool{true, false} {
 		name := map[bool]string{true: "running subscriber", false: "stopped subscriber"}[live]
 		t.Run(name, func(t *testing.T) {

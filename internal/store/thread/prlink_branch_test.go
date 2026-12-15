@@ -18,6 +18,7 @@ func branchLinks(nums ...int) []LinkedPullRequest {
 }
 
 func TestLinkBranchPullRequests(t *testing.T) {
+	t.Parallel()
 	type step struct {
 		thread string
 		claude []int // pr-link records first
@@ -59,6 +60,7 @@ func TestLinkBranchPullRequests(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			ids, names := lineage(e, tt.threads)
 			for i, s := range tt.steps {
@@ -104,6 +106,7 @@ func TestLinkBranchPullRequests(t *testing.T) {
 }
 
 func TestLinkBranchPullRequestsEdges(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	th := e.connected(CreateOptions{Name: "t"})
 	if n := e.m.LinkBranchPullRequests("s-unknown", branchLinks(1)); n != 0 {
@@ -131,6 +134,7 @@ func TestLinkBranchPullRequestsEdges(t *testing.T) {
 }
 
 func TestSettleBranchLinks(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ids, names := lineage(e, [][2]string{{"g", ""}, {"p", "g"}, {"c", "p"}, {"other", ""}})
 	// Old branch links on c (no head), copied up to p and g; g also has #2 from Claude.
@@ -189,6 +193,7 @@ func TestSettleBranchLinks(t *testing.T) {
 // through that child, and the walk stops there: the union holds, and a restart's fold
 // finds nothing to add.
 func TestSettleBranchLinksAnotherChildHasIt(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ids, names := lineage(e, [][2]string{{"g", ""}, {"p", "g"}, {"c", "p"}, {"c2", "p"}})
 	e.m.LinkBranchPullRequests(ids["c"], branchLinks(1))

@@ -14,6 +14,7 @@ import (
 )
 
 func TestMcpFromWire(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		in   claudestream.McpServer
@@ -62,6 +63,7 @@ func TestMcpFromWire(t *testing.T) {
 // Answers apply in ticket order: an older check's answer arriving late is dropped, and
 // a process end drops every check in flight but keeps the status.
 func TestThreadLogMcpTickets(t *testing.T) {
+	t.Parallel()
 	b := bus.New()
 	sub := bus.Subscribe[ThreadEvent](b, 16)
 	defer sub.Close()
@@ -139,6 +141,7 @@ func serverOf(t *testing.T, s *McpStatus, name string) McpServer {
 // system/init makes the runner ask mcp_status; the answer is cached on the thread
 // (ItemsSnapshot.Mcp) and published as McpChanged in the thread's seq order.
 func TestRenderedMcpOnInit(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_MCP=" + mcpFixture()})
 	sub := bus.Subscribe[ThreadEvent](re.bus, 1024)
 	defer sub.Close()
@@ -223,6 +226,7 @@ func TestRenderedMcpOnInit(t *testing.T) {
 }
 
 func TestRenderedMcpReconnect(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_MCP=" + mcpFixture()})
 	s := re.create(CreateOptions{})
 	re.waitFor(s.ID, "idle", func(s Thread) bool { return s.State == StateConnected && s.Status == StatusIdle })
@@ -288,6 +292,7 @@ func TestRenderedMcpReconnect(t *testing.T) {
 }
 
 func TestMcpUnsettledAndFill(t *testing.T) {
+	t.Parallel()
 	init := []claudestream.McpServerInit{{Name: "docs", Status: "pending", Source: "claudeai"}, {Name: "gmail", Status: "needs-auth", Source: "claudeai"}}
 	settled := &McpStatus{Servers: []McpServer{{Name: "docs", Status: McpConnected, Transport: "claudeai-proxy"}, {Name: "gmail", Status: McpNeedsAuth, Transport: "claudeai-proxy"}}}
 	tests := []struct {

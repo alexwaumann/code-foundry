@@ -42,6 +42,7 @@ func multiEnv(t *testing.T, mutate ...func(*Options)) (*env, *recordingProjects)
 // child inherits the set and the branch and shares the worktrees; a member removed by
 // hand is made again at the next start.
 func TestMultiProjectWorktreeThread(t *testing.T) {
+	t.Parallel()
 	e, rr := multiEnv(t, func(o *Options) { o.Projects.(*recordingProjects).MakeDirs = true })
 	s := e.create(CreateOptions{ProjectID: "r2", ProjectIDs: []string{"r1", "api"}, InitialPrompt: "fix login",
 		NewWorktree: &NewWorktree{Branch: "feat/login"}})
@@ -112,6 +113,7 @@ func TestMultiProjectWorktreeThread(t *testing.T) {
 // One member that cannot be made fails the Create, naming the project, and the
 // worktrees the others got are removed again.
 func TestMultiProjectCreateRollsBack(t *testing.T) {
+	t.Parallel()
 	var fp failingProjects
 	e, _ := multiEnv(t, func(o *Options) {
 		fp = failingProjects{recordingProjects: o.Projects.(*recordingProjects), fail: "r2"}
@@ -131,6 +133,7 @@ func TestMultiProjectCreateRollsBack(t *testing.T) {
 
 // RunIn moves a multi-project thread between its checkouts and refuses anything else.
 func TestRunInCheckouts(t *testing.T) {
+	t.Parallel()
 	e, _ := multiEnv(t)
 	s := e.create(CreateOptions{ProjectIDs: []string{"r1", "r2"}})
 	if s.ProjectID != "r1" || s.CreatedWorktree {

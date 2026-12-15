@@ -9,8 +9,10 @@ import (
 // not "interrupted"; its subscriber's wake says no one stopped it; its next message
 // starts with the crash note.
 func TestCrashedChildWake(t *testing.T) {
+	t.Parallel()
 	for _, code := range []int{-1, 1} {
 		t.Run(map[int]string{-1: "killed", 1: "exit 1"}[code], func(t *testing.T) {
+			t.Parallel()
 			e := newFixtureEnvAt(t, hangFixture(t), nil)
 			parent := e.stopped("Orchestrator")
 			kid := e.create(CreateOptions{Name: "Tests", InitialPrompt: "go", CreatedBy: parent.ID, Notify: true})
@@ -42,6 +44,7 @@ func TestCrashedChildWake(t *testing.T) {
 // The other ends of a busy turn stay "interrupted": a close (archive is its own reason)
 // and the daemon's stop; a process that dies at its prompt keeps its status.
 func TestNotCrashed(t *testing.T) {
+	t.Parallel()
 	t.Run("closed", func(t *testing.T) {
 		e, s := busySetup.start(t)
 		if err := e.m.Close(e.ctx(), s.ID); err != nil {
