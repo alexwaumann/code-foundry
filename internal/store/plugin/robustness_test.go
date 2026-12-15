@@ -260,8 +260,9 @@ func TestMisbehavingPlugins(t *testing.T) {
 		{mode: "garbage", check: func(t *testing.T, e *env) {
 			first := e.waitState("hello", plugin.StateRunning)
 			e.waitLog("hello", "after the long line")
+			e.waitLog("hello", "binary stderr") // stderr has a reader of its own
 			for _, want := range []string{"garbage done", "partial \ufffd line", "protocol: malformed line", "protocol: skipped a line over",
-				"protocol: response to unknown id 999999", "binary stderr"} {
+				"protocol: response to unknown id 999999"} {
 				if !strings.Contains(e.logText("hello"), want) {
 					t.Errorf("log has no %q", want)
 				}
