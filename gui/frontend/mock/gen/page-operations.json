@@ -513,6 +513,10 @@
         {
           "name": "outsideHome",
           "type": "boolean"
+        },
+        {
+          "name": "editable",
+          "type": "boolean"
         }
       ]
     },
@@ -534,6 +538,10 @@
           "name": "next",
           "type": "number",
           "optional": true
+        },
+        {
+          "name": "mark",
+          "type": "string"
         },
         {
           "name": "binary",

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { ansiLine } from "../src/ansi";
 import { parseRows } from "../src/csv";
 import { ago, countLines, formatSize } from "../src/format";
-import { anchor, linkLines, localPath, shownFolder } from "../src/paths";
+import { shownFolder } from "../src/paths";
 import { quoteLines } from "../src/quote";
 
 test("separated values: quotes, line breaks in them, and the last line with or without its break", () => {
@@ -16,17 +16,6 @@ test("terminal output: styles until they are reset, other sequences gone, a line
   expect(ansiLine("\x1b[38;5;196mA\x1b[48;2;1;2;3mB\x1b[39;49mC")).toEqual([
     { text: "A", style: { color: "rgb(255,0,0)" } }, { text: "B", style: { color: "rgb(255,0,0)", background: "rgb(1,2,3)" } }, { text: "C" }]);
   expect(ansiLine("10%\r100%\r")).toEqual([{ text: "100%" }]);
-});
-
-test("a link is a file beside the document unless it is an address", () => {
-  expect(["docs/a%20b.md#x", "../a.png?raw=1", "100%.png", "https://a.example/x", "//a.example", "#top", "mailto:a@b.example"].map(localPath))
-    .toEqual(["docs/a b.md", "../a.png", "100%.png", null, null, null, null]);
-});
-
-test("the lines and the heading a link names", () => {
-  expect(["a.ts#L28", "a.ts#L28-L35", "a.ts#L2-3", "a.ts", "a.md#Lines"].map(linkLines))
-    .toEqual([{ line: 28 }, { line: 28, endLine: 35 }, { line: 2, endLine: 3 }, {}, {}]);
-  expect(["Run it, twice", "`file.open` & more", "Größe_1"].map(anchor)).toEqual(["run-it-twice", "fileopen--more", "größe_1"]);
 });
 
 test("a comment has the place, the lines and the words, and leaves out a long quote", () => {

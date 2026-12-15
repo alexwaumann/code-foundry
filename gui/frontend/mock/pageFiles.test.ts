@@ -33,7 +33,7 @@ it("cuts a file into parts that are its bytes, as the daemon does", () => {
 it("says what is at a path, and refuses what no page reads", () => {
   const disk = files();
   const path = `${HOME}/notes/shot.png`;
-  expect(fileStat(disk, { path })).toEqual({ path, exists: false, isDir: false, size: 0, outsideHome: false });
+  expect(fileStat(disk, { path })).toEqual({ path, exists: false, isDir: false, size: 0, outsideHome: false, editable: false });
   write(disk, path, new Uint8Array([1, 2]));
   expect(fileStat(disk, { base: "~/notes", path: "shot.png" })).toMatchObject({ path, exists: true, size: 2, mime: "image/png", media: "image" });
   expect(fileStat(disk, { path: "~/notes" })).toMatchObject({ exists: true, isDir: true });
@@ -41,4 +41,33 @@ it("says what is at a path, and refuses what no page reads", () => {
   expect(code(() => fileRead(disk, { path: "~/notes/none" }))).toBe("not-found");
   for (const secret of ["~/.ssh/id", "~/.code-foundry/daemon.token"]) expect(() => fileStat(disk, { path: secret })).toThrow("pages may not read");
   expect(() => fileStat(disk, { path: "shot.png" })).toThrow("needs an absolute");
+});
+
+it("reads on after a mark, and says when the file was written anew", () => {
+  const disk = files();
+  const path = `${HOME}/notes/app.log`;
+  const put = (text: string) => { write(disk, path, new TextEncoder().encode(text)); };
+  put("one\ntwo\n");
+  const first = fileRead(disk, { path, length: 4 });
+  const second = fileRead(disk, { path, after: first.mark });
+  expect([first.text, second.offset, second.text]).toEqual(["one\n", 4, "two\n"]);
+  put("one\ntwo\nthree\n");
+  expect(fileRead(disk, { path, after: second.mark }).text).toBe("three\n");
+  // The mark of a later part stands for the parts before it too.
+  put("ONE\ntwo\nthree\n");
+  expect(code(() => fileRead(disk, { path, after: second.mark }))).toBe("changed");
+  put("one");
+  expect(code(() => fileRead(disk, { path, after: first.mark }))).toBe("changed");
+  expect(() => fileRead(disk, { path, after: "4" })).toThrow("not the mark of a part");
+  expect(() => fileRead(disk, { path, after: first.mark, tail: true })).toThrow("takes no offset and no tail");
+});
+
+it("says whether the app's editor takes a file", () => {
+  const disk = files();
+  const editable = (name: string, text: string) => {
+    write(disk, `${HOME}/notes/${name}`, new TextEncoder().encode(text));
+    return fileStat(disk, { path: `${HOME}/notes/${name}` }).editable;
+  };
+  expect([editable("a.ts", "let a"), editable("a.svg", "<svg/>"), editable("a.bin", "\0")]).toEqual([true, false, false]);
+  expect(fileStat(disk, { path: "~/notes" }).editable).toBe(false);
 });

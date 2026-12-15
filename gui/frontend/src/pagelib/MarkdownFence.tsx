@@ -1,4 +1,5 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import type { Token } from "@/lib/highlight";
 import { fitScrollbar } from "@/lib/scrollbarFit";
 
@@ -47,16 +48,49 @@ let colours: Promise<typeof import("./code/fenceColours")> | undefined;
 /** Asked for once: WebKit loads a module again for each import of it until the first is done. */
 const loadColours = () => (colours ??= import("./code/fenceColours"));
 
+/**
+ * Changes how `code` is drawn, which keeps its text but not its nodes, and selects what was
+ * selected in it again.
+ */
+function keepSelected(code: HTMLElement | null, change: () => void): void {
+  const selection = document.getSelection();
+  const range = code && selection?.rangeCount ? selection.getRangeAt(0) : null;
+  if (!code || !selection || !range || range.collapsed || !range.intersectsNode(code)) { change(); return; }
+  /** Where a point in the code is, in characters; null for one outside, which stays. */
+  const charsTo = (node: Node, offset: number) => {
+    if (!code.contains(node)) return null;
+    const before = document.createRange();
+    before.setStart(code, 0);
+    before.setEnd(node, offset);
+    return before.toString().length;
+  };
+  const at = (chars: number): [Node, number] => {
+    const texts = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    let left = chars;
+    for (let text = texts.nextNode(); text instanceof Text; text = texts.nextNode()) {
+      if (left <= text.length) return [text, left];
+      left -= text.length;
+    }
+    return [code, code.childNodes.length];
+  };
+  const ends = [[selection.anchorNode, selection.anchorOffset], [selection.focusNode, selection.focusOffset]] as const;
+  const [anchor, focus] = ends.map(([node, offset]) => ({ node: node ?? code, offset, chars: node && charsTo(node, offset) }));
+  flushSync(change);
+  if (!anchor || !focus) return;
+  const [from, to] = [anchor, focus].map(({ node, offset, chars }): [Node, number] => (chars === null ? [node, offset] : at(chars)));
+  if (from && to) selection.setBaseAndExtent(...from, ...to);
+}
+
 /** The block's colours, as far as they are there. They load with the first block that can have some. */
-function useColours(lang: string, code: string): Coloured | null {
+function useColours(lang: string, code: string, drawn: RefObject<HTMLElement | null>): Coloured | null {
   const [coloured, setColoured] = useState<Coloured | null>(null);
   useEffect(() => {
     if (!lang) return;
     let live = true;
     // Without them the text stays plain.
-    void loadColours().then(({ colourIn }) => colourIn(code, lang, PIECE, () => live, setColoured)).catch(() => undefined);
+    void loadColours().then(({ colourIn }) => colourIn(code, lang, PIECE, () => live, (change) => { keepSelected(drawn.current, () => { setColoured(change); }); })).catch(() => undefined);
     return () => { live = false; };
-  }, [lang, code]);
+  }, [lang, code, drawn]);
   return lang ? coloured : null;
 }
 
@@ -105,14 +139,15 @@ function Lines({ code, coloured }: { code: string; coloured: Coloured | null }) 
 
 /** A fenced block as the app draws one (thread/Code's CodeBlock): its language and Copy over the code. */
 export function Fence({ lang, code, copy }: { lang: string; code: string; copy: CopyText }) {
-  const coloured = useColours(lang, code);
+  const drawn = useRef<HTMLElement>(null);
+  const coloured = useColours(lang, code, drawn);
   return (
     <div className="cf-code">
       <div className="cf-code-head">
         <span className="cf-code-lang min-w-0 flex-1 truncate text-caption-sm">{lang}</span>
         <CopyButton code={code} copy={copy} />
       </div>
-      <pre ref={fitScrollbar} data-lang={lang || undefined}><code><Lines code={code} coloured={coloured} /></code></pre>
+      <pre ref={fitScrollbar} data-lang={lang || undefined}><code ref={drawn}><Lines code={code} coloured={coloured} /></code></pre>
     </div>
   );
 }

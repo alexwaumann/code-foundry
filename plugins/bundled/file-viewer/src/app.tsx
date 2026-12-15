@@ -1,5 +1,4 @@
 import { createRoot } from "react-dom/client";
-import { TooltipProvider } from "@cf/ui";
 import { useView } from "@cf/view";
 import { Viewer } from "./viewer.js";
 
@@ -9,7 +8,7 @@ import { Viewer } from "./viewer.js";
 function App() {
   const view = useView();
   if (!view?.model.path) return null;
-  return <TooltipProvider><Viewer key={view.instance} model={view.model} path={view.model.path} location={view.location ?? null} /></TooltipProvider>;
+  return <Viewer key={view.instance} model={view.model} path={view.model.path} location={view.location ?? null} />;
 }
 
 createRoot(document.getElementById("app")!).render(<App />);

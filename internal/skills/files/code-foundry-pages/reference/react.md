@@ -58,8 +58,7 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
   in place of it: `verbs.md`).
 - Keep the row's id from when it was drawn, as in plain pages; rows stay put.
 - `Dialog`, `Popover`, menus and toasts draw inside the card, not over the app: give the
-  root a `min-h-112` when a dialog opens. Wrap the app in `<TooltipProvider>` for
-  tooltips and render one `<Toaster />` for `toast`.
+  root a `min-h-112` when a dialog opens. Render one `<Toaster />` for `toast`.
 
 ## Light only, or bigger
 

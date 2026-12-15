@@ -3,17 +3,24 @@ import { Tooltip as TooltipPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 /**
- * shadcn-style wrapper of Radix Tooltip. Unlike upstream shadcn, Tooltip does not wrap its
- * own provider: the app root (App.tsx) has the one TooltipProvider, so its delay (and the
- * skip delay when moving from one trigger to the next) apply across the whole window.
- * Unit tests get one from src/test/setup.ts.
+ * shadcn-style wrapper of Radix Tooltip. Unlike upstream shadcn, Tooltip brings a provider
+ * only where there is none, as in a plugin's page: the app root (App.tsx) has the one
+ * TooltipProvider, so its delay (and the skip delay when moving from one trigger to the next)
+ * apply across the whole window. Unit tests get one from src/test/setup.ts.
  */
+const Provided = React.createContext(false)
+
 function TooltipProvider({ delayDuration = 500, ...props }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
-  return <TooltipPrimitive.Provider data-slot="tooltip-provider" delayDuration={delayDuration} {...props} />
+  return (
+    <Provided value={true}>
+      <TooltipPrimitive.Provider data-slot="tooltip-provider" delayDuration={delayDuration} {...props} />
+    </Provided>
+  )
 }
 
 function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+  const tooltip = <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+  return React.use(Provided) ? tooltip : <TooltipProvider>{tooltip}</TooltipProvider>
 }
 
 function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {

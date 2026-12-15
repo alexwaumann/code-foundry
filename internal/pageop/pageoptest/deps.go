@@ -26,6 +26,7 @@ func Deps() pageop.Deps {
 		Project: codefoundryv1connect.UnimplementedProjectServiceHandler{}, Workspace: codefoundryv1connect.UnimplementedWorkspaceServiceHandler{},
 		ThreadPullRequest: func(context.Context, string) (string, int, bool) { return "", 0, false },
 		Checkout:          func(string) (string, string, string) { return "", "", "" },
+		CheckEdit:         func(_ context.Context, _, path string) (string, error) { return path, nil },
 		Desktop:           desktoptest.New(operationtest.NewJournal(b)),
 	}
 }

@@ -40,6 +40,8 @@ export interface ReadTypes {
     tail?: boolean;
     /** Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first. */
     revision?: string;
+    /** The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows. */
+    after?: string;
   }, FilePart];
   /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys in the home folder and Code Foundry's own data. */
   "file.stat": [FileTarget, FileInfo];
@@ -392,6 +394,8 @@ export interface FilePart {
   offset: number;
   /** The byte to go on at. Left out when the part ends the file. */
   next?: number;
+  /** Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it. */
+  mark: string;
   /** The file is not text, by its type or a zero byte near its start. Its parts have contents. */
   binary: boolean;
   /** The part of a text file, cut between characters. Empty for an empty file. */
@@ -428,6 +432,8 @@ export interface FileInfo {
   media?: MediaKind;
   /** It is in a temp folder or was reached through one, where other programs may replace it. */
   outsideHome: boolean;
+  /** The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder. */
+  editable: boolean;
 }
 
 /** MediaKind is the element or viewer a file that is not text alone needs. */

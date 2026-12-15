@@ -39,6 +39,7 @@ type FileInfo struct {
 	MIME        string    `json:"mime,omitempty" doc:"By the name, else by the first bytes. Left out for a folder and for a file that cannot be opened."`
 	Media       MediaKind `json:"media,omitempty" doc:"What shows it, if it is not text alone."`
 	OutsideHome bool      `json:"outsideHome" doc:"It is in a temp folder or was reached through one, where other programs may replace it."`
+	Editable    bool      `json:"editable" doc:"The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder."`
 }
 
 // MediaKind is the element or viewer a file that is not text alone needs.
@@ -53,6 +54,7 @@ type FileReadArgs struct {
 	Length   int    `json:"length,omitempty" doc:"The most bytes to read: 1 MiB if left out, and never more, but at least one character of a text. A part can be shorter, so go by next."`
 	Tail     bool   `json:"tail,omitempty" doc:"Read the last length bytes in place of an offset, for text from the first line that begins in them."`
 	Revision string `json:"revision,omitempty" doc:"Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first."`
+	After    string `json:"after,omitempty" doc:"The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows."`
 }
 
 // FilePart is file.read's result. It has text or contents, never both.
@@ -61,6 +63,7 @@ type FilePart struct {
 	Size     int     `json:"size" doc:"The whole file's, in bytes. What is added to a file after the read began is not in the part, also with tail: read on from size without a revision to follow a log."`
 	Offset   int     `json:"offset" doc:"The byte the part begins at."`
 	Next     int     `json:"next,omitempty" doc:"The byte to go on at. Left out when the part ends the file."`
+	Mark     string  `json:"mark" doc:"Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it."`
 	Binary   bool    `json:"binary" doc:"The file is not text, by its type or a zero byte near its start. Its parts have contents."`
 	Text     *string `json:"text,omitempty" doc:"The part of a text file, cut between characters. Empty for an empty file."`
 	Contents []byte  `json:"contents,omitzero" doc:"The bytes in base64, in place of text: for a binary file, and for a part of a text file that is not valid UTF-8."`

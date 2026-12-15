@@ -29,7 +29,7 @@ func (p fileStat) Normalize(a *pageapi.FileTarget) error {
 	return nil
 }
 
-func (p fileStat) Read(_ context.Context, a pageapi.FileTarget) (pageapi.FileInfo, error) {
+func (p fileStat) Read(ctx context.Context, a pageapi.FileTarget) (pageapi.FileInfo, error) {
 	c, err := p.Files.Stat(a.Path)
 	if err != nil {
 		return pageapi.FileInfo{}, fileError(err)
@@ -41,6 +41,10 @@ func (p fileStat) Read(_ context.Context, a pageapi.FileTarget) (pageapi.FileInf
 	out.Exists, out.RealPath, out.IsDir, out.ModifiedAt, out.Revision = true, c.RealPath, c.IsDir, c.ModifiedAt, c.Revision
 	if !c.IsDir {
 		out.Size, out.MIME, out.Media = int(c.Size), c.MIMEType, mediaKind(c.MIMEType)
+		// The page may read this file, so it may know as much. No watch reads it: it is asked
+		// again only when its state on the disk is another one.
+		_, err := p.CheckEdit(ctx, "", c.Path)
+		out.Editable = err == nil
 	}
 	return out, nil
 }

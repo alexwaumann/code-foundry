@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Fragment } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { tooltipText } from "@/test/tooltip";
 import { Tip } from "./tooltip";
@@ -35,6 +36,27 @@ describe("Tip", () => {
       </Tip>,
     );
     expect(tooltipText(screen.getByRole("button"))).toBe(want);
+  });
+
+  it("works without a provider, as in a plugin's page", () => {
+    render(<Tip label="Close tab"><button type="button">x</button></Tip>, { wrapper: Fragment });
+    expect(tooltipText(screen.getByRole("button"))).toBe("Close tab");
+  });
+
+  it("shares the provider there is, so that the next one opens at once", () => {
+    vi.useFakeTimers();
+    try {
+      const ui = render(<>{["one", "two"].map((name) => <Tip key={name} label={`Tip ${name}`} data-testid={name}><button type="button">{name}</button></Tip>)}</>);
+      const hover = (name: string) => { fireEvent.pointerMove(screen.getByRole("button", { name }), { pointerType: "mouse" }); };
+      hover("one");
+      expect(ui.queryByTestId("one")).toBeNull();
+      act(() => { vi.advanceTimersByTime(500); });
+      expect(ui.getByTestId("one")).toBeTruthy();
+      hover("two");
+      expect(ui.getByTestId("two")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps line breaks and adds no title attribute", () => {

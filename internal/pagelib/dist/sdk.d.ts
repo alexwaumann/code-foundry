@@ -426,12 +426,6 @@ declare module "@cf/internal/components/ui/toggle" {
 declare module "@cf/internal/components/ui/tooltip" {
   import * as React from "react";
   import { Tooltip as TooltipPrimitive } from "radix-ui";
-  /**
-   * shadcn-style wrapper of Radix Tooltip. Unlike upstream shadcn, Tooltip does not wrap its
-   * own provider: the app root (App.tsx) has the one TooltipProvider, so its delay (and the
-   * skip delay when moving from one trigger to the next) apply across the whole window.
-   * Unit tests get one from src/test/setup.ts.
-   */
   function TooltipProvider({ delayDuration, ...props }: React.ComponentProps<typeof TooltipPrimitive.Provider>): React.JSX.Element;
   function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>): React.JSX.Element;
   function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>): React.JSX.Element;
@@ -626,7 +620,7 @@ declare module "@cf/internal/pagelib/Code" {
   export function Code(props: CodeProps): import("react").JSX.Element;
 }
 declare module "@cf/internal/pagelib/Markdown" {
-  import { type ReactNode } from "react";
+  import type { ReactNode } from "react";
   import type { TaskItem } from "@cf/internal/lib/taskItems";
   export interface MarkdownProps {
       text: string;
@@ -655,6 +649,16 @@ declare module "@cf/internal/pagelib/Markdown" {
        * sanitized GitHub HTML in, for an `<img>`. Called while rendering.
        */
       resolveImage?: (src: string, alt: string) => string | null | undefined;
+      /**
+       * The folder that the text's file is in, absolute or with ~. The document then works as it does
+       * in the app: a link to a file opens it, at the lines that "#L28-L35" names, one to the web
+       * opens in the browser and one to a heading goes there. An image shows from the disk or the
+       * web, as wide as its HTML says, and sanitized GitHub HTML is let in. A heading's id is its
+       * anchor after "user-content-". What the other properties decide goes before this.
+       */
+      base?: string;
+      /** Why a link that `base` follows did not open, such as a file that is gone. "" when another one is pressed. */
+      onLinkError?: (error: string) => void;
   }
   /**
    * GFM for packaged pages: bare elements, for the page's own style. In an element with the class
@@ -721,6 +725,8 @@ declare module "@cf/internal/pagelib/code/place" {
   export function movedLine(before: string, after: string, line: number): number;
   /** A range moved with the text, as movedLine moves a line. */
   export function movedRange(before: string, after: string, { start, end }: LineRange): LineRange;
+  /** Whether a range still reads the same where movedRange puts it. */
+  export function sameLines(before: string, after: string, range: LineRange): boolean;
   /** The draft's key for the places of a page's files. */
   export const PLACES_KEY = "cf.code";
   /** The place kept for a file in a page's draft. */
@@ -765,6 +771,8 @@ declare module "@cf/internal/pagelib/operations" {
               tail?: boolean;
               /** Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first. */
               revision?: string;
+              /** The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows. */
+              after?: string;
           },
           FilePart
       ];
@@ -1219,6 +1227,8 @@ declare module "@cf/internal/pagelib/operations" {
       offset: number;
       /** The byte to go on at. Left out when the part ends the file. */
       next?: number;
+      /** Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it. */
+      mark: string;
       /** The file is not text, by its type or a zero byte near its start. Its parts have contents. */
       binary: boolean;
       /** The part of a text file, cut between characters. Empty for an empty file. */
@@ -1253,6 +1263,8 @@ declare module "@cf/internal/pagelib/operations" {
       media?: MediaKind;
       /** It is in a temp folder or was reached through one, where other programs may replace it. */
       outsideHome: boolean;
+      /** The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder. */
+      editable: boolean;
   }
   /** MediaKind is the element or viewer a file that is not text alone needs. */
   export type MediaKind = "image" | "pdf" | "audio" | "video";
@@ -1962,6 +1974,77 @@ declare module "@cf/internal/pagelib/patch" {
   /** Use the host parser but keep mutable renderer state and dependencies out of the SDK types. */
   export function parse(text: string): PatchFile[];
 }
+declare module "@cf/internal/pagelib/useFile" {
+  import type { FileAddress, FileTarget, PageErrorCode } from "@cf/internal/pagelib/operations";
+  /** Which part of a file a page has. */
+  export interface FileRange {
+      /** Where the part begins and ends in the file, in bytes. */
+      start: number;
+      end: number;
+      /** The whole file's, in bytes. */
+      size: number;
+      /** The part is all of the file. */
+      whole: boolean;
+      /** The file is not text. */
+      binary: boolean;
+      /** The file's when it was read, as in "file.stat". */
+      revision: string;
+  }
+  /** `text` is empty for a binary file. What is not valid UTF-8 in it reads as �. */
+  export interface FileText extends FileRange {
+      text: string;
+  }
+  export interface FileBytes extends FileRange {
+      bytes: Uint8Array<ArrayBuffer>;
+  }
+  export interface FileState<T> {
+      /** Until the first answer. */
+      loading: boolean;
+      /** The last one that was read stays while the file is read again, and when that fails. */
+      data?: T;
+      error?: string;
+      /** "not-found": nothing is at the path. The file is read once it is there. */
+      code?: PageErrorCode;
+      /** Reads as much again, from the start of a file that is not here whole. */
+      more: () => void;
+      /** Reads the file again now. No change needs it. */
+      reload: () => void;
+  }
+  export interface FileOptions {
+      /** "start", which is the default, or "end" for a file that something writes to, such as a log:
+       * its last lines, and then each change adds what was written. The first lines go once there is
+       * twice the limit. */
+      from?: "start" | "end";
+      /** How many bytes to read: 4 MiB from the start and 1 MiB from the end, which is the most there. */
+      limit?: number;
+      /** A line, counted from 1, to read on to from the start, whatever the limit. */
+      line?: number;
+  }
+  /**
+   * A file's text, or its bytes with `as: "bytes"`, as it is on the disk now: read in parts, and
+   * again after each change. A null file reads nothing. Holds one of the page's 16 watches.
+   */
+  export function useFile(file: FileTarget | null, options?: FileOptions & {
+      as?: "text";
+  }): FileState<FileText>;
+  export function useFile(file: FileTarget | null, options: Omit<FileOptions, "line"> & {
+      as: "bytes";
+  }): FileState<FileBytes>;
+  export interface FileUrlState {
+      /** Until the first answer. */
+      loading: boolean;
+      /** Its `url` is for `src`, or for a library that loads by address. A file that changed has another one. */
+      data?: FileAddress;
+      error?: string;
+      code?: PageErrorCode;
+      /** Asks for another address, once for each revision of the file. For the element's onError: an address ends when Code Foundry restarts. */
+      onError: () => void;
+  }
+  /** An address for a file, such as an image or a video, and another one after each change. A null file has none. */
+  export function useFileUrl(file: FileTarget | null): FileUrlState;
+  /** Without `watched` the address is of the file as it is when it is first asked for. */
+  export function useAddress(file: FileTarget | null, watched: boolean): FileUrlState;
+}
 declare module "@cf/ui" {
   /**
    * /cf/ui.js (`@cf/ui`, docs/notes/page-library.md): every component in components/ui as the
@@ -2005,6 +2088,7 @@ declare module "@cf/view" {
   import type { PatchFile } from "@cf/internal/pagelib/patch";
   export { phraseAtCaret } from "@cf/internal/lib/phraseAtCaret";
   export { parsePullRequestUrl, type PullRequestUrl } from "@cf/internal/lib/prUrl";
+  export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "@cf/internal/pagelib/useFile";
   export { VirtualList, type VirtualListProps } from "@cf/internal/pagelib/VirtualList";
   export { Code, type CodeProps, type LineRange } from "@cf/internal/pagelib/Code";
   export { copyText } from "@cf/internal/pagelib/copyText";

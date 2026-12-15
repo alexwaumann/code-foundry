@@ -43,19 +43,22 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     const disk = new Map<string, { text: string; revision: string }>();
     const watches = new Map<number, string>();
     const ok = { ok: true, asked: false, exitCode: 0, message: "" };
+    const full = ({ path, base }: { path: string; base?: string }) => (base && !path.startsWith("/") ? `${base}/${path}` : path);
     const stat = (path: string) => {
       const at = disk.get(path);
       const media = /\.(?:svg|png)$/.test(path) ? "image" : undefined;
-      return { ...ok, data: { path, exists: !!at, isDir: false, size: at ? new Blob([at.text]).size : 0, outsideHome: false, ...(at && { revision: at.revision, modifiedAt: new Date().toISOString(), media }) } };
+      return { ...ok, data: { path, exists: !!at, isDir: false, size: at ? new Blob([at.text]).size : 0, outsideHome: false, editable: !!at && !media, ...(at && { revision: at.revision, modifiedAt: new Date().toISOString(), media }) } };
     };
-    const read = (command: string, args: { path: string; base?: string; offset?: number; length?: number; tail?: boolean }) => {
-      const at = disk.get(args.base && !args.path.startsWith("/") ? `${args.base}/${args.path}` : args.path);
+    const read = (command: string, args: { path: string; base?: string; offset?: number; length?: number; tail?: boolean; after?: string }) => {
+      const at = disk.get(full(args));
       if (!at) return { ok: false, error: "Nothing is there.", code: "not-found" };
       const bytes = new TextEncoder().encode(at.text);
       if (command === "file.url") return { ...ok, data: { url: `data:image/svg+xml,${encodeURIComponent(at.text)}#${at.revision}`, mime: "image/svg+xml", size: bytes.length, revision: at.revision } };
-      const offset = args.tail ? Math.max(0, bytes.length - (args.length ?? 0)) : args.offset ?? 0;
-      const end = Math.min(bytes.length, offset + 2 ** 20);
-      return { ...ok, data: { revision: at.revision, size: bytes.length, offset, binary: false, text: new TextDecoder().decode(bytes.slice(offset, end)), ...(end < bytes.length && { next: end }) } };
+      // A mark here is all of the text up to it.
+      if (args.after && !at.text.startsWith(args.after)) return { ok: false, error: "It was written anew.", code: "changed" };
+      const offset = args.tail ? Math.max(0, bytes.length - (args.length ?? 0)) : args.after ? new TextEncoder().encode(args.after).length : args.offset ?? 0;
+      const end = Math.min(bytes.length, offset + (args.length ?? 2 ** 20));
+      return { ...ok, data: { revision: at.revision, size: bytes.length, offset, mark: new TextDecoder().decode(bytes.slice(0, end)), binary: false, text: new TextDecoder().decode(bytes.slice(offset, end)), ...(end < bytes.length && { next: end }) } };
     };
     self.write = (path, text) => {
       if (text === null) disk.delete(path);
@@ -77,7 +80,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       Object.assign(self, { draft: null, state: null });
       snapshot(theme);
     };
-    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; id?: number; command?: string; args?: { path: string } }>) => {
+    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; id?: number; command?: string; args?: { path: string; base?: string } }>) => {
       self.sent.push(data);
       const { id = 0, command = "", args } = data;
       if (data.type === "cf:view:read" && args) setTimeout(() => { port.postMessage({ type: "cf:view:response", id, result: read(command, args) }); }, 5);
@@ -87,8 +90,8 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       }
       if (data.type === "cf:view:unwatchResource") watches.delete(id);
       if (data.type === "cf:view:watchResource" && args) {
-        watches.set(id, args.path);
-        port.postMessage({ type: "cf:view:resource", id, result: stat(args.path) });
+        watches.set(id, full(args));
+        port.postMessage({ type: "cf:view:resource", id, result: stat(full(args)) });
       }
       if (data.type === "cf:view:ready") snapshot(theme);
       if ((data.type !== "cf:view:draft" && data.type !== "cf:view:remember") || data.instance !== instance) return;

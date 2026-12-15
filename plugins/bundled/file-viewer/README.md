@@ -36,7 +36,6 @@ in Settings.
   `src/kinds/index.ts`. The first kind that shows a file gets it. `src/kinds/kind.ts` says what a
   kind is and what it is given.
 - Edit `src/viewer.tsx` for what a tab holds and `src/header.tsx` for its buttons.
-- Edit `src/reading.ts` for how much is read and how a log is followed.
 - Edit `src/comment.tsx` and `src/quote.ts` for what goes to the message.
 - Edit `ui/style.css` for the layout. Colours come from the app's theme.
 - In your copy run `bun install`, then `bun run tsc` to check and emit JavaScript into

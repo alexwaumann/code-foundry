@@ -86,6 +86,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       length: { type: "number", required: false },
       tail: { type: "boolean", required: false },
       revision: { type: "string", required: false },
+      after: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],

@@ -52,6 +52,9 @@ type Deps struct {
 	// Checkout is the registered checkout that holds the file at path, which need not be there,
 	// its project and the file's path in it. All are empty for a file outside every project.
 	Checkout func(path string) (projectID, worktreePath, file string)
+	// CheckEdit is an error for a file that the app's own editor does not take
+	// (api.Filesystem.CheckEdit).
+	CheckEdit func(ctx context.Context, base, path string) (string, error)
 	// Desktop opens things in the user's other apps.
 	Desktop desktop.Launcher
 }

@@ -91,7 +91,8 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 		Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events), Thread: NewThread(p.threads, events),
 		Project: NewProject(p.projects, events), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
 		Files: files, Links: p.links,
-		Checkout: tabFacts{}.Checkout, Desktop: desktoptest.New(operationtest.NewJournal(events)),
+		CheckEdit: NewFilesystem(root, p.projects, testGrants(root)).CheckEdit,
+		Checkout:  tabFacts{}.Checkout, Desktop: desktoptest.New(operationtest.NewJournal(events)),
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -8,7 +8,7 @@
  * at a time, and the page draws and takes input between them.
  *
  * The pool shows a new file as plain text at once and puts the colours in when the answer
- * comes; a file that changed keeps its old text and colours until then.
+ * comes. One that changed has the colours of its old rows until then (carryRows.ts).
  */
 import { DEFAULT_TOKENIZE_MAX_LENGTH, getFiletypeFromFileName, getSharedHighlighter, renderFileWithHighlighter, type DiffsHighlighter, type FileContents } from "@pierre/diffs";
 import type { WorkerPoolManager, WorkerRequest, WorkerResponse } from "@pierre/diffs/worker";

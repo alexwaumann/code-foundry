@@ -10,9 +10,11 @@ is no default `base`.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `isDir`, `size`, `modifiedAt`, `revision`, `mime`, `media` ("image", "pdf", "audio" or "video"), `outsideHome`. |
-| "file.read" | `{ path, base?, offset?, length?, tail?, revision? }` | `revision`, `size`, `offset`, `next`, `binary`, and `text` or `contents` (base64). |
+| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `isDir`, `size`, `modifiedAt`, `revision`, `mime`, `media` ("image", "pdf", "audio" or "video"), `outsideHome`, `editable`. |
+| "file.read" | `{ path, base?, offset?, length?, tail?, revision?, after? }` | `revision`, `size`, `offset`, `next`, `mark`, `binary`, and `text` or `contents` (base64). |
 | "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `revision`. |
+
+In React, use [the hooks](#a-file-in-react), which do all that follows.
 
 Watch "file.stat" and read again when `revision` is another one. The watch never carries
 the contents. A path with nothing at it is `exists: false`, not an error, and the
@@ -50,13 +52,43 @@ const stop = cfView.watch("file.stat", { path }, (stat) => {
 - A text file comes as `text`, cut between characters. A part of it that is not valid
   UTF-8 comes as `contents`, so check which one is there. A file with `binary: true` always
   has `contents`. An empty file has `text: ""`.
-- For a log, pass `tail: true` and a `length`: the last whole lines. Follow it with
-  `offset: size` from the result and no `revision`. What is written during a read is in the
-  next one.
+- For a log, pass `tail: true` and a `length`: the last whole lines. After a change read on
+  with `after: mark` of the last part and no `revision`, until there is no `next`. If the file
+  was cut or written anew, the code is `changed`: read the tail again. A revision cannot tell
+  growth from that. The mark can, by the last 1 MiB you were given. An edit further back goes
+  unnoticed.
 - A folder, a pipe or a device is `invalid`. Nothing lists a folder.
 - A page reads what the app's File tab reads: the home folder and the temp folders. Refused
   as `invalid`, also through a symlink: `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.netrc`,
   `~/.git-credentials` and Code Foundry's own data, except its checkouts and pages.
+
+## A file in React
+
+`useFile` has a file's text as it is on the disk now: read in parts, again after each change,
+and from the start if the file changes meanwhile. The last text stays until the next is there.
+
+```jsx
+const file = useFile({ path: model.path }, { line: location?.line })
+if (!file.data) return file.error ?? (file.loading ? "Loading…" : "No file")
+return <>
+  <Code name={model.path} text={file.data.text} />
+  {!file.data.whole && <button onClick={file.more}>Show more</button>}
+</>
+```
+
+- `data` has `text`, `start`, `end` and `size` in bytes, `whole`, `binary` (then the text is
+  empty) and `revision`. `as: "bytes"` gives `bytes`, a Uint8Array, for `text`.
+- It reads 4 MiB, or `limit` bytes, and on until `line` is there. `more()` adds as much again.
+- `from: "end"` is for a log: the last 1 MiB, then what is added. Old lines go from the start
+  once there is twice as much, and `start` says how far.
+- `error` and `code` can come with `data`, which is then the last that was read. `not-found`
+  means nothing is there now. `reload()` reads again without a change.
+- Another `path`, or another target for the page, starts empty. `null` reads nothing.
+
+`useFileUrl({ path })` has the address for what is shown, and another one after a change:
+`<img src={file.data?.url} onError={file.onError} />`. `onError` asks once more for each
+revision, as an address ends when Code Foundry restarts. Each of these hooks holds one of the
+page's 16 watches. Images in `Markdown` hold none.
 
 ## Images, PDFs, video and audio
 
@@ -101,9 +133,9 @@ editButton.onclick = () => cfView.invoke("file.open", { path, edit: true })
 - `line` counts from 1. `endLine` needs a `line`.
 - `edit` starts the app's own editor. Use it in place of one of your own: it saves, and asks
   before it overwrites a change made meanwhile. With `line` the caret goes there, and your page
-  comes back at the reader's place, not at that line. It takes whole text of up to 1 MiB in the
-  home folder. Another file opens in the viewer and you are not told, so show no Edit button
-  when `size` is larger or `outsideHome` is true.
+  comes back at the reader's place, not at that line. Show an Edit button
+  only when "file.stat" has `editable: true`: any other file opens in the viewer and you are not
+  told.
 - Nothing at the path, and for "file.open" a folder, is an error. No operation makes a file.
 - "file.open" also takes a file that [pages may not read](#reading-the-users-disk), since
   only the user sees it. It succeeds whether there is anything at that path or not. The other
@@ -131,7 +163,9 @@ Pass `language` when the path does not tell it, such as "xml" for an SVG.
 
 A view can be [given another target](views.md#when-the-page-is-given-another-target) while
 it is up, so let `name` and `text` follow the model. When the text of the same file changes,
-give `Code` the new `text` and do not remount it: it keeps the lines in view where they are. For
+give `Code` the new `text` and do not remount it: it shows the text at once, colors the changed
+lines a moment later and keeps the lines in view where they are. When colors arrive, nothing but
+color changes: the place, the selection and an open `between` box stay. For
 another target a remount, as with `key={view.instance}`, is right. `Code` keeps the place in
 each file by `name`, through a reload too, under the draft key `cf.code`. `useDraft` leaves that key alone. If you call `cfView.rememberDraft` yourself, carry it over.
 
@@ -140,19 +174,26 @@ each file by `name`, through a reload too, under the draft key `cf.code`. `useDr
 Put `Markdown`, also from `@cf/view`, in an element with the class `cf-markdown` and it
 looks as a file in the app does. Code blocks have their colours, their language and a Copy button. Tables have a
 frame. Without the class you get bare elements for your own styles, and code has no colours.
-Set the class from the start, not later. Say where relative links and images go.
+Set the class from the start, not later.
+
+For a file, say which folder it is in:
 
 ```jsx
 <div className="cf-markdown">
-  <Markdown text={text}
-    resolveLink={href => href.startsWith("http") ? undefined : () => openFile(href)}
-    resolveImage={src => images[src] ?? null} />
+  <Markdown text={text} base={folder} onLinkError={setProblem} />
 </div>
 ```
 
-`resolveLink` gets each address as written. Return a function to run on a click, an
-address for `onLink`, or null for plain text. `resolveImage` returns the address to load,
-such as one from "file.url" or a `data:` URL, or null for the alt text. With either, undefined keeps the default.
+With `base`, a link to a file opens it as "file.open" does, at the lines of `#L28-L35`, one to
+the web opens in the browser and one to a heading goes there. Images load from the disk or the
+web, as wide as their HTML says. An image shows the file as it was when the document was drawn.
+`onLinkError` gets why a link did not open, and "" at the next one. Headings get GitHub's
+anchors as ids, after `user-content-`.
+
+Without `base`, or to decide yourself, `resolveLink(href)` gets each address as written. Return
+a function to run on a click, an address for `onLink`, or null for plain text.
+`resolveImage(src)` returns the address to load, such as a `data:` URL, or null for the alt
+text. Undefined leaves either to `base`, or to the default without one.
 `plugins/examples/reader` in the Code Foundry repository shows all of this.
 
 ## Copying

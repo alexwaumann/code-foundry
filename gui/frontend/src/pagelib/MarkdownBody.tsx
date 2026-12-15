@@ -4,11 +4,14 @@ import remarkGfm from "remark-gfm";
 import { rehypePluginsFor } from "@/lib/markdownPlugins";
 import { fitScrollbar } from "@/lib/scrollbarFit";
 import { rehypeTaskItems, remarkTaskItems, taskItemOf } from "@/lib/taskItems";
+import { rehypeHeadingIds, showAnchor } from "./headingIds";
 import type { MarkdownProps } from "./Markdown";
 import { Fence, type CopyText } from "./MarkdownFence";
 
-interface BodyProps extends MarkdownProps {
+export interface BodyProps extends MarkdownProps {
   copy?: CopyText;
+  /** What `base` needs of the page. */
+  folder?: Pick<typeof import("./markdownLinks"), "localPath" | "openLink"> & { Image: typeof import("./markdownFolder").FolderImage };
 }
 /** `document`: inside `cf-markdown`, where the parts of a text are the app's and not bare elements. */
 const Actions = createContext<Omit<BodyProps, "text"> & { document?: boolean }>({});
@@ -25,7 +28,7 @@ function absolute(href: string | undefined, base: string | undefined): string | 
   }
 }
 
-type Press = Pick<MouseEvent | KeyboardEvent, "metaKey" | "ctrlKey">;
+type Press = Pick<MouseEvent | KeyboardEvent, "metaKey" | "ctrlKey" | "currentTarget">;
 
 /** A button; in a document an element that breaks across lines as the text around it does, which a button cannot. */
 function LinkTo({ to, onPress, children }: { to: string | undefined; onPress: (e: Press) => void; children: ReactNode }) {
@@ -39,17 +42,24 @@ function LinkTo({ to, onPress, children }: { to: string | undefined; onPress: (e
  * never navigates the plugin WebKit view, even on a modified click. */
 const components: Components = {
   img: function Image({ src, alt = "", width, height }) {
-    const { image, resolveImage } = useContext(Actions);
+    const { image, resolveImage, base, folder } = useContext(Actions);
     const to = typeof src === "string" && src ? resolveImage?.(src, alt) : undefined;
     if (to) return image ? image(to, alt) : <img src={to} alt={alt} width={width} height={height} style={{ maxWidth: "100%" }} />;
     if (to === undefined && image && typeof src === "string" && src.startsWith("https://")) return image(src, alt);
+    if (to === undefined && base !== undefined && folder && typeof src === "string" && src) return <folder.Image src={src} base={base} alt={alt} width={width} height={height} />;
     return alt ? <span>{alt}</span> : null;
   },
   a: function Link({ href, children }) {
-    const { onLink, linkBase, onExternalLink, resolveLink } = useContext(Actions);
+    const { onLink, linkBase, onExternalLink, resolveLink, base, folder, onLinkError } = useContext(Actions);
     const to = href ? resolveLink?.(href) : undefined;
     if (typeof to === "function") return <LinkTo to={href} onPress={() => { to(); }}>{children}</LinkTo>;
     const url = to === undefined ? absolute(href, linkBase) : to;
+    if (base !== undefined && folder && href && to !== null) {
+      if (to === undefined && href.startsWith("#")) return <LinkTo to={href} onPress={(e) => { showAnchor(e.currentTarget, href); onLinkError?.(""); }}>{children}</LinkTo>;
+      // `linkBase` has made a web address of a relative one.
+      const at = url ?? (folder.localPath(href) === null ? null : href);
+      if (at && !(url && onLink)) return <LinkTo to={at} onPress={() => { folder.openLink(at, base, onLinkError); }}>{children}</LinkTo>;
+    }
     if (!url || !onLink) return <span>{children}</span>;
     return <LinkTo to={url} onPress={(e) => {
       const open = (e.metaKey || e.ctrlKey) && onExternalLink ? onExternalLink : onLink;
@@ -82,8 +92,9 @@ const components: Components = {
 // A pending task, a clock tick or a new callback should neither reparse
 // an entire description nor replace a focused checkbox.
 const github = rehypePluginsFor({ html: true, pathChips: false, tasks: true });
-const Content = memo(function Content({ text, html }: { text: string; html: boolean }) {
-  return <ReactMarkdown skipHtml={!html} remarkPlugins={[remarkGfm, remarkTaskItems]} rehypePlugins={html ? github : [rehypeTaskItems]} components={components}>{text}</ReactMarkdown>;
+const inFolder = [...github, rehypeHeadingIds];
+const Content = memo(function Content({ text, html, anchors }: { text: string; html: boolean; anchors: boolean }) {
+  return <ReactMarkdown skipHtml={!html} remarkPlugins={[remarkGfm, remarkTaskItems]} rehypePlugins={anchors ? inFolder : html ? github : [rehypeTaskItems]} components={components}>{text}</ReactMarkdown>;
 });
 
 export default function MarkdownBody(props: BodyProps) {
@@ -92,5 +103,5 @@ export default function MarkdownBody(props: BodyProps) {
   const place = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => { setDocument(!!place.current?.closest(".cf-markdown")); }, []);
   if (document === null) return <span ref={place} hidden />;
-  return <Actions.Provider value={{ ...props, document }}><Content text={props.text} html={!!(props.image ?? props.resolveImage)} /></Actions.Provider>;
+  return <Actions.Provider value={{ ...props, document }}><Content text={props.text} html={props.base !== undefined || !!(props.image ?? props.resolveImage)} anchors={props.base !== undefined} /></Actions.Provider>;
 }

@@ -6,7 +6,7 @@ import { PanelComposer } from "@/components/pr/PanelComposer";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
-import { Markdown } from "@/pagelib/Markdown";
+import { MarkdownText } from "@/pagelib/MarkdownText";
 import type { DialogValue } from "@/pagelib/view";
 import type { WindowRequest } from "./windowDialog";
 
@@ -91,7 +91,7 @@ export default function WindowPrompt({ caller, spec, initial, previous, save, fi
             {preview ? "Hide preview" : "Preview"}</Button>}
           {spec.draftContext && <Button variant="ghost" size="xs" onClick={() => { finish(undefined, true); }}>Discard draft</Button>}
         </div>}
-        {preview && <div className="mt-2 max-h-48 overflow-auto"><Markdown text={value.text} /></div>}
+        {preview && <div className="mt-2 max-h-48 overflow-auto"><MarkdownText text={value.text} /></div>}
       </> : <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" size="sm" data-cancel onClick={close}>Cancel</Button>
         <Button size="sm" className={tone.button} disabled={disabled} data-confirm-answer onClick={submit}>{label}</Button>
