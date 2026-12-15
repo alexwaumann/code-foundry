@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -84,17 +83,13 @@ var edits = []struct {
 
 func TestTrustSurvivesEdits(t *testing.T) {
 	for _, how := range []struct {
-		name, state string
-		page        func(e *env) string
+		name   string
+		byUser bool
+		page   func(e *env) string
 	}{
-		{"created by a thread", "", func(e *env) string { return e.created("a.html", "<p>hi</p>") }},
-		{"in a pages directory", "", func(e *env) string { return e.file(e.pages, "t-a/deep/a.html") }},
-		{"trusted by hand", TrustManual, func(e *env) string {
-			path := e.file(e.home, "a.html")
-			e.changeTrust(path, "trust")
-			e.changeTrust(path, "allow-bridge")
-			return path
-		}},
+		{"created by a thread", false, func(e *env) string { return e.created("a.html", "<p>hi</p>") }},
+		{"in a pages directory", false, func(e *env) string { return e.file(e.pages, "t-a/deep/a.html") }},
+		{"trusted by hand", true, func(e *env) string { return e.trusted("a.html", "<p>hi</p>") }},
 	} {
 		for _, edit := range edits {
 			t.Run(how.name+"/"+edit.name, func(t *testing.T) {
@@ -102,12 +97,12 @@ func TestTrustSurvivesEdits(t *testing.T) {
 				e := newEnv(t)
 				path := how.page(e)
 				first := e.access(path)
-				if first.TrustState != how.state || first.ArtifactID == "" || !first.DirectPreview {
+				if !first.Trusted || first.TrustedByUser != how.byUser || first.ArtifactID == "" || !first.DirectPreview {
 					t.Fatalf("before: %+v", first)
 				}
 				edit.do(e, path, "<p>edited</p>")
 				got := e.access(path)
-				if got.TrustState != how.state || got.ArtifactID != first.ArtifactID || !got.DirectPreview || got.Consent != first.Consent || got.TrustRevision != first.TrustRevision {
+				if !got.Trusted || got.TrustedByUser != how.byUser || got.ArtifactID != first.ArtifactID || !got.DirectPreview || got.TrustRevision != first.TrustRevision {
 					t.Fatalf("after: %+v\nbefore: %+v", got, first)
 				}
 				// The edition only makes the open view load the new bytes.
@@ -118,7 +113,7 @@ func TestTrustSurvivesEdits(t *testing.T) {
 					t.Fatalf("stale view: %v", err)
 				}
 				e.open()
-				if x := e.access(path); x.DocumentID != got.DocumentID || x.TrustState != how.state {
+				if x := e.access(path); x.DocumentID != got.DocumentID || !x.Trusted {
 					t.Fatalf("after a restart: %+v", x)
 				}
 			})
@@ -150,13 +145,13 @@ func TestRevokedTrustSticks(t *testing.T) {
 					func() error { return e.s.RecordCreation(ctx, path) },
 					func() error { return e.s.Record(ctx, "t-a", path, Shown) },
 					func() error { return e.s.Record(ctx, "t-a", path, Written) },
-					func() error { _, err := e.s.SetConsent(ctx, path, true); return err },
+					func() error { e.answer(real(t, path), true); return nil },
 					func() error { e.open(); return nil },
 				} {
 					if err := act(); err != nil {
 						t.Fatal(err)
 					}
-					if a := e.access(path); a.TrustState != TrustSandbox || a.ArtifactID != "" || a.DirectPreview {
+					if a := e.access(path); a.Trusted || a.ArtifactID != "" || a.DirectPreview {
 						t.Fatalf("trusted again: %+v", a)
 					}
 					if _, err := e.s.Storage(ctx, path); !errors.Is(err, ErrRefused) {
@@ -164,7 +159,7 @@ func TestRevokedTrustSticks(t *testing.T) {
 					}
 				}
 				// Only the user lifts it, and the page is the one it was.
-				if a := e.changeTrust(path, "trust"); a.ArtifactID != first.ArtifactID || a.TrustState != first.TrustState {
+				if a := e.changeTrust(path, "trust"); a.ArtifactID != first.ArtifactID || a.TrustedByUser != first.TrustedByUser {
 					t.Fatalf("restored: %+v\nfirst: %+v", a, first)
 				}
 			})
@@ -172,7 +167,7 @@ func TestRevokedTrustSticks(t *testing.T) {
 	}
 }
 
-// Opening, showing, writing over or allowing a file says nothing about trust.
+// Opening, showing or writing over a file says nothing about trust.
 func TestNothingElseGrantsTrust(t *testing.T) {
 	ctx := t.Context()
 	e := newEnv(t)
@@ -196,11 +191,8 @@ func TestNothingElseGrantsTrust(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := e.s.SetConsent(ctx, path, true); err != nil {
-			t.Fatal(err)
-		}
 		a := e.access(path)
-		if a.TrustState != TrustSandbox || a.ArtifactID != "" || a.DocumentID != "" || a.DirectPreview || a.ArtifactSDK {
+		if a.Trusted || a.ArtifactID != "" || a.DocumentID != "" || a.DirectPreview || a.ArtifactSDK {
 			t.Errorf("%s is trusted: %+v", path, a)
 		}
 		if _, _, err := e.s.OpenArtifact(ctx, path, e.access(trusted).DocumentID); !errors.Is(err, ErrUnverifiedArtifact) {
@@ -254,7 +246,7 @@ func TestTrustFollowsTheCanonicalPath(t *testing.T) {
 	}
 	// Unreadable trust is none, and cannot be lifted to some.
 	e.put(filepath.Join(e.s.storageDir(real(t, path)), artifactFile), "{")
-	if a := e.access(path); a.ArtifactID != "" || a.TrustState != TrustSandbox || a.TrustRevision != "" {
+	if a := e.access(path); a.ArtifactID != "" || a.Trusted || a.TrustRevision != "" {
 		t.Fatalf("invalid record: %+v", a)
 	}
 	if err := e.s.RecordCreation(ctx, path); err == nil {
@@ -262,47 +254,36 @@ func TestTrustFollowsTheCanonicalPath(t *testing.T) {
 	}
 }
 
-// Records written while trust was bound to a file's bytes keep their trust, also
-// for a page that lost it because the bytes changed. Reading rewrites none.
+// Records written while trust was bound to a file's bytes, or by capability, keep their
+// trust, also for a page that lost it because the bytes changed. What they say of single
+// capabilities no longer counts; a refusal of the bridge does. Reading rewrites none.
 func TestRecordsFromBefore(t *testing.T) {
 	const identity = `"id":"OLD","file":"1:2:3:4","digest":"aaaa","size":9`
 	for _, tt := range []struct {
-		name, record, state string
-		trusted             bool
+		name, record    string
+		trusted, byUser bool
 	}{
-		{"first format", `{` + identity + `}`, "", true},
-		{"created", `{` + identity + `,"document_id":"D","revision":"R","decisions":{"pr.read":true}}`, "", true},
-		{"manual", `{"manual":true,"bridge":1,` + identity + `,"document_id":"D","sdk":false,"revision":"R"}`, TrustManual, true},
-		{"revoked", `{"manual":true,"suspended":true,` + identity + `,"document_id":"D","revision":"R"}`, TrustSandbox, false},
+		{"first format", `{` + identity + `}`, true, false},
+		{"created", `{` + identity + `,"document_id":"D","revision":"R","decisions":{"pr.read":true,"pr.review":false}}`, true, false},
+		{"by hand, the bridge never asked", `{"manual":true,` + identity + `,"document_id":"D","revision":"R"}`, true, true},
+		{"by hand, the bridge allowed", `{"manual":true,"bridge":1,` + identity + `,"document_id":"D","sdk":false,"revision":"R"}`, true, true},
+		{"by hand, the bridge refused", `{"manual":true,"bridge":2,` + identity + `,"document_id":"D","revision":"R"}`, false, false},
+		{"revoked", `{"manual":true,"suspended":true,` + identity + `,"document_id":"D","revision":"R"}`, false, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newEnv(t)
 			path := e.file(e.home, "old.html")
-			dir := e.s.storageDir(real(t, path))
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				t.Fatal(err)
-			}
-			e.put(filepath.Join(dir, pathFile), real(t, path))
-			record := filepath.Join(dir, artifactFile)
-			e.put(record, tt.record)
+			record := e.record(path, tt.record)
 			e.open()
 			a := e.access(path)
-			if a.TrustState != tt.state || (a.ArtifactID == "OLD") != tt.trusted || a.DirectPreview != tt.trusted || a.TrustRevision == "" {
+			if a.Trusted != tt.trusted || a.TrustedByUser != tt.byUser || (a.ArtifactID == "OLD") != tt.trusted || a.DirectPreview != tt.trusted || a.TrustRevision == "" {
 				t.Fatalf("access: %+v", a)
-			}
-			if tt.state == TrustManual && a.Consent != Allowed {
-				t.Fatalf("lost the bridge approval: %+v", a)
-			}
-			if tt.trusted {
-				if p := e.review(path); strings.Contains(tt.record, "pr.read") != (len(p.Groups) == 1) {
-					t.Fatalf("decisions: %+v", p)
-				}
 			}
 			if got, err := os.ReadFile(record); err != nil || string(got) != tt.record {
 				t.Fatalf("rewritten on read: %s %v", got, err)
 			}
 			if !tt.trusted {
-				if a := e.changeTrust(path, "trust"); a.ArtifactID != "OLD" {
+				if a := e.changeTrust(path, "trust"); a.ArtifactID != "OLD" || !a.Trusted {
 					t.Fatalf("trusted again: %+v", a)
 				}
 			}

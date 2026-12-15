@@ -3,11 +3,11 @@ import { CF, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
 
 /**
- * A page no thread owns (docs/notes/page-ownership-gui.md), in a real frame through the real
- * /cf/bridge.js: the band asks once the page loads the bridge, and Allow brings it to life
- * without a thread (storage kept by the daemon per file, a live source); Stop allowing takes
- * it away. Which command each answer runs, the footer's states and the held ready's messages
- * are src/components/files/HtmlPreview.consent.test.tsx's and stores/bridgeHost.test.ts's.
+ * A page no thread owns, in a real frame through the real /cf/bridge.js: untrusted, it runs
+ * in the sandbox and every call is refused; trusted once, it has the whole bridge without a
+ * thread (storage kept by the daemon per file, a live source) and nothing else is asked; Stop
+ * trusting takes it away. Which command each runs and the footer's states are
+ * src/components/files/PageTrust.test.tsx's and HtmlPreview.trust.test.tsx's.
  */
 
 /** mock/files.ts BOARD_PAGE: under home, in no project and no thread's pages directory. */
@@ -32,16 +32,12 @@ test.beforeEach(async () => {
   await threadsOpenAsTabs();
 });
 
-test("asks once the page loads the bridge; allowed, the page works without a thread and keeps its storage across a reload; Stop allowing takes it away", async ({ page }) => {
+test("an untrusted page is refused; trusted once, it works without a thread and keeps its storage across a reload; Stop trusting takes it away", async ({ page }) => {
   await openBoard(page);
-  await expect(page.getByTestId("page-consent")).toHaveCount(0);
+  await expect(page.getByTestId("file-html-frame")).not.toHaveAttribute("sandbox", /allow-same-origin/);
+  await expect(body(page)).toHaveAttribute("data-error", /this page is not trusted to use Code Foundry$/);
   await page.getByTestId("page-trust").click();
   await page.getByRole("button", { name: "Trust page", exact: true }).click();
-  await expect(page.getByTestId("page-consent")).toBeVisible();
-  // The page waits in its own loading state, its cf.ready held (that it never times out: lib/cfBridgeScript.test.ts).
-  await expect(body(page)).not.toHaveAttribute("data-ready");
-  await page.getByTestId("page-consent-allow").click();
-  await expect(page.getByTestId("page-consent")).toHaveCount(0);
   await expect(body(page)).toHaveAttribute("data-ready", "1");
   await expect(body(page)).toHaveAttribute("data-thread", "none");
   await expect(body(page)).toHaveAttribute("data-rows", /^[1-9]/);
@@ -50,9 +46,10 @@ test("asks once the page loads the bridge; allowed, the page works without a thr
   await expect.poll(() => stored(page)).toBe("1");
   await page.getByTestId("file-refresh").click();
   await expect(inner(page).locator("#visits")).toHaveText("2");
-  // Stop allowing: the frame loads again, and the real bridge refuses, saying why.
-  await page.getByTestId("file-html-consent").click();
-  await expect(body(page)).toHaveAttribute("data-error", /the user has not allowed this page to use Code Foundry$/);
-  await expect(page.getByTestId("file-html-consent")).toHaveText("Allow Code Foundry");
-  await expect(page.getByTestId("page-consent")).toHaveCount(0);
+  // The frame loads again in the sandbox, and the real bridge refuses, saying why.
+  await page.getByTestId("page-trusted").click();
+  await page.getByRole("button", { name: "Stop trusting" }).click();
+  await page.getByRole("button", { name: "Return to sandbox" }).click();
+  await expect(body(page)).toHaveAttribute("data-error", /this page is not trusted to use Code Foundry$/);
+  await expect(page.getByTestId("file-html-frame")).not.toHaveAttribute("sandbox", /allow-same-origin/);
 });

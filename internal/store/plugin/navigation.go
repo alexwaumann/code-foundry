@@ -161,19 +161,13 @@ func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, pane string, foc
 // The caller can neither choose another installation nor supply an
 // arbitrary tab, thread, pane, or layout operation.
 func (m *Manager) navigate(ctx context.Context, g pageCaller, req FrontendCall) (FrontendResult, error) {
-	caller := navigationCaller{
-		plugin: g.in.plugin, thread: g.uctx.ThreadID, name: g.actor.frontend.manifest.DisplayNameOr(),
-		detail: true,
-	}
+	caller := navigationCaller{plugin: g.in.plugin, thread: g.uctx.ThreadID, name: g.actor.frontend.manifest.DisplayNameOr()}
 	return m.navigatePage(ctx, caller, g.spec, req)
 }
 
 // The caller comes from the host. Only installed plugins can open their own
 // surfaces or carry a linked thread. Artifact actions start with neither.
-type navigationCaller struct {
-	plugin, thread, name string
-	detail               bool
-}
+type navigationCaller struct{ plugin, thread, name string }
 
 func (m *Manager) navigatePage(ctx context.Context, caller navigationCaller, spec pluginsdk.PageCommandSpec, req FrontendCall) (FrontendResult, error) {
 	failed := func(why string) (FrontendResult, error) {

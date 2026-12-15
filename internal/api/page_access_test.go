@@ -20,11 +20,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// A call from a page no thread owns names the page (UiContext.page_path), and Invoke runs
-// it only while the page may use the bridge: owned or allowed. Refused and not asked are
-// PermissionDenied with the page's access as a detail, whatever the GUI thought; a path
-// that is no page is PageService's error; no path is not checked (a thread's page, an
-// older GUI). docs/notes/page-access-live.md.
+// A call from a page names the page (UiContext.page_path), and Invoke runs it only while the
+// page is trusted, whichever thread owns it. An untrusted one is PermissionDenied with the
+// page's access as a detail, whatever the GUI thought; a path that is no page is
+// PageService's error; no path is no page's call.
 func TestInvokeChecksThePage(t *testing.T) {
 	e := newPageEnv(t)
 	reg := command.NewRegistry()
@@ -40,18 +39,19 @@ func TestInvokeChecksThePage(t *testing.T) {
 	for _, tc := range []struct {
 		path   string
 		code   connect.Code // 0: runs
-		answer v1.PageConsent
+		detail bool
 	}{
-		{"", 0, 0},
-		{"owned.html", 0, 0},
-		{".code-foundry/pages/t-1/own.html", 0, 0},
-		{"allowed.html", 0, 0},
-		{"~/allowed.html", 0, 0},
-		{"refused.html", connect.CodePermissionDenied, v1.PageConsent_PAGE_CONSENT_REFUSED},
-		{"new.html", connect.CodePermissionDenied, v1.PageConsent_PAGE_CONSENT_NOT_ASKED},
-		{".ssh/key.html", connect.CodePermissionDenied, 0},
-		{"notes.txt", connect.CodeInvalidArgument, 0},
-		{"missing.html", connect.CodeNotFound, 0},
+		{"", 0, false},
+		{"made.html", 0, false},
+		{".code-foundry/pages/t-1/own.html", 0, false},
+		{"trusted.html", 0, false},
+		{"~/trusted.html", 0, false},
+		{"revoked.html", connect.CodePermissionDenied, true},
+		{"shown.html", connect.CodePermissionDenied, true},
+		{"new.html", connect.CodePermissionDenied, true},
+		{".ssh/key.html", connect.CodePermissionDenied, false},
+		{"notes.txt", connect.CodeInvalidArgument, false},
+		{"missing.html", connect.CodeNotFound, false},
 	} {
 		path := tc.path
 		if path != "" && path[0] != '~' {
@@ -67,19 +67,19 @@ func TestInvokeChecksThePage(t *testing.T) {
 			t.Errorf("%q: ran %d times, want %d", tc.path, ran-before, want-before)
 		}
 		var ce *connect.Error
-		if tc.answer != 0 && connect.CodeOf(err) == connect.CodePermissionDenied {
+		if tc.detail {
 			if !asConnect(err, &ce) {
 				t.Fatalf("%q: not a connect error", tc.path)
 			}
 			got := pageAccessDetail(t, ce)
-			if got.GetConsent() != tc.answer || got.GetPath() != filepath.Join(e.root, tc.path) {
-				t.Errorf("%q: detail %v, want consent %v", tc.path, got, tc.answer)
+			if got.GetTrusted() || got.GetPath() != filepath.Join(e.root, tc.path) {
+				t.Errorf("%q: detail %v", tc.path, got)
 			}
 		}
 	}
 	// Without a page store the path is not checked (a daemon composed without one).
 	if _, err := NewCommand(reg).Invoke(context.Background(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "x.list",
-		Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: filepath.Join(e.root, "refused.html")}})); err != nil {
+		Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: filepath.Join(e.root, "revoked.html")}})); err != nil {
 		t.Errorf("no page store: %v", err)
 	}
 }
@@ -102,7 +102,7 @@ func pageAccessDetail(t *testing.T, ce *connect.Error) *v1.PageAccess {
 }
 
 // EventService's page source: every page again on connect, then the page whose owner or
-// answer changed, a page whose storage a write changed, and a removed thread (its pages lost their owner with its row).
+// trust changed, a page whose storage a write changed, and a removed thread (its pages lost their owner with its row).
 func TestPageEventSource(t *testing.T) {
 	e := newPageEnv(t)
 	b := bus.New()
@@ -139,11 +139,9 @@ func TestPageEventSource(t *testing.T) {
 	if ev := next(); !ev.GetAll() || len(ev.GetPaths()) != 0 {
 		t.Fatalf("snapshot = %v, want all", ev)
 	}
-	if _, err := s.SetConsent(ctx, filepath.Join(e.root, "new.html"), true); err != nil {
-		t.Fatal(err)
-	}
+	pageEnv{root: e.root, store: s}.trust(t, filepath.Join(e.root, "new.html"), true)
 	if ev := next(); !slices.Equal(ev.GetPaths(), []string{filepath.Join(e.root, "new.html")}) || ev.GetAll() {
-		t.Errorf("answer event = %v", ev)
+		t.Errorf("trust event = %v", ev)
 	}
 	// A write to its storage names it in storage_paths, never in paths: no grant is read again.
 	n := "1"

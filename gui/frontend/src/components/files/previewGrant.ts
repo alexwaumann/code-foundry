@@ -70,12 +70,12 @@ const UNSUPPORTED: Readonly<Record<PageUnsupported, { call: string; message: str
   },
   storage: {
     call: "storage",
-    message: "a page no thread showed has no storage here: what it keeps lasts until it reloads. Open the file in a browser to keep its data; a page made for Code Foundry keeps it with cf.storage (/cf/bridge.js)",
+    message: "an untrusted page has no storage here: what it keeps lasts until it reloads. Open the file in a browser to keep its data; a page made for Code Foundry keeps it with cf.storage (/cf/bridge.js)",
   },
 };
 
 /**
- * What differs for a page with no thread (a File tab's opaque frame; docs/notes/page-frame-states.md):
+ * What differs for a page with no thread (docs/notes/page-frame-states.md):
  * it has no checkout to export into, and was likely not written for Code Foundry at all.
  */
 const THREADLESS: Readonly<Partial<Record<PageUnsupported, { call: string; message: string }>>> = {
@@ -86,7 +86,7 @@ const THREADLESS: Readonly<Partial<Record<PageUnsupported, { call: string; messa
 const STORAGE_CALLS: ReadonlySet<string> = new Set(["localStorage", "sessionStorage", "document.cookie", "indexedDB"]);
 
 /** What the strip says of indexedDB, which frame.js cannot keep in memory: it still fails. */
-const INDEXED_DB = "indexedDB fails in a page no thread showed (it has no storage here). Open the file in a browser to keep its data; a page made for Code Foundry keeps it with cf.storage (/cf/bridge.js)";
+const INDEXED_DB = "indexedDB fails in an untrusted page (it has no storage here). Open the file in a browser to keep its data; a page made for Code Foundry keeps it with cf.storage (/cf/bridge.js)";
 
 /**
  * A call the frame could not make for the page, `{ type: "cf:unsupported", what, text }`, as
@@ -154,7 +154,7 @@ export interface PreviewGrant {
  * (FilesystemService.PreviewFile): `path` absolute, or relative to `baseDir`. Again when the
  * daemon restarts (its pid changes): grants die with it, and a frame reloading on a dead one
  * (a theme switch, an edit) would come back blank. Again when the daemon's word about the page
- * changed (stores/pageAnswers.ts: a new owner or the user's answer, from any window or the CLI,
+ * changed (stores/pageAnswers.ts: a new owner or a trust decision, from any window or the CLI,
  * one of its owners removed, or the event stream connected again): the grant carries it
  * (FilePreview.page; docs/notes/page-access-live.md). Again on `retry` (Retry, the tab's
  * Refresh, an edit of the file, a call the daemon refused as the page's access changed). The
@@ -174,7 +174,7 @@ export function usePreviewGrant(baseDir: string, path: string): PreviewGrant {
   const page = current?.preview?.page;
   const pagePath = page?.path ?? "";
   // Every owner: removing any of them may change whom the page acts for (or leave it none).
-  const owners = page?.consent === "owned" ? [...new Set([page.ownerThread, ...page.owners.map((o) => o.thread)])].filter(Boolean).join("\u0000") : "";
+  const owners = page ? [...new Set([page.ownerThread, ...page.owners.map((o) => o.thread)])].filter(Boolean).join("\u0000") : "";
   const changes = usePageAnswers((s) => pageChanges(s, pagePath, owners ? owners.split("\u0000") : []));
   const followed = `${pagePath}\u0000${owners}`;
   const [seen, setSeen] = useState({ followed: "", n: 0 });

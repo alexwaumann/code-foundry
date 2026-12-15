@@ -91,28 +91,23 @@ it("forwards an artifact's explicit thread id without adding a caller", async ()
   await expect(read).resolves.toEqual(result);
 });
 
-it("can ask on first script execution and receive decisions on the private port", async () => {
+it("answers a page that still asks for permissions: all allowed once it may use the API, nothing asked", async () => {
   const { sdk, post, receive } = load(true);
   const permissions = sdk.permissions;
   if (!permissions) throw new Error("expected permissions API");
-  const listen = vi.fn();
-  const stop = permissions.subscribe(listen);
-  const groups = ["pr.read", "projects.read"] as const;
-  const answers = permissions.request(groups);
-  expect(post).toHaveBeenCalledWith({ type: "cf:view:permissions", id: 1, groups });
-  await expect(permissions.request(groups)).resolves.toMatchObject({ ok: false });
-  expect(post).toHaveBeenCalledTimes(1);
-  const result = { ok: true, data: { "pr.read": "allow", "projects.read": "deny" } };
-  receive("response", { id: 1, result });
-  await expect(answers).resolves.toEqual(result);
-  receive("permissions", { decisions: { "pr.read": "deny" } });
-  expect(listen).toHaveBeenCalledWith({ "pr.read": "deny" });
-  stop();
-  receive("permissions", { decisions: {} });
-  expect(listen).toHaveBeenCalledTimes(1);
-  await expect(permissions.request([])).resolves.toMatchObject({ ok: false });
-  await expect(permissions.request(["pr.read","pr.read"])).resolves.toMatchObject({ ok: false });
-  expect(post).toHaveBeenCalledTimes(1);
+  const listen = vi.fn(), answered = vi.fn();
+  permissions.subscribe(listen)();
+  const answers = permissions.request(["pr.read", "projects.read"]);
+  void answers.then(answered);
+  await Promise.resolve();
+  expect(answered).not.toHaveBeenCalled();
+  receive("snapshot", { instance: "demo", version: 1, theme: {}, events: [], scheme: "light" });
+  await expect(answers).resolves.toEqual({ ok: true, data: { "pr.read": "allow", "projects.read": "allow" } });
+  expect(post).not.toHaveBeenCalled();
+  expect(listen).not.toHaveBeenCalled();
+  // The one group that says what the page needs: its hidden tab keeps working.
+  await expect(permissions.request(["background.active"])).resolves.toEqual({ ok: true, data: { "background.active": "allow" } });
+  expect(post).toHaveBeenCalledExactlyOnceWith({ type: "cf:view:background" });
 });
 
 it("registers named dialogs only for plugins and consumes a confirmed gesture once", async () => {

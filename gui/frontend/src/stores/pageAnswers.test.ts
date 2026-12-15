@@ -18,7 +18,7 @@ describe("pageAnswers: what makes a page's grant be read again", () => {
     ["its owner removed", { paths: [], removedThread: "s-1", all: false, storagePaths: [] }, 1, 0],
     ["another thread removed", { paths: [], removedThread: "s-2", all: false, storagePaths: [] }, 0, 0],
     ["every page", { paths: [], removedThread: "", all: true, storagePaths: [] }, 1, 1],
-    // A write to its storage is no new answer: its frames read the storage, not the grant.
+    // A write to its storage is no new access: its frames read the storage, not the grant.
     ["its storage written", { paths: [], removedThread: "", all: false, storagePaths: ["/a.html"] }, 0, 0],
   ])("%s", (_name, ev, owned, unowned) => {
     const [ownedBefore, unownedBefore] = [count("/a.html", "s-1"), count("/a.html")];
@@ -35,7 +35,7 @@ describe("pageAnswers: what makes a page's grant be read again", () => {
     expect(owners()).toBe(1);
   });
 
-  it("an answer in this window counts at once", () => {
+  it("a decision in this window counts at once", () => {
     pageAnswered("/a.html");
     expect(count("/a.html")).toBe(1);
   });

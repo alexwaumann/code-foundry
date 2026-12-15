@@ -47,7 +47,7 @@ var credentialRef = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // ArtifactCredential checks, saves, removes or uses a service credential.
 // Never rely on a path or thread owner alone. Users can still remove keys
-// in Permissions after an edit drops the SDK.
+// in the page's Trust panel after an edit drops the SDK.
 func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequest) (CredentialStatus, error) {
 	if !credentialKey.MatchString(q.Key) || (q.Value != nil && (q.Remove || len(*q.Value) == 0 || len(*q.Value) > s.o.CredentialMaxBytes || !utf8.ValidString(*q.Value))) {
 		return CredentialStatus{}, ErrInvalidArgument
@@ -81,7 +81,7 @@ func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequ
 		return CredentialStatus{ServiceOrigin: doc.service(q.Key), Saved: old != "", Revision: doc.Revision, MaxBytes: s.o.CredentialMaxBytes}, nil
 	}
 	if q.Revision != doc.Revision || (q.Remove && old == "") {
-		return CredentialStatus{}, ErrStalePermissions
+		return CredentialStatus{}, ErrStaleTrust
 	}
 	// Every replacement uses a fresh immutable item. A losing edit can
 	// discard only its own write, never another window's winning value.
@@ -176,12 +176,12 @@ func (s *Store) commitCredential(ctx context.Context, real, dir string, q Artifa
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	at, key, current, err := s.record(real)
+	at, key, current, err := s.record(ctx, real)
 	if err != nil {
 		return err
 	}
 	if at != dir || !current.trusted() || current.ID != q.ArtifactID || current.Revision != q.Revision {
-		return ErrStalePermissions
+		return ErrStaleTrust
 	}
 	return s.saveArtifact(dir, key, doc)
 }

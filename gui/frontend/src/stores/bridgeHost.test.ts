@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { PageAccessSchema, PageConsent } from "@/gen/codefoundry/v1/page_pb";
+import { PageAccessSchema } from "@/gen/codefoundry/v1/page_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView, ConfirmationView } from "@/api/command";
 import type { ThreadView } from "@/api/threads";
@@ -19,23 +19,7 @@ vi.mock("@/api/command", async (orig) => ({
   listCommands,
   confirmationOf: (err: unknown) => (err instanceof NeedsConfirm ? err.confirm : null),
 }));
-// The daemon's page storage, in memory; full past 3 keys.
-const pageStore = vi.hoisted(() => ({ values: new Map<string, Record<string, string>>(), sets: [] as string[], refuse: null as Error | null }));
-vi.mock("@/api/pageStorage", () => ({
-  getPageStorage: (threadId: string) => (pageStore.refuse ? Promise.reject(pageStore.refuse) : Promise.resolve({ ...pageStore.values.get(threadId) })),
-  setPageStorage: (threadId: string, key: string, value: string | null) => {
-    pageStore.sets.push(`${threadId} ${key}`);
-    const vals = Object.fromEntries(Object.entries({ ...pageStore.values.get(threadId) }).filter(([k]) => k !== key));
-    if (value !== null) vals[key] = value;
-    if (Object.keys(vals).length > 3) return Promise.reject(new ConnectError("page storage is full (256 KiB per thread)", Code.InvalidArgument));
-    pageStore.values.set(threadId, vals);
-    return Promise.resolve({ ...vals });
-  },
-}));
-// The daemon's ProxyFetch: what each call asked, answered by the test.
-const proxyFetch = vi.hoisted(() => vi.fn());
-vi.mock("@/api/proxyFetch", () => ({ proxyFetch }));
-// PageService for a page no thread owns: storage per path in memory, fetch answered by the test.
+// PageService: each page file's storage in memory, full past 3 keys; fetch answered by the test.
 const fileStore = vi.hoisted(() => ({ values: new Map<string, Record<string, string>>(), sets: [] as string[], reads: [] as string[], refuse: null as Error | null }));
 const proxyPageFetch = vi.hoisted(() => vi.fn());
 vi.mock("@/api/page", async (importOriginal) => ({
@@ -49,6 +33,7 @@ vi.mock("@/api/page", async (importOriginal) => ({
     fileStore.sets.push(`${path} ${key}`);
     const vals = Object.fromEntries(Object.entries({ ...fileStore.values.get(path) }).filter(([k]) => k !== key));
     if (value !== null) vals[key] = value;
+    if (Object.keys(vals).length > 3) return Promise.reject(new ConnectError("page storage is full (256 KiB per page)", Code.InvalidArgument));
     fileStore.values.set(path, vals);
     return Promise.resolve({ ...vals });
   },
@@ -79,25 +64,26 @@ const archiveConfirm = new NeedsConfirm({ command: "thread.archive", title: "Arc
 
 const thread = (id: string, name: string): ThreadView => ({ id, name, projectId: "", worktreePath: "", workspaceId: "" }) as ThreadView;
 
-function host(threadId: string | null = "t-1", page?: PageBridge, storagePath?: string) {
+/** The page's resolved path (PageAccess.path). */
+const PAGE = "/Users/me/p/page.html";
+const REFUSED: PageBridge = { kind: "refused", error: { code: "unavailable", message: "this page is not trusted to use Code Foundry" } };
+const NOT_TRUSTED_MSG = "this page is not trusted to use Code Foundry";
+
+/** A trusted page's frame, acting for a thread ("" for none); or one that may do nothing. */
+function host(as: string | PageBridge = "t-1", path = PAGE) {
   const posts: Record<string, unknown>[] = [];
   const errors: { call: string; code: string; message: string }[] = [];
   const attention = { present: true };
-  const asked = { n: 0 };
   const stale = { n: 0 };
   const h = createBridgeHost({
-    threadId,
-    ...(page ? { page } : {}),
-    ...(storagePath ? { storagePath } : {}),
+    page: typeof as === "string" ? { kind: "trusted", path, thread: as } : as,
     pageName: "page.html",
-    pagePath: "/Users/me/p/page.html",
     userPresent: () => attention.present,
     post: (m) => posts.push(m as unknown as Record<string, unknown>),
     onError: (e) => errors.push(e),
-    onAsk: () => asked.n++,
     onStale: () => stale.n++,
   });
-  return { h, posts, errors, attention, asked, stale };
+  return { h, posts, errors, attention, stale };
 }
 
 const run = (id: string, verb: string, args: Record<string, string> = {}) => ({ cf: 1, type: "cf:run", id, verb, args });
@@ -125,13 +111,9 @@ function hanging() {
 
 beforeEach(() => {
   noticePageResult.mockReset();
-  proxyFetch.mockReset();
   invokeCommand.mockReset();
   listCommands.mockReset();
   listCommands.mockResolvedValue(commands);
-  pageStore.values.clear();
-  pageStore.sets = [];
-  pageStore.refuse = null;
   fileStore.values.clear();
   fileStore.sets = [];
   fileStore.reads = [];
@@ -158,7 +140,7 @@ describe("bridge host", () => {
     expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" }, readOnly: ["thread.list", "thread.wait"] });
     // Every command's name, so the page knows a misspelt one from one that needs a click.
     expect(posts[0]?.verbs).toEqual(["file.export", "thread.archive", "thread.list", "thread.new", "thread.wait", "ui.notify", "workspace.members"]);
-    expect(listCommands).toHaveBeenCalledWith({ activeTerminalId: "", activeThreadId: "t-1", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", origin: "page" }, { includeUnavailable: true });
+    expect(listCommands).toHaveBeenCalledWith({ activeTerminalId: "", activeThreadId: "t-1", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", origin: "page", pagePath: PAGE }, { includeUnavailable: true });
   });
 
   it("runs a verb in the thread's context, filling the args that default to the thread", async () => {
@@ -557,11 +539,11 @@ describe("bridge host", () => {
     expect(invokeCommand.mock.calls.filter((c) => (c[4] as { confirmed?: boolean } | undefined)?.confirmed)).toEqual([]);
   });
 
-  it("hands a page its thread's storage in ready and writes through, telling the thread's other frames", async () => {
-    pageStore.values.set("t-1", { visits: "2" });
+  it("hands a page its file's storage in ready and writes through, telling the file's other frames", async () => {
+    fileStore.values.set(PAGE, { visits: "2" });
     const one = host();
     const two = host();
-    const other = host("t-2");
+    const other = host("t-1", "/Users/me/p/other.html");
     one.h.receive(hello);
     await vi.waitFor(() => {
       expect(one.posts.find((p) => p.type === "cf:ready")).toMatchObject({ storage: { visits: "2" } });
@@ -575,7 +557,7 @@ describe("bridge host", () => {
       ]);
     });
     // In the order sent.
-    expect(pageStore.sets).toEqual(["t-1 visits", "t-1 note"]);
+    expect(fileStore.sets).toEqual([`${PAGE} visits`, `${PAGE} note`]);
     expect(two.posts.filter((p) => p.type === "cf:storage").at(-1)).toEqual({ type: "cf:storage", values: { visits: "3", note: '"hi"' } });
     expect(one.posts.filter((p) => p.type === "cf:storage")).toEqual([]);
     expect(other.posts).toEqual([]);
@@ -583,13 +565,13 @@ describe("bridge host", () => {
     two.h.dispose();
     one.h.receive({ cf: 1, type: "cf:store", id: "w3", key: "note", value: null });
     await vi.waitFor(() => {
-      expect(pageStore.values.get("t-1")).toEqual({ visits: "3" });
+      expect(fileStore.values.get(PAGE)).toEqual({ visits: "3" });
     });
     expect(two.posts).toHaveLength(heard);
   });
 
   it("answers a refused write with the error and the storage as it is", async () => {
-    pageStore.values.set("t-1", { a: "1", b: "2", c: "3" });
+    fileStore.values.set(PAGE, { a: "1", b: "2", c: "3" });
     const { h, posts } = host();
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "d", value: "4" });
     await vi.waitFor(() => {
@@ -598,22 +580,6 @@ describe("bridge host", () => {
         { type: "cf:storage", values: { a: "1", b: "2", c: "3" } },
       ]);
     });
-  });
-
-  it("refuses every call without a thread (a daemon older than page ownership)", async () => {
-    const { h, posts } = host(null);
-    h.receive(hello);
-    h.receive(run("r", "thread.list"));
-    h.receive({ cf: 1, type: "cf:on", id: "s", source: "thread-list" });
-    await vi.waitFor(() => {
-      expect(posts).toHaveLength(3);
-    });
-    expect(posts).toContainEqual({ type: "cf:ready", cf: 1, thread: null, theme: expect.anything() as unknown, readOnly: [], verbs: [], sources: [], storage: {}, can: { storage: false, fetch: false }, refusal: "this page is not shown in a thread" });
-    const refusal = { ok: false, error: { code: "unavailable", message: "this page is not shown in a thread" } };
-    expect(posts).toContainEqual({ type: "cf:result", id: "r", ...refusal });
-    expect(posts).toContainEqual({ type: "cf:result", id: "s", ...refusal });
-    expect(invokeCommand).not.toHaveBeenCalled();
-    expect(listCommands).not.toHaveBeenCalled();
   });
 
   it("subscribes: the snapshot at once, a burst of changes as one event, nothing after off", () => {
@@ -753,14 +719,14 @@ describe("bridge host", () => {
     h.dispose();
   });
 
-  it("sends a fetch to the daemon under the page's thread and answers what came back, any status", async () => {
-    proxyFetch.mockResolvedValue({ status: 404, statusText: "Not Found", headers: { "content-type": "text/plain" }, body: "nope", url: "https://a.example/x" });
+  it("sends a fetch to the daemon under the page's file and answers what came back, any status", async () => {
+    proxyPageFetch.mockResolvedValue({ status: 404, statusText: "Not Found", headers: { "content-type": "text/plain" }, body: "nope", url: "https://a.example/x" });
     const { h, posts, errors } = host();
     h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/x?token=s", method: "GET", headers: { Authorization: "t" }, body: "", timeout: 5000 });
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:result", id: "f", ok: true, result: { status: 404, statusText: "Not Found", headers: { "content-type": "text/plain" }, body: "nope", url: "https://a.example/x" } }]);
     });
-    expect(proxyFetch).toHaveBeenCalledWith("t-1", { url: "https://a.example/x?token=s", method: "GET", headers: { Authorization: "t" }, body: "", timeoutMs: 5000 }, { signal: expect.any(AbortSignal) as unknown });
+    expect(proxyPageFetch).toHaveBeenCalledWith(PAGE, { url: "https://a.example/x?token=s", method: "GET", headers: { Authorization: "t" }, body: "", timeoutMs: 5000 }, { signal: expect.any(AbortSignal) as unknown });
     expect(errors).toEqual([]);
   });
 
@@ -774,7 +740,7 @@ describe("bridge host", () => {
       [new ConnectError("no thread t-1", Code.NotFound), "unavailable"],
     ];
     for (const [i, [err]] of cases.entries()) {
-      proxyFetch.mockRejectedValueOnce(err);
+      proxyPageFetch.mockRejectedValueOnce(err);
       h.receive({ cf: 1, type: "cf:fetch", id: `f${String(i)}`, url: "https://a.example/secret/path" });
       await vi.waitFor(() => {
         expect(posts).toHaveLength(i + 1);
@@ -791,7 +757,7 @@ describe("bridge host", () => {
 
   it("aborts a fetch the page gave up on, or whose page went, and answers nothing for it", async () => {
     const aborted: string[] = [];
-    proxyFetch.mockImplementation((_t: string, call: { url: string }, opts: { signal: AbortSignal }) =>
+    proxyPageFetch.mockImplementation((_t: string, call: { url: string }, opts: { signal: AbortSignal }) =>
       new Promise((_resolve, reject) => {
         opts.signal.addEventListener("abort", () => {
           aborted.push(call.url);
@@ -804,7 +770,7 @@ describe("bridge host", () => {
     h.receive({ cf: 1, type: "cf:fetch", id: "a", url: "https://a.example/dup" });
     h.receive({ cf: 1, type: "cf:fetch", id: "b", url: "https://a.example/2" });
     await vi.waitFor(() => {
-      expect(proxyFetch).toHaveBeenCalledTimes(2);
+      expect(proxyPageFetch).toHaveBeenCalledTimes(2);
     });
     // The duplicate id is refused, as for a run.
     expect(posts).toEqual([{ type: "cf:result", id: "a", ok: false, error: { code: "invalid", message: "a call with id a is already running" } }]);
@@ -818,16 +784,6 @@ describe("bridge host", () => {
     expect(errors).toHaveLength(1);
   });
 
-  it("refuses a fetch without a thread, unreported", async () => {
-    const { h, posts, errors } = host(null);
-    h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });
-    await vi.waitFor(() => {
-      expect(posts).toEqual([{ type: "cf:result", id: "f", ok: false, error: { code: "unavailable", message: "this page is not shown in a thread" } }]);
-    });
-    expect(proxyFetch).not.toHaveBeenCalled();
-    expect(errors).toEqual([]);
-  });
-
   it("ignores a message past 256 KiB", async () => {
     const { h, posts } = host();
     h.receive(run("r", "ui.notify", { body: "x".repeat(256 * 1024) }));
@@ -835,19 +791,13 @@ describe("bridge host", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(posts).toEqual([]);
     expect(invokeCommand).not.toHaveBeenCalled();
-    expect(pageStore.sets).toEqual([]);
   });
 });
 
-/** A page no thread owns, at its resolved path (docs/notes/page-ownership-gui.md). */
-const PAGE = "/Users/me/p/page.html";
-const ALLOWED: PageBridge = { kind: "allowed", path: PAGE };
-const NOT_ALLOWED_MSG = "the user has not allowed this page to use Code Foundry";
-
 describe("bridge host: a page no thread owns", () => {
-  it("allowed: a ready with no thread, its file's storage, the read-only verbs and every source", async () => {
+  it("a ready with no thread, its file's storage, the read-only verbs and every source", async () => {
     fileStore.values.set(PAGE, { n: "3" });
-    const { h, posts } = host(null, ALLOWED);
+    const { h, posts } = host("");
     h.receive(hello);
     await vi.waitFor(() => {
       expect(posts).toHaveLength(1);
@@ -858,43 +808,41 @@ describe("bridge host: a page no thread owns", () => {
     expect(listCommands).toHaveBeenCalledWith(expect.objectContaining({ activeThreadId: "", origin: "page" }), { includeUnavailable: true });
   });
 
-  it("allowed: storage goes to PageService under the page's path, and other frames of the same file hear it", async () => {
-    const a = host(null, ALLOWED);
-    const b = host(null, ALLOWED);
-    const other = host(null, { kind: "allowed", path: "/Users/me/p/other.html" });
+  it("storage goes to PageService under the page's path, and other frames of the same file hear it", async () => {
+    const a = host("");
+    const b = host("");
+    const other = host("", "/Users/me/p/other.html");
     a.h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     await vi.waitFor(() => {
       expect(a.posts).toContainEqual({ type: "cf:result", id: "w", ok: true, result: { text: "", json: null } });
     });
     expect(fileStore.sets).toEqual([`${PAGE} k`]);
-    expect(pageStore.sets).toEqual([]);
     expect(b.posts).toContainEqual({ type: "cf:storage", values: { k: "1" } });
     expect(other.posts).toEqual([]);
   });
 
-  it("allowed: a write the daemon refuses for consent says the user has not allowed the page, and puts back what is stored", async () => {
-    const { h, posts } = host(null, ALLOWED);
+  it("a write the daemon refuses for the page's trust says so", async () => {
+    const { h, posts } = host("");
     fileStore.refuse = new ConnectError("not allowed", Code.PermissionDenied);
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     await vi.waitFor(() => {
-      expect(posts).toContainEqual({ type: "cf:result", id: "w", ok: false, error: { code: "unavailable", message: NOT_ALLOWED_MSG } });
+      expect(posts).toContainEqual({ type: "cf:result", id: "w", ok: false, error: { code: "unavailable", message: NOT_TRUSTED_MSG } });
     });
   });
 
-  it("allowed: fetch goes to PageService under the page's path, never a thread's", async () => {
+  it("fetch goes to PageService under the page's path", async () => {
     proxyPageFetch.mockResolvedValue({ status: 200, statusText: "OK", headers: {}, body: "hi", url: "https://api.example.com/x" });
-    const { h, posts } = host(null, ALLOWED);
+    const { h, posts } = host("");
     h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://api.example.com/x", method: "GET", headers: {}, body: "", timeout: 1000 });
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "f", ok: true }));
     });
     expect(proxyPageFetch).toHaveBeenCalledWith(PAGE, { url: "https://api.example.com/x", method: "GET", headers: {}, body: "", timeoutMs: 1000 }, { signal: expect.any(AbortSignal) as unknown });
-    expect(proxyFetch).not.toHaveBeenCalled();
   });
 
-  it("allowed: a run has no thread in its context and sends no thread arg; the confirmation names the page's file", async () => {
+  it("a run has no thread in its context and sends no thread arg; the confirmation names the page's file", async () => {
     invokeCommand.mockResolvedValue({ message: "started", resultJson: "" });
-    const { h, posts } = host(null, ALLOWED);
+    const { h, posts } = host("");
     h.receive(run("r", "thread.new", { prompt: "go" }));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", ok: true }));
@@ -909,9 +857,9 @@ describe("bridge host: a page no thread owns", () => {
     });
   });
 
-  it("allowed: a verb that needs the caller's thread says the page has none", async () => {
+  it("a verb that needs the caller's thread says the page has none", async () => {
     invokeCommand.mockRejectedValue(new ConnectError('missing --id (default: the active thread; there is none)', Code.InvalidArgument));
-    const { h, posts } = host(null, ALLOWED);
+    const { h, posts } = host("");
     h.receive(run("r", "thread.list"));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", ok: false }));
@@ -921,8 +869,8 @@ describe("bridge host: a page no thread owns", () => {
     expect(res.error.message).toMatch(/^this page has no thread .*thread\.list needs one unless its args name the thread: .*missing --id/);
   });
 
-  it("allowed: follows app-wide sources, and refuses its own thread's, saying it has none", () => {
-    const { h, posts } = host(null, ALLOWED);
+  it("follows app-wide sources, and refuses its own thread's, saying it has none", () => {
+    const { h, posts } = host("");
     h.receive({ cf: 1, type: "cf:on", id: "s", source: "thread-list" });
     h.receive({ cf: 1, type: "cf:on", id: "t", source: "thread" });
     expect(posts[0]).toMatchObject({ type: "cf:event", id: "s", source: "thread-list" });
@@ -931,94 +879,24 @@ describe("bridge host: a page no thread owns", () => {
     h.dispose();
   });
 
-  it("refused: a ready that says why, and every call refused with it", async () => {
-    const { h, posts, asked, errors } = host(null, { kind: "refused", error: { code: "unavailable", message: NOT_ALLOWED_MSG } });
+  it("an untrusted page gets a ready that says why, and every call refused with it, unreported", async () => {
+    const { h, posts, errors } = host(REFUSED);
     h.receive(hello);
     h.receive(run("r", "thread.list"));
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     h.receive({ cf: 1, type: "cf:on", id: "s", source: "thread-list" });
+    h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });
     await vi.waitFor(() => {
-      expect(posts).toHaveLength(4);
+      expect(posts).toHaveLength(5);
     });
-    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, can: { storage: false, fetch: false }, refusal: NOT_ALLOWED_MSG, readOnly: [], sources: [] });
-    for (const id of ["r", "w", "s"]) expect(posts).toContainEqual({ type: "cf:result", id, ok: false, error: { code: "unavailable", message: NOT_ALLOWED_MSG } });
+    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, can: { storage: false, fetch: false }, refusal: NOT_TRUSTED_MSG, readOnly: [], sources: [] });
+    for (const id of ["r", "w", "s", "f"]) expect(posts).toContainEqual({ type: "cf:result", id, ok: false, error: { code: "unavailable", message: NOT_TRUSTED_MSG } });
     expect(invokeCommand).not.toHaveBeenCalled();
-    expect(fileStore.sets).toEqual([]);
-    expect(asked.n).toBe(0);
-    // The user's own answer, which the footer shows: not the page's error to report.
-    expect(errors).toEqual([]);
-  });
-
-  it("ask: holds the ready (cf:asking), tells the frame, and holds the page's calls until the user allows it", async () => {
-    fileStore.values.set(PAGE, { n: "1" });
-    const { h, posts, asked } = host(null, { kind: "ask" });
-    h.loaded();
-    expect(asked.n).toBe(0);
-    h.receive(hello);
-    expect(posts).toEqual([{ type: "cf:asking", cf: 1 }]);
-    expect(asked.n).toBe(1);
-    h.receive({ cf: 1, type: "cf:on", id: "s", source: "thread-list" });
-    await new Promise((r) => setTimeout(r, 10));
-    expect(posts).toHaveLength(1);
     expect(listCommands).not.toHaveBeenCalled();
-    // The user allows it: no reload, the ready goes out and the held call runs.
-    expect(h.setPage(ALLOWED)).toBe(false);
-    await vi.waitFor(() => {
-      expect(posts.some((p) => p.type === "cf:ready")).toBe(true);
-    });
-    expect(posts.find((p) => p.type === "cf:ready")).toMatchObject({ thread: null, storage: { n: "1" }, can: { storage: true, fetch: true } });
-    expect(posts).toContainEqual(expect.objectContaining({ type: "cf:event", id: "s", source: "thread-list" }));
-    h.dispose();
-  });
-
-  it("ask: the user does not allow it: the held ready says so, and the held calls are refused", async () => {
-    const { h, posts } = host(null, { kind: "ask" });
-    h.receive(hello);
-    h.receive({ cf: 1, type: "cf:on", id: "s", source: "thread-list" });
-    expect(h.setPage({ kind: "refused", error: { code: "unavailable", message: NOT_ALLOWED_MSG } })).toBe(false);
-    await vi.waitFor(() => {
-      expect(posts).toHaveLength(3);
-    });
-    expect(posts[1]).toMatchObject({ type: "cf:ready", refusal: NOT_ALLOWED_MSG });
-    expect(posts[2]).toEqual({ type: "cf:result", id: "s", ok: false, error: { code: "unavailable", message: NOT_ALLOWED_MSG } });
-  });
-
-  it("ask: a new document starts over, its predecessor's held calls dropped, and the frame is told again", () => {
-    const { h, posts, asked } = host(null, { kind: "ask" });
-    h.receive(hello);
-    h.receive({ cf: 1, type: "cf:on", id: "s", source: "thread-list" });
-    h.receive({ cf: 1, type: "cf:bye" });
-    h.receive(hello);
-    expect(asked.n).toBe(2);
-    h.setPage(ALLOWED);
-    expect(posts.filter((p) => p.type === "cf:event")).toEqual([]);
-    h.dispose();
-  });
-
-  it("ask: past the bound, a held call is refused at once", () => {
-    const { h, posts } = host(null, { kind: "ask" });
-    h.receive(hello);
-    for (let i = 0; i < 65; i++) h.receive({ cf: 1, type: "cf:on", id: `s${String(i)}`, source: "thread-list" });
-    expect(posts.slice(1)).toEqual([{ type: "cf:result", id: "s64", ok: false, error: { code: "invalid", message: "too many calls while the user is asked about this page (64)" } }]);
-  });
-
-  it("a change for a document that already had its ready asks the frame to load it again, and stops its calls", async () => {
-    const { h, posts } = host(null, { kind: "refused", error: { code: "unavailable", message: NOT_ALLOWED_MSG } });
-    // A plain page that never said hello: nothing to load again.
-    expect(h.setPage({ kind: "refused", error: { code: "unavailable", message: "other" } })).toBe(false);
-    h.receive(hello);
-    await vi.waitFor(() => {
-      expect(posts).toHaveLength(1);
-    });
-    expect(h.setPage(ALLOWED)).toBe(true);
-    // The same answer again changes nothing.
-    expect(h.setPage(ALLOWED)).toBe(false);
-  });
-
-  it("a frame with a thread ignores setPage", () => {
-    const { h } = host("t-1");
-    h.receive(hello);
-    expect(h.setPage({ kind: "ask" })).toBe(false);
+    expect(proxyPageFetch).not.toHaveBeenCalled();
+    expect(fileStore.sets).toEqual([]);
+    // The user's own decision, which the footer shows: not the page's error to report.
+    expect(errors).toEqual([]);
   });
 });
 
@@ -1029,13 +907,13 @@ describe("bridge host: a page no thread owns", () => {
  */
 describe("bridge host: the page's access changed elsewhere", () => {
   const refusedByDaemon = () =>
-    new ConnectError("x.list: the user did not allow /Users/me/p/page.html to use Code Foundry", Code.PermissionDenied, undefined, [
-      { desc: PageAccessSchema, value: { path: PAGE, consent: PageConsent.REFUSED, answer: PageConsent.REFUSED } },
+    new ConnectError("x.list: /Users/me/p/page.html is not trusted to use Code Foundry", Code.PermissionDenied, undefined, [
+      { desc: PageAccessSchema, value: { path: PAGE, } },
     ]);
 
-  it("a run names the page it comes from, so the daemon can refuse it; a thread's page names none", async () => {
+  it("a run names the page it comes from, whichever thread it acts for, so the daemon can refuse it", async () => {
     invokeCommand.mockResolvedValue({ message: "", resultJson: "" });
-    const alone = host(null, ALLOWED);
+    const alone = host("");
     alone.h.receive(run("r", "thread.list"));
     await vi.waitFor(() => {
       expect(invokeCommand).toHaveBeenCalledWith("thread.list", expect.objectContaining({ activeThreadId: "", origin: "page", pagePath: PAGE }), {}, ...signalled);
@@ -1046,57 +924,51 @@ describe("bridge host: the page's access changed elsewhere", () => {
     await vi.waitFor(() => {
       expect(invokeCommand).toHaveBeenCalled();
     });
-    expect(invokeCommand.mock.calls[0]?.[1]).not.toHaveProperty("pagePath");
+    expect(invokeCommand.mock.calls[0]?.[1]).toMatchObject({ activeThreadId: "t-1", pagePath: PAGE });
   });
 
-  it("a run the daemon refuses for the page's answer says the user has not allowed it, quietly, and asks for the grant once", async () => {
+  it("a run the daemon refuses for the page's trust says so, quietly, and asks for the grant once", async () => {
     invokeCommand.mockRejectedValue(refusedByDaemon());
-    const { h, posts, errors, stale } = host(null, ALLOWED);
+    const { h, posts, errors, stale } = host("");
     h.receive(run("a", "thread.list"));
     h.receive(run("b", "thread.list"));
     await vi.waitFor(() => {
       expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(2);
     });
-    expect(posts).toContainEqual({ type: "cf:result", id: "a", ok: false, error: { code: "unavailable", message: NOT_ALLOWED_MSG } });
+    expect(posts).toContainEqual({ type: "cf:result", id: "a", ok: false, error: { code: "unavailable", message: NOT_TRUSTED_MSG } });
     expect(errors).toEqual([]);
     expect(stale.n).toBe(1);
-    // A new access (the grant came back) may ask again when it, too, goes stale.
-    h.setPage({ kind: "allowed", path: "/Users/me/p/moved.html" });
-    h.receive(run("c", "thread.list"));
-    await vi.waitFor(() => {
-      expect(stale.n).toBe(2);
-    });
   });
 
   it("another refusal is the command's own: no grant read", async () => {
     invokeCommand.mockRejectedValue(new ConnectError("a page cannot answer for itself", Code.PermissionDenied));
-    const { h, posts, stale } = host(null, ALLOWED);
+    const { h, posts, stale } = host("");
     h.receive(run("a", "thread.list"));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "a", ok: false }));
     });
-    expect(posts).not.toContainEqual(expect.objectContaining({ error: { code: "unavailable", message: NOT_ALLOWED_MSG } }));
+    expect(posts).not.toContainEqual(expect.objectContaining({ error: { code: "unavailable", message: NOT_TRUSTED_MSG } }));
     expect(stale.n).toBe(0);
   });
 
-  it("storage or fetch refused for consent asks for the grant", async () => {
+  it("storage or fetch refused for the page's trust asks for the grant", async () => {
     fileStore.refuse = new ConnectError("not allowed", Code.PermissionDenied);
-    const a = host(null, ALLOWED);
+    const a = host("");
     a.h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     await vi.waitFor(() => {
       expect(a.stale.n).toBe(1);
     });
-    proxyPageFetch.mockRejectedValue(new ConnectError("not asked", Code.FailedPrecondition));
-    const b = host(null, ALLOWED);
+    proxyPageFetch.mockRejectedValue(new ConnectError("refused", Code.PermissionDenied));
+    const b = host("");
     b.h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://api.example.com/x", method: "GET", headers: {}, body: "", timeout: 1000 });
     await vi.waitFor(() => {
       expect(b.stale.n).toBe(1);
     });
   });
 
-  it("a ready whose storage cannot be read (its thread was removed) still goes out, and asks for the grant", async () => {
+  it("a ready whose storage cannot be read still goes out, and asks for the grant", async () => {
     const { h, posts, stale } = host("t-gone");
-    pageStore.refuse = new ConnectError('thread "t-gone" was removed', Code.FailedPrecondition);
+    fileStore.refuse = new ConnectError("refused", Code.PermissionDenied);
     h.receive(hello);
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:ready" }));
@@ -1105,17 +977,15 @@ describe("bridge host: the page's access changed elsewhere", () => {
   });
 });
 
-// docs/notes/page-storage-per-file.md: a page acting for a thread keeps cf.storage for its
-// file when the daemon keeps it per file, so a card and the tab opened from it, or two threads'
+// docs/notes/page-storage-per-file.md: a page keeps cf.storage for its file, so a card and the tab opened from it, or two threads'
 // views of the page, are one storage. (ownership fuzz #1, thread-pages #1, bridge-gui #1 and #5,
 // author-docs #1.)
 describe("bridge host: storage per page file", () => {
   const FILE = "/Users/me/notes/board.html";
 
-  it("a thread's page reads and writes its file's storage, not its thread's", async () => {
+  it("a thread's page reads and writes its file's storage", async () => {
     fileStore.values.set(FILE, { cards: '["plan trip"]' });
-    pageStore.values.set("t-1", { other: "7" });
-    const { h, posts } = host("t-1", undefined, FILE);
+    const { h, posts } = host("t-1", FILE);
     h.receive(hello);
     await vi.waitFor(() => {
       expect(posts.find((p) => p.type === "cf:ready")).toMatchObject({ thread: { id: "t-1" }, storage: { cards: '["plan trip"]' }, can: { storage: true, fetch: true } });
@@ -1125,20 +995,17 @@ describe("bridge host: storage per page file", () => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "w", ok: true }));
     });
     expect(fileStore.sets).toEqual([`${FILE} n`]);
-    expect(pageStore.sets).toEqual([]);
   });
 
-  it("a card and a tab of the same file, acting for two threads, hear each other's writes; another file or a thread's own storage does not", async () => {
-    const card = host("t-1", undefined, FILE);
-    const tab = host("t-2", undefined, FILE);
-    const other = host("t-1", undefined, "/Users/me/notes/other.html");
-    const old = host("t-1");
+  it("a card and a tab of the same file, acting for two threads, hear each other's writes; another file does not", async () => {
+    const card = host("t-1", FILE);
+    const tab = host("t-2", FILE);
+    const other = host("t-1", "/Users/me/notes/other.html");
     card.h.receive({ cf: 1, type: "cf:store", id: "w", key: "n", value: "5" });
     await vi.waitFor(() => {
       expect(tab.posts).toContainEqual({ type: "cf:storage", values: { n: "5" } });
     });
     expect(other.posts).toEqual([]);
-    expect(old.posts).toEqual([]);
     tab.h.receive(hello);
     await vi.waitFor(() => {
       expect(tab.posts.find((p) => p.type === "cf:ready")).toMatchObject({ thread: { id: "t-2" }, storage: { n: "5" } });
@@ -1146,7 +1013,7 @@ describe("bridge host: storage per page file", () => {
   });
 
   it("a document that goes on to another file of the page's own in the frame keeps the page's storage", async () => {
-    const { h, posts } = host("t-1", undefined, FILE);
+    const { h, posts } = host("t-1", FILE);
     h.receive(hello);
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "n", value: "2" });
     await vi.waitFor(() => {
@@ -1165,9 +1032,9 @@ describe("bridge host: storage per page file", () => {
   it("the daemon's news of a write elsewhere: every frame of the page here is handed the map, once per news queued", async () => {
     const OTHER = "/Users/me/notes/news-other.html";
     const NEWS = "/Users/me/notes/news.html";
-    const card = host("t-1", undefined, NEWS);
-    const tab = host("t-2", undefined, NEWS);
-    const other = host("t-1", undefined, OTHER);
+    const card = host("t-1", NEWS);
+    const tab = host("t-2", NEWS);
+    const other = host("t-1", OTHER);
     fileStore.values.set(NEWS, { n: "3" });
     // Three in a row before the first read starts: one read is enough.
     for (let i = 0; i < 3; i++) applyPageStorageEvent({ storagePaths: [NEWS], all: false });
@@ -1186,9 +1053,9 @@ describe("bridge host: storage per page file", () => {
     other.h.dispose();
   });
 
-  it("a write the daemon refuses because the page may not use it any more asks for the grant", async () => {
-    fileStore.refuse = new ConnectError("the user did not allow it", Code.PermissionDenied);
-    const { h, posts, stale } = host("t-1", undefined, FILE);
+  it("a write the daemon refuses because the page is no longer trusted asks for the grant", async () => {
+    fileStore.refuse = new ConnectError("refused", Code.PermissionDenied);
+    const { h, posts, stale } = host("t-1", FILE);
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     await vi.waitFor(() => {
       expect(stale.n).toBe(1);
@@ -1205,8 +1072,7 @@ describe("a check's copy", () => {
     const errors: { call: string; code: string }[] = [];
     const posts: Record<string, unknown>[] = [];
     const h = createBridgeHost({
-      threadId: "t-1",
-      storagePath: "/Users/me/p/page.html",
+      page: { kind: "trusted", path: PAGE, thread: "t-1" },
       pageName: "page.html",
       userPresent: () => present,
       post: (m) => posts.push(m as unknown as Record<string, unknown>),
@@ -1245,7 +1111,6 @@ describe("a check's copy", () => {
     expect(c.seen).toContain("stored");
     expect(c.posts.at(-1)).toMatchObject({ id: "w1", ok: true });
     expect(fileStore.sets).toEqual([]);
-    expect(pageStore.sets).toEqual([]);
   });
 
   it("never asks: what needs a yes is declined at once", async () => {

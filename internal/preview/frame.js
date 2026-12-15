@@ -333,7 +333,7 @@
     return null;
   };
 
-  // A page no thread owns runs in an opaque origin (the File tab's frame has no
+  // An untrusted page runs in an opaque origin (its frame has no
   // allow-same-origin), where every storage API throws, which stops most pages that keep
   // state. localStorage, sessionStorage and document.cookie live in memory instead, until the
   // page reloads, and the first use of each tells the app ({ what: "storage" }), which says

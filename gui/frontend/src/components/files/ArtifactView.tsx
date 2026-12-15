@@ -1,9 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { AlertTriangle } from "lucide-react";
 import { artifactActions } from "@/api/artifactActions";
-import type { ArtifactDocument } from "@/api/artifactPermissions";
 import { artifactReads } from "@/api/artifactReads";
-import { getArtifactDocument } from "@/api/page";
+import { getArtifactDocument, type ArtifactDocument } from "@/api/page";
 import { errorMessage } from "@/api/stream";
 import { documentSource } from "@/components/plugin/documentSource";
 import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
@@ -14,9 +13,7 @@ import { useActiveTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { artifactOwner, useCacheablePage } from "@/shell/pageCache";
 import { useShellPane } from "@/shell/paneContext";
-import { ArtifactPromptDialog } from "./ArtifactPromptDialog";
-import { artifactSources } from "./artifactResources";
-import { ArtifactSession, type ArtifactPrompt } from "./artifactSession";
+import { ArtifactResources, artifactSources } from "./artifactResources";
 import { focusOwnPane, forwardFrameChord, replayKey } from "./frameInput";
 import type { HtmlFrame } from "./HtmlFrame";
 import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
@@ -35,14 +32,14 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
   const paneId = pane?.paneId ?? null;
   const [retry, setRetry] = useState(0);
   const [entry, setEntry] = useState<{ source: string } | { error: string }>();
-  const [prompt, setPrompt] = useState<ArtifactPrompt | null>(null);
-  const session = useRef<ArtifactSession | null>(null);
+  const session = useRef<{ port: PageHandle; resources: ArtifactResources } | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
-  const [approved, setApproved] = useState(false);
+  // The page asked to keep working while its tab is hidden.
+  const [background, setBackground] = useState(false);
   // Only a ready full tab may be retained. An expanded conversation page
   // has no tab of its own and is disposed with its viewer.
   const active = useCacheablePage(cacheTabId ?? "", cacheTabId && entry && "source" in entry ? ready?.evict : undefined,
-    approved ? artifactOwner : undefined);
+    background ? artifactOwner : undefined);
   const lastChord = useRef(0);
   const theme = useActiveTheme();
 
@@ -70,14 +67,25 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     errorsRef.current?.(list);
   }, []);
   const attach = useCallback((port: PageHandle | null) => {
-    session.current?.close();
-    setApproved(false);
-    session.current = port ? new ArtifactSession({ path, artifactId, documentId }, port, setPrompt, askThread, setApproved) : null;
+    session.current?.resources.close();
+    setBackground(false);
+    const document = { path, artifactId, documentId };
+    // Trust that came back before its streams ended starts the page over. One that
+    // did not, or an edit, arrives with a new grant, which replaces this view.
+    const lost = () => {
+      const started = session.current;
+      void getArtifactDocument(document, AbortSignal.timeout(15000)).then(() => {
+        if (!started || session.current !== started) return;
+        setEntry(undefined);
+        setRetry(n => n + 1);
+      }, () => {});
+    };
+    session.current = port ? { port, resources: new ArtifactResources(document, port, lost, askThread) } : null;
     setReady(null);
     report([]);
   }, [path, artifactId, documentId, askThread, report]);
   useLayoutEffect(() => {
-    session.current?.setHidden(hidden, active);
+    session.current?.resources.setHidden(hidden, active);
   }, [hidden, active, ready]);
   useEffect(() => {
     if (!ready || session.current?.port !== ready) return;
@@ -94,10 +102,9 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     if (!current || origin !== "null" || typeof data !== "object" || !data) return;
     const { port } = current;
     const msg = data as Record<string, unknown>;
-    // A script can request its startup batch before DOMContentLoaded.
     if (msg.type === "cf:view:ready") setReady(port);
     else if (msg.type === "cf:view:failed") fail();
-    else if (msg.type === "cf:view:permissions") current.request(msg.id, msg.groups);
+    else if (msg.type === "cf:view:background") setBackground(true);
     else if (msg.type === "cf:view:error") {
       const error = documentErrorOf(msg);
       if (error) report(addPageError(errors.current, error));
@@ -122,14 +129,13 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
   return (
     <div className={cn("relative w-full", className)} data-testid={testId + "-box"}>
       <NativePage
-        srcDoc={entry.source} name={name} testId={testId} backgrounded={hidden} blocked={!ready || !!prompt || !!threadDialog}
+        srcDoc={entry.source} name={name} testId={testId} backgrounded={hidden} blocked={!ready || !!threadDialog}
         scheme={theme.scheme} background={theme.slots["--cf-surface"] ?? "Canvas"}
         attach={attach} onMessage={receive} onLoad={() => {}} onEnter={() => { focusOwnPane(paneId); }} onFailed={fail}
       />
       {/* The native page has nothing to draw while a remote script holds it up. */}
       {!ready && <div className="absolute inset-0 flex bg-cf-surface"><FileLoading /></div>}
       {!hidden && threadDialog && <Suspense fallback={null}><ThreadDialog {...threadDialog} /></Suspense>}
-      {!hidden && prompt && <ArtifactPromptDialog path={path} prompt={prompt} />}
     </div>
   );
 }

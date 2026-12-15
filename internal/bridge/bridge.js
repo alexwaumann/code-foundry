@@ -19,9 +19,9 @@
  * At most 32 runs and fetches are at the app at once (more wait here, their timeouts running)
  * and 16 subscriptions; a call's args, or a stored value, may be up to 256 KiB.
  *
- * A page no thread owns asks the user once whether it may use Code Foundry: until they answer,
- * cf.ready waits (the app said cf:asking), and nothing times out. Allowed, it has storage, fetch,
- * the verbs that need no thread and every source but "thread"; refused, every call says so.
+ * A page the user trusts, or a thread's agent made, has all of this. One no thread owns has no
+ * cf.thread: the verbs that need no thread and every source but "thread". In a page that is not
+ * trusted every call is refused and says so.
  *
  * The app opens the page with a nonce in its URL's query (?cf-nonce=<nonce>; the fragment
  * stays the page's own), sent back on every message (docs/notes/bridge-fix-frames.md,
@@ -70,9 +70,6 @@
   var readyMsg = null;
   var readyWaiters = [];
   var readyTimer = 0;
-  // The app holds cf:ready while it asks the user about this page (cf:asking): no wait for
-  // it times out, however long the user takes to answer.
-  var holding = false;
   var readOnly = {};
   var lastGesture = 0;
   var lastHeight = 0;
@@ -133,7 +130,7 @@
     if (!bridged) return Promise.reject(notShown());
     return new Promise(function (resolve, reject) {
       var w = { resolve: resolve, reject: reject, timer: 0 };
-      if (ms > 0 && !holding) {
+      if (ms > 0) {
         w.timer = setTimeout(function () {
           readyWaiters = readyWaiters.filter(function (x) { return x !== w; });
           reject(cfError("unavailable", "Code Foundry did not answer this page"));
@@ -152,8 +149,8 @@
     return !!cf.thread;
   }
 
-  // The refusal of `call` the app gave no `may` for: its reason (the user has not allowed the
-  // page, it is not a page the app gives a bridge), or no thread from an older app.
+  // The refusal of `call` the app gave no `may` for: its reason (the page is not
+  // trusted, or is no page the app gives a bridge), or no thread from an older app.
   function denied(call) {
     var why = typeof readyMsg.refusal === "string" && readyMsg.refusal !== "" ? readyMsg.refusal : "this page is not shown in a thread";
     return cfError("unavailable", call + ": " + why);
@@ -327,7 +324,7 @@
     return { type: "cf:fetch", id: "", url: u.href, method: method, headers: headers, body: body, timeout: timeout, host: u.host };
   }
 
-  // cf.fetch: the app makes the request (ThreadService.ProxyFetch), so the API's CORS rules
+  // cf.fetch: the app makes the request (PageService.ProxyFetch), so the API's CORS rules
   // do not apply. Any status resolves; no gesture needed: it changes nothing in the app.
   function fetchVia(url, init) {
     var msg;
@@ -685,15 +682,6 @@
         resolveReady(cf);
         queueResize();
         break;
-      case "cf:asking":
-        if (readyMsg) break;
-        holding = true;
-        clearTimeout(readyTimer);
-        readyWaiters.forEach(function (w) {
-          clearTimeout(w.timer);
-          w.timer = 0;
-        });
-        break;
       case "cf:result":
         settle(m.id, m);
         break;
@@ -838,7 +826,7 @@
     return u.href;
   }
 
-  // A document of an opaque origin (the sandbox of a page no thread owns) has the Navigation
+  // A document of an opaque origin (the sandbox of an untrusted page) has the Navigation
   // API's events turned off (HTML: "has entries and events disabled"): no navigate event comes,
   // so it carries the nonce on a followed link, as a browser without the API does.
   var nav = window.origin === "null" ? null : window.navigation;

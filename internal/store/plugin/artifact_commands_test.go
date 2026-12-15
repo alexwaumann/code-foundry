@@ -18,17 +18,17 @@ func TestArtifactCommandReads(t *testing.T) {
 	p := &v1.Project{Id: "p-1", Path: "/project", Name: "A project", GithubSlug: "o/r", Remotes: []string{"private"}}
 	w := &v1.Workspace{Id: "w-1", Name: "A workspace", Members: []string{"p-1"}, ManagedDir: "private"}
 	list := []struct {
-		name, group, raw string
-		args             []command.ArgSpec
-		response         any
-		want             string
+		name, raw string
+		args      []command.ArgSpec
+		response  any
+		want      string
 	}{
-		{"thread.list", "threads.read", `{"limit":1,"archived":true}`, []command.ArgSpec{{Name: "limit", Type: command.Int}, {Name: "archived", Type: command.Bool}, {Name: "all", Type: command.Bool}},
+		{"thread.list", `{"limit":1,"archived":true}`, []command.ArgSpec{{Name: "limit", Type: command.Int}, {Name: "archived", Type: command.Bool}, {Name: "all", Type: command.Bool}},
 			&v1.ListThreadsResponse{Threads: []*v1.Thread{s}}, `"branch":"feature"`},
-		{"thread.get", "threads.read", `{"id":"s-1"}`, []command.ArgSpec{{Name: "id", Type: command.String, Context: command.ContextThread, Required: true}}, s, `"pinned":true`},
-		{"project.list", "projects.read", "{}", nil, &v1.ListProjectsResponse{Projects: []*v1.Project{p}}, `"githubSlug":"o/r"`},
-		{"workspace.list", "projects.read", "{}", nil, &v1.ListWorkspacesResponse{Workspaces: []*v1.Workspace{w}}, `"members":["p-1"]`},
-		{"pr.checks", "pr.read", `{"repo-slug":"O/R","number":7}`, []command.ArgSpec{{Name: "repo-slug", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "thread", Type: command.String}},
+		{"thread.get", `{"id":"s-1"}`, []command.ArgSpec{{Name: "id", Type: command.String, Context: command.ContextThread, Required: true}}, s, `"pinned":true`},
+		{"project.list", "{}", nil, &v1.ListProjectsResponse{Projects: []*v1.Project{p}}, `"githubSlug":"o/r"`},
+		{"workspace.list", "{}", nil, &v1.ListWorkspacesResponse{Workspaces: []*v1.Workspace{w}}, `"members":["p-1"]`},
+		{"pr.checks", `{"repo-slug":"O/R","number":7}`, []command.ArgSpec{{Name: "repo-slug", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "thread", Type: command.String}},
 			command.PullRequestChecksJSON{Repo: "o/r", Number: 7, Checks: []command.CheckRunJSON{{Name: "ci", Workflow: "private", Provider: "gh"}}}, `"provider":"gh"`},
 	}
 	runs := 0
@@ -63,9 +63,6 @@ func TestArtifactCommandReads(t *testing.T) {
 	}
 	m := e.start()
 	for _, tc := range list {
-		if group, err := plugin.ArtifactReadGroup(tc.name, false); err != nil || group != tc.group {
-			t.Fatalf("%s: %s %v", tc.name, group, err)
-		}
 		if _, err := m.WatchArtifactResource(t.Context(), "doc", tc.name, tc.raw); !errors.Is(err, plugin.ErrInvalidArgument) {
 			t.Fatalf("watched %s: %v", tc.name, err)
 		}
@@ -82,7 +79,7 @@ func TestArtifactCommandReads(t *testing.T) {
 		{"thread.get", "{}"}, {"thread.get", `{"id":"  "}`}, {"thread.get", `{"id":123}`}, {"project.list", `{"group":"threads.read"}`},
 		{"pr.checks", "{}"}, {"pr.checks", `{"thread":"s-1"}`}, {"pr.checks", `{"repo-slug":"a/..","number":1}`},
 		{"pr.checks", `{"repo-slug":"o/r"}`}, {"pr.checks", `{"repo-slug":"o/r","number":0}`},
-		{"companion.status", "{}"}, {"thread.send", "{}"}, {"thread.open", "{}"}, {"page.permissions.get", "{}"},
+		{"companion.status", "{}"}, {"thread.send", "{}"}, {"thread.open", "{}"}, {"page.get", "{}"},
 	} {
 		if r := m.ReadArtifactResource(t.Context(), bad.name, bad.args); !errors.Is(r.Err, plugin.ErrInvalidArgument) || r.Data != nil {
 			t.Fatalf("accepted %+v: %+v", bad, r)

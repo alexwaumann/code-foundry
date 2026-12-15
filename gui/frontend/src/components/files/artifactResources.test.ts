@@ -29,9 +29,9 @@ function pendingRead() {
 
 function open() {
   const post = vi.fn();
-  const recheck = vi.fn();
-  const client = new ArtifactResources(doc, { post } as unknown as PageHandle, recheck);
-  return { post, client, recheck };
+  const lost = vi.fn();
+  const client = new ArtifactResources(doc, { post } as unknown as PageHandle, lost);
+  return { post, client, lost };
 }
 
 afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
@@ -56,7 +56,7 @@ it("allows service reads only in view or with a background slot, and aborts on e
   client.close();
 });
 
-it("fetches for the mounted document without a grant, in view or with a background slot", () => {
+it("fetches for the mounted document, in view or with a background slot", () => {
   const { client, post } = open();
   const api = vi.mocked(documentFetch).mockReturnValue(new Promise(() => {}));
   const msg = { type: "cf:view:fetch", id: 1, args: { url: "https://api.test/", method: "GET", headers: {}, body: "", timeout: 1000 }, documentId: "forged" };
@@ -91,7 +91,6 @@ it("checks the credential gesture and cancels the editor even on an active hidde
   session.receive({ ...msg, id: 3, args: { value: "test" } });
   session.receive({ ...msg, id: 4 });
   expect(api).toHaveBeenCalledWith("view", doc, "tracker", true, expect.any(AbortSignal), undefined);
-  expect(session.activeGroups.size).toBe(0);
   session.setHidden(true, true);
   expect(api.mock.calls[1]?.[4].aborted).toBe(true);
   session.receive({ ...msg, id: 5 });
@@ -111,7 +110,6 @@ it("uses the mounted identity and discards a late read after cancellation, even 
   old.resolve({ ...result, data: { authenticated: true } });
   await old.promise;
   expect(post).toHaveBeenCalledExactlyOnceWith({ type: "cf:view:response", id: 1, result }, "*");
-  expect(client.activeGroups.size).toBe(0);
 });
 
 it("rejects malformed messages and crossing the read and action channels", () => {
@@ -123,29 +121,6 @@ it("rejects malformed messages and crossing the read and action channels", () =>
   expect(post).toHaveBeenCalledTimes(5);
   expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:response", id: 1, result: { ok: false } });
   expect(readArtifactResource).not.toHaveBeenCalled();
-  expect(client.activeGroups.size).toBe(0);
-});
-
-it("cancels only reads in the revoked group and never replays them on regrant", async () => {
-  const { post, client } = open();
-  const pending = pendingRead();
-  vi.mocked(readArtifactResource).mockReturnValue(pending.promise);
-  for (const [i, command] of ["thread.list", "project.list", "workspace.list", "pr.checks"].entries()) {
-    client.receive({ ...read, id: i + 1, command, group: "pr.read" });
-  }
-  expect(client.activeGroups).toEqual(new Set(["threads.read", "projects.read", "pr.read"]));
-  client.setAccess("projects.read", false);
-  expect(client.activeGroups).toEqual(new Set(["threads.read", "pr.read"]));
-  expect(vi.mocked(readArtifactResource).mock.calls.map(([, signal]) => signal.aborted)).toEqual([false, true, true, false]);
-  client.setAccess("projects.read", true);
-  pending.resolve(result);
-  await pending.promise;
-  expect(post.mock.calls.map(([msg]) => msg as unknown)).toMatchObject([
-    { id: 2, result: { revoked: true } }, { id: 3, result: { revoked: true } },
-    { id: 1, result: { ok: true } }, { id: 4, result: { ok: true } },
-  ]);
-  expect(readArtifactResource).toHaveBeenCalledTimes(4);
-  expect(client.activeGroups.size).toBe(0);
 });
 
 it("rejects one-shot watches before opening a stream", () => {
@@ -155,57 +130,46 @@ it("rejects one-shot watches before opening a stream", () => {
   }
   expect(watchArtifactResource).not.toHaveBeenCalled();
   expect(post).toHaveBeenCalledTimes(5);
-  expect(client.activeGroups.size).toBe(0);
 });
 
-it("cancels work and clears snapshots on revocation, then opens only fresh watches", async () => {
-  const { post, client } = open();
-  const late = pendingRead();
-  vi.mocked(readArtifactResource).mockReturnValue(late.promise);
-  vi.mocked(watchArtifactResource).mockImplementation(async function* (_, signal) {
+it("ends a running stream when the page loses its trust, tells the page and the host, and never opens it again", async () => {
+  const { post, client, lost } = open();
+  let revoke!: () => void;
+  const trusted = new Promise<void>(resolve => { revoke = resolve; });
+  vi.mocked(watchArtifactResource).mockImplementationOnce(async function* () {
     yield { ok: true, data: 1 };
-    await new Promise(resolve => { signal.addEventListener("abort", resolve); });
-    yield { ok: true, data: 2 };
+    await trusted;
+    throw new ConnectError("untrusted", Code.PermissionDenied);
   });
-  client.receive(read);
   client.receive(watch);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
-  client.setAccess("threads.read", false);
-  expect(vi.mocked(watchArtifactResource).mock.calls[0]?.[1].aborted).toBe(false);
-  client.setAccess("pr.read", false);
-  client.setAccess("pr.read", false);
-  expect(vi.mocked(watchArtifactResource).mock.calls[0]?.[1].aborted).toBe(true);
-  expect(vi.mocked(readArtifactResource).mock.calls[0]?.[1].aborted).toBe(true);
-  expect(post.mock.calls[1]?.[0]).toMatchObject({ id: 1, result: { revoked: true, ok: false } });
-  expect(post.mock.calls[2]?.[0]).toMatchObject({ id: 2, result: { revoked: true, ok: false } });
-  client.setAccess("pr.read", true);
-  client.setAccess("pr.read", true);
-  late.resolve(result);
-  await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(4); });
-  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:resource", id: 2, result: { ok: true, data: 1 } }, "*");
-  expect(watchArtifactResource).toHaveBeenCalledTimes(2);
-  client.receive({ type: "cf:view:unwatchResource", id: 2 });
-  expect(vi.mocked(watchArtifactResource).mock.calls[1]?.[1].aborted).toBe(true);
-  expect(client.activeGroups.size).toBe(0);
+  expect(lost).not.toHaveBeenCalled();
+  revoke();
+  await vi.waitFor(() => { expect(lost).toHaveBeenCalledTimes(1); });
+  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:resource", id: 2, result: { ok: false, revoked: true, error: "This page is no longer trusted to use Code Foundry." } }, "*");
+  client.setHidden(true, false);
+  client.setHidden(false);
+  expect(watchArtifactResource).toHaveBeenCalledTimes(1);
 });
 
-it("rechecks a denied watch and treats a full subscription pool as an ordinary error", async () => {
-  const { post, client, recheck } = open();
+it("answers a read refused for the page's trust as revoked", async () => {
+  const { post, client } = open();
+  vi.mocked(readArtifactResource).mockRejectedValue(new ConnectError("untrusted", Code.PermissionDenied));
+  client.receive(read);
+  await vi.waitFor(() => { expect(post.mock.lastCall?.[0]).toMatchObject({ id: 1, result: { ok: false, revoked: true } }); });
+});
+
+it("treats a full subscription pool as an ordinary error", async () => {
+  const { post, client, lost } = open();
   vi.mocked(watchArtifactResource).mockImplementationOnce(async function* () {
-    yield await Promise.reject(new ConnectError("denied", Code.PermissionDenied));
-  }).mockImplementationOnce(async function* () {
     yield await Promise.reject(new ConnectError("full", Code.FailedPrecondition));
   });
   client.receive(watch);
-  await vi.waitFor(() => { expect(recheck).toHaveBeenCalledTimes(1); });
-  expect(post.mock.lastCall?.[0]).toMatchObject({ result: { revoked: true } });
-  client.setAccess("pr.read", true);
-  await vi.waitFor(() => { expect(client.activeGroups.size).toBe(0); });
-  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:resource", id: 2, result: { ok: false, error: "full" } }, "*");
-  expect(recheck).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => { expect(post).toHaveBeenLastCalledWith({ type: "cf:view:resource", id: 2, result: { ok: false, error: "full" } }, "*"); });
+  expect(lost).not.toHaveBeenCalled();
 });
 
-it("shares one event watch per source and drops old events on revoke, unsubscribe and close", async () => {
+it("shares one event watch per source and drops old events on unsubscribe and close", async () => {
   const { post, client } = open();
   const events = vi.mocked(watchArtifactEvents);
   events.mockImplementation(async function* (_, source, signal) {
@@ -214,45 +178,33 @@ it("shares one event watch per source and drops old events on revoke, unsubscrib
     yield { snapshot: false, event: { late: true } };
   });
   for (const source of ["threads", "threads", "thread", "settings", "terminal", "ui", "__proto__"]) {
-    client.receive({ type: "cf:view:watch", source, path: "/other", group: "pr.read" });
+    client.receive({ type: "cf:view:watch", source, path: "/other" });
   }
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(3); });
   expect(events.mock.calls.map(([identity, source]) => [identity, source])).toEqual([
     [doc, "threads"], [doc, "thread"], [doc, "settings"],
   ]);
-  expect(client.activeGroups).toEqual(new Set(["app.read", "threads.read"]));
-  client.setAccess("threads.read", false);
-  expect(events.mock.calls.map(([, , signal]) => signal.aborted)).toEqual([true, true, false]);
-  for (const source of ["threads", "thread"]) {
-    expect(post.mock.calls.map(([message]) => message as unknown)).toContainEqual(expect.objectContaining({ type: "cf:view:eventError", source }));
-  }
   client.receive({ type: "cf:view:unwatch", source: "thread" });
-  client.setAccess("threads.read", true);
-  await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(6); });
-  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:event", source: "threads", snapshot: true, event: { source: "threads" } }, "*");
-  expect(events).toHaveBeenCalledTimes(4);
+  expect(events.mock.calls.map(([, , signal]) => signal.aborted)).toEqual([false, true, false]);
   client.receive({ type: "cf:view:unwatch", source: "settings" });
   client.close();
   expect(events.mock.calls.every(([, , signal]) => signal.aborted)).toBe(true);
   await Promise.resolve();
-  expect(post).toHaveBeenCalledTimes(6);
+  expect(post).toHaveBeenCalledTimes(3);
 });
 
-it("rechecks a stream rejected by the daemon and resumes only after a fresh grant", async () => {
-  const { post, client, recheck } = open();
+it("ends an event stream the daemon refuses, and a page still trusted can ask for it again", async () => {
+  const { post, client, lost } = open();
   vi.mocked(watchArtifactEvents).mockImplementationOnce(async function* () {
-    yield await Promise.reject(new ConnectError("denied", Code.PermissionDenied));
+    yield await Promise.reject(new ConnectError("untrusted", Code.PermissionDenied));
   }).mockImplementationOnce(async function* (_, __, signal) {
     yield { snapshot: true, event: { settings: { snapshot: { revision: "7" } } } };
     await new Promise(resolve => { signal.addEventListener("abort", resolve); });
   });
   client.receive({ type: "cf:view:watch", source: "settings" });
-  await vi.waitFor(() => { expect(recheck).toHaveBeenCalledTimes(1); });
+  await vi.waitFor(() => { expect(lost).toHaveBeenCalledTimes(1); });
   expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:eventError", source: "settings", failure: { revoked: true } });
-  client.setAccess("pr.read", true);
-  client.setAccess("app.read", false);
-  expect(watchArtifactEvents).toHaveBeenCalledTimes(1);
-  client.setAccess("app.read", true);
+  client.receive({ type: "cf:view:watch", source: "settings" });
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
   expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:event", source: "settings", snapshot: true });
   client.close();
@@ -266,7 +218,6 @@ it("bounds outstanding reads and aborts them on close", () => {
   expect(post).toHaveBeenCalledWith(expect.objectContaining({ id: 9 }), "*");
   client.close();
   expect(vi.mocked(readArtifactResource).mock.calls.every(([, signal]) => signal.aborted)).toBe(true);
-  expect(client.activeGroups.size).toBe(0);
 });
 
 it("continues existing feeds for 15 seconds and starts deferred watches with fresh snapshots on return", async () => {
@@ -332,10 +283,7 @@ it("needs a slot to read in the background and never runs actions even with a st
   expect(vi.mocked(readArtifactResource).mock.calls[0]?.[1].aborted).toBe(true);
   expect(events.mock.calls[0]?.[2].aborted).toBe(true);
   expect(post.mock.lastCall?.[0]).toMatchObject({ result: { reason: "cancelled" } });
-  client.setAccess("app.read", false);
   client.setHidden(true, true);
-  expect(events).toHaveBeenCalledOnce();
-  client.setAccess("app.read", true);
   expect(events).toHaveBeenCalledTimes(2);
   hold.resolve(result);
   await hold.promise;

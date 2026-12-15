@@ -27,7 +27,6 @@ import { HOME } from "./filesystem";
 import { cleanPath } from "./ghRules";
 import { goQuote } from "./invoke";
 import { cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inGitDir, inTemp, invalidArg, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
-import { PAGES_ROOT } from "./pages";
 import { mockLog, tailOf } from "./media";
 import { UNPLAYABLE_WEBM } from "./mediaPlayer";
 import { MERMAID_FILES } from "./mermaid";
@@ -441,7 +440,7 @@ function fixtures(): Map<string, Entry> {
     [WELCOME_PAGE, text(WELCOME_HTML, "text/html")],
     // Outside the checkout, so it is served under a grant of its own.
     [`${HOME}/elsewhere/bridge.html`, text(BRIDGE_PAGE_HTML, "text/html")],
-    // A page no thread owns: the user is asked before it uses Code Foundry (e2e/page-consent.spec.ts).
+    // A page no thread owns: it uses Code Foundry once the user trusts it (e2e/page-trust.spec.ts).
     [BOARD_PAGE, text(BOARD_PAGE_HTML, "text/html")],
     [`${CF}/docs/logo.png`, { data: PNG, mime: "image/png", binary: true }],
     [`${CF}/docs/logo.svg`, text(LOGO_SVG, "image/svg+xml")],
@@ -923,9 +922,7 @@ export class MockFiles {
     const rel = single ? abs.slice(abs.lastIndexOf("/") + 1) : abs.slice(scope.length + 1);
     const port = String(this.pagesPort);
     const url = grantHost ? `http://${grant}.localhost:${port}/${escapePath(rel)}` : `http://127.0.0.1:${port}/preview/${grant}/${escapePath(rel)}`;
-    // Filesystem.pageThread: the first folder under the pages root, never the root's own files.
-    const m = new RegExp(`^${PAGES_ROOT.replace(/[.]/g, "\\.")}/([^/]+)/.`).exec(real);
-    return { url, scope, singleFile: single, pageThread: m?.[1] ?? "", resolvedPath: abs };
+    return { url, scope, singleFile: single, resolvedPath: abs };
   }
 
   /**

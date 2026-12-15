@@ -32,21 +32,17 @@ func TestSpellingsAreOnePage(t *testing.T) {
 		t.Errorf("owner under upper case: %+v", a)
 	}
 
-	// An answer and storage given under NFC are the NFD folder's.
-	if _, err := e.s.SetConsent(ctx, nfc, true); err != nil {
-		t.Fatal(err)
-	}
+	// Trust and storage given under NFC are the NFD folder's.
+	e.changeTrust(nfc, "trust")
 	if _, err := e.s.SetStorage(ctx, board, "k", strp("1")); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := e.s.Storage(ctx, nfc); err != nil || got["k"] != "1" {
 		t.Errorf("storage under NFC: %v, %v; want k=1", got, err)
 	}
-	if _, err := e.s.SetConsent(ctx, board, false); err != nil {
-		t.Fatal(err)
-	}
-	if a := e.access(nfc); a.Consent != Refused {
-		t.Errorf("refused under NFD, under NFC: %v; want refused", a.Consent)
+	e.changeTrust(board, "untrust")
+	if e.access(nfc).Trusted {
+		t.Error("revoked under NFD, trusted under NFC")
 	}
 
 	// A thread's pages directory spelled in upper case is still the thread's.
@@ -57,16 +53,14 @@ func TestSpellingsAreOnePage(t *testing.T) {
 	}
 }
 
-// A file renamed only in case keeps its answer and storage: the old key is another
+// A file renamed only in case keeps its trust and storage: the old key is another
 // spelling of the same file.
 func TestCaseOnlyRename(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	fsxtest.NeedInsensitive(t, e.home)
 	old := e.file(e.home, "cr/Plan.html")
-	if _, err := e.s.SetConsent(ctx, old, true); err != nil {
-		t.Fatal(err)
-	}
+	e.changeTrust(old, "trust")
 	if _, err := e.s.SetStorage(ctx, old, "k", strp("1")); err != nil {
 		t.Fatal(err)
 	}
@@ -74,22 +68,20 @@ func TestCaseOnlyRename(t *testing.T) {
 	if err := os.Rename(old, renamed); err != nil {
 		t.Fatal(err)
 	}
-	if a := e.access(renamed); a.Consent != Allowed || a.Path != real(t, filepath.Dir(renamed))+"/plan.html" {
-		t.Errorf("after a case-only rename: %+v; want allowed under plan.html", a)
+	if a := e.access(renamed); !a.Trusted || a.Path != real(t, filepath.Dir(renamed))+"/plan.html" {
+		t.Errorf("after a case-only rename: %+v; want trusted under plan.html", a)
 	}
 	if got, err := e.s.Storage(ctx, renamed); err != nil || got["k"] != "1" {
 		t.Errorf("storage after a case-only rename: %v, %v", got, err)
 	}
-	if _, err := e.s.SetConsent(ctx, renamed, false); err != nil {
-		t.Fatal(err)
-	}
+	e.changeTrust(renamed, "untrust")
 	if _, err := e.s.Storage(ctx, old); !errors.Is(err, ErrRefused) {
-		t.Errorf("refused under the new name, under the old: %v; want ErrRefused", err)
+		t.Errorf("revoked under the new name, under the old: %v; want ErrRefused", err)
 	}
 }
 
 // Rows and storage an older daemon kept under the spelling it was given are found at
-// read time, and an answer given now is written to them too, so a revoke always sticks.
+// read time, and the user's decision now replaces them under every spelling.
 func TestRowsUnderOlderSpellings(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
@@ -121,8 +113,8 @@ func TestRowsUnderOlderSpellings(t *testing.T) {
 	}
 
 	a := e.access(board)
-	if a.Path != board || !a.Owns("t-b") || a.Consent != Allowed {
-		t.Fatalf("older rows: %+v; want t-b's, allowed (the newest answer), keyed %s", a, board)
+	if a.Path != board || !a.Owns("t-b") || !a.Trusted {
+		t.Fatalf("older rows: %+v; want t-b's, trusted (the newest answer), keyed %s", a, board)
 	}
 	e.gone["t-b"] = true
 	if got, err := e.s.Storage(ctx, board); err != nil || got["k"] != "1" {
@@ -139,17 +131,10 @@ func TestRowsUnderOlderSpellings(t *testing.T) {
 		t.Errorf("after a restart: %v, %v", got, err)
 	}
 
-	// Stop allowing under the on-disk spelling: every row says so.
-	if _, err := e.s.SetConsent(ctx, board, false); err != nil {
-		t.Fatal(err)
-	}
+	e.changeTrust(board, "untrust")
 	for _, p := range []string{board, nfc, lower} {
-		var allowed bool
-		if err := e.db.QueryRow(`SELECT allowed FROM page_consent WHERE path = ?`, p).Scan(&allowed); err != nil || allowed {
-			t.Errorf("row %q after the revoke: allowed %v, %v; want refused", p, allowed, err)
-		}
-		if a := e.access(p); a.Consent != Refused {
-			t.Errorf("access under %q after the revoke: %v", p, a.Consent)
+		if e.access(p).Trusted {
+			t.Errorf("trusted under %q after the revoke", p)
 		}
 	}
 	// A row of another file that only looks alike is not this page's.
@@ -157,7 +142,7 @@ func TestRowsUnderOlderSpellings(t *testing.T) {
 	if _, err := e.db.Exec(`INSERT INTO page_consent (path, allowed, updated_at) VALUES (?, 1, 99999)`, filepath.Join(real(t, e.home), "other.htm")); err != nil {
 		t.Fatal(err)
 	}
-	if a := e.access(other); a.Consent != NotAsked {
-		t.Errorf("a look-alike row of no file answered for %s: %v", other, a.Consent)
+	if e.access(other).Trusted {
+		t.Errorf("a look-alike row of no file answered for %s", other)
 	}
 }

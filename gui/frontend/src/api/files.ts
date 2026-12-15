@@ -238,8 +238,6 @@ export interface FilePreview {
   scope: string;
   /** The page may load only itself: its directory is home or otherwise too broad to hand it. */
   singleFile: boolean;
-  /** The thread whose pages directory holds the file, so the page is that thread's own; "" for any other file (and from an older daemon). */
-  pageThread: string;
   /**
    * Who owns the page and whether it may use the bridge (PreviewFileResponse.page,
    * docs/notes/page-ownership-daemon.md); null from a daemon older than page ownership,
@@ -261,7 +259,7 @@ export async function previewFile(baseDir: string, path: string, conn: DaemonCon
   try {
     const r = await c.previewFile({ baseDir, path, grantHost: true }, { signal });
     const { baseUrl } = await conn.resolveEndpoint();
-    return { url: new URL(r.url, baseUrl).toString(), scope: r.scope, singleFile: r.singleFile, pageThread: r.pageThread, page: toPageAccessView(r.page) };
+    return { url: new URL(r.url, baseUrl).toString(), scope: r.scope, singleFile: r.singleFile, page: toPageAccessView(r.page) };
   } catch (err) {
     throw orOutdatedDaemon(err);
   }

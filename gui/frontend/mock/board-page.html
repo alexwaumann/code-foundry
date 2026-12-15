@@ -36,7 +36,7 @@ cf.ready.then(
   () => {
     document.body.dataset.ready = "1";
     document.body.dataset.thread = cf.thread ? cf.thread.id : "none";
-    // Kept by Code Foundry per page file once the user allowed it (cf.storage).
+    // Kept by Code Foundry per page file while it is trusted (cf.storage).
     try {
       const s = cf.storage("board");
       const visits = (s.get("visits") || 0) + 1;

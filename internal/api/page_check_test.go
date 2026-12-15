@@ -14,8 +14,8 @@ import (
 )
 
 // CheckPage hands the page to the app's host with the thread it acts for, and answers the
-// host's report; with no app it says so, and a page no thread owns nor the user allowed is
-// not rendered (it would run without the bridge).
+// host's report; with no app it says so, and an untrusted page is not rendered (it would run
+// without the bridge).
 func TestCheckPage(t *testing.T) {
 	e := newPageEnv(t)
 	report := &v1.PageCheckReport{Loaded: true, Settled: true, Height: 312}
@@ -27,18 +27,18 @@ func TestCheckPage(t *testing.T) {
 		code      connect.Code
 		errSubstr string
 	}{
-		{name: "the asking thread owns it", req: &v1.CheckPageRequest{Path: "owned.html", ThreadId: "t-1"},
-			wantShot: &v1.ShotRequest{Width: 720, Height: PageCheckHeight, Page: &v1.PageShot{Path: "owned.html", ThreadId: "t-1", SettleMs: 5000}}},
-		{name: "another thread asks: its first owner", req: &v1.CheckPageRequest{Path: "owned.html", ThreadId: "t-9", Width: 400, SettleMs: 1500, Png: true},
-			wantShot: &v1.ShotRequest{Width: 400, Height: PageCheckHeight, Page: &v1.PageShot{Path: "owned.html", ThreadId: "t-1", SettleMs: 1500, Png: true}}},
-		{name: "a page the user allowed: no thread", req: &v1.CheckPageRequest{Path: "allowed.html", ThreadId: "t-1"},
-			wantShot: &v1.ShotRequest{Width: 720, Height: PageCheckHeight, Page: &v1.PageShot{Path: "allowed.html", SettleMs: 5000}}},
-		{name: "nobody owns it", req: &v1.CheckPageRequest{Path: "new.html", ThreadId: "t-1"}, code: connect.CodeFailedPrecondition, errSubstr: "view.inline"},
-		{name: "refused", req: &v1.CheckPageRequest{Path: "refused.html"}, code: connect.CodeFailedPrecondition},
+		{name: "the asking thread owns it", req: &v1.CheckPageRequest{Path: "made.html", ThreadId: "t-1"},
+			wantShot: &v1.ShotRequest{Width: 720, Height: PageCheckHeight, Page: &v1.PageShot{Path: "made.html", ThreadId: "t-1", SettleMs: 5000}}},
+		{name: "another thread asks: its first owner", req: &v1.CheckPageRequest{Path: "made.html", ThreadId: "t-9", Width: 400, SettleMs: 1500, Png: true},
+			wantShot: &v1.ShotRequest{Width: 400, Height: PageCheckHeight, Page: &v1.PageShot{Path: "made.html", ThreadId: "t-1", SettleMs: 1500, Png: true}}},
+		{name: "a page the user trusted: no thread", req: &v1.CheckPageRequest{Path: "trusted.html", ThreadId: "t-1"},
+			wantShot: &v1.ShotRequest{Width: 720, Height: PageCheckHeight, Page: &v1.PageShot{Path: "trusted.html", SettleMs: 5000}}},
+		{name: "a thread owns it, untrusted", req: &v1.CheckPageRequest{Path: "shown.html", ThreadId: "t-1"}, code: connect.CodeFailedPrecondition, errSubstr: "not trusted"},
+		{name: "revoked", req: &v1.CheckPageRequest{Path: "revoked.html"}, code: connect.CodeFailedPrecondition},
 		{name: "not a page", req: &v1.CheckPageRequest{Path: "notes.txt"}, code: connect.CodeInvalidArgument},
-		{name: "settle past the bound", req: &v1.CheckPageRequest{Path: "owned.html", SettleMs: 30000}, code: connect.CodeInvalidArgument},
-		{name: "width past the bound", req: &v1.CheckPageRequest{Path: "owned.html", Width: 99}, code: connect.CodeInvalidArgument},
-		{name: "no app window", req: &v1.CheckPageRequest{Path: "owned.html"}, noApp: true, code: connect.CodeFailedPrecondition, errSubstr: "no Code Foundry window is open"},
+		{name: "settle past the bound", req: &v1.CheckPageRequest{Path: "made.html", SettleMs: 30000}, code: connect.CodeInvalidArgument},
+		{name: "width past the bound", req: &v1.CheckPageRequest{Path: "made.html", Width: 99}, code: connect.CodeInvalidArgument},
+		{name: "no app window", req: &v1.CheckPageRequest{Path: "made.html"}, noApp: true, code: connect.CodeFailedPrecondition, errSubstr: "no Code Foundry window is open"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

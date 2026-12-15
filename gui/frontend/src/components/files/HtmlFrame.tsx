@@ -3,7 +3,7 @@ import { LoaderCircle, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createBridgeHost, type BridgeHost, type PageBridge } from "@/stores/bridgeHost";
 import { watchFrameAttention } from "@/lib/frameAttention";
-import { frameNonce, nonceMatches, withNonce } from "@/lib/bridge";
+import { frameNonce, nonceMatches, NOT_TRUSTED, withNonce } from "@/lib/bridge";
 import { addPageError, type PageError } from "@/lib/pageErrors";
 import { frameShapeOf, pageRefusalOf, scriptErrorOf, type PageCheckTap } from "@/lib/pageCheck";
 import { activeThemeSlots, onThemePublished, subscribeThemeSlots, themeFrameMessage, useActiveTheme } from "@/lib/theme";
@@ -19,7 +19,7 @@ import { framePath, keepPageScroll, pageScrollNote, pageScrollOf } from "./pageS
 import { isThemeAck, pageFrameNote, pageKey, pageOpenUrl, pageUnsupported, resizeHeight, themedUrl } from "./previewGrant";
 
 /**
- * The sandbox of a frame with no owning thread (a File tab on an arbitrary HTML file):
+ * The sandbox of an untrusted page (a File tab on an arbitrary HTML file):
  * scripts, forms, and the dialogs, downloads and popups the frame's script answers for
  * (a link to another site opens in the browser), and an opaque origin, so it cannot reach another page's frame (a thread's,
  * whose bridge it would otherwise drive through `parent.frames`) nor keep any storage
@@ -29,7 +29,7 @@ import { isThemeAck, pageFrameNote, pageKey, pageOpenUrl, pageUnsupported, resiz
 export const HTML_PREVIEW_SANDBOX = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
 
 /**
- * The sandbox of a page a thread showed: HTML_PREVIEW_SANDBOX and `allow-same-origin`, so
+ * The sandbox of a trusted page: HTML_PREVIEW_SANDBOX and `allow-same-origin`, so
  * it has localStorage and IndexedDB (docs/notes/bridge-2-gui.md), for the app's session
  * only: WebKit never writes a cross-site frame's storage to disk, so cf.storage is the
  * daemon's (docs/notes/bridge-fix-storage.md). That origin is its grant's own on the
@@ -38,7 +38,7 @@ export const HTML_PREVIEW_SANDBOX = "allow-scripts allow-forms allow-popups allo
  * refuses it: the page still cannot reach Code Foundry's window or the daemon's
  * authenticated routes, and reaches Code Foundry only through the bridge. Pages of one tree
  * share that origin, so two of them on screen can reach each other's window (accepted: both
- * are the user's own threads).
+ * are trusted).
  */
 export const THREAD_PAGE_SANDBOX = `${HTML_PREVIEW_SANDBOX} allow-same-origin`;
 
@@ -54,6 +54,9 @@ export const THEME_ACK_MS = 300;
  * (a thread's page is painted in the theme from its first byte, so it is not white then).
  */
 export const FRAME_REVEAL_MS = 1000;
+
+/** A frame given no bridge: a linked file beside the page that was trusted, say. */
+const UNTRUSTED: PageBridge = { kind: "refused", error: NOT_TRUSTED };
 
 /** How long a frame waits after one of its document's files was written before it reloads the document, so a build writing several reloads it once. */
 export const FILES_RELOAD_MS = 150;
@@ -88,10 +91,10 @@ export const LEFT_WAIT_MS = 400;
  *   (onThemePublished) and the page did not ack it, the frame is posted the theme again
  *   and reloads THEME_ACK_MS later unless an ack came meanwhile: a page that only links the
  *   stylesheet (fetched once, no-store) repaints, its state going with the reload.
- * - A page with no thread (an opaque frame, served as written) is reloaded only when its
+ * - An untrusted page (an opaque frame, served as written) is reloaded only when its
  *   document said it uses the theme (`/cf/theme.css` or the bridge; the `theme` of its
  *   `cf:here`, frame.js): any other HTML file has nothing of the theme to repaint, and a reload
- *   would lose what the user did in it (docs/notes/page-frame-states.md). A thread's page is
+ *   would lose what the user did in it (docs/notes/page-frame-states.md). A trusted page is
  *   painted in the theme by the daemon, so it reloads as above.
  *
  * `onResize` hears this frame's own `{ type: "cf:resize", height }` messages (a page asking
@@ -101,7 +104,7 @@ export const LEFT_WAIT_MS = 400;
  * `bg-cf-surface` box (className and style size the box) and hidden until its `load`, or
  * FRAME_REVEAL_MS, a spinner on the surface meanwhile; then it fades in over 120 ms (at once
  * with reduced motion). Every load starts hidden again (a theme reload, a new owning thread;
- * the host's `key` for an edit). A thread's page is asked for with THEMED_PARAM, so the daemon
+ * the host's `key` for an edit). A trusted page is asked for with THEMED_PARAM, so the daemon
  * paints it in the theme from its first byte; an opaque frame's page (any other HTML file) is
  * served as written and, once shown, has a white canvas, as in a browser.
  *
@@ -111,20 +114,17 @@ export const LEFT_WAIT_MS = 400;
  * is written, so it stays on the file it is at. The page's own file is its host's to watch.
  *
  * The bridge (stores/bridgeHost.ts): a page loading `/cf/bridge.js` runs verbs and
- * subscribes to the app's state as `thread`, the thread it acts for (its owner); without one
- * it is in an opaque origin (HTML_PREVIEW_SANDBOX) and its bridge does what `page` says
- * (docs/notes/page-ownership-gui.md): the bridge without a thread once the user allowed the
- * page, its ready held while they are asked (`onAsk` hears a document that wants it), every
- * call refused otherwise. A change of `page` that a document already had its ready under
- * loads the frame again, so the page starts over under the new answer; a held ready just
- * goes out. The frame's src carries a nonce of its own in its query (lib/bridge.ts
+ * subscribes to the app's state as `bridge` says (docs/notes/page-ownership-gui.md): a trusted
+ * page as the thread it acts for, or without one; an untrusted page is in an opaque origin
+ * (HTML_PREVIEW_SANDBOX) and has every call refused. A change of `bridge` loads the frame
+ * again (its sandbox changes with it), so the page starts over under it. The frame's src carries a nonce of its own in its query (lib/bridge.ts
  * withNonce; the fragment is the page's), which the script sends back on every message. Only this
- * frame's own window, at the origin its URL names ("null" without a thread), with that
+ * frame's own window, at the origin its URL names ("null" in the sandbox), with that
  * nonce is heard; `cf:resize` and `cf:theme:ack` may come without one (a page without the
  * script), never with another. A frame navigated to another URL, another page's grant
  * included, loses the nonce and with it the bridge; the page's own way to another file
  * under its grant keeps it (bridge.js carries the nonce on). Replies go to that window and
- * origin. A change of owning thread reloads the frame (its sandbox changes with it).
+ * origin.
  * `onKey` hears this frame's own `{ type: "cf:key", key: "Escape" }`, with its nonce only:
  * Escape the page left alone (the lightbox closes on it; docs/notes/page-library-fixes-b.md).
  *
@@ -179,11 +179,7 @@ export function HtmlFrame({
   style,
   onResize,
   testId,
-  thread = null,
-  storagePath = null,
-  page,
-  pagePath,
-  onAsk,
+  bridge = UNTRUSTED,
   onStale,
   onPageErrors,
   onKey,
@@ -198,21 +194,9 @@ export function HtmlFrame({
   /** The directory the page's grant serves (none for a one-file grant): the files its document loaded under it are watched. */
   scope?: string | null;
   name: string;
-  /** The thread the page acts for, whose verbs and state its bridge may use; null for none. */
-  thread?: string | null;
-  /**
-   * The page file whose cf.storage a page acting for `thread` keeps (PageAccess.path, when the
-   * daemon keeps storage per file; docs/notes/page-storage-per-file.md); null: the thread's own
-   * (an older daemon). A change loads the page again under it.
-   */
-  storagePath?: string | null;
-  /** What a page with no thread may do (usePageThread); absent: nothing, every call refused. */
-  page?: PageBridge | undefined;
-  /** The page's file, named in a confirmation of a page with no thread. */
-  pagePath?: string;
-  /** A document of a page that is asked about said hello: it wants Code Foundry. */
-  onAsk?: () => void;
-  /** The daemon refused a call because what the page acts under is no longer true (its answer changed, its thread is gone): read the grant again. */
+  /** What the page may do with its bridge (usePageThread); absent: nothing, every call refused. */
+  bridge?: PageBridge;
+  /** The daemon refused a call because what the page acts under is no longer true (its trust changed): read the grant again. */
   onStale?: () => void;
   className?: string;
   style?: CSSProperties;
@@ -254,9 +238,12 @@ export function HtmlFrame({
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Whether the document in the frame said it uses the app's theme (its cf:here).
   const themed = useRef(false);
-  const opaqueRef = useRef(thread === null);
+  // Direct documents have their preview origin. Bridge access comes from the page's trust alone.
+  const opaque = bridge.kind === "refused" && !previewID;
+  const threadless = bridge.kind === "refused" || !bridge.thread;
+  const opaqueRef = useRef(opaque);
   useEffect(() => {
-    opaqueRef.current = thread === null;
+    opaqueRef.current = opaque;
   });
   const post = () => {
     posted.current = activeThemeSlots();
@@ -313,12 +300,7 @@ export function HtmlFrame({
     },
     [report],
   );
-  // The bridge's host for this frame: one per thread it acts for, storage and page; gone on unmount. A
-  // page without a thread is in an opaque origin, which messages name "null" and a post
-  // cannot target.
-  // Direct documents have their preview origin even after their thread
-  // is gone. Bridge access still comes from the existing page decision.
-  const opaque = thread === null && !previewID;
+  // An untrusted page is in an opaque origin, which messages name "null" and a post cannot target.
   const pageOrigin = useMemo(() => originOf(url), [url]);
   const origin = opaque ? "null" : pageOrigin;
   const target = opaque ? "*" : pageOrigin;
@@ -351,38 +333,24 @@ export function HtmlFrame({
     paneRef.current = paneId;
   });
   const nameRef = useRef(name);
-  const pagePathRef = useRef(pagePath);
-  const askRef = useRef(onAsk);
   const staleRef = useRef(onStale);
   useEffect(() => {
     nameRef.current = name;
-    pagePathRef.current = pagePath;
-    askRef.current = onAsk;
     staleRef.current = onStale;
   });
-  // The page's access as one value an effect can follow (PageBridge is a fresh object each render).
-  const access = page ? JSON.stringify(page) : "";
-  const pageRef = useRef(page);
-  useEffect(() => {
-    pageRef.current = page;
-  });
+  // The page's access as one value an effect can follow (PageBridge may be a fresh object each render).
+  const access = JSON.stringify(bridge);
+  // The bridge's host for this frame: one per access, gone on unmount.
   useEffect(() => {
     const attention = watchFrameAttention(() => frameRef.current, () => {
       focusOwnPane(paneRef.current);
     });
     const userPresent = () => native.current?.present() ?? attention.present();
-    const first = pageRef.current;
     const h = createBridgeHost({
-      threadId: thread,
-      ...(storagePath ? { storagePath } : {}),
-      ...(first ? { page: first } : {}),
+      page: JSON.parse(access) as PageBridge,
       get pageName() {
         return nameRef.current;
       },
-      get pagePath() {
-        return pagePathRef.current ?? "";
-      },
-      onAsk: () => askRef.current?.(),
       onStale: () => staleRef.current?.(),
       userPresent,
       post: (msg) => {
@@ -401,13 +369,7 @@ export function HtmlFrame({
       attention.stop();
       if (host.current === h) host.current = null;
     };
-  }, [thread, storagePath, target, report, check, send]);
-  // The user answered (or the grant changed): the host is told; a document that had its ready loads again.
-  useEffect(() => {
-    const p = pageRef.current;
-    if (!p || !host.current) return;
-    if (host.current.setPage(p)) setLoad((n) => n + 1);
-  }, [access]);
+  }, [access, target, report, check, send]);
   const resizeRef = useRef(onResize);
   const keyRef = useRef(onKey);
   const scrollKeyRef = useRef(scrollKey);
@@ -448,7 +410,7 @@ export function HtmlFrame({
         void openUrl(link);
         return;
       }
-      const cannot = pageUnsupported(e.data, opaque);
+      const cannot = pageUnsupported(e.data, threadless);
       if (cannot !== null) {
         report(addPageError(errors.current, { ...cannot, code: "unavailable", atMs: Date.now() }));
         check?.problem({ kind: "unsupported", call: cannot.call, code: "", message: cannot.message, where: "" });
@@ -511,7 +473,7 @@ export function HtmlFrame({
       receiveNative.current = null;
       window.removeEventListener("message", onMessage);
     };
-  }, [origin, nonce, report, opaque, url, check]);
+  }, [origin, nonce, report, threadless, url, check]);
   // A check pings the document itself, for its height once the page is quiet.
   useEffect(() => {
     if (!check) return;
@@ -538,7 +500,7 @@ export function HtmlFrame({
   }, [files, target, send, previewID]);
   // The frame's load: visible once its `load` came (or FRAME_REVEAL_MS passed). A new grant's
   // URL for the same frame (a daemon restart) keeps it visible: that page is up.
-  const frameKey = `${String(load)}:${thread ?? ""}:${storagePath ?? ""}`;
+  const frameKey = `${String(load)}:${access}`;
   const [visibleKey, setVisibleKey] = useState<string | null>(null);
   // The frame load whose document went to another site.
   const [leftKey, setLeftKey] = useState<string | null>(null);
@@ -621,7 +583,7 @@ export function HtmlFrame({
           sandbox={sandbox}
           allow="clipboard-write"
           referrerPolicy="no-referrer"
-          // Transparent: the box's surface shows until the page paints, and behind a thread's
+          // Transparent: the box's surface shows until the page paints, and behind a trusted
           // page with no background. An opaque frame's page turns white once shown, as in a browser.
           className={cn("absolute inset-0 size-full border-0 transition-opacity duration-120 ease-out motion-reduce:transition-none", visible ? "opacity-100" : "opacity-0", visible && opaque && "bg-white")}
           style={{ colorScheme: scheme }}

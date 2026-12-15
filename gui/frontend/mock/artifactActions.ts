@@ -82,10 +82,9 @@ export function artifactActionHandlers(world: World): Handlers {
       const { command, documentId } = req;
       if (!Object.hasOwn(catalog, command)) throw invalid();
       const spec = catalog[command as keyof typeof catalog];
-      const { group } = spec;
       const check = () => {
         signal.throwIfAborted();
-        if (!authorized(world, req, group)) throw new ConnectError("refused", Code.PermissionDenied);
+        if (!authorized(world, req)) throw new ConnectError("refused", Code.PermissionDenied);
       };
       check();
       const args = argumentsFor(command, req.argsJson);
@@ -117,7 +116,7 @@ export function artifactActionHandlers(world: World): Handlers {
           check();
           if (command === "pr.show" || command === "pr.diff.show") {
             yield { value: { case: "dataJson", value: dataJson } };
-          } else if (group === "pr.tasks" || command === "pr.link.open") {
+          } else if (command.startsWith("pr.thread.") || command === "pr.link.open") {
             const id = randomUUID();
             yield* ask(id, { value: { case: "navigation", value: { id, dataJson } } });
             if (command === "pr.link.open" && dataJson !== navigateArtifact(world, caller, command, args)) throw invalid();

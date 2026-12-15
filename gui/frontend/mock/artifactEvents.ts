@@ -23,9 +23,9 @@ function project(value: unknown, fields: Fields | null): unknown {
 export async function* watchArtifactEvents(world: World, request: WatchArtifactEventsRequest, signal: AbortSignal) {
   if (!Object.hasOwn(catalog, request.source)) throw new ConnectError("unknown artifact event source", Code.InvalidArgument);
   const source = request.source as keyof typeof catalog;
-  const { group, field, fields } = catalog[source];
+  const { field, fields } = catalog[source];
   function check() {
-    if (!authorized(world, request, group)) throw new ConnectError("refused", Code.PermissionDenied);
+    if (!authorized(world, request)) throw new ConnectError("refused", Code.PermissionDenied);
   }
   check();
   const kind = source === "threads" ? EventSource.THREAD_LIST : EventSource[source.toUpperCase() as keyof typeof EventSource];

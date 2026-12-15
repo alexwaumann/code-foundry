@@ -8,7 +8,7 @@ description: "Build an HTML or React page that reads Code Foundry live and acts 
 {{cf.provenance}}
 
 Reply visuals: `view.visual --html -`. For a Page, use Write for one themed `.html` file in
-`$CODE_FOUNDRY_PAGES` so the host can verify creation. Stay in this thread's folder, outside
+`$CODE_FOUNDRY_PAGES` so the page is trusted from the start. Stay in this thread's folder, outside
 the repository and home. Never read other threads' folders or the app's home. Use
 `/cf/bridge.js` for live data and CLI commands.
 

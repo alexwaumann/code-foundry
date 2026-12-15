@@ -153,7 +153,7 @@ func TestRecordKeepsEveryOwner(t *testing.T) {
 	if err := os.Symlink(p, link); err != nil {
 		t.Fatal(err)
 	}
-	if a := e.access(p); a.Owner != "" || a.Allowed() {
+	if a := e.access(p); a.Owner != "" {
 		t.Fatalf("before any record: %+v", a)
 	}
 	steps := []struct {
@@ -170,7 +170,7 @@ func TestRecordKeepsEveryOwner(t *testing.T) {
 			t.Fatalf("step %d: %v", i, err)
 		}
 		a := e.access(link)
-		if !slices.Equal(a.Owners, st.want) || a.Owner != "t-a" || a.How() != st.want[0].How || a.Path != real(t, p) || !a.Allowed() {
+		if !slices.Equal(a.Owners, st.want) || a.Owner != "t-a" || a.How() != st.want[0].How || a.Path != real(t, p) {
 			t.Fatalf("step %d: %+v, want owners %v", i, a, st.want)
 		}
 		if !a.Owns(st.id) || a.Owns("t-nope") || a.Owns("") {
@@ -193,8 +193,8 @@ func TestRecordKeepsEveryOwner(t *testing.T) {
 }
 
 // A removed thread's claims go with its row: the page keeps its other owners, the next
-// becoming its default, and only a page with none left is no one's and falls back to the
-// user's answer. One whose row is still there but which the thread store says is removed
+// becoming its default, and only a page with none left is no one's. Its trust does not
+// change. One whose row is still there but which the thread store says is removed
 // reads as gone too. (ownership fuzz #2, thread-pages #2.)
 func TestRemovedThreadLeavesOtherOwners(t *testing.T) {
 	ctx := context.Background()
@@ -206,9 +206,7 @@ func TestRemovedThreadLeavesOtherOwners(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := e.s.SetConsent(ctx, p, true); err != nil {
-		t.Fatal(err)
-	}
+	e.changeTrust(p, "trust")
 	if _, err := e.db.Exec(`DELETE FROM threads WHERE id = 't-a'`); err != nil {
 		t.Fatal(err)
 	}
@@ -222,11 +220,8 @@ func TestRemovedThreadLeavesOtherOwners(t *testing.T) {
 			t.Fatalf("%s with no owner left: %+v", path, a)
 		}
 	}
-	if a := e.access(p); a.Consent != Allowed || !a.Allowed() {
-		t.Fatalf("p falls back to the user's answer: %+v", a)
-	}
-	if a := e.access(q); a.Allowed() {
-		t.Fatalf("q was never allowed: %+v", a)
+	if !e.access(p).Trusted || e.access(q).Trusted {
+		t.Fatal("trust went or came with the owners")
 	}
 }
 
@@ -266,103 +261,19 @@ func TestPagesDirectory(t *testing.T) {
 	}
 }
 
-// The user's answer is kept per file (resolved), changes both ways, survives a restart and an
-// edit of the file, and counts only while no thread owns the page.
-func TestConsent(t *testing.T) {
-	ctx := context.Background()
-	e := newEnv(t)
-	p := e.file(e.home, "proj/index.html")
-	link := filepath.Join(e.home, "link.html")
-	if err := os.Symlink(p, link); err != nil {
-		t.Fatal(err)
-	}
-	for i, st := range []struct {
-		path    string
-		allowed bool
-		want    Consent
-	}{
-		{p, false, Refused},
-		{link, true, Allowed},
-		{p, false, Refused},
-		{p, true, Allowed},
-	} {
-		a, err := e.s.SetConsent(ctx, st.path, st.allowed)
-		if err != nil || a.Consent != st.want || a.Allowed() != st.allowed {
-			t.Fatalf("step %d: %+v, %v; want %v", i, a, err, st.want)
-		}
-	}
-	if err := os.WriteFile(p, []byte("<p>changed</p>"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	e.open()
-	if a := e.access(link); a.Consent != Allowed {
-		t.Fatalf("after an edit and a restart: %+v", a)
-	}
-	for _, bad := range []string{filepath.Join(e.home, "secret/x.html"), filepath.Join(e.home, "proj/missing.html")} {
-		if bad == filepath.Join(e.home, "secret/x.html") {
-			e.file(e.home, "secret/x.html")
-		}
-		if _, err := e.s.SetConsent(ctx, bad, true); err == nil {
-			t.Fatalf("%s: answered", bad)
-		}
-	}
-	var n int
-	if err := e.db.QueryRow(`SELECT count(*) FROM page_consent`).Scan(&n); err != nil || n != 1 {
-		t.Fatalf("rows %d, %v; want only the page's", n, err)
-	}
-}
-
-func TestAllow(t *testing.T) {
-	ctx := context.Background()
-	e := newEnv(t)
-	owned := e.file(e.home, "a/owned.html")
-	if err := e.s.Record(ctx, "t-a", owned, Written); err != nil {
-		t.Fatal(err)
-	}
-	refusedOwned := e.file(e.home, "a/refused-owned.html")
-	if err := e.s.Record(ctx, "t-a", refusedOwned, Shown); err != nil {
-		t.Fatal(err)
-	}
-	allowed, refused, asked := e.file(e.home, "a/allowed.html"), e.file(e.home, "a/refused.html"), e.file(e.home, "a/new.html")
-	for p, ok := range map[string]bool{allowed: true, refused: false, refusedOwned: false} {
-		if _, err := e.s.SetConsent(ctx, p, ok); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, tt := range []struct {
-		name, path string
-		err        error
-	}{
-		{"owned", owned, nil},
-		{"owned, though refused once", refusedOwned, nil},
-		{"allowed", allowed, nil},
-		{"refused", refused, ErrRefused},
-		{"not asked", asked, ErrNotAsked},
-		{"outside home", e.file(e.outside, "x.html"), ErrInvalidArgument},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			if _, err := e.s.Allow(ctx, tt.path); !errors.Is(err, tt.err) {
-				t.Fatalf("Allow: %v; want %v", err, tt.err)
-			}
-		})
-	}
-}
-
 func strp(s string) *string { return &s }
 
 func TestStorage(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	p := e.file(e.home, "proj/index.html")
-	if _, err := e.s.SetStorage(ctx, p, "k", strp("1")); !errors.Is(err, ErrNotAsked) {
-		t.Fatalf("not asked: %v", err)
+	if _, err := e.s.SetStorage(ctx, p, "k", strp("1")); !errors.Is(err, ErrRefused) {
+		t.Fatalf("untrusted: %v", err)
 	}
-	if _, err := e.s.Storage(ctx, p); !errors.Is(err, ErrNotAsked) {
-		t.Fatalf("not asked: %v", err)
+	if _, err := e.s.Storage(ctx, p); !errors.Is(err, ErrRefused) {
+		t.Fatalf("untrusted: %v", err)
 	}
-	if _, err := e.s.SetConsent(ctx, p, true); err != nil {
-		t.Fatal(err)
-	}
+	e.changeTrust(p, "trust")
 	big := `"` + strings.Repeat("x", pagestorage.Max) + `"`
 	for _, tt := range []struct {
 		name, key string
@@ -399,20 +310,16 @@ func TestStorage(t *testing.T) {
 		t.Fatalf("after a restart: %v, %v", got, err)
 	}
 	// Refused later: the daemon refuses it, and keeps what was stored.
-	if _, err := e.s.SetConsent(ctx, p, false); err != nil {
-		t.Fatal(err)
-	}
+	e.changeTrust(p, "untrust")
 	if _, err := e.s.Storage(ctx, p); !errors.Is(err, ErrRefused) {
 		t.Fatalf("refused: %v", err)
 	}
 	if _, err := e.s.SetStorage(ctx, p, "k", strp("3")); !errors.Is(err, ErrRefused) {
 		t.Fatalf("refused: %v", err)
 	}
-	if _, err := e.s.SetConsent(ctx, p, true); err != nil {
-		t.Fatal(err)
-	}
+	e.changeTrust(p, "trust")
 	if got, err := e.s.Storage(ctx, p); err != nil || got["k"] != `{"a":1}` {
-		t.Fatalf("allowed again: %v, %v", got, err)
+		t.Fatalf("trusted again: %v, %v", got, err)
 	}
 }
 
@@ -423,9 +330,7 @@ func TestSweep(t *testing.T) {
 	e := newEnv(t)
 	keep, gone := e.file(e.home, "keep.html"), e.file(e.home, "gone.html")
 	for _, p := range []string{keep, gone} {
-		if _, err := e.s.SetConsent(ctx, p, true); err != nil {
-			t.Fatal(err)
-		}
+		e.changeTrust(p, "trust")
 		if _, err := e.s.SetStorage(ctx, p, "k", strp("1")); err != nil {
 			t.Fatal(err)
 		}
@@ -440,19 +345,20 @@ func TestSweep(t *testing.T) {
 	}
 	e.now = time.Now()
 	e.open()
-	for dir, want := range map[string]bool{e.s.storageDir(real(t, keep)): true, goneDir: true, stray: false} {
-		if _, err := os.Stat(dir); (err == nil) != want {
-			t.Errorf("gone a moment, %s: exists %v, want %v", dir, err == nil, want)
+	check := func(when string, kept map[string]bool) {
+		t.Helper()
+		for path, want := range kept {
+			if _, err := os.Stat(path); (err == nil) != want {
+				t.Errorf("%s, %s: exists %v, want %v", when, path, err == nil, want)
+			}
 		}
 	}
+	kept, goneStorage := filepath.Join(e.s.storageDir(real(t, keep)), pagestorage.File), filepath.Join(goneDir, pagestorage.File)
+	check("gone a moment", map[string]bool{kept: true, goneStorage: true, stray: false})
 	e.now = time.Now().Add(SweepAfter + time.Hour)
 	e.open()
-	for dir, want := range map[string]bool{e.s.storageDir(real(t, keep)): true, goneDir: false, stray: false} {
-		if _, err := os.Stat(dir); (err == nil) != want {
-			t.Errorf("%s: exists %v, want %v", dir, err == nil, want)
-		}
-	}
-	// The file back at its path: the same page, its answer kept, its storage empty.
+	check("gone for long", map[string]bool{kept: true, goneStorage: false, stray: false})
+	// The file back at its path: the same page, still trusted, its storage empty.
 	e.file(e.home, "gone.html")
 	if got, err := e.s.Storage(ctx, gone); err != nil || len(got) != 0 {
 		t.Fatalf("back: %v, %v", got, err)

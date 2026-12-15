@@ -59,7 +59,7 @@ export function BackgroundTabs({ section }: { section: SectionFields }) {
       {artifacts.active + artifacts.waiting > 0 && (
         <div className="border-t border-cf-divider px-3 py-2">
           <p className="text-label">HTML artifacts</p>
-          <p className="text-caption" role="status">{activityLabel(artifacts, limited)} · Manage access in each tab’s Permissions.</p>
+          <p className="text-caption" role="status">{activityLabel(artifacts, limited)}</p>
         </div>
       )}
       {owners.map(name => <PluginActivity key={name} name={name} enabled={!excluded.has(name)} limited={limited}

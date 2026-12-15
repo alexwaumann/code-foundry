@@ -122,8 +122,8 @@ describe("replies", () => {
     expect(m).toMatchObject({ thread: null, readOnly: ["thread.list"], sources: [...BRIDGE_SOURCES], storage: { n: "3" }, can: { storage: true, fetch: true }, refusal: "" });
   });
   it("ready with no bridge offers nothing and says why", () => {
-    const m = readyMessage({ kind: "none", refusal: "the user has not allowed this page to use Code Foundry" }, { id: "x", scheme: "light", vars: {} }, ["thread.list"], { n: "3" });
-    expect(m).toMatchObject({ thread: null, readOnly: [], sources: [], storage: {}, can: { storage: false, fetch: false }, refusal: "the user has not allowed this page to use Code Foundry" });
+    const m = readyMessage({ kind: "none", refusal: "this page is not trusted to use Code Foundry" }, { id: "x", scheme: "light", vars: {} }, ["thread.list"], { n: "3" });
+    expect(m).toMatchObject({ thread: null, readOnly: [], sources: [], storage: {}, can: { storage: false, fetch: false }, refusal: "this page is not trusted to use Code Foundry" });
   });
   it("a result carries the text and the parsed JSON", () => {
     expect(okResult("r", { message: "done", resultJson: '{"a":1}' })).toEqual({ type: "cf:result", id: "r", ok: true, result: { text: "done", json: { a: 1 } } });

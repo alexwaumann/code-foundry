@@ -30,8 +30,8 @@ vi.mock("@/api/files", async (orig) => {
       disk.there(path)
         ? Promise.resolve({
             url: `http://127.0.0.1:1/preview/g/${path}`, scope: CF, singleFile: false,
-            ...(disk.sandbox && { page: { path: `${CF}/${path}`, trustState: "sandbox", trustRevision: "rev", consent: "owned", ownerThread: "s-1", owners: [] } }),
-            ...(disk.artifactId && { page: { path: `${CF}/${path}`, artifactId: disk.artifactId, documentId: "edition", storagePerFile: true, consent: "owned", ownerThread: "s-1", owners: [] } }),
+            ...(disk.sandbox && { page: { path: `${CF}/${path}`, trusted: false, trustRevision: "rev", ownerThread: "s-1", owners: [], unavailableReason: "" } }),
+            ...(disk.artifactId && { page: { path: `${CF}/${path}`, trusted: true, artifactId: disk.artifactId, documentId: "edition", ownerThread: "s-1", owners: [], unavailableReason: "" } }),
           })
         : Promise.reject(new ConnectError(`${CF}/${path} does not exist`, Code.NotFound)),
   };
@@ -204,20 +204,20 @@ describe("Page links", () => {
 });
 
 describe("the open page (Expand)", () => {
-  it("uses file storage in the dedicated viewer", async () => {
+  it("gives a trusted page its file's bridge, for the thread it is shown in", async () => {
     disk.artifactId = "verified";
     const host = vi.spyOn(bridgeHost, "createBridgeHost");
     try {
       mount();
       viewer("hello.html");
       await screen.findByTestId("thread-html-lightbox-frame");
-      expect(host.mock.calls.map(([frame]) => frame.storagePath)).toContainEqual(expect.stringContaining("hello.html"));
+      expect(host.mock.calls.map(([frame]) => frame.page)).toContainEqual({ kind: "trusted", path: expect.stringContaining("hello.html") as string, thread: "s-1" });
     } finally {
       host.mockRestore();
     }
   });
 
-  it("does not lend a thread bridge to a file it only showed, even on expand", async () => {
+  it("does not lend a thread's bridge to an untrusted file, even on expand", async () => {
     disk.sandbox = true;
     const host = vi.spyOn(bridgeHost, "createBridgeHost");
     try {
@@ -227,20 +227,19 @@ describe("the open page (Expand)", () => {
       expect(screen.getByTestId("page-trust")).toBeTruthy();
       expect(host.mock.calls.length).toBeGreaterThanOrEqual(1);
       for (const [frame] of host.mock.calls) {
-        expect(frame.threadId).toBeNull();
-        expect(frame.storagePath).toBeUndefined();
+        expect(frame.page.kind).toBe("refused");
       }
     } finally {
       host.mockRestore();
     }
   });
 
-  it("keeps the permissions control in the expanded page, outside the inline document", async () => {
+  it("keeps the trust control in the expanded page, outside the inline document", async () => {
     disk.artifactId = "verified";
     mount();
     viewer("hello.html");
     const panel = await screen.findByTestId("thread-html-lightbox");
-    expect(await within(panel).findByRole("button", { name: "Permissions" })).toBeTruthy();
+    expect(await within(panel).findByRole("button", { name: "Page trust" })).toBeTruthy();
   });
 
   it("mounts native WebKit only on Open and blocks input behind menus", async () => {

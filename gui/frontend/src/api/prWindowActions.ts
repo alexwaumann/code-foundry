@@ -1,13 +1,11 @@
-import type { ArtifactCapability, PageCommands } from "@/pagelib/view";
+import type { PageCommands } from "@/pagelib/view";
 
 // The shell alone can act on the private destinations for these commands.
-export const prWindowActions = {
-  "pr.github.open": "pr.read", "pr.search.open": "pr.read", "pr.link.copy": "pr.read",
-  "pr.link.open": "pr.read", "pr.branch.copy": "pr.read",
-  "pr.thread.ask": "pr.tasks", "pr.thread.link": "pr.tasks", "pr.thread.explain": "pr.tasks",
-  "pr.thread.fix": "pr.tasks", "pr.thread.task": "pr.tasks",
-} as const satisfies Partial<Record<keyof PageCommands, ArtifactCapability>>;
+export const prWindowActions = [
+  "pr.github.open", "pr.search.open", "pr.link.copy", "pr.link.open", "pr.branch.copy",
+  "pr.thread.ask", "pr.thread.link", "pr.thread.explain", "pr.thread.fix", "pr.thread.task",
+] as const satisfies readonly (keyof PageCommands)[];
 
 export function isPRWindowAction(name: string) {
-  return Object.hasOwn(prWindowActions, name);
+  return (prWindowActions as readonly string[]).includes(name);
 }

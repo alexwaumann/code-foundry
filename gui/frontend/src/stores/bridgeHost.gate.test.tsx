@@ -41,7 +41,7 @@ afterEach(() => {
 
 function page(callArgs: Record<string, string> = args) {
   const posts: Record<string, unknown>[] = [];
-  const h = createBridgeHost({ threadId: "t-1", pageName: "board.html", userPresent: () => true, post: (m) => posts.push(m as unknown as Record<string, unknown>) });
+  const h = createBridgeHost({ page: { kind: "trusted", path: "/board.html", thread: "t-1" }, pageName: "board.html", userPresent: () => true, post: (m) => posts.push(m as unknown as Record<string, unknown>) });
   h.receive({ cf: 1, type: "cf:run", id: "a", verb: "terminal.new", args: callArgs });
   return posts;
 }

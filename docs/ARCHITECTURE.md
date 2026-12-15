@@ -321,9 +321,8 @@ Services (v1):
   changed outside the conversation; `docs/notes/plugins-env-restart.md`), StopShell (one of
   the thread's background shells; `docs/notes/thread-servers.md`), ListPrompts (the user's
   earlier prompts; `docs/notes/prompt-history-1-daemon.md`), Search (§6) and AddNote (a
-  `note` item, no turn). ShowHtml, ShowTheme and ProxyFetch serve the pages the model
-  shows (§13); PageStorage and SetPageStorage answer a thread's own page storage of before, for
-  an older GUI.
+  `note` item, no turn). ShowHtml and ShowTheme serve the pages the model
+  shows (§13).
   The items snapshot and WatchThread also carry the thread's subagent runs (`agents`: every
   Agent run, foreground, background and nested, in spawn order, with live status,
   activity and report; `docs/notes/agents-1-daemon.md`).
@@ -1673,27 +1672,33 @@ without giving its content to the shell.
   `view.open.page`) or whose Claude wrote it (Write, Edit, MultiEdit) owns it, one row each,
   keyed by its resolved path, and so does the thread whose pages directory holds it. The first
   owner (that thread, else the one that first showed or wrote it) is the page's default.
-  `PreviewFile` answers the owners and, for a page no thread owns, the user's answer, asked
-  once per file and set with `page.allow` / `page.disallow`. A thread's card acts for its
-  thread; a File tab for its own thread when that owns the page, else for the first owner. An
-  allowed page with no owner gets the bridge without a thread (`PageService` fetch, which the
-  daemon refuses for a page not allowed). A removed thread's claims go with its row; a page is
-  no thread's once none is left. EventService's `page` source names the pages that got an owner
-  or answer (and a removed thread), so every open frame follows the daemon's answer now; a call
-  from a page no thread owns names it (`UiContext.page_path`) and Invoke refuses it unless the
-  page is allowed (`docs/notes/page-access-live.md`).
+  `PreviewFile` answers the owners. A thread's card acts for its thread; a File tab for its own
+  thread when that owns the page, else for the first owner. A trusted page with no owner gets
+  the bridge without a thread. A removed thread's claims go with its row; a page is no thread's
+  once none is left. EventService's `page` source names the pages whose owner or trust changed
+  (and a removed thread), so every open frame follows the daemon's answer now.
+* **Whether a page is trusted** (`trust.go`, `authorize.go`): the one question there is. A page
+  an agent created is trusted from the start, any other once the user says so on it; an edit
+  changes nothing, and only the user ends it. A trusted page has the whole page API at once:
+  `cf.*`, and `cfView` with the operations listed in `pluginsdk/frontend.go` for a
+  self-contained one. An untrusted page has nothing, whichever thread owns or shows it: the GUI
+  gives it an opaque frame and a bridge that refuses every call (`usePageThread.ts`
+  `pageBridge`), and the daemon refuses what names it (`UiContext.page_path`, `PageService`).
+  Ending the trust cancels its running operations and streams. Trust kept by older versions (an
+  owner row without a record, an answer in `page_consent`) is read where it is and never
+  rewritten; a refusal among it still wins.
 * **Page storage**: WebKit keeps a cross-site frame's localStorage for the session only, so
   `cf.storage` goes through the GUI to `PageService.PageStorage/SetPageStorage`, one JSON file
   per page file (at most 256 KiB) whichever thread the page acts for, handed back to a page as it
-  loads; the daemon allows it for an owned or allowed page. Each thread's own file of before
-  (`ThreadService.PageStorage`) was carried into its pages once (migration 0068) and still
-  answers an older GUI (`docs/notes/bridge-fix-storage.md`, `page-storage-per-file.md`).
-* **Proxy fetch**: `cf.fetch` is `ThreadService.ProxyFetch` (`internal/proxyfetch`): the daemon
-  makes the request, so a page reaches an API that does not allow the pages origin. No
+  loads; the daemon allows it for a trusted page. Each thread's own file of before was carried
+  into its pages once (migration 0068; `docs/notes/bridge-fix-storage.md`,
+  `page-storage-per-file.md`).
+* **Proxy fetch**: `cf.fetch` is `PageService.ProxyFetch` (`internal/proxyfetch`): the daemon
+  makes the request for a trusted page, so a page reaches an API that does not allow the pages origin. No
   cookies, Origin or Code Foundry token; never to loopback, link-local or the daemon's own
   ports (`docs/notes/bridge-fetch.md`).
   `cfView.fetch` is the same client for a plugin page (`PluginService.ProxyFetch`, checked
-  against the mounted document) and a trusted self-contained page (`PageService.ProxyFetch`
+  against the mounted document) and a trusted self-contained page (the same `PageService.ProxyFetch`,
   with its document id). Those two may also use WebKit's own network; untrusted HTML has
   neither `cfView` nor this.
 * **Page checks** (`page.check`, `PageService.CheckPage`; `docs/notes/page-self-check.md`):

@@ -182,15 +182,6 @@ const (
 	ThreadServiceShowThemeProcedure = "/codefoundry.v1.ThreadService/ShowTheme"
 	// ThreadServiceAddNoteProcedure is the fully-qualified name of the ThreadService's AddNote RPC.
 	ThreadServiceAddNoteProcedure = "/codefoundry.v1.ThreadService/AddNote"
-	// ThreadServicePageStorageProcedure is the fully-qualified name of the ThreadService's PageStorage
-	// RPC.
-	ThreadServicePageStorageProcedure = "/codefoundry.v1.ThreadService/PageStorage"
-	// ThreadServiceSetPageStorageProcedure is the fully-qualified name of the ThreadService's
-	// SetPageStorage RPC.
-	ThreadServiceSetPageStorageProcedure = "/codefoundry.v1.ThreadService/SetPageStorage"
-	// ThreadServiceProxyFetchProcedure is the fully-qualified name of the ThreadService's ProxyFetch
-	// RPC.
-	ThreadServiceProxyFetchProcedure = "/codefoundry.v1.ThreadService/ProxyFetch"
 )
 
 // ThreadServiceClient is a client for the codefoundry.v1.ThreadService service.
@@ -542,29 +533,6 @@ type ThreadServiceClient interface {
 	// adds, not Claude's) at the thread's current position, as ShowHtml places a page. It
 	// starts no turn and does not unarchive the thread. INVALID_ARGUMENT for empty text.
 	AddNote(context.Context, *connect.Request[v1.AddThreadNoteRequest]) (*connect.Response[v1.AddThreadNoteResponse], error)
-	// PageStorage returns a thread's own page storage, one file per thread
-	// (docs/notes/bridge-fix-storage.md): where cf.storage was kept before a page's storage
-	// became its file's (PageService.PageStorage, PageAccess.storage_per_file;
-	// docs/notes/page-storage-per-file.md). A GUI that reads PageAccess.storage_per_file
-	// never calls it for a page; it still answers, for an older GUI, and its file is never
-	// rewritten by the daemon. NotFound for an unknown thread.
-	PageStorage(context.Context, *connect.Request[v1.PageStorageRequest]) (*connect.Response[v1.PageStorageResponse], error)
-	// SetPageStorage sets or removes one key of a thread's own page storage (PageStorage)
-	// and returns the storage after. InvalidArgument for an empty or too long key (1 KiB),
-	// a value that is not JSON, or a storage that would grow over 256 KiB (nothing is
-	// written then).
-	SetPageStorage(context.Context, *connect.Request[v1.SetPageStorageRequest]) (*connect.Response[v1.SetPageStorageResponse], error)
-	// ProxyFetch makes one HTTP request for a page of the thread (the bridge's cf.fetch,
-	// docs/notes/bridge-fetch.md): the daemon is not subject to the browser's CORS check, so
-	// a page reaches an API that does not allow the pages origin. No cookies, no Origin, no
-	// Code Foundry token; up to 5 redirects of the same scheme; a request body of 1 MiB and a
-	// response body of 8 MiB at most; at most 8 at once per thread (more wait). A non-2xx
-	// status is a response, not an error. InvalidArgument for a bad URL, a scheme other than
-	// http(s), a header the daemon does not send, a body too big or a destination it refuses
-	// (loopback, link-local, unspecified, the daemon's own ports); DeadlineExceeded after
-	// timeout_ms; ResourceExhausted for a response too big; Unavailable for a network error;
-	// NotFound for an unknown thread. Cancelling the call aborts the request.
-	ProxyFetch(context.Context, *connect.Request[v1.ProxyFetchRequest]) (*connect.Response[v1.ProxyFetchResponse], error)
 }
 
 // NewThreadServiceClient constructs a client for the codefoundry.v1.ThreadService service. By
@@ -944,24 +912,6 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("AddNote")),
 			connect.WithClientOptions(opts...),
 		),
-		pageStorage: connect.NewClient[v1.PageStorageRequest, v1.PageStorageResponse](
-			httpClient,
-			baseURL+ThreadServicePageStorageProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("PageStorage")),
-			connect.WithClientOptions(opts...),
-		),
-		setPageStorage: connect.NewClient[v1.SetPageStorageRequest, v1.SetPageStorageResponse](
-			httpClient,
-			baseURL+ThreadServiceSetPageStorageProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("SetPageStorage")),
-			connect.WithClientOptions(opts...),
-		),
-		proxyFetch: connect.NewClient[v1.ProxyFetchRequest, v1.ProxyFetchResponse](
-			httpClient,
-			baseURL+ThreadServiceProxyFetchProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("ProxyFetch")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -1028,9 +978,6 @@ type threadServiceClient struct {
 	showHtml             *connect.Client[v1.ShowThreadHtmlRequest, v1.ShowThreadHtmlResponse]
 	showTheme            *connect.Client[v1.ShowThreadThemeRequest, v1.ShowThreadThemeResponse]
 	addNote              *connect.Client[v1.AddThreadNoteRequest, v1.AddThreadNoteResponse]
-	pageStorage          *connect.Client[v1.PageStorageRequest, v1.PageStorageResponse]
-	setPageStorage       *connect.Client[v1.SetPageStorageRequest, v1.SetPageStorageResponse]
-	proxyFetch           *connect.Client[v1.ProxyFetchRequest, v1.ProxyFetchResponse]
 }
 
 // Create calls codefoundry.v1.ThreadService.Create.
@@ -1336,21 +1283,6 @@ func (c *threadServiceClient) ShowTheme(ctx context.Context, req *connect.Reques
 // AddNote calls codefoundry.v1.ThreadService.AddNote.
 func (c *threadServiceClient) AddNote(ctx context.Context, req *connect.Request[v1.AddThreadNoteRequest]) (*connect.Response[v1.AddThreadNoteResponse], error) {
 	return c.addNote.CallUnary(ctx, req)
-}
-
-// PageStorage calls codefoundry.v1.ThreadService.PageStorage.
-func (c *threadServiceClient) PageStorage(ctx context.Context, req *connect.Request[v1.PageStorageRequest]) (*connect.Response[v1.PageStorageResponse], error) {
-	return c.pageStorage.CallUnary(ctx, req)
-}
-
-// SetPageStorage calls codefoundry.v1.ThreadService.SetPageStorage.
-func (c *threadServiceClient) SetPageStorage(ctx context.Context, req *connect.Request[v1.SetPageStorageRequest]) (*connect.Response[v1.SetPageStorageResponse], error) {
-	return c.setPageStorage.CallUnary(ctx, req)
-}
-
-// ProxyFetch calls codefoundry.v1.ThreadService.ProxyFetch.
-func (c *threadServiceClient) ProxyFetch(ctx context.Context, req *connect.Request[v1.ProxyFetchRequest]) (*connect.Response[v1.ProxyFetchResponse], error) {
-	return c.proxyFetch.CallUnary(ctx, req)
 }
 
 // ThreadServiceHandler is an implementation of the codefoundry.v1.ThreadService service.
@@ -1702,29 +1634,6 @@ type ThreadServiceHandler interface {
 	// adds, not Claude's) at the thread's current position, as ShowHtml places a page. It
 	// starts no turn and does not unarchive the thread. INVALID_ARGUMENT for empty text.
 	AddNote(context.Context, *connect.Request[v1.AddThreadNoteRequest]) (*connect.Response[v1.AddThreadNoteResponse], error)
-	// PageStorage returns a thread's own page storage, one file per thread
-	// (docs/notes/bridge-fix-storage.md): where cf.storage was kept before a page's storage
-	// became its file's (PageService.PageStorage, PageAccess.storage_per_file;
-	// docs/notes/page-storage-per-file.md). A GUI that reads PageAccess.storage_per_file
-	// never calls it for a page; it still answers, for an older GUI, and its file is never
-	// rewritten by the daemon. NotFound for an unknown thread.
-	PageStorage(context.Context, *connect.Request[v1.PageStorageRequest]) (*connect.Response[v1.PageStorageResponse], error)
-	// SetPageStorage sets or removes one key of a thread's own page storage (PageStorage)
-	// and returns the storage after. InvalidArgument for an empty or too long key (1 KiB),
-	// a value that is not JSON, or a storage that would grow over 256 KiB (nothing is
-	// written then).
-	SetPageStorage(context.Context, *connect.Request[v1.SetPageStorageRequest]) (*connect.Response[v1.SetPageStorageResponse], error)
-	// ProxyFetch makes one HTTP request for a page of the thread (the bridge's cf.fetch,
-	// docs/notes/bridge-fetch.md): the daemon is not subject to the browser's CORS check, so
-	// a page reaches an API that does not allow the pages origin. No cookies, no Origin, no
-	// Code Foundry token; up to 5 redirects of the same scheme; a request body of 1 MiB and a
-	// response body of 8 MiB at most; at most 8 at once per thread (more wait). A non-2xx
-	// status is a response, not an error. InvalidArgument for a bad URL, a scheme other than
-	// http(s), a header the daemon does not send, a body too big or a destination it refuses
-	// (loopback, link-local, unspecified, the daemon's own ports); DeadlineExceeded after
-	// timeout_ms; ResourceExhausted for a response too big; Unavailable for a network error;
-	// NotFound for an unknown thread. Cancelling the call aborts the request.
-	ProxyFetch(context.Context, *connect.Request[v1.ProxyFetchRequest]) (*connect.Response[v1.ProxyFetchResponse], error)
 }
 
 // NewThreadServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2100,24 +2009,6 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("AddNote")),
 		connect.WithHandlerOptions(opts...),
 	)
-	threadServicePageStorageHandler := connect.NewUnaryHandler(
-		ThreadServicePageStorageProcedure,
-		svc.PageStorage,
-		connect.WithSchema(threadServiceMethods.ByName("PageStorage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceSetPageStorageHandler := connect.NewUnaryHandler(
-		ThreadServiceSetPageStorageProcedure,
-		svc.SetPageStorage,
-		connect.WithSchema(threadServiceMethods.ByName("SetPageStorage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceProxyFetchHandler := connect.NewUnaryHandler(
-		ThreadServiceProxyFetchProcedure,
-		svc.ProxyFetch,
-		connect.WithSchema(threadServiceMethods.ByName("ProxyFetch")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/codefoundry.v1.ThreadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ThreadServiceCreateProcedure:
@@ -2242,12 +2133,6 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceShowThemeHandler.ServeHTTP(w, r)
 		case ThreadServiceAddNoteProcedure:
 			threadServiceAddNoteHandler.ServeHTTP(w, r)
-		case ThreadServicePageStorageProcedure:
-			threadServicePageStorageHandler.ServeHTTP(w, r)
-		case ThreadServiceSetPageStorageProcedure:
-			threadServiceSetPageStorageHandler.ServeHTTP(w, r)
-		case ThreadServiceProxyFetchProcedure:
-			threadServiceProxyFetchHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2499,16 +2384,4 @@ func (UnimplementedThreadServiceHandler) ShowTheme(context.Context, *connect.Req
 
 func (UnimplementedThreadServiceHandler) AddNote(context.Context, *connect.Request[v1.AddThreadNoteRequest]) (*connect.Response[v1.AddThreadNoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.AddNote is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) PageStorage(context.Context, *connect.Request[v1.PageStorageRequest]) (*connect.Response[v1.PageStorageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.PageStorage is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) SetPageStorage(context.Context, *connect.Request[v1.SetPageStorageRequest]) (*connect.Response[v1.SetPageStorageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.SetPageStorage is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) ProxyFetch(context.Context, *connect.Request[v1.ProxyFetchRequest]) (*connect.Response[v1.ProxyFetchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.ProxyFetch is not implemented"))
 }

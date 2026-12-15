@@ -18,7 +18,7 @@ func (h *Plugin) WithFetch(c *proxyfetch.Client) *Plugin {
 	return h
 }
 
-// ProxyFetch implements PluginService: ThreadService.ProxyFetch for a mounted plugin page.
+// ProxyFetch implements PluginService: PageService.ProxyFetch for a mounted plugin page.
 func (h *Plugin) ProxyFetch(ctx context.Context, req *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error) {
 	if h.fetch == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon does not fetch for pages"))

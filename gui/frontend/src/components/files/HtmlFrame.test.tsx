@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PageBridge } from "@/stores/bridgeHost";
 
-/** What the frame handed its bridge host, per host (one per owning thread). */
-const hosts = vi.hoisted(() => [] as { threadId: string | null; received: unknown[]; loads: number; disposed: boolean }[]);
+/** What the frame handed its bridge host, per host (one per access of the page). */
+const hosts = vi.hoisted(() => [] as { page: unknown; received: unknown[]; loads: number; disposed: boolean }[]);
 vi.mock("@/stores/bridgeHost", () => ({
-  createBridgeHost: (frame: { threadId: string | null }) => {
-    const h = { threadId: frame.threadId, received: [] as unknown[], loads: 0, disposed: false };
+  createBridgeHost: (frame: { page: unknown }) => {
+    const h = { page: frame.page, received: [] as unknown[], loads: 0, disposed: false };
     hosts.push(h);
     return {
       loaded: () => h.loads++,
@@ -49,8 +50,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** A trusted page acting for a thread, or (null) an untrusted one. */
+const bridgeOf = (thread: string | null): PageBridge =>
+  thread === null ? { kind: "refused", error: { code: "unavailable", message: "not trusted" } } : { kind: "trusted", path: "/p/page.html", thread };
+
 function mount(thread: string | null, onResize?: (h: number) => void) {
-  const view = render(<HtmlFrame url={URL_} name="page.html" thread={thread} onResize={onResize} testId="frame" />);
+  const view = render(<HtmlFrame url={URL_} name="page.html" bridge={bridgeOf(thread)} onResize={onResize} testId="frame" />);
   const frame = () => screen.getByTestId<HTMLIFrameElement>("frame");
   const nonce = () => /[?&]cf-nonce=([0-9a-f]+)$/.exec(frame().getAttribute("src") ?? "")?.[1] ?? "";
   const send = (data: unknown, opts: { origin?: string; source?: MessageEventSource | null } = {}) => {
@@ -70,7 +75,7 @@ describe("HtmlFrame", () => {
     expect(heights).toEqual([270]);
   });
 
-  it("opens a thread's page same-origin and any other page opaque, each with a nonce of its own", () => {
+  it("opens a trusted page same-origin and any other page opaque, each with a nonce of its own", () => {
     const a = mount("t-1");
     expect(a.frame().getAttribute("sandbox")).toBe(THREAD_PAGE_SANDBOX);
     expect(THREAD_PAGE_SANDBOX).toContain("allow-same-origin");
@@ -106,7 +111,7 @@ describe("HtmlFrame", () => {
     expect(hosts.at(-1)?.received).toEqual([]);
   });
 
-  it("hears a page without a thread at the opaque origin only", () => {
+  it("hears an untrusted page at the opaque origin only", () => {
     const heights: number[] = [];
     const f = mount(null, (h) => heights.push(h));
     f.send({ cf: 1, type: "cf:hello", nonce: f.nonce() });
@@ -139,7 +144,7 @@ describe("HtmlFrame", () => {
 
   it("lists what the frame could not do for the page with its errors, an opaque page's too", () => {
     const seen: { call: string; code: string; count: number }[][] = [];
-    render(<HtmlFrame url={URL_} name="page.html" thread={null} onPageErrors={(list) => seen.push(list.map(({ call, code, count }) => ({ call, code, count })))} testId="frame" />);
+    render(<HtmlFrame url={URL_} name="page.html" bridge={bridgeOf(null)} onPageErrors={(list) => seen.push(list.map(({ call, code, count }) => ({ call, code, count })))} testId="frame" />);
     const win = screen.getByTestId<HTMLIFrameElement>("frame").contentWindow;
     const send = (data: unknown) => {
       act(() => {
@@ -160,10 +165,10 @@ describe("HtmlFrame", () => {
     ]);
   });
 
-  it("tells a page with no thread to open a download in a browser, and a thread's page to export it into the checkout", () => {
+  it("tells a page no thread owns to open a download in a browser, and a thread's page to export it into the checkout", () => {
     const seen: Record<string, string> = {};
-    for (const thread of [null, "t-1"]) {
-      render(<HtmlFrame url={URL_} name="page.html" thread={thread} onPageErrors={(list) => {
+    for (const thread of [null, "", "t-1"]) {
+      render(<HtmlFrame url={URL_} name="page.html" bridge={bridgeOf(thread)} onPageErrors={(list) => {
             if (list.length > 0) seen[String(thread)] = list.map((e) => e.message).join("|");
           }} testId="frame" />);
       act(() => {
@@ -173,12 +178,13 @@ describe("HtmlFrame", () => {
     }
     expect(seen.null).toContain("open the file in a browser");
     expect(seen.null).not.toContain("file.export");
+    expect(seen[""]).toBe(seen.null);
     expect(seen["t-1"]).toContain('cf.run("file.export"');
   });
 
   it("names each storage API an opaque page used, and says its data is not kept", () => {
     const seen: { call: string; message: string }[][] = [];
-    render(<HtmlFrame url={URL_} name="page.html" thread={null} onPageErrors={(list) => seen.push(list.map(({ call, message }) => ({ call, message })))} testId="frame" />);
+    render(<HtmlFrame url={URL_} name="page.html" bridge={bridgeOf(null)} onPageErrors={(list) => seen.push(list.map(({ call, message }) => ({ call, message })))} testId="frame" />);
     const win = screen.getByTestId<HTMLIFrameElement>("frame").contentWindow;
     for (const text of ["localStorage", "indexedDB", "nonsense"]) {
       act(() => {
@@ -194,7 +200,7 @@ describe("HtmlFrame", () => {
   describe("the files its document loaded", () => {
     const SCOPE = "/Users/me/site";
     function withScope(scope: string | null, url = URL_) {
-      render(<HtmlFrame url={url} scope={scope} name="page.html" thread={null} testId="frame" />);
+      render(<HtmlFrame url={url} scope={scope} name="page.html" bridge={bridgeOf(null)} testId="frame" />);
       const frame = screen.getByTestId<HTMLIFrameElement>("frame");
       const win = frame.contentWindow;
       if (!win) throw new Error("no frame window");
@@ -286,7 +292,7 @@ describe("HtmlFrame", () => {
     }
 
     it.each([
-      ["a thread's page", "t-1", PAGES],
+      ["a trusted page", "t-1", PAGES],
       ["an opaque page", null, "*"],
     ])("pings each load, and covers a frame whose document did not answer with a line and Reload (%s)", (_name, thread, target) => {
       vi.useFakeTimers();
@@ -368,7 +374,7 @@ describe("HtmlFrame", () => {
     });
   });
 
-  it("asks for a thread's page painted in the theme (cf-page=1) and any other page as written", () => {
+  it("asks for a trusted page painted in the theme (cf-page=1) and any other page as written", () => {
     const a = mount("t-1");
     expect(a.frame().getAttribute("src")).toMatch(/^http:\/\/127\.0\.0\.1:4100\/preview\/g1\/page\.html\?cf-page=1&cf-nonce=[0-9a-f]{32}$/);
     cleanup();
@@ -393,28 +399,28 @@ describe("HtmlFrame", () => {
     }
   });
 
-  it("hides the frame again when it reloads for a new owning thread", () => {
+  it("hides the frame again when it reloads for a new access", () => {
     const f = mount(null);
     fireEvent.load(f.frame());
     expect(f.frame().dataset.shown).toBe("true");
-    f.view.rerender(<HtmlFrame url={URL_} name="page.html" thread="t-1" testId="frame" />);
+    f.view.rerender(<HtmlFrame url={URL_} name="page.html" bridge={bridgeOf("t-1")} testId="frame" />);
     expect(f.frame().dataset.shown).toBeUndefined();
     fireEvent.load(f.frame());
     expect(f.frame().dataset.shown).toBe("true");
   });
 
-  it("reloads the frame, with the other sandbox, when its owning thread changes", () => {
+  it("reloads the frame, with the other sandbox, when its page is trusted", () => {
     const f = mount(null);
     const before = f.frame();
     const nonce = f.nonce();
-    f.view.rerender(<HtmlFrame url={URL_} name="page.html" thread="t-1" testId="frame" />);
+    f.view.rerender(<HtmlFrame url={URL_} name="page.html" bridge={bridgeOf("t-1")} testId="frame" />);
     expect(f.frame()).not.toBe(before);
     expect(f.frame().getAttribute("sandbox")).toBe(THREAD_PAGE_SANDBOX);
-    // The same frame, the same nonce; a new host for the new thread.
+    // The same frame, the same nonce; a new host for the new access.
     expect(f.nonce()).toBe(nonce);
-    expect(hosts.map((h) => [h.threadId, h.disposed])).toEqual([
-      [null, true],
-      ["t-1", false],
+    expect(hosts.map((h) => [h.page, h.disposed])).toEqual([
+      [bridgeOf(null), true],
+      [bridgeOf("t-1"), false],
     ]);
   });
 });
@@ -425,7 +431,7 @@ describe("HtmlFrame: where the reader left the page (docs/notes/pages-tab-polish
 
   /** A frame keeping its scroll under `scrollKey`, with the pings its loads post. */
   function placed(thread: string | null, scrollKey = KEY) {
-    const ui = <HtmlFrame url={URL_} name="page.html" thread={thread} testId="frame" scrollKey={scrollKey} />;
+    const ui = <HtmlFrame url={URL_} name="page.html" bridge={bridgeOf(thread)} testId="frame" scrollKey={scrollKey} />;
     const view = render(ui);
     const frame = () => screen.getByTestId<HTMLIFrameElement>("frame");
     const pings: Record<string, unknown>[] = [];
@@ -447,7 +453,7 @@ describe("HtmlFrame: where the reader left the page (docs/notes/pages-tab-polish
   }
 
   it.each([
-    ["a thread's page", "t-1"],
+    ["a trusted page", "t-1"],
     ["an opaque page", null],
   ])("keeps its own file's scroll and hands it back with the first ping of the next frame's load (%s)", (_name, thread) => {
     const first = placed(thread);
@@ -486,7 +492,7 @@ describe("HtmlFrame: where the reader left the page (docs/notes/pages-tab-polish
     fireEvent.load(f.frame());
     f.send({ type: "cf:scroll", x: 0, y: 420, path: "/preview/g1/page.html" });
     // A new owner thread is a new frame load (its key), as a theme reload is.
-    f.view.rerender(<HtmlFrame url={URL_} name="page.html" thread="t-2" testId="frame" scrollKey={KEY} />);
+    f.view.rerender(<HtmlFrame url={URL_} name="page.html" bridge={bridgeOf("t-2")} testId="frame" scrollKey={KEY} />);
     f.pings.length = 0;
     f.spy();
     fireEvent.load(f.frame());

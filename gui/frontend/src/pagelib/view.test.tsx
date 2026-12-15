@@ -171,7 +171,7 @@ describe("the plugin SDK and injected client", () => {
     deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], events: [], theme: {} });
     const listener = vi.fn();
     const stop = view.watch("pr.viewer", {}, listener);
-    expect(listener).toHaveBeenCalledWith({ ok: false, error: "Resource not granted" });
+    expect(listener).toHaveBeenCalledWith({ ok: false, error: "Resource unavailable" });
     expect(counts("watchResource")).toBe(0);
     stop();
     const controller = new AbortController();

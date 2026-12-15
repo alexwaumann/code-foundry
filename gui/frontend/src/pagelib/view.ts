@@ -26,7 +26,7 @@ export interface ViewContext {
 
 export type Source = "project" | "workspace" | "threads" | "thread" | "gh" | "gitops" | "settings" | "update" | "action" | "plugin";
 export interface Snapshot<Model = ViewContext> {
-  /** Live host controls. Repository preferences require a PR-scoped view with the corresponding grants. */
+  /** Live host controls. Repository preferences require a PR-scoped view. */
   controls?: {
     dictation?: boolean;
     recentReviewers?: readonly { login: string; kind: "user" | "team"; name: string; avatarUrl: string }[];
@@ -257,7 +257,7 @@ export interface ViewClient {
   forgetReviewer?(login: string, kind: "user" | "team"): void;
   /**
    * An HTTP request made by Code Foundry, for a service whose CORS rules refuse the page's own
-   * fetch. Resolves with ok for every HTTP status, so check data.ok too. No gesture or grant.
+   * fetch. Resolves with ok for every HTTP status, so check data.ok too. No gesture needed.
    * Text up to 8 MiB. This Mac's own services are refused: use fetch for localhost.
    */
   fetch(url: string | URL, init?: PageFetchInit): Promise<BackendResult<PageFetchResponse>>;
@@ -272,11 +272,14 @@ export interface ViewClient {
     /** Opens the host editor from a fresh user gesture. Cancel leaves the key alone. */
     configure(key: string, signal?: AbortSignal): Promise<BackendResult<{ saved: boolean }>>;
   };
-  /** Only available in verified SDK artifacts. Installed plugins declare groups in their manifest. */
+  /**
+   * Trusted pages only, kept for older ones: a trusted page has the whole API, so every group
+   * is allowed at once and never changes. Requesting background.active still has an effect: it
+   * keeps the page working while its tab is hidden, within the user's tab limit.
+   */
   readonly permissions?: {
-    /** Resolves with the saved decision for every requested group, including denials. */
     request(groups: readonly ArtifactCapability[]): Promise<BackendResult<ArtifactDecisions>>;
-    /** Updates for groups requested by this document. An empty result clears stale decisions. */
+    /** Never calls back. */
     subscribe(listener: (decisions: ArtifactDecisions) => void): () => void;
   };
   /** Send an object to a request declared by this revision of the page's own backend. */

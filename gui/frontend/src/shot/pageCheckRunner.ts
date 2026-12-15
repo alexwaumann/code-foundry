@@ -29,7 +29,7 @@ export interface PageCheckRequest {
 export interface PageCheckJob {
   id: string;
   path: string;
-  /** "" for a page the user allowed, which no thread owns. */
+  /** "" for a page no thread owns. */
   threadId: string;
   check: PageCheck;
 }

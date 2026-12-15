@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect"
 
@@ -21,36 +22,30 @@ func (h *Page) WithResources(provider ArtifactResources) *Page {
 	return h
 }
 
-type artifactRead struct {
-	doc   page.ArtifactDocument
-	group string
-}
-
-func (h *Page) beginResource(ctx context.Context, q *v1.ArtifactResourceQuery, watch bool) (artifactRead, context.Context, func(), error) {
-	group, err := plugin.ArtifactReadGroup(q.GetResource(), watch)
-	if err != nil {
-		return artifactRead{}, nil, nil, pluginError(err)
+func (h *Page) beginResource(ctx context.Context, q *v1.ArtifactResourceQuery, watch bool) (page.ArtifactDocument, context.Context, func(), error) {
+	doc := page.ArtifactDocument{Path: q.GetPath(), ArtifactID: q.GetArtifactId(), DocumentID: q.GetDocumentId()}
+	if !plugin.ArtifactRead(q.GetResource(), watch) {
+		return doc, nil, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unavailable artifact resource"))
 	}
-	read := artifactRead{group: group, doc: page.ArtifactDocument{Path: q.GetPath(), ArtifactID: q.GetArtifactId(), DocumentID: q.GetDocumentId()}}
 	if h.resources == nil {
-		return read, nil, nil, connect.NewError(connect.CodeUnimplemented, nil)
+		return doc, nil, nil, connect.NewError(connect.CodeUnimplemented, nil)
 	}
-	active, release, err := h.store.BeginArtifactUse(ctx, read.doc, read.group)
+	active, release, err := h.store.BeginArtifactUse(ctx, doc)
 	if err != nil {
-		return read, nil, nil, pageError(err)
+		return doc, nil, nil, pageError(err)
 	}
-	return read, active, release, nil
+	return doc, active, release, nil
 }
 
 func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error) {
 	q := req.Msg.Query
-	read, active, release, err := h.beginResource(ctx, q, false)
+	doc, active, release, err := h.beginResource(ctx, q, false)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
 	result := h.resources.ReadArtifactResource(active, q.Resource, q.ArgsJson)
-	if err := h.store.CheckArtifactUse(active, read.doc, read.group); err != nil {
+	if err := h.store.CheckArtifactUse(active, doc); err != nil {
 		return nil, pageError(err)
 	}
 	if result.Err != nil {
@@ -61,12 +56,12 @@ func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1
 
 func (h *Page) WatchArtifactResource(ctx context.Context, req *connect.Request[v1.WatchArtifactResourceRequest], stream *connect.ServerStream[v1.ArtifactResource]) error {
 	q := req.Msg.Query
-	read, active, release, err := h.beginResource(ctx, q, true)
+	doc, active, release, err := h.beginResource(ctx, q, true)
 	if err != nil {
 		return err
 	}
 	defer release()
-	ch, err := h.resources.WatchArtifactResource(active, read.doc.DocumentID, q.Resource, q.ArgsJson)
+	ch, err := h.resources.WatchArtifactResource(active, doc.DocumentID, q.Resource, q.ArgsJson)
 	if err != nil {
 		return pluginError(err)
 	}
@@ -89,7 +84,7 @@ func (h *Page) WatchArtifactResource(ctx context.Context, req *connect.Request[v
 			if !ok {
 				return nil
 			}
-			if err := h.store.CheckArtifactUse(active, read.doc, read.group); err != nil {
+			if err := h.store.CheckArtifactUse(active, doc); err != nil {
 				return pageError(err)
 			}
 			if result.Err != nil {

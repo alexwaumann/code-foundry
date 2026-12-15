@@ -31,11 +31,8 @@ func TestArtifactNavigation(t *testing.T) {
 		})
 	})
 	m := e.start()
-	call := func(name, group, raw, want string) {
+	call := func(name, raw, want string) {
 		t.Helper()
-		if g, ok := plugin.ArtifactNavigationGroup(name); !ok || g != group {
-			t.Fatalf("%s group %s", name, g)
-		}
 		got, err := m.NavigateArtifact(t.Context(), "Board", name, raw)
 		if err != nil || string(got) != want {
 			t.Fatalf("%s returned %s %v want %s", name, got, err, want)
@@ -43,9 +40,9 @@ func TestArtifactNavigation(t *testing.T) {
 	}
 	const opened = `{"existing":false,"focused":true}`
 	const reused = `{"existing":true,"focused":true}`
-	call("pr.show", "pr.read", target+"}", opened)
-	call("pr.show", "pr.read", target+"}", reused)
-	call("pr.diff.show", "pr.read", target+`,"path":"src/main.go"}`, opened)
+	call("pr.show", target+"}", opened)
+	call("pr.show", target+"}", reused)
+	call("pr.diff.show", target+`,"path":"src/main.go"}`, opened)
 	tabs := store.Snapshot().State.Spaces[0].Root.Tabs
 	if len(tabs) != 3 {
 		t.Fatalf("tabs: %+v", tabs)
@@ -59,15 +56,15 @@ func TestArtifactNavigation(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"pr.link.copy", "pr.github.open"} {
-		call(name, "pr.read", target+"}", `"https://github.com/org/repo/pull/7"`)
+		call(name, target+"}", `"https://github.com/org/repo/pull/7"`)
 	}
-	call("pr.branch.copy", "pr.read", target+`,"headSha":"`+sha+`"}`, `"topic"`)
-	call("pr.search.open", "pr.read", `{"kind":"open"}`, `"https://github.com/search?q=open"`)
-	call("pr.link.open", "pr.read", target+`,"url":"`+link+`"}`, `{"url":"`+link+`","caller":"Board"}`)
+	call("pr.branch.copy", target+`,"headSha":"`+sha+`"}`, `"topic"`)
+	call("pr.search.open", `{"kind":"open"}`, `"https://github.com/search?q=open"`)
+	call("pr.link.open", target+`,"url":"`+link+`"}`, `{"url":"`+link+`","caller":"Board"}`)
 	for _, op := range []string{"link", "ask", "explain", "fix"} {
-		call("pr.thread."+op, "pr.tasks", target+"}", `{"repo":"org/repo","number":7,"caller":"Board"}`)
+		call("pr.thread."+op, target+"}", `{"repo":"org/repo","number":7,"caller":"Board"}`)
 	}
-	call("pr.thread.task", "pr.tasks", target+`,"kind":"checks"}`, `{"repo":"org/repo","number":7,"caller":"Board","kind":"checks"}`)
+	call("pr.thread.task", target+`,"kind":"checks"}`, `{"repo":"org/repo","number":7,"caller":"Board","kind":"checks"}`)
 	before := store.Snapshot().Rev
 	for _, tc := range []struct{ name, raw string }{
 		{"surface.open", `{"surface":"anything"}`}, {"thread.open", "{}"}, {"terminal.new", "{}"}, {"pr.merge", target + "}"},

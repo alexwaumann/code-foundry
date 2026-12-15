@@ -52,7 +52,7 @@ function PageDocument({ access, cacheTabId, navigation, ...props }: DedicatedPro
 }
 
 // A neighboring document is outside the verified entry. Keep its grant
-// for assets, but give it a fresh opaque frame, nonce and no bridge owner.
+// for assets, but give it a fresh opaque frame, nonce and no bridge.
 function VerifiedPreview({ previewID, failed, navigation, ...props }: PreviewProps & {
   previewID: string; failed: () => void; navigation: ReturnType<typeof usePreviewNavigation>;
 }) {

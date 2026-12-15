@@ -31,7 +31,7 @@ func (h *Page) WatchArtifactEvents(ctx context.Context, req *connect.Request[v1.
 		return connect.NewError(connect.CodeUnimplemented, nil)
 	}
 	doc := page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId}
-	active, release, err := h.store.BeginArtifactUse(ctx, doc, src.Group)
+	active, release, err := h.store.BeginArtifactUse(ctx, doc)
 	if err != nil {
 		return pageError(err)
 	}
@@ -67,7 +67,7 @@ func (h *Page) WatchArtifactEvents(ctx context.Context, req *connect.Request[v1.
 		if len(raw) > 2<<20 {
 			return connect.NewError(connect.CodeResourceExhausted, errors.New("artifact event exceeds 2 MiB"))
 		}
-		if err := h.store.CheckArtifactUse(active, doc, src.Group); err != nil {
+		if err := h.store.CheckArtifactUse(active, doc); err != nil {
 			return pageError(err)
 		}
 		beat.Reset()

@@ -2811,67 +2811,9 @@
       "noIndex": true
     },
     {
-      "name": "page.allow",
-      "title": "Allow Page",
-      "description": "Allow an HTML page no thread owns to use Code Foundry (cf.storage, cf.fetch and the app-wide commands of the bridge, without a thread). Kept for the file, whatever its content; not for a page's own script.",
-      "category": "Pages",
-      "args": [
-        {
-          "name": "path",
-          "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "The page: an .html or .htm file under the home directory (absolute, ~/…, or relative to the current directory)",
-          "positional": true
-        }
-      ],
-      "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "page.permissions.set",
-      "title": "Change Artifact Permissions",
-      "description": "Save Allow or Deny for one or more groups together. Use the artifact and revision from page.permissions.get. Only for the app or a CLI outside a thread.",
-      "category": "Pages",
-      "args": [
-        {
-          "name": "path",
-          "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "The page: an .html or .htm file under the home directory (absolute, ~/…, or relative to the current directory)",
-          "positional": true
-        },
-        {
-          "name": "artifact",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Artifact ID from the review"
-        },
-        {
-          "name": "revision",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Revision from the review"
-        },
-        {
-          "name": "allow",
-          "type": "ARG_TYPE_STRING",
-          "description": "A capability group to allow. Repeat for several.",
-          "repeatable": true
-        },
-        {
-          "name": "deny",
-          "type": "ARG_TYPE_STRING",
-          "description": "A capability group to deny or revoke. Repeat for several.",
-          "repeatable": true
-        }
-      ],
-      "noPalette": true,
-      "noIndex": true
-    },
-    {
       "name": "page.trust.set",
       "title": "Change Page Trust",
-      "description": "Trust an HTML file, return it to the sandbox or answer its separate bridge request. Trust belongs to the file's path and lasts through every edit until you return it to the sandbox. Use the trust_revision from page.get --json. Only for the app or a CLI outside a thread.",
+      "description": "Trust an HTML file to use Code Foundry, or stop trusting it, which ends whatever it is doing at once. Trust belongs to the file's path and lasts through every edit until you stop it. Use the trust_revision from page.get --json. Only for the app or a CLI outside a thread.",
       "category": "Pages",
       "args": [
         {
@@ -2894,9 +2836,7 @@
           "description": "What to change",
           "enumValues": [
             "trust",
-            "untrust",
-            "allow-bridge",
-            "deny-bridge"
+            "untrust"
           ]
         }
       ],
@@ -2945,33 +2885,9 @@
       "noPalette": true
     },
     {
-      "name": "page.permissions.get",
-      "title": "Review Artifact Permissions",
-      "description": "Show the saved answers for a verified HTML artifact. Include requested groups to see which still need an answer. Only for the app or a CLI outside a thread.",
-      "category": "Pages",
-      "args": [
-        {
-          "name": "path",
-          "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "The page: an .html or .htm file under the home directory (absolute, ~/…, or relative to the current directory)",
-          "positional": true
-        },
-        {
-          "name": "request",
-          "type": "ARG_TYPE_STRING",
-          "description": "A capability group to review, e.g. pr.read. Repeat for several.",
-          "repeatable": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true,
-      "noIndex": true
-    },
-    {
       "name": "page.get",
-      "title": "Show Page Owner",
-      "description": "Show which threads own an HTML page (each that showed or wrote it, and the thread whose pages directory holds it) and the user's answer for it: a page a thread owns gets a thread's bridge, any other the bridge without a thread once the user allows it.",
+      "title": "Show Page Trust",
+      "description": "Show whether an HTML page is trusted to use Code Foundry, the keys saved for it (never their values) and which threads own it: each that showed or wrote it, and the thread whose pages directory holds it.",
       "category": "Pages",
       "args": [
         {
@@ -2983,23 +2899,6 @@
         }
       ],
       "readOnly": true,
-      "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "page.disallow",
-      "title": "Stop Allowing Page",
-      "description": "Do not let an HTML page no thread owns use Code Foundry: it shows without the bridge and is not asked about again. Kept for the file, whatever its content; not for a page's own script.",
-      "category": "Pages",
-      "args": [
-        {
-          "name": "path",
-          "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "The page: an .html or .htm file under the home directory (absolute, ~/…, or relative to the current directory)",
-          "positional": true
-        }
-      ],
       "noPalette": true,
       "noIndex": true
     },

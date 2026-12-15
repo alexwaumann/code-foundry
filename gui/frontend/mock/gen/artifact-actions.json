@@ -1,6 +1,5 @@
 {
   "pr.auto-merge": {
-    "group": "pr.manage",
     "args": [
       "repo",
       "number",
@@ -10,7 +9,6 @@
     ]
   },
   "pr.branch.copy": {
-    "group": "pr.read",
     "args": [
       "repo",
       "number",
@@ -19,7 +17,6 @@
     "navigation": true
   },
   "pr.checkbox": {
-    "group": "pr.manage",
     "args": [
       "repo",
       "number",
@@ -29,14 +26,12 @@
     ]
   },
   "pr.close": {
-    "group": "pr.manage",
     "args": [
       "repo",
       "number"
     ]
   },
   "pr.comment": {
-    "group": "pr.review",
     "args": [
       "repo",
       "number",
@@ -44,7 +39,6 @@
     ]
   },
   "pr.diff.show": {
-    "group": "pr.read",
     "args": [
       "repo",
       "number",
@@ -53,14 +47,12 @@
     "navigation": true
   },
   "pr.draft": {
-    "group": "pr.manage",
     "args": [
       "repo",
       "number"
     ]
   },
   "pr.github.open": {
-    "group": "pr.read",
     "args": [
       "repo",
       "number"
@@ -68,7 +60,6 @@
     "navigation": true
   },
   "pr.link.copy": {
-    "group": "pr.read",
     "args": [
       "repo",
       "number"
@@ -76,7 +67,6 @@
     "navigation": true
   },
   "pr.link.open": {
-    "group": "pr.read",
     "args": [
       "repo",
       "number",
@@ -85,7 +75,6 @@
     "navigation": true
   },
   "pr.merge": {
-    "group": "pr.manage",
     "args": [
       "repo",
       "number",
@@ -95,35 +84,30 @@
     ]
   },
   "pr.ready": {
-    "group": "pr.manage",
     "args": [
       "repo",
       "number"
     ]
   },
   "pr.refresh": {
-    "group": "pr.read",
     "args": [
       "repo",
       "number"
     ]
   },
   "pr.reopen": {
-    "group": "pr.manage",
     "args": [
       "repo",
       "number"
     ]
   },
   "pr.revert": {
-    "group": "pr.manage",
     "args": [
       "repo",
       "number"
     ]
   },
   "pr.review": {
-    "group": "pr.review",
     "args": [
       "repo",
       "number",
@@ -132,7 +116,6 @@
     ]
   },
   "pr.review.request": {
-    "group": "pr.review",
     "args": [
       "repo",
       "number",
@@ -142,14 +125,12 @@
     ]
   },
   "pr.search.open": {
-    "group": "pr.read",
     "args": [
       "kind"
     ],
     "navigation": true
   },
   "pr.show": {
-    "group": "pr.read",
     "args": [
       "repo",
       "number"
@@ -157,7 +138,6 @@
     "navigation": true
   },
   "pr.thread.ask": {
-    "group": "pr.tasks",
     "args": [
       "repo",
       "number"
@@ -165,7 +145,6 @@
     "navigation": true
   },
   "pr.thread.explain": {
-    "group": "pr.tasks",
     "args": [
       "repo",
       "number"
@@ -173,7 +152,6 @@
     "navigation": true
   },
   "pr.thread.fix": {
-    "group": "pr.tasks",
     "args": [
       "repo",
       "number"
@@ -181,7 +159,6 @@
     "navigation": true
   },
   "pr.thread.link": {
-    "group": "pr.tasks",
     "args": [
       "repo",
       "number"
@@ -189,7 +166,6 @@
     "navigation": true
   },
   "pr.thread.task": {
-    "group": "pr.tasks",
     "args": [
       "repo",
       "number",
@@ -198,20 +174,17 @@
     "navigation": true
   },
   "thread.archive": {
-    "group": "threads.manage",
     "args": [
       "id"
     ]
   },
   "thread.pin": {
-    "group": "threads.manage",
     "args": [
       "pinned",
       "id"
     ]
   },
   "thread.rename": {
-    "group": "threads.manage",
     "args": [
       "name",
       "id"

@@ -274,6 +274,9 @@ func TestThreadRemovedStorage(t *testing.T) {
 	other := e.file(e.home, "notes/board.html")
 	theirs := e.file(e.pages, "t-b/x.html")
 	for _, p := range []string{own, other, theirs} {
+		if err := e.s.RecordCreation(ctx, p); err != nil {
+			t.Fatal(err)
+		}
 		if err := e.s.Record(ctx, "t-a", p, Shown); err != nil {
 			t.Fatal(err)
 		}

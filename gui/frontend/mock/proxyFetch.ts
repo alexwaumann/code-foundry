@@ -1,5 +1,5 @@
 /**
- * ThreadService.ProxyFetch (docs/notes/bridge-fetch.md) against a fake upstream: the mock
+ * PageService.ProxyFetch (docs/notes/bridge-fetch.md) against a fake upstream: the mock
  * reaches no network. `https://upstream.test/issues` answers a list of issues to
  * `Authorization: Bearer good` and 401 to anything else; `/slow` holds until the caller
  * aborts (a page's cancel reaches the daemon). The daemon's own refusals are mirrored:

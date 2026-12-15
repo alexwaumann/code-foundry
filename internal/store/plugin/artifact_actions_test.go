@@ -19,25 +19,25 @@ func TestArtifactActionCatalog(t *testing.T) {
 	}
 	const target = `{"repo":"ORG/repo","number":7`
 	sha := strings.Repeat("a", 40)
-	for _, tc := range []struct{ name, group, raw string }{
-		{"thread.pin", "threads.manage", `{"id":"s-abc","pinned":false}`},
-		{"thread.rename", "threads.manage", `{"id":"s-abc","name":"New name"}`},
-		{"thread.archive", "threads.manage", `{"id":"s-abc"}`},
-		{"pr.refresh", "pr.read", target + "}"},
-		{"pr.review", "pr.review", target + `,"verdict":"approve"}`},
-		{"pr.comment", "pr.review", target + `,"body":"A comment"}`},
-		{"pr.review.request", "pr.review", target + `,"kind":"user","login":"alex","requested":true}`},
-		{"pr.close", "pr.manage", target + "}"}, {"pr.reopen", "pr.manage", target + "}"},
-		{"pr.draft", "pr.manage", target + "}"}, {"pr.ready", "pr.manage", target + "}"},
-		{"pr.revert", "pr.manage", target + "}"},
-		{"pr.checkbox", "pr.manage", target + `,"index":0,"text":"task","checked":true}`},
-		{"pr.merge", "pr.manage", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":false}`},
-		{"pr.auto-merge", "pr.manage", target + `,"headSha":"` + sha + `","method":"squash"}`},
-		{"pr.auto-merge", "pr.manage", target + `,"off":true}`},
+	for _, tc := range []struct{ name, raw string }{
+		{"thread.pin", `{"id":"s-abc","pinned":false}`},
+		{"thread.rename", `{"id":"s-abc","name":"New name"}`},
+		{"thread.archive", `{"id":"s-abc"}`},
+		{"pr.refresh", target + "}"},
+		{"pr.review", target + `,"verdict":"approve"}`},
+		{"pr.comment", target + `,"body":"A comment"}`},
+		{"pr.review.request", target + `,"kind":"user","login":"alex","requested":true}`},
+		{"pr.close", target + "}"}, {"pr.reopen", target + "}"},
+		{"pr.draft", target + "}"}, {"pr.ready", target + "}"},
+		{"pr.revert", target + "}"},
+		{"pr.checkbox", target + `,"index":0,"text":"task","checked":true}`},
+		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":false}`},
+		{"pr.auto-merge", target + `,"headSha":"` + sha + `","method":"squash"}`},
+		{"pr.auto-merge", target + `,"off":true}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if g, err := plugin.ArtifactActionGroup(tc.name); g != tc.group || err != nil {
-				t.Fatalf("got %s %v", g, err)
+			if !plugin.ArtifactAction(tc.name) {
+				t.Fatal("refused")
 			}
 			cmd, ok := r.Get(tc.name)
 			if !ok {
@@ -55,8 +55,8 @@ func TestArtifactActionCatalog(t *testing.T) {
 			}
 		})
 	}
-	for _, name := range []string{"pr.viewer", "pr.thread.ask", "thread.get", "terminal.new", "thread.remove", "plugin.enable", "surface.open", "pr.merge "} {
-		if _, err := plugin.ArtifactActionGroup(name); !errors.Is(err, plugin.ErrInvalidArgument) {
+	for _, name := range []string{"pr.viewer", "pr.thread.ask", "thread.get", "terminal.new", "thread.remove", "plugin.enable", "surface.open", "companion.open", "pr.merge "} {
+		if plugin.ArtifactAction(name) {
 			t.Errorf("admitted %s", name)
 		}
 	}

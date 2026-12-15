@@ -2,15 +2,13 @@ import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode 
 import { Code, FileCode, LoaderCircle, PanelRight, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import type { ThreadItemView } from "@/api/thread";
 import { readFile } from "@/api/files";
-import { ArtifactPermissions } from "@/components/files/ArtifactPermissions";
 import { CodeBody } from "@/components/files/CodeBody";
 import { DedicatedHtml } from "@/components/files/DedicatedHtml";
 import { usePreviewNavigation } from "@/components/files/usePreviewNavigation";
-import { usePageConsent } from "@/components/files/usePageConsent";
-import { PageConsentBand } from "@/components/files/PageConsentBand";
 import { PageErrors } from "@/components/files/PageErrors";
+import { PageTrust } from "@/components/files/PageTrust";
 import { usePreviewGrant, type PreviewGrant } from "@/components/files/previewGrant";
-import { pageStoragePath, usePageThread } from "@/components/files/usePageThread";
+import { pageBridge } from "@/components/files/usePageThread";
 import { useFileChanges, useTabRead } from "@/components/files/useTabRead";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
@@ -203,8 +201,6 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
   const [version, setVersion] = useState(0);
   const [errors, setErrors] = useState<readonly PageError[]>([]);
   const reload = useReload(grant, setVersion);
-  const fullPage = usePageThread(page.abs, undefined, grant.preview);
-  const bridge = usePageConsent(fullPage.access?.trustState === "manual" ? fullPage.access : null);
   const navigation = usePreviewNavigation(grant.preview?.page?.documentId, `${String(version)}:${String(source)}`);
   useFileChanges(page.abs, () => {
     if (!grant.loading && !grant.preview) grant.retry();
@@ -216,7 +212,7 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
   return (
     <Lightbox onClose={close} returnFocus={(pane) => pane?.querySelector<HTMLElement>(`[data-testid="thread-html"][data-item="${CSS.escape(item.id)}"] [data-testid="thread-html-row"]`) ?? null}>
       <Strip page={page}>
-        <ArtifactPermissions access={grant.preview?.page} filePath={page.abs} compact hidden={!!navigation.linked} />
+        <PageTrust access={grant.preview?.page} filePath={page.abs} compact hidden={!!navigation.linked} />
         <Actions
           threadId={threadId}
           page={page}
@@ -234,7 +230,6 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
           Close
         </Button>
       </Strip>
-      {!source && !navigation.linked && bridge.asking && <PageConsentBand busy={bridge.answering} onAnswer={bridge.answer} />}
       {grant.preview && !source ? (
         <DedicatedHtml
           key={version}
@@ -243,11 +238,8 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
           url={grant.preview.url}
           scope={grantScope(grant)}
           name={page.title || page.name}
-          thread={grant.preview.page?.trustState || grant.preview.page?.consent === "unavailable" ? null : threadId}
-          {...(grant.preview.page?.trustState && {
-            page: fullPage.bridge, pagePath: grant.preview.page.path, onStale: grant.retry, onAsk: bridge.ask,
-          })}
-          storagePath={pageStoragePath(grant.preview.page)}
+          bridge={pageBridge(grant.preview.page, threadId)}
+          onStale={grant.retry}
           className="min-h-0 flex-1"
           onPageErrors={setErrors}
           onKey={close}

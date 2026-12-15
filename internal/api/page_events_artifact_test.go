@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +15,6 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
-	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
@@ -40,10 +38,9 @@ func TestArtifactEventFields(t *testing.T) {
 			}
 		}
 	}
-	for name, group := range map[string]string{"threads": "threads.read", "thread": "threads.read", "workspace": "projects.read", "project": "projects.read", "gitops": "projects.read", "action": "projects.read", "settings": "app.read", "plugin": "app.read", "update": "app.read", "gh": "pr.read"} {
-		src, ok := artifactEventSources[name]
-		if !ok || src.Group != group || pluginSources[name] == 0 {
-			t.Fatalf("wrong mapping %s: %+v", name, src)
+	for name, src := range artifactEventSources {
+		if pluginSources[name] == 0 {
+			t.Fatalf("unknown source %s: %+v", name, src)
 		}
 		check((&v1.Event{}).ProtoReflect().Descriptor(), eventFields{src.Field: src.Fields})
 	}
@@ -83,31 +80,9 @@ func TestArtifactEventSubscription(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	e := newPageEnv(t)
-	path := filepath.Join(e.root, "activity.html")
 	const html = "<!-- cf:artifact -->board"
-	if err := os.WriteFile(path, []byte(html), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.store.RecordCreation(ctx, path); err != nil {
-		t.Fatal(err)
-	}
-	p, err := e.store.ArtifactPermissions(ctx, path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	set := func(group string, allow bool) {
-		t.Helper()
-		c := page.PermissionChange{ArtifactID: p.ArtifactID, Revision: p.Revision}
-		if allow {
-			c.Allow = []string{group}
-		} else {
-			c.Deny = []string{group}
-		}
-		p, err = e.store.SetArtifactPermissions(ctx, path, c)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	p := e.artifact(t, "activity.html", html)
+	path := p.Path
 	f := newEventsFixture(t)
 	f.ws.Put(workspace.Workspace{ID: "w-1", Name: "one", Members: []string{"p"}})
 	h := NewPage(e.store, e.root, nil).WithEvents(f.events)
@@ -138,21 +113,17 @@ func TestArtifactEventSubscription(t *testing.T) {
 	}
 	closed(watch("ui"), connect.CodeInvalidArgument)
 	closed(watch("terminal"), connect.CodeInvalidArgument)
-	closed(watch("workspace"), connect.CodePermissionDenied)
-	set("projects.read", true)
-	closed(watch("threads"), connect.CodePermissionDenied)
-	closed(watch("settings"), connect.CodePermissionDenied)
 	first, second := watch("workspace"), watch("workspace")
 	expect(first, true, "one")
 	expect(second, true, "one")
-	set("threads.read", false)
 	f.ws.Put(workspace.Workspace{ID: "w-2", Name: "two"})
 	expect(first, false, "two")
 	expect(second, false, "two")
-	set("projects.read", false)
-	set("projects.read", true)
+	e.trust(t, path, false)
 	closed(first, connect.CodePermissionDenied)
 	closed(second, connect.CodePermissionDenied)
+	closed(watch("workspace"), connect.CodePermissionDenied)
+	p = e.trust(t, path, true)
 	next := watch("workspace")
 	expect(next, true, "two")
 	if err := os.WriteFile(path, []byte(html+"!"), 0600); err != nil {

@@ -102,7 +102,7 @@ message ShotRequest {
 message PageShot {
   // The resolved path.
   string path = 1;
-  // The thread the page acts for; "" for a page the user allowed, which no thread owns.
+  // The thread the page acts for; "" for a page no thread owns.
   string thread_id = 2;
   // The most to wait for the page to settle, in ms.
   int32 settle_ms = 3;

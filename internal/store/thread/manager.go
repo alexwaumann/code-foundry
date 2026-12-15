@@ -119,10 +119,10 @@ type Options struct {
 	// as paths.EnvPages and --add-dir, removed with the thread and, for threads that
 	// are gone, at New. Empty: none.
 	PagesRoot string
-	// PageStorageRoot is the directory each thread's page storage is kept under, one
-	// directory per thread id (paths.PageStorage; pagestorage.go): what its pages keep
-	// with cf.storage, removed with the thread and, for threads that are gone, at New.
-	// Empty: the thread's pages cannot store anything.
+	// PageStorageRoot is the directory each thread's own page storage was kept under, one
+	// directory per thread id (paths.PageStorage), before a page's storage became its
+	// file's: the page store carries it over (internal/store/page carry.go). Removed with
+	// the thread and, for threads that are gone, at New.
 	PageStorageRoot string
 	// Env entries ("KEY=VALUE") are added to every claude process's environment
 	// (Create, a start, Fork). The daemon passes its loopback endpoint and token so
@@ -386,8 +386,6 @@ type Manager struct {
 	reqs requests
 	// removed are the tombstones of removed threads (tombstones.go).
 	removed tombstones
-	// pageStore serializes reads and writes of the threads' page storage (pagestorage.go).
-	pageStore sync.Mutex
 	// spawnExtras is what every spawn adds (spawnextras.go); nil: nothing.
 	spawnExtras atomic.Pointer[SpawnExtrasFunc]
 	// pageRecorder keeps the pages the threads show and write (pageowners.go); nil: none.

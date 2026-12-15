@@ -20,12 +20,11 @@ import (
 // commands use it (docs/notes/page-ownership-daemon.md).
 type PageStore interface {
 	Access(ctx context.Context, path string) (page.Access, error)
-	BeginArtifactUse(context.Context, page.ArtifactDocument, string) (context.Context, func(), error)
-	CheckArtifactUse(context.Context, page.ArtifactDocument, string) error
+	BeginArtifactUse(context.Context, page.ArtifactDocument) (context.Context, func(), error)
+	CheckArtifactUse(context.Context, page.ArtifactDocument) error
 	ArtifactCredential(context.Context, page.ArtifactCredentialRequest) (page.CredentialStatus, error)
 	OpenArtifact(ctx context.Context, path, documentID string) (page.Access, []byte, error)
 	Allow(ctx context.Context, path string) (page.Access, error)
-	SetConsent(ctx context.Context, path string, allowed bool) (page.Access, error)
 	Storage(ctx context.Context, path string) (map[string]string, error)
 	SetStorage(ctx context.Context, path, key string, value *string) (map[string]string, error)
 }
@@ -107,9 +106,7 @@ func (h *Page) SetPageStorage(ctx context.Context, req *connect.Request[v1.SetPa
 	return connect.NewResponse(&v1.SetPageFileStorageResponse{Values: vals}), nil
 }
 
-// ProxyFetch implements PageService: ThreadService.ProxyFetch for a page no thread owns,
-// once the daemon has checked the user allowed it, or for a trusted self-contained one.
-// Capped per page file.
+// ProxyFetch implements PageService: an HTTP request for a trusted page. Capped per page file.
 func (h *Page) ProxyFetch(ctx context.Context, req *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error) {
 	if h.fetch == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon does not fetch for pages"))
@@ -132,7 +129,7 @@ func (h *Page) ProxyFetch(ctx context.Context, req *connect.Request[v1.PageProxy
 }
 
 // fetcher is the page a request is for: the trusted self-contained page whose document it
-// names, or the page at its path when the user allowed that one the bridge.
+// names, or the trusted page at its path.
 func (h *Page) fetcher(ctx context.Context, m *v1.PageProxyFetchRequest) (page.Access, error) {
 	path := h.path(m.GetPath())
 	if m.GetDocumentId() == "" {
@@ -148,14 +145,10 @@ func (h *Page) fetcher(ctx context.Context, m *v1.PageProxyFetchRequest) (page.A
 
 // PageAccessProto is a page's access as the API says it.
 func PageAccessProto(a page.Access) *v1.PageAccess {
-	out := &v1.PageAccess{Path: a.Path, ArtifactId: a.ArtifactID, DocumentId: a.DocumentID, ArtifactSdk: a.ArtifactSDK, DirectPreview: a.DirectPreview, OwnerThread: a.Owner, OwnerSource: ownerSourceProto(a.How()), Answer: consentProto(a.Consent), StoragePerFile: true}
-	out.TrustState, out.TrustRevision, out.TrustHistory = a.TrustState, a.TrustRevision, a.TrustHistory
+	out := &v1.PageAccess{Path: a.Path, ArtifactId: a.ArtifactID, DocumentId: a.DocumentID, ArtifactSdk: a.ArtifactSDK, DirectPreview: a.DirectPreview, OwnerThread: a.Owner, OwnerSource: ownerSourceProto(a.How())}
+	out.Trusted, out.TrustedByUser, out.TrustRevision, out.TrustHistory = a.Trusted, a.TrustedByUser, a.TrustRevision, a.TrustHistory
 	for _, o := range a.Owners {
 		out.Owners = append(out.Owners, &v1.PageOwner{ThreadId: o.Thread, Source: ownerSourceProto(o.How)})
-	}
-	out.Consent = out.Answer
-	if a.Owner != "" && a.TrustState != page.TrustManual {
-		out.Consent = v1.PageConsent_PAGE_CONSENT_OWNED
 	}
 	return out
 }
@@ -172,16 +165,6 @@ func ownerSourceProto(how string) v1.PageOwnerSource {
 	return v1.PageOwnerSource_PAGE_OWNER_SOURCE_UNSPECIFIED
 }
 
-func consentProto(c page.Consent) v1.PageConsent {
-	switch c {
-	case page.Allowed:
-		return v1.PageConsent_PAGE_CONSENT_ALLOWED
-	case page.Refused:
-		return v1.PageConsent_PAGE_CONSENT_REFUSED
-	}
-	return v1.PageConsent_PAGE_CONSENT_NOT_ASKED
-}
-
 // UnavailablePage is the access of a file that is no page the bridge is given, err saying
 // why (without the store's sentinel, "invalid argument: ").
 func UnavailablePage(err error) *v1.PageAccess {
@@ -189,7 +172,7 @@ func UnavailablePage(err error) *v1.PageAccess {
 	for _, s := range []error{page.ErrInvalidArgument, page.ErrNotFound, page.ErrGuarded} {
 		reason = strings.TrimPrefix(reason, s.Error()+": ")
 	}
-	return &v1.PageAccess{Consent: v1.PageConsent_PAGE_CONSENT_UNAVAILABLE, Answer: v1.PageConsent_PAGE_CONSENT_UNAVAILABLE, UnavailableReason: reason}
+	return &v1.PageAccess{UnavailableReason: reason}
 }
 
 // ArtifactCredential returns only editor metadata or a bounded service response.
@@ -225,7 +208,7 @@ func pageError(err error) error {
 		code = connect.CodePermissionDenied
 	case errors.Is(err, page.ErrArtifactTooLarge):
 		code = connect.CodeResourceExhausted
-	case errors.Is(err, page.ErrNotAsked), errors.Is(err, page.ErrUnverifiedArtifact), errors.Is(err, page.ErrStalePermissions):
+	case errors.Is(err, page.ErrUnverifiedArtifact), errors.Is(err, page.ErrStaleTrust):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, context.Canceled):
 		code = connect.CodeCanceled

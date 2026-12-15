@@ -26,7 +26,7 @@ func (h *Page) WithArtifactCommands(commands *command.Registry) *Page {
 
 // An action lives on its original RPC, including while the host asks the
 // user. A reply can only wake that call. It cannot supply replacement args,
-// outlive the grant or run the command a second time.
+// outlive the page's trust or run the command a second time.
 type artifactActions struct {
 	commands *command.Registry
 	mu       sync.Mutex
@@ -103,23 +103,19 @@ func (h *Page) ApproveArtifactAction(_ context.Context, req *connect.Request[v1.
 
 func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1.InvokeArtifactActionRequest], stream *connect.ServerStream[v1.ArtifactActionResponse]) error {
 	q := req.Msg
-	group, navigation := plugin.ArtifactNavigationGroup(q.Command)
-	if !navigation {
-		var err error
-		group, err = plugin.ArtifactActionGroup(q.Command)
-		if err != nil {
-			return pluginError(err)
-		}
+	navigation := plugin.ArtifactNavigation(q.Command)
+	if !navigation && !plugin.ArtifactAction(q.Command) {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("unavailable artifact action"))
 	}
 	doc := page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId}
-	active, release, err := h.store.BeginArtifactUse(ctx, doc, group)
+	active, release, err := h.store.BeginArtifactUse(ctx, doc)
 	if err != nil {
 		return pageError(err)
 	}
 	defer release()
 	caller := fmt.Sprintf("HTML artifact %q", filepath.Base(doc.Path))
 	if navigation {
-		return h.navigateArtifact(active, doc, group, caller, q, stream)
+		return h.navigateArtifact(active, doc, caller, q, stream)
 	}
 	reg := h.actions.commands
 	if reg == nil {
@@ -143,7 +139,7 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 		defer cancel()
 		return reg.Invoke(runCtx, command.Context{Origin: command.OriginPage}, cmd.Name, args, command.Confirmed(approved))
 	}
-	check := func() error { return h.store.CheckArtifactUse(active, doc, group) }
+	check := func() error { return h.store.CheckArtifactUse(active, doc) }
 	res, err := run(false)
 	var ce *command.ConfirmError
 	if errors.As(err, &ce) && ce.Command == cmd.Name && len(ce.Args) == 0 && ce.Declined == nil {

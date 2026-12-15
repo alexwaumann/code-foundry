@@ -206,7 +206,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pageFetch := proxyfetch.New(proxyfetch.Options{UserAgent: "code-foundry/" + opts.Version.Version, OwnPorts: []int{port, pagesPort},
 		Log: log.With("component", "page-fetch")})
 	defer pageFetch.Close()
-	threadAPI := api.NewThread(st.thread, events).WithFetch(pageFetch).WithNotifications(st.notification)
+	threadAPI := api.NewThread(st.thread, events).WithNotifications(st.notification)
 	gitopsAPI := api.NewGitOps(st.gitops, st.desktop)
 	ghAPI := api.NewGh(st.gh)
 	settingsAPI := api.NewSettings(st.settings).WithBackdrops(st.backdrops)
@@ -256,7 +256,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		}
 		return html, nil
 	})
-	filesystemAPI := api.NewFilesystem(st.home, st.project, grants).WithFileIndex(st.files).WithTemp(tempRoots).WithPagesPort(pagesPort).WithPagesRoot(p.Pages()).
+	filesystemAPI := api.NewFilesystem(st.home, st.project, grants).WithFileIndex(st.files).WithTemp(tempRoots).WithPagesPort(pagesPort).
 		WithIncludeIgnored(includeIgnored(st.settings)).WithRipgrep(st.ripgrep).WithPages(pages)
 	commands := command.NewRegistry()
 	facts := pluginFacts{thread: st.thread, project: st.project, gh: st.gh}

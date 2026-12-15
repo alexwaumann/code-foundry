@@ -2,9 +2,10 @@ import { fireEvent, cleanup, render, screen } from "@testing-library/react";
 import { create } from "@bufbuild/protobuf";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
-import { PageAccessSchema, PageConsent, PageOwnerSource } from "@/gen/codefoundry/v1/page_pb";
+import type { PageBridge } from "@/stores/bridgeHost";
+import { PageAccessSchema, PageOwnerSource } from "@/gen/codefoundry/v1/page_pb";
 
-/** The dedicated viewer keeps the owning thread and per-file storage rules. */
+/** A thread's page viewer gives a trusted page the bridge, for that thread when it owns the page. */
 const CF = "/Users/dev/src/code-foundry";
 const PAGE = `${CF}/docs/hello.html`;
 
@@ -14,11 +15,11 @@ vi.mock("@/api/files", async (orig) => {
   return {
     ...(await orig<typeof import("@/api/files")>()),
     previewFile: () =>
-      Promise.resolve({ url: "http://127.0.0.1:1/preview/g/docs/hello.html", scope: CF, singleFile: false, pageThread: "", page: toPageAccessView(grantPage.page as Parameters<typeof toPageAccessView>[0]) }),
+      Promise.resolve({ url: "http://127.0.0.1:1/preview/g/docs/hello.html", scope: CF, singleFile: false, page: toPageAccessView(grantPage.page as Parameters<typeof toPageAccessView>[0]) }),
   };
 });
 vi.mock("@/components/files/HtmlFrame", () => ({
-  HtmlFrame: ({ thread, storagePath, testId }: { thread?: string | null; storagePath?: string | null; testId: string }) => <div data-testid={testId} data-thread={thread ?? ""} data-storage={storagePath ?? ""} />,
+  HtmlFrame: ({ bridge, testId }: { bridge?: PageBridge; testId: string }) => <div data-testid={testId} data-bridge={bridge?.kind === "trusted" ? `${bridge.path} ${bridge.thread}` : "refused"} />,
 }));
 
 const { buildRows, buildTurns, decodeTimelineKey, timelineKey } = await import("@/lib/threadTimeline");
@@ -57,32 +58,30 @@ afterEach(() => {
 const owned = (over: object = {}) =>
   create(PageAccessSchema, {
     path: PAGE,
+    trusted: true,
+    artifactId: "a",
     ownerThread: "s-other",
     ownerSource: PageOwnerSource.WRITTEN,
     owners: [
       { threadId: "s-other", source: PageOwnerSource.WRITTEN },
       { threadId: "s-r1", source: PageOwnerSource.SHOWN },
     ],
-    consent: PageConsent.OWNED,
-    answer: PageConsent.NOT_ASKED,
-    storagePerFile: true,
     ...over,
   });
 
-describe("Page viewer ownership and storage", () => {
+describe("the page viewer's bridge", () => {
   it.each([
-    ["a generated page uses its own thread and the file's storage", owned({ artifactId: "generated" }), "s-r1", PAGE],
-    ["an older daemon uses its thread's own storage", owned({ storagePerFile: false }), "s-r1", ""],
-    ["a file outside the allowed roots cannot borrow its thread's storage", create(PageAccessSchema, { consent: PageConsent.UNAVAILABLE, answer: PageConsent.UNAVAILABLE, storagePerFile: true }), "", ""],
-    ["a shown file stays sandboxed", owned({ trustState: "sandbox" }), "", ""],
-    ["a manually trusted file can use its bridge only in a verified full view", owned({ trustState: "manual", consent: PageConsent.ALLOWED, artifactId: "manual" }), "", ""],
-    ["a daemon older than page ownership", undefined, "s-r1", ""],
-  ])("%s", async (_name, page, thread, storage) => {
+    ["a trusted page acts for the thread it is shown in, one of its owners", owned(), `${PAGE} s-r1`],
+    ["one this thread does not own acts for its first owner", owned({ owners: [{ threadId: "s-other", source: PageOwnerSource.WRITTEN }] }), `${PAGE} s-other`],
+    ["one no thread owns has the bridge without a thread", owned({ ownerThread: "", owners: [] }), `${PAGE} `],
+    ["an untrusted page cannot borrow its thread's bridge", owned({ trusted: false }), "refused"],
+    ["a file outside the allowed roots has none", create(PageAccessSchema, { unavailableReason: "outside your home folder" }), "refused"],
+    ["no word of the page: none", undefined, "refused"],
+  ])("%s", async (_name, page, bridge) => {
     grantPage.page = page;
     mount();
     fireEvent.click(screen.getByTestId("thread-html-row"));
     const frame = await screen.findByTestId("thread-html-lightbox-frame");
-    expect(frame.dataset.thread).toBe(thread);
-    expect(frame.dataset.storage).toBe(storage);
+    expect(frame.dataset.bridge).toBe(bridge);
   });
 });

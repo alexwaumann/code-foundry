@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
 import catalog from "../../mock/gen/artifact-actions.json";
-import { artifactActionGroup, artifactActions } from "./artifactActions";
+import { artifactActions } from "./artifactActions";
 
-it("only advertises the daemon's reviewed groups and commands", () => {
-  expect(Object.fromEntries(artifactActions.map(name => [name, artifactActionGroup(name)])))
-    .toEqual(Object.fromEntries(Object.entries(catalog).map(([name, item]) => [name, item.group])));
+it("offers a trusted page exactly the daemon's reviewed commands", () => {
+  expect([...artifactActions].sort()).toEqual(Object.keys(catalog).sort());
 });

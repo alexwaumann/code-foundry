@@ -14,8 +14,8 @@
  * to it are dropped. A document says hello as its script starts and bye as it goes
  * (pagehide); a load with no hello since the one before is a document without the script
  * (a link followed elsewhere) and starts over too. dispose (the frame unmounts) does the
- * same for good. A frame with no owning thread (a File tab on an arbitrary HTML file) gets
- * a ready with no thread, no verbs and no sources, and every call refused.
+ * same for good. An untrusted page gets a ready with no thread, no verbs and no sources, and
+ * every call refused, whichever thread owns it.
  *
  * Limits (BRIDGE_LIMITS): BRIDGE_LIMITS.runs runs in flight and BRIDGE_LIMITS.subscriptions
  * subscriptions per document, a run id unique among the runs in flight; past them a call
@@ -35,8 +35,8 @@
  * oldest is a minute old: past those a call is refused `invalid`, with the seconds to wait.
  * A yes holds nothing back. These last across its documents.
  *
- * A `cf:fetch` (docs/notes/bridge-fetch.md) goes to ThreadService.ProxyFetch under the
- * page's thread: the daemon makes the request, so the API's CORS rules do not apply. It
+ * A `cf:fetch` (docs/notes/bridge-fetch.md) goes to PageService.ProxyFetch under the page's
+ * file: the daemon makes the request, so the API's CORS rules do not apply. It
  * counts with the runs, `cf:cancel` and a new document abort it, and only its `invalid`,
  * `failed` and `timeout` answers reach the error strip.
  *
@@ -45,9 +45,8 @@
  *
  * Page storage (docs/notes/bridge-fix-storage.md, page-storage-per-file.md): `cf:ready`
  * carries the stored map and every `cf:store` goes to the daemon: the page file's storage
- * (PageService.PageStorage/SetPageStorage {path}) whichever thread the page acts for, when the
- * daemon keeps storage per file (`storagePath`, and always for a page alone); its thread's
- * (ThreadService) from an older daemon. One call at a time per storage, in the order sent;
+ * (PageService.PageStorage/SetPageStorage {path}) whichever thread the page acts for. One
+ * call at a time per storage, in the order sent;
  * every other frame of that storage (a card and a tab of the same file) hears the map after,
  * and the daemon's page source names the page (storage_paths) to every client, so another
  * window's frames read it again (applyPageStorageEvent); bridge.js tells the page which of its
@@ -60,17 +59,16 @@
  * and ready are counted in flight, its cf.storage writes are kept in the page's copy and
  * never saved, and it never asks the user.
  *
- * The daemon has the last word on a page's access (docs/notes/page-access-live.md): a page
- * alone's run names its page (pageContext's pagePath), and Invoke refuses it unless the user
- * allows the page now. A refusal for the page's access (that one, PageService's consent errors,
- * a storage that cannot be read at ready) tells the page the truth and calls `onStale` once per
- * access, so the frame reads its grant again and follows it (setPage, or a new host).
+ * The daemon has the last word on a page's access (docs/notes/page-access-live.md): a run
+ * names its page (pageContext's pagePath), and Invoke refuses it unless the page is trusted
+ * now. A refusal for the page's access (that one, PageService's, a storage that cannot be read
+ * at ready) tells the page the truth and calls `onStale` once, so the frame reads its grant
+ * again and makes a new host under it.
  */
 import { listCommands, type CommandView, type UiContextView } from "@/api/command";
 import { bridgeErrorOf } from "@/api/bridge";
-import { getPageFileStorage, proxyPageFetch, refusedPageOf, setPageFileStorage, type PageEventView } from "@/api/page";
-import { getPageStorage, setPageStorage, type PageStorageValues } from "@/api/pageStorage";
-import { proxyFetch, type ProxyFetchAnswer, type ProxyFetchCall } from "@/api/proxyFetch";
+import { getPageFileStorage, proxyPageFetch, refusedPageOf, setPageFileStorage, type PageEventView, type PageStorageValues } from "@/api/page";
+import type { ProxyFetchCall } from "@/api/proxyFetch";
 import {
   BRIDGE_LIMITS,
   errorResult,
@@ -81,13 +79,11 @@ import {
   jsonSafe,
   needsGesture,
   needsThread,
-  NO_THREAD,
-  NOT_ALLOWED,
+  NOT_TRUSTED,
   okResult,
   parsePageMessage,
   readyMessage,
   unknownVerb,
-  type AskingMessage,
   type BridgeError,
   type BridgeErrorCode,
   type CallId,
@@ -102,7 +98,6 @@ import {
 import { REPORTED_CODES, type PageError } from "@/lib/pageErrors";
 import { tildify } from "@/lib/path";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { CommandFailedSchema } from "@/gen/codefoundry/v1/command_pb";
 import { publishedTheme } from "@/lib/theme";
 import { bridgeSources } from "./bridgeSources";
 import { invokeConfirmed } from "./commands";
@@ -151,23 +146,20 @@ function quotedName(name: string): string {
  * cannot change it: the host builds this. A verb on a worktree or terminal takes it in its
  * args, as from the CLI.
  */
-export function pageContext(threadId: string, pagePath = ""): UiContextView {
-  // "" for a page no thread owns: the context of the CLI outside any thread, naming the page,
-  // whose call the daemon runs only while the user allows it (docs/notes/page-access-live.md).
-  return { ...emptyContext, activeView: "", activeThreadId: threadId, origin: "page", ...(pagePath ? { pagePath } : {}) };
+export function pageContext(threadId: string, pagePath: string): UiContextView {
+  // threadId is "" for a page no thread owns: the context of the CLI outside any thread. The
+  // daemon runs the call only while the page it names is trusted (docs/notes/page-access-live.md).
+  return { ...emptyContext, activeView: "", activeThreadId: threadId, origin: "page", pagePath };
 }
 
 /** The codes of a fetch's answer the strip reports: not `unavailable` (no bridge, which the page shows itself). */
 const FETCH_REPORTED: ReadonlySet<BridgeErrorCode> = new Set(["invalid", "failed", "timeout"]);
 
-export type HostMessage = ReadyMessage | AskingMessage | ResultMessage | EventMessage | PendingMessage | ResumeMessage | StorageMessage;
+export type HostMessage = ReadyMessage | ResultMessage | EventMessage | PendingMessage | ResumeMessage | StorageMessage;
 
-/**
- * Each storage's calls (a thread's, `thread:<id>`, or a page file's, `page:<path>`),
- * chained so the daemon sees writes and reads in the order sent.
- */
+/** Each page file's storage calls, by path, chained so the daemon sees writes and reads in the order sent. */
 const storageChains = new Map<string, Promise<unknown>>();
-/** The live hosts of each storage, told the storage after another one wrote. */
+/** The live hosts of each page file, told its storage after another one wrote. */
 const storageFrames = new Map<string, Set<(values: PageStorageValues) => void>>();
 
 function onStorageChain<T>(key: string, call: () => Promise<T>): Promise<T> {
@@ -180,21 +172,20 @@ function onStorageChain<T>(key: string, call: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** The storages whose read for the daemon's news is queued and not started: one more is enough. */
+/** The files whose storage read for the daemon's news is queued and not started: one more is enough. */
 const refreshing = new Set<string>();
 
-/** Reads a storage again on its chain and hands the map to every live frame of it. */
-function refreshStorage(key: string): void {
-  if (!storageFrames.has(key) || refreshing.has(key)) return;
-  refreshing.add(key);
+/** Reads a page file's storage again on its chain and hands the map to every live frame of it. */
+function refreshStorage(path: string): void {
+  if (!storageFrames.has(path) || refreshing.has(path)) return;
+  refreshing.add(path);
   const read = (): Promise<PageStorageValues> => {
-    refreshing.delete(key);
-    if (key.startsWith("page:")) return getPageFileStorage(key.slice("page:".length));
-    return getPageStorage(key.slice("thread:".length));
+    refreshing.delete(path);
+    return getPageFileStorage(path);
   };
-  void onStorageChain(key, read).then(
+  void onStorageChain(path, read).then(
     (values) => {
-      for (const hear of storageFrames.get(key) ?? []) hear(values);
+      for (const hear of storageFrames.get(path) ?? []) hear(values);
     },
     // A storage the page may no longer read: its frame hears that from its own calls.
     () => undefined,
@@ -210,114 +201,49 @@ function refreshStorage(key: string): void {
  */
 export function applyPageStorageEvent(ev: Pick<PageEventView, "storagePaths" | "all">): void {
   if (ev.all) {
-    for (const key of [...storageFrames.keys()]) refreshStorage(key);
+    for (const path of [...storageFrames.keys()]) refreshStorage(path);
     return;
   }
-  for (const path of ev.storagePaths) refreshStorage(`page:${path}`);
+  for (const path of ev.storagePaths) refreshStorage(path);
 }
 
 /**
- * What a frame with no thread may do (docs/notes/page-ownership-gui.md): `allowed`, the
- * bridge without a thread, for the page at its resolved `path` (PageAccess.path); `ask`,
- * nothing until the user answers (its ready held); `refused`, nothing, every call refused
- * with `error`.
+ * What a page may do (docs/notes/page-ownership-gui.md): everything, for the page at its
+ * resolved `path` (PageAccess.path), as `thread`, the thread it acts for ("" for none); or
+ * nothing, every call refused with `error`, which the footer shows and the error strip does not.
  */
-export type PageBridge = { kind: "allowed"; path: string } | { kind: "ask" } | { kind: "refused"; error: BridgeError };
+export type PageBridge = { kind: "trusted"; path: string; thread: string } | { kind: "refused"; error: BridgeError };
 
-/**
- * Whom a host acts for now. A thread's `storage` is the page file its cf.storage is kept for
- * (PageService), or null for its thread's own (an older daemon). `quiet`: its refusals are the
- * user's own answer (or no page at all), which the footer shows: not reported to the error strip.
- */
-type Mode = { kind: "thread"; id: string; storage: string | null } | { kind: "page"; path: string } | { kind: "ask" } | { kind: "none"; error: BridgeError; quiet: boolean };
-
-function modeOf(threadId: string | null, page: PageBridge | undefined, storagePath = ""): Mode {
-  if (threadId !== null) return { kind: "thread", id: threadId, storage: storagePath || null };
-  if (!page) return { kind: "none", error: NO_THREAD, quiet: false };
-  if (page.kind === "allowed") return { kind: "page", path: page.path };
-  if (page.kind === "ask") return { kind: "ask" };
-  return { kind: "none", error: page.error, quiet: true };
+/** Whether a PageService error is the daemon's refusal of the page: its trust changed since this frame was told. */
+function isTrustError(err: unknown): boolean {
+  return err instanceof ConnectError && err.code === Code.PermissionDenied;
 }
 
-function sameMode(a: Mode, b: Mode): boolean {
-  if (a.kind !== b.kind) return false;
-  if (a.kind === "thread" && b.kind === "thread") return a.id === b.id && a.storage === b.storage;
-  if (a.kind === "page" && b.kind === "page") return a.path === b.path;
-  if (a.kind === "none" && b.kind === "none") return a.error.message === b.error.message;
-  return true;
-}
-
-/** The page file whose storage a mode reads and writes; null for its thread's own or none. */
-function storageFile(m: Mode): string | null {
-  if (m.kind === "thread") return m.storage;
-  if (m.kind === "page") return m.path;
-  return null;
-}
-
-/** The storage a mode reads and writes (a page file's, `page:<path>`, or a thread's own, `thread:<id>`), or null for none. */
-function storageKey(m: Mode): string | null {
-  const file = storageFile(m);
-  if (file !== null) return `page:${file}`;
-  if (m.kind === "thread") return `thread:${m.id}`;
-  return null;
-}
-
-/**
- * Whether a PageService error is the daemon's consent refusal: the answer changed elsewhere
- * since this frame was told.
- */
-function isConsentError(err: unknown): boolean {
-  return err instanceof ConnectError && (err.code === Code.PermissionDenied || (err.code === Code.FailedPrecondition && err.findDetails(CommandFailedSchema).length === 0));
-}
-
-/**
- * A PageService error as a page alone sees it: a consent refusal says the user has not
- * allowed the page; anything else as a thread's (bridgeErrorOf).
- */
+/** A PageService error as the page sees it. */
 function pageErrorOf(err: unknown): BridgeError {
-  return isConsentError(err) ? NOT_ALLOWED : bridgeErrorOf(err);
+  return isTrustError(err) ? NOT_TRUSTED : bridgeErrorOf(err);
 }
 
-/** The daemon's refusal of a verb whose thread arg defaults to the caller's thread, which a page alone has not got. */
+/** The daemon's refusal of a verb whose thread arg defaults to the caller's thread, which a page no thread owns has not got. */
 const NO_ACTIVE_THREAD = "(default: the active thread; there is none)";
 
 /** No code: the refusals the error strip does not show. */
 const QUIET: ReadonlySet<BridgeErrorCode> = new Set();
-
-/** How many calls a document may make while its ready is held; past them each is refused. */
-const HELD_MAX = 64;
 
 export interface BridgeHost {
   /** The frame fired load: a document without the script, unless it said hello since the last load, starts over. */
   loaded: () => void;
   /** A message from the frame's own window (the caller checked `event.source`, origin and nonce). */
   receive: (data: unknown) => void;
-  /**
-   * What a frame with no thread may do now (the user answered, or the grant was read
-   * again). A held ready goes out under the new access, and the calls held with it run.
-   * True when a document that already had its ready under the old access is in the frame:
-   * its calls were stopped, and the frame should load it again so it starts under the new.
-   */
-  setPage: (page: PageBridge) => boolean;
   /** The frame unmounts: stop everything. */
   dispose: () => void;
 }
 
 export interface BridgeFrame {
-  /** The thread the page acts for; null when it has none (`page` then says what it may do). */
-  threadId: string | null;
-  /**
-   * The page file (PageAccess.path) a page acting for a thread keeps its cf.storage for, when
-   * the daemon keeps storage per file (PageAccess.storage_per_file); absent: its thread's own
-   * (an older daemon). A page with no thread keeps it for `page.path`.
-   */
-  storagePath?: string;
-  /** What a page with no thread may do at first (setPage changes it); absent: nothing, refused with NO_THREAD (a daemon older than page ownership). */
-  page?: PageBridge;
+  /** What the page may do, for the host's life. */
+  page: PageBridge;
   /** The page's file name, quoted under "Asked by" in a confirmation. */
   pageName: string;
-  /** The page's file, named under "Asked by" for a page with no thread; "" when not known. */
-  pagePath?: string;
   /** Whether the user is in this frame now (lib/frameAttention.ts). */
   userPresent: () => boolean;
   /** Posts to the frame's window. */
@@ -327,12 +253,10 @@ export interface BridgeFrame {
    * (lib/pageErrors.ts REPORTED_CODES), for the current document only.
    */
   onError?: (e: Omit<PageError, "count">) => void;
-  /** A document said hello while the page is `ask`: it wants Code Foundry, so the user is asked. */
-  onAsk?: () => void;
   /**
-   * The daemon refused a call for what the host acts under (the page's answer changed in
-   * another window or the CLI, its thread's storage is gone): the frame's grant should be
-   * read again, and setPage (or a new host) follows it. Once per access.
+   * The daemon refused a call for what the host acts under (the page's trust changed in
+   * another window or the CLI): the frame's grant should be read again, and a new host
+   * follows it. Once.
    */
   onStale?: () => void;
   /** A page check's copy (lib/pageCheck.ts): what the page does is counted, nothing is saved or asked. */
@@ -347,8 +271,9 @@ export interface BridgeCheck {
 }
 
 export function createBridgeHost(frame: BridgeFrame): BridgeHost {
-  const { threadId } = frame;
-  let mode: Mode = modeOf(threadId, frame.page, frame.storagePath);
+  const { page } = frame;
+  /** The thread the page's calls run in, "" for none. */
+  const tid = page.kind === "trusted" ? page.thread : "";
   /** The document now in the frame; a reply for an older one is dropped. */
   let doc = 0;
   let disposed = false;
@@ -363,12 +288,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   const running = new Map<CallId, AbortController>();
   /** Whether a document said hello since the frame's last load. */
   let greeted = false;
-  /** The document that last said hello (doc's value then): it is still in the frame while equal. */
-  let helloDoc = -1;
-  /** Whether the document now in the frame waits for its ready (`ask`), and the calls it made meanwhile. */
-  let heldReady = false;
-  let held: PageMessage[] = [];
-  /** Whether onStale was called under the access the host has now. */
+  /** Whether onStale was called. */
   let staleSaid = false;
   const stale = () => {
     if (disposed || staleSaid) return;
@@ -378,26 +298,17 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   const hearStorage = (values: PageStorageValues) => {
     post(doc, { type: "cf:storage", values });
   };
-  /** The storage this host hears other frames' writes to, or null. */
-  let joined: string | null = null;
-  const joinStorage = () => {
-    const key = storageKey(mode);
-    if (key === joined) return;
-    leaveStorage();
-    if (key === null) return;
-    let frames = storageFrames.get(key);
-    if (!frames) storageFrames.set(key, (frames = new Set()));
-    frames.add(hearStorage);
-    joined = key;
-  };
+  // Hear other frames' writes to the page's storage.
+  if (page.kind === "trusted") {
+    const frames = storageFrames.get(page.path) ?? new Set();
+    storageFrames.set(page.path, frames.add(hearStorage));
+  }
   const leaveStorage = () => {
-    if (joined === null) return;
-    const frames = storageFrames.get(joined);
+    if (page.kind !== "trusted") return;
+    const frames = storageFrames.get(page.path);
     frames?.delete(hearStorage);
-    if (frames?.size === 0) storageFrames.delete(joined);
-    joined = null;
+    if (frames?.size === 0) storageFrames.delete(page.path);
   };
-  joinStorage();
 
   const post = (forDoc: number, msg: HostMessage) => {
     if (disposed || forDoc !== doc) return;
@@ -420,23 +331,9 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     if (frame.check || reported.has(error.code)) frame.onError?.({ call, code: error.code, message: error.message, atMs: Date.now() });
   };
 
-  /** Why the page may make no call now, or null when it may. */
-  const noBridge = (): BridgeError | null => {
-    if (mode.kind === "none") return mode.error;
-    if (mode.kind === "ask") return NOT_ALLOWED;
-    return null;
-  };
-  /** The codes of a no-bridge refusal the strip reports: none for a page the user refused or no page. */
-  const noBridgeReported = (codes: ReadonlySet<BridgeErrorCode> = REPORTED_CODES): ReadonlySet<BridgeErrorCode> => (mode.kind === "none" && mode.quiet ? QUIET : codes);
-
-  /** The thread the page's calls run in: its own, or "" for a page alone. */
-  const contextThread = (): string => (mode.kind === "thread" ? mode.id : "");
-
-  const listed = (): Promise<readonly CommandView[]> => {
-    if (mode.kind === "none" || mode.kind === "ask") return Promise.resolve([]);
-    const id = contextThread();
+  const listed = (path: string): Promise<readonly CommandView[]> => {
     commands ??= Promise.resolve()
-      .then(() => listCommands(pageContext(id), { includeUnavailable: true }))
+      .then(() => listCommands(pageContext(tid, path), { includeUnavailable: true }))
       .catch((err: unknown) => {
       // Asked again by the next ready or run.
       commands = null;
@@ -445,34 +342,21 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     return commands;
   };
 
-  const readStorage = (m: Mode): Promise<PageStorageValues> => {
-    const key = storageKey(m);
-    if (key === null) return Promise.resolve({});
-    const file = storageFile(m);
-    return onStorageChain(key, () => (file !== null ? getPageFileStorage(file) : m.kind === "thread" ? getPageStorage(m.id) : Promise.resolve({})));
-  };
-
   const ready = (forDoc: number) => {
-    const m = mode;
-    if (m.kind === "ask") {
-      heldReady = true;
-      post(forDoc, { type: "cf:asking", cf: 1 });
-      frame.onAsk?.();
+    if (page.kind === "refused") {
+      post(forDoc, readyMessage({ kind: "none", refusal: page.error.message }, publishedTheme(), []));
       return;
     }
-    if (m.kind === "none") {
-      post(forDoc, readyMessage({ kind: "none", refusal: m.error.message }, publishedTheme(), []));
-      return;
-    }
+    const { path } = page;
     frame.check?.busy(1);
-    const access = m.kind === "thread" ? { kind: "thread" as const, thread: { id: m.id, name: useThreadsStore.getState().byId[m.id]?.name ?? "" } } : { kind: "page" as const };
-    const verbs = listed().then(
+    const access = tid ? { kind: "thread" as const, thread: { id: tid, name: useThreadsStore.getState().byId[tid]?.name ?? "" } } : { kind: "page" as const };
+    const verbs = listed(path).then(
       (cmds) => cmds,
       () => [],
     );
     // A storage the daemon cannot read now reads as empty; a write still goes through. The
-    // grant is read again: the page may have lost its thread or its answer meanwhile.
-    const storage = readStorage(m).catch(() => {
+    // grant is read again: the page may have lost its trust meanwhile.
+    const storage = onStorageChain(path, () => getPageFileStorage(path)).catch(() => {
       stale();
       return {};
     });
@@ -484,30 +368,27 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   };
 
   const store = (forDoc: number, id: CallId, key: string, value: string | null) => {
-    const m = mode;
-    const sk = storageKey(m);
-    if (sk === null) {
-      post(forDoc, errorResult(id, noBridge() ?? NO_THREAD));
+    if (page.kind === "refused") {
+      post(forDoc, errorResult(id, page.error));
       return;
     }
+    const { path } = page;
     // A check's copy: the page has the write already (bridge.js applies it at once); it is not saved.
     if (frame.check) {
       frame.check.stored();
       post(forDoc, okResult(id, { message: "", resultJson: "" }));
       return;
     }
-    const file = storageFile(m);
-    const write = () => (file !== null ? setPageFileStorage(file, key, value) : m.kind === "thread" ? setPageStorage(m.id, key, value) : Promise.resolve({}));
-    void onStorageChain(sk, write).then(
+    void onStorageChain(path, () => setPageFileStorage(path, key, value)).then(
       (values) => {
         post(forDoc, okResult(id, { message: "", resultJson: "" }));
-        for (const hear of storageFrames.get(sk) ?? []) if (hear !== hearStorage) hear(values);
+        for (const hear of storageFrames.get(path) ?? []) if (hear !== hearStorage) hear(values);
       },
       async (err: unknown) => {
-        if (file !== null && isConsentError(err)) stale();
-        post(forDoc, errorResult(id, file !== null ? pageErrorOf(err) : bridgeErrorOf(err)));
+        if (isTrustError(err)) stale();
+        post(forDoc, errorResult(id, pageErrorOf(err)));
         // The page applied the write already: put back what is stored.
-        const values = await readStorage(m).catch(() => null);
+        const values = await onStorageChain(path, () => getPageFileStorage(path)).catch(() => null);
         if (values) post(forDoc, { type: "cf:storage", values });
       },
     );
@@ -573,23 +454,18 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   };
 
   /** Who asks, under the confirmation's "Asked by": the page and its thread, or the page's file when it has none. */
-  const callerDetail = (): string => {
-    const page = `Page ${quotedName(frame.pageName)}`;
-    if (mode.kind === "thread") {
-      const id = mode.id;
-      return `${page} in thread ${quotedName(useThreadsStore.getState().byId[id]?.name || id)}`;
-    }
-    return frame.pagePath ? `${page} at ${tildify(frame.pagePath)}` : page;
+  const callerDetail = (path: string): string => {
+    const name = `Page ${quotedName(frame.pageName)}`;
+    return tid ? `${name} in thread ${quotedName(useThreadsStore.getState().byId[tid]?.name || tid)}` : `${name} at ${tildify(path)}`;
   };
 
   const run = async (forDoc: number, id: CallId, verb: string, args: Record<string, string>, present: boolean) => {
     frame.check?.call();
-    const none = noBridge();
-    if (none) {
-      fail(forDoc, id, verb, none, null, noBridgeReported());
+    if (page.kind === "refused") {
+      fail(forDoc, id, verb, page.error, null, QUIET);
       return;
     }
-    const tid = contextThread();
+    const { path } = page;
     const refused = refusal(id);
     if (refused) {
       fail(forDoc, id, verb, refused);
@@ -600,7 +476,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     frame.check?.busy(1);
     const asked = { declined: false, refused: null as BridgeError | null, started: false };
     try {
-      const cmds = await listed().catch(() => []);
+      const cmds = await listed(path).catch(() => []);
       const spec = cmds.find((c) => c.name === verb);
       // A name that is no command says so, not that it needs a click (the daemon would say the
       // same after one). No list (the daemon did not answer) leaves the name to the daemon.
@@ -615,7 +491,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       const cwd = tid ? (useThreadsStore.getState().byId[tid]?.worktreePath ?? "") : "";
       const callArgs = spec ? fillPageArgs(args, spec.args, { threadId: tid, cwd }) : args;
       if (abort.signal.aborted) return;
-      const res = await invokeConfirmed(verb, callArgs, pageContext(tid, mode.kind === "page" ? mode.path : ""), undefined, {
+      const res = await invokeConfirmed(verb, callArgs, pageContext(tid, path), undefined, {
         signal: abort.signal,
         ask: async (req) => {
           // A later stage of a run is the same question going on, not a new one.
@@ -625,7 +501,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
             return false;
           }
           asked.started = true;
-          const yes = await question(forDoc, id, { ...req, guarded: true, caller: "a page", callerDetail: callerDetail() });
+          const yes = await question(forDoc, id, { ...req, guarded: true, caller: "a page", callerDetail: callerDetail(path) });
           if (!yes) asked.declined = true;
           else post(forDoc, { type: "cf:resume", id });
           return yes;
@@ -635,17 +511,17 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       else if (asked.declined) fail(forDoc, id, verb, { code: "declined", message: "the user declined" }, res);
       else {
         post(forDoc, okResult(id, res ?? { message: "", resultJson: "" }));
-        // The saved file's notice opens it in the thread's panel: a page alone has none.
+        // The saved file's notice opens it in the thread's panel: a page with no thread has none.
         if (tid) noticePageResult(tid, verb, res);
       }
     } catch (err) {
       // An aborted call's page gave up on it, or is gone: nobody to answer.
       if (abort.signal.aborted && isAbort(err)) return;
-      // The daemon would not run a call of a page the user no longer allows (another window
-      // stopped allowing it, the CLI): say so, and read the grant again so the frame follows.
+      // The daemon would not run a call of a page that is no longer trusted (another window
+      // or the CLI stopped it): say so, and read the grant again so the frame follows.
       if (refusedPageOf(err)) {
         stale();
-        fail(forDoc, id, verb, NOT_ALLOWED, null, QUIET);
+        fail(forDoc, id, verb, NOT_TRUSTED, null, QUIET);
         return;
       }
       const e = bridgeErrorOf(err);
@@ -661,9 +537,8 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   const fetch = async (forDoc: number, m: Extract<PageMessage, { kind: "fetch" }>) => {
     const call = fetchCall(m.url);
     frame.check?.call();
-    const none = noBridge();
-    if (none) {
-      fail(forDoc, m.id, call, none, null, noBridgeReported(FETCH_REPORTED));
+    if (page.kind === "refused") {
+      fail(forDoc, m.id, call, page.error, null, QUIET);
       return;
     }
     const refused = refusal(m.id);
@@ -674,18 +549,13 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     const abort = new AbortController();
     running.set(m.id, abort);
     frame.check?.busy(1);
-    const at = mode;
     const req: ProxyFetchCall = { url: m.url, method: m.method, headers: m.headers, body: m.body, timeoutMs: m.timeout };
     try {
-      let res: ProxyFetchAnswer;
-      if (at.kind === "thread") res = await proxyFetch(at.id, req, { signal: abort.signal });
-      else if (at.kind === "page") res = await proxyPageFetch(at.path, req, { signal: abort.signal });
-      else throw new Error("unreachable");
-      post(forDoc, fetchResult(m.id, res));
+      post(forDoc, fetchResult(m.id, await proxyPageFetch(page.path, req, { signal: abort.signal })));
     } catch (err) {
       if (abort.signal.aborted && isAbort(err)) return;
-      if (at.kind === "page" && isConsentError(err)) stale();
-      fail(forDoc, m.id, call, at.kind === "page" ? pageErrorOf(err) : bridgeErrorOf(err), null, FETCH_REPORTED);
+      if (isTrustError(err)) stale();
+      fail(forDoc, m.id, call, pageErrorOf(err), null, FETCH_REPORTED);
     } finally {
       if (running.get(m.id) === abort) running.delete(m.id);
       frame.check?.busy(-1);
@@ -703,17 +573,15 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   const on = (forDoc: number, id: CallId, source: string) => {
     const call = `cf.on("${source}")`;
     frame.check?.call();
-    const none = noBridge();
-    if (none) {
-      fail(forDoc, id, call, none, null, noBridgeReported());
+    if (page.kind === "refused") {
+      fail(forDoc, id, call, page.error, null, QUIET);
       return;
     }
     if (!isBridgeSource(source)) {
       fail(forDoc, id, call, { code: "invalid", message: `no source ${source}` });
       return;
     }
-    // The page's own thread: a page alone has none to follow. Every other source is app-wide.
-    const tid = contextThread();
+    // The page's own thread, if it has one. Every other source is app-wide.
     if (source === "thread" && !tid) {
       fail(forDoc, id, call, needsThread(call));
       return;
@@ -765,8 +633,6 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   const startOver = () => {
     doc++;
     stopAll();
-    heldReady = false;
-    held = [];
   };
 
   /** Acts on one call of the document now in the frame. */
@@ -812,43 +678,13 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
         case "hello":
           startOver();
           greeted = true;
-          helloDoc = doc;
           ready(doc);
           return;
         case "bye":
           startOver();
           return;
       }
-      if (heldReady) {
-        // The user is still being asked: the call waits for the answer, within a bound.
-        if (held.length < HELD_MAX) held.push(m);
-        else if (m.kind !== "off" && m.kind !== "cancel") fail(doc, m.id, m.kind === "bad" ? m.call : m.kind, { code: "invalid", message: `too many calls while the user is asked about this page (${String(HELD_MAX)})` });
-        return;
-      }
       dispatch(m);
-    },
-    setPage: (page) => {
-      if (disposed || threadId !== null) return false;
-      const next = modeOf(null, page);
-      if (sameMode(mode, next)) return false;
-      mode = next;
-      commands = null;
-      staleSaid = false;
-      joinStorage();
-      if (heldReady) {
-        if (next.kind === "ask") return false;
-        // The answer came while the document waited: its ready, then its calls, in order.
-        heldReady = false;
-        const calls = held;
-        held = [];
-        ready(doc);
-        for (const c of calls) dispatch(c as Exclude<PageMessage, { kind: "hello" | "bye" }>);
-        return false;
-      }
-      // A document that already had its ready under the old access: stop it; the frame loads it again.
-      const live = helloDoc === doc;
-      stopAll();
-      return live;
     },
     dispose: () => {
       if (disposed) return;

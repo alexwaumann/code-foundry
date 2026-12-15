@@ -18,7 +18,7 @@
  *   (docs/notes/bridge-fix-storage.md)
  * - `{ type: "cf:cancel", id }`: the page gave up on a run or a fetch (its timeout)
  * - `{ type: "cf:fetch", id, url, method, headers, body, timeout }`: an HTTP request the
- *   daemon makes (ThreadService.ProxyFetch), headers an object of strings, body a string,
+ *   daemon makes (PageService.ProxyFetch), headers an object of strings, body a string,
  *   timeout ms; counted with the runs (docs/notes/bridge-fetch.md)
  * (`cf:resize` and `cf:theme:ack` predate the bridge: components/files/previewGrant.ts.)
  *
@@ -26,7 +26,6 @@
  * - `{ type: "cf:ready", cf: 1, thread: { id, name } | null, theme, readOnly, sources, storage, can, refusal }`
  *   (`can` and `refusal`: what the page may use whether or not it has a thread,
  *   docs/notes/page-ownership-gui.md)
- * - `{ type: "cf:asking", cf: 1 }`: the app holds cf:ready while it asks the user about the page
  * - `{ type: "cf:result", id, ok: true, result: { text, json } }`, or
  *   `{ type: "cf:result", id, ok: false, error: { code, message } }`; a fetch's ok result
  *   is `{ status, statusText, headers, body, url }`, whatever the status
@@ -34,7 +33,7 @@
  * - `{ type: "cf:pending", id, reason: "confirm" }`: the run waits on the user (its confirm
  *   dialog is open or queued), so the page stops its clock; `{ type: "cf:resume", id }`
  *   once answered yes
- * - `{ type: "cf:storage", values }`: the thread's whole page storage, after another frame
+ * - `{ type: "cf:storage", values }`: the page file's whole storage, after another frame
  *   of the thread wrote or a write was refused
  */
 import type { ArgSpecView } from "@/api/command";
@@ -280,11 +279,11 @@ export interface ReadyMessage {
   /** Every command's name, so the page asks for a click only for one there is: a name that is no command goes to the host, which says so. */
   verbs: string[];
   sources: string[];
-  /** The page's storage: key → the value's JSON text (its thread's, or its own file's). */
+  /** The page's storage: key → the value's JSON text (its file's). */
   storage: Record<string, string>;
   /**
    * What the page may use, whether or not it has a thread (docs/notes/page-ownership-gui.md):
-   * a page no thread owns that the user allowed has storage and fetch with `thread` null.
+   * a trusted page no thread owns has storage and fetch with `thread` null.
    * A page script from before this field reads storage and fetch as there iff `thread` is.
    */
   can: { storage: boolean; fetch: boolean };
@@ -293,9 +292,8 @@ export interface ReadyMessage {
 }
 
 /**
- * Whom a frame's bridge acts for: a thread (its own page), the page alone (no thread owns
- * it and the user allowed it: storage and fetch keyed by its file, app-wide verbs and
- * sources), or nobody, every call refused with `refusal`.
+ * Whom a frame's bridge acts for: a thread (its own page), the page alone (trusted, and no
+ * thread owns it: app-wide verbs and sources), or nobody, every call refused with `refusal`.
  */
 export type ReadyAccess = { kind: "thread"; thread: { id: string; name: string } } | { kind: "page" } | { kind: "none"; refusal: string };
 
@@ -321,16 +319,6 @@ export function readyMessage(
   };
 }
 
-/**
- * The app holds `cf:ready` while it asks the user whether the page may use Code Foundry
- * (docs/notes/page-ownership-gui.md): the page stops the clocks that wait for ready (cf.ready
- * itself, a run's or a fetch's wait), so nothing times out while the user reads the question.
- */
-export interface AskingMessage {
-  type: "cf:asking";
-  cf: 1;
-}
-
 /** A run waits on the user: its confirm dialog is open, or queued behind another. */
 export interface PendingMessage {
   type: "cf:pending";
@@ -344,7 +332,7 @@ export interface ResumeMessage {
   id: CallId;
 }
 
-/** The thread's whole page storage, for a frame whose copy may be behind. */
+/** The page file's whole storage, for a frame whose copy may be behind. */
 export interface StorageMessage {
   type: "cf:storage";
   values: Record<string, string>;
@@ -386,11 +374,8 @@ export interface EventMessage {
   event: unknown;
 }
 
-/** The refusal of a page with no owning thread, from a daemon older than page ownership (a File tab opened on an arbitrary HTML file). */
-export const NO_THREAD: BridgeError = { code: "unavailable", message: "this page is not shown in a thread" };
-
-/** The refusal of a page no thread owns that the user did not allow (or has not yet). */
-export const NOT_ALLOWED: BridgeError = { code: "unavailable", message: "the user has not allowed this page to use Code Foundry" };
+/** The refusal of a page the user has not trusted, or trusts no more. */
+export const NOT_TRUSTED: BridgeError = { code: "unavailable", message: "this page is not trusted to use Code Foundry" };
 
 /** The refusal of a file the daemon never gives a bridge (PageAccess.unavailable_reason). */
 export function pageUnavailable(reason: string): BridgeError {

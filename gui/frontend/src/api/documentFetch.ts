@@ -1,7 +1,7 @@
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import { PluginService } from "@/gen/codefoundry/v1/plugin_pb";
 import type { BackendResult } from "@/pagelib/view";
-import type { ArtifactDocument } from "./artifactPermissions";
+import type { ArtifactDocument } from "./page";
 import { bridgeErrorOf } from "./bridge";
 import { daemon } from "./endpoint";
 import { ANSWER_GRACE_MS, type ProxyFetchAnswer, type ProxyFetchCall } from "./proxyFetch";

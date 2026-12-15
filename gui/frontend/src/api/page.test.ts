@@ -1,29 +1,40 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it, vi } from "vitest";
-import { PageAccessSchema, PageConsent, PageOwnerSource } from "@/gen/codefoundry/v1/page_pb";
+import { PageAccessSchema, PageOwnerSource } from "@/gen/codefoundry/v1/page_pb";
 import type { DaemonConnection } from "./endpoint";
-import { getArtifactDocument, pageAccessFromJson, toPageAccessView } from "./page";
+import { getArtifactDocument, getPageKeys, toPageAccessView } from "./page";
 
-it("carries a verified artifact ID independently of the legacy bridge and owners", () => {
-  const p = create(PageAccessSchema, { path: "/h/a.html", artifactId: "doc", documentId: "d1", artifactSdk: true, consent: PageConsent.NOT_ASKED });
-  expect(toPageAccessView(p)).toMatchObject({ artifactId: "doc", documentId: "d1", artifactSdk: true, consent: "not-asked", owners: [] });
-  const command = { path: p.path, artifact_id: p.artifactId, document_id: p.documentId, artifact_sdk: true, consent: "allowed" };
-  expect(pageAccessFromJson(JSON.stringify(command))).toMatchObject({ artifactId: "doc", documentId: "d1", artifactSdk: true });
-  expect(pageAccessFromJson(JSON.stringify({ ...command, document_id: "" }))?.artifactSdk).toBeUndefined();
-  expect(toPageAccessView(create(PageAccessSchema, { ...p, artifactId: "" }))?.artifactSdk).toBeUndefined();
-  expect(pageAccessFromJson(JSON.stringify({ ...command, artifact_id: "" }))?.documentId).toBeUndefined();
-  expect(pageAccessFromJson(JSON.stringify({ ...command, artifact_id: 3 }))?.artifactId).toBeUndefined();
+const invokeCommand = vi.hoisted(() => vi.fn());
+vi.mock("./command", () => ({ invokeCommand }));
+
+it("carries a trusted page's identity, and a document only with it", () => {
+  const p = create(PageAccessSchema, { path: "/h/a.html", trusted: true, artifactId: "doc", documentId: "d1", artifactSdk: true });
+  expect(toPageAccessView(p)).toMatchObject({ trusted: true, artifactId: "doc", documentId: "d1", artifactSdk: true, owners: [] });
+  expect(toPageAccessView(create(PageAccessSchema, { ...p, artifactId: "" }))).not.toHaveProperty("artifactSdk");
+  expect(toPageAccessView(undefined)).toBeNull();
 });
 
 it("reads the trust of a page the user, a thread or nobody trusts", () => {
   const trust = (over: object) => {
-    const v = toPageAccessView(create(PageAccessSchema, { path: "/h/a.html", consent: PageConsent.NOT_ASKED, trustRevision: "r", ...over }));
-    return [v?.trustState, v?.trustRevision, v?.trustHistory];
+    const v = toPageAccessView(create(PageAccessSchema, { path: "/h/a.html", trustRevision: "r", ...over }));
+    return [v?.trusted, v?.trustedByUser, v?.trustRevision, v?.trustHistory];
   };
-  expect(trust({ trustState: "manual" })).toEqual(["manual", "r", undefined]);
-  expect(trust({ trustState: "sandbox", trustHistory: "restore" })).toEqual(["sandbox", "r", "restore"]);
-  // A page a thread created names no state, and the user can still stop trusting it.
-  expect(trust({ artifactId: "a" })).toEqual([undefined, "r", undefined]);
+  expect(trust({ trusted: true, trustedByUser: true })).toEqual([true, true, "r", undefined]);
+  expect(trust({ trusted: true })).toEqual([true, undefined, "r", undefined]);
+  expect(trust({ trustHistory: "restore" })).toEqual([false, undefined, "r", "restore"]);
+});
+
+it("reads a page's saved keys only for the page asked about", async () => {
+  const identity = { path: "/h/a.html", artifactId: "a" };
+  const read = (over: object) => {
+    invokeCommand.mockResolvedValue({ resultJson: JSON.stringify({ path: identity.path, artifact_id: "a", trusted: true, trust_revision: "r", ...over }) });
+    return getPageKeys(identity, {} as Parameters<typeof getPageKeys>[1], new AbortController().signal);
+  };
+  const credentials = [{ key: "tracker", service: "https://api.test" }];
+  await expect(read({ credentials })).resolves.toEqual({ revision: "r", keys: credentials });
+  await expect(read({})).resolves.toEqual({ revision: "r", keys: [] });
+  await expect(read({ artifact_id: "b" })).rejects.toThrow(/changed/);
+  await expect(read({ path: "/h/b.html" })).rejects.toThrow(/changed/);
 });
 
 describe("loading the verified HTML entry", () => {
@@ -59,30 +70,15 @@ describe("loading the verified HTML entry", () => {
   });
 });
 
-// A page's owners and where its storage is (docs/notes/page-storage-per-file.md), as the GUI
-// reads them from the daemon, and from a daemon that keeps one owner and no storage per file.
-describe("toPageAccessView: owners and storage", () => {
+describe("toPageAccessView: owners", () => {
   it.each([
     [
-      "every owner, the first first, and storage per file",
-      { ownerThread: "s-1", ownerSource: PageOwnerSource.PAGES_DIRECTORY, owners: [{ threadId: "s-1", source: PageOwnerSource.PAGES_DIRECTORY }, { threadId: "s-2", source: PageOwnerSource.WRITTEN }], storagePerFile: true },
-      { ownerThread: "s-1", owners: [{ thread: "s-1", source: "pages-directory" }, { thread: "s-2", source: "written" }], storagePerFile: true },
+      "every owner, the first first",
+      { ownerThread: "s-1", ownerSource: PageOwnerSource.PAGES_DIRECTORY, owners: [{ threadId: "s-1", source: PageOwnerSource.PAGES_DIRECTORY }, { threadId: "s-2", source: PageOwnerSource.WRITTEN }] },
+      { ownerThread: "s-1", ownerSource: "pages-directory", owners: [{ thread: "s-1", source: "pages-directory" }, { thread: "s-2", source: "written" }] },
     ],
-    ["an older daemon: its one owner, the thread's own storage", { ownerThread: "s-1", ownerSource: PageOwnerSource.SHOWN }, { ownerThread: "s-1", owners: [{ thread: "s-1", source: "shown" }], storagePerFile: false }],
-    ["no owner", { storagePerFile: true }, { ownerThread: "", owners: [], storagePerFile: true }],
+    ["no owner", {}, { ownerThread: "", ownerSource: "", owners: [] }],
   ])("%s", (_name, over, want) => {
-    const p = create(PageAccessSchema, { path: "/h/a.html", consent: "ownerThread" in over ? PageConsent.OWNED : PageConsent.ALLOWED, answer: PageConsent.NOT_ASKED, ...over });
-    expect(toPageAccessView(p)).toMatchObject(want);
-  });
-});
-
-describe("pageAccessFromJson: the page commands' owners", () => {
-  it.each([
-    ["many owners", { owners: [{ thread: "s-1", source: "written" }, { thread: "s-2", source: "shown" }] }, [{ thread: "s-1", source: "written" }, { thread: "s-2", source: "shown" }]],
-    ["an older daemon's JSON: the owner alone", {}, [{ thread: "s-1", source: "written" }]],
-    ["junk owners are left out", { owners: [{ thread: "", source: "shown" }, { thread: "s-3", source: "nope" }, "x"] }, [{ thread: "s-1", source: "written" }]],
-  ])("%s", (_name, over, owners) => {
-    const v = pageAccessFromJson(JSON.stringify({ path: "/h/a.html", owner_thread: "s-1", owner_source: "written", consent: "owned", answer: "not-asked", ...over }));
-    expect(v?.owners).toEqual(owners);
+    expect(toPageAccessView(create(PageAccessSchema, { path: "/h/a.html", ...over }))).toMatchObject(want);
   });
 });

@@ -1,7 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import { daemon } from "./endpoint";
-import type { ArtifactDocument } from "./artifactPermissions";
+import type { ArtifactDocument } from "./page";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 
 export interface ArtifactQuery extends ArtifactDocument {

@@ -50,8 +50,8 @@ func credentialFixture(t *testing.T) (*env, *testKeychain, ArtifactCredentialReq
 	k := &testKeychain{values: make(map[string]string)}
 	e.s.o.Credentials, e.s.o.CredentialMaxBytes = k, 1800
 	path := e.created("tracker.html", sdkPage)
-	p := e.review(path)
-	return e, k, ArtifactCredentialRequest{ArtifactDocument: ArtifactDocument{Path: p.Path, ArtifactID: p.ArtifactID, DocumentID: p.DocumentID}, Key: "tracker-token", Revision: p.Revision}
+	p := e.access(path)
+	return e, k, ArtifactCredentialRequest{ArtifactDocument: ArtifactDocument{Path: p.Path, ArtifactID: p.ArtifactID, DocumentID: p.DocumentID}, Key: "tracker-token", Revision: p.TrustRevision}
 }
 
 func TestArtifactCredentialService(t *testing.T) {
@@ -68,7 +68,7 @@ func TestArtifactCredentialService(t *testing.T) {
 			}
 			e.open()
 			e.s.o.Credentials, e.s.o.CredentialMaxBytes, e.s.o.Services = k, 1800, svc
-			if e.review(q.Path).CredentialServices[q.Key] != svc.Origin {
+			if !slices.Equal(e.access(q.Path).Credentials, []SavedCredential{{q.Key, svc.Origin}}) {
 				t.Fatal("missing service after restart")
 			}
 			url := svc.Origin + "/items"
@@ -164,8 +164,8 @@ func TestArtifactCredentialOwnership(t *testing.T) {
 	e.s.o.Credentials, e.s.o.CredentialMaxBytes = k, 1800
 	q.Value = nil
 	status, err = e.s.ArtifactCredential(ctx, q)
-	review := e.review(q.Path)
-	if err != nil || !status.Saved || review.Revision != status.Revision || !slices.Equal(review.CredentialKeys, []string{"api", "tracker-token"}) {
+	review := e.access(q.Path)
+	if err != nil || !status.Saved || review.TrustRevision != status.Revision || !slices.Equal(keys(review), []string{"api", "tracker-token"}) {
 		t.Fatalf("restart: %+v, %v", review, err)
 	}
 	dir := e.s.storageDir(q.Path)
@@ -202,7 +202,7 @@ func TestArtifactCredentialStaleWrites(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) {
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStaleTrust) {
 		t.Fatalf("late save: %v", err)
 	}
 	doc, err := readArtifact(e.s.storageDir(q.Path))
@@ -210,7 +210,7 @@ func TestArtifactCredentialStaleWrites(t *testing.T) {
 		t.Fatalf("lost winning value: %v", err)
 	}
 	q.Value, q.Remove = nil, true
-	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) {
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStaleTrust) {
 		t.Fatalf("stale remove: %v", err)
 	}
 	// An edit while the user saves a key keeps the key: it is the page's.
@@ -224,15 +224,15 @@ func TestArtifactCredentialStaleWrites(t *testing.T) {
 		t.Fatalf("a view of the old bytes: %v", err)
 	}
 	// A revocation during a save discards it.
-	p := e.review(q.Path)
-	q.DocumentID, q.Revision, q.Value = p.DocumentID, p.Revision, &winner
+	p := e.access(q.Path)
+	q.DocumentID, q.Revision, q.Value = p.DocumentID, p.TrustRevision, &winner
 	k.onWrite = func() { e.changeTrust(q.Path, "untrust") }
-	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) || len(k.values) != 1 {
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStaleTrust) || len(k.values) != 1 {
 		t.Fatalf("revoked during save: %v, %d keys", err, len(k.values))
 	}
 }
 
-func TestArtifactCredentialPermissionChange(t *testing.T) {
+func TestArtifactCredentialReplace(t *testing.T) {
 	e, k, q := credentialFixture(t)
 	ctx := t.Context()
 	value := "original"
@@ -242,20 +242,20 @@ func TestArtifactCredentialPermissionChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	q.Revision = saved.Revision
+	// The user stops and restarts trusting the page while the key is being replaced.
 	k.onWrite = func() {
-		if _, err := e.s.SetArtifactPermissions(ctx, q.Path, PermissionChange{ArtifactID: q.ArtifactID, Revision: q.Revision, Deny: []string{"pr.read"}}); err != nil {
-			t.Fatal(err)
-		}
+		e.changeTrust(q.Path, "untrust")
+		e.changeTrust(q.Path, "trust")
 	}
 	value = "replacement"
-	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) {
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStaleTrust) {
 		t.Fatalf("stale replace: %v", err)
 	}
-	p := e.review(q.Path)
-	if !slices.Equal(decisions(p), []string{"pr.read=deny"}) || len(k.values) != 1 {
-		t.Fatal("overwrote a permission change or leaked a temporary entry")
+	p := e.access(q.Path)
+	if !slices.Equal(keys(p), []string{q.Key}) || len(k.values) != 1 {
+		t.Fatal("leaked a temporary entry")
 	}
-	q.Revision = p.Revision
+	q.Revision, q.DocumentID = p.TrustRevision, p.DocumentID
 	if _, err := e.s.ArtifactCredential(ctx, q); err != nil {
 		t.Fatal(err)
 	}
@@ -278,15 +278,15 @@ func TestArtifactCredentialEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.replace(q.Path, "<title>Without SDK</title>")
-	p := e.review(q.Path)
-	if p.ArtifactID != q.ArtifactID || !slices.Equal(p.CredentialKeys, []string{q.Key}) {
+	p := e.access(q.Path)
+	if p.ArtifactID != q.ArtifactID || !slices.Equal(keys(p), []string{q.Key}) {
 		t.Fatal("lost keys on an edit")
 	}
 	q.Value = nil
 	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrUnverifiedArtifact) {
 		t.Fatalf("old document: %v", err)
 	}
-	q.Revision, q.DocumentID = p.Revision, p.DocumentID
+	q.Revision, q.DocumentID = p.TrustRevision, p.DocumentID
 	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrRefused) {
 		t.Fatalf("plain page: %v", err)
 	}
@@ -303,14 +303,14 @@ func TestArtifactCredentialPagesDirectory(t *testing.T) {
 	e.s.o.Credentials, e.s.o.CredentialMaxBytes = k, 1800
 	path := e.file(e.pages, "t-a/tracker.html")
 	e.put(path, sdkPage)
-	p := e.review(path)
+	p := e.access(path)
 	value := "first"
-	q := ArtifactCredentialRequest{ArtifactDocument: ArtifactDocument{Path: p.Path, ArtifactID: p.ArtifactID, DocumentID: p.DocumentID}, Key: "token", Revision: p.Revision, Value: &value}
+	q := ArtifactCredentialRequest{ArtifactDocument: ArtifactDocument{Path: p.Path, ArtifactID: p.ArtifactID, DocumentID: p.DocumentID}, Key: "token", Revision: p.TrustRevision, Value: &value}
 	if _, err := e.s.ArtifactCredential(t.Context(), q); err != nil {
 		t.Fatal(err)
 	}
 	e.open()
-	if got := e.review(path); got.ArtifactID != p.ArtifactID || got.DocumentID != p.DocumentID || !slices.Equal(got.CredentialKeys, []string{"token"}) {
+	if got := e.access(path); got.ArtifactID != p.ArtifactID || got.DocumentID != p.DocumentID || !slices.Equal(keys(got), []string{"token"}) {
 		t.Fatalf("after a restart: %+v", got)
 	}
 }
@@ -327,7 +327,7 @@ func TestArtifactCredentialCleanup(t *testing.T) {
 	k.locked = true
 	q.Value, q.Remove, q.Revision = nil, true, saved.Revision
 	deleted, err := e.s.ArtifactCredential(ctx, q)
-	if err != nil || !deleted.CleanupPending || len(k.values) != 1 || len(e.review(q.Path).CredentialKeys) != 0 {
+	if err != nil || !deleted.CleanupPending || len(k.values) != 1 || len(e.access(q.Path).Credentials) != 0 {
 		t.Fatalf("pending deletion: %+v, %v", deleted, err)
 	}
 	q.Value, q.Remove, q.Revision = &value, false, deleted.Revision
@@ -361,7 +361,7 @@ func TestArtifactCredentialCleanup(t *testing.T) {
 	}
 	// The trust in the path outlives what the page had stored.
 	e.put(q.Path, sdkPage)
-	if p := e.review(q.Path); p.ArtifactID != id || len(p.CredentialKeys) != 0 {
+	if p := e.access(q.Path); p.ArtifactID != id || len(p.Credentials) != 0 {
 		t.Fatalf("back at its path: %+v", p)
 	}
 }

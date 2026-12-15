@@ -3,35 +3,24 @@ package plugin
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// ArtifactReadGroup resolves authority in the daemon, never from a group
-// supplied by a document. New registry commands require an explicit projection.
-func ArtifactReadGroup(name string, watch bool) (string, error) {
+// ArtifactRead reports a read, or with watch a snapshot to follow, that a trusted HTML page
+// may ask for (pluginsdk's page operations).
+func ArtifactRead(name string, watch bool) bool {
 	spec, ok := pluginsdk.PageCommand(name)
-	if ok && spec.ReadOnly && (!watch || spec.Resource && !spec.OneShot) {
-		for _, group := range artifactCapabilities {
-			if spec.Resource && group.Name == "pr.read" && slices.Contains(group.PageOnly, name) {
-				return group.Name, nil
-			}
-			if !spec.Resource && artifactCommands[name] == group.Name && slices.Contains(group.Commands, name) {
-				return group.Name, nil
-			}
-		}
-	}
-	return "", fmt.Errorf("%w: unavailable artifact resource", ErrInvalidArgument)
+	return ok && !spec.Plugin && spec.ReadOnly && (!watch || spec.Resource && !spec.OneShot)
 }
 
-var artifactCapabilities = pluginsdk.Capabilities()
+var errNoArtifactResource = fmt.Errorf("%w: unavailable artifact resource", ErrInvalidArgument)
 
 // ReadArtifactResource uses the same argument checks, size limits and
 // providers as plugin reads. The caller owns the revocable context.
 func (m *Manager) ReadArtifactResource(ctx context.Context, name, args string) ResourceSnapshot {
-	if _, err := ArtifactReadGroup(name, false); err != nil {
-		return ResourceSnapshot{Err: err}
+	if !ArtifactRead(name, false) {
+		return ResourceSnapshot{Err: errNoArtifactResource}
 	}
 	spec, _ := pluginsdk.PageCommand(name)
 	if !spec.Resource {
@@ -47,8 +36,8 @@ func (m *Manager) ReadArtifactResource(ctx context.Context, name, args string) R
 // WatchArtifactResource shares the consumer limit across copies of one
 // edition, and the producer with all authorized viewers of this query.
 func (m *Manager) WatchArtifactResource(ctx context.Context, documentID, name, args string) (<-chan ResourceSnapshot, error) {
-	if _, err := ArtifactReadGroup(name, true); err != nil {
-		return nil, err
+	if !ArtifactRead(name, true) {
+		return nil, errNoArtifactResource
 	}
 	spec, _ := pluginsdk.PageCommand(name)
 	q, err := resourceQuery(FrontendCall{Command: name, ArgsJSON: args, ReadOnly: true}, spec)

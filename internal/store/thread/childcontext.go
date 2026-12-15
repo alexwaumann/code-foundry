@@ -88,7 +88,7 @@ func (m *Manager) pagesDir(id string) string {
 }
 
 // threadDirRoots are the roots that hold a directory per thread: its TMPDIR, its pages
-// and its page storage (pagestorage.go).
+// and its older page storage (Options.PageStorageRoot).
 func (m *Manager) threadDirRoots() []string {
 	return []string{m.opts.TmpRoot, m.opts.PagesRoot, m.opts.PageStorageRoot}
 }

@@ -75,14 +75,12 @@ func (h *Command) Invoke(ctx context.Context, req *connect.Request[v1.InvokeComm
 	return connect.NewResponse(&v1.InvokeCommandResponse{Message: res.Message, ResultJson: js, ExitCode: int32(res.ExitCode), Warnings: res.Warnings}), nil
 }
 
-// checkPage refuses a call from the page at path (UiContext.page_path, sent for a page no
-// thread owns) unless it may use the bridge now: a thread owns it or the user allowed it
-// (docs/notes/page-access-live.md). The GUI gates the page too, but an answer given in
-// another window or from the CLI reaches it only with the page event, so the daemon is the
-// one that holds. A page refused or not asked about is PermissionDenied with the page's
-// access as a detail (not FailedPrecondition, which an Invoke answers for a command
-// unavailable in its context); another path error is PageService's. "" is not checked: a
-// thread's page, and a GUI older than the field.
+// checkPage refuses a call from the page at path (UiContext.page_path) unless the page is
+// trusted now. The GUI gates the page too, but a trust revoked in another window or from the
+// CLI reaches it only with the page event, so the daemon is the one that holds. An untrusted
+// page is PermissionDenied with the page's access as a detail (not FailedPrecondition, which
+// an Invoke answers for a command unavailable in its context); another path error is
+// PageService's. "" is no page's call.
 func (h *Command) checkPage(ctx context.Context, path string) error {
 	if path == "" || h.pages == nil {
 		return nil
@@ -92,7 +90,7 @@ func (h *Command) checkPage(ctx context.Context, path string) error {
 	if err == nil {
 		return nil
 	}
-	if !errors.Is(err, page.ErrNotAsked) && !errors.Is(err, page.ErrRefused) {
+	if !errors.Is(err, page.ErrRefused) {
 		return pageError(err)
 	}
 	out := connect.NewError(connect.CodePermissionDenied, err)

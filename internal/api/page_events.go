@@ -11,7 +11,7 @@ import (
 
 // pageSource is EventService's page source (docs/notes/page-access-live.md): which pages
 // to read again, never their answer. The page store publishes page.Changed for a new owner
-// or answer; a removed thread's pages lose their owner in the removal's own transaction
+// or another trust; a removed thread's pages lose their owner in the removal's own transaction
 // (ON DELETE CASCADE), which the page store does not see, so thread.Removed is carried as
 // PageEvent.removed_thread. A write to a page's storage is PageEvent.storage_paths
 // (page.StorageChanged). Its snapshot asks for every page again: a client that missed
