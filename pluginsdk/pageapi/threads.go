@@ -75,28 +75,55 @@ func (ThreadStatus) Values() []string {
 	return prefixed("THREAD_STATUS_", "BUSY", "IDLE", "NEEDS_ATTENTION", "ERROR")
 }
 
+// ThreadConnection is how a thread's Claude session is. ThreadState has the words that
+// thread.list filters by.
+type ThreadConnection string
+
+func (ThreadConnection) Values() []string {
+	return prefixed("THREAD_STATE_", "STARTING", "CONNECTED", "CLOSING", "DISCONNECTED")
+}
+
 // ThreadSummary is a thread: where it works and how it is, and nothing it was told or said.
 // The app's thread events have the same fields, so that a page can follow a list it read.
 type ThreadSummary struct {
-	ID             string       `json:"id"`
-	ProjectID      string       `json:"projectId,omitempty"`
-	Name           string       `json:"name,omitempty"`
-	Model          string       `json:"model,omitempty"`
-	Status         ThreadStatus `json:"status,omitempty"`
-	CreatedAt      time.Time    `json:"createdAt,omitzero"`
-	LastActivityAt time.Time    `json:"lastActivityAt,omitzero"`
-	StatusReason   string       `json:"statusReason,omitempty"`
-	Branch         string       `json:"branch,omitempty" doc:"The branch its worktree was made for."`
-	Pinned         bool         `json:"pinned,omitempty"`
-	ArchivedAt     time.Time    `json:"archivedAt,omitzero"`
+	ID                 string              `json:"id"`
+	ProjectID          string              `json:"projectId,omitempty"`
+	ProjectIDs         []string            `json:"projectIds,omitempty" doc:"Every project it works in, projectId among them."`
+	Name               string              `json:"name,omitempty"`
+	Model              string              `json:"model,omitempty"`
+	Effort             string              `json:"effort,omitempty"`
+	State              ThreadConnection    `json:"state,omitempty"`
+	Status             ThreadStatus        `json:"status,omitempty"`
+	CreatedAt          time.Time           `json:"createdAt,omitzero"`
+	LastActivityAt     time.Time           `json:"lastActivityAt,omitzero"`
+	StatusReason       string              `json:"statusReason,omitempty"`
+	Branch             string              `json:"branch,omitempty" doc:"The branch its worktree was made for."`
+	WorkspaceID        string              `json:"workspaceId,omitempty"`
+	Pinned             bool                `json:"pinned,omitempty"`
+	LinkedPullRequests []LinkedPullRequest `json:"linkedPullRequests,omitempty"`
+	StatusChangedAt    time.Time           `json:"statusChangedAt,omitzero"`
+	ArchivedAt         time.Time           `json:"archivedAt,omitzero"`
+	SnoozedUntil       time.Time           `json:"snoozedUntil,omitzero"`
+	CreatedBy          string              `json:"createdBy,omitempty" doc:"The thread that made it."`
+	Labels             []string            `json:"labels,omitempty"`
+	SavedAt            time.Time           `json:"savedAt,omitzero" doc:"When it was saved for later."`
+}
+
+// LinkedPullRequest is a pull request of a thread.
+type LinkedPullRequest struct {
+	Slug   string `json:"slug" doc:"owner/name"`
+	Number int32  `json:"number"`
+	URL    string `json:"url"`
 }
 
 // ProjectSummary is a project of project.list, and of the app's project events.
 type ProjectSummary struct {
-	ID         string `json:"id"`
-	Path       string `json:"path"`
-	Name       string `json:"name"`
-	GithubSlug string `json:"githubSlug,omitempty" doc:"owner/name, if its origin is on GitHub."`
+	ID            string `json:"id"`
+	Path          string `json:"path"`
+	Name          string `json:"name"`
+	DefaultBranch string `json:"defaultBranch,omitempty"`
+	GithubSlug    string `json:"githubSlug,omitempty" doc:"owner/name, if its origin is on GitHub."`
+	Git           bool   `json:"git,omitempty"`
 }
 
 // WorkspaceSummary is a workspace of workspace.list, and of the app's workspace events.

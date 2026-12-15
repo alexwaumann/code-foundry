@@ -192,6 +192,8 @@
     "fields": {
       "projectRemovedId": null,
       "projectUpdated": {
+        "defaultBranch": null,
+        "git": null,
         "githubSlug": null,
         "id": null,
         "name": null,
@@ -199,6 +201,8 @@
       },
       "snapshot": {
         "projects": {
+          "defaultBranch": null,
+          "git": null,
           "githubSlug": null,
           "id": null,
           "name": null,
@@ -276,28 +280,56 @@
           "archivedAt": null,
           "branch": null,
           "createdAt": null,
+          "createdBy": null,
+          "effort": null,
           "id": null,
+          "labels": null,
           "lastActivityAt": null,
+          "linkedPullRequests": {
+            "number": null,
+            "slug": null,
+            "url": null
+          },
           "model": null,
           "name": null,
           "pinned": null,
           "projectId": null,
+          "projectIds": null,
+          "savedAt": null,
+          "snoozedUntil": null,
+          "state": null,
           "status": null,
-          "statusReason": null
+          "statusChangedAt": null,
+          "statusReason": null,
+          "workspaceId": null
         }
       },
       "updated": {
         "archivedAt": null,
         "branch": null,
         "createdAt": null,
+        "createdBy": null,
+        "effort": null,
         "id": null,
+        "labels": null,
         "lastActivityAt": null,
+        "linkedPullRequests": {
+          "number": null,
+          "slug": null,
+          "url": null
+        },
         "model": null,
         "name": null,
         "pinned": null,
         "projectId": null,
+        "projectIds": null,
+        "savedAt": null,
+        "snoozedUntil": null,
+        "state": null,
         "status": null,
-        "statusReason": null
+        "statusChangedAt": null,
+        "statusReason": null,
+        "workspaceId": null
       }
     }
   },

@@ -27,7 +27,7 @@ func (p projectList) Read(ctx context.Context, _ pageapi.None) (pageapi.ProjectL
 	}
 	for _, x := range res.GetProjects() {
 		out.Projects = append(out.Projects, pageapi.ProjectSummary{
-			ID: x.GetId(), Path: x.GetPath(), Name: x.GetName(), GithubSlug: x.GetGithubSlug(),
+			ID: x.GetId(), Path: x.GetPath(), Name: x.GetName(), DefaultBranch: x.GetDefaultBranch(), GithubSlug: x.GetGithubSlug(), Git: x.GetGit(),
 		})
 	}
 	return out, nil

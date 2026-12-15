@@ -49,12 +49,21 @@ func (p threadGet) Read(ctx context.Context, a pageapi.OnThread) (pageapi.Thread
 // was asked and what it reported: a field comes here by being declared, never by being there.
 func threadSummary(t *v1.Thread) pageapi.ThreadSummary {
 	out := pageapi.ThreadSummary{
-		ID: t.GetId(), ProjectID: t.GetProjectId(), Name: t.GetName(), Model: t.GetModel(),
+		ID: t.GetId(), ProjectID: t.GetProjectId(), ProjectIDs: t.GetProjectIds(),
+		Name: t.GetName(), Model: t.GetModel(), Effort: t.GetEffort(),
 		CreatedAt: timeOf(t.GetCreatedAt()), LastActivityAt: timeOf(t.GetLastActivityAt()),
-		StatusReason: t.GetStatusReason(), Branch: t.GetBranch(), Pinned: t.GetPinned(), ArchivedAt: timeOf(t.GetArchivedAt()),
+		StatusReason: t.GetStatusReason(), Branch: t.GetBranch(), WorkspaceID: t.GetWorkspaceId(), Pinned: t.GetPinned(),
+		StatusChangedAt: timeOf(t.GetStatusChangedAt()), ArchivedAt: timeOf(t.GetArchivedAt()),
+		SnoozedUntil: timeOf(t.GetSnoozedUntil()), CreatedBy: t.GetCreatedBy(), Labels: t.GetLabels(), SavedAt: timeOf(t.GetSavedAt()),
+	}
+	if t.GetState() != v1.ThreadState_THREAD_STATE_UNSPECIFIED {
+		out.State = pageapi.ThreadConnection(t.GetState().String())
 	}
 	if t.GetStatus() != v1.ThreadStatus_THREAD_STATUS_UNSPECIFIED {
 		out.Status = pageapi.ThreadStatus(t.GetStatus().String())
+	}
+	for _, l := range t.GetLinkedPullRequests() {
+		out.LinkedPullRequests = append(out.LinkedPullRequests, pageapi.LinkedPullRequest{Slug: l.GetSlug(), Number: l.GetNumber(), URL: l.GetUrl()})
 	}
 	return out
 }

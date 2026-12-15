@@ -704,6 +704,7 @@ export interface PullRequestChecks {
   number: number;
   url?: string;
   headSha?: string;
+  fetchedAt?: string;
   /** Why the checks are older than they should be. */
   lastError?: string;
   checks: PullRequestCheck[];
@@ -711,13 +712,18 @@ export interface PullRequestChecks {
 
 export interface PullRequestCheck {
   name: string;
+  workflow?: string;
   /** queued, in_progress, completed, waiting, pending or requested. */
   status: string;
   /** Once completed: success, failure, neutral, cancelled, skipped, timed_out, action_required, stale or startup_failure. */
   conclusion?: string;
+  /** The GitHub App that ran it. */
+  app?: string;
   /** The app, github-actions, or status for a commit status. */
   provider: string;
   url?: string;
+  startedAt?: string;
+  completedAt?: string;
 }
 
 export interface PullRequestTarget {
@@ -957,26 +963,50 @@ export interface ProjectSummary {
   id: string;
   path: string;
   name: string;
+  defaultBranch?: string;
   /** owner/name, if its origin is on GitHub. */
   githubSlug?: string;
+  git?: boolean;
 }
 
 export interface ThreadSummary {
   id: string;
   projectId?: string;
+  /** Every project it works in, projectId among them. */
+  projectIds?: string[];
   name?: string;
   model?: string;
+  effort?: string;
+  state?: ThreadConnection;
   status?: ThreadStatus;
   createdAt?: string;
   lastActivityAt?: string;
   statusReason?: string;
   /** The branch its worktree was made for. */
   branch?: string;
+  workspaceId?: string;
   pinned?: boolean;
+  linkedPullRequests?: LinkedPullRequest[];
+  statusChangedAt?: string;
   archivedAt?: string;
+  snoozedUntil?: string;
+  /** The thread that made it. */
+  createdBy?: string;
+  labels?: string[];
+  /** When it was saved for later. */
+  savedAt?: string;
 }
 
+export type ThreadConnection = "THREAD_STATE_STARTING" | "THREAD_STATE_CONNECTED" | "THREAD_STATE_CLOSING" | "THREAD_STATE_DISCONNECTED";
+
 export type ThreadStatus = "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
+
+export interface LinkedPullRequest {
+  /** owner/name */
+  slug: string;
+  number: number;
+  url: string;
+}
 
 export interface ThreadFilter {
   /** Also the archived ones. */

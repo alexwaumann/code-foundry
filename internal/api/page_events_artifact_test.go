@@ -46,6 +46,7 @@ func TestArtifactEventFields(t *testing.T) {
 	}
 	for _, tc := range []struct{ name, raw, want string }{
 		{"threads", `{"threadList":{"snapshot":{"threads":[{"id":"s","claudeSessionId":"private","lastError":"private"}]}}}`, `"id":"s"`},
+		{"threads", `{"threadList":{"updated":{"id":"s","brief":"private","labels":["api"],"linkedPullRequests":[{"slug":"o/r","number":7,"reviewHeadSha":"private"}]}}}`, `"linkedPullRequests":[{"slug":"o/r","number":7}],"labels":["api"]`},
 		{"thread", `{"thread":{"pending":{"threadId":"s","pending":[{"requestId":"r","summary":"private"}]}}}`, `"requestId":"r"`},
 		{"workspace", `{"workspace":{"updated":{"id":"w","managedDir":"private","members":["p"]}}}`, `"members":["p"]`},
 		{"project", `{"project":{"projectUpdated":{"id":"p","remotes":["private"]}}}`, `"id":"p"`},

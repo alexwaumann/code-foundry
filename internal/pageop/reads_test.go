@@ -219,7 +219,7 @@ func TestThreadStates(t *testing.T) {
 		wire   []string
 	}{
 		{pageapi.ThreadActivity("").Values(), func(s string) int32 { return int32(command.ThreadListStatus(s)) }, v1.ThreadStatus_name, pageapi.ThreadStatus("").Values()},
-		{pageapi.ThreadState("").Values(), func(s string) int32 { return int32(command.ThreadListState(s)) }, v1.ThreadState_name, nil},
+		{pageapi.ThreadState("").Values(), func(s string) int32 { return int32(command.ThreadListState(s)) }, v1.ThreadState_name, pageapi.ThreadConnection("").Values()},
 	} {
 		var filtered, all []string
 		for _, w := range tc.words {
@@ -233,7 +233,7 @@ func TestThreadStates(t *testing.T) {
 		for _, l := range [][]string{filtered, all, tc.wire} {
 			slices.Sort(l)
 		}
-		if !slices.Equal(filtered, all) || tc.wire != nil && !slices.Equal(tc.wire, all) {
+		if !slices.Equal(filtered, all) || !slices.Equal(tc.wire, all) {
 			t.Errorf("the app has %v, a page filters by %v and gets %v", all, filtered, tc.wire)
 		}
 	}

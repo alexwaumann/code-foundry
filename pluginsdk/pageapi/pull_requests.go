@@ -1,5 +1,7 @@
 package pageapi
 
+import "time"
+
 // The pull requests of GitHub, as the user sees them.
 var (
 	// PRViewer is pr.viewer.
@@ -229,17 +231,22 @@ type PullRequestChecks struct {
 	Number    int32              `json:"number"`
 	URL       string             `json:"url,omitempty"`
 	HeadSHA   string             `json:"headSha,omitempty"`
+	FetchedAt time.Time          `json:"fetchedAt,omitzero"`
 	LastError string             `json:"lastError,omitempty" doc:"Why the checks are older than they should be."`
 	Checks    []PullRequestCheck `json:"checks"`
 }
 
 // PullRequestCheck is one check of pr.checks.
 type PullRequestCheck struct {
-	Name       string `json:"name"`
-	Status     string `json:"status" doc:"queued, in_progress, completed, waiting, pending or requested."`
-	Conclusion string `json:"conclusion,omitempty" doc:"Once completed: success, failure, neutral, cancelled, skipped, timed_out, action_required, stale or startup_failure."`
-	Provider   string `json:"provider" doc:"The app, github-actions, or status for a commit status."`
-	URL        string `json:"url,omitempty"`
+	Name        string    `json:"name"`
+	Workflow    string    `json:"workflow,omitempty"`
+	Status      string    `json:"status" doc:"queued, in_progress, completed, waiting, pending or requested."`
+	Conclusion  string    `json:"conclusion,omitempty" doc:"Once completed: success, failure, neutral, cancelled, skipped, timed_out, action_required, stale or startup_failure."`
+	App         string    `json:"app,omitempty" doc:"The GitHub App that ran it."`
+	Provider    string    `json:"provider" doc:"The app, github-actions, or status for a commit status."`
+	URL         string    `json:"url,omitempty"`
+	StartedAt   time.Time `json:"startedAt,omitzero"`
+	CompletedAt time.Time `json:"completedAt,omitzero"`
 }
 
 // MergeOutcome is pr.merge's result, null when the host could not tell.

@@ -121,6 +121,10 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 | The other `git.*` reads | A checkout's diff, files, commits, branches. See `git.md`. |
 | `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. |
 
+A thread says where it works and how it is: its projects, workspace, branch, state,
+status, labels, pull requests and times, but nothing that was asked or answered in it. To
+keep a list current follow the `threads` events.
+
 Call `view.invoke(name, args)` directly from a click or key press. The app allows one
 action per gesture. The host supplies the linked thread. A page cannot set
 the linked thread ID, confirm a prompt itself or pass extra CLI flags.
