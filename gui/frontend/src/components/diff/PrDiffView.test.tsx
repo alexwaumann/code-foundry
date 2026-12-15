@@ -9,10 +9,9 @@ vi.mock("@/api/gh", async (orig) => ({ ...(await orig<typeof import("@/api/gh")>
 const getPullRequestDiff = vi.hoisted(() => vi.fn());
 vi.mock("@/api/prDiff", async (orig) => ({ ...(await orig<typeof import("@/api/prDiff")>()), getPullRequestDiff }));
 // The diff renderer needs a real browser (shadow roots, layout): e2e/pr-diff-tab.spec.ts draws it.
-vi.mock("@pierre/diffs/react", () => ({
+vi.mock("@pierre/diffs/react", async (original) => ({
+  ...(await original<object>()),
   FileDiff: ({ fileDiff }: { fileDiff: { name: string } }) => <div data-testid="file-diff-stub" data-name={fileDiff.name} />,
-  MultiFileDiff: () => null,
-  PatchDiff: () => null,
   CodeView: () => null,
   Virtualizer: ({ children }: { children: unknown }) => children,
 }));

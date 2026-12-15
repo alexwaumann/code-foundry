@@ -7,6 +7,7 @@ import type { FileContents } from "@pierre/diffs";
 import { WorkerPoolManager } from "@pierre/diffs/worker";
 import { WRAP_MAX_LINE } from "@/components/code/longLines";
 import { carryRows, type Row } from "./carryRows";
+import { breakEmptyLines } from "./emptyLines";
 import { prime, SliceWorker, wanted } from "./highlightSlices";
 import { SLOT_THEME } from "./slotTheme";
 
@@ -56,7 +57,10 @@ class PagePool extends WorkerPoolManager {
 
   override getPlainFileAST(...args: Parameters<WorkerPoolManager["getPlainFileAST"]>) {
     const drawn = super.getPlainFileAST(...args);
-    if (drawn) cutLongLines(drawn.code);
+    if (drawn) {
+      cutLongLines(drawn.code);
+      breakEmptyLines(drawn.code);
+    }
     return drawn;
   }
 }

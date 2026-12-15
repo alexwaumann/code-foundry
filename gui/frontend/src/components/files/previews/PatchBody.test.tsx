@@ -16,7 +16,8 @@ interface StubProps {
   renderCustomHeader: (item: CodeViewItem<undefined>) => ReactNode;
   renderCodeViewHeader?: () => ReactNode;
 }
-vi.mock("@pierre/diffs/react", () => ({
+vi.mock("@pierre/diffs/react", async (original) => ({
+  ...(await original<object>()),
   CodeView: ({ items, renderCustomHeader, renderCodeViewHeader }: StubProps) => (
     <div data-testid="code-view-stub">
       {renderCodeViewHeader?.()}

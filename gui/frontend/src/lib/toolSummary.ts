@@ -6,7 +6,8 @@
  * runs, "Ran" once done. Pure; inputs are parsed tolerantly (a streaming input is partial JSON).
  */
 import type { ToolCallView } from "@/api/thread";
-import { parseDiffFromFile, parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs";
+import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs";
+import { compareNow, diffKey } from "@/pagelib/code/compareSides";
 import { formatDuration } from "./duration";
 
 export type Json = Record<string, unknown>;
@@ -239,8 +240,8 @@ export function toolDiff(t: Pick<ToolCallView, "name" | "inputJson" | "resultJso
 
 /** The library's diff metadata for each part of a tool diff (one per pair; one for a patch). */
 export function toolDiffFiles(d: ToolDiff): FileDiffMetadata[] {
-  if (d.kind === "patch") return parsePatchFiles(d.patch).flatMap((p) => p.files);
-  return d.pairs.map((p) => parseDiffFromFile(p.oldText === null ? null : { name: d.name, contents: p.oldText }, { name: d.name, contents: p.newText }));
+  if (d.kind === "patch") return parsePatchFiles(d.patch, diffKey()).flatMap((p) => p.files);
+  return d.pairs.map((p) => compareNow(p.oldText === null ? null : { name: d.name, contents: p.oldText }, { name: d.name, contents: p.newText }));
 }
 
 /** Added and removed line counts. */

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react";
-import { parseDiffFromFile } from "@pierre/diffs";
 import { FileDiff, FileText, FileX, GitCompare, TriangleAlert } from "lucide-react";
 import { getCompareFile, type CompareFileSidesView, type CompareTarget } from "@/api/compare";
 import { CodeDiff, CodeScroll, type CodeDiffInput } from "@/components/code/CodeDiff";
+import { useCompared } from "@/components/code/useCompared";
 import { VIRTUALIZE_LINES } from "@/components/files/CodeBody";
 import type { FilePlace } from "@/components/files/fileActions";
 import { FileActions, FileHeader, HeaderAction, WrapToggle } from "@/components/files/FileHeader";
@@ -18,20 +18,16 @@ import { compareFileCache } from "./diffCaches";
 import { sameSides, type FileRow } from "./files";
 import { useIndexChanges, useStatusChanges } from "./useStatusChanges";
 
-/** The sides' parse (for the first change and its length) and what CodeDiff takes. */
+/** The sides' diff, its first change and its length. `comparing`: they have one, and it is not ready. */
 function useParsed(d: CompareFileSidesView | null, name: string, oldName: string) {
-  return useMemo(() => {
-    if (!d || d.error || d.old.binary || d.new.binary || (!d.old.present && !d.new.present)) return null;
-    const oldFile = d.old.present ? { name: oldName, contents: d.old.text } : null;
-    // A deleted file's new side is empty: every line shows as removed.
-    const newFile = { name, contents: d.new.present ? d.new.text : "" };
-    const meta = parseDiffFromFile(oldFile, newFile);
-    const lines = meta.hunks.reduce((n, h) => n + h.unifiedLineCount, 0);
-    return { oldFile, newFile, first: firstChangeLine(meta), lines };
-  }, [d, name, oldName]);
+  const text = d && !d.error && !d.old.binary && !d.new.binary && (d.old.present || d.new.present) ? d : null;
+  // A deleted file's new side is empty: every line shows as removed.
+  const fileDiff = useCompared(text?.old.present ? { name: oldName, contents: text.old.text } : null, text && { name, contents: text.new.present ? text.new.text : "" });
+  const parsed = useMemo(() => (fileDiff ? { fileDiff, first: firstChangeLine(fileDiff), lines: fileDiff.hunks.reduce((n, h) => n + h.unifiedLineCount, 0) } : null), [fileDiff]);
+  return { parsed, comparing: text !== null && !parsed };
 }
 
-function Body({ d, error, reload, parsed, row, listed, compared }: { d: CompareFileSidesView | null; error: string | null; reload: () => void; parsed: ReturnType<typeof useParsed>; row: FileRow; listed: boolean; compared: string }) {
+function Body({ d, error, reload, parsed, comparing, row, listed, compared }: { d: CompareFileSidesView | null; error: string | null; reload: () => void; parsed: ReturnType<typeof useParsed>["parsed"]; comparing: boolean; row: FileRow; listed: boolean; compared: string }) {
   if (!d && error)
     return (
       <FileEmptyState icon={TriangleAlert} heading="Cannot read the diff" detail={error} testId="diff-error">
@@ -40,7 +36,7 @@ function Body({ d, error, reload, parsed, row, listed, compared }: { d: CompareF
         </Button>
       </FileEmptyState>
     );
-  if (!d) return <FileLoading />;
+  if (!d || comparing) return <FileLoading />;
   if (d.error) return <FileEmptyState icon={TriangleAlert} heading="Cannot compare" detail={d.error} testId="diff-unavailable" />;
   if (d.old.binary || d.new.binary) return <FileEmptyState icon={FileX} heading="Binary file" detail={d.status === "A" ? "Added" : d.status === "D" ? "Deleted" : "Changed"} testId="diff-binary" />;
   if (d.status === "R" && parsed?.lines === 0) return <FileEmptyState icon={GitCompare} heading="Renamed" detail={`From ${row.oldPath}; the contents are the same.`} testId="diff-renamed" />;
@@ -50,7 +46,7 @@ function Body({ d, error, reload, parsed, row, listed, compared }: { d: CompareF
 }
 
 /**
- * One file's diff, in its scroller: both sides (a checkout's), or a pull request's parsed patch.
+ * One file's diff, in its scroller.
  * Past VIRTUALIZE_LINES rows (`lines`) only what shows is laid out. Its top row stays across a
  * change of its width (a zoom, a resize of the pane), as the File tab's top line does
  * (components/files/useKeepTopLine.ts).
@@ -59,7 +55,7 @@ export function DiffCode({ input, lines }: { input: CodeDiffInput; lines: number
   const box = useRef<HTMLDivElement>(null);
   const virtual = lines > VIRTUALIZE_LINES;
   useKeepTopLine(box, virtual, "index");
-  const diff = "fileDiff" in input ? <CodeDiff selection={input.selection} fileDiff={input.fileDiff} loadDiffFiles={input.loadDiffFiles} /> : "patch" in input ? <CodeDiff patch={input.patch} /> : <CodeDiff oldFile={input.oldFile} newFile={input.newFile} />;
+  const diff = <CodeDiff selection={input.selection} fileDiff={input.fileDiff} loadDiffFiles={input.loadDiffFiles} />;
   return virtual ? (
     <div ref={box} className="flex min-h-0 flex-1 flex-col" data-testid="diff-code" data-virtual="">
       <CodeScroll className="min-h-0 flex-1 overflow-auto">{diff}</CodeScroll>
@@ -125,7 +121,7 @@ export function DiffFile({ target, row, listed, compared, onRefresh, live = true
   }, [stamp]);
 
   const d = read.data;
-  const parsed = useParsed(d, row.path, row.oldPath || row.path);
+  const { parsed, comparing } = useParsed(d, row.path, row.oldPath || row.path);
   const style = useCodeViewStore((s) => s.diffStyle);
   const place = useMemo<FilePlace>(() => ({ project: projectId, dir: worktree, file: abs }), [projectId, worktree, abs]);
   const line = parsed?.first ?? undefined;
@@ -160,7 +156,7 @@ export function DiffFile({ target, row, listed, compared, onRefresh, live = true
       {d && read.error && <NoticeBar testId="file-refresh-error">Refresh failed: {read.error}</NoticeBar>}
       {d && (d.old.truncated || d.new.truncated) && <NoticeBar testId="diff-truncated">Over 1 MiB: the diff covers the first MiB of each side</NoticeBar>}
       {d && !listed && parsed && parsed.lines > 0 && <NoticeBar testId="diff-unlisted-notice">Not in this comparison's file list</NoticeBar>}
-      <Body d={d} error={read.error} reload={reload} parsed={parsed} row={row} listed={listed} compared={compared} />
+      <Body d={d} error={read.error} reload={reload} parsed={parsed} comparing={comparing} row={row} listed={listed} compared={compared} />
     </div>
   );
 }

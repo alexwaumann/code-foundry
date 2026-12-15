@@ -7,6 +7,7 @@
  */
 import type { FileContents } from "@pierre/diffs";
 import { WorkerPoolManager } from "@pierre/diffs/worker";
+import { breakEmptyLines } from "@/pagelib/code/emptyLines";
 import { prime, SliceWorker } from "@/pagelib/code/highlightSlices";
 import { SLOT_THEME } from "@/pagelib/code/slotTheme";
 
@@ -57,13 +58,21 @@ export function largeFile({ name, contents, lang }: FileContents): FileContents 
   return file;
 }
 
-let pool: WorkerPoolManager | undefined;
+class FilePool extends WorkerPoolManager {
+  override getPlainFileAST(...args: Parameters<WorkerPoolManager["getPlainFileAST"]>) {
+    const drawn = super.getPlainFileAST(...args);
+    if (drawn) breakEmptyLines(drawn.code);
+    return drawn;
+  }
+}
+
+let pool: FilePool | undefined;
 
 /** The app's one pool, made for the first large file. */
 export function largeFilePool(): WorkerPoolManager {
   // Rows as the editor needs them (`useTokenTransformer`): it takes the viewer's over instead
   // of highlighting the file itself, in one go.
-  pool ??= new WorkerPoolManager(
+  pool ??= new FilePool(
     { workerFactory: () => new SliceWorker(() => undefined, (file) => holders.has(file)) as unknown as Worker, poolSize: 4, totalASTLRUCacheSize: KEPT },
     { theme: SLOT_THEME, useTokenTransformer: true },
   );

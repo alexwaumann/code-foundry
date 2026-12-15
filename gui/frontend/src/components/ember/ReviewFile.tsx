@@ -1,8 +1,8 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { parseDiffFromFile } from "@pierre/diffs";
+import { useState, type ReactNode } from "react";
 import { FileDiff, FileX, ImageIcon, TriangleAlert } from "lucide-react";
 import { getCompareFile, type CompareFileSidesView, type CompareSideView, type CompareTarget } from "@/api/compare";
 import type { DiffSelection } from "@/components/code/CodeDiff";
+import { useCompared } from "@/components/code/useCompared";
 import { DiffCode } from "@/components/diff/DiffFile";
 import type { FileRow } from "@/components/diff/files";
 import { FileHeader } from "@/components/files/FileHeader";
@@ -105,10 +105,11 @@ export function Capture({ label, path, side, overlay }: {
 }
 
 export function TextChanges({ sides, file, selection }: { sides: CompareFileSidesView; file: FileRow; selection?: DiffSelection }) {
-  const diff = useMemo(() => parseDiffFromFile(
+  const diff = useCompared(
     sides.old.present ? { name: file.oldPath || file.path, contents: sides.old.text } : null,
     { name: file.path, contents: sides.new.text },
-  ), [sides, file.oldPath, file.path]);
+  );
+  if (!diff) return <FileLoading />;
   const lines = diff.hunks.reduce((n, h) => n + h.unifiedLineCount, 0);
   return (
     <>

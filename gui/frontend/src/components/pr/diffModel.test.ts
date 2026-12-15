@@ -73,7 +73,7 @@ index 6666666..0000000
 
 describe("parsePrDiff", () => {
   it("lists files with status, counts, binary and totals", () => {
-    const m = parsePrDiff(CHANGE + OTHERS, "head");
+    const m = parsePrDiff(CHANGE + OTHERS);
     expect(m.files.map((f) => [f.status, f.dir, f.name, f.prevPath, f.added, f.deleted, f.binary])).toEqual([
       ["M", "", "f.txt", "", 4, 2, false],
       ["R", "src/new/", "name.go", "src/old/name.go", 1, 0, false],
@@ -90,13 +90,13 @@ describe("parsePrDiff", () => {
   it("folds files with a long diff", () => {
     const n = COLLAPSE_OVER + 1;
     const big = `diff --git a/big.txt b/big.txt\nnew file mode 100644\n--- /dev/null\n+++ b/big.txt\n@@ -0,0 +1,${String(n)} @@\n${"+x\n".repeat(n)}`;
-    const [file] = parsePrDiff(big, "").files;
+    const [file] = parsePrDiff(big).files;
     expect(file?.lines).toBe(n);
     expect(file?.collapsed).toBe(true);
   });
 
   it("reads an empty diff as no files", () => {
-    expect(parsePrDiff("", "h")).toEqual({ files: [], added: 0, deleted: 0 });
+    expect(parsePrDiff("")).toEqual({ files: [], added: 0, deleted: 0 });
   });
 });
 
@@ -132,7 +132,7 @@ describe("cachedParsePrDiff", () => {
 
 describe("oldFromNew", () => {
   const fd = () => {
-    const f = parsePrDiff(CHANGE, "h").files[0];
+    const f = parsePrDiff(CHANGE).files[0];
     if (!f) throw new Error("no file");
     return f.fileDiff;
   };
@@ -148,7 +148,7 @@ describe("oldFromNew", () => {
   });
 
   it("handles a pure insertion after a line", () => {
-    const rename = parsePrDiff(OTHERS, "h").files[0];
+    const rename = parsePrDiff(OTHERS).files[0];
     if (!rename) throw new Error("no file");
     const neu = "1\n2\n3\n4\n5\n\tadded()\n6\n";
     expect(oldFromNew(rename.fileDiff, neu)).toBe("1\n2\n3\n4\n5\n6\n");
@@ -160,7 +160,7 @@ describe("prFileLoader", () => {
 
   it("reads the head side once and rebuilds the old one", async () => {
     const read = vi.fn(() => Promise.resolve(file({ contents: NEW })));
-    const f = parsePrDiff(CHANGE, "h").files[0];
+    const f = parsePrDiff(CHANGE).files[0];
     if (!f) throw new Error("no file");
     const got = await prFileLoader("fork/r", "abc", read)(f.fileDiff);
     expect(read).toHaveBeenCalledExactlyOnceWith("fork/r", "abc", "f.txt");
@@ -169,7 +169,7 @@ describe("prFileLoader", () => {
   });
 
   it("gives a pure rename only its new side, and old side under the old name", async () => {
-    const files = parsePrDiff(OTHERS, "h").files;
+    const files = parsePrDiff(OTHERS).files;
     const pure = files[1];
     const changed = files[0];
     if (!pure || !changed) throw new Error("no file");
@@ -185,13 +185,13 @@ describe("prFileLoader", () => {
     [file({ truncated: true, contents: NEW }), "over 1 MiB"],
     [file({ contents: "other\n" }), "does not match"],
   ])("refuses %#", async (res, why) => {
-    const f = parsePrDiff(CHANGE, "h").files[0];
+    const f = parsePrDiff(CHANGE).files[0];
     if (!f) throw new Error("no file");
     await expect(prFileLoader("o/r", "abc", () => Promise.resolve(res))(f.fileDiff)).rejects.toThrow(why);
   });
 
   it("refuses without a head commit", async () => {
-    const f = parsePrDiff(CHANGE, "h").files[0];
+    const f = parsePrDiff(CHANGE).files[0];
     if (!f) throw new Error("no file");
     await expect(prFileLoader("o/r", "", () => Promise.resolve(file({})))(f.fileDiff)).rejects.toThrow("head commit");
   });
@@ -201,7 +201,7 @@ it("the public page parser matches the diff tab for changes, renames, additions,
   const patch = CHANGE + OTHERS;
   const files = parse(patch);
   const names = { A: "added", M: "modified", D: "deleted", R: "renamed" };
-  expect(files.map(({ hunks: _hunks, ...file }) => file)).toEqual(parsePrDiff(patch, "").files.map(f => ({
+  expect(files.map(({ hunks: _hunks, ...file }) => file)).toEqual(parsePrDiff(patch).files.map(f => ({
     path: f.path, previousPath: f.prevPath, binary: f.binary, added: f.added, deleted: f.deleted, status: names[f.status],
   })));
   expect(files[0]?.hunks[0]).toMatchObject({ oldStart: 0, newStart: 0 });

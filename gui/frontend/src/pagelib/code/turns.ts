@@ -28,6 +28,15 @@ turn.port1.onmessage = () => {
   else running = false;
 };
 
+/** Does the first slices of `steps` now, for as long as `ms`; what it came to if that was all of it. */
+export function atOnce<T>(steps: Generator<undefined, T>, ms: number): { value: T } | null {
+  for (const start = performance.now(); performance.now() - start < ms; ) {
+    const result = steps.next();
+    if (result.done) return { value: result.value };
+  }
+  return null;
+}
+
 /** Runs `steps` to its end, one `next()` a turn. Null once `wanted` says the rest is not worth doing. */
 export function inTurns<T>(steps: Generator<undefined, T>, wanted: () => boolean): Promise<T | null> {
   return new Promise((finish, fail) => {
