@@ -287,7 +287,7 @@ func New(opts Options) (*Manager, error) {
 	m.devw.ticker = realTicker
 	m.surf = newSurfaceHub(m)
 	m.rebuildLocked()
-	go m.surf.run()
+	go m.surf.run(bus.Subscribe[Event](opts.Bus, 256))
 	return m, nil
 }
 

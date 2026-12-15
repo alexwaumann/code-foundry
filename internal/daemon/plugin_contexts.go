@@ -30,11 +30,17 @@ func startPluginContexts(ctx context.Context, b *bus.Bus, plugins pluginContexts
 			case <-ctx.Done():
 				return
 			case ev := <-threads.C():
+				// Dropped events need no look here: the one type ignored, RetiredUsage,
+				// always follows an Updated or Removed, so a full queue holds one.
 				switch ev.(type) {
 				case thread.Updated, thread.Removed:
 					plugins.ContextsChanged()
 				}
 			case ev := <-projects.C():
+				if projects.Missed() {
+					plugins.ContextsChanged()
+					continue
+				}
 				switch ev.(type) {
 				case project.ProjectUpdated, project.ProjectRemoved, project.WorktreeRemoved:
 					plugins.ContextsChanged()

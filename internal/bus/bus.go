@@ -43,6 +43,7 @@ type Subscription[T any] struct {
 	id    uint64
 	ch    chan T
 	drops atomic.Uint64
+	seen  uint64 // drops Missed has reported; the receiving goroutine's
 	once  sync.Once
 }
 
@@ -51,6 +52,25 @@ func (s *Subscription[T]) C() <-chan T { return s.ch }
 
 // Dropped returns how many events this subscriber missed because its buffer was full.
 func (s *Subscription[T]) Dropped() uint64 { return s.drops.Load() }
+
+// Missed reports whether events were dropped since it last said so, for a subscriber that
+// ignores some of what it receives: call it on every event, before looking at the event,
+// since a dropped one may have been the only one that mattered. When it returns true it has
+// also emptied the queue, and the subscriber rebuilds once from current state. That covers
+// the dropped events and the queued ones, as publishers change their state before they
+// publish. Another miss then takes another full queue, which bounds the rebuilds in a storm.
+//
+// Only the goroutine that receives from C may call it.
+func (s *Subscription[T]) Missed() bool {
+	if s.Dropped() == s.seen {
+		return false
+	}
+	for range len(s.ch) {
+		<-s.ch
+	}
+	s.seen = s.Dropped()
+	return true
+}
 
 // Close unsubscribes and closes C. It is safe to call more than once.
 func (s *Subscription[T]) Close() {

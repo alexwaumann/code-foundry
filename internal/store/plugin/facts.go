@@ -491,6 +491,18 @@ func (m *Manager) InvalidatePullRequestChecks(slug string, number int) {
 	m.checks.invalidate(m, PullRequestRef{Slug: slug, Number: number})
 }
 
+// InvalidateAllPullRequestChecks tells the store any pull request's checks may have changed
+// (the daemon missed some of the gh store's events). Every entry goes stale and availability
+// is re-announced, so only the checks predicates still ask for are fetched again.
+func (m *Manager) InvalidateAllPullRequestChecks() {
+	m.checks.mu.Lock()
+	for _, e := range m.checks.entries {
+		e.fetchedAt, e.again = time.Time{}, e.fetching
+	}
+	m.checks.mu.Unlock()
+	m.avail.changed(m)
+}
+
 // sameChecks compares what predicates read of two check lists.
 func sameChecks(a, b []CheckRun) bool {
 	key := func(rs []CheckRun) []string {

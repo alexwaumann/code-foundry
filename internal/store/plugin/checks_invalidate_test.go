@@ -91,3 +91,39 @@ func TestInvalidatePullRequestChecks(t *testing.T) {
 		t.Errorf("%d fetches, want 4 (reads within checksFresh use the cache)", n)
 	}
 }
+
+// Invalidating every pull request fetches only what predicates ask for again, once, and the
+// old answer serves until the new one is in.
+func TestInvalidateAllPullRequestChecks(t *testing.T) {
+	e := newSurfEnv(t, nil)
+	sub := bus.Subscribe[plugin.Event](e.opts.Bus, 256)
+	defer sub.Close()
+	availability := func(ev plugin.Event) bool { _, ok := ev.(plugin.AvailabilityChanged); return ok }
+	show, _ := e.reg.Get("plugin.surf.show.checks")
+
+	// While the first fetch runs: fetched again once that one ends.
+	e.facts.setChecks(plugin.CheckRun{Name: "test", App: "github-actions", URL: "https://github.com/o/r/actions/runs/1/job/2"})
+	show.Available(s1)
+	waitFetches(t, e.facts, 1)
+	e.m.InvalidateAllPullRequestChecks()
+	close(e.facts.release)
+	waitFetches(t, e.facts, 2)
+	availabilityEvents(sub, 400*time.Millisecond)
+
+	e.facts.setChecks(plugin.CheckRun{Name: "jenkins", URL: "https://ci.example/1"})
+	e.m.InvalidateAllPullRequestChecks()
+	waitEvent(t, sub, availability)
+	if n := e.facts.fetchCount(); n != 2 {
+		t.Errorf("%d fetches before anyone asked, want 2", n)
+	}
+	if !show.Available(s1) {
+		t.Error("the old checks do not serve while the new ones are fetched")
+	}
+	waitEvent(t, sub, availability)
+	if show.Available(s1) {
+		t.Error("still available after the github-actions check went")
+	}
+	if n := e.facts.fetchCount(); n != 3 {
+		t.Errorf("%d fetches, want 3", n)
+	}
+}

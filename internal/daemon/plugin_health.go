@@ -184,9 +184,9 @@ func healthMayChange(ev plugin.Event) bool {
 
 // startPluginHealth reconciles once (the plugin store has started, so its snapshot holds
 // every plugin: what holds is posted, the rest of the source's withdrawn), then after every
-// change of a plugin's state, events that arrive together making one pass. Each pass reads the whole
-// snapshot, so an event the bus dropped costs nothing. passed, when set, runs after each
-// pass (tests wait on it). The returned func stops it.
+// change of a plugin's state or drop by the bus, events that arrive together making one
+// pass. Each pass reads the whole snapshot, so one covers everything dropped before it.
+// passed, when set, runs after each pass (tests wait on it). The returned func stops it.
 func startPluginHealth(ctx context.Context, log *slog.Logger, b *bus.Bus, store pluginHealthStore, plugins func() *plugin.Snapshot, passed func()) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	sub := bus.Subscribe[plugin.Event](b, 256)
@@ -205,7 +205,7 @@ func startPluginHealth(ctx context.Context, log *slog.Logger, b *bus.Bus, store 
 			case <-ctx.Done():
 				return
 			case ev := <-sub.C():
-				if !healthMayChange(ev) {
+				if !sub.Missed() && !healthMayChange(ev) {
 					continue
 				}
 			drain:
