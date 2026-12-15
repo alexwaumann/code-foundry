@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -459,6 +460,31 @@ func TestPagePreferences(t *testing.T) {
 	req.PreferencesId = "stale"
 	if _, err := c.PagePreferences(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatal(err)
+	}
+}
+
+func TestReportPageErrors(t *testing.T) {
+	_, surfaces, c := newSurfaceServer(t)
+	var got []plugin.PageError
+	surfaces.PageErrors = func(instance, binding string, version uint64, errs []plugin.PageError) error {
+		if instance != "demo/main/global" || binding != "binding" || version != 7 {
+			return plugin.ErrFailedPrecondition
+		}
+		got = errs
+		return nil
+	}
+	req := &v1.ReportPageErrorsRequest{Instance: "demo/main/global", PreferencesId: "binding", Version: 7,
+		Errors: []*v1.PageError{{Message: "boom", Failed: true, Count: 1}, {Message: "later", Count: 3}}}
+	if _, err := c.ReportPageErrors(t.Context(), connect.NewRequest(req)); err != nil {
+		t.Fatal(err)
+	}
+	want := []plugin.PageError{{Message: "boom", Failed: true, Count: 1}, {Message: "later", Count: 3}}
+	if !slices.Equal(got, want) {
+		t.Errorf("the store was told %+v, want %+v", got, want)
+	}
+	req.Version = 6
+	if _, err := c.ReportPageErrors(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a stale report: %v", err)
 	}
 }
 

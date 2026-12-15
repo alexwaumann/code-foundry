@@ -59,7 +59,10 @@ static WKContentWorld *pluginWorld(void) {
 // never a path on disk. No handler is installed in Wails or file viewers.
 @interface CFPackageFiles : NSObject <WKURLSchemeHandler>
 @property(copy) NSDictionary *files;
+@property NSUInteger missed;
 @end
+
+static void tellMissing(WKWebView *view, NSString *url);
 
 @implementation CFPackageFiles
 - (void)dealloc {
@@ -83,6 +86,9 @@ static WKContentWorld *pluginWorld(void) {
         mime = asset[@"mime"];
     }
     if (!bytes) {
+        // Script in the page only learns that its own file did not load, never which file
+        // that one imports is missing.
+        if (self.missed++ < 100) tellMissing(view, url.absoluteString);
         [task didFailWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorFileDoesNotExist userInfo:nil]];
         return;
     }
@@ -537,7 +543,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)view {
-    [self tellShell:(CFPageView *)view packet:@{@"type":@"failed"}];
+    [self tellShell:(CFPageView *)view packet:@{@"type":@"failed", @"reason":@"The page's process ended"}];
 }
 @end
 
@@ -557,6 +563,10 @@ static CFPageRouter *routerFor(NSWindow *win) {
         if ([child isKindOfClass:CFPageRouter.class]) return (CFPageRouter *)child;
     }
     return nil;
+}
+
+static void tellMissing(WKWebView *view, NSString *url) {
+    [routerFor(view.window) tellShell:(CFPageView *)view packet:@{@"type":@"missing", @"url":url}];
 }
 
 extern void cfCredentialResult(uintptr_t token, const char *value, int size);

@@ -7,7 +7,7 @@ import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { callFrontend, getFrontendSnapshot, pagePreferences, requestPageBackend, watchFrontendEvents, watchFrontendResource, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { callFrontend, getFrontendSnapshot, pagePreferences, reportPageErrors, requestPageBackend, watchFrontendEvents, watchFrontendResource, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -32,7 +32,7 @@ import { useSettingsStore } from "@/stores/settings";
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/pageCredential", () => ({ pageCredential: vi.fn(), credentialFetch: vi.fn() }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn(), requestPageBackend: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), callFrontend: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn(), requestPageBackend: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), reportPageErrors: vi.fn(() => Promise.resolve()), callFrontend: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
@@ -629,6 +629,8 @@ describe("custom plugin pages", () => {
     expect(publish).toHaveBeenCalledWith({ documentId: doc, version: 2, overflow: 3, overflowX: 17 });
     receive(doc, { type: "cf:view:failed", message: "TypeError: Load failed" });
     expect(publish).toHaveBeenLastCalledWith({ error: "the custom page failed to load or render: TypeError: Load failed" });
+    // The command that asked for the picture is answered with it. The tab has its own page.
+    expect(reportPageErrors).not.toHaveBeenCalled();
   });
 
   it("starts one feed per granted source, releasing it on unsubscribe and when the page leaves", async () => {
@@ -922,6 +924,7 @@ describe("custom plugin pages", () => {
       expect(mount()).toBe(id);
       act(() => { vi.advanceTimersByTime(2100); });
       expect(screen.getByText("Custom view failed")).toBeTruthy();
+      expect(screen.getByTestId("page-failure").textContent).toBe("The page was not ready after 5 seconds. A script in it may not have finished.");
       expect(screen.getByTestId("plugin-body")).toBeTruthy();
     } finally {
       vi.useRealTimers();

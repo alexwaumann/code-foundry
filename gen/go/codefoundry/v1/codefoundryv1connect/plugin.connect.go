@@ -83,6 +83,9 @@ const (
 	// PluginServicePagePreferencesProcedure is the fully-qualified name of the PluginService's
 	// PagePreferences RPC.
 	PluginServicePagePreferencesProcedure = "/codefoundry.v1.PluginService/PagePreferences"
+	// PluginServiceReportPageErrorsProcedure is the fully-qualified name of the PluginService's
+	// ReportPageErrors RPC.
+	PluginServiceReportPageErrorsProcedure = "/codefoundry.v1.PluginService/ReportPageErrors"
 	// PluginServiceGetSurfaceProcedure is the fully-qualified name of the PluginService's GetSurface
 	// RPC.
 	PluginServiceGetSurfaceProcedure = "/codefoundry.v1.PluginService/GetSurface"
@@ -161,6 +164,9 @@ type PluginServiceClient interface {
 	WatchFrontendResource(context.Context, *connect.Request[v1.WatchFrontendResourceRequest]) (*connect.ServerStreamForClient[v1.FrontendResource], error)
 	// Read or replace the preferences of a page delivered by WatchSurface.
 	PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error)
+	// The app tells what went wrong in a page that it shows, for the plugin's log and
+	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
+	ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error)
 	// GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
 	// returns it with the actions it offers (the CLI's plugin surface; agents drive
 	// surfaces with it and Act). The instance stays open for the grace afterwards.
@@ -333,6 +339,12 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("PagePreferences")),
 			connect.WithClientOptions(opts...),
 		),
+		reportPageErrors: connect.NewClient[v1.ReportPageErrorsRequest, v1.ReportPageErrorsResponse](
+			httpClient,
+			baseURL+PluginServiceReportPageErrorsProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("ReportPageErrors")),
+			connect.WithClientOptions(opts...),
+		),
 		getSurface: connect.NewClient[v1.GetSurfaceRequest, v1.GetSurfaceResponse](
 			httpClient,
 			baseURL+PluginServiceGetSurfaceProcedure,
@@ -417,6 +429,7 @@ type pluginServiceClient struct {
 	callFrontend          *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
 	watchFrontendResource *connect.Client[v1.WatchFrontendResourceRequest, v1.FrontendResource]
 	pagePreferences       *connect.Client[v1.PagePreferencesRequest, v1.PagePreferencesResponse]
+	reportPageErrors      *connect.Client[v1.ReportPageErrorsRequest, v1.ReportPageErrorsResponse]
 	getSurface            *connect.Client[v1.GetSurfaceRequest, v1.GetSurfaceResponse]
 	act                   *connect.Client[v1.SurfaceActRequest, v1.SurfaceActResponse]
 	shotSurface           *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
@@ -524,6 +537,11 @@ func (c *pluginServiceClient) PagePreferences(ctx context.Context, req *connect.
 	return c.pagePreferences.CallUnary(ctx, req)
 }
 
+// ReportPageErrors calls codefoundry.v1.PluginService.ReportPageErrors.
+func (c *pluginServiceClient) ReportPageErrors(ctx context.Context, req *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error) {
+	return c.reportPageErrors.CallUnary(ctx, req)
+}
+
 // GetSurface calls codefoundry.v1.PluginService.GetSurface.
 func (c *pluginServiceClient) GetSurface(ctx context.Context, req *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {
 	return c.getSurface.CallUnary(ctx, req)
@@ -625,6 +643,9 @@ type PluginServiceHandler interface {
 	WatchFrontendResource(context.Context, *connect.Request[v1.WatchFrontendResourceRequest], *connect.ServerStream[v1.FrontendResource]) error
 	// Read or replace the preferences of a page delivered by WatchSurface.
 	PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error)
+	// The app tells what went wrong in a page that it shows, for the plugin's log and
+	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
+	ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error)
 	// GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
 	// returns it with the actions it offers (the CLI's plugin surface; agents drive
 	// surfaces with it and Act). The instance stays open for the grace afterwards.
@@ -793,6 +814,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("PagePreferences")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginServiceReportPageErrorsHandler := connect.NewUnaryHandler(
+		PluginServiceReportPageErrorsProcedure,
+		svc.ReportPageErrors,
+		connect.WithSchema(pluginServiceMethods.ByName("ReportPageErrors")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pluginServiceGetSurfaceHandler := connect.NewUnaryHandler(
 		PluginServiceGetSurfaceProcedure,
 		svc.GetSurface,
@@ -893,6 +920,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceWatchFrontendResourceHandler.ServeHTTP(w, r)
 		case PluginServicePagePreferencesProcedure:
 			pluginServicePagePreferencesHandler.ServeHTTP(w, r)
+		case PluginServiceReportPageErrorsProcedure:
+			pluginServiceReportPageErrorsHandler.ServeHTTP(w, r)
 		case PluginServiceGetSurfaceProcedure:
 			pluginServiceGetSurfaceHandler.ServeHTTP(w, r)
 		case PluginServiceActProcedure:
@@ -996,6 +1025,10 @@ func (UnimplementedPluginServiceHandler) WatchFrontendResource(context.Context, 
 
 func (UnimplementedPluginServiceHandler) PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.PagePreferences is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ReportPageErrors is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) GetSurface(context.Context, *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {

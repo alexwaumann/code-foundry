@@ -280,6 +280,7 @@ function indentJson(text: string): string {
 export function formatSurface(res: SurfaceInit): string {
   const st = res.state;
   let out = `instance ${st?.instance ?? ""}: ${surfaceStateWords(st)}\n`;
+  for (const e of st?.pageErrors ?? []) out += `${e.failed ? "the page failed in the app" : "page error in the app"}: ${e.message ?? ""}${(e.count ?? 0) > 1 ? ` (${String(e.count)} times)` : ""}\n`;
   const v = res.view;
   if (!v) return `${out}(no view yet)`;
   out += `view version ${String(v.version ?? 0)}`;

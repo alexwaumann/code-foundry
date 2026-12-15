@@ -31,14 +31,70 @@ export function addPageError(list: readonly PageError[], e: Omit<PageError, "cou
   return [...rest, { ...e, count: (same?.count ?? 0) + 1 }].slice(-PAGE_ERRORS_MAX);
 }
 
+/** What the app knows of the document that an error is from. */
+export interface ErrorSource {
+  /** The plugin's HTML file. */
+  entry?: string | undefined;
+  /** The line breaks in front of that HTML: the SDK's script comes first in the document. */
+  before?: number;
+  /** URLs the document asked for that are not in its plugin, in order. */
+  missing?: readonly string[];
+}
+
+/** How much of the reason a page failed for is shown. */
+export const FAILURE_MAX = 300;
+
+/** WebKit gives a page nothing but "Script error." for these. */
+export const MUTED = 'An error in a plain script, a timer or an event handler. WebKit hides its message: load the script with type="module", or catch the error and pass it to reportError.';
+
+/** Untrusted text on one line: no control or format characters (line breaks, escapes, direction marks). */
+function plain(text: string, max: number): string {
+  const line = text.slice(0, 4 * max).replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim();
+  return line.length > max ? line.slice(0, max).trimEnd() + "…" : line;
+}
+
+const packaged = (url: string) => url.replace(/^cf-package:\/\/[^/]*\//, "");
+
+function placeOf(where: unknown, { entry, before = 0 }: ErrorSource): string {
+  if (typeof where !== "string") return "";
+  // A syntax error has a line and column 0, which is no column.
+  if (!where.startsWith("cf-document:")) return plain(packaged(where).replace(/(:\d+):0$/, "$1"), 300);
+  const [, line, column] = /:(\d+):(\d+)$/.exec(where) ?? [];
+  const own = Number(line) - before;
+  // The HTML starts in the middle of a line, so the first has no column of its own.
+  return entry && own > 0 ? `${entry}:${String(own)}${own > 1 && column !== "0" ? `:${String(column)}` : ""}` : "inline script";
+}
+
+/** An error of a page as one line: what happened, then the file and line where they are known. */
+function textOf({ kind, message, where }: Record<string, unknown>, source: ErrorSource, max: number): string {
+  if (typeof message !== "string") return "";
+  const gone = [...new Set((source.missing ?? []).filter((url) => /\.m?js$/.test(url)).map((url) => plain(packaged(url), 200)))].slice(0, 3);
+  const absent = gone.length > 0 ? `${gone.join(", ")} ${gone.length > 1 ? "are" : "is"} not in the plugin` : "";
+  if (kind === "load") {
+    const file = plain(packaged(message), 200);
+    if (gone.includes(file)) return `${file} is not in the plugin`;
+    return /^https?:/.test(file) ? `Could not load ${file}` : `Could not load ${file}${absent ? `: ${absent}` : " or a script it imports"}`;
+  }
+  const at = placeOf(where, source);
+  if (message === "Script error." && !at) return MUTED;
+  const text = plain(message, max);
+  if (!text) return at && `An error without a message (${at})`;
+  // What a dynamic import is refused with.
+  if (absent && /importing a module script failed/i.test(text)) return `${text} ${absent}`;
+  return text + (at && ` (${at})`);
+}
+
+/** Why a document failed (the page SDK's `cf:view:failed`), "" when it did not say. */
+export function documentFailureOf(msg: Record<string, unknown>, source: ErrorSource = {}): string {
+  return textOf(msg, source, FAILURE_MAX);
+}
+
 /** An uncaught failure its page survived (the page SDK's `cf:view:error`), null for any other message. */
-export function documentErrorOf(msg: Record<string, unknown>): Omit<PageError, "count"> | null {
-  const { type, kind, message, where } = msg;
+export function documentErrorOf(msg: Record<string, unknown>, source: ErrorSource = {}): Omit<PageError, "count"> | null {
+  const { type, kind, message } = msg;
   if (type !== "cf:view:error" || typeof message !== "string") return null;
-  // The SDK in front of the page's HTML shifts the lines of its inline scripts.
-  const file = typeof where !== "string" ? "" : where.startsWith("cf-document:") ? "inline script" : where.replace(/^cf-package:\/\/[^/]*\//, "").slice(0, 300);
-  const at = file && ` (${file})`;
-  return { call: kind === "rejection" ? "Unhandled rejection" : "Uncaught error", code: "failed", message: message.slice(0, 1000) + at, atMs: Date.now() };
+  const call = kind === "rejection" ? "Unhandled rejection" : kind === "load" ? "Script not loaded" : "Uncaught error";
+  return { call, code: "failed", message: textOf(msg, source, 1000), atMs: Date.now() };
 }
 
 /** Every error's occurrences. */

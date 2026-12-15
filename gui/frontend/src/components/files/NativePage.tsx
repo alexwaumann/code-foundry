@@ -13,7 +13,7 @@ export type PageHandle = {
   evict: () => void;
 };
 
-type Packet = { type: "navigate"; url: string } | { type: "ready" | "load" | "failed" | "enter" | "leave" } | { type: "message"; json: string; origin: string };
+type Packet = { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string };
 type Delivery = { id: string; packet: Packet; present: boolean };
 
 function bounds(el: Element) {
@@ -116,7 +116,9 @@ export function NativePage(props: ({
   onEnter: () => void;
   onMessage: (message: PageMessage) => void;
   onLoad: () => void;
-  onFailed: () => void;
+  onFailed: (reason: string) => void;
+  /** The document asked for a file that its package does not have. */
+  onMissing?: ((url: string) => void) | undefined;
 }) {
   const { attach, src, srcDoc, assets, packageSession, sandbox, previewID, scheme, background } = props;
   const slot = useRef<HTMLDivElement>(null);
@@ -129,7 +131,7 @@ export function NativePage(props: ({
     const channel = pagePort();
     const el = slot.current;
     if (!el || !channel) {
-      current.current.onFailed();
+      current.current.onFailed("WebKit is unavailable in this window");
       return;
     }
     const id = frameNonce();
@@ -145,7 +147,7 @@ export function NativePage(props: ({
       evict: () => { if (packageSession) write({ type: "evict" }); },
     });
     // Time out the native bridge only. The file can take as long as it needs.
-    const timer = setTimeout(() => { current.current.onFailed(); }, 4000);
+    const timer = setTimeout(() => { current.current.onFailed("WebKit did not open the page within 4 seconds"); }, 4000);
     const receive = (event: Event) => {
       const delivery = (event as CustomEvent<Delivery | undefined>).detail;
       if (delivery?.id !== id) return;
@@ -167,7 +169,10 @@ export function NativePage(props: ({
           if (!current.current.backgrounded) el.focus({ preventScroll: true });
           break;
         case "failed":
-          current.current.onFailed();
+          current.current.onFailed(packet.reason ?? "WebKit could not open the page");
+          break;
+        case "missing":
+          current.current.onMissing?.(packet.url);
           break;
         case "message":
           // Native focus is sampled for this delivery only, never cached for

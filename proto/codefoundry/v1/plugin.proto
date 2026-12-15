@@ -64,6 +64,9 @@ service PluginService {
   rpc WatchFrontendResource(WatchFrontendResourceRequest) returns (stream FrontendResource) {}
   // Read or replace the preferences of a page delivered by WatchSurface.
   rpc PagePreferences(PagePreferencesRequest) returns (PagePreferencesResponse) {}
+  // The app tells what went wrong in a page that it shows, for the plugin's log and
+  // SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
+  rpc ReportPageErrors(ReportPageErrorsRequest) returns (ReportPageErrorsResponse) {}
   // GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
   // returns it with the actions it offers (the CLI's plugin surface; agents drive
   // surfaces with it and Act). The instance stays open for the grace afterwards.
@@ -495,7 +498,29 @@ message SurfaceState {
   // In words, for the GUI's notice ("Hello is restarting (next try in 2s)").
   string message = 3;
   PluginState plugin_state = 4;
+  // What went wrong in the page as the app shows it now, oldest first. Text of the page's.
+  repeated PageError page_errors = 5;
 }
+
+// PageError is an error that a plugin's page did not catch.
+message PageError {
+  // One line of plain text, with the file and line where they are known.
+  string message = 1;
+  // It ended the page, and the app shows the plugin's details in its place.
+  bool failed = 2;
+  // How often it happened since the page loaded.
+  int32 count = 3;
+}
+
+message ReportPageErrorsRequest {
+  // The document, as WatchSurface gave it.
+  string instance = 1;
+  string preferences_id = 2;
+  uint64 version = 3;
+  repeated PageError errors = 4;
+}
+
+message ReportPageErrorsResponse {}
 
 // SurfaceView is one version of an instance's view: the view model's JSON as the daemon
 // validated and re-encoded it (pluginsdk/ui's schema; log nodes carry everything

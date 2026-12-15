@@ -432,3 +432,16 @@ func TestSurfaceTarget(t *testing.T) {
 		}
 	}
 }
+
+// What the page in the app did not catch is said with the state, where an agent looks first.
+func TestFormatSurfacePageErrors(t *testing.T) {
+	st := &v1.SurfaceState{Instance: "hello/demo/global", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE, PageErrors: []*v1.PageError{
+		{Message: "ReferenceError: nope (ui/app.js:3:5)", Failed: true, Count: 1}, {Message: "Unhandled rejection: gone", Count: 3}}}
+	errs := "the page failed in the app: ReferenceError: nope (ui/app.js:3:5)\npage error in the app: Unhandled rejection: gone (3 times)"
+	if got, want := command.FormatSurface(&v1.GetSurfaceResponse{State: st}), "instance hello/demo/global: live\n"+errs+"\n(no view yet)"; got != want {
+		t.Errorf("surface: %q, want %q", got, want)
+	}
+	if got, want := command.FormatSurfaceUpdate(&v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_State{State: st}}), "state: live\n"+errs; got != want {
+		t.Errorf("update: %q, want %q", got, want)
+	}
+}

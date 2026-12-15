@@ -634,6 +634,7 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     act: async (req) => ({ version: await plugins.act(req) }),
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
     pagePreferences: (req) => plugins.pagePreferences(req),
+    reportPageErrors: (req) => (plugins.reportPageErrors(req), {}),
     environment: (req) => ({ environments: plugins.environment(req.name) }),
     browse: (req) => plugins.registry.browse(req.refresh),
     install: (req) => plugins.install({ ref: req.ref, force: req.force, enable: req.enable, consent: req.consent }),

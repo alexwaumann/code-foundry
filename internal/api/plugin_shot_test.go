@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -171,6 +172,46 @@ func TestPublishShot(t *testing.T) {
 			t.Errorf("%s: err = %v, want %v", tt.name, err, tt.want)
 		}
 	}
+}
+
+// Why the app could not draw a page also goes to the plugin's log, whichever way the surface
+// was named; a shot that fails for another reason says nothing of the page.
+func TestShotFailureIsLogged(t *testing.T) {
+	ref := &v1.SurfaceRef{Plugin: "hello", Surface: "main"}
+	for _, tt := range []struct {
+		name   string
+		req    *v1.ShotSurfaceRequest
+		answer func(*v1.ShotRequest) *v1.PublishShotRequest
+		want   []string
+	}{
+		{"by surface", &v1.ShotSurfaceRequest{Ref: ref}, failShot, []string{"hello/main: the page threw: boom"}},
+		{"by instance", &v1.ShotSurfaceRequest{Instance: "hello/side/thread:s-1"}, failShot, []string{"hello/side: the page threw: boom"}},
+		{"no answer", &v1.ShotSurfaceRequest{Ref: ref}, nil, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			bs, b, s := bus.New(), shot.New(shot.WithTimeout(300*time.Millisecond)), plugintest.NewSurfaces()
+			mux := http.NewServeMux()
+			r := NewUI(bs, theme.NewLive(), theme.NewReports()).WithShots(b).Route()
+			mux.Handle(r.Path, r.Handler)
+			srv := httptest.NewUnstartedServer(mux)
+			srv.EnableHTTP2 = true
+			srv.StartTLS()
+			t.Cleanup(srv.Close)
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			capture(ctx, t, codefoundryv1connect.NewUiServiceClient(srv.Client(), srv.URL), tt.answer)
+			if _, err := NewPlugin(plugintest.New(bs)).WithSurfaces(s).WithShots(b).ShotSurface(ctx, connect.NewRequest(tt.req)); err == nil {
+				t.Fatal("no error")
+			}
+			if !slices.Equal(s.ShotLog, tt.want) {
+				t.Errorf("logged %q, want %q", s.ShotLog, tt.want)
+			}
+		})
+	}
+}
+
+func failShot(*v1.ShotRequest) *v1.PublishShotRequest {
+	return &v1.PublishShotRequest{Error: "the page threw: boom"}
 }
 
 // The capturer's stream ending mid-request fails the shot at once, not at the timeout.

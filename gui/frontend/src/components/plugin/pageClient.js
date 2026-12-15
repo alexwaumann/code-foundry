@@ -49,6 +49,14 @@
     }
     for (const listener of group.keys()) listener(msg);
   }
+  // WebKit mutes an error that this document does not catch ("Script error.", with no place),
+  // because its origin is opaque. React passes what a render threw to reportError, as does
+  // tellListeners. This one hands on the error itself. A page may set its own.
+  /** @param {unknown} error */
+  window.reportError = error => {
+    const event = new ErrorEvent("error", { error, message: clip(error), cancelable: true });
+    if (window.dispatchEvent(event)) console.error(error);
+  };
   let seq = 0;
   /** @type {Set<(snapshot: Snapshot) => void>} */
   const listeners = new Set();
@@ -57,12 +65,12 @@
   // Everyone hears of a change, also after one who throws. That error is the page's own.
   function tellListeners() {
     for (const listener of listeners) {
-      try { listener(/** @type {Snapshot} */ (snapshot)); } catch (err) { reportError(err); }
+      try { listener(/** @type {Snapshot} */ (snapshot)); } catch (err) { window.reportError(err); }
     }
   }
   function tellObservers() {
     for (const notify of observers) {
-      try { notify(); } catch (err) { reportError(err); }
+      try { notify(); } catch (err) { window.reportError(err); }
     }
   }
   /** @type {Map<number, (ok: boolean) => void>} */
@@ -402,7 +410,7 @@
     later = undefined;
     enter();
     for (const data of rest) {
-      try { receive(data); } catch (err) { reportError(err); }
+      try { receive(data); } catch (err) { window.reportError(err); }
     }
   }
   /** Ends every call there is, and says whether there was one. */
@@ -816,11 +824,13 @@
   let started = false;
   let drawn = false;
   let reports = 0;
-  /** @typedef {{ kind: "error" | "rejection", message: string, where: string, event: Event }} Problem */
+  // A script that did not load is a "load", with its URL for a message. One from the network
+  // can be missing for reasons of the network, so the page is judged by what it shows.
+  /** @typedef {{ kind: "error" | "rejection" | "load", message: string, where: string, event: Event, remote?: boolean }} Problem */
   /** @type {Problem[]} */
   let held = [];
   /** @param {Problem} problem */
-  function failed({ message, where }) { send("failed", { message, where }); }
+  function failed({ kind, message, where }) { send("failed", { kind, message, where }); }
   function content() {
     const body = document.querySelector("body");
     if (!body) return false;
@@ -851,7 +861,7 @@
   function fail(problem) {
     // A script that throws before anything is drawn did not finish setting the page up. A
     // rejection says less: offline, a fetch can fail before the page had a chance to draw.
-    if (capture || (!drawn && problem.kind === "error")) {
+    if ((capture && !problem.remote) || (!drawn && problem.kind === "error")) {
       failed(problem);
       return;
     }
@@ -860,7 +870,8 @@
   }
   function draws() {
     if (!started || !snapshot || drawn) return;
-    if (capture && held.length) failed(held[0]);
+    const broken = capture && held.find(problem => !problem.remote);
+    if (broken) failed(broken);
     const done = () => {
       if (drawn) return;
       drawn = true;
@@ -871,16 +882,31 @@
     setTimeout(done, 1000);
   }
   /** @param {unknown} text */
-  const clip = text => String(text).slice(0, 1000);
+  function clip(text) {
+    try { return String(text).slice(0, 1000); } catch { return "An error without a message"; }
+  }
+  // The first place of the page's own in an error's stack. The library that called it is not it.
+  /** @param {unknown} error */
+  function place(error) {
+    const stack = error instanceof Error && typeof error.stack === "string" ? error.stack.slice(0, 20_000) : "";
+    return clip(stack.match(/[a-z-]+:\/\/\S+?:\d+:\d+/g)?.find(at => !at.startsWith("cf-sdk:")) ?? "");
+  }
   addEventListener("error", event => {
+    if (!(event instanceof ErrorEvent)) return;
     const { message, filename, lineno, colno } = event;
-    fail({ kind: "error", message: clip(message || "Script error"), where: filename ? clip(filename + ":" + String(lineno) + ":" + String(colno)) : "", event });
+    const at = filename ? clip(filename + ":" + String(lineno) + ":" + String(colno)) : "";
+    fail({ kind: "error", message: clip(message || "Script error."), where: place(event.error) || at, event });
   });
+  // A script that is not there, or imports one that is not, only says so on its own element,
+  // where nothing bubbles. One with a handler of its own has a page that knows what to do.
+  addEventListener("error", event => {
+    const el = /** @type {Partial<HTMLScriptElement> | null} */ (event.target);
+    if (el?.localName !== "script" || !el.src || el.onerror) return;
+    fail({ kind: "load", message: clip(el.src), where: "", event, remote: /^https?:/.test(el.src) });
+  }, true);
   addEventListener("unhandledrejection", event => {
     const reason = /** @type {unknown} */ (event.reason);
-    const error = reason instanceof Error ? reason : null;
-    const where = /[a-z-]+:\/\/\S+?:\d+:\d+/.exec(error?.stack ?? "")?.[0] ?? "";
-    fail({ kind: "rejection", message: clip(reason), where: clip(where), event });
+    fail({ kind: "rejection", message: clip(reason), where: place(reason), event });
   });
   // A slow remote script must not look like a document that never starts.
   function ready() {

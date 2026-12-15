@@ -37,7 +37,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 		{"act", map[string]string{"invoke": "composer.stage", "args": `{"text":"a"}`}, "", []string{`"data":{"staged":false,"thread":"s-1"}`}, false},
 		{"version changed", map[string]string{"invoke": "thread.pin", "version": "6"}, "", nil, true},
 		{"inline", map[string]string{"model": "true"}, `{"page":{"key":"report","html":"private-html","title":"Report","actions":["retry"],"model":9007199254740993}}`, []string{`"kind":"inline"`, `"model":9007199254740993`, `"actions":["retry"]`}, false},
-		{"packaged", map[string]string{"model": "true"}, `{"page":{"key":"compare","packaged":true,"model":[1,2]}}`, []string{`"kind":"packaged"`, `"model":[1,2]`, `"entry":"ui/compare.html"`}, false},
+		{"packaged", map[string]string{"model": "true"}, `{"page":{"key":"compare","packaged":true,"model":[1,2]}}`, []string{`"kind":"packaged"`, `"model":[1,2]`, `"entry":"ui/compare.html"`, `"pageErrors":[{"message":"boom (ui/app.js:3:5)","failed":true,"count":2}]`}, false},
 		{"requests", map[string]string{"model": "true"}, `{"page":{"key":"compare","packaged":true,"details":{"requests":["save"]}}}`, []string{`"requests":["save"]`}, false},
 		{"request", map[string]string{"request": "save", "args": `{"count":0}`}, `{"page":{"key":"compare","packaged":true,"details":{"requests":["save"]}}}`, []string{`"request":"save"`, `"data":{"previous":2}`}, false},
 		{"stale request", map[string]string{"request": "save", "version": "3"}, `{"page":{"key":"compare","packaged":true,"details":{"requests":["save"]}}}`, nil, true},
@@ -68,7 +68,8 @@ func TestHeadlessPluginPage(t *testing.T) {
 					case <-time.After(time.Millisecond):
 					}
 				}
-				s.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseLive}})
+				s.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseLive,
+					PageErrors: []plugin.PageError{{Message: "boom (ui/app.js:3:5)", Failed: true, Count: 2}}}})
 				s.Push(plugin.SurfaceUpdate{View: view})
 			}()
 			s.Call = func(_ context.Context, c plugin.FrontendCall) (plugin.FrontendResult, error) {

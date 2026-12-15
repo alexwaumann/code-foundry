@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -39,6 +40,17 @@ func (h *Plugin) ShotSurface(ctx context.Context, req *connect.Request[v1.ShotSu
 	}
 	res, err := h.shots.Shoot(ctx, &v1.ShotRequest{Ref: m.GetRef(), Instance: m.GetInstance(), MinVersion: m.GetMinVersion(), Width: w, Height: ht, Scheme: m.Scheme})
 	if err != nil {
+		// What the app says of a page it could not draw is for the author of the plugin too.
+		var ce *shot.CaptureError
+		if h.surfaces != nil && errors.As(err, &ce) {
+			plugin, surface := m.GetRef().GetPlugin(), m.GetRef().GetSurface()
+			if m.GetInstance() != "" {
+				var rest string
+				plugin, rest, _ = strings.Cut(m.GetInstance(), "/")
+				surface, _, _ = strings.Cut(rest, "/")
+			}
+			h.surfaces.LogPageShot(plugin, surface, ce.Reason)
+		}
 		return nil, shotError(err)
 	}
 	if m.Scheme != "" && res.Metrics.GetScheme() != m.Scheme {

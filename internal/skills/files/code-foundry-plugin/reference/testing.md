@@ -234,6 +234,28 @@ running daemon. Refresh the model after a restart, idle expiry or stale
 version error. Data from events and reads can change without a view update.
 Run `--shot`, `--design`, `--watch` and the one-shot inspections separately.
 
+## When a page fails
+
+Only the app runs a page, so open its tab (`code-foundry plugin open <name> <surface>`)
+or take a `--shot`. The reason is then in three places, with the file and line where
+WebKit gives them:
+
+- the tab, under "Custom view failed";
+- `code-foundry plugin surface <name> <surface>`, under the instance line, while the tab
+  is open, as "the page failed in the app: …", or "page error in the app: …" for one the
+  page survived. `--model --json` has them as `pageErrors`;
+- `code-foundry plugin logs <name>`: "page <instance> failed: …", or
+  "screenshot of <name>/<surface> failed: …". This stays after the tab closes.
+
+| Reason | Cause |
+|---|---|
+| `ui/gone.js is not in the plugin` | A script that is not packaged. `Could not load ui/app.js: ui/rows.js is not in the plugin` is an import in it. Check the path and the build's output. |
+| `TypeError: … (ui/app.js:4:28)` | Thrown while a script loads or the page first renders, or a rejection that nothing caught before anything was drawn. |
+| `An error in a plain script, a timer or an event handler. …` | WebKit hides what was thrown there. Load the script with `type="module"`. In a timer or an event handler, catch the error and call `reportError(error)`: that one keeps its message and place. |
+| `The page was not ready after 5 seconds. …` | A script still runs, such as an endless loop. |
+
+Fix the file and save. With `plugin dev --watch` the tab opens the page again by itself.
+
 ## Review layout and accessibility
 
 With the macOS app open, run a design check for each surface. Give each
@@ -307,7 +329,7 @@ home directory; so must an unpacked release tarball you try):
   still be cramped, cut off or unreadable. A view taller than the shot says which
   `--height` to pass. With the app closed it prints the reason and exits 1; it never
   opens the app. A custom view draws its WebKit page with the host header
-  and controls. A page that fails to render returns an error. The shot waits
+  and controls. A page that fails returns the reason ("When a page fails"). The shot waits
   for the initial data and fonts. It does not wait for arbitrary application
   timers or capture the current tab's transient state.
 - `code-foundry plugin act <name> <surface> <event> --thread <id>` acts as a click: the
@@ -334,7 +356,7 @@ home directory; so must an unpacked release tarball you try):
 - `code-foundry thread new --no-project --name test --created-by=` makes a thread to
   test against (no prompt: nothing is sent to Claude). Never send a prompt just to test.
 - `code-foundry plugin logs <name> --lines 50` after each step: refused views and calls,
-  your own log lines.
+  errors of your pages, your own log lines.
 - **Wake sources**: `code-foundry plugin wakes <name>` lists them with the line that
   subscribes. Subscribe a test thread (`thread new --no-project --created-by=` as above):
   `code-foundry thread subscribe --id <thread> --plugin <name>/<source> --arg k=v`;

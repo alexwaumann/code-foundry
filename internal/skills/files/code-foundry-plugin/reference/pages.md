@@ -368,10 +368,9 @@ and Close. A hidden document can be retained but loses access to input.
 To add to the tab menu, see [tab menu actions](navigation.md#tab-menu-actions).
 `cfView` is the vanilla equivalent of `view` from `@cf/view`.
 
-If WebKit crashes or the document
-stops answering, the shell shows the standard view or package details and
-offers Retry. Save important edits as they happen. Retrying creates a fresh
-document and does not replay commands.
+If the page fails or stops answering, the tab says why and offers Retry
+(`testing.md`, "When a page fails"). Save important edits as they happen.
+Retrying opens a fresh document and does not replay commands.
 
 For TypeScript, the generated
 `sdk.d.ts` describes the same modules. Run `bun install` and `bun run check` to

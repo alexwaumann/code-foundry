@@ -121,6 +121,8 @@ type SurfaceState struct {
 	Phase       SurfacePhase
 	Message     string
 	PluginState State
+	// PageErrors is what the page that the app shows now did not catch.
+	PageErrors []PageError
 }
 
 // SurfaceView is one version of an instance's view, as JSON the daemon validated and
@@ -220,6 +222,10 @@ type Surfaces interface {
 	// SharedPreferences reads the JSON object that all pages of the bound page's surface
 	// share, or with patch replaces the members it names (null removes one).
 	SharedPreferences(instance, id string, patch *string) (string, error)
+	// ReportPageErrors takes what the app saw go wrong in the document it shows.
+	ReportPageErrors(instance, binding string, version uint64, errs []PageError) error
+	// LogPageShot logs why a page could not be drawn for a screenshot.
+	LogPageShot(plugin, surface, why string)
 	// SurfaceElements lists the acting elements of an instance's view version (0: the
 	// current one).
 	SurfaceElements(instance string, version uint64) []SurfaceElement
@@ -417,13 +423,17 @@ type instance struct {
 	headlessOnly bool // no mounted document in this group of watchers
 	assets       *PageAssets
 	page         pageBinding
-	openConn     *pluginsdk.Conn // surface/open answered on it
-	opened       chan struct{}   // closed when the surface/open in flight ends (endOpeningLocked)
-	openingConn  *pluginsdk.Conn // surface/open in flight on it
-	openVersion  uint64          // version when the last open was sent
-	grace        *time.Timer
-	firstView    *time.Timer
-	closedAt     time.Time // zero while open or watched
+	// pageErrors are of the document the app shows (ReportPageErrors), and pageErrorLines
+	// counts those that were logged.
+	pageErrors     []PageError
+	pageErrorLines int
+	openConn       *pluginsdk.Conn // surface/open answered on it
+	opened         chan struct{}   // closed when the surface/open in flight ends (endOpeningLocked)
+	openingConn    *pluginsdk.Conn // surface/open in flight on it
+	openVersion    uint64          // version when the last open was sent
+	grace          *time.Timer
+	firstView      *time.Timer
+	closedAt       time.Time // zero while open or watched
 	// closedFor is why the host closed it last ("" while open, or never closed).
 	closedFor pluginsdk.CloseReason
 
@@ -777,6 +787,9 @@ func (h *surfaceHub) serve(ctx context.Context, in *instance, w *watcher, out ch
 func (h *surfaceHub) release(in *instance, w *watcher) {
 	in.mu.Lock()
 	delete(in.watchers, w)
+	if !w.headless && !in.shownLocked() {
+		in.forgetPageErrorsLocked()
+	}
 	if len(in.watchers) > 0 {
 		in.mu.Unlock()
 		return
@@ -913,6 +926,7 @@ func (in *instance) pull(w *watcher) []SurfaceUpdate {
 	var out []SurfaceUpdate
 	if w.stateSeq != in.stateSeq {
 		st := in.state
+		st.PageErrors = in.pageErrors
 		out = append(out, SurfaceUpdate{State: &st})
 		w.stateSeq = in.stateSeq
 	}
@@ -1127,6 +1141,9 @@ func (in *instance) accept(v *ui.View, canon []byte, now time.Time, a *actor) (u
 			in.setStateLocked(PhaseLive, "", StateRunning)
 		}
 		return in.version, flooding
+	}
+	if page != in.page {
+		in.forgetPageErrorsLocked()
 	}
 	in.version++
 	in.base, in.view, in.hostRendered, in.page = canon, v, false, page
