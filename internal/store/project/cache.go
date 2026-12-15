@@ -46,6 +46,7 @@ type cachedStatus struct {
 	Upstream      string `json:"upstream,omitempty"`
 	Ahead         int    `json:"ahead,omitempty"`
 	Behind        int    `json:"behind,omitempty"`
+	UpstreamGone  bool   `json:"upstream_gone,omitempty"`
 	Staged        int    `json:"staged,omitempty"`
 	Modified      int    `json:"modified,omitempty"`
 	Untracked     int    `json:"untracked,omitempty"`
@@ -60,18 +61,19 @@ type cachedStatus struct {
 
 func cachedWorktreeFrom(w Worktree) cachedWorktree {
 	cs := cachedStatus{
-		Upstream:   w.Status.Upstream,
-		Ahead:      w.Status.Ahead,
-		Behind:     w.Status.Behind,
-		Staged:     w.Status.Staged,
-		Modified:   w.Status.Modified,
-		Untracked:  w.Status.Untracked,
-		Conflicted: w.Status.Conflicted,
-		Dirty:      w.Status.Dirty,
-		BaseRef:    w.Status.BaseRef,
-		BaseAhead:  w.Status.BaseAhead,
-		BaseBehind: w.Status.BaseBehind,
-		BaseMerged: w.Status.BaseMerged,
+		Upstream:     w.Status.Upstream,
+		Ahead:        w.Status.Ahead,
+		Behind:       w.Status.Behind,
+		UpstreamGone: w.Status.upstreamGone,
+		Staged:       w.Status.Staged,
+		Modified:     w.Status.Modified,
+		Untracked:    w.Status.Untracked,
+		Conflicted:   w.Status.Conflicted,
+		Dirty:        w.Status.Dirty,
+		BaseRef:      w.Status.BaseRef,
+		BaseAhead:    w.Status.BaseAhead,
+		BaseBehind:   w.Status.BaseBehind,
+		BaseMerged:   w.Status.BaseMerged,
 	}
 	if w.Status.Error == "" && !w.Status.RefreshedAt.IsZero() {
 		cs.RefreshedAtMs = w.Status.RefreshedAt.UnixMilli()
@@ -92,7 +94,12 @@ func (cw cachedWorktree) toWorktree(projectID string) Worktree {
 	// verified live", preventing unverified cached status (with stripped Operation)
 	// from showing a dirtied or mid-rebase worktree as removable before the first live
 	// git status completes.
+	counts := statusUnread
+	if cw.Status.RefreshedAtMs != 0 {
+		counts = statusCached
+	}
 	return Worktree{
+		counts:    counts,
 		ProjectID: projectID,
 		Path:      cw.Path,
 		Branch:    cw.Branch,
@@ -100,18 +107,19 @@ func (cw cachedWorktree) toWorktree(projectID string) Worktree {
 		IsMain:    cw.IsMain,
 		Detached:  cw.Detached,
 		Status: Status{
-			Upstream:   cw.Status.Upstream,
-			Ahead:      cw.Status.Ahead,
-			Behind:     cw.Status.Behind,
-			Staged:     cw.Status.Staged,
-			Modified:   cw.Status.Modified,
-			Untracked:  cw.Status.Untracked,
-			Conflicted: cw.Status.Conflicted,
-			Dirty:      cw.Status.Dirty,
-			BaseRef:    cw.Status.BaseRef,
-			BaseAhead:  cw.Status.BaseAhead,
-			BaseBehind: cw.Status.BaseBehind,
-			BaseMerged: cw.Status.BaseMerged,
+			Upstream:     cw.Status.Upstream,
+			Ahead:        cw.Status.Ahead,
+			Behind:       cw.Status.Behind,
+			upstreamGone: cw.Status.UpstreamGone,
+			Staged:       cw.Status.Staged,
+			Modified:     cw.Status.Modified,
+			Untracked:    cw.Status.Untracked,
+			Conflicted:   cw.Status.Conflicted,
+			Dirty:        cw.Status.Dirty,
+			BaseRef:      cw.Status.BaseRef,
+			BaseAhead:    cw.Status.BaseAhead,
+			BaseBehind:   cw.Status.BaseBehind,
+			BaseMerged:   cw.Status.BaseMerged,
 		},
 	}
 }

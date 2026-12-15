@@ -142,13 +142,14 @@ type upstreamInfo struct {
 	sha           string
 	upstream      string
 	ahead, behind int
+	gone          bool // upstream's ref does not exist
 }
 
 // upstreamMatches reports whether w's published status already shows u: its branch
-// at the published HEAD, with the same upstream and (unless the upstream is the base
-// ref, whose counts the base jobs keep) the same ahead/behind.
+// at the published HEAD, with the same upstream, there or gone, and (unless the upstream is
+// the base ref, whose counts the base jobs keep) the same ahead/behind.
 func upstreamMatches(w *Worktree, u upstreamInfo, baseRef string) bool {
-	if !u.ok || u.sha != w.Head || u.upstream != w.Status.Upstream {
+	if !u.ok || u.sha != w.Head || u.upstream != w.Status.Upstream || u.gone != w.Status.upstreamGone {
 		return false
 	}
 	if u.upstream != "" && u.upstream == baseRef {
@@ -171,7 +172,8 @@ func parseUpstreams(out []byte) (map[string]upstreamInfo, error) {
 		}
 		u := upstreamInfo{ok: true, sha: string(parts[1]), upstream: string(parts[2])}
 		track := string(parts[3])
-		if track != "" && track != "gone" {
+		u.gone = track == "gone"
+		if track != "" && !u.gone {
 			for f := range strings.SplitSeq(track, ", ") {
 				word, n, ok := strings.Cut(f, " ")
 				v, err := strconv.Atoi(n)

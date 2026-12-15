@@ -139,7 +139,7 @@ func TestLazyBaseCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for p := range want {
-		if got, w := x.worktree(t, p).Status, lazy[p].Status; !got.equalIgnoringTime(w) {
+		if got, w := x.worktree(t, p).Status, lazy[p].Status; !got.equalPublished(w) {
 			t.Errorf("%s: refresh computed %+v, lazy published %+v", filepath.Base(p), got, w)
 		}
 	}

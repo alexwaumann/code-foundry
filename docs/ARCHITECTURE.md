@@ -1364,7 +1364,11 @@ the new command goes without it, reported on its row.
   fast-forwarded through gitops (`projects.auto_pull`; busy is daemon glue over the
   thread, action and gitops snapshots; `docs/notes/auto-pull.md`). A project may be a plain folder (`Project.Git`
   false): one synthetic checkout, no git commands; the stream (or the poll) notices a
-  later `git init` (`docs/notes/add-project-2-nogit.md`).
+  later `git init` (`docs/notes/add-project-2-nogit.md`). A reader that needs only git
+  state takes `GitStatusReader` (`gitstatus.go`): a project's checkouts from the same
+  snapshot, each by path with a state (loading, cached, current, stale, unavailable) and
+  whether its upstream is gone, plus `GitStatusChanged` on its own bus topic when to read
+  again.
 * `gh`: GitHub GraphQL (and a little REST) sent in-process over one keep-alive HTTP
   client with the token from `gh auth token` (github.com only; see
   `docs/notes/gh-http-transport.md`). Scoped to the viewer: their PRs (authored, review
