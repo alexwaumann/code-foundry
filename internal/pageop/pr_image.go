@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -22,7 +26,7 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.PRImage, prImage{Deps: d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.PRImage, &prImage{Deps: d}) })
 }
 
 // prImage is one raster image that a pull request shows: in its description, a comment or an
@@ -32,27 +36,77 @@ func init() {
 type prImage struct {
 	Deps
 	transport http.RoundTripper // nil: the default one
+	reading   flight[map[string]bool]
+
+	mu    sync.Mutex
+	shown map[pageapi.PullRequestTarget]shownImages
 }
+
+// shownImages are the URLs of the images that a pull request showed at a time.
+type shownImages struct {
+	at   time.Time
+	urls map[string]bool
+}
+
+// keepShown is for how long an image that a pull request showed is served without looking
+// at it again. A page asks for its images one by one, and each look reads the whole pull
+// request from the GitHub store, which may then fetch it.
+const keepShown = time.Minute
 
 // maxImageBytes leaves room for base64 and the rest of the result under the host's limit.
 const maxImageBytes = 3<<19 - 1024
 
-func (prImage) Normalize(a *pageapi.PRImageArgs) error {
+func (*prImage) Normalize(a *pageapi.PRImageArgs) error {
 	if u, err := url.Parse(a.URL); err != nil || !isGitHubImage(u) || len(a.URL) > 4096 {
 		return errors.New("expected a GitHub image URL")
 	}
 	return normalizeTarget(&a.PullRequestTarget)
 }
 
-func (p prImage) Read(ctx context.Context, a pageapi.PRImageArgs) (pageapi.PullRequestImage, error) {
-	res, err := p.pullRequest(ctx, a.PullRequestTarget)
+func (p *prImage) Read(ctx context.Context, a pageapi.PRImageArgs) (pageapi.PullRequestImage, error) {
+	shown, err := p.shows(ctx, a)
 	if err != nil {
 		return pageapi.PullRequestImage{}, err
 	}
-	if !showsImage(res.GetDetail(), a.URL) {
+	if !shown {
 		return pageapi.PullRequestImage{}, pageapi.Errorf(pageapi.NotFound, "the pull request does not show this image")
 	}
 	return fetchImage(ctx, a.URL, p.transport)
+}
+
+func (p *prImage) shows(ctx context.Context, a pageapi.PRImageArgs) (bool, error) {
+	p.mu.Lock()
+	kept := p.shown[a.PullRequestTarget]
+	p.mu.Unlock()
+	if kept.urls[a.URL] && time.Since(kept.at) < keepShown {
+		return true, nil
+	}
+	for range 2 { // the first can have begun before the image was there
+		urls, err := p.reading.do(ctx, fmt.Sprintf("%s#%d", a.Repo, a.Number), func(ctx context.Context) (map[string]bool, error) {
+			return p.read(ctx, a.PullRequestTarget)
+		})
+		if err != nil || urls[a.URL] {
+			return err == nil, err
+		}
+	}
+	return false, nil
+}
+
+// read looks at the pull request and keeps what it shows.
+func (p *prImage) read(ctx context.Context, t pageapi.PullRequestTarget) (map[string]bool, error) {
+	res, err := p.pullRequest(ctx, t)
+	if err != nil {
+		return nil, err
+	}
+	now := shownImages{time.Now(), imagesOf(res.GetDetail())}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.shown == nil {
+		p.shown = map[pageapi.PullRequestTarget]shownImages{}
+	}
+	maps.DeleteFunc(p.shown, func(_ pageapi.PullRequestTarget, old shownImages) bool { return now.at.Sub(old.at) >= keepShown })
+	p.shown[t] = now
+	return now.urls, nil
 }
 
 func isGitHubImage(u *url.URL) bool {
@@ -69,72 +123,62 @@ func isGitHubImage(u *url.URL) bool {
 	return false
 }
 
-func showsImage(d *v1.PullRequestDetail, want string) bool {
+// imagesOf are the URLs of all the images a pull request shows.
+func imagesOf(d *v1.PullRequestDetail) map[string]bool {
+	urls := map[string]bool{}
 	for _, r := range d.GetReviewers() {
-		if r.GetAvatarUrl() == want {
-			return true
-		}
+		urls[r.GetAvatarUrl()] = true
 	}
-	inComments := func(list []*v1.PullRequestComment) bool {
+	comments := func(list []*v1.PullRequestComment) {
 		for _, c := range list {
-			if c.GetAuthorAvatarUrl() == want || markdownShows(c.GetBody(), want) {
-				return true
-			}
+			urls[c.GetAuthorAvatarUrl()] = true
+			markdownImages(c.GetBody(), urls)
 		}
-		return false
 	}
-	if markdownShows(d.GetBody(), want) || inComments(d.GetComments()) {
-		return true
-	}
+	markdownImages(d.GetBody(), urls)
+	comments(d.GetComments())
 	for _, t := range d.GetReviewThreads() {
-		if inComments(t.GetComments()) {
-			return true
-		}
+		comments(t.GetComments())
 	}
-	return false
+	return urls
 }
 
 var imageMarkdown = goldmark.New(goldmark.WithExtensions(extension.GFM, extension.Footnote))
 
-// markdownShows reports whether body, rendered, has the image: one in code or a link to it
-// does not count.
-func markdownShows(body, want string) bool {
-	if !strings.Contains(body, want) && !strings.Contains(body, "&") {
-		return false
+// markdownImages adds the images that body has when it is rendered: one in code or a link to
+// it does not count.
+func markdownImages(body string, urls map[string]bool) {
+	if !strings.Contains(body, "![") && !strings.Contains(body, "<") {
+		return
 	}
 	src := []byte(body)
-	found := false
 	_ = ast.Walk(imageMarkdown.Parser().Parse(text.NewReader(src)), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if entering {
 			switch node := n.(type) {
 			case *ast.Image:
-				found = string(util.URLEscape(node.Destination, true)) == want
+				urls[string(util.URLEscape(node.Destination, true))] = true
 			case *ast.RawHTML:
-				found = htmlShows(node.Segments.Value(src), want)
+				htmlImages(node.Segments.Value(src), urls)
 			case *ast.HTMLBlock:
-				found = htmlShows(node.Lines().Value(src), want)
+				htmlImages(node.Lines().Value(src), urls)
 			}
-		}
-		if found {
-			return ast.WalkStop, nil
 		}
 		return ast.WalkContinue, nil
 	})
-	return found
 }
 
-func htmlShows(raw []byte, want string) bool {
+func htmlImages(raw []byte, urls map[string]bool) {
 	z := html.NewTokenizer(bytes.NewReader(raw))
 	for {
 		switch z.Next() {
 		case html.ErrorToken:
-			return false
+			return
 		case html.StartTagToken, html.SelfClosingTagToken:
 			t := z.Token()
 			if t.Data == "img" {
 				for _, a := range t.Attr {
-					if a.Key == "src" && a.Val == want {
-						return true
+					if a.Key == "src" {
+						urls[a.Val] = true
 					}
 				}
 			}

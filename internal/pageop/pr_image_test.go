@@ -7,7 +7,11 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -34,8 +38,9 @@ func TestImagesOfABody(t *testing.T) {
 		"```\n<img src='" + attachment + "'>\n```":    false,
 		"![another](" + attachment + "2)":             false,
 	} {
-		if got := markdownShows(body, attachment); got != want {
-			t.Errorf("%q: got %v", body, got)
+		urls := map[string]bool{}
+		if markdownImages(body, urls); urls[attachment] != want {
+			t.Errorf("%q: got %v", body, urls)
 		}
 	}
 }
@@ -68,7 +73,7 @@ func served(status int, body string) *http.Response {
 // Only what stands in the pull request as an image is fetched.
 func TestImagesOfAPullRequest(t *testing.T) {
 	var fetched []string
-	p := prImage{Deps: Deps{Gh: imageGitHub{}}, transport: transport(func(r *http.Request) (*http.Response, error) {
+	p := &prImage{Deps: Deps{Gh: imageGitHub{}}, transport: transport(func(r *http.Request) (*http.Response, error) {
 		fetched = append(fetched, r.URL.String())
 		return served(200, png), nil
 	})}
@@ -96,6 +101,83 @@ func TestImagesOfAPullRequest(t *testing.T) {
 	if strings.Join(fetched, " ") != strings.Join(shown, " ") {
 		t.Errorf("fetched %q", fetched)
 	}
+}
+
+// bodyGitHub has one pull request with this description, and counts who looks at it.
+type bodyGitHub struct {
+	codefoundryv1connect.UnimplementedGhServiceHandler
+	body  atomic.Pointer[string]
+	reads atomic.Int32
+}
+
+func (g *bodyGitHub) GetPullRequestDetail(context.Context, *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {
+	body := *g.body.Load()
+	g.reads.Add(1)
+	time.Sleep(time.Second)
+	return connect.NewResponse(&v1.GetPullRequestDetailResponse{Detail: &v1.PullRequestDetail{Body: body}}), nil
+}
+
+// A page with many images looks at the pull request once, and one that has just appeared is
+// there all the same.
+func TestImagesAreLookedUpTogether(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		github := &bodyGitHub{}
+		show := func(images ...string) {
+			body := ""
+			for _, name := range images {
+				body += "![a](" + attachment + name + ")\n"
+			}
+			github.body.Store(&body)
+		}
+		p := &prImage{Deps: Deps{Gh: github}, transport: transport(func(*http.Request) (*http.Response, error) { return served(200, png), nil })}
+		read := func(number int32, name string) error {
+			_, err := p.Read(t.Context(), pageapi.PRImageArgs{PullRequestTarget: pageapi.PullRequestTarget{Repo: "o/r", Number: number}, URL: attachment + name})
+			return err
+		}
+		looked := func(when string, want int32) {
+			t.Helper()
+			if got := github.reads.Swap(0); got != want {
+				t.Errorf("%s: looked %d times, want %d", when, got, want)
+			}
+		}
+		show("1", "2")
+		var all sync.WaitGroup
+		for i := range 30 {
+			all.Go(func() {
+				if err := read(7, []string{"1", "2"}[i%2]); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		// One that appears during that look is asked for before it ends.
+		time.Sleep(time.Second / 2)
+		show("2", "3")
+		if err := read(7, "3"); err != nil {
+			t.Errorf("an image that appeared: %v", err)
+		}
+		all.Wait()
+		looked("thirty at once and a new one", 2)
+		if err := read(7, "3"); err != nil {
+			t.Error(err)
+		}
+		looked("again", 0)
+		if err := read(7, "4"); plugin.ReadErrorCode(err) != pageapi.NotFound {
+			t.Errorf("an image that is not there: %v", err)
+		}
+		looked("not there", 2)
+		if err := read(8, "3"); err != nil {
+			t.Error(err)
+		}
+		looked("another pull request", 1)
+		time.Sleep(keepShown)
+		if err := read(7, "1"); plugin.ReadErrorCode(err) != pageapi.NotFound {
+			t.Errorf("an image that went a minute ago: %v", err)
+		}
+		looked("a minute later", 2)
+		if len(p.shown) != 1 {
+			t.Errorf("still keeps %d pull requests", len(p.shown))
+		}
+	})
 }
 
 func TestFetchImage(t *testing.T) {
