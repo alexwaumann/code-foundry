@@ -620,7 +620,7 @@ declare module "@cf/internal/pagelib/Code" {
   export function Code(props: CodeProps): import("react").JSX.Element;
 }
 declare module "@cf/internal/pagelib/Markdown" {
-  import { type ReactNode } from "react";
+  import type { ReactNode } from "react";
   import type { TaskItem } from "@cf/internal/lib/taskItems";
   export interface MarkdownProps {
       text: string;
@@ -649,6 +649,16 @@ declare module "@cf/internal/pagelib/Markdown" {
        * sanitized GitHub HTML in, for an `<img>`. Called while rendering.
        */
       resolveImage?: (src: string, alt: string) => string | null | undefined;
+      /**
+       * The folder that the text's file is in, absolute or with ~. The document then works as it does
+       * in the app: a link to a file opens it, at the lines that "#L28-L35" names, one to the web
+       * opens in the browser and one to a heading goes there. An image shows from the disk or the
+       * web, as wide as its HTML says, and sanitized GitHub HTML is let in. A heading's id is its
+       * anchor after "user-content-". What the other properties decide goes before this.
+       */
+      base?: string;
+      /** Why a link that `base` follows did not open, such as a file that is gone. "" when another one is pressed. */
+      onLinkError?: (error: string) => void;
   }
   /**
    * GFM for packaged pages: bare elements, for the page's own style. In an element with the class

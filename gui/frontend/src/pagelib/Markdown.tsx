@@ -1,6 +1,8 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { TaskItem } from "@/lib/taskItems";
-import { copyText } from "./copyText";
+import { FolderImage } from "./markdownFolder";
+import { localPath, openLink } from "./markdownLinks";
+import { MarkdownText } from "./MarkdownText";
 
 export interface MarkdownProps {
   text: string;
@@ -29,9 +31,19 @@ export interface MarkdownProps {
    * sanitized GitHub HTML in, for an `<img>`. Called while rendering.
    */
   resolveImage?: (src: string, alt: string) => string | null | undefined;
+  /**
+   * The folder that the text's file is in, absolute or with ~. The document then works as it does
+   * in the app: a link to a file opens it, at the lines that "#L28-L35" names, one to the web
+   * opens in the browser and one to a heading goes there. An image shows from the disk or the
+   * web, as wide as its HTML says, and sanitized GitHub HTML is let in. A heading's id is its
+   * anchor after "user-content-". What the other properties decide goes before this.
+   */
+  base?: string;
+  /** Why a link that `base` follows did not open, such as a file that is gone. "" when another one is pressed. */
+  onLinkError?: (error: string) => void;
 }
 
-const Body = lazy(() => import("./MarkdownBody"));
+const folder = { Image: FolderImage, localPath, openLink };
 
 /**
  * GFM for packaged pages: bare elements, for the page's own style. In an element with the class
@@ -40,5 +52,5 @@ const Body = lazy(() => import("./MarkdownBody"));
  * Markdown, the colours only with a code block that has some.
  */
 export function Markdown(props: MarkdownProps) {
-  return <Suspense fallback={<span role="status" data-cf-loading>Loading Markdown…</span>}><Body {...props} copy={copyText} /></Suspense>;
+  return <MarkdownText {...props} folder={folder} />;
 }

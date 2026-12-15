@@ -23,6 +23,12 @@
  * themselves. A max-h-* or overflow-* utility on it still wins (a lower layer). */
 @layer components {
   /* cf:document */
+  .cf-markdown [data-missing-image] {
+    display: inline-flex;
+    padding-inline: 6px;
+    border: 1px solid var(--cf-border);
+    border-radius: 4px;
+  }
   [data-slot="dialog-content"] {
     max-height: calc(86vh - 0.75rem);
     overflow-y: auto;

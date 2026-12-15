@@ -172,19 +172,26 @@ each file by `name`, through a reload too, under the draft key `cf.code`. `useDr
 Put `Markdown`, also from `@cf/view`, in an element with the class `cf-markdown` and it
 looks as a file in the app does. Code blocks have their colours, their language and a Copy button. Tables have a
 frame. Without the class you get bare elements for your own styles, and code has no colours.
-Set the class from the start, not later. Say where relative links and images go.
+Set the class from the start, not later.
+
+For a file, say which folder it is in:
 
 ```jsx
 <div className="cf-markdown">
-  <Markdown text={text}
-    resolveLink={href => href.startsWith("http") ? undefined : () => openFile(href)}
-    resolveImage={src => images[src] ?? null} />
+  <Markdown text={text} base={folder} onLinkError={setProblem} />
 </div>
 ```
 
-`resolveLink` gets each address as written. Return a function to run on a click, an
-address for `onLink`, or null for plain text. `resolveImage` returns the address to load,
-such as one from "file.url" or a `data:` URL, or null for the alt text. With either, undefined keeps the default.
+With `base`, a link to a file opens it as "file.open" does, at the lines of `#L28-L35`, one to
+the web opens in the browser and one to a heading goes there. Images load from the disk or the
+web, as wide as their HTML says. An image shows the file as it was when the document was drawn.
+`onLinkError` gets why a link did not open, and "" at the next one. Headings get GitHub's
+anchors as ids, after `user-content-`.
+
+Without `base`, or to decide yourself, `resolveLink(href)` gets each address as written. Return
+a function to run on a click, an address for `onLink`, or null for plain text.
+`resolveImage(src)` returns the address to load, such as a `data:` URL, or null for the alt
+text. Undefined leaves either to `base`, or to the default without one.
 `plugins/examples/reader` in the Code Foundry repository shows all of this.
 
 ## Copying

@@ -9,7 +9,7 @@ export function useAct() {
         return asked.then((result) => { if (!result.ok)
             setProblem(result.error); return result; });
     }, []);
-    return { act, problem };
+    return { act, problem, setProblem };
 }
 /** The actions on the file itself, for the header. */
 export const open = {

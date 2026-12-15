@@ -45,7 +45,7 @@ function Shown({ model, path, location, file, error }: { model: ViewContext; pat
     setSources((all) => ({ ...all, [kind.id]: on }));
   }, [kind, location, setLeft, setSources]);
 
-  const { act, problem } = useAct();
+  const { act, problem, setProblem } = useAct();
   const [selected, setSelected] = useState<LineRange | null>(null);
   // Where an editor opens: at the selection, else where the reader is.
   const top = useRef(1);
@@ -76,7 +76,7 @@ function Shown({ model, path, location, file, error }: { model: ViewContext; pat
     }
     if (read?.binary) return <State icon={FileX} title={`Binary file · ${formatSize(file.size)}`} detail={path} />;
     if (!source) return <kind.Body key={refreshes} file={file} content={{ text: read?.text ?? "", whole, url: address.data?.url ?? "" }} wrap={wrap}
-      onDetails={onDetails} onBroken={address.onError} onSource={onSource} act={act} />;
+      onDetails={onDetails} onBroken={address.onError} onSource={onSource} onProblem={setProblem} />;
     return <Code className="code" onSelect={setSelected} onTop={onTop} name={path} text={read!.text} wrap={wrap} {...(kind?.language && { language: kind.language })}
       marked={location && { start: location.line, end: location.endLine ?? location.line }} {...(location && { reveal: location.seq })} />;
   }
