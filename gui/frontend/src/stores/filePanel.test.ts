@@ -5,7 +5,7 @@ import { COMMITTED_HEAD, DEFAULT_BASE, DEFAULT_HEAD, type DiffTarget } from "@/s
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
-const { shownTab, tabPlace } = await import("@/shell/host");
+const { setTabParams, shownTab, tabPlace } = await import("@/shell/host");
 const { useLayoutStore } = await import("./layout");
 const { lastTabOf, openCheckoutDiff, openDiffInPanel, openFileInPanel, openLooseFile } = await import("./filePanel");
 const { useProjectsStore } = await import("./projects");
@@ -62,6 +62,16 @@ describe("openCheckoutDiff", () => {
     expect(tab?.params).toMatchObject({ path: "a.ts", base: "ref:v1" });
     expect(tab?.title).toBe("feat vs v1");
     expect(shownTab(p)?.id).toBe(tab?.id);
+  });
+
+  it("keeps a pick that is still on its way to the daemon", async () => {
+    openDiffInPanel("current", target({ file: "a.ts" }));
+    await layoutSettled();
+    const id = tabPlace(KEY).tabs[0]?.id ?? "";
+    setTabParams("current", id, (old) => ({ ...old, path: "b.ts" }));
+    openCheckoutDiff("current", "repo-cf", W, true);
+    await layoutSettled();
+    expect(tabPlace(KEY).tabs.map((t) => t.params.path)).toEqual(["b.ts"]);
   });
 });
 

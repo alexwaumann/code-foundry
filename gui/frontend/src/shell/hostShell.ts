@@ -129,12 +129,19 @@ export function shellPlaces(s: LayoutState): TabPlaces {
   return out;
 }
 
-/** A layout tab by its id anywhere, or the open tab of the identity a seam id (kind and params) names among the target's. */
+/**
+ * A layout tab by its id anywhere, or the open tab of the identity a seam id (kind and params) names
+ * among the target's. With its newest params, also while they are on their way to the daemon: who
+ * opens it again as it was found must not undo them.
+ */
 export function findShellTab(s: LayoutState, target: TabTarget, id: string): TabEntry | undefined {
-  const byId = s.tabs[id];
-  if (byId) return byId;
-  const named = parseTabId(id);
-  return named ? findByIdentity(s, target, named.kind, named.params) : undefined;
+  const named = s.tabs[id] ? null : parseTabId(id);
+  return withSentParams(named ? findByIdentity(s, target, named.kind, named.params) : s.tabs[id]);
+}
+
+function withSentParams(tab: TabEntry | undefined): TabEntry | undefined {
+  const sent = tab && pendingParams.get(tab.id);
+  return sent ? { ...tab, params: sent.params } : tab;
 }
 
 /**
@@ -171,13 +178,12 @@ export function shellOpenTab(target: TabTarget, tab: Tab, opts: { group?: number
   const t = resolveTarget(target);
   // A tab the user is typing in (`behind`) keeps the focus and the keyboard, whoever asks.
   const focus = opts.focus === true && opts.behind === undefined;
-  const open = s.tabs[tab.id] ?? findByIdentity(s, t, tab.kind, tab.params);
+  const open = withSentParams(s.tabs[tab.id] ?? findByIdentity(s, t, tab.kind, tab.params));
   if (open) {
-    // Behind any update of this tab still on its way (a save's), so the newest request lands last.
-    const base = pendingParams.get(open.id)?.params ?? open.params;
     // The focus first: what the user asked to see is shown before its params land.
     if (focus) showOpenTab(s, open);
-    if (JSON.stringify(tab.params) !== JSON.stringify(base) || (tab.title && tab.title !== open.title)) queueParams(open.id, { ...tab.params }, tab.title || undefined);
+    // Behind any update of this tab still on its way (a save's), so the newest request lands last.
+    if (JSON.stringify(tab.params) !== JSON.stringify(open.params) || (tab.title && tab.title !== open.title)) queueParams(open.id, { ...tab.params }, tab.title || undefined);
     return true;
   }
   const pane = t.startsWith("pane:") ? t.slice(5) : opts.group !== undefined ? groupsOf(s, t)[opts.group]?.paneId : undefined;
@@ -233,7 +239,7 @@ export function shellActivateTab(target: TabTarget, id: string): void {
 
 export function shellRetitleTab(target: TabTarget, id: string, title: string): void {
   const tab = findShellTab(useLayoutStore.getState(), target, id);
-  if (tab && title && tab.title !== title) queueParams(tab.id, pendingParams.get(tab.id)?.params ?? tab.params, title);
+  if (tab && title && tab.title !== title) queueParams(tab.id, tab.params, title);
 }
 
 /**
@@ -248,9 +254,8 @@ const pendingParams = new Map<string, { params: Tab["params"]; chain: Promise<vo
 export function shellSetTabParams(target: TabTarget, id: string, params: Tab["params"] | ((old: Tab["params"]) => Tab["params"])): void {
   const tab = findShellTab(useLayoutStore.getState(), target, id);
   if (!tab) return;
-  const base = pendingParams.get(tab.id)?.params ?? tab.params;
-  const next = typeof params === "function" ? params(base) : params;
-  if (JSON.stringify(next) === JSON.stringify(base)) return;
+  const next = typeof params === "function" ? params(tab.params) : params;
+  if (JSON.stringify(next) === JSON.stringify(tab.params)) return;
   queueParams(tab.id, next);
 }
 

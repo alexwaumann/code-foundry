@@ -204,6 +204,8 @@ describe("the host seam in the shell", () => {
     void host.tabParamsSent("current", "t-d").then(sent);
     await new Promise((r) => setTimeout(r, 0));
     expect(sent).not.toHaveBeenCalled();
+    // Who finds the tab and opens it again as it is sends nothing back.
+    expect(host.findTab("current", "t-d")?.params).toEqual({ ...own, head: "staged" });
     host.setTabParams("current", "t-d", (old) => ({ ...old, path: "a.ts" }));
     expect(ops.at(-1)).toMatchObject({ params: { ...own, head: "staged", path: "a.ts" } });
     // From then on the layout's own count.
