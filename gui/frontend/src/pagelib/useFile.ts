@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { ask, Cancelled, useInstance } from "./ask";
 import { client } from "./client";
 import { asBytes, asText, Failure, linesIn, PART, readEnd, readStart, type Form, type Held } from "./fileParts";
 import type { FileAddress, FileTarget, PageErrorCode, ReadTypes } from "./operations";
@@ -44,17 +45,6 @@ export interface FileOptions {
   limit?: number;
   /** A line, counted from 1, to read on to from the start, whatever the limit. */
   line?: number;
-}
-
-/** The page was given another target, so what was asked for the one before is over. */
-class Cancelled extends Error {}
-
-async function ask<K extends "file.read" | "file.url">(name: K, args: ReadTypes[K][0], signal: AbortSignal): Promise<ReadTypes[K][1]> {
-  const result = await (client.read as (name: K, args: ReadTypes[K][0], signal: AbortSignal) => ReturnType<typeof client.read<K>>)(name, args, signal);
-  if (!result.ok && result.reason === "cancelled") throw new Cancelled();
-  if (!result.ok) throw new Failure(result.error, result.code);
-  if (result.asked) throw new Failure(result.message);
-  return result.data;
 }
 
 type State<T> = Pick<FileState<T>, "loading" | "data" | "error" | "code">;
@@ -118,9 +108,6 @@ function follow<T extends { revision: string }>(target: FileTarget | null, watch
     },
   };
 }
-
-/** What a hook reads belongs to the page's target, so that a page given another one starts anew. */
-const useInstance = () => useSyncExternalStore(client.observe, () => client.getSnapshot()?.instance);
 
 function textOf<V>({ value, mark: _, ...held }: Held<V>, name: "text" | "bytes"): FileText & FileBytes {
   return { ...held, whole: held.start === 0 && held.end >= held.size && !(held.binary && name === "text"), [name]: value } as unknown as FileText & FileBytes;

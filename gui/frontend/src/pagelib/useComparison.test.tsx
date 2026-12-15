@@ -1,0 +1,221 @@
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComparedFile, DiffSource, FileChange } from "./operations";
+import { loadSDK } from "./testSDK";
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+const snap = {
+  instance: "diff/1", version: 1, model: {}, state: null, draft: null,
+  reads: ["git.changes", "git.compare", "git.file"], commands: [], actions: [], requests: [], events: [], theme: {},
+};
+const target = { projectId: "p", worktree: "/w" };
+interface Entry { base: string | null; head: string | null; status?: FileChange; oldPath?: string; binary?: boolean }
+interface Ask { command: string; after?: string; path: string; source: DiffSource; revision: string }
+
+/** A page over a checkout whose files a test writes. Answers come `ms` after the question. */
+async function openPage(files: Record<string, Entry>, pageSize = 100) {
+  const sdk = await loadSDK();
+  const watches = new Set<number>();
+  const asked: Ask[] = [];
+  let revision = 0;
+  const page = {
+    ...sdk, watches, asked, ms: 10, fail: null as { error: string; code: string } | null,
+    count: (command: string) => asked.filter((one) => one.command === command).length,
+    change(next: Record<string, Entry | null>) {
+      for (const [path, entry] of Object.entries(next)) {
+        if (entry) files[path] = entry;
+        else Reflect.deleteProperty(files, path);
+      }
+      revision++;
+      for (const id of watches) sdk.deliver("resource", { id, result: { ok: true, data: { revision: String(revision) } } });
+    },
+  };
+  const at = (text: string | null) => (text === null ? "none" : `r:${text}`);
+  const compare = ({ after = "0:0" }: Ask) => {
+    const [from = 0, of] = after.split(":").map(Number);
+    if (from > 0 && of !== revision) return { ok: false, error: "The comparison is another one by now.", code: "changed" };
+    const all = Object.entries(files).map(([path, { base, head, status = "modified", oldPath, binary = false }]): ComparedFile => ({ path, ...(oldPath && { oldPath }), status, added: 1, deleted: 1, binary, submodule: false, baseRevision: at(base), headRevision: at(head) }));
+    return { ok: true, data: { base: { kind: "merge-base" }, head: { kind: "working-tree" }, files: all.slice(from, from + pageSize), ...(from + pageSize < all.length && { next: `${String(from + pageSize)}:${String(revision)}` }), totals: { files: all.length, added: all.length, deleted: all.length }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [] } };
+  };
+  const file = ({ path, source, revision: wanted }: Ask) => {
+    const side = source.kind === "working-tree" ? "head" : "base";
+    const entry = Object.entries(files).find(([name, { oldPath }]) => (side === "base" ? oldPath ?? name : name) === path)?.[1];
+    const text = entry?.[side] ?? null;
+    if (at(text) !== wanted) return { ok: false, error: "The file is another one by now.", code: "changed" };
+    return { ok: true, data: { exists: text !== null, revision: wanted, size: 1, binary: false, submodule: false, truncated: text === "cut", ...(text === "latin" ? { contents: btoa("caf\xe9") } : text !== null && { text }) } };
+  };
+  sdk.post.mockImplementation((data) => {
+    const { type, id, command, args } = data as { type: string; id: number; command: string; args?: Ask };
+    if (type === "cf:view:unwatchResource") watches.delete(id);
+    if (type === "cf:view:watchResource") {
+      watches.add(id);
+      setTimeout(() => { sdk.deliver("resource", { id, result: { ok: true, data: { revision: String(revision) } } }); });
+    }
+    if (type !== "cf:view:read" || !args) return;
+    asked.push({ ...args, command });
+    setTimeout(() => {
+      const result = page.fail ? { ok: false, ...page.fail } : command === "git.compare" ? compare(args) : file(args);
+      sdk.deliver("response", { id, result: result.ok ? { asked: false, exitCode: 0, message: "", ...result } : result });
+    }, page.ms);
+  });
+  sdk.deliver("snapshot", snap);
+  return page;
+}
+type Page = Awaited<ReturnType<typeof openPage>>;
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const compare = (page: Page, more: Partial<Parameters<Page["useComparison"]>[0]> = {}) => renderHook(() => page.useComparison({ ...target, ...more })).result;
+
+describe("useComparison", () => {
+  it("has the files that differ, and reads the sides of one when it is asked to", async () => {
+    const page = await openPage({ "a.ts": { base: "1", head: "2" }, "new.ts": { base: null, head: "cut", status: "untracked" }, "b.ts": { base: "latin", head: null, status: "deleted" }, "to.ts": { base: "x", head: "y", status: "renamed", oldPath: "from.ts" }, "pic.png": { base: "1", head: "2", binary: true } });
+    const result = compare(page);
+    expect(result.current).toMatchObject({ loading: true });
+    await pass(20);
+    expect(result.current).toMatchObject({ loading: false, data: { more: false, totals: { files: 5 } } });
+    expect(page.count("git.file")).toBe(0);
+    expect(result.current.data?.files[0]).not.toHaveProperty("base");
+    expect(result.current.data?.files.map(({ load }) => load !== undefined)).toEqual([true, true, true, true, false]);
+    const { files = [] } = result.current.data ?? {};
+    for (const file of files) file.load?.();
+    files[0]?.load?.();
+    await pass(20);
+    expect(result.current.data?.files).toMatchObject([{ base: "1", head: "2" }, { base: null, head: "cut", truncated: true }, { base: "caf�", head: null }, { base: "x", head: "y" }, {}]);
+    expect(result.current.data?.files.some(({ load }) => load)).toBe(false);
+    expect(page.asked.filter(({ command }) => command === "git.file").map(({ path, source }) => `${source.kind} ${path}`)).toEqual(["merge-base a.ts", "working-tree a.ts", "working-tree new.ts", "merge-base b.ts", "merge-base from.ts", "working-tree to.ts"]);
+  });
+
+  it("compares again after a change, keeps what did not change, and shows a file's last sides until the new one is read", async () => {
+    const page = await openPage({ "a.ts": { base: "1", head: "2" }, "b.ts": { base: "1", head: "2" } });
+    const result = compare(page);
+    await pass(20);
+    for (const file of result.current.data?.files ?? []) file.load?.();
+    await pass(20);
+    const before = result.current.data;
+    page.change({});
+    await pass(300);
+    expect(page.count("git.compare")).toBe(2);
+    expect(result.current.data).toBe(before);
+    page.change({ "a.ts": { base: "1", head: "3" } });
+    await pass(300);
+    const [a, b] = result.current.data?.files ?? [];
+    expect(b).toBe(before?.files[1]);
+    expect(a).toMatchObject({ base: "1", head: "2" });
+    expect(a?.load).toBeDefined();
+    const reads = page.count("git.file");
+    a?.load?.();
+    await pass(20);
+    expect(result.current.data?.files[0]).toMatchObject({ base: "1", head: "3" });
+    expect(result.current.data?.files[0]?.load).toBeUndefined();
+    // The other side is still the same.
+    expect(page.count("git.file")).toBe(reads + 1);
+  });
+
+  it("compares at the pace of the repository while it changes all the time", async () => {
+    const page = await openPage({ "a.ts": { base: "1", head: "2" } });
+    page.ms = 400;
+    compare(page);
+    await pass(500);
+    expect(page.count("git.compare")).toBe(1);
+    for (let i = 0; i < 60; i++) {
+      page.change({});
+      await pass(100);
+    }
+    // 400 ms of reading, then 1000 of rest.
+    expect(page.count("git.compare")).toBeGreaterThanOrEqual(4);
+    expect(page.count("git.compare")).toBeLessThanOrEqual(6);
+  });
+
+  it("shows a long list as it comes, and a later one in place of it once it is whole", async () => {
+    const entries = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`${String(i)}.ts`, { base: "1", head: "2" }]));
+    const page = await openPage(entries, 10);
+    const seen: string[] = [];
+    const { result } = renderHook(() => {
+      const state = page.useComparison(target);
+      const now = `${String(state.data?.files.length)} ${String(state.data?.more)}`;
+      if (seen.at(-1) !== now) seen.push(now);
+      return state;
+    });
+    await pass(50);
+    expect(seen).toEqual(["undefined undefined", "10 true", "20 true", "25 false"]);
+    page.change({ "0.ts": null });
+    await pass(400);
+    expect(seen.slice(4)).toEqual(["24 false"]);
+    expect(result.current.data?.totals.files).toBe(24);
+  });
+
+  it("starts again when the checkout changes between two parts of the list, or before a file is read", async () => {
+    const entries = Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`${String(i)}.ts`, { base: "1", head: "2" }]));
+    const page = await openPage(entries, 10);
+    const result = compare(page);
+    await pass(12);
+    expect(result.current.data).toMatchObject({ more: true });
+    page.change({ "0.ts": { base: "1", head: "3" } });
+    await pass(400);
+    expect(result.current).toMatchObject({ loading: false, data: { more: false } });
+    expect(result.current.error).toBeUndefined();
+    const old = result.current.data?.files[0];
+    page.change({ "0.ts": { base: "1", head: "4" } });
+    old?.load?.();
+    await pass(400);
+    expect(result.current.data?.files[0]?.error).toBeUndefined();
+    result.current.data?.files[0]?.load?.();
+    await pass(20);
+    expect(result.current.data?.files[0]).toMatchObject({ base: "1", head: "4" });
+  });
+
+  it("tells a failure as one, never as no changes, and keeps what was", async () => {
+    const page = await openPage({ "a.ts": { base: "1", head: "2" } });
+    page.fail = { error: "Git took more than 15 seconds.", code: "failed" };
+    const result = compare(page);
+    await pass(20);
+    expect(result.current).toMatchObject({ loading: false, error: "Git took more than 15 seconds.", code: "failed" });
+    expect(result.current.data).toBeUndefined();
+    page.fail = null;
+    act(() => { result.current.reload(); });
+    await pass(20);
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.data?.files).toHaveLength(1);
+    page.fail = { error: "No.", code: "failed" };
+    page.change({});
+    await pass(300);
+    expect(result.current).toMatchObject({ error: "No.", data: { files: [{ path: "a.ts" }] } });
+  });
+
+  it("tells a file that could not be read, and reads it again on request", async () => {
+    const page = await openPage({ "a.ts": { base: "1", head: "2" } });
+    const result = compare(page);
+    await pass(20);
+    page.fail = { error: "Not now.", code: "failed" };
+    const first = result.current.data?.files[0]?.load;
+    first?.();
+    await pass(20);
+    expect(result.current.data?.files[0]).toMatchObject({ error: "Not now." });
+    // The same one, so that Diff does not ask again by itself.
+    expect(result.current.data?.files[0]?.load).toBe(first);
+    page.fail = null;
+    first?.();
+    await pass(0);
+    expect(result.current.data?.files[0]?.error).toBeUndefined();
+    await pass(20);
+    expect(result.current.data?.files[0]).toMatchObject({ base: "1", head: "2" });
+  });
+
+  it("needs no watch between two commits, nothing for null, and leaves none behind", async () => {
+    const page = await openPage({ "a.ts": { base: "1", head: "2" } });
+    const commit = { kind: "ref" as const, ref: "a".repeat(40) };
+    const { result, rerender, unmount } = renderHook((to: Parameters<Page["useComparison"]>[0]) => page.useComparison(to), { initialProps: { ...target, base: { kind: "empty" }, head: commit } });
+    await pass(20);
+    expect(result.current.data?.files).toHaveLength(1);
+    expect(page.watches.size).toBe(0);
+    rerender({ ...target, base: commit });
+    await pass(20);
+    expect(page.watches.size).toBe(1);
+    rerender(null);
+    expect(result.current).toMatchObject({ loading: false });
+    expect(result.current.data).toBeUndefined();
+    unmount();
+    expect(page.watches.size).toBe(0);
+  });
+});

@@ -1,9 +1,6 @@
 import type { CompareFileSidesView, CompareFileView, CompareSideView, CompareSource, CompareView } from "@/api/compare";
-import { REFRESH_DEBOUNCE_MS } from "@/components/files/useTabRead";
+import { splitPath } from "@/lib/path";
 import { plainPath } from "@/lib/plainText";
-
-/** The most a live update waits: the list stays live on any repository. */
-const LIST_PACE_MAX = 3000;
 
 /** One row of the file list: a changed path, its directory apart from its name so the row can cut the directory and keep the name. */
 export interface FileRow {
@@ -24,12 +21,6 @@ export interface FileRow {
   conflict: boolean;
   /** A rename's or copy's source; "" otherwise. */
   oldPath: string;
-}
-
-/** Splits "a/b/c.ts" into ["a/b/", "c.ts"]. An embedded repository, the one directory listed, keeps its slash: "a/lib/" is ["a/", "lib/"]. */
-export function splitPath(path: string): [dir: string, name: string] {
-  const i = path.lastIndexOf("/", path.length - 2);
-  return i < 0 ? ["", path] : [path.slice(0, i + 1), path.slice(i + 1)];
 }
 
 /** The list's rows: conflicted files first, then the daemon's order. */
@@ -122,15 +113,6 @@ export function stepRow(rows: readonly FileRow[], from: FileRow | null, by: 1 | 
   const i = from ? rows.findIndex((r) => r.key === from.key) : -1;
   const next = rows[i < 0 ? 0 : i + by];
   return next && next.key !== from?.key ? next : null;
-}
-
-/**
- * How long a live update waits before reading, after a list read took `tookMs`: twice that, in steps
- * so a read's small changes re-render nothing. A read costs what git costs, a large repository's
- * half a second, so it may not take more than about a third of the time however much is going on.
- */
-export function listPace(tookMs: number): number {
-  return Math.min(LIST_PACE_MAX, Math.max(REFRESH_DEBOUNCE_MS, Math.ceil((tookMs * 2) / REFRESH_DEBOUNCE_MS) * REFRESH_DEBOUNCE_MS));
 }
 
 /** A git status letter's colour. */
