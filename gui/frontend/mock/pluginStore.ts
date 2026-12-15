@@ -1678,7 +1678,7 @@ export class MockPlugins {
       if (frontendOnly(p.manifest)) {
         const context = i.file ?? (i.demo.threadId ? { threadId: i.demo.threadId } : {});
         const dir = p.dev ? p.devPath : this.link(p.name);
-        i.demo.page = { ...pageView(dir, s.entry ?? "", context, `${p.name}-${String(p.restarts)}`, (path) => this.deps.diskText?.(path) ?? null), preferencesId: `page:${i.key}` };
+        i.demo.page = { ...pageView(dir, s.entry ?? "", context, `${p.name}-${String(p.startedAt?.getTime())}`, (path) => this.deps.diskText?.(path) ?? null), preferencesId: `page:${i.key}` };
         i.demo.pageErrors = [];
         i.demo.show({ header: { title: s.title }, nodes: [] });
       } else if (p.name === "hello" && s.id === "demo") i.demo.render();

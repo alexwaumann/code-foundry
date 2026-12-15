@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { artifactOwner, createPageCache } from "./pageCache";
 
 function fixture() {
@@ -132,4 +132,54 @@ it("bounds sustained activity even for a malformed limit and expires excess page
   cache.configure(NaN, new Set());
   vi.advanceTimersByTime(100);
   expect(cache.store.getState()).toHaveLength(0);
+});
+
+describe("pages whose documents can have each other's target", () => {
+  function fixture() {
+    const { store, register, configure } = createPageCache({ capacity: 3, keepMs: 100, subscribeMs: 10 });
+    const evicted: string[] = [];
+    const add = (tabId: string, hidden = true, group?: string, owner?: string) => register({ tabId, hidden, group, owner, paneId: group ?? "one", onEvict: () => { evicted.push(tabId); } });
+    return { add, configure, evicted, ids: () => store.getState().map((p) => p.tabId) };
+  }
+
+  it("keeps the last one only, beside the others that there is room for", async () => {
+    const { add, evicted, ids } = fixture();
+    add("chart");
+    add("a", true, "files");
+    add("b", false, "files");
+    add("z", true, "other files");
+    await Promise.resolve();
+    expect(evicted).toEqual([]);
+    // On to the third file, whose tab has no page yet, then to the fourth.
+    add("b", true, "files");
+    await Promise.resolve();
+    expect(evicted).toEqual(["a"]);
+    expect(ids()).toEqual(["chart", "b", "z", "b"]);
+  });
+
+  it("lets one wait for the next file as long as a page of its group is in view", async () => {
+    const { add, ids } = fixture();
+    add("a", true, "files");
+    const leave = add("b", false, "files");
+    add("z", true, "other files");
+    vi.advanceTimersByTime(1000);
+    expect(ids()).toEqual(["a", "b"]);
+    leave?.();
+    vi.advanceTimersByTime(99);
+    expect(ids()).toEqual(["a"]);
+    vi.advanceTimersByTime(1);
+    expect(ids()).toEqual([]);
+    await Promise.resolve();
+  });
+
+  it("never takes one that was let in to work in the background", async () => {
+    const { add, configure, evicted, ids } = fixture();
+    configure(1, new Set());
+    add("a", true, "files", "reader");
+    add("b", true, "files", "reader");
+    add("c", true, "files", "reader");
+    await Promise.resolve();
+    expect(ids()).toEqual(["a", "c"]);
+    expect(evicted).toEqual(["b"]);
+  });
 });

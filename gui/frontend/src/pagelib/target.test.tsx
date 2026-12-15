@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { useEffect } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { loadSDK } from "./testSDK";
 import type { ViewClient } from "./view";
 
@@ -112,6 +112,7 @@ describe("another target for a page that is up", () => {
     const calls = [
       ...Array.from({ length: 9 }, () => view.read("pr.viewer")),
       view.invoke("pr.comment", { "repo-slug": "o/r", number: 1, body: "Hi" } as never),
+      view.invoke("pr.comment", { "repo-slug": "o/r", number: 1, body: "Sure" } as never, { yes: true }),
       view.fetch("https://api.test/"),
       ...Array.from({ length: 8 }, () => view.fetch("https://api.test/waiting")),
     ];
@@ -125,6 +126,7 @@ describe("another target for a page that is up", () => {
     await changed(view, next);
     // Nothing that waited for a place is sent for the new target.
     expect(sent("read")).toHaveLength(reads);
+    expect(sent("invoke")).toHaveLength(2);
     expect(sent("fetch")).toHaveLength(fetches);
     for (const id of old) deliver("response", { id, result: { ok: true, data: "late" } });
     // Places are free again.
@@ -229,13 +231,45 @@ describe("another target for a page that is up", () => {
     view.rememberDraft("of a", snap.instance);
     view.remember({ fold: "c" }, "reader/file/file:1:/w/c.ts");
     expect(named.slice(before)).toEqual([
-      { type: "cf:view:remember", state: { fold: "a" }, instance: snap.instance },
-      { type: "cf:view:draft", state: "of a", instance: snap.instance },
+      { type: "cf:view:remember", state: { fold: "a" }, instance: snap.instance, write: 1 },
+      { type: "cf:view:draft", state: "of a", instance: snap.instance, write: 2 },
     ]);
     expect(view.getSnapshot()).toMatchObject({ state: { of: "b" }, draft: null });
-    // What the shell reads for it again can be older than what the page has saved since.
-    deliver("snapshot", snap);
+    // What the shell has for it again can be older than what the page has saved since.
+    deliver("snapshot", { ...snap, state: { fold: "old" }, writes: 1 });
     expect(view.getSnapshot()).toMatchObject({ state: { fold: "a" }, draft: "of a" });
+  });
+
+  it("takes what another document saved for a target since this one had it", async () => {
+    const { view, deliver, named } = await loadSDK();
+    deliver("snapshot", snap);
+    view.remember({ fold: "a" });
+    view.rememberDraft("half");
+    deliver("snapshot", next);
+    const other = { state: { fold: "of the other" }, draft: "whole", writes: 2 };
+    deliver("snapshot", { ...snap, ...other });
+    expect(view.getSnapshot()).toMatchObject({ state: other.state, draft: "whole" });
+    // Not while the target stays: what the page saves meanwhile is always newer.
+    deliver("snapshot", { ...snap, version: 2, state: { fold: "a" }, draft: "half", writes: 2 });
+    expect(view.getSnapshot()).toMatchObject({ version: 2, state: other.state, draft: "whole" });
+    view.remember({ fold: "b" });
+    expect(named.at(-1)).toMatchObject({ write: 3 });
+  });
+
+  it("says when it has come to a target that the shell covers, and when that is drawn", async () => {
+    const { deliver, named, view } = await loadSDK();
+    const said = () => named.filter((m) => m.type === "cf:view:entered" || m.type === "cf:view:drawn");
+    deliver("snapshot", snap);
+    expect(said()).toEqual([]);
+    let painted = false;
+    view.subscribe((s) => { if (s.instance === next.instance) requestAnimationFrame(() => { painted = true; }); });
+    deliver("snapshot", { ...next, covered: true });
+    const entered = { type: "cf:view:entered", instance: next.instance };
+    expect(said()).toEqual([entered]);
+    await act(() => vi.waitFor(() => { expect(said()).toEqual([entered, { type: "cf:view:drawn", instance: next.instance }]); }));
+    expect(painted).toBe(true);
+    deliver("snapshot", { ...next, version: 2 });
+    expect(said()).toHaveLength(2);
   });
 
   it("asks again for the watches that the page kept, and hears nothing of the old ones", async () => {
@@ -282,6 +316,28 @@ describe("another target for a page that is up", () => {
     vi.unstubAllGlobals();
   });
 
+  it("has failed on a target for which a script throws before it is drawn, whatever it drew before", async () => {
+    const { view, deliver, sent, page } = await loadSDK();
+    // What the window does with an error that nothing caught.
+    const throws = (message: string) => page.dispatchEvent(new ErrorEvent("error", { message }));
+    const isDrawn = (times: number) => act(() => vi.waitFor(() => { expect(sent("drawn")).toHaveLength(times); }));
+    // jsdom has none. The page always shows something.
+    Object.defineProperty(document.body, "innerText", { configurable: true, value: "a.ts" });
+    onTestFinished(() => { Reflect.deleteProperty(document.body, "innerText"); });
+    deliver("snapshot", snap);
+    deliver("snapshot", { ...next, covered: true });
+    await isDrawn(1);
+    // This one leaves the page up.
+    throws("a click");
+    await vi.waitFor(() => { expect(sent("error")).toHaveLength(1); });
+    expect(sent("failed")).toEqual([]);
+    view.subscribe((s) => { if (s.instance === snap.instance) throws("no such row"); });
+    deliver("snapshot", { ...snap, covered: true });
+    expect(sent("failed")).toEqual([expect.objectContaining({ kind: "error", message: "no such row" })]);
+    await isDrawn(2);
+    expect(sent("error")).toHaveLength(1);
+  });
+
   it("needs only a key in React: the old view saves for its own target as it leaves", async () => {
     const { view, useView, useResource, usePreference, useDraft, deliver, sent, named } = await loadSDK();
     function File({ path }: { path: string }) {
@@ -313,9 +369,9 @@ describe("another target for a page that is up", () => {
     const saved = named.slice(before).filter((m) => m.type === "cf:view:remember" || m.type === "cf:view:draft");
     expect(saved).toEqual([
       // With the other values of A, which this view knows nothing of.
-      { type: "cf:view:remember", instance: snap.instance, state: { size: 2, fold: "/w/a.ts left" } },
-      { type: "cf:view:draft", instance: snap.instance, state: { note: "note of /w/a.ts" } },
-      { type: "cf:view:remember", instance: next.instance, state: { fold: "/w/b.ts" } },
+      { type: "cf:view:remember", instance: snap.instance, state: { size: 2, fold: "/w/a.ts left" }, write: 2 },
+      { type: "cf:view:draft", instance: snap.instance, state: { note: "note of /w/a.ts" }, write: 3 },
+      { type: "cf:view:remember", instance: next.instance, state: { fold: "/w/b.ts" }, write: 1 },
     ]);
     deliver("snapshot", snap);
     await act(async () => { await Promise.resolve(); });

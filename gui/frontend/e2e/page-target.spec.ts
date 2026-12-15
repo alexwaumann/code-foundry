@@ -8,27 +8,34 @@ import { expect, test, type Page } from "@playwright/test";
  * is in src/pagelib/target.test.tsx.
  */
 
-interface Host { saved: [instance: string, y: number][]; show: (instance: string, more?: object) => void }
+interface Place { x: number; y: number }
+interface Host { saved: [instance: string, y: number][]; show: (instance: string, more?: { scroll?: Place; location?: object }) => void }
 
-// Runs before the client, which hands its port to the window it is in.
+// Runs before the client, which hands its port to the window it is in. As the app's shell does,
+// it keeps each target's place, and sends it each time with how many writes of it it has.
 function host() {
   const self: Host = { saved: [], show: () => {} };
+  const places: Record<string, { scroll?: Place; writes: number }> = {};
   Object.assign(window, { host: self });
   addEventListener("message", (e) => {
     const port = e.ports[0];
     if (e.data !== "cf:view:connect" || !port) return;
     let version = 0;
     self.show = (instance, more) => {
-      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: true, version: ++version, model: {}, location: null, state: null, draft: null, reads: [], commands: [], actions: [], requests: [], events: [], scheme: "dark", theme: {}, ...more });
+      const kept = places[instance] ??= { scroll: more?.scroll, writes: 0 };
+      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: true, version: ++version, model: {}, location: null, state: null, draft: null, reads: [], commands: [], actions: [], requests: [], events: [], scheme: "dark", theme: {}, ...more, ...kept });
     };
-    port.onmessage = ({ data }: MessageEvent<{ type: string; instance: string; y: number }>) => {
-      if (data.type === "cf:view:scroll") self.saved.push([data.instance, data.y]);
+    port.onmessage = ({ data }: MessageEvent<{ type: string; instance: string; write: number } & Place>) => {
+      if (data.type === "cf:view:scroll") {
+        self.saved.push([data.instance, data.y]);
+        places[data.instance] = { scroll: { x: data.x, y: data.y }, writes: data.write };
+      }
       if (data.type === "cf:view:ready") self.show("a");
     };
   });
 }
 
-const show = (page: Page, instance: string, more: object = {}) => page.evaluate(([instance, more]) => { (window as unknown as { host: Host }).host.show(instance, more); }, [instance, more] as const);
+const show = (page: Page, instance: string, more: Parameters<Host["show"]>[1] = {}) => page.evaluate(([instance, more]) => { (window as unknown as { host: Host }).host.show(instance, more); }, [instance, more] as const);
 const saved = (page: Page) => page.evaluate(() => (window as unknown as { host: Host }).host.saved);
 const at = (page: Page) => page.evaluate(() => scrollY);
 /** Every scroll event and size that was due has come. */

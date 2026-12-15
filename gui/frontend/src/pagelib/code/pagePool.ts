@@ -67,8 +67,55 @@ export const pool = new PagePool({ workerFactory: () => new SliceWorker(cutLongL
 let files = 0;
 
 /** A text as the library takes it. A language it does not know draws as plain text. */
-export function codeFile(name: string, contents: string, language: string | undefined): FileContents {
+function newFile(name: string, contents: string, language: string | undefined): FileContents {
   return { name, contents, cacheKey: String(++files), ...(language !== undefined && { lang: language }) };
+}
+
+/** How often each file is shown or being highlighted for a view. */
+const views = new Map<FileContents, number>();
+/** Files that none shows now, the last left at the end. Their colours stay for a return. */
+let left: FileContents[] = [];
+/** Characters of them all together. Colours take about a hundred times the memory of the text. */
+const MAX_LEFT = 500_000;
+/** Files drawn in the colours of another text until they have their own. Not for a return, which takes a file's colours as final. */
+const borrowed = new WeakSet<FileContents>();
+
+/** The file for a text: the one that was left, with its colours, or a new one. Only who asks has it. */
+export function codeFile(name: string, contents: string, language: string | undefined): FileContents {
+  const before = left.find((f) => f.name === name && f.lang === language && f.contents === contents);
+  if (!before) return newFile(name, contents, language);
+  left = left.filter((f) => f !== before);
+  return before;
+}
+
+/** Keeps the colours of a file until the returned function is called, and for a while after if they are not too many. */
+export function show(file: FileContents): () => void {
+  left = left.filter((f) => f !== file);
+  views.set(file, (views.get(file) ?? 0) + 1);
+  return () => {
+    const rest = (views.get(file) ?? 1) - 1;
+    if (rest) {
+      views.set(file, rest);
+      return;
+    }
+    views.delete(file);
+    if (borrowed.has(file)) return;
+    left.push(file);
+    // Not at once: a text that was about to be shown is left and shown in the same step.
+    queueMicrotask(trim);
+  };
+}
+
+function trim() {
+  let size = 0;
+  for (const f of left) size += f.contents.length;
+  while (size > MAX_LEFT) {
+    const oldest = left.shift();
+    if (!oldest) break;
+    size -= oldest.contents.length;
+    drawnAs.delete(oldest);
+    pool.evictFileFromCache(oldest.cacheKey ?? "");
+  }
 }
 
 /** Resolves once a file is highlighted, or will not be. It must be in `wanted` until then. */
@@ -80,13 +127,14 @@ export async function highlighted(file: FileContents): Promise<void> {
 
 /**
  * `next`, to draw at once in place of `file`: with the colours of `file` where the two are the
- * same, or as it is when there are none, which draws it plain. It has a key of its own, since
- * the library takes what it has for a key as final.
+ * same, or as it is when there are none, which draws it plain, or when it has its own from
+ * before. It has a key of its own, since the library takes what it has for a key as final.
  */
 export function coloursFrom(file: FileContents, next: FileContents): FileContents {
   const drawn = pool.getFileResultCache(file);
-  if (!drawn) return next;
-  const carried = codeFile(next.name, next.contents, next.lang);
+  if (!drawn || pool.getFileResultCache(next)) return next;
+  const carried = newFile(next.name, next.contents, next.lang);
+  borrowed.add(carried);
   const code = carryRows(drawn.result.code, file.contents, next.contents);
   cutLongLines(code);
   drawnAs.set(carried, { ...drawn, result: { ...drawn.result, code } });
@@ -101,6 +149,8 @@ export function coloursFrom(file: FileContents, next: FileContents): FileContent
 export function recolour(file: FileContents, done: FileContents): void {
   const from = pool.getFileResultCache(done);
   if (!from || file === done) return;
+  if (file.contents === done.contents) borrowed.delete(file);
+  else borrowed.add(file);
   const code = carryRows(from.result.code, done.contents, file.contents);
   cutLongLines(code);
   const has = drawnAs.get(file);

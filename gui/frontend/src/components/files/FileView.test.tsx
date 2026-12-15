@@ -89,6 +89,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  // No document waits for the next test.
+  window.dispatchEvent(new Event("pagehide"));
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -256,6 +258,25 @@ describe("the plugin's page", () => {
     expect(surfaces.streams[0]?.ref.target).toBe("file:/w/a.ts");
   });
 
+  it("opens at once on a return, with the path found last, and goes on if it is another now", async () => {
+    vi.mocked(lookAtPath).mockResolvedValue({ path: "/w/back.ts", isDir: false, notFound: true });
+    vi.mocked(findMissing).mockResolvedValueOnce("/w/old/back.ts");
+    const back = { ...file, path: "back.ts" };
+    render(view(back));
+    expect(surfaces.streams).toHaveLength(0);
+    await tick();
+    cleanup();
+    await tick();
+    let answer!: (path: string) => void;
+    vi.mocked(findMissing).mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    render(view(back));
+    expect(surfaces.streams.map((s) => s.ref.target)).toEqual(["file:/w/old/back.ts"]);
+    await tick();
+    answer("/w/new/back.ts");
+    await tick();
+    expect(surfaces.streams.map((s) => s.ref.target)).toEqual(["file:/w/new/back.ts"]);
+  });
+
   it("moves to a line, and to the same line again, in the document that is up", async () => {
     const tab = render(view(file));
     await tick();
@@ -307,18 +328,22 @@ describe("the plugin's page", () => {
     expect(mounts()).toHaveLength(0);
   });
 
-  it("is another document when the file is in another checkout now", async () => {
+  it("is another target when the file is in another checkout now", async () => {
     const tab = render(view(file));
     await tick();
     await send(state("live"), page);
+    receive({ type: "cf:view:ready" });
+    await tick();
     const [stream] = surfaces.streams;
     const moved = "reader/file/file:2:/w/src/a.ts";
     await send({ ...state("live"), instance: moved });
     // Nothing of the old view stands in for the new one.
-    expect(messages.filter((m) => m.type === "close").map((m) => m.id)).toEqual(mounts());
+    expect(screen.queryByTestId("plugin-document")).toBeNull();
     expect(screen.queryByTestId("viewer")).toBeNull();
     await send({ ...page, instance: moved });
-    expect(mounts()).toHaveLength(2);
+    expect(screen.getByRole("status", { name: "Loading view" })).toBeTruthy();
+    expect(snapshots().map((m) => m.instance)).toEqual([INSTANCE, moved]);
+    expect(mounts()).toHaveLength(1);
     tab.rerender(view(file));
     expect(surfaces.streams).toEqual([stream]);
   });

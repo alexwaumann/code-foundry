@@ -17,6 +17,8 @@ interface Page {
   hidden: boolean;
   owner?: string | undefined;
   onEvict?: () => void;
+  /** Pages of a pane whose documents can have each other's target (files/pageDocuments.ts). */
+  group?: string | undefined;
 }
 
 interface Slot extends Page {
@@ -30,13 +32,25 @@ export function createPageCache(policy: typeof pageCachePolicy) {
   let limit = 0;
   let paused = new Set<string>();
 
+  /** The warm pages to let go. Of a group only the last one stays: a switch back to it is
+   * instant, and the document of the one before it is there for the next file. */
+  function displaced(pages: readonly Slot[]) {
+    const warm = pages.filter(p => p.hidden && !p.active);
+    const last = new Map(warm.map(p => [p.group, p]));
+    const spare = warm.filter(p => p.group && last.get(p.group) !== p);
+    const rest = warm.filter(p => !spare.includes(p));
+    return new Set([...spare, ...rest.slice(0, Math.max(0, rest.length - policy.capacity))]);
+  }
+
   function update(pages: readonly Slot[]) {
     // Preserve admitted dashboards first. A newly hidden tab waits in
     // the ordinary cache and can resume automatically until it expires.
     const eligible = pages.filter(p => p.hidden && p.owner && !paused.has(p.owner));
     const active = new Set([...eligible.filter(p => p.active), ...eligible.filter(p => !p.active)].slice(0, limit));
     const next = pages.map(p => ({ ...p, active: active.has(p) }));
-    const warm = new Set(next.filter(p => p.hidden && !p.active).map(p => p.page));
+    // Beside a page of its group in view one does not expire: the next file will need it.
+    const shown = new Set(next.filter(p => !p.hidden).map(p => p.group));
+    const warm = new Set(next.filter(p => p.hidden && !p.active && !(p.group && shown.has(p.group))).map(p => p.page));
     for (const [page, expiry] of timers) {
       if (warm.has(page)) continue;
       clearTimeout(expiry);
@@ -48,7 +62,7 @@ export function createPageCache(policy: typeof pageCachePolicy) {
     store.setState(next, true);
     // All layout effects of a switch must finish before displacement.
     // The incoming tab could have been the least recently used.
-    if (warm.size > policy.capacity) queueMicrotask(trim);
+    if (displaced(next).size) queueMicrotask(trim);
   }
 
   function remove(page: Page) {
@@ -58,9 +72,8 @@ export function createPageCache(policy: typeof pageCachePolicy) {
 
   function trim() {
     const pages = store.getState();
-    const warm = pages.filter(p => p.hidden && !p.active);
-    if (warm.length <= policy.capacity) return;
-    const evict = new Set(warm.slice(0, warm.length - policy.capacity));
+    const evict = displaced(pages);
+    if (!evict.size) return;
     // Only displacement offers a native view for compatible reuse.
     for (const page of evict) page.onEvict?.();
     update(pages.filter(p => !evict.has(p)));
@@ -110,13 +123,13 @@ export function useBackgroundCounts(owner: string) {
 
 // Registration belongs to the mounted document. Losing the live surface,
 // changing providers, a crash or switching to Original removes it.
-export function useCacheablePage(tabId: string, onEvict: (() => void) | undefined, owner?: string) {
+export function useCacheablePage(tabId: string, onEvict: (() => void) | undefined, owner?: string, group?: string) {
   const pane = useShellPane();
   const paneId = pane?.paneId;
   const hidden = !!pane?.background;
   useLayoutEffect(() => {
     if (!onEvict || !paneId) return;
-    const drop = cache.register({ tabId, paneId, hidden, onEvict, owner });
+    const drop = cache.register({ tabId, paneId, hidden, onEvict, owner, group });
     if (!hidden || !drop) return drop;
     const pressure = () => { cache.pressure(); };
     window.addEventListener("cf-page-pressure", pressure);
@@ -124,7 +137,7 @@ export function useCacheablePage(tabId: string, onEvict: (() => void) | undefine
       window.removeEventListener("cf-page-pressure", pressure);
       drop();
     };
-  }, [tabId, paneId, onEvict, hidden, owner]);
+  }, [tabId, paneId, onEvict, hidden, owner, group]);
   return useStore(cache.store, pages => hidden && owner
     ? pages.find(p => p.tabId === tabId && p.paneId === paneId && p.owner === owner && p.hidden)?.active
     : undefined);

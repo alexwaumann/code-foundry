@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { frameNonce } from "@/lib/bridge";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
@@ -28,6 +28,7 @@ import { frameChordOf } from "@/keys/frameKeys";
 import { notify } from "@/lib/notify";
 import { addPageError, documentErrorOf, documentFailureOf, type PageError } from "@/lib/pageErrors";
 import { useActiveTheme } from "@/lib/theme";
+import type { PageDocument } from "@/components/files/pageDocuments";
 import { useShellPane } from "@/shell/paneContext";
 import { actOnElement, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { usePluginsStore } from "@/stores/plugins";
@@ -35,7 +36,7 @@ import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
 import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
 import { documentSource } from "./documentSource";
-import { changeShared, useSharedPreferences, type SharedValues } from "./sharedPreferences";
+import { changeShared, surfaceOf, useSharedPreferences, type SharedValues } from "./sharedPreferences";
 import type { ViewLocation } from "@/pagelib/view";
 
 const WindowPrompt = lazy(() => import("./WindowPrompt"));
@@ -43,6 +44,9 @@ const ComposeDialog = lazy(() => import("./ComposeDialog"));
 const ThreadDialog = lazy(() => import("./ThreadDialog"));
 
 const probeInterval = 3000;
+/** How long a document that another tab left has to come to its new target. One that is still busy
+ * with the old one is not worth a longer wait: a new document takes about this long. */
+const enterWait = 500;
 
 /** What a document says of itself, whatever it shows. All else is of the target it names. */
 const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:shared", "cf:chord"]);
@@ -52,15 +56,34 @@ const answers: Readonly<Record<string, "response" | "resource" | "result">> = {
   "cf:view:dictate": "response", "cf:view:fetch": "response", "cf:view:credential": "response", "cf:view:credentialStatus": "response", "cf:view:credentialFetch": "response",
 };
 
+/** What stays with a document when another tab takes it. */
+interface DocumentMemory {
+  /** Every target it was given, with where its values are kept and the last write to them that was heard. */
+  targets: Map<string, { tabId: string; identity: string; id: string | undefined; writes: number }>;
+  /** Its last write to the shared values. It skips what it hears before its own. */
+  sharedSeq: number;
+  /** Files it asked for that are not in its package. */
+  missing: string[];
+  menu?: { revision: number; items: PageMenuItem[] };
+}
+const memories = new WeakMap<PageDocument, DocumentMemory>();
+function memoryOf(doc: PageDocument): DocumentMemory {
+  const memory = memories.get(doc) ?? { targets: new Map(), sharedSeq: 0, missing: [] };
+  memories.set(doc, memory);
+  return memory;
+}
+
 type DocumentProps = PageBodyProps & {
   provider: string | undefined;
   /** The document is gone. `reason` is why, "" when nothing says. */
-  fail: (reason: string, stalled?: boolean) => void;
+  onFail: (reason: string, stalled?: boolean) => void;
   /** Every uncaught failure the document in view survived. */
   onErrors: (change: (list: readonly PageError[]) => readonly PageError[]) => void;
 };
 
-function DocumentBody({ page, version, identity, tabId, provider, location, fail, onErrors }: DocumentProps) {
+/** A page for one target. Another target, or the same one in another tab, is another body, also
+ * when it goes on with the same document. So nothing that is known here of one is left for the next. */
+function DocumentBody({ page, version, identity, tabId, provider, location, reusable, onFail, onErrors }: DocumentProps) {
   const { instance, watchKey } = useViewCtx();
   const inHostTab = !!provider;
   const pane = useShellPane();
@@ -81,10 +104,28 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
   const selection = useRef<{ port: PageHandle; token: string; until: number; version: number; fromMenu: boolean } | null>(null);
   const [ready, setReady] = useState<PageHandle | null>(null);
   const [waiting, setWaiting] = useState(false);
+  // A document from another tab still shows what that one had. It is covered until it has drawn
+  // this target, so that is never seen here.
+  const [stage, setStage] = useState<"given" | "entered" | "drawn">("drawn");
+  const covered = stage !== "drawn";
+  const [fresh, setFresh] = useState(false);
+  // Why this target did not stay with the document of another, for whoever develops the plugin.
+  const replaced = useRef("");
+  const fail = useCallback((reason: string, stalled = false) => {
+    const from = handle.current;
+    if (from) from.document.fit = false;
+    if (!from?.taken) {
+      onFail(reason, stalled);
+      return;
+    }
+    // It may be what the last target left in it. A new document shows whether it is this one.
+    replaced.current = stalled ? "The page stopped responding" : reason;
+    setFresh(true);
+  }, [onFail]);
   const id = page.preferencesId;
   useLayoutEffect(() => () => { selection.current = null; }, [ready, hidden, capture, version]);
   useLayoutEffect(() => {
-    if (!menu?.items.length || hidden || capture || !ready || menu.port !== ready) return;
+    if (!menu?.items.length || hidden || capture || covered || !ready || menu.port !== ready) return;
     const remove = bindTabMenu(tabId, "contribution", {
       items: menu.items, owner: provider ?? caller ?? instance,
       select(key) {
@@ -95,15 +136,11 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
       },
     });
     return () => { remove(); if (selection.current?.fromMenu) selection.current = null; };
-  }, [tabId, menu, hidden, capture, ready, caller, provider, instance, version]);
+  }, [tabId, menu, hidden, capture, covered, ready, caller, provider, instance, version]);
   const shared = useSharedPreferences(instance);
-  // The last write to them that this document sent. It skips what it hears before its own.
   const [sharedSeq, setSharedSeq] = useState(0);
   const saved = useRef<unknown>(tabState(identity)?.state ?? null);
-  // Every target the document was given, with where its values are kept.
-  const targets = useRef(new Map<string, { identity: string; id: string | undefined }>());
-  const [loadedFor, setLoadedFor] = useState("");
-  const loaded = !id || loadedFor === instance;
+  const [loaded, setLoaded] = useState(!id);
   // Read once for the target, in parallel with WebKit startup. A model
   // refresh must never replace the page's latest edits with an old read.
   useEffect(() => {
@@ -113,21 +150,24 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
     void loadPreferences(instance, id, signal).then((state) => {
       if (signal.aborted) return;
       saved.current = state;
-      setLoadedFor(instance);
+      setLoaded(true);
     }, (err: unknown) => {
       if (signal.aborted) return;
       // Do not let a page initialized with defaults overwrite a failed read.
       notify({ level: "error", id: "page-read-" + id, title: "Could not load plugin preferences", description: errorMessage(err) });
-      fail("The page's saved preferences could not be read: " + errorMessage(err));
+      onFail("The page's saved preferences could not be read: " + errorMessage(err));
     });
     return () => { controller.abort(); };
-  }, [instance, id, fail]);
+  }, [instance, id, onFail]);
   const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean; asks?: AbortController | undefined }>());
   const [dashboard] = useState(() => new DashboardPrefetch());
   const [feeds] = useState(() => new PageStreams());
   const [fetches] = useState(() => new PageFetches());
   const cacheable = loaded && !capture && id && page.bundle && !page.packaged;
-  const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner);
+  const session = page.bundle?.packageSession;
+  // The same package, running, in the same pane.
+  const group = reusable && id && session && paneId && !capture && !page.packaged ? JSON.stringify([paneId, surfaceOf(instance), page.key, session]) : undefined;
+  const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner, group);
   useLayoutEffect(() => {
     feeds.setHidden(hidden, pageCachePolicy.subscribeMs, background);
     if (!hidden) return;
@@ -157,24 +197,25 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
     calls.current.clear();
     fetches.stop();
   }, [fetches]);
-  // A document with another target has ended its calls itself, and gets no answers to them.
-  useLayoutEffect(() => endCalls, [endCalls, instance]);
-  const missing = useRef<string[]>([]);
+  // A document that goes on to another tab has ended its calls itself, and gets no answers to them.
   const attach = useCallback((h: PageHandle | null) => {
     endCalls();
-    missing.current = [];
     feeds.dispose();
     capture?.publish(null);
+    // Back from the other view is a new document, for whoever wants to be rid of this one.
+    if (handle.current && tabState(identity)?.standard) handle.current.document.fit = false;
     handle.current = h;
-    targets.current.clear();
     // A reconnect can deliver a new package with the same version number.
     if (h) {
-      setReady(null);
+      const { sharedSeq, menu } = memoryOf(h.document);
+      setReady(h.taken ? h : null);
+      setStage(h.taken ? "given" : "drawn");
+      setMenu(menu && { port: h, ...menu });
       setWaiting(false);
-      setSharedSeq(0);
-      onErrors(() => []);
+      setSharedSeq(sharedSeq);
+      onErrors(() => replaced.current ? [{ call: "Page opened again", code: "failed", message: replaced.current, atMs: Date.now(), count: 1 }] : []);
     }
-  }, [capture, endCalls, feeds, onErrors]);
+  }, [capture, endCalls, feeds, identity, onErrors]);
   const lastChord = useRef(-Infinity);
   const assetEntry = page.bundle?.entry;
   const srcDoc = useMemo(() => documentSource(page.html, { entry: assetEntry }), [page.html, assetEntry]);
@@ -187,6 +228,11 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
     }, 5000);
     return () => { clearTimeout(timeout); };
   }, [ready, waiting, loaded, fail]);
+  useEffect(() => {
+    if (stage !== "given" || !loaded) return;
+    const timeout = setTimeout(() => { fail(""); }, enterWait);
+    return () => { clearTimeout(timeout); };
+  }, [stage, loaded, fail]);
 
   // Probe the plugin's event loop. Keep one request in
   // flight and give a suspended window a fresh chance when it wakes.
@@ -222,9 +268,12 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
     if (loaded && ready && ready === handle.current) ready.post({ type: "cf:view:shared", values: shared, seq: sharedSeq }, "*");
   }, [ready, loaded, shared, sharedSeq]);
 
+  const isCovered = useEffectEvent(() => covered);
   useEffect(() => {
     if (!loaded || !ready || ready !== handle.current) return;
-    targets.current.set(instance, { identity, id });
+    const { targets } = memoryOf(ready.document);
+    const writes = targets.get(instance)?.writes ?? 0;
+    targets.set(instance, { tabId, identity, id, writes });
     const tab = tabState(identity);
     ready.post({
       type: "cf:view:snapshot",
@@ -245,11 +294,13 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
       state: saved.current,
       draft: tab?.draft ?? null,
       scroll: tab?.scroll,
+      writes,
+      ...(isCovered() && { covered: true }),
     }, "*");
-  }, [page, version, theme, ready, loaded, identity, id, instance, capture, inHostTab, location, canDictate, mergeMethod, recentReviewers]);
+  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, location, canDictate, mergeMethod, recentReviewers]);
 
   /** Keeps what a page says of one target, which may be one that it has left since. */
-  function keep(msg: Record<string, unknown>, of: string, { identity, id }: { identity: string; id: string | undefined }) {
+  function keep(msg: Record<string, unknown>, of: string, { tabId, identity, id }: { tabId: string; identity: string; id: string | undefined }) {
     if (msg.type === "cf:view:scroll") {
       const { x, y } = msg;
       if (typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y)) {
@@ -276,19 +327,22 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
   }
 
   // The document is the SDK's script and then the page's HTML.
-  const source = () => ({ entry: assetEntry, before: srcDoc.slice(0, -page.html.length).split("\n").length - 1, missing: missing.current });
+  const source = (port: PageHandle) => ({ entry: assetEntry, before: srcDoc.slice(0, -page.html.length).split("\n").length - 1, missing: memoryOf(port.document).missing });
   function receive({ origin, data }: PageMessage) {
     const port = handle.current;
     if (!port || origin !== "null" || typeof data !== "object" || data === null) return;
     const msg = data as Record<string, unknown>;
     if (msg.type === "cf:view:failed") {
-      fail(documentFailureOf(msg, source()));
+      fail(documentFailureOf(msg, source(port)));
       return;
     }
+    const memory = memoryOf(port.document);
+    const target = typeof msg.instance === "string" ? memory.targets.get(msg.instance) : undefined;
     if (msg.type === "cf:view:error") {
+      port.document.fit = false;
       // One of a target that the document has left says nothing of the one on screen.
       if (typeof msg.instance === "string" && msg.instance !== instance) return;
-      const error = documentErrorOf(msg, source());
+      const error = documentErrorOf(msg, source(port));
       if (error) onErrors(list => addPageError(list, error));
       return;
     }
@@ -298,19 +352,27 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
     }
     if (msg.type === "cf:view:ready") {
       setReady(port);
+      port.document.fit ??= true;
       return;
     }
-    if (!loaded || ready !== port) return;
+    if (ready !== port) return;
+    if (msg.type === "cf:view:entered" || msg.type === "cf:view:drawn") {
+      if (msg.instance === instance) setStage(msg.type === "cf:view:drawn" ? "drawn" : now => now === "given" ? "entered" : now);
+      return;
+    }
     if (msg.type === "cf:view:tabMenu") {
       if (!id || capture || typeof msg.revision !== "number" || !Number.isSafeInteger(msg.revision)) return;
       const items = parseMenu(msg.items);
-      if (items) setMenu({ port, revision: msg.revision, items });
+      if (!items) return;
+      memory.menu = { revision: msg.revision, items };
+      setMenu({ port, ...memory.menu });
       return;
     }
-    const target = typeof msg.instance === "string" ? targets.current.get(msg.instance) : undefined;
     if (msg.type === "cf:view:scroll" || msg.type === "cf:view:remember" || msg.type === "cf:view:draft") {
+      if (!target) return;
+      if (typeof msg.write === "number") target.writes = msg.write;
       // Only a visible interactive document keeps anything.
-      if (target && !capture && !hidden) keep(msg, msg.instance as string, target);
+      if (!capture && !hidden) keep(msg, msg.instance as string, target);
       return;
     }
     if (msg.instance !== instance && !ofDocument.has(String(msg.type))) {
@@ -492,6 +554,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
         notify({ level: "warning", id: "page-size-" + identity, title: "Plugin state exceeds the 8 KiB limit" });
       }
       // Also when nothing changed: the page then hears what is kept.
+      memory.sharedSeq = msg.seq;
       setSharedSeq(msg.seq);
       return;
     }
@@ -531,26 +594,33 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
   return (
     <div className="relative min-h-0 flex-1">
       <NativePage
+        key={String(fresh)}
+        group={group}
+        fresh={fresh}
         srcDoc={srcDoc}
         assets={page.bundle?.assets}
-        packageSession={!capture && id && !page.packaged ? page.bundle?.packageSession : undefined}
+        packageSession={!capture && id && !page.packaged ? session : undefined}
         scheme={theme.scheme}
         background={theme.slots["--cf-surface"] ?? "Canvas"}
         name={provider ?? page.title}
         testId="plugin-document"
         attach={attach}
-        blocked={!ready || !loaded}
+        blocked={!ready || !loaded || covered}
         backgrounded={hidden}
         onMessage={receive}
         onEnter={() => { focusOwnPane(paneId); }}
         onLoad={() => {}}
         onFailed={fail}
-        onMissing={url => { if (missing.current.length < 20) missing.current.push(url); }}
+        onMissing={url => {
+          const missing = handle.current && memoryOf(handle.current.document).missing;
+          if (missing && missing.length < 20) missing.push(url);
+        }}
       />
       {!hidden && windowDialog.request && <Suspense fallback={null}><WindowPrompt {...windowDialog.request} scheme={theme.scheme} /></Suspense>}
       {!hidden && dictation.request && <Suspense fallback={null}><ComposeDialog {...dictation.request} /></Suspense>}
       {!hidden && dialog && <Suspense fallback={null}><ThreadDialog {...dialog} /></Suspense>}
-      {(!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
+      {covered ? <div className="absolute inset-0 bg-cf-surface" role="status" aria-label="Loading view" />
+        : (!ready || !loaded) && <div className="absolute inset-0 bg-cf-surface p-4" role="status" aria-label="Loading view"><Skeleton className="h-20" /></div>}
     </div>
   );
 }
@@ -587,11 +657,13 @@ export interface PageBodyProps {
   page: PluginPage;
   version: number;
   location?: ViewLocation | null | undefined;
+  /** The page's document can be given another target, so the next tab of the surface can have it. */
+  reusable?: boolean | undefined;
 }
 
 /** The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. A screenshot must never pass off a fallback as the page. */
-export function PluginPageBody({ page, version, identity, tabId, location, children, provider }: PageBodyProps & { children: ReactNode; provider?: string }) {
+export function PluginPageBody({ page, version, identity, tabId, location, reusable, children, provider }: PageBodyProps & { children: ReactNode; provider?: string }) {
   const available = usePagePortAvailable();
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
@@ -654,7 +726,7 @@ export function PluginPageBody({ page, version, identity, tabId, location, child
         {reason && <p className="mt-1 line-clamp-4 wrap-anywhere text-caption text-cf-text-muted select-text" data-testid="page-failure">{reason}</p>}
       </div>}
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={documentKey} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} fail={fail} onErrors={setErrors} /> : fallback}
+      {custom ? <DocumentBody key={documentKey} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} reusable={reusable} onFail={fail} onErrors={setErrors} /> : fallback}
     </>
   );
 }

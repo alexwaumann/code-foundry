@@ -5,7 +5,7 @@ import { hasLongLine } from "@/components/code/longLines";
 import { useKeptSelection } from "@/components/code/useKeptSelection";
 import type { CodeProps } from "../Code";
 import type { Bridge } from "../bridge";
-import { codeFile, coloursFrom, highlighted, pool, recolour, wanted } from "./pagePool";
+import { codeFile, coloursFrom, highlighted, pool, recolour, show, wanted } from "./pagePool";
 import { movedLine, movedRange, sameLines, savedPlace, withPlace, type LineRange } from "./place";
 import { PlaceKeeper } from "./PlaceKeeper";
 import { SLOT_SHADOW_CSS, SLOT_THEME } from "./slotTheme";
@@ -59,10 +59,15 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
   }
 
   const { file } = shown;
+  useLayoutEffect(() => show(file), [file]);
   useLayoutEffect(() => {
     if (!colouring) return;
+    const leave = show(colouring);
     wanted.add(colouring);
-    return () => { wanted.delete(colouring); };
+    return () => {
+      wanted.delete(colouring);
+      leave();
+    };
   }, [colouring]);
   const drawing = useRef<Drawing | null>(null);
   const coloured = useEffectEvent((done: FileContents) => {

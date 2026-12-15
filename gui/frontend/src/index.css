@@ -52,6 +52,7 @@
     /* The arrival tilt (lib/arrivals.ts, docs/notes/arrival-tilt.md): once, when something that
      * needs the user arrives. */
     --animate-arrival-tilt: cf-arrival-tilt 1400ms ease-in-out 1;
+    --animate-late: cf-late 0s 150ms backwards;
     /* The shadcn colour names, for components/ui (vendored shadcn) only: everything else uses
      * the --color-cf-* utilities below (src/design/guards.test.ts, colour guard). */
     --color-background: var(--background);
@@ -448,6 +449,14 @@
   }
   100% {
     transform: translateX(300%);
+  }
+}
+
+/* Nothing at first (--animate-late in @theme): for what stands in for something that is mostly
+   there in a moment. */
+@keyframes cf-late {
+  from {
+    visibility: hidden;
   }
 }
 

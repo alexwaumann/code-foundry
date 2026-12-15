@@ -28,7 +28,7 @@ interface Writes {
 const writes = new Map<string, Writes>();
 
 /** The surface of an instance key, "<plugin>/<surface>/<scope id>". */
-function surfaceOf(instance: string): string {
+export function surfaceOf(instance: string): string {
   return instance.split("/", 2).join("/");
 }
 
