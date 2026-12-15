@@ -254,6 +254,9 @@ type surfaceHub struct {
 	recheckMu    sync.Mutex
 	recheckTimer *time.Timer
 
+	// settling, set only by tests, runs before pluginChanged brings an instance in line.
+	settling func()
+
 	stop chan struct{}
 	done chan struct{}
 }
@@ -346,13 +349,17 @@ func (h *surfaceHub) instancesOf(plugin string) []*instance {
 	return out
 }
 
-// pluginChanged brings the plugin's instances in line with whether it runs.
+// pluginChanged brings the plugin's instances in line with whether it runs. It reads that
+// under the instance's lock: an answer from before the lock can be older than the page the
+// instance has opened since, which was then closed and opened again at another version.
 func (h *surfaceHub) pluginChanged(name string) {
-	conn := h.m.conn(name)
-	frontend := h.m.frontend(name)
-	state, why := h.m.whyDown(name)
 	for _, in := range h.instancesOf(name) {
+		if h.settling != nil {
+			h.settling()
+		}
 		in.mu.Lock()
+		conn, frontend := h.m.conn(name), h.m.frontend(name)
+		state, why := h.m.whyDown(name)
 		reopen := false
 		if in.frontend != nil && in.frontend.owner != frontend {
 			in.closeFrontendLocked()
