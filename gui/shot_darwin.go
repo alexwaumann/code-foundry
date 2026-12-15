@@ -8,6 +8,7 @@ package main
 #import <WebKit/WebKit.h>
 extern BOOL cfIgnoreOcclusion(WKWebView *view);
 extern WKWebView *cfShotDocument(NSWindow *win, NSString *identifier);
+extern CGColorRef cfShotCanvas(WKWebView *page);
 extern void cfClearShotPages(void *window);
 extern WKWebView* cfShotWebView(NSView* view);
 
@@ -72,7 +73,7 @@ static void cfShotPNG(uintptr_t token, CGImageRef cg) {
 
 // WebKit snapshots omit sibling views. Keep the shell's exact pixel size,
 // including Retina scale, and place the document in its AppKit rectangle.
-static void cfShotComposite(uintptr_t token, NSImage* shell, NSImage* page, NSSize size, NSRect dest) {
+static void cfShotComposite(uintptr_t token, NSImage* shell, NSImage* page, CGColorRef canvas, NSSize size, NSRect dest) {
 	CGImageRef bg = [shell CGImageForProposedRect:NULL context:nil hints:nil];
 	CGImageRef fg = [page CGImageForProposedRect:NULL context:nil hints:nil];
 	if (!bg || !fg || size.width <= 0 || size.height <= 0) {
@@ -89,6 +90,10 @@ static void cfShotComposite(uintptr_t token, NSImage* shell, NSImage* page, NSSi
 	}
 	CGContextScaleCTM(ctx, width / size.width, height / size.height);
 	CGContextDrawImage(ctx, (CGRect){CGPointZero, size}, bg);
+	if (canvas) {
+		CGContextSetFillColorWithColor(ctx, canvas);
+		CGContextFillRect(ctx, dest);
+	}
 	CGContextDrawImage(ctx, dest, fg);
 	CGImageRef image = CGBitmapContextCreateImage(ctx);
 	CGContextRelease(ctx);
@@ -142,7 +147,7 @@ static void cfShotSnapshot(void* nsWindow, uintptr_t token, double clip, const c
 			}
 			NSRect dest = frame;
 			if (view.isFlipped) dest.origin.y = NSHeight(view.bounds) - NSMaxY(frame);
-			cfShotComposite(token, image, body, view.bounds.size, dest);
+			cfShotComposite(token, image, body, cfShotCanvas(page), view.bounds.size, dest);
 		}];
 		[config release];
 	}];

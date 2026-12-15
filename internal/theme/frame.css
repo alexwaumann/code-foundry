@@ -6,7 +6,10 @@
  * layer, as index.css's @utility roles do in the app, so a colour or weight utility of
  * /cf/ui.css or /cf/tailwind.js (later in that layer) beats them; the statement names
  * Tailwind's layer order first, so a layer this file opens keeps its place: properties too,
- * whose --tw-* fallbacks (a WebKit without margin-trim) must lose to every utility. */
+ * whose --tw-* fallbacks (a WebKit without margin-trim) must lose to every utility.
+ * html's background is in the base layer, so a utility on <html> beats it. It is
+ * transparent where the app draws the surface behind the page (--cf-page-canvas,
+ * internal/preview/paint.go): a body's background fills the view only while html has none. */
 @layer properties, theme, base, components, utilities;
 :root {
   --sheet: var(--cf-canvas);
@@ -64,8 +67,12 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
+@layer base {
+  :where(html) {
+    background-color: var(--cf-page-canvas, var(--cf-surface));
+  }
+}
 :where(html) {
-  background-color: var(--cf-surface);
   color: var(--cf-text);
   font-family: var(--font-sans);
 }

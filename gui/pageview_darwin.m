@@ -116,10 +116,37 @@ static WKContentWorld *pluginWorld(void) {
 @property(assign) NSWindow *credentialSheet;
 @property uintptr_t credentialToken;
 @property BOOL darkScheme;
+@property(retain) NSColor *canvas;
 - (void)cancelCredential;
+- (void)paintCanvas:(NSString *)surface;
 @end
 
 @implementation CFPageView
+// Draw the app's surface (#rrggbb) behind a direct document. Its own canvas is
+// transparent, so the document needs no background on html, which would stop
+// one on body from filling the view (internal/preview/paint.go).
+- (void)paintCanvas:(NSString *)surface {
+    unsigned rgb = 0;
+    if (surface.length < 7 || ![surface hasPrefix:@"#"] ||
+        ![[NSScanner scannerWithString:[surface substringWithRange:NSMakeRange(1, 6)]] scanHexInt:&rgb]) return;
+    if (!self.canvas) {
+        @try {
+            [self setValue:@NO forKey:@"drawsBackground"];
+        } @catch (NSException *exception) {
+            return;
+        }
+    }
+    self.canvas = [NSColor colorWithSRGBRed:(rgb >> 16 & 0xff) / 255.0 green:(rgb >> 8 & 0xff) / 255.0
+                                       blue:(rgb & 0xff) / 255.0 alpha:1];
+    self.needsDisplay = YES;
+}
+
+// WebKit resets the layer's color here.
+- (void)updateLayer {
+    [super updateLayer];
+    if (self.canvas) self.layer.backgroundColor = self.canvas.CGColor;
+}
+
 - (void)cancelCredential {
     if (self.credentialSheet.sheetParent) {
         [self.credentialSheet.sheetParent endSheet:self.credentialSheet returnCode:NSModalResponseCancel];
@@ -138,6 +165,7 @@ static WKContentWorld *pluginWorld(void) {
     [_source release];
     [_mount release];
     [_exclusions release];
+    [_canvas release];
     [super dealloc];
 }
 @end
@@ -173,6 +201,7 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
         view.darkScheme = [packet[@"scheme"] isEqual:@"dark"];
         if (view.direct) {
             view.appearance = [NSAppearance appearanceNamed:view.darkScheme ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+            [view paintCanvas:packet[@"background"]];
         }
     }
     [view callAsyncJavaScript:@"window.deliver(packet, url)"
@@ -335,7 +364,10 @@ static void deliver(CFPageView *view, NSDictionary *packet) {
     page.exclusions = nil;
     page.pageID = packet[@"id"];
     page.mount = direct ? @{@"type":@"theme", @"scheme":packet[@"scheme"], @"background":packet[@"background"]} : packet;
-    if (direct) page.accessibilityLabel = packet[@"name"];
+    if (direct) {
+        page.accessibilityLabel = packet[@"name"];
+        [page paintCanvas:packet[@"background"]];
+    }
     page.hidden = YES;
     page.navigationDelegate = self;
     self.pages[page.pageID] = page;
@@ -627,6 +659,11 @@ WKWebView *cfShotDocument(NSWindow *win, NSString *identifier) {
     CFPageRouter *router = routerFor(win);
     CFPageView *page = router.pages[identifier];
     return router.capture && page.direct && !page.hidden && !page.blocked ? page : nil;
+}
+
+// A snapshot leaves out the color behind the document.
+CGColorRef cfShotCanvas(WKWebView *page) {
+    return ((CFPageView *)page).canvas.CGColor;
 }
 
 void cfClearShotPages(void *window) {

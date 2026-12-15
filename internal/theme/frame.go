@@ -212,6 +212,8 @@ func (l *Live) PinnedCSS(scheme string) string {
 		writeRoot(&b, f, "")
 	}
 	b.WriteString(frameCSS)
+	// In a frame of the other scheme this page's surface is not the one the app draws behind it.
+	b.WriteString("@media not (prefers-color-scheme: " + scheme + ") {\n  :where(html) {\n    --cf-page-canvas: initial;\n  }\n}\n")
 	return b.String()
 }
 

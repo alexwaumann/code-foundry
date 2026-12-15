@@ -7,7 +7,7 @@ import (
 
 func TestPluginAssets(t *testing.T) {
 	css := string(PluginAsset("/ui.css"))
-	for _, rule := range []string{"--primary: var(--cf-accent)", "--secondary: var(--cf-control)", ".text-label", ".bg-primary"} {
+	for _, rule := range []string{"--primary: var(--cf-accent)", "--secondary: var(--cf-control)", ".text-label", ".bg-primary", "--cf-page-canvas: transparent"} {
 		if !strings.Contains(css, rule) {
 			t.Errorf("plugin stylesheet lacks %s", rule)
 		}

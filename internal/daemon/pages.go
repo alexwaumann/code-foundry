@@ -91,15 +91,12 @@ func lastPagesPort(log *slog.Logger, file string) (int, bool) {
 }
 
 // themePaint is what a thread's page is painted in before its own styles load
-// (preview.Paint, docs/notes/inline-page-frame.md): the published theme's scheme and
-// surface, none before the GUI publishes.
+// (preview.Paint, docs/notes/inline-page-frame.md): the published theme's scheme, none
+// before the GUI publishes.
 func themePaint(live *theme.Live) preview.Paint {
-	return func() (string, string) {
-		f, ok := live.Current()
-		if !ok {
-			return "", ""
-		}
-		return f.Scheme, f.Vars["--cf-surface"]
+	return func() string {
+		f, _ := live.Current()
+		return f.Scheme
 	}
 }
 
