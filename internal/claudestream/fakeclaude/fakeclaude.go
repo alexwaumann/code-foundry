@@ -31,7 +31,9 @@
 // started with that flag exit 1 at once, as Claude does for an option it refuses.
 //
 // Knobs for the effort restart's tests: CF_FAKE_CLAUDE_EXIT_DELAY (a duration) keeps
-// the process alive that long after stdin closes; CF_FAKE_CLAUDE_RESUME_EXIT (a code)
+// the process alive that long after stdin closes; CF_FAKE_CLAUDE_EXIT_GATE=<dir> keeps it
+// until <dir>/open exists, and says that it waits there with a file <dir>/<pid>;
+// CF_FAKE_CLAUDE_RESUME_EXIT (a code)
 // makes a process started with --resume print to stderr and exit with it at once.
 // CF_FAKE_CLAUDE_RESUME_HANG (any value) makes a process started with --resume never
 // answer initialize. CF_FAKE_CLAUDE_ONCE=<path> limits RESUME_EXIT and RESUME_HANG to the
@@ -444,6 +446,15 @@ func Run(fixture string) int {
 	}
 	if d, err := time.ParseDuration(os.Getenv("CF_FAKE_CLAUDE_EXIT_DELAY")); err == nil {
 		time.Sleep(d)
+	}
+	if dir := os.Getenv("CF_FAKE_CLAUDE_EXIT_GATE"); dir != "" {
+		_ = os.WriteFile(filepath.Join(dir, strconv.Itoa(os.Getpid())), nil, 0o600)
+		for {
+			if _, err := os.Stat(filepath.Join(dir, "open")); err == nil {
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
 	}
 	return 0
 }

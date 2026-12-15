@@ -3,6 +3,10 @@ package thread
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -228,23 +232,50 @@ func TestArchivedAtPersistsAcrossRestart(t *testing.T) {
 	}
 }
 
-// The cascade closes the hidden threads together: four children that each take a second
-// to exit archive in about that second, not four, still committed in tree order.
+// The cascade closes the hidden threads together: all four children are on their way out
+// before any of them may exit, and still commit in tree order. One after the other, the
+// second would never get there: the first is held, and nothing terminates it.
 func TestArchiveCascadeClosesTogether(t *testing.T) {
 	t.Parallel()
-	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_EXIT_DELAY=1s"})
+	gate := t.TempDir()
+	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_EXIT_GATE=" + gate},
+		func(o *Options) { o.CloseTimeout = time.Hour })
+	open := func() {
+		if err := os.WriteFile(filepath.Join(gate, "open"), nil, 0o600); err != nil {
+			t.Error(err)
+		}
+	}
+	t.Cleanup(open)
+	waiting := func(pid int) bool {
+		_, err := os.Stat(filepath.Join(gate, strconv.Itoa(pid)))
+		return err == nil
+	}
 	lead := e.connected(CreateOptions{Name: "lead"})
+	leadPID := e.pid(lead.ID)
 	var kids []Thread
+	var pids []int
 	for i := range 4 {
-		kids = append(kids, e.connected(CreateOptions{Name: fmt.Sprintf("kid %d", i), CreatedBy: lead.ID}))
+		k := e.connected(CreateOptions{Name: fmt.Sprintf("kid %d", i), CreatedBy: lead.ID})
+		kids, pids = append(kids, k), append(pids, e.pid(k.ID))
 	}
-	start := time.Now()
-	if _, err := e.m.Archive(e.ctx(), lead.ID, true); err != nil {
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.m.Archive(e.ctx(), lead.ID, true)
+		done <- err
+	}()
+	for slices.ContainsFunc(pids, func(pid int) bool { return !waiting(pid) }) {
+		select {
+		case err := <-done:
+			t.Fatalf("the archive ended (%v) before every child was closing", err)
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	if waiting(leadPID) {
+		t.Error("the lead closed before its children were archived")
+	}
+	open()
+	if err := <-done; err != nil {
 		t.Fatal(err)
-	}
-	// Sequential closes take 5s (four children, then the lead).
-	if took := time.Since(start); took > 3500*time.Millisecond {
-		t.Errorf("archive took %s", took)
 	}
 	prev := time.Time{}
 	for _, k := range append(kids, lead) {
