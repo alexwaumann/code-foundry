@@ -1,0 +1,410 @@
+package plugin
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"reflect"
+	"runtime/debug"
+	"slices"
+	"time"
+
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// Reader provides one declared read (pluginsdk/pageapi), whose arguments are an A and whose
+// value is a V: the declared result, or for OneShotMessage and WatchedMessage a protobuf
+// message.
+//
+// The manager has already checked the arguments against the declaration: there is no unknown
+// name, nothing required is missing, and an enum has one of its values. A pageapi.Thread
+// among them is the thread of the page's tab, or for an operation on a thread the one that a
+// trusted HTML file named. The manager also decides who may read, so a Reader is never told
+// who asks. A panic in a Reader fails the call with the code failed.
+type Reader[A, V any] interface {
+	// Normalize checks what the declaration cannot say and rewrites the arguments to one
+	// spelling. Pages whose arguments are then equal share one read and one watch, so two
+	// spellings of the same thing must come out the same, and what comes out must be all
+	// the result depends on: a thread that does not matter after all is cleared. The text
+	// of an error is for the page's author, and its code is invalid unless it has another.
+	Normalize(*A) error
+	// Read returns the value. An error with a code (pageapi.Errorf) gives the page that
+	// code. The manager limits the time and the size.
+	Read(context.Context, A) (V, error)
+}
+
+// Watcher provides a read that can also be watched.
+type Watcher[A, V any] interface {
+	Reader[A, V]
+	// Changes are the reasons to read again, such as On an event or Every interval. They run
+	// while somebody watches these arguments. A read that gives an equal value reaches
+	// nobody, so one reason too many costs a read and one too few a stale page. A read that
+	// is unavailable is tried again without one.
+	Changes(A) []Change
+}
+
+// Change calls changed whenever the value may have changed, until ctx ends. It must be
+// listening when it returns, since the first read follows, and must not block. changed
+// returns at once and may be called at any time; calls during a read make one more read.
+//
+// If it cannot listen, as when the folder to follow is not there yet, it returns an error.
+// Pages then hear that the watch is unavailable, with the error's text and without a value
+// that would go stale, every other Change of the watch ends, and all start again after
+// watchRetry. What it does in a goroutine goes through Guard.
+type Change func(ctx context.Context, changed func()) error
+
+// On is a change at every event of type T that concerns the arguments, or at every one of
+// them if concerns is nil.
+func On[T any](b *bus.Bus, concerns func(T) bool) Change {
+	return func(ctx context.Context, changed func()) error {
+		sub := bus.Subscribe[T](b, bus.DefaultBuffer)
+		go func() {
+			defer sub.Close()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case e := <-sub.C():
+					// Any of the events a full queue dropped may have been the one, and so
+					// may the one that concerns panicked over.
+					ours := true
+					if !sub.Missed() && concerns != nil {
+						Guard(ctx, func() { ours = concerns(e) })
+					}
+					if ours {
+						changed()
+					}
+				}
+			}
+		}()
+		return nil
+	}
+}
+
+// Every is a change each d, for a source that stops following what nobody reads for a while.
+func Every(d time.Duration) Change {
+	return func(ctx context.Context, changed func()) error {
+		tick := time.NewTicker(d)
+		go func() {
+			defer tick.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-tick.C:
+					changed()
+				}
+			}
+		}()
+		return nil
+	}
+}
+
+// logKey is where a Change's context has the operation's logger.
+type logKey struct{}
+
+// Guard runs f, part of a Change's work in a goroutine of its own, where a panic would stop
+// the daemon. It logs the panic instead.
+func Guard(ctx context.Context, f func()) {
+	log, ok := ctx.Value(logKey{}).(*slog.Logger)
+	if !ok {
+		log = slog.Default()
+	}
+	_ = guard(log, func() error { f(); return nil })
+}
+
+// guard runs a provider's code. A panic in it is logged, and this call's failure.
+func guard(log *slog.Logger, f func() error) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Error("a page operation panicked", "panic", p, "stack", string(debug.Stack()))
+			err = fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Failed, "the operation failed unexpectedly"))
+		}
+	}()
+	return f()
+}
+
+// Provider is a declared read with the code that answers it. OneShot or Watched makes one
+// from a Reader or a Watcher of the declared result, whose fields the compiler then checks.
+type Provider struct {
+	op      pageapi.Operation
+	message proto.Message
+	open    func(pageCall) (pageRead, error)
+}
+
+// Operation is the one it answers.
+func (p Provider) Operation() pageapi.Operation { return p.op }
+
+// Message is an empty message of the type it answers with, nil if it answers with the
+// declared type itself.
+func (p Provider) Message() proto.Message { return p.message }
+
+// OneShot provides a read that cannot be watched.
+func OneShot[A, R any](op pageapi.ReadOp[A, R], r Reader[A, R]) Provider {
+	return provide(op.Operation, r, nil, encodeResult[R](op.Operation))
+}
+
+// Watched provides a read that can be watched.
+func Watched[A, R any](op pageapi.WatchOp[A, R], w Watcher[A, R]) Provider {
+	return provide(op.Operation, w, w.Changes, encodeResult[R](op.Operation))
+}
+
+// OneShotMessage provides a read that cannot be watched with one of the app's own protobuf
+// messages, written as the app's own clients get it. The compiler cannot hold a message to
+// the declared result, so plugintest.CheckProviders does: the two have the same fields.
+func OneShotMessage[A, R any, M proto.Message](op pageapi.ReadOp[A, R], r Reader[A, M]) Provider {
+	return withMessage[M](provide(op.Operation, r, nil, protoResult[M]))
+}
+
+// WatchedMessage is OneShotMessage for a read that can be watched.
+func WatchedMessage[A, R any, M proto.Message](op pageapi.WatchOp[A, R], w Watcher[A, M]) Provider {
+	return withMessage[M](provide(op.Operation, w, w.Changes, protoResult[M]))
+}
+
+func withMessage[M proto.Message](p Provider) Provider {
+	var m M
+	p.message = m.ProtoReflect().New().Interface()
+	return p
+}
+
+func protoResult[M proto.Message](m M) (json.RawMessage, error) { return ProtoJSON(m) }
+
+// readKey names what a read returns: everybody with the same key may share it.
+type readKey struct{ op, args string }
+
+func keyOf[A any](op pageapi.Operation, normalized A) readKey {
+	raw, _ := json.Marshal(normalized) // plain values (the pageapi test)
+	return readKey{op.Name, string(raw)}
+}
+
+// pageCall is the arguments of one call, and whose they are.
+type pageCall struct {
+	args string
+	// plugin: a plugin's page calls, from a tab with this thread or none. Any other page
+	// names the thread it means among args.
+	plugin bool
+	thread string
+}
+
+// pageRead is a read with its arguments, ready to run.
+type pageRead struct {
+	key     readKey
+	log     *slog.Logger
+	read    func(context.Context) (json.RawMessage, error)
+	changes func() []Change // nil for a one-shot read
+}
+
+// provide makes the Provider of r. changes is nil for a one-shot read, and encode writes the
+// value as the page gets it.
+func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []Change, encode func(V) (json.RawMessage, error)) Provider {
+	return Provider{op: op, open: func(call pageCall) (pageRead, error) {
+		args, err := decodeArgs[A](op, call)
+		if err != nil {
+			return pageRead{}, err
+		}
+		if err := r.Normalize(&args); err != nil {
+			return pageRead{}, argumentError(err)
+		}
+		return pageRead{
+			key: keyOf(op, args),
+			read: func(ctx context.Context) (json.RawMessage, error) {
+				v, err := r.Read(ctx, args)
+				if err != nil {
+					return nil, err
+				}
+				return encode(v)
+			},
+			changes: func() []Change {
+				if changes == nil {
+					return nil
+				}
+				return changes(args)
+			},
+		}, nil
+	}}
+}
+
+// argumentError is a Normalize error as a refusal. It ends a watch, except one that is only
+// unavailable now, which the page's window asks for again.
+func argumentError(err error) error {
+	if coded := (*pageapi.Error)(nil); errors.As(err, &coded) && coded.Code == pageapi.Unavailable {
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	return fmt.Errorf("%w: %w", ErrInvalidArgument, err)
+}
+
+// open is a call of the operation p answers, ready to run.
+func (m *Manager) open(p Provider, call pageCall) (r pageRead, err error) {
+	log := m.log.With("operation", p.op.Name)
+	err = guard(log, func() (err error) {
+		r, err = p.open(call)
+		return err
+	})
+	r.log = log
+	return r, err
+}
+
+const maxArgsBytes = 8 << 10
+
+// decodeArgs checks a page's argument object against the declaration: its exact names, their
+// types and values, and that the required ones are there. Nothing is null.
+func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
+	var args A
+	declared := op.OutsideArgs()
+	if call.plugin {
+		declared = op.Args()
+	}
+	fields, err := argFields(op.Name, call.args, pageapi.Names(declared))
+	if err != nil {
+		return args, err
+	}
+	for _, f := range declared {
+		value, ok := fields[f.Name]
+		if !ok {
+			if !f.Optional {
+				return args, fmt.Errorf("%w: %s needs %q", ErrInvalidArgument, op.Name, f.Name)
+			}
+			continue
+		}
+		v := reflect.New(f.Type)
+		err := decodeArg(op.Name, f.Name, value, v.Interface())
+		if values := pageapi.Values(f.Type); err == nil && values != nil && !slices.Contains(values, v.Elem().String()) {
+			err = fmt.Errorf("%w: invalid %s argument %q: expected one of %q", ErrInvalidArgument, op.Name, f.Name, values)
+		}
+		if err != nil {
+			return args, err
+		}
+	}
+	if err := json.Unmarshal([]byte(call.args), &args); err != nil {
+		return args, fmt.Errorf("%w: invalid %s arguments", ErrInvalidArgument, op.Name)
+	}
+	thread := pageapi.ThreadOf(&args)
+	if thread != nil && call.plugin {
+		*thread = pageapi.Thread(call.thread)
+	}
+	if op.Needs == pageapi.LinkedThread && (thread == nil || *thread == "") {
+		return args, fmt.Errorf("%w: %s needs a thread", ErrInvalidArgument, op.Name)
+	}
+	return args, nil
+}
+
+// argFields are the members of a page's argument object, none of them outside names.
+func argFields(op, raw string, names []string) (map[string]json.RawMessage, error) {
+	var fields map[string]json.RawMessage
+	if len(raw) > maxArgsBytes || json.Unmarshal([]byte(raw), &fields) != nil || fields == nil {
+		return nil, fmt.Errorf("%w: expected an argument object of at most %d KiB", ErrInvalidArgument, maxArgsBytes>>10)
+	}
+	for name := range fields {
+		if !slices.Contains(names, name) {
+			return nil, fmt.Errorf("%w: %s does not accept %q", ErrInvalidArgument, op, name)
+		}
+	}
+	return fields, nil
+}
+
+func decodeArg(op, name string, raw json.RawMessage, into any) error {
+	if string(raw) == "null" || json.Unmarshal(raw, into) != nil {
+		return fmt.Errorf("%w: invalid %s argument %q", ErrInvalidArgument, op, name)
+	}
+	return nil
+}
+
+// ReadErrorCode is the code a page gets beside the text of a failed read or watch.
+func ReadErrorCode(err error) pageapi.ErrorCode {
+	var coded *pageapi.Error
+	switch {
+	case errors.As(err, &coded):
+		return coded.Code
+	case errors.Is(err, ErrInvalidArgument):
+		return pageapi.Invalid
+	case errors.Is(err, ErrNotFound):
+		return pageapi.NotFound
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, ErrUnavailable), errors.Is(err, ErrClosed):
+		return pageapi.Unavailable
+	}
+	return pageapi.Failed
+}
+
+// ProtoJSON is a message as a page gets it: every field, also one with its zero value, and
+// always the same bytes for the same message, so that equal values compare equal.
+func ProtoJSON(m proto.Message) (json.RawMessage, error) {
+	raw, err := (protojson.MarshalOptions{EmitDefaultValues: true}).Marshal(m)
+	if err != nil {
+		return nil, err
+	}
+	// protojson varies its whitespace between builds.
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, raw); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// operations are pageapi's by name, or a test's own.
+func operations(ops []pageapi.Operation) map[string]pageapi.Operation {
+	out := make(map[string]pageapi.Operation, len(ops))
+	for _, op := range ops {
+		out[op.Name] = op
+	}
+	return out
+}
+
+// byName is the providers of ops by operation. Two for one operation, or one for what no
+// provider can answer, is a mistake in the program.
+func byName(ops map[string]pageapi.Operation, providers []Provider) (map[string]Provider, error) {
+	out := make(map[string]Provider, len(providers))
+	for _, p := range providers {
+		if op, ok := ops[p.op.Name]; !ok || op != p.op {
+			return nil, fmt.Errorf("a provider for %q, which is not declared", p.op.Name)
+		}
+		if p.op.Needs == pageapi.InstalledPlugin {
+			return nil, fmt.Errorf("a provider for %s, which is about the plugin that calls: no provider is told which", p.op.Name)
+		}
+		if _, ok := out[p.op.Name]; ok {
+			return nil, fmt.Errorf("two providers for %s", p.op.Name)
+		}
+		out[p.op.Name] = p
+	}
+	return out, nil
+}
+
+// CheckProviders reports a declared read that none of these providers answers, or that two
+// of them do, so that a declaration without its provider is found by a test.
+// plugintest.CheckProviders also checks what they answer with.
+func CheckProviders(providers []Provider) error {
+	return checkProviders(pageapi.Operations(), append(legacyProviders(&Manager{}), providers...), legacyCommands)
+}
+
+// checkProviders is CheckProviders for any declarations. bridged are the reads that the
+// command of the same name still answers.
+func checkProviders(ops []pageapi.Operation, providers []Provider, bridged []pageapi.Operation) error {
+	all, err := byName(operations(ops), providers)
+	if err != nil {
+		return err
+	}
+	for _, op := range ops {
+		_, provided := all[op.Name]
+		switch {
+		case op.Kind != pageapi.Read:
+		case slices.Contains(bridged, op):
+			if provided {
+				return fmt.Errorf("%s has a provider and is still one of legacyCommands", op.Name)
+			}
+		case op.Needs == pageapi.InstalledPlugin:
+			if !pluginsdk.CompanionOp(op.Name).Valid() {
+				return fmt.Errorf("%s is about the plugin that calls, and its actor does not answer it", op.Name)
+			}
+		case !provided:
+			return fmt.Errorf("%s has no provider", op.Name)
+		}
+	}
+	return nil
+}

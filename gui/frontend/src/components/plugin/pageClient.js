@@ -61,7 +61,7 @@
     if (action) selection = "";
   };
 
-  /** @typedef {{ok: boolean, error?: string, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
+  /** @typedef {{ok: boolean, error?: string, code?: import("../../pagelib/view").PageErrorCode, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
   /** @type {Map<number, (result: Reply) => void>} */
   const calls = new Map();
   /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
@@ -70,6 +70,8 @@
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
     const cancelled = read ? "Read cancelled" : "Action cancelled";
     if (signal?.aborted) return Promise.resolve({ ok: false, error: cancelled, reason: "cancelled" });
+    /** A read that fails has a code. @param {string} error @param {import("../../pagelib/view").PageErrorCode} code */
+    const failure = (error, code) => ({ ok: false, error, reason: "failed", ...(type === "read" && { code }) });
     const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
     // An artifact may read inside its first script, before DOMContentLoaded.
     // The host still checks the operation.
@@ -79,7 +81,7 @@
       : credential ? !!snapshot && !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
       : startupRead || allowed?.includes(command);
     if (!available || calls.size >= 8) {
-      return Promise.resolve({ ok: false, error: "Command unavailable or too many pending calls", reason: "failed" });
+      return Promise.resolve(failure("Command unavailable or too many pending calls", "failed"));
     }
     // Fail locally before an oversized request can be dropped by the
     // native relay. The host independently checks each field and body.
@@ -87,10 +89,10 @@
       const limit = type === "dialog" || type === "invoke" && (command === "pr.review" || command === "pr.comment") ? 392 : 8;
       try {
         if (new TextEncoder().encode(JSON.stringify(args)).length > limit * 1024) {
-          return Promise.resolve({ ok: false, reason: "failed", error: (type === "read" ? "Read" : "Action") + " arguments exceed " + String(limit) + " KiB" });
+          return Promise.resolve(failure((type === "read" ? "Read" : "Action") + " arguments exceed " + String(limit) + " KiB", "invalid"));
         }
       } catch {
-        return Promise.resolve({ ok: false, reason: "failed", error: "Invalid arguments" });
+        return Promise.resolve(failure("Invalid arguments", "invalid"));
       }
     }
     const version = snapshot?.version ?? 1;
@@ -99,7 +101,7 @@
       /** @param {string} error @param {string} reason */
       const stop = (error, reason) => {
         send(read ? "cancelRead" : "cancelInvoke", { id });
-        calls.get(id)?.({ ok: false, error, reason });
+        calls.get(id)?.(reason === "timeout" ? { ...failure(error, "unavailable"), reason } : { ok: false, error, reason });
         calls.delete(id);
         reportPaint();
       };
@@ -115,7 +117,7 @@
       try {
         send(type, { id, version, command, args });
       } catch {
-        calls.get(id)?.({ ok: false, error: "Invalid arguments" });
+        calls.get(id)?.({ ok: false, error: "Invalid arguments", ...(type === "read" && { code: "invalid" }) });
         calls.delete(id);
       }
     });
@@ -273,19 +275,19 @@
   function startResource(id, sub) {
     if (!snapshot) return;
     if (!snapshot.reads.includes(sub.name)) {
-      sub.listener({ ok: false, error: "Resource unavailable" });
+      sub.listener({ ok: false, code: "failed", error: "Resource unavailable" });
       return;
     }
     try {
       if (artifact && new TextEncoder().encode(JSON.stringify(sub.args)).length > 8192) {
-        sub.listener({ ok: false, error: "Resource arguments exceed 8 KiB" });
+        sub.listener({ ok: false, code: "invalid", error: "Resource arguments exceed 8 KiB" });
         return;
       }
       if (capture) loading.add("resource:" + String(id));
       send("watchResource", { id, command: sub.name, args: sub.args, version: snapshot.version });
     } catch {
       loading.delete("resource:" + String(id));
-      sub.listener({ ok: false, error: "Invalid resource arguments" });
+      sub.listener({ ok: false, code: "invalid", error: "Invalid resource arguments" });
     }
   }
 

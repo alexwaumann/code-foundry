@@ -81,7 +81,7 @@ it("allows early artifact reads and leaves startup checks in place for plugins",
   receive("response", { id: 1, result });
   await expect(read).resolves.toEqual(result);
   await expect(load(false).sdk.read("pr.viewer")).resolves.toMatchObject({ ok: false });
-  await expect(sdk.read("pr.branch", { repo: "a/b", branch: "b".repeat(8192) })).resolves.toMatchObject({ ok: false });
+  await expect(sdk.read("pr.branch", { repo: "a/b", branch: "b".repeat(8192) })).resolves.toMatchObject({ ok: false, code: "invalid" });
   expect(post).toHaveBeenCalledTimes(1);
 });
 

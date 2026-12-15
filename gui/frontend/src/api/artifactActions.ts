@@ -1,17 +1,13 @@
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
-import type { PageCommands } from "@/pagelib/view";
 import type { ArtifactDocument } from "./page";
 import { daemon } from "./endpoint";
-import { isPRWindowAction, prWindowActions } from "./prWindowActions";
+import { pageOperations } from "./pageOperations";
+import { isPRWindowAction } from "./prWindowActions";
 
-// What a trusted page may run. The daemon checks its own list again, with
-// the exact argument schema.
-export const artifactActions: readonly string[] = [
-  ...prWindowActions, "pr.show", "pr.diff.show", "pr.refresh",
-  "thread.pin", "thread.rename", "thread.archive",
-  "pr.comment", "pr.review", "pr.review.request",
-  "pr.merge", "pr.auto-merge", "pr.revert", "pr.checkbox", "pr.ready", "pr.draft", "pr.close", "pr.reopen",
-] satisfies readonly (keyof PageCommands)[];
+/** What a trusted page that is not a plugin's may run. The daemon checks again, with the
+ * arguments. */
+export const artifactActions: readonly string[] = [...pageOperations]
+  .flatMap(([name, op]) => op.kind !== "read" && op.needs !== "plugin" ? [name] : []);
 
 type Question = { caller: string; title: string; message: string; label: string; tone: string };
 type Stopped = { ok: false; error: string; reason: "cancelled" | "declined" | "timeout" | "failed" };

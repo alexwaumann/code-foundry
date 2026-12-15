@@ -264,13 +264,17 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// host/invoke finds them; they stop before the stores close (defers run in reverse),
 	// so a last host/invoke still has a registry and stores behind it.
 	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
+	pageReads, err := pageProviders(events, ghAPI)
+	if err != nil {
+		return fmt.Errorf("plugins: %w", err)
+	}
 	plugins, err := plugin.New(plugin.Options{
 		Services: pageFetch,
 		Bundled:  packages.Bundled,
 		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(),
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version, APIEnv: threadEnv(port, token),
-		Resources: ghAPI, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},
+		Providers: pageReads, Resources: ghAPI, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},
 		Companions: &pluginCompanions{emitter: pluginEmitter, layout: st.layout, terminals: st.terminal, threads: st.thread.Snapshot},
 		Flags:      st.flags,
 		// Wake sources: the thread store keeps the subscriptions (plugin_wakes.go).

@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestFrontendCalls(t *testing.T) {
@@ -141,6 +142,40 @@ func TestFrontendCompanions(t *testing.T) {
 
 type frontendCaller func(plugin.FrontendCall, bool, string, string, error) plugin.FrontendResult
 
+// openPage mounts a surface of the demo plugin as thread's tab would, and checks what its
+// page may call.
+func (e *env) openPage(surface, thread string) (plugin.FrontendCall, *watcher) {
+	t := e.t
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	key, ch, err := e.m.WatchSurface(ctx, plugin.SurfaceRef{Plugin: "demo", Surface: surface, Context: command.Context{ActiveThreadID: thread}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &watcher{t: t, key: key, ch: ch, cancel: cancel}
+	v := w.view("bound page", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
+	ops := e.opts.Operations
+	if ops == nil {
+		ops = pageapi.Operations()
+	}
+	var reads, writes []string
+	for _, op := range ops {
+		if op.Needs == pageapi.LinkedThread && surface == "overview" {
+			continue
+		}
+		if op.Kind == pageapi.Read {
+			reads = append(reads, op.Name)
+		} else {
+			writes = append(writes, op.Name)
+		}
+	}
+	if !slices.Equal(v.Frontend.Reads, reads) || !slices.Equal(v.Frontend.Commands, writes) {
+		t.Fatalf("wrong reads or commands: %+v", v.Frontend)
+	}
+	return plugin.FrontendCall{Instance: key, Binding: v.PreferencesID, Version: v.Version}, w
+}
+
 // Load both scopes with the same active thread and bind each document separately.
 func (e *env) frontendCalls() (plugin.FrontendCall, plugin.FrontendCall, *watcher, frontendCaller) {
 	t := e.t
@@ -166,35 +201,8 @@ func (e *env) frontendCalls() (plugin.FrontendCall, plugin.FrontendCall, *watche
 		t.Fatal(err)
 	}
 	e.waitState("demo", plugin.StateRunning)
-	open := func(surface string) (plugin.FrontendCall, *watcher) {
-		t.Helper()
-		wctx, cancel := context.WithCancel(ctx)
-		t.Cleanup(cancel)
-		key, ch, err := m.WatchSurface(wctx, plugin.SurfaceRef{Plugin: "demo", Surface: surface, Context: command.Context{ActiveThreadID: "s-1"}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		w := &watcher{t: t, key: key, ch: ch, cancel: cancel}
-		v := w.view("bound page", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
-		var reads, writes []string
-		for _, name := range pluginsdk.PageCommands() {
-			spec, _ := pluginsdk.PageCommand(name)
-			if spec.Thread && surface == "overview" {
-				continue
-			}
-			if spec.ReadOnly {
-				reads = append(reads, name)
-			} else {
-				writes = append(writes, name)
-			}
-		}
-		if !slices.Equal(v.Frontend.Reads, reads) || !slices.Equal(v.Frontend.Commands, writes) {
-			t.Fatalf("wrong reads or commands: %+v", v.Frontend)
-		}
-		return plugin.FrontendCall{Instance: key, Binding: v.PreferencesID, Version: v.Version}, w
-	}
-	board, _ := open("overview")
-	detail, w := open("detail")
+	board, _ := e.openPage("overview", "s-1")
+	detail, w := e.openPage("detail", "s-1")
 	call := func(req plugin.FrontendCall, read bool, name, raw string, want error) plugin.FrontendResult {
 		t.Helper()
 		req.ReadOnly, req.Command, req.ArgsJSON = read, name, raw

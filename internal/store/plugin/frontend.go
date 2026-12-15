@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
@@ -124,15 +125,14 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	contextJSON, _ := json.Marshal(in.pctx)
 	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: slices.Clone(pluginsdk.EventSources)}
 	details := []ui.Pair{ui.NewPair("package", "Plugin", ui.Plain(m.DisplayNameOr()+" "+m.Version)), ui.NewPair("entry", "Page", ui.Plain(pg.Entry))}
-	for _, name := range pluginsdk.PageCommands() {
-		spec, _ := pluginsdk.PageCommand(name)
-		if spec.Thread && in.pctx.ThreadID == "" {
+	for _, op := range in.h.m.opts.Operations {
+		if op.Needs == pageapi.LinkedThread && in.pctx.ThreadID == "" {
 			continue
 		}
-		if spec.ReadOnly {
-			pg.Reads = append(pg.Reads, name)
+		if op.Kind == pageapi.Read {
+			pg.Reads = append(pg.Reads, op.Name)
 		} else {
-			pg.Commands = append(pg.Commands, name)
+			pg.Commands = append(pg.Commands, op.Name)
 		}
 	}
 	v := &ui.View{Header: &ui.Header{Title: spec.Title}, Nodes: []ui.Node{ui.NewPairs("details", details...)}}

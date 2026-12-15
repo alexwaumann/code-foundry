@@ -3,42 +3,22 @@ package plugin
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io/fs"
-	"net/url"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
-	"github.com/alexwaumann/code-foundry/internal/bus"
-	"github.com/alexwaumann/code-foundry/internal/store/gh"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// DiffPartBytes keeps even a base64-encoded, non-UTF8 patch under the 2 MiB result limit.
-const DiffPartBytes = 1 << 20
-
-func validPRPath(path string) bool {
-	return len(path) <= 4096 && fs.ValidPath(path) && path != "." && !strings.ContainsAny(path, "\x00\r\n")
-}
-
-// ResourceQuery is also the cache key. Only viewer-wide data can be shared
-// without an installation or context in this key. Never put page state here.
-type ResourceQuery struct {
-	Name, Repo, Branch, Query    string
-	HeadSHA, Revision, Path, URL string
-	Part                         int
-	Number                       int32
-	Projects                     bool
-}
-
-// ResourceReader reads the same snapshots as the native client.
-type ResourceReader interface {
-	ReadResource(context.Context, ResourceQuery) (json.RawMessage, error)
-}
+const (
+	maxReadTime  = 15 * time.Second
+	maxReadBytes = 2 << 20
+	// maxWatches is how many watches one page may have at a time.
+	maxWatches = 16
+	// watchRetry is when a watch that is unavailable tries again without a change.
+	watchRetry = time.Minute
+)
 
 // ResourceSnapshot holds one complete value or an error, never a delta.
 type ResourceSnapshot struct {
@@ -46,78 +26,49 @@ type ResourceSnapshot struct {
 	Err  error
 }
 
-func resourceQuery(req FrontendCall, spec pluginsdk.PageCommandSpec) (ResourceQuery, error) {
-	q := ResourceQuery{Name: req.Command}
-	_, err := pageFields(req, spec, map[string]any{
-		"headSha": &q.HeadSHA, "part": &q.Part, "revision": &q.Revision, "path": &q.Path, "url": &q.URL,
-		"repo": &q.Repo, "number": &q.Number, "branch": &q.Branch, "projects": &q.Projects, "query": &q.Query,
-	})
-	if err != nil {
-		return q, err
+// same: a page that has the one learns nothing from the other.
+func (s ResourceSnapshot) same(as ResourceSnapshot) bool {
+	if s.Err != nil && as.Err != nil {
+		return s.Err.Error() == as.Err.Error() && ReadErrorCode(s.Err) == ReadErrorCode(as.Err)
 	}
-	if slices.Contains(spec.Args, "repo") {
-		slug, err := gh.NormalizeSlug(q.Repo)
-		if err != nil {
-			return q, fmt.Errorf("%w: repo must be owner/name", ErrInvalidArgument)
-		}
-		q.Repo = slug
-	}
-	if slices.Contains(spec.Args, "number") && q.Number < 1 {
-		return q, fmt.Errorf("%w: number must be a positive integer", ErrInvalidArgument)
-	}
-	if slices.Contains(spec.Args, "branch") && (strings.TrimSpace(q.Branch) == "" || len(q.Branch) > 1024 || strings.ContainsAny(q.Branch, "\x00\r\n")) {
-		return q, fmt.Errorf("%w: expected a branch name", ErrInvalidArgument)
-	}
-	if q.Name == "pr.image" {
-		u, err := url.Parse(q.URL)
-		if err != nil || !githubImage(u) || len(q.URL) > 4096 {
-			return q, fmt.Errorf("%w: expected a GitHub image URL", ErrInvalidArgument)
-		}
-	} else if spec.OneShot {
-		if !gh.IsCommitSHA(q.HeadSHA) {
-			return q, fmt.Errorf("%w: expected the full pull request head SHA", ErrInvalidArgument)
-		}
-		q.HeadSHA = strings.ToLower(q.HeadSHA)
-		switch q.Name {
-		case "pr.file":
-			if !validPRPath(q.Path) {
-				return q, fmt.Errorf("%w: expected a repository-relative file path", ErrInvalidArgument)
-			}
-		case "pr.diff":
-			if q.Part < 0 || q.Part >= gh.PullRequestDiffMax/DiffPartBytes || (q.Part == 0) != (q.Revision == "") {
-				return q, fmt.Errorf("%w: expected the first diff part or its revision and a continuation", ErrInvalidArgument)
-			}
-			if q.Part > 0 {
-				if b, err := hex.DecodeString(q.Revision); err != nil || len(b) != 32 {
-					return q, fmt.Errorf("%w: invalid diff revision", ErrInvalidArgument)
-				}
-			}
-		}
-	}
-	if len(q.Query) > 256 {
-		return q, fmt.Errorf("%w: reviewer search is limited to 256 bytes", ErrInvalidArgument)
-	}
-	return q, nil
+	return s.Err == nil && as.Err == nil && bytes.Equal(s.Data, as.Data)
 }
 
-func (m *Manager) readResource(ctx context.Context, q ResourceQuery) ResourceSnapshot {
-	if m.opts.Resources == nil {
-		return ResourceSnapshot{Err: fmt.Errorf("%w: resource unavailable", ErrFailedPrecondition)}
-	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+func (r pageRead) run(ctx context.Context) ResourceSnapshot {
+	ctx, cancel := context.WithTimeout(ctx, maxReadTime)
 	defer cancel()
-	if q.Name == "pr.image" {
-		return resourceResult(m.readPRImage(ctx, q))
-	}
-	return resourceResult(m.opts.Resources.ReadResource(ctx, q))
+	var data json.RawMessage
+	err := guard(r.log, func() (err error) {
+		data, err = r.read(ctx)
+		return err
+	})
+	return resourceResult(data, err)
+}
+
+// listen starts everything that may change the value, or nothing and says why.
+func (r pageRead) listen(ctx context.Context, changed func()) (err error) {
+	ctx, stop := context.WithCancel(context.WithValue(ctx, logKey{}, r.log))
+	defer func() {
+		if err != nil {
+			stop()
+		}
+	}()
+	return guard(r.log, func() error {
+		for _, start := range r.changes() {
+			if err := start(ctx, changed); err != nil {
+				return fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "%w", err))
+			}
+		}
+		return nil
+	})
 }
 
 func resourceResult(data json.RawMessage, err error) ResourceSnapshot {
 	if err != nil {
 		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, err)}
 	}
-	if len(data) > 2<<20 {
-		return ResourceSnapshot{Err: fmt.Errorf("%w: resource exceeds 2 MiB", ErrFailedPrecondition)}
+	if len(data) > maxReadBytes {
+		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.TooLarge, "resource exceeds 2 MiB"))}
 	}
 	if !json.Valid(data) {
 		return ResourceSnapshot{Err: fmt.Errorf("%w: invalid resource response", ErrFailedPrecondition)}
@@ -131,12 +82,12 @@ type resourceOwner struct {
 	artifactDocument string
 }
 
-// Each query has one producer and a latest-value mailbox per subscriber.
+// Each read that is watched has one producer and a latest-value mailbox per subscriber.
 // Slow documents skip superseded revisions. Dropping the final subscription
 // cancels any outstanding request and drops the snapshot immediately.
 type resourcePool struct {
 	mu     sync.Mutex
-	active map[ResourceQuery]*resourceFeed
+	active map[readKey]*resourceFeed
 	counts map[resourceOwner]int
 }
 type resourceFeed struct {
@@ -152,35 +103,45 @@ func (m *Manager) WatchFrontendResource(ctx context.Context, req FrontendCall) (
 	if err != nil {
 		return nil, err
 	}
-	if !req.ReadOnly || !g.spec.Resource || g.spec.OneShot || m.opts.Resources == nil {
+	p, ok := m.providers[req.Command]
+	if !ok || !g.op.Watch {
 		return nil, fmt.Errorf("%w: %q is not a readable resource", ErrFailedPrecondition, req.Command)
 	}
-	q, err := resourceQuery(req, g.spec)
+	r, err := m.open(p, g.call(req))
 	if err != nil {
 		return nil, err
 	}
-	return m.watchResource(ctx, q, resourceOwner{page: g.page}, g.page.done, g.page.owner.stop)
+	return m.resources.watch(ctx, r, resourceOwner{page: g.page}, g.page.done, g.page.owner.stop)
 }
 
-// Both callers authorize before entering the shared pool. Each subscriber
-// has its own lifetime, even when the underlying PR query is identical.
-func (m *Manager) watchResource(ctx context.Context, q ResourceQuery, owner resourceOwner, done, stop <-chan struct{}) (<-chan ResourceSnapshot, error) {
-	p := &m.resources
+// watch joins the producer of r, or starts it. The caller has just authorized this one
+// consumer; the value may be there already from another. done and stop also end the watch,
+// and a consumer whose page is already over gets nothing.
+func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwner, done, stop <-chan struct{}) (<-chan ResourceSnapshot, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-done:
+		return nil, staleVersionError{}
+	case <-stop:
+		return nil, staleVersionError{}
+	default:
+	}
 	if p.active == nil {
-		p.active = make(map[ResourceQuery]*resourceFeed)
+		p.active = make(map[readKey]*resourceFeed)
 		p.counts = make(map[resourceOwner]int)
 	}
-	if p.counts[owner] >= 16 {
+	if p.counts[owner] >= maxWatches {
 		return nil, fmt.Errorf("%w: too many subscriptions for this page", ErrFailedPrecondition)
 	}
-	f := p.active[q]
+	f := p.active[r.key]
 	if f == nil {
 		shared, cancel := context.WithCancel(context.Background())
 		f = &resourceFeed{cancel: cancel, listeners: make(map[chan ResourceSnapshot]struct{})}
-		p.active[q] = f
-		go m.runResource(shared, q, f)
+		p.active[r.key] = f
+		go p.produce(shared, r, f)
 	}
 	ch := make(chan ResourceSnapshot, 1)
 	f.listeners[ch] = struct{}{}
@@ -202,7 +163,7 @@ func (m *Manager) watchResource(ctx context.Context, q ResourceQuery, owner reso
 			delete(p.counts, owner)
 		}
 		if len(f.listeners) == 0 {
-			delete(p.active, q)
+			delete(p.active, r.key)
 			f.cancel()
 		}
 		select {
@@ -218,7 +179,7 @@ func (m *Manager) watchResource(ctx context.Context, q ResourceQuery, owner reso
 // that started with an older cached value.
 func (f *resourceFeed) publish(next ResourceSnapshot) {
 	f.revision++
-	if next.Err == nil && f.latest.Err == nil && bytes.Equal(next.Data, f.latest.Data) {
+	if next.same(f.latest) {
 		return
 	}
 	f.latest = next
@@ -231,74 +192,60 @@ func (f *resourceFeed) publish(next ResourceSnapshot) {
 	}
 }
 
-// Subscribe before reading. A change that races a slow initial load is
-// observed on the next pass. The regular GitHub poller owns network work.
-func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceFeed) {
-	b := m.opts.Bus
-	viewer := bus.Subscribe[gh.ViewerUpdated](b, 1)
-	defer viewer.Close()
-	var dashboard <-chan gh.DashboardUpdated
-	var polled <-chan gh.Polled
-	var detail <-chan gh.PullRequestDetailUpdated
-	var branch <-chan gh.BranchPullRequestsUpdated
-	var missed func() bool // set with detail and branch, whose events are filtered
-	switch q.Name {
-	case "pr.dashboard":
-		sub := bus.Subscribe[gh.DashboardUpdated](b, 1)
-		defer sub.Close()
-		dashboard = sub.C()
-		// An empty first poll or a change to just the freshness
-		// timestamps need not publish DashboardUpdated.
-		polls := bus.Subscribe[gh.Polled](b, 1)
-		defer polls.Close()
-		polled = polls.C()
-	case "pr.detail", "pr.reviewers":
-		sub := bus.Subscribe[gh.PullRequestDetailUpdated](b, 64)
-		defer sub.Close()
-		detail, missed = sub.C(), sub.Missed
-	case "pr.branch":
-		sub := bus.Subscribe[gh.BranchPullRequestsUpdated](b, 64)
-		defer sub.Close()
-		branch, missed = sub.C(), sub.Missed
+// produce reads r, and again after each change, until ctx ends. It listens for changes
+// before the first read, so one that races a slow read is a reason for the next. While the
+// value is unavailable, or the changes cannot be listened to, it also tries again by itself.
+func (p *resourcePool) produce(ctx context.Context, r pageRead, f *resourceFeed) {
+	stale := make(chan struct{}, 1)
+	changed := func() {
+		select {
+		case stale <- struct{}{}:
+		default:
+		}
 	}
-	// Keep host interest alive only while a tab is watching. Do not
-	// re-run a search or force an uncached GitHub refresh on a timer.
-	var renew <-chan time.Time
-	if q.Projects || q.Name == "pr.branch" || q.Name == "pr.detail" {
-		tick := time.NewTicker(gh.DefaultHotLease / 2)
-		defer tick.Stop()
-		renew = tick.C
-	}
+	listening := false
 	for ctx.Err() == nil {
-		p := &m.resources
+		if !listening {
+			if err := r.listen(ctx, changed); err != nil {
+				p.mu.Lock()
+				f.publish(ResourceSnapshot{Err: err})
+				p.mu.Unlock()
+				wait(ctx, nil, time.After(watchRetry))
+				continue
+			}
+			listening = true
+		}
+		// The read that starts now makes up for every change until here.
+		select {
+		case <-stale:
+		default:
+		}
 		p.mu.Lock()
 		revision := f.revision
 		p.mu.Unlock()
-		next := m.readResource(ctx, q)
+		next := r.run(ctx)
 		p.mu.Lock()
-		if revision == f.revision {
+		superseded := revision != f.revision
+		if !superseded {
 			f.publish(next)
 		}
 		p.mu.Unlock()
-	wait:
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-viewer.C():
-			case <-dashboard:
-			case <-polled:
-			case <-renew:
-			case e := <-detail:
-				if !missed() && (e.Slug != q.Repo || e.Number != int(q.Number) || (q.Name == "pr.reviewers" && e.Unchanged)) {
-					continue
-				}
-			case e := <-branch:
-				if !missed() && (e.Slug != q.Repo || e.HeadRef != q.Branch) {
-					continue
-				}
-			}
-			break wait
+		if superseded {
+			// Which of the two is newer is not known, so ask again.
+			continue
 		}
+		var retry <-chan time.Time
+		if next.Err != nil && ReadErrorCode(next.Err) == pageapi.Unavailable {
+			retry = time.After(watchRetry)
+		}
+		wait(ctx, stale, retry)
+	}
+}
+
+func wait(ctx context.Context, stale <-chan struct{}, retry <-chan time.Time) {
+	select {
+	case <-ctx.Done():
+	case <-stale:
+	case <-retry:
 	}
 }

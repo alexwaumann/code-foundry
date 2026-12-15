@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // FrontendCall comes from the shell. Only the command and its JSON argument
@@ -38,7 +39,7 @@ type pageCaller struct {
 	page  *FrontendPage
 	actor *actor
 	uctx  pluginsdk.UiContext
-	spec  pluginsdk.PageCommandSpec
+	op    pageapi.Operation
 }
 
 // authorizePage checks that the document is the one mounted and that a page may run
@@ -68,30 +69,31 @@ func (m *Manager) authorizePage(req FrontendCall) (pageCaller, error) {
 	if req.ReadOnly {
 		allowed = pg.Reads
 	}
-	spec, ok := pluginsdk.PageCommand(req.Command)
-	if !ok || spec.ReadOnly != req.ReadOnly || !slices.Contains(allowed, req.Command) || (spec.Thread && uctx.ThreadID == "") {
+	op, ok := m.operations[req.Command]
+	if !ok || (op.Kind == pageapi.Read) != req.ReadOnly || !slices.Contains(allowed, req.Command) || (op.Needs == pageapi.LinkedThread && uctx.ThreadID == "") {
 		return pageCaller{}, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, req.Command)
 	}
 	if !a.pageCalls.allow(m.opts.Now(), 32) {
-		return pageCaller{}, fmt.Errorf("%w: too many plugin page commands", ErrFailedPrecondition)
+		return pageCaller{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "too many plugin page commands"))
 	}
-	return pageCaller{in: in, page: pg, actor: a, uctx: uctx, spec: spec}, nil
+	return pageCaller{in: in, page: pg, actor: a, uctx: uctx, op: op}, nil
+}
+
+// call is req as its provider gets it.
+func (g pageCaller) call(req FrontendCall) pageCall {
+	return pageCall{args: req.ArgsJSON, plugin: true, thread: g.uctx.ThreadID}
 }
 
 // pageFields decodes the exact public argument names, including the
 // distinction between an omitted field and an explicitly empty value.
-func pageFields(req FrontendCall, spec pluginsdk.PageCommandSpec, into map[string]any) (map[string]json.RawMessage, error) {
-	var fields map[string]json.RawMessage
-	if len(req.ArgsJSON) > 8<<10 || json.Unmarshal([]byte(req.ArgsJSON), &fields) != nil || fields == nil {
-		return nil, fmt.Errorf("%w: expected an argument object of at most 8 KiB", ErrInvalidArgument)
+func pageFields(req FrontendCall, op pageapi.Operation, into map[string]any) (map[string]json.RawMessage, error) {
+	fields, err := argFields(req.Command, req.ArgsJSON, pageapi.Names(op.Args()))
+	if err != nil {
+		return nil, err
 	}
 	for name, raw := range fields {
-		dst := into[name]
-		if dst == nil || !slices.Contains(spec.Args, name) {
-			return nil, fmt.Errorf("%w: %s does not accept %q", ErrInvalidArgument, req.Command, name)
-		}
-		if string(raw) == "null" || json.Unmarshal(raw, dst) != nil {
-			return nil, fmt.Errorf("%w: invalid %s argument %q", ErrInvalidArgument, req.Command, name)
+		if err := decodeArg(req.Command, name, raw, into[name]); err != nil {
+			return nil, err
 		}
 	}
 	return fields, nil
@@ -110,7 +112,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	if err != nil {
 		return FrontendResult{}, err
 	}
-	in, pg, a, uctx, spec := g.in, g.page, g.actor, g.uctx, g.spec
+	in, pg, a, uctx, spec := g.in, g.page, g.actor, g.uctx, g.op
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	select {
@@ -129,15 +131,15 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		case <-ctx.Done():
 		}
 	}()
-	if spec.Navigation {
+	if spec.Kind == pageapi.Navigation {
 		return m.navigate(ctx, g, req)
 	}
-	if spec.Resource {
-		q, err := resourceQuery(req, spec)
+	if p, ok := m.providers[req.Command]; ok {
+		r, err := m.open(p, g.call(req))
 		if err != nil {
 			return FrontendResult{}, err
 		}
-		result := m.readResource(ctx, q)
+		result := r.run(ctx)
 		if result.Err != nil {
 			return FrontendResult{}, result.Err
 		}
@@ -147,14 +149,14 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		return a.pageCompanion(ctx, in, req, op)
 	}
 	cmd, ok := m.opts.Commands.Get(req.Command)
-	if !ok || cmd.ReadOnly != spec.ReadOnly {
+	if !ok || cmd.ReadOnly != req.ReadOnly {
 		return FrontendResult{}, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, req.Command)
 	}
-	args, err := frontendArgs(req.ArgsJSON, cmd, spec)
+	args, err := frontendArgs(req.ArgsJSON, cmd, spec.Args())
 	if err != nil {
 		return FrontendResult{}, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
 	}
-	if spec.Thread {
+	if spec.Needs == pageapi.LinkedThread {
 		args["id"] = uctx.ThreadID
 	}
 	p := pluginsdk.InvokeParams{Command: req.Command, Args: args, Context: uctx}
@@ -227,10 +229,27 @@ func actionOutcome(name string, raw json.RawMessage) json.RawMessage {
 	return nil
 }
 
+// CommandArg is the registry's name for a page's argument: the same words with hyphens, and
+// repo-slug for a repository.
+func CommandArg(name string) string {
+	if name == "repo" {
+		return "repo-slug"
+	}
+	var b strings.Builder
+	for _, r := range name {
+		if 'A' <= r && r <= 'Z' {
+			b.WriteByte('-')
+			r += 'a' - 'A'
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 // Check the document's scalar types before converting to registry strings.
 // Allow only the named fields, even when a future host adds another flag.
 // The registry still handles enum values, required arguments and availability.
-func frontendArgs(raw string, cmd command.Command, spec pluginsdk.PageCommandSpec) (map[string]string, error) {
+func frontendArgs(raw string, cmd command.Command, declared []pageapi.Field) (map[string]string, error) {
 	var values map[string]any
 	// A review can use six JSON bytes per character (e.g. an escaped
 	// control character). Only its body can spend the extra budget.
@@ -250,17 +269,9 @@ func frontendArgs(raw string, cmd command.Command, spec pluginsdk.PageCommandSpe
 	}
 	args := map[string]string{}
 	for name, v := range values {
-		key := name
-		switch name {
-		case "repo":
-			key = "repo-slug"
-		case "headSha":
-			key = "head-sha"
-		case "deleteBranch":
-			key = "delete-branch"
-		}
+		key := CommandArg(name)
 		i := slices.IndexFunc(cmd.Args, func(arg command.ArgSpec) bool { return arg.Name == key })
-		if i < 0 || !slices.Contains(spec.Args, name) {
+		if i < 0 || !slices.Contains(pageapi.Names(declared), name) {
 			return nil, fmt.Errorf("%s does not accept %q from pages", cmd.Name, name)
 		}
 		kind := cmd.Args[i].Type
@@ -284,7 +295,7 @@ func frontendArgs(raw string, cmd command.Command, spec pluginsdk.PageCommandSpe
 		}
 		return nil, fmt.Errorf("invalid %s argument %q for %s", kind, key, cmd.Name)
 	}
-	if !spec.ReadOnly && strings.HasPrefix(cmd.Name, "pr.") {
+	if !cmd.ReadOnly && strings.HasPrefix(cmd.Name, "pr.") {
 		slug, err := gh.NormalizeSlug(args["repo-slug"])
 		if err != nil || args["number"] == "" {
 			return nil, fmt.Errorf("%s needs repo (owner/name) and a positive number", cmd.Name)

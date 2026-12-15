@@ -2,39 +2,33 @@ import { randomUUID } from "node:crypto";
 import { basename } from "node:path";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
-import { ArgType, CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
+import { pageOperations, type PageOperation } from "../src/api/pageOperations";
+import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import type { ArtifactActionResponseSchema, PageService } from "../src/gen/codefoundry/v1/page_pb";
 import { navigateArtifact } from "./artifactNavigation";
 import { authorized } from "./artifactResources";
 import { daemonCommand } from "./gen";
-import catalog from "./gen/artifact-actions.json";
 import { isCommitSha, normalizeSlug } from "./ghRules";
 import { ConfirmNeeded, type World } from "./world";
 
 const invalid = () => new ConnectError("invalid artifact action", Code.InvalidArgument);
 const aliases = new Map([["repo", "repo-slug"], ["headSha", "head-sha"], ["deleteBranch", "delete-branch"]]);
 
-function argumentsFor(name: string, json: string) {
-  const spec = catalog[name as keyof typeof catalog];
-  const allowed: string[] = spec.args;
-  const navigation = "navigation" in spec;
-  const cmd = navigation ? undefined : daemonCommand(name);
-  if (!navigation && !cmd) throw invalid();
+function argumentsFor(name: string, spec: PageOperation, json: string) {
+  const navigation = spec.kind === "navigation";
+  if (!navigation && !daemonCommand(name)) throw invalid();
   let data: unknown;
   try { data = JSON.parse(json); } catch { throw invalid(); }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw invalid();
   const values: Record<string, string> = {};
   for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-    if (!allowed.includes(key)) throw invalid();
-    const arg = navigation ? key : aliases.get(key) ?? key;
-    const type = navigation ? (key === "number" ? ArgType.INT : ArgType.STRING) : cmd?.args.find(a => a.name === arg)?.type;
-    if (type === ArgType.INT ? typeof value !== "number" || !Number.isInteger(value) || value < (arg === "index" ? 0 : 1) || value > 2147483647
-      : type === ArgType.BOOL ? typeof value !== "boolean" : !type || typeof value !== "string") throw invalid();
-    values[arg] = String(value);
+    if (!Object.hasOwn(spec.args, key) || typeof value !== spec.args[key]?.type) throw invalid();
+    if (typeof value === "number" && (!Number.isInteger(value) || value < (key === "index" ? 0 : 1) || value > 2147483647)) throw invalid();
+    values[navigation ? key : aliases.get(key) ?? key] = String(value);
   }
   const { body, ...rest } = values;
-  if (Buffer.byteLength(json) > (allowed.includes("body") ? 392 : 8) * 1024 ||
+  if (Buffer.byteLength(json) > ("body" in spec.args ? 392 : 8) * 1024 ||
       (body && (Array.from(body).length > 65536 || Buffer.byteLength(JSON.stringify(rest)) > 8192))) throw invalid();
   if (navigation) {
     if (name !== "pr.search.open") {
@@ -80,14 +74,14 @@ export function artifactActionHandlers(world: World): Handlers {
     },
     async *invokeArtifactAction(req, { signal }) {
       const { command, documentId } = req;
-      if (!Object.hasOwn(catalog, command)) throw invalid();
-      const spec = catalog[command as keyof typeof catalog];
+      const spec = pageOperations.get(command);
+      if (!spec || spec.kind === "read" || spec.needs === "plugin") throw invalid();
       const check = () => {
         signal.throwIfAborted();
         if (!authorized(world, req)) throw new ConnectError("refused", Code.PermissionDenied);
       };
       check();
-      const args = argumentsFor(command, req.argsJson);
+      const args = argumentsFor(command, spec, req.argsJson);
       const key = command + JSON.stringify(args, Object.keys(args).sort());
       const calls = active.get(documentId) ?? new Set<string>();
       if (calls.has(key) || calls.size >= 8) throw new ConnectError("action pending", Code.FailedPrecondition);
@@ -111,7 +105,7 @@ export function artifactActionHandlers(world: World): Handlers {
         }
       }
       try {
-        if ("navigation" in spec) {
+        if (spec.kind === "navigation") {
           const dataJson = navigateArtifact(world, caller, command, args);
           check();
           if (command === "pr.show" || command === "pr.diff.show") {

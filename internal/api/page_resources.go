@@ -49,7 +49,7 @@ func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1
 		return nil, pageError(err)
 	}
 	if result.Err != nil {
-		return nil, pluginError(result.Err)
+		return nil, pageReadError(result.Err)
 	}
 	return connect.NewResponse(&v1.ReadArtifactResourceResponse{DataJson: string(result.Data)}), nil
 }
@@ -63,7 +63,7 @@ func (h *Page) WatchArtifactResource(ctx context.Context, req *connect.Request[v
 	defer release()
 	ch, err := h.resources.WatchArtifactResource(active, doc.DocumentID, q.Resource, q.ArgsJson)
 	if err != nil {
-		return pluginError(err)
+		return pageReadError(err)
 	}
 	if err := stream.Send(nil); err != nil {
 		return err
@@ -88,7 +88,7 @@ func (h *Page) WatchArtifactResource(ctx context.Context, req *connect.Request[v
 				return pageError(err)
 			}
 			if result.Err != nil {
-				out.Error = result.Err.Error()
+				out.Error, out.Code = result.Err.Error(), string(plugin.ReadErrorCode(result.Err))
 			} else {
 				out.DataJson = string(result.Data)
 			}

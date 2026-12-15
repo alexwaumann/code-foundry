@@ -1,7 +1,9 @@
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { PluginTabItems } from "./PluginTabItems";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
@@ -1075,6 +1077,54 @@ describe("custom plugin pages", () => {
     await tick();
     chooseTabItem(demoTab.id, "Plugin details");
     expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
+  });
+
+  it("tells the page what kind of failure a read or a watch ended in, and an action only that it failed", async () => {
+    enable();
+    const tab = makeTab("plugin.hello.demo", "Hello Demo");
+    const show = (background: boolean) => (
+      <ShellPaneContext.Provider value={{ paneId: "pane", focused: !background, background }}>
+        <PluginSurface tab={tab} />
+      </ShellPaneContext.Provider>
+    );
+    const view = render(show(false));
+    await tick();
+    vi.mocked(pagePreferences).mockResolvedValue("");
+    const page = { key: "custom", title: "Review", html, preferencesId: "key",
+      bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["pr.branch"], commands: ["thread.pin"] } };
+    await send(
+      { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
+      { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
+    );
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    const changed = new ConnectError("failed precondition: head changed", Code.InvalidArgument, undefined, [{ desc: PageReadFailureSchema, value: { code: "changed" } }]);
+    vi.mocked(callFrontend).mockReset().mockRejectedValue(changed);
+    vi.mocked(watchFrontendResource).mockReset().mockImplementation(async function* () {
+      yield { ok: false, error: "offline", code: "unavailable" };
+      await Promise.resolve();
+      throw changed;
+    });
+    const answers = () => messages.filter(m => m.id === doc && m.type === "post").map(m => m.data as { id?: number; result?: object });
+    const call = async (type: "read" | "watchResource" | "invoke", id: number, name: string) => {
+      receive(doc, { type: `cf:view:${type}`, id, command: name, version: 2, args: {} }, type === "invoke");
+      await tick();
+      return answers().filter(m => m.id === id).map(m => m.result);
+    };
+    expect(await call("read", 1, "pr.branch")).toEqual([{ ok: false, reason: "failed", error: "head changed", code: "changed" }]);
+    expect(await call("watchResource", 2, "pr.branch")).toEqual([
+      { ok: false, error: "offline", code: "unavailable" },
+      { ok: false, error: "head changed", code: "changed" },
+    ]);
+    expect(await call("invoke", 3, "thread.pin")).toEqual([{ ok: false, reason: "failed", error: "head changed" }]);
+    const refused = { ok: false, error: "Command unavailable for this page or gesture" };
+    expect(await call("read", 4, "pr.viewer")).toEqual([{ ...refused, code: "failed" }]);
+    expect(await call("watchResource", 5, "pr.viewer")).toEqual([{ ...refused, code: "failed" }]);
+    expect(await call("invoke", 6, "thread.archive")).toEqual([refused]);
+    // The same read works once the page is on screen again.
+    view.rerender(show(true));
+    expect(await call("read", 7, "pr.branch")).toEqual([{ ...refused, code: "unavailable" }]);
   });
 
   it("parks the document without input, suspends reads and resumes the same subscription", async () => {

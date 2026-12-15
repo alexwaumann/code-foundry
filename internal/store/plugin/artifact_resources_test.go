@@ -21,7 +21,6 @@ func TestArtifactReads(t *testing.T) {
 	for name, args := range map[string]string{
 		"pr.viewer":    "{}",
 		"pr.dashboard": `{"projects":true}`,
-		"pr.branch":    `{"repo":"o/r","branch":"feature"}`,
 		"pr.detail":    `{"repo":"o/r","number":1}`,
 		"pr.reviewers": `{"repo":"o/r","number":1,"query":"Ada"}`,
 		"pr.diff":      `{"repo":"o/r","number":1,"headSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`,
@@ -41,7 +40,7 @@ func TestArtifactResourceProvider(t *testing.T) {
 	e.start()
 	for _, tc := range []struct{ resource, args string }{
 		{"pr.close", "{}"}, {"pr.show", "{}"}, {"thread.send", "{}"}, {"pr.unknown", "{}"},
-		{"pr.viewer", "{\"token\":true}"}, {"pr.detail", "{}"}, {"pr.file", "{}"}, {"pr.branch", "[]"},
+		{"pr.viewer", "{\"token\":true}"}, {"pr.detail", "{}"}, {"pr.file", "{}"}, {"pr.detail", "[]"},
 	} {
 		if got := e.m.ReadArtifactResource(t.Context(), tc.resource, tc.args); !errors.Is(got.Err, plugin.ErrInvalidArgument) || got.Data != nil {
 			t.Fatalf("invalid query: %+v", got)

@@ -189,7 +189,7 @@ in #1114). It establishes gaps, not measured performance.
 | Shell | Provide navigation to native PR and diff views, links and clipboard. Support keyboard reveal, shortcuts, sidebar counts, palette and composer discovery, tab icons, focus and restoration. Keep worktree creation, agent routing, destructive prompts and GitHub access in the host. |
 | Distribution | Embedded starter sources are not an installation lifecycle. Give bundled packages a stable identity. Preserve consent, disablement, explicit removal and user-owned installations across upgrades. Keep editable copies independent. |
 
-Useful starting points include the [page operations](../pluginsdk/frontend.go),
+Useful starting points include the [page operations](../pluginsdk/pageapi/pageapi.go),
 [bridge validation](../internal/store/plugin/frontend_call.go), [page actions](../pluginsdk/ui/page.go),
 [scope resolution](../internal/store/plugin/surface.go), [GitHub resources](../gui/frontend/src/stores/gh.ts),
 [dashboard](../gui/frontend/src/components/prs/PullRequestsPage.tsx),

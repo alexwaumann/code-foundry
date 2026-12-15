@@ -130,7 +130,8 @@ the linked thread ID, confirm a prompt itself or pass extra CLI flags.
 | `thread.pin` | `{ pinned: true }` or `{ pinned: false }`. Changes the app's sidebar. Pulse's local pin order is independent. |
 | `thread.archive` | None. Archives only the linked thread. |
 
-Both methods resolve to `{ ok: false, error }` on refusal or failure.
+Both methods resolve to `{ ok: false, error }` on refusal or failure. A failed read also
+has a `code` (see "Why a read failed").
 On a mounted page, `view.invoke(name, args)` waits for the user to answer a confirmation
 in that window and for the command to finish. On failure, handle `reason`
 when present. It can be `declined`, `cancelled`, `timeout` or `failed`.
@@ -246,6 +247,24 @@ To inspect a single result, run
 code-foundry plugin surface my-board board --read pr.detail \
   --args '{"repo":"owner/name","number":42}' --json
 ```
+
+### Why a read failed
+
+A failed `read`, `watch` update or `useResource` value has a `code` beside `error`. Show
+`error` to people and decide on `code`. Its text may change. The codes do not, but a later
+app may have more: treat one you do not know as `failed`.
+
+| `code` | Meaning | What to do |
+| --- | --- | --- |
+| `invalid` | The arguments cannot be right. | Fix the call. It fails again as it is. |
+| `not-found` | Nothing is there, or the account may not see it. | Show that. |
+| `changed` | A pinned value, such as a head commit, is no longer current. | Read it again and start over. |
+| `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Keep the last good value. A watch tries again by itself, within about a minute. Make a single read again later. |
+| `too-large` | The result is over the host's limit. | Ask for less. |
+| `failed` | Anything else. | Show `error`. |
+
+`code` can be missing: an older app sends none, and neither does a read you cancelled.
+Only reads and watches have one. For an action use `reason`.
 
 ## Reading patches and files
 

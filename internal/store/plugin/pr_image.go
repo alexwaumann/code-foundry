@@ -14,6 +14,8 @@ import (
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 	"golang.org/x/net/html"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The page cannot make network requests. A read projects just one raster
@@ -104,17 +106,16 @@ func (d *linkedDetail) containsImage(want string) bool {
 
 var errImage = errors.New("pull request image unavailable")
 
-func (m *Manager) readPRImage(ctx context.Context, q ResourceQuery) (json.RawMessage, error) {
-	detail := ResourceQuery{Name: "pr.detail", Repo: q.Repo, Number: q.Number}
+func (m *Manager) readPRImage(ctx context.Context, q pageapi.PRImageArgs) (json.RawMessage, error) {
 	// Avoid a second provider read for every avatar on a subscribed page.
 	m.resources.mu.Lock()
 	var raw json.RawMessage
-	if f := m.resources.active[detail]; f != nil && f.latest.Err == nil {
+	if f := m.resources.active[keyOf(pageapi.PRDetail.Operation, q.PullRequestTarget)]; f != nil && f.latest.Err == nil {
 		raw = f.latest.Data
 	}
 	m.resources.mu.Unlock()
 	if raw == nil {
-		raw = m.readResource(ctx, detail).Data
+		raw = m.readResource(ctx, ResourceQuery{Name: "pr.detail", Repo: q.Repo, Number: q.Number}).Data
 	}
 	var res struct{ Detail linkedDetail }
 	if json.Unmarshal(raw, &res) != nil || !strings.EqualFold(res.Detail.PullRequest.RepoSlug, q.Repo) ||

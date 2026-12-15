@@ -1,5 +1,5 @@
 import type { ResourceResultView } from "@/api/plugin";
-import type { GetDashboardResponse } from "@/pagelib/resourceTypes";
+import type { GetDashboardResponse } from "@/pagelib/operations";
 import { pullRequestKey } from "@/stores/gh";
 import { armPrefetch, disarmPrefetch } from "@/stores/prPrefetch";
 

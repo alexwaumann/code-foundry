@@ -5,15 +5,15 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // What a trusted HTML page may call is every page operation that needs no installed plugin,
 // each of one kind.
 func TestArtifactOperations(t *testing.T) {
 	var plugins []string
-	for _, name := range pluginsdk.PageCommands() {
-		kinds := 0
+	for _, op := range pageapi.Operations() {
+		name, kinds := op.Name, 0
 		for _, is := range []bool{plugin.ArtifactAction(name), plugin.ArtifactRead(name, false), plugin.ArtifactNavigation(name)} {
 			if is {
 				kinds++

@@ -1,5 +1,5 @@
 import type { ResourceResultView } from "@/api/plugin";
-import type { GetPullRequestDetailResponse } from "@/pagelib/resourceTypes";
+import type { GetPullRequestDetailResponse } from "@/pagelib/operations";
 import { pullRequestKey } from "@/stores/gh";
 
 // Match the original PR tab's delayed warmup. Only the pinned target

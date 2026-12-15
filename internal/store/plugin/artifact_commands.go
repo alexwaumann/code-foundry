@@ -10,21 +10,18 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Artifacts have no implicit thread, project, or caller identity. Only
 // explicit arguments enter the registry. Never pass CLI output to HTML.
-func (m *Manager) readArtifactCommand(ctx context.Context, name, raw string, spec pluginsdk.PageCommandSpec) ResourceSnapshot {
+func (m *Manager) readArtifactCommand(ctx context.Context, name, raw string) ResourceSnapshot {
 	cmd, ok := m.opts.Commands.Get(name)
 	if !ok || !cmd.ReadOnly || cmd.Name != name {
 		return ResourceSnapshot{Err: fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, name)}
 	}
-	if name == "thread.get" {
-		// Linked plugin pages continue to use their host-supplied ID.
-		spec.Args = []string{"id"}
-	}
-	args, err := frontendArgs(raw, cmd, spec)
+	op, _ := pageapi.Lookup(name)
+	args, err := frontendArgs(raw, cmd, op.OutsideArgs())
 	if err != nil {
 		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrInvalidArgument, err)}
 	}

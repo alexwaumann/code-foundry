@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ArtifactNavigation reports a pull request destination a trusted HTML page may open.
 func ArtifactNavigation(name string) bool {
-	spec, ok := pluginsdk.PageCommand(name)
-	return ok && !spec.Plugin && spec.Navigation
+	op, ok := pageapi.Lookup(name)
+	return ok && op.Kind == pageapi.Navigation && op.Needs != pageapi.InstalledPlugin
 }
 
 // NavigateArtifact applies the same target validation and placement rules as
@@ -19,7 +19,7 @@ func (m *Manager) NavigateArtifact(ctx context.Context, caller, name, args strin
 	if !ArtifactNavigation(name) || caller == "" {
 		return nil, ErrInvalidArgument
 	}
-	spec, _ := pluginsdk.PageCommand(name)
-	result, err := m.navigatePage(ctx, navigationCaller{name: caller}, spec, FrontendCall{Command: name, ArgsJSON: args, Interactive: true})
+	op, _ := pageapi.Lookup(name)
+	result, err := m.navigatePage(ctx, navigationCaller{name: caller}, op, FrontendCall{Command: name, ArgsJSON: args, Interactive: true})
 	return result.JSON, err
 }
