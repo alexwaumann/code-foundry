@@ -10,7 +10,7 @@ is no default `base`.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `isDir`, `size`, `modifiedAt`, `revision`, `mime`, `media` ("image", "pdf", "audio" or "video"), `outsideHome`. |
+| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `isDir`, `size`, `modifiedAt`, `revision`, `mime`, `media` ("image", "pdf", "audio" or "video"), `outsideHome`, `editable`. |
 | "file.read" | `{ path, base?, offset?, length?, tail?, revision? }` | `revision`, `size`, `offset`, `next`, `binary`, and `text` or `contents` (base64). |
 | "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `revision`. |
 
@@ -101,9 +101,9 @@ editButton.onclick = () => cfView.invoke("file.open", { path, edit: true })
 - `line` counts from 1. `endLine` needs a `line`.
 - `edit` starts the app's own editor. Use it in place of one of your own: it saves, and asks
   before it overwrites a change made meanwhile. With `line` the caret goes there, and your page
-  comes back at the reader's place, not at that line. It takes whole text of up to 1 MiB in the
-  home folder. Another file opens in the viewer and you are not told, so show no Edit button
-  when `size` is larger or `outsideHome` is true.
+  comes back at the reader's place, not at that line. Show an Edit button
+  only when "file.stat" has `editable: true`: any other file opens in the viewer and you are not
+  told.
 - Nothing at the path, and for "file.open" a folder, is an error. No operation makes a file.
 - "file.open" also takes a file that [pages may not read](#reading-the-users-disk), since
   only the user sees it. It succeeds whether there is anything at that path or not. The other

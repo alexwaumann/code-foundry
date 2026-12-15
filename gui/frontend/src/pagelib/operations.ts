@@ -428,6 +428,8 @@ export interface FileInfo {
   media?: MediaKind;
   /** It is in a temp folder or was reached through one, where other programs may replace it. */
   outsideHome: boolean;
+  /** The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder. */
+  editable: boolean;
 }
 
 /** MediaKind is the element or viewer a file that is not text alone needs. */

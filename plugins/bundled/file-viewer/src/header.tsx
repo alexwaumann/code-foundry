@@ -32,7 +32,7 @@ interface HeaderProps {
   wrap: boolean | null;
   onWrap: (wrap: boolean) => void;
   onRefresh: () => void;
-  /** Null for a file that is no text. */
+  /** Null for a file that the app's editor does not take. */
   onEdit: (() => void) | null;
   onEditor: () => void;
   onFinder: () => void;

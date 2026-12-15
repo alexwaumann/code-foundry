@@ -7,7 +7,6 @@ import { ago, countLines, formatSize } from "./format.js";
 import { Header } from "./header.js";
 import { kindOf } from "./kinds/index.js";
 import { fileName, shownFolder } from "./paths.js";
-import { MIB } from "./reading.js";
 import { Notice, State } from "./states.js";
 import { open, useAct } from "./useAct.js";
 import { useAddress, useText } from "./useFile.js";
@@ -87,7 +86,7 @@ function Shown({ model, path, location, file, error }: { model: ViewContext; pat
       name={fileName(path)} folder={shownFolder(path, model.pathInWorktree, file.outsideHome)} path={path}
       text={whole && !read.binary ? read.text : null} look={there ? kind?.look : undefined} source={source} onSource={showSource}
       wrap={there && !read?.binary && (source || kind.wraps) ? wrap : null} onWrap={setWrap} onRefresh={() => setRefreshes((n) => n + 1)}
-      onEdit={there && !file.outsideHome && file.size <= MIB && (read ? whole && !read.binary : kind?.look) ? () => void act(open.edit(path, line())) : null}
+      onEdit={file.editable ? () => void act(open.edit(path, line())) : null}
       onEditor={() => void act(open.editor(path, line()))} onFinder={() => void act(open.finder(path))}>
       {there && [needs === "address" ? details.of === shown && details.text : lines, formatSize(file.size), ago(file.modifiedAt, now)].filter(Boolean).join(" · ")}
     </Header>

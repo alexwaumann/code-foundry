@@ -513,6 +513,10 @@
         {
           "name": "outsideHome",
           "type": "boolean"
+        },
+        {
+          "name": "editable",
+          "type": "boolean"
         }
       ]
     },

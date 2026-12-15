@@ -34,14 +34,20 @@ function revisionOf(f: PageFile): string {
 
 export function fileStat(files: MockFiles, args: Record<string, unknown>): FileInfo {
   const f = files.pageFile(resolve(args));
-  if (!f.realPath) return { path: f.path, exists: false, isDir: false, size: 0, outsideHome: f.outsideHome };
+  if (!f.realPath) return { path: f.path, exists: false, isDir: false, size: 0, outsideHome: f.outsideHome, editable: false };
   const kind = f.mime?.split("/")[0] ?? "";
   const media = f.mime === "application/pdf" ? "pdf" : kind === "image" || kind === "audio" || kind === "video" ? kind : undefined;
   return {
     path: f.path, realPath: f.realPath, exists: true, isDir: !!f.isDir, size: f.data?.length ?? 0,
     modifiedAt: new Date(f.modifiedAt ?? 0).toISOString(), revision: revisionOf(f),
     ...(f.mime ? { mime: f.mime } : {}), ...(media ? { media } : {}), outsideHome: f.outsideHome,
+    editable: !f.isDir && takesEdit(files, f.path),
   };
+}
+
+/** pageop.Deps.CheckEdit: the app's editor takes the file. */
+function takesEdit(files: MockFiles, path: string): boolean {
+  try { return files.editable("", path) !== ""; } catch { return false; }
 }
 
 /** What the character c takes in a JSON string at most (fsx jsonBytes). */

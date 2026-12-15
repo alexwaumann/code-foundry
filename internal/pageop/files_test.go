@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/fsx/fsxtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/paths"
@@ -43,6 +44,8 @@ func newFilePages(t *testing.T) *filePages {
 	p := &filePages{t: t, home: home, d: deps()}
 	p.d.Files = preview.PageFiles(home, paths.New(filepath.Join(home, ".code-foundry")), nil)
 	p.d.Links = preview.NewPageLinks(p.d.Files, "http://127.0.0.1:1", slog.Default())
+	editor := &fsx.Writer{Root: home}
+	p.d.CheckEdit = func(_ context.Context, base, path string) (string, error) { return editor.Editable(base, path) }
 	p.m = manager(t, p.d)
 	return p
 }
@@ -118,23 +121,24 @@ func TestFileStat(t *testing.T) {
 		path, mime string
 		media      pageapi.MediaKind
 		size       int
+		editable   bool
 	}{
-		{"src/a.md", "text/markdown", "", 3},
-		{"src/photo.PNG", "image/png", "image", 1},
-		{"src/doc.pdf", "application/pdf", "pdf", 4},
-		{"src/clip.mov", "video/quicktime", "video", 1},
-		{"src/tone.m4a", "audio/mp4", "audio", 1},
-		{"src/logo.svg", "image/svg+xml", "image", 6},
-		{"src/LICENSE", "text/plain; charset=utf-8", "", 4},
-		{"src/blob", "application/octet-stream", "", 2},
+		{"src/a.md", "text/markdown", "", 3, true},
+		{"src/photo.PNG", "image/png", "image", 1, false},
+		{"src/doc.pdf", "application/pdf", "pdf", 4, false},
+		{"src/clip.mov", "video/quicktime", "video", 1, false},
+		{"src/tone.m4a", "audio/mp4", "audio", 1, false},
+		{"src/logo.svg", "image/svg+xml", "image", 6, false},
+		{"src/LICENSE", "text/plain; charset=utf-8", "", 4, true},
+		{"src/blob", "application/octet-stream", "", 2, false},
 	} {
 		got, err := p.stat(pageapi.FileTarget{Base: "~", Path: tt.path})
 		if err != nil || !got.Exists || got.IsDir || got.Path != p.at(tt.path) || got.RealPath != got.Path || got.Size != tt.size ||
-			got.MIME != tt.mime || got.Media != tt.media || got.Revision == "" || got.ModifiedAt.IsZero() || got.OutsideHome {
+			got.MIME != tt.mime || got.Media != tt.media || got.Revision == "" || got.ModifiedAt.IsZero() || got.OutsideHome || got.Editable != tt.editable {
 			t.Errorf("%s: %+v, %v", tt.path, got, err)
 		}
 	}
-	if got, err := p.stat(target("~/src")); err != nil || !got.Exists || !got.IsDir || got.Size != 0 || got.MIME != "" || got.Revision == "" {
+	if got, err := p.stat(target("~/src")); err != nil || !got.Exists || !got.IsDir || got.Size != 0 || got.MIME != "" || got.Revision == "" || got.Editable {
 		t.Errorf("a folder: %+v, %v", got, err)
 	}
 	if got, err := p.stat(target("~/src/none")); err != nil || got != (pageapi.FileInfo{Path: p.at("src/none")}) {

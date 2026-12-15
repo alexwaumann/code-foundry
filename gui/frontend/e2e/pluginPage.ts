@@ -46,7 +46,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     const stat = (path: string) => {
       const at = disk.get(path);
       const media = /\.(?:svg|png)$/.test(path) ? "image" : undefined;
-      return { ...ok, data: { path, exists: !!at, isDir: false, size: at ? new Blob([at.text]).size : 0, outsideHome: false, ...(at && { revision: at.revision, modifiedAt: new Date().toISOString(), media }) } };
+      return { ...ok, data: { path, exists: !!at, isDir: false, size: at ? new Blob([at.text]).size : 0, outsideHome: false, editable: !!at && !media, ...(at && { revision: at.revision, modifiedAt: new Date().toISOString(), media }) } };
     };
     const read = (command: string, args: { path: string; base?: string; offset?: number; length?: number; tail?: boolean }) => {
       const at = disk.get(args.base && !args.path.startsWith("/") ? `${args.base}/${args.path}` : args.path);
