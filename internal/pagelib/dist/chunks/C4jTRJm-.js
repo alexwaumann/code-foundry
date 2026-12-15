@@ -1,0 +1,1 @@
+import{t as e}from"./BGIxQoYs.js";export{e as default};

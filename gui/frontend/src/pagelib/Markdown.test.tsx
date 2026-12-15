@@ -56,3 +56,49 @@ it("projects only sanitized HTTPS images through an explicit renderer and keeps 
   fireEvent.click(screen.getByRole("checkbox"));
   expect(task).toHaveBeenCalledExactlyOnceWith({ index: 0, checked: false, text: "Next" }, true);
 });
+
+it("sends a link where the author says: another address, an action, or nowhere", () => {
+  const onLink = vi.fn();
+  const open = vi.fn();
+  const asked: string[] = [];
+  const ui = render(<MarkdownBody text={"[setup](docs/setup.md#run) [usage](#usage) [gone](old.md) [site](https://a.test/) [other](../x)"} onLink={onLink}
+    resolveLink={(href) => {
+      asked.push(href);
+      if (href === "docs/setup.md#run") return () => { open(href); };
+      if (href === "#usage") return "/readme#usage";
+      return href === "old.md" ? null : undefined;
+    }} />);
+  expect(asked).toEqual(["docs/setup.md#run", "#usage", "old.md", "https://a.test/", "../x"]);
+  expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["setup", "usage", "site"]);
+  for (const button of screen.getAllByRole("button")) fireEvent.click(button);
+  expect(open).toHaveBeenCalledExactlyOnceWith("docs/setup.md#run");
+  expect(onLink.mock.calls).toEqual([["/readme#usage"], ["https://a.test/"]]);
+  expect(ui.container.querySelector("a")).toBeNull();
+});
+
+it("loads an image from where the author says, HTML ones too, and shows the alt text for none", () => {
+  const ui = render(<MarkdownBody text={'![logo](img/logo.png) ![gone](gone.png) ![far](https://a.test/far.png)\n\n<img src="img/wide.png" alt="wide" width="200" onerror="bad()">'}
+    resolveImage={(src) => (src.startsWith("img/") ? `blob:${src}` : src === "gone.png" ? null : undefined)} />);
+  expect([...ui.container.querySelectorAll("img")].map((i) => [i.getAttribute("src"), i.alt, i.getAttribute("width")])).toEqual([
+    ["blob:img/logo.png", "logo", null],
+    ["blob:img/wide.png", "wide", "200"],
+  ]);
+  expect(ui.container.textContent).toContain("gone far");
+  expect(ui.container.querySelector("[onerror]")).toBeNull();
+});
+
+it("gives a resolved image to the author's renderer", () => {
+  const image = vi.fn((src: string, alt: string) => <span>{alt} {src}</span>);
+  render(<MarkdownBody text="![a](a.png) ![b](https://b.test/b.png)" image={image} resolveImage={(src) => (src === "a.png" ? "data:image/png;base64,AA" : undefined)} />);
+  expect(image.mock.calls).toEqual([["data:image/png;base64,AA", "a"], ["https://b.test/b.png", "b"]]);
+});
+
+it("never asks about, or opens, an address the sanitizer took out", () => {
+  const link = vi.fn(() => "x");
+  const image = vi.fn(() => "x");
+  const text = '[a](javascript:alert(1)) [b](file:///etc/passwd) ![c](data:image/svg+xml,x)\n\n<a href="javascript:alert(1)">d</a><img src="javascript:alert(1)" alt="e"><script>bad()</script><iframe src="https://a.test"></iframe>';
+  const ui = render(<MarkdownBody text={text} onLink={vi.fn()} resolveLink={link} resolveImage={image} />);
+  expect(link).not.toHaveBeenCalled();
+  expect(image).not.toHaveBeenCalled();
+  expect(ui.container.querySelector("button, img, script, iframe, a")).toBeNull();
+});

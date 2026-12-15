@@ -210,7 +210,8 @@ internal/
 pluginsdk/                 the plugin SDK, its own module (stdlib only, Go 1.24): manifest, protocol,
                            Serve, Host, ui (view model), pageapi (the page operations), plugintest (§10)
 plugins/                   example plugins, built by `make plugins`: hello (every protocol method),
-                           minimal (the plugin skill's template, embedded by embed.go)
+                           minimal (the plugin skill's template, embedded by embed.go),
+                           reader (a page of code and Markdown files)
 gui/
   main.go                  Wails v3 host (thin)
   frontend/                Vite + React 19 + TypeScript + Tailwind v4 + shadcn + Zustand
@@ -1682,7 +1683,11 @@ without giving its content to the shell.
   modules, `@cf/ui` (the app's `components/ui`), `@cf/icons` (lucide-react), the TSX loader
   `/cf/jsx.js` and the Tailwind browser runtime with the app's theme, so a page needs no
   build step. `dist/` is built from the GUI's sources by `make pagelib` (which `make gen`
-  runs) and committed; `make check` rebuilds it and fails on a diff.
+  runs) and committed; `make check` rebuilds it and fails on a diff. Plugin pages also get
+  `@cf/view`: their client, and `Code` and `Markdown`, which draw files as the app does.
+  `Code` runs the app's highlighter (`@pierre/diffs`) on the page's own thread a few
+  milliseconds at a time, as a page has no worker, with colours that are the theme's custom
+  properties. It and each language are chunks that load with the first file that needs them.
 * **The theme**: the GUI publishes its active theme and resolved slots with
   `UiService.PublishTheme`; the pages listener serves them as `/cf/theme.css` and
   `/cf/theme.json` (`internal/theme`, `docs/notes/theme-css-route.md`).

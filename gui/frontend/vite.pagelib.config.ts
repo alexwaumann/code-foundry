@@ -20,7 +20,7 @@ import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { appTheme, pageSafelist } from "./src/pagelib/theme.ts";
+import { appTheme, documentStyles, pageSafelist } from "./src/pagelib/theme.ts";
 
 const here = import.meta.dirname;
 const outDir = path.resolve(here, "../../internal/pagelib/dist");
@@ -63,21 +63,24 @@ function reactEntries(): Plugin {
 }
 
 /**
- * src/pagelib/ui.css with its `cf:app-theme` and `cf:safelist` markers filled: index.css's
- * @theme and type roles (so the utility names are the app's) and the page safelist. A load
+ * src/pagelib/ui.css with its markers filled: index.css's @theme and type roles (so the
+ * utility names are the app's), the look of a Markdown file and the page safelist. A load
  * hook, so @tailwindcss/vite compiles the filled text.
  */
 function uiStylesheet(): Plugin {
   const file = path.resolve(here, "src/pagelib/ui.css");
   const index = path.resolve(here, "src/index.css");
+  const files = path.resolve(here, "src/components/files/files.css");
   return {
     name: "cf-pagelib-css",
     enforce: "pre",
     load(id) {
       if (id.split("?")[0] !== file) return undefined;
       this.addWatchFile(index);
+      this.addWatchFile(files);
       return readFileSync(file, "utf8")
         .replace("/* cf:app-theme */", appTheme(readFileSync(index, "utf8")))
+        .replace("/* cf:document */", documentStyles(readFileSync(index, "utf8"), readFileSync(files, "utf8")))
         .replace("/* cf:safelist */", pageSafelist(readFileSync(index, "utf8")));
     },
   };
@@ -105,6 +108,25 @@ function tailwindRuntime(): Plugin {
         "(document.head||document.documentElement).prepend(s);})();",
       ].join("\n");
       this.emitFile({ type: "asset", fileName: "tailwind.js", source: prelude + "\n" + runtime });
+    },
+  };
+}
+
+/**
+ * Leaves out what the highlighter can load and a page never does: every theme it ships (a
+ * page's is made from the app's colours, src/pagelib/code/pagePool.ts) and the WebAssembly
+ * regex engine (the app and the page both use the JavaScript one).
+ */
+function withoutUnusedHighlighting(): Plugin {
+  const empty = "\0cf-pagelib-empty";
+  return {
+    name: "cf-pagelib-highlighting",
+    enforce: "pre",
+    resolveId(id) {
+      return id.startsWith("@shikijs/themes/") || id.startsWith("@pierre/theme/") || id === "shiki/wasm" ? empty : undefined;
+    },
+    load(id) {
+      return id === empty ? "export default {};" : undefined;
     },
   };
 }
@@ -147,7 +169,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
     ...shared,
-    plugins: [reactEntries(), uiStylesheet(), react(), tailwindcss(), uiExports()],
+    plugins: [reactEntries(), withoutUnusedHighlighting(), uiStylesheet(), react(), tailwindcss(), uiExports()],
     build: {
       outDir,
       emptyOutDir: true,

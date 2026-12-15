@@ -64,7 +64,38 @@
   /** @typedef {{ok: boolean, error?: string, code?: import("../../pagelib/view").PageErrorCode, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
   /** @type {Map<number, (result: Reply) => void>} */
   const calls = new Map();
-  /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
+  // The host runs eight calls of a page at once and refuses a ninth, so the rest wait here.
+  // An action never waits for one that is running: the host takes it only just after the
+  // click it came from. So reads leave it two places. The daemon takes 32 calls a second from
+  // a plugin, and reads start at a pace that leaves room in that too.
+  const maxCalls = 8;
+  const maxReads = 6;
+  const maxReadsPerSecond = 24;
+  const maxWaiting = 64;
+  // A page can call before it is connected, in its first script.
+  const connectWait = 16000;
+  /** @typedef {{start: () => void, read: boolean, connected: () => boolean}} Waiting */
+  /** @type {Set<Waiting>} */
+  const line = new Set();
+  let reading = 0;
+  /** When the last reads started, a second's worth. @type {number[]} */
+  const readTimes = [];
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let pace;
+  function readRoom() {
+    if (reading >= maxReads || calls.size >= maxCalls) return false;
+    const wait = readTimes.length < maxReadsPerSecond ? 0 : 1000 - (performance.now() - readTimes[0]);
+    if (wait > 0) pace ??= setTimeout(() => { pace = undefined; pumpCalls(); }, wait);
+    return wait <= 0;
+  }
+  function pumpCalls() {
+    for (const call of line) {
+      if (!call.connected() || !(call.read ? readRoom() : calls.size < maxCalls)) continue;
+      line.delete(call);
+      call.start();
+    }
+  }
+  /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
   function call(type, command, args, signal) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
@@ -72,17 +103,21 @@
     if (signal?.aborted) return Promise.resolve({ ok: false, error: cancelled, reason: "cancelled" });
     /** A read that fails has a code. @param {string} error @param {import("../../pagelib/view").PageErrorCode} code */
     const failure = (error, code) => ({ ok: false, error, reason: "failed", ...(type === "read" && { code }) });
-    const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
     // An artifact may read inside its first script, before DOMContentLoaded.
     // The host still checks the operation.
-    const startupRead = artifact && type === "read" && !snapshot;
-    const available = type === "dialog" ? !artifact && !capture && !!snapshot
-      : type === "dictate" ? !artifact && !capture && snapshot?.controls?.dictation
-      : credential ? !!snapshot && !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
-      : startupRead || allowed?.includes(command);
-    if (!available || calls.size >= 8) {
-      return Promise.resolve(failure("Command unavailable or too many pending calls", "failed"));
-    }
+    const connected = () => !!snapshot || (artifact && type === "read");
+    const available = () => {
+      const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
+      return type === "dialog" ? !artifact && !capture
+        : type === "dictate" ? !artifact && !capture && snapshot?.controls?.dictation
+        : credential ? !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
+        : !snapshot || allowed?.includes(command);
+    };
+    const unavailable = "Command unavailable: " + command;
+    if (connected() && !available()) return Promise.resolve(failure(unavailable, "failed"));
+    const waits = read || !connected();
+    if (!waits && calls.size >= maxCalls) return Promise.resolve(failure("Too many actions are running", "unavailable"));
+    if (waits && line.size >= maxWaiting) return Promise.resolve(failure("Too many calls are waiting", "unavailable"));
     // Fail locally before an oversized request can be dropped by the
     // native relay. The host independently checks each field and body.
     if (type === "dialog" || type === "invoke" || (artifact && type === "read")) {
@@ -95,31 +130,53 @@
         return Promise.resolve(failure("Invalid arguments", "invalid"));
       }
     }
-    const version = snapshot?.version ?? 1;
-    const id = ++seq;
     return new Promise((resolve) => {
+      // Its number once the host has it.
+      let id = 0;
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let timer;
+      /** @param {Reply} result */
+      const finish = (result) => {
+        signal?.removeEventListener("abort", abort);
+        clearTimeout(timer);
+        line.delete(waiting);
+        if (calls.delete(id) && read) reading--;
+        resolve(type !== "read" && !result.ok && !result.reason ? { ...result, reason: "failed" } : result);
+        pumpCalls();
+      };
       /** @param {string} error @param {string} reason */
       const stop = (error, reason) => {
-        send(read ? "cancelRead" : "cancelInvoke", { id });
-        calls.get(id)?.(reason === "timeout" ? { ...failure(error, "unavailable"), reason } : { ok: false, error, reason });
-        calls.delete(id);
+        if (id) send(read ? "cancelRead" : "cancelInvoke", { id });
+        finish(reason === "timeout" ? { ...failure(error, "unavailable"), reason } : { ok: false, error, reason });
         reportPaint();
       };
       const abort = () => { stop(cancelled, "cancelled"); };
-      // The host bounds the prompt separately from each RPC.
-      const timer = type === "dialog" ? undefined : setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : 16000);
-      calls.set(id, (result) => {
-        signal?.removeEventListener("abort", abort);
+      const start = () => {
         clearTimeout(timer);
-        resolve(type !== "read" && !result.ok && !result.reason ? { ...result, reason: "failed" } : result);
-      });
+        if (!available()) {
+          finish(failure(unavailable, "failed"));
+          return;
+        }
+        id = ++seq;
+        if (read) {
+          reading++;
+          readTimes.push(performance.now());
+          if (readTimes.length > maxReadsPerSecond) readTimes.shift();
+        }
+        // The host bounds the prompt separately from each RPC.
+        timer = type === "dialog" ? undefined : setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : 16000);
+        calls.set(id, finish);
+        try {
+          send(type, { id, version: snapshot?.version ?? 1, command, args });
+        } catch {
+          finish({ ok: false, error: "Invalid arguments", ...(type === "read" && { code: "invalid" }) });
+        }
+      };
+      const waiting = { start, read, connected };
       signal?.addEventListener("abort", abort, { once: true });
-      try {
-        send(type, { id, version, command, args });
-      } catch {
-        calls.get(id)?.({ ok: false, error: "Invalid arguments", ...(type === "read" && { code: "invalid" }) });
-        calls.delete(id);
-      }
+      if (!connected()) timer = setTimeout(() => { if (!connected()) stop("The page did not connect to Code Foundry", "timeout"); }, connectWait);
+      line.add(waiting);
+      pumpCalls();
     });
   }
 
@@ -258,7 +315,7 @@
       // Lazy SDK components (e.g. Markdown) can still be showing their
       // Suspense fallback after data and fonts are ready.
       while (generation === paint && document.querySelector("[data-cf-loading]")) await frame();
-      if (!snapshot || generation !== paint || loading.size || calls.size || pending.size || (fetches.size && !late)) return;
+      if (!snapshot || generation !== paint || loading.size || calls.size || line.size || pending.size || (fetches.size && !late)) return;
       const root = document.scrollingElement || document.documentElement;
       send("painted", {
         version: snapshot.version,
@@ -537,7 +594,6 @@
       if (msg.selection && calls.has(msg.id)) selection = msg.selection;
       calls.get(msg.id)?.(msg.result);
       if (msg.selection) queueMicrotask(() => { selection = ""; });
-      calls.delete(msg.id);
       reportPaint();
     } else if (msg?.type === "cf:view:events" && capture) {
       loading.delete(msg.source);
@@ -572,6 +628,7 @@
       snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
       if (initial) publishMenu();
       pumpFetches();
+      pumpCalls();
       if (initial) for (const [id, sub] of [...resources]) startResource(id, sub);
       for (const listener of listeners) listener(snapshot);
       for (const notify of observers) notify();

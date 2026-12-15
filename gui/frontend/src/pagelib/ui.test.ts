@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import filesCss from "../components/files/files.css?raw";
 import indexCss from "../index.css?raw";
 import * as ui from "./ui";
-import { appTheme, cfColours, pageSafelist, typeRoleNames } from "./theme";
+import { appTheme, cfColours, documentStyles, pageSafelist, typeRoleNames } from "./theme";
 
 /** Every component module in components/ui, by file (tests left out). */
 const components = import.meta.glob<Record<string, unknown>>(["../components/ui/*.tsx", "!../components/ui/*.test.tsx"], { eager: true });
@@ -46,6 +47,16 @@ describe("the page theme (src/pagelib/theme.ts)", () => {
     expect(css).not.toContain("text-brand");
     expect(css).not.toContain("@layer base");
     expect(css).not.toContain("@custom-variant");
+  });
+
+  it("draws .cf-markdown as the File tab draws a Markdown file", () => {
+    const css = documentStyles(indexCss, filesCss);
+    expect(css).toContain(".cf-markdown blockquote {");
+    expect(css).not.toContain("cf-file-md");
+    expect(css).not.toContain("cf-thread");
+    // The File tab's heading after the one for a comment, which it overrides.
+    expect(css.indexOf("@apply text-title")).toBeGreaterThan(css.indexOf("font-size: 1.3em"));
+    expect(css.indexOf("font-size: 1.3em")).toBeGreaterThan(0);
   });
 
   it("safelists every cf colour and type role", () => {

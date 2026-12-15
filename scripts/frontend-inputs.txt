@@ -34,4 +34,5 @@ plugins/bundled/
 plugins/examples/hello/plugin.json
 plugins/examples/minimal/plugin.json
 plugins/examples/minimal/ui/
+plugins/examples/reader/
 pluginsdk/ui/icons.go
