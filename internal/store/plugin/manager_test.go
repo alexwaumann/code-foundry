@@ -191,7 +191,7 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 	}
 	res, err := m.Enable(context.Background(), "hello", false)
 	if err != nil || !res.NeedsConsent || res.Consent != p.Consent ||
-		!strings.HasPrefix(res.Consent, "Enable Test hello 0.1.0? It comes from a package put in ") || !strings.HasSuffix(res.Consent, " by hand and runs programs as you (bin/plugin).") {
+		!strings.HasPrefix(res.Consent, "Enable Test hello 0.1.0? It comes from a package put in ") || !strings.HasSuffix(res.Consent, " by hand. It can read your files and runs programs as you (bin/plugin).") {
 		t.Fatalf("enable without consent: %+v, %v", res, err)
 	}
 	if p, _ := m.Snapshot().Plugin("hello"); p.Enabled {

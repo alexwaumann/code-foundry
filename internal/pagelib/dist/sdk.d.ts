@@ -733,7 +733,7 @@ declare module "@cf/internal/pagelib/operations" {
   /** Why a read or a watch failed. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "too-large" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "git.changes" | "git.worktrees" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.viewer";
+  export type WatchName = "file.stat" | "git.changes" | "git.worktrees" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.viewer";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** Whether the task's companion terminal is open. */
@@ -743,6 +743,26 @@ declare module "@cf/internal/pagelib/operations" {
           },
           CompanionState
       ];
+      /** The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
+      "file.read": [
+          {
+              /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
+              path: string;
+              /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
+              base?: string;
+              /** The byte to begin at. One past the end gives an empty part at the end. */
+              offset?: number;
+              /** The most bytes to read: 1 MiB if left out, and never more, but at least one character of a text. A part can be shorter, so go by next. */
+              length?: number;
+              /** Read the last length bytes in place of an offset, for text from the first line that begins in them. */
+              tail?: boolean;
+              /** Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first. */
+              revision?: string;
+          },
+          FilePart
+      ];
+      /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys in the home folder and Code Foundry's own data. */
+      "file.stat": [FileTarget, FileInfo];
       /** A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command. */
       "git.changes": [CheckoutTarget, CheckoutChanges];
       /** One commit with its whole message, author, date and parents. A commit never changes, so ask once. */
@@ -1136,6 +1156,49 @@ declare module "@cf/internal/pagelib/operations" {
       retained: boolean;
   }
   export type CompanionPlace = "missing" | "open" | "hidden";
+  export interface FilePart {
+      /** The file's when the read began. */
+      revision: string;
+      /** The whole file's, in bytes. What is added to a file after the read began is not in the part, also with tail: read on from size without a revision to follow a log. */
+      size: number;
+      /** The byte the part begins at. */
+      offset: number;
+      /** The byte to go on at. Left out when the part ends the file. */
+      next?: number;
+      /** The file is not text, by its type or a zero byte near its start. Its parts have contents. */
+      binary: boolean;
+      /** The part of a text file, cut between characters. Empty for an empty file. */
+      text?: string;
+      /** The bytes in base64, in place of text: for a binary file, and for a part of a text file that is not valid UTF-8. */
+      contents?: string;
+  }
+  export interface FileTarget {
+      /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
+      path: string;
+      /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
+      base?: string;
+  }
+  export interface FileInfo {
+      /** Absolute, spelled as the disk has it. Symlinks are not followed. */
+      path: string;
+      /** Where its symlinks lead. Left out when nothing is there. */
+      realPath?: string;
+      /** False when nothing is there, also for a symlink to nothing. That is a value and no error, and a watch goes on. */
+      exists: boolean;
+      isDir: boolean;
+      /** In bytes. 0 for a folder. */
+      size: number;
+      modifiedAt?: string;
+      /** Another one after every change of the file. Compare it and give it to file.read, nothing else: what is in it may change. */
+      revision?: string;
+      /** By the name, else by the first bytes. Left out for a folder and for a file that cannot be opened. */
+      mime?: string;
+      /** What shows it, if it is not text alone. */
+      media?: MediaKind;
+      /** It is in a temp folder or was reached through one, where other programs may replace it. */
+      outsideHome: boolean;
+  }
+  export type MediaKind = "image" | "pdf" | "audio" | "video";
   export interface CheckoutTarget {
       /** The project's id, as project.list gives it. */
       projectId: string;

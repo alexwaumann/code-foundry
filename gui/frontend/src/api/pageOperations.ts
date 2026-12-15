@@ -39,6 +39,22 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       task: { type: "string", required: true },
     },
   }],
+  ["file.read", {
+    kind: "read", watch: false, needs: "", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
+      offset: { type: "number", required: false },
+      length: { type: "number", required: false },
+      tail: { type: "boolean", required: false },
+      revision: { type: "string", required: false },
+    },
+  }],
+  ["file.stat", {
+    kind: "read", watch: true, needs: "", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
+    },
+  }],
   ["git.changes", {
     kind: "read", watch: true, needs: "", args: {
       projectId: { type: "string", required: true },

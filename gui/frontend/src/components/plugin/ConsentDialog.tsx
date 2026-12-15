@@ -11,7 +11,7 @@ function parts(text: string) {
   return { name, version, body };
 }
 
-/** The one question before a plugin first runs: what is added, where it comes from, and whether it runs programs. */
+/** The one question before a plugin first runs: what is added, where it comes from, that it can read files, and whether it runs programs. */
 export function ConsentDialog() {
   const pending = useConsentStore((s) => s.pending);
   if (!pending) return null;

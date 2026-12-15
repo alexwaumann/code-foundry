@@ -44,7 +44,7 @@ func TestFrontendLifecycle(t *testing.T) {
 	ctx := t.Context()
 	m := e.start()
 	res, err := m.Enable(ctx, "demo", false)
-	if err != nil || !res.NeedsConsent || !strings.Contains(res.Consent, "adds pages") || strings.Contains(res.Consent, "runs programs") {
+	if err != nil || !res.NeedsConsent || !strings.Contains(res.Consent, "adds pages that can read your files") || strings.Contains(res.Consent, "runs programs") {
 		t.Fatalf("consent: %+v %v", res, err)
 	}
 	if _, err := m.Enable(ctx, "demo", true); err != nil {

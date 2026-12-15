@@ -18,6 +18,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -50,7 +52,10 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	t.Helper()
 	events, root := bus.New(), t.TempDir()
 	p := &operationPages{t: t, gh: ghtest.New(events), pages: newPageEnv(t)}
-	providers, err := pageop.Providers(pageop.Deps{Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events)})
+	providers, err := pageop.Providers(pageop.Deps{
+		Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events),
+		Files: preview.PageFiles(root, paths.New(filepath.Join(root, ".code-foundry")), nil),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

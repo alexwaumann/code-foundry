@@ -1,0 +1,95 @@
+/** The page operations file.stat and file.read over the mock's disk (internal/pageop file_*.go, internal/fsx slice.go). */
+import { createHash } from "node:crypto";
+import { Code } from "@connectrpc/connect";
+import type { FileInfo, FilePart } from "../src/pagelib/operations";
+import type { MockFiles, PageFile } from "./files";
+import { invalidArg, resolveReadPath } from "./fsRules";
+import { tailOf } from "./media";
+import { pageReadFailed } from "./pageReadFailed";
+
+const MAX_BYTES = 1 << 20;
+/** plugin.MaxReadBytes, less the part's other fields. */
+const MAX_JSON = (2 << 20) - (8 << 10);
+
+const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const textOf = (b: Uint8Array): string | undefined => {
+  try { return strict.decode(b); } catch { return undefined; }
+};
+
+/** fsx.Reader.Resolve. */
+function resolve(args: Record<string, unknown>): string {
+  const { path = "", base = "" } = args as { path?: string; base?: string };
+  if ((base + path).includes("\0")) throw invalidArg("a path has no NUL");
+  return resolveReadPath(base && resolveReadPath("", base), path);
+}
+
+/** fsx.RevisionOf: size, time and, for the inode of a file that was replaced, what is in it. */
+function revisionOf(f: PageFile): string {
+  return `${String(f.data?.length ?? 0)}.${String(f.modifiedAt)}.${createHash("sha256").update(f.data ?? "").digest("hex").slice(0, 12)}`;
+}
+
+export function fileStat(files: MockFiles, args: Record<string, unknown>): FileInfo {
+  const f = files.pageFile(resolve(args));
+  if (!f.realPath) return { path: f.path, exists: false, isDir: false, size: 0, outsideHome: f.outsideHome };
+  const kind = f.mime?.split("/")[0] ?? "";
+  const media = f.mime === "application/pdf" ? "pdf" : kind === "image" || kind === "audio" || kind === "video" ? kind : undefined;
+  return {
+    path: f.path, realPath: f.realPath, exists: true, isDir: !!f.isDir, size: f.data?.length ?? 0,
+    modifiedAt: new Date(f.modifiedAt ?? 0).toISOString(), revision: revisionOf(f),
+    ...(f.mime ? { mime: f.mime } : {}), ...(media ? { media } : {}), outsideHome: f.outsideHome,
+  };
+}
+
+/** What the character c takes in a JSON string at most (fsx jsonBytes). */
+function jsonBytes(c: string): number {
+  if (/^[\n\t\r"\\]$/.test(c)) return 2;
+  return c < " " || c === "\u2028" || c === "\u2029" || c === "\ufffd" ? 6 : Buffer.byteLength(c);
+}
+
+/** Whether b is the start of a character that goes on after it. */
+function cutCharacter(b: Uint8Array): boolean {
+  const lead = b[0] ?? 0;
+  const bytes = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
+  return b.length < bytes && b.subarray(1).every((c) => (c & 0xc0) === 0x80);
+}
+
+/** fsx.textEnd: the text from the start of b, cut between two characters, undefined if it is not valid UTF-8. */
+function textPart(b: Uint8Array, length: number): { text: string; bytes: number } | undefined {
+  let end = Math.min(length, b.length);
+  const back = [1, 2, 3].find((n) => n <= end && cutCharacter(b.subarray(end - n, end))) ?? 0;
+  if (back < end) end -= back;
+  // One character that is longer than the length comes whole.
+  else while (end < b.length && cutCharacter(b.subarray(0, end))) end++;
+  const text = textOf(b.subarray(0, end));
+  if (text === undefined) return undefined;
+  let chars = 0;
+  let cost = 2;
+  for (const c of text) {
+    cost += jsonBytes(c);
+    if (chars && cost > MAX_JSON) break;
+    chars += c.length;
+  }
+  return { text: text.slice(0, chars), bytes: Buffer.byteLength(text.slice(0, chars)) };
+}
+
+export function fileRead(files: MockFiles, args: Record<string, unknown>): FilePart {
+  const { offset = 0, length = 0, tail = false, revision = "" } = args as { offset?: number; length?: number; tail?: boolean; revision?: string };
+  if (offset < 0 || length < 0) throw invalidArg("offset and length are not negative");
+  if (tail && offset) throw invalidArg("tail reads the end, so it takes no offset");
+  const f = files.pageFile(resolve(args));
+  if (!f.realPath) throw pageReadFailed(`there is no file at ${f.path}`, Code.NotFound);
+  if (!f.data) throw invalidArg(`${f.path} is a folder`);
+  const now = revisionOf(f);
+  if (revision && revision !== now) throw pageReadFailed(`${f.path} has changed`, Code.FailedPrecondition, "changed");
+  const size = f.data.length;
+  const most = Math.min(length || MAX_BYTES, MAX_BYTES);
+  let at = Math.min(offset, size);
+  if (tail) at = f.binary ? Math.max(0, size - most) : tailOf(f.data, most).offset;
+  const rest = f.data.subarray(at);
+  const part = f.binary ? undefined : textPart(rest, most);
+  const bytes = part?.bytes ?? Math.min(most, rest.length);
+  return {
+    revision: now, size, offset: at, ...(at + bytes < size ? { next: at + bytes } : {}), binary: !!f.binary,
+    ...(part ? { text: part.text } : { contents: Buffer.from(rest.subarray(0, bytes)).toString("base64") }),
+  };
+}

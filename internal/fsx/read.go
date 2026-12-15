@@ -114,6 +114,8 @@ type FileContents struct {
 	Media      bool
 	MIMEType   string
 	ModifiedAt time.Time
+	// Revision is another one after every change of the real file (RevisionOf).
+	Revision string
 }
 
 // ReadFile reads at most maxBytes of the file at path. Zero means MaxReadBytes; a text
@@ -209,6 +211,16 @@ func readTail(f *os.File, out FileContents, limit int64) (FileContents, error) {
 		return FileContents{}, fmt.Errorf("fsx: read %s: %w", out.Path, err)
 	}
 	b = b[:n]
+	skip := tailStart(b)
+	out.Contents = b[skip:]
+	out.Offset = start + int64(skip)
+	out.TruncatedStart = out.Offset > 0
+	return out, nil
+}
+
+// tailStart is where the end of a text file begins in b, its last bytes and one more before
+// them: at the first line that starts there, else at the first whole character.
+func tailStart(b []byte) int {
 	skip := 1 // the byte before the window: kept only to see whether a line ends there
 	// A break that is the file's last byte starts nothing: the window is one line.
 	if i := bytes.IndexByte(b[:max(len(b)-1, 0)], '\n'); i >= 0 {
@@ -219,60 +231,35 @@ func readTail(f *os.File, out FileContents, limit int64) (FileContents, error) {
 			skip++
 		}
 	}
-	skip = min(skip, len(b))
-	out.Contents = b[skip:]
-	out.Offset = start + int64(skip)
-	out.TruncatedStart = out.Offset > 0
-	return out, nil
+	return min(skip, len(b))
 }
 
 // openRead is ReadFile's rules applied to path: the file it names, open, with what was
 // learnt of it. A missing path and a directory come back as NotFound or IsDir with no file;
 // a refusal is an error (see ReadFile). The caller closes the file.
 func openRead(roots ReadRoots, baseDir, path string) (FileContents, *os.File, error) {
-	p, err := ResolveReadPath(roots.Home, baseDir, path)
-	if err != nil {
-		return FileContents{}, nil, err
-	}
-	out := FileContents{Path: p}
-	real, err := filepath.EvalSymlinks(p)
-	if errors.Is(err, fs.ErrNotExist) {
-		if !roots.Allows(p) {
-			return FileContents{}, nil, outsideRoots(path)
-		}
-		out.NotFound, out.OutsideHome = true, roots.outsideHome(p, p)
-		if dir, err := filepath.EvalSymlinks(filepath.Dir(p)); err == nil {
-			out.RealPath = filepath.Join(dir, filepath.Base(p))
-		}
-		return out, nil, nil
-	}
-	if err != nil {
-		return FileContents{}, nil, fmt.Errorf("fsx: read %s: %w", p, err)
-	}
-	if !roots.Allows(real) {
-		return FileContents{}, nil, outsideRoots(path)
-	}
-	out.OutsideHome = roots.outsideHome(p, real)
-	out.RealPath = real
-	fi, err := os.Stat(real)
-	if err != nil {
-		return FileContents{}, nil, fmt.Errorf("fsx: read %s: %w", p, err)
-	}
-	// Asked first because a folder macOS keeps closed can be stat'd but not opened.
-	if err := out.describe(fi, path); err != nil || out.IsDir {
+	out, err := roots.look(baseDir, path)
+	if err != nil || out.NotFound || out.IsDir {
 		return out, nil, err
 	}
-	f, err := roots.open(real)
+	return roots.openSeen(out, path)
+}
+
+// openSeen opens the regular file that look found for path. out is what it found.
+func (r ReadRoots) openSeen(out FileContents, path string) (FileContents, *os.File, error) {
+	p, real := out.Path, out.RealPath
+	f, err := r.open(real)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) { // removed since the stat
 			return FileContents{Path: p, NotFound: true, OutsideHome: out.OutsideHome}, nil, nil
 		}
 		if isPrivacyDenial(err) { // TCC lets a stat through and refuses the open
-			return FileContents{}, nil, notPermitted(roots.Home, p, real, reading, err)
+			return FileContents{}, nil, notPermitted(r.Home, p, real, reading, err)
 		}
 		return FileContents{}, nil, fmt.Errorf("fsx: read %s: %w", p, err)
 	}
-	if fi, err = f.Stat(); err != nil {
+	fi, err := f.Stat()
+	if err != nil {
 		_ = f.Close()
 		return FileContents{}, nil, fmt.Errorf("fsx: read %s: %w", p, err)
 	}
@@ -281,6 +268,41 @@ func openRead(roots ReadRoots, baseDir, path string) (FileContents, *os.File, er
 		return out, nil, err
 	}
 	return out, f, nil
+}
+
+// look is what openRead learns of path without opening it.
+func (r ReadRoots) look(baseDir, path string) (FileContents, error) {
+	p, err := ResolveReadPath(r.Home, baseDir, path)
+	if err != nil {
+		return FileContents{}, err
+	}
+	out := FileContents{Path: p}
+	real, err := filepath.EvalSymlinks(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		if !r.Allows(p) {
+			return FileContents{}, outsideRoots(path)
+		}
+		out.NotFound, out.OutsideHome = true, r.outsideHome(p, p)
+		if dir, err := filepath.EvalSymlinks(filepath.Dir(p)); err == nil {
+			out.RealPath = filepath.Join(dir, filepath.Base(p))
+		}
+		return out, nil
+	}
+	if err != nil {
+		return FileContents{}, fmt.Errorf("fsx: read %s: %w", p, err)
+	}
+	if !r.Allows(real) {
+		return FileContents{}, outsideRoots(path)
+	}
+	out.OutsideHome = r.outsideHome(p, real)
+	out.RealPath = real
+	fi, err := os.Stat(real)
+	if err != nil {
+		return FileContents{}, fmt.Errorf("fsx: read %s: %w", p, err)
+	}
+	// Asked before an open because a folder macOS keeps closed can be stat'd but not opened.
+	err = out.describe(fi, path)
+	return out, err
 }
 
 // OpenMedia opens the video or audio file at path for streaming, by ReadFile's rules (path
@@ -320,6 +342,7 @@ func OpenMedia(roots ReadRoots, baseDir, path string) (*os.File, FileContents, e
 // or a directory: a FIFO has no end to read to, and a device is never a document.
 func (c *FileContents) describe(fi fs.FileInfo, path string) error {
 	c.Mode, c.Size, c.ModifiedAt, c.IsDir = fi.Mode().Perm(), fi.Size(), fi.ModTime(), fi.IsDir()
+	c.Revision = RevisionOf(fi)
 	if !c.IsDir && !fi.Mode().IsRegular() {
 		return fmt.Errorf("%w: %s is not a regular file", ErrInvalidArgument, path)
 	}
@@ -390,14 +413,18 @@ func MediaType(name string) (string, bool) {
 // mimeByExt, else sniffed (http.DetectContentType: "text/plain; charset=utf-8" for
 // text, "application/octet-stream" when unknown).
 func DetectMIME(name string, head []byte) string {
-	ext := strings.ToLower(filepath.Ext(name))
-	if t, ok := mimeByExt[ext]; ok {
-		return t
-	}
-	if t, ok := mediaByExt[ext]; ok {
+	if t, ok := mimeByName(name); ok {
 		return t
 	}
 	return http.DetectContentType(head)
+}
+
+// mimeByName is the MIME type of a file named name, if its extension says it.
+func mimeByName(name string) (string, bool) {
+	if t, ok := mimeByExt[strings.ToLower(filepath.Ext(name))]; ok {
+		return t, true
+	}
+	return MediaType(name)
 }
 
 // TextMIME reports whether a MIME type is text the viewer can show as source.

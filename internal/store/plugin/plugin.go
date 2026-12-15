@@ -261,17 +261,17 @@ type Store interface {
 }
 
 // ConsentText is the one question a plugin is added with: what it is, where it comes from
-// (origin, as in the plugins row; "" when not known) and, for an executable, that it
-// runs programs as the user. Installing it is trusting it: from then on it may use the
+// (origin, as in the plugins row; "" when not known), that it can read the user's files
+// and, for an executable, that it runs programs as the user. Installing it is trusting it: from then on it may use the
 // whole plugin API, so there is nothing more to list.
 func ConsentText(m pluginsdk.Manifest, origin string) string {
 	from := ""
 	if origin != "" {
-		from = "comes from " + originWords(origin) + " and "
+		from = "comes from " + originWords(origin) + ". It "
 	}
-	what := fmt.Sprintf("runs programs as you (%s).", strings.Join(m.Exec, " "))
+	what := fmt.Sprintf("can read your files and runs programs as you (%s).", strings.Join(m.Exec, " "))
 	if m.FrontendOnly() {
-		what = "adds pages that can use Code Foundry for you. It runs no program of its own."
+		what = "adds pages that can read your files and use Code Foundry for you. It runs no program of its own."
 	}
 	return fmt.Sprintf("Enable %s %s? It %s%s", m.DisplayNameOr(), m.Version, from, what)
 }

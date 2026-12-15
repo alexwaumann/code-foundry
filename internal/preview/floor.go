@@ -16,6 +16,11 @@ var credentialPaths = []string{
 	".netrc", ".git-credentials", ".npmrc", ".pypirc", "Library",
 }
 
+// pageRefused are the entries under home that a page's file operations refuse, beside Code
+// Foundry's own data: keys a page has no use for. A page reads everything else the File tab
+// does, more than a grant serves, as a viewer of the user's files is one.
+var pageRefused = []string{".ssh", ".gnupg", ".aws", ".netrc", ".git-credentials"}
+
 // homeMarkers are the files that make a directory a Code Foundry config home wherever it
 // is: a running daemon's token, and the pages port a daemon keeps after it stops.
 var homeMarkers = []string{filepath.Base(paths.New("").Token()), filepath.Base(paths.New("").PagesPort())}
@@ -46,12 +51,23 @@ type Floor struct {
 }
 
 // NewFloor returns the floor for home (resolved, fsx.HomeRoot) and the config home p.
-func NewFloor(home string, p paths.Paths) Floor {
+func NewFloor(home string, p paths.Paths) Floor { return newFloor(home, p, credentialPaths) }
+
+// PageFiles reads files for the page operations (internal/pageop): what the File tab reads
+// under home and the temp folders temps (fsx.TempRoots), except pageRefused and every
+// config home outside its checkouts and pages. It is the one place that says which files a
+// page may read, and decides as Guarded does, by file identity too.
+func PageFiles(home string, p paths.Paths, temps []string) *fsx.Reader {
+	floor := newFloor(home, p, pageRefused).WithTemp(temps)
+	return &fsx.Reader{Roots: floor.roots(), Refused: floor.Guarded}
+}
+
+func newFloor(home string, p paths.Paths, creds []string) Floor {
 	f := Floor{home: home, homes: []string{realPath(p.Home())}}
 	if def := realPath(filepath.Join(home, paths.DirName)); def != f.homes[0] {
 		f.homes = append(f.homes, def)
 	}
-	for _, c := range credentialPaths {
+	for _, c := range creds {
 		f.creds = append(f.creds, filepath.Join(home, c))
 	}
 	return f

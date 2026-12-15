@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	maxReadTime  = 15 * time.Second
-	maxReadBytes = 2 << 20
+	maxReadTime = 15 * time.Second
+	// MaxReadBytes is the most a read may answer with, as JSON.
+	MaxReadBytes = 2 << 20
 	// maxWatches is how many watches one page may have at a time.
 	maxWatches = 16
 	// watchRetry is when a watch that is unavailable tries again without a change.
@@ -67,7 +68,7 @@ func resourceResult(data json.RawMessage, err error) ResourceSnapshot {
 	if err != nil {
 		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, err)}
 	}
-	if len(data) > maxReadBytes {
+	if len(data) > MaxReadBytes {
 		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.TooLarge, "resource exceeds 2 MiB"))}
 	}
 	if !json.Valid(data) {

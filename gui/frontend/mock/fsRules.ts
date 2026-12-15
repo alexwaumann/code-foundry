@@ -74,6 +74,13 @@ export function guarded(p: string): boolean {
   return inConfigHomeOutside(p, READABLE) || CREDENTIALS.some((c) => within(c, p));
 }
 
+/** preview.PageFiles: p is refused to every page, whatever the File tab shows. */
+const PAGE_REFUSED = [".ssh", ".gnupg", ".aws", ".netrc", ".git-credentials"].map((c) => `${HOME}/${c}`);
+
+export function pageRefused(p: string): boolean {
+  return inConfigHomeOutside(p, READABLE) || PAGE_REFUSED.some((c) => within(c, p));
+}
+
 /** Floor.InConfigHome: a write may not reach p (the config home outside its checkouts, p's own directory asked too). */
 export function inConfigHome(p: string): boolean {
   const dir = p.slice(0, p.lastIndexOf("/")) || "/";

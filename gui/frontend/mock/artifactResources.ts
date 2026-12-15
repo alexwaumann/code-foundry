@@ -1,5 +1,6 @@
 /** Artifact reads use the existing command registry and GitHub fixtures. */
 import { createHash } from "node:crypto";
+import { setInterval } from "node:timers/promises";
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { isArtifactRead } from "../src/api/artifactReads";
@@ -19,6 +20,7 @@ import { gitCommit, gitLog, gitRefs } from "./gitLog";
 import { gitWorktrees } from "./gitWorktrees";
 import { Hub } from "./hub";
 import { pageReadFailed } from "./pageReadFailed";
+import { fileRead, fileStat } from "./pageFiles";
 import type { World } from "./world";
 
 const defaults = { alwaysEmitImplicit: true };
@@ -119,6 +121,8 @@ async function readResource(world: World, q: ArtifactResourceQuery | undefined, 
   if (q.resource === "git.log") return JSON.stringify(gitLog(world, args as unknown as ReadTypes["git.log"][0]));
   if (q.resource === "git.commit") return JSON.stringify(gitCommit(world, args as unknown as ReadTypes["git.commit"][0]));
   if (q.resource === "git.refs") return JSON.stringify(gitRefs(world, args as unknown as ReadTypes["git.refs"][0]));
+  if (world.files && q.resource === "file.stat") return JSON.stringify(fileStat(world.files, args));
+  if (world.files && q.resource === "file.read") return JSON.stringify(fileRead(world.files, args));
   const { repo, number, branch, query = "", headSha, path, part = 0, revision = "" } = args;
   const gh = world.gh;
   if (q.resource === "pr.viewer") {
@@ -179,6 +183,8 @@ async function* changes(world: World, query: ArtifactResourceQuery | undefined, 
   // The stream ends with the events', as when the daemon goes away.
   void pass(events()).catch(() => {}).finally(() => { reasons.endAll(); });
   if (query?.resource === "git.changes") void pass(world.checkoutReads.subscribe(signal));
+  // As the daemon, a file is asked for every second, and only another answer is news.
+  if (query?.resource === "file.stat") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
   yield* reasons.subscribe(signal, [null]);
 }
 
