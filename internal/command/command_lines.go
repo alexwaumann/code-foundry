@@ -12,12 +12,12 @@ import (
 // A terminal's foreground and last command lines (Terminal.foreground, last_command) and the
 // line a snoozed terminal's tab keeps for "Run again" (the "ran" param, a remembered tab's
 // Fresh.Ran, a quick terminal's Ran) are what the user typed, arguments and all. The app, the CLI, a thread's model
-// through its CLI and a plugin run as the user and could read the process table themselves.
-// A page cannot: its read-only verbs run without asking, so they leave the lines out for an
-// untrusted caller (a page, or a call that does not say who it is).
+// through its CLI, a plugin and a trusted page run as the user and could read the process table
+// themselves. A call that does not say who it is (Context.Unnamed) gets read-only verbs
+// without asking, so they leave the lines out for it.
 
 // hidesCommandLines reports whether uctx's caller does not get terminal command lines.
-func hidesCommandLines(uctx Context) bool { return uctx.Untrusted() }
+func hidesCommandLines(uctx Context) bool { return uctx.Unnamed() }
 
 // terminalsFor is terms as uctx's caller may read them: copies without the command lines when
 // it may not, terms itself otherwise.

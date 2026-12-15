@@ -55,7 +55,7 @@ function TrustPage({ access, compact }: { access: PageAccessView; compact: boole
           <h2 className="text-body font-semibold text-cf-text">Trust this page?</h2>
           <p className="mt-1 text-caption wrap-anywhere text-cf-text-muted"><bdi>{tildify(access.path)}</bdi></p>
         </div>
-        <p className="text-body-sm">This file will run directly in WebKit, and can read your threads, projects and pull requests, act in Code Foundry when you click in it, and use the network. Only trust it if you trust its source and the scripts it loads.</p>
+        <p className="text-body-sm">This file will run directly in WebKit, and can read your threads, projects and pull requests, and use the network. When you click in it, it can run programs and post to GitHub without asking again. Only trust it if you trust its source and the scripts it loads.</p>
         <p className="text-body-sm text-cf-text-muted">It stays trusted after any change to the file, until you stop trusting it.</p>
         {access.trustHistory === "restore" && <p className="text-body-sm text-cf-warning-text">Trusting this page again will restore its saved keys.</p>}
         {error}
@@ -152,7 +152,7 @@ function TrustControls({ access, close }: { access: PageAccessView; close: () =>
     <div className="flex shrink-0 flex-col gap-3 px-4 py-3">
       <p className="text-body-sm">{confirm
         ? "Return to the sandbox and stop access in all open views? Changes to the file won’t bring the trust back. Trusting the page again restores its saved keys."
-        : "This page can read your threads, projects and pull requests, act in Code Foundry when you click in it, and use the network."}</p>
+        : "This page can read your threads, projects and pull requests, and use the network. When you click in it, it can run programs and post to GitHub without asking again."}</p>
       {error}
       <div className="flex items-center justify-end gap-2">
         {confirm

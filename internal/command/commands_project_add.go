@@ -71,17 +71,16 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 	return r.RegisterAll(
 		Command{
 			Name:  "project.add",
-			Page:  PageState,
 			Title: "Add Project",
 			Description: "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. " +
 				"Opens the Add Project dialog in the app.",
 			Category: "Project",
 			Args: []ArgSpec{
-				{Name: "path", Type: Path, Positional: true, PageAsks: true,
+				{Name: "path", Type: Path, Positional: true,
 					Description: "Project folder to add without the dialog (a git repository or any folder under home)"},
 			},
 			// The GUI presents it (the dialog, which calls ProjectService.Register itself) and
-			// never invokes it; this is the CLI's and a page's answer. The palette does not
+			// never invokes it; this is the CLI's, a page's and a plugin's answer. The palette does not
 			// prompt for an optional path.
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				path := a.Path("path")

@@ -87,7 +87,7 @@ func TestEmberMemoryCaller(t *testing.T) {
 				{"ember.memory.edit", map[string]string{"id": "missing", "text": "changed", "kind": "personal"}},
 				{"ember.memory.forget", map[string]string{"id": "missing"}},
 			} {
-				res, err := f.reg.Invoke(t.Context(), tc.c, action.name, action.args)
+				res, err := f.reg.Invoke(t.Context(), tc.c, action.name, action.args, command.Confirmed(tc.c.Unnamed()))
 				if tc.source == "" {
 					if connect.CodeOf(err) != connect.CodePermissionDenied {
 						t.Errorf("%s: want refusal, got %v", action.name, err)

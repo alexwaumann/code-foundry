@@ -83,7 +83,7 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 - **Every other verb runs only from a click or key press in the page**: in the `click` (or
   `submit`) handler, never on load, from a timer or from `cf.on`. The press counts for 5 seconds:
   start the call before any slow await. For several, start them all in the handler: `await Promise.all(items.map((x) => cf.run(…)))`; a slider on `change`, not `input`.
-- **The app asks the user** before a verb that needs it, or that runs a program, saves a file, writes to git or GitHub or installs code, in its own dialog: add no `confirm()`. One question at a time, 5 s apart, 3 a minute (more reject `invalid`): ask from one button, not a loop.
+- **The app asks the user** before a merge, delete, restart or file replaced, in its own dialog: add no `confirm()`. Any other verb (push, comment, terminal) runs on the click. One question at a time, 5 s apart, 3 a minute (more reject `invalid`): ask from one button, not a loop.
 - **On success** update that row at once, in your own words: never print `text`.
 - **This thread**: pass `id` (`id: cf.thread?.id` for the page's own: without one, archive, remove and snooze
   refuse it). Leave `cf.thread?.id` out of lists of threads to act on: archiving it closes the page.

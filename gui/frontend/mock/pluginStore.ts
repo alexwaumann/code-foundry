@@ -1989,7 +1989,7 @@ export class MockPlugins {
             args,
             ...(when ? { whyUnavailable: (ctx: UiContext | undefined) => this.evalWhen(when, ctx).reason } : {}),
           },
-          declared: { page: "runs", ...(c.confirm ? { confirm: c.confirm } : {}), args: declArgs } satisfies DeclaredCommand,
+          declared: { ...(c.confirm ? { confirm: c.confirm } : {}), args: declArgs } satisfies DeclaredCommand,
           when: (ctx) => this.evalWhen(when, ctx).ok,
           run: (ctx, a) => this.runCommand(p.name, c.name, ctx, a),
         });
@@ -2171,7 +2171,7 @@ export class MockPlugins {
         args,
         whyUnavailable: (ctx) => this.availability(s, ctx).reason,
       },
-      declared: { page: "runs", args: declArgs },
+      declared: { args: declArgs },
       when: (ctx) => this.availability(s, ctx).ok,
       run: (ctx, a) => {
         if (threadScoped || a.pane) {
@@ -2194,7 +2194,7 @@ const ARG_TYPES: Record<string, ArgType> = { "": ArgType.STRING, string: ArgType
 /** Context.FromUser: the app's or a CLI's call from a view, or not from a thread. */
 function fromUser(ctx: UiContext | undefined): boolean {
   const c = ctx as Partial<CallContext> | undefined;
-  if (c?.untrusted) return false;
+  if (c?.unnamed) return false;
   const origin = ctx?.origin ?? CallOrigin.UNSPECIFIED;
   if (origin !== CallOrigin.UNSPECIFIED && origin !== CallOrigin.CLI) return false;
   return Boolean(ctx?.activeView) || !c?.callerThreadId;

@@ -16,7 +16,6 @@ const ViewNeedsNext = "needs.next"
 func (d ViewDeps) needsNextCommand() Command {
 	return Command{
 		Name:        "thread.needs.next",
-		Page:        PageState,
 		Title:       "Next Thread Needing You",
 		Description: "Open the Needs you popup of the next thread waiting on you: a question, a permission or a plan to approve.",
 		Category:    "View",

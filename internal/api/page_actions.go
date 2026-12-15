@@ -167,9 +167,6 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 	}
 	// Never expose a registry error, log message, or second-stage question to
 	// the document. A write that already ran must not be automatically retried.
-	if errors.Is(err, command.ErrPageQuestionTooLong) {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("the confirmation is too long to display in full. Shorten the action and try again"))
-	}
 	if errors.Is(err, command.ErrInvalidArgs) {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("invalid artifact action arguments"))
 	}

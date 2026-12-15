@@ -411,7 +411,7 @@
     {
       "name": "dictation.download",
       "title": "Download Dictation Model",
-      "description": "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes. A page asks the user first.",
+      "description": "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes.",
       "category": "Dictation"
     },
     {
@@ -1249,7 +1249,7 @@
     {
       "name": "ember.enable",
       "title": "Ember: Turn On",
-      "description": "Turn Ember on (the ember.enabled setting): its thread is made on first use, in ~/.code-foundry/residents/ember. A page asks the user first.",
+      "description": "Turn Ember on (the ember.enabled setting): its thread is made on first use, in ~/.code-foundry/residents/ember.",
       "category": "Ember",
       "noPalette": true
     },
@@ -1415,7 +1415,7 @@
     {
       "name": "composer.draft.clear",
       "title": "Clear Draft",
-      "description": "End a draft whose text was deleted: its tab is the space's empty composer again, or closes when the space has one already. A draft is the user's: a thread cannot clear one, and a page asks the user first.",
+      "description": "End a draft whose text was deleted: its tab is the space's empty composer again, or closes when the space has one already. A draft is the user's: a thread cannot clear one.",
       "category": "Layout",
       "args": [
         {
@@ -1542,7 +1542,7 @@
     {
       "name": "composer.draft.discard",
       "title": "Discard Draft",
-      "description": "End a draft and close its tab when it is open; its text is gone. A draft is the user's: a thread cannot discard one, and a page asks the user first.",
+      "description": "End a draft and close its tab when it is open; its text is gone. A draft is the user's: a thread cannot discard one.",
       "category": "Layout",
       "args": [
         {
@@ -2994,7 +2994,7 @@
         {
           "name": "asked",
           "type": "ARG_TYPE_STRING",
-          "description": "Set by the app's question to a page: what the user said yes to. A call that is no longer that runs nothing"
+          "description": "Set by the app's question: what the user said yes to. A call that is no longer that runs nothing"
         },
         {
           "name": "settle",
@@ -4910,7 +4910,7 @@
     {
       "name": "settings.set",
       "title": "Change Setting",
-      "description": "Set one setting. The value is validated against the setting's type and written to the settings file. A page asks the user first; a user-only setting is refused from a page, a plugin or a thread.",
+      "description": "Set one setting. The value is validated against the setting's type and written to the settings file. A user-only setting is refused from a page, a plugin or a thread.",
       "category": "Settings",
       "args": [
         {
@@ -5128,7 +5128,7 @@
     {
       "name": "settings.reset",
       "title": "Reset Setting",
-      "description": "Return one setting to its default. A page asks the user first; a user-only setting is refused from a page, a plugin or a thread.",
+      "description": "Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread.",
       "category": "Settings",
       "args": [
         {
@@ -8336,7 +8336,7 @@
         {
           "name": "query",
           "type": "ARG_TYPE_STRING",
-          "description": "Text to pre-fill (not from a page)"
+          "description": "Text to pre-fill"
         }
       ],
       "noPalette": true

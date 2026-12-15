@@ -77,7 +77,6 @@ func (d ViewDeps) settingPage(ctx context.Context, key string) (string, error) {
 func (d ViewDeps) settingsCommand() Command {
 	return Command{
 		Name:  "view.settings",
-		Page:  PageState,
 		Title: "Settings",
 		Description: "Show the settings page in every app window; --page opens it on one page (memory, plugins, skills, appearance, …), " +
 			"--setting at one setting's row (layout.threads_open_as).",

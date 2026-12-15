@@ -31,7 +31,7 @@ func (l layout) threadsOpenAsCommand() Command {
 		},
 		// The GUI's switch dialog reads it; agents switch with settings.set (NoIndex: not in
 		// the agents' guide, still in `code-foundry commands` and help).
-		ReadOnly: true, NoPalette: true, NoKeybinding: true, NoIndex: true, Page: PageState,
+		ReadOnly: true, NoPalette: true, NoKeybinding: true, NoIndex: true,
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
 			snap, err := l.state()
 			if err != nil {

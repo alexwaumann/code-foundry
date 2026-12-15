@@ -17,7 +17,6 @@ import (
 func closeCommand(b GhBackend, slug, number ArgSpec, closed bool) Command {
 	c := Command{
 		Name:        "pr.reopen",
-		Page:        PageState,
 		NoPalette:   true,
 		Title:       "Reopen Pull Request",
 		Description: "Reopen a closed pull request that was not merged (GitHub's Reopen pull request button).",

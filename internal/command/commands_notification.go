@@ -146,7 +146,6 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 		Command{
 			Name:      "notification.post",
 			NoIndex:   true,
-			Page:      PageState,
 			NoPalette: true,
 			Title:     "Notifications: Post",
 			Description: "Post a notification to the bell. One per key: posting a key again with the same content changes nothing, " +
@@ -203,7 +202,6 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 		},
 		Command{
 			Name:         "notification.dismiss",
-			Page:         PageState,
 			NoPalette:    true,
 			NoIndex:      true,
 			Title:        "Notifications: Dismiss",
@@ -229,7 +227,6 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 		},
 		Command{
 			Name:         "notification.snooze",
-			Page:         PageState,
 			NoPalette:    true,
 			NoIndex:      true,
 			Title:        "Notifications: Snooze",
@@ -258,7 +255,6 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			// notification marks that one seen in the store.
 			Name:         "notification.seen",
 			NoIndex:      true,
-			Page:         PageState,
 			NoPalette:    true,
 			Title:        "Notifications: Mark Seen",
 			Description:  "Mark the bell's notifications seen, which takes the badge off the bell; with an id, only that one. A notification is unseen again when it next arrives.",
@@ -294,7 +290,6 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 		Command{
 			Name:         "notification.clear",
 			NoIndex:      true,
-			Page:         PageState,
 			Title:        "Notifications: Clear All",
 			Description:  "Dismiss every notification in the bell. Snoozed and scheduled ones stay.",
 			Category:     "Notifications",
@@ -313,7 +308,6 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 		Command{
 			Name:         "notification.withdraw",
 			NoIndex:      true,
-			Page:         PageState,
 			NoPalette:    true,
 			Title:        "Notifications: Withdraw",
 			Description:  "Take back a notification notification post put up with a key, once what it says no longer holds.",

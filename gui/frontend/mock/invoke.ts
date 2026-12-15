@@ -1,6 +1,6 @@
 /**
  * Registry.Invoke's steps, as internal/command runs them before a command's Run
- * (registry.go, args.go, resolve.go, confirm.go, page_ask.go): the args are checked and
+ * (registry.go, args.go, resolve.go, confirm.go, unnamed_ask.go): the args are checked and
  * parsed against the command's specs, id suffixes resolve, the caller's context takes the
  * explicit context-bound args, and a confirmation is worded. World.invoke strings them
  * together around the entry's own `when` and `run`.
@@ -44,8 +44,8 @@ export type CallContext = UiContext & {
   callerThreadId: string;
   /** ConfirmedIn: the call is a confirmed re-invoke (a Run's own question is answered). */
   confirmed?: boolean;
-  /** Context.Untrusted as the call came in (a page, or a caller that said nothing); false for the mock's own calls. */
-  untrusted?: boolean;
+  /** Context.Unnamed as the call came in (a caller that did not say who it is); false for the mock's own calls. */
+  unnamed?: boolean;
   /** Context.FromUser as the call came in; true for the mock's own calls. */
   fromUser?: boolean;
   /** Args.Given and Args.Blank: the args the caller passed, and passed empty. */
@@ -80,9 +80,9 @@ export function confirmedIn(ctx: UiContext | undefined): boolean {
   return (ctx as Partial<CallContext> | undefined)?.confirmed ?? false;
 }
 
-/** Context.Untrusted of a Run's context. */
-export function callerUntrusted(ctx: UiContext | undefined): boolean {
-  return (ctx as Partial<CallContext> | undefined)?.untrusted ?? false;
+/** Context.Unnamed of a Run's context. */
+export function callerUnnamed(ctx: UiContext | undefined): boolean {
+  return (ctx as Partial<CallContext> | undefined)?.unnamed ?? false;
 }
 
 /** Context.FromUser of a Run's context: the app's window, or a CLI not run from a thread. */
@@ -108,10 +108,10 @@ export function blank(ctx: UiContext | undefined, name: string): boolean {
   return (ctx as Partial<CallContext> | undefined)?.blank?.has(name) ?? false;
 }
 
-/** Context.Untrusted: a page, or a caller that named neither an origin nor a view (internal/api callerContext). */
-export function untrusted(ctx: UiContext | undefined): boolean {
+/** Context.Unnamed: a caller that named neither an origin nor a view, or a page that named no file (internal/api callerContext). */
+export function unnamed(ctx: UiContext | undefined): boolean {
   const origin = ctx?.origin ?? CallOrigin.UNSPECIFIED;
-  if (origin === CallOrigin.PAGE) return true;
+  if (origin === CallOrigin.PAGE) return !ctx?.pagePath;
   return origin === CallOrigin.UNSPECIFIED && !ctx?.activeView;
 }
 
@@ -398,53 +398,45 @@ export function confirmDigest(message: string): string {
   return createHash("sha256").update(message, "utf8").digest("hex").slice(0, 32);
 }
 
-/** The daemon's byteSize (commands_file_export.go), as page_ask.go words a value's size. */
+/** The daemon's byteSize (commands_file_export.go), as unnamed_ask.go words a value's size. */
 export function byteSize(n: number): string {
   if (n < 1024) return n === 1 ? "1 byte" : `${String(n)} bytes`;
   return `${(n / 1024).toFixed(1)} KiB`;
 }
 
-/** pageCall: the call in the CLI's words, every arg with a value, defaults and context included. */
-export function pageCall(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs): string {
+/** callLine: the call in the CLI's words, every arg with a value, defaults and context included. */
+function callLine(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs): string {
   let out = command;
   for (const s of specs) {
     const v = args.values[s.name];
     if (v === undefined) continue;
     if (s.type === ArgType.BOOL) out += v === "true" ? ` --${s.name}` : ` --${s.name}=false`;
     else if (s.type === ArgType.INT) out += ` --${s.name} ${v}`;
-    else if (declared?.args?.[s.name]?.pageShowsSize && args.given.has(s.name)) out += ` --${s.name} <${byteSize(Buffer.byteLength(v, "utf8"))}>`;
+    else if (declared?.args?.[s.name]?.showSize && args.given.has(s.name)) out += ` --${s.name} <${byteSize(Buffer.byteLength(v, "utf8"))}>`;
     else if (v !== "") out += ` --${s.name} ${goQuote(v)}`;
   }
   return out;
 }
 
-/** pageAskMax: a question longer than this is refused, not cut (pageAskFits). */
-const PAGE_ASK_MAX = 800;
+/** unnamedAskMax: a question longer than this is refused, not cut (unnamedAskFits). */
+const UNNAMED_ASK_MAX = 800;
 
-export function pageAskFits(command: string, msg: string): void {
+function unnamedAskFits(command: string, msg: string): void {
   // utf8.RuneCountInString: code points.
   const n = Array.from(msg).length;
-  if (n > PAGE_ASK_MAX) throw new CommandError("unavailable", `${command}: this call is too long to show the user (${String(n)} characters, at most ${String(PAGE_ASK_MAX)})`, true);
+  if (n > UNNAMED_ASK_MAX) throw new CommandError("unavailable", `${command}: this call is too long to show the user (${String(n)} characters, at most ${String(UNNAMED_ASK_MAX)})`, true);
 }
 
-/** asksPage: whether an untrusted caller's call needs the user's yes. */
-export function asksPage(readOnly: boolean, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs): boolean {
-  if (readOnly) return false;
-  // A command the daemon does not declare is a plugin's: PageRuns, the zero value.
-  if (!declared || declared.page === "runs") return true;
-  return specs.some((s) => declared.args?.[s.name]?.pageAsks && (args.values[s.name] ?? "") !== "" && args.values[s.name] !== "false");
-}
-
-/** pageQuestion: the call as it will run, every value quoted, and what the call alone does not show. */
-export function pageQuestion(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs, detail: string): string {
-  let msg = `Run this?\n${pageCall(command, specs, declared, args)}`;
+/** unnamedQuestion: the call as it will run, every value quoted, and what the call alone does not show. */
+export function unnamedQuestion(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs, detail: string): string {
+  let msg = `Run this?\n${callLine(command, specs, declared, args)}`;
   if (detail) msg += `\n${detail}`;
-  pageAskFits(command, msg);
+  unnamedAskFits(command, msg);
   return msg;
 }
 
-/** pageConfirm: a Confirm command's own words to an untrusted caller, values that would draw lines quoted, then the call. */
-export function pageConfirm(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs, message: string): string {
+/** unnamedConfirm: a Confirm command's own words to an unnamed caller, values that would draw lines quoted, then the call. */
+export function unnamedConfirm(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs, message: string): string {
   let msg = message;
   for (const s of specs) {
     const v = args.values[s.name];
@@ -452,7 +444,7 @@ export function pageConfirm(command: string, specs: ArgDef[], declared: Declared
     const q = goQuote(v);
     if (q.slice(1, -1) !== v) msg = msg.replaceAll(v, q);
   }
-  msg += `\n${pageCall(command, specs, declared, args)}`;
-  pageAskFits(command, msg);
+  msg += `\n${callLine(command, specs, declared, args)}`;
+  unnamedAskFits(command, msg);
   return msg;
 }

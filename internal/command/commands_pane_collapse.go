@@ -16,7 +16,7 @@ import (
 // focused open pane; opening a pane focuses it (from inside a thread, the user's focus stays).
 func (l layout) paneCollapseCommand() Command {
 	return Command{
-		Name: "pane.collapse", Title: "Toggle Collapse Pane", Category: layoutCategory, Page: PageState,
+		Name: "pane.collapse", Title: "Toggle Collapse Pane", Category: layoutCategory,
 		Description: "Collapse a pane to a rail, giving its room to the panes beside it, or open it again (default: the focused " +
 			"pane, toggled). The choice is kept with the pane until it is opened: a click on one of its rail's icons, this verb " +
 			"again, or giving one of its tabs the focus. The last open pane of a space cannot be collapsed.",

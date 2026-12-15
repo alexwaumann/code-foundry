@@ -730,8 +730,8 @@ export class MockSkills {
         },
       }),
       verb("skill.setup", {
-        // Store.Setup's plan, which a page's question shows before anything else is checked.
-        pageDetail: (_ctx, a) => {
+        // Store.Setup's plan, which an unnamed caller's question shows before anything else is checked.
+        callDetail: (_ctx, a) => {
           const { i, script } = this.setupPlan(a.name ?? "");
           return `It runs ${JSON.stringify(`/bin/sh ${script}`)} in ${JSON.stringify(this.dirOf(i))}`;
         },

@@ -124,7 +124,6 @@ func RegisterPage(r *Registry, b PageBackend) error {
 		pageTrustCommand(b, pathArg),
 		Command{
 			Name:      "page.get",
-			Page:      PageState,
 			NoPalette: true,
 			NoIndex:   true,
 			ReadOnly:  true,

@@ -1116,11 +1116,11 @@ describe("a check's copy", () => {
   it("never asks: what needs a yes is declined at once", async () => {
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
     const c = checked(true);
-    c.h.receive(run("a", "thread.archive"));
+    c.h.receive(run("a", "thread.list"));
     await vi.waitFor(() => {
       expect(c.posts.at(-1)).toMatchObject({ id: "a", error: { code: "declined" } });
     });
     expect(useConfirmStore.getState().pending).toBeNull();
-    expect(c.errors).toEqual([expect.objectContaining({ call: "thread.archive", code: "declined" })]);
+    expect(c.errors).toEqual([expect.objectContaining({ call: "thread.list", code: "declined" })]);
   });
 });

@@ -76,7 +76,6 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 	return r.RegisterAll(
 		Command{
 			Name:         "ui.palette.open",
-			Page:         PageState,
 			NoPalette:    true,
 			Title:        "Open Command Palette",
 			Description:  "Open the command palette in every connected window.",
@@ -85,13 +84,13 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 			// No keybinding: in the GUI, cmd+k is a reserved view action that opens the
 			// palette locally (gui/frontend/src/keys/bindings.ts).
 			Args: []ArgSpec{
-				{Name: "query", Type: String, Description: "Text to pre-fill (not from a page)"},
+				{Name: "query", Type: String, Description: "Text to pre-fill"},
 			},
 			Run: func(_ context.Context, uctx Context, a Args) (Result, error) {
 				// The palette takes the keyboard and Enter runs its first row, so what fills it
-				// is the user's to type when the caller is not the user.
+				// comes only from a caller that says who it is.
 				query := a.String("query")
-				if uctx.Untrusted() {
+				if uctx.Unnamed() {
 					query = ""
 				}
 				return emit(&v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{
@@ -101,7 +100,6 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 		},
 		Command{
 			Name:         "ui.notify",
-			Page:         PageState,
 			NoPalette:    true,
 			Title:        "Show Notification",
 			Description:  "Show a notification in every connected window.",
@@ -122,7 +120,6 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 		},
 		Command{
 			Name:         "ui.focus.terminal",
-			Page:         PageState,
 			NoPalette:    true,
 			Title:        "Focus Terminal",
 			Description:  "Show a terminal in every connected window: the shell window focuses its tab, opening it by the placement rules when it is closed (--pane: in that pane); a quick terminal opens under its thread.",
@@ -152,7 +149,6 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 		},
 		Command{
 			Name:         "ui.focus.project",
-			Page:         PageState,
 			NoPalette:    true,
 			Title:        "Focus Project",
 			Description:  "Show a project's page in every connected window, with the worktree's row selected when given.",

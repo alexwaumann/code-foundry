@@ -15,7 +15,6 @@ const ViewPaneFullscreen = "pane.fullscreen"
 func (d ViewDeps) paneFullscreenCommand() Command {
 	return Command{
 		Name:  "pane.fullscreen",
-		Page:  PageState,
 		Title: "Toggle Full Screen Pane",
 		Description: "Show one pane over the whole pane area of the window, the top bar and the sidebar staying, or every pane again. " +
 			"Window state: the stored layout does not change. Default: the focused pane, toggled.",

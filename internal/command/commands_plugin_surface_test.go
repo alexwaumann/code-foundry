@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -258,8 +257,6 @@ func TestPullRequestChecks(t *testing.T) {
 	}
 }
 
-// A button's command is the plugin's choice, so it runs as the plugin's; pressed from a page
-// it stays the page's, which asks more of it.
 // A page's yes to a button's question holds for the view it was asked from: the re-invoke
 // carries that view's version, and a newer view's command does not run on it.
 func TestPluginActPinsAPageYesToItsView(t *testing.T) {
@@ -289,7 +286,7 @@ func TestPluginActPinsAPageYesToItsView(t *testing.T) {
 	args := map[string]string{"name": "hello", "surface": "demo", "key": "go", "quiet": "true"}
 	_, err := reg.Invoke(context.Background(), page, "plugin.act", args)
 	var ce *command.ConfirmError
-	if !errors.As(err, &ce) || ce.Command != "plugin.act" || ce.Bind["version"] != "4" || ce.Message != "Run the first?\nplugin.hello.first" {
+	if !errors.As(err, &ce) || ce.Command != "plugin.act" || ce.Bind["version"] != "4" || ce.Message != "Run the first?" {
 		t.Fatalf("err = %#v, want the question bound to version 4", err)
 	}
 	// The view changes under the question: the same key now runs something else.
@@ -313,6 +310,8 @@ func TestPluginActPinsAPageYesToItsView(t *testing.T) {
 	}
 }
 
+// A button's command is the plugin's choice, so it runs as the plugin's; pressed from a page
+// it stays the page's.
 func TestPluginActButtonOrigin(t *testing.T) {
 	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{
 		State:    &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
@@ -343,12 +342,7 @@ func TestPluginActButtonOrigin(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			args := map[string]string{"name": "hello", "surface": "demo", "key": "go", "quiet": "true"}
-			// A plugin's command asks a page first (page_ask_test.go); the origin is the point here.
-			var ce *command.ConfirmError
-			if _, err := reg.Invoke(context.Background(), tt.ctx, "plugin.act", args); errors.As(err, &ce) {
-				maps.Copy(args, ce.Bind)
-			}
-			if _, err := reg.Invoke(context.Background(), tt.ctx, "plugin.act", args, command.Confirmed(true)); err != nil {
+			if _, err := reg.Invoke(context.Background(), tt.ctx, "plugin.act", args); err != nil {
 				t.Fatal(err)
 			}
 			if got != tt.want {

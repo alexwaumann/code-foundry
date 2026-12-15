@@ -36,7 +36,7 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
-import { confirmDigest, type CallContext } from "../invoke";
+import { callerUnnamed, confirmDigest, type CallContext } from "../invoke";
 import {
   enabledMessage,
   formatBrowse,
@@ -78,7 +78,8 @@ function uiContext(ctx: UiContext | undefined): UiContext | undefined {
   return { activeTerminalId, activeThreadId, activeProjectId, activeWorktreePath, activeView, activeWorkspaceId, origin } as UiContext;
 }
 
-const untrustedCall = (ctx: UiContext | undefined) => (ctx as Partial<CallContext> | undefined)?.untrusted ?? false;
+/** pinsYes: a page's and an unnamed caller's yes counts only for what its question showed. */
+const pinsYes = (ctx: UiContext | undefined) => ctx?.origin === CallOrigin.PAGE || callerUnnamed(ctx);
 const confirmedCall = (ctx: UiContext | undefined) => (ctx as Partial<CallContext> | undefined)?.confirmed ?? false;
 
 /** connect.Error.Error() as Go prints an in-process backend's error: "code: message". */
@@ -224,7 +225,7 @@ function threadPlace(world: World, t: { projectId?: string; workspaceId?: string
 // -------------------------------------------------------------------------------------
 // plugin.act
 
-/** actAsked: the digest of what the act would do, which a page's yes is bound to. */
+/** actAsked: the digest of what the act would do, which a pinned yes is bound to. */
 function actAsked(...parts: unknown[]): string {
   const sorted = (v: unknown): unknown =>
     v && typeof v === "object" && !Array.isArray(v)
@@ -237,16 +238,17 @@ function actAsked(...parts: unknown[]): string {
   return confirmDigest(JSON.stringify(parts.map(sorted)));
 }
 
-/** checkAsked: a page's confirmed act runs only what the user was asked about. */
-function checkAsked(ctx: UiContext | undefined, a: Record<string, string>, asked: string): void {
-  if (untrustedCall(ctx) && confirmedCall(ctx) && (asked === "" || a.asked !== asked)) {
-    throw new CommandError("unavailable", "plugin.act: this is not what the user agreed to; nothing ran", true);
-  }
+/** agreedTo: whether the user already said yes to asked; a pinned yes to something else is refused. */
+function agreedTo(ctx: UiContext | undefined, a: Record<string, string>, asked: string): boolean {
+  if (!confirmedCall(ctx) || !pinsYes(ctx)) return confirmedCall(ctx);
+  if (!a.asked) return false;
+  if (a.asked !== asked) throw new CommandError("unavailable", "plugin.act: this is not what the user agreed to; nothing ran", true);
+  return true;
 }
 
-/** pinToView: a page's question binds the yes to the view version and what it asked. */
+/** pinToView: a pinned question binds the yes to the view version and what it asked. */
 function pinToView(err: unknown, ctx: UiContext | undefined, version: bigint, asked: string): unknown {
-  if (untrustedCall(ctx) && err instanceof ConfirmNeeded && Object.keys(err.args).length === 0) {
+  if (pinsYes(ctx) && err instanceof ConfirmNeeded && Object.keys(err.args).length === 0) {
     return new ConfirmNeeded("plugin.act", err.title, err.message, err.confirmLabel, err.args, err.tone, { version: version.toString(), asked }, err.declined);
   }
   return err;
@@ -318,12 +320,12 @@ async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<str
     const args: Record<string, string> = { ...(el.args ?? {}) };
     if (el.form) for (const [k, v] of Object.entries(values ?? {})) args[k] = argString(v);
     const asked = actAsked("command", name, surface, Number(viewVersion), el.key ?? "", el.action ?? "", args);
-    checkAsked(ctx, a, asked);
-    const untrusted = untrustedCall(ctx);
-    const pressed = untrusted ? (ctx as UiContext) : ({ ...ctx, origin: CallOrigin.PLUGIN } as UiContext);
+    const agreed = agreedTo(ctx, a, asked);
+    const pins = pinsYes(ctx);
+    const pressed = pins ? (ctx as UiContext) : ({ ...ctx, origin: CallOrigin.PLUGIN } as UiContext);
     let ran: string | InvokeOut;
     try {
-      ran = await world.invoke(el.action ?? "", pressed, args, confirmedCall(ctx), untrusted);
+      ran = await world.invoke(el.action ?? "", pressed, args, agreed, pins);
     } catch (err) {
       throw pinToView(err, pressed, viewVersion, asked);
     }
@@ -336,13 +338,13 @@ async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<str
     const what = key || action;
     const value = a.value;
     const event = (v: bigint) => actAsked("event", name, surface, Number(v), key, action, value ?? null, a.values ?? "");
-    if (untrustedCall(ctx) && !confirmedCall(ctx)) {
+    const agreed = agreedTo(ctx, a, event(version));
+    if (callerUnnamed(ctx) && !agreed) {
       throw new ConfirmNeeded("plugin.act", "Act on Plugin Surface", `Press ${JSON.stringify(what)} on the ${JSON.stringify(surface)} surface of plugin ${JSON.stringify(name)}?`, "Allow", {}, "", {
         version: viewVersion.toString(),
         asked: event(viewVersion),
       });
     }
-    checkAsked(ctx, a, event(version));
     const req = create(SurfaceActRequestSchema, {
       ref,
       instance: view.instance ?? "",
@@ -507,7 +509,7 @@ export const commands: AreaCommands = (world) => {
     verb("plugin.terminals", {
       run: (ctx, a) => {
         const name = a.name ?? "";
-        const hide = untrustedCall(ctx);
+        const hide = callerUnnamed(ctx);
         const terminals = [...world.terms.values()]
           .filter((t) => t.labels.kind === "plugin" && t.labels.plugin === name)
           .map((t) => world.terminalMsg(t))

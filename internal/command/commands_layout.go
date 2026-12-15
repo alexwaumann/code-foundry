@@ -335,13 +335,13 @@ func (l layout) readCommands() []Command {
 			Description: "Print the layout: each space, its pane tree as an indented outline with split, pane and tab ids, " +
 				"each tab's kind and thread, the active tab of each pane (*) and the focused pane. --json prints the whole layout.",
 			Args:     []ArgSpec{spaceArg("Only this space")},
-			ReadOnly: true, NoPalette: true, NoKeybinding: true, Page: PageState,
+			ReadOnly: true, NoPalette: true, NoKeybinding: true,
 			Run: l.show,
 		},
 		{
 			Name: "space.list", Title: "List Spaces", Category: layoutCategory,
 			Description: "List the spaces in order, with their ids, the current one marked, and how many panes and tabs each has.",
-			ReadOnly:    true, NoPalette: true, NoKeybinding: true, Page: PageState,
+			ReadOnly:    true, NoPalette: true, NoKeybinding: true,
 			Run: func(_ context.Context, _ Context, _ Args) (Result, error) {
 				snap, err := l.state()
 				if err != nil {
@@ -380,7 +380,7 @@ func (l layout) readCommands() []Command {
 				spaceArg("Only this space"),
 				{Name: "thread", Type: String, ID: ThreadID, Description: "Only this thread's tab and its linked tabs" + IDHelp},
 			},
-			ReadOnly: true, NoPalette: true, NoKeybinding: true, Page: PageState,
+			ReadOnly: true, NoPalette: true, NoKeybinding: true,
 			Run: func(_ context.Context, uctx Context, a Args) (Result, error) {
 				snap, err := l.state()
 				if err != nil {

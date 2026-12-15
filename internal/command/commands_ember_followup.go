@@ -37,7 +37,7 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 		Command{
 			Name: "ember.followup.propose", Title: "Ember: Propose Follow-ups", Category: emberCategory,
 			Description: "Stage one private batch for review. Nothing changes until you approve this exact proposal in Ember or with ember followup decide.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{
 				{Name: "item", Type: String, Required: true, Description: "Exact delivered scheduling message id from ember request messages"},
 				{Name: "changes", Type: String, Required: true, FileOrStdin: true,
@@ -64,7 +64,7 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 		Command{
 			Name: "ember.followup.decide", Title: "Ember: Decide Follow-up Proposal", Category: emberCategory,
 			Description: "Approve or reject the entire pending proposal you reviewed. Only the user can decide.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{
 				{Name: "id", Type: String, Positional: true, Required: true, Description: "Exact proposal id from ember followup list"},
 				{Name: "approve", Type: Bool, Required: true, Description: "Use --approve to apply or --approve=false to reject"},
@@ -90,7 +90,7 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 		Command{
 			Name: "ember.followup.act", Title: "Ember: Update Follow-up", Category: emberCategory,
 			Description: "Use the current revision from ember followup list. Only you may move, cancel, run a missed follow-up or answer a question. Ember may deliver a running follow-up or ask for a decision.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{
 				{Name: "id", Type: String, Required: true, Positional: true, Description: "Exact follow-up id"},
 				{Name: "revision", Type: Int, Required: true, Description: "Current revision for this id"},

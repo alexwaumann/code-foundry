@@ -81,7 +81,7 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 		Command{
 			Name: "ember.memory.add", Title: "Ember: Remember Privately", Category: emberCategory,
 			Description: "Save a fact for Ember alone. Each fresh session starts with these facts.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{text, kind, project, source},
 			Run: write("Added", func(c Context, a Args) (ember.MemoryEntry, error) {
 				e := entry(a)
@@ -98,7 +98,7 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 		Command{
 			Name: "ember.memory.edit", Title: "Ember: Edit Private Memory", Category: emberCategory,
 			Description: "Replace one private fact. Keep the date and source unless the source repeats the old fact. Omit project to clear it.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{id, text, kind, project},
 			Run: write("Updated", func(_ Context, a Args) (ember.MemoryEntry, error) {
 				return store.EditMemory(entry(a))
@@ -107,7 +107,7 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 		Command{
 			Name: "ember.memory.forget", Title: "Ember: Forget Private Memory", Category: emberCategory,
 			Description: "Remove one fact from Ember's memory. Screen its source and matching words from future summaries. History stays and paraphrases may recur.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{id},
 			Run: write("Forgot", func(_ Context, a Args) (ember.MemoryEntry, error) {
 				return store.ForgetMemory(a.String("id"))

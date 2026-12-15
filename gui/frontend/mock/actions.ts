@@ -1089,7 +1089,7 @@ export class MockActions {
         when: canRun,
         whyUnavailable: () => "an action runs for a thread or a worktree: select one, or from the CLI run inside a registered project",
         // actionCommandLines: the command line of every action the name or id can mean.
-        pageDetail: (_ctx, args) => {
+        callDetail: (_ctx, args) => {
           const ref = args.action ?? "";
           const lines = [...new Set([...this.actions.values()].filter((x) => x.id === ref || x.name.toLowerCase() === ref.toLowerCase()).map((x) => `Its command line: ${goQuote(x.command)}`))];
           if (lines.length === 0) throw new CommandError("unavailable", `no action ${goQuote(ref)}`, true);

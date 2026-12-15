@@ -196,10 +196,13 @@ func (w *worded) Unwrap() error { return w.err }
 
 // callerContext is an Invoke's context. The app's controls always send a view and a CLI
 // says it is one, so a call with neither is from something that did not say who it is
-// (a page in a GUI older than the origin field), and gets the strict path.
+// (a page in a GUI older than the origin field), and gets the strict path. So does a page
+// that names no file: checkPage had no trust to look up.
 func callerContext(c *v1.UiContext) command.Context {
 	uctx := contextFromProto(c)
-	if uctx.Origin == v1.CallOrigin_CALL_ORIGIN_UNSPECIFIED && uctx.ActiveView == "" {
+	switch {
+	case uctx.Origin == v1.CallOrigin_CALL_ORIGIN_UNSPECIFIED && uctx.ActiveView == "",
+		uctx.Origin == command.OriginPage && c.GetPagePath() == "":
 		uctx.Origin = command.OriginUnknown
 	}
 	return uctx

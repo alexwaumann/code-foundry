@@ -124,7 +124,6 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 		},
 		Command{
 			Name:        "pr.refresh",
-			Page:        PageState,
 			NoPalette:   true,
 			Title:       "Refresh Pull Request",
 			Description: "Fetch a pull request's detail from GitHub now instead of from the daemon's cache.",

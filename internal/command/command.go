@@ -59,13 +59,10 @@ type Command struct {
 	// is listed; nothing else needs editing. The CLI, --help and daemon.capabilities still
 	// have it (index_test.go keeps the list).
 	NoIndex bool
-	// Page is what a page's call may do without asking the user (PageClass). Unset, it
-	// asks, so a new verb does until it is classified (page_class_test.go keeps the lists).
-	// ReadOnly commands never ask, whatever this says.
-	Page PageClass
-	// PageDetail, when set, adds what the call alone does not show to a page's question,
-	// such as the command line of the action it names. Its error is the call's.
-	PageDetail func(ctx context.Context, uctx Context, args Args) (string, error)
+	// CallDetail, when set, adds what the call alone does not show to the question an
+	// unnamed caller's call is (Context.Unnamed), such as the command line of the action it
+	// names. Its error is the call's.
+	CallDetail func(ctx context.Context, uctx Context, args Args) (string, error)
 	// ReadOnly marks a command that only reads: it creates, changes, sends, runs, opens
 	// or writes nothing, and moves no window (view.* and ui.* are not read-only). A page's
 	// bridge runs a read-only verb freely and any other only from a user gesture in the
@@ -155,7 +152,8 @@ const (
 	OriginPlugin = v1.CallOrigin_CALL_ORIGIN_PLUGIN
 	OriginCLI    = v1.CallOrigin_CALL_ORIGIN_CLI
 	// OriginUnknown is never on the wire: internal/api gives it to a call that names no
-	// origin and no view, so such a call is not taken for the app or a CLI.
+	// origin and no view, and to a page's that names no file, so such a call is not taken
+	// for the app, a CLI or a trusted page (Unnamed).
 	OriginUnknown v1.CallOrigin = -1
 
 	originApp = v1.CallOrigin_CALL_ORIGIN_UNSPECIFIED

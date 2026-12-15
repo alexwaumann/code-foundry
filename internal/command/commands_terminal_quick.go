@@ -56,8 +56,8 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 			Name:        "terminal.detach-companion",
 			Title:       "Detach Terminal from Plugin",
 			Description: "Forget a terminal tab's plugin task link and keep the shell running. Its thread link and close setting stay unchanged.",
-			Category:    "Terminal", Page: PageState,
-			NoIndex: true, NoPalette: true, NoKeybinding: true,
+			Category:    "Terminal",
+			NoIndex:     true, NoPalette: true, NoKeybinding: true,
 			Args: []ArgSpec{positional(tabIDArg("The terminal tab (default: focused tab)"))},
 			When: func(c Context) bool { return c.FromUser() },
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
@@ -85,7 +85,6 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 		},
 		{
 			Name:  "terminal.quick",
-			Page:  PageState,
 			Title: "Toggle Quick Terminal",
 			Description: "Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. " +
 				"Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; " +
@@ -176,7 +175,6 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 		},
 		{
 			Name:  "terminal.cycle",
-			Page:  PageState,
 			Title: "Cycle Thread Terminals",
 			Description: "Focus the next step of a thread's ring: its tab, then each of its terminal tabs in layout order, " +
 				"then its tab again. From another surface of the thread it goes to the first terminal. Acts on the focused tab " +

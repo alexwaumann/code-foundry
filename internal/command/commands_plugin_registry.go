@@ -48,7 +48,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 	refreshArg := ArgSpec{Name: "refresh", Type: Bool, Description: "Read the registries again instead of their cached indexes (kept 1 hour)"}
 	return r.RegisterAll(
 		Command{
-			Name: "plugin.copy", Page: PageRuns, Title: "Create Editable Copy", Category: "Plugin", NoPalette: true, NoKeybinding: true,
+			Name: "plugin.copy", Title: "Create Editable Copy", Category: "Plugin", NoPalette: true, NoKeybinding: true,
 			Description: "Copy a bundled plugin to a new folder and link it as a disabled dev plugin. The copy has its own preferences and data.",
 			Args: []ArgSpec{
 				{Name: "name", Type: String, Positional: true, Required: true, Description: "Bundled plugin name"},
@@ -65,7 +65,6 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 		},
 		Command{
 			Name:      "plugin.browse",
-			Page:      PageState,
 			NoPalette: true,
 			Title:     "Browse Plugins",
 			Description: "List the plugins the registries offer (settings plugins.registries; the first registry listing a " +

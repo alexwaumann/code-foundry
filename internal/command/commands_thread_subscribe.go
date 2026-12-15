@@ -275,7 +275,6 @@ func boolCount(b bool) int {
 func threadSubscribe(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.subscribe",
-		Page:      PageDrives,
 		NoPalette: true,
 		Title:     "Subscribe Thread to Wakes",
 		Description: "Wake a thread with a message when another thread settles, " +
@@ -387,7 +386,6 @@ func lookHint(id string) string {
 func threadUnsubscribe(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.unsubscribe",
-		Page:      PageState,
 		NoPalette: true,
 		Title:     "Unsubscribe Thread from Wakes",
 		Description: "Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none " +

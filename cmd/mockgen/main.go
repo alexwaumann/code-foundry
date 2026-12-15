@@ -256,7 +256,7 @@ func capabilities(ctx context.Context, reg *command.Registry) (Capabilities, err
 
 // Declared is what the registry declares about its commands that CommandService.List does
 // not send, because only Invoke needs it: how args bind to the caller's context and
-// resolve as ids, the confirmation, and what a page may run unasked. Where the daemon
+// resolve as ids, and the confirmation. Where the daemon
 // computes something when asked (a func on the Command), the name says so and the mock
 // supplies it.
 type Declared struct {
@@ -281,14 +281,12 @@ type DeclaredCommand struct {
 	ConfirmTone  string `json:"confirmTone,omitempty"`
 	// BindConfirm names the arg the confirmation fills in with a digest of its message.
 	BindConfirm string `json:"bindConfirm,omitempty"`
-	// Page is what a page's call may do unasked: "runs" (asks), "drives" or "state".
-	Page string `json:"page"`
 	// NoKeybinding and KeybindingsYield are the Command's fields of those names.
 	NoKeybinding     bool `json:"noKeybinding,omitempty"`
 	KeybindingsYield bool `json:"keybindingsYield,omitempty"`
 	// Computed names the funcs the Command sets, which follow state: "when",
 	// "whyUnavailable", "title", "confirm", "confirmLabel", "confirmIf", "confirmBind",
-	// "pageDetail".
+	// "callDetail".
 	Computed []string               `json:"computed,omitempty"`
 	Args     map[string]DeclaredArg `json:"args,omitempty"`
 }
@@ -306,19 +304,15 @@ type DeclaredArg struct {
 	IDList bool   `json:"idList,omitempty"`
 	// EnumFunc: the choices are computed when asked. EnumMiss: so is the refusal of a
 	// value that is not one of them.
-	EnumFunc      bool `json:"enumFunc,omitempty"`
-	EnumMiss      bool `json:"enumMiss,omitempty"`
-	PageAsks      bool `json:"pageAsks,omitempty"`
-	PageShowsSize bool `json:"pageShowsSize,omitempty"`
+	EnumFunc bool `json:"enumFunc,omitempty"`
+	EnumMiss bool `json:"enumMiss,omitempty"`
+	// ShowSize: an unnamed caller's question shows the value's size, not the value.
+	ShowSize bool `json:"showSize,omitempty"`
 }
 
 var contextNames = map[command.ContextField]string{
 	command.ContextTerminal: "terminal", command.ContextThread: "thread",
 	command.ContextProject: "project", command.ContextWorktree: "worktree",
-}
-
-var pageNames = map[command.PageClass]string{
-	command.PageRuns: "runs", command.PageDrives: "drives", command.PageState: "state",
 }
 
 var idNames = map[command.IDKind]string{
@@ -338,12 +332,12 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 		c, _ := reg.Get(l.Name)
 		d := DeclaredCommand{
 			Confirm: c.Confirm, ConfirmLabel: c.ConfirmLabel, ConfirmTone: c.ConfirmTone, BindConfirm: c.BindConfirm,
-			Page: pageNames[c.Page], NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield,
+			NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield,
 		}
 		for name, set := range map[string]bool{
 			"when": c.When != nil, "whyUnavailable": c.WhyUnavailable != nil, "title": c.DynamicTitle != nil,
 			"confirm": c.DynamicConfirm != nil, "confirmLabel": c.DynamicConfirmLabel != nil, "confirmIf": c.ConfirmIf != nil,
-			"confirmBind": c.ConfirmBind != nil, "pageDetail": c.PageDetail != nil,
+			"confirmBind": c.ConfirmBind != nil, "callDetail": c.CallDetail != nil,
 		} {
 			if set {
 				d.Computed = append(d.Computed, name)
@@ -353,7 +347,7 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 		for _, a := range c.Args {
 			da := DeclaredArg{
 				Context: contextNames[a.Context], Required: a.Required, IDList: a.IDList, EnumFunc: a.EnumFunc != nil, EnumMiss: a.EnumMiss != nil,
-				PageAsks: a.PageAsks, PageShowsSize: a.PageShowsSize,
+				ShowSize: a.ShowSize,
 			}
 			if a.ID != command.NoID {
 				name, ok := idNames[a.ID]

@@ -27,7 +27,7 @@ type ThreadInfoResult struct {
 // card, and runs this with --open or --close when it does.
 func (l layout) threadInfoCommand() Command {
 	return Command{
-		Name: "thread.info", Title: "Show or Hide Thread Info", Category: layoutCategory, Page: PageState,
+		Name: "thread.info", Title: "Show or Hide Thread Info", Category: layoutCategory,
 		Description: "Show or hide a thread's info card (its checkout, branch and pull requests, git state, shells, related threads, " +
 			"MCP servers, context and usage) beside its conversation. The choice is kept with the thread across panes, spaces and " +
 			"restarts; a thread never toggled follows the setting layout.thread_info. Default: toggle. In the app, cmd+shift+i " +

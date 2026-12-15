@@ -23,7 +23,6 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { DictationEndReason, DictationSnapshotSchema, DictationState, StartDictationResponseSchema, type DictationSessionEventSchema } from "../src/gen/codefoundry/v1/dictation_pb";
-import { pageAsks } from "./areas/settingsCommands";
 import { verb, type CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
@@ -549,8 +548,7 @@ export class MockDictation {
       verb("dictation.download", {
         when: () => !this.downloaded && !this.download,
         whyUnavailable: () => (this.downloaded ? "the model is already downloaded" : "the model is downloading"),
-        run: (c) => {
-          pageAsks(c, "dictation.download", "Download Dictation Model", "Download", "Download the dictation model (about 0.9 GB) and turn dictation on?");
+        run: () => {
           const s = this.startDownload();
           return Promise.resolve({
             message: `downloading ${s.model?.name ?? MODEL_NAME} (${megabytes(s.model?.sizeBytes ?? 0)}); dictation turns on when it finishes (dictation.status shows progress)`,

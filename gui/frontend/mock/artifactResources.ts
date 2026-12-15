@@ -76,7 +76,7 @@ export async function artifactResource(world: World, q: ArtifactResourceQuery | 
     }
     if (q.resource === "thread.get" && !raw.id?.trim()) throw invalid();
     if (q.resource === "pr.checks" && (!raw["repo-slug"] || !raw.number)) throw invalid();
-    const result = await world.invoke(q.resource, create(UiContextSchema, { origin: CallOrigin.PAGE }), raw, false, true, signal);
+    const result = await world.invoke(q.resource, create(UiContextSchema, { origin: CallOrigin.PAGE, pagePath: q.path }), raw, false, true, signal);
     if (signal.aborted || !authorized(world, q)) throw new ConnectError("refused", Code.PermissionDenied);
     if (typeof result === "string") throw invalid();
     return projectResult(q.resource, result.resultJson);

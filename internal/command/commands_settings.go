@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -64,26 +63,13 @@ func settingValue(f *v1.SettingField, v string) SettingValue {
 	}
 }
 
-// pageAsks is the check for a command that changes a setting on a page's call: the user
-// answers first, and `ask` says what the dialog shows. A page's script is not the user, and
-// one click in it is not a yes to this. It is here, not Command.Confirm, because a thread's
-// CLI has a page's context and must not start needing --yes; the ConfirmError comes back
-// from Run like a second stage's, and the re-invoke's ConfirmedIn answers it.
-func pageAsks(ctx context.Context, uctx Context, command, title, label, ask string) error {
-	if uctx.Untrusted() && !ConfirmedIn(ctx) {
-		return &ConfirmError{Command: command, Title: title, Message: ask, Label: label}
-	}
-	return nil
-}
-
 // settingChange is whether uctx's caller may change f, which the settings page shows on
-// pages. A user-only setting refuses everyone but the user, confirmed or not (userOnlyRefusal);
-// any other asks a page's user first (pageAsks).
-func settingChange(ctx context.Context, uctx Context, f *v1.SettingField, pages []*v1.SettingPage, command, title, label, ask string) error {
+// pages: a user-only setting refuses everyone but the user (userOnlyRefusal).
+func settingChange(uctx Context, f *v1.SettingField, pages []*v1.SettingPage) error {
 	if f.GetUserOnly() && !uctx.FromUser() {
 		return Failed(userOnlyRefusal(f, pages))
 	}
-	return pageAsks(ctx, uctx, command, title, label, ask)
+	return nil
 }
 
 // userOnlyRefusal is why a user-only setting was not changed, and where it can be. One text
@@ -99,19 +85,6 @@ func userOnlyRefusal(f *v1.SettingField, pages []*v1.SettingPage) error {
 		place += " → " + t
 	}
 	return fmt.Errorf("%s can only be changed by hand, in %s; a command from a thread (its terminal too), a page or a plugin cannot change it", f.GetKey(), place)
-}
-
-// askValueChars is the most of a value a dialog shows.
-const askValueChars = 200
-
-// askValue is a setting's value as a dialog shows it: quoted, so it cannot draw lines of
-// its own, and past askValueChars cut with a marker, so what is not shown is not a surprise.
-func askValue(v string) string {
-	r := []rune(v)
-	if len(r) <= askValueChars {
-		return strconv.Quote(v)
-	}
-	return fmt.Sprintf("%s… (%d more characters not shown)", strconv.Quote(string(r[:askValueChars])), len(r)-askValueChars)
 }
 
 // settingsWarnings are the settings.* commands' warnings about the settings file: it
@@ -218,10 +191,9 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 		},
 		Command{
 			Name:         "settings.set",
-			Page:         PageState,
 			NoPalette:    true,
 			Title:        "Change Setting",
-			Description:  "Set one setting. The value is validated against the setting's type and written to the settings file. A page asks the user first; a user-only setting is refused from a page, a plugin or a thread.",
+			Description:  "Set one setting. The value is validated against the setting's type and written to the settings file. A user-only setting is refused from a page, a plugin or a thread.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args: []ArgSpec{keyArg, {Name: "value", Type: String, Required: true, Positional: true,
@@ -232,8 +204,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 				if err != nil {
 					return Result{}, err
 				}
-				ask := fmt.Sprintf("Change %s to %s?", key, askValue(a.String("value")))
-				if err := settingChange(ctx, uctx, f, schema.GetPages(), "settings.set", "Change Setting", "Change", ask); err != nil {
+				if err := settingChange(uctx, f, schema.GetPages()); err != nil {
 					return Result{}, err
 				}
 				res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{key: a.String("value")}}))
@@ -247,10 +218,9 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 		},
 		Command{
 			Name:         "settings.reset",
-			Page:         PageState,
 			NoPalette:    true,
 			Title:        "Reset Setting",
-			Description:  "Return one setting to its default. A page asks the user first; a user-only setting is refused from a page, a plugin or a thread.",
+			Description:  "Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args:         []ArgSpec{keyArg},
@@ -260,8 +230,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 				if err != nil {
 					return Result{}, err
 				}
-				ask := fmt.Sprintf("Reset %s to its default, %s?", key, askValue(f.GetDefaultValue()))
-				if err := settingChange(ctx, uctx, f, schema.GetPages(), "settings.reset", "Reset Setting", "Reset", ask); err != nil {
+				if err := settingChange(uctx, f, schema.GetPages()); err != nil {
 					return Result{}, err
 				}
 				res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{key: ""}}))
@@ -292,7 +261,6 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 		},
 		Command{
 			Name:        "settings.reveal",
-			Page:        PageState,
 			Title:       "Open Settings File in Finder",
 			Description: "Show the settings file in Finder.",
 			Category:    "Settings",

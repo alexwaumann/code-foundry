@@ -18,7 +18,6 @@ import (
 func threadNewLike(r *Registry, b ThreadBackend, e Emitter, o threadLifecycleOptions) Command {
 	return Command{
 		Name:         "thread.new-like",
-		Page:         PageDrives,
 		NoIndex:      true,
 		Title:        "New thread on this branch",
 		Description:  "Start a new thread with this thread's projects, branch, primary, workspace and mode (thread new --like).",

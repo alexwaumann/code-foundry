@@ -23,7 +23,6 @@ const ViewThemeEditPrefix = ViewThemes + ".edit."
 func RegisterThemeEdit(r *Registry, e Emitter, themes ThemeBackend) error {
 	return r.Register(Command{
 		Name:  "theme.edit",
-		Page:  PageState,
 		Title: "Edit Theme…",
 		Description: "Open one of your themes in the Themes page's editor: change its base colors or pin single slots, with the gallery previewing " +
 			"every change and the contrast checked as you go; Save writes the file. A curated theme is copied first (theme duplicate <id>).",

@@ -34,7 +34,6 @@ const PassUpRule = "A worker's question is yours to answer. Answer it when you k
 func threadPassUpCmd(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.pass-up",
-		Page:      PageDrives,
 		NoPalette: true,
 		Title:     "Pass a Request Up to the User",
 		Description: "Pass a worker's question or permission prompt up to the user without answering it: its pending request " +

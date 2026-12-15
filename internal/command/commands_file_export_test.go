@@ -78,6 +78,8 @@ func newExportHome(t *testing.T, noProject bool) exportHome {
 var (
 	exportCLI  = command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI}
 	exportPage = command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}
+	// exportUnnamed does not say who it is.
+	exportUnnamed = command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown}
 )
 
 func (h exportHome) read(t *testing.T, rel string) string {
@@ -235,10 +237,10 @@ func TestFileExportReplaceAsks(t *testing.T) {
 			t.Errorf("rows.csv = %q", got)
 		}
 	})
-	t.Run("a page's question is the same one, with the call under it", func(t *testing.T) {
+	t.Run("a page's question is the same one", func(t *testing.T) {
 		h := newExportHome(t, false)
 		ce := ask(t, h, exportPage)
-		if !strings.Contains(ce.Message, "Replace ") || !strings.Contains(ce.Message, `file.export --path "rows.csv" --text <4 bytes>`) {
+		if cli := ask(t, h, exportCLI); ce.Message != cli.Message || ce.Label != "Replace" {
 			t.Errorf("confirmation = %q", ce.Message)
 		}
 		if _, err := yes(h, exportPage, ce); err != nil {
@@ -272,19 +274,19 @@ func TestFileExportReplaceAsks(t *testing.T) {
 			t.Errorf("rows.csv = %q", got)
 		}
 	})
-	t.Run("a page's yes to make a file does not replace one that appeared", func(t *testing.T) {
+	t.Run("an unnamed caller's yes to make a file does not replace one that appeared", func(t *testing.T) {
 		h := newExportHome(t, false)
 		a := map[string]string{"path": "late.csv", "text": "new\n"}
-		_, err := h.reg.Invoke(ctx, exportPage, "file.export", a)
+		_, err := h.reg.Invoke(ctx, exportUnnamed, "file.export", a)
 		var ce *command.ConfirmError
 		if !errors.As(err, &ce) || !strings.HasPrefix(ce.Message, "Run this?") {
-			t.Fatalf("err = %v, want the page's question", err)
+			t.Fatalf("err = %v, want the question", err)
 		}
 		if err := os.WriteFile(filepath.Join(h.checkout, "late.csv"), []byte("theirs\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		// The yes to "Run this?" re-invokes with no binding: the file there now asks again.
-		_, err = h.reg.Invoke(ctx, exportPage, "file.export", a, command.Confirmed(true))
+		_, err = h.reg.Invoke(ctx, exportUnnamed, "file.export", a, command.Confirmed(true))
 		if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "exists now") {
 			t.Fatalf("err = %v", err)
 		}
@@ -303,21 +305,27 @@ func TestFileExportReplaceAsks(t *testing.T) {
 	})
 }
 
-// A page asks first even for a new file: it writes outside the app's state. The question
-// shows the contents' size, not the contents, and where the file goes.
-func TestFileExportPageQuestion(t *testing.T) {
+// A page saves a new file unasked. An unnamed caller's question shows the contents' size, not
+// the contents, and where the file goes.
+func TestFileExportNewFile(t *testing.T) {
 	h := newExportHome(t, false)
-	_, err := h.reg.Invoke(context.Background(), exportPage, "file.export", map[string]string{"path": "new.csv", "text": strings.Repeat("x", 3000)})
+	if _, err := h.reg.Invoke(context.Background(), exportPage, "file.export", map[string]string{"path": "page.csv", "text": "a\n"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.read(t, "src/app/page.csv"); got != "a\n" {
+		t.Errorf("page.csv = %q", got)
+	}
+	_, err := h.reg.Invoke(context.Background(), exportUnnamed, "file.export", map[string]string{"path": "new.csv", "text": strings.Repeat("x", 3000)})
 	var ce *command.ConfirmError
 	if !errors.As(err, &ce) {
-		t.Fatalf("err = %v, want the page's question", err)
+		t.Fatalf("err = %v, want the question", err)
 	}
 	want := "Run this?\nfile.export --path \"new.csv\" --text <2.9 KiB> --thread \"s-1\"\nSaves 2.9 KiB to " + filepath.Join(h.checkout, "new.csv")
 	if ce.Message != want {
 		t.Errorf("question =\n%s\nwant\n%s", ce.Message, want)
 	}
 	// A refusal comes before any question.
-	_, err = h.reg.Invoke(context.Background(), exportPage, "file.export", map[string]string{"path": "../x.csv", "text": "x"})
+	_, err = h.reg.Invoke(context.Background(), exportUnnamed, "file.export", map[string]string{"path": "../x.csv", "text": "x"})
 	if errors.As(err, &ce) || err == nil {
 		t.Fatalf("err = %v, want a refusal", err)
 	}

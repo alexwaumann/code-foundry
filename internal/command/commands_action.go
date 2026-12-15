@@ -258,7 +258,6 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 		},
 		Command{
 			Name:           "action.remove",
-			Page:           PageState,
 			NoPalette:      true,
 			Title:          "Remove Action",
 			Description:    "Remove an action from its project. Runs in progress keep going.",
@@ -302,7 +301,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			WhyUnavailable: func(Context) string {
 				return "an action runs for a thread or a worktree: select one, or from the CLI run inside a registered project"
 			},
-			PageDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
+			CallDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
 				return actionCommandLines(ctx, d.Action, a.String("action"))
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
@@ -370,7 +369,6 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 		},
 		Command{
 			Name:      "action.stop",
-			Page:      PageState,
 			NoPalette: true,
 			Title:     "Stop Action Run",
 			Description: "Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's " +

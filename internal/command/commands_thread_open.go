@@ -106,7 +106,7 @@ func (l layout) parentOf(ctx context.Context, th *v1.Thread, from string) (strin
 func (l layout) threadCommands() []Command {
 	return []Command{
 		{
-			Name: "thread.open", Title: "Open Thread", Category: layoutCategory, Page: PageState,
+			Name: "thread.open", Title: "Open Thread", Category: layoutCategory,
 			Description: "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread " +
 				"open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement) (--pane: " +
 				"that pane, at --index from 0; --split with --edge: a new pane on that edge of a pane; --outer: a new pane on " +
@@ -212,7 +212,7 @@ func (l layout) threadCommands() []Command {
 			},
 		},
 		{
-			Name: "thread.close", Title: "Close Thread Tab", Category: layoutCategory, Page: PageState,
+			Name: "thread.close", Title: "Close Thread Tab", Category: layoutCategory,
 			Description: "Close a thread's tab from its space, with its linked tabs there; they are remembered and come back " +
 				"when the thread opens again. The thread itself goes on (it is not archived); its terminals keep running.",
 			Args: []ArgSpec{layoutThreadArg(false), nextThreadArg},
@@ -235,7 +235,7 @@ func (l layout) threadCommands() []Command {
 			},
 		},
 		{
-			Name: "thread.space.move", Title: "Move Thread to Space", Category: layoutCategory, Page: PageState,
+			Name: "thread.space.move", Title: "Move Thread to Space", Category: layoutCategory,
 			Description: "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that " +
 				"space's focused pane; nothing switches spaces.",
 			Args: []ArgSpec{

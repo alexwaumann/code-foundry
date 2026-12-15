@@ -18,7 +18,6 @@ import { callerIsUser, callerThread, confirmedIn, givenArg, goQuote } from "../i
 import { table } from "../tabwriter";
 import type { World } from "../world";
 import type { AreaCommands } from "./area";
-import { pageAsks } from "./settingsCommands";
 
 export { emberService } from "../emberVersions";
 
@@ -595,12 +594,7 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve({ message: ember.lastConsolidationError ? `${msg} (its memory was kept as it was: ${ember.lastConsolidationError})` : msg, resultJson: goJSON(statusView()) });
       },
     }),
-    verb("ember.enable", {
-      run: (c) => {
-        pageAsks(c, "ember.enable", "Ember: Turn On", "Turn on", "Turn on Ember? It starts a thread of its own, which uses tokens.");
-        return Promise.resolve(setEnabled(true));
-      },
-    }),
+    verb("ember.enable", { run: () => Promise.resolve(setEnabled(true)) }),
     verb("ember.disable", { run: () => Promise.resolve(setEnabled(false)) }),
     verb("ember.task.add", {
       run: (c, a) => {

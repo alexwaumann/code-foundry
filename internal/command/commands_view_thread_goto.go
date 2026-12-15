@@ -14,7 +14,6 @@ const ViewThreadGoto = "thread.goto"
 func (d ViewDeps) threadGotoCommand() Command {
 	return Command{
 		Name:        "thread.goto",
-		Page:        PageState,
 		Title:       "Go to Thread",
 		Description: "Jump to a thread by name, project or linked pull request number: every thread that is not archived, the current space's first, snoozed ones last.",
 		Category:    "View",

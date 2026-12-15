@@ -52,8 +52,9 @@ func TestArtifactActions(t *testing.T) {
 	}
 	reg := command.NewRegistry()
 	var runs atomic.Int32
+	running := make(chan struct{}, 1)
 	if err := reg.RegisterAll(command.Command{
-		Name: "thread.rename", Title: "Rename", Category: "Test", Page: command.PageState,
+		Name: "thread.rename", Title: "Rename", Category: "Test",
 		Args: []command.ArgSpec{{Name: "id", Type: command.String, Context: command.ContextThread}, {Name: "name", Type: command.String, Required: true}},
 		Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
 			runs.Add(1)
@@ -75,8 +76,13 @@ func TestArtifactActions(t *testing.T) {
 	}, command.Command{
 		Name: "pr.comment", Title: "Comment", Category: "Test",
 		Args: []command.ArgSpec{{Name: "repo-slug", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "body", Type: command.String}},
-		Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
+		Run: func(ctx context.Context, _ command.Context, a command.Args) (command.Result, error) {
 			runs.Add(1)
+			if a.String("body") == "wait" {
+				running <- struct{}{}
+				<-ctx.Done()
+				return command.Result{}, ctx.Err()
+			}
 			return command.Result{}, errors.New("private")
 		},
 	}); err != nil {
@@ -122,7 +128,7 @@ func TestArtifactActions(t *testing.T) {
 			t.Fatalf("missing confirmation: %v", s.Err())
 		}
 		q := s.Msg().GetQuestion()
-		if q.GetId() == "" || !strings.Contains(q.Caller, "activity.html") || !strings.Contains(q.Message, "org/repo") {
+		if q.GetId() == "" || !strings.Contains(q.Caller, "activity.html") || q.Message != "Revert #7?" {
 			t.Fatalf("wrong question %v", q)
 		}
 		return q.Id
@@ -156,18 +162,36 @@ func TestArtifactActions(t *testing.T) {
 	fail(pending, connect.CodePermissionDenied)
 	approve(old, id, connect.CodeFailedPrecondition)
 
-	// The registry's PageRuns rule still applies to a trusted page.
-	long := invoke(ctx, "pr.comment", `{"repo":"org/repo","number":7,"body":"`+strings.Repeat("x", 801)+`"}`)
-	fail(long, connect.CodeInvalidArgument)
-	if !strings.Contains(long.Err().Error(), "too long") {
-		t.Fatal(long.Err())
-	}
-	comment := invoke(ctx, "pr.comment", `{"repo":"org/repo","number":7,"body":"hello"}`)
-	approve(p.DocumentID, question(comment), 0)
-	fail(comment, connect.CodeFailedPrecondition)
+	// A command with no confirmation of its own runs without a question, whatever its length.
+	fail(invoke(ctx, "pr.comment", `{"repo":"org/repo","number":7,"body":"`+strings.Repeat("x", 801)+`"}`), connect.CodeFailedPrecondition)
 	if runs.Load() != 3 {
 		t.Fatal("unexpected invocation count")
 	}
+
+	// Revoked while it runs, the command stops. The client returns only with the first
+	// message, so the call has a goroutine of its own.
+	stopped := make(chan error, 1)
+	waiting := &v1.InvokeArtifactActionRequest{Path: p.Path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID,
+		Command: "pr.comment", ArgsJson: `{"repo":"org/repo","number":7,"body":"wait"}`}
+	go func() {
+		s, err := client.InvokeArtifactAction(ctx, connect.NewRequest(waiting))
+		if err == nil {
+			s.Receive()
+			err = s.Err()
+			_ = s.Close()
+		}
+		stopped <- err
+	}()
+	select {
+	case <-running:
+	case <-ctx.Done():
+		t.Fatal("the command did not start")
+	}
+	retrust()
+	if err := <-stopped; connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("got %v, want the revoked page refused", err)
+	}
+	runs.Store(3)
 
 	lost, stop := context.WithCancel(ctx)
 	abandoned := invoke(lost, "pr.revert", target)

@@ -1685,7 +1685,9 @@ without giving its content to the shell.
   an agent created is trusted from the start, any other once the user says so on it; an edit
   changes nothing, and only the user ends it. A trusted page has the whole page API at once:
   `cf.*`, and `cfView` with the operations listed in `pluginsdk/frontend.go` for a
-  self-contained one. An untrusted page has nothing, whichever thread owns or shows it: the GUI
+  self-contained one. It runs a command as a plugin does: from a click, with no question but the
+  command's own (`Command.Confirm`). Only a caller that does not say who it is is asked before
+  every command that is not read-only (`internal/command/unnamed_ask.go`). An untrusted page has nothing, whichever thread owns or shows it: the GUI
   gives it an opaque frame and a bridge that refuses every call (`usePageThread.ts`
   `pageBridge`), and the daemon refuses what names it (`UiContext.page_path`, `PageService`).
   Ending the trust cancels its running operations and streams. Trust kept by older versions (an

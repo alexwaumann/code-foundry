@@ -71,7 +71,6 @@ func (d ViewDeps) itemCommands() []Command {
 	return withAliases(
 		Command{
 			Name:      "view.open.file",
-			Page:      PageState,
 			NoPalette: true,
 			Title:     "Open File Tab",
 			Description: "Open a file in a File tab " + openLead +
@@ -94,7 +93,6 @@ func (d ViewDeps) itemCommands() []Command {
 		},
 		Command{
 			Name:      "view.open.diff",
-			Page:      PageState,
 			NoPalette: true,
 			Title:     "Open Diff Tab",
 			Description: "Open a Diff tab " + openLead +
@@ -109,7 +107,6 @@ func (d ViewDeps) itemCommands() []Command {
 		},
 		Command{
 			Name:      "view.open.pr",
-			Page:      PageState,
 			NoPalette: true,
 			Title:     "Open Pull Request Tab",
 			Description: "Open a pull request in a tab " + openLead +

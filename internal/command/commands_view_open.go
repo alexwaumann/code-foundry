@@ -297,7 +297,6 @@ func (d ViewDeps) threadDiffCommand() Command {
 	l := layout{store: d.Layout}
 	return Command{
 		Name:  "view.thread-diff",
-		Page:  PageState,
 		Title: "Toggle Thread Diff",
 		Description: "Go to the focused thread's diff, opening it beside the thread when it is not open; from that diff, go back " +
 			"to the thread. Acts on the focused tab (--tab: that one); it only moves the user's focus.",

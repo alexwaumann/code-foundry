@@ -27,7 +27,6 @@ const (
 func (d ViewDeps) projectsCommand() Command {
 	return Command{
 		Name:  "view.projects",
-		Page:  PageState,
 		Title: "Show Projects",
 		Description: "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; " +
 			"--project or --workspace opens that one's page.",
