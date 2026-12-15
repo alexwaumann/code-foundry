@@ -93,6 +93,7 @@ func (t *threadLog) setSlashCommands(cs []SlashCommand) {
 	}
 	t.commands = cs
 	t.seq++
+	t.bookkeeping++
 	bus.Publish[ThreadEvent](t.bus, SlashCommandsChanged{ThreadID: t.id, Seq: t.seq, Commands: cs})
 	t.mu.Unlock()
 	if t.saveCommands != nil {

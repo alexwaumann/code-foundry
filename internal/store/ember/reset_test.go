@@ -1,6 +1,7 @@
 package ember
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 )
 
 func (e *env) reviewReset() ResetReview {
@@ -156,6 +158,92 @@ func TestResetReviewStaleAndBlocked(t *testing.T) {
 	}
 	if len(e.calls("ResetResident")) != 0 || !strings.Contains(e.s.readFile(memoryFile), "Do not lose me") {
 		t.Fatal("refusal changed state")
+	}
+}
+
+// landing is the fake thread store with something arriving while a reset reads it.
+type landing struct {
+	*threadtest.Fake
+	// onRead runs before read n of the resident's conversation (from 1).
+	onRead func(n int)
+	reads  int
+}
+
+func (l *landing) Items(ctx context.Context, id string) (thread.ItemsSnapshot, error) {
+	if l.onRead != nil {
+		l.reads++
+		l.onRead(l.reads)
+	}
+	return l.Fake.Items(ctx, id)
+}
+
+// Between the review and the reset's end Claude may answer an MCP check, or list its slash
+// commands, and a watched thread may change its status: none of it is what was reviewed. A
+// message is, also one arriving together with such an answer.
+func TestResetAfterBookkeeping(t *testing.T) {
+	t.Parallel()
+	mcp := func(e *env, id string) { e.threads.PutMcp(id, &thread.McpStatus{CheckedAt: now}) }
+	message := func(e *env, id string) {
+		e.threads.AppendItem(id, thread.Item{ID: "new", Kind: thread.KindUserMessage, Text: "one more thing"})
+	}
+	for _, tc := range []struct {
+		name string
+		land func(e *env, id string)
+		// read is the read of the conversation, while resetting, that it arrives before: 1
+		// is the comparison with the review, 2 the one after the gate closed.
+		read   int
+		refuse string
+	}{
+		{name: "MCP answer after the review", read: 1, land: mcp},
+		{name: "MCP answer during the reset", read: 2, land: mcp},
+		{name: "slash commands", read: 2, land: func(e *env, id string) {
+			e.threads.PutSlashCommands(id, []thread.SlashCommand{{Name: "compact"}})
+		}},
+		{name: "watched thread's status", read: 1, land: func(e *env, _ string) {
+			e.threads.Put(thread.Thread{ID: "watched", Name: "renamed", Status: thread.StatusNeedsAttention, State: thread.StateConnected})
+		}},
+		{name: "message with an MCP answer after the review", read: 1, refuse: "Ember changed",
+			land: func(e *env, id string) { mcp(e, id); message(e, id) }},
+		{name: "message with an MCP answer during the reset", read: 2, refuse: "the conversation changed",
+			land: func(e *env, id string) { message(e, id); mcp(e, id) }},
+		{name: "new subscription", read: 1, refuse: "Ember changed", land: func(e *env, id string) {
+			e.threads.PutSubscription(thread.Subscription{ID: "sub-2", SubscriberID: id, TargetKind: thread.TargetThread, TargetID: "watched"})
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var threads *landing
+			e := newEnv(t, func(e *env) {
+				threads = &landing{Fake: e.threads}
+				e.opts.Threads = threads
+			})
+			e.set(on)
+			id := e.resident().ID
+			e.threads.PutItems(id, thread.Item{ID: "old", Kind: thread.KindUserMessage, Text: "old words", CreatedAt: now})
+			e.threads.Put(thread.Thread{ID: "watched", Name: "watched", Status: thread.StatusIdle, State: thread.StateConnected})
+			e.threads.PutSubscription(thread.Subscription{ID: "sub-1", SubscriberID: id, TargetKind: thread.TargetThread, TargetID: "watched"})
+			review := e.reviewReset()
+			threads.onRead = func(n int) {
+				if n == tc.read {
+					tc.land(e, id)
+				}
+			}
+			_, err := e.s.Reset(t.Context(), review.Token, "RESET")
+			threads.onRead = nil
+			left, itemsErr := e.threads.Items(t.Context(), id)
+			if itemsErr != nil {
+				t.Fatal(itemsErr)
+			}
+			if tc.refuse == "" {
+				if err != nil || len(left.Items) != 0 {
+					t.Fatalf("reset = %v, %d messages left", err, len(left.Items))
+				}
+				return
+			}
+			if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), tc.refuse) || len(left.Items) == 0 || len(e.calls("ResetResident")) != 0 {
+				t.Fatalf("reset = %v, %d messages left, %q", err, len(left.Items), e.calls("ResetResident"))
+			}
+		})
 	}
 }
 

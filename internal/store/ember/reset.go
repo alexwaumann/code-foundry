@@ -130,7 +130,7 @@ func (s *Store) reviewOrReset(ctx context.Context, token string) (review ResetRe
 		if err != nil {
 			return
 		}
-		if current.Seq != items.Seq {
+		if current.ConversationSeq != items.ConversationSeq {
 			return review, result, fmt.Errorf("%w: the conversation changed. Review the reset again", ErrFailedPrecondition)
 		}
 		err = s.opts.Threads.ResetResident(ctx, res.ID, items, s.resetSeed(), prepare)
@@ -194,8 +194,14 @@ func (s *Store) authorizeResetLocked(token string, res thread.Thread, items thre
 			r.Blockers = append(r.Blockers, ResetBlocker{name, "Finish or stop this work before resetting Ember.", t.ID})
 		}
 	}
+	// How a subscription's target reads now (a pull request's checks, a thread's status)
+	// is not what the reset clears.
+	subs = slices.Clone(subs)
+	for i := range subs {
+		subs[i].SubscriberName, subs[i].TargetName, subs[i].TargetStatus = "", "", ""
+	}
 	hash := sha256.New()
-	if err := json.NewEncoder(hash).Encode([]any{r, s.st.ResetID, res.Epoch, items.Seq, items.Items, subs, sha256.Sum256(memory), s.book, s.tasks, s.followUps.book}); err != nil {
+	if err := json.NewEncoder(hash).Encode([]any{r, s.st.ResetID, res.Epoch, items.ConversationSeq, items.Items, subs, sha256.Sum256(memory), s.book, s.tasks, s.followUps.book}); err != nil {
 		return r, err
 	}
 	digest := [sha256.Size]byte(hash.Sum(nil))

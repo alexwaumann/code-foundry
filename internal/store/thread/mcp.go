@@ -198,6 +198,7 @@ func (t *threadLog) applyMcpLocked(ticket uint64, s *McpStatus) bool {
 	t.mcp.applied = ticket
 	t.mcp.status = s
 	t.seq++
+	t.bookkeeping++
 	bus.Publish[ThreadEvent](t.bus, McpChanged{ThreadID: t.id, Seq: t.seq, Status: s})
 	return true
 }

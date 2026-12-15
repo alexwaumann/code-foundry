@@ -296,7 +296,12 @@ type ItemsSnapshot struct {
 	ThreadID string
 	// Seq is the thread's event sequence number the snapshot includes: apply only
 	// ThreadEvents with a greater Seq.
-	Seq     uint64
+	Seq uint64
+	// ConversationSeq counts the events that changed the conversation: Seq without the
+	// bookkeeping (threadLog.bookkeeping). It says whether the conversation is still as it
+	// was in an earlier snapshot, which Seq does not.
+	ConversationSeq uint64
+
 	Items   []Item
 	Pending []PendingRequest
 	// Mcp is the thread's MCP servers as last checked (mcp.go), kept while it is not
@@ -482,9 +487,15 @@ type threadLog struct {
 	// A resident reset must not cut between a start's gate and its write, or
 	// between an item's publication and its save. Readers span both steps.
 	// Reset takes the write side only with TryLock, never waiting on a reader.
-	writes  sync.RWMutex
-	mu      sync.Mutex
-	seq     uint64
+	writes sync.RWMutex
+	mu     sync.Mutex
+	seq    uint64
+	// bookkeeping counts the steps of seq that left the conversation as it was: an MCP
+	// answer (mcp.go), a new slash command list (slashcommands.go) and what a subagent
+	// run's transcript says about it later (agents_runner.go). An event that does not add
+	// to it counts as a change of the conversation.
+	bookkeeping uint64
+
 	items   []Item
 	byID    map[string]int
 	nextOrd int64
@@ -532,8 +543,8 @@ func newThreadLog(id string, b *bus.Bus, now func() time.Time, items []Item) *th
 func (t *threadLog) snapshot() ItemsSnapshot {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return ItemsSnapshot{ThreadID: t.id, Seq: t.seq, Items: slices.Clone(t.items), Pending: pendingOf(t.items), Mcp: t.mcp.status, Commands: t.commands,
-		Agents: t.agents}
+	return ItemsSnapshot{ThreadID: t.id, Seq: t.seq, ConversationSeq: t.seq - t.bookkeeping, Items: slices.Clone(t.items), Pending: pendingOf(t.items),
+		Mcp: t.mcp.status, Commands: t.commands, Agents: t.agents}
 }
 
 // pending returns the seq and the pending requests, without cloning the items.
