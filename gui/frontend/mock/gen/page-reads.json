@@ -1578,20 +1578,20 @@
         "REVIEWER_KIND_TEAM"
       ]
     },
-    "ThreadConnection": {
-      "values": [
-        "THREAD_STATE_STARTING",
-        "THREAD_STATE_CONNECTED",
-        "THREAD_STATE_CLOSING",
-        "THREAD_STATE_DISCONNECTED"
-      ]
-    },
     "ThreadListResult": {
       "fields": [
         {
           "name": "threads",
           "type": "ThreadSummary[]"
         }
+      ]
+    },
+    "ThreadState": {
+      "values": [
+        "THREAD_STATE_STARTING",
+        "THREAD_STATE_CONNECTED",
+        "THREAD_STATE_CLOSING",
+        "THREAD_STATE_DISCONNECTED"
       ]
     },
     "ThreadStatus": {
@@ -1640,7 +1640,7 @@
         },
         {
           "name": "state",
-          "type": "ThreadConnection",
+          "type": "ThreadState",
           "optional": true
         },
         {

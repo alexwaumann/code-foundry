@@ -1041,7 +1041,7 @@ export interface ThreadSummary {
   name?: string;
   model?: string;
   effort?: string;
-  state?: ThreadConnection;
+  state?: ThreadState;
   status?: ThreadStatus;
   createdAt?: string;
   lastActivityAt?: string;
@@ -1061,11 +1061,8 @@ export interface ThreadSummary {
   savedAt?: string;
 }
 
-/**
- * ThreadConnection is how a thread's Claude session is. ThreadState has the words that
- * thread.list filters by.
- */
-export type ThreadConnection = "THREAD_STATE_STARTING" | "THREAD_STATE_CONNECTED" | "THREAD_STATE_CLOSING" | "THREAD_STATE_DISCONNECTED";
+/** ThreadState is how a thread's Claude session is. */
+export type ThreadState = "THREAD_STATE_STARTING" | "THREAD_STATE_CONNECTED" | "THREAD_STATE_CLOSING" | "THREAD_STATE_DISCONNECTED";
 
 /** ThreadStatus is what a thread is doing. */
 export type ThreadStatus = "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
@@ -1082,8 +1079,8 @@ export interface LinkedPullRequest {
 export interface ThreadFilter {
   /** Also the archived ones. */
   archived?: boolean;
-  status?: ThreadActivity;
-  state?: ThreadState;
+  status?: ThreadStatusFilter;
+  state?: ThreadStateFilter;
   /** An id, a name or an absolute path inside it. */
   project?: string;
   /** An id or a name. */
@@ -1094,11 +1091,11 @@ export interface ThreadFilter {
   limit?: number;
 }
 
-/** ThreadActivity is what a thread is doing, as thread.list filters it. */
-export type ThreadActivity = "busy" | "idle" | "attention" | "error";
+/** ThreadStatusFilter is a ThreadStatus in the words that thread.list filters by. */
+export type ThreadStatusFilter = "busy" | "idle" | "attention" | "error";
 
-/** ThreadState is how a thread's Claude session is, as thread.list filters it. */
-export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
+/** ThreadStateFilter is a ThreadState in the words that thread.list filters by. */
+export type ThreadStateFilter = "starting" | "connected" | "closing" | "disconnected";
 
 /** ThreadListResult is thread.list's result. */
 export interface ThreadListResult {

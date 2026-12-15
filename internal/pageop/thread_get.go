@@ -57,7 +57,7 @@ func threadSummary(t *v1.Thread) pageapi.ThreadSummary {
 		SnoozedUntil: timeOf(t.GetSnoozedUntil()), CreatedBy: t.GetCreatedBy(), Labels: t.GetLabels(), SavedAt: timeOf(t.GetSavedAt()),
 	}
 	if t.GetState() != v1.ThreadState_THREAD_STATE_UNSPECIFIED {
-		out.State = pageapi.ThreadConnection(t.GetState().String())
+		out.State = pageapi.ThreadState(t.GetState().String())
 	}
 	if t.GetStatus() != v1.ThreadStatus_THREAD_STATUS_UNSPECIFIED {
 		out.Status = pageapi.ThreadStatus(t.GetStatus().String())

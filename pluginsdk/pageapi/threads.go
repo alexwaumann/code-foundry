@@ -20,13 +20,13 @@ var (
 
 // ThreadFilter narrows thread.list.
 type ThreadFilter struct {
-	Archived  bool           `json:"archived,omitempty" doc:"Also the archived ones."`
-	Status    ThreadActivity `json:"status,omitempty"`
-	State     ThreadState    `json:"state,omitempty"`
-	Project   string         `json:"project,omitempty" doc:"An id, a name or an absolute path inside it."`
-	Workspace string         `json:"workspace,omitempty" doc:"An id or a name."`
-	Label     string         `json:"label,omitempty" doc:"Labels separated by commas: the threads that have them all."`
-	Limit     *int32         `json:"limit,omitempty" doc:"At most this many, the most recently active. 50 if left out."`
+	Archived  bool               `json:"archived,omitempty" doc:"Also the archived ones."`
+	Status    ThreadStatusFilter `json:"status,omitempty"`
+	State     ThreadStateFilter  `json:"state,omitempty"`
+	Project   string             `json:"project,omitempty" doc:"An id, a name or an absolute path inside it."`
+	Workspace string             `json:"workspace,omitempty" doc:"An id or a name."`
+	Label     string             `json:"label,omitempty" doc:"Labels separated by commas: the threads that have them all."`
+	Limit     *int32             `json:"limit,omitempty" doc:"At most this many, the most recently active. 50 if left out."`
 }
 
 // ThreadListResult is thread.list's result.
@@ -56,15 +56,17 @@ type ThreadPinArgs struct {
 	OnThread
 }
 
-// ThreadActivity is what a thread is doing, as thread.list filters it.
-type ThreadActivity string
+// ThreadStatusFilter is a ThreadStatus in the words that thread.list filters by.
+type ThreadStatusFilter string
 
-func (ThreadActivity) Values() []string { return []string{"busy", "idle", "attention", "error"} }
+func (ThreadStatusFilter) Values() []string {
+	return []string{"busy", "idle", "attention", "error"}
+}
 
-// ThreadState is how a thread's Claude session is, as thread.list filters it.
-type ThreadState string
+// ThreadStateFilter is a ThreadState in the words that thread.list filters by.
+type ThreadStateFilter string
 
-func (ThreadState) Values() []string {
+func (ThreadStateFilter) Values() []string {
 	return []string{"starting", "connected", "closing", "disconnected"}
 }
 
@@ -75,11 +77,10 @@ func (ThreadStatus) Values() []string {
 	return prefixed("THREAD_STATUS_", "BUSY", "IDLE", "NEEDS_ATTENTION", "ERROR")
 }
 
-// ThreadConnection is how a thread's Claude session is. ThreadState has the words that
-// thread.list filters by.
-type ThreadConnection string
+// ThreadState is how a thread's Claude session is.
+type ThreadState string
 
-func (ThreadConnection) Values() []string {
+func (ThreadState) Values() []string {
 	return prefixed("THREAD_STATE_", "STARTING", "CONNECTED", "CLOSING", "DISCONNECTED")
 }
 
@@ -93,7 +94,7 @@ type ThreadSummary struct {
 	Name               string              `json:"name,omitempty"`
 	Model              string              `json:"model,omitempty"`
 	Effort             string              `json:"effort,omitempty"`
-	State              ThreadConnection    `json:"state,omitempty"`
+	State              ThreadState         `json:"state,omitempty"`
 	Status             ThreadStatus        `json:"status,omitempty"`
 	CreatedAt          time.Time           `json:"createdAt,omitzero"`
 	LastActivityAt     time.Time           `json:"lastActivityAt,omitzero"`

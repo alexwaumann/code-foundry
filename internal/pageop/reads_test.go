@@ -220,8 +220,8 @@ func TestThreadStates(t *testing.T) {
 		names  map[int32]string
 		wire   []string
 	}{
-		{pageapi.ThreadActivity("").Values(), func(s string) int32 { return int32(command.ThreadListStatus(s)) }, v1.ThreadStatus_name, pageapi.ThreadStatus("").Values()},
-		{pageapi.ThreadState("").Values(), func(s string) int32 { return int32(command.ThreadListState(s)) }, v1.ThreadState_name, pageapi.ThreadConnection("").Values()},
+		{pageapi.ThreadStatusFilter("").Values(), func(s string) int32 { return int32(command.ThreadListStatus(s)) }, v1.ThreadStatus_name, pageapi.ThreadStatus("").Values()},
+		{pageapi.ThreadStateFilter("").Values(), func(s string) int32 { return int32(command.ThreadListState(s)) }, v1.ThreadState_name, pageapi.ThreadState("").Values()},
 	} {
 		var filtered, all []string
 		for _, w := range tc.words {
