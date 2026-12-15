@@ -256,9 +256,7 @@ func (m *Manager) runSetup(j *setupJob) (CreateReport, error) {
 		m.notifyCreator(j.ctx, j.creatorID, j.id, j.o.NotifyGroup, j.o.NotifyRepeat)
 	}
 	if report.ExistingWorktree {
-		if other, ok := m.otherHolder(j.id, p.path); ok {
-			report.SharedWith = holderLabel(other)
-		}
+		report.SharedWith, _ = m.heldElsewhere(j.id, p.path)
 	}
 	return report, nil
 }

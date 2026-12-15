@@ -890,8 +890,9 @@ func (m *Manager) makeWorktrees(ctx context.Context, id string, projects []proje
 // shared. The project's main checkout is never the thread's worktree (branchWorktree);
 // makeWorktrees refuses a branch checked out there (mainCheckoutBusy). prefetched: r's
 // base was fetched already, so a new branch does not fetch it again; fetched: a run before
-// this one did, so nothing is. A worktree that exists is noted on t, under the same lock
-// a cleanup takes: it is about to be someone else's too.
+// this one did, so nothing is. Either worktree is noted on t, under the same lock a
+// cleanup takes: one that exists is about to be someone else's too, and a thread that
+// shares the one it made can say whose it is (heldElsewhere).
 func (m *Manager) makeWorktree(ctx context.Context, r project.Project, branch, base string, fresh, fromOrigin, prefetched, fetched bool, t *setupTracker) (madeWorktree, bool, error) {
 	unlock, err := m.lockWorktree(ctx, r.ID, branch)
 	if err != nil {
@@ -931,6 +932,7 @@ func (m *Manager) makeWorktree(ctx context.Context, r project.Project, branch, b
 			m.log.Warn("pre-trust worktree failed", "project", r.ID, "path", wt.Path, "err", err)
 		}
 	}
+	t.holds(wt.Path) // before the lock goes: a create that shares it names this thread
 	m.log.Info("member worktree made", "project", r.ID, "branch", branch, "path", wt.Path, "new_branch", newBranch, "start_point", wt.StartPoint)
 	return madeWorktree{projectID: r.ID, projectName: r.Name, path: filepath.Clean(wt.Path), branch: branch, newBranch: newBranch, ownBranch: ownBranch, startPoint: wt.StartPoint, worktree: wt}, true, nil
 }
@@ -986,10 +988,11 @@ func (m *Manager) rollbackOne(ctx context.Context, id string, w madeWorktree) bo
 // heldElsewhere reports the thread other than id that works in path, or is about to: a
 // checkout on its row, or one a running setup noted before its placement lands.
 func (m *Manager) heldElsewhere(id, path string) (string, bool) {
-	if t, ok := m.otherHolder(id, path); ok {
+	threads := m.Snapshot().Threads // one look: a setup that lands drops its note
+	if t, ok := holderOf(threads, id, path, m.checkouts); ok {
 		return holderLabel(t), true
 	}
-	for _, t := range m.Snapshot().Threads {
+	for _, t := range threads {
 		if t.ID != id && t.SettingUp() && slices.ContainsFunc(t.Setup.Held, func(p string) bool { return samePath(p, path) }) {
 			return holderLabel(t), true
 		}
