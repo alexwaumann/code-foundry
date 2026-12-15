@@ -61,7 +61,7 @@ export interface SurfaceEntry {
   hostRendered: boolean;
   /** Why the stream failed (not available here, the daemon gone); null while it is fine. */
   error: string | null;
-  /** The panel's context the watch runs with: acts carry it (SurfaceAct.context). */
+  /** The panel's context, which acts carry (SurfaceAct.context): the watch's, until setActContext. */
   context?: UiContextView;
 }
 
@@ -532,6 +532,11 @@ export function startSurfaceWatch(watchKey: string, ref: SurfaceRefView): () => 
       return { watches, pending, choices };
     });
   };
+}
+
+/** What a watch's acts say is selected from now on, for a watch that outlives a selection. */
+export function setActContext(watchKey: string, context: UiContextView): void {
+  setEntry(watchKey, (e) => ({ ...e, context }));
 }
 
 // Reopening a tab can reuse both keys while its old request is still in

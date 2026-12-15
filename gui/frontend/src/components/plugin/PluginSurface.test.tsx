@@ -299,21 +299,42 @@ describe("PluginSurface", () => {
 
 // The tab is a thin caller of PluginSurfaceBody (the shot page's too): what it decides itself.
 describe("PluginSurface's own states", () => {
-  it("does not rebind a global monitor when switching spaces changes selection", async () => {
-    const monitor = { ...hello, backgroundTabs: true,
-      surfaces: hello.surfaces.map(s => ({ ...s, scope: "global" })) } as PluginView;
-    usePluginsStore.setState({ byName: { hello: monitor } });
-    const tab = makeTab("plugin.hello.demo", "Monitor");
+  it.each([false, true])("keeps a global surface's watch when the selection changes, and acts with the new one (background tabs: %s)", async (backgroundTabs) => {
+    const board = { ...hello, backgroundTabs, surfaces: hello.surfaces.map((s) => ({ ...s, scope: "global" })) } as PluginView;
+    usePluginsStore.setState({ byName: { hello: board } });
+    act(() => { useUiStore.getState().select({ kind: "none" }); });
+    const tab = makeTab("plugin.hello.demo", "Board");
     const mounted = render(<PluginSurface tab={tab} />);
     await tick();
     const stream = surfaces.streams[0];
     expect(stream?.ref.context.activeThreadId).toBe("");
+    await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" }, { kind: "view", instance: INSTANCE, version: 1, view: demoView("overview"), hostRendered: false });
+    const body = screen.getByTestId("plugin-body");
+    for (const selection of [{ kind: "thread", id: "s-4" }, { kind: "none" }, { kind: "thread", id: "s-3" }] as const) {
+      await act(async () => {
+        useUiStore.getState().select(selection);
+        await layoutSettled();
+      });
+      expect(surfaces.streams).toEqual([stream]);
+      expect(screen.getByTestId("plugin-body")).toBe(body);
+    }
+    const watchKey = Object.keys(usePluginSurfacesStore.getState().watches)[0] ?? "";
+    await act(() => actOnElement(watchKey, "save"));
+    expect(surfaces.acts.at(-1)?.context?.activeThreadId).toBe("s-3");
+    mounted.unmount();
+  });
+
+  it("follows the selection with a global surface whose when clause reads it", async () => {
+    const board = { ...hello, surfaces: hello.surfaces.map((s) => ({ ...s, scope: "global", when: "thread.running" })) };
+    usePluginsStore.setState({ byName: { hello: board } });
+    const mounted = render(<PluginSurface tab={makeTab("plugin.hello.demo", "Board")} />);
+    await tick();
+    expect(surfaces.streams[0]?.ref.context.activeThreadId).toBe("s-3");
     await act(async () => {
       useUiStore.getState().select({ kind: "thread", id: "s-4" });
       await layoutSettled();
     });
-    expect(surfaces.streams).toHaveLength(1);
-    expect(surfaces.streams[0]).toBe(stream);
+    expect(surfaces.streams.map((x) => x.ref.context.activeThreadId)).toEqual(["s-4"]);
     mounted.unmount();
   });
 

@@ -10,7 +10,7 @@ import { runPluginAction, usePluginRegistryStore } from "@/stores/pluginRegistry
 import { contextKey, emptyContext, getUiContext } from "@/stores/context";
 import { retitleTab, targetOf, type Tab } from "@/shell/host";
 import { surfaceManifestOf, usePluginsStore } from "@/stores/plugins";
-import { chooserKeyOf, startSurfaceWatch, useChoice, useSurfaceEntry, watchKeyOf } from "@/stores/pluginSurfaces";
+import { chooserKeyOf, setActContext, startSurfaceWatch, useChoice, useSurfaceEntry, watchKeyOf } from "@/stores/pluginSurfaces";
 import { useUiStore, type Selection } from "@/stores/ui";
 import { useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
@@ -118,22 +118,22 @@ export function PluginSurface({ tab }: { tab: Tab }) {
   const scope = tab.params.scope ?? "";
   const target = scope.startsWith("pr:") || scope.startsWith("item:") ? scope : "";
   const panelKey = linked || (targetOf(selection) ?? "");
-  // Unconditional global dashboards have no selection in their daemon
-  // context. Changing focus (including on return) must not restart them.
-  const globalDashboard = usePluginsStore(s => {
+  // The daemon tells a global surface nothing of the selection, and without a when clause it
+  // is available everywhere. One watch serves it wherever the focus goes: a new one would
+  // replace its page's document, and lose the click that moved the focus.
+  const global = usePluginsStore((s) => {
     const m = surfaceManifestOf(tab.kind, s);
-    if (m?.scope !== "global" || m.when) return false;
-    return !!s.byName[m.plugin]?.backgroundTabs;
+    return m?.scope === "global" && !m.when;
   });
-  const watchKey = watchKeyOf(target || globalDashboard ? linked : panelKey, tab.id);
+  const watchKey = watchKeyOf(target || global ? linked : panelKey, tab.id);
   const { plugin, surface } = parseKind(tab.kind);
   const loaded = usePluginsStore((s) => s.loaded);
   const known = usePluginsStore((s) => {
     const m = surfaceManifestOf(tab.kind, s);
     return Boolean(m?.title) || Boolean(m?.icon);
   });
-  const uiContext = useMemo(() => globalDashboard || (target && !linked) ? emptyContext : getUiContext(selection), [globalDashboard, target, linked, selection]);
-  const ctxKey = contextKey(uiContext);
+  const uiContext = useMemo(() => (target && !linked ? emptyContext : getUiContext(selection)), [target, linked, selection]);
+  const ctxKey = global ? "" : contextKey(uiContext);
   const show = useShowState(tab.kind, selection);
   // Turned off: its commands, the show command among them, left with it.
   const off = usePluginsStore((s) => s.byName[plugin]?.enabled === false);
@@ -155,10 +155,14 @@ export function PluginSurface({ tab }: { tab: Tab }) {
   const watching = known && !off && !unavailable;
   useEffect(() => {
     if (!watching) return;
-    return startSurfaceWatch(watchKey, { plugin, surface, context: uiContext, ...(target ? { target } : {}) });
+    return startSurfaceWatch(watchKey, { plugin, surface, context: global ? emptyContext : uiContext, ...(target ? { target } : {}) });
     // uiContext follows ctxKey.
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [watching, watchKey, plugin, surface, ctxKey, target]);
+  }, [watching, watchKey, plugin, surface, global, ctxKey, target]);
+  // Its acts still say what is selected when they are sent.
+  useEffect(() => {
+    if (watching && global) setActContext(watchKey, uiContext);
+  }, [watching, global, watchKey, uiContext]);
 
   // The view's tab title names the tab in the strip.
   const tabTitle = useSurfaceEntry(watchKey, (e) => e?.view?.header?.tabTitle ?? "");
