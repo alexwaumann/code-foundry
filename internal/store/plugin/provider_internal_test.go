@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"reflect"
 	"slices"
 	"testing"
@@ -19,8 +20,8 @@ type answers[R any] struct{ value R }
 func (answers[R]) Normalize(*pageapi.None) error                   { return nil }
 func (a answers[R]) Read(context.Context, pageapi.None) (R, error) { return a.value, nil }
 
-// Each declared read and action has one provider that can answer it. The table here is the test's own:
-// the daemon's is checked where it is made (TestPageProviders).
+// Each declared read and action has one provider that can answer it. The table here is the
+// test's own: the daemon's is checked where it is made (TestPageProviders).
 func TestCheckProviders(t *testing.T) {
 	read := func(name string, needs pageapi.Needs) (pageapi.Operation, Provider) {
 		op := pageapi.NewRead[pageapi.None, pageapi.None](name, needs)
@@ -78,12 +79,13 @@ type leaf struct {
 func TestDeclaredResults(t *testing.T) {
 	type Leaf = leaf
 	type result struct {
-		List  []Leaf `json:"list"`
-		Extra []Leaf `json:"extra,omitempty"`
-		Maybe *Leaf  `json:"maybe"`
-		Other side   `json:"other,omitempty"`
-		Raw   []byte `json:"raw"`
-		Text  string `json:"text"`
+		List  []Leaf  `json:"list"`
+		Extra []Leaf  `json:"extra,omitempty"`
+		Maybe *Leaf   `json:"maybe"`
+		Other side    `json:"other,omitempty"`
+		Raw   []byte  `json:"raw"`
+		Text  string  `json:"text"`
+		Share float64 `json:"share,omitempty"`
 	}
 	op := pageapi.NewRead[pageapi.None, result]("test.result", pageapi.AnyPage)
 	shared := []Leaf{{Side: "left"}, {Side: "right", Names: []string{"a"}}}
@@ -97,6 +99,7 @@ func TestDeclaredResults(t *testing.T) {
 		{result{List: []Leaf{{Side: "not_left"}}}, "", `test.result.list[].side is "not_left", not one of ["left" "right"]`},
 		{result{Maybe: &Leaf{}}, "", `test.result.maybe.side is "", not one of ["left" "right"]`},
 		{result{Other: "up"}, "", `test.result.other is "up", not one of ["left" "right"]`},
+		{result{Share: math.Inf(1)}, "", "test.result.share is +Inf, which JSON has no number for"},
 	} {
 		r, err := OneShot(op, answers[result]{tc.value}).open(pageCall{args: "{}"})
 		if err != nil {
@@ -129,6 +132,8 @@ func TestResultsAreTheirJSON(t *testing.T) {
 		Inner
 		Count int64   `json:"count,string"`
 		Small int32   `json:"small"`
+		Share float64 `json:"share"`
+		Cost  float64 `json:"cost,omitempty"`
 		None  *int32  `json:"none,omitempty"`
 		Null  *Inner  `json:"null"`
 		Deep  []Inner `json:"deep"`
@@ -139,7 +144,7 @@ func TestResultsAreTheirJSON(t *testing.T) {
 	n := int32(4)
 	for _, v := range []result{
 		{Deep: []Inner{}},
-		{Inner: Inner{"\"\\\n\x01 é \U0001F63A", true}, Count: 1 << 60, Small: -3, None: &n, Null: &Inner{A: "x"}, Deep: []Inner{{}, {A: "y"}}, Raw: []byte{0, 255}, Zero: Inner{A: "z"}},
+		{Inner: Inner{"\"\\\n\x01 é \U0001F63A", true}, Count: 1 << 60, Small: -3, Share: 1.0 / 3, Cost: 1e-7, None: &n, Null: &Inner{A: "x"}, Deep: []Inner{{}, {A: "y"}}, Raw: []byte{0, 255}, Zero: Inner{A: "z"}},
 	} {
 		want, err := json.Marshal(v)
 		if err != nil {

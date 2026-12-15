@@ -113,6 +113,9 @@ type ThreadSummary struct {
 	CreatedBy          string              `json:"createdBy,omitempty" doc:"The thread that made it."`
 	Labels             []string            `json:"labels,omitempty"`
 	SavedAt            time.Time           `json:"savedAt,omitzero" doc:"When it was saved for later."`
+	CostUSD            float64             `json:"costUsd,omitempty" doc:"What it has used so far, its subagents included, in US dollars at the prices of the Claude API. Usage of a model whose price the app does not know is not in it. Left out when there is nothing it could price."`
+	ContextTokens      int                 `json:"contextTokens,omitempty" doc:"How many tokens its conversation had after its last turn. Left out before the first one has ended, also of a conversation that was cleared or started over."`
+	ContextWindow      int                 `json:"contextWindow,omitempty" doc:"How many tokens fit in its model's context, so that contextTokens / contextWindow is how full it is. Left out for a model the app does not know."`
 }
 
 // ThreadCheckout is a checkout that a thread works in.

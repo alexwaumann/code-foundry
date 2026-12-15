@@ -111,7 +111,7 @@ func checkArg(f Field, top bool) error {
 		}
 		return nil
 	}
-	return fmt.Errorf("%s: an argument is a string, a number, a bool, a list of strings or an object of those, not a %s", f.Name, f.Type)
+	return fmt.Errorf("%s: an argument is a string, a whole number, a bool, a list of strings or an object of those, not a %s", f.Name, f.Type)
 }
 
 func checkEnum(t reflect.Type, at string) error {
@@ -132,7 +132,7 @@ func checkType(t reflect.Type, at string, above []reflect.Type) error {
 	}
 	above = append(above, t)
 	switch t.Kind() {
-	case reflect.Bool, reflect.Int, reflect.Int32:
+	case reflect.Bool, reflect.Int, reflect.Int32, reflect.Float64:
 		return nil
 	case reflect.Int64:
 		return fmt.Errorf("%s: an int64 loses digits in a page; give it the json option string", at)

@@ -152,7 +152,7 @@ func (w *writer) ref(t reflect.Type) string {
 	switch t.Kind() {
 	case reflect.Bool:
 		return "boolean"
-	case reflect.Int, reflect.Int32:
+	case reflect.Int, reflect.Int32, reflect.Float64:
 		return "number"
 	case reflect.Pointer:
 		return w.ref(t.Elem()) + " | null"

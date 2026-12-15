@@ -1782,6 +1782,21 @@
           "name": "savedAt",
           "type": "time",
           "optional": true
+        },
+        {
+          "name": "costUsd",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "contextTokens",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "contextWindow",
+          "type": "number",
+          "optional": true
         }
       ]
     },

@@ -56,6 +56,7 @@ func ThreadSummary(t *v1.Thread) pageapi.ThreadSummary {
 		StatusReason: t.GetStatusReason(), Branch: t.GetBranch(), WorkspaceID: t.GetWorkspaceId(), Pinned: t.GetPinned(),
 		StatusChangedAt: timeOf(t.GetStatusChangedAt()), ArchivedAt: timeOf(t.GetArchivedAt()),
 		SnoozedUntil: timeOf(t.GetSnoozedUntil()), CreatedBy: t.GetCreatedBy(), Labels: t.GetLabels(), SavedAt: timeOf(t.GetSavedAt()),
+		CostUSD: t.GetCostUsd(), ContextTokens: int(t.GetContextTokens()), ContextWindow: int(t.GetContextWindow()),
 	}
 	if t.GetState() != v1.ThreadState_THREAD_STATE_UNSPECIFIED {
 		out.State = pageapi.ThreadState(t.GetState().String())

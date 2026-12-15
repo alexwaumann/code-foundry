@@ -60,13 +60,13 @@ func readDetail() gh.FullPullRequest {
 func readThread() thread.Thread {
 	return thread.Thread{
 		ID: tabThread, ClaudeSessionID: "claude-session", ProjectID: "p-1", ProjectIDs: []string{"p-1", "p-2"}, WorktreePath: "/w/one",
-		CheckoutPaths: map[string]string{"p-1": "/w/one", "p-2": "/w/two"}, Name: "Fix <b> & \"quotes\"", AutoNamed: true, Model: "claude-opus-5-5", Effort: "high",
+		CheckoutPaths: map[string]string{"p-1": "/w/one", "p-2": "/w/two"}, Name: "Fix <b> & \"quotes\"", AutoNamed: true, Model: "claude-opus-5-5[1m]", Effort: "high",
 		State: thread.StateConnected, Status: thread.StatusNeedsAttention, StatusReason: "permission: Bash", StatusChangedAt: readAt.Add(time.Second),
 		CreatedAt: readAt, LastActivityAt: readAt.Add(1500 * time.Microsecond), PermissionMode: thread.PermissionMode(2), BaseRef: "main", CreatedWorktree: true,
 		Branch: "Feature/One", WorkspaceID: "w-1", Pinned: true, ArchivedAt: readAt.Truncate(time.Second),
 		SnoozedUntil: readAt.Add(time.Hour), SavedAt: readAt.Add(time.Minute),
 		LinkedPullRequests: []thread.LinkedPullRequest{{Slug: "o/r", Number: 7, URL: "https://github.com/o/r/pull/7", LinkedAt: readAt, Role: thread.LinkReview}},
-		Usage:              []thread.UsageBucket{{Model: "claude-opus-5-5"}},
+		Usage:              []thread.UsageBucket{{Model: "claude-opus-5-5", Output: 12_345}, {Model: "somebody-elses", Output: 1}},
 		CreatedBy:          "s-00000000b002", CreatedByName: "Lead", Brief: "a brief with the prompt", Labels: []string{"api", "ui"},
 		Report:    thread.Report{Summary: "a summary", Data: `{"a":1}`, At: readAt},
 		BudgetUSD: 5, BusyTool: "Bash(ls)", BackgroundShellsRunning: 1, ContextTokens: 1000, LastError: "an error",
