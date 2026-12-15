@@ -43,6 +43,14 @@ func identify(dir string) (repoID, bool) {
 	return repoID{dev: uint64(st.Dev), ino: st.Ino}, true
 }
 
+// Same reports whether a and b are in one repository, in whichever of its checkouts, or
+// neither is in any.
+func Same(a, b string) bool {
+	ra, _ := identify(a)
+	rb, _ := identify(b)
+	return ra == rb
+}
+
 // Find walks upward from dir to the nearest repository, as git does: a directory with a
 // .git directory, or with a .git file pointing to one (a linked worktree or a submodule),
 // or a bare repository. gitDir is empty for a .git file that cannot be read: git stops

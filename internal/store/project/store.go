@@ -836,7 +836,7 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 	slug := ""
 	originURL, originErr := g.runner.Run(ctx, m.Path, "remote", "get-url", "origin")
 	if originErr == nil {
-		slug = parseGitHubSlug(string(trimNL(originURL)))
+		slug = ParseGitHubSlug(string(trimNL(originURL)))
 	}
 	path := filepath.Clean(defaultWorktreePath(g.wtRoot, g.worktreeDirKey(m, slug), opts.Branch))
 	if opts.Path != "" {
@@ -1574,7 +1574,7 @@ func (g *Git) inspectRepoMeta(ctx context.Context, m *projectMeta, mainBranch st
 		if res := g.directMeta.readRepoMeta(m.Path, mainBranch); res.remotesOK {
 			m.Remotes = res.remotes
 			m.OriginURL = res.originURL
-			m.GitHubSlug = parseGitHubSlug(m.OriginURL)
+			m.GitHubSlug = ParseGitHubSlug(m.OriginURL)
 			if res.branchOK {
 				m.DefaultBranch = res.defaultBranch
 				return
@@ -1601,7 +1601,7 @@ func (g *Git) inspectRepoMeta(ctx context.Context, m *projectMeta, mainBranch st
 			m.OriginURL = string(trimNL(out))
 		}
 	}
-	m.GitHubSlug = parseGitHubSlug(m.OriginURL)
+	m.GitHubSlug = ParseGitHubSlug(m.OriginURL)
 	hasOrigin := !listedRemotes || slices.Contains(m.Remotes, "origin")
 	m.DefaultBranch = g.defaultBranch(ctx, m.Path, mainBranch, hasOrigin)
 }

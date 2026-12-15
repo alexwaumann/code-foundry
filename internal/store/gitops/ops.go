@@ -27,7 +27,7 @@ func (m *Manager) resolveRemote(worktreePath string, needBranch bool) (target, e
 	if err != nil {
 		return target{}, err
 	}
-	if IsLocalOnly(t.project) {
+	if !t.own && IsLocalOnly(t.project) {
 		return target{}, fmt.Errorf("%s: %w", t.project.Name, ErrNoRemote)
 	}
 	if needBranch {
@@ -179,7 +179,7 @@ func (m *Manager) Push(ctx context.Context, o PushOptions) (operation.Op, error)
 	if o.ForceWithLease {
 		title = "Force-push " + t.label()
 	}
-	return m.submit(ctx, operation.KindPush, title, t, afterPush(t), func(ctx context.Context, x *Run) (string, string, error) {
+	return m.submit(ctx, operation.KindPush, title, t, afterPush(t, m.slug(t)), func(ctx context.Context, x *Run) (string, string, error) {
 		branch, err := x.CurrentBranch(ctx)
 		if err != nil {
 			return "", "", err
@@ -320,9 +320,13 @@ func (m *Manager) Do(ctx context.Context, j Job) (operation.Op, error) {
 	if err != nil {
 		return operation.Op{}, err
 	}
+	slug := m.slug(t)
 	var post postOp
 	if j.Pushes {
-		post = afterPush(t)
+		post = afterPush(t, slug)
 	}
-	return m.submit(ctx, j.Kind, j.Title+" "+t.label(), t, post, j.Body)
+	return m.submit(ctx, j.Kind, j.Title+" "+t.label(), t, post, func(ctx context.Context, x *Run) (string, string, error) {
+		x.GitHubSlug = slug
+		return j.Body(ctx, x)
+	})
 }

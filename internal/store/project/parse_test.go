@@ -225,8 +225,8 @@ func TestParseGitHubSlug(t *testing.T) {
 		{"", ""},
 	}
 	for _, tt := range tests {
-		if got := parseGitHubSlug(tt.in); got != tt.want {
-			t.Errorf("parseGitHubSlug(%q) = %q, want %q", tt.in, got, tt.want)
+		if got := ParseGitHubSlug(tt.in); got != tt.want {
+			t.Errorf("ParseGitHubSlug(%q) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
 }

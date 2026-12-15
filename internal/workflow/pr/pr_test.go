@@ -549,15 +549,77 @@ func TestOpenDetached(t *testing.T) {
 	}
 }
 
-// A project whose GitHub repository is not known leaves the repository to gh.
-func TestWithoutSlug(t *testing.T) {
-	w := newWorld(t, map[string]operation.Result{"gh pr view": {Stdout: prURL42 + "\n"}, "gh pr create": {Stdout: prURL42 + "\n"}})
-	w.register("")
-	wantOp(t, done(t)(w.prs.Open(t.Context(), w.dir)), true, "opened pull request #42", prURL42)
-	wantOp(t, done(t)(w.prs.Create(t.Context(), CreateOptions{WorktreePath: w.dir, Title: "T"})), true, "created pull request #42", prURL42)
-	want := []string{"gh pr view main --json url,number --jq .url", "open " + prURL42, "git push", "gh pr create --head main --title T --body ''"}
-	if got := w.steps(); !slices.Equal(got, want) {
-		t.Errorf("ran %q\nwant %q", got, want)
+// nest makes a repository of its own in the registered checkout, with a commit on main, and
+// its origin at url, if any. What is pushed goes to a directory.
+func (w *world) nest(t *testing.T, url string) string {
+	t.Helper()
+	dir, origin := filepath.Join(w.dir, "vendor", "lib"), filepath.Join(filepath.Dir(w.dir), "lib.git")
+	git(t, w.dir, "init", "-q", "--bare", origin)
+	git(t, w.dir, "init", "-q", dir)
+	commit(t, dir, "README", "lib")
+	if url != "" {
+		git(t, dir, "remote", "add", "origin", url)
+		git(t, dir, "config", "remote.origin.pushurl", origin)
+	}
+	return dir
+}
+
+// The pull request is the checkout's own repository's, not that of the registered project
+// the checkout lies in: not its slug, nor a pull request of its branch of the same name.
+func TestNestedRepository(t *testing.T) {
+	const libURL = "https://github.com/other/lib/pull/7"
+	reply := map[string]operation.Result{"gh pr view": {Stdout: libURL + "\n"}, "gh pr create": {Stdout: libURL + "\n"}}
+	for _, localOuter := range []bool{false, true} {
+		w := newWorld(t, reply)
+		w.github.prs = []gh.PullRequest{cached(42, time.Time{})}
+		if localOuter { // the project around it has no remote: that is not about this one
+			w.projects.Put(project.Project{ID: "ra", Path: w.dir, Name: "a", Worktrees: []project.Worktree{{ProjectID: "ra", Path: w.dir, IsMain: true}}})
+		}
+		dir := w.nest(t, "git@github.com:other/lib.git")
+		wantOp(t, done(t)(w.prs.Create(t.Context(), CreateOptions{WorktreePath: dir, Title: "T"})), true, "created pull request #7", libURL)
+		wantOp(t, done(t)(w.prs.Open(t.Context(), dir)), true, "opened pull request #7", libURL)
+		want := []string{"git push origin main", "git config --replace-all branch.main.remote origin", "git config --replace-all branch.main.merge refs/heads/main",
+			"gh pr create --head main --title T --body '' --repo other/lib",
+			"gh pr view main --json url,number --jq .url --repo other/lib", "open " + libURL}
+		if got := w.steps(); !slices.Equal(got, want) {
+			t.Errorf("ran %q\nwant %q", got, want)
+		}
+		_ = w.git.Close()
+		if got := w.github.notified; !slices.Equal(got, []string{"other/lib|main"}) {
+			t.Errorf("GitHub was told of %q", got)
+		}
+	}
+}
+
+// A checkout whose origin is not on GitHub has no pull requests: refused before the push,
+// instead of leaving gh to guess a repository.
+func TestNotOnGitHub(t *testing.T) {
+	const refusal = "this repository is not on GitHub: its origin is no github.com repository"
+	for name, checkout := range map[string]func(*world) string{
+		"a nested repository without an origin": func(w *world) string { return w.nest(t, "") },
+		"a nested repository of another host":   func(w *world) string { return w.nest(t, "https://gitlab.com/other/lib.git") },
+		"the project itself":                    func(w *world) string { w.register(""); return w.dir },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, nil)
+			dir := checkout(w)
+			wantOp(t, done(t)(w.prs.Create(t.Context(), CreateOptions{WorktreePath: dir, Title: "T"})), false, refusal, "")
+			wantOp(t, done(t)(w.prs.Open(t.Context(), dir)), false, refusal, "")
+			if got := w.steps(); len(got) != 0 {
+				t.Errorf("ran %q", got)
+			}
+		})
+	}
+}
+
+// A linked worktree the project store has not seen yet is still the project's repository.
+func TestUnseenLinkedWorktree(t *testing.T) {
+	w := newWorld(t, map[string]operation.Result{"gh pr view": {Stdout: prURL42 + "\n"}})
+	dir := filepath.Join(w.dir, ".worktrees", "x")
+	git(t, w.dir, "worktree", "add", "-q", "-b", "x", dir)
+	wantOp(t, done(t)(w.prs.Open(t.Context(), dir)), true, "opened pull request #42", prURL42)
+	if got := w.steps(); got[0] != "gh pr view x --json url,number --jq .url --repo me/a" {
+		t.Errorf("ran %q", got)
 	}
 }
 
@@ -644,7 +706,6 @@ func TestOpenPullRequest(t *testing.T) {
 		{"only a closed one", "acme/app", "feat/closed", 0},
 		{"unknown branch", "acme/app", "feat/none", 0},
 		{"another repository", "other/app", "feat/a", 0},
-		{"no slug", "", "feat/a", 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

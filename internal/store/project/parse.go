@@ -274,14 +274,14 @@ func parseOriginHead(out []byte) string {
 // githubHosts are remote hosts treated as GitHub.
 var githubHosts = map[string]bool{"github.com": true, "www.github.com": true, "ssh.github.com": true}
 
-// parseGitHubSlug extracts "owner/name" from a GitHub remote URL, or returns "".
+// ParseGitHubSlug extracts "owner/name" from a GitHub remote URL, or returns "".
 // Accepted forms:
 //
 //	git@github.com:owner/name.git            (scp-like ssh)
 //	ssh://git@github.com[:port]/owner/name.git
 //	https://[user@]github.com/owner/name[.git][/]
 //	git://github.com/owner/name.git
-func parseGitHubSlug(remote string) string {
+func ParseGitHubSlug(remote string) string {
 	remote = strings.TrimSpace(remote)
 	var host, p string
 	if u, err := url.Parse(remote); err == nil && u.Scheme != "" && u.Host != "" {

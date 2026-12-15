@@ -508,8 +508,8 @@ func TestDirectGitMetaParityWithGit(t *testing.T) {
 			if gotMeta.OriginURL != wantOriginURL {
 				t.Errorf("inspectRepoMeta OriginURL = %q, want %q", gotMeta.OriginURL, wantOriginURL)
 			}
-			if gotMeta.GitHubSlug != parseGitHubSlug(wantOriginURL) {
-				t.Errorf("inspectRepoMeta GitHubSlug = %q, want %q", gotMeta.GitHubSlug, parseGitHubSlug(wantOriginURL))
+			if gotMeta.GitHubSlug != ParseGitHubSlug(wantOriginURL) {
+				t.Errorf("inspectRepoMeta GitHubSlug = %q, want %q", gotMeta.GitHubSlug, ParseGitHubSlug(wantOriginURL))
 			}
 			if gotMeta.DefaultBranch != wantDefaultBranch {
 				t.Errorf("inspectRepoMeta DefaultBranch = %q, want %q", gotMeta.DefaultBranch, wantDefaultBranch)
