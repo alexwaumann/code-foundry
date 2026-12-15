@@ -1,12 +1,9 @@
 package plugin
 
 import (
-	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 
@@ -15,48 +12,36 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// maxFilePath is the longest path of a file surface, in bytes (PATH_MAX has the NUL too).
-const maxFilePath = 1023
+// A file surface draws the app's File tabs. Its target is the file's path.
 
-// checkFilePath is a file surface's target: an absolute, clean path. The host makes it so; no
-// page or plugin writes one.
-func checkFilePath(path string) error {
-	if !filepath.IsAbs(path) || filepath.Clean(path) != path || path == "/" || len(path) > maxFilePath || strings.ContainsRune(path, 0) || !utf8.ValidString(path) {
-		return fmt.Errorf("%w: expected the absolute path of a file, without . or .. or a slash at its end", ErrInvalidArgument)
+func parseFile(path string) (pluginsdk.UiContext, error) {
+	if !cleanPath(path) {
+		return pluginsdk.UiContext{}, fmt.Errorf("%w: expected the absolute path of a file, without . or .. or a slash at its end", ErrInvalidArgument)
 	}
-	return nil
+	return pluginsdk.UiContext{Path: path}, nil
 }
 
-// fileSurface is a file surface's context and scope id for path, opened with uctx: the file,
-// the registered checkout that holds it (whatever the tab was opened from, so a file of one
-// project never says it is another's), and the tab's thread.
-//
-// All of that is in the scope id. The same file opened from two threads is then two instances,
-// and an instance's context never changes: a page that stays up under one instance key keeps
-// the thread and the checkout it was told of.
-func (m *Manager) fileSurface(path string, uctx command.Context) (string, pluginsdk.UiContext, error) {
-	if m.opts.FileRefused != nil && m.opts.FileRefused(path) {
-		return "", pluginsdk.UiContext{}, fmt.Errorf("%w: pages may not read this file", ErrFailedPrecondition)
-	}
-	scope, model := m.filePlace(path, uctx)
-	if model.PathInWorktree != "" {
-		model.PathInWorktree = gitSpelling(model.WorktreePath, model.PathInWorktree)
-	}
-	return scope, model, nil
-}
-
-// filePlace is fileSurface without its check, and with PathInWorktree spelled as path is.
-func (m *Manager) filePlace(path string, uctx command.Context) (string, pluginsdk.UiContext) {
-	model := pluginsdk.UiContext{Path: path}
+// placeFile adds the registered checkout that holds the file (whatever the tab was opened
+// from, so a file of one project never says it is another's) and the tab's thread. The path in
+// the checkout is spelled as the file's is.
+func (m *Manager) placeFile(path string, model pluginsdk.UiContext, uctx command.Context) (string, pluginsdk.UiContext) {
 	if t, ok := m.factEnv(uctx).thread(); ok {
 		model.ThreadID = t.ID
 	}
 	if m.opts.Facts != nil {
 		model.ProjectID, model.WorktreePath, model.PathInWorktree = m.opts.Facts.Checkout(path)
 	}
-	b, _ := json.Marshal([3]string{model.ThreadID, model.ProjectID, model.WorktreePath})
-	sum := sha256.Sum256(b)
-	return fmt.Sprintf("file:%x:%s", sum[:6], path), model
+	return scopeID(pluginsdk.ScopeFile, path, model.ThreadID, model.ProjectID, model.WorktreePath), model
+}
+
+func (m *Manager) openFile(model *pluginsdk.UiContext) error {
+	if m.opts.FileRefused != nil && m.opts.FileRefused(model.Path) {
+		return fmt.Errorf("%w: pages may not read this file", ErrFailedPrecondition)
+	}
+	if model.PathInWorktree != "" {
+		model.PathInWorktree = gitSpelling(model.WorktreePath, model.PathInWorktree)
+	}
+	return nil
 }
 
 // gitSpelling is file, a path in the checkout at dir, as Git lists it: the case that is on
@@ -64,18 +49,4 @@ func (m *Manager) filePlace(path string, uctx command.Context) (string, pluginsd
 func gitSpelling(dir, file string) string {
 	names := strings.Split(fsx.OnDiskPath(filepath.Join(dir, file)), "/")
 	return norm.NFC.String(strings.Join(names[len(names)-1-strings.Count(file, "/"):], "/"))
-}
-
-// fileMoved reports whether the place of a file surface's file is another one than when the
-// instance was made: a project or a worktree was added or removed around it, or its thread
-// is gone. What the instance says is then wrong, and no longer changes.
-func (h *surfaceHub) fileMoved(in *instance) bool {
-	in.mu.Lock()
-	path, uctx := in.pctx.Path, in.uctx
-	in.mu.Unlock()
-	if path == "" {
-		return false
-	}
-	scope, _ := h.m.filePlace(path, uctx)
-	return scope != in.scope
 }

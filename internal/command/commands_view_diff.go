@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
 // view.open.diff (docs/notes/diff-viewer-3.md): what a thread shows in a Diff tab. Its
@@ -293,7 +294,7 @@ func (d ViewDeps) diffCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 	}
 	// One file stays in the whole list, as it always has; anything else narrows the list.
 	if i := slices.IndexFunc(m.GetFiles(), func(f *v1.CompareFile) bool { return len(c.rels) == 1 && f.GetPath() == c.rels[0] }); i >= 0 {
-		params["path"] = c.rels[0]
+		params["path"], params[core.SeqParam] = c.rels[0], openedNow()
 		if old := m.GetFiles()[i].GetOldPath(); old != "" {
 			params["oldPath"] = old
 		}

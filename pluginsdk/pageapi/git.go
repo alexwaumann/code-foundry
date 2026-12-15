@@ -18,6 +18,8 @@ var (
 	GitCommit = read[GitCommitArgs, CommitDetails]("git.commit", AnyPage, "One commit with its whole message, author, date and parents. A commit never changes, so ask once.")
 	// GitRefs is git.refs.
 	GitRefs = read[GitRefsArgs, ProjectRefs]("git.refs", AnyPage, "A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them.")
+	// DiffShow is diff.show.
+	DiffShow = navigation[DiffShowArgs, NavigationResult]("diff.show", AnyPage, "Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it.")
 )
 
 // Comparing. A page watches git.changes, asks git.compare for the list at each new revision,
@@ -164,6 +166,15 @@ type GitCompareArgs struct {
 	Head  *DiffSource `json:"head,omitempty" doc:"The new side. {kind: \"working-tree\"} if left out. Without both the comparison is everything the branch changed, committed or not."`
 	Paths []string    `json:"paths,omitempty" doc:"Only these files and folders, relative to the checkout. They are names, not patterns. One that file.read refuses is invalid."`
 	After string      `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it."`
+}
+
+// DiffShowArgs are diff.show's.
+type DiffShowArgs struct {
+	CheckoutTarget
+	Base   *DiffSource `json:"base,omitempty" doc:"The old side, as git.compare takes it. A tab that opens has {kind: \"merge-base\"} if left out."`
+	Head   *DiffSource `json:"head,omitempty" doc:"The new side. A tab that opens has {kind: \"working-tree\"} if left out."`
+	Path   string      `json:"path,omitempty" doc:"The file to show, as the comparison's files have it. The whole comparison stays listed, and a file that is not in it is no error."`
+	Thread Thread      `json:"thread,omitempty"`
 }
 
 // GitComparison is git.compare's result: a page of the files, with what is the same on every

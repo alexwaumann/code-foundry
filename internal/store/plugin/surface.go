@@ -416,8 +416,10 @@ type instance struct {
 
 	mu sync.Mutex // guards the fields below
 	// uctx is the context the instance was last opened or acted in: recheck evaluates
-	// the when clause in it. pctx is the same context as surface/open sends it.
+	// the when clause in it. pctx is the same context as surface/open sends it. target is the
+	// one it was last opened with, if any (target.go).
 	uctx         command.Context
+	target       string
 	pctx         pluginsdk.UiContext
 	facts        map[string]json.RawMessage
 	watchers     map[*watcher]struct{}
@@ -674,7 +676,7 @@ func (h *surfaceHub) resolve(ref SurfaceRef, create bool) (*instance, error) {
 		// A retained headless model is valid only for its original context.
 		in.closeFrontendLocked()
 	}
-	in.facts, in.uctx, in.pctx = facts, ref.Context, pctx
+	in.facts, in.uctx, in.target, in.pctx = facts, ref.Context, ref.Target, pctx
 	in.mu.Unlock()
 	return in, nil
 }

@@ -43,8 +43,8 @@ func (g *linkGitHub) GetPullRequestDetail(_ context.Context, q *connect.Request[
 // openTabs has every tab open already, in the thread private.
 type openTabs struct{}
 
-func (openTabs) OpenTab(_ context.Context, tb *layout.Tab, _ string, focus bool) (layout.Result, error) {
-	if tb.Thread != "" || tb.Params["slug"] != "org/repo" || !focus {
+func (openTabs) OpenTab(_ context.Context, tb *layout.Tab, at plugin.Placement) (layout.Result, error) {
+	if tb.Thread != "" || tb.Params["slug"] != "org/repo" || !at.Focus {
 		return layout.Result{}, errors.New("wrong tab")
 	}
 	return layout.Result{Tab: "private", Existing: true}, nil

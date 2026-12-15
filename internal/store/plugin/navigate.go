@@ -43,15 +43,25 @@ type ThreadWork struct {
 // ToTab provides a navigation that opens a tab of the app, or shows it if it is open. Beside a
 // page whose tab has a thread, the tab is that thread's too.
 func ToTab[A any, R pageapi.None | pageapi.NavigationResult](op pageapi.NavigationOp[A, R], n Navigator[A, *layout.Tab]) Provider {
+	return toTab(op, n, false)
+}
+
+// IntoTab is ToTab for a navigation that changes only what it names of a tab that is open: a
+// param that n leaves out stays as the user has it, and one that is "" goes.
+func IntoTab[A any, R pageapi.None | pageapi.NavigationResult](op pageapi.NavigationOp[A, R], n Navigator[A, *layout.Tab]) Provider {
+	return toTab(op, n, true)
+}
+
+func toTab[A any, R pageapi.None | pageapi.NavigationResult](op pageapi.NavigationOp[A, R], n Navigator[A, *layout.Tab], merge bool) Provider {
 	return navigation(op, n, func(m *Manager, ctx context.Context, by actionCaller, tb *layout.Tab) (stepResult, error) {
 		tb.Thread = by.context.ActiveThreadID
-		return m.openedTab(ctx, op.Operation, by, tb)
+		return m.openedTab(ctx, op.Operation, by, tb, merge)
 	})
 }
 
 // openedTab places tb for a page, with the user's focus if they clicked.
-func (m *Manager) openedTab(ctx context.Context, op pageapi.Operation, by actionCaller, tb *layout.Tab) (stepResult, error) {
-	out, err := m.placeTab(ctx, tb, "", by.window)
+func (m *Manager) openedTab(ctx context.Context, op pageapi.Operation, by actionCaller, tb *layout.Tab, merge bool) (stepResult, error) {
+	out, err := m.placeTab(ctx, tb, Placement{Focus: by.window, Merge: merge})
 	if err != nil {
 		return stepResult{}, err
 	}

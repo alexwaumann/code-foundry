@@ -141,7 +141,8 @@ const (
 type UiContext struct {
 	// The file a file surface shows, an absolute path. ProjectID and WorktreePath are then
 	// the registered checkout that holds it, and ThreadID the thread its tab belongs to;
-	// each is left out when there is none.
+	// each is left out when there is none. In the app's Diff tab a worktree surface gets the
+	// tab's thread too.
 	Path string `json:"path,omitempty"`
 	// That file's path in WorktreePath, as Git has it: what git.file takes. Symlinks are
 	// resolved, so WorktreePath need not be a prefix of Path.

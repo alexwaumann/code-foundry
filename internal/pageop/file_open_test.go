@@ -15,10 +15,13 @@ import (
 )
 
 // openedTabs keeps the tabs that pages open.
-type openedTabs struct{ tabs []*layout.Tab }
+type openedTabs struct {
+	tabs []*layout.Tab
+	at   []plugin.Placement
+}
 
-func (o *openedTabs) OpenTab(_ context.Context, tb *layout.Tab, _ string, _ bool) (layout.Result, error) {
-	o.tabs = append(o.tabs, tb)
+func (o *openedTabs) OpenTab(_ context.Context, tb *layout.Tab, at plugin.Placement) (layout.Result, error) {
+	o.tabs, o.at = append(o.tabs, tb), append(o.at, at)
 	return layout.Result{Tab: "t-1"}, nil
 }
 

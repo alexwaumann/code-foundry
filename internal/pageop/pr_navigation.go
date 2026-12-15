@@ -60,7 +60,7 @@ func (prDiffShow) Normalize(a *pageapi.PRDiffShowArgs) error {
 func (prDiffShow) Find(_ context.Context, a pageapi.PRDiffShowArgs) (*layout.Tab, error) {
 	tb := prTab("prdiff", "Diff ", a.PullRequestTarget)
 	if a.Path != "" {
-		tb.Params["path"] = a.Path
+		tb.Params["path"], tb.Params[layout.SeqParam] = a.Path, openedNow()
 	}
 	return tb, nil
 }

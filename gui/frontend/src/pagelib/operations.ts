@@ -202,6 +202,19 @@ export interface CommandTypes {
     /** The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one. */
     thread?: string;
   }, ComposerStaged | null];
+  /** Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. */
+  "diff.show": [{
+    /** The project's id, as project.list gives it. */
+    projectId: string;
+    /** The checkout's path, as git.worktrees gives it. */
+    worktree: string;
+    /** The old side, as git.compare takes it. A tab that opens has {kind: "merge-base"} if left out. */
+    base?: DiffSource;
+    /** The new side. A tab that opens has {kind: "working-tree"} if left out. */
+    head?: DiffSource;
+    /** The file to show, as the comparison's files have it. The whole comparison stays listed, and a file that is not in it is no error. */
+    path?: string;
+  }, NavigationResult];
   /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */
   "editor.open": [{
     /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -384,6 +397,24 @@ export interface ComposerStaged {
   thread: string;
 }
 
+/** DiffSource is one side of a comparison. */
+export interface DiffSource {
+  /** merge-base: where the checkout's branch left the base branch, git.worktrees's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */
+  kind: DiffSourceKind;
+  /** With the kind ref, and only then: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. A range or a path in a commit is invalid. */
+  ref?: string;
+}
+
+/** DiffSourceKind is where a side's files come from. */
+export type DiffSourceKind = "merge-base" | "working-tree" | "index" | "ref" | "empty";
+
+/** NavigationResult says which tab a navigation ended in. */
+export interface NavigationResult {
+  /** The tab was already open. */
+  existing: boolean;
+  focused: boolean;
+}
+
 /** FilePart is file.read's result. It has text or contents, never both. */
 export interface FilePart {
   /** The file's when the read began. */
@@ -485,17 +516,6 @@ export interface CommitDetails {
   /** The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end. */
   body: string;
 }
-
-/** DiffSource is one side of a comparison. */
-export interface DiffSource {
-  /** merge-base: where the checkout's branch left the base branch, git.worktrees's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */
-  kind: DiffSourceKind;
-  /** With the kind ref, and only then: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. A range or a path in a commit is invalid. */
-  ref?: string;
-}
-
-/** DiffSourceKind is where a side's files come from. */
-export type DiffSourceKind = "merge-base" | "working-tree" | "index" | "ref" | "empty";
 
 /**
  * GitComparison is git.compare's result: a page of the files, with what is the same on every
@@ -1009,13 +1029,6 @@ export interface DiffPart {
   more: boolean;
   /** Base64 bytes. A single UTF-8 character can span two parts. */
   contents: string;
-}
-
-/** NavigationResult says which tab a navigation ended in. */
-export interface NavigationResult {
-  /** The tab was already open. */
-  existing: boolean;
-  focused: boolean;
 }
 
 /** PullRequestFile is pr.file's result. */

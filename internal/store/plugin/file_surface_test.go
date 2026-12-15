@@ -17,7 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// readerEnv runs "reader", a page plugin whose file surface draws File tabs.
+// readerEnv runs "reader", a page plugin whose surfaces draw File tabs and Diff tabs.
 type readerEnv struct {
 	*env
 	dir   string
@@ -47,6 +47,7 @@ func (r *readerEnv) install(version int) {
 	}
 	manifest := fmt.Sprintf(`{"name":"reader","protocol":1,"version":"1.0.0","uiVersion":2,"surfaces":[
 		{"id":"file","title":"File","scope":"file","provides":"file","entry":"ui/index.html","preferenceVersion":%d},
+		{"id":"diff","title":"Diff","scope":"worktree","provides":"diff","entry":"ui/index.html"},
 		{"id":"board","title":"Board","scope":"global","entry":"ui/index.html"}]}`, version)
 	if err := os.WriteFile(filepath.Join(r.dir, "plugin.json"), []byte(manifest), 0o600); err != nil {
 		r.t.Fatal(err)
@@ -65,7 +66,13 @@ func (r *readerEnv) open(path, thread string) (*plugin.SurfaceView, pluginsdk.Ui
 
 func (r *readerEnv) watch(path, thread string) *watcher {
 	r.t.Helper()
-	return r.watchRef(plugin.SurfaceRef{Plugin: "reader", Surface: "file", Target: "file:" + path, Context: command.Context{ActiveThreadID: thread}})
+	return r.watchTarget("file", "file:"+path, thread)
+}
+
+// watchTarget opens what the app's own tab of target shows, linked to thread.
+func (r *readerEnv) watchTarget(surface, target, thread string) *watcher {
+	r.t.Helper()
+	return r.watchRef(plugin.SurfaceRef{Plugin: "reader", Surface: surface, Target: target, Context: command.Context{ActiveThreadID: thread}})
 }
 
 func (r *readerEnv) watchRef(ref plugin.SurfaceRef) *watcher {

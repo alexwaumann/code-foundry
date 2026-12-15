@@ -6,6 +6,9 @@
     "composer.stage": {
       "result": "ComposerStaged"
     },
+    "diff.show": {
+      "result": "NavigationResult"
+    },
     "file.read": {
       "result": "FilePart"
     },

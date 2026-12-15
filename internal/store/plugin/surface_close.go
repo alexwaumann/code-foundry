@@ -13,7 +13,7 @@ import (
 // archived or removed, its project removed: context_gone) or its when clause stops
 // holding (unavailable). recheck looks at every open instance after a change that may
 // cause either: the daemon's thread and project events (ContextsChanged) and the plugin
-// store's own AvailabilityChanged (checks arrived, a context fact set). The watchers of a file
+// store's own AvailabilityChanged (checks arrived, a context fact set). The watchers of a target
 // whose checkout or thread is another one now go on to the instance that says so.
 
 // recheckDelay batches a burst of changes (a thread's status flips several times a
@@ -59,9 +59,9 @@ func (h *surfaceHub) recheck() {
 		open := in.openConn != nil || in.openingConn != nil || in.frontend != nil
 		watched := len(in.watchers) > 0
 		reopen := !open && watched && in.closedFor == pluginsdk.CloseUnavailable
-		uctx := in.uctx
+		target, uctx := in.target, in.uctx
 		in.mu.Unlock()
-		if watched && h.fileMoved(in) {
+		if watched && h.m.targetMoved(target, uctx, in.scope) {
 			in.leave()
 			continue
 		}

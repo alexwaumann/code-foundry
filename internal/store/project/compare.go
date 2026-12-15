@@ -185,6 +185,10 @@ func checkRef(ref string) error {
 	return nil
 }
 
+// Check is nil for a side that CompareWorktree may take. Whether its ref names anything only
+// git can tell.
+func (s DiffSource) Check() error { return checkSource(s) }
+
 func checkSource(s DiffSource) error {
 	if s.Kind == SourceRef {
 		return checkRef(s.Ref)

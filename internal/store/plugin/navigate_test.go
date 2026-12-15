@@ -3,10 +3,12 @@ package plugin_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/layout"
+	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -22,6 +24,7 @@ type goArgs struct {
 var (
 	toTab    = pageapi.NewNavigation[goArgs, pageapi.NavigationResult]("test.tab", pageapi.AnyPage)
 	toTabSay = pageapi.NewNavigation[goArgs, pageapi.None]("test.silent", pageapi.AnyPage)
+	intoTab  = pageapi.NewNavigation[goArgs, pageapi.NavigationResult]("test.into", pageapi.AnyPage)
 	inWindow = pageapi.NewNavigation[goArgs, pageapi.None]("test.window", pageapi.AnyPage)
 	toThread = pageapi.NewNavigation[goArgs, pageapi.None]("test.work", pageapi.AnyPage)
 )
@@ -63,9 +66,12 @@ func wayEnv(t *testing.T, found *int) (*env, *layouttest.Fake) {
 	return newEnv(t, func(o *plugin.Options) {
 		o.Tabs = tabsOver{store}
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
-		o.Operations = []pageapi.Operation{toTab.Operation, toTabSay.Operation, inWindow.Operation, toThread.Operation}
+		o.Operations = []pageapi.Operation{toTab.Operation, toTabSay.Operation, intoTab.Operation, inWindow.Operation, toThread.Operation}
 		o.Providers = []plugin.Provider{
 			plugin.ToTab(toTab, tab), plugin.ToTab(toTabSay, tab),
+			plugin.IntoTab(intoTab, way[*layout.Tab]{found, func(to string) *layout.Tab {
+				return &layout.Tab{Kind: "diff", Title: "Diff", Params: map[string]string{"project": "p-1", "worktree": "/w", "head": to, "oldPath": ""}}
+			}}),
 			plugin.InWindow(inWindow, way[plugin.Handover]{found, func(to string) plugin.Handover { return plugin.Handover{Copy: to} }}),
 			plugin.ToThread(toThread, way[plugin.ThreadWork]{found, func(to string) plugin.ThreadWork {
 				return plugin.ThreadWork{Repo: to, Number: 1, Operation: "ask"}
@@ -189,5 +195,41 @@ func TestNavigationInTheWindow(t *testing.T) {
 	}
 	if found != was || store.Snapshot().Rev != before {
 		t.Errorf("looked up %d times more, layout %d to %d", found-was, before, store.Snapshot().Rev)
+	}
+}
+
+// A navigation into a tab changes what it names of the open one, and nothing else.
+func TestNavigationIntoATab(t *testing.T) {
+	var found int
+	e, store := wayEnv(t, &found)
+	_, detail, _, call := e.frontendCalls()
+	detail.Interactive = true
+	diff := func() *layout.Tab {
+		t.Helper()
+		for _, pane := range layout.Panes(store.Snapshot().State.Spaces[0].Root) {
+			for _, tb := range pane.Tabs {
+				if tb.Kind == "diff" {
+					return tb
+				}
+			}
+		}
+		t.Fatal("no diff")
+		return nil
+	}
+	call(detail, false, intoTab.Name, `{"to":"v1"}`, nil)
+	if tb := diff(); tb.Title != "Diff" || tb.Thread != "s-1" || !maps.Equal(tb.Params, map[string]string{"project": "p-1", "worktree": "/w", "head": "v1"}) {
+		t.Errorf("a new tab: %+v", tb)
+	}
+	mine := map[string]string{"project": "p-1", "worktree": "/w", "base": "ref:v0", "head": "v1", "path": "b.go", "oldPath": "a.go", "filter": "go"}
+	if _, err := store.Apply(t.Context(), &layout.SetTabParams{Tab: diff().ID, Params: mine}, layoutstore.ApplyOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if r := call(detail, false, intoTab.Name, `{"to":"v2"}`, nil); string(r.JSON) != `{"existing":true,"focused":true}` {
+		t.Errorf("again: %s", r.JSON)
+	}
+	mine["head"] = "v2"
+	delete(mine, "oldPath")
+	if got := diff().Params; !maps.Equal(got, mine) {
+		t.Errorf("the open tab has %v, want %v", got, mine)
 	}
 }

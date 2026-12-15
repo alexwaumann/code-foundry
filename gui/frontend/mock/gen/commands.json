@@ -2950,6 +2950,11 @@
           "description": "File for a file surface (with --thread as the thread of its tab)"
         },
         {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "Checkout for a worktree surface, as the app's Diff tab gives it (with --thread as the thread of its tab)"
+        },
+        {
           "name": "project",
           "type": "ARG_TYPE_STRING",
           "description": "Project a project scoped surface is for (default: the active project)",
@@ -3486,6 +3491,11 @@
           "name": "file",
           "type": "ARG_TYPE_PATH",
           "description": "File for a file surface (with --thread as the thread of its tab)"
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "Checkout for a worktree surface, as the app's Diff tab gives it (with --thread as the thread of its tab)"
         },
         {
           "name": "project",
