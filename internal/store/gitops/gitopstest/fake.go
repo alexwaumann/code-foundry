@@ -53,16 +53,6 @@ func (f *Fake) Push(_ context.Context, o gitops.PushOptions) (operation.Op, erro
 	return f.Do(operation.KindPush, o.WorktreePath, fmt.Sprintf("Push %s force=%v", o.WorktreePath, o.ForceWithLease))
 }
 
-// CreatePR implements gitops.Store.
-func (f *Fake) CreatePR(_ context.Context, o gitops.CreatePROptions) (operation.Op, error) {
-	return f.Do(operation.KindPRCreate, o.WorktreePath, fmt.Sprintf("CreatePR %s title=%q body=%q draft=%v base=%q", o.WorktreePath, o.Title, o.Body, o.Draft, o.Base))
-}
-
-// OpenPR implements gitops.Store.
-func (f *Fake) OpenPR(_ context.Context, path string) (operation.Op, error) {
-	return f.Do(operation.KindPROpen, path, "OpenPR "+path)
-}
-
 // GitHubSlug implements gitops.Store: Slugs[worktreePath], else Slugs[projectID].
 func (f *Fake) GitHubSlug(projectID, worktreePath string) string {
 	if s, ok := f.Slugs[worktreePath]; ok && worktreePath != "" {

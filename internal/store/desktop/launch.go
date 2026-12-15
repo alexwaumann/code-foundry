@@ -136,10 +136,27 @@ func (m *Manager) Reveal(ctx context.Context, o OpenOptions) (operation.Op, erro
 // OpenURL implements Launcher. Only absolute http(s) URLs are opened: `open` would
 // happily launch file:// paths or custom schemes.
 func (m *Manager) OpenURL(ctx context.Context, rawURL string) (operation.Op, error) {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return operation.Op{}, fmt.Errorf("%w: %q is not an http(s) URL", operation.ErrInvalidArgument, rawURL)
+	s, err := httpURL(rawURL)
+	if err != nil {
+		return operation.Op{}, err
 	}
-	s := u.String()
 	return m.launch(ctx, operation.KindOpenURL, "Open "+s, target{}, "opened "+s, s, []string{m.opts.Open, s})
+}
+
+// OpenURLIn opens rawURL as OpenURL does, as a step of the operation r is the run of.
+func (m *Manager) OpenURLIn(ctx context.Context, r *operation.Run, rawURL string) error {
+	s, err := httpURL(rawURL)
+	if err != nil {
+		return err
+	}
+	_, err = r.Exec(ctx, operation.Cmd{Name: m.opts.Open, Args: []string{s}})
+	return err
+}
+
+func httpURL(raw string) (string, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", fmt.Errorf("%w: %q is not an http(s) URL", operation.ErrInvalidArgument, raw)
+	}
+	return u.String(), nil
 }

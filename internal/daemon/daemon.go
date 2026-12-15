@@ -207,7 +207,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Log: log.With("component", "page-fetch")})
 	defer pageFetch.Close()
 	threadAPI := api.NewThread(st.thread, events).WithNotifications(st.notification)
-	gitopsAPI := api.NewGitOps(st.gitops, st.desktop)
+	gitopsAPI := api.NewGitOps(st.gitops, st.prs, st.desktop)
 	ghAPI := api.NewGh(st.gh)
 	settingsAPI := api.NewSettings(st.settings).WithBackdrops(st.backdrops)
 	updateAPI := api.NewUpdate(st.update, events, ctx.Done())

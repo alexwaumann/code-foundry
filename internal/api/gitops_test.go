@@ -21,16 +21,17 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/gitops/gitopstest"
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
+	"github.com/alexwaumann/code-foundry/internal/workflow/pr/prtest"
 )
 
-// newGitOpsFixture serves the two stores behind GitOpsService. They share the part of the
+// newGitOpsFixture serves the stores and workflows behind GitOpsService. They share the part of the
 // fakes that runs operations, so a test sets and reads either one's.
 func newGitOpsFixture(t *testing.T) (*gitopstest.Fake, *desktoptest.Fake, codefoundryv1connect.GitOpsServiceClient) {
 	t.Helper()
 	j := operationtest.NewJournal(bus.New())
 	fake, desk := gitopstest.New(j), desktoptest.New(j)
 	desk.Fake = fake.Fake
-	route := NewGitOps(fake, desk).Route()
+	route := NewGitOps(fake, prtest.Fake{Fake: fake.Fake}, desk).Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)

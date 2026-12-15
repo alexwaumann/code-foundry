@@ -74,7 +74,7 @@ func (c *checkouts) manager(t *testing.T, key string) (m *Manager, fr *fakeRunne
 	fr = &fakeRunner{block: map[string]chan struct{}{key: gate}, reply: map[string]operation.Result{"fetch": {}, "pull": {}, "push": {}}}
 	b := bus.New()
 	c.journal = operation.NewJournal(b, nil)
-	m = New(Options{Journal: c.journal, Projects: c.projects, Runner: fr, Gh: "gh"})
+	m = New(Options{Journal: c.journal, Projects: c.projects, Runner: fr})
 	sub = bus.Subscribe[operation.Event](b, 64)
 	t.Cleanup(func() { release(); _ = m.Close(); sub.Close() })
 	return m, fr, sub, release
@@ -154,9 +154,8 @@ func TestEveryGitOperationQueuesByCheckout(t *testing.T) {
 		operation.KindPull:  func(m *Manager) (operation.Op, error) { return m.Pull(t.Context(), PullOptions{WorktreePath: c.src}) },
 		operation.KindPush:  func(m *Manager) (operation.Op, error) { return m.Push(t.Context(), PushOptions{WorktreePath: c.src}) },
 		operation.KindPRCreate: func(m *Manager) (operation.Op, error) {
-			return m.CreatePR(t.Context(), CreatePROptions{WorktreePath: c.src})
+			return m.Do(t.Context(), Job{Kind: operation.KindPRCreate, WorktreePath: c.src, Body: func(context.Context, *Run) (string, string, error) { return "", "", nil }})
 		},
-		operation.KindPROpen: func(m *Manager) (operation.Op, error) { return m.OpenPR(t.Context(), c.src) },
 	}
 	for kind, start := range tests {
 		t.Run(kind.String(), func(t *testing.T) {

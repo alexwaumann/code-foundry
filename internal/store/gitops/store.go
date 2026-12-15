@@ -40,8 +40,7 @@ type Options struct {
 	// Projects maps paths to projects and is refreshed after ref-moving operations. May be nil
 	// (no project ids, slugs or refreshes).
 	Projects Projects
-	// GitHub bridges gitops to the GitHub store for instant OpenPR cache lookups and
-	// post-Push/post-CreatePR refresh notifications. Optional.
+	// GitHub is told of pushed branches. Optional.
 	GitHub GitHub
 	Log    *slog.Logger
 	// Runner runs processes. Default operation.ExecRunner{}.
@@ -54,9 +53,8 @@ type Options struct {
 	Workers int
 	// Timeouts override DefaultTimeouts per kind.
 	Timeouts map[operation.Kind]time.Duration
-	// Git, Gh and Open are the executables. Defaults: "git" from PATH, gh from
-	// LookPathGh, /usr/bin/open.
-	Git, Gh, Open string
+	// Git is the executable. Default: "git" from PATH.
+	Git string
 }
 
 // Manager is the daemon's Store.
@@ -84,9 +82,6 @@ func New(o Options) *Manager {
 	}
 	if o.Git == "" {
 		o.Git = "git"
-	}
-	if o.Open == "" {
-		o.Open = "/usr/bin/open"
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	timeouts := maps.Clone(DefaultTimeouts)
@@ -198,7 +193,7 @@ func (m *Manager) ProjectFor(projectID, worktreePath string) (project.Project, b
 }
 
 // body is an operation's work (operation.Request.Body).
-type body func(ctx context.Context, x *run) (summary, url string, err error)
+type body func(ctx context.Context, x *Run) (summary, url string, err error)
 
 // opError fails an operation with summary.
 type opError struct{ summary string }
@@ -226,9 +221,20 @@ type postOp struct {
 	worktreePath  string
 }
 
+// afterPush is what follows an operation that pushes t's branch.
+func afterPush(t target) postOp {
+	return postOp{
+		refresh:       refreshPush,
+		notifyGH:      true,
+		githubSlug:    t.project.GitHubSlug,
+		defaultBranch: t.project.DefaultBranch,
+		worktreePath:  t.worktreePath,
+	}
+}
+
 // submit runs b on its checkout's lane and waits for it (operation.Executor.Submit).
 func (m *Manager) submit(ctx context.Context, kind operation.Kind, title string, t target, post postOp, b body) (operation.Op, error) {
-	x := &run{m: m}
+	x := &Run{GitHubSlug: t.project.GitHubSlug, m: m}
 	return m.exec.Submit(ctx, operation.Request{
 		Op:   operation.Op{Kind: kind, Title: title, WorktreePath: t.path, ProjectID: t.project.ID, Branch: t.branch},
 		Lane: Checkout(t.path),
@@ -279,33 +285,36 @@ func (m *Manager) refresh(projectID string) {
 	}
 }
 
-// notifyGitHub tells the GitHub bridge that branch in slug changed (Push or CreatePR).
+// notifyGitHub tells the GitHub bridge that branch in slug changed.
 func (m *Manager) notifyGitHub(slug, branch string) {
 	ctx, cancel := context.WithTimeout(m.ctx, GitHubNotifyTimeout)
 	defer cancel()
 	m.opts.GitHub.NotifyBranchChanged(ctx, slug, branch)
 }
 
-// run is one operation's execution, with what the Git operations add to it.
-type run struct {
+// Run is one operation's execution, with what the Git operations add to it.
+type Run struct {
 	*operation.Run
+	// GitHubSlug is the GitHub "owner/name" of the checkout's project, or empty.
+	GitHubSlug string
+
 	m           *Manager
 	setUpstream bool // the push set the branch's upstream
 }
 
-func (x *run) git(ctx context.Context, args ...string) (operation.Result, error) {
+func (x *Run) git(ctx context.Context, args ...string) (operation.Result, error) {
 	return x.Exec(ctx, operation.Cmd{Name: x.m.opts.Git, Args: args})
 }
 
 // gitHolding is git while no other command of the app's changes part of the repository
 // (repolock); the checkout is this operation's own already, by its lane. Waiting is part of
 // the operation: it counts towards its deadline.
-func (x *run) gitHolding(ctx context.Context, part repolock.Part, args ...string) (operation.Result, error) {
+func (x *Run) gitHolding(ctx context.Context, part repolock.Part, args ...string) (operation.Result, error) {
 	return x.gitHoldingIf(ctx, part, func(context.Context) error { return nil }, args...)
 }
 
 // gitHoldingIf is gitHolding unless check, asked once it has its turn, returns an error.
-func (x *run) gitHoldingIf(ctx context.Context, part repolock.Part, check func(context.Context) error, args ...string) (res operation.Result, err error) {
+func (x *Run) gitHoldingIf(ctx context.Context, part repolock.Part, check func(context.Context) error, args ...string) (res operation.Result, err error) {
 	err = x.m.opts.Repos.Do(ctx, x.Dir, part, func(ctx context.Context) error {
 		err := check(ctx)
 		if err != nil {
@@ -321,7 +330,7 @@ func (x *run) gitHoldingIf(ctx context.Context, part repolock.Part, check func(c
 }
 
 // probe is Run.Probe with git.
-func (x *run) probe(ctx context.Context, args ...string) (string, bool) {
+func (x *Run) probe(ctx context.Context, args ...string) (string, bool) {
 	return x.Probe(ctx, x.m.opts.Git, args...)
 }
 

@@ -118,7 +118,7 @@ func secs(n ...int) []time.Duration {
 	return out
 }
 
-// Pushes (the gitops bridge after Push and CreatePR) while no GUI is looking. Each
+// Pushes (gitops after one, or after a pull request created) while no GUI is looking. Each
 // push watches its branch and asks for a poll; the polls are spaced pushPollGap after
 // the last one ended, the first one runs at once, and none is lost. Refresh("") (a
 // person waiting) stays unspaced. Before BranchPushed the bridge called

@@ -507,11 +507,10 @@ func TestLocalOnly(t *testing.T) {
 
 	ctx := context.Background()
 	ops := map[string]func() (operation.Op, error){
-		"fetch":     func() (operation.Op, error) { return w.m.Fetch(ctx, FetchOptions{WorktreePath: local}) },
-		"pull":      func() (operation.Op, error) { return w.m.Pull(ctx, PullOptions{WorktreePath: local}) },
-		"push":      func() (operation.Op, error) { return w.m.Push(ctx, PushOptions{WorktreePath: local}) },
-		"create pr": func() (operation.Op, error) { return w.m.CreatePR(ctx, CreatePROptions{WorktreePath: local}) },
-		"open pr":   func() (operation.Op, error) { return w.m.OpenPR(ctx, local) },
+		"fetch": func() (operation.Op, error) { return w.m.Fetch(ctx, FetchOptions{WorktreePath: local}) },
+		"pull":  func() (operation.Op, error) { return w.m.Pull(ctx, PullOptions{WorktreePath: local}) },
+		"push":  func() (operation.Op, error) { return w.m.Push(ctx, PushOptions{WorktreePath: local}) },
+		"job":   func() (operation.Op, error) { return w.m.Do(ctx, Job{Kind: operation.KindPROpen, WorktreePath: local}) },
 	}
 	for name, op := range ops {
 		if _, err := op(); !errors.Is(err, ErrNoRemote) || !strings.Contains(err.Error(), "momentum: repository has no remote") {

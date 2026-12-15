@@ -57,18 +57,3 @@ func TestPushSummary(t *testing.T) {
 		})
 	}
 }
-
-func TestFindPRURL(t *testing.T) {
-	tests := []struct{ out, url, num string }{
-		{"https://github.com/o/r/pull/12\n", "https://github.com/o/r/pull/12", "12"},
-		{"a pull request for branch \"x\" into branch \"main\" already exists:\nhttps://github.com/o/r/pull/7\n", "https://github.com/o/r/pull/7", "7"},
-		{"Creating pull request for x into main in o/r\n\nhttps://github.com/o/r/pull/3\n", "https://github.com/o/r/pull/3", "3"},
-		{"no url here", "", ""},
-	}
-	for _, tt := range tests {
-		u, n := findPRURL(tt.out)
-		if u != tt.url || n != tt.num {
-			t.Errorf("findPRURL(%q) = %q, %q; want %q, %q", tt.out, u, n, tt.url, tt.num)
-		}
-	}
-}
