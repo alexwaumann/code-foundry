@@ -1549,6 +1549,14 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   and a bundled plugin has no operation of its own (`private_door_test.go`). A trusted HTML
   file's events about threads, projects and workspaces carry what the reads answer. A page
   is told a failure's sentence and its code (`PageErrorText`); the log has the whole error.
+* **Prefetch** (`cfView.prefetch`). A page may ask ahead for a read that the host can keep
+  right (`pageapi.Operation.Prefetch`): one that can be watched, whose changes make the daemon
+  read again, or one declared `Fixed`, whose arguments name the value itself. The window has the
+  limits, one set for all pages and the app's own pull request rows (`stores/prefetch.ts`): a
+  dwell, how many at once and in a minute, and a pause after a failure. A prefetch is none of
+  the page's calls (`pagePrefetches.ts`). The daemon (`prefetch.go`) keeps the read's producer
+  for 30 seconds, and the next read or watch of the same takes its value, or joins the read
+  under way. No value from before a change and no failure is taken.
 * **Files for pages** (`file.stat`, `file.read`, `file.url`). A page reads what the File tab reads, less
   keys in the home folder and the config homes outside their checkouts and pages.
   `preview.PageFiles` is the one place that says so, and `fsx.Reader` the one way to a file

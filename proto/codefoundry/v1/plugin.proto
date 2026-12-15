@@ -604,6 +604,9 @@ message CallFrontendRequest {
   bool approved = 9;
   // The page says yes to the command's question up front (InvokeCommandRequest.yes).
   bool yes = 10;
+  // For a read: nobody needs the answer yet. The daemon keeps it for a while for the next read
+  // or watch of the same, and this call, which ends with the read, has no data.
+  bool prefetch = 11;
 }
 
 message FrontendConfirmation {

@@ -14,6 +14,7 @@ import (
 // ArtifactResources is the read-only portion of the shared SDK provider.
 type ArtifactResources interface {
 	ReadArtifactResource(ctx context.Context, name, args string) plugin.ResourceSnapshot
+	PrefetchArtifactResource(ctx context.Context, name, args string) error
 	WatchArtifactResource(ctx context.Context, documentID, name, args string) (<-chan plugin.ResourceSnapshot, error)
 }
 
@@ -44,6 +45,12 @@ func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1
 		return nil, err
 	}
 	defer release()
+	if q.Prefetch {
+		if err := h.resources.PrefetchArtifactResource(active, q.Resource, q.ArgsJson); err != nil {
+			return nil, pageReadError(err)
+		}
+		return connect.NewResponse(&v1.ReadArtifactResourceResponse{}), nil
+	}
 	read := active
 	if open, ok := h.store.HeldArtifact(doc, q.ViewId); ok {
 		read = plugin.WithOpenPage(active, open)

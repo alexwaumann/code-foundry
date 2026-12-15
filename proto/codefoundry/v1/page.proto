@@ -197,6 +197,8 @@ message ArtifactResourceQuery {
   string args_json = 5;
   // The view that asks, if HoldArtifact holds it. Only for a read.
   string view_id = 6;
+  // As CallFrontendRequest.prefetch. Only for a read.
+  bool prefetch = 7;
 }
 
 message HoldArtifactRequest {

@@ -3,8 +3,7 @@ import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { frameNonce } from "@/lib/bridge";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
 import { PageStreams } from "./pageStreams";
-import { DashboardPrefetch } from "./dashboardPrefetch";
-import { pluginDiffWarm } from "./pluginDiffWarm";
+import { PagePrefetches } from "./pagePrefetches";
 import { PageFetches } from "./pageFetch";
 import { credentialArgs } from "./credentialArgs";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
@@ -15,7 +14,7 @@ import { usePageReport } from "./usePageReport";
 import { useReviewPreferences } from "./reviewPreferences";
 import { navigationAsks } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
-import { getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
+import { callFrontend, getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
 import { pageFailure } from "@/api/pageFailure";
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
@@ -170,7 +169,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     return () => { controller.abort(); };
   }, [instance, id, onFail]);
   const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean; asks?: AbortController | undefined }>());
-  const [dashboard] = useState(() => new DashboardPrefetch());
+  const [prefetches] = useState(() => new PagePrefetches());
   const [feeds] = useState(() => new PageStreams());
   const [fetches] = useState(() => new PageFetches());
   const cacheable = loaded && !capture && id && page.bundle && !page.packaged;
@@ -185,7 +184,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
   useLayoutEffect(() => {
     feeds.setHidden(hidden, pageCachePolicy.subscribeMs, background);
     if (!hidden) return;
-    dashboard.hint(null);
+    prefetches.stop();
     if (background === false) fetches.stop(handle.current);
     // A prompt belongs to the document that was visible at the gesture.
     // Settle its promise as well as dismissing any native confirmation.
@@ -200,7 +199,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       if (call.readOnly) park(handle.current, seq);
       else handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: "Action cancelled" } }, "*");
     }
-  }, [hidden, feeds, fetches, dashboard, background]);
+  }, [hidden, feeds, fetches, prefetches, background]);
   const resources = useRef(new Map<number, () => void>());
   const streams = useRef(new Map<string, () => void>());
   const endCalls = useCallback(() => {
@@ -211,7 +210,8 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     for (const call of calls.current.values()) call.controller.abort();
     calls.current.clear();
     fetches.stop();
-  }, [fetches]);
+    prefetches.stop();
+  }, [fetches, prefetches]);
   // A document that goes on to another tab has ended its calls itself, and gets no answers to them.
   const attach = useCallback((h: PageHandle | null) => {
     endCalls();
@@ -460,14 +460,8 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       }
       return;
     }
-    if (msg.type === "cf:view:prefetchPullRequest") {
-      const entry = usePluginSurfacesStore.getState().watches[watchKey];
-      if (!capture && !hidden && entry?.phase === "live" && !entry.error && entry.instance === instance &&
-        entry.version === version && msg.version === version && entry.view?.page?.bundle?.reads?.includes("pr.detail")) {
-        dashboard.hint(msg.target);
-      }
-      return;
-    }
+    if (prefetches.receive(msg, port, !id || capture || hidden || msg.version !== version ? null
+      : (command, argsJson) => callFrontend({ instance, binding: id, version, command, argsJson, readOnly: true, prefetch: true }, AbortSignal.timeout(15000)))) return;
     if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead" || msg.type === "cf:view:cancelInvoke") {
       if (typeof msg.id !== "number") return;
       if (msg.type === "cf:view:unwatchResource") {
@@ -530,19 +524,11 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       // Captures settle on a single snapshot. Live subscriptions reconnect
       // only as long as this exact document is mounted.
       if (watch && !capture) {
-        const board = command === "pr.dashboard" && page.bundle?.reads?.includes("pr.detail") ? dashboard : null;
-        const warm = command === "pr.detail" && page.bundle?.commands?.includes("pr.diff.show")
-          ? pluginDiffWarm(page.model, args) : null;
-        const stop = feeds.subscribe(() => runStream<ResourceResultView>({
+        resources.current.set(seq, feeds.subscribe(() => runStream<ResourceResultView>({
           open: signal => watchFrontendResource({ ...request, resource: command }, signal),
-          onEvent: result => {
-            board?.update(seq, result);
-            if (!feeds.hidden) warm?.update(result);
-            respond(result);
-          },
-          onError: err => { board?.update(seq); warm?.release(); respond({ ok: false, ...pageFailure(err) }); },
-        }), warm?.release);
-        resources.current.set(seq, () => { board?.update(seq); warm?.release(); stop(); });
+          onEvent: respond,
+          onError: err => { respond({ ok: false, ...pageFailure(err) }); },
+        })));
         return;
       }
       const controller = new AbortController();

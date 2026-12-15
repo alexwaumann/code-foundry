@@ -96,7 +96,7 @@ func typeDocs(dir string) (map[string]string, error) {
 // types is the TypeScript a page is written against.
 func types(ops []pageapi.Operation, docs map[string]string) string {
 	w := &writer{docs: docs, named: map[string]string{}}
-	var reads, commands, watches strings.Builder
+	var reads, commands, watches, prefetches strings.Builder
 	for _, op := range ops {
 		out := &commands
 		if op.Kind == pageapi.Read {
@@ -104,6 +104,9 @@ func types(ops []pageapi.Operation, docs map[string]string) string {
 		}
 		if op.Watch {
 			fmt.Fprintf(&watches, "\n  | %s", quote(op.Name))
+		}
+		if op.Prefetch() {
+			fmt.Fprintf(&prefetches, "\n  | %s", quote(op.Name))
 		}
 		fmt.Fprintf(out, "  /** %s */\n  %s: [%s, %s];\n", op.Doc, quote(op.Name), w.args(op), w.ref(op.Result()))
 	}
@@ -114,6 +117,7 @@ func types(ops []pageapi.Operation, docs map[string]string) string {
 		fmt.Fprintf(&b, "\n  | %s", quote(string(code)))
 	}
 	fmt.Fprintf(&b, ";\n\n/** The reads a page can also watch. */\nexport type WatchName =%s;\n", watches.String())
+	fmt.Fprintf(&b, "\n/** What a page may ask for ahead of the read or watch that needs it. */\nexport type PrefetchName =%s;\n", prefetches.String())
 	fmt.Fprintf(&b, "\n/** Every read: what it takes, and its result. */\nexport interface ReadTypes {\n%s}\n", reads.String())
 	fmt.Fprintf(&b, "\n/** Every action and navigation: what it takes, and its result. */\nexport interface CommandTypes {\n%s}\n", commands.String())
 	for _, name := range w.order {
@@ -253,6 +257,8 @@ export interface PageOperation {
   watch: boolean;
   /** What it returns works only until the page that asked closes. */
   whileOpen?: true;
+  /** A page may ask for the value ahead of the read or watch that needs it. */
+  prefetch?: true;
   /** What the page must have: nothing more than trust, a thread to act on, or an installed plugin. */
   needs: "" | "thread" | "plugin";
   args: Readonly<Record<string, PageArg>>;
@@ -266,11 +272,14 @@ export const sharedArgs = ` + strconv.Itoa(pageapi.SharedArgs) + `;
 export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string, PageOperation>([
 `)
 	for _, op := range ops {
-		whileOpen := ""
+		also := ""
 		if op.WhileOpen {
-			whileOpen = "whileOpen: true, "
+			also = "whileOpen: true, "
 		}
-		fmt.Fprintf(&b, "  [%s, {\n    kind: %s, watch: %t, %sneeds: %s, args: {", quote(op.Name), quote(string(op.Kind)), op.Watch, whileOpen, quote(string(op.Needs)))
+		if op.Prefetch() {
+			also = "prefetch: true, "
+		}
+		fmt.Fprintf(&b, "  [%s, {\n    kind: %s, watch: %t, %sneeds: %s, args: {", quote(op.Name), quote(string(op.Kind)), op.Watch, also, quote(string(op.Needs)))
 		fields := op.OutsideArgs()
 		for _, f := range fields {
 			b.WriteString("\n      " + arg(f) + ",")

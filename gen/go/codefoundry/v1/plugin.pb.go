@@ -3579,7 +3579,10 @@ type CallFrontendRequest struct {
 	ConfirmationId string `protobuf:"bytes,8,opt,name=confirmation_id,json=confirmationId,proto3" json:"confirmation_id,omitempty"`
 	Approved       bool   `protobuf:"varint,9,opt,name=approved,proto3" json:"approved,omitempty"`
 	// The page says yes to the command's question up front (InvokeCommandRequest.yes).
-	Yes           bool `protobuf:"varint,10,opt,name=yes,proto3" json:"yes,omitempty"`
+	Yes bool `protobuf:"varint,10,opt,name=yes,proto3" json:"yes,omitempty"`
+	// For a read: nobody needs the answer yet. The daemon keeps it for a while for the next read
+	// or watch of the same, and this call, which ends with the read, has no data.
+	Prefetch      bool `protobuf:"varint,11,opt,name=prefetch,proto3" json:"prefetch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3680,6 +3683,13 @@ func (x *CallFrontendRequest) GetApproved() bool {
 func (x *CallFrontendRequest) GetYes() bool {
 	if x != nil {
 		return x.Yes
+	}
+	return false
+}
+
+func (x *CallFrontendRequest) GetPrefetch() bool {
+	if x != nil {
+		return x.Prefetch
 	}
 	return false
 }
@@ -7591,7 +7601,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\n" +
 	"input_json\x18\x05 \x01(\tR\tinputJson\"9\n" +
 	"\x1aRequestPageBackendResponse\x12\x1b\n" +
-	"\tdata_json\x18\x01 \x01(\tR\bdataJson\"\xb2\x02\n" +
+	"\tdata_json\x18\x01 \x01(\tR\bdataJson\"\xce\x02\n" +
 	"\x13CallFrontendRequest\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x04R\aversion\x12\x18\n" +
@@ -7603,7 +7613,8 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x0fconfirmation_id\x18\b \x01(\tR\x0econfirmationId\x12\x1a\n" +
 	"\bapproved\x18\t \x01(\bR\bapproved\x12\x10\n" +
 	"\x03yes\x18\n" +
-	" \x01(\bR\x03yes\"\xcc\x01\n" +
+	" \x01(\bR\x03yes\x12\x1a\n" +
+	"\bprefetch\x18\v \x01(\bR\bprefetch\"\xcc\x01\n" +
 	"\x14FrontendConfirmation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06caller\x18\x02 \x01(\tR\x06caller\x12\x14\n" +

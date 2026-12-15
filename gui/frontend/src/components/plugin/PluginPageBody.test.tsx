@@ -161,6 +161,23 @@ it("runs no late call for the new target, whose version is the same, and answers
   expect(callFrontend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instance: B, binding: id(B) }), expect.any(AbortSignal));
 });
 
+it("prefetches for the target in view, and ends that with it", async () => {
+  const tab = await opened();
+  vi.useFakeTimers();
+  vi.mocked(callFrontend).mockResolvedValue({} as never);
+  const sent = posts().length;
+  const ask = (instance: string, id: number) => { receive(instance, { type: "cf:view:prefetch", id, version: 1, command: "git.commit", args: { commit: String(id) } }); };
+  ask(A, 1);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req)).toEqual([{ instance: A, binding: id(A), version: 1, command: "git.commit", argsJson: '{"commit":"1"}', readOnly: true, prefetch: true }]);
+  ask(A, 2);
+  tab.rerender(view(B));
+  ask(A, 3);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(callFrontend).toHaveBeenCalledOnce();
+  expect(posts().slice(sent).filter((m) => m.type !== "cf:view:snapshot" && m.type !== "cf:view:enter")).toEqual([]);
+});
+
 it("ends what the old target has running", async () => {
   const tab = await opened();
   vi.mocked(callFrontend).mockReturnValue(new Promise(() => {}));

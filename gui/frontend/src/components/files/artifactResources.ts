@@ -4,13 +4,14 @@ import { credentialArgs } from "@/components/plugin/credentialArgs";
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
 import { isArtifactRead, needsOpenPage } from "@/api/artifactReads";
 import {
-  artifactAccessLost, artifactWatchUnavailable, holdArtifact, readArtifactResource, watchArtifactEvents, watchArtifactResource,
+  artifactAccessLost, artifactWatchUnavailable, holdArtifact, prefetchArtifactResource, readArtifactResource, watchArtifactEvents, watchArtifactResource,
   type ArtifactEvent, type ArtifactResult,
 } from "@/api/artifactResources";
 import { pageFailure, type PageFailure } from "@/api/pageFailure";
 import { errorMessage, runStream, type StreamHandlers } from "@/api/stream";
 import type { Source } from "@/pagelib/view";
 import { PageFetches } from "@/components/plugin/pageFetch";
+import { PagePrefetches } from "@/components/plugin/pagePrefetches";
 import { PageStreams } from "@/components/plugin/pageStreams";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { endAction, navigationAsks, type ThreadPrompt } from "@/components/plugin/pageAction";
@@ -31,6 +32,7 @@ export class ArtifactResources {
   private readonly pending = new Map<number, { controller: AbortController; kind: Call; asks?: AbortController | undefined }>();
   private readonly feeds = new PageStreams();
   private readonly fetches = new PageFetches();
+  private readonly prefetches = new PagePrefetches();
   private active = false;
   /** The page was given a read back that met it hidden, and asks nothing until it hears that it is in view. */
   private parked = false;
@@ -50,6 +52,7 @@ export class ArtifactResources {
       this.port.post({ type: "cf:view:resume" }, "*");
     }
     if (!hidden) return;
+    this.prefetches.stop();
     if (active === false) this.fetches.stop(this.port);
     for (const [id, call] of this.pending) {
       if ((call.kind === "read" && active !== false) || (call.kind === "service" && this.active)) continue;
@@ -76,6 +79,8 @@ export class ArtifactResources {
 
   receive(msg: Record<string, unknown>) {
     if (this.fetches.receive(msg, this.port, this.identity, this.feeds.hidden && !this.active && "Requests are paused while this tab is hidden")) return;
+    if (this.prefetches.receive(msg, this.port, this.feeds.hidden || msg.version !== 1 ? null
+      : (resource, argsJson) => prefetchArtifactResource({ ...this.identity, resource, argsJson }, AbortSignal.timeout(15000)))) return;
     const { id, command, args, type, source } = msg;
     if (type === "cf:view:watch" || type === "cf:view:unwatch") {
       if (typeof source !== "string" || !artifactSources.includes(source)) return;
@@ -219,6 +224,7 @@ export class ArtifactResources {
     for (const call of this.pending.values()) call.controller.abort();
     this.pending.clear();
     this.fetches.stop();
+    this.prefetches.stop();
     this.held?.stop();
     this.held = undefined;
     for (const stop of this.watches.values()) stop();

@@ -28,6 +28,12 @@ export async function readArtifactResource(query: ArtifactQuery, signal: AbortSi
   return { ok: true, data: JSON.parse(response.dataJson) as unknown, asked: false, exitCode: 0, message: "" };
 }
 
+/** Has the daemon read it now and keep the answer for the next read or watch of the same. */
+export async function prefetchArtifactResource(query: ArtifactQuery, signal: AbortSignal): Promise<void> {
+  const client = await daemon.client(PageService);
+  await client.readArtifactResource({ query: { ...query, prefetch: true } }, { signal });
+}
+
 export interface ArtifactEvent {
   event: unknown;
   snapshot: boolean;

@@ -633,7 +633,7 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     getSurface: (req, ctx) => plugins.getSurface(req, ctx.signal),
     act: async (req) => ({ version: await plugins.act(req) }),
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
-    callFrontend: async ({ command: resource, argsJson, ...req }, ctx) => ({ dataJson: await pageResource(world, plugins.pageCaller(req, resource), { resource, argsJson }, ctx.signal) }),
+    callFrontend: async ({ command: resource, argsJson, prefetch, ...req }, ctx) => ({ dataJson: await pageResource(world, plugins.pageCaller(req, resource), { resource, argsJson, prefetch }, ctx.signal) }),
     watchFrontendResource: (req, ctx) => watchPageResource(world, plugins.pageCaller(req, req.resource), req, ctx.signal),
     pagePreferences: (req) => plugins.pagePreferences(req),
     reportPageErrors: (req) => (plugins.reportPageErrors(req), {}),

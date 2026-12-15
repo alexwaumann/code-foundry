@@ -74,7 +74,11 @@ type Operation struct {
 	// WhileOpen: what it returns works until the page that asked closes, so the host tells the
 	// provider how long that is. Never with Watch, whose value pages share.
 	WhileOpen bool
-	Needs     Needs
+	// Fixed: the arguments name the value itself, as a commit's SHA does, so an answer from
+	// some seconds ago is as good as a new one. A read that can be watched needs no such
+	// promise: its changes say when an answer is outdated.
+	Fixed bool
+	Needs Needs
 	// Doc says what it does, in one line.
 	Doc          string
 	args, result reflect.Type
@@ -138,6 +142,10 @@ func read[A, R any](name string, needs Needs, doc string) ReadOp[A, R] {
 	return ReadOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Needs: needs, Doc: doc})}
 }
 
+func readFixed[A, R any](name string, needs Needs, doc string) ReadOp[A, R] {
+	return ReadOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Fixed: true, Needs: needs, Doc: doc})}
+}
+
 func readWhileOpen[A, R any](name string, needs Needs, doc string) ReadOp[A, R] {
 	return ReadOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, WhileOpen: true, Needs: needs, Doc: doc})}
 }
@@ -168,6 +176,12 @@ func Operations() []Operation {
 	}
 	slices.SortFunc(out, func(a, b Operation) int { return cmp.Compare(a.Name, b.Name) })
 	return out
+}
+
+// Prefetch reports that a page may ask for the value ahead of the read that needs it: the host
+// can tell whether the answer still holds when that read comes.
+func (o Operation) Prefetch() bool {
+	return o.Kind == Read && (o.Watch || o.Fixed) && !o.WhileOpen && o.Needs != InstalledPlugin
 }
 
 // Args are the arguments a plugin's page gives, in the order they are declared. A Thread is

@@ -4,14 +4,12 @@ import { PageStreams } from "./pageStreams";
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
-it("keeps existing feeds through quick switches but defers new work and releases warmups", () => {
+it("keeps existing feeds through quick switches but defers new work", () => {
   const feeds = new PageStreams();
   const stop = vi.fn();
   const start = vi.fn(() => stop);
-  const release = vi.fn();
-  feeds.subscribe(start, release);
+  feeds.subscribe(start);
   feeds.setHidden(true, 100);
-  expect(release).toHaveBeenCalledOnce();
   const cancel = feeds.subscribe(start);
   expect(start).toHaveBeenCalledOnce();
   vi.advanceTimersByTime(80);
@@ -53,13 +51,11 @@ it("keeps active feeds beyond grace and immediately follows pause and readmissio
   const feeds = new PageStreams();
   const stop = vi.fn();
   const start = vi.fn(() => stop);
-  const hide = vi.fn();
-  feeds.subscribe(start, hide);
+  feeds.subscribe(start);
   feeds.setHidden(true, 20);
   feeds.setHidden(true, 20, true);
   feeds.subscribe(start);
   vi.advanceTimersByTime(500);
-  expect(hide).toHaveBeenCalledOnce();
   expect(start).toHaveBeenCalledTimes(2);
   expect(stop).not.toHaveBeenCalled();
   feeds.setHidden(true, 20, false);

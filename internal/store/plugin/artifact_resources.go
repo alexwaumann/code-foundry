@@ -34,7 +34,25 @@ func (m *Manager) ReadArtifactResource(ctx context.Context, name, args string) R
 	if err != nil {
 		return ResourceSnapshot{Err: err}
 	}
-	return r.run(ctx)
+	return m.resources.read(ctx, r)
+}
+
+// PrefetchArtifactResource is ReadArtifactResource for a value that nobody needs yet: it stays
+// here for the next read or watch of the same.
+func (m *Manager) PrefetchArtifactResource(ctx context.Context, name, args string) error {
+	op := m.operations[name]
+	if !op.Prefetch() {
+		return notPrefetched(name)
+	}
+	p, ok := m.providers[name]
+	if !ok {
+		return fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, name)
+	}
+	r, err := m.open(p, pageCall{args: args})
+	if err != nil {
+		return err
+	}
+	return m.resources.prefetch(ctx, r)
 }
 
 // WatchArtifactResource shares the consumer limit across copies of one

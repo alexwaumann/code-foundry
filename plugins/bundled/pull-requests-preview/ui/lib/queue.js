@@ -134,10 +134,11 @@ function Board({ data, error, hosted }) {
     // WebKit can synthesize a pointer move under a stationary mouse after
     // a keyboard jump. Let the focused row keep its dwell while scrolling.
     const pointer = useRef("");
+    const hint = useRef(() => { });
     const scrolling = useRef(0);
     function leave() {
         if (pointer.current)
-            view.prefetchPullRequest(null);
+            hint.current();
         pointer.current = "";
     }
     useEffect(() => {
@@ -148,9 +149,13 @@ function Board({ data, error, hosted }) {
         window.addEventListener("scroll", scrolled, { passive: true });
         return () => {
             window.removeEventListener("scroll", scrolled);
-            view.prefetchPullRequest(null);
+            hint.current();
         };
     }, []);
+    function prefetch(pr) {
+        hint.current();
+        hint.current = view.prefetch("pr.detail", pr);
+    }
     const issues = [...new Set([error, data.lastError, data.projectsLastError, data.stats?.lastError].filter(Boolean))];
     const fetchedAt = updated(data);
     const stale = fetchedAt && now - Date.parse(fetchedAt) > 300000;
@@ -205,13 +210,13 @@ function Board({ data, error, hosted }) {
                                     if (pointer.current === id || (!e.movementX && !e.movementY) || performance.now() < scrolling.current)
                                         return;
                                     pointer.current = id;
-                                    view.prefetchPullRequest(target(pr));
+                                    prefetch(target(pr));
                                 }, onPointerLeave: leave, onFocus: () => {
                                     nav.onFocus();
                                     pointer.current = "";
                                     scrolling.current = performance.now() + 150;
-                                    view.prefetchPullRequest(target(pr));
-                                }, onBlur: () => view.prefetchPullRequest(null), onKeyDown: e => {
+                                    prefetch(target(pr));
+                                }, onBlur: () => hint.current(), onKeyDown: e => {
                                     if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key === "Enter" && !e.nativeEvent.isComposing) {
                                         e.preventDefault();
                                         if (!e.repeat)

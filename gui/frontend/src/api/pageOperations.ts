@@ -18,6 +18,8 @@ export interface PageOperation {
   watch: boolean;
   /** What it returns works only until the page that asked closes. */
   whileOpen?: true;
+  /** A page may ask for the value ahead of the read or watch that needs it. */
+  prefetch?: true;
   /** What the page must have: nothing more than trust, a thread to act on, or an installed plugin. */
   needs: "" | "thread" | "plugin";
   args: Readonly<Record<string, PageArg>>;
@@ -108,7 +110,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["file.stat", {
-    kind: "read", watch: true, needs: "", args: {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
     },
@@ -122,14 +124,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["git.changes", {
-    kind: "read", watch: true, needs: "", args: {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
       projectId: { type: "string", required: true },
       worktree: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],
   ["git.commit", {
-    kind: "read", watch: false, needs: "", args: {
+    kind: "read", watch: false, prefetch: true, needs: "", args: {
       projectId: { type: "string", required: true },
       worktree: { type: "string", required: true },
       commit: { type: "string", required: true },
@@ -175,7 +177,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["git.worktrees", {
-    kind: "read", watch: true, needs: "", args: {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
       projectId: { type: "string", required: true },
     },
     argsLimit: 8192,
@@ -191,7 +193,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["pr.branch", {
-    kind: "read", watch: true, needs: "", args: {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
       repo: { type: "string", required: true },
       branch: { type: "string", required: true },
     },
@@ -238,20 +240,20 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 401408,
   }],
   ["pr.dashboard", {
-    kind: "read", watch: true, needs: "", args: {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
       projects: { type: "boolean", required: false },
     },
     argsLimit: 8192,
   }],
   ["pr.detail", {
-    kind: "read", watch: true, needs: "", args: {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
     },
     argsLimit: 8192,
   }],
   ["pr.diff", {
-    kind: "read", watch: false, needs: "", args: {
+    kind: "read", watch: false, prefetch: true, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       headSha: { type: "string", required: true },
@@ -276,7 +278,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["pr.file", {
-    kind: "read", watch: false, needs: "", args: {
+    kind: "read", watch: false, prefetch: true, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       headSha: { type: "string", required: true },
@@ -372,7 +374,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["pr.reviewers", {
-    kind: "read", watch: true, needs: "", args: {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       query: { type: "string", required: false },
@@ -429,7 +431,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["pr.viewer", {
-    kind: "read", watch: true, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
   ["project.list", {

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@cf/ui";
 import { ExternalLink, GitPullRequest, Search, X } from "@cf/icons";
-import { VirtualList, useDraft, useResource, view, type GetDashboardResponse } from "@cf/view";
+import { VirtualList, useDraft, useResource, view, type GetDashboardResponse, type PullRequestTarget } from "@cf/view";
 import { columns } from "./columns.js";
 import { Cells, TableHeading } from "./queueTable.js";
 import { useWidth } from "./width.js";
@@ -111,9 +111,10 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
   // WebKit can synthesize a pointer move under a stationary mouse after
   // a keyboard jump. Let the focused row keep its dwell while scrolling.
   const pointer = useRef("");
+  const hint = useRef(() => {});
   const scrolling = useRef(0);
   function leave() {
-    if (pointer.current) view.prefetchPullRequest(null);
+    if (pointer.current) hint.current();
     pointer.current = "";
   }
   useEffect(() => {
@@ -124,9 +125,13 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
     window.addEventListener("scroll", scrolled, { passive: true });
     return () => {
       window.removeEventListener("scroll", scrolled);
-      view.prefetchPullRequest(null);
+      hint.current();
     };
   }, []);
+  function prefetch(pr: PullRequestTarget) {
+    hint.current();
+    hint.current = view.prefetch("pr.detail", pr);
+  }
 
   const issues = [...new Set([error, data.lastError, data.projectsLastError, data.stats?.lastError].filter(Boolean))];
   const fetchedAt = updated(data);
@@ -217,16 +222,16 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
         onPointerMove={e => {
           if (pointer.current === id || (!e.movementX && !e.movementY) || performance.now() < scrolling.current) return;
           pointer.current = id;
-          view.prefetchPullRequest(target(pr));
+          prefetch(target(pr));
         }}
         onPointerLeave={leave}
         onFocus={() => {
           nav.onFocus();
           pointer.current = "";
           scrolling.current = performance.now() + 150;
-          view.prefetchPullRequest(target(pr));
+          prefetch(target(pr));
         }}
-        onBlur={() => view.prefetchPullRequest(null)}
+        onBlur={() => hint.current()}
         onKeyDown={e => {
           if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();

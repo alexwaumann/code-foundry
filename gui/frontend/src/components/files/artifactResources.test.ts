@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, expect, it, vi } from "vitest";
-import { holdArtifact, readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
+import { holdArtifact, prefetchArtifactResource, readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
 import { documentFetch } from "@/api/documentFetch";
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
 import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
@@ -13,6 +13,7 @@ vi.mock("@/api/pageCredential", () => ({ artifactCredential: vi.fn(), credential
 vi.mock("@/api/artifactResources", async original => ({
   ...await original<typeof import("@/api/artifactResources")>(),
   holdArtifact: vi.fn(),
+  prefetchArtifactResource: vi.fn(),
   readArtifactResource: vi.fn(),
   watchArtifactResource: vi.fn(),
   watchArtifactEvents: vi.fn(),
@@ -37,6 +38,25 @@ function open() {
 }
 
 afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
+
+it("prefetches in view only, beside the eight calls of the page", async () => {
+  vi.useFakeTimers();
+  const { client, post } = open();
+  const ahead = vi.mocked(prefetchArtifactResource).mockResolvedValue();
+  vi.mocked(readArtifactResource).mockReturnValue(new Promise(() => {}));
+  const msg = { ...read, type: "cf:view:prefetch", command: "pr.viewer" };
+  for (let id = 1; id <= 8; id++) client.receive({ ...read, id });
+  client.receive({ ...msg, id: 9 });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(ahead.mock.calls.map(([query]) => query)).toEqual([{ ...doc, resource: "pr.viewer", argsJson: "{}" }]);
+  client.receive({ ...msg, id: 10, command: "pr.dashboard" });
+  client.setHidden(true, true);
+  client.receive({ ...msg, id: 11, command: "pr.dashboard" });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(ahead).toHaveBeenCalledOnce();
+  expect(post).not.toHaveBeenCalled();
+  client.close();
+});
 
 it("allows service reads only in view or with a background slot, and aborts on eviction", () => {
   const { client } = open();

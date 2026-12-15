@@ -111,6 +111,9 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const stale = d?.fetchFailed || error || d?.lastError;
   const access = d && pr && reviewAccess(d, login);
   const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
+  // The patch is one click away, for the Files tab and the app's own diff tab.
+  const patchOf = fresh && hasFiles ? pr.headSha : "";
+  useEffect(() => patchOf ? view.prefetch("pr.diff", { ...prTarget, headSha: patchOf }) : undefined, [prTarget.repo, prTarget.number, patchOf]);
   const granted = {
     comment: snapshot?.commands.includes("pr.comment"),
     review: snapshot?.commands.includes("pr.review"),

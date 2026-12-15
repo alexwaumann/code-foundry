@@ -530,7 +530,7 @@ func TestCallFrontend(t *testing.T) {
 	_, surfaces, c := newSurfaceServer(t)
 	const key = "demo/main/global"
 	surfaces.Call = func(_ context.Context, r plugin.FrontendCall) (plugin.FrontendResult, error) {
-		if r.Instance != key || r.Binding != "bound" || r.Version != 5 || r.Command != "thread.list" || !r.ReadOnly || r.ArgsJSON != `{"limit":1}` {
+		if r.Instance != key || r.Binding != "bound" || r.Version != 5 || r.Command != "thread.list" || !r.ReadOnly || !r.Prefetch || r.ArgsJSON != `{"limit":1}` {
 			return plugin.FrontendResult{}, plugin.ErrFailedPrecondition
 		}
 		var out plugin.FrontendResult
@@ -538,7 +538,7 @@ func TestCallFrontend(t *testing.T) {
 		out.Message = "none"
 		return out, nil
 	}
-	req := &v1.CallFrontendRequest{Instance: key, Binding: "bound", Version: 5, Command: "thread.list", ArgsJson: `{"limit":1}`, ReadOnly: true}
+	req := &v1.CallFrontendRequest{Instance: key, Binding: "bound", Version: 5, Command: "thread.list", ArgsJson: `{"limit":1}`, ReadOnly: true, Prefetch: true}
 	got, err := c.CallFrontend(t.Context(), connect.NewRequest(req))
 	if err != nil || got.Msg.DataJson != `{"threads":[]}` || got.Msg.Message != "none" || got.Msg.Asked {
 		t.Fatal(got, err)

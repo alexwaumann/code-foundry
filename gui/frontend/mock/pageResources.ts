@@ -5,9 +5,10 @@
 import { setInterval } from "node:timers/promises";
 import { ConnectError, Code } from "@connectrpc/connect";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
+import { pageOperations } from "../src/api/pageOperations";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { Hub } from "./hub";
-import { pageReadError, pageReadFailed } from "./pageReadFailed";
+import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { pageReads } from "./pageReads";
 import { declaredArgs, declaredResult } from "./pageResults";
 import type { World } from "./world";
@@ -19,10 +20,11 @@ export interface PageCaller {
   /** Throws when the page may not read, or not any more. */
   check: () => void;
 }
-interface Query { resource: string; argsJson: string }
+interface Query { resource: string; argsJson: string; prefetch?: boolean }
 
-export async function pageResource(world: World, { path, view, check }: PageCaller, { resource, argsJson }: Query, signal: AbortSignal): Promise<string> {
+export async function pageResource(world: World, { path, view, check }: PageCaller, { resource, argsJson, prefetch }: Query, signal: AbortSignal): Promise<string> {
   check();
+  if (prefetch && !pageOperations.get(resource)?.prefetch) throw pageReadRefused(`${resource} cannot be prefetched`);
   const args = declaredArgs(resource, argsJson);
   const answer = pageReads.get(resource);
   if (!answer) throw pageReadFailed(`${resource} is unavailable`);
@@ -34,7 +36,8 @@ export async function pageResource(world: World, { path, view, check }: PageCall
   check();
   // oxlint-disable-next-line typescript/only-throw-error
   if (failure) throw failure;
-  return JSON.stringify(declaredResult(resource, value));
+  // A prefetch has no data, and the mock keeps none: its reads take no time.
+  return prefetch ? "" : JSON.stringify(declaredResult(resource, value));
 }
 
 export async function* watchPageResource(world: World, caller: PageCaller, query: Query, signal: AbortSignal) {
