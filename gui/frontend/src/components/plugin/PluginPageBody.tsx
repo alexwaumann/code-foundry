@@ -169,6 +169,10 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
   // The same package, running, in the same pane.
   const group = reusable && id && session && paneId && !capture && !page.packaged ? JSON.stringify([paneId, surfaceOf(instance), page.key, session]) : undefined;
   const background = useCacheablePage(tabId, cacheable ? ready?.evict : undefined, page.bundle?.backgroundOwner, group);
+  // Behind another tab a page reads nothing, so it could not follow to another location. It hears of
+  // the last one once it is in view again.
+  const [told, setTold] = useState(location);
+  if (told !== location && (!hidden || background)) setTold(location);
   useLayoutEffect(() => {
     feeds.setHidden(hidden, pageCachePolicy.subscribeMs, background);
     if (!hidden) return;
@@ -289,7 +293,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       reads: page.bundle?.reads ?? [],
       commands: page.bundle?.commands ?? [],
       version,
-      location,
+      location: told,
       theme: theme.slots,
       scheme: theme.scheme,
       state: saved.current,
@@ -298,7 +302,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       writes,
       ...(isCovered() && { covered: true }),
     }, "*");
-  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, location, setLocation, canDictate, mergeMethod, recentReviewers]);
+  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, told, setLocation, canDictate, mergeMethod, recentReviewers]);
 
   /** Keeps what a page says of one target, which may be one that it has left since. */
   function keep(msg: Record<string, unknown>, of: string, { tabId, identity, id }: { tabId: string; identity: string; id: string | undefined }) {

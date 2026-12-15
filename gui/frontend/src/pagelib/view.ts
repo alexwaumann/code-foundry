@@ -100,8 +100,9 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
    * Which part of the target the app's tab shows, for a page that draws one with a role. "file":
    * a ViewLocation, the line the file was opened at, or null without one. "diff": a DiffLocation.
    * "pull-request-diff": a PullRequestDiffLocation. It changes while `instance` stays, and the
-   * same object comes back until it does. Left out where there is no such tab: in a tab of the
-   * plugin's own, and for a page that the CLI draws.
+   * same object comes back until it does. A page behind another tab hears of the last change once
+   * it is in view again, since it can read nothing until then. Left out where there is no such
+   * tab: in a tab of the plugin's own, and for a page that the CLI draws.
    */
   location?: Location | null;
   /** This target's own saved value (remember). */

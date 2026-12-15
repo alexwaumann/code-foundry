@@ -85,7 +85,8 @@ const { base, head, paths } = location
 const list = await cfView.read("git.compare", { projectId: model.projectId, worktree: model.worktreePath, base, head, ...(paths && { paths }) })
 ```
 
-The same object comes back until something in it changes, so an effect can depend on it.
+The same object comes back until something in it changes, so an effect can depend on it. A page
+behind another tab, where its reads are refused, hears of the last change once it is in view.
 
 A thread can open a Diff tab of its own beside the user's, with a title, a note, chosen files or
 parts left out. Each is another instance. The app shows the thread, its title and its note in a

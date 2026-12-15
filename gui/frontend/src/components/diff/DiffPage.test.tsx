@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pagePreferences, reportPageErrors, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import type { ProjectView } from "@/api/project";
 import { useMenus } from "@/components/plugin/tabMenu";
+import { useBackgroundPanes } from "@/shell/pageCache";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { ShellPaneContext } from "@/shell/paneContext";
 import { applyPluginEvent, usePluginsStore } from "@/stores/plugins";
@@ -43,9 +44,9 @@ function say(instance: string, data: object) {
 const setLocation = (instance: string, change: unknown) => { say(instance, { type: "cf:view:location", change }); };
 const settle = () => act(async () => { await layoutSettled(); });
 const state = (instance: string, phase: "live" | "failed"): SurfaceUpdateView => ({ kind: "state", instance, phase, message: "", pluginState: "running" });
-const page = (instance: string): SurfaceUpdateView => ({
+const page = (instance: string, backgroundOwner = ""): SurfaceUpdateView => ({
   kind: "view", instance, version: 1, hostRendered: false,
-  view: { nodes: [], page: { key: "ui/index.html", title: "Changes", html: "<p>diff</p>", preferencesId: "b " + instance, model: { projectId: "web", worktreePath: W }, bundle: { entry: "ui/index.html", packageSession: "s", assets: {}, events: [], reads: [], commands: [] } } },
+  view: { nodes: [], page: { key: "ui/index.html", title: "Changes", html: "<p>diff</p>", preferencesId: "b " + instance, model: { projectId: "web", worktreePath: W }, bundle: { entry: "ui/index.html", packageSession: "s", backgroundOwner, assets: {}, events: [], reads: [], commands: [] } } },
 });
 
 function choose(values: Record<string, string>) {
@@ -74,8 +75,8 @@ async function show(...tabs: Tab[]) {
 }
 const tabNow = (i = 0) => tabPlace(KEY).tabs.find((t) => t.id === `t-${String(i)}`);
 /** The surface answers with its page, and the page is up. */
-async function live(instance: string) {
-  act(() => { push([state(instance, "live"), page(instance)]); });
+async function live(instance: string, backgroundOwner?: string) {
+  act(() => { push([state(instance, "live"), page(instance, backgroundOwner)]); });
   await settle();
   say(instance, { type: "cf:view:ready" });
   await settle();
@@ -179,6 +180,22 @@ describe("a Diff tab", () => {
     await settle();
     expect(tabNow()?.params.path).toBe("late.ts");
     expect(tabNow(1)?.params.path).toBe("its.ts");
+  });
+
+  it.each([false, true])("hears of another file when it is in view again, where it can read it (works in background tabs: %s)", async (backgroundTabs) => {
+    const { setTabParams } = await import("@/shell/host");
+    renderHook(() => { useBackgroundPanes("1", ""); });
+    const shown = await show(diffTab(target({ file: "a.ts", seq: 5 })));
+    await live(I, backgroundTabs ? "reader" : undefined);
+    shown.rerender(<Live key="t-0" id="t-0" background />);
+    const sent = locations().length;
+    for (const [path, seq] of [["b.ts", "6"], ["c.ts", "7"]] as const) act(() => { setTabParams("current", "t-0", (now) => ({ ...now, path, seq })); });
+    await settle();
+    expect(locations().slice(sent).map((l) => (l as { path: string }).path)).toEqual(backgroundTabs ? ["b.ts", "c.ts"] : []);
+    shown.rerender(<Live key="t-0" id="t-0" />);
+    await settle();
+    expect(locations().at(-1)).toMatchObject({ path: "c.ts", seq: 7 });
+    expect(locations().map((l) => (l as { path: string }).path).filter((p) => p === "b.ts")).toHaveLength(backgroundTabs ? 1 : 0);
   });
 
   it("is named by the app after what it compares, and its thread is named above the page", async () => {
