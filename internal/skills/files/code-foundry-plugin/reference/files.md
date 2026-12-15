@@ -4,7 +4,7 @@
 
 ## Reading the user's disk
 
-Two reads, the same for a plugin's page and a trusted HTML page. Both take `path`:
+Three reads, the same for a plugin's page and a trusted HTML page. All take `path`:
 absolute, beginning with `~/`, or relative to `base`, the folder you give with it. There
 is no default `base`.
 
@@ -12,6 +12,7 @@ is no default `base`.
 | --- | --- | --- |
 | "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `isDir`, `size`, `modifiedAt`, `revision`, `mime`, `media` ("image", "pdf", "audio" or "video"), `outsideHome`. |
 | "file.read" | `{ path, base?, offset?, length?, tail?, revision? }` | `revision`, `size`, `offset`, `next`, `binary`, and `text` or `contents` (base64). |
+| "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `revision`. |
 
 Watch "file.stat" and read again when `revision` is another one. The watch never carries
 the contents. A path with nothing at it is `exists: false`, not an error, and the
@@ -57,6 +58,30 @@ const stop = cfView.watch("file.stat", { path }, (stat) => {
   as `invalid`, also through a symlink: `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.netrc`,
   `~/.git-credentials` and Code Foundry's own data, except its checkouts and pages.
 
+## Images, PDFs, video and audio
+
+"file.url" gives an address to put in `src`, or to hand to `fetch` or a library such as
+PDF.js. Use it for what is shown, and "file.read" for text.
+
+```js
+const img = document.querySelector("img")
+cfView.watch("file.stat", { path }, async (stat) => {
+  if (!stat.ok || !stat.data.exists) return
+  const file = await cfView.read("file.url", { path })
+  if (file.ok) img.src = file.data.url
+})
+```
+
+- The address is for this page only and works until the page closes. Never save it or put it
+  in a link for another page. If it stops working while the page is open, as after Code
+  Foundry restarts, ask again.
+- It serves the file that is at the path when it is used. A file that changed gets another
+  address, so the element loads it again: ask when `revision` is another one.
+- Video and audio seek, and `fetch` takes a `Range` header for a part. The `ETag` of an
+  answer is the revision it served. A file that is gone by then, or may not be read, is a 404.
+- A page has no frames, so an `<iframe>` or `<embed>` of a PDF stays empty. Draw it with a
+  library such as PDF.js.
+
 ## Drawing code
 
 `Code` from `@cf/view` (see [pages](pages.md)) draws a file as the app does, in the
@@ -98,7 +123,7 @@ Set the class from the start, not later. Say where relative links and images go.
 
 `resolveLink` gets each address as written. Return a function to run on a click, an
 address for `onLink`, or null for plain text. `resolveImage` returns the address to load,
-such as a `data:` URL, or null for the alt text. With either, undefined keeps the default.
+such as one from "file.url" or a `data:` URL, or null for the alt text. With either, undefined keeps the default.
 `plugins/examples/reader` in the Code Foundry repository shows all of this.
 
 ## Copying

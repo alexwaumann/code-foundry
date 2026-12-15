@@ -8,6 +8,8 @@ import { HEARTBEAT, type Heartbeat } from "./stream";
 export interface ArtifactQuery extends ArtifactDocument {
   resource: string;
   argsJson: string;
+  /** The view holdArtifact holds, for a read whose value works only while the page is open. */
+  viewId?: string;
 }
 
 export type ArtifactResult = { ok: true; data: unknown } | ({ ok: false; revoked?: boolean } & PageFailure);
@@ -37,6 +39,12 @@ export async function* watchArtifactEvents(identity: ArtifactDocument, source: s
     if (msg.heartbeat) yield HEARTBEAT;
     else yield { snapshot: msg.snapshot, event: JSON.parse(msg.eventJson) as unknown };
   }
+}
+
+/** Tells the daemon that the page is open as this view, until the signal aborts. It yields once the daemon knows. */
+export async function* holdArtifact(identity: ArtifactDocument, viewId: string, signal: AbortSignal): AsyncGenerator<"held" | Heartbeat> {
+  const client = await daemon.client(PageService);
+  for await (const msg of client.holdArtifact({ ...identity, viewId }, { signal })) yield msg.heartbeat ? HEARTBEAT : "held";
 }
 
 export async function* watchArtifactResource(query: ArtifactQuery, signal: AbortSignal): AsyncGenerator<ArtifactResult | Heartbeat> {

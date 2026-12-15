@@ -44,7 +44,11 @@ func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1
 		return nil, err
 	}
 	defer release()
-	result := h.resources.ReadArtifactResource(active, q.Resource, q.ArgsJson)
+	read := active
+	if open, ok := h.store.HeldArtifact(doc, q.ViewId); ok {
+		read = plugin.WithOpenPage(active, open)
+	}
+	result := h.resources.ReadArtifactResource(read, q.Resource, q.ArgsJson)
 	if err := h.store.CheckArtifactUse(active, doc); err != nil {
 		return nil, pageError(err)
 	}
@@ -52,6 +56,33 @@ func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1
 		return nil, pageReadError(result.Err)
 	}
 	return connect.NewResponse(&v1.ReadArtifactResourceResponse{DataJson: string(result.Data)}), nil
+}
+
+// HoldArtifact keeps one view of a page open until the window closes it or the page's trust
+// ends.
+func (h *Page) HoldArtifact(ctx context.Context, req *connect.Request[v1.HoldArtifactRequest], stream *connect.ServerStream[v1.HoldArtifactResponse]) error {
+	q := req.Msg
+	active, release, err := h.store.HoldArtifact(ctx, page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId}, q.ViewId)
+	if err != nil {
+		return pageError(err)
+	}
+	defer release()
+	if err := stream.Send(&v1.HoldArtifactResponse{}); err != nil {
+		return err
+	}
+	beat := newHeartbeat(0)
+	defer beat.Stop()
+	for {
+		select {
+		case <-active.Done():
+			return pageError(context.Cause(active))
+		case <-beat.C():
+			if err := stream.Send(&v1.HoldArtifactResponse{Heartbeat: &v1.StreamHeartbeat{}}); err != nil {
+				return err
+			}
+			beat.Reset()
+		}
+	}
 }
 
 func (h *Page) WatchArtifactResource(ctx context.Context, req *connect.Request[v1.WatchArtifactResourceRequest], stream *connect.ServerStream[v1.ArtifactResource]) error {

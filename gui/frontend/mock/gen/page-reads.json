@@ -9,6 +9,9 @@
     "file.stat": {
       "result": "FileInfo"
     },
+    "file.url": {
+      "result": "FileAddress"
+    },
     "git.changes": {
       "result": "CheckoutChanges"
     },
@@ -400,6 +403,26 @@
         "index",
         "ref",
         "empty"
+      ]
+    },
+    "FileAddress": {
+      "fields": [
+        {
+          "name": "url",
+          "type": "string"
+        },
+        {
+          "name": "mime",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "revision",
+          "type": "string"
+        }
       ]
     },
     "FileChange": {

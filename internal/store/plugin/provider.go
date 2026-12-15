@@ -31,7 +31,8 @@ import (
 // name, nothing required is missing, and an enum has one of its values. A pageapi.Thread
 // among them is the thread of the page's tab, or for an operation on a thread the one that a
 // trusted HTML file named. The manager also decides who may read, so a Reader is never told
-// who asks. A panic in a Reader fails the call with the code failed.
+// who asks, only for an operation that is WhileOpen how long the page stays (OpenPage). A
+// panic in a Reader fails the call with the code failed.
 type Reader[A, V any] interface {
 	// Normalize checks what the declaration cannot say and rewrites the arguments to one
 	// spelling. Pages whose arguments are then equal share one read and one watch, so two
@@ -49,6 +50,22 @@ type Reader[A, V any] interface {
 	// An error here does not end a watch: the page is told, keeps the value it has, and gets
 	// the next one that is read.
 	Read(context.Context, A) (V, error)
+}
+
+type openPageKey struct{}
+
+// WithOpenPage tells the provider of an operation that is WhileOpen that page ends when the
+// page that asks closes, or may not go on.
+func WithOpenPage(ctx, page context.Context) context.Context {
+	return context.WithValue(ctx, openPageKey{}, page)
+}
+
+// OpenPage is for the Read of an operation that is WhileOpen: a context that ends with the
+// page that asks. There is none for a page that nobody keeps open, such as one that closed
+// meanwhile.
+func OpenPage(ctx context.Context) (context.Context, bool) {
+	page, ok := ctx.Value(openPageKey{}).(context.Context)
+	return page, ok && page.Err() == nil
 }
 
 // Watcher provides a read that can also be watched.

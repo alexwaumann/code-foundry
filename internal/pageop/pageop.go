@@ -34,7 +34,9 @@ type Deps struct {
 	Git project.CheckoutReader
 	// Files reads the files a page may read (preview.PageFiles). Nothing here opens one
 	// another way.
-	Files     *fsx.Reader
+	Files *fsx.Reader
+	// Links gives a page addresses of those files.
+	Links     FileLinks
 	Gh        codefoundryv1connect.GhServiceHandler
 	Thread    codefoundryv1connect.ThreadServiceHandler
 	Project   codefoundryv1connect.ProjectServiceHandler

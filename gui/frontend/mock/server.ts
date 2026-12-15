@@ -352,6 +352,7 @@ import { fireScripted } from "./areas/conversation/subscriptions";
 import { groups as settingsGroups, SettingsValidation } from "./settings";
 import { type UpdateEventInit } from "./update";
 import { MockFiles } from "./files";
+import { PAGE_FILES, PageLinks } from "./pageLinks";
 import { httpError, notFound, onlyGet, serveContent, startPagesListener } from "./pagesListener";
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
@@ -403,6 +404,8 @@ const mockFiles = new MockFiles((path) => {
   return { projectId: d.projectId ?? "", baseRef: d.baseRef, files: (d.files ?? []).map((f) => ({ path: f.path ?? "", status: f.status ?? "", oldPath: f.oldPath, binary: f.binary, uncommitted: f.uncommitted, added: f.added, deleted: f.deleted })) };
 });
 world.files = mockFiles;
+const pageLinks = new PageLinks(mockFiles, `http://127.0.0.1:${String(port)}`);
+world.pageLinks = pageLinks;
 // A preview's scope is the deepest registered checkout holding the file; folders are the mock tree's too.
 mockFiles.notGit = (projectId, path) => {
   const p = world.projects.get(projectId);
@@ -2027,6 +2030,11 @@ const server = createServer({ shouldUpgradeCallback: tunnelUpgrade }, (req, res)
     serveContent(req, res, headers, e.data, e.modifiedAt);
     return;
   }
+  // The addresses a page asked for itself (internal/preview/pagelinks.go), with CORS.
+  if (url.pathname.startsWith(PAGE_FILES)) {
+    pageLinks.serve(req, res, url.pathname);
+    return;
+  }
   const api = !url.pathname.startsWith("/__mock/");
   const origin = req.headers.origin;
   if (!api && origin) {
@@ -2087,7 +2095,7 @@ const pages = await startPagesListener(mockFiles, Number(process.env.MOCK_PAGES_
 
 server.listen(port, "127.0.0.1", () => {
   world.start();
-  const url = `http://127.0.0.1:${String(port)}`;
+  const url = pageLinks.base;
   console.log(`mock daemon listening on ${url}`);
   console.log(`pages listening on http://127.0.0.1:${String(mockFiles.pagesPort)}`);
   console.log(`token: ${token}`);

@@ -70,7 +70,10 @@ type Operation struct {
 	Kind Kind
 	// Watch: a page can also follow the value as it changes. A Read without it is one-shot.
 	Watch bool
-	Needs Needs
+	// WhileOpen: what it returns works until the page that asked closes, so the host tells the
+	// provider how long that is. Never with Watch, whose value pages share.
+	WhileOpen bool
+	Needs     Needs
 	// Doc says what it does, in one line.
 	Doc          string
 	args, result reflect.Type
@@ -114,6 +117,10 @@ func declare[A, R any](op Operation) Operation {
 
 func read[A, R any](name string, needs Needs, doc string) ReadOp[A, R] {
 	return ReadOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Needs: needs, Doc: doc})}
+}
+
+func readWhileOpen[A, R any](name string, needs Needs, doc string) ReadOp[A, R] {
+	return ReadOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, WhileOpen: true, Needs: needs, Doc: doc})}
 }
 
 func watch[A, R any](name string, needs Needs, doc string) WatchOp[A, R] {

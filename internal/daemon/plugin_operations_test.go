@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"log/slog"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/api"
@@ -24,7 +25,8 @@ func TestPageProviders(t *testing.T) {
 	events := bus.New()
 	threads, projects := threadtest.New(events), projecttest.New(events)
 	github := api.NewGh(ghtest.New(events))
-	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), preview.PageFiles(t.TempDir(), paths.New(t.TempDir()), nil),
+	files := preview.PageFiles(t.TempDir(), paths.New(t.TempDir()), nil)
+	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), files, preview.NewPageLinks(files, "", slog.Default()),
 		api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspacetest.New(events)), pluginFacts{})
 	if err != nil {
 		t.Fatal(err)

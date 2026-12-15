@@ -3,6 +3,7 @@ package pageop
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
@@ -17,6 +18,21 @@ func (d Deps) fileTarget(a *pageapi.FileTarget) error {
 	}
 	*a = pageapi.FileTarget{Path: path}
 	return nil
+}
+
+// openFile opens the file at path, which fileTarget made absolute. The caller closes it. An
+// error has its code.
+func (d Deps) openFile(path string) (*os.File, fsx.FileContents, error) {
+	f, c, err := d.Files.Open(path)
+	switch {
+	case err != nil:
+		return nil, c, fileError(err)
+	case c.NotFound:
+		return nil, c, pageapi.Errorf(pageapi.NotFound, "there is no file at %s", path)
+	case c.IsDir:
+		return nil, c, pageapi.Errorf(pageapi.Invalid, "%s is a folder", path)
+	}
+	return f, c, nil
 }
 
 // fileError is an error of Deps.Files with a code. A path that is refused is invalid and not

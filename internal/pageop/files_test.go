@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,8 +17,6 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
-	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/fsx/fsxtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/paths"
@@ -43,14 +42,8 @@ func newFilePages(t *testing.T) *filePages {
 	}
 	p := &filePages{t: t, home: home, d: deps()}
 	p.d.Files = preview.PageFiles(home, paths.New(filepath.Join(home, ".code-foundry")), nil)
-	p.m, err = plugin.New(plugin.Options{
-		Dir: t.TempDir(), DataDir: t.TempDir(), LogDir: t.TempDir(), DB: dbtest.Open(t), Commands: command.NewRegistry(), Bus: p.d.Bus,
-		Providers: providers(t, p.d),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = p.m.Close() })
+	p.d.Links = preview.NewPageLinks(p.d.Files, "http://127.0.0.1:1", slog.Default())
+	p.m = manager(t, p.d)
 	return p
 }
 
@@ -75,11 +68,15 @@ func (p *filePages) read(args pageapi.FileReadArgs) (pageapi.FilePart, error) {
 }
 
 func call[R any](p *filePages, op string, args any) (out R, err error) {
+	return callIn[R](p, p.t.Context(), op, args)
+}
+
+func callIn[R any](p *filePages, ctx context.Context, op string, args any) (out R, err error) {
 	raw, err := json.Marshal(args)
 	if err != nil {
 		return out, err
 	}
-	s := p.m.ReadArtifactResource(p.t.Context(), op, string(raw))
+	s := p.m.ReadArtifactResource(ctx, op, string(raw))
 	if s.Err != nil {
 		return out, s.Err
 	}
@@ -438,4 +435,61 @@ func TestFileStatWatch(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestFileURL(t *testing.T) {
+	p := newFilePages(t)
+	p.write("shot one.png", "pixels")
+	p.write("notes", "text")
+	p.write(".ssh/id", "key")
+	if err := os.Symlink(p.at(".ssh/id"), p.at("key.png")); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(p.at("fifo"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	closed, closePage := context.WithCancel(t.Context())
+	closePage()
+	open := plugin.WithOpenPage(t.Context(), t.Context())
+	for _, tt := range []struct {
+		name string
+		ctx  context.Context
+		args pageapi.FileTarget
+		mime string
+		code pageapi.ErrorCode
+	}{
+		{"by its name", open, pageapi.FileTarget{Base: "~", Path: "shot one.png"}, "image/png", ""},
+		{"by its bytes", open, target("~/notes"), "text/plain; charset=utf-8", ""},
+		{"no page", t.Context(), target("~/notes"), "", pageapi.Unavailable},
+		{"a page that closed", plugin.WithOpenPage(t.Context(), closed), target("~/notes"), "", pageapi.Unavailable},
+		{"nothing there", open, target("~/none.png"), "", pageapi.NotFound},
+		{"a folder", open, target("~/.ssh/.."), "", pageapi.Invalid},
+		{"a pipe", open, target("~/fifo"), "", pageapi.Invalid},
+		{"a key", open, target("~/.ssh/id"), "", pageapi.Invalid},
+		{"a link to a key", open, target("~/key.png"), "", pageapi.Invalid},
+		{"outside home", open, target("/etc/hosts"), "", pageapi.Invalid},
+		{"no base", open, target("notes"), "", pageapi.Invalid},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := callIn[pageapi.FileAddress](p, tt.ctx, "file.url", tt.args)
+			if tt.code != "" {
+				if err == nil || plugin.ReadErrorCode(err) != tt.code {
+					t.Fatalf("%+v, %v, want %s", got, err, tt.code)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			path, _ := p.d.Files.Resolve(tt.args.Base, tt.args.Path)
+			info, err := p.stat(target(path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.MIME != tt.mime || got.MIME != info.MIME || got.Size != info.Size || got.Revision != info.Revision ||
+				!strings.HasPrefix(got.URL, "http://127.0.0.1:1/page-files/") || !strings.HasSuffix(got.URL, "?revision="+info.Revision) {
+				t.Errorf("%+v, and file.stat says %+v", got, info)
+			}
+		})
+	}
 }

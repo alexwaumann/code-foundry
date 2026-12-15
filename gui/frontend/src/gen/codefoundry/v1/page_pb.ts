@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/page.proto.
  */
 export const file_codefoundry_v1_page: GenFile = /*@__PURE__*/
-  fileDesc("Chljb2RlZm91bmRyeS92MS9wYWdlLnByb3RvEg5jb2RlZm91bmRyeS52MSJPCglQYWdlT3duZXISEQoJdGhyZWFkX2lkGAEgASgJEi8KBnNvdXJjZRgCIAEoDjIfLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lclNvdXJjZSKnAwoKUGFnZUFjY2VzcxIMCgRwYXRoGAEgASgJEhQKDG93bmVyX3RocmVhZBgCIAEoCRI1Cgxvd25lcl9zb3VyY2UYAyABKA4yHy5jb2RlZm91bmRyeS52MS5QYWdlT3duZXJTb3VyY2USGgoSdW5hdmFpbGFibGVfcmVhc29uGAYgASgJEikKBm93bmVycxgHIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lchITCgthcnRpZmFjdF9pZBgJIAEoCRITCgtkb2N1bWVudF9pZBgKIAEoCRIUCgxhcnRpZmFjdF9zZGsYCyABKAgSFgoOZGlyZWN0X3ByZXZpZXcYDCABKAgSFgoOdHJ1c3RfcmV2aXNpb24YDiABKAkSFQoNdHJ1c3RfaGlzdG9yeRgPIAEoCRIPCgd0cnVzdGVkGBAgASgIEhcKD3RydXN0ZWRfYnlfdXNlchgRIAEoCEoECAQQBUoECAUQBkoECAgQCUoECA0QDlIHY29uc2VudFIGYW5zd2VyUhBzdG9yYWdlX3Blcl9maWxlUgt0cnVzdF9zdGF0ZSIzCg5HZXRQYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJEhMKC2RvY3VtZW50X2lkGAIgASgJImkKD0dldFBhZ2VSZXNwb25zZRIoCgRwYWdlGAEgASgLMhouY29kZWZvdW5kcnkudjEuUGFnZUFjY2VzcxIaCg1hcnRpZmFjdF9odG1sGAIgASgMSACIAQFCEAoOX2FydGlmYWN0X2h0bWwieQobSW52b2tlQXJ0aWZhY3RBY3Rpb25SZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHY29tbWFuZBgEIAEoCRIRCglhcmdzX2pzb24YBSABKAkiqgEKFkFydGlmYWN0QWN0aW9uUmVzcG9uc2USOAoIcXVlc3Rpb24YASABKAsyJC5jb2RlZm91bmRyeS52MS5Gcm9udGVuZENvbmZpcm1hdGlvbkgAEhMKCWRhdGFfanNvbhgCIAEoCUgAEjgKCm5hdmlnYXRpb24YAyABKAsyIi5jb2RlZm91bmRyeS52MS5BcnRpZmFjdE5hdmlnYXRpb25IAEIHCgV2YWx1ZSIzChJBcnRpZmFjdE5hdmlnYXRpb24SEQoJZGF0YV9qc29uGAEgASgJEgoKAmlkGAIgASgJIkwKHEFwcHJvdmVBcnRpZmFjdEFjdGlvblJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSFwoPY29uZmlybWF0aW9uX2lkGAIgASgJIh8KHUFwcHJvdmVBcnRpZmFjdEFjdGlvblJlc3BvbnNlImQKGldhdGNoQXJ0aWZhY3RFdmVudHNSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDgoGc291cmNlGAQgASgJImkKDUFydGlmYWN0RXZlbnQSEgoKZXZlbnRfanNvbhgBIAEoCRIQCghzbmFwc2hvdBgCIAEoCBIyCgloZWFydGJlYXQYAyABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQidAoVQXJ0aWZhY3RSZXNvdXJjZVF1ZXJ5EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSEAoIcmVzb3VyY2UYBCABKAkSEQoJYXJnc19qc29uGAUgASgJIlMKG1JlYWRBcnRpZmFjdFJlc291cmNlUmVxdWVzdBI0CgVxdWVyeRgBIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0UmVzb3VyY2VRdWVyeSIxChxSZWFkQXJ0aWZhY3RSZXNvdXJjZVJlc3BvbnNlEhEKCWRhdGFfanNvbhgBIAEoCSJUChxXYXRjaEFydGlmYWN0UmVzb3VyY2VSZXF1ZXN0EjQKBXF1ZXJ5GAEgASgLMiUuY29kZWZvdW5kcnkudjEuQXJ0aWZhY3RSZXNvdXJjZVF1ZXJ5InYKEEFydGlmYWN0UmVzb3VyY2USEQoJZGF0YV9qc29uGAEgASgJEg0KBWVycm9yGAIgASgJEjIKCWhlYXJ0YmVhdBgDIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdBIMCgRjb2RlGAQgASgJIiYKFlBhZ2VGaWxlU3RvcmFnZVJlcXVlc3QSDAoEcGF0aBgBIAEoCSKNAQoXUGFnZUZpbGVTdG9yYWdlUmVzcG9uc2USQwoGdmFsdWVzGAEgAygLMjMuY29kZWZvdW5kcnkudjEuUGFnZUZpbGVTdG9yYWdlUmVzcG9uc2UuVmFsdWVzRW50cnkaLQoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJUChlTZXRQYWdlRmlsZVN0b3JhZ2VSZXF1ZXN0EgwKBHBhdGgYASABKAkSCwoDa2V5GAIgASgJEhIKBXZhbHVlGAMgASgJSACIAQFCCAoGX3ZhbHVlIpMBChpTZXRQYWdlRmlsZVN0b3JhZ2VSZXNwb25zZRJGCgZ2YWx1ZXMYASADKAsyNi5jb2RlZm91bmRyeS52MS5TZXRQYWdlRmlsZVN0b3JhZ2VSZXNwb25zZS5WYWx1ZXNFbnRyeRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIoMCChVQYWdlUHJveHlGZXRjaFJlcXVlc3QSDAoEcGF0aBgBIAEoCRILCgN1cmwYAiABKAkSDgoGbWV0aG9kGAMgASgJEkMKB2hlYWRlcnMYBCADKAsyMi5jb2RlZm91bmRyeS52MS5QYWdlUHJveHlGZXRjaFJlcXVlc3QuSGVhZGVyc0VudHJ5EgwKBGJvZHkYBSABKAwSEgoKdGltZW91dF9tcxgGIAEoDRITCgthcnRpZmFjdF9pZBgHIAEoCRITCgtkb2N1bWVudF9pZBgIIAEoCRouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLOAQoWUGFnZVByb3h5RmV0Y2hSZXNwb25zZRIOCgZzdGF0dXMYASABKA0SRAoHaGVhZGVycxgCIAMoCzIzLmNvZGVmb3VuZHJ5LnYxLlBhZ2VQcm94eUZldGNoUmVzcG9uc2UuSGVhZGVyc0VudHJ5EgwKBGJvZHkYAyABKAwSCwoDdXJsGAQgASgJEhMKC3N0YXR1c190ZXh0GAUgASgJGi4KDEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlYKCVBhZ2VFdmVudBINCgVwYXRocxgBIAMoCRIWCg5yZW1vdmVkX3RocmVhZBgCIAEoCRILCgNhbGwYAyABKAgSFQoNc3RvcmFnZV9wYXRocxgEIAMoCSJiChBDaGVja1BhZ2VSZXF1ZXN0EgwKBHBhdGgYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJEg0KBXdpZHRoGAMgASgFEhEKCXNldHRsZV9tcxgEIAEoBRILCgNwbmcYBSABKAgigQEKEUNoZWNrUGFnZVJlc3BvbnNlEi8KBnJlcG9ydBgBIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDaGVja1JlcG9ydBILCgNwbmcYAiABKAwSDQoFd2lkdGgYAyABKAUSEQoJdGhyZWFkX2lkGAQgASgJEgwKBHBhdGgYBSABKAkimQIKD1BhZ2VDaGVja1JlcG9ydBIOCgZsb2FkZWQYASABKAgSDgoGbG9hZGVyGAIgASgJEjIKCHByb2JsZW1zGAMgAygLMiAuY29kZWZvdW5kcnkudjEuUGFnZUNoZWNrUHJvYmxlbRIOCgZoZWlnaHQYBCABKAUSEwoLcGFnZV9oZWlnaHQYBSABKAUSDwoHcmVzaXplZBgGIAEoCBIRCglzZXR0bGVfbXMYByABKAUSDwoHc2V0dGxlZBgIIAEoCBIMCgRidXN5GAkgASgFEhYKDnN0b3JhZ2Vfd3JpdGVzGAogASgFEg0KBWNhbGxzGAsgASgFEg8KB2ZhaWx1cmUYDCABKAkSEgoKc2hvdF9lcnJvchgNIAEoCSJrChBQYWdlQ2hlY2tQcm9ibGVtEgwKBGtpbmQYASABKAkSDAoEY2FsbBgCIAEoCRIMCgRjb2RlGAMgASgJEg8KB21lc3NhZ2UYBCABKAkSDQoFd2hlcmUYBSABKAkSDQoFY291bnQYBiABKAUi3gEKGUFydGlmYWN0Q3JlZGVudGlhbFJlcXVlc3QSDAoEcGF0aBgBIAEoCRITCgthcnRpZmFjdF9pZBgCIAEoCRITCgtkb2N1bWVudF9pZBgDIAEoCRILCgNrZXkYBCABKAkSEAoIcmV2aXNpb24YBSABKAkSEgoFdmFsdWUYBiABKAlIAIgBARIOCgZyZW1vdmUYByABKAgSFgoOc2VydmljZV9vcmlnaW4YCCABKAkSFgoJZmV0Y2hfdXJsGAkgASgJSAGIAQFCCAoGX3ZhbHVlQgwKCl9mZXRjaF91cmwiqQEKGkFydGlmYWN0Q3JlZGVudGlhbFJlc3BvbnNlEg0KBXNhdmVkGAEgASgIEhAKCHJldmlzaW9uGAIgASgJEhEKCW1heF9ieXRlcxgDIAEoBRIXCg9jbGVhbnVwX3BlbmRpbmcYBCABKAgSFgoOc2VydmljZV9vcmlnaW4YBSABKAkSEwoLaHR0cF9zdGF0dXMYBiABKAUSEQoJYm9keV9qc29uGAcgASgJKpcBCg9QYWdlT3duZXJTb3VyY2USIQodUEFHRV9PV05FUl9TT1VSQ0VfVU5TUEVDSUZJRUQQABIbChdQQUdFX09XTkVSX1NPVVJDRV9TSE9XThABEh0KGVBBR0VfT1dORVJfU09VUkNFX1dSSVRURU4QAhIlCiFQQUdFX09XTkVSX1NPVVJDRV9QQUdFU19ESVJFQ1RPUlkQAzL7CAoLUGFnZVNlcnZpY2USTAoHR2V0UGFnZRIeLmNvZGVmb3VuZHJ5LnYxLkdldFBhZ2VSZXF1ZXN0Gh8uY29kZWZvdW5kcnkudjEuR2V0UGFnZVJlc3BvbnNlIgAScwoUUmVhZEFydGlmYWN0UmVzb3VyY2USKy5jb2RlZm91bmRyeS52MS5SZWFkQXJ0aWZhY3RSZXNvdXJjZVJlcXVlc3QaLC5jb2RlZm91bmRyeS52MS5SZWFkQXJ0aWZhY3RSZXNvdXJjZVJlc3BvbnNlIgASawoVV2F0Y2hBcnRpZmFjdFJlc291cmNlEiwuY29kZWZvdW5kcnkudjEuV2F0Y2hBcnRpZmFjdFJlc291cmNlUmVxdWVzdBogLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0UmVzb3VyY2UiADABEmQKE1dhdGNoQXJ0aWZhY3RFdmVudHMSKi5jb2RlZm91bmRyeS52MS5XYXRjaEFydGlmYWN0RXZlbnRzUmVxdWVzdBodLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0RXZlbnQiADABEm8KFEludm9rZUFydGlmYWN0QWN0aW9uEisuY29kZWZvdW5kcnkudjEuSW52b2tlQXJ0aWZhY3RBY3Rpb25SZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuQXJ0aWZhY3RBY3Rpb25SZXNwb25zZSIAMAESdgoVQXBwcm92ZUFydGlmYWN0QWN0aW9uEiwuY29kZWZvdW5kcnkudjEuQXBwcm92ZUFydGlmYWN0QWN0aW9uUmVxdWVzdBotLmNvZGVmb3VuZHJ5LnYxLkFwcHJvdmVBcnRpZmFjdEFjdGlvblJlc3BvbnNlIgASYAoLUGFnZVN0b3JhZ2USJi5jb2RlZm91bmRyeS52MS5QYWdlRmlsZVN0b3JhZ2VSZXF1ZXN0GicuY29kZWZvdW5kcnkudjEuUGFnZUZpbGVTdG9yYWdlUmVzcG9uc2UiABJpCg5TZXRQYWdlU3RvcmFnZRIpLmNvZGVmb3VuZHJ5LnYxLlNldFBhZ2VGaWxlU3RvcmFnZVJlcXVlc3QaKi5jb2RlZm91bmRyeS52MS5TZXRQYWdlRmlsZVN0b3JhZ2VSZXNwb25zZSIAEl0KClByb3h5RmV0Y2gSJS5jb2RlZm91bmRyeS52MS5QYWdlUHJveHlGZXRjaFJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5QYWdlUHJveHlGZXRjaFJlc3BvbnNlIgASUgoJQ2hlY2tQYWdlEiAuY29kZWZvdW5kcnkudjEuQ2hlY2tQYWdlUmVxdWVzdBohLmNvZGVmb3VuZHJ5LnYxLkNoZWNrUGFnZVJlc3BvbnNlIgASbQoSQXJ0aWZhY3RDcmVkZW50aWFsEikuY29kZWZvdW5kcnkudjEuQXJ0aWZhY3RDcmVkZW50aWFsUmVxdWVzdBoqLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0Q3JlZGVudGlhbFJlc3BvbnNlIgBCwQEKEmNvbS5jb2RlZm91bmRyeS52MUIJUGFnZVByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_plugin]);
+  fileDesc("Chljb2RlZm91bmRyeS92MS9wYWdlLnByb3RvEg5jb2RlZm91bmRyeS52MSJPCglQYWdlT3duZXISEQoJdGhyZWFkX2lkGAEgASgJEi8KBnNvdXJjZRgCIAEoDjIfLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lclNvdXJjZSKnAwoKUGFnZUFjY2VzcxIMCgRwYXRoGAEgASgJEhQKDG93bmVyX3RocmVhZBgCIAEoCRI1Cgxvd25lcl9zb3VyY2UYAyABKA4yHy5jb2RlZm91bmRyeS52MS5QYWdlT3duZXJTb3VyY2USGgoSdW5hdmFpbGFibGVfcmVhc29uGAYgASgJEikKBm93bmVycxgHIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lchITCgthcnRpZmFjdF9pZBgJIAEoCRITCgtkb2N1bWVudF9pZBgKIAEoCRIUCgxhcnRpZmFjdF9zZGsYCyABKAgSFgoOZGlyZWN0X3ByZXZpZXcYDCABKAgSFgoOdHJ1c3RfcmV2aXNpb24YDiABKAkSFQoNdHJ1c3RfaGlzdG9yeRgPIAEoCRIPCgd0cnVzdGVkGBAgASgIEhcKD3RydXN0ZWRfYnlfdXNlchgRIAEoCEoECAQQBUoECAUQBkoECAgQCUoECA0QDlIHY29uc2VudFIGYW5zd2VyUhBzdG9yYWdlX3Blcl9maWxlUgt0cnVzdF9zdGF0ZSIzCg5HZXRQYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJEhMKC2RvY3VtZW50X2lkGAIgASgJImkKD0dldFBhZ2VSZXNwb25zZRIoCgRwYWdlGAEgASgLMhouY29kZWZvdW5kcnkudjEuUGFnZUFjY2VzcxIaCg1hcnRpZmFjdF9odG1sGAIgASgMSACIAQFCEAoOX2FydGlmYWN0X2h0bWwieQobSW52b2tlQXJ0aWZhY3RBY3Rpb25SZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHY29tbWFuZBgEIAEoCRIRCglhcmdzX2pzb24YBSABKAkiqgEKFkFydGlmYWN0QWN0aW9uUmVzcG9uc2USOAoIcXVlc3Rpb24YASABKAsyJC5jb2RlZm91bmRyeS52MS5Gcm9udGVuZENvbmZpcm1hdGlvbkgAEhMKCWRhdGFfanNvbhgCIAEoCUgAEjgKCm5hdmlnYXRpb24YAyABKAsyIi5jb2RlZm91bmRyeS52MS5BcnRpZmFjdE5hdmlnYXRpb25IAEIHCgV2YWx1ZSIzChJBcnRpZmFjdE5hdmlnYXRpb24SEQoJZGF0YV9qc29uGAEgASgJEgoKAmlkGAIgASgJIkwKHEFwcHJvdmVBcnRpZmFjdEFjdGlvblJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSFwoPY29uZmlybWF0aW9uX2lkGAIgASgJIh8KHUFwcHJvdmVBcnRpZmFjdEFjdGlvblJlc3BvbnNlImQKGldhdGNoQXJ0aWZhY3RFdmVudHNSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDgoGc291cmNlGAQgASgJImkKDUFydGlmYWN0RXZlbnQSEgoKZXZlbnRfanNvbhgBIAEoCRIQCghzbmFwc2hvdBgCIAEoCBIyCgloZWFydGJlYXQYAyABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQihQEKFUFydGlmYWN0UmVzb3VyY2VRdWVyeRIMCgRwYXRoGAEgASgJEhMKC2FydGlmYWN0X2lkGAIgASgJEhMKC2RvY3VtZW50X2lkGAMgASgJEhAKCHJlc291cmNlGAQgASgJEhEKCWFyZ3NfanNvbhgFIAEoCRIPCgd2aWV3X2lkGAYgASgJIl4KE0hvbGRBcnRpZmFjdFJlcXVlc3QSDAoEcGF0aBgBIAEoCRITCgthcnRpZmFjdF9pZBgCIAEoCRITCgtkb2N1bWVudF9pZBgDIAEoCRIPCgd2aWV3X2lkGAQgASgJIkoKFEhvbGRBcnRpZmFjdFJlc3BvbnNlEjIKCWhlYXJ0YmVhdBgBIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdCJTChtSZWFkQXJ0aWZhY3RSZXNvdXJjZVJlcXVlc3QSNAoFcXVlcnkYASABKAsyJS5jb2RlZm91bmRyeS52MS5BcnRpZmFjdFJlc291cmNlUXVlcnkiMQocUmVhZEFydGlmYWN0UmVzb3VyY2VSZXNwb25zZRIRCglkYXRhX2pzb24YASABKAkiVAocV2F0Y2hBcnRpZmFjdFJlc291cmNlUmVxdWVzdBI0CgVxdWVyeRgBIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0UmVzb3VyY2VRdWVyeSJ2ChBBcnRpZmFjdFJlc291cmNlEhEKCWRhdGFfanNvbhgBIAEoCRINCgVlcnJvchgCIAEoCRIyCgloZWFydGJlYXQYAyABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQSDAoEY29kZRgEIAEoCSImChZQYWdlRmlsZVN0b3JhZ2VSZXF1ZXN0EgwKBHBhdGgYASABKAkijQEKF1BhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlEkMKBnZhbHVlcxgBIAMoCzIzLmNvZGVmb3VuZHJ5LnYxLlBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlLlZhbHVlc0VudHJ5Gi0KC1ZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiVAoZU2V0UGFnZUZpbGVTdG9yYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJEgsKA2tleRgCIAEoCRISCgV2YWx1ZRgDIAEoCUgAiAEBQggKBl92YWx1ZSKTAQoaU2V0UGFnZUZpbGVTdG9yYWdlUmVzcG9uc2USRgoGdmFsdWVzGAEgAygLMjYuY29kZWZvdW5kcnkudjEuU2V0UGFnZUZpbGVTdG9yYWdlUmVzcG9uc2UuVmFsdWVzRW50cnkaLQoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKDAgoVUGFnZVByb3h5RmV0Y2hSZXF1ZXN0EgwKBHBhdGgYASABKAkSCwoDdXJsGAIgASgJEg4KBm1ldGhvZBgDIAEoCRJDCgdoZWFkZXJzGAQgAygLMjIuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXF1ZXN0LkhlYWRlcnNFbnRyeRIMCgRib2R5GAUgASgMEhIKCnRpbWVvdXRfbXMYBiABKA0SEwoLYXJ0aWZhY3RfaWQYByABKAkSEwoLZG9jdW1lbnRfaWQYCCABKAkaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEizgEKFlBhZ2VQcm94eUZldGNoUmVzcG9uc2USDgoGc3RhdHVzGAEgASgNEkQKB2hlYWRlcnMYAiADKAsyMy5jb2RlZm91bmRyeS52MS5QYWdlUHJveHlGZXRjaFJlc3BvbnNlLkhlYWRlcnNFbnRyeRIMCgRib2R5GAMgASgMEgsKA3VybBgEIAEoCRITCgtzdGF0dXNfdGV4dBgFIAEoCRouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJWCglQYWdlRXZlbnQSDQoFcGF0aHMYASADKAkSFgoOcmVtb3ZlZF90aHJlYWQYAiABKAkSCwoDYWxsGAMgASgIEhUKDXN0b3JhZ2VfcGF0aHMYBCADKAkiYgoQQ2hlY2tQYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRINCgV3aWR0aBgDIAEoBRIRCglzZXR0bGVfbXMYBCABKAUSCwoDcG5nGAUgASgIIoEBChFDaGVja1BhZ2VSZXNwb25zZRIvCgZyZXBvcnQYASABKAsyHy5jb2RlZm91bmRyeS52MS5QYWdlQ2hlY2tSZXBvcnQSCwoDcG5nGAIgASgMEg0KBXdpZHRoGAMgASgFEhEKCXRocmVhZF9pZBgEIAEoCRIMCgRwYXRoGAUgASgJIpkCCg9QYWdlQ2hlY2tSZXBvcnQSDgoGbG9hZGVkGAEgASgIEg4KBmxvYWRlchgCIAEoCRIyCghwcm9ibGVtcxgDIAMoCzIgLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDaGVja1Byb2JsZW0SDgoGaGVpZ2h0GAQgASgFEhMKC3BhZ2VfaGVpZ2h0GAUgASgFEg8KB3Jlc2l6ZWQYBiABKAgSEQoJc2V0dGxlX21zGAcgASgFEg8KB3NldHRsZWQYCCABKAgSDAoEYnVzeRgJIAEoBRIWCg5zdG9yYWdlX3dyaXRlcxgKIAEoBRINCgVjYWxscxgLIAEoBRIPCgdmYWlsdXJlGAwgASgJEhIKCnNob3RfZXJyb3IYDSABKAkiawoQUGFnZUNoZWNrUHJvYmxlbRIMCgRraW5kGAEgASgJEgwKBGNhbGwYAiABKAkSDAoEY29kZRgDIAEoCRIPCgdtZXNzYWdlGAQgASgJEg0KBXdoZXJlGAUgASgJEg0KBWNvdW50GAYgASgFIt4BChlBcnRpZmFjdENyZWRlbnRpYWxSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSCwoDa2V5GAQgASgJEhAKCHJldmlzaW9uGAUgASgJEhIKBXZhbHVlGAYgASgJSACIAQESDgoGcmVtb3ZlGAcgASgIEhYKDnNlcnZpY2Vfb3JpZ2luGAggASgJEhYKCWZldGNoX3VybBgJIAEoCUgBiAEBQggKBl92YWx1ZUIMCgpfZmV0Y2hfdXJsIqkBChpBcnRpZmFjdENyZWRlbnRpYWxSZXNwb25zZRINCgVzYXZlZBgBIAEoCBIQCghyZXZpc2lvbhgCIAEoCRIRCgltYXhfYnl0ZXMYAyABKAUSFwoPY2xlYW51cF9wZW5kaW5nGAQgASgIEhYKDnNlcnZpY2Vfb3JpZ2luGAUgASgJEhMKC2h0dHBfc3RhdHVzGAYgASgFEhEKCWJvZHlfanNvbhgHIAEoCSqXAQoPUGFnZU93bmVyU291cmNlEiEKHVBBR0VfT1dORVJfU09VUkNFX1VOU1BFQ0lGSUVEEAASGwoXUEFHRV9PV05FUl9TT1VSQ0VfU0hPV04QARIdChlQQUdFX09XTkVSX1NPVVJDRV9XUklUVEVOEAISJQohUEFHRV9PV05FUl9TT1VSQ0VfUEFHRVNfRElSRUNUT1JZEAMy2gkKC1BhZ2VTZXJ2aWNlEkwKB0dldFBhZ2USHi5jb2RlZm91bmRyeS52MS5HZXRQYWdlUmVxdWVzdBofLmNvZGVmb3VuZHJ5LnYxLkdldFBhZ2VSZXNwb25zZSIAEnMKFFJlYWRBcnRpZmFjdFJlc291cmNlEisuY29kZWZvdW5kcnkudjEuUmVhZEFydGlmYWN0UmVzb3VyY2VSZXF1ZXN0GiwuY29kZWZvdW5kcnkudjEuUmVhZEFydGlmYWN0UmVzb3VyY2VSZXNwb25zZSIAEmsKFVdhdGNoQXJ0aWZhY3RSZXNvdXJjZRIsLmNvZGVmb3VuZHJ5LnYxLldhdGNoQXJ0aWZhY3RSZXNvdXJjZVJlcXVlc3QaIC5jb2RlZm91bmRyeS52MS5BcnRpZmFjdFJlc291cmNlIgAwARJdCgxIb2xkQXJ0aWZhY3QSIy5jb2RlZm91bmRyeS52MS5Ib2xkQXJ0aWZhY3RSZXF1ZXN0GiQuY29kZWZvdW5kcnkudjEuSG9sZEFydGlmYWN0UmVzcG9uc2UiADABEmQKE1dhdGNoQXJ0aWZhY3RFdmVudHMSKi5jb2RlZm91bmRyeS52MS5XYXRjaEFydGlmYWN0RXZlbnRzUmVxdWVzdBodLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0RXZlbnQiADABEm8KFEludm9rZUFydGlmYWN0QWN0aW9uEisuY29kZWZvdW5kcnkudjEuSW52b2tlQXJ0aWZhY3RBY3Rpb25SZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuQXJ0aWZhY3RBY3Rpb25SZXNwb25zZSIAMAESdgoVQXBwcm92ZUFydGlmYWN0QWN0aW9uEiwuY29kZWZvdW5kcnkudjEuQXBwcm92ZUFydGlmYWN0QWN0aW9uUmVxdWVzdBotLmNvZGVmb3VuZHJ5LnYxLkFwcHJvdmVBcnRpZmFjdEFjdGlvblJlc3BvbnNlIgASYAoLUGFnZVN0b3JhZ2USJi5jb2RlZm91bmRyeS52MS5QYWdlRmlsZVN0b3JhZ2VSZXF1ZXN0GicuY29kZWZvdW5kcnkudjEuUGFnZUZpbGVTdG9yYWdlUmVzcG9uc2UiABJpCg5TZXRQYWdlU3RvcmFnZRIpLmNvZGVmb3VuZHJ5LnYxLlNldFBhZ2VGaWxlU3RvcmFnZVJlcXVlc3QaKi5jb2RlZm91bmRyeS52MS5TZXRQYWdlRmlsZVN0b3JhZ2VSZXNwb25zZSIAEl0KClByb3h5RmV0Y2gSJS5jb2RlZm91bmRyeS52MS5QYWdlUHJveHlGZXRjaFJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5QYWdlUHJveHlGZXRjaFJlc3BvbnNlIgASUgoJQ2hlY2tQYWdlEiAuY29kZWZvdW5kcnkudjEuQ2hlY2tQYWdlUmVxdWVzdBohLmNvZGVmb3VuZHJ5LnYxLkNoZWNrUGFnZVJlc3BvbnNlIgASbQoSQXJ0aWZhY3RDcmVkZW50aWFsEikuY29kZWZvdW5kcnkudjEuQXJ0aWZhY3RDcmVkZW50aWFsUmVxdWVzdBoqLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0Q3JlZGVudGlhbFJlc3BvbnNlIgBCwQEKEmNvbS5jb2RlZm91bmRyeS52MUIJUGFnZVByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_plugin]);
 
 /**
  * PageOwner is one thread that owns a page.
@@ -432,6 +432,13 @@ export type ArtifactResourceQuery = Message<"codefoundry.v1.ArtifactResourceQuer
    * @generated from field: string args_json = 5;
    */
   argsJson: string;
+
+  /**
+   * The view that asks, if HoldArtifact holds it. Only for a read.
+   *
+   * @generated from field: string view_id = 6;
+   */
+  viewId: string;
 };
 
 /**
@@ -440,6 +447,57 @@ export type ArtifactResourceQuery = Message<"codefoundry.v1.ArtifactResourceQuer
  */
 export const ArtifactResourceQuerySchema: GenMessage<ArtifactResourceQuery> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_page, 11);
+
+/**
+ * @generated from message codefoundry.v1.HoldArtifactRequest
+ */
+export type HoldArtifactRequest = Message<"codefoundry.v1.HoldArtifactRequest"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: string artifact_id = 2;
+   */
+  artifactId: string;
+
+  /**
+   * @generated from field: string document_id = 3;
+   */
+  documentId: string;
+
+  /**
+   * Made by the window, another one for every document it loads.
+   *
+   * @generated from field: string view_id = 4;
+   */
+  viewId: string;
+};
+
+/**
+ * Describes the message codefoundry.v1.HoldArtifactRequest.
+ * Use `create(HoldArtifactRequestSchema)` to create a new message.
+ */
+export const HoldArtifactRequestSchema: GenMessage<HoldArtifactRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 12);
+
+/**
+ * @generated from message codefoundry.v1.HoldArtifactResponse
+ */
+export type HoldArtifactResponse = Message<"codefoundry.v1.HoldArtifactResponse"> & {
+  /**
+   * @generated from field: codefoundry.v1.StreamHeartbeat heartbeat = 1;
+   */
+  heartbeat?: StreamHeartbeat | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.HoldArtifactResponse.
+ * Use `create(HoldArtifactResponseSchema)` to create a new message.
+ */
+export const HoldArtifactResponseSchema: GenMessage<HoldArtifactResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_page, 13);
 
 /**
  * @generated from message codefoundry.v1.ReadArtifactResourceRequest
@@ -456,7 +514,7 @@ export type ReadArtifactResourceRequest = Message<"codefoundry.v1.ReadArtifactRe
  * Use `create(ReadArtifactResourceRequestSchema)` to create a new message.
  */
 export const ReadArtifactResourceRequestSchema: GenMessage<ReadArtifactResourceRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 12);
+  messageDesc(file_codefoundry_v1_page, 14);
 
 /**
  * @generated from message codefoundry.v1.ReadArtifactResourceResponse
@@ -473,7 +531,7 @@ export type ReadArtifactResourceResponse = Message<"codefoundry.v1.ReadArtifactR
  * Use `create(ReadArtifactResourceResponseSchema)` to create a new message.
  */
 export const ReadArtifactResourceResponseSchema: GenMessage<ReadArtifactResourceResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 13);
+  messageDesc(file_codefoundry_v1_page, 15);
 
 /**
  * @generated from message codefoundry.v1.WatchArtifactResourceRequest
@@ -490,7 +548,7 @@ export type WatchArtifactResourceRequest = Message<"codefoundry.v1.WatchArtifact
  * Use `create(WatchArtifactResourceRequestSchema)` to create a new message.
  */
 export const WatchArtifactResourceRequestSchema: GenMessage<WatchArtifactResourceRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 14);
+  messageDesc(file_codefoundry_v1_page, 16);
 
 /**
  * @generated from message codefoundry.v1.ArtifactResource
@@ -526,7 +584,7 @@ export type ArtifactResource = Message<"codefoundry.v1.ArtifactResource"> & {
  * Use `create(ArtifactResourceSchema)` to create a new message.
  */
 export const ArtifactResourceSchema: GenMessage<ArtifactResource> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 15);
+  messageDesc(file_codefoundry_v1_page, 17);
 
 /**
  * @generated from message codefoundry.v1.PageFileStorageRequest
@@ -543,7 +601,7 @@ export type PageFileStorageRequest = Message<"codefoundry.v1.PageFileStorageRequ
  * Use `create(PageFileStorageRequestSchema)` to create a new message.
  */
 export const PageFileStorageRequestSchema: GenMessage<PageFileStorageRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 16);
+  messageDesc(file_codefoundry_v1_page, 18);
 
 /**
  * @generated from message codefoundry.v1.PageFileStorageResponse
@@ -562,7 +620,7 @@ export type PageFileStorageResponse = Message<"codefoundry.v1.PageFileStorageRes
  * Use `create(PageFileStorageResponseSchema)` to create a new message.
  */
 export const PageFileStorageResponseSchema: GenMessage<PageFileStorageResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 17);
+  messageDesc(file_codefoundry_v1_page, 19);
 
 /**
  * @generated from message codefoundry.v1.SetPageFileStorageRequest
@@ -591,7 +649,7 @@ export type SetPageFileStorageRequest = Message<"codefoundry.v1.SetPageFileStora
  * Use `create(SetPageFileStorageRequestSchema)` to create a new message.
  */
 export const SetPageFileStorageRequestSchema: GenMessage<SetPageFileStorageRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 18);
+  messageDesc(file_codefoundry_v1_page, 20);
 
 /**
  * @generated from message codefoundry.v1.SetPageFileStorageResponse
@@ -610,7 +668,7 @@ export type SetPageFileStorageResponse = Message<"codefoundry.v1.SetPageFileStor
  * Use `create(SetPageFileStorageResponseSchema)` to create a new message.
  */
 export const SetPageFileStorageResponseSchema: GenMessage<SetPageFileStorageResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 19);
+  messageDesc(file_codefoundry_v1_page, 21);
 
 /**
  * @generated from message codefoundry.v1.PageProxyFetchRequest
@@ -675,7 +733,7 @@ export type PageProxyFetchRequest = Message<"codefoundry.v1.PageProxyFetchReques
  * Use `create(PageProxyFetchRequestSchema)` to create a new message.
  */
 export const PageProxyFetchRequestSchema: GenMessage<PageProxyFetchRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 20);
+  messageDesc(file_codefoundry_v1_page, 22);
 
 /**
  * @generated from message codefoundry.v1.PageProxyFetchResponse
@@ -718,7 +776,7 @@ export type PageProxyFetchResponse = Message<"codefoundry.v1.PageProxyFetchRespo
  * Use `create(PageProxyFetchResponseSchema)` to create a new message.
  */
 export const PageProxyFetchResponseSchema: GenMessage<PageProxyFetchResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 21);
+  messageDesc(file_codefoundry_v1_page, 23);
 
 /**
  * PageEvent says which pages the daemon may now answer otherwise for (an owner, its trust),
@@ -771,7 +829,7 @@ export type PageEvent = Message<"codefoundry.v1.PageEvent"> & {
  * Use `create(PageEventSchema)` to create a new message.
  */
 export const PageEventSchema: GenMessage<PageEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 22);
+  messageDesc(file_codefoundry_v1_page, 24);
 
 /**
  * @generated from message codefoundry.v1.CheckPageRequest
@@ -819,7 +877,7 @@ export type CheckPageRequest = Message<"codefoundry.v1.CheckPageRequest"> & {
  * Use `create(CheckPageRequestSchema)` to create a new message.
  */
 export const CheckPageRequestSchema: GenMessage<CheckPageRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 23);
+  messageDesc(file_codefoundry_v1_page, 25);
 
 /**
  * @generated from message codefoundry.v1.CheckPageResponse
@@ -862,7 +920,7 @@ export type CheckPageResponse = Message<"codefoundry.v1.CheckPageResponse"> & {
  * Use `create(CheckPageResponseSchema)` to create a new message.
  */
 export const CheckPageResponseSchema: GenMessage<CheckPageResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 24);
+  messageDesc(file_codefoundry_v1_page, 26);
 
 /**
  * PageCheckReport is what one render of a page saw (the GUI's src/lib/pageCheck.ts).
@@ -964,7 +1022,7 @@ export type PageCheckReport = Message<"codefoundry.v1.PageCheckReport"> & {
  * Use `create(PageCheckReportSchema)` to create a new message.
  */
 export const PageCheckReportSchema: GenMessage<PageCheckReport> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 25);
+  messageDesc(file_codefoundry_v1_page, 27);
 
 /**
  * PageCheckProblem is one thing that went wrong, repeats counted.
@@ -1019,7 +1077,7 @@ export type PageCheckProblem = Message<"codefoundry.v1.PageCheckProblem"> & {
  * Use `create(PageCheckProblemSchema)` to create a new message.
  */
 export const PageCheckProblemSchema: GenMessage<PageCheckProblem> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 26);
+  messageDesc(file_codefoundry_v1_page, 28);
 
 /**
  * @generated from message codefoundry.v1.ArtifactCredentialRequest
@@ -1078,7 +1136,7 @@ export type ArtifactCredentialRequest = Message<"codefoundry.v1.ArtifactCredenti
  * Use `create(ArtifactCredentialRequestSchema)` to create a new message.
  */
 export const ArtifactCredentialRequestSchema: GenMessage<ArtifactCredentialRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 27);
+  messageDesc(file_codefoundry_v1_page, 29);
 
 /**
  * @generated from message codefoundry.v1.ArtifactCredentialResponse
@@ -1129,7 +1187,7 @@ export type ArtifactCredentialResponse = Message<"codefoundry.v1.ArtifactCredent
  * Use `create(ArtifactCredentialResponseSchema)` to create a new message.
  */
 export const ArtifactCredentialResponseSchema: GenMessage<ArtifactCredentialResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_page, 28);
+  messageDesc(file_codefoundry_v1_page, 30);
 
 /**
  * How a thread came to own a page.
@@ -1216,6 +1274,18 @@ export const PageService: GenService<{
     methodKind: "server_streaming";
     input: typeof WatchArtifactResourceRequestSchema;
     output: typeof ArtifactResourceSchema;
+  },
+  /**
+   * HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
+   * an empty message once it is held. A read that names the view may give the page what works
+   * only while it is open (file.url), and that ends with the stream.
+   *
+   * @generated from rpc codefoundry.v1.PageService.HoldArtifact
+   */
+  holdArtifact: {
+    methodKind: "server_streaming";
+    input: typeof HoldArtifactRequestSchema;
+    output: typeof HoldArtifactResponseSchema;
   },
   /**
    * Subscribe to one SDK event source for this edition.

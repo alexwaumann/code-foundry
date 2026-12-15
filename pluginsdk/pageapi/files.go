@@ -12,6 +12,8 @@ var (
 	FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys in the home folder and Code Foundry's own data.")
 	// FileRead is file.read.
 	FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage, "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
+	// FileURL is file.url.
+	FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage, "An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the revision is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
 )
 
 // FileTarget names a file or a folder.
@@ -57,4 +59,12 @@ type FilePart struct {
 	Binary   bool    `json:"binary" doc:"The file is not text, by its type or a zero byte near its start. Its parts have contents."`
 	Text     *string `json:"text,omitempty" doc:"The part of a text file, cut between characters. Empty for an empty file."`
 	Contents []byte  `json:"contents,omitzero" doc:"The bytes in base64, in place of text: for a binary file, and for a part of a text file that is not valid UTF-8."`
+}
+
+// FileAddress is file.url's result.
+type FileAddress struct {
+	URL      string `json:"url" doc:"For src, fetch or a library that loads by address. Another one for another revision, so an element that gets it loads the file again. If it stops working while the page is open, as after Code Foundry restarts, ask again."`
+	MIME     string `json:"mime" doc:"What it is served as: by the name, else by the first bytes."`
+	Size     int    `json:"size" doc:"In bytes."`
+	Revision string `json:"revision" doc:"The file's now, as in file.stat. An answer has the one it served as its ETag."`
 }

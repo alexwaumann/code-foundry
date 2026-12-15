@@ -22,6 +22,8 @@ type PageStore interface {
 	Access(ctx context.Context, path string) (page.Access, error)
 	BeginArtifactUse(context.Context, page.ArtifactDocument) (context.Context, func(), error)
 	CheckArtifactUse(context.Context, page.ArtifactDocument) error
+	HoldArtifact(ctx context.Context, doc page.ArtifactDocument, view string) (context.Context, func(), error)
+	HeldArtifact(doc page.ArtifactDocument, view string) (context.Context, bool)
 	ArtifactCredential(context.Context, page.ArtifactCredentialRequest) (page.CredentialStatus, error)
 	OpenArtifact(ctx context.Context, path, documentID string) (page.Access, []byte, error)
 	Allow(ctx context.Context, path string) (page.Access, error)

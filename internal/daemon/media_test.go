@@ -11,7 +11,8 @@ import (
 func TestWithMedia(t *testing.T) {
 	rest := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	media := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
-	h := withMedia(media, loopbackHandler("secret", nil, []string{"/preview/"}, 4242, nil, rest, http.NotFoundHandler()))
+	pageFiles := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
+	h := withMedia(media, pageFiles, loopbackHandler("secret", nil, []string{"/preview/"}, 4242, nil, rest, http.NotFoundHandler()))
 	tests := []struct {
 		name, path, origin string
 		want               int
@@ -19,6 +20,7 @@ func TestWithMedia(t *testing.T) {
 		{"media without token", "/media/abc/clip.mp4", "", http.StatusTeapot},
 		{"media from the app", "/media/abc/clip.mp4", "wails://localhost", http.StatusTeapot},
 		{"media from a page", "/media/abc/clip.mp4", "http://127.0.0.1:4242", http.StatusTeapot},
+		{"a page's file without token", "/page-files/abc/clip.mp4", "null", http.StatusAccepted},
 		{"media-ish path outside the prefix", "/mediax", "", http.StatusUnauthorized},
 		{"rpc without token", "/codefoundry.v1.FilesystemService/ReadFile", "", http.StatusUnauthorized},
 		{"preview stays 404", "/preview/abc/index.html", "", http.StatusNotFound},

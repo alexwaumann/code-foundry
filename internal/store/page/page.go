@@ -185,6 +185,7 @@ type Store struct {
 	sweepMu sync.RWMutex // keep the startup sweep away from pending Keychain writes
 	storeMu sync.Mutex
 	active  map[*artifactUse]struct{} // protected by storeMu
+	held    map[string]*heldArtifact  // by view, protected by storeMu
 }
 
 // New returns a Store. Before it returns it carries what is left to carry of the threads'

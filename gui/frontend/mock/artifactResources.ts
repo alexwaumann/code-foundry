@@ -3,7 +3,7 @@ import { setInterval } from "node:timers/promises";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { isArtifactRead } from "../src/api/artifactReads";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
-import type { ArtifactResourceQuery } from "../src/gen/codefoundry/v1/page_pb";
+import type { ArtifactResourceQuery, HoldArtifactRequest } from "../src/gen/codefoundry/v1/page_pb";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { Hub } from "./hub";
 import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
@@ -11,7 +11,9 @@ import { pageReads } from "./pageReads";
 import { declaredArgs, declaredResult } from "./pageResults";
 import type { World } from "./world";
 
-export function authorized<T extends Pick<ArtifactResourceQuery, "path" | "artifactId" | "documentId">>(
+type ArtifactDocument = Pick<ArtifactResourceQuery, "path" | "artifactId" | "documentId">;
+
+export function authorized<T extends ArtifactDocument>(
   world: World, q: T | undefined,
 ): q is T {
   if (!q?.documentId || !q.artifactId) return false;
@@ -33,12 +35,29 @@ export async function artifactResource(world: World, q: ArtifactResourceQuery | 
   if (!answer) throw pageReadFailed(`${name} is unavailable`);
   let value: unknown;
   let failure: unknown;
-  try { value = await answer({ world, args, path: q.path, signal }); } catch (err) { failure = pageReadError(err); }
+  try { value = await answer({ world, args, path: q.path, view: viewKey(q, q.viewId), signal }); } catch (err) { failure = pageReadError(err); }
   // A page that lost its trust meanwhile hears neither the value nor what went wrong.
   if (signal.aborted || !authorized(world, q)) throw refused();
   // oxlint-disable-next-line typescript/only-throw-error
   if (failure) throw failure;
   return JSON.stringify(declaredResult(name, value));
+}
+
+const viewKey = (doc: ArtifactDocument, view: string) => JSON.stringify([doc.path, doc.artifactId, doc.documentId, view]);
+
+/** PageService.HoldArtifact: until the window closes the view or the page's trust ends. */
+export async function* holdArtifact(world: World, q: HoldArtifactRequest, signal: AbortSignal) {
+  const refuse = () => { if (!q.viewId || !authorized(world, q)) throw new ConnectError("refused", Code.PermissionDenied); };
+  refuse();
+  const release = world.pageLinks?.hold(viewKey(q, q.viewId));
+  try {
+    yield {};
+    for await (const e of world.events.subscribe(signal, [{ source: EventSource.PAGE, event: { event: { case: "page", value: { all: true } } } }])) {
+      if (e.source === EventSource.PAGE) refuse();
+    }
+  } finally {
+    release?.();
+  }
 }
 
 export async function* watchArtifactResource(world: World, query: ArtifactResourceQuery | undefined, signal: AbortSignal) {

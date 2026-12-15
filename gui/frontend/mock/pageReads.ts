@@ -29,7 +29,14 @@ import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { fixturePng } from "./png";
 import type { World } from "./world";
 
-export interface PageRead { world: World; args: Record<string, unknown>; path: string; signal: AbortSignal }
+export interface PageRead {
+  world: World;
+  args: Record<string, unknown>;
+  path: string;
+  /** What the window holds the page open by (holdArtifact). */
+  view: string;
+  signal: AbortSignal;
+}
 type Answer = (read: PageRead) => unknown;
 
 /** A message as a page gets it: every field, also one with its zero value. */
@@ -93,6 +100,10 @@ export const threadList = (list: unknown) => ({ threads: ((list as { threads?: u
 const reads: Record<string, Answer> = {
   "file.stat": ({ world, args }) => fileStat(files(world), args),
   "file.read": ({ world, args }) => fileRead(files(world), args),
+  "file.url": ({ world, args, view }) => {
+    if (!world.pageLinks) throw pageReadFailed("this world has no files");
+    return world.pageLinks.url(view, args);
+  },
   "git.worktrees": ({ world, args }) => gitWorktrees(world, text(args.projectId)),
   "git.changes": ({ world, args }) => gitChanges(world, args as unknown as CheckoutTarget),
   "git.compare": ({ world, args }) => gitCompare(world, args as unknown as ReadTypes["git.compare"][0]),
