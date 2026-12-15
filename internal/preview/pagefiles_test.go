@@ -39,6 +39,8 @@ func TestPageFiles(t *testing.T) {
 		"home/src/app/chain":   "home/src/app/keys",
 		"home/src/app/foundry": "home/.code-foundry",
 		"tmp/key":              "home/.aws/credentials",
+		"home/src/app/other":   "home/dev/cf/daemon.token",
+		"home/src/app/trees":   "tmp/scratch/worktrees",
 	} {
 		if err := os.Symlink(at(target), at(link)); err != nil {
 			t.Fatal(err)
@@ -49,15 +51,19 @@ func TestPageFiles(t *testing.T) {
 	}
 	refused = append(refused, "home/.ssh", "home/.ssh/none", "home/.code-foundry", "home/.netrc/below",
 		"home/src/app/key", "home/src/app/keys", "home/src/app/keys/id_ed25519", "home/src/app/chain/id_ed25519",
-		"home/src/app/foundry/daemon.token", "tmp/key", "home/src/app/hard")
-	allowed = append(allowed, "home/src/app/foundry/projects/app/main.go", "home/none", "home")
+		"home/src/app/foundry/daemon.token", "tmp/key", "home/src/app/hard", "home/src/app/other")
+	allowed = append(allowed, "home/src/app/trees/app/main.go", "home/src/app/foundry/projects/app/main.go", "home/none", "home")
 
 	r := PageFiles(at("home"), paths.New(at("home/.code-foundry")), []string{at("tmp")})
+	each := r.CheckEach() // one for all, as a list is checked
 	for _, list := range []struct {
 		paths []string
 		want  bool
 	}{{refused, true}, {allowed, false}} {
 		for _, rel := range list.paths {
+			if err := each(at(rel)); errors.Is(err, fsx.ErrRefused) != list.want || (err == nil) != (r.Check(at(rel)) == nil) {
+				t.Errorf("%s in a list: %v, alone: %v, want refused %v", rel, err, r.Check(at(rel)), list.want)
+			}
 			_, err := r.Stat(at(rel))
 			if errors.Is(err, fsx.ErrRefused) != list.want || (err != nil) != list.want {
 				t.Errorf("stat %s: %v, want refused %v", rel, err, list.want)

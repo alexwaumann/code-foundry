@@ -23,6 +23,39 @@ type Reader struct {
 	// Refused reports whether nobody may read the file at path (absolute, cleaned), by the
 	// file a symlink leads to.
 	Refused func(path string) bool
+	// Sweep returns Refused for many paths asked one after another at about the same time.
+	// It remembers what it has seen of their folders, so it is used for one list and dropped.
+	Sweep func() func(path string) bool
+}
+
+// Check is ErrRefused for a path (absolute, cleaned) that nobody may read.
+func (r Reader) Check(path string) error { return refusal(r.Refused, path) }
+
+// CheckEach is Check for a long list of paths, as Sweep is Refused.
+func (r Reader) CheckEach() func(path string) error {
+	refused := r.Sweep()
+	return func(path string) error { return refusal(refused, path) }
+}
+
+func refusal(refused func(string) bool, path string) error {
+	if refused(path) {
+		return fmt.Errorf("%w: %s", ErrRefused, path)
+	}
+	return nil
+}
+
+// CheckOpen is Check for the file that was opened at path, by the path the system has for it,
+// since what a path leads to can be swapped between a check and the open. It is
+// fs.ErrNotExist for a file that was deleted since.
+func (r Reader) CheckOpen(f *os.File, path string) error {
+	opened, err := openedPath(f, path)
+	if err == nil && r.Refused(opened) {
+		err = ErrRefused
+	}
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, path)
+	}
+	return nil
 }
 
 // Resolve makes path absolute and clean. "~" is the home folder at the start of path and of
@@ -74,8 +107,8 @@ func (r Reader) Stat(path string) (FileContents, error) {
 // look is ReadRoots.look for a caller who may be refused. A path below what is a file now is
 // missing like any other, and so is one that goes away meanwhile.
 func (r Reader) look(path string) (FileContents, error) {
-	if r.Refused(path) {
-		return FileContents{}, fmt.Errorf("%w: %s", ErrRefused, path)
+	if err := r.Check(path); err != nil {
+		return FileContents{}, err
 	}
 	out, err := r.Roots.look("", path)
 	if (errors.Is(err, syscall.ENOTDIR) || errors.Is(err, fs.ErrNotExist)) && r.Roots.Allows(path) {

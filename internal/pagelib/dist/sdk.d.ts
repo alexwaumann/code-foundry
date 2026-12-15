@@ -793,7 +793,7 @@ declare module "@cf/internal/pagelib/operations" {
               base?: DiffSource;
               /** The new side. {kind: "working-tree"} if left out. Without both the comparison is everything the branch changed, committed or not. */
               head?: DiffSource;
-              /** Only these files and folders, relative to the checkout. They are names, not patterns. */
+              /** Only these files and folders, relative to the checkout. They are names, not patterns. One that file.read refuses is invalid. */
               paths?: string[];
               /** next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it. */
               after?: string;
@@ -809,7 +809,7 @@ declare module "@cf/internal/pagelib/operations" {
               worktree: string;
               /** The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: "ref", ref: commit}. */
               source: DiffSource;
-              /** Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. */
+              /** Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side. */
               path: string;
               /** Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again. */
               revision?: string;
@@ -1251,6 +1251,8 @@ declare module "@cf/internal/pagelib/operations" {
       totals: CompareTotals;
       /** Files that differ and are in neither files nor totals, since their names are not valid UTF-8. */
       skippedNames: number;
+      /** Files that differ and are in neither files nor totals, since file.read refuses them too: keys, and Code Foundry's own data. */
+      refusedFiles: number;
       /** Those of paths where nothing differs. */
       unmatchedPaths: string[];
   }

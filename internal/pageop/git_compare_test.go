@@ -99,7 +99,7 @@ func TestGitCompareResult(t *testing.T) {
 		`{"path":"b","oldPath":"a","status":"renamed","added":1,"deleted":1,"binary":false,"submodule":false,"baseRevision":"1","headRevision":"2"},` +
 		`{"path":"lib","status":"added","added":0,"deleted":0,"binary":false,"submodule":true,"baseRevision":"none","headRevision":"3"},` +
 		`{"path":"new","status":"untracked","added":3,"deleted":0,"binary":true,"submodule":false,"baseRevision":"none","headRevision":"4"}],` +
-		`"totals":{"files":3,"added":4,"deleted":1},"skippedNames":2,"unmatchedPaths":["z"]}`
+		`"totals":{"files":3,"added":4,"deleted":1},"skippedNames":2,"refusedFiles":0,"unmatchedPaths":["z"]}`
 	if got := told(res); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
@@ -288,7 +288,7 @@ func TestGitFileResult(t *testing.T) {
 		{"gone by now", `,"revision":"r"`, project.FileVersion{}, "changed: a has changed since the comparison"},
 	} {
 		git.OnReadSource = func(_ context.Context, req project.SourceFileRequest) (project.FileVersion, error) {
-			if req != (project.SourceFileRequest{ProjectID: "p", Path: "/p", Source: project.DiffSource{Kind: project.SourceStaged}, File: "a"}) {
+			if req.ProjectID != "p" || req.Path != "/p" || req.Source != (project.DiffSource{Kind: project.SourceStaged}) || req.File != "a" || req.Check == nil {
 				t.Errorf("asks for %+v", req)
 			}
 			return tc.v, nil
