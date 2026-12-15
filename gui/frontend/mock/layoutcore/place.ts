@@ -179,21 +179,17 @@ const DIFF_BACK = { commit: "", backBase: "base", backHead: "head", backPath: "p
 
 /** mergeTab: what an op with merge does not name is the open tab's, and "" takes a param away. */
 function mergeTab(same: Tab | null, req: Tab): void {
-  const params = { ...same?.params };
-  const set = (name: string, v: string | undefined) => {
-    if (v) params[name] = v;
-    else delete params[name];
-  };
+  const params = new Map(Object.entries(same?.params ?? {}));
   if (same) req.title = same.title;
   const asked = req.params ?? {};
-  if (same?.kind === "diff" && params.commit && ["base", "head", "path"].some((name) => name in asked)) {
+  if (same?.kind === "diff" && params.get("commit") && ["base", "head", "path"].some((name) => name in asked)) {
     for (const [from, to] of Object.entries(DIFF_BACK)) {
-      if (to) set(to, params[from]);
-      set(from, "");
+      if (to) params.set(to, params.get(from) ?? "");
+      params.delete(from);
     }
   }
-  for (const [name, v] of Object.entries(asked)) set(name, v);
-  req.params = params;
+  for (const [name, v] of Object.entries(asked)) params.set(name, v);
+  req.params = Object.fromEntries([...params].filter(([, v]) => v));
 }
 
 // fileKept (file.go): what a File tab is in the middle of, each after the param it belongs to.

@@ -2,7 +2,7 @@ import { act, cleanup, render, renderHook, screen } from "@testing-library/react
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { loadSDK } from "./testSDK";
-import type { ViewClient } from "./view";
+import type { DiffLocation, ViewClient } from "./view";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -42,6 +42,48 @@ describe("a page's location", () => {
     const kept = live.result.current;
     deliver("snapshot", { ...snap, version: 2, location: { line: 4, seq: 11 } });
     expect(live.result.current).toBe(kept);
+  });
+
+  it("is the same object for a comparison until something of it changes, in whatever order it comes", async () => {
+    const { useView, deliver } = await loadSDK();
+    const live = renderHook(() => useView<object, DiffLocation>()?.location);
+    deliver("snapshot", { ...snap, location: { base: { kind: "ref", ref: "main" }, head: { kind: "index" }, paths: ["a", "b"], seq: 1 } });
+    const first = live.result.current;
+    deliver("snapshot", { ...snap, version: 2, location: { seq: 1, paths: ["a", "b"], head: { kind: "index" }, base: { ref: "main", kind: "ref" } } });
+    expect(live.result.current).toBe(first);
+    deliver("snapshot", { ...snap, version: 2, location: { ...first, paths: ["b", "a"] } });
+    expect(live.result.current).toEqual({ ...first, paths: ["b", "a"] });
+    deliver("snapshot", { ...snap, version: 2, location: { ...first, path: "b" } });
+    expect(live.result.current).toEqual({ ...first, path: "b" });
+    deliver("snapshot", { ...snap, version: 2, location: { ...first, base: { kind: "ref", ref: "dev" } } });
+    expect(live.result.current?.base).toEqual({ kind: "ref", ref: "dev" });
+  });
+
+  it("is asked for with setLocation, and changes when the shell says so", async () => {
+    const { view, deliver, named } = await loadSDK();
+    // There is no tab to set it in yet.
+    view.setLocation?.({ path: "a.ts" });
+    const location = { base: { kind: "merge-base" }, head: { kind: "working-tree" }, seq: 0 };
+    deliver("snapshot", { ...snap, location });
+    const before = named.length;
+    expect(before).toBe(named.filter((m) => m.type !== "cf:view:location").length);
+    view.setLocation?.({ path: "a.ts", head: null, base: undefined });
+    expect(named.slice(before)).toEqual([{ type: "cf:view:location", change: { path: "a.ts", head: null }, instance: snap.instance }]);
+    expect(view.getSnapshot()?.location).toEqual(location);
+    for (const wrong of [undefined, null, "a.ts", ["a.ts"], () => {}]) expect(() => view.setLocation?.(wrong as never)).toThrow(TypeError);
+    expect(named).toHaveLength(before + 1);
+  });
+
+  it("is set for the target that the page names, as long as it has shown it", async () => {
+    const { view, deliver, named } = await loadSDK();
+    deliver("snapshot", snap);
+    deliver("snapshot", next);
+    await changed(view, next);
+    const before = named.length;
+    view.setLocation?.({ path: "late.ts" }, snap.instance);
+    view.setLocation?.({ path: "now.ts" });
+    view.setLocation?.({ path: "never.ts" }, "reader/file/file:1:/w/c.ts");
+    expect(named.slice(before)).toMatchObject([{ change: { path: "late.ts" }, instance: snap.instance }, { change: { path: "now.ts" }, instance: next.instance }]);
   });
 
   it("is not there on a surface without places", async () => {

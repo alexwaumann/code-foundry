@@ -2,7 +2,7 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
-  /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: import("../../pagelib/view").ViewLocation | null, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
+  /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: unknown, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
   // What each target that this document has shown keeps of its own. The shell has all of it,
@@ -533,6 +533,15 @@
         tellObservers();
         return true;
       },
+      // The location changes once the tab has it, in another snapshot.
+      /** @param {import("../../pagelib/view").LocationChange} change @param {string} [instance] */
+      setLocation(change, instance) {
+        const json = /** @type {string | undefined} */ (JSON.stringify(change));
+        const asked = /** @type {unknown} */ (JSON.parse(json ?? "null"));
+        if (typeof asked !== "object" || !asked || Array.isArray(asked)) throw new TypeError("setLocation takes an object with the members to change");
+        const of = typeof instance === "string" ? instance : snapshot?.instance;
+        if (of !== undefined && kept.has(of)) send("location", { change: asked, instance: of });
+      },
       /** @param {AbortSignal} [signal] */
       dictate(signal) { return call("dictate", "dictate", {}, signal); },
       /** @param {string} method */
@@ -801,15 +810,22 @@
       });
     });
   }
+  // The native relay does not keep the order of an object's members.
+  /** @param {unknown} a @param {unknown} b @returns {boolean} */
+  function sameJson(a, b) {
+    if (typeof a !== "object" || typeof b !== "object" || !a || !b) return a === b;
+    const [left, right] = [/** @type {Record<string, unknown>} */ (a), /** @type {Record<string, unknown>} */ (b)];
+    const names = Object.keys(left);
+    return Array.isArray(a) === Array.isArray(b) && names.length === Object.keys(right).length &&
+      names.every(name => Object.hasOwn(right, name) && sameJson(left[name], right[name]));
+  }
   /** @param {Update} msg */
   function show(msg) {
     if (msg.covered) tellDrawn(msg.instance);
     const root = document.documentElement;
     root.style.colorScheme = msg.scheme;
     for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
-    // The native relay does not keep the order of an object's members.
-    const place = msg.location && { line: msg.location.line, ...(msg.location.endLine && { endLine: msg.location.endLine }), seq: msg.location.seq };
-    const same = JSON.stringify(snapshot?.location) === JSON.stringify(place);
+    const same = sameJson(snapshot?.location, msg.location);
     const moved = !!snapshot && snapshot.instance !== msg.instance;
     if (!moved && same && snapshot?.version === msg.version && JSON.stringify(snapshot.controls) === JSON.stringify(msg.controls)) return;
     const initial = !snapshot;
@@ -832,7 +848,7 @@
     kept.set(msg.instance, values);
     if (kept.size > maxKept) kept.delete(/** @type {string} */ (kept.keys().next().value));
     if (initial || moved) restoreScroll(values.scroll);
-    const location = same && !moved ? snapshot?.location : place;
+    const location = same && !moved ? snapshot?.location : msg.location;
     snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), events: msg.events, reads: msg.reads, commands: msg.commands };
     if (initial) {
       for (const source of sources.keys()) if (msg.events.includes(source)) watch(source);

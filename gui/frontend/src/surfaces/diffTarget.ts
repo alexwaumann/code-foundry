@@ -43,6 +43,8 @@ export interface DiffTarget {
   file: string;
   /** A rename's source of that file; "" otherwise. */
   oldPath: string;
+  /** The number of the last opening at a file (view.open.diff, diff.show); absent before one. Only a page that draws the tab reads it. */
+  seq?: number;
   /** The thread's own checkout: its title needs no project name to tell it from the others. */
   own: boolean;
   /** What the file list is filtered by. */
@@ -88,7 +90,7 @@ export function sameSource(a: CompareSource, b: CompareSource): boolean {
   return sourceParam(a) === sourceParam(b);
 }
 
-/** A checkout's Diff tab: params { project, worktree, thread?, base?, head?, path?, oldPath?, own?, filter?, fold?, paths?, title?, note?, hide?, commit?, backBase?, backHead?, backPath?, backOldPath?, commits? }, defaults left out. */
+/** A checkout's Diff tab: params { project, worktree, thread?, base?, head?, path?, oldPath?, seq?, own?, filter?, fold?, paths?, title?, note?, hide?, commit?, backBase?, backHead?, backPath?, backOldPath?, commits? }, defaults left out. */
 export function diffTab(t: DiffTarget, title: string = t.heading || (t.thread ? FROM_THREAD : DIFF_TITLE)): Tab {
   const key = { project: t.project, worktree: t.worktree, ...(t.thread ? { thread: t.thread } : {}), ...(t.heading ? { title: t.heading } : {}) };
   const params: Record<string, string> = { ...key };
@@ -96,6 +98,7 @@ export function diffTab(t: DiffTarget, title: string = t.heading || (t.thread ? 
   if (!sameSource(t.head, DEFAULT_HEAD)) params.head = sourceParam(t.head);
   if (t.file) params.path = t.file;
   if (t.file && t.oldPath && t.oldPath !== t.file) params.oldPath = t.oldPath;
+  if (t.seq) params.seq = String(t.seq);
   if (t.own) params.own = "1";
   if (t.filter) params.filter = t.filter;
   if (t.fold !== undefined) params.fold = t.fold ? "1" : "0";
@@ -117,6 +120,7 @@ export function diffTab(t: DiffTarget, title: string = t.heading || (t.thread ? 
 export function diffOfTab(tab: Pick<Tab, "params">): DiffTarget | null {
   const { project = "", worktree = "", path = "", oldPath = "" } = tab.params;
   if (!project || !worktree) return null;
+  const seq = Number(tab.params.seq);
   return {
     project,
     worktree,
@@ -124,6 +128,7 @@ export function diffOfTab(tab: Pick<Tab, "params">): DiffTarget | null {
     head: sourceOfParam(tab.params.head, DEFAULT_HEAD),
     file: path,
     oldPath: path ? oldPath : "",
+    ...(seq > 0 ? { seq } : {}),
     own: tab.params.own === "1",
     ...(tab.params.filter ? { filter: tab.params.filter } : {}),
     ...(tab.params.fold === undefined ? {} : { fold: tab.params.fold === "1" }),

@@ -37,7 +37,8 @@ import { PageCaptureContext } from "./pageCapture";
 import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
 import { documentSource } from "./documentSource";
 import { changeShared, surfaceOf, useSharedPreferences, type SharedValues } from "./sharedPreferences";
-import type { ViewLocation } from "@/pagelib/view";
+import type { DiffLocation, PullRequestDiffLocation, ViewLocation } from "@/pagelib/view";
+import type { LocationWrite } from "./locationWrites";
 
 const WindowPrompt = lazy(() => import("./WindowPrompt"));
 const ComposeDialog = lazy(() => import("./ComposeDialog"));
@@ -59,7 +60,7 @@ const answers: Readonly<Record<string, "response" | "resource" | "result">> = {
 /** What stays with a document when another tab takes it. */
 interface DocumentMemory {
   /** Every target it was given, with where its values are kept and the last write to them that was heard. */
-  targets: Map<string, { tabId: string; identity: string; id: string | undefined; writes: number }>;
+  targets: Map<string, { tabId: string; identity: string; id: string | undefined; setLocation?: LocationWrite | undefined; writes: number }>;
   /** Its last write to the shared values. It skips what it hears before its own. */
   sharedSeq: number;
   /** Files it asked for that are not in its package. */
@@ -83,7 +84,7 @@ type DocumentProps = PageBodyProps & {
 
 /** A page for one target. Another target, or the same one in another tab, is another body, also
  * when it goes on with the same document. So nothing that is known here of one is left for the next. */
-function DocumentBody({ page, version, identity, tabId, provider, location, reusable, onFail, onErrors }: DocumentProps) {
+function DocumentBody({ page, version, identity, tabId, provider, location, setLocation, reusable, onFail, onErrors }: DocumentProps) {
   const { instance, watchKey } = useViewCtx();
   const inHostTab = !!provider;
   const pane = useShellPane();
@@ -273,7 +274,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, reus
     if (!loaded || !ready || ready !== handle.current) return;
     const { targets } = memoryOf(ready.document);
     const writes = targets.get(instance)?.writes ?? 0;
-    targets.set(instance, { tabId, identity, id, writes });
+    targets.set(instance, { tabId, identity, id, setLocation, writes });
     const tab = tabState(identity);
     ready.post({
       type: "cf:view:snapshot",
@@ -297,7 +298,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, reus
       writes,
       ...(isCovered() && { covered: true }),
     }, "*");
-  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, location, canDictate, mergeMethod, recentReviewers]);
+  }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, location, setLocation, canDictate, mergeMethod, recentReviewers]);
 
   /** Keeps what a page says of one target, which may be one that it has left since. */
   function keep(msg: Record<string, unknown>, of: string, { tabId, identity, id }: { tabId: string; identity: string; id: string | undefined }) {
@@ -373,6 +374,12 @@ function DocumentBody({ page, version, identity, tabId, provider, location, reus
       if (typeof msg.write === "number") target.writes = msg.write;
       // Only a visible interactive document keeps anything.
       if (!capture && !hidden) keep(msg, msg.instance as string, target);
+      return;
+    }
+    if (msg.type === "cf:view:location") {
+      if (!target || capture || hidden) return;
+      const refused = target.setLocation ? target.setLocation(msg.change) : "this tab has no location";
+      if (refused && msg.instance === instance) onErrors(list => addPageError(list, { call: "setLocation", code: "invalid", message: refused, atMs: Date.now() }));
       return;
     }
     if (msg.instance !== instance && !ofDocument.has(String(msg.type))) {
@@ -651,19 +658,23 @@ function PageDetails({ page, version }: { page: PluginPage; version: number }) {
   );
 }
 
+/** What a role's page is told of the part its tab shows (Snapshot.location). */
+export type PageLocation = ViewLocation | DiffLocation | PullRequestDiffLocation | null;
+
 export interface PageBodyProps {
   tabId: string;
   identity: string;
   page: PluginPage;
   version: number;
-  location?: ViewLocation | null | undefined;
+  location?: PageLocation | undefined;
+  setLocation?: LocationWrite | undefined;
   /** The page's document can be given another target, so the next tab of the surface can have it. */
   reusable?: boolean | undefined;
 }
 
 /** The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. A screenshot must never pass off a fallback as the page. */
-export function PluginPageBody({ page, version, identity, tabId, location, reusable, children, provider }: PageBodyProps & { children: ReactNode; provider?: string }) {
+export function PluginPageBody({ page, version, identity, tabId, location, setLocation, reusable, above, children, provider }: PageBodyProps & { above?: ReactNode; children: ReactNode; provider?: string }) {
   const available = usePagePortAvailable();
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
@@ -726,7 +737,8 @@ export function PluginPageBody({ page, version, identity, tabId, location, reusa
         {reason && <p className="mt-1 line-clamp-4 wrap-anywhere text-caption text-cf-text-muted select-text" data-testid="page-failure">{reason}</p>}
       </div>}
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={documentKey} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} reusable={reusable} onFail={fail} onErrors={setErrors} /> : fallback}
+      {custom && above}
+      {custom ? <DocumentBody key={documentKey} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} setLocation={setLocation} reusable={reusable} onFail={fail} onErrors={setErrors} /> : fallback}
     </>
   );
 }
