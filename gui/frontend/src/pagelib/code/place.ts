@@ -87,6 +87,16 @@ export function movedRange(before: string, after: string, { start, end }: LineRa
   return { start: first, end: Math.max(first, movedLine(before, after, end)) };
 }
 
+/** Whether a range still reads the same where movedRange puts it. */
+export function sameLines(before: string, after: string, range: LineRange): boolean {
+  const read = (text: string, { start, end }: LineRange) => {
+    const to = text.indexOf("\n", lineStart(text, end));
+    return text.slice(lineStart(text, start), to < 0 ? undefined : to);
+  };
+  const moved = movedRange(before, after, range);
+  return moved.end - moved.start === range.end - range.start && read(before, range) === read(after, moved);
+}
+
 /** The draft's key for the places of a page's files. */
 export const PLACES_KEY = "cf.code";
 /** The files whose place a page keeps, the latest read ones. */

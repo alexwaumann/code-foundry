@@ -34,6 +34,8 @@ export class PlaceKeeper {
   #file: VirtualizedFile | null = null;
   #text: string | undefined;
   #place: Place = { line: 1, offset: 0, left: 0 };
+  /** The box's scrollTop when the place was noted, or last set for the target. */
+  #at = 0;
   #seen: string | number | undefined;
   #target: Target | null = null;
   #stable = 0;
@@ -45,6 +47,11 @@ export class PlaceKeeper {
 
   constructor(save: (place: SavedPlace) => void) {
     this.#save = save;
+  }
+
+  /** The text whose rows were drawn last. */
+  get text(): string | undefined {
+    return this.#text;
   }
 
   /** Tells the line at the top each time the place is saved; returns how to stop. */
@@ -61,7 +68,8 @@ export class PlaceKeeper {
     const before = this.#text;
     this.#text = shown.contents;
     if (before !== undefined && before !== shown.contents && this.#target?.text !== shown.contents) {
-      this.#hold({ ...this.#place, line: movedLine(before, shown.contents, this.#place.line), text: shown.contents });
+      const { line, offset, left } = this.#now();
+      this.#hold({ line: movedLine(before, shown.contents, line), offset, left, text: shown.contents });
     }
     // After the library is done with this pass (it scrolls too, to keep the line with the same
     // number in place), and before the frame is painted.
@@ -119,8 +127,18 @@ export class PlaceKeeper {
     this.#hold(this.#target ?? { ...this.#place, text: this.#text });
   }
 
+  /** The place the reader is at, also when the box was scrolled on since it was noted, a frame ago at most. */
+  #now(): Place {
+    const root = this.#root;
+    const place = this.#target ?? this.#place;
+    // At its end the box may have been moved by a text that got shorter.
+    if (!root || root.scrollTop >= root.scrollHeight - root.clientHeight - 1) return place;
+    return { ...place, offset: place.offset - (root.scrollTop - this.#at) };
+  }
+
   #hold({ line, offset, left, text }: Target): void {
     this.#target = { line, offset, left, text };
+    this.#at = NaN;
     this.#stable = 0;
     cancelAnimationFrame(this.#noting);
     this.#noting = 0;
@@ -142,8 +160,15 @@ export class PlaceKeeper {
     const shadow = this.#shadow();
     const row = shadow?.querySelector<HTMLElement>(`[data-content] [data-line="${String(target.line)}"]`);
     const from = root.scrollTop;
-    if (row) root.scrollTop += row.getBoundingClientRect().top - root.getBoundingClientRect().top - target.offset;
+    if (row) {
+      const offset = row.getBoundingClientRect().top - root.getBoundingClientRect().top;
+      // The reader scrolls meanwhile, as with the scrollbar: follow. The library scrolls too,
+      // but to keep the rows where they are on screen.
+      if (Math.abs(from - this.#at) >= 1 && Math.abs(offset + from - this.#at - target.offset) < 1) target.offset = offset;
+      root.scrollTop += offset - target.offset;
+    }
     else root.scrollTop = (this.#file?.getLinePosition(target.line)?.top ?? 0) - target.offset;
+    this.#at = root.scrollTop;
     const code = shadow?.querySelector("[data-code]");
     if (code) code.scrollLeft = target.left;
     this.#stable = row && Math.abs(root.scrollTop - from) < 1 ? this.#stable + 1 : 0;
@@ -175,6 +200,7 @@ export class PlaceKeeper {
     }
     const first = topLineOf(rows, top, bottom);
     if (!first) return;
+    this.#at = root.scrollTop;
     this.#place = { ...first, left: shadow.querySelector("[data-code]")?.scrollLeft ?? 0 };
     clearTimeout(this.#saving);
     this.#saving = setTimeout(() => { this.#flush(); }, SAVE_MS);

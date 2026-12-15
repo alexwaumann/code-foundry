@@ -6,13 +6,12 @@
 import type { FileContents } from "@pierre/diffs";
 import { WorkerPoolManager } from "@pierre/diffs/worker";
 import { WRAP_MAX_LINE } from "@/components/code/longLines";
+import { carryRows, type Row } from "./carryRows";
 import { prime, SliceWorker, wanted } from "./highlightSlices";
 import { SLOT_THEME } from "./slotTheme";
 
 /** Characters in one piece of a line too long to draw whole. */
 const PIECE = 1000;
-
-type Row = NonNullable<ReturnType<WorkerPoolManager["getPlainFileAST"]>>["code"][number];
 
 /**
  * Cuts the text of a line over WRAP_MAX_LINE into pieces. WebKit paints a run of text whole
@@ -46,7 +45,15 @@ export function cutLongLines(rows: readonly (Row | undefined)[]): void {
   }
 }
 
+type Drawn = NonNullable<ReturnType<WorkerPoolManager["getFileResultCache"]>>;
+/** The rows of the files that views show, whatever the pool's own cache drops. */
+const drawnAs = new WeakMap<FileContents, Drawn>();
+
 class PagePool extends WorkerPoolManager {
+  override getFileResultCache(file: FileContents): Drawn | undefined {
+    return drawnAs.get(file) ?? super.getFileResultCache(file);
+  }
+
   override getPlainFileAST(...args: Parameters<WorkerPoolManager["getPlainFileAST"]>) {
     const drawn = super.getPlainFileAST(...args);
     if (drawn) cutLongLines(drawn.code);
@@ -65,8 +72,40 @@ export function codeFile(name: string, contents: string, language: string | unde
 }
 
 /** Resolves once a file is highlighted, or will not be. It must be in `wanted` until then. */
-export function highlighted(file: FileContents): Promise<void> {
-  return prime(pool, file);
+export async function highlighted(file: FileContents): Promise<void> {
+  await prime(pool, file);
+  const drawn = pool.getFileResultCache(file);
+  if (drawn) drawnAs.set(file, drawn);
+}
+
+/**
+ * `next`, to draw at once in place of `file`: with the colours of `file` where the two are the
+ * same, or as it is when there are none, which draws it plain. It has a key of its own, since
+ * the library takes what it has for a key as final.
+ */
+export function coloursFrom(file: FileContents, next: FileContents): FileContents {
+  const drawn = pool.getFileResultCache(file);
+  if (!drawn) return next;
+  const carried = codeFile(next.name, next.contents, next.lang);
+  const code = carryRows(drawn.result.code, file.contents, next.contents);
+  cutLongLines(code);
+  drawnAs.set(carried, { ...drawn, result: { ...drawn.result, code } });
+  return carried;
+}
+
+/**
+ * Gives `file`, which a view shows, the colours of `done`, the same text or an older one. They
+ * go into the rows the file already has: as another file it would be laid out anew, and
+ * nothing but colour may change under the reader. The view draws them when it draws again.
+ */
+export function recolour(file: FileContents, done: FileContents): void {
+  const from = pool.getFileResultCache(done);
+  if (!from || file === done) return;
+  const code = carryRows(from.result.code, done.contents, file.contents);
+  cutLongLines(code);
+  const has = drawnAs.get(file);
+  if (has) code.forEach((row, at) => { has.result.code[at] = row; });
+  else drawnAs.set(file, { ...from, result: { ...from.result, code } });
 }
 
 export { wanted };

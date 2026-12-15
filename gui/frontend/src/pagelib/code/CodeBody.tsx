@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_VIRTUAL_FILE_METRICS, DIFFS_TAG_NAME, type SelectedLineRange } from "@pierre/diffs";
+import { DEFAULT_VIRTUAL_FILE_METRICS, DIFFS_TAG_NAME, type File as Drawing, type FileContents, type SelectedLineRange } from "@pierre/diffs";
 import { File, Virtualizer, WorkerPoolContext, type FileOptions } from "@pierre/diffs/react";
 import { hasLongLine } from "@/components/code/longLines";
+import { useKeptSelection } from "@/components/code/useKeptSelection";
 import type { CodeProps } from "../Code";
 import type { Bridge } from "../bridge";
-import { codeFile, highlighted, pool, wanted } from "./pagePool";
-import { movedRange, savedPlace, withPlace, type LineRange } from "./place";
+import { codeFile, coloursFrom, highlighted, pool, recolour, wanted } from "./pagePool";
+import { movedLine, movedRange, sameLines, savedPlace, withPlace, type LineRange } from "./place";
 import { PlaceKeeper } from "./PlaceKeeper";
 import { SLOT_SHADOW_CSS, SLOT_THEME } from "./slotTheme";
 import { linesOfSelection } from "./textSelection";
@@ -37,46 +38,47 @@ export default function CodeBody(props: CodeProps) {
 }
 
 function Reader({ instance, name, text, language, wrap = false, marked = null, reveal, onSelect, onTop, className }: CodeProps & { instance: string | undefined }) {
-  // What is shown. A text that changed takes its place, with the lines marked in it, once it is
-  // highlighted: one at a time, so a file written to faster than that still moves on.
+  // What is shown. A text that changed takes its place at once, with the lines marked in it, in
+  // the colours the last one had.
   const [shown, setShown] = useState(() => ({ file: codeFile(name, text, language), marked, reveal }));
-  const [next, setNext] = useState<typeof shown | null>(null);
+  // What is being highlighted, until what is shown has colours of its own. One at a time and to
+  // its end, so that a file written to faster than that still gets them.
+  const [colouring, setColouring] = useState<FileContents | null>(shown.file);
   const [ready, setReady] = useState(false);
   // What the reader selected; it takes the mark's place until something else is marked.
   const [picked, setPicked] = useState<{ lines: LineRange; text: boolean } | null>(null);
-  if (!next && shown.file.contents !== text) setNext({ file: codeFile(name, text, language), marked, reveal });
-  if (shown.file.contents === text && (!same(shown.marked, marked) || shown.reveal !== reveal)) {
+  if (shown.file.contents !== text) {
+    const next = codeFile(name, text, language);
+    setShown({ file: coloursFrom(shown.file, next), marked, reveal });
+    // Selected text that changed is no selection any more, but its lines stay picked.
+    setPicked(picked && { lines: movedRange(shown.file.contents, text, picked.lines), text: picked.text && sameLines(shown.file.contents, text, picked.lines) });
+    if (!colouring) setColouring(next);
+  } else if (!same(shown.marked, marked) || shown.reveal !== reveal) {
     setShown({ ...shown, marked, reveal });
     setPicked(null);
   }
 
   const { file } = shown;
-  const coming = next?.file;
   useLayoutEffect(() => {
-    wanted.add(file);
-    if (coming) wanted.add(coming);
-    return () => {
-      wanted.delete(file);
-      if (coming) wanted.delete(coming);
-    };
-  }, [file, coming]);
-  const [first] = useState(file);
+    if (!colouring) return;
+    wanted.add(colouring);
+    return () => { wanted.delete(colouring); };
+  }, [colouring]);
+  const drawing = useRef<Drawing | null>(null);
+  const coloured = useEffectEvent((done: FileContents) => {
+    setReady(true);
+    if (done !== file) {
+      recolour(file, done);
+      drawing.current?.rerender();
+    }
+    setColouring(done.contents === file.contents ? null : codeFile(name, file.contents, language));
+  });
   useEffect(() => {
+    if (!colouring) return;
     let live = true;
-    void highlighted(first).then(() => { if (live) setReady(true); });
+    void highlighted(colouring).then(() => { if (live) coloured(colouring); });
     return () => { live = false; };
-  }, [first]);
-  useEffect(() => {
-    if (!next) return;
-    let live = true;
-    void highlighted(next.file).then(() => {
-      if (!live) return;
-      setPicked((now) => (now && !now.text ? { lines: movedRange(file.contents, next.file.contents, now.lines), text: false } : null));
-      setShown(next);
-      setNext(null);
-    });
-    return () => { live = false; };
-  }, [next, file]);
+  }, [colouring]);
 
   const box = useRef<HTMLDivElement>(null);
   const [keeper] = useState(() => new PlaceKeeper((place) => {
@@ -160,11 +162,18 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
   // The next file starts with nothing selected.
   useEffect(() => () => { tell(null); }, []);
 
+  const keepSelection = useKeptSelection(false);
   const options = useMemo((): FileOptions<undefined, undefined> => ({
     theme: SLOT_THEME, disableFileHeader: true, overflow: wraps ? "wrap" : "scroll", unsafeCSS: SLOT_SHADOW_CSS,
-    onPostRender: (_, drawn) => { keeper.drawn(drawn); },
+    onPostRender: (host, drawn) => {
+      drawing.current = drawn;
+      const before = keeper.text;
+      keeper.drawn(drawn);
+      const now = keeper.text;
+      keepSelection(host, before === undefined || now === undefined || before === now ? undefined : (line) => movedLine(before, now, line));
+    },
     ...(selectable && { enableLineSelection: true, onLineSelectionEnd: pick }),
-  }), [wraps, keeper, selectable, pick]);
+  }), [wraps, keeper, keepSelection, selectable, pick]);
   const [metrics] = useState(() => (text.split("\n", WHOLE_LINES + 1).length <= WHOLE_LINES ? WHOLE : METRICS));
   return (
     <div ref={box} className={["cf-code-view cf-page-code", className].filter(Boolean).join(" ")} data-cf-loading={ready ? undefined : ""}>

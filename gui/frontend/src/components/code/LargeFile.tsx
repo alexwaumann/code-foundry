@@ -47,7 +47,7 @@ export function LargeFile({ file, options, edit = false, editStateKey, ...rest }
     if (editing) keepRows(shown);
   }, [editing, shown]);
   const keepSelection = useKeptSelection(editing);
-  const slotOptions = useMemo((): FileOptions<undefined, undefined> => ({ ...options, theme: SLOT_THEME, unsafeCSS: SLOT_SHADOW_CSS, onPostRender: keepSelection }), [options, keepSelection]);
+  const slotOptions = useMemo((): FileOptions<undefined, undefined> => ({ ...options, theme: SLOT_THEME, unsafeCSS: SLOT_SHADOW_CSS, onPostRender: (host) => { keepSelection(host); } }), [options, keepSelection]);
   return (
     <WorkerPoolContext.Provider value={largeFilePool()}>
       <File {...rest} file={shown} options={slotOptions} edit={edit && editing} editStateKey={editStateKey} />

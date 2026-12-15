@@ -163,7 +163,9 @@ Pass `language` when the path does not tell it, such as "xml" for an SVG.
 
 A view can be [given another target](views.md#when-the-page-is-given-another-target) while
 it is up, so let `name` and `text` follow the model. When the text of the same file changes,
-give `Code` the new `text` and do not remount it: it keeps the lines in view where they are. For
+give `Code` the new `text` and do not remount it: it shows the text at once, colors the changed
+lines a moment later and keeps the lines in view where they are. When colors arrive, nothing but
+color changes: the place, the selection and an open `between` box stay. For
 another target a remount, as with `key={view.instance}`, is right. `Code` keeps the place in
 each file by `name`, through a reload too, under the draft key `cf.code`. `useDraft` leaves that key alone. If you call `cfView.rememberDraft` yourself, carry it over.
 

@@ -725,6 +725,8 @@ declare module "@cf/internal/pagelib/code/place" {
   export function movedLine(before: string, after: string, line: number): number;
   /** A range moved with the text, as movedLine moves a line. */
   export function movedRange(before: string, after: string, { start, end }: LineRange): LineRange;
+  /** Whether a range still reads the same where movedRange puts it. */
+  export function sameLines(before: string, after: string, range: LineRange): boolean;
   /** The draft's key for the places of a page's files. */
   export const PLACES_KEY = "cf.code";
   /** The place kept for a file in a page's draft. */

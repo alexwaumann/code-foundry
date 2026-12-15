@@ -63,6 +63,40 @@ test("wrap and the source of a kind are for every file, the same line twice is f
   await expect(row(page, 600)).toBeInViewport();
 });
 
+/** Writes a file and looks at each frame until a line has its new text, and then until that line has colours. */
+const change = (page: Page, path: string, text: string, line: number, says: string) => page.evaluate(([path, text, line, says]) => new Promise<object>((done) => {
+  const at = (n: number) => document.querySelector("diffs-container")?.shadowRoot?.querySelector(`[data-content] [data-line="${String(n)}"]`);
+  const colours = (n: number) => (at(n)?.querySelectorAll("span").length ?? 0) > 1;
+  let first: object | undefined;
+  const tops = new Set<number>();
+  const marks = new Set<string | null | undefined>();
+  const look = () => {
+    if (at(line)?.textContent.includes(says)) {
+      first ??= { changed: colours(line), beside: colours(line + 1) };
+      tops.add(Math.round(at(line)?.getBoundingClientRect().top ?? -1));
+      marks.add(at(line)?.parentElement?.querySelector("[data-selected-line]")?.getAttribute("data-line"));
+      if (colours(line)) { done({ first, tops: tops.size, marks: [...marks] }); return; }
+    }
+    requestAnimationFrame(look);
+  };
+  (window as unknown as { pluginHost: { write: (path: string, text: string) => void } }).pluginHost.write(path, text);
+  look();
+}), [path, text, line, says] as const);
+
+test("a changed text shows at once and gets its colours after, with the reader and the mark where they were", async ({ page }) => {
+  const lines = code(6_000).split("\n");
+  await writeFile(page, "/r/long.ts", lines.join("\n"));
+  await showFile(page, { path: "/r/long.ts", line: 3_000 });
+  await expect(row(page, 3_000)).toBeInViewport();
+  // Still without any colours: the text is there before them.
+  lines[2_999] = "const early = 1";
+  expect(await change(page, "/r/long.ts", lines.join("\n"), 3_000, "early")).toMatchObject({ first: { changed: false }, tops: 1, marks: ["3000"] });
+  await expect(page.locator("[data-cf-loading]")).toHaveCount(0);
+  await expect(row(page, 3_001).locator("span").nth(1)).toBeAttached();
+  lines[2_999] = "const late = 2";
+  expect(await change(page, "/r/long.ts", lines.join("\n"), 3_000, "late")).toEqual({ first: { changed: false, beside: true }, tops: 1, marks: ["3000"] });
+});
+
 test("a log opens at its end and follows it until the reader scrolls up", async ({ page }) => {
   await showFile(page, { path: "/r/run.log" });
   await expect(page.locator(".log code").last()).toHaveText("step 299");
