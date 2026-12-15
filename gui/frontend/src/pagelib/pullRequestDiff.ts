@@ -3,9 +3,10 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useInstance } from "./ask";
 import { bytes, client } from "./client";
 import type { DiffFile } from "./Diff";
-import type { PullRequestRevision, PullRequestTarget } from "./operations";
+import { Failure } from "./fileParts";
+import type { PageErrorCode, PullRequestRevision, PullRequestTarget } from "./operations";
 
-/** One immutable patch, read in bounded parts. Reject on a changed base or content. */
+/** One immutable patch, read in bounded parts. Reject on a changed base or content. The error has the `code` of "pr.diff" if there is one. */
 export async function readPullRequestDiff(target: PullRequestRevision, signal?: AbortSignal) {
   const decoder = new TextDecoder();
   let text = "";
@@ -13,23 +14,23 @@ export async function readPullRequestDiff(target: PullRequestRevision, signal?: 
   for (let part = 0; part < 4; part++) {
     signal?.throwIfAborted();
     const result = await client.read("pr.diff", { ...target, part, revision }, signal);
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) throw new Failure(result.error, result.code);
     if (result.asked || result.exitCode) throw new Error(result.message || "Could not read the diff");
     const data = result.data;
     if (!data.revision || (revision && revision !== data.revision) || data.headSha.toLowerCase() !== target.headSha.toLowerCase()) {
-      throw new Error("Diff changed while reading. Try again.");
+      throw new Failure("Diff changed while reading. Try again.", "changed");
     }
     revision = data.revision;
     text += decoder.decode(bytes(data.contents), { stream: data.more });
     if (!data.more) return { text, headSha: data.headSha, baseSha: data.baseSha, truncated: data.truncated };
   }
-  throw new Error("Diff exceeds the host limit");
+  throw new Failure("Diff exceeds the host limit", "too-large");
 }
 
 /** A file from the head repository. Check all three flags before expanding context. */
 export async function readPullRequestFile(target: PullRequestRevision & { path: string }, signal?: AbortSignal) {
   const result = await client.read("pr.file", target, signal);
-  if (!result.ok) throw new Error(result.error);
+  if (!result.ok) throw new Failure(result.error, result.code);
   if (result.asked || result.exitCode) throw new Error(result.message || "Could not read the file");
   const { contents, ...flags } = result.data;
   return { ...flags, text: flags.binary ? "" : new TextDecoder().decode(bytes(contents)) };
@@ -52,6 +53,8 @@ export interface PullRequestDiffState {
   /** The last one that was read stays while another head is read, and when that fails. */
   data?: PullRequestDiff;
   error?: string;
+  /** That of "pr.diff". "too-large": GitHub writes no patch of it, and will not when it is asked again. */
+  code?: PageErrorCode;
   /** Reads it again now. */
   reload: () => void;
 }
@@ -87,7 +90,9 @@ function openDiff(key: string) {
       const files = await cutPatch(text, () => !signal.aborted);
       if (files && !signal.aborted) set({ loading: false, data: { ...commits, files: files.map((file, i) => (commits.truncated && i === files.length - 1 ? file : expandable(file, at))) } });
     } catch (e) {
-      if (!signal.aborted) set({ ...state, loading: false, error: e instanceof Error ? e.message : String(e) });
+      if (signal.aborted) return;
+      const { code: _, ...last } = state;
+      set({ ...last, loading: false, error: e instanceof Error ? e.message : String(e), ...(e instanceof Failure && e.code && { code: e.code }) });
     }
   }
   return {

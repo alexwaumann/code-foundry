@@ -10,7 +10,7 @@ const patch = (to: string) => `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\
 
 async function openPage() {
   const sdk = await loadSDK();
-  const page = { ...sdk, files: {} as Record<string, object>, truncated: false, patch, fail: null as string | null };
+  const page = { ...sdk, files: {} as Record<string, object>, truncated: false, patch, fail: null as string | null, code: undefined as string | undefined };
   sdk.post.mockImplementation((data) => {
     const { type, id, command, args } = data as { type: string; id: number; command: string; args: { headSha: string; part: number; path: string } };
     if (type !== "cf:view:read") return;
@@ -18,7 +18,7 @@ async function openPage() {
     // The first part ends inside the é.
     const cut = bytes.indexOf(0xc3) + 1;
     const read = command === "pr.file" ? page.files[args.path] : { revision: args.headSha, headSha: args.headSha, baseSha: sha("0"), truncated: page.truncated, more: args.part === 0, contents: btoa(String.fromCharCode(...(args.part === 0 ? bytes.slice(0, cut) : bytes.slice(cut)))) };
-    setTimeout(() => { sdk.deliver("response", { id, result: page.fail ? { ok: false, error: page.fail } : { ok: true, asked: false, exitCode: 0, message: "", data: read } }); });
+    setTimeout(() => { sdk.deliver("response", { id, result: page.fail ? { ok: false, error: page.fail, code: page.code } : { ok: true, asked: false, exitCode: 0, message: "", data: read } }); });
   });
   sdk.deliver("snapshot", snap);
   return page;
@@ -35,9 +35,15 @@ describe("usePullRequestDiff", () => {
     rerender({ headSha: sha("2") });
     expect(result.current.data?.headSha).toBe(sha("1"));
     await soon(() => { expect(result.current.data?.headSha).toBe(sha("2")); });
+    page.fail = "Sorry, the diff exceeded the maximum number of files (300).";
+    page.code = "too-large";
+    act(() => { result.current.reload(); });
+    await soon(() => { expect(result.current).toMatchObject({ error: page.fail, code: "too-large", data: { headSha: sha("2") } }); });
     page.fail = "GitHub does not answer.";
+    page.code = undefined;
     rerender({ headSha: sha("3") });
     await soon(() => { expect(result.current).toMatchObject({ loading: false, error: "GitHub does not answer.", data: { headSha: sha("2") } }); });
+    expect(result.current).not.toHaveProperty("code");
     page.fail = null;
     act(() => { result.current.reload(); });
     await soon(() => { expect(result.current.data?.headSha).toBe(sha("3")); });
