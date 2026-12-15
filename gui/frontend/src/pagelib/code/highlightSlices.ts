@@ -48,6 +48,8 @@ class Unprepared extends Error {
 
 const prepared = new Set<string>();
 const makers = new WeakMap<Grammar, NonNullable<Grammar["createOnigScanner"]>>();
+/** A slice is running. The grammar is everyone's: outside a slice it makes its scanners as always. */
+let slicing = false;
 
 /**
  * A grammar's first line is matched with some 150 regular expressions, which WebKit compiles
@@ -60,6 +62,7 @@ function scannersOf(grammar: Grammar): NonNullable<Grammar["createOnigScanner"]>
   const make = grammar.createOnigScanner.bind(grammar);
   makers.set(grammar, make);
   grammar.createOnigScanner = (patterns) => {
+    if (!slicing) return make(patterns);
     const missing = patterns.filter((p) => !prepared.has(p));
     if (missing.length > 0) throw new Unprepared(missing);
     return make(patterns);
@@ -107,12 +110,17 @@ export function* highlightFile(file: FileContents, highlighter: DiffsHighlighter
     const last = to >= text.length;
     const end = last ? to : text.endsWith("\r\n", to) ? to - 2 : to - 1;
     let part: RenderedFile;
+    slicing = true;
     try {
       part = renderFileWithHighlighter({ ...file, contents: text.slice(from, end) }, resumed, options);
     } catch (error) {
       if (!(error instanceof Unprepared) || !make) throw error;
+      // Before the thread goes back to the page, whose own highlighting may come next.
+      slicing = false;
       yield* prepare(error.patterns, make, now);
       continue;
+    } finally {
+      slicing = false;
     }
     if (!done) done = part;
     else {
