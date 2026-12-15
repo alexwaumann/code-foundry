@@ -199,7 +199,7 @@ var Pages = []Page{
 		Description: `Change or remove a command's shortcut. App shortcuts like ⌘K, ⌘B and ⌘1–9 are reserved.`},
 	{ID: PagePlugins, Title: "Plugins", Description: "Programs that add commands, panels and thread options to Code Foundry.",
 		Sections: []Section{
-			{ID: "background", Title: "Keep active while open", Description: "Approved plugins and HTML artifacts can receive updates in hidden tabs. Closing a tab stops its updates. Code Foundry can pause tabs when memory runs low."},
+			{ID: "background", Title: "Keep active while open", Description: "Plugins and trusted pages can receive updates in hidden tabs. Closing a tab stops its updates. Code Foundry can pause tabs when memory runs low."},
 			{ID: "views", Title: "Default views", Description: "Choose which enabled plugin opens each view. Code Foundry uses the original if the plugin is unavailable."},
 			{ID: "registries", Title: "Registries", Description: "Where Browse all finds plugins to install."},
 		}},

@@ -7,8 +7,8 @@
 //     first showed or wrote the file) is the page's default, stable while it exists. A
 //     removed thread's claims go with its threads row (ON DELETE CASCADE): the page keeps
 //     its other owners, and is no thread's only once none is left;
-//   - the user's answer for a page no thread owns: allowed or refused, kept per file and
-//     never asked again when the file's content changes;
+//   - whether each page is trusted (artifact.go, trust.go). A trusted page may use the whole
+//     page API. An untrusted one gets nothing, whichever thread owns it;
 //   - every page's storage (cf.storage), one file per page whichever thread the page acts
 //     for and whether or not a thread owns it (internal/pagestorage), carried over once
 //     from the threads' own storage of before (carry.go).
@@ -18,12 +18,13 @@
 // …/case/report.html and an NFC spelling of a folder Finder named NFD are one page. A row
 // or a storage directory kept under another spelling of the file (by a daemon from before
 // on-disk keys, docs/notes/page-path-identity.md) is still the file's: reads find it, and
-// an answer or an owner is written to it too, so one never outlives another. A file the
-// preview refuses (Options.Guarded), one outside home and the pages root, and one that is
-// not a regular .html or .htm file never gets an owner, an answer or storage.
+// an owner is written to it too. A file the preview refuses (Options.Guarded), one outside
+// home and the pages root, and one that is not a regular .html or .htm file never gets an
+// owner, trust or storage.
 package page
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -53,33 +54,9 @@ var (
 	ErrNotFound = errors.New("not found")
 	// ErrGuarded: the file is in a folder the preview never serves.
 	ErrGuarded = errors.New("guarded")
-	// ErrNotAsked: a page no thread owns that the user has not answered for yet.
-	ErrNotAsked = errors.New("not asked")
-	// ErrRefused: a page no thread owns that the user did not allow.
+	// ErrRefused: the page is not trusted, or the call is not from the document mounted.
 	ErrRefused = errors.New("refused")
 )
-
-// Consent is the user's answer for a page no thread owns.
-type Consent int
-
-const (
-	// NotAsked: no answer yet.
-	NotAsked Consent = iota
-	// Allowed: the user allowed the page the bridge.
-	Allowed
-	// Refused: the user did not allow it.
-	Refused
-)
-
-func (c Consent) String() string {
-	switch c {
-	case Allowed:
-		return "allowed"
-	case Refused:
-		return "refused"
-	}
-	return "not asked"
-}
 
 // How a thread came to own a page.
 const (
@@ -90,6 +67,9 @@ const (
 	// PagesDirectory: the file is in the thread's pages directory, and the thread neither
 	// showed nor wrote it.
 	PagesDirectory = "pages-directory"
+	// edited is how a row keeps Written when the page was not trusted then: an agent's edit
+	// of a page does not make it trusted (agentWrote). An Owner says Written for it.
+	edited = "edited"
 )
 
 // Owner is one thread that owns a page, and how.
@@ -101,10 +81,14 @@ type Owner struct {
 
 // Access is what the daemon says about one page file.
 type Access struct {
-	// TrustState is TrustSandbox for an untrusted page, TrustManual for one the user
-	// trusted and "" for one a thread created. TrustRevision is what SetTrust needs to
-	// change it, and TrustHistory "restore" when trusting it again brings back what it had.
-	TrustState, TrustRevision, TrustHistory string
+	// Trusted: the page may use the whole page API. TrustedByUser: by the user's own
+	// decision, not because a thread created it.
+	Trusted, TrustedByUser bool
+	// TrustRevision is what SetTrust needs to change the trust, "" for a page that cannot
+	// be trusted. TrustHistory is "restore" when trusting it again brings back saved keys.
+	TrustRevision, TrustHistory string
+	// Credentials are a trusted page's saved keys, by name.
+	Credentials []SavedCredential
 	// ArtifactID is a trusted page's identity, which no edit changes. It grants no access.
 	ArtifactID string
 	// DocumentID names the exact entry bytes a view was served and changes with them. It
@@ -125,9 +109,11 @@ type Access struct {
 	// PagesThread is the thread whose pages directory holds the file, "" for none (or one
 	// that no longer exists).
 	PagesThread string
-	// Consent is the user's answer. It counts only while Owner is "".
-	Consent Consent
 }
+
+// SavedCredential names a key saved for a page and the one service it may be sent to, ""
+// for a key the page may only ask about. Never its value.
+type SavedCredential struct{ Key, Service string }
 
 // Owns reports whether thread id is one of the page's owners.
 func (a Access) Owns(id string) bool {
@@ -143,7 +129,7 @@ func (a Access) How() string {
 }
 
 // Changed is published on the bus (bus.Publish[page.Changed]) when the page at Path got
-// a new owner (Record) or the user another answer (SetConsent), so every frame showing it
+// a new owner (Record) or its trust changed (SetTrust, RecordCreation), so every frame showing it
 // reads its access again (docs/notes/page-access-live.md). A removed thread's pages lose
 // that owner without one: the API's page source tells clients from thread.Removed.
 type Changed struct {
@@ -158,12 +144,6 @@ type Changed struct {
 type StorageChanged struct {
 	// Path is the page's resolved path (Access.Path).
 	Path string
-}
-
-// Allowed reports whether the page may use the bridge: a thread owns it, or the user
-// allowed it.
-func (a Access) Allowed() bool {
-	return a.Owner != "" && a.TrustState != TrustManual || a.Consent == Allowed
 }
 
 // Options configure a Store.
@@ -197,7 +177,7 @@ type Options struct {
 	Now func() time.Time
 }
 
-// Store keeps pages' owners, the user's answers and the pages' storage. Safe for
+// Store keeps pages' owners, their trust and their storage. Safe for
 // concurrent use.
 type Store struct {
 	o       Options
@@ -332,6 +312,10 @@ func (s *Store) Record(ctx context.Context, id, path, how string) error {
 	if err != nil {
 		return err
 	}
+	// Read before the row changes: an older row may be what the page is trusted for.
+	if doc, err := s.trustRecord(ctx, real); how == Written && (err != nil || !doc.trusted()) {
+		how = edited
+	}
 	now := s.o.Now().UnixMilli()
 	if err := s.write(ctx, "page_owners", real, func(tx *sql.Tx, key string) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO page_owners (path, thread_id, how, first_at, updated_at) VALUES (?, ?, ?, ?, ?)
@@ -383,8 +367,8 @@ type queryer interface {
 }
 
 // write runs upsert, in one transaction, for real and for every other key table has rows
-// of the same file under (keys): an answer or an owner given under any spelling is the
-// file's under all of them, whichever row a read finds first.
+// of the same file under (keys): an owner given under any spelling is the file's under all
+// of them, whichever row a read finds first.
 func (s *Store) write(ctx context.Context, table, real string, upsert func(tx *sql.Tx, key string) error) error {
 	tx, err := s.o.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -428,8 +412,7 @@ func (s *Store) Access(ctx context.Context, path string) (Access, error) {
 		if trustErr == nil {
 			a.setDocument(ed)
 		} else if s.o.StorageRoot != "" {
-			a.TrustState = TrustSandbox
-			s.reviewFile(&a)
+			s.reviewFile(ctx, &a)
 		}
 	}
 	return a, err
@@ -454,30 +437,35 @@ func (s *Store) access(ctx context.Context, real string) (Access, error) {
 	if len(owners) > 0 {
 		a.Owner = owners[0].Thread
 	}
-	var allowed sql.NullBool
-	key, err := s.newest(ctx, "page_consent", real)
-	if err == nil {
-		err = sql.ErrNoRows
-		if key != "" {
-			err = s.o.DB.QueryRowContext(ctx, `SELECT allowed FROM page_consent WHERE path = ?`, key).Scan(&allowed)
-		}
-	}
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-	case err != nil:
-		return Access{}, fmt.Errorf("page: consent of %s: %w", real, err)
-	case allowed.Bool:
-		a.Consent = Allowed
-	default:
-		a.Consent = Refused
-	}
 	return a, nil
 }
 
-// owners are the threads recorded as having shown or written the page at real, under any
+func (s *Store) owners(ctx context.Context, real string) ([]Owner, error) {
+	claims, err := s.claims(ctx, real)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Owner, len(claims))
+	for i, c := range claims {
+		out[i] = Owner{Thread: c.thread, How: c.how}
+		if c.how == edited {
+			out[i].How = Written
+		}
+	}
+	return out, nil
+}
+
+// claim is a thread's row in page_owners: how it last showed or wrote the page, and when it
+// first and last did.
+type claim struct {
+	thread, how   string
+	first, latest int64
+}
+
+// claims are the threads recorded as having shown or written the page at real, under any
 // key of the file (keys), that still exist: by when each first did, oldest first (ties by
 // id), each with how it last did.
-func (s *Store) owners(ctx context.Context, real string) ([]Owner, error) {
+func (s *Store) claims(ctx context.Context, real string) ([]claim, error) {
 	keys, err := s.keys(ctx, s.o.DB, "page_owners", real)
 	if err != nil || len(keys) == 0 {
 		return nil, err
@@ -492,10 +480,6 @@ func (s *Store) owners(ctx context.Context, real string) ([]Owner, error) {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	type claim struct {
-		how           string
-		first, latest int64
-	}
 	by := map[string]*claim{}
 	for rows.Next() {
 		var id, how string
@@ -505,7 +489,7 @@ func (s *Store) owners(ctx context.Context, real string) ([]Owner, error) {
 		}
 		c := by[id]
 		if c == nil {
-			by[id] = &claim{how: how, first: first, latest: latest}
+			by[id] = &claim{thread: id, how: how, first: first, latest: latest}
 			continue
 		}
 		c.first = min(c.first, first)
@@ -516,76 +500,36 @@ func (s *Store) owners(ctx context.Context, real string) ([]Owner, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	ids := make([]string, 0, len(by))
-	for id := range by {
+	out := make([]claim, 0, len(by))
+	for id, c := range by {
 		if s.o.ThreadExists == nil || s.o.ThreadExists(id) { // removed, its rows not yet gone
-			ids = append(ids, id)
+			out = append(out, *c)
 		}
 	}
-	slices.SortFunc(ids, func(a, b string) int {
-		if d := by[a].first - by[b].first; d != 0 {
-			return int(min(max(d, -1), 1))
-		}
-		return strings.Compare(a, b)
+	slices.SortFunc(out, func(a, b claim) int {
+		return cmp.Or(cmp.Compare(a.first, b.first), strings.Compare(a.thread, b.thread))
 	})
-	out := make([]Owner, len(ids))
-	for i, id := range ids {
-		out[i] = Owner{Thread: id, How: by[id].how}
-	}
 	return out, nil
 }
 
-// SetConsent records the user's answer for the page at path, allowed or not, and returns
-// its access after. The answer is kept whether or not a thread owns the page now: it
-// counts once none does. It is the file's under every spelling (write), so "Stop
-// allowing" given under one is never undone by an older answer under another.
-func (s *Store) SetConsent(ctx context.Context, path string, allowed bool) (Access, error) {
-	real, err := s.Resolve(path)
-	if err != nil {
-		return Access{}, err
-	}
-	before, err := s.access(ctx, real)
-	if err != nil {
-		return Access{}, err
-	}
-	now := s.o.Now().UnixMilli()
-	if err := s.write(ctx, "page_consent", real, func(tx *sql.Tx, key string) error {
-		_, err := tx.ExecContext(ctx, `INSERT INTO page_consent (path, allowed, updated_at) VALUES (?, ?, ?)
-			ON CONFLICT (path) DO UPDATE SET allowed = excluded.allowed, updated_at = excluded.updated_at`,
-			key, allowed, now)
-		return err
-	}); err != nil {
-		return Access{}, fmt.Errorf("page: consent of %s: %w", real, err)
-	}
-	after, err := s.Access(ctx, real)
-	if err == nil && after.Consent != before.Consent {
-		s.publish(real)
-	}
-	return after, err
-}
-
-// Allow returns the page's access when it may use the bridge (storage, fetch): a thread
-// owns it, or the user allowed it. ErrNotAsked or ErrRefused otherwise, and Resolve's
-// errors.
+// Allow returns the access of the page at path when it is trusted, so its bridge may act
+// (storage, fetch, commands). ErrRefused otherwise, whichever thread owns the page, and
+// Resolve's errors.
 func (s *Store) Allow(ctx context.Context, path string) (Access, error) {
 	real, err := s.Resolve(path)
 	if err != nil {
 		return Access{}, err
 	}
-	a, err := s.access(ctx, real)
+	doc, err := s.trustRecord(ctx, real)
+	if errors.Is(err, ErrUnverifiedArtifact) || err == nil && !doc.trusted() {
+		return Access{}, fmt.Errorf("%w: %s is not trusted to use Code Foundry", ErrRefused, real)
+	}
 	if err != nil {
 		return Access{}, err
 	}
-	if err := s.checkBridge(ctx, &a); err != nil {
-		return Access{}, err
-	}
-	switch {
-	case a.Allowed():
-		return a, nil
-	case a.Consent == Refused:
-		return Access{}, fmt.Errorf("%w: the user did not allow %s to use Code Foundry", ErrRefused, a.Path)
-	}
-	return Access{}, fmt.Errorf("%w: the user has not allowed %s to use Code Foundry yet", ErrNotAsked, a.Path)
+	a, err := s.access(ctx, real)
+	a.Trusted, a.TrustedByUser = true, doc.Manual
+	return a, err
 }
 
 // storageDir is the directory of the page at real's storage: a hash of its path, so any
@@ -728,7 +672,7 @@ func (s *Store) goneLong(real, dir string) bool {
 // moved page starts empty at its new path) and that was last written more than SweepAfter
 // ago, and of a directory that does not say whose it is. A file that cannot be looked at
 // (no permission, its volume away) is not known to be gone: its storage stays. Owners,
-// answers and the trust in the path stay (forgetPage): a file that comes back at its path
+// and the trust in the path stay (forgetPage): a file that comes back at its path
 // is the same page, and one the user stopped trusting is still not trusted. New runs it once.
 func (s *Store) Sweep(ctx context.Context) {
 	s.sweepMu.Lock()

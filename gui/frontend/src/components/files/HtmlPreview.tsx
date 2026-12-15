@@ -7,12 +7,10 @@ import { cn } from "@/lib/utils";
 import { useShellPane } from "@/shell/paneContext";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { useThreadsStore } from "@/stores/threads";
-import { ArtifactPermissions } from "./ArtifactPermissions";
 import { DedicatedHtml } from "./DedicatedHtml";
 import { usePreviewNavigation } from "./usePreviewNavigation";
-import { usePageConsent } from "./usePageConsent";
-import { PageConsentBand } from "./PageConsentBand";
 import { PageErrors } from "./PageErrors";
+import { PageTrust } from "./PageTrust";
 import { pageFooterLead } from "./pageFooter";
 import { pageScrollKey } from "./pageScroll";
 import { usePreviewGrant } from "./previewGrant";
@@ -32,14 +30,13 @@ import { FileEmptyState, FileLoading } from "./states";
  * page can reach.
  *
  * Whom the page acts for comes with the grant (usePageThread; docs/notes/page-ownership-gui.md,
- * page-storage-per-file.md): the tab's own thread when it owns the page, else the page's first
- * owner, named in the footer when that is not the tab's thread; for a page no thread owns, the
- * user's answer. The footer says which, in every state (pageFooterLead). Its storage is its file's either way. A page not asked about yet that loads the bridge
- * gets the band (PageConsentBand) above it; the footer shows the answer and changes it
- * (Stop allowing, Allow Code Foundry). The tab follows the daemon's word about the page
- * whenever it changes (docs/notes/page-access-live.md): an answer given anywhere or a new or
- * removed owner (the page event, stores/pageAnswers.ts), a Refresh, an edit, and a call the
- * daemon refused because the page may not use Code Foundry any more (`onStale`) read the grant
+ * page-storage-per-file.md): a trusted page for the tab's own thread when it owns the page, else
+ * the page's first owner, named in the footer when that is not the tab's thread. The footer says
+ * which, in every state (pageFooterLead), and trusts the page or stops (PageTrust). The tab
+ * follows the daemon's word about the page whenever it changes (docs/notes/page-access-live.md):
+ * a trust decision made anywhere or a new or removed owner (the page event,
+ * stores/pageAnswers.ts), a Refresh, an edit, and a call the daemon refused because the page is
+ * not trusted any more (`onStale`) read the grant
  * again; the frame follows the new grant (HtmlFrame). Where the reader left the page is kept
  * per tab (the panel and the file) while the app runs, and the page opens there when the tab
  * loads it again (HtmlFrame `scrollKey`, docs/notes/pages-tab-polish.md).
@@ -54,12 +51,11 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
   const [prevText, setPrevText] = useState(text);
   const [version, setVersion] = useState(0);
   const [errors, setErrors] = useState<readonly PageError[]>([]);
-  const { consent, asking: requested, ask, answering, answer } = usePageConsent(access);
   const ownerName = useThreadsStore((s) => (page.actsFor ? s.byId[page.actsFor]?.name || page.actsFor : ""));
   // The user's Refresh presses, last seen: each reads the grant again too.
   const [prevReloads, setPrevReloads] = useState(reloads);
   // An edit or a Refresh loads the page again: under what the daemon says of it now (its owner
-  // may be gone, its answer changed), not what it said when the tab opened.
+  // may be gone, its trust changed), not what it said when the tab opened.
   if (text !== prevText) {
     setPrevText(text);
     setVersion(version + 1);
@@ -89,14 +85,11 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
         </FileEmptyState>
       </div>
     );
-  const sandboxed = access?.trustState === "sandbox";
-  const Status = sandboxed ? Shield : ShieldCheck;
-  const asking = !navigation.linked && requested;
+  const Status = access?.trusted ? ShieldCheck : Shield;
   const scope = grant.preview.singleFile ? "loads this file only" : `loads files under ${tildify(grant.preview.scope)}`;
-  const lead = access?.artifactSdk ? { text: "Trusted artifact", owner: false, strong: true } : pageFooterLead(page, asking);
+  const lead = pageFooterLead(page);
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="file-html">
-      {asking && <PageConsentBand busy={answering} onAnswer={answer} />}
       <DedicatedHtml
         navigation={navigation}
         access={access}
@@ -105,22 +98,17 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
         url={grant.preview.url}
         scope={grant.preview.singleFile ? null : grant.preview.scope}
         name={page.title || name}
-        thread={page.thread}
-        storagePath={page.storagePath}
-        page={page.bridge}
-        pagePath={access?.path || path}
-        onAsk={ask}
+        bridge={page.bridge}
         onStale={grant.retry}
         className="min-h-0 flex-1"
         onPageErrors={setErrors}
         testId="file-html-frame"
         scrollKey={pageScrollKey("tab", panelKey, path)}
       />
-      <div className={cn("@container/page-footer flex shrink-0 items-center gap-1.5 border-t border-cf-divider px-3 py-1 text-caption-sm", navigation.linked && "hidden")} data-testid="file-html-footer" data-consent={consent ?? undefined}>
-        <Status className={cn("size-3 shrink-0", consent === "allowed" && "text-cf-success-text", asking && "text-cf-warning-text")} aria-hidden />
+      <div className={cn("@container/page-footer flex shrink-0 items-center gap-1.5 border-t border-cf-divider px-3 py-1 text-caption-sm", navigation.linked && "hidden")} data-testid="file-html-footer">
+        <Status className="size-3 shrink-0" aria-hidden />
         <span className="min-w-0 truncate">
           <span className={cn(lead.strong && "text-cf-text")} data-testid="file-html-footer-state">
-            {access?.directPreview && "Trusted · "}
             {lead.text}
             {lead.owner && (
               <>
@@ -134,21 +122,7 @@ export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path
           {!access?.artifactSdk && ` · scripts and network on · ${scope}`}
         </span>
         <div className="-my-1 ml-auto flex shrink-0 items-center gap-1.5">
-          {!access?.artifactSdk && (consent === "allowed" || consent === "refused") && (
-            <Button
-              variant="link"
-              size="xs"
-              className="h-5 px-0 text-caption-sm font-normal text-cf-text-muted underline hover:text-cf-text"
-              disabled={answering}
-              onClick={() => {
-                answer(consent === "refused");
-              }}
-              data-testid="file-html-consent"
-            >
-              {consent === "allowed" ? "Stop allowing" : "Allow Code Foundry"}
-            </Button>
-          )}
-          <ArtifactPermissions access={access} filePath={path} hidden={!!navigation.linked} />
+          <PageTrust access={access} filePath={path} hidden={!!navigation.linked} />
           <PageErrors errors={errors} threadId={page.thread} page={page.title ? `${page.title} (${tildify(path)})` : tildify(path)} className="h-5" />
         </div>
       </div>

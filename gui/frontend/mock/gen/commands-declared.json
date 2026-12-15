@@ -813,15 +813,6 @@
     "notifications.test": {
       "page": "state"
     },
-    "page.allow": {
-      "page": "state",
-      "noKeybinding": true,
-      "args": {
-        "path": {
-          "required": true
-        }
-      }
-    },
     "page.check": {
       "page": "runs",
       "noKeybinding": true,
@@ -835,44 +826,11 @@
         }
       }
     },
-    "page.disallow": {
-      "page": "state",
-      "noKeybinding": true,
-      "args": {
-        "path": {
-          "required": true
-        }
-      }
-    },
     "page.get": {
       "page": "state",
       "noKeybinding": true,
       "args": {
         "path": {
-          "required": true
-        }
-      }
-    },
-    "page.permissions.get": {
-      "page": "runs",
-      "noKeybinding": true,
-      "args": {
-        "path": {
-          "required": true
-        }
-      }
-    },
-    "page.permissions.set": {
-      "page": "state",
-      "noKeybinding": true,
-      "args": {
-        "artifact": {
-          "required": true
-        },
-        "path": {
-          "required": true
-        },
-        "revision": {
           "required": true
         }
       }

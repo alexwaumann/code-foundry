@@ -1,24 +1,17 @@
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
-import type { ArtifactCapability, PageCommands } from "@/pagelib/view";
-import type { ArtifactDocument } from "./artifactPermissions";
+import type { PageCommands } from "@/pagelib/view";
+import type { ArtifactDocument } from "./page";
 import { daemon } from "./endpoint";
 import { isPRWindowAction, prWindowActions } from "./prWindowActions";
 
-// Route a pending call to the right cancellation group. The daemon checks
-// its own catalog, including the exact command and argument schema.
-const groups = {
-  ...prWindowActions, "pr.show": "pr.read", "pr.diff.show": "pr.read",
-  "thread.pin": "threads.manage", "thread.rename": "threads.manage", "thread.archive": "threads.manage",
-  "pr.refresh": "pr.read",
-  "pr.comment": "pr.review", "pr.review": "pr.review", "pr.review.request": "pr.review",
-  "pr.merge": "pr.manage", "pr.auto-merge": "pr.manage", "pr.revert": "pr.manage", "pr.checkbox": "pr.manage",
-  "pr.ready": "pr.manage", "pr.draft": "pr.manage", "pr.close": "pr.manage", "pr.reopen": "pr.manage",
-} as const satisfies Partial<Record<keyof PageCommands, ArtifactCapability>>;
-
-export const artifactActions = Object.keys(groups);
-export function artifactActionGroup(name: string) {
-  return Object.hasOwn(groups, name) ? groups[name as keyof typeof groups] : undefined;
-}
+// What a trusted page may run. The daemon checks its own list again, with
+// the exact argument schema.
+export const artifactActions: readonly string[] = [
+  ...prWindowActions, "pr.show", "pr.diff.show", "pr.refresh",
+  "thread.pin", "thread.rename", "thread.archive",
+  "pr.comment", "pr.review", "pr.review.request",
+  "pr.merge", "pr.auto-merge", "pr.revert", "pr.checkbox", "pr.ready", "pr.draft", "pr.close", "pr.reopen",
+] satisfies readonly (keyof PageCommands)[];
 
 type Question = { caller: string; title: string; message: string; label: string; tone: string };
 type Stopped = { ok: false; error: string; reason: "cancelled" | "declined" | "timeout" | "failed" };
@@ -54,7 +47,7 @@ export async function runArtifactAction(doc: ArtifactDocument, command: string, 
       if (guarded !== !!id) throw new Error("Invalid navigation confirmation");
       const data: unknown = JSON.parse(dataJson);
       signal.throwIfAborted();
-      // Read concurrently so a cancelled grant closes a visible dialog.
+      // Read concurrently so a revoked page closes a visible dialog.
       // A successful recheck is signalled only on the original stream.
       const checked = id ? next().then(value => {
         if (value.case !== "dataJson" || value.value !== "null") throw new Error("Navigation unavailable");

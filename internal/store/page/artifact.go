@@ -35,13 +35,16 @@ type artifactRecord struct {
 	// Manual is the user's own trust. Otherwise a thread created the page.
 	Manual bool `json:"manual,omitempty"`
 	// Suspended is the user's revocation. Only the user lifts it.
-	Suspended bool    `json:"suspended,omitempty"`
-	Bridge    Consent `json:"bridge,omitempty"`
+	Suspended bool `json:"suspended,omitempty"`
+	// Settled: this record is the whole decision. Without it, what the user answered
+	// before trust was the only question still counts (olderTrust).
+	Settled bool `json:"settled,omitempty"`
+	// Bridge is that older answer for a page trusted by hand. It is only read.
+	Bridge answer `json:"bridge,omitempty"`
 	// Binding is part of every document ID and changes when the user trusts
 	// the page again, so a view from before the revocation never resumes.
 	Binding     string                     `json:"document_id,omitempty"`
 	Revision    string                     `json:"revision,omitempty"`
-	Decisions   map[string]bool            `json:"decisions,omitempty"`
 	Services    map[string]artifactService `json:"services,omitempty"`
 	Credentials map[string]string          `json:"credentials,omitempty"` // key to immutable Keychain item
 }
@@ -126,26 +129,24 @@ func readArtifact(dir string) (artifactRecord, error) {
 	return doc, nil
 }
 
-// record is the trust in the page at real and where it is kept. A page in a
-// thread's own pages directory needs no record of its creation: its place
-// says it, however it was written. Called with storeMu held.
-func (s *Store) record(real string) (dir, key string, doc artifactRecord, err error) {
+// record is the trust in the page at real and where it is kept. Called with
+// storeMu held.
+func (s *Store) record(ctx context.Context, real string) (dir, key string, doc artifactRecord, err error) {
 	dir, key = s.storageOf(real)
 	if dir == "" {
 		return "", "", doc, ErrUnverifiedArtifact
 	}
 	doc, err = readArtifact(dir)
-	if err == nil && doc.ID == "" && s.pagesThread(real) != "" {
-		doc.ID = contentDigest("page:" + real)
-		doc.Revision = contentDigest("revision:" + doc.ID)
+	if err == nil && !doc.Settled && !doc.Suspended {
+		doc, err = s.olderTrust(ctx, real, dir, key, doc)
 	}
 	return dir, key, doc, err
 }
 
-func (s *Store) trustRecord(real string) (artifactRecord, error) {
+func (s *Store) trustRecord(ctx context.Context, real string) (artifactRecord, error) {
 	s.storeMu.Lock()
 	defer s.storeMu.Unlock()
-	_, _, doc, err := s.record(real)
+	_, _, doc, err := s.record(ctx, real)
 	return doc, err
 }
 
@@ -156,7 +157,7 @@ func (s *Store) edition(ctx context.Context, real, documentID string) (edition, 
 		return edition{}, err
 	}
 	s.storeMu.Lock()
-	dir, key, doc, err := s.record(real)
+	dir, key, doc, err := s.record(ctx, real)
 	s.storeMu.Unlock()
 	if err != nil {
 		return edition{}, err
@@ -208,11 +209,11 @@ func (s *Store) recordCreation(ctx context.Context, real string) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	dir, key, doc, err := s.record(real)
+	dir, key, doc, err := s.record(ctx, real)
 	if err != nil || doc.ID != "" {
 		return false, err
 	}
-	doc = artifactRecord{ID: rand.Text(), Binding: rand.Text(), Revision: rand.Text()}
+	doc = artifactRecord{ID: rand.Text(), Settled: true, Binding: rand.Text(), Revision: rand.Text()}
 	return true, s.saveArtifact(dir, key, doc)
 }
 

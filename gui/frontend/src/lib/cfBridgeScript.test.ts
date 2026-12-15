@@ -809,7 +809,7 @@ describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", 
   });
 
   it("refused: storage and fetch say why, and never that the page should await cf.ready", async () => {
-    const why = "the user has not allowed this page to use Code Foundry";
+    const why = "this page is not trusted to use Code Foundry";
     const h = load();
     h.ready({ thread: null, readOnly: [], sources: [], storage: {}, can: { storage: false, fetch: false }, refusal: why });
     await h.cf.ready;
@@ -821,8 +821,8 @@ describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", 
     expect(h.sent("cf:on")).toHaveLength(1);
   });
 
-  it("refused: a run goes to the app, which says the page is not allowed, never that it needs a click", async () => {
-    const why = "the user has not allowed this page to use Code Foundry";
+  it("refused: a run goes to the app, which says the page is not trusted, never that it needs a click", async () => {
+    const why = "this page is not trusted to use Code Foundry";
     const h = load();
     h.ready({ thread: null, readOnly: [], verbs: [], sources: [], storage: {}, can: { storage: false, fetch: false }, refusal: why });
     await h.cf.ready;
@@ -845,29 +845,7 @@ describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", 
     expect(() => t.cf.storage()).not.toThrow();
   });
 
-  it("cf:asking: cf.ready and a run wait for the user's answer however long it takes, then go on", async () => {
-    vi.useFakeTimers();
-    const h = load();
-    const run = h.cf.run("thread.get");
-    let settled = false;
-    void h.cf.ready.then(() => (settled = true));
-    h.send({ type: "cf:asking", cf: 1 });
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(settled).toBe(false);
-    expect(h.sent("cf:run")).toHaveLength(0);
-    // A run made while the user is asked waits too.
-    const later = h.cf.run("thread.get");
-    await vi.advanceTimersByTimeAsync(60_000);
-    h.ready({ thread: null, can: { storage: true, fetch: true }, refusal: "" });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(settled).toBe(true);
-    expect(h.sent("cf:run")).toHaveLength(2);
-    for (const m of h.sent("cf:run")) h.send({ type: "cf:result", id: m.id, ok: true, result: { text: "ok" } });
-    await expect(run).resolves.toMatchObject({ text: "ok" });
-    await expect(later).resolves.toMatchObject({ text: "ok" });
-  });
-
-  it("without cf:asking, cf.ready still gives up after 10 s", async () => {
+  it("cf.ready gives up after 10 s", async () => {
     vi.useFakeTimers();
     const h = load();
     const check = expect(h.cf.ready).rejects.toMatchObject({ code: "unavailable", message: "Code Foundry did not answer this page" });

@@ -71,8 +71,8 @@
     const cancelled = read ? "Read cancelled" : "Action cancelled";
     if (signal?.aborted) return Promise.resolve({ ok: false, error: cancelled, reason: "cancelled" });
     const allowed = type === "read" ? snapshot?.reads : type === "request" ? snapshot?.requests : snapshot?.commands;
-    // An artifact may complete a permission request inside its first
-    // script, before DOMContentLoaded. The host still checks the operation.
+    // An artifact may read inside its first script, before DOMContentLoaded.
+    // The host still checks the operation.
     const startupRead = artifact && type === "read" && !snapshot;
     const available = type === "dialog" ? !artifact && !capture && !!snapshot
       : type === "dictate" ? !artifact && !capture && snapshot?.controls?.dictation
@@ -273,7 +273,7 @@
   function startResource(id, sub) {
     if (!snapshot) return;
     if (!snapshot.reads.includes(sub.name)) {
-      sub.listener({ ok: false, error: "Resource not granted" });
+      sub.listener({ ok: false, error: "Resource unavailable" });
       return;
     }
     try {
@@ -292,32 +292,24 @@
   // Available before DOMContentLoaded so a dashboard can ask for one batch
   // at startup. The host supplies the identity and checks every name again.
   const artifact = document.currentScript?.hasAttribute("data-artifact");
-  /** @type {Set<(decisions: Record<string, "allow" | "deny">) => void>} */
-  const permissionListeners = new Set();
-  let asking = false;
+  // A trusted page has the whole API, so every group is allowed. Asking for
+  // background.active is still what keeps a hidden tab working. The answer comes
+  // with the first snapshot: a page that waits for it goes on to use the API.
   const permissions = Object.freeze({
-    /** @param {readonly string[]} groups @returns {Promise<Reply>} */
+    /** @param {readonly string[]} groups */
     request(groups) {
-      if (asking || !Array.isArray(groups) || !groups.length || groups.length > 32 ||
-          !groups.every(name => typeof name === "string" && /^[a-z][a-z0-9.-]{0,63}$/.test(name)) ||
-          new Set(groups).size !== groups.length) {
-        return Promise.resolve({ ok: false, reason: "failed", error: "Invalid or overlapping permission request" });
-      }
-      asking = true;
-      const id = ++seq;
+      if (groups.includes("background.active")) send("background", {});
+      const answer = { ok: true, data: Object.fromEntries(groups.map(name => [name, "allow"])) };
+      if (snapshot) return Promise.resolve(answer);
       return new Promise(resolve => {
-        calls.set(id, result => {
-          asking = false;
-          resolve(result);
-        });
-        send("permissions", { groups, id });
+        const ready = () => {
+          listeners.delete(ready);
+          resolve(answer);
+        };
+        listeners.add(ready);
       });
     },
-    /** @param {(decisions: Record<string, "allow" | "deny">) => void} listener */
-    subscribe(listener) {
-      permissionListeners.add(listener);
-      return () => permissionListeners.delete(listener);
-    },
+    subscribe() { return () => {}; },
   });
 
   /** @type {Map<string, import("../../pagelib/view").WindowDialog>} */
@@ -521,14 +513,12 @@
 
   host.onmessage = (e) => {
     /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:permissions", decisions: Record<string, "allow" | "deny">} | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply, selection?: string} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply, selection?: string} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (!item || item.disabled) return;
       selection = msg.selection;
       try { item.onSelect(); } finally { selection = ""; }
-    } else if (msg?.type === "cf:view:permissions" && artifact) {
-      for (const notify of permissionListeners) notify(msg.decisions);
     } else if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id });
     } else if (msg?.type === "cf:view:result") {

@@ -3,6 +3,8 @@ package page
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 )
 
 // MaxArtifactDocument matches the ceiling for injecting HTML in the preview
@@ -12,9 +14,10 @@ const MaxArtifactDocument = 16 << 20
 var ErrArtifactTooLarge = errors.New("verified artifact document exceeds 16 MiB")
 
 func (a *Access) setDocument(ed edition) {
-	a.ArtifactID, a.DocumentID, a.ArtifactSDK, a.TrustRevision = ed.ID, ed.documentID, ed.sdk, ed.Revision
-	if ed.Manual {
-		a.TrustState, a.Consent = TrustManual, ed.Bridge
+	a.Trusted, a.TrustedByUser, a.TrustRevision = true, ed.Manual, ed.Revision
+	a.ArtifactID, a.DocumentID, a.ArtifactSDK = ed.ID, ed.documentID, ed.sdk
+	for _, key := range slices.Sorted(maps.Keys(ed.Credentials)) {
+		a.Credentials = append(a.Credentials, SavedCredential{Key: key, Service: ed.service(key)})
 	}
 	a.DirectPreview = ed.documentID != "" && !ed.sdk
 }

@@ -37,9 +37,6 @@ type linkedDetail struct {
 }
 
 func (m *Manager) detailDestination(ctx context.Context, caller navigationCaller, command, repo string, number int32, link, head string) (FrontendResult, error) {
-	if !caller.detail {
-		return FrontendResult{}, fmt.Errorf("%w: this action also needs pr.detail", ErrFailedPrecondition)
-	}
 	copyBranch := command == "pr.branch.copy"
 	if copyBranch && !gh.IsCommitSHA(head) {
 		return FrontendResult{}, fmt.Errorf("%w: expected the full pull request head SHA", ErrInvalidArgument)

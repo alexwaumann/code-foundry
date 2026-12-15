@@ -3208,7 +3208,7 @@
         {
           "id": "background",
           "title": "Keep active while open",
-          "description": "Approved plugins and HTML artifacts can receive updates in hidden tabs. Closing a tab stops its updates. Code Foundry can pause tabs when memory runs low."
+          "description": "Plugins and trusted pages can receive updates in hidden tabs. Closing a tab stops its updates. Code Foundry can pause tabs when memory runs low."
         },
         {
           "id": "views",

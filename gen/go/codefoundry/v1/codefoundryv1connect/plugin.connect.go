@@ -202,7 +202,7 @@ type PluginServiceClient interface {
 	Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error)
 	// PageCredential checks one key or saves a value from the native editor.
 	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
-	// ProxyFetch is ThreadService.ProxyFetch for a mounted plugin page (the page SDK's
+	// ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
 	// fetch): the same rules, limits and errors, at most 8 requests at once per plugin (more
 	// wait). FailedPrecondition once the page is closed or replaced.
 	ProxyFetch(context.Context, *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error)
@@ -666,7 +666,7 @@ type PluginServiceHandler interface {
 	Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error)
 	// PageCredential checks one key or saves a value from the native editor.
 	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
-	// ProxyFetch is ThreadService.ProxyFetch for a mounted plugin page (the page SDK's
+	// ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
 	// fetch): the same rules, limits and errors, at most 8 requests at once per plugin (more
 	// wait). FailedPrecondition once the page is closed or replaced.
 	ProxyFetch(context.Context, *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error)

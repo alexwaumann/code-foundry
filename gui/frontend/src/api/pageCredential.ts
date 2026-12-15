@@ -1,6 +1,6 @@
 import { ConfigureArtifactCredential, ConfigurePageCredential } from "../../bindings/github.com/alexwaumann/code-foundry/gui/daemonservice";
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
-import type { ArtifactDocument } from "./artifactPermissions";
+import type { ArtifactDocument } from "./page";
 import { PluginService } from "@/gen/codefoundry/v1/plugin_pb";
 import type { BackendResult } from "@/pagelib/view";
 import { daemon } from "./endpoint";
@@ -47,7 +47,7 @@ export async function credentialFetch(caller: ServiceCaller, key: string, fetchU
   return { ok: false, reason: "failed", error: "Request failed. Check the connected service and token." };
 }
 
-// Only the shell's Permissions panel calls this. Page scripts have no delete operation.
+// Only the shell's Page trust panel calls this. Page scripts have no delete operation.
 export async function removeArtifactCredential(doc: ArtifactDocument, key: string, revision: string) {
   const client = await daemon.client(PageService);
   const { cleanupPending } = await client.artifactCredential({ ...doc, key, revision, remove: true }, { timeoutMs: 15000 });

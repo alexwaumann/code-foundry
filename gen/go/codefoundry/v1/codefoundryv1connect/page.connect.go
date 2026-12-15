@@ -66,10 +66,10 @@ const (
 
 // PageServiceClient is a client for the codefoundry.v1.PageService service.
 type PageServiceClient interface {
-	// GetPage says who owns the page and whether it may use the bridge.
+	// GetPage says who owns the page and whether it is trusted.
 	GetPage(context.Context, *connect.Request[v1.GetPageRequest]) (*connect.Response[v1.GetPageResponse], error)
 	// The shell binds both calls to the document it delivered.
-	// The daemon checks the corresponding group before access and delivery.
+	// The daemon checks the page's trust before access and delivery.
 	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
 	WatchArtifactResource(context.Context, *connect.Request[v1.WatchArtifactResourceRequest]) (*connect.ServerStreamForClient[v1.ArtifactResource], error)
 	// Subscribe to one SDK event source for this edition.
@@ -79,21 +79,26 @@ type PageServiceClient interface {
 	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
 	// PageStorage is what a page keeps with cf.storage: one JSON object per page file,
 	// whichever thread the page acts for and whether or not a thread owns it
-	// (docs/notes/page-storage-per-file.md), handed back to the page as it loads. Any page
-	// the bridge is given may use it: one a thread owns, or one the user allowed.
-	// FailedPrecondition while no thread owns the page and the user has not answered for
-	// it (NOT_ASKED), PermissionDenied when they did not allow it.
+	// (docs/notes/page-storage-per-file.md), handed back to the page as it loads.
+	// PermissionDenied for a page that is not trusted.
 	PageStorage(context.Context, *connect.Request[v1.PageFileStorageRequest]) (*connect.Response[v1.PageFileStorageResponse], error)
 	// SetPageStorage sets or removes one key of a page's storage and returns the storage
 	// after. InvalidArgument for an empty or too long key (1 KiB), a value that is not
 	// JSON, or a storage that would grow over 256 KiB per page (nothing is written then).
-	// The consent errors of PageStorage.
+	// PermissionDenied for a page that is not trusted.
 	SetPageStorage(context.Context, *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error)
-	// ProxyFetch is ThreadService.ProxyFetch for a page no thread owns: the same rules,
-	// limits and errors, at most 8 requests at once per page file (more wait). The consent
-	// errors of PageStorage. With document_id, for the page SDK's fetch from a trusted
-	// self-contained page instead: the path's trust decides, not the consent, and the id must
-	// be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
+	// ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch,
+	// docs/notes/bridge-fetch.md): the daemon is not subject to the browser's CORS check, so
+	// a page reaches an API that does not allow the pages origin. No cookies, no Origin, no
+	// Code Foundry token; up to 5 redirects of the same scheme; a request body of 1 MiB and a
+	// response body of 8 MiB at most; at most 8 at once per page file (more wait). A non-2xx
+	// status is a response, not an error. InvalidArgument for a bad URL, a scheme other than
+	// http(s), a header the daemon does not send, a body too big or a destination it refuses
+	// (loopback, link-local, unspecified, the daemon's own ports); DeadlineExceeded after
+	// timeout_ms; ResourceExhausted for a response too big; Unavailable for a network error;
+	// PermissionDenied for a page that is not trusted. Cancelling the call aborts the request.
+	// With document_id, for the page SDK's fetch from a self-contained page, the
+	// id must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
 	ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error)
 	// CheckPage has the app render the page once, off screen, as a card of the thread it acts
 	// for would show it, and answers what that render saw (page.check;
@@ -102,11 +107,11 @@ type PageServiceClient interface {
 	// how long it took to settle, and a PNG when asked. The render is the app host's
 	// (UiService.WatchShots): nothing that needs a click runs, no question is asked, and its
 	// cf.storage writes are not saved. FailedPrecondition when no app window is open (the
-	// message says so) or no thread owns the page and the user has not allowed it; the path
-	// errors of GetPage; DeadlineExceeded when the app did not answer in time.
+	// message says so) or the page is not trusted; the path errors of GetPage;
+	// DeadlineExceeded when the app did not answer in time.
 	CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error)
 	// The owner and document come from the verified mount. Only the secure
-	// field sends a value. Removal belongs to the host permissions panel.
+	// field sends a value. Removal belongs to the host's Trust panel.
 	ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error)
 }
 
@@ -262,10 +267,10 @@ func (c *pageServiceClient) ArtifactCredential(ctx context.Context, req *connect
 
 // PageServiceHandler is an implementation of the codefoundry.v1.PageService service.
 type PageServiceHandler interface {
-	// GetPage says who owns the page and whether it may use the bridge.
+	// GetPage says who owns the page and whether it is trusted.
 	GetPage(context.Context, *connect.Request[v1.GetPageRequest]) (*connect.Response[v1.GetPageResponse], error)
 	// The shell binds both calls to the document it delivered.
-	// The daemon checks the corresponding group before access and delivery.
+	// The daemon checks the page's trust before access and delivery.
 	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
 	WatchArtifactResource(context.Context, *connect.Request[v1.WatchArtifactResourceRequest], *connect.ServerStream[v1.ArtifactResource]) error
 	// Subscribe to one SDK event source for this edition.
@@ -275,21 +280,26 @@ type PageServiceHandler interface {
 	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
 	// PageStorage is what a page keeps with cf.storage: one JSON object per page file,
 	// whichever thread the page acts for and whether or not a thread owns it
-	// (docs/notes/page-storage-per-file.md), handed back to the page as it loads. Any page
-	// the bridge is given may use it: one a thread owns, or one the user allowed.
-	// FailedPrecondition while no thread owns the page and the user has not answered for
-	// it (NOT_ASKED), PermissionDenied when they did not allow it.
+	// (docs/notes/page-storage-per-file.md), handed back to the page as it loads.
+	// PermissionDenied for a page that is not trusted.
 	PageStorage(context.Context, *connect.Request[v1.PageFileStorageRequest]) (*connect.Response[v1.PageFileStorageResponse], error)
 	// SetPageStorage sets or removes one key of a page's storage and returns the storage
 	// after. InvalidArgument for an empty or too long key (1 KiB), a value that is not
 	// JSON, or a storage that would grow over 256 KiB per page (nothing is written then).
-	// The consent errors of PageStorage.
+	// PermissionDenied for a page that is not trusted.
 	SetPageStorage(context.Context, *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error)
-	// ProxyFetch is ThreadService.ProxyFetch for a page no thread owns: the same rules,
-	// limits and errors, at most 8 requests at once per page file (more wait). The consent
-	// errors of PageStorage. With document_id, for the page SDK's fetch from a trusted
-	// self-contained page instead: the path's trust decides, not the consent, and the id must
-	// be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
+	// ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch,
+	// docs/notes/bridge-fetch.md): the daemon is not subject to the browser's CORS check, so
+	// a page reaches an API that does not allow the pages origin. No cookies, no Origin, no
+	// Code Foundry token; up to 5 redirects of the same scheme; a request body of 1 MiB and a
+	// response body of 8 MiB at most; at most 8 at once per page file (more wait). A non-2xx
+	// status is a response, not an error. InvalidArgument for a bad URL, a scheme other than
+	// http(s), a header the daemon does not send, a body too big or a destination it refuses
+	// (loopback, link-local, unspecified, the daemon's own ports); DeadlineExceeded after
+	// timeout_ms; ResourceExhausted for a response too big; Unavailable for a network error;
+	// PermissionDenied for a page that is not trusted. Cancelling the call aborts the request.
+	// With document_id, for the page SDK's fetch from a self-contained page, the
+	// id must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
 	ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error)
 	// CheckPage has the app render the page once, off screen, as a card of the thread it acts
 	// for would show it, and answers what that render saw (page.check;
@@ -298,11 +308,11 @@ type PageServiceHandler interface {
 	// how long it took to settle, and a PNG when asked. The render is the app host's
 	// (UiService.WatchShots): nothing that needs a click runs, no question is asked, and its
 	// cf.storage writes are not saved. FailedPrecondition when no app window is open (the
-	// message says so) or no thread owns the page and the user has not allowed it; the path
-	// errors of GetPage; DeadlineExceeded when the app did not answer in time.
+	// message says so) or the page is not trusted; the path errors of GetPage;
+	// DeadlineExceeded when the app did not answer in time.
 	CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error)
 	// The owner and document come from the verified mount. Only the secure
-	// field sends a value. Removal belongs to the host permissions panel.
+	// field sends a value. Removal belongs to the host's Trust panel.
 	ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error)
 }
 

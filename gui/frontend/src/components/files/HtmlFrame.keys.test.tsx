@@ -62,7 +62,7 @@ const quietCheck: PageCheckTap = { loaded: noop, note: noop, resize: noop, probl
 /** Mounts a frame (in pane `paneId`, or in none), recording the key-downs replayed on its iframe. */
 function mount(opts: { paneId?: string | null; onKey?: (k: "Escape") => void; check?: PageCheckTap } = {}) {
   const paneId = opts.paneId === undefined ? "p-1" : opts.paneId;
-  const el = <HtmlFrame url={URL_} name="page.html" thread="t-1" testId="frame" onKey={opts.onKey} check={opts.check} />;
+  const el = <HtmlFrame url={URL_} name="page.html" bridge={{ kind: "trusted", path: "/p/page.html", thread: "t-1" }} testId="frame" onKey={opts.onKey} check={opts.check} />;
   render(paneId === null ? el : <ShellPaneContext.Provider value={{ paneId, focused: true }}>{el}</ShellPaneContext.Provider>);
   const frame = () => screen.getByTestId<HTMLIFrameElement>("frame");
   const keys: string[] = [];

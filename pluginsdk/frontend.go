@@ -68,13 +68,15 @@ type PageCommandSpec struct {
 	Navigation bool
 	ReadOnly   bool
 	Thread     bool
-	Args       []string
+	// Plugin operations need an installed plugin. No HTML page outside one has them.
+	Plugin bool
+	Args   []string
 }
 
-// pageCommands is every host operation a page may call, by name. A page cannot reach a
-// command that is not listed here.
+// pageCommands is every host operation a page may call, by name: the one list for a
+// plugin's page and a trusted HTML page. Neither can reach a command that is not here.
 var pageCommands = map[string]PageCommandSpec{
-	"surface.open":          {Navigation: true, Args: []string{"surface", "repo", "number", "item"}},
+	"surface.open":          {Navigation: true, Plugin: true, Args: []string{"surface", "repo", "number", "item"}},
 	"pr.link.open":          {Navigation: true, Args: []string{"repo", "number", "url"}},
 	"pr.branch.copy":        {Navigation: true, Args: []string{"repo", "number", "headSha"}},
 	"pr.search.open":        {Navigation: true, Args: []string{"kind"}},
@@ -115,10 +117,10 @@ var pageCommands = map[string]PageCommandSpec{
 	"thread.rename":         {Thread: true, Args: []string{"name"}},
 	"thread.pin":            {Thread: true, Args: []string{"pinned"}},
 	"thread.archive":        {Thread: true},
-	string(CompanionStatus): {ReadOnly: true, Args: []string{"task"}},
-	string(CompanionOpen):   {Args: []string{"task"}},
-	string(CompanionFocus):  {Args: []string{"task"}},
-	string(CompanionDetach): {Args: []string{"task"}},
+	string(CompanionStatus): {ReadOnly: true, Plugin: true, Args: []string{"task"}},
+	string(CompanionOpen):   {Plugin: true, Args: []string{"task"}},
+	string(CompanionFocus):  {Plugin: true, Args: []string{"task"}},
+	string(CompanionDetach): {Plugin: true, Args: []string{"task"}},
 }
 
 // PageCommand is the named page operation.

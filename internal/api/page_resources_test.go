@@ -6,11 +6,11 @@ import (
 	"errors"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -43,30 +43,12 @@ func TestArtifactResourceDelivery(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	e := newPageEnv(t)
-	path := filepath.Join(e.root, "owned.html")
 	const content = "<!-- cf:artifact -->board"
-	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+	p := e.artifact(t, "board.html", content)
+	path := p.Path
+	// The thread that owns it lends it nothing: only its trust counts.
+	if err := e.store.Record(ctx, "t-1", path, page.Shown); err != nil {
 		t.Fatal(err)
-	}
-	if err := e.store.RecordCreation(ctx, path); err != nil {
-		t.Fatal(err)
-	}
-	p, err := e.store.ArtifactPermissions(ctx, path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	set := func(allow bool) {
-		t.Helper()
-		c := page.PermissionChange{ArtifactID: p.ArtifactID, Revision: p.Revision}
-		if allow {
-			c.Allow = []string{"pr.read"}
-		} else {
-			c.Deny = []string{"pr.read"}
-		}
-		p, err = e.store.SetArtifactPermissions(ctx, path, c)
-		if err != nil {
-			t.Fatal(err)
-		}
 	}
 	provider := &artifactProvider{reading: make(chan context.Context, 4), finish: make(chan struct{}), events: make(chan plugin.ResourceSnapshot, 2)}
 	h := NewPage(e.store, e.root, nil).WithResources(provider)
@@ -74,27 +56,26 @@ func TestArtifactResourceDelivery(t *testing.T) {
 	defer srv.Close()
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
 	q := &v1.ArtifactResourceQuery{Path: path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Resource: "pr.viewer", ArgsJson: "{}"}
-	req := connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: q})
-	if res, err := client.ReadArtifactResource(ctx, req); connect.CodeOf(err) != connect.CodePermissionDenied || res != nil || len(provider.reading) != 0 {
-		t.Fatalf("owner bypassed permission: %v", err)
+	// retrust stops trusting the page and trusts it again: what ran is over, and the page
+	// loads as another document.
+	retrust := func() {
+		t.Helper()
+		e.trust(t, path, false)
+		if _, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: q})); connect.CodeOf(err) != connect.CodePermissionDenied || len(provider.reading) != 0 {
+			t.Fatalf("read by an untrusted page: %v", err)
+		}
+		q.DocumentId = e.trust(t, path, true).DocumentID
 	}
-	set(true)
-	for _, tc := range []struct {
-		name string
-		code connect.Code
-	}{
-		{"thread.get", connect.CodePermissionDenied}, {"thread.list", connect.CodePermissionDenied},
-		{"workspace.list", connect.CodePermissionDenied}, {"project.list", connect.CodePermissionDenied},
-		{"thread.archive", connect.CodeInvalidArgument}, {"pr.close", connect.CodeInvalidArgument},
-	} {
-		other := &v1.ArtifactResourceQuery{Path: path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Resource: tc.name, ArgsJson: "{}"}
-		if _, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: other})); connect.CodeOf(err) != tc.code || len(provider.reading) != 0 {
-			t.Fatalf("pr.read reached %s: %v", tc.name, err)
+	for _, name := range []string{"thread.archive", "pr.close", "companion.status", "terminal.list"} {
+		other := &v1.ArtifactResourceQuery{Path: path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Resource: name, ArgsJson: "{}"}
+		if _, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: other})); connect.CodeOf(err) != connect.CodeInvalidArgument || len(provider.reading) != 0 {
+			t.Fatalf("read %s: %v", name, err)
 		}
 	}
 	read := make(chan error, 1)
+	first := connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: proto.CloneOf(q)})
 	go func() {
-		_, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: q}))
+		_, err := client.ReadArtifactResource(ctx, first)
 		read <- err
 	}()
 	var active context.Context
@@ -103,17 +84,16 @@ func TestArtifactResourceDelivery(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("missing read")
 	}
-	set(false)
-	set(true)
+	retrust()
 	close(provider.finish)
 	if !errors.Is(context.Cause(active), page.ErrRefused) || connect.CodeOf(<-read) != connect.CodePermissionDenied {
 		t.Fatal("delivered after revocation")
 	}
-	if res, err := client.ReadArtifactResource(ctx, req); err != nil || res.Msg.DataJson != `{"viewer":"me"}` {
-		t.Fatalf("regranted read %v", err)
+	if res, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: q})); err != nil || res.Msg.DataJson != `{"viewer":"me"}` {
+		t.Fatalf("read once trusted again: %v", err)
 	}
 	<-provider.reading
-	for _, reason := range []string{"denial", "external edit"} {
+	for _, reason := range []string{"revocation", "external edit"} {
 		provider.events <- plugin.ResourceSnapshot{Data: json.RawMessage("1")}
 		stream, err := client.WatchArtifactResource(ctx, connect.NewRequest(&v1.WatchArtifactResourceRequest{Query: q}))
 		if err != nil {
@@ -123,9 +103,8 @@ func TestArtifactResourceDelivery(t *testing.T) {
 			t.Fatalf("initial: %v", stream.Err())
 		}
 		live := <-provider.reading
-		if reason == "denial" {
-			set(false)
-			set(true)
+		if reason == "revocation" {
+			retrust()
 		} else {
 			if err := os.WriteFile(path, []byte(content+"!"), 0600); err != nil {
 				t.Fatal(err)

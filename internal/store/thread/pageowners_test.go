@@ -142,7 +142,7 @@ func TestRemoveLeavesItsPagesOwnerless(t *testing.T) {
 	if err := e.m.Remove(e.ctx(), s.ID); err != nil {
 		t.Fatal(err)
 	}
-	if a, err := pages.Access(e.ctx(), p); err != nil || a.Owner != "" || a.Allowed() {
+	if a, err := pages.Access(e.ctx(), p); err != nil || a.Owner != "" {
 		t.Fatalf("after the removal: %+v, %v; want no owner", a, err)
 	}
 	// Shown again by another thread: that one's.

@@ -529,7 +529,7 @@ type PageShot struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The resolved path.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// The thread the page acts for; "" for a page the user allowed, which no thread owns.
+	// The thread the page acts for; "" for a page no thread owns.
 	ThreadId string `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	// The most to wait for the page to settle, in ms.
 	SettleMs int32 `protobuf:"varint,3,opt,name=settle_ms,json=settleMs,proto3" json:"settle_ms,omitempty"`

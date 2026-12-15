@@ -5,13 +5,11 @@ package codefoundry.v1;
 import "codefoundry/v1/heartbeat.proto";
 import "codefoundry/v1/plugin.proto";
 
-// PageService answers for the HTML pages the GUI shows in frames with the bridge
-// (docs/notes/page-ownership-daemon.md): who owns a page file, whether the user allowed a
-// page no thread owns, and the bridge's cf.storage and cf.fetch for such a page. The
-// daemon keeps every answer, so the GUI never needs a thread's log to decide. The user's
-// answer is changed only by the page.allow and page.disallow commands
-// (CommandService.Invoke), so the GUI's question, the palette and the CLI run the same
-// thing.
+// PageService answers for the HTML pages the GUI shows in frames: which threads own a page
+// file, whether the page is trusted, and the cf.storage and cf.fetch of a trusted one. A
+// trusted page has the whole page API, an untrusted one none of it, whichever thread owns
+// it. Only the user changes the trust (page.trust.set, CommandService.Invoke); a page a
+// thread's agent creates starts out trusted.
 //
 // A page is named by its file's path (absolute, or "~/"-prefixed); the daemon resolves
 // its symlinks, and every answer is keyed by the resolved path (PageAccess.path). A path
@@ -19,10 +17,10 @@ import "codefoundry/v1/plugin.proto";
 // InvalidArgument, a missing file NotFound, and a file in a folder the preview never
 // serves (Code Foundry's own data, credentials, ~/Library) PermissionDenied.
 service PageService {
-  // GetPage says who owns the page and whether it may use the bridge.
+  // GetPage says who owns the page and whether it is trusted.
   rpc GetPage(GetPageRequest) returns (GetPageResponse) {}
   // The shell binds both calls to the document it delivered.
-  // The daemon checks the corresponding group before access and delivery.
+  // The daemon checks the page's trust before access and delivery.
   rpc ReadArtifactResource(ReadArtifactResourceRequest) returns (ReadArtifactResourceResponse) {}
   rpc WatchArtifactResource(WatchArtifactResourceRequest) returns (stream ArtifactResource) {}
   // Subscribe to one SDK event source for this edition.
@@ -32,21 +30,26 @@ service PageService {
   rpc ApproveArtifactAction(ApproveArtifactActionRequest) returns (ApproveArtifactActionResponse) {}
   // PageStorage is what a page keeps with cf.storage: one JSON object per page file,
   // whichever thread the page acts for and whether or not a thread owns it
-  // (docs/notes/page-storage-per-file.md), handed back to the page as it loads. Any page
-  // the bridge is given may use it: one a thread owns, or one the user allowed.
-  // FailedPrecondition while no thread owns the page and the user has not answered for
-  // it (NOT_ASKED), PermissionDenied when they did not allow it.
+  // (docs/notes/page-storage-per-file.md), handed back to the page as it loads.
+  // PermissionDenied for a page that is not trusted.
   rpc PageStorage(PageFileStorageRequest) returns (PageFileStorageResponse) {}
   // SetPageStorage sets or removes one key of a page's storage and returns the storage
   // after. InvalidArgument for an empty or too long key (1 KiB), a value that is not
   // JSON, or a storage that would grow over 256 KiB per page (nothing is written then).
-  // The consent errors of PageStorage.
+  // PermissionDenied for a page that is not trusted.
   rpc SetPageStorage(SetPageFileStorageRequest) returns (SetPageFileStorageResponse) {}
-  // ProxyFetch is ThreadService.ProxyFetch for a page no thread owns: the same rules,
-  // limits and errors, at most 8 requests at once per page file (more wait). The consent
-  // errors of PageStorage. With document_id, for the page SDK's fetch from a trusted
-  // self-contained page instead: the path's trust decides, not the consent, and the id must
-  // be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
+  // ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch,
+  // docs/notes/bridge-fetch.md): the daemon is not subject to the browser's CORS check, so
+  // a page reaches an API that does not allow the pages origin. No cookies, no Origin, no
+  // Code Foundry token; up to 5 redirects of the same scheme; a request body of 1 MiB and a
+  // response body of 8 MiB at most; at most 8 at once per page file (more wait). A non-2xx
+  // status is a response, not an error. InvalidArgument for a bad URL, a scheme other than
+  // http(s), a header the daemon does not send, a body too big or a destination it refuses
+  // (loopback, link-local, unspecified, the daemon's own ports); DeadlineExceeded after
+  // timeout_ms; ResourceExhausted for a response too big; Unavailable for a network error;
+  // PermissionDenied for a page that is not trusted. Cancelling the call aborts the request.
+  // With document_id, for the page SDK's fetch from a self-contained page, the
+  // id must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
   rpc ProxyFetch(PageProxyFetchRequest) returns (PageProxyFetchResponse) {}
   // CheckPage has the app render the page once, off screen, as a card of the thread it acts
   // for would show it, and answers what that render saw (page.check;
@@ -55,29 +58,12 @@ service PageService {
   // how long it took to settle, and a PNG when asked. The render is the app host's
   // (UiService.WatchShots): nothing that needs a click runs, no question is asked, and its
   // cf.storage writes are not saved. FailedPrecondition when no app window is open (the
-  // message says so) or no thread owns the page and the user has not allowed it; the path
-  // errors of GetPage; DeadlineExceeded when the app did not answer in time.
+  // message says so) or the page is not trusted; the path errors of GetPage;
+  // DeadlineExceeded when the app did not answer in time.
   rpc CheckPage(CheckPageRequest) returns (CheckPageResponse) {}
   // The owner and document come from the verified mount. Only the secure
-  // field sends a value. Removal belongs to the host permissions panel.
+  // field sends a value. Removal belongs to the host's Trust panel.
   rpc ArtifactCredential(ArtifactCredentialRequest) returns (ArtifactCredentialResponse) {}
-}
-
-// The user's answer for a page, and whether the page may use the bridge.
-enum PageConsent {
-  // An older daemon: no answer; read FilesystemService.PreviewFile's page_thread alone.
-  PAGE_CONSENT_UNSPECIFIED = 0;
-  // A thread owns the page (owner_thread): allowed without asking.
-  PAGE_CONSENT_OWNED = 1;
-  // No thread owns it and the user allowed it: the bridge without a thread.
-  PAGE_CONSENT_ALLOWED = 2;
-  // No thread owns it and the user did not allow it: no bridge, not asked again.
-  PAGE_CONSENT_REFUSED = 3;
-  // No thread owns it and the user has not answered: ask (page.allow, page.disallow).
-  PAGE_CONSENT_NOT_ASKED = 4;
-  // Not a page the bridge is ever given (a file outside home, not .html or .htm, a link
-  // whose target is gone): no bridge, nothing to ask. Only in PreviewFileResponse.page.
-  PAGE_CONSENT_UNAVAILABLE = 5;
 }
 
 // How a thread came to own a page.
@@ -101,8 +87,8 @@ message PageOwner {
 
 // PageAccess is what the daemon says about one page file.
 message PageAccess {
-  // The file's absolute path with its symlinks resolved: the key the answer, the storage
-  // and the fetch cap are kept by. Empty with UNAVAILABLE when it could not be resolved.
+  // The file's absolute path with its symlinks resolved: the key the trust, the storage
+  // and the fetch cap are kept by. Empty with unavailable_reason when it could not be resolved.
   string path = 1;
   // The page's first owner (owners[0]): the thread a page acts for where no thread of its
   // own is given, such as a File tab linked to a thread that is not one of its owners
@@ -111,12 +97,11 @@ message PageAccess {
   string owner_thread = 2;
   // How owner_thread came to own the page.
   PageOwnerSource owner_source = 3;
-  // Whether the page may use the bridge: OWNED and ALLOWED may.
-  PageConsent consent = 4;
-  // The user's own answer, kept even while a thread owns the page (it counts once none
-  // does): ALLOWED, REFUSED or NOT_ASKED.
-  PageConsent answer = 5;
-  // Why the page is UNAVAILABLE, for the frame's notice.
+  // The user's answer of before trust was the only question, and storage kept per thread.
+  reserved 4, 5, 8, 13;
+  reserved "consent", "answer", "storage_per_file", "trust_state";
+  // Why the file is not a page that can be trusted (outside home, not .html or .htm, a link
+  // whose target is gone), for the frame's notice. Only in PreviewFileResponse.page.
   string unavailable_reason = 6;
   // Every thread that owns the page: each that showed or wrote it, and the thread whose
   // pages directory holds it; that thread first, then the others by when they first
@@ -124,31 +109,27 @@ message PageAccess {
   // no thread's only once none is left. A File tab acts for its own thread when that is
   // one of them, else for owner_thread; a thread's card acts for its thread.
   repeated PageOwner owners = 7;
-  // The page's cf.storage is its file's (PageService.PageStorage), whichever thread the
-  // page acts for. Set by every daemon that keeps storage per page file; unset (an older
-  // daemon), a thread's page keeps it in the thread's (ThreadService.PageStorage).
-  bool storage_per_file = 8;
-  // For a trusted page only: its opaque identity, which no edit changes. Never
-  // a permission or evidence that this caller can act for the document.
+  // For a trusted page only: its opaque identity, which no edit changes. It is no
+  // evidence that this caller can act for the document.
   string artifact_id = 9;
-  // Names the bytes a view is served, independent of permission changes. It
-  // changes with them so a view loads the page again, and never decides trust.
+  // Names the bytes a view is served, and changes with them, so a view loads the page again, and never decides trust.
   // Empty for a page too large to serve as a document.
   string document_id = 10;
-  // This trusted page opts in to the self-contained view SDK. Grants nothing.
+  // This trusted page opts in to the self-contained view SDK.
   bool artifact_sdk = 11;
   // The preview server can deliver this ordinary trusted page directly
   // after rechecking document_id. Absent on older daemons.
   bool direct_preview = 12;
-  // "sandbox" for an untrusted page, "manual" for one the user trusted. Empty
-  // for one a thread created and from legacy daemons. Trust is in the page's
-  // path: it lasts through every edit until the user stops it.
-  string trust_state = 13;
   // What page.trust.set needs to change the trust: it names the decision the
   // user saw, not the file's content. Empty when the page cannot be trusted.
   string trust_revision = 14;
-  // "restore" when trusting the page again brings back saved access or keys.
+  // "restore" when trusting the page again brings back its saved keys.
   string trust_history = 15;
+  // Whether the page may use the whole page API. Trust is in the page's path: it lasts
+  // through every edit until the user stops it.
+  bool trusted = 16;
+  // It is trusted by the user's own decision, not because a thread created it.
+  bool trusted_by_user = 17;
 }
 
 message GetPageRequest {
@@ -287,15 +268,15 @@ message PageProxyFetchResponse {
   string status_text = 5;
 }
 
-// PageEvent says which pages the daemon may now answer otherwise for (an owner, the user's
-// answer), so a client showing one reads its answer again (FilesystemService.PreviewFile or
-// GetPage) and every frame on it follows: a page refused in one window or from the CLI stops
-// in every window, and a page whose last owning thread is removed is asked about again. It is
+// PageEvent says which pages the daemon may now answer otherwise for (an owner, its trust),
+// so a client showing one reads its access again (FilesystemService.PreviewFile or GetPage)
+// and every frame on it follows: a page the user stops trusting in one window or from the
+// CLI stops in every window. It is
 // EventService's page source (EVENT_SOURCE_PAGE). It names pages, never their answer, and
 // may name one whose answer did not change. It also names pages whose storage changed
 // (storage_paths), never the values.
 message PageEvent {
-  // The resolved paths (PageAccess.path) that got an owner (owners) or another answer.
+  // The resolved paths (PageAccess.path) that got an owner (owners) or another trust.
   repeated string paths = 1;
   // A thread that was removed: every page it owned lost it from owners (and has no owner
   // now when it was the last).
@@ -306,7 +287,7 @@ message PageEvent {
   // The resolved paths whose cf.storage a write changed (SetPageStorage), from any client:
   // a client with frames on one reads it again (PageStorage) and hands it to them, so every
   // open copy of a page hears another's write (docs/notes/page-storage-change-event.md). Not
-  // a change of answer: paths stays empty for it. An event names only one of the two.
+  // a change of access: paths stays empty for it. An event names only one of the two.
   repeated string storage_paths = 4;
 }
 
@@ -328,8 +309,7 @@ message CheckPageResponse {
   PageCheckReport report = 1;
   // The PNG when asked and drawn (report.shot_error says why not).
   bytes png = 2;
-  // The width it was rendered at, and the thread it acted for ("" for none: a page the
-  // user allowed).
+  // The width it was rendered at, and the thread it acted for ("" for none).
   int32 width = 3;
   string thread_id = 4;
   // The resolved path (PageAccess.path).

@@ -13,12 +13,6 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-var artifactCommands = map[string]string{
-	"thread.list": "threads.read", "thread.get": "threads.read",
-	"project.list": "projects.read", "workspace.list": "projects.read",
-	"pr.checks": "pr.read",
-}
-
 // Artifacts have no implicit thread, project, or caller identity. Only
 // explicit arguments enter the registry. Never pass CLI output to HTML.
 func (m *Manager) readArtifactCommand(ctx context.Context, name, raw string, spec pluginsdk.PageCommandSpec) ResourceSnapshot {
@@ -64,8 +58,7 @@ func (m *Manager) readArtifactCommand(ctx context.Context, name, raw string, spe
 }
 
 // Construct fresh SDK records. Registry responses can include session IDs,
-// reports, workspace instructions and repository remotes. Future fields do
-// not become part of an artifact grant by accident.
+// reports, workspace instructions and repository remotes.
 func artifactProjection(name string, value any) any {
 	switch name {
 	case "thread.list":

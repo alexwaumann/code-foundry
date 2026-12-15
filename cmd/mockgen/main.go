@@ -33,7 +33,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/model"
 	"github.com/alexwaumann/code-foundry/internal/skills"
-	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
@@ -84,20 +83,19 @@ func run(ctx context.Context, out string) error {
 	defer st.Close()
 	listed := reg.List(command.Context{}, true)
 	type action struct {
-		Group      string   `json:"group"`
 		Args       []string `json:"args"`
 		Navigation bool     `json:"navigation,omitempty"`
 	}
 	actions := map[string]action{}
 	infos := make([]settings.CommandInfo, len(listed))
 	for i, l := range listed {
-		if group, err := plugin.ArtifactActionGroup(l.Name); err == nil {
+		if plugin.ArtifactAction(l.Name) {
 			spec, _ := pluginsdk.PageCommand(l.Name)
 			args := spec.Args
 			if spec.Thread {
 				args = append(args, "id")
 			}
-			actions[l.Name] = action{Group: group, Args: args}
+			actions[l.Name] = action{Args: args}
 		}
 		infos[i] = settings.CommandInfo{
 			Name: l.Name, Title: l.Title, Description: l.Description, Category: l.Category, Keybindings: l.DefaultKeybindings,
@@ -105,12 +103,10 @@ func run(ctx context.Context, out string) error {
 		}
 	}
 	// Navigation is a page operation, outside the command registry.
-	for _, c := range pluginsdk.Capabilities() {
-		for _, name := range c.PageOnly {
-			if group, ok := plugin.ArtifactNavigationGroup(name); ok {
-				spec, _ := pluginsdk.PageCommand(name)
-				actions[name] = action{Group: group, Args: spec.Args, Navigation: true}
-			}
+	for _, name := range pluginsdk.PageCommands() {
+		if plugin.ArtifactNavigation(name) {
+			spec, _ := pluginsdk.PageCommand(name)
+			actions[name] = action{Args: spec.Args, Navigation: true}
 		}
 	}
 	st.SetCommands(infos)
@@ -143,7 +139,6 @@ func run(ctx context.Context, out string) error {
 		writeJSON(filepath.Join(out, "models.json"), models()),
 		writeJSON(filepath.Join(out, "capabilities.json"), caps),
 		writeJSON(filepath.Join(out, "plugin-facts.json"), plugin.HostFactNames()),
-		writeJSON(filepath.Join(out, "artifact-groups.json"), page.ArtifactGroups()),
 		writeJSON(filepath.Join(out, "artifact-events.json"), api.ArtifactEventSources()),
 		writeJSON(filepath.Join(out, "artifact-actions.json"), actions),
 	)

@@ -24,6 +24,10 @@ import (
 func echoUpstream(t *testing.T) (string, *proxyfetch.Client) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/big" {
+			_, _ = w.Write(make([]byte, proxyfetch.MaxResponseBody+1))
+			return
+		}
 		b, _ := io.ReadAll(r.Body)
 		w.Header().Set("X-Test", r.Header.Get("Authorization"))
 		w.WriteHeader(http.StatusTeapot)
@@ -64,6 +68,8 @@ func TestPluginProxyFetch(t *testing.T) {
 	}{
 		"another document": {func(m *v1.PluginProxyFetchRequest) { m.Binding = "old" }, connect.CodeFailedPrecondition},
 		"loopback":         {func(m *v1.PluginProxyFetchRequest) { m.Url = "http://127.0.0.1:1/" }, connect.CodeInvalidArgument},
+		"too big":          {func(m *v1.PluginProxyFetchRequest) { m.Url = url + "/big" }, connect.CodeResourceExhausted},
+		"unreachable":      {func(m *v1.PluginProxyFetchRequest) { m.Url = "http://unreachable.invalid/" }, connect.CodeUnavailable},
 		"a cookie":         {func(m *v1.PluginProxyFetchRequest) { m.Headers = map[string]string{"Cookie": "a=b"} }, connect.CodeInvalidArgument},
 	} {
 		if _, err := h.ProxyFetch(t.Context(), req(tc.change)); connect.CodeOf(err) != tc.code {
@@ -132,7 +138,7 @@ func TestArtifactProxyFetch(t *testing.T) {
 	fetch("not self-contained", plain, ordinary.GetArtifactId(), ordinary.GetDocumentId(), refused)
 	untrusted := file("untrusted.html", marked+"board")
 	fetch("untrusted, with a trusted page's ids", untrusted, first.GetArtifactId(), first.GetDocumentId(), stale)
-	fetch("untrusted, without a document", untrusted, "", "", stale)
+	fetch("untrusted, without a document", untrusted, "", "", refused)
 
 	// An edit needs a reload, not another decision.
 	file("board.html", marked+"edited")

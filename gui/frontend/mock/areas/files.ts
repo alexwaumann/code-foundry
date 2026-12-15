@@ -13,7 +13,7 @@ import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError, type HandlerContext } from "@connectrpc/connect";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_pb";
-import { CheckPageResponseSchema, PageAccessSchema, PageConsent, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
+import { CheckPageResponseSchema, PageAccessSchema, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { ThreadService, type ShowThreadHtmlResponse } from "../../src/gen/codefoundry/v1/thread_pb";
 import { artifactActionHandlers } from "../artifactActions";
@@ -52,48 +52,40 @@ const canSearchFile = (c: UiContext | undefined) => !c?.activeView || (c.activeV
 type How = "shown" | "written" | "pages-directory";
 const HOW: Record<number, How> = { [PageOwnerSource.SHOWN]: "shown", [PageOwnerSource.WRITTEN]: "written", [PageOwnerSource.PAGES_DIRECTORY]: "pages-directory" };
 const ownerWhy = (how: How | undefined) => (how === "written" ? "it wrote the page" : how === "pages-directory" ? "its pages directory" : "it showed the page");
-type Access = Pick<PageAccess, "path" | "artifactId" | "documentId" | "artifactSdk" | "trustState" | "trustRevision" | "trustHistory" | "ownerThread" | "answer"> & { owners: { threadId: string; source: PageOwnerSource }[] };
+type Access = Pick<PageAccess, "path" | "artifactId" | "documentId" | "artifactSdk" | "trusted" | "trustedByUser" | "trustRevision" | "trustHistory" | "ownerThread"> & { owners: { threadId: string; source: PageOwnerSource }[]; credentials: { key: string; service?: string }[] };
 
-function access(a: ReturnType<World["pages"]["getPage"]>["page"]): Access {
-  const p = create(PageAccessSchema, a);
-  return { path: p.path, artifactId: p.artifactId, documentId: p.documentId, artifactSdk: p.artifactSdk, trustState: p.trustState, trustRevision: p.trustRevision, trustHistory: p.trustHistory, ownerThread: p.ownerThread, answer: p.answer, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })) };
+function access(world: World, path: string): Access {
+  const p = create(PageAccessSchema, world.pages.getPage(path).page);
+  return { path: p.path, artifactId: p.artifactId, documentId: p.documentId, artifactSdk: p.artifactSdk, trusted: p.trusted, trustedByUser: p.trustedByUser, trustRevision: p.trustRevision, trustHistory: p.trustHistory, ownerThread: p.ownerThread, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })), credentials: world.pages.credentials(path) };
 }
-
-const consentWord = (c: PageConsent) => (c === PageConsent.ALLOWED ? "allowed" : c === PageConsent.REFUSED ? "refused" : "not-asked");
 
 /** PageView: the page.* verbs' JSON. */
 function pageView(a: Access) {
-  const answer = consentWord(a.answer);
   return {
     path: a.path,
-    ...(a.trustState && { trust_state: a.trustState }),
+    trusted: a.trusted,
+    ...(a.trustedByUser && { trusted_by_user: true }),
     ...(a.trustRevision && { trust_revision: a.trustRevision }),
     ...(a.trustHistory && { trust_history: a.trustHistory }),
+    ...(a.credentials.length && { credentials: a.credentials }),
     ...(a.artifactId ? { artifact_id: a.artifactId, document_id: a.documentId, ...(a.artifactSdk && { artifact_sdk: true }) } : {}),
     owner_thread: a.ownerThread,
     owner_source: HOW[a.owners[0]?.source ?? 0] ?? "",
     owners: a.owners.map((o) => ({ thread: o.threadId, source: HOW[o.source] ?? "" })),
-    consent: a.ownerThread && a.trustState !== "manual" ? "owned" : answer,
-    answer,
   };
 }
 
-/** pageMessage: a page's state as a line or two. */
+/** pageMessage: a page's state in a few lines. */
 function pageMessage(a: Access): string {
   let b = `${a.path}\n`;
-  if (a.trustState === "manual") return b + `Trusted by you (artifact ${a.artifactId})\nBridge: ${consentWord(a.answer)}`;
-  if (a.trustState === "sandbox") {
-    return b + "Untrusted (sandboxed preview, no bridge)" + a.owners.map(o => `\nLinked to thread ${o.threadId} (${ownerWhy(HOW[o.source])})`).join("");
-  }
-  if (a.artifactId) b += `Created in Code Foundry (artifact ${a.artifactId})\n`;
+  if (a.trustedByUser) b += "Trusted by you: it may use Code Foundry";
+  else if (a.trusted) b += "Trusted, created in Code Foundry: it may use Code Foundry";
+  else b += "Not trusted: shown in a sandbox, without Code Foundry";
   const [first] = a.owners;
-  if (!first) b += "owner: none";
-  else if (a.owners.length === 1) b += `owner: thread ${a.ownerThread} (${ownerWhy(HOW[first.source])}): the page gets its bridge`;
-  else b += `owners: ${a.owners.map((o) => `thread ${o.threadId} (${ownerWhy(HOW[o.source])})`).join(", ")}: a view of one of them acts for that thread, any other for ${a.ownerThread}`;
-  b += "\n";
-  b += a.answer === PageConsent.ALLOWED ? "answer: allowed" : a.answer === PageConsent.REFUSED ? "answer: not allowed" : "answer: not asked";
-  if (a.ownerThread && a.answer !== PageConsent.NOT_ASKED) b += " (counts once no thread owns the page)";
-  else if (!a.ownerThread) b += a.answer === PageConsent.ALLOWED ? ": the page gets the bridge without a thread" : ": the page gets no bridge";
+  if (!first) b += "\nowner: none";
+  else if (a.owners.length === 1) b += `\nowner: thread ${a.ownerThread} (${ownerWhy(HOW[first.source])})`;
+  else b += `\nowners: ${a.owners.map((o) => `thread ${o.threadId} (${ownerWhy(HOW[o.source])})`).join(", ")}: a view of one of them acts for that thread, any other for ${a.ownerThread}`;
+  for (const { key, service } of a.credentials) b += `\nsaved key: ${key}${service ? ` (only for ${service})` : ""}`;
   return b;
 }
 
@@ -114,31 +106,15 @@ function parseGoDuration(s: string): number | undefined {
 const failed = (err: ConnectError) => new CommandError("unavailable", err.rawMessage, true);
 
 function pageCommands(world: World): CommandEntry[] {
-  const answer = (allowed: boolean) => (ctx: UiContext | undefined, a: Record<string, string>) => {
-    // A page, or a caller that did not say who it is (an older GUI's page).
-    if (untrusted(ctx)) throw new ConnectError("only the user answers for pages, in the app or with the CLI: a page, or a caller that does not say it is one of those, cannot", Code.PermissionDenied);
-    return pageResult(access(world.pages.answer(a.path ?? "", allowed ? "allowed" : "refused")));
-  };
-  const permissions = (save: boolean) => (ctx: UiContext | undefined, args: Record<string, string>) => {
-    if (!fromWindow(ctx) && !(ctx?.origin === CallOrigin.CLI && !callerThread(ctx))) {
-      throw new ConnectError("only the user can review or change artifact permissions, in the app or with the CLI outside a thread", Code.PermissionDenied);
-    }
-    const p = world.pages.permissions(args, save);
-    const message = [p.path, `Artifact ${p.artifact_id}`, `Revision ${p.revision}`, ...p.groups.map((g) => `${g.decision}  ${g.name}  ${g.description}`)].join("\n");
-    return Promise.resolve({ message, resultJson: JSON.stringify(p) });
-  };
   return [
     verb("page.trust.set", { run: (ctx, args) => {
       if (!fromWindow(ctx) && !(ctx?.origin === CallOrigin.CLI && !callerThread(ctx))) {
         throw new ConnectError("only the user can change page trust", Code.PermissionDenied);
       }
-      return pageResult(access(world.pages.setTrust(args)));
+      world.pages.setTrust(args);
+      return pageResult(access(world, args.path ?? ""));
     } }),
-    verb("page.permissions.get", { run: permissions(false) }),
-    verb("page.permissions.set", { run: permissions(true) }),
-    verb("page.get", { run: (_ctx, a) => pageResult(access(world.pages.getPage(a.path ?? "").page)) }),
-    verb("page.allow", { run: answer(true) }),
-    verb("page.disallow", { run: answer(false) }),
+    verb("page.get", { run: (_ctx, a) => pageResult(access(world, a.path ?? "")) }),
     verb("page.check", {
       run: async (ctx, a) => {
         // A page checking a page (itself, most likely) would render it again and again.
@@ -434,10 +410,10 @@ export const filesystemService: AreaService<typeof FilesystemService> = (world) 
   },
   readFile: (req) => disk(world).readFile(req.baseDir, req.path, req.maxBytes, req.tail),
   writeFile: (req) => disk(world).writeFile(req),
-  // With who owns the page and the user's answer (mock/pages.ts).
+  // With who owns the page and whether it is trusted (mock/pages.ts).
   previewFile: (req) => {
     const r = disk(world).previewFile(req.baseDir, req.path, req.grantHost);
-    return { url: r.url, scope: r.scope, singleFile: r.singleFile, pageThread: r.pageThread, page: world.pages.previewPage(r.resolvedPath) };
+    return { url: r.url, scope: r.scope, singleFile: r.singleFile, page: world.pages.previewPage(r.resolvedPath) };
   },
   streamFile: (req) => disk(world).streamFile(req.baseDir, req.path),
   suggestIncludeIgnored: (req) => {
@@ -458,6 +434,7 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
   ...artifactActionHandlers(world),
   pageStorage: (req) => world.pages.pageStorage(req.path),
   setPageStorage: (req) => world.pages.setPageStorage(req.path, req.key, req.value),
+  artifactCredential: (req) => world.pages.credential(req),
   checkPage: (req, ctx) => world.pages.checkPage(world.shots, req, ctx.signal),
 });
 

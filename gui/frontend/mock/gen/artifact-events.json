@@ -1,6 +1,5 @@
 {
   "action": {
-    "group": "projects.read",
     "field": "action",
     "fields": {
       "removedId": null,
@@ -61,7 +60,6 @@
     }
   },
   "gh": {
-    "group": "pr.read",
     "field": "gh",
     "fields": {
       "branchPullRequestsUpdated": {
@@ -99,7 +97,6 @@
     }
   },
   "gitops": {
-    "group": "projects.read",
     "field": "gitops",
     "fields": {
       "finished": {
@@ -155,7 +152,6 @@
     }
   },
   "plugin": {
-    "group": "app.read",
     "field": "plugin",
     "fields": {
       "availabilityEpoch": null,
@@ -192,7 +188,6 @@
     }
   },
   "project": {
-    "group": "projects.read",
     "field": "project",
     "fields": {
       "projectRemovedId": null,
@@ -235,7 +230,6 @@
     }
   },
   "settings": {
-    "group": "app.read",
     "field": "settings",
     "fields": {
       "snapshot": {
@@ -245,7 +239,6 @@
     }
   },
   "thread": {
-    "group": "threads.read",
     "field": "thread",
     "fields": {
       "pending": {
@@ -275,7 +268,6 @@
     }
   },
   "threads": {
-    "group": "threads.read",
     "field": "threadList",
     "fields": {
       "removedId": null,
@@ -310,7 +302,6 @@
     }
   },
   "update": {
-    "group": "app.read",
     "field": "update",
     "fields": {
       "status": {
@@ -326,7 +317,6 @@
     }
   },
   "workspace": {
-    "group": "projects.read",
     "field": "workspace",
     "fields": {
       "removedId": null,

@@ -8,7 +8,7 @@ import { HOME } from "./filesystem";
 import { MockPages } from "./pages";
 import type { World } from "./world";
 
-it("uses the mock page's current group, checks after invocation and exposes only SDK fields", async () => {
+it("checks the mock page's trust before and after invocation and exposes only SDK fields", async () => {
   const pages = new MockPages();
   const bytes = new TextEncoder().encode("<!-- cf:artifact -->");
   pages.world = {
@@ -17,23 +17,23 @@ it("uses the mock page's current group, checks after invocation and exposes only
   };
   const path = HOME + "/dashboard.html";
   const artifactId = "dashboard";
-  const { documentId } = pages.script(path, { artifact: artifactId });
-  function decide(allow: string, deny: string) {
-    const { revision } = pages.permissions({ path }, false);
-    pages.permissions({ path, artifact: artifactId, revision, allow, deny }, true);
-  }
+  let { documentId } = pages.script(path, { artifact: artifactId });
+  // Trusting again is another document: the one refused does not come back.
+  const decide = (trusted: boolean) => { ({ documentId } = pages.script(path, { trusted: String(trusted) })); };
   const invoke = vi.fn().mockResolvedValue({ resultJson: '{"projects":[{"id":"p","path":"/p","remotes":["private"]}]}' });
   const world = { pages, invoke } as unknown as World;
   const read = (resource: string, argsJson = "{}") => artifactResource(world,
     create(ArtifactResourceQuerySchema, { resource, argsJson, path, artifactId, documentId }), new AbortController().signal);
-  decide("projects.read", "threads.read");
+  decide(false);
   await expect(read("thread.list")).rejects.toMatchObject({ code: Code.PermissionDenied });
+  decide(true);
   await expect(read("project.list", '{"all":true}')).rejects.toMatchObject({ code: Code.InvalidArgument });
   expect(invoke).not.toHaveBeenCalled();
   await expect(read("project.list")).resolves.toBe('{"projects":[{"id":"p","path":"/p"}]}');
   const late = read("project.list");
-  decide("threads.read", "projects.read");
+  decide(false);
   await expect(late).rejects.toMatchObject({ code: Code.PermissionDenied });
+  decide(true);
   invoke.mockResolvedValue({ resultJson: '{"id":"s","name":"Example","claudeSessionId":"private"}' });
   await expect(read("thread.get")).rejects.toMatchObject({ code: Code.InvalidArgument });
   await expect(read("thread.get", '{"id":"s"}')).resolves.toBe('{"id":"s","name":"Example"}');

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FilePreview } from "@/api/files";
 import type { PageAccessView } from "@/api/page";
 import type { ThreadView } from "@/api/threads";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { dispatchEvent } from "@/stores/events";
 import { usePageAnswers } from "@/stores/pageAnswers";
@@ -13,7 +14,7 @@ import { HtmlPreview } from "./HtmlPreview";
 
 /*
  * A File tab follows what the daemon says of its page now, not what it said when the tab
- * opened (docs/notes/page-access-live.md): the page source (an answer given in another window
+ * opened (docs/notes/page-access-live.md): the page source (a decision made in another window
  * or the CLI, an owner removed), a Refresh and an edit read the grant again, and the frame and
  * footer follow it. The host's side (a refused call, onStale): stores/bridgeHost.test.ts.
  */
@@ -31,18 +32,17 @@ vi.mock("@/api/page", async (orig) => ({
   ...(await orig<typeof import("@/api/page")>()),
   getPageFileStorage: () => Promise.resolve({}),
 }));
-vi.mock("@/api/pageStorage", () => ({ getPageStorage: () => Promise.resolve({}), setPageStorage: () => Promise.resolve({}) }));
 
 const REAL = "/Users/me/real/board.html";
 const URL_ = "http://127.0.0.1:1/preview/g/board.html";
-const access = (over: Partial<PageAccessView> = {}): PageAccessView => ({ path: REAL, ownerThread: "", ownerSource: "", owners: [], storagePerFile: false, consent: "not-asked", answer: "not-asked", unavailableReason: "", ...over });
-const grant = (page: PageAccessView | null): FilePreview => ({ url: URL_, scope: "/Users/me/real", singleFile: false, pageThread: "", page });
-const ALLOWED = access({ consent: "allowed", answer: "allowed" });
-const REFUSED = access({ consent: "refused", answer: "refused" });
-const OWNED = access({ consent: "owned", answer: "not-asked", ownerThread: "s-9", ownerSource: "shown" });
+const access = (over: Partial<PageAccessView> = {}): PageAccessView => ({ path: REAL, trusted: false, trustRevision: "rev", ownerThread: "", ownerSource: "", owners: [], unavailableReason: "", ...over });
+const grant = (page: PageAccessView | null): FilePreview => ({ url: URL_, scope: "/Users/me/real", singleFile: false, page });
+const TRUSTED = access({ trusted: true, artifactId: "a1", documentId: "d1" });
+const UNTRUSTED = access();
+const OWNED = access({ ...TRUSTED, ownerThread: "s-9", ownerSource: "written" });
 
 function inTab(key: string) {
-  return ({ children }: { children: ReactNode }) => <PanelKeyContext.Provider value={key}>{children}</PanelKeyContext.Provider>;
+  return ({ children }: { children: ReactNode }) => <TooltipProvider><PanelKeyContext.Provider value={key}>{children}</PanelKeyContext.Provider></TooltipProvider>;
 }
 
 /** Says hello as the frame's page: its document wants the bridge. Returns what the frame posts it. */
@@ -62,7 +62,9 @@ function hello(): unknown[] {
   return posts;
 }
 
-const footer = () => screen.getByTestId("file-html-footer");
+const state = () => screen.getByTestId("file-html-footer-state").textContent;
+const USES = "Trusted · Can use Code Foundry";
+const SANDBOXED = "Untrusted · Sandboxed";
 const pageEvent = (event: { paths?: string[]; removedThread?: string; all?: boolean }) => {
   act(() => {
     dispatchEvent({ source: "page", event: { paths: [], removedThread: "", all: false, storagePaths: [], ...event } });
@@ -81,8 +83,8 @@ afterEach(() => {
 });
 
 describe("HtmlPreview follows the daemon's word about its page", () => {
-  it("stopped allowing in another window: the page source reads the grant again, the live page loads again refused and the footer says so", async () => {
-    previewFile.mockResolvedValue(grant(ALLOWED));
+  it("trust withdrawn in another window: the page source reads the grant again, the live page loads again in the sandbox and the footer says so", async () => {
+    previewFile.mockResolvedValue(grant(TRUSTED));
     const ui = <HtmlPreview path={REAL} text="x" name="board.html" />;
     const { rerender } = render(ui);
     await screen.findByTestId("file-html-frame");
@@ -92,20 +94,20 @@ describe("HtmlPreview follows the daemon's word about its page", () => {
     await waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:ready", thread: null }));
     });
-    expect(screen.getByTestId("file-html-consent").textContent).toBe("Stop allowing");
-    const frame = screen.getByTestId("file-html-frame");
-    expect(frame.dataset.load).toBe("0");
+    expect(state()).toBe(USES);
 
-    previewFile.mockResolvedValue(grant(REFUSED));
+    previewFile.mockResolvedValue(grant(UNTRUSTED));
     pageEvent({ paths: [REAL] });
     await waitFor(() => {
-      expect(footer().dataset.consent).toBe("refused");
+      expect(state()).toBe(SANDBOXED);
     });
     expect(previewFile).toHaveBeenCalledTimes(2);
-    expect(screen.getByTestId("file-html-consent").textContent).toBe("Allow Code Foundry");
-    // The document that had the bridge is stopped and loaded again under the refusal.
+    expect(screen.getByTestId("file-html-frame").getAttribute("sandbox")).toBe(HTML_PREVIEW_SANDBOX);
+    expect(screen.getByTestId("page-trust")).toBeTruthy();
+    // The document that had the bridge is gone; the one loaded again is refused.
+    const after = hello();
     await waitFor(() => {
-      expect(screen.getByTestId("file-html-frame").dataset.load).toBe("1");
+      expect(after).toContainEqual(expect.objectContaining({ type: "cf:ready", refusal: "this page is not trusted to use Code Foundry" }));
     });
   });
 
@@ -119,10 +121,9 @@ describe("HtmlPreview follows the daemon's word about its page", () => {
     expect(previewFile).toHaveBeenCalledTimes(1);
   });
 
-  it("its owner removed: the tab reads the grant again and is the page no thread owns, asked about, not a dead thread's", async () => {
+  it("its owner removed: the tab reads the grant again and is what the daemon says now, not a dead thread's", async () => {
     previewFile.mockResolvedValue(grant(OWNED));
-    const ui = <HtmlPreview path={REAL} text="x" name="board.html" />;
-    const { rerender } = render(ui, { wrapper: inTab("thread:s-2") });
+    render(<HtmlPreview path={REAL} text="x" name="board.html" />, { wrapper: inTab("thread:s-2") });
     await screen.findByTestId("file-html-frame");
     expect(screen.getByTestId("file-html-footer-owner").textContent).toBe("Board");
     expect(screen.getByTestId("file-html-frame").getAttribute("sandbox")).toBe(THREAD_PAGE_SANDBOX);
@@ -134,33 +135,29 @@ describe("HtmlPreview follows the daemon's word about its page", () => {
       expect(screen.getByTestId("file-html-frame").getAttribute("sandbox")).toBe(HTML_PREVIEW_SANDBOX);
     });
     expect(screen.queryByTestId("file-html-footer-owner")).toBeNull();
-    expect(footer().dataset.consent).toBe("not-asked");
-    // The new frame's effects may still be pending: a rerender runs them before the hello.
-    rerender(ui);
-    hello();
-    expect(await screen.findByTestId("page-consent")).toBeTruthy();
+    expect(state()).toBe(SANDBOXED);
   });
 
   it("Refresh reads the grant again: a tab opened while a thread owned the page comes back under what the daemon says now", async () => {
     previewFile.mockResolvedValue(grant(OWNED));
     const { rerender } = render(<HtmlPreview path={REAL} text="x" name="board.html" reloads={0} />, { wrapper: inTab("thread:s-2") });
     await screen.findByTestId("file-html-frame");
-    previewFile.mockResolvedValue(grant(ALLOWED));
+    previewFile.mockResolvedValue(grant(TRUSTED));
     rerender(<HtmlPreview path={REAL} text="x" name="board.html" reloads={1} />);
     await waitFor(() => {
-      expect(footer().dataset.consent).toBe("allowed");
+      expect(state()).toBe(USES);
     });
     expect(screen.queryByTestId("file-html-footer-owner")).toBeNull();
   });
 
   it("every page again when the event stream connects", async () => {
-    previewFile.mockResolvedValue(grant(ALLOWED));
+    previewFile.mockResolvedValue(grant(TRUSTED));
     render(<HtmlPreview path={REAL} text="x" name="board.html" />);
     await screen.findByTestId("file-html-frame");
-    previewFile.mockResolvedValue(grant(REFUSED));
+    previewFile.mockResolvedValue(grant(UNTRUSTED));
     pageEvent({ all: true });
     await waitFor(() => {
-      expect(footer().dataset.consent).toBe("refused");
+      expect(state()).toBe(SANDBOXED);
     });
   });
 });

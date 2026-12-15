@@ -9,8 +9,8 @@ import { useThreadsStore } from "./threads";
  * The script's own rules are in lib/cfBridgeScript.test.ts, the host's in bridgeHost.test.ts.
  */
 
-// PageService's per-file storage (and the thread's own, for an older daemon), in memory.
-const daemon = vi.hoisted(() => ({ files: new Map<string, Record<string, string>>(), threads: new Map<string, Record<string, string>>(), full: false }));
+// PageService's per-file storage, in memory.
+const daemon = vi.hoisted(() => ({ files: new Map<string, Record<string, string>>(), full: false }));
 function put(store: Map<string, Record<string, string>>, at: string, key: string, value: string | null) {
   const vals = Object.fromEntries(Object.entries({ ...store.get(at) }).filter(([k]) => k !== key));
   if (value !== null) vals[key] = value;
@@ -25,17 +25,12 @@ vi.mock("@/api/page", async (orig) => ({
     return put(daemon.files, path, key, value);
   },
 }));
-vi.mock("@/api/pageStorage", () => ({
-  getPageStorage: (id: string) => Promise.resolve({ ...daemon.threads.get(id) }),
-  setPageStorage: (id: string, key: string, value: string | null) => put(daemon.threads, id, key, value),
-}));
 vi.mock("@/api/command", async (orig) => ({
   ...(await orig<typeof import("@/api/command")>()),
   listCommands: () => Promise.resolve([]),
 }));
 
 const { createBridgeHost, applyPageStorageEvent } = await import("./bridgeHost");
-type PageBridge = import("./bridgeHost").PageBridge;
 
 interface Store {
   get(k: string): unknown;
@@ -51,8 +46,9 @@ interface Cf {
 const FILE = "/Users/me/p/counter.html";
 const hosts: { dispose(): void }[] = [];
 
-/** One frame: bridge.js in a fake window whose parent is a bridge host for `frame`. */
-async function frame(threadId: string | null, opts: { storagePath?: string; page?: PageBridge } = {}) {
+/** One frame: bridge.js in a fake window whose parent is a bridge host for FILE, acting for
+ * `thread` ("" for none). */
+async function frame(thread: string) {
   const listeners: Record<string, ((e: unknown) => void)[]> = {};
   const parent = {
     postMessage: (m: unknown) => {
@@ -69,10 +65,8 @@ async function frame(threadId: string | null, opts: { storagePath?: string; page
     parent,
   };
   const h = createBridgeHost({
-    threadId,
-    ...opts,
+    page: { kind: "trusted", path: FILE, thread },
     pageName: "counter.html",
-    pagePath: FILE,
     userPresent: () => true,
     post: (m) => {
       const data = structuredClone(m);
@@ -106,7 +100,6 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   daemon.files.clear();
-  daemon.threads.clear();
   daemon.full = false;
   useThreadsStore.setState({ byId: {}, order: [] });
 });
@@ -117,8 +110,8 @@ afterEach(() => {
 describe("a page's copies in one window", () => {
   it("a card and a tab of the page: a write in one reaches the other's onChange with the key; the writer is not told", async () => {
     daemon.files.set(FILE, { "c:n": "1", other: "1" });
-    const card = counter(await frame("t-1", { storagePath: FILE }));
-    const tab = counter(await frame("t-2", { storagePath: FILE }));
+    const card = counter(await frame("t-1"));
+    const tab = counter(await frame("t-2"));
     await settle();
     expect([card.heard, tab.heard]).toEqual([[["n"]], [["n"]]]);
     expect(tab.shown.n).toBe(1);
@@ -136,8 +129,8 @@ describe("a page's copies in one window", () => {
   });
 
   it("a prefix hears only its own keys", async () => {
-    const a = await frame("t-1", { storagePath: FILE });
-    const b = await frame("t-1", { storagePath: FILE });
+    const a = await frame("t-1");
+    const b = await frame("t-1");
     const board = vi.fn();
     b.storage("board").onChange(board);
     await settle();
@@ -150,10 +143,9 @@ describe("a page's copies in one window", () => {
     expect(board).toHaveBeenCalledTimes(1);
   });
 
-  it("a page no thread owns that the user allowed, in two tabs", async () => {
-    const page: PageBridge = { kind: "allowed", path: FILE };
-    const one = counter(await frame(null, { page }));
-    const two = counter(await frame(null, { page }));
+  it("a trusted page no thread owns, in two tabs", async () => {
+    const one = counter(await frame(""));
+    const two = counter(await frame(""));
     await one.s.set("n", 7);
     await vi.waitFor(() => {
       expect(two.shown.n).toBe(7);
@@ -162,7 +154,7 @@ describe("a page's copies in one window", () => {
 
   it("a refused write: the writer hears its value put back", async () => {
     daemon.files.set(FILE, { "c:n": "1" });
-    const card = counter(await frame("t-1", { storagePath: FILE }));
+    const card = counter(await frame("t-1"));
     await settle();
     daemon.full = true;
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -173,8 +165,8 @@ describe("a page's copies in one window", () => {
   });
 
   it("an unsubscribed copy hears nothing more", async () => {
-    const card = counter(await frame("t-1", { storagePath: FILE }));
-    const tab = counter(await frame("t-1", { storagePath: FILE }));
+    const card = counter(await frame("t-1"));
+    const tab = counter(await frame("t-1"));
     await settle();
     tab.stop();
     await card.s.set("n", 3);
@@ -186,8 +178,8 @@ describe("a page's copies in one window", () => {
 
 describe("another window's write (the daemon's page source)", () => {
   it("every copy here reads the page again and hears the keys that changed", async () => {
-    const card = counter(await frame("t-1", { storagePath: FILE }));
-    const tab = counter(await frame("t-2", { storagePath: FILE }));
+    const card = counter(await frame("t-1"));
+    const tab = counter(await frame("t-2"));
     await settle();
     // Another window (or a GUI on another machine's browser) wrote through the daemon.
     daemon.files.set(FILE, { "c:n": "9" });
@@ -206,16 +198,6 @@ describe("another window's write (the daemon's page source)", () => {
     applyPageStorageEvent({ storagePaths: [], all: true });
     await vi.waitFor(() => {
       expect(card.shown.n).toBe(10);
-    });
-  });
-
-  it("an older daemon keeps a thread's own storage: a reconnect reads it again too", async () => {
-    const card = counter(await frame("t-1"));
-    await settle();
-    daemon.threads.set("t-1", { "c:n": "4" });
-    applyPageStorageEvent({ storagePaths: [], all: true });
-    await vi.waitFor(() => {
-      expect(card.shown.n).toBe(4);
     });
   });
 });

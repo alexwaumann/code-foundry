@@ -14,9 +14,8 @@
  *   GET  /__mock/waits                            (every thread.wait held, until its caller aborts it: mock/bridge.ts)
  *   POST /__mock/waits/hold?on=true|false         (thread.wait over Invoke is held instead of waiting for the thread)
  *   GET  /__mock/fetches                          (every proxied page fetch: mock/proxyFetch.ts)
- *   POST /__mock/page?path=…[&artifact=id|&artifact=][&owner=s-1|&owner=][&how=shown|written][&at=<ms it first did>][&consent=allowed|refused|not-asked][&unavailable=<reason>]
- *        (a page file's owner, the user's answer, or why it is no page: mock/pages.ts; answers its PageAccess)
- *   GET  /__mock/page/calls                       (page.allow / page.disallow as "allow <path>")
+ *   POST /__mock/page?path=…[&artifact=id|&artifact=][&owner=s-1|&owner=][&how=shown|written][&at=<ms it first did>][&trusted=true|false][&key=<name>&service=<origin>][&unavailable=<reason>]
+ *        (a page file's owner, trust and saved key, or why it is no page: mock/pages.ts; answers its PageAccess)
  *   POST /__mock/reset                            (a new home: layout.threads_open_as unset, so Panes)
  *   POST /__mock/install?state=existing|fresh     (the daemon's first start after Panes became the default:
  *        existing writes layout.threads_open_as = tabs when unset and posts the one notice, source "app";
@@ -375,7 +374,6 @@ import { createProject, listPublishOwners } from "./create";
 import { sdkSnapshots } from "./eventSnapshots";
 import { retiredUsage } from "./usage";
 import { ageMcp, keepMcpServers } from "./mcp";
-import { checkPageStorage, pageStorageOf, resetPageStorage, setPageStorage } from "./pageStorage";
 import { listPrompts } from "./prompts";
 import { listItems, searchThreads } from "./search";
 import { mockFetches, mockProxyFetch, resetFetches } from "./proxyFetch";
@@ -623,7 +621,7 @@ function routes(base: ConnectRouter): void {
       ),
   }));
 
-  // A page no thread owns fetches only once the user allowed it, a self-contained one while it is trusted; the rest is the files area's (mock/areas/files.ts).
+  // A page fetches while it is trusted; the rest is the files area's (mock/areas/files.ts).
   router.service(PageService, areaService(PageService, world, {
     proxyFetch: (req, ctx) => (world.pages.checkFetch(req), mockProxyFetch(req, ctx.signal)),
   }));
@@ -634,7 +632,7 @@ function routes(base: ConnectRouter): void {
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
-      // A page no thread owns runs nothing unless the user allowed it, as the daemon's Invoke: before any command.
+      // An untrusted page runs nothing, as the daemon's Invoke: before any command.
       world.pages.checkInvoke(req.context?.pagePath ?? "");
       // Held until the caller aborts it (mock/bridge.ts holdWait).
       if (req.name === "thread.wait" && waitsHeld()) return holdWait(req.args, ctx.signal);
@@ -752,12 +750,6 @@ function routes(base: ConnectRouter): void {
     slashCommands: (req) => guard(() => ({ commands: world.logs.slashCommandsOf(req.threadId) })),
     // Claude Code's own, for a composer whose thread has no list yet (mock/slashCommands.ts).
     builtinSlashCommands: () => guard(() => ({ commands: builtinSlashCommandsFixture(), claudeCodeVersion: "2.1.339" })),
-    // What a thread's pages keep with cf.storage (mock/pageStorage.ts).
-    pageStorage: (req) => guard(() => (world.thread(req.threadId), { values: pageStorageOf(req.threadId) })),
-    // The key and value are checked before the thread, as the daemon's.
-    setPageStorage: (req) => guard(() => (checkPageStorage(req.key, req.value), world.thread(req.threadId), { values: setPageStorage(req.threadId, req.key, req.value) })),
-    // A page's cf.fetch, against a fake upstream (mock/proxyFetch.ts).
-    proxyFetch: (req, ctx) => (guard(() => world.thread(req.threadId)), mockProxyFetch(req, ctx.signal)),
   }));
 
   // Actions (mock/actions.ts). The GUI may also go through the action.* commands.
@@ -1840,10 +1832,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       json(res, 200, mockFetches());
       break;
     case "POST /__mock/page":
-      json(res, 200, world.pages.script(q.get("path") ?? "", { artifact: q.get("artifact"), owner: q.get("owner"), how: q.get("how"), at: q.get("at"), consent: q.get("consent"), unavailable: q.get("unavailable") }));
-      break;
-    case "GET /__mock/page/calls":
-      json(res, 200, world.pages.calls);
+      json(res, 200, world.pages.script(q.get("path") ?? "", { artifact: q.get("artifact"), owner: q.get("owner"), how: q.get("how"), at: q.get("at"), trusted: q.get("trusted"), key: q.get("key"), service: q.get("service"), unavailable: q.get("unavailable") }));
       break;
     case "GET /__mock/settings":
       json(res, 200, { raw: world.settings.raw, values: world.settings.values(), loadError: world.settings.loadError });
@@ -1867,7 +1856,6 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       resetIgnored();
       mockFiles.reset();
       treeWindows.drop();
-      resetPageStorage();
       resetWaits();
       resetFetches();
       resetMockTheme();

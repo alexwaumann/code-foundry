@@ -49,7 +49,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function mount(check?: PageCheckTap) {
-  render(<HtmlFrame url={URL_} name="page.html" thread="t-1" check={check} testId="frame" />);
+  render(<HtmlFrame url={URL_} name="page.html" bridge={{ kind: "trusted", path: "/p/page.html", thread: "t-1" }} check={check} testId="frame" />);
   const frame = () => screen.getByTestId<HTMLIFrameElement>("frame");
   const nonce = /[?&]cf-nonce=([0-9a-f]+)$/.exec(frame().getAttribute("src") ?? "")?.[1] ?? "";
   const send = (data: unknown) => {

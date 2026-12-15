@@ -353,7 +353,7 @@ test("a reload keeps the frame's nonce and its bridge", async ({ page }) => {
   expect(await doc(page).locator("body").evaluate(NONCE)).toBe(nonce);
 });
 
-test("a File tab page with no thread is opaque: it cannot reach a thread's page beside it", async ({ page }) => {
+test("an untrusted File tab page is opaque: it cannot reach a thread's page beside it", async ({ page }) => {
   await openBridgeThread(page);
   const target = JSON.stringify({ project: "repo-cf", base: CF, path: "docs/probe.html" });
   await page.evaluate(`__cfModule("/src/stores/filePanel.ts").then((m) => m.openFileInPanel("current", ${target}))`);

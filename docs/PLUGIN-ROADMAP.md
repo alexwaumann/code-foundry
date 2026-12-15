@@ -65,11 +65,11 @@ Moving any other feature still needs a separate decision.
 ## Shared SDK and rendering roadmap
 
 The [artifact and plugin design](notes/artifact-capabilities.md) records the
-agreed experience, the shared background permission and the scope
+agreed experience, the shared background budget and the scope
 of the future artifact library. These are plans for the public SDK.
 
-1. Document two rendering modes and one capability model for trusted HTML
-   artifacts and installed plugins. Keep page trust separate from API access.
+1. Document two rendering modes and one API for trusted HTML artifacts and
+   installed plugins.
 2. Prototype loading a plugin as the main document of its dedicated WebKit
    view. Preserve the SDK, host checks, focus and input routing.
 3. Compare direct rendering with the existing wrapper and iframe under
@@ -80,21 +80,17 @@ of the future artifact library. These are plans for the public SDK.
 5. [Compatible WebKit reuse](notes/plugin-view-reuse.md) preserves the
    three shared hidden slots. A displaced view can load one more document
    from the same running frontend installation with a new binding.
-6. Plugins have no permissions: enabling one is the only consent.
+6. Plugins and pages have no permissions: enabling a plugin, or trusting a
+   page, is the only consent, and gives it the whole API.
    Frontend-only plugins can declare [Keep active while
    open](notes/active-plugin-tabs.md) under a measured, shared budget.
    [Generated HTML identity](notes/artifact-identity.md) now distinguishes
-   a verified creation from opening a file. The daemon can now
-   [review a batch and remember Allow or Deny](notes/artifact-permissions.md).
-   Users can review and edit saved decisions in the [Permissions
-   panel](notes/artifact-permissions-panel.md). The host can now read the
+   a verified creation from opening a file. The host reads the
    [verified HTML entry](notes/artifact-document.md) by document ID.
-   [Self-contained SDK artifacts](notes/artifact-requests.md) can request
-   groups in one prompt and observe changes across open views. The host
-   enforces `pr.read` for [PR resources and subscriptions](notes/artifact-resources.md).
-   [Thread, project, workspace and PR check reads](notes/artifact-reads.md)
-   and [live events](notes/artifact-events.md) use the same SDK with
-   independent grants. [Artifact actions](notes/artifact-actions.md) support
+   Self-contained SDK artifacts have [PR resources and
+   subscriptions](notes/artifact-resources.md), [thread, project, workspace
+   and PR check reads](notes/artifact-reads.md) and [live
+   events](notes/artifact-events.md). [Artifact actions](notes/artifact-actions.md) support
    explicit thread targets and PR commands with host confirmations.
    [PR navigation and task dialogs](notes/artifact-navigation.md) share
    the host's tab placement, links, clipboard and thread chooser with
@@ -111,11 +107,12 @@ of the future artifact library. These are plans for the public SDK.
 8. [Verified generated HTML](notes/trusted-html-rendering.md) now opens
    directly in WebKit in full tabs and expanded thread pages on macOS.
    Ordinary pages keep their preview origin and relative assets. Only
-   self-contained SDK documents can request artifact capabilities.
+   self-contained SDK documents have `cfView`.
    Inline cards retain the existing renderer.
 9. Arbitrary HTML stays sandboxed. [Trust this page](notes/trust-this-page.md)
-   enables direct rendering of the reviewed file. Opening, linking or
-   showing a file grants no access. Users can withdraw trust in Permissions.
+   enables direct rendering of the file and gives it the page API. Opening,
+   linking or showing a file grants no access. Users can withdraw trust in
+   the page's **Page trust** panel.
 
 **Prototype evidence for step 4.** In the native PR fixture, direct rendering
 reduced median physical footprint from 738 to 541 MiB with one visible PR

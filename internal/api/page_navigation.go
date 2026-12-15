@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -21,7 +22,7 @@ type ArtifactNavigator interface {
 
 func (h *Page) WithArtifactNavigation(n ArtifactNavigator) *Page { h.navigation = n; return h }
 
-func (h *Page) navigateArtifact(ctx context.Context, doc page.ArtifactDocument, group, caller string, q *v1.InvokeArtifactActionRequest, stream *connect.ServerStream[v1.ArtifactActionResponse]) error {
+func (h *Page) navigateArtifact(ctx context.Context, doc page.ArtifactDocument, caller string, q *v1.InvokeArtifactActionRequest, stream *connect.ServerStream[v1.ArtifactActionResponse]) error {
 	if h.navigation == nil {
 		return connect.NewError(connect.CodeUnimplemented, nil)
 	}
@@ -35,7 +36,7 @@ func (h *Page) navigateArtifact(ctx context.Context, doc page.ArtifactDocument, 
 	}
 	defer finish()
 
-	check := func() error { return h.store.CheckArtifactUse(ctx, doc, group) }
+	check := func() error { return h.store.CheckArtifactUse(ctx, doc) }
 	resolve := func() (json.RawMessage, error) {
 		attempt, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
@@ -66,9 +67,9 @@ func (h *Page) navigateArtifact(ctx context.Context, doc page.ArtifactDocument, 
 	}
 
 	// The shell keeps the destination and the user's choice private. Keep the
-	// original grant alive while a chooser or external link prompt is visible.
+	// original call alive while a chooser or external link prompt is visible.
 	nav := &v1.ArtifactNavigation{DataJson: string(data)}
-	if group == "pr.tasks" || q.Command == "pr.link.open" {
+	if strings.HasPrefix(q.Command, "pr.thread.") || q.Command == "pr.link.open" {
 		nav.Id = h.actions.question(slot)
 	}
 	if err := stream.Send(&v1.ArtifactActionResponse{Value: &v1.ArtifactActionResponse_Navigation{Navigation: nav}}); err != nil {

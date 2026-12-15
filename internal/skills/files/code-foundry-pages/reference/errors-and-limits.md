@@ -12,8 +12,8 @@ show `e.message` in the page where it happened (that row, that button); `alert()
 
   - `gesture`: called over 5 s after a click or key press: start it in the handler, before slow awaits.
   - `declined`: the user said no: not an error. Button back, at most a muted "Not merged".
-  - `unavailable`: no such verb, or no such thread, PR or repo (gone or misnamed), the user has
-    not allowed the page, a thread needed by a page with none, or (`cf.on`) a source the app lacks now.
+  - `unavailable`: no such verb, or no such thread, PR or repo (gone or misnamed), the page
+    is not trusted, a thread needed by a page with none, or (`cf.on`) a source the app lacks now.
   - `invalid`: a wrong or missing arg: fix the call (`code-foundry help <verb>`). Also a second
     question while one is open, or too soon after a no (the message says how long): ask once
     per press.
@@ -42,9 +42,11 @@ show `e.message` in the page where it happened (that row, that button); `alert()
   data, make one page (several views, hash routes).
 - **Whom it acts for** (`cf.thread`, `cf.run`): a viewer acts for its thread; a tab for its own
   thread when that thread showed or wrote the page, else for the first that did.
-- **A page no thread owns** (the user opened a file a script wrote) asks the user once whether it
-  may use Code Foundry; `cf.ready` waits for the answer. Allowed: `cf.thread` is null, `cf.storage`
-  is its own (per file), `cf.fetch` works, a verb runs with no thread (pass ids: `thread.get` needs
-  `id`), every source but `thread`. Not allowed: every call is refused, saying so.
+- **Trust**: a page you create with Write is trusted at once and stays so after every edit: it
+  has the whole bridge, and nothing asks. Any other (the user's own file, also one you edited,
+  or one a script made) runs sandboxed, every call refused, saying so, until the user presses
+  Trust this page under it. Never ask the user for permissions: there are none.
+- **A trusted page no thread owns**: `cf.thread` is null, a verb runs with no thread (pass ids:
+  `thread.get` needs `id`), every source but `thread`.
 - **Data a source lacks** (closed PRs, another repo): a read verb through `cf.run`, else the
   service's API through `cf.fetch`. A plugin cannot feed a page: never offer it.

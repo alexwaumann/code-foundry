@@ -155,11 +155,9 @@ type UiContext struct {
 	// a composer or page is for. Empty for project threads and from the CLI.
 	ActiveWorkspaceId string     `protobuf:"bytes,6,opt,name=active_workspace_id,json=activeWorkspaceId,proto3" json:"active_workspace_id,omitempty"`
 	Origin            CallOrigin `protobuf:"varint,8,opt,name=origin,proto3,enum=codefoundry.v1.CallOrigin" json:"origin,omitempty"`
-	// The page a call from a page with no thread comes from (PageAccess.path; the GUI's bridge
-	// host sets it, never the page): Invoke refuses the call PermissionDenied, with a
-	// PageAccess detail saying the page's answer now, unless a thread owns the page or the
-	// user allowed it (docs/notes/page-access-live.md). Empty (a thread's page, a GUI older
-	// than the field): not checked.
+	// The page a call comes from (PageAccess.path; the GUI's bridge host sets it, never the
+	// page): Invoke refuses the call PermissionDenied, with a PageAccess detail, unless the
+	// page is trusted. Empty for a call that comes from no page.
 	PagePath      string `protobuf:"bytes,9,opt,name=page_path,json=pagePath,proto3" json:"page_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

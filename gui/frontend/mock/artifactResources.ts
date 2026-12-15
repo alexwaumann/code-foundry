@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { artifactReadGroup } from "../src/api/artifactReads";
+import { isArtifactRead } from "../src/api/artifactReads";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import {
@@ -17,13 +17,12 @@ const defaults = { alwaysEmitImplicit: true };
 const invalid = () => new ConnectError("invalid artifact resource", Code.InvalidArgument);
 
 export function authorized<T extends Pick<ArtifactResourceQuery, "path" | "artifactId" | "documentId">>(
-  world: World, q: T | undefined, group: string,
+  world: World, q: T | undefined,
 ): q is T {
   if (!q?.documentId || !q.artifactId) return false;
   try {
     const page = world.pages.getPage(q.path).page;
-    return !!page.artifactSdk && page.path === q.path && page.artifactId === q.artifactId && page.documentId === q.documentId &&
-      world.pages.permissions({ path: q.path }, false).groups.some(g => g.name === group && g.decision === "allow");
+    return !!page.artifactSdk && page.path === q.path && page.artifactId === q.artifactId && page.documentId === q.documentId;
   } catch {
     return false;
   }
@@ -59,9 +58,8 @@ const commandArgs = new Map<string, string[]>([
 ]);
 
 export async function artifactResource(world: World, q: ArtifactResourceQuery | undefined, signal: AbortSignal, watch = false): Promise<string> {
-  const group = artifactReadGroup(q?.resource ?? "", watch);
-  if (!group) throw invalid();
-  if (!authorized(world, q, group)) throw new ConnectError("refused", Code.PermissionDenied);
+  if (!isArtifactRead(q?.resource ?? "", watch)) throw invalid();
+  if (!authorized(world, q)) throw new ConnectError("refused", Code.PermissionDenied);
   if (Buffer.byteLength(q.argsJson) > 8192) throw invalid();
   let args: unknown;
   try { args = JSON.parse(q.argsJson); } catch { throw invalid(); }
@@ -79,7 +77,7 @@ export async function artifactResource(world: World, q: ArtifactResourceQuery | 
     if (q.resource === "thread.get" && !raw.id?.trim()) throw invalid();
     if (q.resource === "pr.checks" && (!raw["repo-slug"] || !raw.number)) throw invalid();
     const result = await world.invoke(q.resource, create(UiContextSchema, { origin: CallOrigin.PAGE }), raw, false, true, signal);
-    if (signal.aborted || !authorized(world, q, group)) throw new ConnectError("refused", Code.PermissionDenied);
+    if (signal.aborted || !authorized(world, q)) throw new ConnectError("refused", Code.PermissionDenied);
     if (typeof result === "string") throw invalid();
     return projectResult(q.resource, result.resultJson);
   }

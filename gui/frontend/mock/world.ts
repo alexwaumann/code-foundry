@@ -907,7 +907,7 @@ export class World {
   });
   readonly intents = new Hub<UiIntentInit>((v) => this.events.publish({ source: EventSource.UI, event: { event: { case: "ui", value: v } } }));
   readonly gitopsEvents = new Hub<GitOpsEventInit>((v) => this.events.publish({ source: EventSource.GITOPS, event: { event: { case: "gitops", value: v } } }));
-  /** Who owns each page file and the user's answers (mock/pages.ts); server.ts gives it the files. */
+  /** Who owns each page file and which are trusted (mock/pages.ts); server.ts gives it the files. */
   readonly pages = new MockPages();
   /** The shot broker (internal/shot): UiService.WatchShots' capturer draws plugin surface shots and page checks. */
   readonly shots = new MockShots();

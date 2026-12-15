@@ -1,8 +1,7 @@
 import { useEffect } from "react";
 import { HtmlFrame } from "@/components/files/HtmlFrame";
 import { usePreviewGrant } from "@/components/files/previewGrant";
-import { pageStoragePath } from "@/components/files/usePageThread";
-import type { PageBridge } from "@/stores/bridgeHost";
+import { pageBridge } from "@/components/files/usePageThread";
 import { dirPart, fileName } from "@/lib/filePath";
 import { usePageCheckStage, type PageCheckJob } from "./pageCheckRunner";
 
@@ -31,18 +30,12 @@ function CheckFrame({ job, height }: { job: PageCheckJob; height: number }) {
   }, [failed, grant.error, job]);
   const preview = grant.preview;
   if (!preview) return null;
-  const access = preview.page;
-  const thread = access?.trustState ? null : job.threadId || null;
-  const page: PageBridge | undefined = !access?.trustState && !thread && access?.consent === "allowed" ? { kind: "allowed", path: access.path } : undefined;
   return (
     <div className="w-screen bg-cf-surface" data-testid="page-check-stage">
       <HtmlFrame
         url={preview.url}
         name={fileName(job.path)}
-        thread={thread}
-        storagePath={thread ? pageStoragePath(access) : null}
-        page={page}
-        pagePath={job.path}
+        bridge={pageBridge(preview.page, job.threadId)}
         check={job.check}
         style={{ height }}
         testId="page-check-frame"

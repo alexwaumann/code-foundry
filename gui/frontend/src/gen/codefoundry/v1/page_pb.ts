@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/page.proto.
  */
 export const file_codefoundry_v1_page: GenFile = /*@__PURE__*/
-  fileDesc("Chljb2RlZm91bmRyeS92MS9wYWdlLnByb3RvEg5jb2RlZm91bmRyeS52MSJPCglQYWdlT3duZXISEQoJdGhyZWFkX2lkGAEgASgJEi8KBnNvdXJjZRgCIAEoDjIfLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lclNvdXJjZSK/AwoKUGFnZUFjY2VzcxIMCgRwYXRoGAEgASgJEhQKDG93bmVyX3RocmVhZBgCIAEoCRI1Cgxvd25lcl9zb3VyY2UYAyABKA4yHy5jb2RlZm91bmRyeS52MS5QYWdlT3duZXJTb3VyY2USLAoHY29uc2VudBgEIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDb25zZW50EisKBmFuc3dlchgFIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDb25zZW50EhoKEnVuYXZhaWxhYmxlX3JlYXNvbhgGIAEoCRIpCgZvd25lcnMYByADKAsyGS5jb2RlZm91bmRyeS52MS5QYWdlT3duZXISGAoQc3RvcmFnZV9wZXJfZmlsZRgIIAEoCBITCgthcnRpZmFjdF9pZBgJIAEoCRITCgtkb2N1bWVudF9pZBgKIAEoCRIUCgxhcnRpZmFjdF9zZGsYCyABKAgSFgoOZGlyZWN0X3ByZXZpZXcYDCABKAgSEwoLdHJ1c3Rfc3RhdGUYDSABKAkSFgoOdHJ1c3RfcmV2aXNpb24YDiABKAkSFQoNdHJ1c3RfaGlzdG9yeRgPIAEoCSIzCg5HZXRQYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJEhMKC2RvY3VtZW50X2lkGAIgASgJImkKD0dldFBhZ2VSZXNwb25zZRIoCgRwYWdlGAEgASgLMhouY29kZWZvdW5kcnkudjEuUGFnZUFjY2VzcxIaCg1hcnRpZmFjdF9odG1sGAIgASgMSACIAQFCEAoOX2FydGlmYWN0X2h0bWwieQobSW52b2tlQXJ0aWZhY3RBY3Rpb25SZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHY29tbWFuZBgEIAEoCRIRCglhcmdzX2pzb24YBSABKAkiqgEKFkFydGlmYWN0QWN0aW9uUmVzcG9uc2USOAoIcXVlc3Rpb24YASABKAsyJC5jb2RlZm91bmRyeS52MS5Gcm9udGVuZENvbmZpcm1hdGlvbkgAEhMKCWRhdGFfanNvbhgCIAEoCUgAEjgKCm5hdmlnYXRpb24YAyABKAsyIi5jb2RlZm91bmRyeS52MS5BcnRpZmFjdE5hdmlnYXRpb25IAEIHCgV2YWx1ZSIzChJBcnRpZmFjdE5hdmlnYXRpb24SEQoJZGF0YV9qc29uGAEgASgJEgoKAmlkGAIgASgJIkwKHEFwcHJvdmVBcnRpZmFjdEFjdGlvblJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSFwoPY29uZmlybWF0aW9uX2lkGAIgASgJIh8KHUFwcHJvdmVBcnRpZmFjdEFjdGlvblJlc3BvbnNlImQKGldhdGNoQXJ0aWZhY3RFdmVudHNSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDgoGc291cmNlGAQgASgJImkKDUFydGlmYWN0RXZlbnQSEgoKZXZlbnRfanNvbhgBIAEoCRIQCghzbmFwc2hvdBgCIAEoCBIyCgloZWFydGJlYXQYAyABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQidAoVQXJ0aWZhY3RSZXNvdXJjZVF1ZXJ5EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSEAoIcmVzb3VyY2UYBCABKAkSEQoJYXJnc19qc29uGAUgASgJIlMKG1JlYWRBcnRpZmFjdFJlc291cmNlUmVxdWVzdBI0CgVxdWVyeRgBIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0UmVzb3VyY2VRdWVyeSIxChxSZWFkQXJ0aWZhY3RSZXNvdXJjZVJlc3BvbnNlEhEKCWRhdGFfanNvbhgBIAEoCSJUChxXYXRjaEFydGlmYWN0UmVzb3VyY2VSZXF1ZXN0EjQKBXF1ZXJ5GAEgASgLMiUuY29kZWZvdW5kcnkudjEuQXJ0aWZhY3RSZXNvdXJjZVF1ZXJ5ImgKEEFydGlmYWN0UmVzb3VyY2USEQoJZGF0YV9qc29uGAEgASgJEg0KBWVycm9yGAIgASgJEjIKCWhlYXJ0YmVhdBgDIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdCImChZQYWdlRmlsZVN0b3JhZ2VSZXF1ZXN0EgwKBHBhdGgYASABKAkijQEKF1BhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlEkMKBnZhbHVlcxgBIAMoCzIzLmNvZGVmb3VuZHJ5LnYxLlBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlLlZhbHVlc0VudHJ5Gi0KC1ZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiVAoZU2V0UGFnZUZpbGVTdG9yYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJEgsKA2tleRgCIAEoCRISCgV2YWx1ZRgDIAEoCUgAiAEBQggKBl92YWx1ZSKTAQoaU2V0UGFnZUZpbGVTdG9yYWdlUmVzcG9uc2USRgoGdmFsdWVzGAEgAygLMjYuY29kZWZvdW5kcnkudjEuU2V0UGFnZUZpbGVTdG9yYWdlUmVzcG9uc2UuVmFsdWVzRW50cnkaLQoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKDAgoVUGFnZVByb3h5RmV0Y2hSZXF1ZXN0EgwKBHBhdGgYASABKAkSCwoDdXJsGAIgASgJEg4KBm1ldGhvZBgDIAEoCRJDCgdoZWFkZXJzGAQgAygLMjIuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXF1ZXN0LkhlYWRlcnNFbnRyeRIMCgRib2R5GAUgASgMEhIKCnRpbWVvdXRfbXMYBiABKA0SEwoLYXJ0aWZhY3RfaWQYByABKAkSEwoLZG9jdW1lbnRfaWQYCCABKAkaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEizgEKFlBhZ2VQcm94eUZldGNoUmVzcG9uc2USDgoGc3RhdHVzGAEgASgNEkQKB2hlYWRlcnMYAiADKAsyMy5jb2RlZm91bmRyeS52MS5QYWdlUHJveHlGZXRjaFJlc3BvbnNlLkhlYWRlcnNFbnRyeRIMCgRib2R5GAMgASgMEgsKA3VybBgEIAEoCRITCgtzdGF0dXNfdGV4dBgFIAEoCRouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJWCglQYWdlRXZlbnQSDQoFcGF0aHMYASADKAkSFgoOcmVtb3ZlZF90aHJlYWQYAiABKAkSCwoDYWxsGAMgASgIEhUKDXN0b3JhZ2VfcGF0aHMYBCADKAkiYgoQQ2hlY2tQYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRINCgV3aWR0aBgDIAEoBRIRCglzZXR0bGVfbXMYBCABKAUSCwoDcG5nGAUgASgIIoEBChFDaGVja1BhZ2VSZXNwb25zZRIvCgZyZXBvcnQYASABKAsyHy5jb2RlZm91bmRyeS52MS5QYWdlQ2hlY2tSZXBvcnQSCwoDcG5nGAIgASgMEg0KBXdpZHRoGAMgASgFEhEKCXRocmVhZF9pZBgEIAEoCRIMCgRwYXRoGAUgASgJIpkCCg9QYWdlQ2hlY2tSZXBvcnQSDgoGbG9hZGVkGAEgASgIEg4KBmxvYWRlchgCIAEoCRIyCghwcm9ibGVtcxgDIAMoCzIgLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDaGVja1Byb2JsZW0SDgoGaGVpZ2h0GAQgASgFEhMKC3BhZ2VfaGVpZ2h0GAUgASgFEg8KB3Jlc2l6ZWQYBiABKAgSEQoJc2V0dGxlX21zGAcgASgFEg8KB3NldHRsZWQYCCABKAgSDAoEYnVzeRgJIAEoBRIWCg5zdG9yYWdlX3dyaXRlcxgKIAEoBRINCgVjYWxscxgLIAEoBRIPCgdmYWlsdXJlGAwgASgJEhIKCnNob3RfZXJyb3IYDSABKAkiawoQUGFnZUNoZWNrUHJvYmxlbRIMCgRraW5kGAEgASgJEgwKBGNhbGwYAiABKAkSDAoEY29kZRgDIAEoCRIPCgdtZXNzYWdlGAQgASgJEg0KBXdoZXJlGAUgASgJEg0KBWNvdW50GAYgASgFIt4BChlBcnRpZmFjdENyZWRlbnRpYWxSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSCwoDa2V5GAQgASgJEhAKCHJldmlzaW9uGAUgASgJEhIKBXZhbHVlGAYgASgJSACIAQESDgoGcmVtb3ZlGAcgASgIEhYKDnNlcnZpY2Vfb3JpZ2luGAggASgJEhYKCWZldGNoX3VybBgJIAEoCUgBiAEBQggKBl92YWx1ZUIMCgpfZmV0Y2hfdXJsIqkBChpBcnRpZmFjdENyZWRlbnRpYWxSZXNwb25zZRINCgVzYXZlZBgBIAEoCBIQCghyZXZpc2lvbhgCIAEoCRIRCgltYXhfYnl0ZXMYAyABKAUSFwoPY2xlYW51cF9wZW5kaW5nGAQgASgIEhYKDnNlcnZpY2Vfb3JpZ2luGAUgASgJEhMKC2h0dHBfc3RhdHVzGAYgASgFEhEKCWJvZHlfanNvbhgHIAEoCSqxAQoLUGFnZUNvbnNlbnQSHAoYUEFHRV9DT05TRU5UX1VOU1BFQ0lGSUVEEAASFgoSUEFHRV9DT05TRU5UX09XTkVEEAESGAoUUEFHRV9DT05TRU5UX0FMTE9XRUQQAhIYChRQQUdFX0NPTlNFTlRfUkVGVVNFRBADEhoKFlBBR0VfQ09OU0VOVF9OT1RfQVNLRUQQBBIcChhQQUdFX0NPTlNFTlRfVU5BVkFJTEFCTEUQBSqXAQoPUGFnZU93bmVyU291cmNlEiEKHVBBR0VfT1dORVJfU09VUkNFX1VOU1BFQ0lGSUVEEAASGwoXUEFHRV9PV05FUl9TT1VSQ0VfU0hPV04QARIdChlQQUdFX09XTkVSX1NPVVJDRV9XUklUVEVOEAISJQohUEFHRV9PV05FUl9TT1VSQ0VfUEFHRVNfRElSRUNUT1JZEAMy+wgKC1BhZ2VTZXJ2aWNlEkwKB0dldFBhZ2USHi5jb2RlZm91bmRyeS52MS5HZXRQYWdlUmVxdWVzdBofLmNvZGVmb3VuZHJ5LnYxLkdldFBhZ2VSZXNwb25zZSIAEnMKFFJlYWRBcnRpZmFjdFJlc291cmNlEisuY29kZWZvdW5kcnkudjEuUmVhZEFydGlmYWN0UmVzb3VyY2VSZXF1ZXN0GiwuY29kZWZvdW5kcnkudjEuUmVhZEFydGlmYWN0UmVzb3VyY2VSZXNwb25zZSIAEmsKFVdhdGNoQXJ0aWZhY3RSZXNvdXJjZRIsLmNvZGVmb3VuZHJ5LnYxLldhdGNoQXJ0aWZhY3RSZXNvdXJjZVJlcXVlc3QaIC5jb2RlZm91bmRyeS52MS5BcnRpZmFjdFJlc291cmNlIgAwARJkChNXYXRjaEFydGlmYWN0RXZlbnRzEiouY29kZWZvdW5kcnkudjEuV2F0Y2hBcnRpZmFjdEV2ZW50c1JlcXVlc3QaHS5jb2RlZm91bmRyeS52MS5BcnRpZmFjdEV2ZW50IgAwARJvChRJbnZva2VBcnRpZmFjdEFjdGlvbhIrLmNvZGVmb3VuZHJ5LnYxLkludm9rZUFydGlmYWN0QWN0aW9uUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0QWN0aW9uUmVzcG9uc2UiADABEnYKFUFwcHJvdmVBcnRpZmFjdEFjdGlvbhIsLmNvZGVmb3VuZHJ5LnYxLkFwcHJvdmVBcnRpZmFjdEFjdGlvblJlcXVlc3QaLS5jb2RlZm91bmRyeS52MS5BcHByb3ZlQXJ0aWZhY3RBY3Rpb25SZXNwb25zZSIAEmAKC1BhZ2VTdG9yYWdlEiYuY29kZWZvdW5kcnkudjEuUGFnZUZpbGVTdG9yYWdlUmVxdWVzdBonLmNvZGVmb3VuZHJ5LnYxLlBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlIgASaQoOU2V0UGFnZVN0b3JhZ2USKS5jb2RlZm91bmRyeS52MS5TZXRQYWdlRmlsZVN0b3JhZ2VSZXF1ZXN0GiouY29kZWZvdW5kcnkudjEuU2V0UGFnZUZpbGVTdG9yYWdlUmVzcG9uc2UiABJdCgpQcm94eUZldGNoEiUuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXNwb25zZSIAElIKCUNoZWNrUGFnZRIgLmNvZGVmb3VuZHJ5LnYxLkNoZWNrUGFnZVJlcXVlc3QaIS5jb2RlZm91bmRyeS52MS5DaGVja1BhZ2VSZXNwb25zZSIAEm0KEkFydGlmYWN0Q3JlZGVudGlhbBIpLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0Q3JlZGVudGlhbFJlcXVlc3QaKi5jb2RlZm91bmRyeS52MS5BcnRpZmFjdENyZWRlbnRpYWxSZXNwb25zZSIAQsEBChJjb20uY29kZWZvdW5kcnkudjFCCVBhZ2VQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_plugin]);
+  fileDesc("Chljb2RlZm91bmRyeS92MS9wYWdlLnByb3RvEg5jb2RlZm91bmRyeS52MSJPCglQYWdlT3duZXISEQoJdGhyZWFkX2lkGAEgASgJEi8KBnNvdXJjZRgCIAEoDjIfLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lclNvdXJjZSKnAwoKUGFnZUFjY2VzcxIMCgRwYXRoGAEgASgJEhQKDG93bmVyX3RocmVhZBgCIAEoCRI1Cgxvd25lcl9zb3VyY2UYAyABKA4yHy5jb2RlZm91bmRyeS52MS5QYWdlT3duZXJTb3VyY2USGgoSdW5hdmFpbGFibGVfcmVhc29uGAYgASgJEikKBm93bmVycxgHIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLlBhZ2VPd25lchITCgthcnRpZmFjdF9pZBgJIAEoCRITCgtkb2N1bWVudF9pZBgKIAEoCRIUCgxhcnRpZmFjdF9zZGsYCyABKAgSFgoOZGlyZWN0X3ByZXZpZXcYDCABKAgSFgoOdHJ1c3RfcmV2aXNpb24YDiABKAkSFQoNdHJ1c3RfaGlzdG9yeRgPIAEoCRIPCgd0cnVzdGVkGBAgASgIEhcKD3RydXN0ZWRfYnlfdXNlchgRIAEoCEoECAQQBUoECAUQBkoECAgQCUoECA0QDlIHY29uc2VudFIGYW5zd2VyUhBzdG9yYWdlX3Blcl9maWxlUgt0cnVzdF9zdGF0ZSIzCg5HZXRQYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJEhMKC2RvY3VtZW50X2lkGAIgASgJImkKD0dldFBhZ2VSZXNwb25zZRIoCgRwYWdlGAEgASgLMhouY29kZWZvdW5kcnkudjEuUGFnZUFjY2VzcxIaCg1hcnRpZmFjdF9odG1sGAIgASgMSACIAQFCEAoOX2FydGlmYWN0X2h0bWwieQobSW52b2tlQXJ0aWZhY3RBY3Rpb25SZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDwoHY29tbWFuZBgEIAEoCRIRCglhcmdzX2pzb24YBSABKAkiqgEKFkFydGlmYWN0QWN0aW9uUmVzcG9uc2USOAoIcXVlc3Rpb24YASABKAsyJC5jb2RlZm91bmRyeS52MS5Gcm9udGVuZENvbmZpcm1hdGlvbkgAEhMKCWRhdGFfanNvbhgCIAEoCUgAEjgKCm5hdmlnYXRpb24YAyABKAsyIi5jb2RlZm91bmRyeS52MS5BcnRpZmFjdE5hdmlnYXRpb25IAEIHCgV2YWx1ZSIzChJBcnRpZmFjdE5hdmlnYXRpb24SEQoJZGF0YV9qc29uGAEgASgJEgoKAmlkGAIgASgJIkwKHEFwcHJvdmVBcnRpZmFjdEFjdGlvblJlcXVlc3QSEwoLZG9jdW1lbnRfaWQYASABKAkSFwoPY29uZmlybWF0aW9uX2lkGAIgASgJIh8KHUFwcHJvdmVBcnRpZmFjdEFjdGlvblJlc3BvbnNlImQKGldhdGNoQXJ0aWZhY3RFdmVudHNSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSDgoGc291cmNlGAQgASgJImkKDUFydGlmYWN0RXZlbnQSEgoKZXZlbnRfanNvbhgBIAEoCRIQCghzbmFwc2hvdBgCIAEoCBIyCgloZWFydGJlYXQYAyABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQidAoVQXJ0aWZhY3RSZXNvdXJjZVF1ZXJ5EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSEAoIcmVzb3VyY2UYBCABKAkSEQoJYXJnc19qc29uGAUgASgJIlMKG1JlYWRBcnRpZmFjdFJlc291cmNlUmVxdWVzdBI0CgVxdWVyeRgBIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0UmVzb3VyY2VRdWVyeSIxChxSZWFkQXJ0aWZhY3RSZXNvdXJjZVJlc3BvbnNlEhEKCWRhdGFfanNvbhgBIAEoCSJUChxXYXRjaEFydGlmYWN0UmVzb3VyY2VSZXF1ZXN0EjQKBXF1ZXJ5GAEgASgLMiUuY29kZWZvdW5kcnkudjEuQXJ0aWZhY3RSZXNvdXJjZVF1ZXJ5ImgKEEFydGlmYWN0UmVzb3VyY2USEQoJZGF0YV9qc29uGAEgASgJEg0KBWVycm9yGAIgASgJEjIKCWhlYXJ0YmVhdBgDIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdCImChZQYWdlRmlsZVN0b3JhZ2VSZXF1ZXN0EgwKBHBhdGgYASABKAkijQEKF1BhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlEkMKBnZhbHVlcxgBIAMoCzIzLmNvZGVmb3VuZHJ5LnYxLlBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlLlZhbHVlc0VudHJ5Gi0KC1ZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiVAoZU2V0UGFnZUZpbGVTdG9yYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJEgsKA2tleRgCIAEoCRISCgV2YWx1ZRgDIAEoCUgAiAEBQggKBl92YWx1ZSKTAQoaU2V0UGFnZUZpbGVTdG9yYWdlUmVzcG9uc2USRgoGdmFsdWVzGAEgAygLMjYuY29kZWZvdW5kcnkudjEuU2V0UGFnZUZpbGVTdG9yYWdlUmVzcG9uc2UuVmFsdWVzRW50cnkaLQoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKDAgoVUGFnZVByb3h5RmV0Y2hSZXF1ZXN0EgwKBHBhdGgYASABKAkSCwoDdXJsGAIgASgJEg4KBm1ldGhvZBgDIAEoCRJDCgdoZWFkZXJzGAQgAygLMjIuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXF1ZXN0LkhlYWRlcnNFbnRyeRIMCgRib2R5GAUgASgMEhIKCnRpbWVvdXRfbXMYBiABKA0SEwoLYXJ0aWZhY3RfaWQYByABKAkSEwoLZG9jdW1lbnRfaWQYCCABKAkaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEizgEKFlBhZ2VQcm94eUZldGNoUmVzcG9uc2USDgoGc3RhdHVzGAEgASgNEkQKB2hlYWRlcnMYAiADKAsyMy5jb2RlZm91bmRyeS52MS5QYWdlUHJveHlGZXRjaFJlc3BvbnNlLkhlYWRlcnNFbnRyeRIMCgRib2R5GAMgASgMEgsKA3VybBgEIAEoCRITCgtzdGF0dXNfdGV4dBgFIAEoCRouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJWCglQYWdlRXZlbnQSDQoFcGF0aHMYASADKAkSFgoOcmVtb3ZlZF90aHJlYWQYAiABKAkSCwoDYWxsGAMgASgIEhUKDXN0b3JhZ2VfcGF0aHMYBCADKAkiYgoQQ2hlY2tQYWdlUmVxdWVzdBIMCgRwYXRoGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRINCgV3aWR0aBgDIAEoBRIRCglzZXR0bGVfbXMYBCABKAUSCwoDcG5nGAUgASgIIoEBChFDaGVja1BhZ2VSZXNwb25zZRIvCgZyZXBvcnQYASABKAsyHy5jb2RlZm91bmRyeS52MS5QYWdlQ2hlY2tSZXBvcnQSCwoDcG5nGAIgASgMEg0KBXdpZHRoGAMgASgFEhEKCXRocmVhZF9pZBgEIAEoCRIMCgRwYXRoGAUgASgJIpkCCg9QYWdlQ2hlY2tSZXBvcnQSDgoGbG9hZGVkGAEgASgIEg4KBmxvYWRlchgCIAEoCRIyCghwcm9ibGVtcxgDIAMoCzIgLmNvZGVmb3VuZHJ5LnYxLlBhZ2VDaGVja1Byb2JsZW0SDgoGaGVpZ2h0GAQgASgFEhMKC3BhZ2VfaGVpZ2h0GAUgASgFEg8KB3Jlc2l6ZWQYBiABKAgSEQoJc2V0dGxlX21zGAcgASgFEg8KB3NldHRsZWQYCCABKAgSDAoEYnVzeRgJIAEoBRIWCg5zdG9yYWdlX3dyaXRlcxgKIAEoBRINCgVjYWxscxgLIAEoBRIPCgdmYWlsdXJlGAwgASgJEhIKCnNob3RfZXJyb3IYDSABKAkiawoQUGFnZUNoZWNrUHJvYmxlbRIMCgRraW5kGAEgASgJEgwKBGNhbGwYAiABKAkSDAoEY29kZRgDIAEoCRIPCgdtZXNzYWdlGAQgASgJEg0KBXdoZXJlGAUgASgJEg0KBWNvdW50GAYgASgFIt4BChlBcnRpZmFjdENyZWRlbnRpYWxSZXF1ZXN0EgwKBHBhdGgYASABKAkSEwoLYXJ0aWZhY3RfaWQYAiABKAkSEwoLZG9jdW1lbnRfaWQYAyABKAkSCwoDa2V5GAQgASgJEhAKCHJldmlzaW9uGAUgASgJEhIKBXZhbHVlGAYgASgJSACIAQESDgoGcmVtb3ZlGAcgASgIEhYKDnNlcnZpY2Vfb3JpZ2luGAggASgJEhYKCWZldGNoX3VybBgJIAEoCUgBiAEBQggKBl92YWx1ZUIMCgpfZmV0Y2hfdXJsIqkBChpBcnRpZmFjdENyZWRlbnRpYWxSZXNwb25zZRINCgVzYXZlZBgBIAEoCBIQCghyZXZpc2lvbhgCIAEoCRIRCgltYXhfYnl0ZXMYAyABKAUSFwoPY2xlYW51cF9wZW5kaW5nGAQgASgIEhYKDnNlcnZpY2Vfb3JpZ2luGAUgASgJEhMKC2h0dHBfc3RhdHVzGAYgASgFEhEKCWJvZHlfanNvbhgHIAEoCSqXAQoPUGFnZU93bmVyU291cmNlEiEKHVBBR0VfT1dORVJfU09VUkNFX1VOU1BFQ0lGSUVEEAASGwoXUEFHRV9PV05FUl9TT1VSQ0VfU0hPV04QARIdChlQQUdFX09XTkVSX1NPVVJDRV9XUklUVEVOEAISJQohUEFHRV9PV05FUl9TT1VSQ0VfUEFHRVNfRElSRUNUT1JZEAMy+wgKC1BhZ2VTZXJ2aWNlEkwKB0dldFBhZ2USHi5jb2RlZm91bmRyeS52MS5HZXRQYWdlUmVxdWVzdBofLmNvZGVmb3VuZHJ5LnYxLkdldFBhZ2VSZXNwb25zZSIAEnMKFFJlYWRBcnRpZmFjdFJlc291cmNlEisuY29kZWZvdW5kcnkudjEuUmVhZEFydGlmYWN0UmVzb3VyY2VSZXF1ZXN0GiwuY29kZWZvdW5kcnkudjEuUmVhZEFydGlmYWN0UmVzb3VyY2VSZXNwb25zZSIAEmsKFVdhdGNoQXJ0aWZhY3RSZXNvdXJjZRIsLmNvZGVmb3VuZHJ5LnYxLldhdGNoQXJ0aWZhY3RSZXNvdXJjZVJlcXVlc3QaIC5jb2RlZm91bmRyeS52MS5BcnRpZmFjdFJlc291cmNlIgAwARJkChNXYXRjaEFydGlmYWN0RXZlbnRzEiouY29kZWZvdW5kcnkudjEuV2F0Y2hBcnRpZmFjdEV2ZW50c1JlcXVlc3QaHS5jb2RlZm91bmRyeS52MS5BcnRpZmFjdEV2ZW50IgAwARJvChRJbnZva2VBcnRpZmFjdEFjdGlvbhIrLmNvZGVmb3VuZHJ5LnYxLkludm9rZUFydGlmYWN0QWN0aW9uUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0QWN0aW9uUmVzcG9uc2UiADABEnYKFUFwcHJvdmVBcnRpZmFjdEFjdGlvbhIsLmNvZGVmb3VuZHJ5LnYxLkFwcHJvdmVBcnRpZmFjdEFjdGlvblJlcXVlc3QaLS5jb2RlZm91bmRyeS52MS5BcHByb3ZlQXJ0aWZhY3RBY3Rpb25SZXNwb25zZSIAEmAKC1BhZ2VTdG9yYWdlEiYuY29kZWZvdW5kcnkudjEuUGFnZUZpbGVTdG9yYWdlUmVxdWVzdBonLmNvZGVmb3VuZHJ5LnYxLlBhZ2VGaWxlU3RvcmFnZVJlc3BvbnNlIgASaQoOU2V0UGFnZVN0b3JhZ2USKS5jb2RlZm91bmRyeS52MS5TZXRQYWdlRmlsZVN0b3JhZ2VSZXF1ZXN0GiouY29kZWZvdW5kcnkudjEuU2V0UGFnZUZpbGVTdG9yYWdlUmVzcG9uc2UiABJdCgpQcm94eUZldGNoEiUuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuUGFnZVByb3h5RmV0Y2hSZXNwb25zZSIAElIKCUNoZWNrUGFnZRIgLmNvZGVmb3VuZHJ5LnYxLkNoZWNrUGFnZVJlcXVlc3QaIS5jb2RlZm91bmRyeS52MS5DaGVja1BhZ2VSZXNwb25zZSIAEm0KEkFydGlmYWN0Q3JlZGVudGlhbBIpLmNvZGVmb3VuZHJ5LnYxLkFydGlmYWN0Q3JlZGVudGlhbFJlcXVlc3QaKi5jb2RlZm91bmRyeS52MS5BcnRpZmFjdENyZWRlbnRpYWxSZXNwb25zZSIAQsEBChJjb20uY29kZWZvdW5kcnkudjFCCVBhZ2VQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_plugin]);
 
 /**
  * PageOwner is one thread that owns a page.
@@ -47,8 +47,8 @@ export const PageOwnerSchema: GenMessage<PageOwner> = /*@__PURE__*/
  */
 export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
   /**
-   * The file's absolute path with its symlinks resolved: the key the answer, the storage
-   * and the fetch cap are kept by. Empty with UNAVAILABLE when it could not be resolved.
+   * The file's absolute path with its symlinks resolved: the key the trust, the storage
+   * and the fetch cap are kept by. Empty with unavailable_reason when it could not be resolved.
    *
    * @generated from field: string path = 1;
    */
@@ -72,22 +72,8 @@ export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
   ownerSource: PageOwnerSource;
 
   /**
-   * Whether the page may use the bridge: OWNED and ALLOWED may.
-   *
-   * @generated from field: codefoundry.v1.PageConsent consent = 4;
-   */
-  consent: PageConsent;
-
-  /**
-   * The user's own answer, kept even while a thread owns the page (it counts once none
-   * does): ALLOWED, REFUSED or NOT_ASKED.
-   *
-   * @generated from field: codefoundry.v1.PageConsent answer = 5;
-   */
-  answer: PageConsent;
-
-  /**
-   * Why the page is UNAVAILABLE, for the frame's notice.
+   * Why the file is not a page that can be trusted (outside home, not .html or .htm, a link
+   * whose target is gone), for the frame's notice. Only in PreviewFileResponse.page.
    *
    * @generated from field: string unavailable_reason = 6;
    */
@@ -105,25 +91,15 @@ export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
   owners: PageOwner[];
 
   /**
-   * The page's cf.storage is its file's (PageService.PageStorage), whichever thread the
-   * page acts for. Set by every daemon that keeps storage per page file; unset (an older
-   * daemon), a thread's page keeps it in the thread's (ThreadService.PageStorage).
-   *
-   * @generated from field: bool storage_per_file = 8;
-   */
-  storagePerFile: boolean;
-
-  /**
-   * For a trusted page only: its opaque identity, which no edit changes. Never
-   * a permission or evidence that this caller can act for the document.
+   * For a trusted page only: its opaque identity, which no edit changes. It is no
+   * evidence that this caller can act for the document.
    *
    * @generated from field: string artifact_id = 9;
    */
   artifactId: string;
 
   /**
-   * Names the bytes a view is served, independent of permission changes. It
-   * changes with them so a view loads the page again, and never decides trust.
+   * Names the bytes a view is served, and changes with them, so a view loads the page again, and never decides trust.
    * Empty for a page too large to serve as a document.
    *
    * @generated from field: string document_id = 10;
@@ -131,7 +107,7 @@ export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
   documentId: string;
 
   /**
-   * This trusted page opts in to the self-contained view SDK. Grants nothing.
+   * This trusted page opts in to the self-contained view SDK.
    *
    * @generated from field: bool artifact_sdk = 11;
    */
@@ -146,15 +122,6 @@ export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
   directPreview: boolean;
 
   /**
-   * "sandbox" for an untrusted page, "manual" for one the user trusted. Empty
-   * for one a thread created and from legacy daemons. Trust is in the page's
-   * path: it lasts through every edit until the user stops it.
-   *
-   * @generated from field: string trust_state = 13;
-   */
-  trustState: string;
-
-  /**
    * What page.trust.set needs to change the trust: it names the decision the
    * user saw, not the file's content. Empty when the page cannot be trusted.
    *
@@ -163,11 +130,26 @@ export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
   trustRevision: string;
 
   /**
-   * "restore" when trusting the page again brings back saved access or keys.
+   * "restore" when trusting the page again brings back its saved keys.
    *
    * @generated from field: string trust_history = 15;
    */
   trustHistory: string;
+
+  /**
+   * Whether the page may use the whole page API. Trust is in the page's path: it lasts
+   * through every edit until the user stops it.
+   *
+   * @generated from field: bool trusted = 16;
+   */
+  trusted: boolean;
+
+  /**
+   * It is trusted by the user's own decision, not because a thread created it.
+   *
+   * @generated from field: bool trusted_by_user = 17;
+   */
+  trustedByUser: boolean;
 };
 
 /**
@@ -732,10 +714,10 @@ export const PageProxyFetchResponseSchema: GenMessage<PageProxyFetchResponse> = 
   messageDesc(file_codefoundry_v1_page, 21);
 
 /**
- * PageEvent says which pages the daemon may now answer otherwise for (an owner, the user's
- * answer), so a client showing one reads its answer again (FilesystemService.PreviewFile or
- * GetPage) and every frame on it follows: a page refused in one window or from the CLI stops
- * in every window, and a page whose last owning thread is removed is asked about again. It is
+ * PageEvent says which pages the daemon may now answer otherwise for (an owner, its trust),
+ * so a client showing one reads its access again (FilesystemService.PreviewFile or GetPage)
+ * and every frame on it follows: a page the user stops trusting in one window or from the
+ * CLI stops in every window. It is
  * EventService's page source (EVENT_SOURCE_PAGE). It names pages, never their answer, and
  * may name one whose answer did not change. It also names pages whose storage changed
  * (storage_paths), never the values.
@@ -744,7 +726,7 @@ export const PageProxyFetchResponseSchema: GenMessage<PageProxyFetchResponse> = 
  */
 export type PageEvent = Message<"codefoundry.v1.PageEvent"> & {
   /**
-   * The resolved paths (PageAccess.path) that got an owner (owners) or another answer.
+   * The resolved paths (PageAccess.path) that got an owner (owners) or another trust.
    *
    * @generated from field: repeated string paths = 1;
    */
@@ -770,7 +752,7 @@ export type PageEvent = Message<"codefoundry.v1.PageEvent"> & {
    * The resolved paths whose cf.storage a write changed (SetPageStorage), from any client:
    * a client with frames on one reads it again (PageStorage) and hands it to them, so every
    * open copy of a page hears another's write (docs/notes/page-storage-change-event.md). Not
-   * a change of answer: paths stays empty for it. An event names only one of the two.
+   * a change of access: paths stays empty for it. An event names only one of the two.
    *
    * @generated from field: repeated string storage_paths = 4;
    */
@@ -849,8 +831,7 @@ export type CheckPageResponse = Message<"codefoundry.v1.CheckPageResponse"> & {
   png: Uint8Array;
 
   /**
-   * The width it was rendered at, and the thread it acted for ("" for none: a page the
-   * user allowed).
+   * The width it was rendered at, and the thread it acted for ("" for none).
    *
    * @generated from field: int32 width = 3;
    */
@@ -1144,62 +1125,6 @@ export const ArtifactCredentialResponseSchema: GenMessage<ArtifactCredentialResp
   messageDesc(file_codefoundry_v1_page, 28);
 
 /**
- * The user's answer for a page, and whether the page may use the bridge.
- *
- * @generated from enum codefoundry.v1.PageConsent
- */
-export enum PageConsent {
-  /**
-   * An older daemon: no answer; read FilesystemService.PreviewFile's page_thread alone.
-   *
-   * @generated from enum value: PAGE_CONSENT_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * A thread owns the page (owner_thread): allowed without asking.
-   *
-   * @generated from enum value: PAGE_CONSENT_OWNED = 1;
-   */
-  OWNED = 1,
-
-  /**
-   * No thread owns it and the user allowed it: the bridge without a thread.
-   *
-   * @generated from enum value: PAGE_CONSENT_ALLOWED = 2;
-   */
-  ALLOWED = 2,
-
-  /**
-   * No thread owns it and the user did not allow it: no bridge, not asked again.
-   *
-   * @generated from enum value: PAGE_CONSENT_REFUSED = 3;
-   */
-  REFUSED = 3,
-
-  /**
-   * No thread owns it and the user has not answered: ask (page.allow, page.disallow).
-   *
-   * @generated from enum value: PAGE_CONSENT_NOT_ASKED = 4;
-   */
-  NOT_ASKED = 4,
-
-  /**
-   * Not a page the bridge is ever given (a file outside home, not .html or .htm, a link
-   * whose target is gone): no bridge, nothing to ask. Only in PreviewFileResponse.page.
-   *
-   * @generated from enum value: PAGE_CONSENT_UNAVAILABLE = 5;
-   */
-  UNAVAILABLE = 5,
-}
-
-/**
- * Describes the enum codefoundry.v1.PageConsent.
- */
-export const PageConsentSchema: GenEnum<PageConsent> = /*@__PURE__*/
-  enumDesc(file_codefoundry_v1_page, 0);
-
-/**
  * How a thread came to own a page.
  *
  * @generated from enum codefoundry.v1.PageOwnerSource
@@ -1238,16 +1163,14 @@ export enum PageOwnerSource {
  * Describes the enum codefoundry.v1.PageOwnerSource.
  */
 export const PageOwnerSourceSchema: GenEnum<PageOwnerSource> = /*@__PURE__*/
-  enumDesc(file_codefoundry_v1_page, 1);
+  enumDesc(file_codefoundry_v1_page, 0);
 
 /**
- * PageService answers for the HTML pages the GUI shows in frames with the bridge
- * (docs/notes/page-ownership-daemon.md): who owns a page file, whether the user allowed a
- * page no thread owns, and the bridge's cf.storage and cf.fetch for such a page. The
- * daemon keeps every answer, so the GUI never needs a thread's log to decide. The user's
- * answer is changed only by the page.allow and page.disallow commands
- * (CommandService.Invoke), so the GUI's question, the palette and the CLI run the same
- * thing.
+ * PageService answers for the HTML pages the GUI shows in frames: which threads own a page
+ * file, whether the page is trusted, and the cf.storage and cf.fetch of a trusted one. A
+ * trusted page has the whole page API, an untrusted one none of it, whichever thread owns
+ * it. Only the user changes the trust (page.trust.set, CommandService.Invoke); a page a
+ * thread's agent creates starts out trusted.
  *
  * A page is named by its file's path (absolute, or "~/"-prefixed); the daemon resolves
  * its symlinks, and every answer is keyed by the resolved path (PageAccess.path). A path
@@ -1259,7 +1182,7 @@ export const PageOwnerSourceSchema: GenEnum<PageOwnerSource> = /*@__PURE__*/
  */
 export const PageService: GenService<{
   /**
-   * GetPage says who owns the page and whether it may use the bridge.
+   * GetPage says who owns the page and whether it is trusted.
    *
    * @generated from rpc codefoundry.v1.PageService.GetPage
    */
@@ -1270,7 +1193,7 @@ export const PageService: GenService<{
   },
   /**
    * The shell binds both calls to the document it delivered.
-   * The daemon checks the corresponding group before access and delivery.
+   * The daemon checks the page's trust before access and delivery.
    *
    * @generated from rpc codefoundry.v1.PageService.ReadArtifactResource
    */
@@ -1318,10 +1241,8 @@ export const PageService: GenService<{
   /**
    * PageStorage is what a page keeps with cf.storage: one JSON object per page file,
    * whichever thread the page acts for and whether or not a thread owns it
-   * (docs/notes/page-storage-per-file.md), handed back to the page as it loads. Any page
-   * the bridge is given may use it: one a thread owns, or one the user allowed.
-   * FailedPrecondition while no thread owns the page and the user has not answered for
-   * it (NOT_ASKED), PermissionDenied when they did not allow it.
+   * (docs/notes/page-storage-per-file.md), handed back to the page as it loads.
+   * PermissionDenied for a page that is not trusted.
    *
    * @generated from rpc codefoundry.v1.PageService.PageStorage
    */
@@ -1334,7 +1255,7 @@ export const PageService: GenService<{
    * SetPageStorage sets or removes one key of a page's storage and returns the storage
    * after. InvalidArgument for an empty or too long key (1 KiB), a value that is not
    * JSON, or a storage that would grow over 256 KiB per page (nothing is written then).
-   * The consent errors of PageStorage.
+   * PermissionDenied for a page that is not trusted.
    *
    * @generated from rpc codefoundry.v1.PageService.SetPageStorage
    */
@@ -1344,11 +1265,18 @@ export const PageService: GenService<{
     output: typeof SetPageFileStorageResponseSchema;
   },
   /**
-   * ProxyFetch is ThreadService.ProxyFetch for a page no thread owns: the same rules,
-   * limits and errors, at most 8 requests at once per page file (more wait). The consent
-   * errors of PageStorage. With document_id, for the page SDK's fetch from a trusted
-   * self-contained page instead: the path's trust decides, not the consent, and the id must
-   * be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
+   * ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch,
+   * docs/notes/bridge-fetch.md): the daemon is not subject to the browser's CORS check, so
+   * a page reaches an API that does not allow the pages origin. No cookies, no Origin, no
+   * Code Foundry token; up to 5 redirects of the same scheme; a request body of 1 MiB and a
+   * response body of 8 MiB at most; at most 8 at once per page file (more wait). A non-2xx
+   * status is a response, not an error. InvalidArgument for a bad URL, a scheme other than
+   * http(s), a header the daemon does not send, a body too big or a destination it refuses
+   * (loopback, link-local, unspecified, the daemon's own ports); DeadlineExceeded after
+   * timeout_ms; ResourceExhausted for a response too big; Unavailable for a network error;
+   * PermissionDenied for a page that is not trusted. Cancelling the call aborts the request.
+   * With document_id, for the page SDK's fetch from a self-contained page, the
+   * id must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
    *
    * @generated from rpc codefoundry.v1.PageService.ProxyFetch
    */
@@ -1365,8 +1293,8 @@ export const PageService: GenService<{
    * how long it took to settle, and a PNG when asked. The render is the app host's
    * (UiService.WatchShots): nothing that needs a click runs, no question is asked, and its
    * cf.storage writes are not saved. FailedPrecondition when no app window is open (the
-   * message says so) or no thread owns the page and the user has not allowed it; the path
-   * errors of GetPage; DeadlineExceeded when the app did not answer in time.
+   * message says so) or the page is not trusted; the path errors of GetPage;
+   * DeadlineExceeded when the app did not answer in time.
    *
    * @generated from rpc codefoundry.v1.PageService.CheckPage
    */
@@ -1377,7 +1305,7 @@ export const PageService: GenService<{
   },
   /**
    * The owner and document come from the verified mount. Only the secure
-   * field sends a value. Removal belongs to the host permissions panel.
+   * field sends a value. Removal belongs to the host's Trust panel.
    *
    * @generated from rpc codefoundry.v1.PageService.ArtifactCredential
    */

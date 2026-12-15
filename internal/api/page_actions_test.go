@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,7 +16,6 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/internal/store/page"
 )
 
 type testNavigation struct{ links atomic.Int32 }
@@ -44,30 +42,13 @@ func TestArtifactActions(t *testing.T) {
 	e := newPageEnv(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	path := filepath.Join(e.root, "activity.html")
 	const html = "<!-- cf:artifact -->activity"
-	if err := os.WriteFile(path, []byte(html), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.store.RecordCreation(ctx, path); err != nil {
-		t.Fatal(err)
-	}
-	p, err := e.store.ArtifactPermissions(ctx, path, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	grant := func(group string, yes bool) {
+	p := e.artifact(t, "activity.html", html)
+	path := p.Path
+	retrust := func() {
 		t.Helper()
-		change := page.PermissionChange{ArtifactID: p.ArtifactID, Revision: p.Revision}
-		if yes {
-			change.Allow = []string{group}
-		} else {
-			change.Deny = []string{group}
-		}
-		p, err = e.store.SetArtifactPermissions(ctx, path, change)
-		if err != nil {
-			t.Fatal(err)
-		}
+		e.trust(t, path, false)
+		p = e.trust(t, path, true)
 	}
 	reg := command.NewRegistry()
 	var runs atomic.Int32
@@ -149,21 +130,18 @@ func TestArtifactActions(t *testing.T) {
 	const rename = `{"id":"s-1","name":"Example"}`
 	const target = `{"repo":"Org/Repo","number":7}`
 	fail(invoke(ctx, "plugin.enable", "{}"), connect.CodeInvalidArgument)
+	fail(invoke(ctx, "surface.open", `{"surface":"main"}`), connect.CodeInvalidArgument)
+	e.trust(t, path, false)
 	fail(invoke(ctx, "thread.rename", rename), connect.CodePermissionDenied)
-	grant("threads.read", true)
-	fail(invoke(ctx, "thread.rename", rename), connect.CodePermissionDenied)
-	grant("threads.manage", true)
+	p = e.trust(t, path, true)
 	fail(invoke(ctx, "thread.rename", `{"name":"Example"}`), connect.CodeInvalidArgument)
 	result(invoke(ctx, "thread.rename", rename), "null")
-	grant("pr.manage", true)
-	fail(invoke(ctx, "pr.comment", target), connect.CodePermissionDenied)
 	fail(invoke(ctx, "pr.revert", `{"repo":"org/repo","number":7,"digest":"forged"}`), connect.CodeInvalidArgument)
 	s := invoke(ctx, "pr.revert", target)
 	id := question(s)
 	fail(invoke(ctx, "pr.revert", `{"number":7,"repo":"org/repo"}`), connect.CodeFailedPrecondition)
 	approve("other", id, connect.CodeFailedPrecondition)
 	approve(p.DocumentID, "bad", connect.CodeFailedPrecondition)
-	grant("threads.manage", false)
 	if runs.Load() != 1 {
 		t.Fatal("ran before confirmation")
 	}
@@ -173,13 +151,12 @@ func TestArtifactActions(t *testing.T) {
 
 	pending := invoke(ctx, "pr.revert", target)
 	id = question(pending)
-	grant("pr.manage", false)
-	grant("pr.manage", true)
+	old := p.DocumentID
+	retrust()
 	fail(pending, connect.CodePermissionDenied)
-	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
+	approve(old, id, connect.CodeFailedPrecondition)
 
-	grant("pr.review", true)
-	// The registry's PageRuns rule still applies after group approval.
+	// The registry's PageRuns rule still applies to a trusted page.
 	long := invoke(ctx, "pr.comment", `{"repo":"org/repo","number":7,"body":"`+strings.Repeat("x", 801)+`"}`)
 	fail(long, connect.CodeInvalidArgument)
 	if !strings.Contains(long.Err().Error(), "too long") {
@@ -219,8 +196,6 @@ func TestArtifactActions(t *testing.T) {
 		}
 		return s.Msg().GetNavigation().Id
 	}
-	grant("pr.tasks", true)
-	fail(invoke(ctx, "pr.show", target), connect.CodePermissionDenied)
 	task := invoke(ctx, "pr.thread.ask", target)
 	id = navigation(task)
 	approve("other", id, connect.CodeFailedPrecondition)
@@ -229,12 +204,11 @@ func TestArtifactActions(t *testing.T) {
 	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
 	task = invoke(ctx, "pr.thread.ask", target)
 	id = navigation(task)
-	grant("pr.tasks", false)
-	grant("pr.tasks", true)
+	old = p.DocumentID
+	retrust()
 	fail(task, connect.CodePermissionDenied)
-	approve(p.DocumentID, id, connect.CodeFailedPrecondition)
+	approve(old, id, connect.CodeFailedPrecondition)
 
-	grant("pr.read", true)
 	result(invoke(ctx, "pr.show", target), `{"existing":true,"focused":true}`)
 	link := invoke(ctx, "pr.link.open", `{"repo":"org/repo","number":7,"url":"https://example.org/check"}`)
 	approve(p.DocumentID, navigation(link), 0)

@@ -8,7 +8,7 @@ import { useShellPane } from "./paneContext";
 export const pageCachePolicy = { capacity: 3, keepMs: 180_000, subscribeMs: 15_000 };
 
 // Plugin names cannot contain a colon. Group artifacts for counts only.
-// The Permissions control on each document governs its own eligibility.
+// Each trusted page asks to keep working for itself.
 export const artifactOwner = ":artifacts";
 
 interface Page {

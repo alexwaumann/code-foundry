@@ -45,7 +45,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it("requires presence and routes only the host identity and the permitted operation", async () => {
+it("requires presence and routes only the host identity and an offered operation", async () => {
   const { session, post, present } = open();
   present.mockReturnValueOnce(false);
   session.receive(request);
@@ -55,22 +55,19 @@ it("requires presence and routes only the host identity and the permitted operat
   expect(post).toHaveBeenCalledTimes(4);
   expect(rpc.invokeArtifactAction).not.toHaveBeenCalled();
   prompt();
-  session.receive({ ...request, documentId: "forged", approved: true, group: "pr.read" });
+  session.receive({ ...request, documentId: "forged", approved: true });
   session.receive(request);
   await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: question.caller, message: question.message }); });
   expect(rpc.invokeArtifactAction).toHaveBeenCalledExactlyOnceWith({ ...doc, command, argsJson: JSON.stringify(args) }, expect.anything());
-  expect(session.activeGroups).toEqual(new Set(["pr.manage"]));
-  session.setAccess("pr.read", false);
   expect(post).toHaveBeenCalledTimes(4);
   answerConfirm(true);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(5); });
   expect(rpc.approveArtifactAction).toHaveBeenCalledExactlyOnceWith({ documentId: "d", confirmationId: "secret" }, expect.anything());
   expect(post.mock.lastCall?.[0]).toMatchObject({ id: 1, result: { ok: true, data: { number: 8 } } });
   expect(JSON.stringify(post.mock.calls)).not.toContain("secret");
-  expect(session.activeGroups.size).toBe(0);
 });
 
-it.each(["revoked", "closed", "cancelled", "declined", "lost", "hidden"] as const)("withdraws a %s prompt and never retries a write", async reason => {
+it.each(["closed", "cancelled", "declined", "lost", "hidden"] as const)("withdraws a %s prompt and never retries a write", async reason => {
   const { session, post } = open();
   const done = prompt();
   session.receive(request);
@@ -79,16 +76,15 @@ it.each(["revoked", "closed", "cancelled", "declined", "lost", "hidden"] as cons
     case "closed": session.close(); break;
     case "hidden": session.setHidden(true, true); break;
     case "cancelled": session.receive({ type: "cf:view:cancelInvoke", id: 1 }); break;
-    case "revoked": session.setAccess("pr.manage", false); session.setAccess("pr.manage", true); break;
     case "declined": answerConfirm(false); break;
     case "lost": done.reject(new ConnectError("refused", Code.PermissionDenied)); break;
   }
-  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeNull(); expect(session.activeGroups.size).toBe(0); });
+  await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeNull(); });
   answerConfirm(true);
   expect(rpc.invokeArtifactAction).toHaveBeenCalledOnce();
   expect(rpc.approveArtifactAction).not.toHaveBeenCalled();
   if (reason === "closed" || reason === "cancelled") expect(post).not.toHaveBeenCalled();
-  else expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: reason === "declined" ? { reason } : reason === "hidden" ? { reason: "cancelled" } : { revoked: true } });
+  else await vi.waitFor(() => { expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result: reason === "declined" ? { reason } : reason === "hidden" ? { reason: "cancelled" } : { revoked: true } }); });
 });
 
 it("treats a lost result as an error without replaying the command", async () => {
@@ -97,13 +93,11 @@ it("treats a lost result as an error without replaying the command", async () =>
   expect(rpc.invokeArtifactAction).toHaveBeenCalledOnce();
 });
 
-it("keeps PR thread decisions in the host and waits for the original grant", async () => {
+it("keeps PR thread decisions in the host and waits for the daemon", async () => {
   const ask = vi.fn<ThreadPrompt>(async (_intent, _signal, check) => { await check(); return "done"; });
   const { session, post } = open(ask);
   prompt({ ...args, caller: "private" });
   session.receive({ ...request, command: "pr.thread.ask" });
-  expect(session.activeGroups).toEqual(new Set(["pr.tasks"]));
-  session.setAccess("pr.read", false);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
   expect(ask.mock.calls[0]?.[0]).toEqual({ operation: "ask", caller: "private", pr: { slug: args.repo, number: 7 } });
   expect(rpc.approveArtifactAction).toHaveBeenCalledExactlyOnceWith({ documentId: "d", confirmationId: "secret" }, expect.anything());
@@ -111,7 +105,7 @@ it("keeps PR thread decisions in the host and waits for the original grant", asy
   expect(JSON.stringify(post.mock.calls)).not.toMatch(/secret|private/);
 });
 
-it("withdraws the host chooser when the daemon ends a grant before the decision", async () => {
+it("withdraws the host chooser when the page loses its trust before the decision", async () => {
   const ask = vi.fn<ThreadPrompt>((_intent, signal) => new Promise(resolve => {
     signal.addEventListener("abort", () => { resolve("cancelled"); });
   }));

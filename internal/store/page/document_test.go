@@ -41,20 +41,16 @@ func TestArtifactSDKFollowsTheEntry(t *testing.T) {
 	}
 }
 
-func TestDocumentSurvivesPermissionChanges(t *testing.T) {
+func TestDocumentByAlias(t *testing.T) {
 	e := newEnv(t)
 	path := e.created("board.html", "<p>hi</p>")
-	p := e.review(path)
-	saved, err := e.s.SetArtifactPermissions(t.Context(), path, PermissionChange{ArtifactID: p.ArtifactID, Revision: p.Revision, Deny: []string{"pr.read"}})
-	if err != nil || saved.DocumentID != p.DocumentID || saved.Revision == p.Revision {
-		t.Fatalf("permission change: %+v, %v", saved, err)
-	}
+	a := e.access(path)
 	alias := filepath.Join(e.home, "board-link.html")
 	if err := os.Symlink(path, alias); err != nil {
 		t.Fatal(err)
 	}
-	opened, html, err := e.s.OpenArtifact(t.Context(), alias, p.DocumentID)
-	if err != nil || opened.Path != p.Path || opened.DocumentID != p.DocumentID || string(html) != "<p>hi</p>" {
+	opened, html, err := e.s.OpenArtifact(t.Context(), alias, a.DocumentID)
+	if err != nil || opened.Path != a.Path || opened.DocumentID != a.DocumentID || string(html) != "<p>hi</p>" {
 		t.Fatalf("read: %+v, %q, %v", opened, html, err)
 	}
 }
@@ -102,7 +98,7 @@ func TestArtifactDocumentLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := e.access(path)
-	if a.ArtifactID != small.ArtifactID || a.TrustState != "" || a.DocumentID != "" || a.DirectPreview {
+	if a.ArtifactID != small.ArtifactID || !a.Trusted || a.DocumentID != "" || a.DirectPreview {
 		t.Fatalf("large page: %+v", a)
 	}
 	if _, body, err := e.s.OpenArtifact(t.Context(), path, small.DocumentID); !errors.Is(err, ErrArtifactTooLarge) || body != nil {

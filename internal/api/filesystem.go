@@ -39,11 +39,8 @@ type Filesystem struct {
 	// pagesPort is the daemon's pages listener's port; PreviewFile's URLs are on it
 	// (previewURL). Zero: root-relative URLs on the preview route.
 	pagesPort int
-	// pagesRoot is the directory the threads' pages directories are made under
-	// (WithPagesRoot); PreviewFile names the thread a file under it belongs to. Empty: none.
-	pagesRoot string
-	// pages says who owns a previewed page and whether it may use the bridge (WithPages);
-	// nil: PreviewFile leaves page unset, as an older daemon.
+	// pages says who owns a previewed page and whether it is trusted (WithPages); nil:
+	// PreviewFile leaves page unset.
 	pages PageStore
 	// includeAll reads the files.include_ignored setting's patterns (WithIncludeIgnored);
 	// nil: none.
@@ -136,18 +133,8 @@ func (h *Filesystem) WithTemp(temps []string) *Filesystem {
 	return h
 }
 
-// WithPagesRoot tells PreviewFile where the threads' pages directories are (root/<thread
-// id>, paths.Paths.Pages), so it can say which thread a page belongs to.
-func (h *Filesystem) WithPagesRoot(root string) *Filesystem {
-	h.pagesRoot = root
-	if real, err := filepath.EvalSymlinks(root); err == nil {
-		h.pagesRoot = fsx.OnDiskPath(real)
-	}
-	return h
-}
-
-// WithPages makes PreviewFile answer, with the grant, who owns the page and whether it may
-// use the bridge (docs/notes/page-ownership-daemon.md).
+// WithPages makes PreviewFile answer, with the grant, who owns the page and whether it is
+// trusted (docs/notes/page-ownership-daemon.md).
 func (h *Filesystem) WithPages(pages PageStore) *Filesystem {
 	h.pages = pages
 	return h
@@ -162,30 +149,11 @@ func (h *Filesystem) pageAccess(ctx context.Context, p string) *v1.PageAccess {
 	a, err := h.pages.Access(ctx, p)
 	if err != nil {
 		if ce := pageError(err); connect.CodeOf(ce) == connect.CodeInternal {
-			h.log.Warn("a page's owner and consent", "path", p, "err", err)
+			h.log.Warn("a page's owner and trust", "path", p, "err", err)
 		}
 		return UnavailablePage(err)
 	}
 	return PageAccessProto(a)
-}
-
-// pageThread is the id of the thread whose pages directory holds the file at real (its
-// symlinks followed): the first directory under the pages root. "" for a file anywhere
-// else, and for one directly in the root (the welcome page), which is no thread's.
-func (h *Filesystem) pageThread(real string) string {
-	if h.pagesRoot == "" || real == "" {
-		return ""
-	}
-	// Both as spelled on disk: …/PAGES/<id>/x.html is the same folder on APFS.
-	rel, err := filepath.Rel(h.pagesRoot, fsx.OnDiskPath(real))
-	if err != nil || !filepath.IsLocal(rel) {
-		return ""
-	}
-	id, rest, ok := strings.Cut(filepath.ToSlash(rel), "/")
-	if !ok || rest == "" {
-		return ""
-	}
-	return id
 }
 
 // readRoots are the trees the file viewer reads.
@@ -485,7 +453,7 @@ func (h *Filesystem) PreviewFile(ctx context.Context, req *connect.Request[v1.Pr
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("preview %s: %w", f.Path, err))
 	}
 	url := h.previewURL(grant, filepath.ToSlash(rel), req.Msg.GetGrantHost())
-	return connect.NewResponse(&v1.PreviewFileResponse{Url: url, Scope: scope, SingleFile: single, PageThread: h.pageThread(f.RealPath),
+	return connect.NewResponse(&v1.PreviewFileResponse{Url: url, Scope: scope, SingleFile: single,
 		Page: h.pageAccess(ctx, f.Path)}), nil
 }
 

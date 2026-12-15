@@ -55,29 +55,11 @@ func (r *Recorder) Records() []Record {
 type Backend struct {
 	mu    sync.Mutex
 	Pages map[string]page.Access
-	// Err answers a path not in Pages; nil: a page no one owns and not asked about.
-	Err       error
-	Review    page.PermissionSnapshot
-	Requested []string
-	Change    page.PermissionChange
+	// Err answers a path not in Pages; nil: an untrusted page no one owns.
+	Err error
 }
 
-// ArtifactPermissions captures the requested groups and returns Review.
-func (b *Backend) ArtifactPermissions(_ context.Context, _ string, request []string) (page.PermissionSnapshot, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.Requested = request
-	return b.Review, b.Err
-}
-
-// SetArtifactPermissions captures the submitted answers and returns Review.
-func (b *Backend) SetArtifactPermissions(_ context.Context, _ string, change page.PermissionChange) (page.PermissionSnapshot, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.Change = change
-	return b.Review, b.Err
-}
-
+// SetTrust implements command.PageBackend.
 func (b *Backend) SetTrust(ctx context.Context, path, revision, action string) (page.Access, error) {
 	a, err := b.Access(ctx, path)
 	if err != nil {
@@ -86,7 +68,11 @@ func (b *Backend) SetTrust(ctx context.Context, path, revision, action string) (
 	if a.TrustRevision != revision {
 		return page.Access{}, page.ErrStaleTrust
 	}
-	a.TrustState = action
+	a.Trusted = action == "trust"
+	a.TrustedByUser = a.Trusted
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.Pages[path] = a
 	return a, nil
 }
 
@@ -101,23 +87,4 @@ func (b *Backend) Access(_ context.Context, path string) (page.Access, error) {
 		return page.Access{}, b.Err
 	}
 	return page.Access{Path: path}, nil
-}
-
-// SetConsent implements command.PageBackend.
-func (b *Backend) SetConsent(ctx context.Context, path string, allowed bool) (page.Access, error) {
-	a, err := b.Access(ctx, path)
-	if err != nil {
-		return page.Access{}, err
-	}
-	a.Consent = page.Refused
-	if allowed {
-		a.Consent = page.Allowed
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.Pages == nil {
-		b.Pages = map[string]page.Access{}
-	}
-	b.Pages[path] = a
-	return a, nil
 }

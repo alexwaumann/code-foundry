@@ -2201,14 +2201,9 @@ type PreviewFileResponse struct {
 	// config home, or is otherwise too broad to hand a page (so its relative links to other
 	// files do not load).
 	SingleFile bool `protobuf:"varint,3,opt,name=single_file,json=singleFile,proto3" json:"single_file,omitempty"`
-	// The thread whose pages directory holds the file (<home>/pages/<thread id>/...): the
-	// page is that thread's own, so the GUI gives it the thread's bridge in a tab linked to
-	// it without reading the thread's log. Empty for any other file.
-	PageThread string `protobuf:"bytes,4,opt,name=page_thread,json=pageThread,proto3" json:"page_thread,omitempty"`
-	// Who owns the page and whether it may use the bridge (PageService.GetPage's answer,
+	// Who owns the page and whether it is trusted (PageService.GetPage's answer,
 	// docs/notes/page-ownership-daemon.md), read with the grant so the frame's host is made
-	// right from the start. UNAVAILABLE for a file that is not such a page. Unset from an
-	// older daemon: page_thread alone then.
+	// right from the start. With unavailable_reason for a file that is not such a page.
 	Page          *PageAccess `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2263,13 +2258,6 @@ func (x *PreviewFileResponse) GetSingleFile() bool {
 		return x.SingleFile
 	}
 	return false
-}
-
-func (x *PreviewFileResponse) GetPageThread() string {
-	if x != nil {
-		return x.PageThread
-	}
-	return ""
 }
 
 func (x *PreviewFileResponse) GetPage() *PageAccess {
@@ -2729,15 +2717,13 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\tmime_type\x18\x02 \x01(\tR\bmimeType\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x03R\x04size\x12\x1f\n" +
 	"\vmodified_at\x18\x04 \x01(\x03R\n" +
-	"modifiedAt\"\xaf\x01\n" +
+	"modifiedAt\"\xa1\x01\n" +
 	"\x13PreviewFileResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1f\n" +
 	"\vsingle_file\x18\x03 \x01(\bR\n" +
-	"singleFile\x12\x1f\n" +
-	"\vpage_thread\x18\x04 \x01(\tR\n" +
-	"pageThread\x12.\n" +
-	"\x04page\x18\x05 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04page\",\n" +
+	"singleFile\x12.\n" +
+	"\x04page\x18\x05 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04pageJ\x04\b\x04\x10\x05R\vpage_thread\",\n" +
 	"\x14ViewableFilesRequest\x12\x14\n" +
 	"\x05paths\x18\x01 \x03(\tR\x05paths\"G\n" +
 	"\x15ViewableFilesResponse\x12\x14\n" +

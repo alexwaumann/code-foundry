@@ -83,20 +83,17 @@ func checkSettle(ms int32) (time.Duration, error) {
 }
 
 // checkThread is the thread the page acts for in a check: the asking thread when it owns
-// the page, else its first owner, as a File tab does; "" for a page alone the user allowed.
-// A page no thread owns and the user has not allowed has no bridge, and a check of it would
-// only report that.
+// the page, else its first owner, as a File tab does; "" for a page no thread owns. An
+// untrusted page has no bridge, and a check of it would only report that.
 func checkThread(a page.Access, asking string) (string, error) {
 	switch {
+	case !a.Trusted:
+		return "", connect.NewError(connect.CodeFailedPrecondition,
+			fmt.Errorf("%s is not trusted, so it would run without Code Foundry; the user can trust it in the app", a.Path))
 	case a.Owns(asking):
 		return asking, nil
-	case a.Owner != "":
-		return a.Owner, nil
-	case a.Consent == page.Allowed:
-		return "", nil
 	}
-	return "", connect.NewError(connect.CodeFailedPrecondition,
-		fmt.Errorf("no thread owns %s and the user has not allowed it, so it would run without Code Foundry; show it first (code-foundry view.inline)", a.Path))
+	return a.Owner, nil
 }
 
 // checkError is a check that got no report, as the CLI prints it.

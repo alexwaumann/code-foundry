@@ -8,9 +8,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
-// A new owner (Record) or another answer (SetConsent) publishes Changed with the page's
+// A new owner (Record) or another trust (SetTrust, RecordCreation) publishes Changed with the page's
 // resolved path, so every frame on it reads its access again; the same owner recording
-// again, or the same answer given again, is no news (docs/notes/page-access-live.md).
+// again, or a page created again, is no news (docs/notes/page-access-live.md).
 func TestChangedPublished(t *testing.T) {
 	e := newEnv(t)
 	b := bus.New()
@@ -26,8 +26,15 @@ func TestChangedPublished(t *testing.T) {
 	defer sub.Close()
 	p := e.file(e.home, "p/report.html")
 	own := e.file(e.pages, "t-a/own.html")
-	want := real(t, p)
+	want, made := real(t, p), e.file(e.home, "p/made.html")
 	ctx := context.Background()
+	set := func(path, action string) error {
+		a, err := s.Access(ctx, path)
+		if err == nil {
+			_, err = s.SetTrust(ctx, path, a.TrustRevision, action)
+		}
+		return err
+	}
 	for _, tc := range []struct {
 		name    string
 		do      func() error
@@ -37,10 +44,11 @@ func TestChangedPublished(t *testing.T) {
 		{"same owner again", func() error { return s.Record(ctx, "t-a", p, Written) }, ""},
 		{"another owner", func() error { return s.Record(ctx, "t-b", p, Shown) }, want},
 		{"the pages directory's own thread", func() error { return s.Record(ctx, "t-a", own, Written) }, ""},
-		{"allowed", func() error { _, err := s.SetConsent(ctx, p, true); return err }, want},
-		{"allowed again", func() error { _, err := s.SetConsent(ctx, p, true); return err }, ""},
-		{"refused", func() error { _, err := s.SetConsent(ctx, p, false); return err }, want},
-		{"not a page", func() error { _, err := s.SetConsent(ctx, e.file(e.home, "notes.txt"), true); return err }, ""},
+		{"trusted", func() error { return set(p, "trust") }, want},
+		{"revoked", func() error { return set(p, "untrust") }, want},
+		{"created", func() error { return s.RecordCreation(ctx, made) }, real(t, made)},
+		{"created again", func() error { return s.RecordCreation(ctx, made) }, ""},
+		{"not a page", func() error { _, err := s.SetTrust(ctx, e.file(e.home, "notes.txt"), "r", "trust"); return err }, ""},
 	} {
 		err := tc.do()
 		if (err != nil) != (tc.name == "not a page") {
@@ -78,12 +86,14 @@ func TestStorageChangedPublished(t *testing.T) {
 	defer answers.Close()
 	ctx := context.Background()
 	p := e.file(e.home, "p/counter.html")
-	if err := s.Record(ctx, "t-a", p, Shown); err != nil {
-		t.Fatal(err)
-	}
-	<-answers.C() // the new owner's Changed; a storage write publishes none
 	alone := e.file(e.home, "p/alone.html")
-	if _, err := s.SetConsent(ctx, alone, true); err != nil {
+	for _, path := range []string{p, alone} {
+		if err := s.RecordCreation(ctx, path); err != nil {
+			t.Fatal(err)
+		}
+		<-answers.C() // its trust's Changed; a storage write publishes none
+	}
+	if err := s.Record(ctx, "t-a", p, Shown); err != nil {
 		t.Fatal(err)
 	}
 	<-answers.C()
@@ -103,8 +113,8 @@ func TestStorageChangedPublished(t *testing.T) {
 		{"removed", p, "c:n", nil, false, want},
 		{"removing a missing key", p, "c:n", nil, false, ""},
 		{"not JSON", p, "c:n", str("{"), true, ""},
-		{"an allowed page no thread owns", alone, "k", str(`"v"`), false, wantAlone},
-		{"a page not allowed", e.file(e.home, "p/asks.html"), "k", str("1"), true, ""},
+		{"a page no thread owns", alone, "k", str(`"v"`), false, wantAlone},
+		{"an untrusted page", e.file(e.home, "p/asks.html"), "k", str("1"), true, ""},
 	} {
 		_, err := s.SetStorage(ctx, tc.path, tc.key, tc.value)
 		if (err != nil) != tc.fails {
@@ -122,7 +132,7 @@ func TestStorageChangedPublished(t *testing.T) {
 		}
 		select {
 		case ev := <-answers.C():
-			t.Errorf("%s: Changed{%q}: a storage write is no change of answer", tc.name, ev.Path)
+			t.Errorf("%s: Changed{%q}: a storage write is no change of trust", tc.name, ev.Path)
 		default:
 		}
 	}

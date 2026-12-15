@@ -9,14 +9,14 @@ import { DedicatedHtml } from "./DedicatedHtml";
 import { usePreviewNavigation } from "./usePreviewNavigation";
 import type { PageAccessView } from "@/api/page";
 
-const { documentBytes, invoke } = vi.hoisted(() => ({ documentBytes: vi.fn(), invoke: vi.fn() }));
+const { documentBytes, read } = vi.hoisted(() => ({ documentBytes: vi.fn(), read: vi.fn() }));
 vi.mock("@/api/page", async (orig) => ({
   ...(await orig<typeof import("@/api/page")>()),
   getArtifactDocument: documentBytes,
 }));
-vi.mock("@/api/command", async (orig) => ({
-  ...(await orig<typeof import("@/api/command")>()),
-  invokeCommand: invoke,
+vi.mock("@/api/artifactResources", async (orig) => ({
+  ...(await orig<typeof import("@/api/artifactResources")>()),
+  readArtifactResource: read,
 }));
 
 const origin = "http://127.0.0.1:4100";
@@ -29,7 +29,6 @@ vi.mock("@/stores/bridgeHost", () => ({
     receive: (data: unknown) => { received(data, frame.userPresent()); },
     loaded: () => {},
     dispose: () => {},
-    setPage: () => false,
   }),
 }));
 vi.mock("@/api/files", async (orig) => ({
@@ -39,7 +38,7 @@ vi.mock("@/api/files", async (orig) => ({
 
 beforeEach(() => {
   messages.length = 0;
-  invoke.mockReset();
+  read.mockReset();
   documentBytes.mockReset();
   received.mockClear();
   vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
@@ -65,8 +64,8 @@ function deliver(id: string, packet: object, present = false) {
 
 describe("direct artifact documents", () => {
   const access: PageAccessView = {
-    path: "/real/board.html", artifactId: "a", documentId: "d", artifactSdk: true, ownerThread: "", ownerSource: "",
-    consent: "not-asked", answer: "not-asked", owners: [], storagePerFile: true, unavailableReason: "",
+    path: "/real/board.html", trusted: true, artifactId: "a", documentId: "d", artifactSdk: true, ownerThread: "", ownerSource: "",
+    owners: [], unavailableReason: "",
   };
   function Tab({ page }: { page: PageAccessView }) {
     const navigation = usePreviewNavigation(page.documentId, "1");
@@ -76,15 +75,12 @@ describe("direct artifact documents", () => {
   const tab = (page = access) => <Tab page={page} />;
   const entry = new TextEncoder().encode("<!-- cf:artifact -->\n<main>Verified entry</main>");
   const ask = { type: "message", origin: "null", json: JSON.stringify({
-    type: "cf:view:permissions", id: 3, groups: ["pr.read"], path: "/other", artifactId: "spoof", allow: ["pr.read"],
+    type: "cf:view:read", id: 3, command: "pr.viewer", args: {}, version: 1, path: "/other", artifactId: "spoof", documentId: "spoof",
   }) };
 
   it("uses only verified bytes and binds requests to the mounted document, even before ready", async () => {
     documentBytes.mockResolvedValue(entry);
-    invoke.mockResolvedValue({ resultJson: JSON.stringify({
-      path: access.path, artifact_id: "a", document_id: "d", revision: "r",
-      groups: [{ name: "pr.read", decision: "ask", description: "read pull requests" }],
-    }) });
+    read.mockReturnValue(new Promise(() => {}));
     const view = render(tab());
     await screen.findByTestId("board");
     const mount = messages.find(m => m.type === "mount");
@@ -94,16 +90,14 @@ describe("direct artifact documents", () => {
     expect(mount.packageSession).toBeUndefined();
     deliver(mount.id, { ...ask, origin });
     deliver("retired", ask);
-    expect(invoke).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
     deliver(mount.id, ask);
-    expect(await screen.findByRole("dialog", { name: /Let board.html access Code Foundry/ })).toBeTruthy();
-    expect(screen.getByText("board.html")).toBeTruthy();
-    expect(invoke.mock.calls[0]?.[2]).toEqual({ path: access.path, request: "pr.read" });
+    expect(read).toHaveBeenCalledExactlyOnceWith({ path: access.path, artifactId: "a", documentId: "d", resource: "pr.viewer", argsJson: "{}" }, expect.any(AbortSignal));
     view.rerender(tab({ ...access, documentId: "next" }));
-    await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
-    expect(messages).toContainEqual({ type: "close", id: mount.id });
+    await waitFor(() => { expect(messages).toContainEqual({ type: "close", id: mount.id }); });
+    expect(read.mock.calls[0]?.[1]).toHaveProperty("aborted", true);
     deliver(mount.id, ask);
-    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
     expect(documentBytes).toHaveBeenCalledTimes(2);
   });
 
@@ -132,10 +126,6 @@ describe("direct artifact documents", () => {
 
   it("retains one verified binding across hide and admission, releasing it under pressure", async () => {
     documentBytes.mockResolvedValue(entry);
-    invoke.mockResolvedValue({ resultJson: JSON.stringify({
-      path: access.path, artifact_id: "a", document_id: "d", revision: "r",
-      groups: [{ name: "background.active", decision: "allow", description: "keep active" }],
-    }) });
     function Host({ hidden, limit = "1" }: { hidden: boolean; limit?: string }) {
       useBackgroundPanes(limit, "");
       const retained = useRetainedPages("pane");
@@ -154,15 +144,12 @@ describe("direct artifact documents", () => {
     if (typeof id !== "string") throw new Error("missing mount");
     const send = (data: object) => { deliver(id, { type: "message", origin: "null", json: JSON.stringify(data) }, true); };
     send({ type: "cf:view:ready" });
-    send({ type: "cf:view:permissions", id: 1, groups: ["background.active"] });
-    await waitFor(() => { expect(messages).toContainEqual(expect.objectContaining({ type: "post", data: { type: "cf:view:response", id: 1, result: { ok: true, data: { "background.active": "allow" } } } })); });
+    send({ type: "cf:view:background" });
     expect(screen.getByText("0/0")).toBeTruthy();
     view.rerender(<Host hidden />);
     expect(screen.getByText("1/0")).toBeTruthy();
     expect(screen.getByTestId("board").dataset.nativePage).toBeUndefined();
     expect(messages).toContainEqual({ id, type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
-    send({ type: "cf:view:permissions", id: 2, groups: ["pr.read"] });
-    expect(invoke).toHaveBeenCalledOnce();
     view.rerender(<Host hidden limit="0" />);
     expect(screen.getByText("0/1")).toBeTruthy();
     view.rerender(<Host hidden={false} />);
@@ -214,7 +201,7 @@ describe("direct artifact documents", () => {
     expect(messages).toContainEqual({ type: "close", id: first.id });
     expect(mountAt(1)).toMatchObject({ previewID: "edited" });
     expect(mountAt(1).sandbox).toBeUndefined();
-    view.rerender(tab({ ...access, artifactSdk: false, trustState: "sandbox", documentId: "", artifactId: "" }));
+    view.rerender(tab({ ...access, artifactSdk: false, trusted: false, documentId: "", artifactId: "" }));
     expect(mountAt(2).sandbox).toBe(HTML_PREVIEW_SANDBOX);
     expect(mountAt(2).previewID).toBeUndefined();
   });
@@ -277,7 +264,7 @@ describe("dedicated HTML tabs", () => {
   });
 
   it("keeps the source, origin, nonce and user presence of each page separate", () => {
-    const tab = (id: string) => <HtmlFrame thread={id} name="page.html" testId={id} url={url} onNativeFailure={vi.fn()} />;
+    const tab = (id: string) => <HtmlFrame bridge={{ kind: "trusted", path: "/p/page.html", thread: id }} name="page.html" testId={id} url={url} onNativeFailure={vi.fn()} />;
     const view = render(<>{tab("a")}{tab("b")}</>);
     const a = mountAt();
     const b = mountAt(1);

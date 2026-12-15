@@ -19,7 +19,7 @@ function fixture() {
     threadExists: () => false, shownBy: () => [],
   };
   const path = HOME + "/dashboard.html", artifactId = "board";
-  const { documentId } = pages.script(path, { artifact: artifactId });
+  let { documentId } = pages.script(path, { artifact: artifactId });
   const invoke = vi.fn((name: string, _ctx: unknown, _args: unknown, yes: boolean) => {
     if (name === "pr.revert" && !yes) throw new ConfirmNeeded(name, "Revert", "Revert?", "Revert", {}, "", { digest: "bound" });
     return { message: "private", resultJson: '{"number":8,"body":"private"}' };
@@ -28,9 +28,9 @@ function fixture() {
   const detail = { pullRequest: { repoSlug: "org/repo", number: 7 }, body: "[Guide](https://example.org/guide)" };
   const gh = { prDetails: { get: () => detail } };
   const api = artifactActionHandlers({ pages, events, invoke, layout: { apply }, gh } as unknown as World);
-  function decide(allow: string, deny: string) {
-    const { revision } = pages.permissions({ path }, false);
-    pages.permissions({ path, artifact: artifactId, revision, allow, deny }, true);
+  function decide(trusted: boolean) {
+    // Trusting again is another document: the one refused does not come back.
+    ({ documentId } = pages.script(path, { trusted: String(trusted) }));
     events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: { paths: [path] } } } });
   }
   const ctx = { signal: new AbortController().signal } as HandlerContext;
@@ -44,10 +44,11 @@ function fixture() {
   return { run, invoke, decide, approve, events, apply, detail };
 }
 
-it("requires the correct grant and accepts just the public arguments", async () => {
+it("requires a trusted page and accepts just the public arguments", async () => {
   const { run, decide, invoke } = fixture();
-  decide("threads.manage", "pr.manage");
+  decide(false);
   await expect(run().next()).rejects.toMatchObject({ code: Code.PermissionDenied });
+  decide(true);
   for (const args of [{}, { id: "short" }, { id: "s-1", pinned: "false" }, { id: "s-1", ids: "s-2" }]) {
     await expect(run("thread.pin", args).next()).rejects.toMatchObject({ code: Code.InvalidArgument });
   }
@@ -58,9 +59,8 @@ it("requires the correct grant and accepts just the public arguments", async () 
   await pin.return?.();
 });
 
-it.each([true, false])("honors an answer only for a live grant (%s)", async allowed => {
+it.each([true, false])("honors an answer only while the page is trusted (%s)", async allowed => {
   const { run, decide, invoke, approve, events } = fixture();
-  decide("pr.manage", "pr.read");
   const action = run();
   const first = await action.next();
   const msg = first.value as { value: { case: string; value: { id: string } } };
@@ -73,7 +73,7 @@ it.each([true, false])("honors an answer only for a live grant (%s)", async allo
     expect((await pending).value).toEqual({ value: { case: "dataJson", value: '{"number":8}' } });
     expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.anything(), { "repo-slug": "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
   } else {
-    decide("pr.read", "pr.manage");
+    decide(false);
     await expect(pending).rejects.toMatchObject({ code: Code.PermissionDenied });
     expect(invoke).toHaveBeenCalledTimes(1);
   }
@@ -82,10 +82,8 @@ it.each([true, false])("honors an answer only for a live grant (%s)", async allo
   expect(events.size).toBe(0);
 });
 
-it.each([true, false])("keeps the thread chooser separate from reading PRs and withdraws pending access (%s)", async allowed => {
+it.each([true, false])("withdraws the thread chooser with the page's trust (%s)", async allowed => {
   const { run, decide, invoke, approve, events } = fixture();
-  decide("pr.tasks", "pr.read");
-  await expect(run("pr.show").next()).rejects.toMatchObject({ code: Code.PermissionDenied });
   await expect(run("pr.thread.ask", { repo: "org/repo", number: 7, question: "forged" }).next()).rejects.toMatchObject({ code: Code.InvalidArgument });
   const task = run("pr.thread.ask");
   const first = (await task.next()).value as { value: { case: string; value: { id: string; dataJson: string } } };
@@ -97,7 +95,7 @@ it.each([true, false])("keeps the thread chooser separate from reading PRs and w
     await approve(id);
     expect((await pending).value).toEqual({ value: { case: "dataJson", value: "null" } });
   } else {
-    decide("pr.read", "pr.tasks");
+    decide(false);
     await expect(pending).rejects.toMatchObject({ code: Code.PermissionDenied });
   }
   await expect(approve(id)).rejects.toMatchObject({ code: Code.FailedPrecondition });
@@ -107,8 +105,7 @@ it.each([true, false])("keeps the thread chooser separate from reading PRs and w
 });
 
 it("opens an unlinked diff once and revalidates a link before handing it to the browser", async () => {
-  const { run, decide, apply, detail, approve } = fixture();
-  decide("pr.read", "pr.tasks");
+  const { run, apply, detail, approve } = fixture();
   const target = { repo: "Org/Repo", number: 7 };
   await expect(run("pr.diff.show", { ...target, path: "../bad" }).next()).rejects.toThrow();
   const tab = run("pr.diff.show", { ...target, path: "src/main.go" });

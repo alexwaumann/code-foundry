@@ -260,7 +260,7 @@ export type PageShot = Message<"codefoundry.v1.PageShot"> & {
   path: string;
 
   /**
-   * The thread the page acts for; "" for a page the user allowed, which no thread owns.
+   * The thread the page acts for; "" for a page no thread owns.
    *
    * @generated from field: string thread_id = 2;
    */

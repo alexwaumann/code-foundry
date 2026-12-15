@@ -579,14 +579,11 @@ message PreviewFileResponse {
   // config home, or is otherwise too broad to hand a page (so its relative links to other
   // files do not load).
   bool single_file = 3;
-  // The thread whose pages directory holds the file (<home>/pages/<thread id>/...): the
-  // page is that thread's own, so the GUI gives it the thread's bridge in a tab linked to
-  // it without reading the thread's log. Empty for any other file.
-  string page_thread = 4;
-  // Who owns the page and whether it may use the bridge (PageService.GetPage's answer,
+  reserved 4;
+  reserved "page_thread";
+  // Who owns the page and whether it is trusted (PageService.GetPage's answer,
   // docs/notes/page-ownership-daemon.md), read with the grant so the frame's host is made
-  // right from the start. UNAVAILABLE for a file that is not such a page. Unset from an
-  // older daemon: page_thread alone then.
+  // right from the start. With unavailable_reason for a file that is not such a page.
   PageAccess page = 5;
 }
 

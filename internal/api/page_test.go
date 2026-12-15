@@ -20,8 +20,9 @@ import (
 )
 
 // pageEnv is a home with pages in every state, and a page store over it with the
-// preview's floor: owned.html shown by t-1, allowed.html and refused.html answered,
-// new.html not asked about, pages/t-1/own.html in t-1's pages directory.
+// preview's floor: made.html written by t-1, trusted.html and revoked.html the user's,
+// shown.html untrusted and shown by t-1, new.html untrusted and no one's,
+// pages/t-1/own.html in t-1's pages directory.
 type pageEnv struct {
 	root  string
 	store *page.Store
@@ -33,7 +34,7 @@ func newPageEnv(t *testing.T) pageEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"owned.html", "allowed.html", "refused.html", "new.html", "notes.txt",
+	for _, f := range []string{"made.html", "trusted.html", "revoked.html", "shown.html", "new.html", "notes.txt",
 		".code-foundry/pages/t-1/own.html", ".ssh/key.html"} {
 		p := filepath.Join(root, f)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -58,15 +59,52 @@ func newPageEnv(t *testing.T) pageEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Record(ctx, "t-1", filepath.Join(root, "owned.html"), page.Written); err != nil {
+	made := filepath.Join(root, "made.html")
+	if err := s.RecordCreation(ctx, made); err != nil {
 		t.Fatal(err)
 	}
-	for f, ok := range map[string]bool{"allowed.html": true, "refused.html": false} {
-		if _, err := s.SetConsent(ctx, filepath.Join(root, f), ok); err != nil {
+	for f, how := range map[string]string{made: page.Written, filepath.Join(root, "shown.html"): page.Shown} {
+		if err := s.Record(ctx, "t-1", f, how); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return pageEnv{root: root, store: s}
+	e := pageEnv{root: root, store: s}
+	for _, f := range []string{"trusted.html", "revoked.html"} {
+		e.trust(t, filepath.Join(root, f), true)
+	}
+	e.trust(t, filepath.Join(root, "revoked.html"), false)
+	return e
+}
+
+// trust has the user trust the page at path, or stop trusting it.
+func (e pageEnv) trust(t *testing.T, path string, on bool) page.Access {
+	t.Helper()
+	a, err := e.store.Access(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err = e.store.SetTrust(t.Context(), path, a.TrustRevision, map[bool]string{true: "trust", false: "untrust"}[on])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+// artifact is a self-contained page a thread created.
+func (e pageEnv) artifact(t *testing.T, name, html string) page.Access {
+	t.Helper()
+	path := filepath.Join(e.root, name)
+	if err := os.WriteFile(path, []byte(html), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.store.RecordCreation(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
+	a, err := e.store.Access(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
 }
 
 func TestPageCreatedByAThread(t *testing.T) {
@@ -81,7 +119,7 @@ func TestPageCreatedByAThread(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := r.Msg.Page; got.ArtifactId == "" || got.Consent != v1.PageConsent_PAGE_CONSENT_NOT_ASKED {
+	if got := r.Msg.Page; got.ArtifactId == "" || !got.Trusted || got.TrustedByUser {
 		t.Fatalf("created: %v", got)
 	}
 }
@@ -120,60 +158,58 @@ func TestGetPageVerifiedDocument(t *testing.T) {
 	}
 }
 
-// PreviewFile answers who owns the page and whether it may use the bridge with the grant;
-// without a page store it leaves page unset, as an older daemon.
+// PreviewFile answers who owns the page and whether it is trusted with the grant; without a
+// page store it leaves page unset.
 func TestFilesystemPreviewFilePage(t *testing.T) {
 	e := newPageEnv(t)
 	h := NewFilesystem(e.root, &projectList{}, testGrants(e.root)).WithPages(e.store)
 	ctx := context.Background()
 	for _, tc := range []struct {
-		path    string
-		owner   string
-		source  v1.PageOwnerSource
-		consent v1.PageConsent
+		path            string
+		owner           string
+		source          v1.PageOwnerSource
+		trusted, byUser bool
 	}{
-		{"owned.html", "t-1", v1.PageOwnerSource_PAGE_OWNER_SOURCE_WRITTEN, v1.PageConsent_PAGE_CONSENT_OWNED},
-		{".code-foundry/pages/t-1/own.html", "t-1", v1.PageOwnerSource_PAGE_OWNER_SOURCE_PAGES_DIRECTORY, v1.PageConsent_PAGE_CONSENT_OWNED},
-		{"allowed.html", "", 0, v1.PageConsent_PAGE_CONSENT_ALLOWED},
-		{"refused.html", "", 0, v1.PageConsent_PAGE_CONSENT_REFUSED},
-		{"new.html", "", 0, v1.PageConsent_PAGE_CONSENT_NOT_ASKED},
-		{"notes.txt", "", 0, v1.PageConsent_PAGE_CONSENT_UNAVAILABLE},
+		{"made.html", "t-1", v1.PageOwnerSource_PAGE_OWNER_SOURCE_WRITTEN, true, false},
+		{".code-foundry/pages/t-1/own.html", "t-1", v1.PageOwnerSource_PAGE_OWNER_SOURCE_PAGES_DIRECTORY, true, false},
+		{"trusted.html", "", 0, true, true},
+		{"revoked.html", "", 0, false, false},
+		{"shown.html", "t-1", v1.PageOwnerSource_PAGE_OWNER_SOURCE_SHOWN, false, false},
+		{"new.html", "", 0, false, false},
+		{"notes.txt", "", 0, false, false},
 	} {
 		res, err := h.PreviewFile(ctx, connect.NewRequest(&v1.PreviewFileRequest{Path: filepath.Join(e.root, tc.path)}))
 		if err != nil {
 			t.Fatalf("%s: %v", tc.path, err)
 		}
 		p := res.Msg.GetPage()
-		if p.GetOwnerThread() != tc.owner || p.GetOwnerSource() != tc.source || p.GetConsent() != tc.consent {
-			t.Errorf("%s: page %v; want owner %q %v, %v", tc.path, p, tc.owner, tc.source, tc.consent)
+		if p.GetOwnerThread() != tc.owner || p.GetOwnerSource() != tc.source || p.GetTrusted() != tc.trusted || p.GetTrustedByUser() != tc.byUser {
+			t.Errorf("%s: page %v; want %+v", tc.path, p, tc)
 		}
-		if tc.consent == v1.PageConsent_PAGE_CONSENT_UNAVAILABLE {
+		if tc.path == "notes.txt" {
 			if !strings.HasSuffix(p.GetUnavailableReason(), "notes.txt is not an .html or .htm file") || strings.HasPrefix(p.GetUnavailableReason(), "invalid") || p.GetPath() != "" {
 				t.Errorf("%s: unavailable without a reason or with a path: %v", tc.path, p)
 			}
-		} else if p.GetPath() != filepath.Join(e.root, tc.path) {
-			t.Errorf("%s: path %q", tc.path, p.GetPath())
+		} else if p.GetPath() != filepath.Join(e.root, tc.path) || p.GetUnavailableReason() != "" {
+			t.Errorf("%s: %v", tc.path, p)
 		}
 	}
-	// Every owner, the pages directory's thread first; storage is the file's.
+	// Every owner, the pages directory's thread first.
 	if err := e.store.Record(ctx, "t-1", filepath.Join(e.root, ".code-foundry/pages/t-1/own.html"), page.Shown); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.store.SetConsent(ctx, filepath.Join(e.root, "allowed.html"), true); err != nil {
-		t.Fatal(err)
-	}
 	for path, want := range map[string][]*v1.PageOwner{
-		"owned.html":                       {{ThreadId: "t-1", Source: v1.PageOwnerSource_PAGE_OWNER_SOURCE_WRITTEN}},
+		"made.html":                        {{ThreadId: "t-1", Source: v1.PageOwnerSource_PAGE_OWNER_SOURCE_WRITTEN}},
 		".code-foundry/pages/t-1/own.html": {{ThreadId: "t-1", Source: v1.PageOwnerSource_PAGE_OWNER_SOURCE_SHOWN}},
-		"allowed.html":                     nil,
+		"trusted.html":                     nil,
 	} {
 		res, err := h.PreviewFile(ctx, connect.NewRequest(&v1.PreviewFileRequest{Path: filepath.Join(e.root, path)}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		p := res.Msg.GetPage()
-		if !p.GetStoragePerFile() || len(p.GetOwners()) != len(want) {
-			t.Fatalf("%s: %v; want owners %v and storage per file", path, p, want)
+		if len(p.GetOwners()) != len(want) {
+			t.Fatalf("%s: %v; want owners %v", path, p, want)
 		}
 		for i, o := range want {
 			if got := p.GetOwners()[i]; got.GetThreadId() != o.GetThreadId() || got.GetSource() != o.GetSource() {
@@ -182,16 +218,15 @@ func TestFilesystemPreviewFilePage(t *testing.T) {
 		}
 	}
 	res, err := NewFilesystem(e.root, &projectList{}, testGrants(e.root)).PreviewFile(ctx,
-		connect.NewRequest(&v1.PreviewFileRequest{Path: filepath.Join(e.root, "owned.html")}))
+		connect.NewRequest(&v1.PreviewFileRequest{Path: filepath.Join(e.root, "made.html")}))
 	if err != nil || res.Msg.Page != nil {
 		t.Errorf("no page store: %v, %v; want page unset", res.Msg.GetPage(), err)
 	}
 }
 
-// PageService refuses a page the user has not allowed (FailedPrecondition) or did not
-// allow (PermissionDenied), whatever the GUI says; it serves an allowed one and an owned
-// one; and a path the preview refuses is never answered for.
-func TestPageServiceConsent(t *testing.T) {
+// PageService serves a trusted page and refuses any other (PermissionDenied), whatever the
+// GUI says and whichever thread owns it; a path the preview refuses is never answered for.
+func TestPageServiceTrust(t *testing.T) {
 	e := newPageEnv(t)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") }))
 	defer upstream.Close()
@@ -205,12 +240,13 @@ func TestPageServiceConsent(t *testing.T) {
 		path string
 		code connect.Code // 0: served
 	}{
-		{"owned.html", 0},
+		{"made.html", 0},
 		{".code-foundry/pages/t-1/own.html", 0},
-		{"allowed.html", 0},
-		{"~/allowed.html", 0},
-		{"new.html", connect.CodeFailedPrecondition},
-		{"refused.html", connect.CodePermissionDenied},
+		{"trusted.html", 0},
+		{"~/trusted.html", 0},
+		{"new.html", connect.CodePermissionDenied},
+		{"shown.html", connect.CodePermissionDenied},
+		{"revoked.html", connect.CodePermissionDenied},
 		{".ssh/key.html", connect.CodePermissionDenied},
 		{"notes.txt", connect.CodeInvalidArgument},
 		{"missing.html", connect.CodeNotFound},
@@ -233,13 +269,13 @@ func TestPageServiceConsent(t *testing.T) {
 	}
 	// GetPage answers for any page, and refuses what the preview refuses.
 	got, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: "~/new.html"}))
-	if err != nil || got.Msg.GetPage().GetConsent() != v1.PageConsent_PAGE_CONSENT_NOT_ASKED || got.Msg.GetPage().GetPath() != filepath.Join(e.root, "new.html") {
+	if err != nil || got.Msg.GetPage().GetTrusted() || got.Msg.GetPage().GetPath() != filepath.Join(e.root, "new.html") {
 		t.Errorf("GetPage(new) = %v, %v", got.Msg.GetPage(), err)
 	}
 	if _, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: filepath.Join(e.root, ".ssh/key.html")})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("GetPage(guarded) = %v", err)
 	}
-	if _, err := NewPage(e.store, e.root, nil).ProxyFetch(ctx, connect.NewRequest(&v1.PageProxyFetchRequest{Path: filepath.Join(e.root, "allowed.html"), Url: upstream.URL})); connect.CodeOf(err) != connect.CodeUnimplemented {
+	if _, err := NewPage(e.store, e.root, nil).ProxyFetch(ctx, connect.NewRequest(&v1.PageProxyFetchRequest{Path: filepath.Join(e.root, "trusted.html"), Url: upstream.URL})); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("no client: %v", err)
 	}
 }

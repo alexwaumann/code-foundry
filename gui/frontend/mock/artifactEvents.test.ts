@@ -18,13 +18,13 @@ function fixture() {
     threadExists: () => false, shownBy: () => [],
   };
   const path = HOME + "/dashboard.html", artifactId = "dashboard";
-  const { documentId } = pages.script(path, { artifact: artifactId });
+  let { documentId } = pages.script(path, { artifact: artifactId });
   const world = { pages, events, threadListSnapshot: () => ({ event: { case: "snapshot", value: {
     threads: [{ id: "1", name: "Initial", claudeSessionId: "private" }],
   } } }) } as unknown as World;
-  function decide(choice: "allow" | "deny") {
-    const { revision } = pages.permissions({ path }, false);
-    pages.permissions({ path, artifact: artifactId, revision, [choice]: "threads.read" }, true);
+  function decide(trusted: boolean) {
+    // Trusting again is another document: the one refused does not come back.
+    ({ documentId } = pages.script(path, { trusted: String(trusted) }));
     events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: { paths: [path] } } } });
   }
   function watch(source: string) {
@@ -34,11 +34,12 @@ function fixture() {
   return { events, decide, watch };
 }
 
-it("joins before the first snapshot, filters updates and closes on denial", async () => {
+it("joins before the first snapshot, filters updates and closes when the trust ends", async () => {
   const { events, decide, watch } = fixture();
+  decide(false);
   await expect(watch("threads").next()).rejects.toMatchObject({ code: Code.PermissionDenied });
+  decide(true);
   await expect(watch("ui").next()).rejects.toMatchObject({ code: Code.InvalidArgument });
-  decide("allow");
   const stream = watch("threads");
   const first = await stream.next();
   expect(first.value).toMatchObject({ snapshot: true });
@@ -52,14 +53,13 @@ it("joins before the first snapshot, filters updates and closes on denial", asyn
   expect(next.value).toMatchObject({ snapshot: false });
   expect(JSON.stringify(next)).toContain("Changed");
   expect(JSON.stringify(next)).not.toContain("private");
-  decide("deny");
+  decide(false);
   await expect(stream.next()).rejects.toMatchObject({ code: Code.PermissionDenied });
   expect(events.size).toBe(0);
 });
 
 it("releases the hub even when the client closes during its snapshot", async () => {
-  const { events, decide, watch } = fixture();
-  decide("allow");
+  const { events, watch } = fixture();
   const stream = watch("threads");
   await stream.next();
   await stream.return(undefined);

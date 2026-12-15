@@ -2,44 +2,24 @@ package plugin
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// ArtifactActionGroup admits only reviewed, non-navigation registry writes.
-// A new plugin command is never automatically available to documents.
-func ArtifactActionGroup(name string) (string, error) {
-	var want string
-	switch name {
-	case "thread.pin", "thread.rename", "thread.archive":
-		want = "threads.manage"
-	case "pr.refresh":
-		want = "pr.read"
-	case "pr.review", "pr.comment", "pr.review.request":
-		want = "pr.review"
-	case "pr.draft", "pr.ready", "pr.close", "pr.reopen", "pr.checkbox", "pr.merge", "pr.auto-merge", "pr.revert":
-		want = "pr.manage"
-	}
+// ArtifactAction reports a write a trusted HTML page may ask for (pluginsdk's page operations).
+func ArtifactAction(name string) bool {
 	spec, ok := pluginsdk.PageCommand(name)
-	if want != "" && ok && !spec.ReadOnly && !spec.Resource && !spec.Navigation {
-		for _, c := range artifactCapabilities {
-			if c.Name == want && slices.Contains(c.Commands, name) {
-				return want, nil
-			}
-		}
-	}
-	return "", fmt.Errorf("%w: unavailable artifact action", ErrInvalidArgument)
+	return ok && !spec.Plugin && !spec.ReadOnly && !spec.Resource && !spec.Navigation
 }
 
 // ArtifactActionArgs applies the plugin SDK's exact schema. A document never
 // inherits a target from the active tab. Require the full thread ID so a
 // suffix can't resolve to another thread during confirmation.
 func ArtifactActionArgs(cmd command.Command, raw string) (map[string]string, error) {
-	if _, err := ArtifactActionGroup(cmd.Name); err != nil {
-		return nil, err
+	if !ArtifactAction(cmd.Name) {
+		return nil, fmt.Errorf("%w: unavailable artifact action", ErrInvalidArgument)
 	}
 	if cmd.ReadOnly {
 		return nil, fmt.Errorf("%w: unavailable artifact action", ErrFailedPrecondition)

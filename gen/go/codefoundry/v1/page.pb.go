@@ -21,72 +21,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// The user's answer for a page, and whether the page may use the bridge.
-type PageConsent int32
-
-const (
-	// An older daemon: no answer; read FilesystemService.PreviewFile's page_thread alone.
-	PageConsent_PAGE_CONSENT_UNSPECIFIED PageConsent = 0
-	// A thread owns the page (owner_thread): allowed without asking.
-	PageConsent_PAGE_CONSENT_OWNED PageConsent = 1
-	// No thread owns it and the user allowed it: the bridge without a thread.
-	PageConsent_PAGE_CONSENT_ALLOWED PageConsent = 2
-	// No thread owns it and the user did not allow it: no bridge, not asked again.
-	PageConsent_PAGE_CONSENT_REFUSED PageConsent = 3
-	// No thread owns it and the user has not answered: ask (page.allow, page.disallow).
-	PageConsent_PAGE_CONSENT_NOT_ASKED PageConsent = 4
-	// Not a page the bridge is ever given (a file outside home, not .html or .htm, a link
-	// whose target is gone): no bridge, nothing to ask. Only in PreviewFileResponse.page.
-	PageConsent_PAGE_CONSENT_UNAVAILABLE PageConsent = 5
-)
-
-// Enum value maps for PageConsent.
-var (
-	PageConsent_name = map[int32]string{
-		0: "PAGE_CONSENT_UNSPECIFIED",
-		1: "PAGE_CONSENT_OWNED",
-		2: "PAGE_CONSENT_ALLOWED",
-		3: "PAGE_CONSENT_REFUSED",
-		4: "PAGE_CONSENT_NOT_ASKED",
-		5: "PAGE_CONSENT_UNAVAILABLE",
-	}
-	PageConsent_value = map[string]int32{
-		"PAGE_CONSENT_UNSPECIFIED": 0,
-		"PAGE_CONSENT_OWNED":       1,
-		"PAGE_CONSENT_ALLOWED":     2,
-		"PAGE_CONSENT_REFUSED":     3,
-		"PAGE_CONSENT_NOT_ASKED":   4,
-		"PAGE_CONSENT_UNAVAILABLE": 5,
-	}
-)
-
-func (x PageConsent) Enum() *PageConsent {
-	p := new(PageConsent)
-	*p = x
-	return p
-}
-
-func (x PageConsent) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (PageConsent) Descriptor() protoreflect.EnumDescriptor {
-	return file_codefoundry_v1_page_proto_enumTypes[0].Descriptor()
-}
-
-func (PageConsent) Type() protoreflect.EnumType {
-	return &file_codefoundry_v1_page_proto_enumTypes[0]
-}
-
-func (x PageConsent) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use PageConsent.Descriptor instead.
-func (PageConsent) EnumDescriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{0}
-}
-
 // How a thread came to own a page.
 type PageOwnerSource int32
 
@@ -129,11 +63,11 @@ func (x PageOwnerSource) String() string {
 }
 
 func (PageOwnerSource) Descriptor() protoreflect.EnumDescriptor {
-	return file_codefoundry_v1_page_proto_enumTypes[1].Descriptor()
+	return file_codefoundry_v1_page_proto_enumTypes[0].Descriptor()
 }
 
 func (PageOwnerSource) Type() protoreflect.EnumType {
-	return &file_codefoundry_v1_page_proto_enumTypes[1]
+	return &file_codefoundry_v1_page_proto_enumTypes[0]
 }
 
 func (x PageOwnerSource) Number() protoreflect.EnumNumber {
@@ -142,7 +76,7 @@ func (x PageOwnerSource) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PageOwnerSource.Descriptor instead.
 func (PageOwnerSource) EnumDescriptor() ([]byte, []int) {
-	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{1}
+	return file_codefoundry_v1_page_proto_rawDescGZIP(), []int{0}
 }
 
 // PageOwner is one thread that owns a page.
@@ -201,8 +135,8 @@ func (x *PageOwner) GetSource() PageOwnerSource {
 // PageAccess is what the daemon says about one page file.
 type PageAccess struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The file's absolute path with its symlinks resolved: the key the answer, the storage
-	// and the fetch cap are kept by. Empty with UNAVAILABLE when it could not be resolved.
+	// The file's absolute path with its symlinks resolved: the key the trust, the storage
+	// and the fetch cap are kept by. Empty with unavailable_reason when it could not be resolved.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	// The page's first owner (owners[0]): the thread a page acts for where no thread of its
 	// own is given, such as a File tab linked to a thread that is not one of its owners
@@ -211,12 +145,8 @@ type PageAccess struct {
 	OwnerThread string `protobuf:"bytes,2,opt,name=owner_thread,json=ownerThread,proto3" json:"owner_thread,omitempty"`
 	// How owner_thread came to own the page.
 	OwnerSource PageOwnerSource `protobuf:"varint,3,opt,name=owner_source,json=ownerSource,proto3,enum=codefoundry.v1.PageOwnerSource" json:"owner_source,omitempty"`
-	// Whether the page may use the bridge: OWNED and ALLOWED may.
-	Consent PageConsent `protobuf:"varint,4,opt,name=consent,proto3,enum=codefoundry.v1.PageConsent" json:"consent,omitempty"`
-	// The user's own answer, kept even while a thread owns the page (it counts once none
-	// does): ALLOWED, REFUSED or NOT_ASKED.
-	Answer PageConsent `protobuf:"varint,5,opt,name=answer,proto3,enum=codefoundry.v1.PageConsent" json:"answer,omitempty"`
-	// Why the page is UNAVAILABLE, for the frame's notice.
+	// Why the file is not a page that can be trusted (outside home, not .html or .htm, a link
+	// whose target is gone), for the frame's notice. Only in PreviewFileResponse.page.
 	UnavailableReason string `protobuf:"bytes,6,opt,name=unavailable_reason,json=unavailableReason,proto3" json:"unavailable_reason,omitempty"`
 	// Every thread that owns the page: each that showed or wrote it, and the thread whose
 	// pages directory holds it; that thread first, then the others by when they first
@@ -224,31 +154,27 @@ type PageAccess struct {
 	// no thread's only once none is left. A File tab acts for its own thread when that is
 	// one of them, else for owner_thread; a thread's card acts for its thread.
 	Owners []*PageOwner `protobuf:"bytes,7,rep,name=owners,proto3" json:"owners,omitempty"`
-	// The page's cf.storage is its file's (PageService.PageStorage), whichever thread the
-	// page acts for. Set by every daemon that keeps storage per page file; unset (an older
-	// daemon), a thread's page keeps it in the thread's (ThreadService.PageStorage).
-	StoragePerFile bool `protobuf:"varint,8,opt,name=storage_per_file,json=storagePerFile,proto3" json:"storage_per_file,omitempty"`
-	// For a trusted page only: its opaque identity, which no edit changes. Never
-	// a permission or evidence that this caller can act for the document.
+	// For a trusted page only: its opaque identity, which no edit changes. It is no
+	// evidence that this caller can act for the document.
 	ArtifactId string `protobuf:"bytes,9,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
-	// Names the bytes a view is served, independent of permission changes. It
-	// changes with them so a view loads the page again, and never decides trust.
+	// Names the bytes a view is served, and changes with them, so a view loads the page again, and never decides trust.
 	// Empty for a page too large to serve as a document.
 	DocumentId string `protobuf:"bytes,10,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
-	// This trusted page opts in to the self-contained view SDK. Grants nothing.
+	// This trusted page opts in to the self-contained view SDK.
 	ArtifactSdk bool `protobuf:"varint,11,opt,name=artifact_sdk,json=artifactSdk,proto3" json:"artifact_sdk,omitempty"`
 	// The preview server can deliver this ordinary trusted page directly
 	// after rechecking document_id. Absent on older daemons.
 	DirectPreview bool `protobuf:"varint,12,opt,name=direct_preview,json=directPreview,proto3" json:"direct_preview,omitempty"`
-	// "sandbox" for an untrusted page, "manual" for one the user trusted. Empty
-	// for one a thread created and from legacy daemons. Trust is in the page's
-	// path: it lasts through every edit until the user stops it.
-	TrustState string `protobuf:"bytes,13,opt,name=trust_state,json=trustState,proto3" json:"trust_state,omitempty"`
 	// What page.trust.set needs to change the trust: it names the decision the
 	// user saw, not the file's content. Empty when the page cannot be trusted.
 	TrustRevision string `protobuf:"bytes,14,opt,name=trust_revision,json=trustRevision,proto3" json:"trust_revision,omitempty"`
-	// "restore" when trusting the page again brings back saved access or keys.
-	TrustHistory  string `protobuf:"bytes,15,opt,name=trust_history,json=trustHistory,proto3" json:"trust_history,omitempty"`
+	// "restore" when trusting the page again brings back its saved keys.
+	TrustHistory string `protobuf:"bytes,15,opt,name=trust_history,json=trustHistory,proto3" json:"trust_history,omitempty"`
+	// Whether the page may use the whole page API. Trust is in the page's path: it lasts
+	// through every edit until the user stops it.
+	Trusted bool `protobuf:"varint,16,opt,name=trusted,proto3" json:"trusted,omitempty"`
+	// It is trusted by the user's own decision, not because a thread created it.
+	TrustedByUser bool `protobuf:"varint,17,opt,name=trusted_by_user,json=trustedByUser,proto3" json:"trusted_by_user,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -304,20 +230,6 @@ func (x *PageAccess) GetOwnerSource() PageOwnerSource {
 	return PageOwnerSource_PAGE_OWNER_SOURCE_UNSPECIFIED
 }
 
-func (x *PageAccess) GetConsent() PageConsent {
-	if x != nil {
-		return x.Consent
-	}
-	return PageConsent_PAGE_CONSENT_UNSPECIFIED
-}
-
-func (x *PageAccess) GetAnswer() PageConsent {
-	if x != nil {
-		return x.Answer
-	}
-	return PageConsent_PAGE_CONSENT_UNSPECIFIED
-}
-
 func (x *PageAccess) GetUnavailableReason() string {
 	if x != nil {
 		return x.UnavailableReason
@@ -330,13 +242,6 @@ func (x *PageAccess) GetOwners() []*PageOwner {
 		return x.Owners
 	}
 	return nil
-}
-
-func (x *PageAccess) GetStoragePerFile() bool {
-	if x != nil {
-		return x.StoragePerFile
-	}
-	return false
 }
 
 func (x *PageAccess) GetArtifactId() string {
@@ -367,13 +272,6 @@ func (x *PageAccess) GetDirectPreview() bool {
 	return false
 }
 
-func (x *PageAccess) GetTrustState() string {
-	if x != nil {
-		return x.TrustState
-	}
-	return ""
-}
-
 func (x *PageAccess) GetTrustRevision() string {
 	if x != nil {
 		return x.TrustRevision
@@ -386,6 +284,20 @@ func (x *PageAccess) GetTrustHistory() string {
 		return x.TrustHistory
 	}
 	return ""
+}
+
+func (x *PageAccess) GetTrusted() bool {
+	if x != nil {
+		return x.Trusted
+	}
+	return false
+}
+
+func (x *PageAccess) GetTrustedByUser() bool {
+	if x != nil {
+		return x.TrustedByUser
+	}
+	return false
 }
 
 type GetPageRequest struct {
@@ -1592,16 +1504,16 @@ func (x *PageProxyFetchResponse) GetStatusText() string {
 	return ""
 }
 
-// PageEvent says which pages the daemon may now answer otherwise for (an owner, the user's
-// answer), so a client showing one reads its answer again (FilesystemService.PreviewFile or
-// GetPage) and every frame on it follows: a page refused in one window or from the CLI stops
-// in every window, and a page whose last owning thread is removed is asked about again. It is
+// PageEvent says which pages the daemon may now answer otherwise for (an owner, its trust),
+// so a client showing one reads its access again (FilesystemService.PreviewFile or GetPage)
+// and every frame on it follows: a page the user stops trusting in one window or from the
+// CLI stops in every window. It is
 // EventService's page source (EVENT_SOURCE_PAGE). It names pages, never their answer, and
 // may name one whose answer did not change. It also names pages whose storage changed
 // (storage_paths), never the values.
 type PageEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The resolved paths (PageAccess.path) that got an owner (owners) or another answer.
+	// The resolved paths (PageAccess.path) that got an owner (owners) or another trust.
 	Paths []string `protobuf:"bytes,1,rep,name=paths,proto3" json:"paths,omitempty"`
 	// A thread that was removed: every page it owned lost it from owners (and has no owner
 	// now when it was the last).
@@ -1612,7 +1524,7 @@ type PageEvent struct {
 	// The resolved paths whose cf.storage a write changed (SetPageStorage), from any client:
 	// a client with frames on one reads it again (PageStorage) and hands it to them, so every
 	// open copy of a page hears another's write (docs/notes/page-storage-change-event.md). Not
-	// a change of answer: paths stays empty for it. An event names only one of the two.
+	// a change of access: paths stays empty for it. An event names only one of the two.
 	StoragePaths  []string `protobuf:"bytes,4,rep,name=storage_paths,json=storagePaths,proto3" json:"storage_paths,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1763,8 +1675,7 @@ type CheckPageResponse struct {
 	Report *PageCheckReport       `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
 	// The PNG when asked and drawn (report.shot_error says why not).
 	Png []byte `protobuf:"bytes,2,opt,name=png,proto3" json:"png,omitempty"`
-	// The width it was rendered at, and the thread it acted for ("" for none: a page the
-	// user allowed).
+	// The width it was rendered at, and the thread it acted for ("" for none).
 	Width    int32  `protobuf:"varint,3,opt,name=width,proto3" json:"width,omitempty"`
 	ThreadId string `protobuf:"bytes,4,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	// The resolved path (PageAccess.path).
@@ -2294,28 +2205,25 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x19codefoundry/v1/page.proto\x12\x0ecodefoundry.v1\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1bcodefoundry/v1/plugin.proto\"a\n" +
 	"\tPageOwner\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x127\n" +
-	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\xf8\x04\n" +
+	"\x06source\x18\x02 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\x06source\"\xcb\x04\n" +
 	"\n" +
 	"PageAccess\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
 	"\fowner_thread\x18\x02 \x01(\tR\vownerThread\x12B\n" +
-	"\fowner_source\x18\x03 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\vownerSource\x125\n" +
-	"\aconsent\x18\x04 \x01(\x0e2\x1b.codefoundry.v1.PageConsentR\aconsent\x123\n" +
-	"\x06answer\x18\x05 \x01(\x0e2\x1b.codefoundry.v1.PageConsentR\x06answer\x12-\n" +
+	"\fowner_source\x18\x03 \x01(\x0e2\x1f.codefoundry.v1.PageOwnerSourceR\vownerSource\x12-\n" +
 	"\x12unavailable_reason\x18\x06 \x01(\tR\x11unavailableReason\x121\n" +
-	"\x06owners\x18\a \x03(\v2\x19.codefoundry.v1.PageOwnerR\x06owners\x12(\n" +
-	"\x10storage_per_file\x18\b \x01(\bR\x0estoragePerFile\x12\x1f\n" +
+	"\x06owners\x18\a \x03(\v2\x19.codefoundry.v1.PageOwnerR\x06owners\x12\x1f\n" +
 	"\vartifact_id\x18\t \x01(\tR\n" +
 	"artifactId\x12\x1f\n" +
 	"\vdocument_id\x18\n" +
 	" \x01(\tR\n" +
 	"documentId\x12!\n" +
 	"\fartifact_sdk\x18\v \x01(\bR\vartifactSdk\x12%\n" +
-	"\x0edirect_preview\x18\f \x01(\bR\rdirectPreview\x12\x1f\n" +
-	"\vtrust_state\x18\r \x01(\tR\n" +
-	"trustState\x12%\n" +
+	"\x0edirect_preview\x18\f \x01(\bR\rdirectPreview\x12%\n" +
 	"\x0etrust_revision\x18\x0e \x01(\tR\rtrustRevision\x12#\n" +
-	"\rtrust_history\x18\x0f \x01(\tR\ftrustHistory\"E\n" +
+	"\rtrust_history\x18\x0f \x01(\tR\ftrustHistory\x12\x18\n" +
+	"\atrusted\x18\x10 \x01(\bR\atrusted\x12&\n" +
+	"\x0ftrusted_by_user\x18\x11 \x01(\bR\rtrustedByUserJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\b\x10\tJ\x04\b\r\x10\x0eR\aconsentR\x06answerR\x10storage_per_fileR\vtrust_state\"E\n" +
 	"\x0eGetPageRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +
@@ -2483,14 +2391,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x0eservice_origin\x18\x05 \x01(\tR\rserviceOrigin\x12\x1f\n" +
 	"\vhttp_status\x18\x06 \x01(\x05R\n" +
 	"httpStatus\x12\x1b\n" +
-	"\tbody_json\x18\a \x01(\tR\bbodyJson*\xb1\x01\n" +
-	"\vPageConsent\x12\x1c\n" +
-	"\x18PAGE_CONSENT_UNSPECIFIED\x10\x00\x12\x16\n" +
-	"\x12PAGE_CONSENT_OWNED\x10\x01\x12\x18\n" +
-	"\x14PAGE_CONSENT_ALLOWED\x10\x02\x12\x18\n" +
-	"\x14PAGE_CONSENT_REFUSED\x10\x03\x12\x1a\n" +
-	"\x16PAGE_CONSENT_NOT_ASKED\x10\x04\x12\x1c\n" +
-	"\x18PAGE_CONSENT_UNAVAILABLE\x10\x05*\x97\x01\n" +
+	"\tbody_json\x18\a \x01(\tR\bbodyJson*\x97\x01\n" +
 	"\x0fPageOwnerSource\x12!\n" +
 	"\x1dPAGE_OWNER_SOURCE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17PAGE_OWNER_SOURCE_SHOWN\x10\x01\x12\x1d\n" +
@@ -2523,93 +2424,90 @@ func file_codefoundry_v1_page_proto_rawDescGZIP() []byte {
 	return file_codefoundry_v1_page_proto_rawDescData
 }
 
-var file_codefoundry_v1_page_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_codefoundry_v1_page_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_codefoundry_v1_page_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_codefoundry_v1_page_proto_goTypes = []any{
-	(PageConsent)(0),                      // 0: codefoundry.v1.PageConsent
-	(PageOwnerSource)(0),                  // 1: codefoundry.v1.PageOwnerSource
-	(*PageOwner)(nil),                     // 2: codefoundry.v1.PageOwner
-	(*PageAccess)(nil),                    // 3: codefoundry.v1.PageAccess
-	(*GetPageRequest)(nil),                // 4: codefoundry.v1.GetPageRequest
-	(*GetPageResponse)(nil),               // 5: codefoundry.v1.GetPageResponse
-	(*InvokeArtifactActionRequest)(nil),   // 6: codefoundry.v1.InvokeArtifactActionRequest
-	(*ArtifactActionResponse)(nil),        // 7: codefoundry.v1.ArtifactActionResponse
-	(*ArtifactNavigation)(nil),            // 8: codefoundry.v1.ArtifactNavigation
-	(*ApproveArtifactActionRequest)(nil),  // 9: codefoundry.v1.ApproveArtifactActionRequest
-	(*ApproveArtifactActionResponse)(nil), // 10: codefoundry.v1.ApproveArtifactActionResponse
-	(*WatchArtifactEventsRequest)(nil),    // 11: codefoundry.v1.WatchArtifactEventsRequest
-	(*ArtifactEvent)(nil),                 // 12: codefoundry.v1.ArtifactEvent
-	(*ArtifactResourceQuery)(nil),         // 13: codefoundry.v1.ArtifactResourceQuery
-	(*ReadArtifactResourceRequest)(nil),   // 14: codefoundry.v1.ReadArtifactResourceRequest
-	(*ReadArtifactResourceResponse)(nil),  // 15: codefoundry.v1.ReadArtifactResourceResponse
-	(*WatchArtifactResourceRequest)(nil),  // 16: codefoundry.v1.WatchArtifactResourceRequest
-	(*ArtifactResource)(nil),              // 17: codefoundry.v1.ArtifactResource
-	(*PageFileStorageRequest)(nil),        // 18: codefoundry.v1.PageFileStorageRequest
-	(*PageFileStorageResponse)(nil),       // 19: codefoundry.v1.PageFileStorageResponse
-	(*SetPageFileStorageRequest)(nil),     // 20: codefoundry.v1.SetPageFileStorageRequest
-	(*SetPageFileStorageResponse)(nil),    // 21: codefoundry.v1.SetPageFileStorageResponse
-	(*PageProxyFetchRequest)(nil),         // 22: codefoundry.v1.PageProxyFetchRequest
-	(*PageProxyFetchResponse)(nil),        // 23: codefoundry.v1.PageProxyFetchResponse
-	(*PageEvent)(nil),                     // 24: codefoundry.v1.PageEvent
-	(*CheckPageRequest)(nil),              // 25: codefoundry.v1.CheckPageRequest
-	(*CheckPageResponse)(nil),             // 26: codefoundry.v1.CheckPageResponse
-	(*PageCheckReport)(nil),               // 27: codefoundry.v1.PageCheckReport
-	(*PageCheckProblem)(nil),              // 28: codefoundry.v1.PageCheckProblem
-	(*ArtifactCredentialRequest)(nil),     // 29: codefoundry.v1.ArtifactCredentialRequest
-	(*ArtifactCredentialResponse)(nil),    // 30: codefoundry.v1.ArtifactCredentialResponse
-	nil,                                   // 31: codefoundry.v1.PageFileStorageResponse.ValuesEntry
-	nil,                                   // 32: codefoundry.v1.SetPageFileStorageResponse.ValuesEntry
-	nil,                                   // 33: codefoundry.v1.PageProxyFetchRequest.HeadersEntry
-	nil,                                   // 34: codefoundry.v1.PageProxyFetchResponse.HeadersEntry
-	(*FrontendConfirmation)(nil),          // 35: codefoundry.v1.FrontendConfirmation
-	(*StreamHeartbeat)(nil),               // 36: codefoundry.v1.StreamHeartbeat
+	(PageOwnerSource)(0),                  // 0: codefoundry.v1.PageOwnerSource
+	(*PageOwner)(nil),                     // 1: codefoundry.v1.PageOwner
+	(*PageAccess)(nil),                    // 2: codefoundry.v1.PageAccess
+	(*GetPageRequest)(nil),                // 3: codefoundry.v1.GetPageRequest
+	(*GetPageResponse)(nil),               // 4: codefoundry.v1.GetPageResponse
+	(*InvokeArtifactActionRequest)(nil),   // 5: codefoundry.v1.InvokeArtifactActionRequest
+	(*ArtifactActionResponse)(nil),        // 6: codefoundry.v1.ArtifactActionResponse
+	(*ArtifactNavigation)(nil),            // 7: codefoundry.v1.ArtifactNavigation
+	(*ApproveArtifactActionRequest)(nil),  // 8: codefoundry.v1.ApproveArtifactActionRequest
+	(*ApproveArtifactActionResponse)(nil), // 9: codefoundry.v1.ApproveArtifactActionResponse
+	(*WatchArtifactEventsRequest)(nil),    // 10: codefoundry.v1.WatchArtifactEventsRequest
+	(*ArtifactEvent)(nil),                 // 11: codefoundry.v1.ArtifactEvent
+	(*ArtifactResourceQuery)(nil),         // 12: codefoundry.v1.ArtifactResourceQuery
+	(*ReadArtifactResourceRequest)(nil),   // 13: codefoundry.v1.ReadArtifactResourceRequest
+	(*ReadArtifactResourceResponse)(nil),  // 14: codefoundry.v1.ReadArtifactResourceResponse
+	(*WatchArtifactResourceRequest)(nil),  // 15: codefoundry.v1.WatchArtifactResourceRequest
+	(*ArtifactResource)(nil),              // 16: codefoundry.v1.ArtifactResource
+	(*PageFileStorageRequest)(nil),        // 17: codefoundry.v1.PageFileStorageRequest
+	(*PageFileStorageResponse)(nil),       // 18: codefoundry.v1.PageFileStorageResponse
+	(*SetPageFileStorageRequest)(nil),     // 19: codefoundry.v1.SetPageFileStorageRequest
+	(*SetPageFileStorageResponse)(nil),    // 20: codefoundry.v1.SetPageFileStorageResponse
+	(*PageProxyFetchRequest)(nil),         // 21: codefoundry.v1.PageProxyFetchRequest
+	(*PageProxyFetchResponse)(nil),        // 22: codefoundry.v1.PageProxyFetchResponse
+	(*PageEvent)(nil),                     // 23: codefoundry.v1.PageEvent
+	(*CheckPageRequest)(nil),              // 24: codefoundry.v1.CheckPageRequest
+	(*CheckPageResponse)(nil),             // 25: codefoundry.v1.CheckPageResponse
+	(*PageCheckReport)(nil),               // 26: codefoundry.v1.PageCheckReport
+	(*PageCheckProblem)(nil),              // 27: codefoundry.v1.PageCheckProblem
+	(*ArtifactCredentialRequest)(nil),     // 28: codefoundry.v1.ArtifactCredentialRequest
+	(*ArtifactCredentialResponse)(nil),    // 29: codefoundry.v1.ArtifactCredentialResponse
+	nil,                                   // 30: codefoundry.v1.PageFileStorageResponse.ValuesEntry
+	nil,                                   // 31: codefoundry.v1.SetPageFileStorageResponse.ValuesEntry
+	nil,                                   // 32: codefoundry.v1.PageProxyFetchRequest.HeadersEntry
+	nil,                                   // 33: codefoundry.v1.PageProxyFetchResponse.HeadersEntry
+	(*FrontendConfirmation)(nil),          // 34: codefoundry.v1.FrontendConfirmation
+	(*StreamHeartbeat)(nil),               // 35: codefoundry.v1.StreamHeartbeat
 }
 var file_codefoundry_v1_page_proto_depIdxs = []int32{
-	1,  // 0: codefoundry.v1.PageOwner.source:type_name -> codefoundry.v1.PageOwnerSource
-	1,  // 1: codefoundry.v1.PageAccess.owner_source:type_name -> codefoundry.v1.PageOwnerSource
-	0,  // 2: codefoundry.v1.PageAccess.consent:type_name -> codefoundry.v1.PageConsent
-	0,  // 3: codefoundry.v1.PageAccess.answer:type_name -> codefoundry.v1.PageConsent
-	2,  // 4: codefoundry.v1.PageAccess.owners:type_name -> codefoundry.v1.PageOwner
-	3,  // 5: codefoundry.v1.GetPageResponse.page:type_name -> codefoundry.v1.PageAccess
-	35, // 6: codefoundry.v1.ArtifactActionResponse.question:type_name -> codefoundry.v1.FrontendConfirmation
-	8,  // 7: codefoundry.v1.ArtifactActionResponse.navigation:type_name -> codefoundry.v1.ArtifactNavigation
-	36, // 8: codefoundry.v1.ArtifactEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	13, // 9: codefoundry.v1.ReadArtifactResourceRequest.query:type_name -> codefoundry.v1.ArtifactResourceQuery
-	13, // 10: codefoundry.v1.WatchArtifactResourceRequest.query:type_name -> codefoundry.v1.ArtifactResourceQuery
-	36, // 11: codefoundry.v1.ArtifactResource.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	31, // 12: codefoundry.v1.PageFileStorageResponse.values:type_name -> codefoundry.v1.PageFileStorageResponse.ValuesEntry
-	32, // 13: codefoundry.v1.SetPageFileStorageResponse.values:type_name -> codefoundry.v1.SetPageFileStorageResponse.ValuesEntry
-	33, // 14: codefoundry.v1.PageProxyFetchRequest.headers:type_name -> codefoundry.v1.PageProxyFetchRequest.HeadersEntry
-	34, // 15: codefoundry.v1.PageProxyFetchResponse.headers:type_name -> codefoundry.v1.PageProxyFetchResponse.HeadersEntry
-	27, // 16: codefoundry.v1.CheckPageResponse.report:type_name -> codefoundry.v1.PageCheckReport
-	28, // 17: codefoundry.v1.PageCheckReport.problems:type_name -> codefoundry.v1.PageCheckProblem
-	4,  // 18: codefoundry.v1.PageService.GetPage:input_type -> codefoundry.v1.GetPageRequest
-	14, // 19: codefoundry.v1.PageService.ReadArtifactResource:input_type -> codefoundry.v1.ReadArtifactResourceRequest
-	16, // 20: codefoundry.v1.PageService.WatchArtifactResource:input_type -> codefoundry.v1.WatchArtifactResourceRequest
-	11, // 21: codefoundry.v1.PageService.WatchArtifactEvents:input_type -> codefoundry.v1.WatchArtifactEventsRequest
-	6,  // 22: codefoundry.v1.PageService.InvokeArtifactAction:input_type -> codefoundry.v1.InvokeArtifactActionRequest
-	9,  // 23: codefoundry.v1.PageService.ApproveArtifactAction:input_type -> codefoundry.v1.ApproveArtifactActionRequest
-	18, // 24: codefoundry.v1.PageService.PageStorage:input_type -> codefoundry.v1.PageFileStorageRequest
-	20, // 25: codefoundry.v1.PageService.SetPageStorage:input_type -> codefoundry.v1.SetPageFileStorageRequest
-	22, // 26: codefoundry.v1.PageService.ProxyFetch:input_type -> codefoundry.v1.PageProxyFetchRequest
-	25, // 27: codefoundry.v1.PageService.CheckPage:input_type -> codefoundry.v1.CheckPageRequest
-	29, // 28: codefoundry.v1.PageService.ArtifactCredential:input_type -> codefoundry.v1.ArtifactCredentialRequest
-	5,  // 29: codefoundry.v1.PageService.GetPage:output_type -> codefoundry.v1.GetPageResponse
-	15, // 30: codefoundry.v1.PageService.ReadArtifactResource:output_type -> codefoundry.v1.ReadArtifactResourceResponse
-	17, // 31: codefoundry.v1.PageService.WatchArtifactResource:output_type -> codefoundry.v1.ArtifactResource
-	12, // 32: codefoundry.v1.PageService.WatchArtifactEvents:output_type -> codefoundry.v1.ArtifactEvent
-	7,  // 33: codefoundry.v1.PageService.InvokeArtifactAction:output_type -> codefoundry.v1.ArtifactActionResponse
-	10, // 34: codefoundry.v1.PageService.ApproveArtifactAction:output_type -> codefoundry.v1.ApproveArtifactActionResponse
-	19, // 35: codefoundry.v1.PageService.PageStorage:output_type -> codefoundry.v1.PageFileStorageResponse
-	21, // 36: codefoundry.v1.PageService.SetPageStorage:output_type -> codefoundry.v1.SetPageFileStorageResponse
-	23, // 37: codefoundry.v1.PageService.ProxyFetch:output_type -> codefoundry.v1.PageProxyFetchResponse
-	26, // 38: codefoundry.v1.PageService.CheckPage:output_type -> codefoundry.v1.CheckPageResponse
-	30, // 39: codefoundry.v1.PageService.ArtifactCredential:output_type -> codefoundry.v1.ArtifactCredentialResponse
-	29, // [29:40] is the sub-list for method output_type
-	18, // [18:29] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	0,  // 0: codefoundry.v1.PageOwner.source:type_name -> codefoundry.v1.PageOwnerSource
+	0,  // 1: codefoundry.v1.PageAccess.owner_source:type_name -> codefoundry.v1.PageOwnerSource
+	1,  // 2: codefoundry.v1.PageAccess.owners:type_name -> codefoundry.v1.PageOwner
+	2,  // 3: codefoundry.v1.GetPageResponse.page:type_name -> codefoundry.v1.PageAccess
+	34, // 4: codefoundry.v1.ArtifactActionResponse.question:type_name -> codefoundry.v1.FrontendConfirmation
+	7,  // 5: codefoundry.v1.ArtifactActionResponse.navigation:type_name -> codefoundry.v1.ArtifactNavigation
+	35, // 6: codefoundry.v1.ArtifactEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	12, // 7: codefoundry.v1.ReadArtifactResourceRequest.query:type_name -> codefoundry.v1.ArtifactResourceQuery
+	12, // 8: codefoundry.v1.WatchArtifactResourceRequest.query:type_name -> codefoundry.v1.ArtifactResourceQuery
+	35, // 9: codefoundry.v1.ArtifactResource.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	30, // 10: codefoundry.v1.PageFileStorageResponse.values:type_name -> codefoundry.v1.PageFileStorageResponse.ValuesEntry
+	31, // 11: codefoundry.v1.SetPageFileStorageResponse.values:type_name -> codefoundry.v1.SetPageFileStorageResponse.ValuesEntry
+	32, // 12: codefoundry.v1.PageProxyFetchRequest.headers:type_name -> codefoundry.v1.PageProxyFetchRequest.HeadersEntry
+	33, // 13: codefoundry.v1.PageProxyFetchResponse.headers:type_name -> codefoundry.v1.PageProxyFetchResponse.HeadersEntry
+	26, // 14: codefoundry.v1.CheckPageResponse.report:type_name -> codefoundry.v1.PageCheckReport
+	27, // 15: codefoundry.v1.PageCheckReport.problems:type_name -> codefoundry.v1.PageCheckProblem
+	3,  // 16: codefoundry.v1.PageService.GetPage:input_type -> codefoundry.v1.GetPageRequest
+	13, // 17: codefoundry.v1.PageService.ReadArtifactResource:input_type -> codefoundry.v1.ReadArtifactResourceRequest
+	15, // 18: codefoundry.v1.PageService.WatchArtifactResource:input_type -> codefoundry.v1.WatchArtifactResourceRequest
+	10, // 19: codefoundry.v1.PageService.WatchArtifactEvents:input_type -> codefoundry.v1.WatchArtifactEventsRequest
+	5,  // 20: codefoundry.v1.PageService.InvokeArtifactAction:input_type -> codefoundry.v1.InvokeArtifactActionRequest
+	8,  // 21: codefoundry.v1.PageService.ApproveArtifactAction:input_type -> codefoundry.v1.ApproveArtifactActionRequest
+	17, // 22: codefoundry.v1.PageService.PageStorage:input_type -> codefoundry.v1.PageFileStorageRequest
+	19, // 23: codefoundry.v1.PageService.SetPageStorage:input_type -> codefoundry.v1.SetPageFileStorageRequest
+	21, // 24: codefoundry.v1.PageService.ProxyFetch:input_type -> codefoundry.v1.PageProxyFetchRequest
+	24, // 25: codefoundry.v1.PageService.CheckPage:input_type -> codefoundry.v1.CheckPageRequest
+	28, // 26: codefoundry.v1.PageService.ArtifactCredential:input_type -> codefoundry.v1.ArtifactCredentialRequest
+	4,  // 27: codefoundry.v1.PageService.GetPage:output_type -> codefoundry.v1.GetPageResponse
+	14, // 28: codefoundry.v1.PageService.ReadArtifactResource:output_type -> codefoundry.v1.ReadArtifactResourceResponse
+	16, // 29: codefoundry.v1.PageService.WatchArtifactResource:output_type -> codefoundry.v1.ArtifactResource
+	11, // 30: codefoundry.v1.PageService.WatchArtifactEvents:output_type -> codefoundry.v1.ArtifactEvent
+	6,  // 31: codefoundry.v1.PageService.InvokeArtifactAction:output_type -> codefoundry.v1.ArtifactActionResponse
+	9,  // 32: codefoundry.v1.PageService.ApproveArtifactAction:output_type -> codefoundry.v1.ApproveArtifactActionResponse
+	18, // 33: codefoundry.v1.PageService.PageStorage:output_type -> codefoundry.v1.PageFileStorageResponse
+	20, // 34: codefoundry.v1.PageService.SetPageStorage:output_type -> codefoundry.v1.SetPageFileStorageResponse
+	22, // 35: codefoundry.v1.PageService.ProxyFetch:output_type -> codefoundry.v1.PageProxyFetchResponse
+	25, // 36: codefoundry.v1.PageService.CheckPage:output_type -> codefoundry.v1.CheckPageResponse
+	29, // 37: codefoundry.v1.PageService.ArtifactCredential:output_type -> codefoundry.v1.ArtifactCredentialResponse
+	27, // [27:38] is the sub-list for method output_type
+	16, // [16:27] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_page_proto_init() }
@@ -2632,7 +2530,7 @@ func file_codefoundry_v1_page_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_page_proto_rawDesc), len(file_codefoundry_v1_page_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      1,
 			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
