@@ -33,6 +33,6 @@ it("takes a page's yes as the daemon does: not from nobody, and never for consen
 
 it("lists a button's own yes", () => {
   const merge = (key: string, yes?: boolean) => ({ key, label: key, action: { command: { name: "pr.merge", ...(yes && { yes }) } } });
-  const idx = buildIndex({ nodes: [{ key: "a", actions: { buttons: [merge("now", true), merge("ask")] } }] } as never);
+  const idx = buildIndex({ nodes: [{ key: "a", actions: { buttons: [merge("now", true), merge("ask")] } }] });
   expect(surfaceElements(idx).map((e) => [e.key, e.yes])).toEqual([["now", true], ["ask", undefined]]);
 });

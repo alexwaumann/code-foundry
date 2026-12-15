@@ -41,11 +41,21 @@ res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": "The deploy f
 - The result: `res.Message` (what the CLI would print), `res.JSON` (what `--json` prints:
   decode it), `res.ExitCode`. The host logs each call as `plugin:<name>`.
 - A command that asks the user first (destructive ones; shown with `--yes`) fails with
-  -32003 `CodeConfirmationRequired`: the plugin never confirms for the user.
-  `h.InvokeAsk(...)` instead hands it to the GUI, which shows the command's own confirm
+  -32003 `CodeConfirmationRequired`. Two other calls say what becomes of the question:
+  `h.InvokeAsk(...)` hands it to the GUI, which shows the command's own confirm
   dialog; it answers at once with `res.JSON = {"asked": true, "windows": N, "receivers":
   M}` (app windows open; streams that got it, CLI ones too, also in `delivered`) and
   fails like Invoke when no window is open. Learn the outcome from events.
+  `h.InvokeYes(...)` answers it, as the CLI's `--yes` does, and the command runs at once.
+- **When to say yes**: the user took a clear step for exactly this already, such as your
+  button that says "Merge now", or told the plugin not to ask. Otherwise use InvokeAsk, so
+  the app's dialog says what is about to happen. The same yes goes on a view's button or
+  menu item (`ui.CommandButton(...).WithYes()`, `"yes": true` beside the command's `name`)
+  and on a notification's button (`Yes: true`). It answers the command's own question and no
+  other: a second one, about uncommitted work that a removal would delete, fails with -32003
+  and its `data.args` (`force`), and an error that the target changed stays one. The host
+  logs each question it skipped with the plugin's name. An app without the capability
+  `invoke.yes` fails InvokeYes as Invoke and asks for a button.
 - Other failures keep their code: -32004 not found, -32602 invalid args, -32002 not
   available here. `pluginsdk.ErrorCode(err)` reads it.
 
@@ -111,7 +121,7 @@ gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is o
   Disabling or uninstalling the plugin withdraws them all; a restart or update keeps them.
 - **Actions**: at most three buttons, the first the primary. `CommandAction` runs one of
   this plugin's manifest commands with args it declares, as the palette does (its
-  `confirm` asks first; it gets no thread or project, so the args say what it is about);
+  `confirm` asks first, unless the action has `Yes`; it gets no thread or project, so the args say what it is about);
   `SendAction` sends text to a thread; `StartAction` starts a thread with a prompt;
   `OpenAction` opens a URL. Command, send and start resolve the notification, open does
   not; `Resolves` overrides. Dismiss, Snooze and the thread's link are the host's, on

@@ -64,12 +64,12 @@ replaces it, and offer to move it to the new path as part of the work.
    API: there are no permissions to ask for.
 3. **SDK**: `plugin new` pins this build's; an existing plugin takes it with
    `go get github.com/alexwaumann/code-foundry/pluginsdk@{{cf.sdkPin}}`.
-4. **Serve**: in `main.go`, `pluginsdk.Serve(pluginsdk.Plugin{...})` with a handler for every
+4. **Serve**: in `main.go`, `pluginsdk.Serve(pluginsdk.Plugin{...})` with a handler for each
    manifest command (`Commands`, by name) and surface (`Surfaces`, by id), plus `Init`,
    `OnEvent` and `Shutdown` as needed.
 5. **Run**: `code-foundry plugin dev "$PWD" --watch --follow=false` builds (`make build`)
-   and restarts it after source edits. Edits confined to packaged `ui/` files reload
-   the frontend in place. See `reference/pages.md` for the page lifecycle.
+   and restarts it after source edits. Edits to `ui/` files reload
+   the page in place (`reference/pages.md`).
    The first time it prints a question (what is enabled and from where) and exits 2: show
    the user that text and re-run with `--yes` once they say yes. Later edits never ask again. `plugin list` must say
    `running (dev, watching)`.
@@ -78,16 +78,17 @@ replaces it, and offer to move it to the new path as part of the work.
    (`reference/testing.md`). Inspect pages with `--model --json` and
    check schemes and widths with `--design <new-dir>`.
 7. **Test**: `go test ./...` with plugintest: every command and current action. Check the
-   page model and verify withdrawn operations are absent.
+   page model and that withdrawn operations are absent.
 8. **Publish** (`publishing.md`): only after asking the user, since it goes out under their
    name. List it only in a registry they configured, never a default.
 
 ## Rules Validate does not catch
 
-- **Commands.** Make reusable backend operations available as manifest
-  commands to people and agents. Keep local interactions in the document.
+- **Commands.** Make reusable backend operations manifest commands
+  for people and agents. Keep local interactions in the document.
 - **Confirm** remote or side-effecting commands (cancel CI, deploy, delete, sign out) with
-  `confirm` text. Local work that is cheap to redo needs none.
+  `confirm` text. Work that is cheap to redo needs none. Say `yes` to one only
+  after the user's own clear step (`host-api.md`).
 - **Secrets** stay in the host's credential store. Read them from the
   backend with `h.Secrets().Get`. Keep them out of models, logs and arguments.
 - **Handlers**: requests run concurrently, so guard state with a mutex; notifications run in

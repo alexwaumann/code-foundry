@@ -120,7 +120,7 @@ the problem (`nodes[2].list.rows[0].title: required`; the first 50 problems are 
 | duration | `{"ms": 100000}` | `ui.For(100*time.Second)` | a fixed length, formatted like `elapsed` ("1m 40s") |
 | pill | `{"label": "failed", "tone": "error", "hint"}` | `ui.NewPill("failed", ui.ToneError)` | one or two words |
 | glyph | `{"status": "running"}` or `{"icon": "package", "tone": "muted"}`, either with `"hint"` | `ui.StatusGlyph(s)`, `ui.IconGlyph(name, tone)` | a status or a lucide icon, not both |
-| action | exactly one of `{"event": "rerun", "data": "job-7"}`, `{"command": {"name", "args"}}`, `{"openUrl": "https://…"}`, `{"copy": "text"}` | `ui.EventAction(event, data)`, `ui.CommandAction(name, args)`, `ui.URLAction(url)`, `ui.CopyAction(text)` | below |
+| action | exactly one of `{"event": "rerun", "data": "job-7"}`, `{"command": {"name", "args", "yes"}}`, `{"openUrl": "https://…"}`, `{"copy": "text"}` | `ui.EventAction(event, data)`, `ui.CommandAction(name, args)`, `ui.URLAction(url)`, `ui.CopyAction(text)` | below |
 | button | `{"key", "label", "icon", "style", "action", "disabled", "busy", "iconOnly", "hint"}` | `ui.EventButton(key, label, event)`, `ui.CommandButton(key, label, command, args)`, `ui.URLButton(key, label, url)`, `ui.CopyButton(key, label, text)`, then `.WithStyle(…)`, `.WithIcon("refresh-cw")`, `.AsIconOnly()`, `.WithData(id)` (an event's data), `.WithHint("Tests are still running")` | `label` always (the tooltip of an icon-only button); styles `muted` (default), `outline`, `attention`, `destructive`, `link`; `busy` shows a spinner for work that outlives the click; `hint` also shows on a disabled button, and under an icon-only button's label |
 
 `hint` is at most 200 characters, and chips take one too. An older host ignores it: check
@@ -128,7 +128,8 @@ the problem (`nodes[2].list.rows[0].title: required`; the first 50 problems are 
 
 **Actions.** An `event` reaches the plugin as a `surface/act` (`act.Action` is the event
 name, `act.Data` its data, at most 1 KB). A `command` runs a command with the tab's
-context through the host, with its confirm dialog: the plugin's own
+context through the host, with its confirm dialog (`"yes": true` in the command, or
+`WithYes()`, answers it: `host-api.md`, "When to say yes"): the plugin's own
 (`plugin.<name>.<command>`) or any host command but the `plugin.<verb>` management ones (the view
 is refused for those); its `context: thread` (and project, worktree) args default from
 the tab's context, so `args` can leave them out (at most 16 args, 4 KiB together, 2 KiB

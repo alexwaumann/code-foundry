@@ -147,7 +147,7 @@ checkButton.onclick = () => cfView.invoke("pr.link.open", { ...pr, url: check.ur
 The host copies the branch for the expected full SHA. It accepts HTTP(S)
 links in PR Markdown, checks, comment permalinks and commit pages for
 commits in the current detail. Other origins than HTTPS github.com need
-confirmation. The host rechecks the destination when the user agrees.
+confirmation, whatever the page says. The host rechecks the destination when the user agrees.
 The page receives null on success. Handle failure and cancellation.
 
 In `Markdown`, `onLink(url)` handles HTTP(S) clicks. Use `linkBase` to
@@ -211,6 +211,25 @@ To open a tab directly use
 `code-foundry plugin open reviews build --item build-7`. Add `--thread` to
 link the new tab. Use `--focus` only if the user asks to see it. The target
 flags also work for inspection, design checks and actions.
+
+## Saying yes up front
+
+The app asks in its own dialog before a merge, a close, a revert or an archive that
+would lose something. A page can answer that itself, beside the arguments:
+
+```js
+mergeNow.onclick = () => cfView.invoke("pr.merge", { ...pr, headSha, method }, { yes: true })
+```
+
+Do it when the page has a clear step of its own for exactly this, such as a button that
+says "Merge now", or when the user asked for no question. Otherwise leave it out: the
+app's dialog says what is about to happen. Pass a signal too as `{ yes: true, signal }`.
+
+- It answers what the CLI's `--yes` answers. `headSha` and the like are checked as before.
+- The click is needed all the same. Yes is no way to act in the background.
+- The other questions stay: which thread gets the work (`pr.thread.*`), a link that
+  leads off GitHub, and a second question about uncommitted work.
+- An app older than this option fails the call. Set `minHostVersion` (`manifest.md`).
 
 ## Reusing a terminal for a task
 

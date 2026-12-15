@@ -51,7 +51,8 @@ var renderings = []Rendering{
 		"or booleans, sent as strings) and resolves {text, json}, json being what the verb prints with --json (enum names such as " +
 		"THREAD_STATUS_IDLE, ISO times, zero fields left out). A verb that changes anything (all but reads such as thread get, " +
 		"settings get, pr checks) runs only from a click or key press in the page, within 5 seconds of it, so " +
-		"a quick read awaited first still counts. The app's own dialog asks the user where a confirmation is needed (never pass yes). " +
+		"a quick read awaited first still counts. The app's own dialog asks the user where a confirmation is needed; cf.run(verb, args, {yes: true}) " +
+		"answers it up front, only for a button that says exactly what it does or a user who wants no question. " +
 		"It rejects with {code, message}, code one of " + strings.Join(bridge.ErrorCodes, ", ") + " (unavailable: an unknown verb, " +
 		"or a source the app does not hold now; invalid: a wrong or missing arg). " +
 		"cf.on(source, fn) calls fn with the source's current snapshot first (when it has one), then with the whole new snapshot " +

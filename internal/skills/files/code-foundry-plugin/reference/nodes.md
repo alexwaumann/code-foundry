@@ -85,7 +85,7 @@ separator (never first, last or doubled). `AsDisabled()` dims an item; `AsDanger
 it red. `PickGroup` makes adjacent items one-pick (a check at the `checked` one, at most
 one): the pick is a click like any item's, and the plugin answers with the check moved.
 Picking runs the item's action as a button's (a `click` act with the item's key and data;
-commands confirm, URLs and copies stay in the host). 24 entries per menu or submenu,
+commands confirm unless `WithYes()`, URLs and copies stay in the host). 24 entries per menu or submenu,
 labels 60 characters; items count as elements and share the view's keys
 (`plugintest.Host.PickItem` picks one in a test). **The fold:** a row narrower than its
 buttons need beside about 200 px of title (three buttons in a 420 px pane, not two)
