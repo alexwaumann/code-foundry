@@ -204,6 +204,15 @@ func fromNote(rel Relation, who, by string, reply Reply) string {
 	return head
 }
 
+// saidBy is prompt, a message of thread by's (who, rel to the receiver to), as Claude gets
+// it: after the line that says so (fromNote).
+func saidBy(to Thread, rel Relation, who, by string, reply Reply, prompt string) string {
+	if from := withWorkerReplyNote(to, rel, fromNote(rel, who, by, reply)); from != "" {
+		return from + "\n\n" + prompt
+	}
+	return prompt
+}
+
 // sentText is a sent note's text: `Asked "Docs" (s-1) · waiting for a reply`, `· replied`,
 // `· no answer: it ended its turn`, or `Told "Docs" (s-1) · no reply needed`.
 func sentText(s SentMessage) string {
@@ -365,8 +374,12 @@ func (t *threadLog) openAsks(to string) []string {
 	return ids
 }
 
-// replySentence is what a reply-wait's wake adds to its header.
-func replySentence(sub Subscription) string {
+// replySentence is what a wake of sub about t adds to its header: the subscriber's
+// messages t's stopped setup left unread (setup_unread.go), else a reply-wait's.
+func replySentence(sub Subscription, t Thread) string {
+	if s := unreadSentence(t, sub.SubscriberID); s != "" {
+		return s
+	}
 	switch Relation(sub.Args[replyArg]) {
 	case "":
 		return ""
@@ -379,8 +392,12 @@ func replySentence(sub Subscription) string {
 
 // replyWaitFiredLocked records that r, a reply-wait, fired: the turn that read the
 // message ended without an answer (a worker's last message is its answer, so nothing for
-// one). Callers hold m.mu.
+// one). Not when r stays: the target's setup stopped, and the message still waits for its
+// turn. Callers hold m.mu and m.subs.mu.
 func (m *Manager) replyWaitFiredLocked(r *subRec) {
+	if _, stays := m.subs.byID[r.s.ID]; stays {
+		return
+	}
 	if !r.s.ReplyWait() || Relation(r.s.Args[replyArg]) == RelationWorker {
 		return
 	}
@@ -409,6 +426,10 @@ func (m *Manager) replyArchivedLocked(id, by string) {
 			continue
 		}
 		told[who] = true
+		if rec.archiveTold == nil {
+			rec.archiveTold = map[string]bool{}
+		}
+		rec.archiveTold[who] = true
 		m.closeAsksLater(who, id, UnansweredArchived)
 		if who == by {
 			continue // it archived it itself
@@ -420,14 +441,19 @@ func (m *Manager) replyArchivedLocked(id, by string) {
 // replyArchivedWake is the wake of sub, a reply-wait, about thread t, archived before it
 // answered.
 func replyArchivedWake(sub Subscription, t Thread, at time.Time) Message {
+	return wakeMessage("Thread "+wakeWho(t)+" was archived before it answered your message, so no answer will come. Read it (code-foundry thread read "+
+		t.ID+") for what it did, or tell the user if you still need the answer.", archivedPayload(sub, t, at))
+}
+
+// archivedPayload is the JSON of a wake of sub about t, archived at.
+func archivedPayload(sub Subscription, t Thread, at time.Time) wakeArchivedPayload {
 	p := wakeArchivedPayload{Kind: "thread", SubscriptionID: sub.ID, Note: sub.Note, Condition: CondArchived, FiredAt: wakeTime(at), Thread: wakeArchivedThread{
 		ID: t.ID, Name: t.Name, ProjectID: t.ProjectID, CreatedBy: t.CreatedBy, Labels: t.Labels, ArchivedAt: wakeTime(at), Report: wakeReportOf(t.Report),
 	}}
 	if p.Thread.Labels == nil {
 		p.Thread.Labels = []string{}
 	}
-	return wakeMessage("Thread "+wakeWho(t)+" was archived before it answered your message, so no answer will come. Read it (code-foundry thread read "+
-		t.ID+") for what it did, or tell the user if you still need the answer.", p)
+	return p
 }
 
 // CondArchived is the condition of the wake that tells a thread waiting on a reply that

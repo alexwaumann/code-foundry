@@ -21,8 +21,9 @@ import (
 // holds returns at once. The condition counts only once Claude reacted (isReaction)
 // after req's after item, else after the thread's latest message (lastMessage), so a
 // wait right after a send never returns the status of the turn before it; followed on
-// the thread's item events. A status at a request that was already answered does not
-// count (answeredRequest). See docs/notes/agents-1-wait-events.md,
+// the thread's item events; or once the thread's setup stopped, since no turn reads the
+// message until someone tries the setup again. A status at a request that was already
+// answered does not count (answeredRequest). See docs/notes/agents-1-wait-events.md,
 // docs/notes/agents-5-cli.md, docs/notes/send-ordinal-wait-after.md and
 // docs/notes/thread-wait-settled.md.
 func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error) {
@@ -61,7 +62,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 	by, since := req.Msg.GetByThreadId(), time.Now()
 	for {
 		p := threadToProto(cur)
-		if reacted && threadWaitMet(until, cur) {
+		if (reacted || cur.SetupStopped()) && threadWaitMet(until, cur) {
 			answered, err := h.answeredRequest(ctx, cur)
 			if err != nil {
 				return nil, threadError(err)

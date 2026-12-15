@@ -163,6 +163,7 @@ func (m *Manager) failSetup(id string, err error) {
 		r.setup = nil
 		r.first = nil
 		r.s.failSetup(now, why)
+		m.tellSetupStoppedLocked(r)
 	})
 }
 

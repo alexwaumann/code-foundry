@@ -309,6 +309,9 @@ type subscriptions struct {
 	// their settle never fired, so the restart fires it.
 	restarted      bool
 	reportedAtStop map[string]bool
+	// lostSetups are the threads whose setup the daemon's stop lost (New): the restart
+	// fires what waits on them and tells the senders of their unread messages.
+	lostSetups map[string]bool
 	// held are leads' settled wakes held while their children work, by lead, then
 	// subscription id (subscriptions_hold.go). In memory only.
 	held map[string]map[string]Subscription
@@ -369,12 +372,13 @@ type sendGate struct {
 	after  int64
 }
 
-// meets is Meets for r's condition, through r's send gate.
+// meets is Meets for r's condition, through r's send gate. A setup that stopped opens
+// it: the message waits on the row, and no turn will take it in (setup_unread.go).
 func (r *subRec) meets(t Thread) bool {
 	if !Meets(r.s.Condition, t) || r.unarmed {
 		return false
 	}
-	if r.through == 0 {
+	if r.through == 0 || t.SetupStopped() {
 		return true
 	}
 	req := requestKey(t)
@@ -787,7 +791,7 @@ func (m *Manager) subscribe(sub Subscription, run ActionRun, pr *PullRequestInfo
 		m.endLocked(r)
 		return SubscribeResult{Subscription: r.s, Fired: true}, nil
 	}
-	if fired && (!r.s.Repeat || prTerminal(r.s.Condition)) {
+	if fired && (!r.s.Repeat || prTerminal(r.s.Condition)) && !r.waitsThroughSetup(target) {
 		m.replyWaitFiredLocked(r)
 		m.log.Info("wake subscription fired at once", "subscription", sub.ID, "subscriber", sub.SubscriberID,
 			"target", sub.TargetID, "condition", sub.Condition)
@@ -930,6 +934,11 @@ func (s *subscriptions) firedLocked(r *subRec) {
 		s.removeLocked([]string{r.s.ID})
 		return
 	}
+	s.keepLocked(r)
+}
+
+// keepLocked saves the counts of r, which fired and stays. Callers hold s.mu.
+func (s *subscriptions) keepLocked(r *subRec) {
 	if err := saveSubscription(context.Background(), s.db, r.s); err != nil {
 		s.log.Error("persist wake subscription", "subscription", r.s.ID, "err", err)
 	}

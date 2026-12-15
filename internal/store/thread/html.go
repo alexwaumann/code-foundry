@@ -182,6 +182,10 @@ func (m *Manager) ShowHTML(ctx context.Context, id, path, title string, o ShowHT
 			p.Thumbnail = o.Thumbnail
 		}
 	}
+	// The page's path is kept relative to the thread's checkout, which a setup is still making.
+	if err := m.waitSetup(ctx, id); err != nil {
+		return ShowHTMLResult{}, err
+	}
 	var abs string
 	var res ShowHTMLResult
 	it, err := m.verbItem(ctx, id, func(s Thread) (Item, error) {
@@ -279,8 +283,10 @@ func htmlItemPath(p *HTMLPage) string {
 // theme card: the daemon's, not Claude's), which build makes from the thread's record. On
 // the runner's goroutine while it runs, so it lands inside the running turn after the
 // tool call that made it; else straight onto the stopped thread's log. The item's id is
-// "<kind>-…". reuse, when not nil, may answer with an item already in the log instead
-// (on the same goroutine as the append, so nothing lands between the look and the add).
+// "<kind>-…". A thread in its setup has no runner for as long as that takes, so the item
+// goes onto its log too, as a message sent meanwhile does (sendToSetup). reuse, when not
+// nil, may answer with an item already in the log instead (on the same goroutine as the
+// append, so nothing lands between the look and the add).
 func (m *Manager) verbItem(ctx context.Context, id string, build func(Thread) (Item, error), reuse func(itemWriter) (Item, bool)) (Item, error) {
 	for {
 		live, closing, reserved, s, err := m.lifecycle(id)
@@ -303,7 +309,7 @@ func (m *Manager) verbItem(ctx context.Context, id string, build func(Thread) (I
 				return Item{}, err
 			}
 			continue
-		case reserved != nil:
+		case reserved != nil && !s.SettingUp():
 			select {
 			case <-reserved:
 			case <-ctx.Done():

@@ -85,11 +85,16 @@ func finishedTurn(t Thread, kids wakeChildren) bool {
 
 // firedThreadLocked keeps r, which fired about thread t (its wake queued): an
 // UntilFinished subscription whose t finished, with no message of its subscriber's or
-// note still waiting for a later turn, ends (endLocked); otherwise as firedLocked.
+// note still waiting for a later turn, ends (endLocked); one whose message t's stopped
+// setup left unread stays (waitsThroughSetup); otherwise as firedLocked.
 // Callers hold m.mu and m.subs.mu.
 func (m *Manager) firedThreadLocked(r *subRec, t Thread) {
 	if m.endsLocked(r, t) {
 		m.endLocked(r)
+		return
+	}
+	if r.waitsThroughSetup(t) {
+		m.subs.keepLocked(r)
 		return
 	}
 	m.subs.firedLocked(r)

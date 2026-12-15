@@ -330,9 +330,9 @@ func (t Thread) setupUnfinished() bool { return t.Setup != nil && t.Setup.Phase 
 // made, or a setup that failed never got that far. A cwd says the placement landed.
 func (t Thread) unplaced() bool { return t.setupUnfinished() && t.WorktreePath == "" }
 
-// setupStopped reports whether t's setup failed or was cancelled: the two it can be tried
+// SetupStopped reports whether t's setup failed or was cancelled: the two it can be tried
 // again from.
-func (t Thread) setupStopped() bool {
+func (t Thread) SetupStopped() bool {
 	return t.Setup != nil && (t.Setup.Phase == SetupFailed || t.Setup.Phase == SetupCancelled)
 }
 

@@ -420,6 +420,11 @@ func (m *Manager) endCancelled(j *setupJob) {
 			r.s.unplace()
 		}
 		r.s.cancelSetup(now)
+		if r.archiving {
+			m.tellSetupArchivedLocked(r)
+		} else {
+			m.tellSetupStoppedLocked(r)
+		}
 	})
 	m.log.Info("thread setup cancelled", "thread", j.id, "kept", len(j.kept))
 }
@@ -430,7 +435,7 @@ func (m *Manager) DiscardSetup(ctx context.Context, id string) (SetupDraft, erro
 	rec, err := m.record(id)
 	switch {
 	case err != nil:
-	case !rec.s.setupStopped() || rec.setup != nil:
+	case !rec.s.SetupStopped() || rec.setup != nil:
 		err = fmt.Errorf("%w: only a failed or canceled setup can be discarded; thread %s has none", ErrFailedPrecondition, id)
 	case rec.s.Removing:
 		err = fmt.Errorf("%w: thread %s is being removed", ErrFailedPrecondition, id)
@@ -459,6 +464,9 @@ func (m *Manager) DiscardSetup(ctx context.Context, id string) (SetupDraft, erro
 		d.Queued = append(d.Queued, q.message())
 	}
 	d.Kept = m.cleanSetup(ctx, id)
+	m.mu.Lock()
+	m.tellSetupRemovedLocked(s, removedThread(s, m.opts.Now().Round(0).Truncate(time.Millisecond)))
+	m.mu.Unlock()
 	m.discardCreate(id)
 	return d, nil
 }
@@ -622,7 +630,7 @@ func (m *Manager) sendToSetup(ctx context.Context, id string, log *threadLog, o 
 		m.commitLocked(rec, true)
 		m.mu.Unlock()
 		return it, true, nil
-	case rec.s.setupStopped():
+	case rec.s.SetupStopped():
 		if err = m.retryRefusal(rec); err == nil {
 			queue(rec)
 			j, err = m.beginRetryLocked(rec, rv)

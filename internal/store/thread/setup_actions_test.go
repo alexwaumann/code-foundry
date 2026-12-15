@@ -1164,7 +1164,7 @@ func TestSendDuringSetupQueues(t *testing.T) {
 	}
 	release()
 	e.waitFor(s.ID, "the messages to go out", func(s Thread) bool { return s.Setup.Phase == SetupDone && len(s.Setup.Queued) == 0 })
-	if got := e.sentTextsN(3); !slices.Equal(got, []string{"first", "second", "third"}) {
+	if got := e.sentTextsN(3); !slices.Equal(got, []string{"first", "second", fromNote(RelationOther, "s-other", "s-other", ReplyNone) + "\n\nthird"}) {
 		t.Errorf("sent %q", got)
 	}
 	if rows, _ := loadThreads(e.ctx(), e.m.opts.DB); len(rows[0].Setup.Queued) != 0 {

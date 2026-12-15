@@ -468,6 +468,11 @@ type record struct {
 	lateMoveName string
 	// setup is the thread's setup stage while one runs (setup_run.go).
 	setup *setupJob
+	// archiveTold are the threads an archive under way told that no reply will come
+	// (replyArchivedLocked), and archivedBy who asked for it ("" the user): whom a setup it
+	// ends need not tell (setup_unread.go). In memory only.
+	archiveTold map[string]bool
+	archivedBy  string
 	// unreadHold: the user marked the stopped thread unread (unread.go), and the viewer
 	// already there does not see it until a new viewer or the focus. In memory only.
 	unreadHold bool
@@ -507,7 +512,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	m.ctx, m.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	m.servers = newServerWatch(m, opts.ServerProbe)
 	var lost, unmade []string
-	reported := map[string]bool{}
+	reported, lostSetups := map[string]bool{}, map[string]bool{}
 	transcripts := &transcriptIndex{paths: opts.Paths} // transcriptmissing.go
 	for _, s := range rows {
 		s.unwaitLoaded() // nothing is waited on at startup (waiting.go)
@@ -525,6 +530,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 			// It lost its setup with the daemon: what it made is on the row (setup.go).
 			opts.Log.Warn("thread setup lost: the daemon stopped during it", "thread", s.ID)
 			lost = append(lost, s.ID)
+			lostSetups[s.ID] = true
 			s.failSetup(opts.Now(), SetupRestarted)
 			if err := saveThread(ctx, opts.DB, s); err != nil {
 				return nil, err
@@ -575,7 +581,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	if err := m.loadSnoozeEvents(ctx); err != nil {
 		return nil, err
 	}
-	m.subs.reportedAtStop = reported
+	m.subs.reportedAtStop, m.subs.lostSetups = reported, lostSetups
 	m.mu.Lock()
 	m.rebuildLocked()
 	m.mu.Unlock()
@@ -1464,8 +1470,8 @@ func (m *Manager) removeOne(ctx context.Context, id string) error {
 		m.opts.Removed(rec.s) // its worktrees nobody else has go (the daemon's archiveCleaner)
 	}
 	bus.Publish[Event](m.opts.Bus, Removed{ID: id})
-	m.fireRemovedLocked(tomb)     // before forgetLocked deletes the subscriptions
-	m.forgetLocked(id, "removed") // wake subscriptions (subscriptions.go)
+	m.tellSetupRemovedLocked(rec.s, tomb) // before forgetLocked deletes the subscriptions
+	m.forgetLocked(id, "removed")         // wake subscriptions (subscriptions.go)
 	m.releaseHeldLocked(rec.s.CreatedBy)
 	if len(rec.s.Usage) > 0 {
 		bus.Publish[Event](m.opts.Bus, RetiredUsage{Buckets: m.retired})
