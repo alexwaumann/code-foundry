@@ -102,24 +102,35 @@ export const PLACES_KEY = "cf.code";
 /** The files whose place a page keeps, the latest read ones. */
 const MAX_PLACES = 50;
 
-function record(value: unknown): Record<string, unknown> | null {
+export function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
 
+/** What a draft keeps under one of the library's keys for a name. */
+export function keptFor(draft: unknown, key: string, name: string): Record<string, unknown> | null {
+  const all = record(record(draft)?.[key]);
+  return all && Object.hasOwn(all, name) ? record(all[name]) : null;
+}
+
+/** The draft with that put in it; null when the page keeps something there that is no record. */
+export function withKept(draft: unknown, key: string, name: string, value: object): Record<string, unknown> | null {
+  const rest = draft === null || draft === undefined ? {} : record(draft);
+  if (!rest) return null;
+  const others = Object.entries(record(rest[key]) ?? {}).filter(([other]) => other !== name);
+  return { ...rest, [key]: Object.fromEntries([...others.slice(1 - MAX_PLACES), [name, value]]) };
+}
+
+const isReveal = (value: unknown): value is string | number => typeof value === "string" || typeof value === "number";
+/** The last `reveal` that was followed, out of what was kept. */
+export const keptReveal = ({ reveal }: Record<string, unknown>): { reveal?: string | number } => (isReveal(reveal) ? { reveal } : {});
+
 /** The place kept for a file in a page's draft. */
 export function savedPlace(draft: unknown, name: string): SavedPlace | undefined {
-  const places = record(record(draft)?.[PLACES_KEY]);
-  if (!places || !Object.hasOwn(places, name)) return undefined;
-  const p = record(places[name]);
+  const p = keptFor(draft, PLACES_KEY, name);
   if (!p || typeof p.line !== "number" || typeof p.offset !== "number" || typeof p.left !== "number") return undefined;
-  const { line, offset, left, reveal } = p;
-  return { line, offset, left, ...((typeof reveal === "string" || typeof reveal === "number") && { reveal }) };
+  const { line, offset, left } = p;
+  return { line, offset, left, ...keptReveal(p) };
 }
 
 /** The draft with a file's place put in it; null when the page keeps something there that is no record. */
-export function withPlace(draft: unknown, name: string, place: SavedPlace): Record<string, unknown> | null {
-  const rest = draft === null || draft === undefined ? {} : record(draft);
-  if (!rest) return null;
-  const places = Object.entries(record(rest[PLACES_KEY]) ?? {}).filter(([key]) => key !== name);
-  return { ...rest, [PLACES_KEY]: Object.fromEntries([...places.slice(1 - MAX_PLACES), [name, place]]) };
-}
+export const withPlace = (draft: unknown, name: string, place: SavedPlace): Record<string, unknown> | null => withKept(draft, PLACES_KEY, name, place);

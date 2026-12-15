@@ -11,6 +11,9 @@
 
 @source "../components/ui";
 @source "./MarkdownFence.tsx";
+@source "./code/Cut.tsx";
+@source "./code/DiffFileRow.tsx";
+@source "./code/DiffBody.tsx";
 /* cf:safelist */
 
 /* cf:app-theme */

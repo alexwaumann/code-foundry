@@ -1,9 +1,9 @@
 import { ChevronDown, ChevronRight, FileText, TriangleAlert } from "lucide-react";
 import { statFile } from "@/api/files";
-import { splitPath } from "@/components/diff/files";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { notify } from "@/lib/notify";
+import { splitPath } from "@/lib/path";
 import { cn } from "@/lib/utils";
 import { openFileInPanel } from "@/stores/filePanel";
 import type { FilePlace } from "../fileActions";

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parse } from "@/pagelib/patch";
 import type { PullRequestFileView } from "@/api/prDiff";
-import { cachedParsePrDiff, clearPrDiffModelCache, COLLAPSE_OVER, oldFromNew, parsePrDiff, PR_DIFF_MODEL_CACHE_MAX, prFileLoader } from "./diffModel";
+import { cachedParsePrDiff, clearPrDiffModelCache, COLLAPSE_OVER, parsePrDiff, PR_DIFF_MODEL_CACHE_MAX, prFileLoader } from "./diffModel";
+import { oldFromNew } from "@/pagelib/code/oldFromNew";
 
 const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${String(i + 1)}\n`);
 /** f.txt before: "line 1" … "line 30". */
