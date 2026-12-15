@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { MOCK_TOKEN } from "../playwright.config";
-import { CF, invokeAs, mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
+import { devPlugin } from "./devPlugin";
+import { CF, invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
@@ -40,9 +40,7 @@ const file = (page: Page) => page.getByTestId("file-tab");
 const viewer = (page: Page) => page.frameLocator('[data-testid="native-page"]:not([style*="width: 0px"])');
 const link = (page: Page) => page.getByTestId("thread-pane").locator('[data-testid="path-chip"][data-path="src/app.ts"]');
 
-async function disk(path: string, text: string): Promise<void> {
-  await mockPost(`fs/write?path=${encodeURIComponent(`${DIR}/${path}`)}&text=${encodeURIComponent(text)}`);
-}
+let disk: Awaited<ReturnType<typeof devPlugin>>;
 
 async function run(thread: string, name: string, args: Record<string, string>): Promise<void> {
   const { ok, message } = await invokeAs(thread, name, args);
@@ -52,15 +50,7 @@ async function run(thread: string, name: string, args: Record<string, string>): 
 test.beforeEach(async () => {
   await resetMock();
   await mockPost("thread?state=idle"); // s-r1; its answer links `src/app.ts:12`
-  await disk("ui/index.html", PAGE);
-  await disk("plugin.json", MANIFEST);
-  // As `plugin dev` with its question answered.
-  const res = await fetch(`${mockUrl}/codefoundry.v1.PluginService/Dev`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${MOCK_TOKEN}` },
-    body: JSON.stringify({ path: DIR, consent: true }),
-  });
-  expect(res.ok, await res.text()).toBe(true);
+  disk = await devPlugin(DIR, { "ui/index.html": PAGE, "plugin.json": MANIFEST });
   await mockPost("settings/external?plugins.file_view=plugin.place-viewer.file");
 });
 
