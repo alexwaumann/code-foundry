@@ -20,8 +20,8 @@ import (
 // start with rearm set, then wake/armed, so a restarted plugin re-arms and drops what
 // ended while it was down) and the plugin fires the source
 // (Host.FireWake) when the event happens. The host delivers a wake message into every
-// subscribed thread whose args the fire's match covers. No permission is needed: a
-// wake goes only to threads that asked for it.
+// subscribed thread whose args the fire's match covers. A wake goes
+// only to threads that asked for it.
 
 // Wake scopes: what one subscription of a source is about. Descriptive (plugin wakes
 // lists it); the args say which thread, pull request or project.
@@ -271,9 +271,8 @@ type WakeFire struct {
 	Title string `json:"title"`
 	// Payload is any JSON (at most MaxWakePayload bytes), handed to the agent as is.
 	Payload json.RawMessage `json:"payload,omitempty"`
-	// Notification, when set, is the event's notification (permission notifications;
-	// NotificationsCapability): raised only when no subscribed thread got the wake,
-	// unless it is time-sensitive (FireWakeNotify).
+	// Notification, when set, is the event's notification (NotificationsCapability): raised
+	// only when no subscribed thread got the wake, unless it is time-sensitive (FireWakeNotify).
 	Notification *Notification `json:"notification,omitempty"`
 }
 

@@ -1,11 +1,5 @@
 package pluginsdk
 
-import "slices"
-
-// BackgroundActive allows an open frontend-only tab to retain read access
-// while hidden, subject to the user's limits. It grants no data by itself.
-const BackgroundActive = "background.active"
-
 // Capability groups operations for user consent. Commands and Events are
 // shared. PageOnly lists operations restricted to the frontend-only runtime.
 type Capability struct {
@@ -68,46 +62,4 @@ func Capabilities() []Capability {
 			Events: []string{"settings", "update", "plugin"},
 		},
 	}
-}
-
-var capabilities = Capabilities()
-
-func lookupCapability(name string) *Capability {
-	for i := range capabilities {
-		if capabilities[i].Name == name {
-			return &capabilities[i]
-		}
-	}
-	return nil
-}
-
-// KnownCapability reports whether the host understands this exact group.
-func KnownCapability(name string) bool {
-	return lookupCapability(name) != nil
-}
-
-// RuntimePermissions expands the running manifest into the existing operation
-// checks. Use the original declaration for storage, registry and consent.
-// A runtime still has to support an operation and enforce its context.
-func (m Manifest) RuntimePermissions() Permissions {
-	p := m.Permissions
-	p.Commands, p.Events = slices.Clone(p.Commands), slices.Clone(p.Events)
-	frontend := m.FrontendOnly()
-	if frontend && m.UIVersion >= 2 {
-		// This route is always scoped to the calling installation.
-		p.Commands = append(p.Commands, "surface.open")
-	}
-	for _, c := range capabilities {
-		if slices.Contains(p.Capabilities, c.Name) {
-			p.Commands = append(p.Commands, c.Commands...)
-			// Never pass page-only operations such as a linked terminal to
-			// host/invoke, whose terminal.new accepts arbitrary arguments.
-			if frontend {
-				p.Commands = append(p.Commands, c.PageOnly...)
-			}
-			p.Events = append(p.Events, c.Events...)
-		}
-	}
-	p.Capabilities = nil
-	return p.Normalize()
 }

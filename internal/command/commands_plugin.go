@@ -58,7 +58,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 	followArg := ArgSpec{Name: "follow", Type: Bool, Description: "CLI: keep printing new log lines until interrupted"}
 	// consentArg binds the consent to the text the prompt showed (Command.BindConfirm).
 	consentArg := ArgSpec{Name: "consent-digest", Type: String, Description: "Set by the consent prompt: the digest of the " +
-		"permissions you were shown; enabling refuses if the plugin asks for anything else by then (--yes alone consents to what it asks)"}
+		"text you were shown; enabling refuses if the plugin is another one by then (--yes alone consents to it as it is)"}
 	return r.RegisterAll(
 		Command{
 			Name:      "plugin.list",
@@ -82,8 +82,8 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			Name:      "plugin.enable",
 			NoPalette: true,
 			Title:     "Enable Plugin",
-			Description: "Enable a plugin: start it and register its commands. The first time, and whenever an update asks " +
-				"for more permissions, it lists what the plugin may do and asks for consent (--yes consents).",
+			Description: "Enable a plugin: start it and register its commands. The first time it says where the " +
+				"plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again.",
 			Category:     "Plugin",
 			Args:         []ArgSpec{nameArg, consentArg},
 			Confirm:      "Enable plugin {name}?",
@@ -305,33 +305,6 @@ func enabledMessage(p *v1.Plugin) string {
 	return msg
 }
 
-// permissionSummary is a short list of what a plugin asks for.
-func permissionSummary(p *v1.PluginPermissions) string {
-	var out []string
-	if len(p.GetCapabilities()) > 0 {
-		out = append(out, strings.Join(p.GetCapabilities(), ", "))
-	}
-	if len(p.GetCommands()) > 0 {
-		out = append(out, "commands("+strings.Join(p.GetCommands(), ",")+")")
-	}
-	if len(p.GetEvents()) > 0 {
-		out = append(out, "events("+strings.Join(p.GetEvents(), ",")+")")
-	}
-	for _, f := range []struct {
-		on   bool
-		name string
-	}{{p.GetThreadStatus(), "threadStatus"}, {p.GetSessionEnv(), "sessionEnv"}, {p.GetSecrets(), "secrets"},
-		{p.GetThreads(), "threads"}, {p.GetTerminals(), "terminals"}, {p.GetApi(), "api"}, {p.GetNotifications(), "notifications"}} {
-		if f.on {
-			out = append(out, f.name)
-		}
-	}
-	if len(out) == 0 {
-		return "-"
-	}
-	return strings.Join(out, " ")
-}
-
 // formatPlugins is plugin.list's table; with none, where to put one: dir, the daemon's
 // plugins folder (paths.Plugins, under CODE_FOUNDRY_HOME), "~" for the home directory.
 func formatPlugins(ps []*v1.Plugin, dir string) string {
@@ -344,7 +317,7 @@ func formatPlugins(ps []*v1.Plugin, dir string) string {
 	}
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NAME\tVERSION\tSTATE\tPERMISSIONS\tCOMMANDS\tSURFACES\tWAKES\tNOTE")
+	_, _ = fmt.Fprintln(tw, "NAME\tVERSION\tSTATE\tCOMMANDS\tSURFACES\tWAKES\tNOTE")
 	for _, p := range ps {
 		state := pluginState(p.GetState())
 		switch {
@@ -361,8 +334,6 @@ func formatPlugins(ps []*v1.Plugin, dir string) string {
 			note = fmt.Sprintf("build failed (exit %d): code-foundry plugin logs %s", b.GetExitCode(), p.GetName())
 		}
 		switch {
-		case p.GetDisabledReason() != "":
-			note = p.GetDisabledReason()
 		case !p.GetEnabled() && p.GetNeedsConsent() && note == "":
 			note = "new: code-foundry plugin enable " + p.GetName()
 		case p.GetState() == v1.PluginState_PLUGIN_STATE_CRASHED && p.GetNextRestartAt() != nil:
@@ -375,8 +346,8 @@ func formatPlugins(ps []*v1.Plugin, dir string) string {
 		case note == "" && len(p.GetIssues()) > 0:
 			note = p.GetIssues()[0]
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\n", p.GetName(), p.GetVersion(), state,
-			permissionSummary(p.GetPermissions()), len(p.GetCommands()), surfaceSummary(p.GetSurfaces()), wakeSummary(p.GetWakes()), note)
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%s\t%s\t%s\n", p.GetName(), p.GetVersion(), state,
+			len(p.GetCommands()), surfaceSummary(p.GetSurfaces()), wakeSummary(p.GetWakes()), note)
 	}
 	_ = tw.Flush()
 	return strings.TrimRight(sb.String(), "\n")

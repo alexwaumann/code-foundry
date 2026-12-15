@@ -97,7 +97,7 @@ func (h *Plugin) Update(ctx context.Context, req *connect.Request[v1.UpdatePlugi
 	for _, u := range ups {
 		out.Updates = append(out.Updates, &v1.PluginUpdate{
 			Name: u.Name, CurrentVersion: u.Current, Version: u.Version, Registry: u.Registry,
-			Updated: u.Updated, Error: u.Error, DisabledReason: u.Disabled, InstalledFrom: u.InstalledFrom,
+			Updated: u.Updated, Error: u.Error, InstalledFrom: u.InstalledFrom,
 			NeedsHost: u.NeedsHost, HostVersion: u.Host,
 		})
 	}
@@ -131,8 +131,7 @@ func registriesToProto(rs []registry.Status) []*v1.PluginRegistry {
 func indexEntryToProto(e plugin.BrowseEntry) *v1.PluginIndexEntry {
 	out := &v1.PluginIndexEntry{
 		Name: e.Name, DisplayName: e.DisplayNameOr(), Description: e.Description, Repo: e.Repo, Version: e.Version,
-		Protocol: int32(e.Protocol), MinHostVersion: e.MinHostVersion, Permissions: permissionsToProto(e.Permissions),
-		PermissionLines: e.Permissions.Normalize().Describe(), Registry: e.Registry,
+		Protocol: int32(e.Protocol), MinHostVersion: e.MinHostVersion, Registry: e.Registry,
 	}
 	plats := make([]string, 0, len(e.Artifacts))
 	for p := range e.Artifacts {

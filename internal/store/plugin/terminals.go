@@ -12,11 +12,11 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// Plugin terminals (terminal/create, terminal/close, terminal/list; permission
-// terminals; docs/notes/plugins-6-thread-terminal.md): terminals a plugin owns, labelled
+// Plugin terminals (terminal/create, terminal/close, terminal/list;
+// docs/notes/plugins-6-thread-terminal.md): terminals a plugin owns, labelled
 // for it (termlabel.PluginTerminal) by the daemon's adapter. The terminal store keeps
 // them in memory, so they end with the daemon like every shell. This side checks the
-// permission and the arguments (env under the session environment's rules, cwd under
+// arguments (env under the session environment's rules, cwd under
 // home), lets a plugin reach only its own, and closes them when the plugin is disabled
 // or removed. A plugin's crash or restart leaves them running (terminal/list finds them).
 
@@ -64,8 +64,6 @@ const (
 	maxReadEncoded = 3 << 20
 )
 
-func terminalsGranted(p pluginsdk.Permissions) bool { return p.Terminals }
-
 func init() {
 	for method, fn := range map[string]func(*actor, context.Context, json.RawMessage) (any, error){
 		pluginsdk.MethodTerminalCreate: (*actor).terminalCreate,
@@ -73,7 +71,7 @@ func init() {
 		pluginsdk.MethodTerminalList:   (*actor).terminalList,
 		pluginsdk.MethodTerminalRead:   (*actor).terminalRead,
 	} {
-		hostMethods[method] = hostMethod{perm: terminalsGranted, permName: "terminals", handle: fn}
+		hostMethods[method] = fn
 	}
 	hostCapabilities = append(hostCapabilities, "terminals", "view.node.terminal", "terminal.read", "terminal.exited", "terminal.scrollback")
 }

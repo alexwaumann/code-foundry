@@ -22,7 +22,7 @@ import (
 // watchers in a ring bounded by bytes as well as count: 512 of them used to hold 1 GiB
 // (64 here, 128 MB before the bound).
 func TestAppendRingIsBoundedByBytes(t *testing.T) {
-	v, canon, errs := validateView(json.RawMessage(`{"nodes":[{"key":"l","log":{"lines":[{"text":"x"}]}}]}`), "p", fuzzPerms)
+	v, canon, errs := validateView(json.RawMessage(`{"nodes":[{"key":"l","log":{"lines":[{"text":"x"}]}}]}`), "p")
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}

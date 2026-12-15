@@ -38,8 +38,6 @@ func TestDemoSurface(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	h := plugintest.Start(t, plugin(), plugintest.Options{Name: "hello",
-		Granted: pluginsdk.Permissions{Secrets: true, Events: []string{"threads"}, ThreadStatus: true, SessionEnv: true, Threads: true, Terminals: true,
-			Commands: []string{"thread.send"}},
 		Capabilities: []string{"threads", "terminals"},
 		Invoke: func(context.Context, pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
 			return pluginsdk.CommandResult{Message: "sent"}, nil
@@ -188,9 +186,7 @@ func mustJSON(v any) []byte {
 func TestComparePage(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	h := plugintest.Start(t, plugin(), plugintest.Options{Name: "hello",
-		Granted: pluginsdk.Permissions{Secrets: true, SessionEnv: true, Events: []string{"threads"}, ThreadStatus: true},
-	})
+	h := plugintest.Start(t, plugin(), plugintest.Options{Name: "hello"})
 	if err := h.OpenSurface(ctx, inst, "demo", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
 		t.Fatal(err)
 	}

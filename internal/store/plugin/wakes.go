@@ -23,7 +23,7 @@ import (
 // wake/unsubscribed; every live one again after each initialized with rearm set, then
 // wake/armed, so a restarted plugin re-arms and drops the ones that ended), serves wake/fire, and ends a plugin's subscriptions with a last "source
 // gone" wake when it is disabled, removed, uninstalled or replaced, or an update drops
-// a source (endWakes). No permission: a wake only reaches threads that asked for it.
+// a source (endWakes). A wake only reaches threads that asked for it.
 
 // WakeSink is the thread store as wake sources need it. The daemon adapts it.
 type WakeSink interface {
@@ -51,7 +51,7 @@ type WakeSub struct {
 const maxFiresPerSecond = 20
 
 func init() {
-	hostMethods[pluginsdk.MethodWakeFire] = hostMethod{handle: (*actor).wakeFire}
+	hostMethods[pluginsdk.MethodWakeFire] = (*actor).wakeFire
 	hostCapabilities = append(hostCapabilities, "wakes")
 }
 
@@ -177,11 +177,7 @@ func (a *actor) wakeFire(ctx context.Context, params json.RawMessage) (any, erro
 		return nil, invalid("payload is not JSON")
 	}
 	if p.Notification != nil {
-		switch {
-		case !a.permissions().Notifications:
-			a.hostLog("refused wake/fire with a notification: plugin.json does not grant permissions.notifications")
-			return nil, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: a notification on wake/fire needs \"notifications\": true in plugin.json's permissions")
-		case a.m.opts.Notifications == nil:
+		if a.m.opts.Notifications == nil {
 			return nil, notServed(pluginsdk.MethodNotificationPost)
 		}
 		if err := a.checkNotification(pluginsdk.MethodWakeFire, *p.Notification); err != nil {

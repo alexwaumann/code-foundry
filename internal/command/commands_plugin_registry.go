@@ -49,7 +49,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 	return r.RegisterAll(
 		Command{
 			Name: "plugin.copy", Page: PageRuns, Title: "Create Editable Copy", Category: "Plugin", NoPalette: true, NoKeybinding: true,
-			Description: "Copy a bundled plugin to a new folder and link it as a disabled dev plugin. The copy has its own permissions, preferences and data.",
+			Description: "Copy a bundled plugin to a new folder and link it as a disabled dev plugin. The copy has its own preferences and data.",
 			Args: []ArgSpec{
 				{Name: "name", Type: String, Positional: true, Required: true, Description: "Bundled plugin name"},
 				{Name: "as", Type: String, Description: "New plugin name (default my-<name>)"},
@@ -69,7 +69,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 			NoPalette: true,
 			Title:     "Browse Plugins",
 			Description: "List the plugins the registries offer (settings plugins.registries; the first registry listing a " +
-				"name wins): version, what is installed, the permissions each asks for, and each registry's state.",
+				"name wins): version, what is installed, and each registry's state.",
 			Category:     "Plugin",
 			NoKeybinding: true,
 			Args:         []ArgSpec{refreshArg},
@@ -90,21 +90,21 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				"checksums.txt, SHA256SUMS, sha256sums.txt, <name>-<version>-checksums.txt or <tarball>.sha256), " +
 				"or an absolute folder, linked like plugin dev. It downloads, checks the SHA-256 and installs into " +
 				"~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you " +
-				"enable it (plugin enable lists its permissions); --enable --yes enables it at once. " +
+				"enable it; --enable --yes enables it at once. " +
 				"For a removed bundled plugin, its name restores the app version without a download.",
 			Category: "Plugin",
 			Args: []ArgSpec{
 				{Name: "ref", Type: String, Required: true, Positional: true, Description: "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder"},
-				{Name: "enable", Type: Bool, Description: "Enable it afterwards, consenting to its permissions (asks; --yes confirms)"},
+				{Name: "enable", Type: Bool, Description: "Enable it afterwards (asks; --yes confirms)"},
 				{Name: "force", Type: Bool, Description: "Replace a dev link, reinstall the version already installed, or take the name " +
-					"from a plugin of another source (deleting its secrets, data and consent and removing its threads; enabling asks again)"},
+					"from a plugin of another source (deleting its secrets, data and consent and removing its threads)"},
 				refreshArg,
 			},
 			Confirm:      "Install {ref} and enable it?",
 			ConfirmLabel: "Install",
 			ConfirmIf:    func(_ context.Context, _ Context, a Args) bool { return a.Bool("enable") },
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-				return installConsent(ctx, b, a.String("ref"))
+				return installConsent(ctx, b, a.String("ref"), a.Bool("force"))
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				enable := a.Bool("enable")
@@ -123,8 +123,8 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 			Description: "Install the newer versions the registries list, of one plugin or of every installed plugin; " +
 				"--check only lists them. A plugin updates only from the source it was installed from: its registry, or for " +
 				"<owner>/<repo> a registry entry of that repository, else the repository's latest release. Another source's " +
-				"newer version is listed as not offered (plugin install --force switches). An enabled plugin stays enabled " +
-				"unless the new version asks for more permissions (then enable it again to review them). Dev plugins are never updated.",
+				"newer version is listed as not offered (plugin install --force switches). An enabled plugin stays enabled. " +
+				"Dev plugins are never updated.",
 			Category: "Plugin",
 			Args: []ArgSpec{
 				{Name: "name", Type: String, Positional: true, Description: "Plugin name (default: every plugin with an update)"},
@@ -214,39 +214,35 @@ func ThreadsWords(n int) string {
 	return fmt.Sprintf("its %d threads", n)
 }
 
-// installConsent is the confirm text of plugin.install --enable: for a registry name, the
-// entry's permissions (the package may not ask for more); otherwise they are only known
-// after the download.
-func installConsent(ctx context.Context, b PluginRegistryBackend, ref string) string {
-	name, _, _ := strings.Cut(ref, "@")
-	if !strings.ContainsAny(ref, "/~") {
-		res, err := b.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{}))
-		if err == nil {
-			for _, e := range res.Msg.GetEntries() {
-				if e.GetName() != name {
-					continue
-				}
-				var sb strings.Builder
-				fmt.Fprintf(&sb, "Install and enable %s %s from %s? ", e.GetDisplayName(), e.GetVersion(), e.GetRegistry())
-				if e.GetBundled() {
-					sb.WriteString("It runs as a packaged page")
-				} else {
-					sb.WriteString("It runs as you")
-				}
-				if len(e.GetPermissionLines()) == 0 {
-					sb.WriteString(" and asks for no permissions.")
-					return sb.String()
-				}
-				sb.WriteString(" and may:")
-				for _, l := range e.GetPermissionLines() {
-					sb.WriteString("\n  - " + l)
-				}
-				return sb.String()
+// installConsent is the confirm text of plugin.install --enable: what is added, where it
+// comes from, and that it may run programs. force says what taking the name deletes.
+func installConsent(ctx context.Context, b PluginRegistryBackend, ref string, force bool) string {
+	what, runs := ref, "It can run programs as you."
+	if strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "~") {
+		what = "the plugin in " + ref
+	} else if strings.Contains(ref, "/") {
+		what += " from its GitHub releases"
+	} else if res, err := b.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{})); err == nil {
+		name, version, _ := strings.Cut(ref, "@")
+		for _, e := range res.Msg.GetEntries() {
+			if e.GetName() != name {
+				continue
 			}
+			if version == "" {
+				version = e.GetVersion()
+			}
+			what = fmt.Sprintf("%s %s from %s", e.GetDisplayName(), strings.TrimPrefix(version, "v"), e.GetRegistry())
+			if e.GetBundled() {
+				runs = "It adds pages that can use Code Foundry for you."
+			}
+			break
 		}
 	}
-	return "Install " + ref + " and enable it? Its permissions are only known after the download: install it without " +
-		"--enable to review them (plugin enable lists them)."
+	text := "Install and enable " + what + "? " + runs
+	if force {
+		text += " If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted."
+	}
+	return text
 }
 
 func installedMessage(r *v1.InstallPluginResponse, enable bool) string {
@@ -270,10 +266,8 @@ func installedMessage(r *v1.InstallPluginResponse, enable bool) string {
 		lines = append(lines, "not enabled: it needs your consent\n"+r.GetConsentText())
 	case enable || p.GetEnabled():
 		lines = append(lines, enabledMessage(p))
-	case p.GetDisabledReason() != "":
-		lines = append(lines, "disabled: "+p.GetDisabledReason())
 	default:
-		lines = append(lines, "disabled until you enable it: code-foundry plugin enable "+p.GetName()+" (lists its permissions)")
+		lines = append(lines, "disabled until you enable it: code-foundry plugin enable "+p.GetName())
 	}
 	return strings.Join(lines, "\n")
 }
@@ -359,11 +353,7 @@ func updatedLines(ups []*v1.PluginUpdate) []string {
 		case !u.GetUpdated():
 			lines = append(lines, fmt.Sprintf("%s %s is installed already", u.GetName(), u.GetVersion()))
 		default:
-			l := fmt.Sprintf("updated %s %s → %s", u.GetName(), u.GetCurrentVersion(), u.GetVersion())
-			if u.GetDisabledReason() != "" {
-				l += "; disabled: " + u.GetDisabledReason() + " (code-foundry plugin enable " + u.GetName() + ")"
-			}
-			lines = append(lines, l)
+			lines = append(lines, fmt.Sprintf("updated %s %s → %s", u.GetName(), u.GetCurrentVersion(), u.GetVersion()))
 		}
 	}
 	return lines
@@ -382,7 +372,7 @@ func formatBrowse(r *v1.BrowsePluginsResponse) string {
 		sb.WriteString("no plugins in the registries\n")
 	} else {
 		tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-		_, _ = fmt.Fprintln(tw, "NAME\tVERSION\tINSTALLED\tPERMISSIONS\tDESCRIPTION")
+		_, _ = fmt.Fprintln(tw, "NAME\tVERSION\tINSTALLED\tDESCRIPTION")
 		for _, e := range r.GetEntries() {
 			inst := "-"
 			if p := e.GetInstalled(); p != nil {
@@ -396,7 +386,7 @@ func formatBrowse(r *v1.BrowsePluginsResponse) string {
 				version += " (needs Code Foundry " + n.GetMinHostVersion() + ")"
 			}
 			desc := truncateRunes(e.GetDescription(), 60)
-			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", e.GetName(), version, inst, permissionSummary(e.GetPermissions()), desc)
+			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", e.GetName(), version, inst, desc)
 		}
 		_ = tw.Flush()
 		// An empty description leaves the row padded.

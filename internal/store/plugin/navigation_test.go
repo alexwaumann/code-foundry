@@ -27,7 +27,6 @@ func TestPluginNavigation(t *testing.T) {
 	})
 	const entry = "ui/index.html"
 	pkg := e.install(e.opts.Dir, "demo", "", pluginsdk.Manifest{Name: "demo", Protocol: 1, UIVersion: 2, Version: "1.0.0",
-		Permissions: pluginsdk.Permissions{Commands: []string{"pr.show", "pr.diff.show", "pr.github.open", "pr.link.copy"}},
 		Surfaces: []pluginsdk.SurfaceSpec{
 			{ID: "board", Title: "Board", Entry: entry, Scope: "global"},
 			{ID: "detail", Title: "Detail", Entry: entry, Scope: "pr"},
@@ -167,20 +166,9 @@ func TestPluginNavigation(t *testing.T) {
 	}
 }
 
-func TestLegacyNavigationRequiresGrant(t *testing.T) {
-	e := newEnv(t, nil)
-	board, _, _, call := e.frontendCalls("thread.list")
-	call(board, false, "surface.open", `{"surface":"detail"}`, plugin.ErrFailedPrecondition)
-	call(board, false, "pr.github.open", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
-	call(board, false, "pr.thread.link", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
-	call(board, false, "pr.link.copy", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
-	call(board, false, "pr.show", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
-	call(board, false, "pr.diff.show", `{"repo":"owner/repo","number":42}`, plugin.ErrFailedPrecondition)
-}
-
 func TestPluginNavigationThreadActions(t *testing.T) {
 	e := newEnv(t, nil)
-	board, _, _, invoke := e.frontendCalls("pr.thread.ask", "pr.thread.explain", "pr.thread.fix", "pr.thread.link", "pr.thread.task")
+	board, _, _, invoke := e.frontendCalls()
 	call := func(name, args string, interactive bool, want error) string {
 		t.Helper()
 		req := board

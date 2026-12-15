@@ -13,7 +13,7 @@ import (
 )
 
 // The demo's Assistant and Shell tabs: a Claude thread and a terminal the plugin owns
-// (permissions threads and terminals). Both are made the first time a tab needs them and
+// of its own. Both are made the first time a tab needs them and
 // found again with thread/list and terminal/list after a restart, so every demo instance
 // (one per thread) shows the same two.
 

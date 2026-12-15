@@ -18,8 +18,7 @@ import (
 // Notifications (pluginsdk/notify.go): the fake keeps the plugin's notifications by key
 // with the host's key rules (the same content is unchanged, changed content updates in
 // place, a dismissed key stays dismissed until its content changes, a withdrawn key
-// comes back with any post) and refuses what the host would: no permissions.notifications,
-// a bad level or title, more than three actions, and with Options.Commands a command
+// comes back with any post) and refuses what the host would: a bad level or title, more than three actions, and with Options.Commands a command
 // action naming another command or an arg it does not declare. A notification attached
 // to wake/fire is routed as the host routes it: a normal one is raised only when the fire
 // reached no subscription (SubscribeWake), a time-sensitive one always. The test reads
@@ -186,9 +185,6 @@ func (h *Host) PressAction(ctx context.Context, key string, index int) (pluginsd
 func (h *Host) handleNotifications(_ context.Context, method string, params json.RawMessage) (any, bool, error) {
 	switch method {
 	case pluginsdk.MethodNotificationPost:
-		if !h.opts.Granted.Notifications {
-			return nil, true, denied("notifications")
-		}
 		n, err := decode[pluginsdk.Notification](params)
 		if err != nil {
 			return nil, true, err
@@ -196,9 +192,6 @@ func (h *Host) handleNotifications(_ context.Context, method string, params json
 		res, err := h.postNote(n, false)
 		return res, true, err
 	case pluginsdk.MethodNotificationWithdraw:
-		if !h.opts.Granted.Notifications {
-			return nil, true, denied("notifications")
-		}
 		p, err := decode[pluginsdk.NotificationWithdraw](params)
 		if err != nil {
 			return nil, true, err
@@ -222,9 +215,6 @@ func (h *Host) handleNotifications(_ context.Context, method string, params json
 func (h *Host) checkFireNote(n *pluginsdk.Notification) error {
 	if n == nil {
 		return nil
-	}
-	if !h.opts.Granted.Notifications {
-		return denied("notifications (a notification on wake/fire)")
 	}
 	return h.checkNote(pluginsdk.MethodWakeFire, *n)
 }

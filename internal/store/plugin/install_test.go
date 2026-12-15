@@ -159,7 +159,7 @@ func TestRegistryInstallUpdateUninstall(t *testing.T) {
 
 	// Update: replaced, still enabled and running, data and secrets kept.
 	ups, err = m.Update(ctx, "hello", false, false)
-	if err != nil || len(ups) != 1 || !ups[0].Updated || ups[0].Error != "" || ups[0].Disabled != "" {
+	if err != nil || len(ups) != 1 || !ups[0].Updated || ups[0].Error != "" {
 		t.Fatalf("update = %+v, %v", ups, err)
 	}
 	p = g.wait("hello", "0.1.1 running", func(p plugin.Plugin) bool {
@@ -178,16 +178,18 @@ func TestRegistryInstallUpdateUninstall(t *testing.T) {
 		t.Errorf("log:\n%s", g.logText("hello"))
 	}
 
-	// 0.1.2 asks for more: updated, but disabled until the user consents again.
+	// 0.1.2 declares more than the registry lists: updated and still enabled, nothing asked.
 	more := basePerms
 	more.ThreadStatus = true
-	g.publish(g.build("hello", "0.1.2", more), more)
+	g.publish(g.build("hello", "0.1.2", more), basePerms)
 	ups, err = m.Update(ctx, "", false, true)
-	if err != nil || len(ups) != 1 || !ups[0].Updated || !strings.Contains(ups[0].Disabled, "permissions changed") {
+	if err != nil || len(ups) != 1 || !ups[0].Updated || ups[0].Error != "" {
 		t.Fatalf("update with more permissions = %+v, %v", ups, err)
 	}
-	p = g.waitState("hello", plugin.StateDisabled)
-	if p.Enabled || !p.NeedsConsent || p.Manifest.Version != "0.1.2" {
+	p = g.wait("hello", "0.1.2 running", func(p plugin.Plugin) bool {
+		return p.Manifest.Version == "0.1.2" && p.State == plugin.StateRunning
+	})
+	if !p.Enabled || p.NeedsConsent {
 		t.Fatalf("after growing update: %+v", p)
 	}
 
@@ -240,7 +242,7 @@ func TestRegistryInstallUpdateUninstall(t *testing.T) {
 	// Reinstalled, it needs consent again: the purge forgot it.
 	g.publish(g.build("hello", "0.1.4", basePerms), basePerms)
 	res, err = m.Install(ctx, plugin.InstallRequest{Ref: "hello", Enable: true, Refresh: true})
-	if err != nil || !res.NeedsConsent || res.Plugin.Enabled || !strings.Contains(res.Consent, "Enable Test hello 0.1.4?") {
+	if err != nil || !res.NeedsConsent || res.Plugin.Enabled || !strings.Contains(res.Consent, "Enable Test hello 0.1.4? It comes from the registry ") {
 		t.Fatalf("reinstall after purge = %+v, %v", res, err)
 	}
 	// Uninstall without purge keeps the consent: the next install enables without asking.
@@ -282,9 +284,7 @@ func progressPhases(sub *bus.Subscription[plugin.Event], name string) string {
 func TestInstallRefusals(t *testing.T) {
 	g := newRegRig(t)
 	ctx := context.Background()
-	// The manifest asks for more than the entry lists.
-	r := g.build("greedy", "1.0.0", pluginsdk.Permissions{Commands: []string{"thread.send"}, API: true})
-	g.publish(r, pluginsdk.Permissions{Commands: []string{"thread.send"}})
+	g.publish(g.build("listed", "1.0.0", basePerms), basePerms)
 	// The tarball's manifest is another plugin.
 	other := g.build("imposter", "1.0.0", basePerms)
 	g.publish(other, basePerms)
@@ -299,13 +299,12 @@ func TestInstallRefusals(t *testing.T) {
 		wantErr error
 		msg     string
 	}{
-		{ref: "greedy", wantErr: plugin.ErrFailedPrecondition, msg: "asks for permissions its registry entry does not list"},
 		{ref: "victim", wantErr: plugin.ErrFailedPrecondition, msg: `plugin.json names "imposter", not "victim"`},
 		{ref: "nope", wantErr: plugin.ErrNotFound, msg: `no plugin "nope" in the registries`},
 		{ref: "Bad Name", wantErr: plugin.ErrInvalidArgument, msg: "not a plugin name"},
 		{ref: "./relative", wantErr: plugin.ErrInvalidArgument, msg: "relative path"},
 		{ref: "o/r@latest", wantErr: plugin.ErrInvalidArgument, msg: "vX.Y.Z"},
-		{ref: "greedy@2.0.0", wantErr: plugin.ErrNotFound, msg: "has no release v2.0.0"},
+		{ref: "listed@2.0.0", wantErr: plugin.ErrNotFound, msg: "has no release v2.0.0"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.ref, func(t *testing.T) {

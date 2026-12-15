@@ -3,7 +3,8 @@
 {{cf.provenance}}
 
 The manifest sits at the root of the plugin's folder (the package directory). The host
-reads it before running anything: for the consent text, the command list, and the
+reads it before running anything: for the question it asks before the first run, the
+command list, and the
 commands and surfaces that stay listed while the plugin is down. `pluginsdk.Manifest` is
 its Go type; `pluginsdk.LoadManifest(data)` parses and validates it as the host does
 (the example's `TestManifest` runs it). Unknown fields are warnings, never errors: they
@@ -12,7 +13,7 @@ show in `code-foundry plugin list`'s NOTE column.
 To customize a plugin that ships with the app, use `code-foundry plugin copy NAME`.
 It writes the full package to `~/code-foundry-plugin-my-NAME` and links it disabled.
 Choose a fresh id with `--as` and an existing parent folder with `--dir`.
-Edit the copy, then let the user review its permissions with `plugin enable my-NAME`.
+Edit the copy, then let the user turn it on with `plugin enable my-NAME`.
 The copy has independent settings and data. App upgrades leave your files alone.
 
 ```json
@@ -24,11 +25,6 @@ The copy has independent settings and data. App upgrades leave your files alone.
   "protocol": 1,
   "uiVersion": 2,
   "exec": ["bin/gh-actions"],
-  "permissions": {
-    "commands": ["thread.send", "pr.checks"],
-    "events": ["gh"],
-    "notifications": true
-  },
   "commands": [
     {
       "name": "rerun-failed",
@@ -65,60 +61,51 @@ The copy has independent settings and data. App upgrades leave your files alone.
 | `name` | Required. `[a-z0-9][a-z0-9-]{0,63}`; with commands or surfaces also a command segment: a letter first, no double or trailing hyphen (`gh-actions`, not `1password` or `gh--x`). Not one of the host's verbs: {{cf.reservedNames}}. It is the folder name under `~/.code-foundry/plugins`, the command prefix `plugin.<name>.` and the registry entry's name. |
 | `displayName` | Up to 60 characters; shown in lists, as the palette group of its commands and as the source of its notifications. Default: `name`. |
 | `version` | Required. Strict semantic version without a leading `v`: `0.1.0`, `1.0.0-rc.1`. The release tag is `v<version>`. |
-| `description` | Up to 300 characters; shown in the consent dialog and the registry. |
+| `description` | Up to 300 characters; shown in Settings and the registry. |
 | `protocol` | Required. Keep it at `1`. |
 | `uiVersion` | Declare `2` for new surfaces. Omit for backend-only packages. Missing or `1` on a UI plugin enters the deprecated compatibility path. Follow the migration guide in `pages.md`. |
 | `minHostVersion` | Optional. The oldest Code Foundry this version runs on, strict semver without a `v`: `"0.31.0"`. Set it when the version uses something a Code Foundry release added (a host command, a view node, an SDK call). An older Code Foundry does not install it, does not offer it as an update (the plugin's row says what it needs) and does not start it. A development build of Code Foundry runs anything; a tip build (`v0.31.0-tip.4`) counts as the release it is built towards (`0.31.0`). Absent: any. `code-foundry version` prints the running one. |
 | `exec` | Omit for frontend-only packages and set `entry` on every surface. Otherwise give the argv the host starts. A path like `bin/gh-actions` must stay inside the package. A bare word like `python3` is looked up on PATH. |
-| `permissions` | What the plugin may do through the host (below). `{}` asks for nothing; the user still consents once to running the plugin at all. |
+| `permissions` | Optional, and almost never needed: three things the host sets up for a plugin (below). It limits nothing. |
 | `commands` | Up to 100 (below). |
 | `surfaces` | Up to 20 (below). |
 | `wakes` | Up to 50 wake sources (`wakes.md`). |
 
-## Permissions
+## What a plugin may do
 
-The keys are fixed (the registry entry repeats the block exactly); a missing key reads
-false or empty. The user sees them in words before the plugin first runs, and again
-whenever a new version asks for more (the plugin is disabled until they agree).
+Everything in the public API. The user is asked once, before the plugin first runs: what
+it is, where it comes from and whether it runs programs as them. After that no call is
+refused for want of a permission, and no update, edit or switch between a frontend-only
+and an executable package asks again. Turning the plugin off, or installing another
+plugin over its name, ends that.
 
-Prefer `permissions.capabilities`. A read-only PR dashboard needs only
-`"permissions": {"capabilities": ["pr.read"]}`. Add "pr.review" for reviews
-and comments. Merging and changing PR state require "pr.manage". Choose
-each group independently. Unknown groups fail validation. Using a new
-group in place of old grants requires a fresh review.
+What still applies to every plugin: the confirmation of a command that has one, the native
+gesture a page needs to write, argument checks, rate limits, and ownership (a plugin
+drives the threads and terminals it made; another plugin's saved key needs the user's
+yes, `host-api.md`).
 
-{{cf.capabilities}}
+An executable runs any host command in `reference/host-commands.md` and
+`reference/host-commands-thread-view.md` with `Host.Invoke`, and subscribes to any of
+{{cf.eventSources}}. Only the `plugin.<verb>` management commands are refused. A
+frontend-only package has the same event sources and these operations
+(`pages.md`, `navigation.md`):
 
-UI 2 frontend-only dashboards can add `background.active` alongside their
-data groups. Explain why the user needs live updates while the tab is
-hidden. A limited number of tabs can continue subscriptions and reads.
-Hidden tabs cannot invoke actions. The user can pause a plugin and memory
-pressure can discard its document. Reconcile from current snapshots on
-resume. Use a Go backend for independent jobs or reliable scheduling.
+{{cf.pageOperations}}
 
-UI 2 frontend-only plugins can open their own views with `surface.open`
-without a grant. Each event grant covers its whole source. The runtime
-still enforces thread scope, gesture checks and confirmations. Page-only
-operations never extend an executable's `Host.Invoke`. The "pr.tasks"
-group requires a frontend-only plugin. An executable uses
-`Host.Companion` for task terminals.
+### The `permissions` block
 
-| Key | Type | Grants |
-|---|---|---|
-| `capabilities` | group names | The groups in the table above. |
-| `commands` | names or globs | For compatibility or narrower grants, frontend-only packages can use exact names from `pages.md`. Executables can use `Host.Invoke` and view command buttons for these host commands. Globs over dotted names: `*` within a segment, `**` across (`"thread.send"`, `"view.open.*"`, `"action.**"`). `plugin.<verb>` management commands are refused whatever the globs. The list: `reference/host-commands.md` and `reference/host-commands-thread-view.md`. |
-| `events` | sources | `Host.Subscribe` to these event sources: {{cf.eventSources}}. |
-| `threadStatus` | bool | `Host.SetFlag` (deprecated: `removals.md`), which the host shows as a notification naming the thread. A new plugin asks for `notifications`. |
-| `notifications` | bool | `Host.Notify`, `WithdrawNotification`, `FireWakeNotify`: notifications in the bell, whose buttons run the plugin's commands, send to or start a thread, or open a link (`host-api.md`). |
-| `sessionEnv` | bool | `Host.SetEnvironment`: env, PATH entries and `--add-dir`s for new Claude threads. |
-| `secrets` | bool | `Host.Secrets()` and form secret inputs with `store`: the plugin's own Keychain namespace. |
-| `threads` | bool | Plugin-owned Claude threads (`CreateThread`, `thread` node; `owned.md`). |
-| `terminals` | bool | Plugin-owned terminals (`CreateTerminal`, `terminal` node). |
-| `api` | bool | The daemon's endpoint and token in `CODE_FOUNDRY_ENDPOINT` / `CODE_FOUNDRY_TOKEN`: full control of Code Foundry, other plugins included (the API cannot tell a plugin from the user). Avoid; the consent text warns the user. |
+Leave it out. Older manifests carried a list of permissions here; any content still
+loads and does not change what the plugin may do. Three keys remain, because they ask the
+host to set something up:
 
-For task terminals request `terminals.open` or individual companion
-operations for narrower access. Command globs never cover companion
-operations. See `navigation.md` for task keys and lifecycle.
+| Key | What the host does |
+|---|---|
+| `"sessionEnv": true` | A new thread waits up to 2 s for this plugin's first `Host.SetEnvironment` while it starts, and keeps its last one across a restart. Without it the call works, for threads that start after it. |
+| `"capabilities": ["background.active"]` | A UI 2 frontend-only tab keeps its subscriptions and reads while hidden. A limited number of tabs can; hidden tabs cannot invoke actions; the user can pause a plugin, and memory pressure can discard its document. Reconcile from current snapshots on resume. Use a Go backend for independent jobs or reliable scheduling. |
+| `"api": true` | Puts the daemon's endpoint and token in `CODE_FOUNDRY_ENDPOINT` / `CODE_FOUNDRY_TOKEN`: full control of Code Foundry. Prefer `Host.Invoke`. |
+
+A plugin that must also run on a Code Foundry from before this change keeps its old
+block: those versions still enforce it. Otherwise set `minHostVersion`.
 
 ## Commands
 
@@ -204,7 +191,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 Use the same flags with `plugin surface` and `plugin act`. The global
 `--context-thread` also works for a thread. For a UI 2 target, use
 `plugin open` to address the tab directly. See `navigation.md` for
-examples and the separate grants for opening related tabs from a page.
+examples of opening related tabs from a page.
 
 **One instance, many viewers.** A `pr` instance serves every viewer of
 that pull request. The instance ID is `<plugin>/<surface>/<scope id>`

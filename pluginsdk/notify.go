@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Notifications (permission notifications): a plugin posts a notification to the bell
+// Notifications: a plugin posts a notification to the bell
 // in the app's top bar, and withdraws it by its key when what it reported is over. The
 // host keeps one notification per plugin and key:
 //
@@ -181,7 +181,7 @@ type NotificationWithdrawResult struct {
 	Withdrawn bool `json:"withdrawn"`
 }
 
-// Notify posts a notification to the bell (permission notifications) and says what the
+// Notify posts a notification to the bell and says what the
 // host did with it (the key rules above). For an event a thread may be waiting on, use
 // FireWakeNotify instead.
 func (h *Host) Notify(ctx context.Context, n Notification) (NotifyResult, error) {
@@ -202,9 +202,8 @@ func (h *Host) WithdrawNotification(ctx context.Context, key string) (bool, erro
 // NotificationsCapability, which would fire the wake and drop the notification.
 var ErrNoNotifications = errors.New("pluginsdk: the host does not take notifications (no " + NotificationsCapability + " capability)")
 
-// FireWakeNotify fires a wake source as FireWake does, with a notification attached
-// (permission notifications): the host delivers the wake, then raises the notification
-// only when no subscribed thread got the wake, unless it is time-sensitive, which is
+// FireWakeNotify fires a wake source as FireWake does, with a notification attached:
+// the host delivers the wake, then raises the notification only when no subscribed thread got the wake, unless it is time-sensitive, which is
 // raised either way. The result's Notification says which happened (NotifyRouted when a
 // thread took it). Report an event this way, once: a separate Notify for an event that
 // also wakes a thread puts it in front of the user twice.

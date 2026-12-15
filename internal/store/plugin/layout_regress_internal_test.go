@@ -52,7 +52,7 @@ func TestValidateViewDeepIsCheap(t *testing.T) {
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
-	v, _, errs := validateView(raw, "p", fuzzPerms)
+	v, _, errs := validateView(raw, "p")
 	runtime.ReadMemStats(&after)
 	mb := (after.TotalAlloc - before.TotalAlloc) >> 20
 	mallocs := after.Mallocs - before.Mallocs
@@ -81,7 +81,7 @@ func TestRejectNoticeKeyIsReserved(t *testing.T) {
 		`{"nodes":[{"key":"cf-x","text":{"content":"x"}}]}`,
 		`{"nodes":[],"footer":[{"key":"a","actions":{"buttons":[{"key":"cf-go","label":"Go","action":{"event":"go"}}]}}]}`,
 	} {
-		_, _, errs := validateView(json.RawMessage(raw), "p", fuzzPerms)
+		_, _, errs := validateView(json.RawMessage(raw), "p")
 		if len(errs) != 1 || !strings.Contains(errs[0], `keys starting "cf-" are the host's`) {
 			t.Errorf("%s: %q", raw, errs)
 		}
@@ -133,7 +133,7 @@ func TestKeptVersions(t *testing.T) {
 	t0 := time.Unix(1000, 0)
 	accept := func(i int, at time.Time) {
 		t.Helper()
-		v, canon, errs := validateView(json.RawMessage(fmt.Sprintf(`{"nodes":[{"key":"b","actions":{"buttons":[{"key":"go","label":"Go %d","action":{"event":"go"}}]}}]}`, i)), "p", fuzzPerms)
+		v, canon, errs := validateView(json.RawMessage(fmt.Sprintf(`{"nodes":[{"key":"b","actions":{"buttons":[{"key":"go","label":"Go %d","action":{"event":"go"}}]}}]}`, i)), "p")
 		if len(errs) > 0 {
 			t.Fatal(errs)
 		}

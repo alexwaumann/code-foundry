@@ -46,8 +46,7 @@ func TestServeCommands(t *testing.T) {
 	defer cancel()
 	initDone := make(chan struct{})
 	h := plugintest.Start(t, testPlugin(initDone), plugintest.Options{
-		Name:    "hello",
-		Granted: pluginsdk.Permissions{Commands: []string{"thread.send"}, Secrets: true},
+		Name: "hello",
 		Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
 			return pluginsdk.CommandResult{Message: "sent to " + p.Context.ThreadID}, nil
 		},
@@ -86,19 +85,6 @@ func TestServeCommands(t *testing.T) {
 	}
 	if err := h.Shutdown(ctx); err != nil {
 		t.Fatalf("shutdown: %v", err)
-	}
-}
-
-func TestServePermissionDenied(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	initDone := make(chan struct{})
-	h := plugintest.Start(t, testPlugin(initDone), plugintest.Options{})
-	if _, err := h.Command(ctx, "remember", map[string]string{"word": "x"}, pluginsdk.UiContext{}); pluginsdk.ErrorCode(err) != pluginsdk.CodePermissionDenied {
-		t.Errorf("secrets without permission: %v", err)
-	}
-	if _, err := h.Command(ctx, "send", map[string]string{"text": "x"}, pluginsdk.UiContext{}); pluginsdk.ErrorCode(err) != pluginsdk.CodePermissionDenied {
-		t.Errorf("invoke without permission: %v", err)
 	}
 }
 

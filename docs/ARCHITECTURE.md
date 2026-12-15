@@ -1397,10 +1397,16 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   separately from executable protocol 1. Every surface has a packaged document.
   A backend sends models and independent actions through `Host.UpdatePage`.
   The Go layout schema remains available for legacy installations during migration.
-* **[Capability groups](notes/plugin-capabilities.md).** The host compares
-  declared permissions at consent and expands the running manifest into
-  exact operations. Page-only operations stay scoped to the mounted view.
-  Opening another UI 2 page of the same frontend installation is built in.
+* **Trust.** A plugin is trusted or it is not. The user agrees once, before it first
+  runs, to a question that says what is added, where it comes from and whether it runs
+  programs (`plugin.ConsentText`). From then on it may use the whole public API: the
+  executable's host calls (`internal/store/plugin/host.go`, `hostMethods`) and the page
+  operations (`pluginsdk.PageCommands`) have no per-plugin grants, and no update, rescan
+  or change of runtime asks again. Consent belongs to the plugin's source: a package from
+  elsewhere under the same name starts without it, and without the old one's secrets and
+  data. Checks that remain are correctness: arguments, limits, ownership of threads and
+  terminals, a mounted page's identity, a write's native gesture and a command's own
+  confirmation. Page-only operations stay scoped to the mounted view.
 * **Frontend only.** Omit `exec` and set each panel's `entry` under `ui/`. The
   daemon holds the assets in memory and serves scoped views with live event
   subscriptions. Each surface independently chooses its scope. A global tab
@@ -1409,24 +1415,24 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   linked tabs in response to user gestures (`docs/notes/frontend-plugins.md`,
   `docs/notes/plugin-view-sdk.md`).
 * **[Bundled packages](notes/plugin-bundles.md).** The app provides an immutable
-  frontend-only catalog. Installation, permission review, running pages and
+  frontend-only catalog. Installation, consent, running pages and
   removal use the plugin store. `plugin copy` links an editable source tree
-  under a new identity with no inherited grants. The first package,
+  under a new identity that starts off. The first package,
   [Pull Requests Preview](notes/pull-requests-preview.md), supplies a
-  dashboard and a review page using only public grants. It starts disabled.
+  dashboard and a review page using only the public SDK. It starts disabled.
   [PR thread actions](notes/preview-threads.md) open a guarded window dialog.
   The host chooses available destinations, collects user input and checks
-  the live grant again before dispatching a command.
+  the live page again before dispatching a command.
 * **[Default views](notes/plugin-view-defaults.md).** UI 2 panels can offer
   the pull requests dashboard or a specific PR view. User settings select
   the content independently. The host owns tab identity, links and fallback
   to the original pages. Every installation uses the same page bridge.
 * **[Live resources](notes/plugin-resources.md).** Frontend-only pages can
-  read or watch typed GitHub snapshots with exact command grants. The daemon
-  shares matching queries across authorized pages and stops work when the
+  read or watch typed GitHub snapshots. The daemon
+  shares matching queries across pages and stops work when the
   last subscription ends. The GitHub store owns caching and polling.
 * **[Page actions](notes/plugin-page-actions.md).** An interactive page
-  invokes a granted command from a gesture. The app handles confirmations
+  invokes a page operation from a gesture. The app handles confirmations
   in the originating window. Approval is single-use and bound to the
   live page, revision and normalized arguments.
 * **[Page requests](notes/plugin-backend-requests.md).** An executable can
@@ -1438,13 +1444,14 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   same target works from another surface, an app intent or the CLI.
   A thread link is optional. The host handles focus and tab reuse.
 * **Package.** A folder `$CONFIG/plugins/<name>` with a `plugin.json` (name, version,
-  protocol, permissions, surfaces) and either web assets or an executable. `plugin dev`
+  protocol, surfaces) and either web assets or an executable. `plugin dev`
   links a folder there (`--watch` reloads pages or rebuilds the executable).
   Registry installs unpack a release tarball there. A
-  plugin found on disk is disabled until the user consents to its permissions
-  (`capabilities`, `commands`, `events`, `threadStatus`, `sessionEnv`, `secrets`,
-  `threads`, `terminals`, `notifications`, `api`). Adding permissions or
-  changing runtime disables it again until they consent. An optional `minHostVersion` names the
+  plugin found on disk is disabled until the user enables it once. An older manifest's
+  `permissions` object still loads with any content and limits nothing; three fields
+  ask the host to set something up: `sessionEnv` (new threads wait for its first
+  environment), `background.active` in `capabilities` (hidden tabs keep their
+  subscriptions) and `api` (the daemon's endpoint and token in its environment). An optional `minHostVersion` names the
   oldest Code Foundry a version runs on (`update.AtLeast`: a dev build runs anything, a
   tip counts as its base version); an older one neither installs, offers as an update
   (`Plugin.HeldUpdate`) nor starts it (`minhost.go`,
@@ -1491,23 +1498,21 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   WatchShots), which the CLI writes; with no app open it fails and never starts one. A form's secret input with `store` goes to the Keychain, and
   the plugin sees only `{key, stored}`.
 * **Events, flags, environment.** `events/subscribe` feeds a plugin the EventService
-  sources it was granted, on the same loop as `Watch`, through a bounded drop-oldest
-  queue that resends a snapshot after drops. `thread/setFlag` (deprecated, permission
-  `threadStatus` only) is a notification naming the thread under the key
+  sources it asks for, on the same loop as `Watch`, through a bounded drop-oldest
+  queue that resends a snapshot after drops. `thread/setFlag` (deprecated) is a notification naming the thread under the key
   `flag:<thread>[:until-seen]`, warning or error, the reason its title; `none` withdraws
   it, an until-seen one is dismissed at the thread store's seen moments, archiving the
   thread withdraws it, and `Flags()` reads the active ones back
   (`internal/daemon/plugin_flags.go`, `docs/notes/plugin-flag-retirement.md`).
   `session/setEnvironment` contributes env, PATH entries and `--add-dir`s to new threads
   through the thread store's spawn extras (§6). `notification/post` and `/withdraw`
-  (permission `notifications`) reach the notification store under source = the plugin's
+  reach the notification store under source = the plugin's
   name (`plugin_notifications.go`); a command action must name one of the plugin's own
   manifest commands, and `notification.act` runs it as `plugin.<name>.<command>`. A
   notification attached to `wake/fire` is raised only when no subscribed thread got the
   wake, a time-sensitive one always. Disabling or removing a plugin withdraws its
   notifications (`docs/notes/notifications-2-plugins.md`).
-* **Own threads and terminals** (permissions `threads`, `terminals`;
-  `docs/notes/plugins-6-thread-terminal.md`). A plugin's thread is an ordinary thread
+* **Own threads and terminals** (`docs/notes/plugins-6-thread-terminal.md`). A plugin's thread is an ordinary thread
   owned by `plugin:<name>` (`threads.owner`) with a cwd and env/add-dirs of its own
   (checked like a session environment, applied on every spawn in place of the plugin's
   session environment): hidden from filtered lists (`thread list --plugin`), the sidebar,
@@ -1551,7 +1556,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   sources, host facts and view limits are filled in from the code.
 * **Registry**: `alexwaumann/code-foundry-plugins` serves `index.json` built from
   `plugins/<name>.json` entries (release tarball URLs per macOS architecture with
-  SHA-256, permissions equal to the manifest's), validated by its CI. No registry is
+  SHA-256, and the manifest's permissions for app versions that still enforce them), validated by its CI. No registry is
   configured by default: `plugins.registries` is empty until the user adds one.
 
 **Skills marketplace** (not Code Foundry plugins: Claude Code plugins and standalone

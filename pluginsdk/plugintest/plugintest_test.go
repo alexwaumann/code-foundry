@@ -49,7 +49,6 @@ func TestStartOptionsAndSurfaceFacts(t *testing.T) {
 		},
 	}
 	h := plugintest.Start(t, p, plugintest.Options{
-		Granted: pluginsdk.Permissions{Secrets: true},
 		Secrets: map[string]string{"token": "t0k"},
 		Flags:   []pluginsdk.Flag{{ThreadID: "s-1", Level: pluginsdk.FlagError, Reason: "old"}},
 	})
@@ -120,7 +119,7 @@ func TestCloseReasons(t *testing.T) {
 func TestDeleteSecretNotifies(t *testing.T) {
 	got := make(chan pluginsdk.SecretChanged, 1)
 	p := pluginsdk.Plugin{OnSecretChanged: func(_ context.Context, _ *pluginsdk.Host, c pluginsdk.SecretChanged) { got <- c }}
-	h := plugintest.Start(t, p, plugintest.Options{Granted: pluginsdk.Permissions{Secrets: true}, Secrets: map[string]string{"token": "t0k"}})
+	h := plugintest.Start(t, p, plugintest.Options{Secrets: map[string]string{"token": "t0k"}})
 	if err := h.DeleteSecret("token"); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +163,7 @@ func TestTypedSetContext(t *testing.T) {
 	}
 }
 
-func TestCompanionGrants(t *testing.T) {
+func TestCompanion(t *testing.T) {
 	const instance = "demo/activity/thread:s-1"
 	hosts := make(chan *pluginsdk.Host, 1)
 	p := pluginsdk.Plugin{Surfaces: map[string]pluginsdk.SurfaceFactory{
@@ -174,7 +173,6 @@ func TestCompanionGrants(t *testing.T) {
 		},
 	}}
 	h := plugintest.Start(t, p, plugintest.Options{
-		Granted: pluginsdk.Permissions{Commands: []string{"companion.*", "companion.open"}},
 		Companion: func(_ context.Context, p pluginsdk.CompanionParams) (pluginsdk.CompanionState, error) {
 			if p.Instance != instance || p.Op != pluginsdk.CompanionOpen || p.Task != "review" {
 				t.Errorf("unexpected companion request: %+v", p)
@@ -189,9 +187,7 @@ func TestCompanionGrants(t *testing.T) {
 	if state, err := host.Companion(t.Context(), instance, pluginsdk.CompanionOpen, "review"); err != nil || state.State != "open" {
 		t.Fatal(state, err)
 	}
-	for _, op := range []pluginsdk.CompanionOp{pluginsdk.CompanionFocus, pluginsdk.CompanionStatus, pluginsdk.CompanionDetach} {
-		if _, err := host.Companion(t.Context(), instance, op, "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodePermissionDenied {
-			t.Errorf("wildcard allowed %s: %v", op, err)
-		}
+	if _, err := host.Companion(t.Context(), instance, "erase", "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {
+		t.Errorf("unknown operation: %v", err)
 	}
 }

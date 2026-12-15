@@ -92,7 +92,6 @@ func (e *env) start() *plugin.Manager {
 func testManifest(name string) pluginsdk.Manifest {
 	return pluginsdk.Manifest{
 		Name: name, DisplayName: "Test " + name, Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"},
-		Permissions: pluginsdk.Permissions{Commands: []string{"thread.send", "thread.archive", "plugin.**"}, Secrets: true},
 		Commands: []pluginsdk.CommandSpec{
 			{Name: "greet", Title: "Greet", Args: []pluginsdk.ArgSpec{{Name: "name", Positional: true}}},
 			{Name: "env", Title: "Env"},
@@ -191,8 +190,8 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 		t.Fatal("commands registered before enable")
 	}
 	res, err := m.Enable(context.Background(), "hello", false)
-	if err != nil || !res.NeedsConsent || !strings.Contains(res.Consent, "run Code Foundry commands: plugin.**, thread.archive, thread.send") ||
-		!strings.Contains(res.Consent, "keep secrets") {
+	if err != nil || !res.NeedsConsent || res.Consent != p.Consent ||
+		!strings.HasPrefix(res.Consent, "Enable Test hello 0.1.0? It comes from a package put in ") || !strings.HasSuffix(res.Consent, " by hand and runs programs as you (bin/plugin).") {
 		t.Fatalf("enable without consent: %+v, %v", res, err)
 	}
 	if p, _ := m.Snapshot().Plugin("hello"); p.Enabled {
@@ -202,7 +201,7 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	p = e.waitState("hello", plugin.StateRunning)
-	if p.Granted == nil || !p.Granted.Secrets || p.NeedsConsent || p.PID == 0 || p.Protocol != 1 {
+	if p.NeedsConsent || p.Consent != "" || p.PID == 0 || p.Protocol != 1 {
 		t.Fatalf("running: %+v", p)
 	}
 
@@ -228,10 +227,10 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 	tests := []struct{ cmd, want string }{
 		{"plugin.hello.archive", fmt.Sprintf("code %d: thread.archive asks the user first: Archive it?", pluginsdk.CodeConfirmationRequired)},
 		{"plugin.hello.manage", fmt.Sprintf("code %d: permission denied: plugins cannot run plugin.enable", pluginsdk.CodePermissionDenied)},
-		{"plugin.hello.flag", fmt.Sprintf("code %d: permission denied: thread/setFlag needs \"threadStatus\": true in plugin.json's permissions", pluginsdk.CodePermissionDenied)},
+		{"plugin.hello.flag", fmt.Sprintf("code %d: thread/setFlag is not available in this Code Foundry", pluginsdk.CodeMethodNotFound)},
 		{"plugin.hello.remember", "remembered"},
 		{"plugin.hello.recall", "s3cret"},
-		{"plugin.hello.env", "hello  "}, // no token without the api permission, no parent env
+		{"plugin.hello.env", "hello  "}, // no token without permissions.api, no parent env
 	}
 	for _, tt := range tests {
 		args := map[string]string{}
@@ -298,7 +297,7 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 	e.waitState("hello", plugin.StateRunning)
 }
 
-func TestAPIPermissionGetsTheEndpoint(t *testing.T) {
+func TestDeclaredAPIGetsTheEndpoint(t *testing.T) {
 	e := newEnv(t, nil)
 	mf := testManifest("hello")
 	mf.Permissions.API = true
@@ -311,22 +310,6 @@ func TestAPIPermissionGetsTheEndpoint(t *testing.T) {
 	r, err := e.invoke("plugin.hello.env", nil, command.Context{})
 	if err != nil || r.Message != "hello tok " {
 		t.Fatalf("env = %q, %v", r.Message, err)
-	}
-}
-
-func TestSecretsNeedThePermission(t *testing.T) {
-	e := newEnv(t, nil)
-	mf := testManifest("hello")
-	mf.Permissions.Secrets = false
-	e.install(e.opts.Dir, "hello", "ok", mf)
-	m := e.start()
-	if _, err := m.Enable(context.Background(), "hello", true); err != nil {
-		t.Fatal(err)
-	}
-	e.waitState("hello", plugin.StateRunning)
-	r, err := e.invoke("plugin.hello.remember", map[string]string{"word": "x"}, command.Context{})
-	if err != nil || !strings.Contains(r.Message, fmt.Sprintf("code %d: permission denied", pluginsdk.CodePermissionDenied)) {
-		t.Fatalf("remember = %q, %v", r.Message, err)
 	}
 }
 
@@ -422,45 +405,6 @@ func TestMissedPingsRestart(t *testing.T) {
 	}
 	if !strings.Contains(e.logText("hello"), "missed ping 2") {
 		t.Error("misses not logged")
-	}
-}
-
-func TestPermissionGrowthDisables(t *testing.T) {
-	e := newEnv(t, nil)
-	pkg := e.install(e.opts.Dir, "hello", "ok", testManifest("hello"))
-	m := e.start()
-	if _, err := m.Enable(context.Background(), "hello", true); err != nil {
-		t.Fatal(err)
-	}
-	e.waitState("hello", plugin.StateRunning)
-
-	// Same permissions, new version: stays enabled (and restarts on the new manifest).
-	mf := testManifest("hello")
-	mf.Version = "0.2.0"
-	e.install(filepath.Dir(pkg), "hello", "ok", mf)
-	if err := m.Reload(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	p := e.waitState("hello", plugin.StateRunning)
-	if p.Manifest.Version != "0.2.0" || !p.Enabled {
-		t.Fatalf("after update: %+v", p)
-	}
-
-	mf.Permissions.API = true
-	e.install(filepath.Dir(pkg), "hello", "ok", mf)
-	if err := m.Reload(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	p, _ = m.Snapshot().Plugin("hello")
-	if p.Enabled || p.State != plugin.StateDisabled || !p.NeedsConsent || !strings.Contains(p.DisabledReason, "permissions changed") {
-		t.Fatalf("after growth: %+v", p)
-	}
-	if _, ok := e.reg.Get("plugin.hello.greet"); ok {
-		t.Error("commands kept after the permission change")
-	}
-	res, err := m.Enable(context.Background(), "hello", false)
-	if err != nil || !res.NeedsConsent || !strings.Contains(res.Consent, "full control") {
-		t.Fatalf("re-enable: %+v %v", res, err)
 	}
 }
 
@@ -603,15 +547,14 @@ func TestLinkInsidePluginsDir(t *testing.T) {
 }
 
 // TestConsentBoundToWhatWasShown: consent given to the consent text a prompt showed
-// (EnableShown, DevShown) is refused once plugin.json asks for more, so editing it
+// (EnableShown, DevShown) is refused once plugin.json would run something else, so editing it
 // while the dialog is open gains nothing; the text now shown is accepted, and no
-// digest (--yes) consents to whatever it asks.
+// digest (--yes) consents to whatever it is.
 func TestConsentBoundToWhatWasShown(t *testing.T) {
 	ctx := context.Background()
 	bare := testManifest("hello")
-	bare.Permissions = pluginsdk.Permissions{}
 	more := testManifest("hello")
-	more.Permissions = pluginsdk.Permissions{SessionEnv: true, Commands: []string{"thread.**"}}
+	more.Exec = []string{"bin/plugin", "--other"}
 
 	t.Run("dev", func(t *testing.T) {
 		e := newEnv(t, nil)
@@ -623,7 +566,7 @@ func TestConsentBoundToWhatWasShown(t *testing.T) {
 		}
 		shown := command.ConfirmDigest(res.Consent)
 		e.install(filepath.Join(e.root, "src"), "hello", "ok", more) // edited while the dialog is open
-		if _, err := m.DevShown(ctx, src, shown, false); !errors.Is(err, plugin.ErrFailedPrecondition) || !strings.Contains(err.Error(), "review them again") {
+		if _, err := m.DevShown(ctx, src, shown, false); !errors.Is(err, plugin.ErrFailedPrecondition) || !strings.Contains(err.Error(), "review it again") {
 			t.Fatalf("DevShown with the old text: %v", err)
 		}
 		if _, err := os.Lstat(filepath.Join(e.opts.Dir, "hello")); !os.IsNotExist(err) {
@@ -635,9 +578,7 @@ func TestConsentBoundToWhatWasShown(t *testing.T) {
 		if _, err := m.DevShown(ctx, src, command.ConfirmDigest(res.Consent), false); err != nil {
 			t.Fatalf("DevShown with the text shown now: %v", err)
 		}
-		if p := e.waitState("hello", plugin.StateRunning); p.Granted == nil || !p.Granted.SessionEnv {
-			t.Fatalf("granted %+v", p.Granted)
-		}
+		e.waitState("hello", plugin.StateRunning)
 	})
 
 	t.Run("enable", func(t *testing.T) {
@@ -645,7 +586,7 @@ func TestConsentBoundToWhatWasShown(t *testing.T) {
 		e.install(e.opts.Dir, "hello", "ok", bare)
 		m := e.start()
 		p, _ := m.Snapshot().Plugin("hello")
-		shown := command.ConfirmDigest(plugin.ConsentText(p.Manifest))
+		shown := command.ConfirmDigest(p.Consent)
 		e.install(e.opts.Dir, "hello", "ok", more)
 		if err := m.Reload(ctx); err != nil {
 			t.Fatal(err)
@@ -653,7 +594,7 @@ func TestConsentBoundToWhatWasShown(t *testing.T) {
 		if _, err := m.EnableShown(ctx, "hello", shown); !errors.Is(err, plugin.ErrFailedPrecondition) {
 			t.Fatalf("EnableShown with the old text: %v", err)
 		}
-		if p, _ := m.Snapshot().Plugin("hello"); p.Enabled || p.Granted != nil {
+		if p, _ := m.Snapshot().Plugin("hello"); p.Enabled || !p.NeedsConsent {
 			t.Fatalf("enabled anyway: %+v", p)
 		}
 		if _, err := m.EnableShown(ctx, "hello", ""); err != nil {

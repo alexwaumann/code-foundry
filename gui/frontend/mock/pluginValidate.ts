@@ -12,6 +12,7 @@
  * The text's syntax is checked first (mock/pluginSource.ts), so the reader here trusts it.
  */
 import { goQuote } from "./invoke";
+import type { Perms } from "./pluginManifests";
 
 type J = { k: "null" } | { k: "bool"; v: boolean } | { k: "number"; lit: string } | { k: "string"; v: string } | { k: "array"; v: J[] } | { k: "object"; v: [string, J][] };
 
@@ -88,7 +89,7 @@ function readJSON(text: string): J {
 // -------------------------------------------------------------------------------------
 // The Manifest struct as encoding/json sees it
 
-type Ty = "string" | "int" | "bool" | { list: Ty } | { struct: string };
+type Ty = "string" | "int" | "bool" | "permissions" | { list: Ty } | { struct: string };
 
 const S = (s: string): Ty => ({ struct: s });
 const L = (t: Ty): Ty => ({ list: t });
@@ -104,21 +105,10 @@ const STRUCTS: Record<string, [string, Ty][]> = {
     ["uiVersion", "int"],
     ["minHostVersion", "string"],
     ["exec", L("string")],
-    ["permissions", S("Permissions")],
+    ["permissions", "permissions"],
     ["commands", L(S("CommandSpec"))],
     ["surfaces", L(S("SurfaceSpec"))],
     ["wakes", L(S("WakeSpec"))],
-  ],
-  Permissions: [
-    ["commands", L("string")],
-    ["events", L("string")],
-    ["threadStatus", "bool"],
-    ["sessionEnv", "bool"],
-    ["secrets", "bool"],
-    ["threads", "bool"],
-    ["terminals", "bool"],
-    ["api", "bool"],
-    ["notifications", "bool"],
   ],
   CommandSpec: [
     ["name", "string"],
@@ -192,6 +182,7 @@ function decode(v: J, t: Ty, where: string): unknown {
     throw new TypeError_(`json: cannot unmarshal ${what} into ${where} of type ${goType(t)}`);
   };
   if (v.k === "null") return undefined;
+  if (t === "permissions") return permissions(v);
   if (t === "string") return v.k === "string" ? v.v : fail(v.k);
   if (t === "bool") return v.k === "bool" ? v.v : fail(v.k);
   if (t === "int") {
@@ -221,11 +212,23 @@ function decode(v: J, t: Ty, where: string): unknown {
   return out;
 }
 
+/** Permissions.UnmarshalJSON: what still means something; any other content is skipped, never an error. */
+function permissions(v: J): Perms {
+  const raw = rawMap(v);
+  const caps = raw?.get("capabilities");
+  const env = raw?.get("sessionEnv");
+  return {
+    capabilities: caps?.k === "array" ? caps.v.flatMap((c) => (c.k === "string" ? [c.v] : [])) : [],
+    sessionEnv: env?.k === "bool" && env.v,
+  };
+}
+
 /** The type's zero value (a nil list reads as an empty one). */
 function zero(t: Ty): unknown {
   if (t === "string") return "";
   if (t === "int") return 0;
   if (t === "bool") return false;
+  if (t === "permissions") return {};
   if ("list" in t) return [];
   return Object.fromEntries((STRUCTS[t.struct] ?? []).map(([n, ft]) => [n, zero(ft)]));
 }
@@ -267,7 +270,6 @@ function warningsOf(top: J): string[] {
   const raw = rawMap(top);
   if (!raw) return [];
   const out = unknownFields("", raw, "Manifest");
-  if (raw.has("permissions")) out.push(...unknownIn("permissions", raw.get("permissions"), "Permissions"));
   out.push(...unknownInList("commands", raw.get("commands"), "CommandSpec"));
   out.push(...unknownInList("surfaces", raw.get("surfaces"), "SurfaceSpec"));
   out.push(...unknownInList("wakes", raw.get("wakes"), "WakeSpec"));
@@ -330,7 +332,7 @@ export interface DecodedManifest {
   uiVersion?: number;
   minHostVersion?: string;
   exec?: string[];
-  permissions?: { commands?: string[]; events?: string[] } & Record<string, unknown>;
+  permissions?: Perms;
   commands?: Cmd[];
   surfaces?: Surf[];
   wakes?: Wake[];
@@ -340,13 +342,11 @@ const NAME = "^[a-z0-9][a-z0-9-]{0,63}$";
 const WAKE_NAME = "^[a-z0-9-]{1,64}$";
 const SEGMENT = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const CMD_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$/;
-const GLOB = /^[a-z0-9*-]+(\.[a-z0-9*-]+)*$/;
 const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const PLACEHOLDER = /\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}/g;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 const RESERVED = ["list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev", "reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new", "removals"];
 const RESERVED_ARGS = ["json", "help", "h", "yes", "context-terminal", "context-thread", "context-project", "context-worktree", "context-workspace"];
-const EVENT_SOURCES = ["project", "workspace", "threads", "thread", "gh", "gitops", "settings", "update", "action", "plugin"];
 const MAX_DISPLAY_NAME = 60;
 const MAX_DESCRIPTION = 300;
 const MAX_TITLE = 80;
@@ -545,12 +545,6 @@ export function validateManifest(m: DecodedManifest): string[] {
   if ((m.uiVersion ?? 0) > 2) bad("uiVersion", `this plugin needs UI ${String(m.uiVersion)}. Update Code Foundry (supports through UI 2)`);
   const ex = execError(m.exec ?? []);
   if (ex) bad("exec", ex);
-  (m.permissions?.commands ?? []).forEach((g, i) => {
-    if (!GLOB.test(g)) bad(`permissions.commands[${String(i)}]`, `${goQuote(g)} is not a command glob`);
-  });
-  (m.permissions?.events ?? []).forEach((s, i) => {
-    if (!EVENT_SOURCES.includes(s)) bad(`permissions.events[${String(i)}]`, `unknown event source ${goQuote(s)} (one of ${EVENT_SOURCES.join(", ")})`);
-  });
   if (commands.length > MAX_COMMANDS) bad("commands", `more than ${String(MAX_COMMANDS)}`);
   const seen = new Set<string>();
   commands.forEach((c, i) => {

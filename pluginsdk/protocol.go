@@ -54,15 +54,14 @@ type SecretChanged struct {
 
 // Plugin → host methods.
 const (
-	// MethodHostInvoke (request): InvokeParams → CommandResult. Needs the command in
-	// the runtime permissions after resolving capabilities.
+	// MethodHostInvoke (request): InvokeParams → CommandResult. Any command but the
+	// plugin management ones.
 	MethodHostInvoke = "host/invoke"
 	// MethodLog (notification): LogParams, into the plugin's log.
 	MethodLog = "log"
 	// MethodSecretGet, MethodSecretSet, MethodSecretDelete, MethodSecretList (requests)
-	// reach the plugin's own Keychain namespace. Need Permissions.Secrets.
-	// Requests sent by a backend with permissions.secrets. Only Code
-	// Foundry can grant a request, independently for each operation.
+	// reach the plugin's own Keychain namespace. The first three reach another plugin's secret, once the user has allowed this
+	// plugin that operation on it.
 	MethodSecretRequestAccess = "secret/requestAccess"
 	MethodSecretGetShared     = "secret/getShared"
 	MethodSecretReplaceShared = "secret/replaceShared"
@@ -100,8 +99,8 @@ const (
 	// MethodSetEnvironment (request): Environment → EnvironmentResult
 	// (Host.SetEnvironment).
 	MethodSetEnvironment = "session/setEnvironment"
-	// Plugin threads (permission threads; capability "threads"): Claude threads the
-	// plugin owns, hidden from the user's thread list.
+	// Plugin threads (capability "threads"): Claude threads the plugin owns, hidden
+	// from the user's thread list.
 	//
 	// MethodThreadCreate (request): ThreadCreateParams → ThreadCreateResult.
 	MethodThreadCreate = "thread/create"
@@ -112,7 +111,7 @@ const (
 	MethodThreadArchive = "thread/archive"
 	// MethodThreadList (request): {} → ThreadListResult, the plugin's own threads.
 	MethodThreadList = "thread/list"
-	// Plugin terminals (permission terminals; capability "terminals").
+	// Plugin terminals (capability "terminals").
 	//
 	// MethodTerminalCreate (request): TerminalCreateParams → TerminalCreateResult.
 	MethodTerminalCreate = "terminal/create"

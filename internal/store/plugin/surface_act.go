@@ -20,8 +20,8 @@ import (
 // The plugin → host surface methods are entries in host.go's registries, added from
 // here so this feature is its own file.
 func init() {
-	hostMethods[pluginsdk.MethodViewUpdate] = hostMethod{handle: (*actor).viewUpdate}
-	hostMethods[pluginsdk.MethodViewAppend] = hostMethod{handle: (*actor).viewAppend}
+	hostMethods[pluginsdk.MethodViewUpdate] = (*actor).viewUpdate
+	hostMethods[pluginsdk.MethodViewAppend] = (*actor).viewAppend
 	hostNotifications[pluginsdk.MethodViewUpdate] = func(a *actor, p json.RawMessage) { _, _ = a.viewUpdate(context.Background(), p) }
 	hostNotifications[pluginsdk.MethodViewAppend] = func(a *actor, p json.RawMessage) { _, _ = a.viewAppend(context.Background(), p) }
 	hostNotifications[pluginsdk.MethodViewToast] = (*actor).viewToast
@@ -67,7 +67,7 @@ func (a *actor) viewUpdate(_ context.Context, params json.RawMessage) (any, erro
 	case p.UIVersion != 0 && p.UIVersion != 1:
 		errs = []string{"UpdatePage requires uiVersion 2 and a packaged entry in plugin.json"}
 	default:
-		v, canon, errs = validateView(p.View, a.name, a.permissions())
+		v, canon, errs = validateView(p.View, a.name)
 	}
 	if len(errs) == 0 {
 		errs = a.ownedNodeProblems(v) // threads.go
@@ -128,10 +128,9 @@ func (a *actor) viewAppend(_ context.Context, params json.RawMessage) (any, erro
 
 // validateView decodes and checks a plugin's view: the raw size, the schema and limits
 // (pluginsdk/ui's Validate), and what only the host can check: command actions name
-// the plugin's own commands or ones it may invoke, and a secret input's store needs
-// the secrets permission. It returns the view and its canonical JSON (what viewers get:
+// the plugin's own commands or ones it may invoke. It returns the view and its canonical JSON (what viewers get:
 // unknown fields dropped), or the problems.
-func validateView(raw json.RawMessage, plugin string, perms pluginsdk.Permissions) (*ui.View, []byte, []string) {
+func validateView(raw json.RawMessage, plugin string) (*ui.View, []byte, []string) {
 	if len(raw) > maxRawView {
 		return nil, nil, []string{fmt.Sprintf("view: %d bytes, at most %d", len(raw), maxRawView)}
 	}
@@ -154,13 +153,8 @@ func validateView(raw json.RawMessage, plugin string, perms pluginsdk.Permission
 			continue
 		}
 		name := el.action.Command.Name
-		if !strings.HasPrefix(name, Prefix(plugin)) && (managementVerb(name) || !perms.AllowsCommand(name)) {
-			errs = append(errs, fmt.Sprintf("%s: command %q is neither plugin.%s.* nor in plugin.json's permissions.commands", el.key, name, plugin))
-		}
-	}
-	for _, f := range idx.fields {
-		if f.store != "" && !perms.Secrets {
-			errs = append(errs, fmt.Sprintf("%s: a secret input's store needs \"secrets\": true in plugin.json's permissions", f.key))
+		if !strings.HasPrefix(name, Prefix(plugin)) && managementVerb(name) {
+			errs = append(errs, fmt.Sprintf("%s: a plugin cannot run %s", el.key, name))
 		}
 	}
 	if len(errs) > 0 {

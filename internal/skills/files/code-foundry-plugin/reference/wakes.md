@@ -8,7 +8,7 @@ A wake source is an event an agent's thread waits for instead of polling: the ag
 `code-foundry thread subscribe --plugin <name>/<source> [--arg k=v ...] [--repeat]`, the
 host sends the plugin `wake/subscribed`, and the plugin fires the source (`h.FireWake`,
 below) when the event happens; every subscribed thread whose args the fire's
-match covers gets a `[code-foundry wake]` message. No permission is needed: a wake only
+match covers gets a `[code-foundry wake]` message. A wake only
 reaches threads that asked for it. `code-foundry plugin wakes <name>` lists them.
 
 ```json
@@ -110,8 +110,8 @@ res, err := h.FireWakeNotify(ctx, "checks-done", match, "3 of 12 checks failed",
 // res.Delivered: threads woken; res.Notification.Outcome: NotifyRouted when one got it.
 ```
 
-- The host fires the wake as `FireWake` does, then routes the notification (permission
-  `notifications`; `host-api.md`, "Notify"): a normal one is raised only when no
+- The host fires the wake as `FireWake` does, then routes the notification
+  (`host-api.md`, "Notify"): a normal one is raised only when no
   subscribed thread got the wake; a time-sensitive one is raised either way, and the
   thread still gets its wake.
 - A thread that is stopped or snoozed gets it (the wake starts it; a snoozed one stays
@@ -120,7 +120,6 @@ res, err := h.FireWakeNotify(ctx, "checks-done", match, "3 of 12 checks failed",
   raises the notification.
 - This is the way to report an event. A plugin that fires and also calls `Notify` for the
   same event reaches the user twice; the host cannot tell.
-- The notification is checked before the wake goes: without the permission, or with a bad
-  notification, nothing fires. `FireWakeNotify` refuses (`pluginsdk.ErrNoNotifications`)
+- The notification is checked before the wake goes: with a bad one, nothing fires. `FireWakeNotify` refuses (`pluginsdk.ErrNoNotifications`)
   on a host without `pluginsdk.NotificationsCapability`, which would fire and drop the
   notification: fall back to `FireWake` there.

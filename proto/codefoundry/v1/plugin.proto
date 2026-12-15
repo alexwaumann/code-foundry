@@ -10,16 +10,16 @@ import "google/protobuf/timestamp.proto";
 // PluginService manages plugins: separate executables under ~/.code-foundry/plugins/<name>
 // (a plugin.json manifest beside them) that the daemon runs and speaks newline-delimited
 // JSON-RPC 2.0 with over stdio (the Go SDK is the pluginsdk module). A plugin found on
-// disk is disabled until the user enables it and consents to the permissions its manifest
-// lists; it needs consent again when an update asks for more. Each enabled plugin's
+// disk is disabled until the user agrees once to add it; from then on it may use the whole plugin
+// API, and no update asks again. Each enabled plugin's
 // manifest commands are registry commands named plugin.<name>.<command>. See
 // docs/notes/plugins-1-core.md and docs/sketches/plugins/.
 service PluginService {
   // List returns every plugin found, by name.
   rpc List(ListPluginsRequest) returns (ListPluginsResponse) {}
-  // Enable turns a plugin on. Without consent, when the user has not consented to the
-  // manifest's permissions (never, or they grew), nothing changes and the response
-  // carries needs_consent and the text to consent to; call again with consent.
+  // Enable turns a plugin on. Without consent, when the user never agreed to add it, nothing
+  // changes and the response carries needs_consent and the text to consent to; call again
+  // with consent.
   rpc Enable(EnablePluginRequest) returns (EnablePluginResponse) {}
   // Disable stops a plugin and removes its commands. Its secrets and consent are kept.
   rpc Disable(DisablePluginRequest) returns (DisablePluginResponse) {}
@@ -93,7 +93,7 @@ service PluginService {
   // InstallPluginRequest.ref): it downloads this platform's tarball, checks its SHA-256,
   // validates the package and swaps it in for plugins/<name> (the data dir stays). A new
   // plugin stays disabled until enabled with consent; an enabled one restarts on the new
-  // package and stays enabled unless it asks for more permissions. Each step goes out as
+  // package and stays enabled. Each step goes out as
   // PluginEvent.install_progress.
   rpc Install(InstallPluginRequest) returns (InstallPluginResponse) {}
   // Update installs the newer versions the registries list, of one plugin or of every
@@ -107,13 +107,13 @@ service PluginService {
   rpc PageCredential(PageCredentialRequest) returns (PageCredentialResponse) {}
   // ProxyFetch is ThreadService.ProxyFetch for a mounted plugin page (the page SDK's
   // fetch): the same rules, limits and errors, at most 8 requests at once per plugin (more
-  // wait). It needs no grant. FailedPrecondition once the page is closed or replaced.
+  // wait). FailedPrecondition once the page is closed or replaced.
   rpc ProxyFetch(PluginProxyFetchRequest) returns (PluginProxyFetchResponse) {}
 }
 
 enum PluginState {
   PLUGIN_STATE_UNSPECIFIED = 0;
-  // Found, not enabled (new, disabled by the user, or its permissions grew).
+  // Found, not enabled (new, or disabled by the user).
   PLUGIN_STATE_DISABLED = 1;
   // Spawned, initialize in flight.
   PLUGIN_STATE_STARTING = 2;
@@ -126,25 +126,6 @@ enum PluginState {
   // A bad manifest, an unsupported protocol, a missing executable, or too many crashes.
   // Restart leaves it.
   PLUGIN_STATE_FAILED = 7;
-}
-
-// PluginPermissions mirrors plugin.json's permissions (the plugin registry's entry schema).
-message PluginPermissions {
-  // Command globs the plugin may run through the host ("thread.send", "view.open.*").
-  repeated string commands = 1;
-  // Event sources it may subscribe to.
-  repeated string events = 2;
-  bool thread_status = 3;
-  bool session_env = 4;
-  bool secrets = 5;
-  bool threads = 6;
-  bool terminals = 7;
-  // Full control: the daemon's endpoint and token in its environment.
-  bool api = 8;
-  // Posts notifications to the bell (docs/notes/notifications-2-plugins.md).
-  bool notifications = 9;
-  // User-approved groups, kept separate from legacy command and event names.
-  repeated string capabilities = 10;
 }
 
 // PluginCommand is one manifest command, registered as name.
@@ -188,8 +169,8 @@ message Plugin {
   string description = 4;
   PluginState state = 5;
   bool enabled = 6;
-  // Why the daemon turned an enabled plugin off ("its permissions changed: …").
-  string disabled_reason = 7;
+  reserved 7, 13, 14, 36;
+  reserved "disabled_reason", "permissions", "granted", "page_credentials";
   // Linked with `plugin dev`; dev_path is the linked folder.
   bool dev = 8;
   string dev_path = 9;
@@ -199,14 +180,12 @@ message Plugin {
   string last_error = 11;
   // Manifest warnings (unknown fields) and registration problems.
   repeated string issues = 12;
-  // What the manifest asks for.
-  PluginPermissions permissions = 13;
-  // What the user consented to; unset when never.
-  PluginPermissions granted = 14;
+  // When the user agreed to add it; unset when never.
   google.protobuf.Timestamp consented_at = 15;
-  // Enabling asks for consent first (never consented, or the manifest asks for more).
+  // Enabling asks for consent first: the user never agreed to add it.
   bool needs_consent = 16;
-  // The text the user consents to.
+  // The text the user consents to: what is added, where it comes from, and whether it
+  // runs programs. Set only with needs_consent.
   string consent_text = 17;
   int32 pid = 18;
   google.protobuf.Timestamp started_at = 19;
@@ -240,8 +219,9 @@ message Plugin {
   // A newer version its source lists that needs a newer Code Foundry than this one: no
   // update (update_available stays false), shown with why instead. Unset when none.
   PluginHostNeed held_update = 35;
-  // Show the host's Keychain management even without executable access.
-  bool page_credentials = 36;
+  // It is enabled and its manifest declares background.active: its open tabs keep their
+  // subscriptions while hidden, within the shared budget.
+  bool background_tabs = 37;
 }
 
 // PluginHostNeed is a plugin version this Code Foundry is too old for
@@ -316,11 +296,11 @@ message ListPluginsResponse {
 
 message EnablePluginRequest {
   string name = 1;
-  // The user consents to the permissions in the plugin's consent_text.
+  // The user agreed to the plugin's consent_text.
   bool consent = 2;
   // With consent: the digest of the consent text the user was shown
   // (ConfirmationRequired.bind). Enabling fails with FailedPrecondition when the
-  // plugin's consent text has changed since. Empty: consent to what it asks now.
+  // plugin's consent text has changed since. Empty: consent to it as it is now.
   string consent_digest = 3;
 }
 
@@ -353,8 +333,7 @@ message DevPluginRequest {
   bool consent = 2;
   bool dry_run = 3;
   // Take the name from a plugin of another source (a link to another folder, an
-  // installed package's leftovers): its secrets, data and consent are deleted first, and
-  // enabling asks for consent again.
+  // installed package's leftovers): its secrets, data and consent are deleted first.
   bool force = 4;
   // With consent: as EnablePluginRequest.consent_digest, over the dry run's consent_text.
   string consent_digest = 5;
@@ -559,7 +538,7 @@ message FrontendPage {
   // Host-only identity of this running installation and immutable package.
   // Empty disables native view reuse. Never a substitute for a page binding.
   string package_session = 8;
-  // Host-only plugin name. Empty unless this running package was granted
+  // Host-only plugin name. Empty unless this package declares
   // background.active. Never supplied by the page or its model.
   string background_owner = 9;
 }
@@ -903,10 +882,8 @@ message PluginIndexEntry {
   string repo = 4;
   string version = 5;
   int32 protocol = 6;
-  // What it asks for (its manifest's permissions).
-  PluginPermissions permissions = 7;
-  // The permissions in words, as the consent dialog lists them.
-  repeated string permission_lines = 8;
+  reserved 7, 8;
+  reserved "permissions", "permission_lines";
   repeated PluginIndexArtifact artifacts = 9;
   // The registry URL, or the app name for bundled packages.
   string registry = 10;
@@ -952,7 +929,7 @@ message InstallPluginRequest {
   // Replace a dev link with the package (or a package with a link), or reinstall the
   // version already installed.
   bool force = 2;
-  // Enable it afterwards; consent consents to its permissions. Without consent a plugin
+  // Enable it afterwards; consent is the user's. Without consent a plugin
   // that needs it stays disabled and the response says so.
   bool enable = 3;
   bool consent = 4;
@@ -997,8 +974,8 @@ message PluginUpdate {
   bool updated = 5;
   // Why it failed (the others still ran).
   string error = 6;
-  // Why an enabled plugin was left disabled: the new version asks for more permissions.
-  string disabled_reason = 7;
+  reserved 7;
+  reserved "disabled_reason";
   // Set when this is no update: registry lists version, newer, but the plugin was
   // installed from installed_from (short, as PluginIndexEntry.installed_from), so it is
   // not offered and not installed (`plugin install <name> --force` switches source).

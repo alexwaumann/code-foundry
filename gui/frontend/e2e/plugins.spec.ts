@@ -39,7 +39,7 @@ test.beforeEach(async () => {
 // The hello plugin's own answers (its next views, "Saved: …", Pin) are the mock plugin's.
 
 // Settings → Plugins' rows, groups, menus, pid, env names, last error, logs, the consent's title
-// and permissions, Cancel and Enable: src/components/plugin/settings/PluginsPage.test.tsx and
+// and text, Cancel and Enable: src/components/plugin/settings/PluginsPage.test.tsx and
 // src/components/plugin/ConsentDialog.test.tsx. Here the flow across routes once it is enabled.
 test("Settings → Plugins: a plugin's surface opened from its row closes Settings and shows live beside the thread", async ({ page }) => {
   await openApp(page);

@@ -31,7 +31,7 @@ func TestPageDetailDestinations(t *testing.T) {
 		}
 		return json.Marshal(map[string]any{"detail": snapshot})
 	})
-	req, _, _, call := e.frontendCalls(branch, "pr.detail", open)
+	req, _, _, call := e.frontendCalls()
 	const prefix = `{"repo":"owner/repo","number":7,`
 	copyArgs := prefix + `"headSha":"` + sha + `"}`
 	call(req, false, branch, copyArgs, plugin.ErrInvalidArgument)
@@ -63,15 +63,4 @@ func TestPageDetailDestinations(t *testing.T) {
 	}
 	snapshot["body"] = ""
 	visit("https://example.org/ref", plugin.ErrFailedPrecondition)
-}
-
-func TestPageDestinationsRequireDetailRead(t *testing.T) {
-	e := resources(t, func(context.Context, plugin.ResourceQuery) (json.RawMessage, error) {
-		t.Error("ungranted read")
-		return nil, nil
-	})
-	req, _, _, call := e.frontendCalls("pr.branch.copy", "pr.link.open")
-	req.Interactive = true
-	call(req, false, "pr.link.open", `{"repo":"a/b","number":2,"url":"https://example.org/"}`, plugin.ErrFailedPrecondition)
-	call(req, false, "pr.branch.copy", `{"repo":"a/b","number":2,"headSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`, plugin.ErrFailedPrecondition)
 }

@@ -8,7 +8,7 @@ import type { OverflowItem } from "@/components/projects/OverflowMenu";
 import { countWords, flatIds, matchesWords } from "@/components/settings/catalog/model";
 import type { PluginFailure, RegistryAction } from "@/stores/pluginRegistry";
 import { shortSource } from "./registry";
-import { keepsSecrets, statePill } from "./state";
+import { statePill } from "./state";
 
 /** The groups of the default list: what wants something done, then the rest by the switch. */
 export type PluginGroup = "needs" | "running" | "disabled";
@@ -20,15 +20,15 @@ export function hasUpdate(p: Pick<PluginView, "updateAvailable" | "dev">): boole
   return p.updateAvailable && !p.dev;
 }
 
-type GroupedPlugin = Pick<PluginView, "name" | "state" | "enabled" | "dev" | "updateAvailable" | "needsConsent" | "disabledReason">;
+type GroupedPlugin = Pick<PluginView, "name" | "state" | "enabled" | "dev" | "updateAvailable">;
 
 /**
- * Where a plugin goes: Needs you for an update, a crash or failure, or consent it lost (and a
+ * Where a plugin goes: Needs you for an update, a crash or a failure (and a
  * row an Update all finished, until the page is next opened); else by its switch. A new
  * plugin that has never been enabled is simply Disabled.
  */
 export function pluginGroup(p: GroupedPlugin, updated: Readonly<Record<string, string>>): PluginGroup {
-  if (p.name in updated || hasUpdate(p) || p.state === "crashed" || p.state === "failed" || (p.state === "disabled" && p.needsConsent && p.disabledReason !== "")) return "needs";
+  if (p.name in updated || hasUpdate(p) || p.state === "crashed" || p.state === "failed") return "needs";
   return p.enabled ? "running" : "disabled";
 }
 
@@ -74,7 +74,7 @@ export function updatablePlugins<P extends Pick<PluginView, "updateAvailable" | 
 }
 
 /** A row's state pill, when the group and switch do not say it: not for running or plainly disabled. */
-export function rowPill(p: Pick<PluginView, "state" | "enabled" | "needsConsent" | "disabledReason">): { label: string; tone: Tone } | null {
+export function rowPill(p: Pick<PluginView, "state" | "enabled">): { label: string; tone: Tone } | null {
   const pill = statePill(p);
   return p.state === "running" || pill.label === "Disabled" ? null : pill;
 }
@@ -115,7 +115,7 @@ export const NOT_AVAILABLE = "Not available for what is selected";
  * Secrets, Reload for a dev link, then Uninstall. Disable and Update are on the row.
  */
 export function pluginMenu(
-  p: Pick<PluginView, "name" | "enabled" | "dev" | "surfaces" | "permissions" | "granted" | "install">,
+  p: Pick<PluginView, "name" | "enabled" | "dev" | "surfaces" | "install">,
   o: { available: ReadonlySet<string>; busy: boolean; onSurface: (command: string) => void; onRestart: () => void; onLogs: () => void; onSecrets: () => void; onReload: () => void; onCopy: () => void; onUninstall: () => void },
 ): OverflowItem[] {
   const items: OverflowItem[] = [];
@@ -136,7 +136,7 @@ export function pluginMenu(
   }
   if (p.install?.kind === "bundled") items.push({ label: "Create editable copy…", onSelect: o.onCopy, testId: "plugin-menu-copy", disabled: o.busy });
   items.push({ label: "Logs", onSelect: o.onLogs, testId: "plugin-menu-logs" });
-  if (keepsSecrets(p)) items.push({ label: "Secrets", onSelect: o.onSecrets, testId: "plugin-menu-secrets" });
+  items.push({ label: "Secrets", onSelect: o.onSecrets, testId: "plugin-menu-secrets" });
   if (p.dev) items.push({ label: "Reload", onSelect: o.onReload, testId: "plugin-menu-reload", disabled: o.busy });
   items.push("separator", { label: "Uninstall", onSelect: o.onUninstall, destructive: true, disabled: o.busy, testId: "plugin-menu-uninstall" });
   return items;

@@ -25,7 +25,7 @@ func TestMasterDetailAndTabsWalked(t *testing.T) {
 	      {"key": "p", "pane": {"height": 200, "children": [{"key": "lg", "log": {"text": "one\n"}}]}}]}}]}},
 	  {"key": "bare-md", "masterDetail": {"list": {}}},
 	  {"key": "bare-tabs", "tabs": {"active": "b1", "items": [{"key": "b1", "label": "A"}, {"key": "b2", "label": "B"}]}}]}`
-	v, canon, errs := validateView(json.RawMessage(raw), "p", everyPerms)
+	v, canon, errs := validateView(json.RawMessage(raw), "p")
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -62,9 +62,9 @@ func TestMasterDetailAndTabsWalked(t *testing.T) {
 		{"selected not a row", strings.Replace(raw, `"selected": "r1"`, `"selected": "r9"`, 1), `nodes[0].masterDetail.selected: "r9" is not a row of the list`},
 		{"one node tab", strings.Replace(raw, `, {"key": "b2", "label": "B"}`, ``, 1), "nodes[2].tabs.items: 1 tabs, want 2 to 8"},
 		{"a node tab keyed like a view tab", strings.Replace(raw, `{"key": "b2", "label": "B"}`, `{"key": "vt", "label": "B"}`, 1), `"vt" is already used by tabs.items[0]`},
-		{"a foreign command in the empty detail", strings.Replace(raw, `{"event": "new"}`, `{"command": {"name": "project.remove"}}`, 1), `ed: command "project.remove" is neither`},
+		{"a management command in the empty detail", strings.Replace(raw, `{"event": "new"}`, `{"command": {"name": "plugin.enable"}}`, 1), `ed: a plugin cannot run plugin.enable`},
 	} {
-		if _, _, errs := validateView(json.RawMessage(tt.view), "p", everyPerms); !strings.Contains(strings.Join(errs, "\n"), tt.want) {
+		if _, _, errs := validateView(json.RawMessage(tt.view), "p"); !strings.Contains(strings.Join(errs, "\n"), tt.want) {
 			t.Errorf("%s: %v, want %q", tt.name, errs, tt.want)
 		}
 	}

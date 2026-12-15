@@ -10,9 +10,9 @@ ui.Node{Key: "shell", Terminal: &ui.Terminal{TerminalID: id, Title: "test run", 
 	Actions: []ui.Button{ui.EventButton("rerun", "Rerun", "rerun")}}}
 ```
 
-The plugin's own Claude thread (`h.CreateThread`, permission `threads`) drawn inline with
+The plugin's own Claude thread (`h.CreateThread`) drawn inline with
 the host's thread view and composer (`readOnly: true` leaves the composer out), or its own
-terminal (`h.CreateTerminal`, permission `terminals`) with the host's terminal view, an
+terminal (`h.CreateTerminal`) with the host's terminal view, an
 "Open in a tab" button (it moves the terminal to a terminal tab, and the node steps aside
 while that tab shows it) and up to 2 buttons of yours. `height` is `"auto"` (the
 default: about 420 px for a thread, `rows` text rows (4..60, default 16) for a terminal),
@@ -26,7 +26,7 @@ once: a later node naming the same id shows only "Shown above".
 Check `h.HasCapability("view.node.thread")` (`view.node.terminal`) before relying on
 them; the calls that make them are below.
 
-## The calls (permissions `threads`, `terminals`)
+## The calls
 
 ```go
 // A skill for the thread: Claude Code loads <add-dir>/.claude/skills/<skill>/SKILL.md.

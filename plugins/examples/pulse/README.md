@@ -7,10 +7,8 @@ the app’s theme and keyboard behavior. Use `view.dialogs` for window-wide
 confirmation or writing, and a `Popover` for a picker next to a button. `VirtualList`
 renders the recent rows near the viewport. Keep filter and pin state outside
 the rows so scrolling can unmount them. The activity tab uses `useThread`
-to follow one linked thread on the same source-wide grant.
+to follow one linked thread from the same list.
 
-The `threads.read` capability supplies the live list and linked thread.
-Remove `terminals.open` from `plugin.json` if you remove task terminals.
 No dependency install or build step is required to run it.
 
 ```sh

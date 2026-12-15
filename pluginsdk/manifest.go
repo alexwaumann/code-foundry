@@ -1,7 +1,6 @@
 package pluginsdk
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,8 +49,9 @@ type Manifest struct {
 	// Exec is the argv the host starts. Exec[0] containing a slash is relative to the
 	// package directory and must stay inside it; a bare name ("python3", "node") is
 	// looked up on PATH. Omit for a frontend-only package (every surface has Entry).
-	Exec        []string    `json:"exec,omitempty"`
-	Permissions Permissions `json:"permissions"`
+	Exec []string `json:"exec,omitempty"`
+	// Permissions is not needed (see the type).
+	Permissions Permissions `json:"permissions,omitzero"`
 	// Commands become plugin.<name>.<command> in the host's command registry: palette
 	// entries and `code-foundry plugin <name> <command>` CLI verbs.
 	Commands []CommandSpec `json:"commands,omitempty"`
@@ -62,37 +62,83 @@ type Manifest struct {
 	Wakes []WakeSpec `json:"wakes,omitempty"`
 }
 
-// Permissions is what a plugin may do through the host, shown at consent and enforced
-// on every call. The keys are fixed by the plugin registry's entry schema; a missing key
-// reads as false or empty.
+// Permissions is what a manifest used to ask for. An installed plugin may use the whole
+// host API, so nothing here grants or limits anything, and a new plugin leaves the object
+// out. Any content is accepted. Three fields still tell the host to set something up:
+// API, SessionEnv and [BackgroundActive] in Capabilities. A Code Foundry from before this
+// change enforces every field, so a plugin that supports one keeps declaring them.
 type Permissions struct {
-	// Capabilities are named groups of host operations. RuntimePermissions
-	// resolves them after consent. Keep legacy grants distinct on upgrade.
+	// Capabilities named groups of host operations. Only BackgroundActive still does
+	// something.
 	Capabilities []string `json:"capabilities,omitempty"`
-	// Commands are host commands the plugin may invoke (host/invoke), as globs over
-	// dotted names: "*" matches within one segment, "**" across segments
-	// ("thread.send", "view.open.*", "action.**").
+	// Commands does nothing: every plugin may run any host command.
 	Commands []string `json:"commands,omitempty"`
-	// Events are the event sources the plugin may subscribe to (EventSources).
+	// Events does nothing: every plugin may subscribe to any of EventSources.
 	Events []string `json:"events,omitempty"`
-	// ThreadStatus lets the plugin raise attention or error flags on threads.
+	// ThreadStatus does nothing.
 	ThreadStatus bool `json:"threadStatus,omitempty"`
-	// SessionEnv lets the plugin add env, PATH entries and --add-dir to new Claude
-	// sessions.
+	// SessionEnv makes a new Claude session wait a moment, while the plugin starts, for
+	// its first SetEnvironment. A plugin that has set one before is waited for anyway.
 	SessionEnv bool `json:"sessionEnv,omitempty"`
-	// Secrets allows access to the backend's own Keychain values. Access to another
-	// plugin's key also requires the user's explicit grant for each operation.
+	// Secrets does nothing: every plugin has its own secrets.
 	Secrets bool `json:"secrets,omitempty"`
-	// Threads lets the plugin create and drive its own Claude threads.
+	// Threads does nothing: every plugin may create and drive its own threads.
 	Threads bool `json:"threads,omitempty"`
-	// Terminals lets the plugin create its own terminals.
+	// Terminals does nothing: every plugin may create its own terminals.
 	Terminals bool `json:"terminals,omitempty"`
-	// API hands the plugin the daemon's endpoint and token: full control of Code Foundry.
+	// API starts the process with the daemon's endpoint and token in its environment.
 	API bool `json:"api,omitempty"`
-	// Notifications lets the plugin post notifications to the bell (notification/post,
-	// notification/withdraw, a notification attached to wake/fire), with buttons that run
-	// its commands, send text to a thread, start a thread or open a link.
+	// Notifications does nothing: every plugin may post them.
 	Notifications bool `json:"notifications,omitempty"`
+}
+
+// BackgroundActive in Permissions.Capabilities keeps an open tab of a page-only plugin
+// running while it is hidden, within the user's limits.
+const BackgroundActive = "background.active"
+
+// UnmarshalJSON reads the fields it understands and skips the rest, so no content of a
+// published manifest's permissions can keep the plugin from loading.
+func (p *Permissions) UnmarshalJSON(data []byte) error {
+	*p = Permissions{}
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(data, &raw) != nil {
+		return nil
+	}
+	for name, dst := range map[string]*[]string{"capabilities": &p.Capabilities, "commands": &p.Commands, "events": &p.Events} {
+		var items []any
+		_ = json.Unmarshal(raw[name], &items)
+		for _, item := range items {
+			if v, ok := item.(string); ok {
+				*dst = append(*dst, v)
+			}
+		}
+	}
+	for name, dst := range map[string]*bool{
+		"threadStatus": &p.ThreadStatus, "sessionEnv": &p.SessionEnv, "secrets": &p.Secrets, "threads": &p.Threads,
+		"terminals": &p.Terminals, "api": &p.API, "notifications": &p.Notifications,
+	} {
+		if json.Unmarshal(raw[name], dst) != nil {
+			*dst = false
+		}
+	}
+	return nil
+}
+
+// AllPermissions is every field set: what the host sends as PluginInfo.Granted, so that a
+// plugin built when permissions were enforced finds everything allowed.
+func AllPermissions() Permissions {
+	return Permissions{
+		Commands: []string{"**"}, Events: slices.Clone(EventSources), ThreadStatus: true, SessionEnv: true,
+		Secrets: true, Threads: true, Terminals: true, API: true, Notifications: true,
+	}
+}
+
+// Normalize returns p with its lists sorted and deduplicated, for a registry entry.
+func (p Permissions) Normalize() Permissions {
+	for _, list := range []*[]string{&p.Capabilities, &p.Commands, &p.Events} {
+		*list = slices.Compact(slices.Sorted(slices.Values(*list)))
+	}
+	return p
 }
 
 // CommandSpec declares one plugin command.
@@ -188,7 +234,7 @@ const (
 	ViewPullRequest  = "pull-request"
 )
 
-// EventSources are the sources Permissions.Events may name.
+// EventSources are the sources a plugin may subscribe to.
 var EventSources = []string{"project", "workspace", "threads", "thread", "gh", "gitops", "settings", "update", "action", "plugin"}
 
 // ReservedNames are plugin names the host's own plugin.* verbs use.
@@ -208,7 +254,6 @@ var (
 	namePattern    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 	segmentPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 	cmdNamePattern = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)*$`)
-	globPattern    = regexp.MustCompile(`^[a-z0-9*-]+(\.[a-z0-9*-]+)*$`)
 	iconPattern    = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	placeholderRE  = regexp.MustCompile(`\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}`)
 	// semverPattern is semver.org's strict pattern, without a leading v.
@@ -240,9 +285,6 @@ func ParseManifest(data []byte) (Manifest, []string, error) {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err == nil {
 		warnings = unknownFields("", raw, Manifest{})
-		if p, ok := raw["permissions"]; ok {
-			warnings = append(warnings, unknownIn("permissions", p, Permissions{})...)
-		}
 		warnings = append(warnings, unknownInList("commands", raw["commands"], CommandSpec{})...)
 		warnings = append(warnings, unknownInList("surfaces", raw["surfaces"], SurfaceSpec{})...)
 		warnings = append(warnings, unknownInList("wakes", raw["wakes"], WakeSpec{})...)
@@ -301,8 +343,6 @@ func jsonFieldNames(schema any) []string {
 	switch schema.(type) {
 	case Manifest:
 		return []string{"name", "displayName", "version", "description", "protocol", "uiVersion", "minHostVersion", "exec", "permissions", "commands", "surfaces", "wakes"}
-	case Permissions:
-		return []string{"capabilities", "commands", "events", "threadStatus", "sessionEnv", "secrets", "threads", "terminals", "api", "notifications"}
 	case CommandSpec:
 		return []string{"name", "title", "description", "when", "confirm", "timeoutSeconds", "args"}
 	case ArgSpec:
@@ -370,25 +410,6 @@ func (m Manifest) Validate() error {
 		m.validateFrontend(bad)
 	} else if err := validateExec(m.Exec); err != nil {
 		bad("exec", "%v", err)
-	}
-	for i, name := range m.Permissions.Capabilities {
-		if c := lookupCapability(name); c == nil {
-			bad(fmt.Sprintf("permissions.capabilities[%d]", i), "unknown capability %q", name)
-		} else if name == BackgroundActive && m.UIVersion != UIVersion {
-			bad(fmt.Sprintf("permissions.capabilities[%d]", i), "%q needs UI %d", name, UIVersion)
-		} else if len(c.Commands) == 0 && len(c.Events) == 0 && !m.FrontendOnly() {
-			bad(fmt.Sprintf("permissions.capabilities[%d]", i), "%q needs a frontend-only plugin", name)
-		}
-	}
-	for i, g := range m.Permissions.Commands {
-		if !globPattern.MatchString(g) {
-			bad(fmt.Sprintf("permissions.commands[%d]", i), "%q is not a command glob", g)
-		}
-	}
-	for i, s := range m.Permissions.Events {
-		if !slices.Contains(EventSources, s) {
-			bad(fmt.Sprintf("permissions.events[%d]", i), "unknown event source %q (one of %s)", s, strings.Join(EventSources, ", "))
-		}
 	}
 	if len(m.Commands) > MaxCommands {
 		bad("commands", "more than %d", MaxCommands)
@@ -568,153 +589,4 @@ func (c CommandSpec) Timeout() int {
 		return DefaultTimeout
 	}
 	return min(c.TimeoutSeconds, MaxTimeoutSeconds)
-}
-
-// globRE compiles a command glob: "**" matches anything, "*" anything but a dot.
-func globRE(g string) *regexp.Regexp {
-	var b strings.Builder
-	b.WriteString("^")
-	for i := 0; i < len(g); i++ {
-		switch {
-		case strings.HasPrefix(g[i:], "**"):
-			b.WriteString(".*")
-			i++
-		case g[i] == '*':
-			b.WriteString("[^.]*")
-		default:
-			b.WriteString(regexp.QuoteMeta(g[i : i+1]))
-		}
-	}
-	b.WriteString("$")
-	return regexp.MustCompile(b.String())
-}
-
-// MatchCommand reports whether the command glob g matches the dotted command name.
-func MatchCommand(g, name string) bool {
-	if !globPattern.MatchString(g) {
-		return false
-	}
-	return globRE(g).MatchString(name)
-}
-
-// AllowsCommand reports whether one of p.Commands matches name.
-func (p Permissions) AllowsCommand(name string) bool {
-	return slices.ContainsFunc(p.Commands, func(g string) bool { return MatchCommand(g, name) })
-}
-
-// Within reports whether p asks for nothing granted does not cover: every command glob
-// and event source of p is also in granted (globs compare as text), and no flag of p is
-// set that granted lacks. An update whose permissions are not Within the granted ones
-// needs consent again.
-func (p Permissions) Within(granted Permissions) bool {
-	// Never infer a group grant from individual commands or a wildcard.
-	for _, name := range p.Capabilities {
-		if !KnownCapability(name) || !slices.Contains(granted.Capabilities, name) {
-			return false
-		}
-	}
-	for _, g := range p.Commands {
-		if !slices.Contains(granted.Commands, g) {
-			return false
-		}
-	}
-	for _, e := range p.Events {
-		if !slices.Contains(granted.Events, e) {
-			return false
-		}
-	}
-	flags := func(x Permissions) []bool {
-		return []bool{x.ThreadStatus, x.SessionEnv, x.Secrets, x.Threads, x.Terminals, x.API, x.Notifications}
-	}
-	pf, gf := flags(p), flags(granted)
-	for i := range pf {
-		if pf[i] && !gf[i] {
-			return false
-		}
-	}
-	return true
-}
-
-// Empty reports whether p asks for nothing.
-func (p Permissions) Empty() bool {
-	return p.Within(Permissions{})
-}
-
-// Normalize returns p with its lists sorted and deduplicated, for storing and comparing.
-func (p Permissions) Normalize() Permissions {
-	norm := func(s []string) []string {
-		if len(s) == 0 {
-			return nil
-		}
-		out := slices.Clone(s)
-		slices.Sort(out)
-		return slices.Compact(out)
-	}
-	p.Capabilities = norm(p.Capabilities)
-	p.Commands, p.Events = norm(p.Commands), norm(p.Events)
-	return p
-}
-
-// Describe lists p in words, one line per permission, for consent ("run Code Foundry
-// commands: thread.send"). Empty for no permissions.
-func (p Permissions) Describe() []string {
-	var out []string
-	for _, c := range capabilities {
-		if slices.Contains(p.Capabilities, c.Name) {
-			out = append(out, c.Description)
-		}
-	}
-	var commands []string
-	for _, name := range p.Commands {
-		var grant string
-		switch CompanionOp(name) {
-		case CompanionOpen:
-			grant = "open or focus a terminal for a plugin task"
-		case CompanionStatus:
-			grant = "check whether a plugin task has a linked terminal"
-		case CompanionFocus:
-			grant = "focus an existing terminal linked to a plugin task"
-		case CompanionDetach:
-			grant = "detach a terminal from a plugin task and leave it running"
-		default:
-			commands = append(commands, name)
-			continue
-		}
-		out = append(out, grant+" ("+name+")")
-	}
-	if len(commands) > 0 {
-		out = append(out, "run Code Foundry commands: "+strings.Join(commands, ", "))
-	}
-	if len(p.Events) > 0 {
-		out = append(out, "read events: "+strings.Join(p.Events, ", "))
-	}
-	if p.ThreadStatus {
-		out = append(out, "raise threads to needs-attention or error")
-	}
-	if p.Notifications {
-		out = append(out, "post notifications, whose buttons can run its commands, send text to a thread, start a thread or open a link")
-	}
-	if p.SessionEnv {
-		out = append(out, "add environment variables, PATH entries and directories to new Claude sessions")
-	}
-	if p.Secrets {
-		out = append(out, "keep secrets in your Keychain (its own, under code-foundry-plugin)")
-	}
-	if p.Threads {
-		out = append(out, "start and drive its own Claude threads")
-	}
-	if p.Terminals {
-		out = append(out, "open its own terminals")
-	}
-	if p.API {
-		out = append(out, "full control of Code Foundry, including managing other plugins and deleting their secrets (it gets the daemon's endpoint and token)")
-	}
-	return out
-}
-
-// Equal reports whether two normalized permission sets are the same.
-func (p Permissions) Equal(q Permissions) bool {
-	a, _ := json.Marshal(p.Normalize())
-	b, _ := json.Marshal(q.Normalize())
-	return bytes.Equal(a, b)
 }

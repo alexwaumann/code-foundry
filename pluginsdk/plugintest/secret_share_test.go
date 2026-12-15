@@ -12,7 +12,7 @@ func TestSharedSecrets(t *testing.T) {
 	started := make(chan *pluginsdk.Host, 1)
 	p := pluginsdk.Plugin{Init: func(_ context.Context, h *pluginsdk.Host) error { started <- h; return nil }}
 	s := plugintest.SharedSecret{Owner: "notes", Key: "token", Value: "fixture", Replace: pluginsdk.SecretAllowed}
-	h := plugintest.Start(t, p, plugintest.Options{Granted: pluginsdk.Permissions{Secrets: true}, SharedSecrets: []plugintest.SharedSecret{s}})
+	h := plugintest.Start(t, p, plugintest.Options{SharedSecrets: []plugintest.SharedSecret{s}})
 	backend := <-started
 	if !backend.HasCapability(pluginsdk.SecretSharingCapability) {
 		t.Fatal("capability missing")

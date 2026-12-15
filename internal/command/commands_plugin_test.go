@@ -18,10 +18,9 @@ func pluginFixture(t *testing.T) (*command.Registry, *commandtest.Plugin) {
 	t.Helper()
 	b := &commandtest.Plugin{Plugins: []*v1.Plugin{
 		{Name: "hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED, NeedsConsent: true,
-			ConsentText: "Enable Hello 0.1.0? It runs bin/hello as you and may:\n  - keep secrets", DevPath: "/src/hello",
-			Permissions: &v1.PluginPermissions{Commands: []string{"thread.send"}, Secrets: true},
-			Commands:    []*v1.PluginCommand{{Name: "plugin.hello.greet", Title: "Greet"}}},
-		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_DISABLED, Permissions: &v1.PluginPermissions{},
+			ConsentText: "Enable Hello 0.1.0? It comes from the folder /src/hello and runs programs as you (bin/hello).", DevPath: "/src/hello",
+			Commands: []*v1.PluginCommand{{Name: "plugin.hello.greet", Title: "Greet"}}},
+		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_DISABLED,
 			UpdateAvailable: true, UpdateVersion: "1.1.0",
 			Surfaces: []*v1.PluginSurface{{Id: "runs", Available: true}, {Id: "checks", Unknown: true}, {Id: "logs"}}},
 	}}
@@ -42,11 +41,11 @@ func TestPluginCommands(t *testing.T) {
 		wantMsg   string // substring
 		want      proto.Message
 	}{
-		{name: "list", cmd: "plugin.list", wantMsg: "hello  0.1.0    disabled  commands(thread.send) secrets  1         -                                   -      new: code-foundry plugin enable hello"},
+		{name: "list", cmd: "plugin.list", wantMsg: "hello  0.1.0    disabled  1         -                                   -      new: code-foundry plugin enable hello"},
 		{name: "list offers updates", cmd: "plugin.list", wantMsg: "1.1.0 available: code-foundry plugin update quiet"},
 		{name: "list says unknown for a clause not known yet", cmd: "plugin.list", wantMsg: "runs(on) checks(unknown) logs(off)"},
 		{name: "enable asks for consent", cmd: "plugin.enable", args: map[string]string{"name": "hello"},
-			wantErr: "Enable Hello 0.1.0? It runs bin/hello as you and may:\n  - keep secrets"},
+			wantErr: "Enable Hello 0.1.0? It comes from the folder /src/hello and runs programs as you (bin/hello)."},
 		{name: "enable with consent", cmd: "plugin.enable", args: map[string]string{"name": "hello"}, confirmed: true,
 			wantMsg: "enabled hello 0.1.0 (running)\ncommands: code-foundry plugin hello greet", want: &v1.EnablePluginRequest{Name: "hello", Consent: true}},
 		{name: "enable without needed consent", cmd: "plugin.enable", args: map[string]string{"name": "quiet"},
@@ -111,7 +110,7 @@ func TestPluginCommands(t *testing.T) {
 
 // TestPluginConsentBind: plugin.enable's and plugin.dev's consent prompt binds the yes
 // to the text shown: the confirmation carries its digest, and the confirmed re-invoke
-// sends it to the daemon, which refuses if the plugin asks for anything else by then.
+// sends it to the daemon, which refuses if the plugin is another one by then.
 func TestPluginConsentBind(t *testing.T) {
 	for _, tc := range []struct {
 		cmd  string
@@ -178,14 +177,12 @@ func TestPluginListNone(t *testing.T) {
 }
 
 func TestPluginListIssues(t *testing.T) {
-	for _, tc := range []struct{ reason, want string }{{"", "Legacy UI"}, {"Review permissions", "Review permissions"}} {
-		r := command.NewRegistry()
-		if err := command.RegisterPlugin(r, &commandtest.Plugin{Plugins: []*v1.Plugin{{Name: "counter", Issues: []string{"Legacy UI"}, DisabledReason: tc.reason}}}); err != nil {
-			t.Fatal(err)
-		}
-		res, err := r.Invoke(t.Context(), command.Context{}, "plugin.list", nil)
-		if err != nil || !strings.Contains(res.Message, tc.want) || (tc.reason != "" && strings.Contains(res.Message, "Legacy UI")) {
-			t.Errorf("plugin list = %s, %v", res.Message, err)
-		}
+	r := command.NewRegistry()
+	if err := command.RegisterPlugin(r, &commandtest.Plugin{Plugins: []*v1.Plugin{{Name: "counter", Issues: []string{"Legacy UI"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := r.Invoke(t.Context(), command.Context{}, "plugin.list", nil)
+	if err != nil || !strings.Contains(res.Message, "Legacy UI") {
+		t.Errorf("plugin list = %s, %v", res.Message, err)
 	}
 }

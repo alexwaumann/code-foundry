@@ -35,37 +35,35 @@ var placeholder = regexp.MustCompile(`\{\{cf\.([A-Za-z]+)\}\}`)
 // placeholders are the values Render fills in, by name.
 func placeholders(src Sources) map[string]string {
 	return map[string]string{
-		"version":       src.Version,
-		"provenance":    src.Provenance(),
-		"sdkPin":        SDKPin(src.Commit, src.SDKTag),
-		"example":       exampleDir(src.SkillsDir),
-		"themesRef":     themesReference(src.SkillsDir),
-		"commandsRef":   commandsIndexPath(src.SkillsDir),
-		"welcomePage":   welcomePage(src.PagesDir),
-		"facts":         codeList(src.Facts),
-		"reservedNames": codeList(pluginsdk.ReservedNames),
-		"reservedArgs":  codeList(pluginsdk.ReservedArgNames),
-		"eventSources":  codeList(pluginsdk.EventSources),
-		"capabilities":  capabilityTable(),
-		"limits":        viewLimits(),
-		"eventVariants": eventVariants(),
-		"iconNames":     strings.Join(ui.Icons, " "),
-		"bridgeAPI":     bridgeAPI(),
-		"bridgeErrors":  codeList(bridge.ErrorCodes),
-		"removals":      removalsTable(pluginsdk.Removals),
+		"version":        src.Version,
+		"provenance":     src.Provenance(),
+		"sdkPin":         SDKPin(src.Commit, src.SDKTag),
+		"example":        exampleDir(src.SkillsDir),
+		"themesRef":      themesReference(src.SkillsDir),
+		"commandsRef":    commandsIndexPath(src.SkillsDir),
+		"welcomePage":    welcomePage(src.PagesDir),
+		"facts":          codeList(src.Facts),
+		"reservedNames":  codeList(pluginsdk.ReservedNames),
+		"reservedArgs":   codeList(pluginsdk.ReservedArgNames),
+		"eventSources":   codeList(pluginsdk.EventSources),
+		"pageOperations": pageOperations(),
+		"limits":         viewLimits(),
+		"eventVariants":  eventVariants(),
+		"iconNames":      strings.Join(ui.Icons, " "),
+		"bridgeAPI":      bridgeAPI(),
+		"bridgeErrors":   codeList(bridge.ErrorCodes),
+		"removals":       removalsTable(pluginsdk.Removals),
 	}
 }
 
-// Generate the author reference from the same catalog used for consent.
-func capabilityTable() string {
+// pageOperations are the operations a frontend-only page has (pluginsdk.PageCommands), with
+// the arguments each takes.
+func pageOperations() string {
 	var b strings.Builder
-	b.WriteString("| Group | Shared operations | Additional page operations | Event sources |\n|---|---|---|---|")
-	for _, c := range pluginsdk.Capabilities() {
-		pages := codeList(c.PageOnly)
-		if c.Name == pluginsdk.BackgroundActive {
-			pages = c.Description
-		}
-		fmt.Fprintf(&b, "\n| `%s` | %s | %s | %s |", c.Name, codeList(c.Commands), pages, codeList(c.Events))
+	b.WriteString("| Operation | Arguments |\n|---|---|")
+	for _, name := range pluginsdk.PageCommands() {
+		spec, _ := pluginsdk.PageCommand(name)
+		fmt.Fprintf(&b, "\n| `%s` | %s |", name, codeList(spec.Args))
 	}
 	return b.String()
 }
@@ -372,14 +370,11 @@ var hostSplitCategories = []string{"Thread", "View"}
 func hostCommandsReference(w io.Writer, src Sources) {
 	header(w, "Commands a plugin may run (host/invoke, command buttons)", "commands", src)
 	fmt.Fprint(w, `
-A plugin runs these with `+"`Host.Invoke`"+` or a view's command button when a shared
-capability covers the command (see manifest.md) or `+"`permissions.commands`"+` matches it.
-Globs work as follows. `+"`*`"+` matches within one dotted segment, `+"`**`"+` across
-segments (`+"`thread.send`, `view.open.*`, `action.**`"+`). The host's own `+"`plugin.*`"+` verbs are always refused.
+A plugin runs these with `+"`Host.Invoke`"+` or a view's command button. Every enabled
+plugin may run all of them. The host's own `+"`plugin.*`"+` verbs are always refused.
 Args travel as strings by name: the flag names `+"`code-foundry help <command>`"+` prints (booleans "true" or
 "false"). Commands shown with `+"`--yes`"+` ask the user first: Invoke fails with -32003 and InvokeAsk hands
-the question to the GUI. A plugin's own commands (`+"`plugin.<name>.<command>`"+`) need no permission in its
-own views.
+the question to the GUI. A plugin's own commands are `+"`plugin.<name>.<command>`"+`.
 
 The thread and view commands (`+"`thread.*`, `view.*`"+` and others in those categories) are in
 `+"`host-commands-thread-view.md`"+`.
@@ -392,7 +387,7 @@ The thread and view commands (`+"`thread.*`, `view.*`"+` and others in those cat
 func hostThreadViewCommandsReference(w io.Writer, src Sources) {
 	header(w, "Thread and view commands a plugin may run", "commands", src)
 	fmt.Fprint(w, `
-The rest, and how a plugin may run them (permissions, args, `+"`--yes`"+`): `+"`host-commands.md`"+`.
+The rest, and how a plugin runs them (args, `+"`--yes`"+`): `+"`host-commands.md`"+`.
 `)
 	writeHostCommands(w, src, func(cat string) bool { return slices.Contains(hostSplitCategories, cat) })
 }

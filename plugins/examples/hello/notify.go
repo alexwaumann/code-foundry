@@ -9,11 +9,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// Notifications (permission notifications): the notify command posts one about a failed
+// Notifications: the notify command posts one about a failed
 // build on a thread, whose primary button runs hello's own open-run command; open-run
 // picks that run in the demo's Runs tab and asks the host to show the demo beside the
-// thread (plugin.hello.show.demo through host/invoke, which plugin.json's
-// permissions.commands allows). The tick wake source attaches a notification to each fire
+// thread (plugin.hello.show.demo through host/invoke). The tick wake source attaches a notification to each fire
 // (wakes.go): the host raises it only when no subscribed thread got the wake, or always
 // when it is time-sensitive. The host raises the arrival toast; hello never toasts for a
 // notification.

@@ -84,10 +84,8 @@ const every = `{
   ]
 }`
 
-var everyPerms = pluginsdk.Permissions{Commands: []string{"thread.send"}, Secrets: true}
-
 func TestValidateViewAcceptsEveryKind(t *testing.T) {
-	v, canon, errs := validateView(json.RawMessage(every), "p", everyPerms)
+	v, canon, errs := validateView(json.RawMessage(every), "p")
 	if len(errs) > 0 {
 		t.Fatalf("errors: %v", errs)
 	}
@@ -121,43 +119,36 @@ func TestValidateViewRefuses(t *testing.T) {
 	}
 	tests := []struct {
 		name, view string
-		perms      *pluginsdk.Permissions
 		want       string
 	}{
-		{"not an object", `[1]`, nil, "must be a JSON object"},
-		{"not json", `{"nodes": [`, nil, "view:"},
-		{"too big", `{"nodes": [], "x": "` + strings.Repeat("a", maxRawView) + `"}`, nil, "at most"},
-		{"unknown node kind", `{"nodes": [{"key": "x", "calendar": {}}]}`, nil, "exactly one kind"},
-		{"two kinds", `{"nodes": [{"key": "x", "text": {"content": "a"}, "markdown": {"source": "b"}}]}`, nil, "exactly one kind"},
-		{"missing key", `{"nodes": [{"text": {"content": "a"}}]}`, nil, "must match"},
-		{"duplicate key", mod(`"key": "m"`, `"key": "t"`), nil, "already used"},
-		{"filled button", mod(`"style": "attention"`, `"style": "primary"`), nil, "no filled buttons"},
-		{"javascript url", mod(`"openUrl": "https://x.example"`, `"openUrl": "javascript:alert(1)"`), nil, "not an http or https URL"},
-		{"secret with a value", mod(`"kind": "secret", "store": "token"`, `"kind": "secret", "value": "hunter2"`), nil, "never carries its value"},
-		{"foreign command", mod(`"name": "thread.send"`, `"name": "project.remove"`), nil, `command "project.remove" is neither`},
-		{"management verb", mod(`"name": "thread.send"`, `"name": "plugin.enable"`), &pluginsdk.Permissions{Commands: []string{"**"}, Secrets: true}, "is neither"},
-		{"store without secrets", every, &pluginsdk.Permissions{Commands: []string{"thread.send"}}, "store needs"},
+		{"not an object", `[1]`, "must be a JSON object"},
+		{"not json", `{"nodes": [`, "view:"},
+		{"too big", `{"nodes": [], "x": "` + strings.Repeat("a", maxRawView) + `"}`, "at most"},
+		{"unknown node kind", `{"nodes": [{"key": "x", "calendar": {}}]}`, "exactly one kind"},
+		{"two kinds", `{"nodes": [{"key": "x", "text": {"content": "a"}, "markdown": {"source": "b"}}]}`, "exactly one kind"},
+		{"missing key", `{"nodes": [{"text": {"content": "a"}}]}`, "must match"},
+		{"duplicate key", mod(`"key": "m"`, `"key": "t"`), "already used"},
+		{"filled button", mod(`"style": "attention"`, `"style": "primary"`), "no filled buttons"},
+		{"javascript url", mod(`"openUrl": "https://x.example"`, `"openUrl": "javascript:alert(1)"`), "not an http or https URL"},
+		{"secret with a value", mod(`"kind": "secret", "store": "token"`, `"kind": "secret", "value": "hunter2"`), "never carries its value"},
+		{"management verb", mod(`"name": "thread.send"`, `"name": "plugin.enable"`), "a plugin cannot run plugin.enable"},
 		{"deep", mod(`"children": [{"key": "s2", "text": {"content": "deep"}}]`,
-			`"children": [{"key": "s2", "section": {"children": [{"key": "s3", "columns": {"items": [{"key": "s3a", "children": [{"key": "s4", "pane": {"children": [{"key": "s5", "text": {"content": "x"}}]}}]}, {"key": "s3b", "children": []}]}}]}}]`), nil,
+			`"children": [{"key": "s2", "section": {"children": [{"key": "s3", "columns": {"items": [{"key": "s3a", "children": [{"key": "s4", "pane": {"children": [{"key": "s5", "text": {"content": "x"}}]}}]}, {"key": "s3b", "children": []}]}}]}}]`),
 			"nodes[11].section.children[0].section.children[0].section.children[0].columns.items[0].children[0].pane.children[0]: inside 5 containers (section > section > section > columns > pane), at most 4"},
-		{"one column", `{"nodes": [{"key": "c", "columns": {"items": [{"key": "c1", "children": []}]}}]}`, nil, "1 columns, want 2 to 4"},
-		{"pane min above height", mod(`"height": 300, "minHeight": 200`, `"height": 300, "minHeight": 400`), nil, "400 px is above the pane's height (300 px)"},
-		{"options with a source", mod(`"select": {"optionsSource": "projects"}`, `"select": {"optionsSource": "projects", "options": [{"key": "o9", "value": "v", "label": "L"}]}`), nil, "fills the options"},
-		{"bad terminal rows", mod(`"terminalId": "t-000000000000", "rows": 8`, `"terminalId": "t-000000000000", "rows": 99`), nil, "outside 4..60"},
-		{"thread without id", mod(`"threadId": "s-000000000000"`, `"threadId": ""`), nil, "threadId: required"},
-		{"tab not active", mod(`"active": "ta"`, `"active": "z"`), nil, "not one of the tabs"},
-		{"five logs", `{"nodes": [{"key":"1","log":{}},{"key":"2","log":{}},{"key":"3","log":{}},{"key":"4","log":{}},{"key":"5","log":{}}]}`, nil, "5 log nodes"},
-		{"command arg too big", mod(`"name": "thread.send", "args": {"text": "x"}`, `"name": "thread.send", "args": {"text": "`+strings.Repeat("x", 3000)+`"}`), nil,
+		{"one column", `{"nodes": [{"key": "c", "columns": {"items": [{"key": "c1", "children": []}]}}]}`, "1 columns, want 2 to 4"},
+		{"pane min above height", mod(`"height": 300, "minHeight": 200`, `"height": 300, "minHeight": 400`), "400 px is above the pane's height (300 px)"},
+		{"options with a source", mod(`"select": {"optionsSource": "projects"}`, `"select": {"optionsSource": "projects", "options": [{"key": "o9", "value": "v", "label": "L"}]}`), "fills the options"},
+		{"bad terminal rows", mod(`"terminalId": "t-000000000000", "rows": 8`, `"terminalId": "t-000000000000", "rows": 99`), "outside 4..60"},
+		{"thread without id", mod(`"threadId": "s-000000000000"`, `"threadId": ""`), "threadId: required"},
+		{"tab not active", mod(`"active": "ta"`, `"active": "z"`), "not one of the tabs"},
+		{"five logs", `{"nodes": [{"key":"1","log":{}},{"key":"2","log":{}},{"key":"3","log":{}},{"key":"4","log":{}},{"key":"5","log":{}}]}`, "5 log nodes"},
+		{"command arg too big", mod(`"name": "thread.send", "args": {"text": "x"}`, `"name": "thread.send", "args": {"text": "`+strings.Repeat("x", 3000)+`"}`),
 			"command.args.text: 3000 bytes, at most 2048"},
-		{"too many elements", `{"nodes": [{"key": "l", "list": {"rows": [` + rows(401) + `]}}]}`, nil, "elements, at most 400"},
+		{"too many elements", `{"nodes": [{"key": "l", "list": {"rows": [` + rows(401) + `]}}]}`, "elements, at most 400"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			perms := everyPerms
-			if tt.perms != nil {
-				perms = *tt.perms
-			}
-			_, _, errs := validateView(json.RawMessage(tt.view), "p", perms)
+			_, _, errs := validateView(json.RawMessage(tt.view), "p")
 			if !strings.Contains(strings.Join(errs, "\n"), tt.want) {
 				t.Errorf("errors %v, want one with %q", errs, tt.want)
 			}
@@ -184,14 +175,14 @@ func TestHelloDemoFixtures(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, errs := validateView(b, "hello", pluginsdk.Permissions{Commands: []string{"thread.send", "pr.checks"}, Secrets: true}); len(errs) > 0 {
+		if _, _, errs := validateView(b, "hello"); len(errs) > 0 {
 			t.Errorf("%s: %v", f, errs)
 		}
 	}
 }
 
 func TestActionValues(t *testing.T) {
-	v, _, errs := validateView(json.RawMessage(every), "p", everyPerms)
+	v, _, errs := validateView(json.RawMessage(every), "p")
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -229,7 +220,7 @@ func TestChangeValueJoinsValues(t *testing.T) {
 		{"key": "w", "name": "watch", "toggle": {"value": true}, "change": {"event": "toggle"}},
 		{"key": "t", "name": "tags", "select": {"multiple": true, "options": [{"key": "o1", "value": "a", "label": "A"}]}, "change": {"event": "tags"}},
 		{"key": "n", "name": "name", "input": {}, "change": {"event": "named"}}]}},
-		{"key": "a", "actions": {"buttons": [{"key": "b", "label": "Go", "action": {"event": "go"}}]}}]}`), "p", everyPerms)
+		{"key": "a", "actions": {"buttons": [{"key": "b", "label": "Go", "action": {"event": "go"}}]}}]}`), "p")
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -262,7 +253,7 @@ func TestChangeValueJoinsValues(t *testing.T) {
 }
 
 func TestFindElement(t *testing.T) {
-	v, _, _ := validateView(json.RawMessage(every), "p", everyPerms)
+	v, _, _ := validateView(json.RawMessage(every), "p")
 	idx := buildIndex(v)
 	tests := []struct{ key, action, want string }{
 		{"b1", "", "b1"},
@@ -284,7 +275,7 @@ func TestFindElement(t *testing.T) {
 		}
 	}
 	dup, _, _ := validateView(json.RawMessage(`{"nodes": [{"key": "a", "actions": {"buttons": [
-		{"key": "x", "label": "X", "action": {"event": "go"}}, {"key": "y", "label": "Y", "action": {"event": "go"}}]}}]}`), "p", everyPerms)
+		{"key": "x", "label": "X", "action": {"event": "go"}}, {"key": "y", "label": "Y", "action": {"event": "go"}}]}}]}`), "p")
 	if _, err := buildIndex(dup).find("", "go"); err == nil || !strings.Contains(err.Error(), "pass a key") {
 		t.Errorf("ambiguous: %v", err)
 	}

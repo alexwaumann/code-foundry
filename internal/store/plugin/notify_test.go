@@ -59,10 +59,9 @@ func notesPlugin() pluginsdk.Plugin {
 	}}
 }
 
-func notesManifest(name string, granted bool) pluginsdk.Manifest {
+func notesManifest(name string) pluginsdk.Manifest {
 	return pluginsdk.Manifest{
 		Name: name, DisplayName: "Notes " + name, Version: "0.1.0", Protocol: 1, Exec: []string{"bin/plugin"},
-		Permissions: pluginsdk.Permissions{Notifications: granted},
 		Commands: []pluginsdk.CommandSpec{
 			{Name: "post", Title: "Post", Args: []pluginsdk.ArgSpec{{Name: "note"}}},
 			{Name: "withdraw", Title: "Withdraw", Args: []pluginsdk.ArgSpec{{Name: "key"}}},
@@ -164,15 +163,15 @@ func (f *fakeNotes) put(source, key string) {
 	f.active[source+"/"+key] = pluginsdk.Notification{Key: key, Title: key}
 }
 
-// newNotesEnv runs plugins "notes" and "other" (granted notifications) and "mute" (not).
+// newNotesEnv runs plugins "notes" and "other".
 func newNotesEnv(t *testing.T, notes *fakeNotes, wakes *fakeSink) *env {
 	t.Helper()
 	e := newEnv(t, func(o *plugin.Options) { o.Notifications, o.Wakes = notes, wakes })
-	for name, granted := range map[string]bool{"notes": true, "other": true, "mute": false} {
-		e.install(e.opts.Dir, name, "notes", notesManifest(name, granted))
+	for _, name := range []string{"notes", "other"} {
+		e.install(e.opts.Dir, name, "notes", notesManifest(name))
 	}
 	e.start()
-	for _, name := range []string{"notes", "other", "mute"} {
+	for _, name := range []string{"notes", "other"} {
 		if _, err := e.m.Enable(context.Background(), name, true); err != nil {
 			t.Fatal(err)
 		}
@@ -186,7 +185,7 @@ func noteJSON(n pluginsdk.Notification) string {
 	return string(b)
 }
 
-// notification/post: the permission, a command action naming the plugin's own command
+// notification/post: a command action naming the plugin's own command
 // with args it declares, the sink's refusals, and source = the plugin's name.
 func TestNotificationPost(t *testing.T) {
 	notes := &fakeNotes{}
@@ -199,8 +198,6 @@ func TestNotificationPost(t *testing.T) {
 		n            pluginsdk.Notification
 		want         string // a prefix of the answer
 	}{
-		{"no permission", "mute", pluginsdk.Notification{Key: "a", Title: "A"},
-			`code -32001: permission denied: notification/post needs "notifications": true`},
 		{"posted", "notes", pluginsdk.Notification{Key: "a", Title: "A", ThreadID: "s-1",
 			Actions: []pluginsdk.NotificationAction{open("open", map[string]string{"item": "7"}), pluginsdk.OpenAction("Logs", "https://example.com")}},
 			`{"id":"n-notes/a","key":"a","outcome":"posted","status":"shown"}`},
@@ -228,7 +225,6 @@ func TestNotificationPost(t *testing.T) {
 
 	// A plugin withdraws only its own keys.
 	for _, tt := range []struct{ plugin, key, want string }{
-		{"mute", "a", "code -32001"},
 		{"other", "zzz", "false"},
 		{"notes", "a", "true"},
 		{"notes", "a", "false"},
@@ -286,11 +282,8 @@ func TestNotificationRouting(t *testing.T) {
 		})
 	}
 
-	// Refused before the wake goes: no permission, a bad notification.
+	// Refused before the wake goes: a bad notification.
 	before, _ := wakes.seen()
-	if got := fire("mute", pluginsdk.Notification{Key: "k", Title: "Done"}); !strings.HasPrefix(got, `code -32001: permission denied: a notification on wake/fire needs "notifications": true`) {
-		t.Errorf("mute fire = %s", got)
-	}
 	if got := fire("notes", pluginsdk.Notification{Key: "k", Title: "Done", ThreadID: "s-9"}); !strings.HasPrefix(got, "code -32004: wake/fire: not found") {
 		t.Errorf("bad notification fire = %s", got)
 	}
@@ -306,8 +299,8 @@ func TestNotificationsWithdrawnWithThePlugin(t *testing.T) {
 	notes.put("ghost", "g")   // a plugin removed while the daemon was stopped
 	notes.put("sleeper", "s") // installed, disabled
 	e := newEnv(t, func(o *plugin.Options) { o.Notifications = notes })
-	for name, granted := range map[string]bool{"notes": true, "other": true, "sleeper": true} {
-		e.install(e.opts.Dir, name, "notes", notesManifest(name, granted))
+	for _, name := range []string{"notes", "other", "sleeper"} {
+		e.install(e.opts.Dir, name, "notes", notesManifest(name))
 	}
 	m := e.start()
 	ctx := context.Background()

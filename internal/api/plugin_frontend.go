@@ -123,7 +123,7 @@ func (h *Plugin) RequestPageBackend(ctx context.Context, req *connect.Request[v1
 	return connect.NewResponse(&v1.RequestPageBackendResponse{DataJson: string(data)}), nil
 }
 
-// CallFrontend uses the plugin's grants and the surface's own context.
+// CallFrontend runs in the surface's own context.
 func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
 	if err := h.needSurfaces(); err != nil {
 		return nil, err

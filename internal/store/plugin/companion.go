@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"slices"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
@@ -23,7 +22,7 @@ type CompanionHost interface {
 }
 
 func init() {
-	hostMethods[pluginsdk.MethodSurfaceCompanion] = hostMethod{handle: (*actor).surfaceCompanion}
+	hostMethods[pluginsdk.MethodSurfaceCompanion] = (*actor).surfaceCompanion
 	hostCapabilities = append(hostCapabilities, pluginsdk.CompanionCapability)
 }
 
@@ -43,8 +42,8 @@ func (a *actor) surfaceCompanion(ctx context.Context, raw json.RawMessage) (any,
 
 func (a *actor) companion(ctx context.Context, in *instance, op pluginsdk.CompanionOp, task string) (pluginsdk.CompanionState, error) {
 	var zero pluginsdk.CompanionState
-	if !op.Valid() || !slices.Contains(a.permissions().Commands, string(op)) {
-		return zero, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "companion requires its exact permissions.commands grant")
+	if !op.Valid() {
+		return zero, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "unknown companion operation %q", op)
 	}
 	if !taskKey.MatchString(task) {
 		return zero, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "task must start with a letter or digit and contain 1–64 ASCII letters, digits, dots, underscores or hyphens")

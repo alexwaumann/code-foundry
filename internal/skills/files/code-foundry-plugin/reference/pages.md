@@ -11,13 +11,13 @@ Choose a starting point by the data and interactions the plugin needs.
 
 | Starting point | Command | What to edit |
 | --- | --- | --- |
-| Standalone, no grants | `code-foundry plugin new review-list "$HOME" --template checklist` | Edit the labelled checkboxes and stable values in `ui/index.html`. Plain JavaScript stores completed IDs. |
+| Standalone | `code-foundry plugin new review-list "$HOME" --template checklist` | Edit the labelled checkboxes and stable values in `ui/index.html`. Plain JavaScript stores completed IDs. |
 | React with host data | `code-foundry plugin new my-board "$HOME" --frontend` | Pulse includes a live board and a separate thread detail view. `--template pulse` selects the same starter. |
 | Go executable | `code-foundry plugin new my-tool "$HOME"` | The default `minimal` template starts with Go. See **Pair a packaged frontend with a Go backend** for a custom body. |
 
 In the generated `code-foundry-plugin-<name>` folder, edit `plugin.json`
 and the files in `ui/`. Run `code-foundry plugin dev "$PWD" --watch --follow=false`.
-Follow the permission instructions in the skill. Saving a file reloads the
+The first run asks the user once (see the skill). Saving a file reloads the
 tab. An explicit `--build` can run a bundler. Keep source files and build
 tools outside `ui/`.
 
@@ -30,20 +30,17 @@ Choose scope **per surface**. The Pulse starter has two independent entries.
 
 Keep either entry, both or add more. Give each a unique id and a useful title.
 Several surfaces can share an entry. For a standalone calculator, keep only
-the global surface and omit `permissions`. An active thread never becomes a
+the global surface. An active thread never becomes a
 global tab's context. Each view has its own `instance` and presentation state.
-Permissions are granted to the installation. Request only what it uses.
 
 Omit `exec`. Each panel surface needs an `entry` such as `ui/index.html`.
 Use relative URLs like `./app.js` and `./style.css`. Everything under `ui/` is
 public to the package. Keep it to 4 MiB and 256 files and directories including
 `ui/`. Use UTF-8 HTML, JS, MJS, CSS or SVG, common web images, WOFF and WOFF2.
 Avoid symlinks, hidden files, spaces and escaped paths. A page can also use the
-network with no grant: see `network.md`.
+network: see `network.md`.
 
-The injected client works from a module or an inline script. For this example,
-ask for `"capabilities": ["threads.read", "terminals.open"]` inside
-`permissions`. Delete unused grants from the starter.
+The injected client works from a module or an inline script.
 
 ```js
 const button = document.querySelector("button")
@@ -62,12 +59,12 @@ const unsubscribe = cfView.on("threads", ({ event, snapshot }) => {
 })
 ```
 
-Supply the row functions for your UI. Event permissions cover the **whole source**,
+Supply the row functions for your UI. A subscription covers the **whole source**,
 including other threads. See `events.md` for payloads. A feed starts with its
 snapshot where available and can repeat it after reconnecting. Call the returned
 function to stop listening. Leaving the page releases its subscriptions.
 
-The model holds the surface context. On a thread surface, `threads.read` enables
+The model holds the surface context. On a thread surface, the threads source enables
 `cfView.open("thread")` and `terminals.open` enables `cfView.open("terminal")`.
 Call from a user gesture and check the returned boolean. The app supplies the
 thread and places the tabs. A terminal starts a normal shell. **Details** shows
@@ -88,14 +85,11 @@ focusing or detaching a companion terminal for a task.
 
 ## Reading and changing application data
 
-Choose groups in `permissions.capabilities` from `manifest.md`.
-There are no command globs for frontend-only plugins. The host lists the
-grants that apply to this view in **Details** and in each snapshot's
-`reads` and `commands`. Thread-specific operations only appear in a thread
+`manifest.md` lists every operation a page has. Each snapshot's
+`reads` and `commands`, and **Details**, name the ones that apply to this view. Thread-specific operations only appear in a thread
 view. A global view can read lists without a selected thread.
 
-For example, grant `["threads.read", "threads.manage"]` and import
-`view` from `@cf/view` or use `window.cfView`. Wait for the first snapshot.
+For example, import `view` from `@cf/view` or use `window.cfView`. Wait for the first snapshot.
 
 ```js
 async function recent() {
@@ -151,7 +145,7 @@ calls. If true, confirmation is still pending. Otherwise inspect `message`,
 "pr.merge" can return `{ merged, branchDeleted }`. An accepted merge may
 still be pending. A successful "pr.revert" can return `{ number }` for
 the new PR in the same repository. Handle null on earlier hosts. Read
-the updated record with a separate grant when needed. Never retry a write
+the updated record when needed. Never retry a write
 because a result field is missing.
 
 Allow up to eight pending calls per page and 32 calls per second across
@@ -165,8 +159,7 @@ escaped JSON). Pass JSON booleans and numbers directly. Use the result of
 
 See [dictation and PR preferences](navigation.md#dictating-text).
 
-Use "pr.read" for refresh, "pr.review" for comments and reviews, and
-"pr.manage" for state changes. A linked thread is optional. Always
+A linked thread is optional. Always
 pass `{ repo, number }` for the PR shown to the user. Additional fields
 belong in the same object.
 
@@ -213,9 +206,9 @@ Use "pr.read" in global or linked views. Check `snapshot.reads` for availability
 | "pr.reviewers" | `{ repo, number, query? }` | Reviewer candidates. Limit the search text to 256 UTF-8 bytes. |
 
 Use `"owner/name"` for `repo` and a positive integer for `number`.
-The dashboard grant includes viewer data. A detail or branch grant can
-read explicit targets available to the signed-in account, even without
-a linked thread. No event grant is required. These reads share the host's
+The dashboard includes viewer data. Detail and branch reads take any
+target available to the signed-in account, even without a linked thread.
+These reads share the host's
 GitHub cache. Handle missing data, `lastError`, disabled dashboards and
 truncated lists. A successful read can return stale data during a refresh.
 
@@ -246,7 +239,7 @@ The optional third argument is an `AbortSignal`. Abort the previous
 search when the input changes. Check `result.ok && !result.asked`
 before reading `result.data`.
 
-Inspect the grants with `code-foundry plugin surface <name> <surface> --model --json`.
+Inspect what a view may call with `code-foundry plugin surface <name> <surface> --model --json`.
 To inspect a single result, run
 
 ```sh
@@ -323,8 +316,8 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `view` | The same client as `window.cfView`. Read `view.getSnapshot()` for the current snapshot or null before mounting. |
 | `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
 | `useEvent<T>(source, callback)` | Listen while mounted. The callback gets `{source, event, snapshot}`, with `event` of type T. |
-| `useThreads()` | Requires `threads`. Shares one list across components, null until the first snapshot. Check `archivedAt` if you want active threads only. |
-| `useThread(id)` | Shares the same source-wide `threads` grant and index. Returns null while loading and undefined for a missing ID. A linked view can pass `useView()?.model.threadId`. |
+| `useThreads()` | Shares one list across components, null until the first snapshot. Check `archivedAt` if you want active threads only. |
+| `useThread(id)` | Shares the same list and index. Returns null while loading and undefined for a missing ID. A linked view can pass `useView()?.model.threadId`. |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
 | `Markdown` | Pass `text`. See [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. Map indices to booleans in `taskOverrides` while saving. Clear on source change. |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
@@ -357,8 +350,8 @@ const dispose = cfView.setTabMenu?.([
 ```
 
 Only visible, interactive plugin documents receive picks. A pick can run
-one permitted operation synchronously, subject to the usual scope,
-grant and confirmation checks. It confers no background privileges.
+one operation synchronously, subject to the usual scope and
+confirmation checks. It confers no background privileges.
 `cfView` is the vanilla equivalent of `view` from `@cf/view`.
 
 If WebKit crashes or the document
@@ -393,8 +386,8 @@ Register a name for the document. Replace a registration to refresh its
 labels. The disposer removes only that registration. Call open directly
 from a click, key or tab menu action. Pass an AbortSignal as the third
 argument if the subject can change. The first continuation of a successful
-answer can immediately start one permitted operation. Check the result and
-recheck the target. All usual permissions and host confirmations still apply.
+answer can immediately start one operation. Check the result and
+recheck the target. The usual host confirmations still apply.
 
 ```js
 const dialogs = cfView.dialogs
@@ -532,7 +525,7 @@ check the entries and set `uiVersion` manually for a frontend-only package.
 2. For a backend, give each surface an HTML entry. Move layout and local
    input into the document. Replace `h.UpdateView` and calls to
    `ui.NewPackagedView` with `h.UpdatePage`. Convert enabled event buttons
-   to named operations. Preserve scope, surface IDs, preferences, permissions
+   to named operations. Preserve scope, surface IDs, preferences
    and backend work. Add `uiVersion` 2 once every surface is ready.
 3. Keep `protocol` at 1. Run `check` again. Verify the backend with
    `plugin dev`, `plugin surface <name> <id> --model --json` and
@@ -609,7 +602,7 @@ code-foundry plugin surface pulse activity --thread "$thread" --shot /tmp/detail
 ```
 
 A shot opens a fresh document with saved preferences, the current model,
-initial source snapshots and granted reads. It cannot invoke commands,
+initial source snapshots and reads. It cannot invoke commands,
 send actions or save edits. Unsaved drafts, scroll positions and the
 choice to show Standard or Details stay with the interactive tab. Try those
 and the keyboard and pointer interactions in the app.

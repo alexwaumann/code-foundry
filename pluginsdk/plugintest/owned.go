@@ -11,9 +11,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// The plugin's own threads and terminals (thread/* with permissions.threads, terminal/*
-// with permissions.terminals), kept in memory. Nothing runs: a created thread is
-// "disconnected" and "idle" and a terminal "running" until the test changes them
+// The plugin's own threads and terminals (thread/* and terminal/*), kept in memory.
+// Nothing runs: a created thread is "disconnected" and "idle" and a terminal "running" until the test changes them
 // (SetThread, ExitTerminal). Like the real host, a plugin reaches only its own: another
 // id answers CodeNotFound.
 
@@ -30,19 +29,6 @@ type owned struct {
 }
 
 func (h *Host) handleOwned(_ context.Context, method string, params json.RawMessage) (any, bool, error) {
-	g := h.opts.Granted
-	switch method {
-	case pluginsdk.MethodThreadCreate, pluginsdk.MethodThreadSend, pluginsdk.MethodThreadArchive, pluginsdk.MethodThreadList:
-		if !g.Threads {
-			return nil, true, denied("threads")
-		}
-	case pluginsdk.MethodTerminalCreate, pluginsdk.MethodTerminalClose, pluginsdk.MethodTerminalList, pluginsdk.MethodTerminalRead:
-		if !g.Terminals {
-			return nil, true, denied("terminals")
-		}
-	default:
-		return nil, false, nil
-	}
 	switch method {
 	case pluginsdk.MethodThreadCreate:
 		p, err := decode[pluginsdk.ThreadCreateParams](params)
@@ -176,8 +162,10 @@ func (h *Host) handleOwned(_ context.Context, method string, params json.RawMess
 			res.Lines = strings.Count(res.Text, "\n") + 1
 		}
 		return res, true, nil
-	default: // MethodTerminalList
+	case pluginsdk.MethodTerminalList:
 		return pluginsdk.TerminalListResult{Terminals: h.PluginTerminals()}, true, nil
+	default:
+		return nil, false, nil
 	}
 }
 

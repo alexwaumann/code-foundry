@@ -49,7 +49,7 @@ func checkGeneratedInDaemon(t *testing.T, seed uint64) bool {
 		return false
 	}
 	checkView(t, raw)
-	v, canon, errs := validateView(raw, "p", fuzzPerms)
+	v, canon, errs := validateView(raw, "p")
 	if len(errs) > 0 {
 		return false
 	}
@@ -214,7 +214,7 @@ func expectedElements(v *ui.View) []string {
 // The every view's acting elements as the reflection finds them match the index (a
 // smoke test of expectedElements itself).
 func TestExpectedElementsOnEvery(t *testing.T) {
-	v, _, errs := validateView(json.RawMessage(every), "p", everyPerms)
+	v, _, errs := validateView(json.RawMessage(every), "p")
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}

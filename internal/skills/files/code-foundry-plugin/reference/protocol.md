@@ -27,8 +27,8 @@ and result type is a Go type there (`go doc github.com/alexwaumann/code-foundry/
   `SSH_AUTH_SOCK`, plus `CODE_FOUNDRY_PLUGIN` (its name), `CODE_FOUNDRY_PLUGIN_DIR` (the
   package folder) and `CODE_FOUNDRY_PLUGIN_DATA` (its own state folder,
   `<Code Foundry home>/plugin-data/<name>`, usually `~/.code-foundry/plugin-data/<name>`,
-  0700, kept across updates; `h.DataDir()`). With the `api`
-  permission also `CODE_FOUNDRY_ENDPOINT` and `CODE_FOUNDRY_TOKEN`. Never a thread id: the
+  0700, kept across updates; `h.DataDir()`). With
+  `"permissions": {"api": true}` in the manifest also `CODE_FOUNDRY_ENDPOINT` and `CODE_FOUNDRY_TOKEN`. Never a thread id: the
   thread comes with each call's context.
 - A tool the plugin runs (`gh`, `git`) is found on that PATH; it inherits the user's `gh`
   login through HOME. That PATH is the daemon's: when the app started the daemon it may
@@ -39,8 +39,9 @@ and result type is a Go type there (`go doc github.com/alexwaumann/code-foundry/
 
 1. The host starts the process and sends `initialize` (request, 5 s):
    `{protocol: 1, host: {version, capabilities}, plugin: {name, dir, dataDir, granted, dev}, flags}`.
-   The plugin answers `{protocol: 1, capabilities: [...]}`. `Host.Name()`, `Dir()`,
-   `DataDir()`, `Granted()`, `Dev()`, `HostVersion()`, `HasCapability()` and `Flags()`
+   The plugin answers `{protocol: 1, capabilities: [...]}`. `granted` has every permission
+   set, for plugins that still read it. `Host.Name()`, `Dir()`,
+   `DataDir()`, `Dev()`, `HostVersion()`, `HasCapability()` and `Flags()`
    (deprecated) read it.
 2. `initialized` (notification): the plugin is running. `Plugin.Init` runs now, on its own
    goroutine: subscribe, push the session environment, set context facts. An error from
@@ -99,28 +100,28 @@ first view first. An error from the factory or from `Act` is shown to the user
 
 ## Plugin → host
 
-| Method | Kind | Params → result | SDK | Needs |
-|---|---|---|---|---|
-| `log` | notification | `{level: debug\|info\|warn\|error, msg, attrs}` | `h.Log()` (slog) | |
-| `host/invoke` | request | `{command, args, context, confirm: never\|ask}` → `CommandResult` | `Invoke`, `InvokeAsk` | `commands` glob |
-| `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `{secrets: [{key, updatedAt}]}` | `h.Secrets()` | `secrets` |
-| `surface/companion` | request | `{instance, op, task}` → `{state, retained}` | `h.Companion(ctx, instance, op, task)` | `terminals.open` or the exact operation, see `navigation.md` |
-| `view/update` | request (or notification) | `{instance, view}` → `{version}` | `UpdateView` | |
-| `view/append` | request (or notification) | `{instance, key, text \| lines}` → `{version}` | `AppendLog`, `AppendLogLines` | |
-| `view/toast` | notification | `{instance?, level: success\|info\|attention\|error, text, description?}`: text is the title; success and description need capability `view.toast.description` (an older host shows success as info, drops description) | `Toast`, `ToastIn`, `ToastWith` | |
-| `context/set` | notification | `{key, value, threadId? \| projectId?}` | `SetContext` | |
-| `thread/setFlag` (deprecated: a notification naming the thread; `removals.md`) | request | `{threadId, level, reason, untilSeen}` → `{changed}` | `SetFlag` | `threadStatus` |
-| `events/subscribe` | request | `{sources}` → `{subscription}` | `Subscribe` | `events` |
-| `events/unsubscribe` | request | `{subscription}` → `{}` | `Unsubscribe` | |
-| `session/setEnvironment` | request | `{env, pathPrepend, addDirs, scope}` → `{applied, issues}` | `SetEnvironment` | `sessionEnv` |
-| `thread/create` | request | `{title, cwd, projectId, addDirs, env, model, effort, permissionMode, prompt}` → `{threadId}` | `CreateThread` | `threads` |
-| `thread/send` / `archive` / `list` | request | `{threadId, text}`; `{threadId}`; `{}` → `{threads: [PluginThread]}` | `SendThread`, `ArchiveThread`, `Threads` | `threads` |
-| `terminal/create` | request | `{argv, cwd, env, title}` → `{terminalId}` | `CreateTerminal` | `terminals` |
-| `terminal/close` / `list` | request | `{terminalId}`; `{}` → `{terminals: [PluginTerminal]}` | `CloseTerminal`, `Terminals` | `terminals` |
-| `terminal/read` | request | `{terminalId, maxBytes, scrollback}` → `{text, truncated, lines}`: its screen as plain text, with `scrollback` the scrollback and the screen (capability `terminal.scrollback`); no trailing newline, `lines` counted (screen reads too since pluginsdk v0.2.1) | `ReadTerminal`, `ReadTerminalWith` | `terminals` |
-| `wake/fire` | request | `{source, match, title, payload, notification?}` → `{delivered, notification?}`: an attached notification is raised only when no thread got the wake, unless time-sensitive (its outcome is `routed` when not raised) | `FireWake`, `FireWakeNotify` | a manifest `wakes` entry; `notifications` with a notification |
-| `notification/post` | request | `{key?, level?, timeSensitive?, title, body?, threadId?, showAt?, actions?}` → `{id, key, outcome, status}` (capability `notifications`) | `Notify` | `notifications` |
-| `notification/withdraw` | request | `{key}` → `{withdrawn}` | `WithdrawNotification` | `notifications` |
+| Method | Kind | Params → result | SDK |
+|---|---|---|---|
+| `log` | notification | `{level: debug\|info\|warn\|error, msg, attrs}` | `h.Log()` (slog) |
+| `host/invoke` | request | `{command, args, context, confirm: never\|ask}` → `CommandResult` | `Invoke`, `InvokeAsk` |
+| `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `{secrets: [{key, updatedAt}]}` | `h.Secrets()` |
+| `surface/companion` | request | `{instance, op, task}` → `{state, retained}` | `h.Companion(ctx, instance, op, task)` |
+| `view/update` | request (or notification) | `{instance, view}` → `{version}` | `UpdateView` |
+| `view/append` | request (or notification) | `{instance, key, text \| lines}` → `{version}` | `AppendLog`, `AppendLogLines` |
+| `view/toast` | notification | `{instance?, level: success\|info\|attention\|error, text, description?}`: text is the title; success and description need capability `view.toast.description` (an older host shows success as info, drops description) | `Toast`, `ToastIn`, `ToastWith` |
+| `context/set` | notification | `{key, value, threadId? \| projectId?}` | `SetContext` |
+| `thread/setFlag` (deprecated: a notification naming the thread; `removals.md`) | request | `{threadId, level, reason, untilSeen}` → `{changed}` | `SetFlag` |
+| `events/subscribe` | request | `{sources}` → `{subscription}` | `Subscribe` |
+| `events/unsubscribe` | request | `{subscription}` → `{}` | `Unsubscribe` |
+| `session/setEnvironment` | request | `{env, pathPrepend, addDirs, scope}` → `{applied, issues}` | `SetEnvironment` |
+| `thread/create` | request | `{title, cwd, projectId, addDirs, env, model, effort, permissionMode, prompt}` → `{threadId}` | `CreateThread` |
+| `thread/send` / `archive` / `list` | request | `{threadId, text}`; `{threadId}`; `{}` → `{threads: [PluginThread]}` | `SendThread`, `ArchiveThread`, `Threads` |
+| `terminal/create` | request | `{argv, cwd, env, title}` → `{terminalId}` | `CreateTerminal` |
+| `terminal/close` / `list` | request | `{terminalId}`; `{}` → `{terminals: [PluginTerminal]}` | `CloseTerminal`, `Terminals` |
+| `terminal/read` | request | `{terminalId, maxBytes, scrollback}` → `{text, truncated, lines}`: its screen as plain text, with `scrollback` the scrollback and the screen (capability `terminal.scrollback`); no trailing newline, `lines` counted (screen reads too since pluginsdk v0.2.1) | `ReadTerminal`, `ReadTerminalWith` |
+| `wake/fire` | request | `{source, match, title, payload, notification?}` → `{delivered, notification?}`: an attached notification is raised only when no thread got the wake, unless time-sensitive (its outcome is `routed` when not raised) | `FireWake`, `FireWakeNotify` |
+| `notification/post` | request | `{key?, level?, timeSensitive?, title, body?, threadId?, showAt?, actions?}` → `{id, key, outcome, status}` (capability `notifications`) | `Notify` |
+| `notification/withdraw` | request | `{key}` → `{withdrawn}` | `WithdrawNotification` |
 
 What each does and its limits: `host-api.md`, `events.md`, `wakes.md`, `owned.md`. A method this host does not
 serve answers -32601.
@@ -133,7 +134,7 @@ serve answers -32601.
 | -32601 | `CodeMethodNotFound` | unknown method, or one this host does not serve |
 | -32602 | `CodeInvalidParams` | bad params; a refused view (the message names each problem); from a command: a bad argument (Connect `InvalidArgument`; the CLI prints it and exits 1) |
 | -32603 | `CodeInternal` | any other error, a panic |
-| -32001 | `CodePermissionDenied` | the grant does not cover the call |
+| -32001 | `CodePermissionDenied` | the call is never open to a plugin (a `plugin.<verb>` management command) |
 | -32002 | `CodeUnavailable` | not available in that context (the message says why), an archived thread |
 | -32003 | `CodeConfirmationRequired` | the command asks the user first (`data.message`); use `InvokeAsk` |
 | -32004 | `CodeNotFound` | no such command, surface, instance or thread |
@@ -142,7 +143,7 @@ serve answers -32601.
 A handler returns `pluginsdk.NewError(code, format, ...)` to choose the code; any other
 error is -32603 with its message. A wrapped error keeps the code of the `*pluginsdk.Error`
 inside and sends the whole text: `fmt.Errorf("sending the log: %w", err)` around a refused
-`Invoke` reaches the user as "sending the log: permission denied: …" with -32001. `pluginsdk.ErrorCode(err)` reads a returned error's
+`Invoke` reaches the user as "sending the log: …" with the refusal's own code. `pluginsdk.ErrorCode(err)` reads a returned error's
 code; `pluginsdk.ErrClosed` means the host went away (Serve is ending).
 
 ## Capabilities

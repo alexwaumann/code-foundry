@@ -235,32 +235,19 @@ func pluginsToProto(ps []plugin.Plugin) []*v1.Plugin {
 	return out
 }
 
-func permissionsToProto(p pluginsdk.Permissions) *v1.PluginPermissions {
-	return &v1.PluginPermissions{
-		Capabilities: p.Capabilities, Commands: p.Commands, Events: p.Events, ThreadStatus: p.ThreadStatus, SessionEnv: p.SessionEnv,
-		Secrets: p.Secrets, Threads: p.Threads, Terminals: p.Terminals, Api: p.API, Notifications: p.Notifications,
-	}
-}
-
 func pluginToProto(p plugin.Plugin) *v1.Plugin {
 	mf := p.Manifest
 	out := &v1.Plugin{
 		Name: p.Name, DisplayName: p.DisplayName(), Version: mf.Version, Description: mf.Description,
-		State: pluginStates[p.State], Enabled: p.Enabled, DisabledReason: p.DisabledReason,
+		State: pluginStates[p.State], Enabled: p.Enabled,
 		Dev: p.Dev, DevPath: p.DevPath, Dir: p.Dir, LastError: p.LastError, Issues: p.Issues,
-		Permissions: permissionsToProto(mf.Permissions), ConsentedAt: timestamp(p.ConsentedAt),
-		NeedsConsent: p.NeedsConsent, Pid: int32(p.PID), StartedAt: timestamp(p.StartedAt),
+		ConsentedAt: timestamp(p.ConsentedAt), NeedsConsent: p.NeedsConsent, ConsentText: p.Consent,
+		Pid: int32(p.PID), StartedAt: timestamp(p.StartedAt),
 		NextRestartAt: timestamp(p.NextRestartAt), Restarts: int32(p.Restarts), Protocol: int32(p.Protocol),
 		Capabilities: p.Capabilities, LogPath: p.LogPath, MinHostVersion: mf.MinHostVersion,
-		PageCredentials: mf.UIVersion == pluginsdk.UIVersion && len(mf.Surfaces) > 0,
-	}
-	if mf.Name != "" {
-		out.ConsentText = plugin.ConsentText(mf)
+		BackgroundTabs: p.BackgroundTabs(),
 	}
 	fillInstall(out, p)
-	if p.Granted != nil {
-		out.Granted = permissionsToProto(*p.Granted)
-	}
 	for _, c := range mf.Commands {
 		out.Commands = append(out.Commands, &v1.PluginCommand{Name: plugin.Prefix(p.Name) + c.Name, Title: c.Title, Description: c.Description})
 	}

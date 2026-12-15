@@ -18,10 +18,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
-// Plugin threads (thread/create, thread/send, thread/archive, thread/list; permission
-// threads; docs/notes/plugins-6-thread-terminal.md): Claude threads a plugin owns. The
+// Plugin threads (thread/create, thread/send, thread/archive, thread/list;
+// docs/notes/plugins-6-thread-terminal.md): Claude threads a plugin owns. The
 // thread store keeps them like any thread, owned by "plugin:<name>", which hides them
-// from the user's lists; this side checks the permission and the arguments (the env and
+// from the user's lists; this side checks the arguments (the env and
 // add-dirs under the session environment's rules), names the owner, lets a plugin reach
 // only its own threads, archives them when the plugin is disabled (or its package goes
 // without an uninstall), and removes them when it is uninstalled or taken over by a
@@ -87,8 +87,6 @@ func PluginOfOwner(owner string) string {
 	return name
 }
 
-func threadsGranted(p pluginsdk.Permissions) bool { return p.Threads }
-
 func init() {
 	for method, fn := range map[string]func(*actor, context.Context, json.RawMessage) (any, error){
 		pluginsdk.MethodThreadCreate:  (*actor).threadCreate,
@@ -96,7 +94,7 @@ func init() {
 		pluginsdk.MethodThreadArchive: (*actor).threadArchive,
 		pluginsdk.MethodThreadList:    (*actor).threadList,
 	} {
-		hostMethods[method] = hostMethod{perm: threadsGranted, permName: "threads", handle: fn}
+		hostMethods[method] = fn
 	}
 	hostCapabilities = append(hostCapabilities, "threads", "view.node.thread", "act.context")
 }

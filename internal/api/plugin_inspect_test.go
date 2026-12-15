@@ -16,7 +16,7 @@ import (
 )
 
 // Go through both registry verbs and the daemon's actual surface watch.
-// Only the plugin and the granted operations are fakes.
+// Only the plugin and its operations are fakes.
 func TestHeadlessPluginPage(t *testing.T) {
 	const key = "demo/main/thread:s-1"
 	frontend := &plugin.FrontendPage{Entry: "ui/index.html", Context: json.RawMessage(`{"threadId":"s-1"}`),

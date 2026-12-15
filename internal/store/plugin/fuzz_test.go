@@ -21,10 +21,6 @@ import (
 // Fuzz targets for the daemon side of plugins (docs/notes/plugins-9-fuzz.md). `make fuzz`
 // runs each briefly; regression inputs live in testdata/fuzz/<target>/.
 
-// fuzzPerms grants every command a view may name and secrets, so the host's own checks
-// refuse only management verbs.
-var fuzzPerms = pluginsdk.Permissions{Commands: []string{"**"}, Secrets: true}
-
 // viewSeeds are the hello demo's views and every.
 func viewSeeds(tb testing.TB) [][]byte {
 	files, err := filepath.Glob(filepath.Join("testdata", "hello-demo", "*.json"))
@@ -53,7 +49,7 @@ func hostOnly(msg string) bool {
 // validates again and re-encodes byte for byte; then installs it in an instance and
 // renders, indexes and appends to it.
 func checkView(t *testing.T, raw []byte) {
-	v, canon, errs := validateView(raw, "p", fuzzPerms)
+	v, canon, errs := validateView(raw, "p")
 	trimmed := bytes.TrimSpace(raw)
 	if len(raw) <= maxRawView && len(trimmed) > 0 && trimmed[0] == '{' {
 		var sdk ui.View
@@ -87,7 +83,7 @@ func checkView(t *testing.T, raw []byte) {
 	if path := nullList(canon); path != "" {
 		t.Fatalf("the canonical form has null for the list %s:\n%s", path, canon)
 	}
-	v2, canon2, errs2 := validateView(canon, "p", fuzzPerms)
+	v2, canon2, errs2 := validateView(canon, "p")
 	if len(errs2) > 0 {
 		t.Fatalf("the canonical form of an accepted view is refused: %q\n%s", errs2, canon)
 	}
@@ -461,7 +457,7 @@ func FuzzActValues(f *testing.F) {
 	f.Add(uint8(2), []byte(`{"tags":"a,b","fail":1,"project":null}`))
 	f.Add(uint8(3), []byte(`{"name":{"x":1}}`))
 	f.Fuzz(func(t *testing.T, pick uint8, values []byte) {
-		v, _, errs := validateView(json.RawMessage(every), "p", fuzzPerms)
+		v, _, errs := validateView(json.RawMessage(every), "p")
 		if len(errs) > 0 {
 			t.Fatal(errs)
 		}

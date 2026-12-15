@@ -114,9 +114,9 @@ const (
 type PluginServiceClient interface {
 	// List returns every plugin found, by name.
 	List(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
-	// Enable turns a plugin on. Without consent, when the user has not consented to the
-	// manifest's permissions (never, or they grew), nothing changes and the response
-	// carries needs_consent and the text to consent to; call again with consent.
+	// Enable turns a plugin on. Without consent, when the user never agreed to add it, nothing
+	// changes and the response carries needs_consent and the text to consent to; call again
+	// with consent.
 	Enable(context.Context, *connect.Request[v1.EnablePluginRequest]) (*connect.Response[v1.EnablePluginResponse], error)
 	// Disable stops a plugin and removes its commands. Its secrets and consent are kept.
 	Disable(context.Context, *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error)
@@ -190,7 +190,7 @@ type PluginServiceClient interface {
 	// InstallPluginRequest.ref): it downloads this platform's tarball, checks its SHA-256,
 	// validates the package and swaps it in for plugins/<name> (the data dir stays). A new
 	// plugin stays disabled until enabled with consent; an enabled one restarts on the new
-	// package and stays enabled unless it asks for more permissions. Each step goes out as
+	// package and stays enabled. Each step goes out as
 	// PluginEvent.install_progress.
 	Install(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error)
 	// Update installs the newer versions the registries list, of one plugin or of every
@@ -204,7 +204,7 @@ type PluginServiceClient interface {
 	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 	// ProxyFetch is ThreadService.ProxyFetch for a mounted plugin page (the page SDK's
 	// fetch): the same rules, limits and errors, at most 8 requests at once per plugin (more
-	// wait). It needs no grant. FailedPrecondition once the page is closed or replaced.
+	// wait). FailedPrecondition once the page is closed or replaced.
 	ProxyFetch(context.Context, *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error)
 }
 
@@ -578,9 +578,9 @@ func (c *pluginServiceClient) ProxyFetch(ctx context.Context, req *connect.Reque
 type PluginServiceHandler interface {
 	// List returns every plugin found, by name.
 	List(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
-	// Enable turns a plugin on. Without consent, when the user has not consented to the
-	// manifest's permissions (never, or they grew), nothing changes and the response
-	// carries needs_consent and the text to consent to; call again with consent.
+	// Enable turns a plugin on. Without consent, when the user never agreed to add it, nothing
+	// changes and the response carries needs_consent and the text to consent to; call again
+	// with consent.
 	Enable(context.Context, *connect.Request[v1.EnablePluginRequest]) (*connect.Response[v1.EnablePluginResponse], error)
 	// Disable stops a plugin and removes its commands. Its secrets and consent are kept.
 	Disable(context.Context, *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error)
@@ -654,7 +654,7 @@ type PluginServiceHandler interface {
 	// InstallPluginRequest.ref): it downloads this platform's tarball, checks its SHA-256,
 	// validates the package and swaps it in for plugins/<name> (the data dir stays). A new
 	// plugin stays disabled until enabled with consent; an enabled one restarts on the new
-	// package and stays enabled unless it asks for more permissions. Each step goes out as
+	// package and stays enabled. Each step goes out as
 	// PluginEvent.install_progress.
 	Install(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error)
 	// Update installs the newer versions the registries list, of one plugin or of every
@@ -668,7 +668,7 @@ type PluginServiceHandler interface {
 	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 	// ProxyFetch is ThreadService.ProxyFetch for a mounted plugin page (the page SDK's
 	// fetch): the same rules, limits and errors, at most 8 requests at once per plugin (more
-	// wait). It needs no grant. FailedPrecondition once the page is closed or replaced.
+	// wait). FailedPrecondition once the page is closed or replaced.
 	ProxyFetch(context.Context, *connect.Request[v1.PluginProxyFetchRequest]) (*connect.Response[v1.PluginProxyFetchResponse], error)
 }
 

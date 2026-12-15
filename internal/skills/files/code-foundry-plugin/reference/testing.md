@@ -12,16 +12,14 @@ pipes, does the handshake, **waits for `Init` to return** (up to 5 s), records e
 the plugin asks of the host, and shuts the plugin down when the test ends. So what Init
 sets up (subscriptions, the environment, state loaded from the data dir) is in place when
 Start returns; a plugin whose Init blocks sets `NoInitWait` (commands, events and wake
-notifications wait for Init then, as with the real host). It enforces permissions like the real host:
-`Invoke` needs a matching `Granted.Commands` glob, secrets need `Granted.Secrets`,
-notifications `Notifications`, environment `SessionEnv`, subscriptions `Events`.
+notifications wait for Init then, as with the real host). As on the real host, no call
+needs a permission.
 
 ```go
 h := plugintest.Start(t, plugin(), plugintest.Options{
 	Name:    "ci",                                     // default "test"
-	Granted: pluginsdk.Permissions{Commands: []string{"thread.send"}, Secrets: true, ThreadStatus: true},
 	Invoke: func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
-		// answers the plugin's allowed host/invoke calls; nil answers "unknown command"
+		// answers the plugin's host/invoke calls; nil answers "unknown command"
 		return pluginsdk.CommandResult{Message: "sent"}, nil
 	},
 	Capabilities: []string{"surfaces", "view.tabs"}, // what h.HasCapability sees; nil = the real host's (plugintest.HostCapabilities)
@@ -144,10 +142,10 @@ what the host would send.
 Start one host with a `DataDir`, act, shut it down, start a second with the same
 `DataDir` (and `Secrets`), and check Init restored it.
 
-**Host calls**: grant the permission, give `Options.Invoke` a fake answer (decode
+**Host calls**: give `Options.Invoke` a fake answer (decode
 `p.Args`, return `CommandResult{JSON: …}` shaped like the real command's `--json`), then
-assert `h.Invocations()`. Test the denial too: start without the permission and check
-the plugin reports it sensibly.
+assert `h.Invocations()`. Test a failure too: answer an error and check the plugin
+reports it sensibly.
 
 **Events**: feed the JSON `code-foundry events --json --source <source>` printed (a
 snapshot first, `Snapshot: true`), then `WaitFor` the effect (a flag, a view, a log
@@ -176,8 +174,8 @@ Check every message about an event ends with `pluginsdk.WakeHint(...)`.
 
 ## What plugintest does not do
 
-It does not evaluate `when` clauses, ask a command's `confirm`, check command buttons
-against the permissions, coalesce views, keep log buffers, or store secrets from forms. Those are the daemon's:
+It does not evaluate `when` clauses, ask a command's `confirm`, check that command
+buttons name a command that exists, coalesce views, keep log buffers, or store secrets from forms. Those are the daemon's:
 after `go test ./...` passes, run the plugin for real (the skill's loop, steps 5 and 6)
 and check `code-foundry plugin list` (state, NOTE), `plugin logs <name>` (no refused
 views or calls), `plugin surface` for each surface and `plugin act` for each event.
@@ -343,11 +341,11 @@ home directory; so must an unpacked release tarball you try):
   `thread subscriptions --id <thread>` shows it; make the event happen (or a command that
   fires it), then `code-foundry thread items --id <thread>` shows `wake: <title>`. The
   wake starts the stopped thread's Claude (one cheap turn): unsubscribe when done.
-- **Consent again.** Consent, secrets and the data dir outlive `plugin uninstall <name>`
+- **Ask again.** The user's yes, secrets and the data dir outlive `plugin uninstall <name>`
   (for a dev plugin it removes only the link), so a reinstall or a new `plugin dev`
-  starts without asking. To see the consent text as a new user does, `code-foundry plugin
+  starts without asking. To see the question as a new user does, `code-foundry plugin
   uninstall <name> --purge` first (it deletes the plugin's secrets and data too). Linking
   the same name from another folder is another source: `plugin dev --force` deletes what
-  the old one left (secrets, data, consent), removes its threads and asks again.
+  the old one left (secrets, data), removes its threads and asks again.
   `plugin uninstall` removes the plugin's threads too (`plugin disable` only archives
   them).

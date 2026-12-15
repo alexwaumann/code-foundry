@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -161,10 +160,10 @@ func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, pane string, foc
 
 // The caller can neither choose another installation nor supply an
 // arbitrary tab, thread, pane, or layout operation.
-func (m *Manager) navigate(ctx context.Context, g pageGrant, req FrontendCall) (FrontendResult, error) {
+func (m *Manager) navigate(ctx context.Context, g pageCaller, req FrontendCall) (FrontendResult, error) {
 	caller := navigationCaller{
 		plugin: g.in.plugin, thread: g.uctx.ThreadID, name: g.actor.frontend.manifest.DisplayNameOr(),
-		detail: slices.Contains(g.page.Reads, "pr.detail"),
+		detail: true,
 	}
 	return m.navigatePage(ctx, caller, g.spec, req)
 }
@@ -212,7 +211,7 @@ func (m *Manager) navigatePage(ctx context.Context, caller navigationCaller, spe
 		ref := SurfaceRef{Plugin: caller.plugin, Surface: surface, Target: target, Context: command.Context{ActiveThreadID: caller.thread, Origin: command.OriginPlugin}}
 		out, err = m.OpenPluginTab(ctx, ref, "", req.Interactive)
 	case "pr.thread.link", "pr.thread.ask", "pr.thread.explain", "pr.thread.fix", "pr.thread.task":
-		// A grant only opens the host's chooser. Neither a destination nor
+		// This only opens the host's chooser. Neither a destination nor
 		// a prompt crosses the page boundary, even on an approved call.
 		if !req.Interactive || !hasPR {
 			return failed("expected a user gesture and a pull request")

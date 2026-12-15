@@ -27,7 +27,6 @@ import {
   type PluginEnvironment,
   type PluginEvent,
   type PluginLogLine,
-  type PluginPermissions,
   type PluginSecret,
   type SurfaceUpdate,
   type FrontendPage,
@@ -688,19 +687,6 @@ const pluginStates: Record<PluginState, PluginStateView> = {
   [PluginState.FAILED]: "failed",
 };
 
-/** plugin.json's permissions. */
-export interface PluginPermissionsView {
-  capabilities: string[];
-  commands: string[];
-  events: string[];
-  threadStatus: boolean;
-  sessionEnv: boolean;
-  secrets: boolean;
-  threads: boolean;
-  terminals: boolean;
-  api: boolean;
-}
-
 export interface PluginCommandView {
   name: string;
   title: string;
@@ -725,23 +711,20 @@ export interface PluginSurfaceView {
 }
 
 export interface PluginView {
-  /** An installed UI 2 page can use the native credential editor. */
-  pageCredentials?: boolean;
+  /** Its open tabs keep their subscriptions while hidden (an enabled page-only plugin that declares background.active). */
+  backgroundTabs?: boolean;
   name: string;
   displayName: string;
   version: string;
   description: string;
   state: PluginStateView;
   enabled: boolean;
-  disabledReason: string;
   dev: boolean;
   devPath: string;
   dir: string;
   lastError: string;
   issues: string[];
-  permissions: PluginPermissionsView;
-  /** What the user consented to; null when never. */
-  granted: PluginPermissionsView | null;
+  /** When the user agreed to add it; null when never. */
   consentedAtMs: number | null;
   needsConsent: boolean;
   consentText: string;
@@ -778,37 +761,20 @@ function toHostNeed(n: PluginHostNeed | undefined): HostNeedView | null {
   return n ? { version: n.version, minHostVersion: n.minHostVersion, hostVersion: n.hostVersion } : null;
 }
 
-function toPermissions(p: PluginPermissions | undefined): PluginPermissionsView {
-  return {
-    capabilities: [...(p?.capabilities ?? [])],
-    commands: [...(p?.commands ?? [])],
-    events: [...(p?.events ?? [])],
-    threadStatus: p?.threadStatus ?? false,
-    sessionEnv: p?.sessionEnv ?? false,
-    secrets: p?.secrets ?? false,
-    threads: p?.threads ?? false,
-    terminals: p?.terminals ?? false,
-    api: p?.api ?? false,
-  };
-}
-
 export function toPluginView(p: Plugin): PluginView {
   return {
-    pageCredentials: p.pageCredentials,
+    backgroundTabs: p.backgroundTabs,
     name: p.name,
     displayName: p.displayName || p.name,
     version: p.version,
     description: p.description,
     state: pluginStates[p.state],
     enabled: p.enabled,
-    disabledReason: p.disabledReason,
     dev: p.dev,
     devPath: p.devPath,
     dir: p.dir,
     lastError: p.lastError,
     issues: [...p.issues],
-    permissions: toPermissions(p.permissions),
-    granted: p.granted ? toPermissions(p.granted) : null,
     consentedAtMs: ms(p.consentedAt),
     needsConsent: p.needsConsent,
     consentText: p.consentText,
@@ -860,19 +826,6 @@ export function toPluginEventView(ev: PluginEvent): PluginEventView | null {
     default:
       return null;
   }
-}
-
-/** The daemon's consent text (plugin.ConsentText) as a lead sentence and its "  - " items. */
-export function consentLines(text: string): { lead: string; items: string[] } {
-  const lines = text.split("\n");
-  const items: string[] = [];
-  const lead: string[] = [];
-  for (const l of lines) {
-    const m = /^\s+-\s+(.*)$/.exec(l);
-    if (m?.[1] !== undefined) items.push(m[1]);
-    else if (l.trim()) lead.push(l.trim());
-  }
-  return { lead: lead.join(" "), items };
 }
 
 export interface PluginLogLineView {
@@ -1274,9 +1227,6 @@ export interface IndexEntryView {
   /** The source repository, owner/name on github.com ("" when the entry has none). */
   repo: string;
   version: string;
-  permissions: PluginPermissionsView;
-  /** The permissions in the consent dialog's words. */
-  permissionLines: string[];
   /** The registry listing it. */
   registry: string;
   /** There is a build for this machine. */
@@ -1314,8 +1264,6 @@ export function toIndexEntry(e: PluginIndexEntry): IndexEntryView {
     description: e.description,
     repo: e.repo,
     version: e.version,
-    permissions: toPermissions(e.permissions),
-    permissionLines: [...e.permissionLines],
     registry: e.registry,
     bundled: e.bundled,
     available: e.available,

@@ -5,9 +5,6 @@
   "description": "Pin threads on an activity board or inspect one linked thread.",
   "protocol": 1,
   "uiVersion": 2,
-  "permissions": {
-    "capabilities": ["threads.read", "terminals.open"]
-  },
   "surfaces": [
     { "id": "overview", "title": "Pulse", "icon": "activity", "scope": "global", "entry": "ui/index.html" },
     { "id": "activity", "title": "Pulse thread", "icon": "message-square", "scope": "thread", "entry": "ui/thread.html" }

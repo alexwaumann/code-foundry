@@ -57,19 +57,22 @@ func originWords(origin string) string {
 // its install record's, else its dev link's folder, else the package dir. "" when there
 // is no package. m.mu not held.
 func (m *Manager) currentOrigin(name string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.currentOriginLocked(name)
+}
+
+func (m *Manager) currentOriginLocked(name string) string {
 	if rec, ok := m.inst.record(name); ok && rec.Kind != removedBundle {
 		return originOf(rec.Kind, rec.Source)
 	}
-	e, ok := m.entry(name)
-	if !ok {
+	e, ok := m.entries[name]
+	switch {
+	case !ok:
 		return ""
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if e.bundle != nil {
+	case e.bundle != nil:
 		return originOf(KindBundled, bundleSource)
-	}
-	if e.dev {
+	case e.dev:
 		return originOf(KindPath, e.dir)
 	}
 	return originOf(KindManual, e.link)
@@ -79,7 +82,7 @@ func (m *Manager) currentOrigin(name string) string {
 // words; empty when nothing. Its threads are counted apart (ownedThreads).
 func (m *Manager) inheritance(ctx context.Context, name string, r row) ([]string, error) {
 	var what []string
-	if r.Granted != nil {
+	if !r.ConsentedAt.IsZero() {
 		what = append(what, "the consent you gave it")
 	}
 	secrets, err := m.Secrets(ctx, name)
@@ -191,7 +194,7 @@ func (m *Manager) claimLocked(ctx context.Context, name, origin string, force bo
 		if err != nil {
 			return nil, err
 		}
-		r.Enabled, r.Granted, r.ConsentedAt = false, nil, time.Time{}
+		r.Enabled, r.ConsentedAt = false, time.Time{}
 		m.log.Warn("plugin taken over by another source", "plugin", name, "from", t.from, "to", origin)
 	}
 	if r.Origin == origin && t == nil {

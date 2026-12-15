@@ -2,9 +2,8 @@
 
 {{cf.provenance}}
 
-Every handler gets `h *pluginsdk.Host`. Each method is one protocol call; the host checks
-it against what the user granted (the manifest's `permissions`) and answers
--32001 `CodePermissionDenied` otherwise. Requests take a context: pass the handler's `ctx`
+Every handler gets `h *pluginsdk.Host`. Each method is one protocol call, open to every
+enabled plugin. Requests take a context: pass the handler's `ctx`
 (it ends when the call it serves ends) or your own with a timeout. `SetContext`, `Toast`,
 `ToastIn` and `ToastWith` are notifications: no context, and their error only says the message could
 not be sent (a refusal shows in the plugin's log).
@@ -13,7 +12,7 @@ not be sent (a refusal shows in the plugin's log).
 
 - `h.Name()`, `h.Dir()` (package folder, also the working directory), `h.DataDir()` (own
   state folder, 0700, kept across updates: caches, non-secret settings; never build the
-  path yourself), `h.Granted()` (the permissions the user consented to), `h.Dev()`
+  path yourself), `h.Dev()`
   (running under `plugin dev`), `h.HostVersion()`, `h.HasCapability("view.tabs")`.
 - `h.Log()` is a `*slog.Logger` writing to the plugin's log (`code-foundry plugin logs
   <name>`) and, at its level, the daemon's. Log keys, ids and counts; never a secret's
@@ -32,8 +31,7 @@ res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": "The deploy f
 	pluginsdk.UiContext{ThreadID: threadID})
 ```
 
-- A shared capability or a `permissions.commands` glob must cover the command. Host `plugin.<verb>` management
-  commands never do. The list of commands and their positional args:
+- Any command works but the host's `plugin.<verb>` management ones. The list of commands and their positional args:
   `reference/host-commands.md` (thread and view ones: `host-commands-thread-view.md`); every
   flag of one: `code-foundry help <command>`.
 - `args` are the command's arg names (its flags) as strings; booleans "true"/"false".
@@ -82,7 +80,7 @@ is the one Code Foundry made the thread's worktree on, empty in an existing chec
 branch checked out now is the `project` source's `worktrees[].branch` for the thread's
 `worktreePath`.
 
-## Notify: the bell (permission `notifications`)
+## Notify: the bell
 
 ```go
 res, err := h.Notify(ctx, pluginsdk.Notification{
@@ -120,8 +118,7 @@ gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is o
   every card: never add them.
 - **Open the panel on an item**: the button runs the plugin's own command, which selects
   the item in its view state and calls `h.Invoke(ctx, "plugin.<name>.show.<surface>",
-  map[string]string{"focus": "true"}, pluginsdk.UiContext{ThreadID: id})` (that show command
-  listed in `permissions.commands`). The example's `notify.go` does it.
+  map[string]string{"focus": "true"}, pluginsdk.UiContext{ThreadID: id})`. The example's `notify.go` does it.
 - **The host raises the arrival toast**, with the buttons, when a notification arrives:
   never toast for a notification.
 - **About a thread** (what a flag used to say): set `ThreadID`, a key of your own per
@@ -133,7 +130,7 @@ gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is o
   new key. Keys starting with `flag:` are the host's.
 - **An event a thread may wait on is reported once**, with the notification attached to
   the wake fire (`wakes.md`, "Report an event once"), never a fire plus a `Notify`.
-- Refusals: no permission -32001; a command or arg the manifest does not declare, a bad
+- Refusals: a command or arg the manifest does not declare, a bad
   level, title, URL or a `flag:` key -32602; an unknown thread -32004; over 10 posts a second -32005; 100
   active per plugin -32002. A host without `pluginsdk.NotificationsCapability` has none.
 
@@ -158,7 +155,7 @@ _ = h.ClearContext("failing", pluginsdk.ForThread(id))
 - A notification: a refusal only shows in the plugin's log. Facts belong to the process:
   after a restart there are none, so set them again in Init.
 
-## SetEnvironment: what new Claude threads and shells get (permission `sessionEnv`)
+## SetEnvironment: what new Claude threads and shells get
 
 ```go
 res, err := h.SetEnvironment(ctx, pluginsdk.Environment{
@@ -196,8 +193,8 @@ for _, issue := range res.Issues { h.Log().Warn("environment", "issue", issue) }
   (`res.Applied`). Plugins apply in name order: a variable an earlier plugin sets is
   dropped from a later one, with an issue. `code-foundry plugin env <name>` shows the
   result (variable names, never their values).
-- A new thread waits up to 2 s for a plugin with this permission that is still starting,
-  so push early in Init.
+- A new thread waits up to 2 s for a plugin that is still starting, if its manifest says
+  `"permissions": {"sessionEnv": true}`, so push early in Init.
 
 ## Store a credential in Keychain
 
@@ -244,8 +241,7 @@ Settings and logs. Never put a value in the key, page model or request.
 Call `configure` directly from the click or key press. Awaiting other work
 first can lose the gesture. Both methods accept an optional second argument
 of type `AbortSignal`. Status also includes any connected origin. A Go backend
-can use `h.Secrets().Get(ctx, "tracker-token")` with `permissions.secrets`.
-No manifest grant is needed for the editor itself. Users manage saved keys
+can use `h.Secrets().Get(ctx, "tracker-token")`. Users manage saved keys
 under Settings → Plugins → Secrets.
 
 For a JSON API using a bearer token, use `credentials.connect` directly in
@@ -278,7 +274,7 @@ no redirects, headers or cookies from the page. Both calls take an optional
 final `AbortSignal`. Verified SDK artifacts use the same methods. For a request
 without a saved token, use `cfView.fetch` (`network.md`).
 
-## Secrets (permission `secrets`)
+## Secrets
 
 ```go
 token, ok, err := h.Secrets().Get(ctx, "token")
@@ -294,7 +290,7 @@ list, err := h.Secrets().List(ctx) // names and set times, never values
   non-empty UTF-8 up to 1800 bytes. Private Get reads only this plugin's indexed keys.
 - They belong to the plugin's source (its registry, release repository or dev folder):
   a package of the same name from elsewhere starts without them (`plugin install` /
-  `plugin dev --force` deletes them, data dir and consent included). Linking the plugin
+  `plugin dev --force` deletes them, data dir and the user's yes included). Linking the plugin
   from another folder (a second checkout) is such a change.
 - Values travel host → plugin only. Never put one in a view, a log, a toast, a command
   arg, argv or an environment variable you push (the host shows pushed variables by name
@@ -312,15 +308,13 @@ When the user deletes one, a running plugin gets `secret/changed` `{key, deleted
 (`Plugin.OnSecretChanged`; not for its own `Delete`): drop what it read from it (a client,
 a cached token) and bring back the form or notice that asks for it. A plugin that was
 not running learns nothing, so still read a secret when you need it and handle "not
-found" rather than caching that it exists. Consent never changes under a running plugin:
-when an update asks for more the host stops it until the user consents again, and every
-start hands over what was granted (`h.Granted()`). Test it with plugintest's
+found" rather than caching that it exists. Test it with plugintest's
 `h.DeleteSecret(key)`.
 
 ## Request another plugin's credential
 
-Only a backend with `permissions.secrets` can request another plugin's
-key. Check `h.HasCapability(pluginsdk.SecretSharingCapability)` first.
+Only a backend can request another plugin's key, and the user decides each
+one. Check `h.HasCapability(pluginsdk.SecretSharingCapability)` first.
 Use a known owner plugin ID and a non-sensitive key name. Both plugins
 must be enabled.
 
@@ -374,7 +368,7 @@ info and drops the description, so the text must read right alone.
 
 ## SetFlag (deprecated since 2026-11-16: use Notify)
 
-`h.SetFlag` (`thread/setFlag`, permission `threadStatus`) still works: the host turns the
+`h.SetFlag` (`thread/setFlag`) still works: the host turns the
 flag into a notification naming the thread, under key `flag:<thread>`, warning for
 `FlagAttention`, error for `FlagError`, the reason as its title; `FlagNone` withdraws it,
 and an `UntilSeen` one is cleared when the user opens the thread. It no longer changes

@@ -298,8 +298,7 @@ describe("PluginSurface", () => {
 // The tab is a thin caller of PluginSurfaceBody (the shot page's too): what it decides itself.
 describe("PluginSurface's own states", () => {
   it("does not rebind a global monitor when switching spaces changes selection", async () => {
-    const permissions = { capabilities: ["background.active"] };
-    const monitor = { ...hello, granted: permissions, permissions,
+    const monitor = { ...hello, backgroundTabs: true,
       surfaces: hello.surfaces.map(s => ({ ...s, scope: "global" })) } as PluginView;
     usePluginsStore.setState({ byName: { hello: monitor } });
     const tab = makeTab("plugin.hello.demo", "Monitor");
@@ -345,7 +344,7 @@ describe("PluginSurface's own states", () => {
   });
 
   it("a turned-off plugin's tab: the turned-off notice with Enable, no stream; Enable runs plugin.enable", async () => {
-    usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: false, state: "disabled", disabledReason: "" }] }));
+    usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: false, state: "disabled" }] }));
     // Its commands left with it.
     useCommandsStore.setState({ commands: daemon.commands.filter((c) => !c.name.startsWith("plugin.hello.")) });
     render(<PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} />);
@@ -376,15 +375,6 @@ describe("PluginSurface's own states", () => {
       usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: true, state: "failed" }] }));
     });
     expect(within(surface()).getByTestId("plugin-unavailable")).toBeTruthy();
-  });
-
-  it("a plugin turned off for its changed permissions says so", async () => {
-    const reason = "its permissions changed: enable it again to review them";
-    usePluginsStore.setState(applyPluginEvent(usePluginsStore.getState(), { kind: "snapshot", plugins: [{ ...hello, enabled: false, state: "disabled", disabledReason: reason }] }));
-    useCommandsStore.setState({ commands: daemon.commands.filter((c) => !c.name.startsWith("plugin.hello.")) });
-    render(<PluginSurface tab={makeTab("plugin.hello.demo", "Hello Demo")} />);
-    await tick();
-    expect(within(surface()).getByTestId("plugin-off").textContent).toContain("Its permissions changed: enable it again to review them.");
   });
 
   it("a surface no installed plugin offers is gone, with no body", () => {
