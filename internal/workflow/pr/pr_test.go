@@ -129,7 +129,7 @@ type world struct {
 	prs      *Coordinator
 }
 
-func newWorld(t *testing.T, reply map[string]operation.Result) *world {
+func newWorld(t *testing.T, reply map[string]operation.Result, timeouts ...map[operation.Kind]time.Duration) *world {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -150,7 +150,11 @@ func newWorld(t *testing.T, reply map[string]operation.Result) *world {
 	git(t, w.dir, "push", "-q", "-u", "origin", "main")
 	w.register("me/a")
 	w.events = bus.Subscribe[operation.Event](b, 16)
-	w.git = gitops.New(gitops.Options{Journal: w.journal, Projects: w.projects, GitHub: w.github, Runner: w.fakeRunner})
+	o := gitops.Options{Journal: w.journal, Projects: w.projects, GitHub: w.github, Runner: w.fakeRunner}
+	for _, d := range timeouts {
+		o.Timeouts = d
+	}
+	w.git = gitops.New(o)
 	desk := desktop.New(desktop.Options{Journal: w.journal, Root: root})
 	w.prs = New(Options{Git: w.git, GitHub: w.github, Desktop: desk, Gh: "gh"})
 	t.Cleanup(func() { _ = w.git.Close(); _ = desk.Close(); w.events.Close() })
@@ -289,7 +293,9 @@ func TestCreate(t *testing.T) {
 
 // What ran, what is reported and who is told when creating stops at each of its steps.
 func TestCreateFails(t *testing.T) {
-	const noCommits = "pull request create failed: GraphQL: No commits between main and feat (createPullRequest)"
+	const noCommits = "GraphQL: No commits between main and feat (createPullRequest)"
+	refused := map[string]operation.Result{"gh pr create": {Combined: "pull request create failed: " + noCommits + "\n", Err: errExit}}
+	create := "gh pr create --head feat --title T --body '' --repo me/a"
 	tests := []struct {
 		name    string
 		title   string
@@ -298,6 +304,7 @@ func TestCreateFails(t *testing.T) {
 		summary string
 		steps   []string
 		pushed  bool
+		told    []string
 	}{
 		{
 			name:    "detached",
@@ -320,11 +327,21 @@ func TestCreateFails(t *testing.T) {
 			steps:   []string{"git push origin feat"},
 		},
 		{
-			name:    "creating fails after the push",
+			name:    "creating is refused after the push",
 			title:   "T",
-			reply:   map[string]operation.Result{"gh pr create": {Combined: noCommits + "\n", Err: errExit}},
-			summary: noCommits,
-			steps:   slices.Concat([]string{"git push origin feat"}, track, []string{"gh pr create --head feat --title T --body '' --repo me/a"}),
+			reply:   refused,
+			summary: "pushed feat to origin (new branch), but creating the pull request failed: " + noCommits,
+			steps:   slices.Concat([]string{"git push origin feat"}, track, []string{create}),
+			pushed:  true,
+			told:    []string{"me/a|feat"},
+		},
+		{
+			name:    "creating is refused with nothing to push",
+			title:   "T",
+			reply:   refused,
+			prepare: func(t *testing.T, dir string) { git(t, dir, "push", "-q", "-u", "origin", "feat") },
+			summary: "pull request create failed: " + noCommits,
+			steps:   []string{"git push", create},
 			pushed:  true,
 		},
 	}
@@ -343,8 +360,107 @@ func TestCreateFails(t *testing.T) {
 				t.Errorf("origin has feat = %v, want %v", got, tt.pushed)
 			}
 			w.wantEvents(t, op)
-			w.wantAfter(t, []string{"Refresh ra"}, nil)
+			w.wantAfter(t, []string{"Refresh ra"}, tt.told)
 		})
+	}
+}
+
+// When gh cannot say whether GitHub created the pull request, it is looked for, once, and
+// never asked for again.
+func TestCreateUnclear(t *testing.T) {
+	const (
+		pushed = "pushed feat to origin (new branch), but creating the pull request failed: "
+		create = "gh pr create --head feat --title T --body '' --base dev --repo me/a"
+		look   = "gh pr list --head feat --json url,isCrossRepository --jq 'first(.[] | select(.isCrossRepository | not) | .url)' --base dev --repo me/a"
+	)
+	lost := operation.Result{Combined: "pull request create failed: HTTP 502: Bad Gateway (https://api.github.com/graphql)\n", Err: errExit}
+	found := operation.Result{Stdout: prURL42 + "\n"}
+	tests := []struct {
+		name    string
+		reply   map[string]operation.Result
+		hangs   bool // gh pr create does not answer
+		ok      bool
+		summary string
+	}{
+		{
+			name: "found", reply: map[string]operation.Result{"gh pr create": lost, "gh pr list": found}, ok: true,
+			summary: "pull request #42 is open, although gh pr create reported: HTTP 502: Bad Gateway (https://api.github.com/graphql)",
+		},
+		{
+			name: "not found", reply: map[string]operation.Result{"gh pr create": lost},
+			summary: pushed + "HTTP 502: Bad Gateway (https://api.github.com/graphql); GitHub has no open pull request for feat",
+		},
+		{
+			name: "looking fails", reply: map[string]operation.Result{"gh pr create": lost, "gh pr list": {Combined: "unexpected EOF\n", Err: errExit}},
+			summary: pushed + "HTTP 502: Bad Gateway (https://api.github.com/graphql); it may exist all the same: looking for it failed (unexpected EOF)",
+		},
+		{
+			name: "a GraphQL error that is no answer", reply: map[string]operation.Result{"gh pr list": found,
+				"gh pr create": {Combined: "pull request create failed: GraphQL: Something went wrong while executing your query.\n", Err: errExit}}, ok: true,
+			summary: "pull request #42 is open, although gh pr create reported: GraphQL: Something went wrong while executing your query.",
+		},
+		{
+			name: "timeout, found", reply: map[string]operation.Result{"gh pr list": found}, hangs: true, ok: true,
+			summary: "pull request #42 is open, although gh pr create reported: no answer in time",
+		},
+		{
+			name: "timeout, not found", hangs: true,
+			summary: pushed + "no answer in time; GitHub has no open pull request for feat",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var timeouts []map[operation.Kind]time.Duration
+			if tt.hangs {
+				timeouts = append(timeouts, map[operation.Kind]time.Duration{operation.KindPRCreate: lookTime + 50*time.Millisecond})
+			}
+			w := newWorld(t, tt.reply, timeouts...).onFeat(t)
+			if tt.hangs {
+				w.block["gh pr create"] = make(chan struct{})
+			}
+			url := ""
+			if tt.ok {
+				url = prURL42
+			}
+			op := done(t)(w.prs.Create(t.Context(), CreateOptions{WorktreePath: w.dir, Title: "T", Base: "dev"}))
+			wantOp(t, op, tt.ok, tt.summary, url)
+			if got, want := w.steps(), slices.Concat([]string{"git push origin feat"}, track, []string{create, look}); !slices.Equal(got, want) {
+				t.Errorf("ran %q\nwant %q", got, want)
+			}
+			w.wantEvents(t, op)
+			w.wantAfter(t, []string{"Refresh ra"}, []string{"me/a|feat"})
+		})
+	}
+}
+
+// A caller that leaves while the pull request is created changes nothing: the operation
+// finishes once, and GitHub is told.
+func TestCallerLeaves(t *testing.T) {
+	w := newWorld(t, map[string]operation.Result{"gh pr create": {Stdout: prURL42 + "\n"}}).onFeat(t)
+	gate := make(chan struct{})
+	w.block["gh pr create"] = gate
+	ctx, leave := context.WithCancel(t.Context())
+	errc := make(chan error, 1)
+	go func() {
+		_, err := w.prs.Create(ctx, CreateOptions{WorktreePath: w.dir, Title: "T"})
+		errc <- err
+	}()
+	if ev := w.next(t); ev.Type != operation.Started {
+		t.Fatalf("event = %+v, want started", ev)
+	}
+	leave()
+	if err := <-errc; !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want the caller's cancellation", err)
+	}
+	close(gate)
+	ev := w.next(t)
+	if ev.Type != operation.Finished {
+		t.Fatalf("event = %+v, want finished", ev)
+	}
+	wantOp(t, ev.Op, true, "created pull request #42", prURL42)
+	w.wantAfter(t, []string{"Refresh ra"}, []string{"me/a|feat"})
+	if ops := w.journal.Snapshot().Ops; len(ops) != 1 {
+		t.Errorf("ops = %+v, want the one", ops)
 	}
 }
 

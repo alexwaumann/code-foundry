@@ -1,7 +1,9 @@
 package gitops
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
@@ -55,6 +58,39 @@ func TestPushNotifiesGitHub(t *testing.T) {
 			t.Errorf("notifications after failed Push = %v, want none", got)
 		}
 	})
+
+	// What a job pushed is on GitHub, whether the rest of the job works or not.
+	for _, tt := range []struct {
+		name string
+		push bool
+		err  error
+		want []string
+	}{
+		{"a job that pushes and fails", true, errors.New("refused"), []string{"me/a|feat/job"}},
+		{"a job that pushes", true, nil, []string{"me/a|feat/job"}},
+		{"a job that fails before it pushes", false, errors.New("refused"), nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ghBridge := &fakeGitHub{}
+			w := newWorld(t, Options{GitHub: ghBridge})
+			git(t, w.a, "switch", "-q", "-c", "feat/job")
+			commit(t, w.a, "p.txt", "1\n", "feat: job")
+			op := mustOp(t)(w.m.Do(ctx, Job{Kind: operation.KindPRCreate, WorktreePath: w.a, Pushes: true, Body: func(ctx context.Context, x *Run) (string, string, error) {
+				b, err := x.CurrentBranch(ctx)
+				if err == nil && tt.push {
+					_, err = x.Push(ctx, b, false)
+				}
+				return "", "", cmp.Or(err, tt.err)
+			}}))
+			if op.OK() != (tt.err == nil) {
+				t.Errorf("op = %+v", op)
+			}
+			_ = w.m.Close()
+			if got := ghBridge.notifications(); !slices.Equal(got, tt.want) {
+				t.Errorf("notifications = %v, want %v", got, tt.want)
+			}
+		})
+	}
 }
 
 func TestPushMinimalProjectRefresh(t *testing.T) {

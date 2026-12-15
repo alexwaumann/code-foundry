@@ -173,6 +173,8 @@ function pushOp(world: World, path: string, force: boolean): Promise<GitOp> {
 
 function createPROp(world: World, path: string): Promise<GitOp> {
   const t = resolveRemote(world, path);
+  const pushed = `$ git push origin ${t.branch}\n * [new branch]      ${t.branch} -> ${t.branch}\n$ git config --replace-all branch.${t.branch}.remote origin\n$ git config --replace-all branch.${t.branch}.merge refs/heads/${t.branch}\n$ gh pr create --head ${t.branch} --title 'Sidebar tree' --body ''\n`;
+  const refusal = "GraphQL: No commits between main and the branch (createPullRequest)";
   return world.gitops.submit(
     GitOpKind.PR_CREATE,
     `Create PR for ${label(t)}`,
@@ -180,9 +182,12 @@ function createPROp(world: World, path: string): Promise<GitOp> {
     () => ({
       summary: "created pull request #128",
       url: PR,
-      output: `$ git push origin ${t.branch}\n * [new branch]      ${t.branch} -> ${t.branch}\n$ git config --replace-all branch.${t.branch}.remote origin\n$ git config --replace-all branch.${t.branch}.merge refs/heads/${t.branch}\n$ gh pr create --head ${t.branch} --title 'Sidebar tree' --body ''\n${PR}\n`,
+      output: `${pushed}${PR}\n`,
     }),
-    () => ({ summary: "gh pr create: exit 1: GraphQL: No commits between main and the branch (createPullRequest)", output: `$ gh pr create --head ${t.branch}\nGraphQL: No commits between main and the branch (createPullRequest)\n` }),
+    () => ({
+      summary: `pushed ${t.branch} to origin (new branch), but creating the pull request failed: ${refusal}`,
+      output: `${pushed}pull request create failed: ${refusal}\n(exit 1)\n`,
+    }),
   );
 }
 

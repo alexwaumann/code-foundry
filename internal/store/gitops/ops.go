@@ -252,7 +252,6 @@ func (x *Run) Push(ctx context.Context, branch string, force bool) (string, erro
 			track = true
 		}
 		args = append(args, "origin", branch)
-		x.setUpstream = true
 	} else if r, _, ok := strings.Cut(up, "/"); ok {
 		remote = r
 	}
@@ -260,12 +259,14 @@ func (x *Run) Push(ctx context.Context, branch string, force bool) (string, erro
 	if err != nil {
 		return "", err
 	}
+	summary := pushSummary(res.Combined, branch, remote)
+	x.pushed = summary != UpToDate || !hasUpstream
 	if track {
 		if err := x.track(ctx, branch); err != nil {
 			return "", err
 		}
 	}
-	return pushSummary(res.Combined, branch, remote), nil
+	return summary, nil
 }
 
 // track makes origin's branch the upstream of branch, which was just pushed there: what

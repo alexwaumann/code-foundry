@@ -242,13 +242,14 @@ func (m *Manager) submit(ctx context.Context, kind operation.Kind, title string,
 			x.Run = r
 			return b(ctx, x)
 		},
-		Finished: func(op operation.Op) { m.afterOp(op, post, x.setUpstream) },
+		Finished: func(op operation.Op) { m.afterOp(op, post, x.pushed) },
 	})
 }
 
-// afterOp schedules background project and GitHub refreshes after final finishes.
-func (m *Manager) afterOp(final operation.Op, post postOp, setUpstream bool) {
-	noopPush := final.Kind == operation.KindPush && final.OK() && final.Summary == "already up to date" && !setUpstream
+// afterOp schedules background project and GitHub refreshes after final finishes. pushed
+// (Run.pushed) holds whatever became of the operation afterwards.
+func (m *Manager) afterOp(final operation.Op, post postOp, pushed bool) {
+	noopPush := final.Kind == operation.KindPush && final.OK() && !pushed
 	if final.ProjectID != "" && m.opts.Projects != nil {
 		switch post.refresh {
 		case refreshProject:
@@ -270,7 +271,7 @@ func (m *Manager) afterOp(final operation.Op, post postOp, setUpstream bool) {
 			m.bg.Go(func() { m.refresh(final.ProjectID) })
 		}
 	}
-	if post.notifyGH && final.OK() && !noopPush && post.githubSlug != "" && final.Branch != "" && m.opts.GitHub != nil {
+	if post.notifyGH && (pushed || final.OK() && !noopPush) && post.githubSlug != "" && final.Branch != "" && m.opts.GitHub != nil {
 		slug, branch := post.githubSlug, final.Branch
 		m.bg.Go(func() { m.notifyGitHub(slug, branch) })
 	}
@@ -298,8 +299,8 @@ type Run struct {
 	// GitHubSlug is the GitHub "owner/name" of the checkout's project, or empty.
 	GitHubSlug string
 
-	m           *Manager
-	setUpstream bool // the push set the branch's upstream
+	m      *Manager
+	pushed bool // Push worked, and changed origin or the branch's upstream
 }
 
 func (x *Run) git(ctx context.Context, args ...string) (operation.Result, error) {
