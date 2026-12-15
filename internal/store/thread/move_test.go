@@ -14,6 +14,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
+// firstPromptTitle is what moveNamer calls a thread from its first prompt: the thread's
+// own automatic name. It differs from a move's title ("Fix the login redirect"), so a
+// test sees which of the two calls named the thread.
+const firstPromptTitle = "Check the Slack thread"
+
 // moveNamer answers every naming call with a title and, when asked, a branch, and
 // records the requests.
 type moveNamer struct {
@@ -22,20 +27,28 @@ type moveNamer struct {
 	err  error
 	// gate, when set, holds a conversation's naming call until it is closed.
 	gate chan struct{}
+	// firstGate, when set, holds a first prompt's naming call until it is closed.
+	firstGate chan struct{}
 }
 
 func (n *moveNamer) namer(_ context.Context, req NamingRequest) (Naming, error) {
 	n.mu.Lock()
 	n.reqs = append(n.reqs, req)
 	gate := n.gate
+	if req.Conversation == "" {
+		gate = n.firstGate
+	}
 	n.mu.Unlock()
-	if gate != nil && req.Conversation != "" {
+	if gate != nil {
 		<-gate
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.err != nil {
 		return Naming{}, n.err
+	}
+	if req.Conversation == "" {
+		return Naming{Title: firstPromptTitle}, nil
 	}
 	out := Naming{Title: "Fix the login redirect"}
 	if req.Branch != nil {
@@ -51,6 +64,16 @@ func (n *moveNamer) requests() []NamingRequest {
 	return slices.DeleteFunc(slices.Clone(n.reqs), func(r NamingRequest) bool { return r.Conversation == "" })
 }
 
+// ownNameSettled reports whether s's name can no longer change by the naming its first
+// prompt started: that call named it, or was made and fails or is held (firstGate), so
+// the name stays the provisional one.
+func (n *moveNamer) ownNameSettled(s Thread) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	asked := slices.ContainsFunc(n.reqs, func(r NamingRequest) bool { return r.Conversation == "" })
+	return asked && (s.AutoNamed || n.err != nil || n.firstGate != nil)
+}
+
 // newMoveEnv is a workspace env (repo r1 at e.wt, api r2 at e.wt2, workspace login of
 // both) replaying fixture, with moveNamer and worktrees made on disk.
 func newMoveEnv(t *testing.T, fixture string, mutate ...func(*Options)) (*wsEnv, *moveNamer) {
@@ -61,11 +84,14 @@ func newMoveEnv(t *testing.T, fixture string, mutate ...func(*Options)) (*wsEnv,
 		o.SlugTimeout = 2 * time.Second
 		o.RefExists = func(context.Context, string, string) bool { return false }
 	}}, mutate...)...)
+	e.names = n
 	return e, n
 }
 
 // noProjectThread is a thread without a project that had one turn ("check the slack
-// thread"), its transcript in home, and is stopped when stop is set.
+// thread"), its transcript in home, and is stopped when stop is set. Its own naming is
+// over (ownNameSettled): it starts when the runner reads the transcript, some time after
+// the turn, and would otherwise rename the thread in the middle of a test.
 func (e *wsEnv) noProjectThread(prompt string, stop bool) (Thread, string) {
 	e.t.Helper()
 	s := e.create(CreateOptions{NoProject: true, InitialPrompt: prompt})
@@ -73,6 +99,7 @@ func (e *wsEnv) noProjectThread(prompt string, stop bool) (Thread, string) {
 	cid := argOf(e.spec(s.ID).Argv, "--session-id")
 	e.writeTranscriptIn(e.home, cid, userLine(prompt))
 	s = e.waitFor(s.ID, "discovered", func(s Thread) bool { return s.ClaudeSessionID == cid && turnOver(s) })
+	s = e.waitFor(s.ID, "named from its first prompt", e.names.ownNameSettled)
 	if stop {
 		e.exit(s.ID, 0)
 		s = e.waitFor(s.ID, "stopped", func(s Thread) bool { return s.State == StateDisconnected })
@@ -293,33 +320,57 @@ func TestMoveOntoExistingBranch(t *testing.T) {
 	e.waitItems(s.ID, "the move note", hasNote("Moved this thread to repo (new worktree on existing branch feat/x)."))
 }
 
-// Claude refusing set_cwd leaves the thread as it was: no project, home, the worktree the
-// move made removed (its new branch too), a note saying why, and the process the move
-// started stops.
+// Claude refusing set_cwd leaves the thread as it was: no project, home, the name it had
+// (never the move's title), the worktree the move made removed (its new branch too), a
+// note saying why, and the process the move started stops. A thread whose own naming is
+// still out keeps its provisional name, and that naming names it afterwards.
 func TestMoveSetCwdRefusedRollsBack(t *testing.T) {
 	t.Parallel()
-	e, _ := newMoveEnv(t, "text-table", func(o *Options) {
-		o.Env = append(o.Env, "CF_FAKE_CLAUDE_SET_CWD_REFUSE=not a directory Claude can use")
-	})
-	s, _ := e.noProjectThread("check the slack thread", true)
-	name := s.Name
-	_, err := e.m.Move(e.ctx(), s.ID, MoveOptions{ProjectID: "r1", NewWorktree: &NewWorktree{}})
-	if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "not a directory Claude can use") {
-		t.Fatalf("Move = %v", err)
+	for _, provisional := range []bool{false, true} {
+		t.Run(map[bool]string{false: "named", true: "provisional name"}[provisional], func(t *testing.T) {
+			t.Parallel()
+			e, n := newMoveEnv(t, "text-table", func(o *Options) {
+				o.Env = append(o.Env, "CF_FAKE_CLAUDE_SET_CWD_REFUSE=not a directory Claude can use")
+			})
+			name := firstPromptTitle
+			release := func() {}
+			if provisional {
+				n.firstGate = make(chan struct{})
+				release = sync.OnceFunc(func() { close(n.firstGate) })
+				t.Cleanup(release) // before the store's shutdown, which waits for the naming
+				name = "check the slack thread"
+			}
+			s, _ := e.noProjectThread("check the slack thread", true)
+			if s.Name != name || s.NameProvisional != provisional {
+				t.Fatalf("before the move: name %q provisional %v, want %q, %v", s.Name, s.NameProvisional, name, provisional)
+			}
+			_, err := e.m.Move(e.ctx(), s.ID, MoveOptions{ProjectID: "r1", NewWorktree: &NewWorktree{}})
+			if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "not a directory Claude can use") {
+				t.Fatalf("Move = %v", err)
+			}
+			if reqs := n.requests(); len(reqs) != 1 {
+				t.Errorf("the move's naming requests = %+v, want one", reqs)
+			}
+			got := e.waitFor(s.ID, "stopped", func(s Thread) bool { return s.State == StateDisconnected && s.PendingMove == nil })
+			if got.ProjectID != "" || len(got.ProjectIDs) != 0 || got.WorktreePath != e.home || got.CreatedWorktree || got.Branch != "" ||
+				got.Name != name || got.NameProvisional != provisional || got.AutoNamed == provisional {
+				t.Errorf("after the refusal = %+v", got)
+			}
+			wt := filepath.Join(e.projects.WorktreeRoot, "_local", "repo", "fix-login-redirect")
+			deadline := time.Now().Add(5 * time.Second)
+			for !slices.Contains(e.projects.Calls, "RemoveWorktree r1 "+wt) {
+				if time.Now().After(deadline) {
+					t.Fatalf("worktree not removed: %q", e.projects.Calls)
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			e.waitItems(s.ID, "the failure note", hasNote("Could not move this thread to repo: not a directory Claude can use. It stays where it was, without a project."))
+			if provisional {
+				release()
+				e.waitFor(s.ID, "named from its first prompt", func(s Thread) bool { return s.Name == firstPromptTitle && s.AutoNamed && !s.NameProvisional })
+			}
+		})
 	}
-	got := e.waitFor(s.ID, "stopped", func(s Thread) bool { return s.State == StateDisconnected && s.PendingMove == nil })
-	if got.ProjectID != "" || len(got.ProjectIDs) != 0 || got.WorktreePath != e.home || got.Name != name || got.CreatedWorktree || got.Branch != "" {
-		t.Errorf("after the refusal = %+v", got)
-	}
-	wt := filepath.Join(e.projects.WorktreeRoot, "_local", "repo", "fix-login-redirect")
-	deadline := time.Now().Add(5 * time.Second)
-	for !slices.Contains(e.projects.Calls, "RemoveWorktree r1 "+wt) {
-		if time.Now().After(deadline) {
-			t.Fatalf("worktree not removed: %q", e.projects.Calls)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	e.waitItems(s.ID, "the failure note", hasNote("Could not move this thread to repo: not a directory Claude can use. It stays where it was, without a project."))
 }
 
 // Refused before anything is made: a thread with a project, no place, an unknown

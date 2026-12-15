@@ -17,8 +17,9 @@ import (
 // managed dir on disk.
 type wsEnv struct {
 	*env
-	ws  *workspacetest.Fake
-	wt2 string
+	ws    *workspacetest.Fake
+	wt2   string
+	names *moveNamer // set by newMoveEnv
 }
 
 func newWSEnv(t *testing.T, mutate ...func(*Options)) *wsEnv {
