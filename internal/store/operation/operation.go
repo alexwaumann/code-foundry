@@ -1,5 +1,5 @@
 // Package operation is what the stores that run operations on the user's behalf share:
-// gitops (git and gh) and desktop (the editor, Finder and the browser).
+// gitops (git, and the pull request workflows) and desktop (the editor, Finder and the browser).
 //
 // Each store runs its operations on an Executor of its own, with its own workers, so one
 // store's operations never wait for a worker another store holds. All of them record in

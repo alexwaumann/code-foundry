@@ -11,6 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
+	"github.com/alexwaumann/code-foundry/internal/workflow/pr"
 )
 
 // gitopsWatchBuffer is the per-stream event buffer. Ops are few and slow; a client that
@@ -18,17 +19,19 @@ import (
 const gitopsWatchBuffer = 64
 
 // GitOps implements codefoundryv1connect.GitOpsServiceHandler: the Git operations over a
-// gitops.Store, and the launches (editor, Finder, browser) over a desktop.Store.
+// gitops.Store, creating and opening pull requests over pr.Workflows, and the launches
+// (editor, Finder, browser) over a desktop.Store.
 type GitOps struct {
 	store   gitops.Store
+	prs     pr.Workflows
 	desktop desktop.Store
 }
 
 var _ codefoundryv1connect.GitOpsServiceHandler = (*GitOps)(nil)
 
 // NewGitOps returns a GitOpsService handler.
-func NewGitOps(store gitops.Store, desk desktop.Store) *GitOps {
-	return &GitOps{store: store, desktop: desk}
+func NewGitOps(store gitops.Store, prs pr.Workflows, desk desktop.Store) *GitOps {
+	return &GitOps{store: store, prs: prs, desktop: desk}
 }
 
 // Route mounts the service.
@@ -67,7 +70,7 @@ func (h *GitOps) Push(ctx context.Context, req *connect.Request[v1.GitPushReques
 // CreatePullRequest implements GitOpsServiceHandler.
 func (h *GitOps) CreatePullRequest(ctx context.Context, req *connect.Request[v1.CreatePullRequestRequest]) (*connect.Response[v1.CreatePullRequestResponse], error) {
 	m := req.Msg
-	op, err := h.store.CreatePR(ctx, gitops.CreatePROptions{
+	op, err := h.prs.Create(ctx, pr.CreateOptions{
 		WorktreePath: m.GetWorktreePath(), Title: m.GetTitle(), Body: m.GetBody(), Draft: m.GetDraft(), Base: m.GetBase(),
 	})
 	if err != nil {
@@ -78,7 +81,7 @@ func (h *GitOps) CreatePullRequest(ctx context.Context, req *connect.Request[v1.
 
 // OpenPullRequest implements GitOpsServiceHandler.
 func (h *GitOps) OpenPullRequest(ctx context.Context, req *connect.Request[v1.OpenPullRequestRequest]) (*connect.Response[v1.OpenPullRequestResponse], error) {
-	op, err := h.store.OpenPR(ctx, req.Msg.GetWorktreePath())
+	op, err := h.prs.Open(ctx, req.Msg.GetWorktreePath())
 	if err != nil {
 		return nil, gitopsError(err)
 	}

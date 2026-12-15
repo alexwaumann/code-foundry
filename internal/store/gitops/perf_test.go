@@ -7,32 +7,14 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 
-	"github.com/alexwaumann/code-foundry/internal/bus"
-	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
 type fakeGitHub struct {
-	mu  sync.Mutex
-	prs map[string]struct {
-		url string
-		num int
-	} // "slug|branch" -> PR
+	mu       sync.Mutex
 	notified []string // "slug|branch"
-	openHits int
-}
-
-func (f *fakeGitHub) OpenBranchPR(slug, branch string) (string, int, bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if pr, ok := f.prs[strings.ToLower(slug)+"|"+branch]; ok {
-		f.openHits++
-		return pr.url, pr.num, true
-	}
-	return "", 0, false
 }
 
 func (f *fakeGitHub) NotifyBranchChanged(_ context.Context, slug, branch string) {
@@ -47,98 +29,7 @@ func (f *fakeGitHub) notifications() []string {
 	return slices.Clone(f.notified)
 }
 
-func (f *fakeRunner) countByBase(base string) int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	n := 0
-	for _, c := range f.calls {
-		if filepath.Base(c.Name) == base {
-			n++
-		}
-	}
-	return n
-}
-
-func TestOpenPRCacheHitAndMiss(t *testing.T) {
-	const cachedURL = "https://github.com/me/a/pull/42"
-	const fallbackURL = "https://github.com/me/a/pull/99"
-
-	t.Run("cache hit spawns zero git and zero gh subprocesses", func(t *testing.T) {
-		fr := &fakeRunner{}
-		ghBridge := &fakeGitHub{
-			prs: map[string]struct {
-				url string
-				num int
-			}{
-				"me/a|main": {url: cachedURL, num: 42},
-			},
-		}
-		// Gh intentionally points to a nonexistent path to prove gh is never invoked.
-		w := newWorld(t, Options{Runner: fr, Gh: "/nonexistent/gh", GitHub: ghBridge})
-		op := mustOp(t)(w.m.OpenPR(context.Background(), w.a))
-		wantOK(t, op, "opened pull request #42")
-		if op.URL != cachedURL {
-			t.Errorf("url = %q, want %q", op.URL, cachedURL)
-		}
-		if got := fr.countByBase("git"); got != 0 {
-			t.Errorf("git subprocesses = %d, want 0", got)
-		}
-		if got := fr.countByBase("gh"); got != 0 {
-			t.Errorf("gh subprocesses = %d, want 0", got)
-		}
-		if open := fr.called("open"); len(open) != 1 || !slices.Equal(open[0].Args, []string{cachedURL}) {
-			t.Errorf("open calls = %+v, want [%s]", open, cachedURL)
-		}
-		_ = w.m.Close()
-		if len(w.projects.Calls) != 0 {
-			t.Errorf("OpenPR triggered project refreshes: %v", w.projects.Calls)
-		}
-	})
-
-	t.Run("cache miss falls back to gh pr view with zero git subprocesses", func(t *testing.T) {
-		fr := &fakeRunner{reply: map[string]operation.Result{"gh pr view": {Stdout: fallbackURL + "\n"}}}
-		ghBridge := &fakeGitHub{prs: map[string]struct {
-			url string
-			num int
-		}{}}
-		w := newWorld(t, Options{Runner: fr, Gh: "gh", GitHub: ghBridge})
-		op := mustOp(t)(w.m.OpenPR(context.Background(), w.a))
-		wantOK(t, op, "opened pull request #99")
-		if op.URL != fallbackURL {
-			t.Errorf("url = %q, want %q", op.URL, fallbackURL)
-		}
-		if got := fr.countByBase("git"); got != 0 {
-			t.Errorf("git subprocesses = %d, want 0", got)
-		}
-		if got := len(fr.called("gh pr view")); got != 1 {
-			t.Errorf("gh pr view calls = %d, want 1", got)
-		}
-	})
-
-	t.Run("detached HEAD fails fast without calling GitHub cache or gh", func(t *testing.T) {
-		fr := &fakeRunner{}
-		ghBridge := &fakeGitHub{
-			prs: map[string]struct {
-				url string
-				num int
-			}{
-				"me/a|main": {url: cachedURL, num: 42},
-			},
-		}
-		w := newWorld(t, Options{Runner: fr, Gh: "gh", GitHub: ghBridge})
-		git(t, w.a, "switch", "-q", "--detach")
-		op := mustOp(t)(w.m.OpenPR(context.Background(), w.a))
-		wantFailed(t, op, "detached")
-		if got := fr.countByBase("git"); got != 0 {
-			t.Errorf("git subprocesses = %d, want 0", got)
-		}
-		if got := fr.countByBase("gh"); got != 0 {
-			t.Errorf("gh subprocesses = %d, want 0", got)
-		}
-	})
-}
-
-func TestPushAndCreatePRNotifyGitHub(t *testing.T) {
+func TestPushNotifiesGitHub(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("successful Push notifies GitHub bridge", func(t *testing.T) {
@@ -162,34 +53,6 @@ func TestPushAndCreatePRNotifyGitHub(t *testing.T) {
 		_ = w.m.Close()
 		if got := ghBridge.notifications(); len(got) != 0 {
 			t.Errorf("notifications after failed Push = %v, want none", got)
-		}
-	})
-
-	t.Run("successful CreatePR notifies GitHub bridge", func(t *testing.T) {
-		const prURL = "https://github.com/me/a/pull/7"
-		fr := &fakeRunner{reply: map[string]operation.Result{"gh pr create": {Stdout: prURL + "\n"}}}
-		ghBridge := &fakeGitHub{}
-		w := newWorld(t, Options{Runner: fr, Gh: "gh", GitHub: ghBridge})
-		git(t, w.a, "switch", "-q", "-c", "feat/pr")
-		commit(t, w.a, "p.txt", "1\n", "feat: pr")
-		op := mustOp(t)(w.m.CreatePR(ctx, CreatePROptions{WorktreePath: w.a}))
-		wantOK(t, op, "created pull request #7")
-		_ = w.m.Close()
-		if got := ghBridge.notifications(); !slices.Equal(got, []string{"me/a|feat/pr"}) {
-			t.Errorf("notifications = %v, want [me/a|feat/pr]", got)
-		}
-	})
-
-	t.Run("failed CreatePR does not notify GitHub bridge", func(t *testing.T) {
-		fr := &fakeRunner{reply: map[string]operation.Result{"gh pr create": {Combined: "GraphQL: failure\n", Err: errExit}}}
-		ghBridge := &fakeGitHub{}
-		w := newWorld(t, Options{Runner: fr, Gh: "gh", GitHub: ghBridge})
-		git(t, w.a, "switch", "-q", "-c", "feat/fail-pr")
-		commit(t, w.a, "p.txt", "1\n", "feat: fail")
-		wantFailed(t, mustOp(t)(w.m.CreatePR(ctx, CreatePROptions{WorktreePath: w.a})), "GraphQL: failure")
-		_ = w.m.Close()
-		if got := ghBridge.notifications(); len(got) != 0 {
-			t.Errorf("notifications after failed CreatePR = %v, want none", got)
 		}
 	})
 }
@@ -339,75 +202,3 @@ func TestReadHeadBranch(t *testing.T) {
 		}
 	})
 }
-
-type countingRunner struct {
-	gitCalls atomic.Int64
-	ghCalls  atomic.Int64
-	open     atomic.Int64
-}
-
-func (r *countingRunner) Run(_ context.Context, c operation.Cmd) operation.Result {
-	switch filepath.Base(c.Name) {
-	case "git":
-		r.gitCalls.Add(1)
-	case "gh":
-		r.ghCalls.Add(1)
-	case "open":
-		r.open.Add(1)
-	}
-	return operation.Result{}
-}
-
-func BenchmarkOpenPRCacheHit(b *testing.B) {
-	root := b.TempDir()
-	wt := filepath.Join(root, "repo")
-	if err := os.MkdirAll(filepath.Join(wt, ".git"), 0o755); err != nil {
-		b.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(wt, ".git", "HEAD"), []byte("ref: refs/heads/feat\n"), 0o644); err != nil {
-		b.Fatal(err)
-	}
-	realWT, err := filepath.EvalSymlinks(wt)
-	if err != nil {
-		b.Fatal(err)
-	}
-	cr := &countingRunner{}
-	ghBridge := &fakeGitHub{
-		prs: map[string]struct {
-			url string
-			num int
-		}{
-			"me/a|feat": {url: "https://github.com/me/a/pull/42", num: 42},
-		},
-	}
-	projects := &benchProjects{snap: &project.Snapshot{Projects: []project.Project{{
-		ID: "ra", Path: realWT, Name: "a", GitHubSlug: "me/a", Remotes: []string{"origin"},
-		Worktrees: []project.Worktree{{ProjectID: "ra", Path: realWT, Branch: "feat", IsMain: true}},
-	}}}}
-	m := New(Options{Journal: operation.NewJournal(bus.New(), nil), Projects: projects, Runner: cr, GitHub: ghBridge})
-	b.Cleanup(func() { _ = m.Close() })
-
-	ctx := context.Background()
-	b.ResetTimer()
-	for range b.N {
-		op, err := m.OpenPR(ctx, realWT)
-		if err != nil || !op.OK() {
-			b.Fatalf("OpenPR: %v %+v", err, op)
-		}
-	}
-	b.StopTimer()
-	if got := cr.gitCalls.Load(); got != 0 {
-		b.Fatalf("git subprocesses = %d, want 0", got)
-	}
-	if got := cr.ghCalls.Load(); got != 0 {
-		b.Fatalf("gh subprocesses = %d, want 0", got)
-	}
-}
-
-type benchProjects struct {
-	snap *project.Snapshot
-}
-
-func (b *benchProjects) Snapshot() *project.Snapshot           { return b.snap }
-func (b *benchProjects) Refresh(context.Context, string) error { return nil }
-func (b *benchProjects) TouchNow(string)                       {}

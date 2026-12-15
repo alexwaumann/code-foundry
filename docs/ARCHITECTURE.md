@@ -126,7 +126,8 @@ internal/
     gh/                    GitHub GraphQL/REST polling over HTTP (token via gh), PR/CI cache
     operation/             what gitops and desktop share: one journal of operations (ids, history,
                            events), an executor per store, the process runner
-    gitops/                git/gh operations, one at a time per checkout (fetch, pull, push, PR)
+    gitops/                git operations, one at a time per checkout: fetch, pull, push, and the
+                           jobs others do in a checkout's turn (Do)
     desktop/               opens folders, files and URLs in other apps (editor, Finder, browser),
                            on workers of its own; installed editors and their icons
     clone/                 gh repo clone into the projects dir with streamed output, then register
@@ -163,6 +164,8 @@ internal/
     settings/              $CONFIG/settings.toml: schema, validation, reload on hand edits
     skill/                 the Skills marketplace: Claude Code's marketplaces, installs (§10)
     usertheme/             the user's theme files in <home>/themes (§13)
+  workflow/pr/             creating and opening a branch's pull request: one gitops job each, which
+                           also asks GitHub (gh, the gh store's cache) and desktop
   capability/              scoped bearer tokens (Agent search's run): the RPCs and commands a
                            scope allows, issue/revoke/expiry; the loopback auth and the
                            command handler check them
@@ -420,10 +423,10 @@ Services (v1):
   `docs/notes/pr-review-submit-1-daemon.md`), and GetPullRequestDiff and GetPullRequestFile
   for its diff tab (§7).
 * `GitOpsService` — Fetch, Pull, Push, CreatePullRequest, OpenPullRequest, OpenEditor,
-  Reveal, OpenUrl. Git operations (`gitops`) run one at a time per checkout; launches
-  (`desktop`) never wait for them. Both record in one `operation.Journal`, so clients see
-  one history and one event order. A failed operation
-  is a result (state FAILED, output), not an RPC error. The GUI reaches it only through
+  Reveal, OpenUrl. Git operations (`gitops`) run one at a time per checkout, the two pull
+  request workflows (`workflow/pr`) among them; launches (`desktop`) never wait for them.
+  Both stores record in one `operation.Journal`, so clients see one history and one event
+  order. A failed operation is a result (state FAILED, output), not an RPC error. The GUI reaches it only through
   the git.*, pr.*, worktree.open.editor, worktree.reveal and view.open.url commands, plus
   two direct reads: ListEditorApps and ListAppIcons (Finder's and the editors' icons,
   read from the installed bundles; `docs/notes/app-icons.md`).

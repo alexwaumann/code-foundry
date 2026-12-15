@@ -16,7 +16,7 @@ import (
 const pushPollGap = hotSkipMax
 
 // BranchPushed tells the store that branch head of slug just changed on GitHub: a push,
-// or a pull request created from it (the gitops bridge, after Push and CreatePR). It
+// or a pull request created from it (gitops, after either). It
 // keeps the branch in the poll as BranchPullRequests does and asks for a poll, which
 // runs at once when no poll ended within pushPollGap, otherwise when that gap is over.
 // Pushes inside the gap share that one poll, and a push during a poll brings one more

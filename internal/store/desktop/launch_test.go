@@ -201,6 +201,9 @@ func TestLaunchRefusals(t *testing.T) {
 		if _, err := w.m.OpenURL(t.Context(), url); !errors.Is(err, operation.ErrInvalidArgument) {
 			t.Errorf("OpenURL(%q) err = %v, want ErrInvalidArgument", url, err)
 		}
+		if err := w.m.OpenURLIn(t.Context(), operation.NewRun(w.runner, w.a), url); !errors.Is(err, operation.ErrInvalidArgument) {
+			t.Errorf("OpenURLIn(%q) err = %v, want ErrInvalidArgument", url, err)
+		}
 	}
 	w.editor = "code 'unterminated"
 	if _, err := w.m.OpenEditor(t.Context(), OpenOptions{Dir: w.a}); !errors.Is(err, operation.ErrInvalidArgument) {
@@ -237,6 +240,20 @@ func TestFailedLaunch(t *testing.T) {
 	w.editor = ""
 	w.m.opts.editorEnv.lookPath = func(string) (string, error) { return "", exec.ErrNotFound }
 	check(mustOp(t)(w.m.OpenEditor(t.Context(), OpenOptions{Dir: w.a})), "Open a in editor", "no editor found")
+}
+
+// A URL opened in another operation is a command of that one, not an operation.
+func TestOpenURLIn(t *testing.T) {
+	w := newWorld(t, &fakeRunner{})
+	if err := w.m.OpenURLIn(t.Context(), operation.NewRun(w.runner, w.a), "https://example.com/pull/1"); err != nil {
+		t.Fatal(err)
+	}
+	if c := w.runner.calls; len(c) != 1 || c[0].String() != "open https://example.com/pull/1" || c[0].Dir != w.a {
+		t.Errorf("ran %v", c)
+	}
+	if ops := w.journal.Snapshot().Ops; len(ops) != 0 {
+		t.Errorf("ops = %+v, want none", ops)
+	}
 }
 
 // With every Git worker held and more Git operations waiting, each kind of launch runs

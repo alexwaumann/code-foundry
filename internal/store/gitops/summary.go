@@ -8,7 +8,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
-// The summaries match git's and gh's English messages; operation.ExecRunner pins LC_ALL=C.
+// The summaries match git's English messages; operation.ExecRunner pins LC_ALL=C.
 
 // fetchSummary counts the ref lines `git fetch --prune` printed.
 func fetchSummary(out string) string {
@@ -86,18 +86,6 @@ func pushSummary(out, branch, remote string) string {
 		}
 	}
 	return fmt.Sprintf("pushed %s to %s", branch, remote)
-}
-
-var prURL = regexp.MustCompile(`https://\S+/pull/(\d+)`)
-
-// findPRURL returns the last pull request URL in out and its number.
-func findPRURL(out string) (url, number string) {
-	m := prURL.FindAllStringSubmatch(out, -1)
-	if len(m) == 0 {
-		return "", ""
-	}
-	last := m[len(m)-1]
-	return last[0], last[1]
 }
 
 func plural(n int, noun string) string {

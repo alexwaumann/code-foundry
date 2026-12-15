@@ -1,10 +1,10 @@
-// Package gitops runs git and gh operations on worktrees: fetch, pull, push, pull request
-// create and open.
+// Package gitops runs git operations on worktrees: fetch, pull and push, and the jobs other
+// packages do on a checkout (Manager.Do).
 //
 // Operations in one checkout run one at a time, in request order, whichever of its
 // directories they were started from (Checkout); different checkouts run in parallel on
 // a bounded number of workers (operation.Executor, which also records each operation's
-// commands and publishes its events). After fetch, pull, push and PR create the project
+// commands and publishes its events). After an operation that moves refs the project
 // store is asked to Refresh, so ahead/behind updates without waiting for its poll.
 //
 // Handing a worktree or a URL to another app is the desktop store's.
@@ -52,25 +52,12 @@ type PushOptions struct {
 	ForceWithLease bool
 }
 
-// CreatePROptions configures Store.CreatePR.
-type CreatePROptions struct {
-	WorktreePath string
-	// Title defaults to the subject of HEAD's commit.
-	Title string
-	Body  string
-	Draft bool
-	// Base defaults to the GitHub repository's default branch (gh's default).
-	Base string
-}
-
 // Store runs operations. The daemon's implementation is *Manager; a fake lives in
 // gitops/gitopstest.
 type Store interface {
 	Fetch(ctx context.Context, o FetchOptions) (operation.Op, error)
 	Pull(ctx context.Context, o PullOptions) (operation.Op, error)
 	Push(ctx context.Context, o PushOptions) (operation.Op, error)
-	CreatePR(ctx context.Context, o CreatePROptions) (operation.Op, error)
-	OpenPR(ctx context.Context, worktreePath string) (operation.Op, error)
 	// Busy reports whether an operation is queued or running in the checkout dir is in,
 	// started from any of its directories.
 	Busy(dir string) bool
@@ -101,15 +88,9 @@ type Projects interface {
 
 var _ Projects = (*project.Git)(nil)
 
-// GitHub is the optional bridge from gitops to the GitHub store. It lets OpenPR
-// answer immediately from cached pull requests without spawning gh, and lets Push
-// and CreatePR trigger an immediate poll for the branch's pull requests and checks.
+// GitHub is the optional bridge from gitops to the GitHub store.
 type GitHub interface {
-	// OpenBranchPR returns the URL and number of an open pull request whose head
-	// is branch in slug ("owner/name"), from the in-memory cache (no network or CLI).
-	// ok is false on a cache miss.
-	OpenBranchPR(slug, branch string) (url string, number int, ok bool)
-	// NotifyBranchChanged tells the GitHub store that branch in slug was just
+	// NotifyBranchChanged tells the GitHub store that branch in slug ("owner/name") was just
 	// pushed or had a pull request created, so it watches the branch and polls promptly.
 	NotifyBranchChanged(ctx context.Context, slug, branch string)
 }

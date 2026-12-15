@@ -43,6 +43,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 	"github.com/alexwaumann/code-foundry/internal/termsave"
 	"github.com/alexwaumann/code-foundry/internal/version"
+	"github.com/alexwaumann/code-foundry/internal/workflow/pr"
 )
 
 // stores is the daemon's shared infrastructure (bus, database) and its stores. Each
@@ -71,10 +72,12 @@ type stores struct {
 	stopGh func()
 	// operations records what gitops and desktop run, in one history and one event order.
 	operations *operation.Journal
-	// gitops runs git/gh operations and refreshes project afterwards; closed before project.
+	// gitops runs git operations and refreshes project afterwards; closed before project.
 	gitops *gitops.Manager
 	// desktop opens the editor, Finder and the browser, on workers of its own.
 	desktop *desktop.Manager
+	// prs creates and opens pull requests, as jobs of gitops'; it holds no resources.
+	prs *pr.Coordinator
 	// terminal owns PTYs; closed after thread and action, before the db, so every child
 	// gets hung up before the db goes.
 	terminal *terminal.Manager
@@ -284,7 +287,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 	}
 	s.operations = operation.NewJournal(s.bus, nil)
 	s.gitops = gitops.New(gitops.Options{
-		Journal: s.operations, Projects: s.project, Repos: s.repos, GitHub: newGitOpsGitHubBridge(s.gh, log.With("store", "gitops")), Log: log.With("store", "gitops"),
+		Journal: s.operations, Projects: s.project, Repos: s.repos, GitHub: gitopsGitHubBridge{gh: s.gh, log: log.With("store", "gitops")}, Log: log.With("store", "gitops"),
 	})
 	s.desktop = desktop.New(desktop.Options{
 		Journal: s.operations, Projects: s.project, Log: log.With("store", "desktop"),
@@ -294,6 +297,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 			return cmp.Or(s.settings.Settings().GitOps.EditorCommand, os.Getenv("CODE_FOUNDRY_EDITOR"))
 		},
 	})
+	s.prs = pr.New(pr.Options{Git: s.gitops, GitHub: s.gh, Desktop: s.desktop})
 	s.terminal = terminal.New(terminal.Options{
 		Bus: s.bus, Logger: log.With("store", "terminal"), MaxScrollbackLines: uint(cfg.Appearance.ScrollbackLines),
 	})

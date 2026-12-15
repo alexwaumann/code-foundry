@@ -5,11 +5,9 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/repolock"
-	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
@@ -53,7 +51,7 @@ func (m *Manager) Fetch(ctx context.Context, o FetchOptions) (operation.Op, erro
 	if o.Branch != "" {
 		title, part = "Fetch "+o.Remote+"/"+o.Branch, repolock.RemoteRef(o.Remote, o.Branch)
 	}
-	return m.submit(ctx, operation.KindFetch, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *run) (string, string, error) {
+	return m.submit(ctx, operation.KindFetch, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *Run) (string, string, error) {
 		res, err := x.gitHolding(ctx, part, args...)
 		if err != nil {
 			return "", "", err
@@ -124,7 +122,7 @@ func (m *Manager) Pull(ctx context.Context, o PullOptions) (operation.Op, error)
 		title, mode = "Pull --rebase "+t.label(), "--rebase"
 	}
 	title = cmp.Or(o.Title, title)
-	return m.submit(ctx, operation.KindPull, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *run) (string, string, error) {
+	return m.submit(ctx, operation.KindPull, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *Run) (string, string, error) {
 		if o.Fetched {
 			return x.fastForward(ctx)
 		}
@@ -147,7 +145,7 @@ func (m *Manager) Pull(ctx context.Context, o PullOptions) (operation.Op, error)
 }
 
 // fastForward is what `git pull --ff-only` does once it has fetched.
-func (x *run) fastForward(ctx context.Context) (string, string, error) {
+func (x *Run) fastForward(ctx context.Context) (string, string, error) {
 	res, err := x.git(ctx, "merge", "--ff-only", "@{upstream}")
 	if err != nil {
 		return "", "", err
@@ -161,7 +159,7 @@ func (x *run) fastForward(ctx context.Context) (string, string, error) {
 }
 
 // rebaseInProgress reports whether the worktree is in the middle of a rebase.
-func (x *run) rebaseInProgress(ctx context.Context) bool {
+func (x *Run) rebaseInProgress(ctx context.Context) bool {
 	for _, p := range []string{"rebase-merge", "rebase-apply"} {
 		out, ok := x.probe(ctx, "rev-parse", "--path-format=absolute", "--git-path", p)
 		if ok && dirExists(out) {
@@ -181,27 +179,28 @@ func (m *Manager) Push(ctx context.Context, o PushOptions) (operation.Op, error)
 	if o.ForceWithLease {
 		title = "Force-push " + t.label()
 	}
-	post := postOp{
-		refresh:       refreshPush,
-		notifyGH:      true,
-		githubSlug:    t.project.GitHubSlug,
-		defaultBranch: t.project.DefaultBranch,
-		worktreePath:  t.worktreePath,
-	}
-	return m.submit(ctx, operation.KindPush, title, t, post, func(ctx context.Context, x *run) (string, string, error) {
-		branch, err := x.branch(ctx)
+	return m.submit(ctx, operation.KindPush, title, t, afterPush(t), func(ctx context.Context, x *Run) (string, string, error) {
+		branch, err := x.CurrentBranch(ctx)
 		if err != nil {
 			return "", "", err
 		}
-		x.Branch = branch
-		return x.push(ctx, branch, o.ForceWithLease)
+		summary, err := x.Push(ctx, branch, o.ForceWithLease)
+		return summary, "", err
 	})
 }
 
-// branch returns the checked-out branch, failing on a detached HEAD. It reads .git/HEAD
-// directly (0 subprocesses) and only falls back to `git symbolic-ref` when HEAD cannot
-// be parsed directly.
-func (x *run) branch(ctx context.Context) (string, error) {
+// CurrentBranch returns the checked-out branch, which becomes the operation's, failing on a
+// detached HEAD. It reads .git/HEAD directly (0 subprocesses) and only falls back to `git
+// symbolic-ref` when HEAD cannot be parsed directly.
+func (x *Run) CurrentBranch(ctx context.Context) (string, error) {
+	b, err := x.currentBranch(ctx)
+	if err == nil {
+		x.Branch = b
+	}
+	return b, err
+}
+
+func (x *Run) currentBranch(ctx context.Context) (string, error) {
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
@@ -221,7 +220,7 @@ func (x *run) branch(ctx context.Context) (string, error) {
 	return out, nil
 }
 
-// push pushes branch. Without an upstream it pushes to origin and then makes what it pushed
+// Push pushes branch and returns a summary of what that did. Without an upstream it pushes to origin and then makes what it pushed
 // to the upstream (track), so a new feature branch (created with --no-track by the project
 // store) has one; with one it runs plain `git push`.
 //
@@ -229,7 +228,7 @@ func (x *run) branch(ctx context.Context) (string, error) {
 // the one thing of the repository's it writes is its branch's remote-tracking ref, without
 // minding what that was. Where remote.origin.push is set, only git knows what the branch is
 // called on origin, and `git push -u` writes the config as well, without its turn.
-func (x *run) push(ctx context.Context, branch string, force bool) (string, string, error) {
+func (x *Run) Push(ctx context.Context, branch string, force bool) (string, error) {
 	args := []string{"push"}
 	if force {
 		args = append(args, "--force-with-lease")
@@ -237,14 +236,14 @@ func (x *run) push(ctx context.Context, branch string, force bool) (string, stri
 	remote, track := "origin", false
 	up, hasUpstream := x.probe(ctx, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
 	if ctx.Err() != nil {
-		return "", "", ctx.Err()
+		return "", ctx.Err()
 	}
 	if !hasUpstream {
 		if _, ok := x.probe(ctx, "remote", "get-url", "origin"); !ok {
 			if ctx.Err() != nil {
-				return "", "", ctx.Err()
+				return "", ctx.Err()
 			}
-			return "", "", &opError{summary: "no upstream and no remote named origin"}
+			return "", &opError{summary: "no upstream and no remote named origin"}
 		}
 		x.Note("# %s has no upstream: pushing to origin and setting one", branch)
 		if _, named := x.probe(ctx, "config", "--get", "remote.origin.push"); named {
@@ -259,14 +258,14 @@ func (x *run) push(ctx context.Context, branch string, force bool) (string, stri
 	}
 	res, err := x.git(ctx, args...)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	if track {
 		if err := x.track(ctx, branch); err != nil {
-			return "", "", err
+			return "", err
 		}
 	}
-	return pushSummary(res.Combined, branch, remote), "", nil
+	return pushSummary(res.Combined, branch, remote), nil
 }
 
 // track makes origin's branch the upstream of branch, which was just pushed there: what
@@ -274,7 +273,7 @@ func (x *run) push(ctx context.Context, branch string, force bool) (string, stri
 // branch` work it out from a remote-tracking ref, which need not exist nor be origin's
 // branch. Failing to write it fails no push, there as here, and the transcript says why. The
 // error is that ctx ended.
-func (x *run) track(ctx context.Context, branch string) error {
+func (x *Run) track(ctx context.Context, branch string) error {
 	section := "branch." + branch + "."
 	settings := [][2]string{{section + "remote", "origin"}, {section + "merge", "refs/heads/" + branch}}
 	if v, _ := x.probe(ctx, "config", "--get", "branch.autoSetupRebase"); v == "remote" || v == "always" {
@@ -294,133 +293,35 @@ func (x *run) track(ctx context.Context, branch string) error {
 	return err
 }
 
-// CreatePR implements Store: push the branch (setting its upstream if needed), then
-// `gh pr create`. An existing pull request for the branch counts as success and
-// returns its URL.
-func (m *Manager) CreatePR(ctx context.Context, o CreatePROptions) (operation.Op, error) {
-	t, err := m.resolveRemote(o.WorktreePath, true)
+// HeadSubject returns the subject of HEAD's commit, which may be empty.
+func (x *Run) HeadSubject(ctx context.Context) (string, error) {
+	res, err := x.git(ctx, "log", "-1", "--format=%s")
+	return strings.TrimSpace(res.Stdout), err
+}
+
+// Job is another package's work on a checkout (internal/workflow/pr).
+type Job struct {
+	Kind         operation.Kind
+	WorktreePath string
+	// Title gets the checkout's branch, else its directory's name, after it.
+	Title string
+	// Pushes: Body pushes the branch (Run.Push), so what follows a push follows the job.
+	Pushes bool
+	// Body has the checkout to itself, so it pushes with Run.Push: Manager.Push would wait
+	// for the turn the job holds.
+	Body func(ctx context.Context, x *Run) (summary, url string, err error)
+}
+
+// Do runs j as one operation, in its checkout's turn, and waits for it. Like every
+// operation that needs a remote, it is refused with ErrNoRemote where there is none.
+func (m *Manager) Do(ctx context.Context, j Job) (operation.Op, error) {
+	t, err := m.resolveRemote(j.WorktreePath, true)
 	if err != nil {
 		return operation.Op{}, err
 	}
-	slug := t.project.GitHubSlug
-	post := postOp{
-		refresh:       refreshPush,
-		notifyGH:      true,
-		githubSlug:    slug,
-		defaultBranch: t.project.DefaultBranch,
-		worktreePath:  t.worktreePath,
+	var post postOp
+	if j.Pushes {
+		post = afterPush(t)
 	}
-	return m.submit(ctx, operation.KindPRCreate, "Create PR for "+t.label(), t, post, func(ctx context.Context, x *run) (string, string, error) {
-		ghBin, err := m.gh()
-		if err != nil {
-			return "", "", err
-		}
-		branch, err := x.branch(ctx)
-		if err != nil {
-			return "", "", err
-		}
-		x.Branch = branch
-		title := strings.TrimSpace(o.Title)
-		if title == "" {
-			res, err := x.git(ctx, "log", "-1", "--format=%s")
-			if err != nil {
-				return "", "", err
-			}
-			if title = strings.TrimSpace(res.Stdout); title == "" {
-				return "", "", &opError{summary: "no title given and HEAD has no commit subject"}
-			}
-		}
-		if _, _, err := x.push(ctx, branch, false); err != nil {
-			return "", "", err
-		}
-		args := []string{"pr", "create", "--head", branch, "--title", title, "--body", o.Body}
-		if o.Draft {
-			args = append(args, "--draft")
-		}
-		if o.Base != "" {
-			args = append(args, "--base", o.Base)
-		}
-		if slug != "" {
-			args = append(args, "--repo", slug)
-		}
-		res, err := x.Exec(ctx, operation.Cmd{Name: ghBin, Args: args})
-		if err != nil {
-			if u, n := findPRURL(res.Combined); u != "" && strings.Contains(res.Combined, "already exists") {
-				return "pull request #" + n + " already exists", u, nil
-			}
-			return "", "", err
-		}
-		u, n := findPRURL(res.Stdout)
-		if u == "" {
-			return "created pull request", "", nil
-		}
-		kind := "pull request"
-		if o.Draft {
-			kind = "draft pull request"
-		}
-		return fmt.Sprintf("created %s #%s", kind, n), u, nil
-	})
-}
-
-// OpenPR implements Store: find the branch's pull request in the GitHub cache (0ms
-// latency, no gh subprocess) when available, falling back to `gh pr view` on a cache
-// miss, and open it in the default browser.
-func (m *Manager) OpenPR(ctx context.Context, worktreePath string) (operation.Op, error) {
-	t, err := m.resolveRemote(worktreePath, true)
-	if err != nil {
-		return operation.Op{}, err
-	}
-	slug := t.project.GitHubSlug
-	return m.submit(ctx, operation.KindPROpen, "Open PR for "+t.label(), t, postOp{}, func(ctx context.Context, x *run) (string, string, error) {
-		branch, err := x.branch(ctx)
-		if err != nil {
-			return "", "", err
-		}
-		x.Branch = branch
-		if m.opts.GitHub != nil && slug != "" {
-			if u, num, ok := m.opts.GitHub.OpenBranchPR(slug, branch); ok && u != "" {
-				n := strconv.Itoa(num)
-				if num <= 0 {
-					_, n = findPRURL(u)
-				}
-				x.Note("# cached open pull request #%s: %s", n, u)
-				if _, err := x.Exec(ctx, operation.Cmd{Name: m.opts.Open, Args: []string{u}}); err != nil {
-					return "", u, err
-				}
-				return "opened pull request #" + n, u, nil
-			}
-		}
-		ghBin, err := m.gh()
-		if err != nil {
-			return "", "", err
-		}
-		args := []string{"pr", "view", branch, "--json", "url,number", "--jq", ".url"}
-		if slug != "" {
-			args = append(args, "--repo", slug)
-		}
-		res, err := x.Exec(ctx, operation.Cmd{Name: ghBin, Args: args})
-		if err != nil {
-			return "", "", err
-		}
-		u, n := findPRURL(res.Stdout)
-		if u == "" {
-			return "", "", &opError{summary: "gh returned no pull request URL"}
-		}
-		if _, err := x.Exec(ctx, operation.Cmd{Name: m.opts.Open, Args: []string{u}}); err != nil {
-			return "", u, err
-		}
-		return "opened pull request #" + n, u, nil
-	})
-}
-
-// gh returns the gh executable.
-func (m *Manager) gh() (string, error) {
-	if m.opts.Gh != "" {
-		return m.opts.Gh, nil
-	}
-	p, err := gh.LookPath()
-	if err != nil {
-		return "", &opError{summary: "gh is not installed (brew install gh)"}
-	}
-	return p, nil
+	return m.submit(ctx, j.Kind, j.Title+" "+t.label(), t, post, j.Body)
 }
