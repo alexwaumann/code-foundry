@@ -3,6 +3,7 @@ package thread
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
@@ -281,23 +283,34 @@ func TestSetupFetches(t *testing.T) {
 }
 
 func TestSetupFetchFailureIsAWarning(t *testing.T) {
-	at := time.Now().Add(-2 * time.Hour).Truncate(time.Second)
-	e, rr := newWorktreeEnv(t, nil)
-	rr.OnFetch = func(context.Context, project.CreateWorktreeOptions) error {
-		return &project.GitError{Stderr: "fatal: unable to access origin\n", ExitCode: 128}
-	}
-	rr.FetchRefAt = at
-	s, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: "r1", InitialPrompt: "do x", NewWorktree: &NewWorktree{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.Setup.Phase != SetupDone || s.WorktreePath == "" {
-		t.Fatalf("a failed fetch stopped the setup: %+v", s.Setup)
-	}
-	f := s.Setup.step(SetupStepFetch, "r1")
-	if f.Status != SetupStepWarning || f.Warning != "Could not reach origin" || f.Error != "fatal: unable to access origin" ||
-		!f.RefAt.Equal(at) || f.EndedAt.IsZero() {
-		t.Errorf("fetch step %+v", f)
+	for _, tt := range []struct {
+		name          string
+		err           error
+		warning, text string
+	}{
+		{"origin fails", &project.GitError{Stderr: "fatal: unable to access origin\n", ExitCode: 128},
+			"Could not reach origin", "fatal: unable to access origin"},
+		{"origin was never asked", fmt.Errorf("%w: %w", repolock.ErrNoTurn, context.DeadlineExceeded),
+			"Another Git command kept the repository busy", "another git command kept this repository busy: context deadline exceeded"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			at := time.Now().Add(-2 * time.Hour).Truncate(time.Second)
+			e, rr := newWorktreeEnv(t, nil)
+			rr.OnFetch = func(context.Context, project.CreateWorktreeOptions) error { return tt.err }
+			rr.FetchRefAt = at
+			s, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: "r1", InitialPrompt: "do x", NewWorktree: &NewWorktree{}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s.Setup.Phase != SetupDone || s.WorktreePath == "" {
+				t.Fatalf("a failed fetch stopped the setup: %+v", s.Setup)
+			}
+			f := s.Setup.step(SetupStepFetch, "r1")
+			if f.Status != SetupStepWarning || f.Warning != tt.warning || f.Error != tt.text ||
+				!f.RefAt.Equal(at) || f.EndedAt.IsZero() {
+				t.Errorf("fetch step %+v", f)
+			}
+		})
 	}
 }
 

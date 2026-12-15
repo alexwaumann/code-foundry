@@ -217,11 +217,18 @@ func (m *Manager) lastHead(s Thread, r project.Project) string {
 }
 
 // findBranch reports whether branch is a local branch of the repository at dir, else on
-// origin: a remote-tracking ref, or found by a targeted fetch (Options.FetchBranch).
+// origin: a remote-tracking ref, or found by a targeted fetch (originHas).
 func (m *Manager) findBranch(ctx context.Context, dir, branch string) (local, remote bool) {
 	local = m.opts.RefExists(ctx, dir, "refs/heads/"+branch)
-	remote = !local && (m.opts.RefExists(ctx, dir, "refs/remotes/origin/"+branch) || m.opts.FetchBranch(ctx, dir, branch))
+	remote = !local && (m.opts.RefExists(ctx, dir, "refs/remotes/origin/"+branch) || m.originHas(ctx, dir, branch))
 	return local, remote
+}
+
+// originHas asks origin for a branch no ref of the repository at dir has
+// (Options.FetchBranch). A fetch that failed may have lost against another that brought the
+// branch, so the ref decides then.
+func (m *Manager) originHas(ctx context.Context, dir, branch string) bool {
+	return m.opts.FetchBranch(ctx, dir, branch) || m.opts.RefExists(ctx, dir, "refs/remotes/origin/"+branch)
 }
 
 // RememberHead records w's branch as the last HEAD (Thread.LastHeads) of every thread
@@ -283,16 +290,18 @@ func withoutHead(heads map[string]string, projectID string) map[string]string {
 	return withHead(heads, projectID, "")
 }
 
-// gitFetchBranch is the default Options.FetchBranch: it fetches origin's branch into
-// its remote-tracking ref and reports whether origin has it. No origin, an offline
-// machine and a branch origin does not have all report false.
-func gitFetchBranch(ctx context.Context, dir, branch string) bool {
-	ctx, cancel := context.WithTimeout(ctx, fetchBranchTimeout)
-	defer cancel()
-	refspec := "+refs/heads/" + branch + ":refs/remotes/origin/" + branch
-	// project's runner: a cancelled fetch goes with its remote helper and ssh.
-	_, err := project.ExecRunner{}.Run(ctx, dir, "fetch", "--quiet", "--no-tags", "origin", refspec)
-	return err == nil
+// originFetcher is the default Options.FetchBranch: it fetches origin's branch into its
+// remote-tracking ref and reports whether origin has it. No origin, an offline machine and
+// a branch origin does not have all report false.
+func originFetcher(projects ProjectSource) func(ctx context.Context, dir, branch string) bool {
+	return func(ctx context.Context, dir, branch string) bool {
+		if projects == nil {
+			return false
+		}
+		ctx, cancel := context.WithTimeout(ctx, fetchBranchTimeout)
+		defer cancel()
+		return projects.FetchBranch(ctx, dir, "origin", branch) == nil
+	}
 }
 
 // Rows from before the branch column (migration 0027) have none. backfillBranches

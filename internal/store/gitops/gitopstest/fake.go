@@ -41,7 +41,11 @@ func (f *Fake) Fetch(_ context.Context, o gitops.FetchOptions) (operation.Op, er
 
 // Pull implements gitops.Store.
 func (f *Fake) Pull(_ context.Context, o gitops.PullOptions) (operation.Op, error) {
-	return f.Do(operation.KindPull, o.WorktreePath, fmt.Sprintf("Pull %s rebase=%v", o.WorktreePath, o.Rebase))
+	call := fmt.Sprintf("Pull %s rebase=%v", o.WorktreePath, o.Rebase)
+	if o.Fetched {
+		call += " fetched"
+	}
+	return f.Do(operation.KindPull, o.WorktreePath, call)
 }
 
 // Push implements gitops.Store.

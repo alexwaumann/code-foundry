@@ -38,6 +38,9 @@ type PullOptions struct {
 	WorktreePath string
 	// Rebase runs `git pull --rebase` instead of `--ff-only`.
 	Rebase bool
+	// Fetched says the upstream was fetched just now: the branch is fast-forwarded to it
+	// as it is here. Not with Rebase.
+	Fetched bool
 	// Title replaces the default title ("Pull <branch>"), e.g. for an automatic pull.
 	Title string
 }

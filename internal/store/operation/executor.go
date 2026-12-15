@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 )
 
 // DefaultWorkers is how many operations one Executor runs at once unless told otherwise.
@@ -77,6 +79,10 @@ type Request struct {
 // once queued it completes even if the caller goes away (a push should not be
 // half-cancelled because a CLI was interrupted). ctx only bounds the wait.
 func (e *Executor) Submit(ctx context.Context, r Request) (Op, error) {
+	if repolock.Held(ctx) {
+		// The lane comes first: an operation ahead of this one may want that repository.
+		return Op{}, fmt.Errorf("%s: %w", r.Op.Title, repolock.ErrNested)
+	}
 	done := make(chan Op, 1)
 	err := e.opts.Journal.add(r.Op, func(op *Op) (bool, error) {
 		e.mu.Lock()
@@ -85,7 +91,7 @@ func (e *Executor) Submit(ctx context.Context, r Request) (Op, error) {
 			return false, ErrClosed
 		}
 		e.held[r.Lane]++
-		return e.lanes.submit(r.Lane, func() { done <- e.run(op, r) }), nil
+		return e.lanes.submit(r.Lane, func(s *repolock.Slot) { done <- e.run(op, s, r) }), nil
 	})
 	if err != nil {
 		return Op{}, err
@@ -115,10 +121,10 @@ func (e *Executor) Close() {
 	e.lanes.wait()
 }
 
-func (e *Executor) run(op *Op, r Request) Op {
+func (e *Executor) run(op *Op, slot *repolock.Slot, r Request) Op {
 	e.opts.Journal.start(op)
 	timeout := e.opts.Timeouts[op.Kind]
-	ctx, cancel := context.WithTimeout(e.ctx, timeout)
+	ctx, cancel := context.WithTimeout(repolock.WithSlot(e.ctx, slot), timeout)
 	defer cancel()
 	x := NewRun(e.opts.Runner, op.WorktreePath)
 	summary, url, err := r.Body(ctx, x)
@@ -126,6 +132,9 @@ func (e *Executor) run(op *Op, r Request) Op {
 		switch {
 		case errors.Is(ctx.Err(), context.DeadlineExceeded):
 			summary = fmt.Sprintf("timed out after %s", timeout)
+			if errors.Is(err, repolock.ErrNoTurn) {
+				summary += " waiting for another Git command in this repository"
+			}
 		case e.ctx.Err() != nil:
 			summary = "canceled: daemon is shutting down"
 		default:

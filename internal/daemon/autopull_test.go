@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/db"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops/gitopstest"
@@ -63,8 +64,8 @@ func TestCheckoutBusy(t *testing.T) {
 	}
 }
 
-// TestAutoPullHooksPull: the pull goes through gitops (fast-forward only, an automatic
-// title) and a failed op is an error carrying its summary.
+// TestAutoPullHooksPull: the pull goes through gitops (fast-forward only, to what was just
+// fetched, with an automatic title) and a failed op is an error carrying its summary.
 func TestAutoPullHooksPull(t *testing.T) {
 	ops := gitopstest.New(operationtest.NewJournal(bus.New()))
 	h := autoPullHooks(autoPullSources{
@@ -77,7 +78,7 @@ func TestAutoPullHooksPull(t *testing.T) {
 	if err := h.Pull(context.Background(), w); err != nil {
 		t.Fatal(err)
 	}
-	if len(ops.Calls) != 1 || ops.Calls[0] != "Pull /r rebase=false" {
+	if len(ops.Calls) != 1 || ops.Calls[0] != "Pull /r rebase=false fetched" {
 		t.Fatalf("calls = %v", ops.Calls)
 	}
 	ops.Fail = "fatal: Not possible to fast-forward, aborting."
@@ -143,15 +144,16 @@ func TestAutoPullEndToEnd(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = d.Close() })
 	b := bus.New()
+	repos := repolock.New()
 	projects, err := project.Start(context.Background(), project.Options{
 		DB: d, Bus: b, WorktreeRoot: filepath.Join(base, "worktrees"), AllowedRoot: base,
-		FetchInterval: 150 * time.Millisecond, PollInterval: -1,
+		FetchInterval: 150 * time.Millisecond, PollInterval: -1, Repos: repos,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	journal := operation.NewJournal(b, nil)
-	ops := gitops.New(gitops.Options{Journal: journal, Projects: projects})
+	ops := gitops.New(gitops.Options{Journal: journal, Projects: projects, Repos: repos})
 	t.Cleanup(func() { _ = ops.Close(); _ = projects.Close() })
 
 	var enabled, turn atomic.Bool

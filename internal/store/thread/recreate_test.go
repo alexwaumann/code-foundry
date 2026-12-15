@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 // recreateRefs is a mutable ref set for RefExists and FetchBranch.
@@ -388,6 +389,60 @@ func newRecreatingEnv(t *testing.T) (*env, *recreatingEnv) {
 	})
 	re.projects = rr
 	return e, re
+}
+
+// The default FetchBranch is the project store's, which takes turns with the other fetches
+// of the repository.
+func TestOriginFetcher(t *testing.T) {
+	f := projecttest.New(nil)
+	f.Put(project.Project{ID: "r1", Path: "/r", Git: true})
+	f.SetRefs("r1", project.Refs{Remote: []string{"origin/there", "fork/elsewhere"}})
+	tests := []struct {
+		name     string
+		projects ProjectSource
+		branch   string
+		want     bool
+	}{
+		{"on origin", f, "there", true},
+		{"on another remote", f, "elsewhere", false},
+		{"nowhere", f, "gone", false},
+		{"no projects", nil, "there", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := originFetcher(tt.projects)(t.Context(), "/r", tt.branch); got != tt.want {
+				t.Errorf("found = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// Another command can bring origin's branch while this one's own fetch fails. The branch is
+// then there, and making it new would hide origin's.
+func TestLooksAgainAfterAFailedFetch(t *testing.T) {
+	refs := &recreateRefs{}
+	e, _ := newWorktreeEnv(t, nil, func(o *Options) {
+		o.RefExists = refs.exists
+		o.FetchBranch = func(ctx context.Context, dir, branch string) bool {
+			if branch == "theirs" {
+				refs.set([]string{"refs/remotes/origin/theirs"}, nil)
+			}
+			return false
+		}
+	})
+	for _, tt := range []struct {
+		branch string
+		want   bool
+	}{{"nowhere", false}, {"theirs", true}} {
+		refs.set(nil, nil)
+		if local, remote := e.m.findBranch(e.ctx(), "/r", tt.branch); local || remote != tt.want {
+			t.Errorf("findBranch(%s) = %v, %v; want on origin: %v", tt.branch, local, remote, tt.want)
+		}
+		refs.set(nil, nil)
+		if got := e.m.userBranchExists(e.ctx(), []string{"/r"}, tt.branch); got != tt.want {
+			t.Errorf("userBranchExists(%s) = %v, want %v", tt.branch, got, tt.want)
+		}
+	}
 }
 
 // Rows from before the branch column get it from their worktree once their project

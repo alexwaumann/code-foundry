@@ -18,6 +18,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 )
 
 // Defaults for Options.
@@ -60,6 +61,9 @@ type Options struct {
 	Log         *slog.Logger
 	// Runner runs git. Defaults to ExecRunner{}.
 	Runner Runner
+	// Repos makes the git commands that change what linked worktrees share take turns
+	// with gitops' and the others'. Defaults to Locks of the store's own.
+	Repos *repolock.Locks
 	// Workers bounds concurrent git refresh jobs. Defaults to DefaultWorkers.
 	Workers int
 	// Debounce is the per-job coalescing window for fs events in git's directories
@@ -189,6 +193,7 @@ type Git struct {
 	bus    *bus.Bus
 	log    *slog.Logger
 	runner Runner
+	repos  *repolock.Locks // repo.go
 	now    func() time.Time
 	wtRoot string
 	// wtRootReal is wtRoot with symlinks resolved as far as it exists: a stream path.
@@ -238,6 +243,8 @@ type Git struct {
 	autoPull autoPullState
 	// fetches runs the fetch loop's fetches (fetchpool.go).
 	fetches fetchPool
+	// lastFetch spares a fetch of one branch that another just made (repo.go).
+	lastFetch lastFetches
 	// catFiles pools persistent `git cat-file --batch-command` workers when running with
 	// ExecRunner (nil when a custom test Runner is injected).
 	catFiles *catFilePool
@@ -286,6 +293,7 @@ func Start(ctx context.Context, opts Options) (*Git, error) {
 		wtRootReal: resolveMissing(opts.WorktreeRoot),
 		log:        cmp.Or(opts.Log, slog.Default()).With("store", "project"),
 		runner:     opts.Runner,
+		repos:      opts.Repos,
 		now:        opts.Now,
 		projects:   map[string]*projectState{},
 		routes:     map[string]watchTarget{},
@@ -298,6 +306,9 @@ func Start(ctx context.Context, opts Options) (*Git, error) {
 	}
 	if g.runner == nil {
 		g.runner = NewExecRunner()
+	}
+	if g.repos == nil {
+		g.repos = repolock.New()
 	}
 	if g.now == nil {
 		g.now = time.Now
@@ -859,7 +870,8 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 		remote = g.refExists(ctx, m.Path, "refs/remotes/origin/"+opts.Branch)
 	}
 	var args []string
-	base := "" // the start point of a new branch
+	base := ""     // the start point of a new branch
+	upstream := "" // of a new branch, when it gets one
 	adding := WorktreeEvent{Kind: WorktreeAdding, Path: path, Branch: opts.Branch}
 	switch {
 	case local:
@@ -869,6 +881,7 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 		if opts.Fetch && !probed {
 			g.fetchStartPoint(ctx, m, "origin/"+opts.Branch, opts)
 		}
+		upstream = "origin/" + opts.Branch
 		args = []string{"worktree", "add", path, opts.Branch}
 		adding.Head = g.revParse(ctx, m.Path, "refs/remotes/origin/"+opts.Branch)
 	default:
@@ -886,11 +899,11 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 		// --track ("starting point is not a branch") when origin's fetch refspec does
 		// not map the ref (a single-branch clone that fetched it by an explicit
 		// refspec); the branch then has no upstream, as before.
-		track := "--no-track"
+		args = []string{"worktree", "add", "--no-track", "-b", opts.Branch, path, base}
 		if base == "origin/"+opts.Branch && g.originFetches(ctx, m.Path, "refs/remotes/"+base) {
-			track = "--track"
+			upstream = base
+			args = []string{"worktree", "add", path, opts.Branch}
 		}
-		args = []string{"worktree", "add", track, "-b", opts.Branch, path, base}
 		adding.Head = g.revParse(ctx, m.Path, base)
 	}
 	opts.report(adding)
@@ -909,7 +922,17 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 			g.dropUndoneWorktree(bg, st, m.ID, path)
 		}
 	}
+	if upstream != "" {
+		if err := g.trackBranch(ctx, m, opts.Branch, upstream); err != nil {
+			undo()
+			return Worktree{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
+		}
+	}
 	if _, err := g.runner.Run(ctx, m.Path, args...); err != nil {
+		if ctx.Err() == nil && upstream != "" {
+			// git checks the path before it makes a branch; this one was made first.
+			g.deleteUntouchedBranch(ctx, m, opts.Branch, adding.Head)
+		}
 		undo()
 		return Worktree{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 	}
@@ -1157,21 +1180,11 @@ func (g *Git) remoteNames(ctx context.Context, m *projectMeta) ([]string, error)
 	return strings.Fields(string(out)), nil
 }
 
-// fetchRemoteBranch fetches remote's branch into refs/remotes/<remote>/<branch>,
-// bounded by startFetchTimeout.
+// fetchRemoteBranch is FetchBranch in m's repository, bounded by startFetchTimeout.
 func (g *Git) fetchRemoteBranch(ctx context.Context, m *projectMeta, remote, branch string) error {
-	fctx, cancel := context.WithTimeout(ctx, startFetchTimeout)
+	ctx, cancel := context.WithTimeout(ctx, startFetchTimeout)
 	defer cancel()
-	// An explicit refspec updates refs/remotes/<remote>/<branch> whatever the
-	// remote's configured fetch refspec is; "+" because remote branches may be
-	// force-pushed.
-	refspec := "+refs/heads/" + branch + ":refs/remotes/" + remote + "/" + branch
-	start := time.Now()
-	if _, err := g.runner.Run(fctx, m.Path, "fetch", "--quiet", "--no-tags", remote, refspec); err != nil {
-		return err
-	}
-	g.log.Debug("fetched start point", "project", m.ID, "ref", remote+"/"+branch, "took", time.Since(start))
-	return nil
+	return g.FetchBranch(ctx, m.Path, remote, branch)
 }
 
 // splitRemoteRef splits ref into (remote, branch) when it starts with "<remote>/" for
@@ -1312,7 +1325,7 @@ func (g *Git) deleteRemovedBranch(ctx context.Context, m *projectMeta, branch st
 				ErrFailedPrecondition, branch, commits(n), base)
 		}
 	}
-	if _, err := g.runner.Run(ctx, m.Path, "branch", "-D", branch); err != nil {
+	if err := g.deleteBranchRef(ctx, m, branch); err != nil {
 		return fmt.Errorf("%w: worktree removed, but deleting branch %s failed: %w", ErrFailedPrecondition, branch, err)
 	}
 	g.log.Info("branch deleted", "project", m.ID, "branch", branch, "force", force)
@@ -1771,23 +1784,32 @@ func (g *Git) publishedBefore(projectID, path string, t time.Time) bool {
 const firstFetchDelay = 10 * time.Second
 
 // fetch fetches one project; fetchAsync (fetchpool.go) runs it for the fetch tier loop,
-// at most fetchConcurrency at once and never two for one project.
+// at most fetchConcurrency at once and never two for one project. ctx carries its place
+// among those, which it gives up while another fetch or pull runs in the repository. It
+// gives way to whoever would have to wait for it, and is then tried again an interval later:
+// on a network that does not answer it takes fetchTimeout to fail.
 func (g *Git) fetch(ctx context.Context, id string) {
 	st := g.project(id)
 	if st == nil {
 		return
 	}
 	m := st.meta.Load()
-	if m.OriginURL == "" || m.Error != "" || g.autoPulling(id) {
-		// An auto pull pass still running fetches itself (git pull): a second fetch
-		// writing FETCH_HEAD under it makes the pull fail.
+	if m.OriginURL == "" || m.Error != "" {
 		return
 	}
-	fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
-	defer cancel()
-	if _, err := g.runner.Run(fctx, m.Path, "fetch", "--prune", "--quiet"); err != nil {
+	err := g.repos.DoBackground(ctx, m.Path, repolock.RemoteRefs, func(ctx context.Context) error {
+		ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+		defer cancel()
+		_, err := g.runner.Run(ctx, m.Path, "fetch", "--prune", "--quiet")
+		return err
+	})
+	if err != nil {
 		if ctx.Err() == nil {
-			g.log.Warn("fetch failed", "project", id, "path", m.Path, "err", err)
+			level := slog.LevelWarn
+			if errors.Is(err, repolock.ErrGaveWay) {
+				level = slog.LevelDebug
+			}
+			g.log.Log(ctx, level, "fetch failed", "project", id, "path", m.Path, "err", err)
 			// While running[id] was set, FSEvents jobBase notifications (e.g. an external
 			// push) were suppressed; run a low-priority jobBase so none are lost.
 			g.sched.requestPrio(jobKey{kind: jobBase, projectID: id}, prioLow)

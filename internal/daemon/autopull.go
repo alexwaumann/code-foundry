@@ -34,7 +34,7 @@ func autoPullHooks(src autoPullSources) project.AutoPull {
 			return checkoutBusy(path, src.threads(), src.actions(), src.ops)
 		},
 		Pull: func(ctx context.Context, w project.Worktree) error {
-			op, err := src.ops.Pull(ctx, gitops.PullOptions{WorktreePath: w.Path, Title: "Auto pull " + w.Status.Upstream})
+			op, err := src.ops.Pull(ctx, gitops.PullOptions{WorktreePath: w.Path, Fetched: true, Title: "Auto pull " + w.Status.Upstream})
 			if err != nil {
 				return err
 			}

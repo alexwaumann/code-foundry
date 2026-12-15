@@ -2,13 +2,16 @@ package gitops
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
@@ -43,6 +46,9 @@ type Options struct {
 	Log    *slog.Logger
 	// Runner runs processes. Default operation.ExecRunner{}.
 	Runner operation.Runner
+	// Repos makes the git commands that change what linked worktrees share take turns
+	// with the project store's. Default: Locks of the store's own.
+	Repos *repolock.Locks
 	// Workers bounds operations running at once across checkouts. Default
 	// operation.DefaultWorkers.
 	Workers int
@@ -72,6 +78,9 @@ func New(o Options) *Manager {
 	}
 	if o.Runner == nil {
 		o.Runner = operation.ExecRunner{}
+	}
+	if o.Repos == nil {
+		o.Repos = repolock.New()
 	}
 	if o.Git == "" {
 		o.Git = "git"
@@ -286,6 +295,21 @@ type run struct {
 
 func (x *run) git(ctx context.Context, args ...string) (operation.Result, error) {
 	return x.Exec(ctx, operation.Cmd{Name: x.m.opts.Git, Args: args})
+}
+
+// gitHolding is git while no other command of the app's changes part of the repository
+// (repolock); the checkout is this operation's own already, by its lane. Waiting is part of
+// the operation: it counts towards its deadline.
+func (x *run) gitHolding(ctx context.Context, part repolock.Part, args ...string) (res operation.Result, err error) {
+	err = x.m.opts.Repos.Do(ctx, x.Dir, part, func(ctx context.Context) error {
+		var err error
+		res, err = x.git(ctx, args...)
+		return err
+	})
+	if errors.Is(err, repolock.ErrNoTurn) {
+		x.Note("# did not run: git %s", strings.Join(args, " "))
+	}
+	return res, err
 }
 
 // probe is Run.Probe with git.

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/repolock"
+	"github.com/alexwaumann/code-foundry/internal/repolock/repolocktest"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
@@ -389,35 +391,74 @@ func TestPublish(t *testing.T) {
 	}
 }
 
-func TestPublishBusyAndTimeout(t *testing.T) {
-	local := project.Project{ID: "r1", Name: "demo", Path: "/home/me/demo", Git: true}
-	projects := newFakeProjects(local)
+// gh writes .git/config after it has made the GitHub repository: too late to find it locked.
+func TestPublishHoldsConfig(t *testing.T) {
+	dir := t.TempDir()
+	if out, err := exec.Command("git", "init", "-q", dir).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	repos, waits := repolocktest.New()
 	f := &fakeGh{block: true, ran: make(chan struct{}, 1)}
-	s, err := New(Options{Root: "/home/me/p", Projects: projects, Runner: f, PublishTimeout: 200 * time.Millisecond})
+	s, err := New(Options{Root: "/home/me/p", Projects: newFakeProjects(project.Project{ID: "r1", Name: "demo", Path: dir, Git: true}), Runner: f, Repos: repos})
 	if err != nil {
 		t.Fatal(err)
 	}
-	done := make(chan error, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	published := make(chan error, 1)
 	go func() {
-		_, err := s.Publish(context.Background(), PublishOptions{ProjectID: "r1", Owner: "me", Visibility: Public})
-		done <- err
+		_, err := s.Publish(ctx, PublishOptions{ProjectID: "r1", Owner: "me", Visibility: Private})
+		published <- err
 	}()
-	<-f.ran
-	if _, err := s.Publish(context.Background(), PublishOptions{ProjectID: "r1", Owner: "me", Visibility: Public}); !errors.Is(err, ErrFailedPrecondition) {
+	repolocktest.Next(t, f.ran, "gh")
+	other := make(chan error, 1)
+	go func() {
+		other <- repos.Do(context.Background(), dir, repolock.Config, func(context.Context) error { return nil })
+	}()
+	select {
+	case <-waits:
+	case <-other:
+		t.Fatal("another command may write .git/config while gh publishes")
+	}
+	cancel()
+	if err := repolocktest.Next(t, published, "end of the publish"); !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want Canceled", err)
+	}
+	if err := repolocktest.Next(t, other, "turn of the other command"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestPublishBusyAndTimeout(t *testing.T) {
+	projects := newFakeProjects(project.Project{ID: "r1", Name: "demo", Path: t.TempDir(), Git: true})
+	f := &fakeGh{block: true, ran: make(chan struct{}, 1)}
+	publish := func(ctx context.Context, s *Store) error {
+		_, err := s.Publish(ctx, PublishOptions{ProjectID: "r1", Owner: "me", Visibility: Public})
+		return err
+	}
+	s, err := New(Options{Root: "/home/me/p", Projects: projects, Runner: f})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- publish(ctx, s) }()
+	repolocktest.Next(t, f.ran, "gh")
+	if err := publish(context.Background(), s); !errors.Is(err, ErrFailedPrecondition) {
 		t.Errorf("second publish: err = %v, want ErrFailedPrecondition (busy)", err)
 	}
-	if err := <-done; !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("err = %v, want DeadlineExceeded", err)
+	cancel() // by the caller
+	if err := repolocktest.Next(t, done, "end of the publish"); !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want Canceled", err)
 	}
 
-	// Cancelled by the caller.
-	ctx, cancel := context.WithCancel(context.Background())
-	go func() {
-		<-f.ran
-		cancel()
-	}()
-	if _, err := s.Publish(ctx, PublishOptions{ProjectID: "r1", Owner: "me", Visibility: Public}); !errors.Is(err, context.Canceled) {
-		t.Errorf("err = %v, want Canceled", err)
+	s, err = New(Options{Root: "/home/me/p", Projects: projects, Runner: f, PublishTimeout: 50 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := publish(context.Background(), s); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("err = %v, want DeadlineExceeded", err)
 	}
 }
 

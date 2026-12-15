@@ -21,7 +21,7 @@ type Cmd struct {
 	Env []string
 }
 
-// String renders the command for the op transcript ("git push -u origin x").
+// String renders the command for the op transcript ("git push origin x").
 func (c Cmd) String() string {
 	parts := make([]string, 0, 1+len(c.Args))
 	parts = append(parts, displayName(c.Name))

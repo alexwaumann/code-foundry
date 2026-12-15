@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
@@ -493,6 +494,9 @@ func (t *setupTracker) progress(projectID string) func(project.WorktreeEvent) {
 					return
 				}
 				st.Warning, st.Error, st.RefAt = "Could not reach "+ev.Remote, project.GitText(ev.Err), ev.RefAt
+				if errors.Is(ev.Err, repolock.ErrNoTurn) {
+					st.Warning = "Another Git command kept the repository busy" // the remote was not asked
+				}
 				st.end(SetupStepWarning, now)
 			case project.WorktreeAdding:
 				s.step(SetupStepWorktree, projectID).begin(now)
