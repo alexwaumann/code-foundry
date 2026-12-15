@@ -36,15 +36,12 @@ func TestControlCallsToAStuckClaude(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			start := time.Now()
 			err := tt.call()
+			// Only the bound ends a call with this error: at the caller's own deadline it is another.
 			var na *NoAnswerError
 			if !errors.As(err, &na) || !errors.Is(err, context.DeadlineExceeded) ||
 				!strings.Contains(err.Error(), "Claude did not answer the "+tt.what+" within 300ms") {
 				t.Errorf("err = %v", err)
-			}
-			if took := time.Since(start); took > 3*time.Second {
-				t.Errorf("took %s", took)
 			}
 		})
 	}
@@ -61,13 +58,10 @@ func TestSendToAStuckClaude(t *testing.T) {
 	t.Parallel()
 	e, s := newStallEnv(t, func(o *Options) { o.SendTimeout, o.CloseTimeout = 300*time.Millisecond, 300*time.Millisecond })
 	pid := e.pid(s.ID)
-	start := time.Now()
 	_, err := e.m.Send(e.ctx(), s.ID, Message{Text: strings.Repeat("y", 1<<20)})
+	// Only SendTimeout ends a write with this error. Claude never reads the rest.
 	if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "Claude stopped reading its input") {
 		t.Errorf("send: %v", err)
-	}
-	if took := time.Since(start); took > 3*time.Second {
-		t.Errorf("the send took %s", took)
 	}
 	e.waitFor(s.ID, "the close", func(s Thread) bool { return s.State == StateDisconnected })
 	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {

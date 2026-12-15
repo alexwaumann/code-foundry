@@ -504,8 +504,10 @@ func TestCloseIsGraceful(t *testing.T) {
 // A claude that outlives its closed stdin is terminated after CloseTimeout.
 func TestCloseTerminatesAfterTimeout(t *testing.T) {
 	t.Parallel()
+	const timeout = 100 * time.Millisecond
+	var logs syncBuffer
 	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_EXIT_DELAY=1m"},
-		func(o *Options) { o.CloseTimeout = 100 * time.Millisecond })
+		func(o *Options) { o.CloseTimeout, o.Log = timeout, slog.New(slog.NewTextHandler(&logs, nil)) })
 	s := e.connected(CreateOptions{})
 	start := time.Now()
 	if err := e.m.Close(e.ctx(), s.ID); err != nil {
@@ -515,8 +517,12 @@ func TestCloseTerminatesAfterTimeout(t *testing.T) {
 	if got.DisconnectReason != ReasonClosed || got.ExitCode != -1 {
 		t.Errorf("after terminate = %+v", got)
 	}
-	if el := time.Since(start); el > 2*time.Second {
-		t.Errorf("close took %v", el)
+	// Not before the timeout, and because of it. Left alone, claude outlives Close's ctx.
+	if el := time.Since(start); el < timeout {
+		t.Errorf("terminated after %v", el)
+	}
+	if !strings.Contains(logs.String(), "claude did not exit after stdin closed; terminating") {
+		t.Errorf("no word of the timeout in the log:\n%s", logs.String())
 	}
 }
 
