@@ -17,12 +17,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // deps are enough to make the providers, not to read.
 func deps() pageop.Deps {
-	return pageop.Deps{Bus: bus.New(), Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}}
+	b := bus.New()
+	return pageop.Deps{Bus: b, Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}, Git: projecttest.NewGitStatuses(b)}
 }
 
 func providers(t *testing.T, d pageop.Deps) []plugin.Provider {

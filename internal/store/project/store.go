@@ -1684,7 +1684,7 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 		next.Status.RefreshedAt = now
 		g.log.Debug("status failed", "project", projectID, "path", path, "err", err)
 	} else {
-		next.counts = statusLive
+		next.counts, next.countsAt = statusLive, now
 		next.Branch, next.Head, next.Detached = info.Branch, info.Head, info.Detached
 		op := readOperation(gitDir) // marker files only, no git command
 		next.Status = Status{

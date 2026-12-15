@@ -22,6 +22,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -49,7 +50,7 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	t.Helper()
 	events, root := bus.New(), t.TempDir()
 	p := &operationPages{t: t, gh: ghtest.New(events), pages: newPageEnv(t)}
-	providers, err := pageop.Providers(pageop.Deps{Bus: events, Gh: service(NewGh(p.gh))})
+	providers, err := pageop.Providers(pageop.Deps{Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events)})
 	if err != nil {
 		t.Fatal(err)
 	}

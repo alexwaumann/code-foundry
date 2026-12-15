@@ -86,9 +86,11 @@ type Worktree struct {
 	// checked out an existing branch.
 	StartPoint string
 
-	// counts is where Status came from, for GitStatus (gitstatus.go). Unexported:
-	// whatever maps a Worktree for a client or a plugin cannot carry it.
-	counts statusSource
+	// counts is where Status came from and countsAt when it was read there, which
+	// RefreshedAt does not say after a failure. For GitStatus (gitstatus.go). Unexported:
+	// whatever maps a Worktree for a client or a plugin cannot carry them.
+	counts   statusSource
+	countsAt time.Time
 }
 
 // Status is the git status of a worktree.

@@ -37,6 +37,11 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       task: { type: "string", required: true },
     },
   }],
+  ["git.worktrees", {
+    kind: "read", watch: true, needs: "", args: {
+      projectId: { type: "string", required: true },
+    },
+  }],
   ["pr.auto-merge", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },

@@ -94,12 +94,13 @@ func (cw cachedWorktree) toWorktree(projectID string) Worktree {
 	// verified live", preventing unverified cached status (with stripped Operation)
 	// from showing a dirtied or mid-rebase worktree as removable before the first live
 	// git status completes.
-	counts := statusUnread
+	counts, countsAt := statusUnread, time.Time{}
 	if cw.Status.RefreshedAtMs != 0 {
-		counts = statusCached
+		counts, countsAt = statusCached, time.UnixMilli(cw.Status.RefreshedAtMs)
 	}
 	return Worktree{
 		counts:    counts,
+		countsAt:  countsAt,
 		ProjectID: projectID,
 		Path:      cw.Path,
 		Branch:    cw.Branch,

@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
 // Deps is what the providers read from. Every field is required.
@@ -23,6 +24,8 @@ type Deps struct {
 	Bus *bus.Bus
 	// Gh answers as it answers the app, so a page and the app never disagree.
 	Gh codefoundryv1connect.GhServiceHandler
+	// Git has the projects' checkouts.
+	Git project.GitStatusReader
 }
 
 var providers []func(Deps) plugin.Provider

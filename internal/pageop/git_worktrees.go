@@ -1,0 +1,83 @@
+package pageop
+
+import (
+	"context"
+	"errors"
+
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+func init() {
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.GitWorktrees, gitWorktrees{d}) })
+}
+
+// gitWorktrees is a project's checkouts, from the project store's snapshot. The store follows
+// every registered checkout by itself, so a read starts nothing and a watch keeps nothing
+// alive.
+type gitWorktrees struct{ Deps }
+
+func (gitWorktrees) Normalize(a *pageapi.GitWorktreesArgs) error {
+	if a.ProjectID == "" {
+		return errors.New("expected a project's id")
+	}
+	return nil
+}
+
+func (p gitWorktrees) Read(_ context.Context, a pageapi.GitWorktreesArgs) (pageapi.ProjectWorktrees, error) {
+	st, ok := p.Git.GitStatus(a.ProjectID)
+	if !ok {
+		return pageapi.ProjectWorktrees{}, pageapi.Errorf(pageapi.NotFound, "no project with the id %q", a.ProjectID)
+	}
+	out := pageapi.ProjectWorktrees{DefaultBranch: st.DefaultBranch, Remotes: st.Remotes}
+	switch st.State {
+	case project.GitCurrent:
+		out.State = pageapi.WorktreesCurrent
+	case project.GitCached:
+		out.State = pageapi.WorktreesCached
+	case project.GitNone:
+		out.State = pageapi.WorktreesNotGit
+	case project.GitLoading:
+		return out, pageapi.Errorf(pageapi.Unavailable, "the project's checkouts have not been read yet")
+	default:
+		return out, pageapi.Errorf(pageapi.Unavailable, "cannot read the project's checkouts: %s", st.Error)
+	}
+	out.Worktrees = make([]pageapi.Worktree, len(st.Checkouts))
+	for i, c := range st.Checkouts {
+		out.Worktrees[i] = worktree(c)
+	}
+	return out, nil
+}
+
+func worktree(c project.Checkout) pageapi.Worktree {
+	out := pageapi.Worktree{
+		Path: c.Path, Main: c.Main, Managed: c.Managed, Branch: c.Branch, Head: c.Head,
+		State: pageapi.WorktreeState(c.State), Error: c.Error, ReadAt: c.ReadAt.UTC(),
+	}
+	if c.State == project.GitLoading || c.State == project.GitUnavailable {
+		return out
+	}
+	s := &pageapi.WorktreeStatus{
+		Staged: int32(c.Staged), Modified: int32(c.Modified), Untracked: int32(c.Untracked), Conflicted: int32(c.Conflicted),
+	}
+	if c.Upstream != "" {
+		s.Upstream = &pageapi.WorktreeUpstream{Name: c.Upstream, Gone: c.UpstreamGone, Ahead: int32(c.Ahead), Behind: int32(c.Behind)}
+	}
+	if c.BaseRef != "" {
+		s.Base = &pageapi.WorktreeBase{Name: c.BaseRef, Ahead: int32(c.BaseAhead), Behind: int32(c.BaseBehind), Landed: c.Landed}
+	}
+	if c.Operation != "" {
+		s.Operation = &pageapi.WorktreeOperation{
+			Kind: pageapi.GitOperation(c.Operation), Step: int32(c.OperationStep), Total: int32(c.OperationTotal), Branch: c.OperationBranch,
+		}
+	}
+	out.Status = s
+	return out
+}
+
+func (p gitWorktrees) Changes(a pageapi.GitWorktreesArgs) []plugin.Change {
+	return []plugin.Change{
+		plugin.On(p.Bus, func(e project.GitStatusChanged) bool { return e.ProjectID == a.ProjectID }),
+	}
+}
