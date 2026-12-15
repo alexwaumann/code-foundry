@@ -3,7 +3,7 @@ import type { PageAccessView } from "@/api/page";
 import { answerPage, changePageTrust } from "@/stores/pageAnswers";
 
 /** Bind the question to the entry that asked, including in a lightbox.
- * A manually trusted file needs a separate, revision-bound bridge answer. */
+ * A manually trusted file needs a separate bridge answer, kept across edits. */
 export function usePageConsent(access: PageAccessView | null | undefined) {
   const [askedBy, setAskedBy] = useState("");
   const [answering, setAnswering] = useState(false);

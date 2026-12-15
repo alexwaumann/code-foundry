@@ -13,7 +13,7 @@ import { useShellPane } from "@/shell/paneContext";
 import { runCommandForResult } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
 import { pageAnswered, pageChanges, usePageAnswers } from "@/stores/pageAnswers";
-import { ManualTrustControls, TrustPage } from "./PageTrust";
+import { TrustControls, TrustPage } from "./PageTrust";
 import { useFileChanges } from "./useTabRead";
 import { permissionTitles } from "./permissionTitles";
 
@@ -40,20 +40,21 @@ function PermissionRow({ group, busy, change }: { group: ArtifactPermission; bus
 function PermissionsBody({ path, artifactId, documentId }: ArtifactIdentity) {
   const changes = usePageAnswers((s) => pageChanges(s, path, []));
   const [retry, setRetry] = useState(0);
-  const [state, setState] = useState<{ review?: ArtifactReview; error?: string; changes: number; retry: number }>();
+  const [state, setState] = useState<{ review?: ArtifactReview; error?: string; documentId: string | undefined; changes: number; retry: number }>();
   const [failure, setFailure] = useState("");
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState<{ key: string; revision: string }>();
   const writing = useRef(false);
-  const stale = !state || state.changes !== changes || state.retry !== retry;
+  // An edit keeps the page and its answers. Read them again for the new document.
+  const stale = !state || state.documentId !== documentId || state.changes !== changes || state.retry !== retry;
   useEffect(() => {
     const controller = new AbortController();
     void getArtifactReview({ path, artifactId, documentId }, getUiContext(), controller.signal).then(
       (review) => {
-        if (!controller.signal.aborted) setState({ changes, retry, review });
+        if (!controller.signal.aborted) setState({ documentId, changes, retry, review });
       },
       (err: unknown) => {
-        if (!controller.signal.aborted) setState({ changes, retry, error: errorMessage(err) });
+        if (!controller.signal.aborted) setState({ documentId, changes, retry, error: errorMessage(err) });
       },
     );
     return () => { controller.abort(); };
@@ -148,8 +149,7 @@ function PermissionsBody({ path, artifactId, documentId }: ArtifactIdentity) {
 /** The host owns the trigger and panel. Neither lives in the HTML document. */
 export function ArtifactPermissions({ access, filePath, compact = false, hidden = false }: { access: PageAccessView | null | undefined; filePath: string; compact?: boolean; hidden?: boolean }) {
   // Reuse the tab or expanded page's watch, including a symlink's spelling.
-  // An atomic replacement can leave the rendered text exactly the same.
-  // Keep watching when unverified so restoring the original works, too.
+  // An edit is another document of the same page: read which one.
   useFileChanges(access?.path ? filePath : "", () => {
     if (access?.path) pageAnswered(access.path);
   }, { gone: true });
@@ -162,7 +162,7 @@ export function ArtifactPermissions({ access, filePath, compact = false, hidden 
   }
   if (!access.artifactId) return null;
   return (
-    <PermissionMenu key={`${access.path}\u0000${access.artifactId}\u0000${access.documentId ?? ""}`}
+    <PermissionMenu key={`${access.path}\u0000${access.artifactId}`}
       path={access.path} artifactId={access.artifactId} documentId={access.documentId}
       access={access} compact={compact} hasBridge={!access.artifactSdk && (access.consent === "owned" || access.consent === "allowed")} />
   );
@@ -192,13 +192,10 @@ function PermissionMenu({ path, artifactId, documentId, compact, hasBridge, acce
           <Button aria-label="Close permissions" variant="ghost" size="icon-xs" onClick={() => { setOpen(false); }}><X aria-hidden /></Button>
         </div>
         {(access.trustState !== "manual" || access.artifactSdk) && <PermissionsBody path={path} artifactId={artifactId} documentId={documentId} />}
-        {access.trustState === "manual"
-          ? <ManualTrustControls key={access.trustRevision} access={access} close={() => { setOpen(false); }} />
-          : <p className="shrink-0 border-t border-cf-divider bg-cf-surface-raised px-4 py-2.5 text-caption text-cf-text-muted">
-          {hasBridge
+        <TrustControls key={access.trustRevision} access={access} close={() => { setOpen(false); }}
+          note={hasBridge
             ? "These saved choices don’t restrict access through the existing page bridge."
-            : "These choices stay with this artifact until you change them."}
-        </p>}
+            : "These choices stay with this artifact until you change them."} />
       </PopoverContent>
     </Popover>
   );

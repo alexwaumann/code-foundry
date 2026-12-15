@@ -15,8 +15,9 @@ type Record struct {
 
 // Recorder records the owners it is told of (thread.PageRecorder) and refuses none.
 type Recorder struct {
-	mu   sync.Mutex
-	recs []Record
+	mu      sync.Mutex
+	recs    []Record
+	created []string
 }
 
 // Record implements thread.PageRecorder.
@@ -27,7 +28,22 @@ func (r *Recorder) Record(_ context.Context, id, path, how string) error {
 	return nil
 }
 
-// Records are the calls so far, in order.
+// RecordCreation implements thread.PageRecorder.
+func (r *Recorder) RecordCreation(_ context.Context, path string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.created = append(r.created, path)
+	return nil
+}
+
+// Created are the pages it was told a thread created, in order.
+func (r *Recorder) Created() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.created...)
+}
+
+// Records are the calls to Record so far, in order.
 func (r *Recorder) Records() []Record {
 	r.mu.Lock()
 	defer r.mu.Unlock()

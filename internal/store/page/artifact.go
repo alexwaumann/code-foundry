@@ -1,6 +1,7 @@
 package page
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -11,15 +12,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
 )
 
-// The host keeps creation evidence beside, and outside, the page's own
-// cf.storage. An owner, a path, an old consent or a directory name is
-// insufficient. The ID is a public identifier, never a bearer credential.
+// The host keeps a page's trust beside, and outside, the page's own
+// cf.storage. An owner, an old consent or opening the file is insufficient.
 const artifactFile = "artifact.json"
 
 type artifactService struct {
@@ -27,20 +26,37 @@ type artifactService struct {
 	Origin string `json:"origin"`
 }
 
+// artifactRecord is the trust in one canonical path. It says nothing about
+// the file's bytes, so no edit, replacement or deletion touches it. Records
+// from before also name a file and its digest, which are ignored.
 type artifactRecord struct {
-	Manual      bool                       `json:"manual,omitempty"`
-	Suspended   bool                       `json:"suspended,omitempty"`
-	Bridge      Consent                    `json:"bridge,omitempty"`
-	Services    map[string]artifactService `json:"services,omitempty"`
-	ID          string                     `json:"id"`
-	File        string                     `json:"file"`
-	Digest      string                     `json:"digest"`
-	Size        int64                      `json:"size"`
-	DocumentID  string                     `json:"document_id,omitempty"`
-	SDK         bool                       `json:"sdk,omitempty"`
+	// ID is a public identifier, never a bearer credential.
+	ID string `json:"id"`
+	// Manual is the user's own trust. Otherwise a thread created the page.
+	Manual bool `json:"manual,omitempty"`
+	// Suspended is the user's revocation. Only the user lifts it.
+	Suspended bool    `json:"suspended,omitempty"`
+	Bridge    Consent `json:"bridge,omitempty"`
+	// Binding is part of every document ID and changes when the user trusts
+	// the page again, so a view from before the revocation never resumes.
+	Binding     string                     `json:"document_id,omitempty"`
 	Revision    string                     `json:"revision,omitempty"`
 	Decisions   map[string]bool            `json:"decisions,omitempty"`
+	Services    map[string]artifactService `json:"services,omitempty"`
 	Credentials map[string]string          `json:"credentials,omitempty"` // key to immutable Keychain item
+}
+
+func (r artifactRecord) trusted() bool { return r.ID != "" && !r.Suspended }
+
+// edition is a trusted page with the bytes its file has now. DocumentID
+// binds a view to them. It is empty when there is no document to serve, for
+// a file that is too large or unreadable. The page is still trusted then.
+type edition struct {
+	artifactRecord
+	dir, key   string
+	documentID string
+	sdk        bool
+	body       []byte
 }
 
 func contentDigest(content string) string {
@@ -48,51 +64,47 @@ func contentDigest(content string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Identify the same regular file and bytes. A replacement with identical
-// contents is still a different document. Validate an open descriptor and
-// check its name again after reading to reject a concurrent replacement.
-func fingerprint(ctx context.Context, real string, size int64, capture io.Writer) (artifactRecord, error) {
-	if err := ctx.Err(); err != nil {
-		return artifactRecord{}, err
-	}
+// openEntry opens a file that can be served as a document.
+func openEntry(real string) (*os.File, error) {
 	f, err := os.OpenFile(real, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return artifactRecord{}, err
+		return nil, err
+	}
+	fi, err := f.Stat()
+	switch {
+	case err != nil:
+	case !fi.Mode().IsRegular():
+		err = ErrInvalidArgument
+	case fi.Size() > MaxArtifactDocument:
+		err = ErrArtifactTooLarge
+	default:
+		return f, nil
+	}
+	_ = f.Close()
+	return nil, err
+}
+
+func checkEntry(real string) error {
+	f, err := openEntry(real)
+	if err == nil {
+		_ = f.Close()
+	}
+	return err
+}
+
+// readEntry reads the file once. The document ID covers exactly these bytes,
+// so a write in progress yields another edition and never a mixed one.
+func readEntry(real string) ([]byte, error) {
+	f, err := openEntry(real)
+	if err != nil {
+		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	fi, err := f.Stat()
-	if err != nil {
-		return artifactRecord{}, err
+	body, err := io.ReadAll(io.LimitReader(f, MaxArtifactDocument+1))
+	if err == nil && len(body) > MaxArtifactDocument {
+		err = ErrArtifactTooLarge
 	}
-	sys, ok := fi.Sys().(*syscall.Stat_t)
-	if !ok || !fi.Mode().IsRegular() || fi.Size() != size {
-		return artifactRecord{}, ErrInvalidArgument
-	}
-	sum := sha256.New()
-	var dst io.Writer = sum
-	if capture != nil {
-		dst = io.MultiWriter(sum, capture)
-	}
-	// An external replacement may be arbitrarily large. Read no more
-	// than the observed size and stop if the caller has gone away.
-	for left := fi.Size(); left > 0; {
-		if err := ctx.Err(); err != nil {
-			return artifactRecord{}, err
-		}
-		n, err := io.CopyN(dst, f, min(left, 256<<10))
-		if err != nil {
-			return artifactRecord{}, err
-		}
-		left -= n
-	}
-	after, err := os.Lstat(real)
-	if err != nil {
-		return artifactRecord{}, err
-	}
-	if !os.SameFile(fi, after) || after.Size() != fi.Size() || !after.ModTime().Equal(fi.ModTime()) {
-		return artifactRecord{}, errors.New("page changed while checking its identity")
-	}
-	return artifactRecord{Size: size, File: fmt.Sprintf("%d:%d:%d:%d", sys.Dev, sys.Ino, sys.Birthtimespec.Sec, sys.Birthtimespec.Nsec), Digest: hex.EncodeToString(sum.Sum(nil))}, nil
+	return body, err
 }
 
 func readArtifact(dir string) (artifactRecord, error) {
@@ -104,86 +116,75 @@ func readArtifact(dir string) (artifactRecord, error) {
 	if err != nil {
 		return doc, err
 	}
-	if err := json.Unmarshal(b, &doc); err != nil || doc.ID == "" || doc.Digest == "" || doc.File == "" {
+	if err := json.Unmarshal(b, &doc); err != nil || doc.ID == "" {
 		return artifactRecord{}, errors.New("invalid artifact record")
 	}
-	// Derive stable IDs for older records without rewriting them on read.
-	// Document identity stays independent of permission changes.
-	if doc.DocumentID == "" {
-		doc.DocumentID = contentDigest("document:" + doc.ID + ":" + doc.File + ":" + doc.Digest)
-	}
+	// Derive a stable value for older records without rewriting them.
 	if doc.Revision == "" {
-		doc.Revision = contentDigest(doc.ID + ":" + doc.File + ":" + doc.Digest)
+		doc.Revision = contentDigest("revision:" + doc.ID)
 	}
 	return doc, nil
 }
 
-// GeneratedID returns an ID only for a verified revision. It deliberately
-// ignores the thread ledger, whose entries can change after every show.
-func (s *Store) GeneratedID(ctx context.Context, path string) string {
-	if s.o.StorageRoot == "" {
-		return ""
-	}
-	real, err := s.Resolve(path)
-	if err != nil {
-		return ""
-	}
-	_, doc, _ := s.verifiedArtifact(ctx, real, "", nil)
-	if doc.Manual {
-		return ""
-	}
-	return doc.ID
-}
-
-// Hash outside the shared storage lock. A writer must check the revision
-// again under the lock before applying any changes.
-func (s *Store) verifiedArtifact(ctx context.Context, real, documentID string, capture io.Writer) (string, artifactRecord, error) {
-	s.storeMu.Lock()
-	dir, _ := s.storageOf(real)
-	s.storeMu.Unlock()
+// record is the trust in the page at real and where it is kept. A page in a
+// thread's own pages directory needs no record of its creation: its place
+// says it, however it was written. Called with storeMu held.
+func (s *Store) record(real string) (dir, key string, doc artifactRecord, err error) {
+	dir, key = s.storageOf(real)
 	if dir == "" {
-		return "", artifactRecord{}, ErrUnverifiedArtifact
+		return "", "", doc, ErrUnverifiedArtifact
 	}
-	doc, err := readArtifact(dir)
-	if err != nil {
-		return "", artifactRecord{}, err
+	doc, err = readArtifact(dir)
+	if err == nil && doc.ID == "" && s.pagesThread(real) != "" {
+		doc.ID = contentDigest("page:" + real)
+		doc.Revision = contentDigest("revision:" + doc.ID)
 	}
-	if doc.ID == "" || doc.Suspended || (documentID != "" && doc.DocumentID != documentID) {
-		return "", artifactRecord{}, ErrUnverifiedArtifact
-	}
-	if capture != nil && doc.Size > MaxArtifactDocument {
-		return "", artifactRecord{}, ErrArtifactTooLarge
-	}
-	got, err := fingerprint(ctx, real, doc.Size, capture)
-	if err != nil || doc.File != got.File || doc.Digest != got.Digest {
-		if ctx.Err() != nil {
-			return "", artifactRecord{}, ctx.Err()
-		}
-		return "", artifactRecord{}, ErrUnverifiedArtifact
-	}
-	// An edit and a revert can leave identical bytes in the same file.
-	// Check the generation again before delivering a captured document.
-	// A permission-only edit leaves the document ID intact.
-	if capture != nil {
-		s.storeMu.Lock()
-		current, err := readArtifact(dir)
-		s.storeMu.Unlock()
-		if err != nil {
-			return "", artifactRecord{}, err
-		}
-		if current.Suspended || current.ID != doc.ID || current.DocumentID != doc.DocumentID {
-			return "", artifactRecord{}, ErrUnverifiedArtifact
-		}
-		doc = current
-	}
-	return dir, doc, nil
+	return dir, key, doc, err
 }
 
-// RecordGeneration accepts only an observed creation, or an edit of an
-// identified artifact. For an edit the live tool must have seen the same
-// ID at start and the same previous bytes. This also handles atomic saves.
-// Never call this from a show command, a page request or transcript replay.
-func (s *Store) RecordGeneration(ctx context.Context, path, priorID string, original *string, content string) error {
+func (s *Store) trustRecord(real string) (artifactRecord, error) {
+	s.storeMu.Lock()
+	defer s.storeMu.Unlock()
+	_, _, doc, err := s.record(real)
+	return doc, err
+}
+
+// edition reads a trusted page. With a documentID it must still be that one,
+// and ErrUnverifiedArtifact says the view has to load the page again.
+func (s *Store) edition(ctx context.Context, real, documentID string) (edition, error) {
+	if err := ctx.Err(); err != nil {
+		return edition{}, err
+	}
+	s.storeMu.Lock()
+	dir, key, doc, err := s.record(real)
+	s.storeMu.Unlock()
+	if err != nil {
+		return edition{}, err
+	}
+	if !doc.trusted() {
+		return edition{}, ErrUnverifiedArtifact
+	}
+	ed := edition{artifactRecord: doc, dir: dir, key: key}
+	body, err := readEntry(real)
+	switch {
+	case err == nil:
+		sum := sha256.Sum256(body)
+		ed.body, ed.sdk = body, sdkEntry(body)
+		ed.documentID = contentDigest("document:" + doc.ID + ":" + doc.Binding + ":" + hex.EncodeToString(sum[:]))
+	case errors.Is(err, ErrArtifactTooLarge) && documentID != "":
+		return edition{}, err
+	}
+	if documentID != "" && ed.documentID != documentID {
+		return edition{}, ErrUnverifiedArtifact
+	}
+	return ed, nil
+}
+
+// RecordCreation trusts a page that a thread's agent created, or the app's
+// own. A path with a decision keeps it: creating the file again neither
+// replaces its identity nor lifts a revocation. Never call this from a show
+// command, a page request or transcript replay.
+func (s *Store) RecordCreation(ctx context.Context, path string) error {
 	real, err := s.Resolve(path)
 	if err != nil {
 		return err
@@ -191,72 +192,35 @@ func (s *Store) RecordGeneration(ctx context.Context, path, priorID string, orig
 	if s.o.StorageRoot == "" {
 		return errors.New("page: no artifact storage")
 	}
-	if err := s.recordGeneration(ctx, real, priorID, original, content); err != nil {
+	created, err := s.recordCreation(ctx, real)
+	if err != nil {
 		return fmt.Errorf("page: record artifact %s: %w", real, err)
 	}
-	s.publish(real)
+	if created {
+		s.publish(real)
+	}
 	return nil
 }
 
-func (s *Store) recordGeneration(ctx context.Context, real, priorID string, original *string, content string) error {
-	doc, err := fingerprint(ctx, real, int64(len(content)), nil)
-	if err != nil {
-		return err
-	}
-	if doc.Digest != contentDigest(content) {
-		return errors.New("the page does not match the write result")
-	}
-	var retire map[string]string
-	var dir, keptAs string
-	defer func() {
-		for _, ref := range retire {
-			s.discardCredential(ctx, dir, ref)
-		}
-	}()
+func (s *Store) recordCreation(ctx context.Context, real string) (bool, error) {
 	s.storeMu.Lock()
 	defer s.storeMu.Unlock()
-	dir, keptAs = s.storageOf(real)
-	old, err := readArtifact(dir)
-	if err != nil {
-		return err
+	if err := ctx.Err(); err != nil {
+		return false, err
 	}
-	if original != nil && (old.Manual || priorID == "" || old.ID != priorID || old.Digest != contentDigest(*original)) {
-		return errors.New("the previous artifact does not match")
+	dir, key, doc, err := s.record(real)
+	if err != nil || doc.ID != "" {
+		return false, err
 	}
-	// An SDK document is self-contained. Don't change the renderer for
-	// existing HTML that depends on preview-relative assets or /cf/bridge.js.
-	doc.SDK = sdkEntry(content)
-	doc.DocumentID = rand.Text()
-	doc.Revision = rand.Text()
-	switch {
-	case old.File == doc.File && old.Digest == doc.Digest:
-		return nil
-	case original != nil:
-		doc.ID, doc.Decisions, doc.Credentials, doc.Services = old.ID, old.Decisions, old.Credentials, old.Services
-	default:
-		doc.ID = rand.Text()
-	}
-	if err := s.installArtifact(dir, keptAs, doc); err != nil {
-		return err
-	}
-	if doc.ID != old.ID {
-		retire = old.Credentials
-	}
-	return nil
+	doc = artifactRecord{ID: rand.Text(), Binding: rand.Text(), Revision: rand.Text()}
+	return true, s.saveArtifact(dir, key, doc)
 }
 
-func (s *Store) installArtifact(dir, keptAs string, doc artifactRecord) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	if err := pagestorage.WriteAtomic(filepath.Join(dir, pathFile), []byte(keptAs)); err != nil {
-		return err
-	}
-	return s.saveArtifact(dir, doc)
-}
-
-func sdkEntry(content string) bool {
-	return strings.HasPrefix(strings.TrimLeft(strings.TrimPrefix(content, "\ufeff"), " \t\r\n"), "<!-- cf:artifact -->")
+// An SDK document is self-contained. Don't change the renderer for HTML that
+// depends on preview-relative assets or /cf/bridge.js.
+func sdkEntry(content []byte) bool {
+	content = bytes.TrimPrefix(content, []byte("\ufeff"))
+	return bytes.HasPrefix(bytes.TrimLeft(content, " \t\r\n"), []byte("<!-- cf:artifact -->"))
 }
 
 func writeArtifact(dir string, doc artifactRecord) error {

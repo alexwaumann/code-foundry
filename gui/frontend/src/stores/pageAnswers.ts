@@ -57,8 +57,8 @@ export function applyPageEvent(ev: PageEventView): void {
   }));
 }
 
-/** Submit only the reviewed file revision. A rejection triggers a fresh
- * grant, never a replay against the replacement document. */
+/** Submit only against the decision the user saw. A rejection triggers a
+ * fresh grant, never a replay against the newer decision. */
 export async function changePageTrust(access: PageAccessView, action: "trust" | "untrust" | "allow-bridge" | "deny-bridge"): Promise<boolean> {
   if (!access.trustRevision || !access.path) return false;
   const res = await runCommandForResult("page.trust.set", {

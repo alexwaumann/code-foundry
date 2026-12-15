@@ -15,6 +15,17 @@ it("carries a verified artifact ID independently of the legacy bridge and owners
   expect(pageAccessFromJson(JSON.stringify({ ...command, artifact_id: 3 }))?.artifactId).toBeUndefined();
 });
 
+it("reads the trust of a page the user, a thread or nobody trusts", () => {
+  const trust = (over: object) => {
+    const v = toPageAccessView(create(PageAccessSchema, { path: "/h/a.html", consent: PageConsent.NOT_ASKED, trustRevision: "r", ...over }));
+    return [v?.trustState, v?.trustRevision, v?.trustHistory];
+  };
+  expect(trust({ trustState: "manual" })).toEqual(["manual", "r", undefined]);
+  expect(trust({ trustState: "sandbox", trustHistory: "restore" })).toEqual(["sandbox", "r", "restore"]);
+  // A page a thread created names no state, and the user can still stop trusting it.
+  expect(trust({ artifactId: "a" })).toEqual([undefined, "r", undefined]);
+});
+
 describe("loading the verified HTML entry", () => {
   const identity = { path: "/h/a.html", artifactId: "a", documentId: "d" };
   const signal = new AbortController().signal;

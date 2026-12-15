@@ -101,15 +101,18 @@ type Owner struct {
 
 // Access is what the daemon says about one page file.
 type Access struct {
-	// Trust distinguishes manual approval from creation and legacy ownership.
+	// TrustState is TrustSandbox for an untrusted page, TrustManual for one the user
+	// trusted and "" for one a thread created. TrustRevision is what SetTrust needs to
+	// change it, and TrustHistory "restore" when trusting it again brings back what it had.
 	TrustState, TrustRevision, TrustHistory string
-	// ArtifactID is present only for a verified revision. It grants no access.
+	// ArtifactID is a trusted page's identity, which no edit changes. It grants no access.
 	ArtifactID string
-	// DocumentID names the exact entry bytes and changes on a verified edit.
+	// DocumentID names the exact entry bytes a view was served and changes with them. It
+	// never decides trust. "" for a page too large to serve as a document.
 	DocumentID string
-	// ArtifactSDK is a rendering hint for a verified, self-contained artifact.
+	// ArtifactSDK is a rendering hint for a trusted, self-contained artifact.
 	ArtifactSDK bool
-	// DirectPreview selects the verified preview route for ordinary HTML.
+	// DirectPreview selects the trusted preview route for ordinary HTML.
 	DirectPreview bool
 	// Path is the file's absolute path, symlinks resolved, spelled as on disk
 	// (fsx.OnDiskPath): the key of everything here.
@@ -421,12 +424,12 @@ func (s *Store) Access(ctx context.Context, path string) (Access, error) {
 	}
 	a, err := s.access(ctx, real)
 	if err == nil {
-		_, doc, verifyErr := s.verifiedArtifact(ctx, real, "", nil)
-		if verifyErr == nil {
-			a.setDocument(doc)
+		ed, trustErr := s.edition(ctx, real, "")
+		if trustErr == nil {
+			a.setDocument(ed)
 		} else if s.o.StorageRoot != "" {
 			a.TrustState = TrustSandbox
-			s.reviewFile(ctx, &a)
+			s.reviewFile(&a)
 		}
 	}
 	return a, err
@@ -565,7 +568,6 @@ func (s *Store) SetConsent(ctx context.Context, path string, allowed bool) (Acce
 // owns it, or the user allowed it. ErrNotAsked or ErrRefused otherwise, and Resolve's
 // errors.
 func (s *Store) Allow(ctx context.Context, path string) (Access, error) {
-	// A manual approval has its own document-bound bridge decision.
 	real, err := s.Resolve(path)
 	if err != nil {
 		return Access{}, err
@@ -574,7 +576,7 @@ func (s *Store) Allow(ctx context.Context, path string) (Access, error) {
 	if err != nil {
 		return Access{}, err
 	}
-	if err := s.checkManualBridge(ctx, &a); err != nil {
+	if err := s.checkBridge(ctx, &a); err != nil {
 		return Access{}, err
 	}
 	switch {
@@ -725,9 +727,9 @@ func (s *Store) goneLong(real, dir string) bool {
 // Sweep removes the storage of every page whose file does not exist (deleted or moved; a
 // moved page starts empty at its new path) and that was last written more than SweepAfter
 // ago, and of a directory that does not say whose it is. A file that cannot be looked at
-// (no permission, its volume away) is not known to be gone: its storage stays. Owners and
-// answers stay: they are rows, not files, and a file that comes back at its path is the
-// same page. New runs it once.
+// (no permission, its volume away) is not known to be gone: its storage stays. Owners,
+// answers and the trust in the path stay (forgetPage): a file that comes back at its path
+// is the same page, and one the user stopped trusting is still not trusted. New runs it once.
 func (s *Store) Sweep(ctx context.Context) {
 	s.sweepMu.Lock()
 	defer s.sweepMu.Unlock()
@@ -752,16 +754,56 @@ func (s *Store) Sweep(ctx context.Context) {
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			continue // unreadable metadata is not evidence of an abandoned credential
 		}
-		keep := false
+		known, keep := false, false
 		if err == nil {
 			real := string(b)
-			keep = filepath.IsAbs(real) && s.storageDir(real) == dir && !s.goneLong(real, dir)
+			known = filepath.IsAbs(real) && s.storageDir(real) == dir
+			keep = known && !s.goneLong(real, dir)
 		}
 		if !s.sweepCredentials(ctx, dir, keep) || keep {
 			continue
+		}
+		if known {
+			if kept, err := forgetPage(dir); kept || err != nil {
+				if err != nil {
+					s.o.Log.Warn("remove a gone page's storage", "dir", dir, "err", err)
+				}
+				continue
+			}
 		}
 		if err := os.RemoveAll(dir); err != nil {
 			s.o.Log.Warn("remove a gone page's storage", "dir", dir, "err", err)
 		}
 	}
+}
+
+// forgetPage removes what a gone page stored and keeps the user's decisions about its path
+// and the identity they belong to. False: there are none, and the directory can go.
+func forgetPage(dir string) (bool, error) {
+	doc, err := readArtifact(dir)
+	if err != nil {
+		return true, err // it may be a revocation
+	}
+	if doc.ID == "" {
+		return false, nil
+	}
+	if len(doc.Credentials)+len(doc.Services) > 0 {
+		doc.Credentials, doc.Services = nil, nil // their Keychain items are gone
+		if err := writeArtifact(dir, doc); err != nil {
+			return true, err
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return true, err
+	}
+	for _, e := range entries {
+		if e.Name() == artifactFile || e.Name() == pathFile {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			return true, err
+		}
+	}
+	return true, nil
 }

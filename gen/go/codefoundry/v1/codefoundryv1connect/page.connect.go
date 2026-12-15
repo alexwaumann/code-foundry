@@ -68,11 +68,11 @@ const (
 type PageServiceClient interface {
 	// GetPage says who owns the page and whether it may use the bridge.
 	GetPage(context.Context, *connect.Request[v1.GetPageRequest]) (*connect.Response[v1.GetPageResponse], error)
-	// The shell binds both calls to the verified document it delivered.
+	// The shell binds both calls to the document it delivered.
 	// The daemon checks the corresponding group before access and delivery.
 	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
 	WatchArtifactResource(context.Context, *connect.Request[v1.WatchArtifactResourceRequest]) (*connect.ServerStreamForClient[v1.ArtifactResource], error)
-	// Subscribe to one SDK event source for this verified edition.
+	// Subscribe to one SDK event source for this edition.
 	WatchArtifactEvents(context.Context, *connect.Request[v1.WatchArtifactEventsRequest]) (*connect.ServerStreamForClient[v1.ArtifactEvent], error)
 	// One gesture, an optional host question, then one result. Never reconnect.
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest]) (*connect.ServerStreamForClient[v1.ArtifactActionResponse], error)
@@ -262,11 +262,11 @@ func (c *pageServiceClient) ArtifactCredential(ctx context.Context, req *connect
 type PageServiceHandler interface {
 	// GetPage says who owns the page and whether it may use the bridge.
 	GetPage(context.Context, *connect.Request[v1.GetPageRequest]) (*connect.Response[v1.GetPageResponse], error)
-	// The shell binds both calls to the verified document it delivered.
+	// The shell binds both calls to the document it delivered.
 	// The daemon checks the corresponding group before access and delivery.
 	ReadArtifactResource(context.Context, *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error)
 	WatchArtifactResource(context.Context, *connect.Request[v1.WatchArtifactResourceRequest], *connect.ServerStream[v1.ArtifactResource]) error
-	// Subscribe to one SDK event source for this verified edition.
+	// Subscribe to one SDK event source for this edition.
 	WatchArtifactEvents(context.Context, *connect.Request[v1.WatchArtifactEventsRequest], *connect.ServerStream[v1.ArtifactEvent]) error
 	// One gesture, an optional host question, then one result. Never reconnect.
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest], *connect.ServerStream[v1.ArtifactActionResponse]) error

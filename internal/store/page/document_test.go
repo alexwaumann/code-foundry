@@ -5,17 +5,21 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
-func TestArtifactSDKRequiresVerifiedOptIn(t *testing.T) {
+func TestArtifactSDKFollowsTheEntry(t *testing.T) {
 	ctx := t.Context()
 	e := newEnv(t)
 	path := e.file(e.home, "queue.html")
 	const marker = "<!-- cf:artifact -->"
-	var previous *string
-	var id string
+	e.put(path, marker)
+	if a := e.access(path); a.ArtifactSDK {
+		t.Fatalf("the marker enabled the SDK: %+v", a)
+	}
+	if err := e.s.RecordCreation(ctx, path); err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		html string
 		sdk  bool
@@ -25,103 +29,40 @@ func TestArtifactSDKRequiresVerifiedOptIn(t *testing.T) {
 		{"\ufeff\n \t" + marker, true},
 		{"<p>ordinary preview</p>", false},
 	} {
-		if err := os.WriteFile(path, []byte(tc.html), 0600); err != nil {
-			t.Fatal(err)
-		}
-		if a := e.access(path); a.ArtifactSDK || a.DirectPreview || a.ArtifactID != "" {
-			t.Fatalf("unverified entry enabled SDK: %+v", a)
-		}
-		if err := e.s.RecordGeneration(ctx, path, id, previous, tc.html); err != nil {
-			t.Fatal(err)
-		}
-		e.open()
+		e.put(path, tc.html)
 		a := e.access(path)
-		if a.ArtifactSDK != tc.sdk || a.DirectPreview != !tc.sdk || a.ArtifactID == "" || id != "" && a.ArtifactID != id {
-			t.Fatalf("%q after restart: %+v", tc.html, a)
+		if a.ArtifactSDK != tc.sdk || a.DirectPreview != !tc.sdk || a.ArtifactID == "" {
+			t.Fatalf("%q: %+v", tc.html, a)
 		}
 		loaded, data, err := e.s.OpenArtifact(ctx, path, a.DocumentID)
 		if err != nil || loaded.ArtifactSDK != tc.sdk || loaded.DirectPreview != a.DirectPreview || string(data) != tc.html {
 			t.Fatalf("open: %+v, %v", loaded, err)
 		}
-		id, previous = a.ArtifactID, &tc.html
 	}
 }
 
-func TestArtifactDocumentLifetime(t *testing.T) {
+func TestDocumentSurvivesPermissionChanges(t *testing.T) {
 	e := newEnv(t)
-	ctx := t.Context()
-	path := e.file(e.home, "board.html")
-	const original = "<p>hi</p>"
-	if err := e.s.RecordGeneration(ctx, path, "", nil, original); err != nil {
-		t.Fatal(err)
-	}
-	// An existing record can already have a decision without a document ID.
-	dir := e.s.storageDir(real(t, path))
-	old, err := readArtifact(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	old.DocumentID = ""
-	old.Decisions = map[string]bool{"pr.read": true}
-	if err := writeArtifact(dir, old); err != nil {
-		t.Fatal(err)
-	}
-	a := e.access(path)
-	if a.DocumentID == "" || a.ArtifactID != old.ID {
-		t.Fatalf("legacy identity: %+v", a)
-	}
-	e.open()
+	path := e.created("board.html", "<p>hi</p>")
 	p := e.review(path)
-	if p.DocumentID != a.DocumentID || p.Revision != old.Revision {
-		t.Fatalf("after restart: %+v", p)
-	}
-	saved, err := e.s.SetArtifactPermissions(ctx, path, PermissionChange{
-		ArtifactID: p.ArtifactID, Revision: p.Revision, Deny: []string{"pr.read"},
-	})
-	if err != nil || saved.DocumentID != a.DocumentID || saved.Revision == p.Revision {
-		t.Fatalf("permission edit: %+v, %v", saved, err)
+	saved, err := e.s.SetArtifactPermissions(t.Context(), path, PermissionChange{ArtifactID: p.ArtifactID, Revision: p.Revision, Deny: []string{"pr.read"}})
+	if err != nil || saved.DocumentID != p.DocumentID || saved.Revision == p.Revision {
+		t.Fatalf("permission change: %+v, %v", saved, err)
 	}
 	alias := filepath.Join(e.home, "board-link.html")
 	if err := os.Symlink(path, alias); err != nil {
 		t.Fatal(err)
 	}
-	opened, html, err := e.s.OpenArtifact(ctx, alias, a.DocumentID)
-	if err != nil || opened.Path != a.Path || opened.DocumentID != a.DocumentID || string(html) != original {
-		t.Fatalf("verified read: %+v, %q, %v", opened, html, err)
-	}
-	// A -> B -> A on the very same inode must not revive A's old channel.
-	previous := original
-	for _, text := range []string{"<p>世界</p>", original} {
-		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
-			t.Fatal(err)
-		}
-		if err := e.s.RecordGeneration(ctx, path, a.ArtifactID, &previous, text); err != nil {
-			t.Fatal(err)
-		}
-		now := e.review(path)
-		if now.ArtifactID != a.ArtifactID || now.DocumentID == a.DocumentID || now.Revision == saved.Revision || len(now.Groups) != 1 || now.Groups[0].Decision != "deny" {
-			t.Fatalf("edited: %+v", now)
-		}
-		if _, data, err := e.s.OpenArtifact(ctx, path, a.DocumentID); !errors.Is(err, ErrUnverifiedArtifact) || data != nil {
-			t.Fatalf("stale read: %v", err)
-		}
-		if _, data, err := e.s.OpenArtifact(ctx, path, now.DocumentID); err != nil || string(data) != text {
-			t.Fatalf("fresh read: %q %v", data, err)
-		}
-		previous = text
-	}
-	if string(html) != original {
-		t.Fatal("an edit changed already delivered bytes")
+	opened, html, err := e.s.OpenArtifact(t.Context(), alias, p.DocumentID)
+	if err != nil || opened.Path != p.Path || opened.DocumentID != p.DocumentID || string(html) != "<p>hi</p>" {
+		t.Fatalf("read: %+v, %q, %v", opened, html, err)
 	}
 }
 
 func TestOpenArtifact(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
-	path := e.file(e.home, "report.html")
-	if err := e.s.RecordGeneration(ctx, path, "", nil, "<p>hi</p>"); err != nil {
-		t.Fatal(err)
-	}
+	path := e.created("report.html", "<p>hi</p>")
 	a := e.access(path)
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
@@ -133,7 +74,7 @@ func TestOpenArtifact(t *testing.T) {
 	}{
 		{"empty ID", ctx, path, "", ErrUnverifiedArtifact},
 		{"artifact ID", ctx, path, a.ArtifactID, ErrUnverifiedArtifact},
-		{"unverified", ctx, e.file(e.home, "copy.html"), a.DocumentID, ErrUnverifiedArtifact},
+		{"untrusted", ctx, e.file(e.home, "copy.html"), a.DocumentID, ErrUnverifiedArtifact},
 		{"missing", ctx, filepath.Join(e.home, "missing.html"), a.DocumentID, ErrNotFound},
 		{"guarded", ctx, e.file(e.home, "secret/other.html"), a.DocumentID, ErrGuarded},
 		{"cancelled", cancelled, path, a.DocumentID, context.Canceled},
@@ -152,55 +93,23 @@ func TestOpenArtifact(t *testing.T) {
 	}
 }
 
-type onCapture func()
-
-func (fn onCapture) Write(p []byte) (int, error) {
-	fn()
-	return len(p), nil
-}
-
-func TestArtifactChangedDuringCapture(t *testing.T) {
-	e := newEnv(t)
-	ctx := t.Context()
-	path := e.file(e.home, "report.html")
-	if err := e.s.RecordGeneration(ctx, path, "", nil, "<p>hi</p>"); err != nil {
-		t.Fatal(err)
-	}
-	a := e.access(path)
-	dir := e.s.storageDir(a.Path)
-	// Simulate the generation change at a deterministic point during
-	// the read, without relying on file timestamp granularity.
-	change := onCapture(func() {
-		doc, err := readArtifact(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		doc.DocumentID, doc.Revision = "another-document", "another-review"
-		if err := writeArtifact(dir, doc); err != nil {
-			t.Fatal(err)
-		}
-	})
-	if _, _, err := e.s.verifiedArtifact(ctx, a.Path, a.DocumentID, change); !errors.Is(err, ErrUnverifiedArtifact) {
-		t.Fatalf("stale capture: %v", err)
-	}
-}
-
+// A page that outgrows the ceiling keeps its trust and has no document to serve.
 func TestArtifactDocumentLimit(t *testing.T) {
 	e := newEnv(t)
-	ctx := t.Context()
-	path := e.file(e.home, "large.html")
-	text := strings.Repeat("a", MaxArtifactDocument+1)
-	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.s.RecordGeneration(ctx, path, "", nil, text); err != nil {
+	path := e.created("large.html", "<p>hi</p>")
+	small := e.access(path)
+	if err := os.Truncate(path, MaxArtifactDocument+1); err != nil {
 		t.Fatal(err)
 	}
 	a := e.access(path)
-	if a.DocumentID == "" || a.DirectPreview {
-		t.Fatalf("expected metadata only for large page, got %+v", a)
+	if a.ArtifactID != small.ArtifactID || a.TrustState != "" || a.DocumentID != "" || a.DirectPreview {
+		t.Fatalf("large page: %+v", a)
 	}
-	if _, body, err := e.s.OpenArtifact(ctx, path, a.DocumentID); !errors.Is(err, ErrArtifactTooLarge) || body != nil {
+	if _, body, err := e.s.OpenArtifact(t.Context(), path, small.DocumentID); !errors.Is(err, ErrArtifactTooLarge) || body != nil {
 		t.Fatalf("oversize: %d bytes %v", len(body), err)
+	}
+	e.put(path, "<p>hi</p>")
+	if a := e.access(path); a.DocumentID != small.DocumentID || !a.DirectPreview {
+		t.Fatalf("small again: %+v", a)
 	}
 }

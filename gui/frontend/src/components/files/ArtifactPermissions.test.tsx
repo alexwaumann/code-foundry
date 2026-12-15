@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe("artifact permissions in the host", () => {
-  it("trusts only the reviewed file, with a separate confirmation, and drops a stale review", async () => {
+  it("trusts a page with a separate confirmation that an edit leaves open, and drops a stale review", async () => {
     const file: PageAccessView = { ...access, artifactId: "", documentId: "", trustState: "sandbox", trustRevision: "first" };
     const view = render(<ArtifactPermissions access={file} />);
     fireEvent.click(screen.getByTestId("page-trust"));
@@ -57,10 +57,13 @@ describe("artifact permissions in the host", () => {
     fireEvent.click(screen.getByText("Cancel"));
     expect(run).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("page-trust"));
-    view.rerender(<ArtifactPermissions access={{ ...file, trustRevision: "next", trustHistory: "replace" }} />);
+    expect(screen.getByText(/stays trusted after any change/).textContent).toContain("requires separate approval");
+    view.rerender(<ArtifactPermissions access={{ ...file }} />);
+    expect(screen.getByText("Trust page")).toBeTruthy();
+    view.rerender(<ArtifactPermissions access={{ ...file, trustRevision: "next", trustHistory: "restore" }} />);
     expect(screen.queryByText("Trust page")).toBeNull();
     fireEvent.click(screen.getByTestId("page-trust"));
-    expect(screen.getByText(/remove the previous/)).toBeTruthy();
+    expect(screen.getByText(/restore its saved permissions/)).toBeTruthy();
     run.mockResolvedValue(null);
     fireEvent.click(screen.getByText("Trust page"));
     await screen.findByRole("alert");
@@ -82,6 +85,33 @@ describe("artifact permissions in the host", () => {
     fireEvent.click(screen.getByText("Return to sandbox"));
     await waitFor(() => { expect(screen.queryByTestId("artifact-permissions-panel")).toBeNull(); });
     expect(run).toHaveBeenCalledExactlyOnceWith("page.trust.set", { path: access.path, revision: "reviewed", action: "untrust" }, { inView: true });
+  });
+
+  it("stops trusting a page a thread created, which has no bridge answer of its own", async () => {
+    get.mockResolvedValue(review("r1"));
+    run.mockResolvedValue({});
+    render(<ArtifactPermissions access={{ ...access, trustRevision: "r1" }} />);
+    open();
+    await screen.findByRole("switch", { name: "Read pull requests" });
+    expect(screen.queryByText("Code Foundry bridge")).toBeNull();
+    expect(screen.queryByText("Trusted by you")).toBeNull();
+    fireEvent.click(screen.getByText("Stop trusting"));
+    fireEvent.click(screen.getByText("Return to sandbox"));
+    await waitFor(() => { expect(screen.queryByTestId("artifact-permissions-panel")).toBeNull(); });
+    expect(run).toHaveBeenCalledExactlyOnceWith("page.trust.set", { path: access.path, revision: "r1", action: "untrust" }, { inView: true });
+  });
+
+  it("stays open and reads the same answers again when the file is edited", async () => {
+    get.mockResolvedValue(review("r1"));
+    const { rerender } = render(<ArtifactPermissions access={{ ...access, trustRevision: "r1" }} />);
+    open();
+    await screen.findByRole("switch", { name: "Read pull requests" });
+    fireEvent.click(screen.getByText("Stop trusting"));
+    rerender(<ArtifactPermissions access={{ ...access, trustRevision: "r1", documentId: "d2" }} />);
+    await waitFor(() => { expect(get).toHaveBeenLastCalledWith({ path: access.path, artifactId: "a1", documentId: "d2" }, expect.anything(), expect.any(AbortSignal)); });
+    expect(screen.getByText("Return to sandbox")).toBeTruthy();
+    await waitFor(() => { expect(read().getAttribute("aria-disabled")).toBe("false"); });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("never treats bridge approval or thread ownership as verification", () => {
@@ -196,16 +226,13 @@ describe("artifact permissions in the host", () => {
     expect(read().getAttribute("aria-checked")).toBe("false");
   });
 
-  it.each([
-    ["a different artifact replaces the file", { artifactId: "new" }],
-    ["a verified edit changes the document", { documentId: "d2" }],
-  ] as const)("closes and cancels in-flight reads when %s", async (_why, change) => {
+  it("closes and cancels in-flight reads when another artifact takes the path", async () => {
     const pending = deferred<ArtifactReview>();
     get.mockReturnValue(pending.promise);
     const { rerender } = render(<ArtifactPermissions access={access} />);
     open();
     const signal = get.mock.calls[0]?.[2] as AbortSignal;
-    rerender(<ArtifactPermissions access={{ ...access, ...change }} />);
+    rerender(<ArtifactPermissions access={{ ...access, artifactId: "new" }} />);
     expect(signal.aborted).toBe(true);
     expect(screen.queryByRole("dialog")).toBeNull();
     await act(async () => { pending.resolve(review("r1")); await pending.promise; });

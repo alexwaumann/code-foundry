@@ -24,7 +24,7 @@ function useTrustDecision(access: PageAccessView, close: () => void) {
       setSaving(false);
     }
   };
-  return { saving, save, error: failed && <p role="alert" className="text-caption text-cf-error-text">Couldn’t save this decision. Review the current file and try again.</p> };
+  return { saving, save, error: failed && <p role="alert" className="text-caption text-cf-error-text">Couldn’t save this decision. Review the page and try again.</p> };
 }
 
 export function TrustPage({ access, compact }: { access: PageAccessView; compact: boolean }) {
@@ -51,9 +51,8 @@ export function TrustPage({ access, compact }: { access: PageAccessView; compact
           <p className="mt-1 text-caption wrap-anywhere text-cf-text-muted"><bdi>{tildify(access.path)}</bdi></p>
         </div>
         <p className="text-body-sm">This file will run directly in WebKit. Only trust it if you trust its source and the scripts it loads.</p>
-        <p className="text-body-sm text-cf-text-muted">Changes to this file require a new decision. Access to Code Foundry data requires separate approval.</p>
-        {access.trustHistory === "restore" && <p className="text-body-sm text-cf-warning-text">Trusting this version again will restore its saved permissions and credentials.</p>}
-        {access.trustHistory === "replace" && <p className="text-body-sm text-cf-warning-text">This file has changed. Trusting it will remove the previous version’s saved permissions and credentials.</p>}
+        <p className="text-body-sm text-cf-text-muted">It stays trusted after any change to the file, until you stop trusting it.{access.trustHistory !== "restore" && " Access to Code Foundry data requires separate approval."}</p>
+        {access.trustHistory === "restore" && <p className="text-body-sm text-cf-warning-text">Trusting this page again will restore its saved permissions and credentials.</p>}
         {error}
         <div className="flex justify-end gap-2">
           <Button size="xs" variant="outline" disabled={saving} onClick={() => { setOpen(false); }}>Cancel</Button>
@@ -64,13 +63,15 @@ export function TrustPage({ access, compact }: { access: PageAccessView; compact
   );
 }
 
-export function ManualTrustControls({ access, close }: { access: PageAccessView; close: () => void }) {
+/** The foot of a trusted page's panel: the user can stop trusting any page, also one a thread created (`note`). */
+export function TrustControls({ access, note, close }: { access: PageAccessView; note?: string | undefined; close: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const { saving, save, error } = useTrustDecision(access, close);
+  const manual = access.trustState === "manual";
   const allowed = access.consent === "allowed";
   return (
     <div className="flex shrink-0 flex-col gap-2 border-t border-cf-divider px-4 py-3">
-      {!confirm && !access.artifactSdk && (
+      {!confirm && manual && !access.artifactSdk && (
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-body-sm font-medium">Code Foundry bridge</p>
@@ -81,12 +82,12 @@ export function ManualTrustControls({ access, close }: { access: PageAccessView;
           </Button>
         </div>
       )}
-      {confirm && <p className="text-body-sm">Return to the sandbox and stop access in all open views? Saved SDK permissions and credentials will be inactive until you trust this version again.</p>}
+      {confirm && <p className="text-body-sm">Return to the sandbox and stop access in all open views? Changes to the file won’t bring the trust back. Trusting the page again restores its saved permissions and credentials.</p>}
       {error}
       <div className="flex items-center justify-end gap-2">
         {confirm
           ? <Button size="xs" variant="ghost" disabled={saving} onClick={() => { setConfirm(false); }}>Cancel</Button>
-          : <span className="mr-auto text-caption text-cf-text-muted">Trusted by you</span>}
+          : <p className="min-w-0 flex-1 text-caption text-cf-text-muted">{manual ? "Trusted by you" : note}</p>}
         <Button size="xs" variant={confirm ? "destructive" : "outline"} disabled={saving}
           onClick={() => { if (confirm) void save("untrust"); else setConfirm(true); }}>{confirm ? "Return to sandbox" : "Stop trusting"}</Button>
       </div>

@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	ErrUnverifiedArtifact = errors.New("this page is not a verified artifact")
-	ErrStalePermissions   = errors.New("review the artifact permissions again because the document or a decision changed")
+	ErrUnverifiedArtifact = errors.New("this page is not trusted, or it changed since it was opened")
+	ErrStalePermissions   = errors.New("review the artifact permissions again because a decision changed")
 )
 
 // ArtifactPermission uses host descriptions only. Ask is a proposed group,
@@ -70,8 +70,8 @@ func groupSet(allow, deny []string) (map[string]bool, error) {
 	return out, nil
 }
 
-func (doc artifactRecord) snapshot(real string, request map[string]bool) PermissionSnapshot {
-	s := PermissionSnapshot{Path: real, ArtifactID: doc.ID, DocumentID: doc.DocumentID, Revision: doc.Revision, Groups: []ArtifactPermission{}}
+func (doc edition) snapshot(real string, request map[string]bool) PermissionSnapshot {
+	s := PermissionSnapshot{Path: real, ArtifactID: doc.ID, DocumentID: doc.documentID, Revision: doc.Revision, Groups: []ArtifactPermission{}}
 	s.CredentialKeys = slices.Sorted(maps.Keys(doc.Credentials))
 	for _, key := range s.CredentialKeys {
 		if origin := doc.service(key); origin != "" {
@@ -108,21 +108,21 @@ func (s *Store) ArtifactPermissions(ctx context.Context, path string, request []
 	if err != nil {
 		return PermissionSnapshot{}, err
 	}
-	_, doc, err := s.verifiedArtifact(ctx, real, "", nil)
+	doc, err := s.edition(ctx, real, "")
 	if err != nil {
 		return PermissionSnapshot{}, err
 	}
 	return doc.snapshot(real, groups), nil
 }
 
-// PermissionChange applies to exactly the document and review the user saw.
+// PermissionChange applies to exactly the page and review the user saw.
 type PermissionChange struct {
 	ArtifactID, Revision string
 	Allow, Deny          []string
 }
 
-// SetArtifactPermissions records all answers atomically. A verified edit
-// keeps existing decisions but invalidates outstanding reviews.
+// SetArtifactPermissions records all answers atomically. An edit of the page
+// keeps them and any outstanding review.
 func (s *Store) SetArtifactPermissions(ctx context.Context, path string, change PermissionChange) (PermissionSnapshot, error) {
 	answers, err := groupSet(change.Allow, change.Deny)
 	if err != nil {
@@ -135,14 +135,14 @@ func (s *Store) SetArtifactPermissions(ctx context.Context, path string, change 
 	if err != nil {
 		return PermissionSnapshot{}, err
 	}
-	dir, doc, err := s.verifiedArtifact(ctx, real, "", nil)
+	doc, err := s.edition(ctx, real, "")
 	if err != nil {
 		return PermissionSnapshot{}, err
 	}
 	if doc.ID != change.ArtifactID || doc.Revision != change.Revision {
 		return PermissionSnapshot{}, ErrStalePermissions
 	}
-	changed, err := s.commitPermissions(ctx, dir, &doc, answers)
+	changed, err := s.commitPermissions(ctx, real, &doc.artifactRecord, answers)
 	if err != nil {
 		return PermissionSnapshot{}, err
 	}
@@ -152,17 +152,17 @@ func (s *Store) SetArtifactPermissions(ctx context.Context, path string, change 
 	return doc.snapshot(real, nil), nil
 }
 
-func (s *Store) commitPermissions(ctx context.Context, dir string, doc *artifactRecord, answers map[string]bool) (bool, error) {
+func (s *Store) commitPermissions(ctx context.Context, real string, doc *artifactRecord, answers map[string]bool) (bool, error) {
 	s.storeMu.Lock()
 	defer s.storeMu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	current, err := readArtifact(dir)
+	dir, key, current, err := s.record(real)
 	if err != nil {
 		return false, err
 	}
-	if current.ID != doc.ID || current.Revision != doc.Revision {
+	if !current.trusted() || current.ID != doc.ID || current.Revision != doc.Revision {
 		return false, ErrStalePermissions
 	}
 	if doc.Decisions == nil {
@@ -179,5 +179,5 @@ func (s *Store) commitPermissions(ctx context.Context, dir string, doc *artifact
 		return false, nil
 	}
 	doc.Revision = rand.Text()
-	return true, s.saveArtifact(dir, *doc)
+	return true, s.saveArtifact(dir, key, *doc)
 }

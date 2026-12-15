@@ -1,9 +1,11 @@
 package thread
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -149,5 +151,39 @@ func TestRemoveLeavesItsPagesOwnerless(t *testing.T) {
 	}
 	if a, err := pages.Access(e.ctx(), p); err != nil || a.Owner != other.ID {
 		t.Fatalf("shown by another: %+v, %v", a, err)
+	}
+}
+
+// Only a live Write that created the file says a thread created a page: not a transcript's
+// replay, an overwrite, an edit, or a result that does not say so. Its size does not matter,
+// though the log keeps no result over maxResultJSON.
+func TestProjectorTellsCreatedPages(t *testing.T) {
+	const path = "/h/report.html"
+	content := strings.Repeat("x", maxResultJSON+1)
+	create := fmt.Sprintf(`{"type":"create","filePath":%q,"content":%q,"originalFile":null}`, path, content)
+	for _, tt := range []struct {
+		name, tool, extra, result string
+		isError, want             bool
+	}{
+		{name: "created", tool: "Write", result: create, want: true},
+		{name: "replay", tool: "Write", extra: `"isReplay":true,`, result: create},
+		{name: "synthetic", tool: "Write", extra: `"isSynthetic":true,`, result: create},
+		{name: "failed", tool: "Write", result: create, isError: true},
+		{name: "no evidence", tool: "Write", result: "null"},
+		{name: "overwrite", tool: "Write", result: strings.Replace(create, `"create"`, `"update"`, 1)},
+		{name: "had an original", tool: "Write", result: strings.Replace(create, `:null`, `:"old"`, 1)},
+		{name: "another file", tool: "Write", result: strings.Replace(create, path, "/h/other.html", 1)},
+		{name: "edit", tool: "Edit", result: create},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newProjector(itemWriter{log: newThreadLog("s", bus.New(), time.Now, nil), save: func(Item) {}}, runningTotals{known: true})
+			var got []string
+			p.createdPage = func(path string) { got = append(got, path) }
+			p.event(claudestream.Parse(fmt.Appendf(nil, `{"type":"assistant","message":{"id":"m","role":"assistant","content":[{"type":"tool_use","id":"t","name":%q,"input":{"file_path":%q,"content":%q}}]}}`, tt.tool, path, content)))
+			p.event(claudestream.Parse(fmt.Appendf(nil, `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"ok","is_error":%t}]},%s"tool_use_result":%s}`, tt.isError, tt.extra, tt.result)))
+			if want := []string{path}; tt.want != slices.Equal(got, want) || !tt.want && got != nil {
+				t.Fatalf("told %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

@@ -70,11 +70,11 @@ func newPageEnv(t *testing.T) pageEnv {
 	return pageEnv{root: root, store: s}
 }
 
-func TestPageGeneratedID(t *testing.T) {
+func TestPageCreatedByAThread(t *testing.T) {
 	e := newPageEnv(t)
 	p := filepath.Join(e.root, "new.html")
 	ctx := t.Context()
-	if err := e.store.RecordGeneration(ctx, p, "", nil, "<p>x</p>"); err != nil {
+	if err := e.store.RecordCreation(ctx, p); err != nil {
 		t.Fatal(err)
 	}
 	h := NewPage(e.store, e.root, nil)
@@ -83,7 +83,7 @@ func TestPageGeneratedID(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := r.Msg.Page; got.ArtifactId == "" || got.Consent != v1.PageConsent_PAGE_CONSENT_NOT_ASKED {
-		t.Fatalf("generated: %v", got)
+		t.Fatalf("created: %v", got)
 	}
 }
 
@@ -97,7 +97,7 @@ func TestGetPageVerifiedDocument(t *testing.T) {
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := e.store.RecordGeneration(ctx, path, "", nil, text); err != nil {
+		if err := e.store.RecordCreation(ctx, path); err != nil {
 			t.Fatal(err)
 		}
 		meta, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: "~/new.html"}))
