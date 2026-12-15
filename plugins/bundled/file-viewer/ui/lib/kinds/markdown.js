@@ -1,14 +1,13 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import { useCallback, useRef } from "react";
-import { Markdown, view } from "@cf/view";
-import { useAddress } from "../useFile.js";
+import { Markdown, useFileUrl, view } from "@cf/view";
 import { anchor, decoded, folder, linkLines, localPath } from "../paths.js";
 import { endsIn } from "./kind.js";
 /** A picture beside the document. One on the web is its own address. */
 function Picture({ src, alt, base }) {
     const path = localPath(src);
-    const { url } = useAddress(path, { base });
-    const address = path === null ? src : url;
+    const { data } = useFileUrl(path === null ? null : { path, base });
+    const address = path === null ? src : data?.url;
     return address ? _jsx("img", { src: address, alt: alt }) : _jsx("span", { className: "missing-image text-caption", children: alt || src });
 }
 /** Lets every address through to Picture. `image` alone hears only of those on the web. */

@@ -14,6 +14,8 @@ is no default `base`.
 | "file.read" | `{ path, base?, offset?, length?, tail?, revision?, after? }` | `revision`, `size`, `offset`, `next`, `mark`, `binary`, and `text` or `contents` (base64). |
 | "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `revision`. |
 
+In React, use [the hooks](#a-file-in-react), which do all that follows.
+
 Watch "file.stat" and read again when `revision` is another one. The watch never carries
 the contents. A path with nothing at it is `exists: false`, not an error, and the
 watch tells when a file appears there. Saves by rename count as a change of the same path.
@@ -59,6 +61,34 @@ const stop = cfView.watch("file.stat", { path }, (stat) => {
 - A page reads what the app's File tab reads: the home folder and the temp folders. Refused
   as `invalid`, also through a symlink: `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.netrc`,
   `~/.git-credentials` and Code Foundry's own data, except its checkouts and pages.
+
+## A file in React
+
+`useFile` has a file's text as it is on the disk now: read in parts, again after each change,
+and from the start if the file changes meanwhile. The last text stays until the next is there.
+
+```jsx
+const file = useFile({ path: model.path }, { line: location?.line })
+if (!file.data) return file.error ?? (file.loading ? "Loading…" : "No file")
+return <>
+  <Code name={model.path} text={file.data.text} />
+  {!file.data.whole && <button onClick={file.more}>Show more</button>}
+</>
+```
+
+- `data` has `text`, `start`, `end` and `size` in bytes, `whole`, `binary` (then the text is
+  empty) and `revision`. `as: "bytes"` gives `bytes`, a Uint8Array, for `text`.
+- It reads 4 MiB, or `limit` bytes, and on until `line` is there. `more()` adds as much again.
+- `from: "end"` is for a log: the last 1 MiB, then what is added. Old lines go from the start
+  once there is twice as much, and `start` says how far.
+- `error` and `code` can come with `data`, which is then the last that was read. `not-found`
+  means nothing is there now. `reload()` reads again without a change.
+- Another `path`, or another target for the page, starts empty. `null` reads nothing.
+
+`useFileUrl({ path })` has the address for what is shown, and another one after a change:
+`<img src={file.data?.url} onError={file.onError} />`. `onError` asks once more for each
+revision, as an address ends when Code Foundry restarts. Each of these hooks holds one of the
+page's 16 watches. Images in `Markdown` hold none.
 
 ## Images, PDFs, video and audio
 

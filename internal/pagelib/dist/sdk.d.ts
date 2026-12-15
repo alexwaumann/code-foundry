@@ -1962,6 +1962,77 @@ declare module "@cf/internal/pagelib/patch" {
   /** Use the host parser but keep mutable renderer state and dependencies out of the SDK types. */
   export function parse(text: string): PatchFile[];
 }
+declare module "@cf/internal/pagelib/useFile" {
+  import type { FileAddress, FileTarget, PageErrorCode } from "@cf/internal/pagelib/operations";
+  /** Which part of a file a page has. */
+  export interface FileRange {
+      /** Where the part begins and ends in the file, in bytes. */
+      start: number;
+      end: number;
+      /** The whole file's, in bytes. */
+      size: number;
+      /** The part is all of the file. */
+      whole: boolean;
+      /** The file is not text. */
+      binary: boolean;
+      /** The file's when it was read, as in "file.stat". */
+      revision: string;
+  }
+  /** `text` is empty for a binary file. What is not valid UTF-8 in it reads as �. */
+  export interface FileText extends FileRange {
+      text: string;
+  }
+  export interface FileBytes extends FileRange {
+      bytes: Uint8Array<ArrayBuffer>;
+  }
+  export interface FileState<T> {
+      /** Until the first answer. */
+      loading: boolean;
+      /** The last one that was read stays while the file is read again, and when that fails. */
+      data?: T;
+      error?: string;
+      /** "not-found": nothing is at the path. The file is read once it is there. */
+      code?: PageErrorCode;
+      /** Reads as much again, from the start of a file that is not here whole. */
+      more: () => void;
+      /** Reads the file again now. No change needs it. */
+      reload: () => void;
+  }
+  export interface FileOptions {
+      /** "start", which is the default, or "end" for a file that something writes to, such as a log:
+       * its last lines, and then each change adds what was written. The first lines go once there is
+       * twice the limit. */
+      from?: "start" | "end";
+      /** How many bytes to read: 4 MiB from the start and 1 MiB from the end, which is the most there. */
+      limit?: number;
+      /** A line, counted from 1, to read on to from the start, whatever the limit. */
+      line?: number;
+  }
+  /**
+   * A file's text, or its bytes with `as: "bytes"`, as it is on the disk now: read in parts, and
+   * again after each change. A null file reads nothing. Holds one of the page's 16 watches.
+   */
+  export function useFile(file: FileTarget | null, options?: FileOptions & {
+      as?: "text";
+  }): FileState<FileText>;
+  export function useFile(file: FileTarget | null, options: Omit<FileOptions, "line"> & {
+      as: "bytes";
+  }): FileState<FileBytes>;
+  export interface FileUrlState {
+      /** Until the first answer. */
+      loading: boolean;
+      /** Its `url` is for `src`, or for a library that loads by address. A file that changed has another one. */
+      data?: FileAddress;
+      error?: string;
+      code?: PageErrorCode;
+      /** Asks for another address, once for each revision of the file. For the element's onError: an address ends when Code Foundry restarts. */
+      onError: () => void;
+  }
+  /** An address for a file, such as an image or a video, and another one after each change. A null file has none. */
+  export function useFileUrl(file: FileTarget | null): FileUrlState;
+  /** Without `watched` the address is of the file as it is when it is first asked for. */
+  export function useAddress(file: FileTarget | null, watched: boolean): FileUrlState;
+}
 declare module "@cf/ui" {
   /**
    * /cf/ui.js (`@cf/ui`, docs/notes/page-library.md): every component in components/ui as the
@@ -2005,6 +2076,7 @@ declare module "@cf/view" {
   import type { PatchFile } from "@cf/internal/pagelib/patch";
   export { phraseAtCaret } from "@cf/internal/lib/phraseAtCaret";
   export { parsePullRequestUrl, type PullRequestUrl } from "@cf/internal/lib/prUrl";
+  export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "@cf/internal/pagelib/useFile";
   export { VirtualList, type VirtualListProps } from "@cf/internal/pagelib/VirtualList";
   export { Code, type CodeProps, type LineRange } from "@cf/internal/pagelib/Code";
   export { copyText } from "@cf/internal/pagelib/copyText";

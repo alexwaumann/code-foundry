@@ -1,14 +1,13 @@
 import { useCallback, useRef } from "react";
-import { Markdown, view } from "@cf/view";
-import { useAddress } from "../useFile.js";
+import { Markdown, useFileUrl, view } from "@cf/view";
 import { anchor, decoded, folder, linkLines, localPath } from "../paths.js";
 import { endsIn, type BodyProps, type Kind } from "./kind.js";
 
 /** A picture beside the document. One on the web is its own address. */
 function Picture({ src, alt, base }: { src: string; alt: string; base: string }) {
   const path = localPath(src);
-  const { url } = useAddress(path, { base });
-  const address = path === null ? src : url;
+  const { data } = useFileUrl(path === null ? null : { path, base });
+  const address = path === null ? src : data?.url;
   return address ? <img src={address} alt={alt} /> : <span className="missing-image text-caption">{alt || src}</span>;
 }
 

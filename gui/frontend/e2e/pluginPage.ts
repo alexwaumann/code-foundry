@@ -80,7 +80,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       Object.assign(self, { draft: null, state: null });
       snapshot(theme);
     };
-    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; id?: number; command?: string; args?: { path: string } }>) => {
+    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; id?: number; command?: string; args?: { path: string; base?: string } }>) => {
       self.sent.push(data);
       const { id = 0, command = "", args } = data;
       if (data.type === "cf:view:read" && args) setTimeout(() => { port.postMessage({ type: "cf:view:response", id, result: read(command, args) }); }, 5);
@@ -90,8 +90,8 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       }
       if (data.type === "cf:view:unwatchResource") watches.delete(id);
       if (data.type === "cf:view:watchResource" && args) {
-        watches.set(id, args.path);
-        port.postMessage({ type: "cf:view:resource", id, result: stat(args.path) });
+        watches.set(id, full(args));
+        port.postMessage({ type: "cf:view:resource", id, result: stat(full(args)) });
       }
       if (data.type === "cf:view:ready") snapshot(theme);
       if ((data.type !== "cf:view:draft" && data.type !== "cf:view:remember") || data.instance !== instance) return;

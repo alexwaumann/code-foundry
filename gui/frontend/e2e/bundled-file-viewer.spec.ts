@@ -3,8 +3,8 @@ import { invoked, openPluginPage, showFile, writeFile } from "./pluginPage";
 
 /**
  * The bundled file viewer (plugins/bundled/file-viewer) as one document that is given one file
- * after another, which the app may do with any page of the role "file". How it reads a file is
- * in the plugin's own tests.
+ * after another, which the app may do with any page of the role "file". How a file is read is
+ * in the page SDK's tests (src/pagelib/useFile.test.tsx).
  */
 const code = (n: number) => Array.from({ length: n }, (_, i) => `const line${String(i + 1)} = ${String(i + 1)}`).join("\n");
 const row = (page: Page, line: number) => page.locator(`[data-content] [data-line="${String(line)}"]`);

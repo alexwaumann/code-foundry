@@ -1,10 +1,11 @@
 /** @cf/view. One module instance per plugin document, with no app store. */
 import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
-import type { Bridge } from "./bridge";
+import { bytes, client } from "./client";
 import type { PatchFile } from "./patch";
 export { phraseAtCaret } from "@/lib/phraseAtCaret";
 export { parsePullRequestUrl, type PullRequestUrl } from "@/lib/prUrl";
+export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "./useFile";
 export { VirtualList, type VirtualListProps } from "./VirtualList";
 export { Code, type CodeProps, type LineRange } from "./Code";
 export { copyText } from "./copyText";
@@ -273,22 +274,7 @@ export interface ViewClient {
   open(kind: "thread" | "terminal"): Promise<boolean>;
 }
 
-// The injected client predates this SDK. Existing vanilla subscribers receive
-// model changes only, while React also observes local preference writes.
-function injected(): Bridge {
-  const bridge = (window as Window & { cfView?: Bridge }).cfView;
-  if (!bridge) throw new Error("@cf/view requires a Code Foundry plugin page");
-  return bridge;
-}
-const client = injected();
 export const view: ViewClient = client;
-
-function bytes(base64: string) {
-  const raw = atob(base64);
-  const data = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
-  return data;
-}
 
 /** One immutable patch, read in bounded parts. Reject on a changed base or content. */
 export async function readPullRequestDiff(target: PullRequestRevision, signal?: AbortSignal) {

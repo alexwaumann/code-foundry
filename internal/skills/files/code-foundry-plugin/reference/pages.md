@@ -344,9 +344,9 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `useThreads()` | Shares one list across components, null until the first snapshot. Check `archivedAt` if you want active threads only. |
 | `useThread(id)` | Shares the same list and index. Returns null while loading and undefined for a missing ID. A linked view can pass `useView()?.model.threadId`. |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
-| `Code` | Draws a file in the app's syntax colors. See [files](files.md). |
+| `useFile`, `useFileUrl`, `Code` | Read and draw a [file](files.md#a-file-in-react). |
 | `Markdown` | Pass `text`. See [files](files.md) and [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. Map indices to booleans in `taskOverrides` while saving. Clear on source change. |
-| `copyText(text)` | Copies text after a click or key press. See [files](files.md). |
+| `copyText(text)` | Copies text on a click or key press. See [files](files.md). |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
 | `useSharedPreference(key, initial)` | The same for [all targets](views.md#keep-a-choice-for-all-files). |
 | `useDraft(key, initial)` | A value and setter for temporary tab state such as a filter. Keys share 800 KiB in memory. Keep drafts small as each change sends the whole object. |
