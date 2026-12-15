@@ -65,7 +65,7 @@ it("gives what is declared and nothing else, with the zero values the daemon wri
     .toEqual({ id: "s", createdAt: "2026-01-01T00:00:00.120Z" });
   expect(declaredResult("pr.checks", { repo: "o/r", number: 7, checks: [{ name: "ci", status: "queued" }] }))
     .toEqual({ repo: "o/r", number: 7, checks: [{ name: "ci", status: "queued", provider: "" }] });
-  expect(declaredResult("thread.list", { threads: [] })).toEqual({});
+  expect(declaredResult("thread.list", {})).toEqual({ threads: [] });
   // An empty file is not a file that is not there.
   const file = { exists: true, revision: "r", size: 0, binary: false, submodule: false, truncated: false };
   expect(declaredResult("git.file", { ...file, text: "" })).toEqual({ ...file, text: "" });
@@ -130,7 +130,7 @@ it("tells a page why a read failed", async () => {
 
 it("reads threads, checks and patches of the mock's world", async () => {
   const { read } = trustedPage();
-  const { threads = [] } = await read<ThreadListResult>("thread.list", { limit: 3 });
+  const { threads } = await read<ThreadListResult>("thread.list", { limit: 3 });
   expect(threads).toHaveLength(3);
   const [first] = threads;
   expect(await read<ThreadSummary>("thread.get", { id: first?.id.slice(-6) })).toEqual(first);

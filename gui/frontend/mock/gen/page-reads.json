@@ -837,8 +837,7 @@
       "fields": [
         {
           "name": "projects",
-          "type": "ProjectSummary[]",
-          "optional": true
+          "type": "ProjectSummary[]"
         }
       ]
     },
@@ -1591,8 +1590,7 @@
       "fields": [
         {
           "name": "threads",
-          "type": "ThreadSummary[]",
-          "optional": true
+          "type": "ThreadSummary[]"
         }
       ]
     },
@@ -1721,8 +1719,7 @@
       "fields": [
         {
           "name": "workspaces",
-          "type": "WorkspaceSummary[]",
-          "optional": true
+          "type": "WorkspaceSummary[]"
         }
       ]
     },

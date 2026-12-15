@@ -1747,8 +1747,7 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** ProjectListResult is project.list's result. */
   export interface ProjectListResult {
-      /** Left out when there are none. */
-      projects?: ProjectSummary[];
+      projects: ProjectSummary[];
   }
   /** ProjectSummary is a project of project.list, and of the app's project events. */
   export interface ProjectSummary {
@@ -1828,13 +1827,11 @@ declare module "@cf/internal/pagelib/operations" {
   export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
   /** ThreadListResult is thread.list's result. */
   export interface ThreadListResult {
-      /** Left out when there are none. */
-      threads?: ThreadSummary[];
+      threads: ThreadSummary[];
   }
   /** WorkspaceListResult is workspace.list's result. */
   export interface WorkspaceListResult {
-      /** Left out when there are none. */
-      workspaces?: WorkspaceSummary[];
+      workspaces: WorkspaceSummary[];
   }
   /** WorkspaceSummary is a workspace of workspace.list, and of the app's workspace events. */
   export interface WorkspaceSummary {

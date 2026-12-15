@@ -31,17 +31,17 @@ type ThreadFilter struct {
 
 // ThreadListResult is thread.list's result.
 type ThreadListResult struct {
-	Threads []ThreadSummary `json:"threads,omitempty" doc:"Left out when there are none."`
+	Threads []ThreadSummary `json:"threads"`
 }
 
 // ProjectListResult is project.list's result.
 type ProjectListResult struct {
-	Projects []ProjectSummary `json:"projects,omitempty" doc:"Left out when there are none."`
+	Projects []ProjectSummary `json:"projects"`
 }
 
 // WorkspaceListResult is workspace.list's result.
 type WorkspaceListResult struct {
-	Workspaces []WorkspaceSummary `json:"workspaces,omitempty" doc:"Left out when there are none."`
+	Workspaces []WorkspaceSummary `json:"workspaces"`
 }
 
 // ThreadRenameArgs are thread.rename's.

@@ -203,7 +203,7 @@ func TestThreadListFilter(t *testing.T) {
 			Project: "p-1", Workspace: "w-1", Labels: []string{"a", "b"}, Limit: 3,
 		},
 	} {
-		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != "{}" {
+		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != `{"threads":[]}` {
 			t.Errorf("%s: %s %v", raw, got.Data, got.Err)
 		}
 		if !proto.Equal(service.filter, want) {

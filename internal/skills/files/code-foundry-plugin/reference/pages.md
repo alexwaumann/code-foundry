@@ -96,7 +96,7 @@ before the page is connected, such as a read in its first script, is sent once i
 async function recent() {
   const result = await view.read("thread.list", { status: "idle", limit: 20 })
   if (!result.ok) throw new Error(result.error)
-  return result.data.threads ?? []
+  return result.data.threads
 }
 
 view.subscribe(({ commands }) => {
