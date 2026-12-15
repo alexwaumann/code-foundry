@@ -10,7 +10,9 @@ import { artifactActionHandlers } from "./artifactActions";
 import { navigations } from "./artifactNavigation";
 import { CommandError } from "./errors";
 import { EventHub } from "./eventHub";
+import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
+import { daemonCommand } from "./gen";
 import { MockPages } from "./pages";
 import { ConfirmNeeded, type World } from "./world";
 
@@ -30,7 +32,10 @@ function fixture() {
   const apply = vi.fn(() => ({ result: { existing: true, thread: "private" } }));
   const detail = { pullRequest: { repoSlug: "org/repo", number: 7 }, body: "[Guide](https://example.org/guide)" };
   const gh = { prDetails: { get: () => detail } };
-  const api = artifactActionHandlers({ pages, events, invoke, layout: { apply }, gh } as unknown as World);
+  const files = new MockFiles(() => undefined);
+  files.writeFile({ path: HOME + "/notes/a.go", baseDir: "", contents: bytes, modifiedAt: 0n, size: 0n, force: true, create: false });
+  const projects = new Map([["p-1", { id: "p-1", path: HOME + "/notes", worktrees: [{ path: HOME + "/notes", branch: "main" }] }]]);
+  const api = artifactActionHandlers({ pages, events, invoke, layout: { apply }, gh, files, projects } as unknown as World);
   function decide(trusted: boolean) {
     // Trusting again is another document: the one refused does not come back.
     ({ documentId } = pages.script(path, { trusted: String(trusted) }));
@@ -57,6 +62,12 @@ function asked(reply: unknown) {
 it("answers every navigation that a trusted file can make", () => {
   const declared = [...pageOperations].flatMap(([name, op]) => op.kind === "navigation" && op.needs !== "plugin" ? [name] : []);
   expect(Object.keys(navigations).sort()).toEqual(declared.sort());
+});
+
+it("answers every action that a trusted file can ask for", () => {
+  const unanswered = [...pageOperations].flatMap(([name, op]) =>
+    op.kind === "action" && op.needs !== "plugin" && !daemonCommand(name) ? [name] : []);
+  expect(unanswered).toEqual([]);
 });
 
 it("requires a trusted page and accepts just the public arguments", async () => {
@@ -182,4 +193,26 @@ it("holds an action to its declared limits and to what its provider checks", asy
     expect(invoke).toHaveBeenLastCalledWith(command, expect.anything(), given, false, true, expect.anything());
     await action.return?.();
   }
+});
+
+it("opens a file for the user, and tells the page nothing of one that it may not read", async () => {
+  const { run, apply } = fixture();
+  const opened = (title: string, params: object) => ({ op: "open_surface", focus: true, user: false, tab: { id: "", kind: "file", title, params } });
+  for (const [args, title, params] of [
+    [{ path: "a.go", base: "~/notes", line: 3, endLine: 5, edit: true }, "a.go",
+      { project: "p-1", base: HOME + "/notes", path: HOME + "/notes/a.go", line: "3", endLine: "5", edit: "1", seq: expect.any(String) as string }],
+    [{ path: "~/.ssh/none" }, "none", { project: "", base: HOME + "/.ssh", path: HOME + "/.ssh/none" }],
+  ] as const) {
+    const open = run("file.open", args);
+    expect((await open.next()).value).toEqual({ result: {} });
+    expect(apply).toHaveBeenLastCalledWith(opened(title, params), "", {}, false);
+    await open.return?.();
+  }
+  apply.mockClear();
+  for (const [args, rawMessage, code] of [
+    [{ path: "~/notes/none" }, `there is nothing at ${HOME}/notes/none`, Code.FailedPrecondition],
+    [{ path: "~/notes" }, HOME + "/notes is a folder", Code.InvalidArgument],
+    [{ path: "~/notes/a.go", endLine: 4 }, "endLine is the last line of a range, and line is its first", Code.InvalidArgument],
+  ] as const) await expect(run("file.open", args).next()).rejects.toMatchObject({ rawMessage, code });
+  expect(apply).not.toHaveBeenCalled();
 });

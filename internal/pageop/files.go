@@ -35,6 +35,19 @@ func (d Deps) openFile(path string) (*os.File, fsx.FileContents, error) {
 	return f, c, nil
 }
 
+// somethingAt is the file or the folder at path, which fileTarget made absolute. An error has
+// its code.
+func (d Deps) somethingAt(path string) (fsx.FileContents, error) {
+	c, err := d.Files.Stat(path)
+	switch {
+	case err != nil:
+		return c, fileError(err)
+	case c.NotFound:
+		return c, pageapi.Errorf(pageapi.NotFound, "there is nothing at %s", path)
+	}
+	return c, nil
+}
+
 // fileError is an error of Deps.Files with a code. A path that is refused is invalid and not
 // not-found: the user can see the file, and asking again never helps.
 func fileError(err error) error {

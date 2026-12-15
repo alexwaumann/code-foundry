@@ -968,6 +968,22 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
+      /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. */
+      "file.open": [
+          {
+              /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
+              path: string;
+              /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
+              base?: string;
+              /** The line to go to, counted from 1. */
+              line?: number;
+              /** The last line of a range that begins at line. The app's own viewer marks the first alone. */
+              endLine?: number;
+              /** Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told. */
+              edit?: boolean;
+          },
+          null
+      ];
       /** Merges the pull request once its requirements are met, or stops waiting with off. */
       "pr.auto-merge": [
           {

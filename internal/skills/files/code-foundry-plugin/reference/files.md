@@ -82,6 +82,27 @@ cfView.watch("file.stat", { path }, async (stat) => {
 - A page has no frames, so an `<iframe>` or `<embed>` of a PDF stays empty. Draw it with a
   library such as PDF.js.
 
+## Opening a file in the app
+
+Call this from a click or key press, like any action. It takes the same `path` and `base`
+as the reads and returns no data. `ok: false` comes with the reason in `error`.
+
+| Operation | Arguments | Effect |
+| --- | --- | --- |
+| "file.open" | `{ path, base?, line?, endLine?, edit? }` | A tab of the app, in the viewer the user has chosen. A file that is open already gets its tab shown, at the line. |
+
+```js
+row.onclick = () => cfView.invoke("file.open", { path: "src/queue.ts", base: checkout, line: 28, endLine: 35 })
+editButton.onclick = () => cfView.invoke("file.open", { path, edit: true })
+```
+
+- `line` counts from 1. `endLine` needs a `line`.
+- `edit` starts the app's own editor. Use it in place of one of your own: it saves, and asks
+  before it overwrites a change made meanwhile. A file it does not take opens in the viewer.
+- Nothing at the path is an error, and so is a folder. No operation makes a file.
+- It also takes a file that [pages may not read](#reading-the-users-disk), since only the
+  user sees it. It succeeds whether there is anything at that path or not.
+
 ## Drawing code
 
 `Code` from `@cf/view` (see [pages](pages.md)) draws a file as the app does, in the

@@ -53,6 +53,16 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["file.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
+      line: { type: "number", required: false, min: 1 },
+      endLine: { type: "number", required: false, min: 1 },
+      edit: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+  }],
   ["file.read", {
     kind: "read", watch: false, needs: "", args: {
       path: { type: "string", required: true },

@@ -81,6 +81,10 @@ returns no data. The host validates membership and applies the same
 delay, cache, budget and backoff as its own list. Open the tab normally
 regardless of whether the hint ran.
 
+### Files
+
+To open a file in a tab, see [files](files.md#opening-a-file-in-the-app).
+
 ### Dictating text
 
 In an installed page, show a voice control when

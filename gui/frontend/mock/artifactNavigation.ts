@@ -5,6 +5,7 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { GetDashboardResponseSchema, PullRequestDetailSchema } from "../src/gen/codefoundry/v1/gh_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
+import { fileTabOf } from "./artifactApps";
 import { isCommitSha, prDetailCall } from "./ghRules";
 import { pageReadFailed } from "./pageReadFailed";
 import type { World } from "./world";
@@ -88,8 +89,16 @@ function linkOf(world: World, a: Args): Destination {
 const toThread = (operation: string) => (_world: World, a: Args): Destination =>
   ({ question: { thread: { repo: String(a.repo), number: Number(a.number), operation, task: String(a.kind ?? "") } } });
 
-/** What answers each navigation (internal/pageop pr_navigation.go, pr_link.go). */
+// file.open declares no result: the page hears that the file has opened, and no more.
+function openFile(world: World, a: Args): Destination {
+  const { title, params } = fileTabOf(world, a);
+  openTab(world, "file", title, params);
+  return {};
+}
+
+/** What answers each navigation (internal/pageop file_open.go, pr_navigation.go, pr_link.go). */
 export const navigations: Readonly<Record<string, (world: World, args: Args) => Destination>> = {
+  "file.open": openFile,
   "pr.show": (world, a) => openTab(world, "pullrequest", "#" + String(a.number), target(a)),
   "pr.diff.show": (world, a) => openTab(world, "prdiff", "Diff #" + String(a.number), { ...target(a), ...(a.path ? { path: String(a.path) } : {}) }),
   "pr.search.open": searchOf,

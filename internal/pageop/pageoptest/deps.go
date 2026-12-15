@@ -23,5 +23,6 @@ func Deps() pageop.Deps {
 		Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}, Thread: codefoundryv1connect.UnimplementedThreadServiceHandler{},
 		Project: codefoundryv1connect.UnimplementedProjectServiceHandler{}, Workspace: codefoundryv1connect.UnimplementedWorkspaceServiceHandler{},
 		ThreadPullRequest: func(context.Context, string) (string, int, bool) { return "", 0, false },
+		Checkout:          func(string) (string, string, string) { return "", "", "" },
 	}
 }

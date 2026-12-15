@@ -7,6 +7,8 @@ import "time"
 // pages are open), ~/.ssh, ~/.gnupg, ~/.aws, ~/.netrc and ~/.git-credentials. What a symlink
 // leads to counts. A path that is refused, or outside those folders, is Invalid: the same
 // call fails again, and NotFound would tell a page that the file is not there.
+//
+// file.open shows a file to the user, and tells the page nothing of it.
 var (
 	// FileStat is file.stat.
 	FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys in the home folder and Code Foundry's own data.")
@@ -14,6 +16,9 @@ var (
 	FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage, "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
 	// FileURL is file.url.
 	FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage, "An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the revision is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
+
+	// FileOpen is file.open.
+	FileOpen = navigation[FileOpenArgs, None]("file.open", AnyPage, "Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path.")
 )
 
 // FileTarget names a file or a folder.
@@ -59,6 +64,14 @@ type FilePart struct {
 	Binary   bool    `json:"binary" doc:"The file is not text, by its type or a zero byte near its start. Its parts have contents."`
 	Text     *string `json:"text,omitempty" doc:"The part of a text file, cut between characters. Empty for an empty file."`
 	Contents []byte  `json:"contents,omitzero" doc:"The bytes in base64, in place of text: for a binary file, and for a part of a text file that is not valid UTF-8."`
+}
+
+// FileOpenArgs are file.open's.
+type FileOpenArgs struct {
+	FileTarget
+	Line    int  `json:"line,omitempty" min:"1" doc:"The line to go to, counted from 1."`
+	EndLine int  `json:"endLine,omitempty" min:"1" doc:"The last line of a range that begins at line. The app's own viewer marks the first alone."`
+	Edit    bool `json:"edit,omitempty" doc:"Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told."`
 }
 
 // FileAddress is file.url's result.

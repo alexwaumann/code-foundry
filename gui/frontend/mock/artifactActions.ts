@@ -9,7 +9,6 @@ import type { PageService } from "../src/gen/codefoundry/v1/page_pb";
 import type { CallFrontendResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { navigations, type Args, type Destination } from "./artifactNavigation";
 import { authorized } from "./artifactResources";
-import { daemonCommand } from "./gen";
 import { isCommitSha, normalizeSlug } from "./ghRules";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { declaredArgs, declaredResult } from "./pageResults";
@@ -32,6 +31,7 @@ function isWeb(url: string): boolean {
 
 // What an operation checks beyond its declaration (internal/pageop), as why it is refused.
 const refused: Readonly<Record<string, (args: Args) => string | false>> = {
+  "file.open": (a) => !!a.endLine && Number(a.endLine) < Number(a.line ?? Infinity) && "endLine is the last line of a range, and line is its first",
   "pr.merge": (a) => !isSha(a.headSha) && "pr.merge needs the full headSha shown in the review",
   "pr.auto-merge": (a) => a.off
     ? (!!a.method || !!a.headSha) && "omit method and headSha when turning off auto-merge"
@@ -119,7 +119,7 @@ export function artifactActionHandlers(world: World): Handlers {
       };
       check();
       const args = checkedArgs(command, req.argsJson);
-      const run = daemonCommand(command) && spec.kind === "action" ? byCommand(world, command, args, req.path) : navigation(world, command, args);
+      const run = spec.kind === "navigation" ? navigation(world, command, args) : byCommand(world, command, args, req.path);
       const key = command + JSON.stringify(args, Object.keys(args).sort());
       const calls = active.get(documentId) ?? new Set<string>();
       if (calls.has(key) || calls.size >= 8) throw new ConnectError("action already pending or too many active actions", Code.FailedPrecondition);

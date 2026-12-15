@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileReadView } from "@/api/files";
 import type { CodeFileEdit } from "@/components/code/CodeFile";
+import { ShellPaneContext } from "@/shell/paneContext";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import type { ThreadView } from "@/api/threads";
 import { useCodeViewStore } from "@/stores/codeView";
@@ -9,6 +10,7 @@ import { fileEditKey, noteEditor, useFileEditStore } from "@/stores/fileEdit";
 import { canSearchFile, openFileFind, registerFileFindHost, useFileFindStore } from "@/stores/fileFind";
 import { openFileInPanel } from "@/stores/filePanel";
 import { shownTab, tabPlace } from "@/shell/host";
+import { useLayoutStore } from "@/stores/layout";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
@@ -890,6 +892,81 @@ describe("a file opened before its thread had a checkout", () => {
     show(target);
     await screen.findByTestId("code-file");
     expect(screen.getByTestId("file-held").textContent).toBe("Read-only until this thread's worktree is ready");
+  });
+});
+
+describe("a file opened to be edited by no thread (a page's file.open)", () => {
+  const KEY = "thread:s";
+  const target: FileTarget = { project: "", base: "/w", path: "/w/.env" };
+  const key = fileEditKey(KEY, fileTab(target).id);
+  const open = async (o: Partial<FileTarget> = {}) => {
+    act(() => {
+      openFileInPanel(KEY, { ...target, edit: true, ...o });
+    });
+    await act(layoutSettled);
+  };
+  const shown = () => shownTab(tabPlace(KEY));
+  /** The thread's File tab as the layout has it, in the pane with the user's focus or in another. */
+  function Tab({ focused }: { focused: boolean }) {
+    const pane = useLayoutStore((s) => s.spaces[s.currentSpaceId]?.focus ?? "");
+    useLayoutStore((s) => s.tabs);
+    const file = shown();
+    const now = file ? fileOfTab(file) : null;
+    if (!now) return null;
+    return (
+      <ShellPaneContext.Provider value={{ paneId: focused ? pane : "another", focused }}>
+        <PanelKeyContext.Provider value={KEY}>
+          <FileTab target={now} />
+        </PanelKeyContext.Provider>
+      </ShellPaneContext.Provider>
+    );
+  }
+
+  beforeEach(async () => {
+    await resetFakeLayout(threadSeed("s"));
+    files.set("/w/.env", { text: "A=1\n", binary: false, lossless: true, mime: "text/plain", size: 4, modifiedAtMs: 100 });
+  });
+
+  it("edits each time it is opened so, until the pencil turns it off", async () => {
+    await open({ line: 1 });
+    render(<Tab focused />);
+    for (let i = 0; i < 2; i++) {
+      await screen.findByTestId("draft");
+      await waitFor(() => {
+        expect(shown()?.params).toMatchObject({ path: "/w/.env", line: "1" });
+        expect(shown()?.params.edit).toBeUndefined();
+      });
+      fireEvent.click(screen.getByTestId("file-edit"));
+      await waitFor(() => {
+        expect(screen.queryByTestId("draft")).toBeNull();
+      });
+      if (i === 0) await open({ line: 1 });
+    }
+  });
+
+  it.each([
+    ["in the focused pane the editor gets the keyboard at the line", true, [{ line: 0, character: 3 }]],
+    ["in another pane the keyboard stays where it is", false, []],
+  ])("%s", async (_name, focused, want) => {
+    const lines: unknown[] = [];
+    await open({ line: 1 });
+    render(<Tab focused={focused} />);
+    await screen.findByTestId("draft");
+    act(() => {
+      noteEditor(key, { focus: (at: unknown) => lines.push(at) } as never);
+    });
+    expect(lines).toEqual(want);
+  });
+
+  it("shows a file that the editor does not take, and does not edit it later", async () => {
+    files.set("/w/.env", { ...files.get("/w/.env"), lossless: false });
+    await open();
+    render(<Tab focused />);
+    await screen.findByTestId("code-file");
+    await waitFor(() => {
+      expect(shown()?.params.edit).toBeUndefined();
+    });
+    expect(useFileEditStore.getState().sessions).toEqual({});
   });
 });
 
