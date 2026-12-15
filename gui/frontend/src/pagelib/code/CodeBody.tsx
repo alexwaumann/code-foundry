@@ -1,0 +1,178 @@
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { DEFAULT_VIRTUAL_FILE_METRICS, DIFFS_TAG_NAME, type SelectedLineRange } from "@pierre/diffs";
+import { File, Virtualizer, WorkerPoolContext, type FileOptions } from "@pierre/diffs/react";
+import { CODE_SHADOW_CSS } from "@/components/code/codeCss";
+import { hasLongLine } from "@/components/code/longLines";
+import type { CodeProps } from "../Code";
+import type { ViewClient } from "../view";
+import { codeFile, highlighted, PAGE_THEME, pool, wanted } from "./pagePool";
+import { movedRange, savedPlace, withPlace, type LineRange } from "./place";
+import { PlaceKeeper } from "./PlaceKeeper";
+import { linesOfSelection } from "./textSelection";
+import "@/components/code/code.css";
+import "./code.css";
+
+// The pool draws nothing until it is ready; the fallback shows until then.
+await pool.initialize();
+
+// The page's scheme, dark or light, is on its root element, and the theme's colours are its
+// custom properties.
+const SHADOW_CSS = `${CODE_SHADOW_CSS}\n:host { color-scheme: inherit; }`;
+/** The height of a row (code.css). */
+const METRICS = { ...DEFAULT_VIRTUAL_FILE_METRICS, lineHeight: 19 };
+/** A file this short has all its rows drawn, so that a selection or a search can cover it. */
+const WHOLE_LINES = 400;
+const WHOLE = { ...METRICS, hunkLineCount: WHOLE_LINES };
+
+function same(a: LineRange | null, b: LineRange | null): boolean {
+  return a === b || (!!a && !!b && a.start === b.start && a.end === b.end);
+}
+
+/** The page's client as the host put it there. `@cf/view` itself would make this and the page's own imports one chunk. */
+const { cfView: view } = window as unknown as { cfView: ViewClient };
+
+function save(name: string, place: Parameters<typeof withPlace>[2]) {
+  const draft = withPlace(view.getSnapshot()?.draft, name, place);
+  if (draft) view.rememberDraft(draft);
+}
+
+/** Another file, or the same one in another language, is another reader with its own place. */
+export default function CodeBody(props: CodeProps) {
+  return <Reader key={`${props.language ?? ""}\n${props.name}`} {...props} />;
+}
+
+function Reader({ name, text, language, wrap = false, marked = null, reveal, onSelect, className }: CodeProps) {
+  // What is shown. A text that changed takes its place, with the lines marked in it, once it is
+  // highlighted: one at a time, so a file written to faster than that still moves on.
+  const [shown, setShown] = useState(() => ({ file: codeFile(name, text, language), marked, reveal }));
+  const [next, setNext] = useState<typeof shown | null>(null);
+  const [ready, setReady] = useState(false);
+  // What the reader selected; it takes the mark's place until something else is marked.
+  const [picked, setPicked] = useState<{ lines: LineRange; text: boolean } | null>(null);
+  if (!next && shown.file.contents !== text) setNext({ file: codeFile(name, text, language), marked, reveal });
+  if (shown.file.contents === text && (!same(shown.marked, marked) || shown.reveal !== reveal)) {
+    setShown({ ...shown, marked, reveal });
+    setPicked(null);
+  }
+
+  const { file } = shown;
+  const coming = next?.file;
+  useLayoutEffect(() => {
+    wanted.add(file);
+    if (coming) wanted.add(coming);
+    return () => {
+      wanted.delete(file);
+      if (coming) wanted.delete(coming);
+    };
+  }, [file, coming]);
+  const [first] = useState(file);
+  useEffect(() => {
+    let live = true;
+    void highlighted(first).then(() => { if (live) setReady(true); });
+    return () => { live = false; };
+  }, [first]);
+  useEffect(() => {
+    if (!next) return;
+    let live = true;
+    void highlighted(next.file).then(() => {
+      if (!live) return;
+      setPicked((now) => (now && !now.text ? { lines: movedRange(file.contents, next.file.contents, now.lines), text: false } : null));
+      setShown(next);
+      setNext(null);
+    });
+    return () => { live = false; };
+  }, [next, file]);
+
+  const box = useRef<HTMLDivElement>(null);
+  const [keeper] = useState(() => new PlaceKeeper((place) => { save(name, place); }));
+  useLayoutEffect(() => {
+    const root = box.current?.firstElementChild;
+    if (!(root instanceof HTMLElement)) return;
+    // Reachable by keyboard, which scrolls it. The library takes no attributes for its box.
+    root.tabIndex = 0;
+    root.setAttribute("role", "region");
+    root.setAttribute("aria-label", name);
+    return keeper.attach(root);
+  }, [keeper, name]);
+  const restore = useEffectEvent(() => {
+    const place = savedPlace(view.getSnapshot()?.draft, name);
+    if (place) keeper.restore(place, file.contents);
+  });
+  useLayoutEffect(() => { restore(); }, []);
+  const line = shown.marked?.start;
+  const request = shown.reveal;
+  useLayoutEffect(() => {
+    if (line !== undefined && request !== undefined) keeper.reveal(line, request, file.contents);
+  }, [keeper, line, request, file]);
+
+  const wraps = useMemo(() => wrap && !hasLongLine(file.contents), [wrap, file]);
+  const laidOut = useRef(wraps);
+  useLayoutEffect(() => {
+    if (laidOut.current === wraps) return;
+    laidOut.current = wraps;
+    keeper.keep();
+  }, [keeper, wraps]);
+
+  const selectable = onSelect !== undefined;
+  const pick = useCallback((range: SelectedLineRange | null) => {
+    setPicked(range && { lines: { start: Math.min(range.start, range.end), end: Math.max(range.start, range.end) }, text: false });
+  }, []);
+  useEffect(() => {
+    if (!selectable) return;
+    let had = false;
+    let inside = false;
+    const read = () => {
+      const shadow = box.current?.querySelector(DIFFS_TAG_NAME)?.shadowRoot;
+      return shadow ? linesOfSelection(shadow) : null;
+    };
+    const take = (cleared: boolean) => {
+      const lines = read();
+      if (lines) setPicked({ lines, text: true });
+      else if (cleared) setPicked((now) => (now?.text ? null : now));
+    };
+    const down = (e: PointerEvent) => {
+      had = read() !== null;
+      inside = !!box.current && e.composedPath().includes(box.current);
+    };
+    // Read on release, not as the selection changes: rows scrolled out of view leave the
+    // document, and the part of a selection on them with them. WebKit drops a selection that
+    // is pressed on only after the release.
+    const up = () => { setTimeout(() => { take(inside || had); }); };
+    const key = () => { take(false); };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("keyup", key, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("keyup", key, true);
+    };
+  }, [selectable]);
+
+  const told = useRef<LineRange | null>(null);
+  const tell = useEffectEvent((lines: LineRange | null) => {
+    if (same(told.current, lines)) return;
+    told.current = lines;
+    onSelect?.(lines);
+  });
+  const lines = picked?.lines ?? null;
+  useEffect(() => { tell(lines); }, [lines]);
+  // The next file starts with nothing selected.
+  useEffect(() => () => { tell(null); }, []);
+
+  const options = useMemo((): FileOptions<undefined, undefined> => ({
+    theme: PAGE_THEME, disableFileHeader: true, overflow: wraps ? "wrap" : "scroll", unsafeCSS: SHADOW_CSS,
+    onPostRender: (_, drawn) => { keeper.drawn(drawn); },
+    ...(selectable && { enableLineSelection: true, onLineSelectionEnd: pick }),
+  }), [wraps, keeper, selectable, pick]);
+  const [metrics] = useState(() => (text.split("\n", WHOLE_LINES + 1).length <= WHOLE_LINES ? WHOLE : METRICS));
+  return (
+    <div ref={box} className={["cf-code-view cf-page-code", className].filter(Boolean).join(" ")} data-cf-loading={ready ? undefined : ""}>
+      <WorkerPoolContext.Provider value={pool}>
+        <Virtualizer>
+          <File file={file} options={options} metrics={metrics} selectedLines={picked && !picked.text ? picked.lines : shown.marked} />
+        </Virtualizer>
+      </WorkerPoolContext.Provider>
+    </div>
+  );
+}

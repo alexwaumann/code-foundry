@@ -1,6 +1,6 @@
 /* /cf/ui.css (docs/notes/page-library.md): the stylesheet of @cf/ui, built by
  * vite.pagelib.config.ts. Tailwind with the app's @theme and type roles (filled in at the
- * cf:app-theme marker from index.css), the classes the components use, and a safelist of
+ * cf:app-theme marker from index.css), its look of a Markdown file (cf:document), the classes the components use, and a safelist of
  * everyday utilities (src/pagelib/theme.ts) so a page's own layout works without the
  * runtime. Every colour is a var() of a slot: a page links /cf/theme.css first, which sets
  * them and follows theme switches. */
@@ -21,6 +21,7 @@
  * tall as the page). DialogContent sits 14vh down. Not the app's dialogs: they size
  * themselves. A max-h-* or overflow-* utility on it still wins (a lower layer). */
 @layer components {
+  /* cf:document */
   [data-slot="dialog-content"] {
     max-height: calc(86vh - 0.75rem);
     overflow-y: auto;

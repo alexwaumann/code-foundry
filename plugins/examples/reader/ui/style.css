@@ -1,0 +1,7 @@
+body { margin: 0; background: var(--cf-surface); color: var(--cf-text) }
+main { display: flex; flex-direction: column; height: 100dvh }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--cf-divider) }
+header .status { margin-left: auto; color: var(--cf-text-muted); font-variant-numeric: tabular-nums }
+.file { flex: 1; min-height: 0 }
+.page { overflow: auto }
+.page > div { max-width: 48rem; margin: 0 auto; padding: 16px 20px }

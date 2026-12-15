@@ -15,6 +15,19 @@ export interface MarkdownProps {
   linkBase?: string;
   /** Separate handler for a command/control click. */
   onExternalLink?: (url: string) => void;
+  /**
+   * Decides where a link goes, given its address as the source has it: `docs/setup.md`, `#usage`.
+   * Return another address for `onLink` to get, a function to run on a click, or null for plain
+   * text. Undefined leaves the link as it would be without this. Called while rendering.
+   */
+  resolveLink?: (href: string) => string | (() => void) | null | undefined;
+  /**
+   * Decides what an image shows, given its address as the source has it. Return the address to
+   * load, such as a `data:` or `blob:` one made from a file you read, or null for its alt text.
+   * Undefined leaves the image as it would be without this. Like `image`, it also lets
+   * sanitized GitHub HTML in, for an `<img>`. Called while rendering.
+   */
+  resolveImage?: (src: string, alt: string) => string | null | undefined;
 }
 
 const Body = lazy(() => import("./MarkdownBody"));

@@ -2,6 +2,24 @@
 
 {{cf.provenance}}
 
+## Tab menu actions
+
+To contribute to the tab menu, register up to twelve actions on the page.
+Use unique ASCII keys (letters, digits, dot, dash, underscore, up to 64)
+and plain labels (up to 80 characters). A new call replaces the previous
+set. In React, return the disposer from an effect. Register again when a
+label, `disabled` flag or callback changes.
+
+```js
+const dispose = cfView.setTabMenu?.([
+  { id: "search", label: "Search", onSelect: () => document.querySelector("input")?.focus() },
+])
+```
+
+Only visible, interactive plugin documents receive picks. A pick can run
+one operation synchronously, subject to the usual scope and
+confirmation checks. It confers no background privileges.
+
 ## Open another tab from a page
 
 Give each destination its own surface. A plugin can offer all of these at once.
@@ -107,7 +125,8 @@ Use the usual PR tab command for an in-app link. To preserve an anchor in
 the current PR, open the original link in the browser.
 
 `Markdown` leaves raw HTML and remote images inert by default. Pass an `image(src, alt)`
-renderer to enable sanitized GitHub HTML and handle HTTPS image sources.
+renderer to enable sanitized GitHub HTML and handle HTTPS image sources. Use `resolveLink`
+and `resolveImage` for [relative links and images in a file](files.md).
 
 Use the one-shot `view.read("pr.image", { repo, number, url }, signal)` under
 "pr.read" for an exact GitHub-hosted image in the PR description, comment,

@@ -7,23 +7,34 @@ import type { MarkdownProps } from "./Markdown";
 
 const Actions = createContext<Omit<MarkdownProps, "text">>({});
 
+/** The HTTP(S) address of a link no resolver took, null when it has none. */
+function absolute(href: string | undefined, base: string | undefined): string | null {
+  if (!href || href.startsWith("#")) return null;
+  if (/^https?:\/\//i.test(href)) return href;
+  try {
+    const url = base && new URL(href, base).href;
+    return url && /^https?:\/\//i.test(url) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Keep raw HTML and remote images out of the document. A Markdown link
  * never navigates the plugin WebKit view, even on a modified click. */
 const components: Components = {
-  img: function Image({ src, alt }) {
-    const { image } = useContext(Actions);
-    if (image && typeof src === "string" && src.startsWith("https://")) return image(src, alt ?? "");
+  img: function Image({ src, alt = "", width, height }) {
+    const { image, resolveImage } = useContext(Actions);
+    const to = typeof src === "string" && src ? resolveImage?.(src, alt) : undefined;
+    if (to) return image ? image(to, alt) : <img src={to} alt={alt} width={width} height={height} style={{ maxWidth: "100%" }} />;
+    if (to === undefined && image && typeof src === "string" && src.startsWith("https://")) return image(src, alt);
     return alt ? <span>{alt}</span> : null;
   },
   a: function Link({ href, children }) {
-    const { onLink, linkBase, onExternalLink } = useContext(Actions);
-    if (!href || !onLink || href.startsWith("#")) return <span>{children}</span>;
-    let url = href;
-    if (!/^https?:\/\//i.test(url)) {
-      if (!linkBase) return <span>{children}</span>;
-      try { url = new URL(url, linkBase).href; } catch { return <span>{children}</span>; }
-      if (!/^https?:\/\//i.test(url)) return <span>{children}</span>;
-    }
+    const { onLink, linkBase, onExternalLink, resolveLink } = useContext(Actions);
+    const to = href ? resolveLink?.(href) : undefined;
+    if (typeof to === "function") return <button type="button" className="text-link" aria-description={href} onClick={() => { to(); }}>{children}</button>;
+    const url = to === undefined ? absolute(href, linkBase) : to;
+    if (!url || !onLink) return <span>{children}</span>;
     return <button type="button" className="text-link" aria-description={url} onClick={e => {
       const open = (e.metaKey || e.ctrlKey) && onExternalLink ? onExternalLink : onLink;
       open(url);
@@ -47,5 +58,5 @@ const Content = memo(function Content({ text, html }: { text: string; html: bool
 });
 
 export default function MarkdownBody(props: MarkdownProps) {
-  return <Actions.Provider value={props}><Content text={props.text} html={!!props.image} /></Actions.Provider>;
+  return <Actions.Provider value={props}><Content text={props.text} html={!!(props.image ?? props.resolveImage)} /></Actions.Provider>;
 }

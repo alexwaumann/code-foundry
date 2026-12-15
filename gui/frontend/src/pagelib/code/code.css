@@ -1,0 +1,18 @@
+/*
+ * A page's Code fills its parent, up to the page's height, and scrolls inside. In the
+ * components layer, so that a utility class or the author's own rule changes it.
+ */
+@layer components {
+  .cf-page-code,
+  .cf-page-code > div {
+    height: 100%;
+    max-height: 100dvh;
+  }
+  .cf-page-code > div {
+    max-height: inherit;
+    overflow: auto;
+  }
+  .cf-page-code > div:focus {
+    outline: none;
+  }
+}

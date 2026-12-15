@@ -14,7 +14,7 @@ declare module "@cf/internal/components/ui/badge" {
    * status pills are, so a page's status needs no colours of its own (docs/notes/pages-tab-polish.md).
    */
   const badgeVariants: (props?: ({
-      variant?: "error" | "default" | "success" | "secondary" | "destructive" | "outline" | "warning" | null | undefined;
+      variant?: "error" | "success" | "default" | "secondary" | "destructive" | "outline" | "warning" | null | undefined;
   } & import("class-variance-authority/types").ClassProp) | undefined) => string;
   function Badge({ className, variant, asChild, ...props }: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & {
       asChild?: boolean;
@@ -227,29 +227,6 @@ declare module "@cf/internal/components/ui/label" {
   import { Label as LabelPrimitive } from "radix-ui";
   function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>): React.JSX.Element;
   export { Label };
-}
-declare module "@cf/internal/components/ui/menuItemLeave" {
-  import type * as React from "react";
-  /**
-   * On a menu's content: an item of it was picked and moved the keyboard somewhere else (a new
-   * pane's composer), where it stays while the menu animates out. Set by the menu that knows.
-   */
-  export const MENU_FOCUS_MOVED = "data-menu-focus-moved";
-  /**
-   * A menu item's pointerleave while its menu animates out under a dialog, or after a pick
-   * that moved the keyboard (MENU_FOCUS_MOVED), does nothing.
-   *
-   * Radix focuses the menu's content when the pointer leaves an item. An item that opens a
-   * dialog (Save as workspace, Snooze › Pick a date) puts the dialog's overlay under the pointer,
-   * and the pointer then "leaves" the item while the menu is still fading out. Radix moves focus
-   * from the dialog's field to the closing menu, which then unmounts and leaves focus on the body.
-   * The same when the pick changes the layout under the pointer (New thread beside splits the
-   * pane and the menu follows its trigger): the new composer loses the keyboard to the closing
-   * menu. Calling preventDefault skips Radix's handler (composeEventHandlers checks it). Only
-   * in those two cases: a menu reopened during its fade (PrMenu after Ask) relies on that focus,
-   * so its Escape closes the menu and not the composer the item opened.
-   */
-  export function itemLeaveWhileClosing<E extends HTMLElement>(onPointerLeave?: React.PointerEventHandler<E>): React.PointerEventHandler<E>;
 }
 declare module "@cf/internal/components/ui/panel" {
   import type { ReactNode } from "react";
@@ -495,80 +472,6 @@ declare module "@cf/internal/components/ui/tooltip" {
   }): React.JSX.Element;
   export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, Tip };
 }
-declare module "@cf/internal/design/tokens" {
-  /**
-   * The design tokens that are class names, for code that has to know them (cn()'s merge
-   * table in lib/utils.ts, the tests). index.css defines them; src/design/roles.test.ts fails
-   * when the two lists differ. docs/notes/design-system-1-tokens.md has the values.
-   */
-  /** Block type roles: `text-<role>` sets size, line-height, weight (tracking) and colour. */
-  export const TYPE_ROLES: readonly ["display", "display-sm", "title", "brand", "heading", "subheading", "overline", "body", "body-sm", "label", "caption", "caption-sm"];
-  /** Inline type roles: weight, colour or family only; they keep the surrounding size. */
-  export const INLINE_TYPE_ROLES: readonly ["link", "code"];
-  /** Radius names beyond Tailwind's (`rounded-pane`, `rounded-t-pane`, ...). */
-  export const RADIUS_NAMES: readonly ["pane"];
-  /** Spacing names beyond Tailwind's (`m-shell`, `gap-shell`, ...). */
-  export const SPACING_NAMES: readonly ["shell"];
-  /**
-   * The shell gap in CSS px: `--gap-shell` in index.css (m-shell, pl-shell, ...), for code
-   * that does layout arithmetic (stores/ui.ts panelMax, components/window/titleBand.ts).
-   * roles.test.ts fails when the two differ.
-   */
-  export const SHELL_GAP = 12;
-}
-declare module "@cf/internal/lib/answerMarkdown" {
-  /**
-   * An agent search's answer as markdown (docs/notes/search-answer-pane.md). The text is the
-   * model's and derives from old thread content, so it renders inert: rehypeInert leaves no
-   * link, image or raw HTML. Its [n] references stay numbered markers: rehypeAnswerRefs makes
-   * each a span that components/pr/Markdown hands to MarkdownExtras.citation.
-   */
-  import type { HastNode } from "@cf/internal/lib/inlineHtml";
-  /** A marker span's properties (hast): the hit's n, and whether punctuation sits against it. */
-  export const REF_PROP = "dataCfRef";
-  export const REF_TIGHT_PROP = "dataCfRefTight";
-  /** A piece of the answer: plain text, or a reference to hit n ("[n]"). */
-  export type AnswerPiece = {
-      kind: "text";
-      text: string;
-  } | {
-      kind: "ref";
-      n: number;
-  };
-  /** The text as plain text and its [n] references ("[1]", "[1][2]", "[1, 2]"), for small numbered markers. */
-  export function answerPieces(answer: string): AnswerPiece[];
-  /** The text without its references, and without the space before each ("the spot [1]." reads "the spot."). */
-  export function withoutRefs(text: string): string;
-  /**
-   * Nothing in the tree reaches out or acts: a link is its text, an image its alt text, and
-   * raw HTML is the text it was typed as (a tag included: no element comes of it).
-   */
-  export function rehypeInert(): (n: HastNode) => void;
-  /** A text's [n] references become marker spans (paragraphs, list items, headings, table cells). */
-  export function rehypeAnswerRefs(): (n: HastNode) => void;
-}
-declare module "@cf/internal/lib/filePath" {
-  /**
-   * Paths as the File and Diff tabs handle them: "/"-separated, macOS. Pure string work: no
-   * symlinks are followed (the daemon resolves the real file).
-   */
-  /** "." and ".." segments folded, repeated and trailing slashes dropped ("/" stays). ".." never climbs above the root. */
-  export function normalizePath(p: string): string;
-  /**
-   * `path` made absolute against `base` when it is relative and base is absolute; an absolute
-   * path is only normalized, and "~"/"~/…" (the daemon expands them) or a relative path
-   * without an absolute base come back as they were.
-   */
-  export function resolvePath(base: string, path: string): string;
-  /** The last segment ("a/b/c.ts" → "c.ts"). */
-  export function fileName(p: string): string;
-  /** Everything before the last segment, with its trailing slash ("a/b/c.ts" → "a/b/"); "" without one. */
-  export function dirPart(p: string): string;
-  /** The lowercased extension without its dot ("README.MD" → "md"); "" for none or a dotfile. */
-  export function extOf(p: string): string;
-  /** `path` relative to `root` when inside it ("/w/a/b.ts" in "/w" → "a/b.ts"); null otherwise. */
-  export function relativeTo(path: string, root: string): string | null;
-}
 declare module "@cf/internal/lib/inlineHtml" {
   /**
    * Inline HTML in Claude's answers (docs/notes/panel-polish.md). A thread shows HTML as
@@ -608,107 +511,6 @@ declare module "@cf/internal/lib/inlineHtml" {
   export function rehypeInlineHtml(): (n: HastNode) => void;
   export {};
 }
-declare module "@cf/internal/lib/markdownPlugins" {
-  import type { PluggableList } from "unified";
-  export const remarkPlugins: PluggableList;
-  /** With boxes people can tick (MarkdownExtras.task, lib/taskItems). */
-  export const remarkTaskPlugins: PluggableList;
-  /** The rehype plugins for inert text, then the [n] marker pass when it draws citations. */
-  export function rehypePluginsInertFor(opts: {
-      citations: boolean;
-  }): PluggableList;
-  /** The rehype plugins for a surface: raw HTML or not (with numbered task boxes, for a GitHub body), then the prose path pass when it draws path chips. */
-  export function rehypePluginsFor(opts: {
-      html: boolean;
-      pathChips: boolean;
-      tasks?: boolean;
-  }): PluggableList;
-  /** A thread's answer (components/thread/Code threadExtras): no raw HTML, path chips. */
-  export const threadRehypePlugins: PluggableList;
-}
-declare module "@cf/internal/lib/patchBinary" {
-  /** Paths of the files the diff calls binary (git's "Binary files a/x and b/x differ"). */
-  export function binaryPaths(text: string): Set<string>;
-}
-declare module "@cf/internal/lib/pathChips" {
-  /** A detected path: as typed (without the line suffix), and its line and column. */
-  export interface PathMatch {
-      /** The whole token as it appears, suffix included ("src/a.ts:12"). */
-      text: string;
-      path: string;
-      line?: number;
-      col?: number;
-  }
-  export type PathContext = "code" | "prose";
-  /** The token as a path chip, or null. */
-  export function matchPath(token: string, where: PathContext): PathMatch | null;
-  /** Whether a markdown link's href is relative (no scheme, not protocol-relative, not a bare #anchor). */
-  export function isRelativeHref(href: string): boolean;
-  /**
-   * The file a relative markdown link in Claude's answer points at (`[main.go](src/main.go)`,
-   * `[x](./docs/a.md#L3)`, `[y](/abs/a.go:12)`) as a path chip's match, or null when its target
-   * does not read as a path (matchPath, code strictness: a link target is explicit). A
-   * GitHub-style `#L12` or `#L12-L30` anchor is the line; any other anchor and a query are
-   * dropped. The match's text is the path with its line (what the chip shows).
-   */
-  export function linkPath(href: string): PathMatch | null;
-  /** A run of a text node: plain text, or a path chip. */
-  export type ProsePiece = string | PathMatch;
-  /**
-   * A prose text split into text and path chips, or null when it has none (the common case:
-   * callers keep the original node). Whitespace, quotes and stripped punctuation stay in the
-   * text runs. Quoted spaced paths go first, then spaced paths alone on a line, then single
-   * words.
-   */
-  export function splitProse(text: string): ProsePiece[] | null;
-  /** Where a chip's relative paths resolve: the thread's checkout (home for a thread without a project). */
-  export interface PathPlace {
-      /** The project id; "" for none. */
-      project: string;
-      /** Absolute directory. */
-      base: string;
-  }
-  /**
-   * Where a chip's path resolves, by path: a fixed place (a thread's checkout, a File tab's),
-   * or a function that may refuse a path (null: the token stays plain code). Ember's chat
-   * uses the latter (projectPlace): its own directory is no checkout, and the paths it
-   * writes belong to whichever project it talks about.
-   */
-  export type PathPlaceSource = PathPlace | ((path: string) => PathPlace | null);
-  /** A project's checkout (a worktree's path) a path may sit under. */
-  export interface ProjectRoot {
-      project: string;
-      path: string;
-  }
-  /**
-   * The place for an absolute path under one of the roots (the deepest that holds it), with
-   * that root as its base; null for a relative or `~/` path, or one under no root.
-   */
-  export function projectPlace(roots: readonly ProjectRoot[], path: string): PathPlace | null;
-  /** The File tab a chip opens: absolute and `~/` paths as typed, relative ones against the place's base. */
-  export function chipTarget(m: Pick<PathMatch, "path" | "line">, place: PathPlace): {
-      project: string;
-      base: string;
-      path: string;
-      line?: number;
-  };
-  interface HastNode {
-      type: string;
-      tagName?: string;
-      value?: string;
-      properties?: Record<string, unknown>;
-      children?: HastNode[];
-  }
-  /** The hast property the prose pass marks a chip with (rendered as `data-cf-path` on a span the renderer swaps for a chip). */
-  export const CHIP_PROP = "dataCfPath";
-  /**
-   * A rehype plugin: prose paths in text nodes become `<span data-cf-path="token">token</span>`
-   * (components/pr/Markdown renders those as chips). Runs after sanitize, so the mark is ours.
-   * Linear in the text; a text node without a slash or a dot is skipped at once.
-   */
-  export function rehypePathChips(): (n: HastNode) => void;
-  export {};
-}
 declare module "@cf/internal/lib/phraseAtCaret" {
   /**
    * A phrase as inserted at a caret with `before` and `after` around it (the paragraph's
@@ -717,10 +519,6 @@ declare module "@cf/internal/lib/phraseAtCaret" {
    * so it stays, even alone. Its capitalisation is the engine's. "" for a blank phrase.
    */
   export function phraseAtCaret(text: string, before: string, after?: string): string;
-}
-declare module "@cf/internal/lib/pointerMotion" {
-  /** For a pointermove handler: false when this event did not change the pointer's position. */
-  export function pointerMoved(): boolean;
 }
 declare module "@cf/internal/lib/prUrl" {
   /**
@@ -801,6 +599,30 @@ declare module "@cf/internal/lib/utils" {
    */
   export const cn: ReturnType<typeof createCn>;
 }
+declare module "@cf/internal/pagelib/Code" {
+  import type { LineRange } from "@cf/internal/pagelib/code/place";
+  export type { LineRange } from "@cf/internal/pagelib/code/place";
+  export interface CodeProps {
+      /** The file's path. Its ending gives the language, and the reader's place is kept under it. Another one is another file. */
+      name: string;
+      /** The whole file. When it changes, the line at the top of the box stays there. */
+      text: string;
+      /** The language when the path does not tell it, such as "xml" for an SVG. One that is not known is drawn as plain text. */
+      language?: string;
+      /** Break long lines instead of scrolling sideways. A file with a line over 50,000 characters always scrolls. */
+      wrap?: boolean;
+      /** Lines to tint. They count in `text`, so change both together. */
+      marked?: LineRange | null;
+      /** Scrolls to the marked lines each time this value changes. The place kept for a file knows the last one it followed, so a page that comes back does not jump. */
+      reveal?: string | number;
+      /** Lets the reader select lines, by their numbers or by their text. Gets the selected lines, null once there are none. */
+      onSelect?: (lines: LineRange | null) => void;
+      /** Fills its parent, up to the height of the page, and scrolls inside. */
+      className?: string;
+  }
+  /** A file as the app's viewer draws it. The highlighter loads with the first one, a language with its first file. */
+  export function Code(props: CodeProps): import("react").JSX.Element;
+}
 declare module "@cf/internal/pagelib/Markdown" {
   import { type ReactNode } from "react";
   import type { TaskItem } from "@cf/internal/lib/taskItems";
@@ -818,13 +640,22 @@ declare module "@cf/internal/pagelib/Markdown" {
       linkBase?: string;
       /** Separate handler for a command/control click. */
       onExternalLink?: (url: string) => void;
+      /**
+       * Decides where a link goes, given its address as the source has it: `docs/setup.md`, `#usage`.
+       * Return another address for `onLink` to get, a function to run on a click, or null for plain
+       * text. Undefined leaves the link as it would be without this. Called while rendering.
+       */
+      resolveLink?: (href: string) => string | (() => void) | null | undefined;
+      /**
+       * Decides what an image shows, given its address as the source has it. Return the address to
+       * load, such as a `data:` or `blob:` one made from a file you read, or null for its alt text.
+       * Undefined leaves the image as it would be without this. Like `image`, it also lets
+       * sanitized GitHub HTML in, for an `<img>`. Called while rendering.
+       */
+      resolveImage?: (src: string, alt: string) => string | null | undefined;
   }
   /** GFM for packaged pages. The parser loads only when a page renders Markdown. */
   export function Markdown(props: MarkdownProps): import("react").JSX.Element;
-}
-declare module "@cf/internal/pagelib/MarkdownBody" {
-  import type { MarkdownProps } from "@cf/internal/pagelib/Markdown";
-  export default function MarkdownBody(props: MarkdownProps): import("react").JSX.Element;
 }
 declare module "@cf/internal/pagelib/Sortable" {
   import { type ReactNode } from "react";
@@ -854,6 +685,49 @@ declare module "@cf/internal/pagelib/VirtualList" {
   }
   /** A vertical list that scrolls with the document. Rows can wrap and change height. */
   export function VirtualList(props: VirtualListProps): import("react").JSX.Element;
+}
+declare module "@cf/internal/pagelib/code/place" {
+  /**
+   * Where a reader is in a file, as values: the line that holds its place when the text changes
+   * under it, and the places a page remembers. No DOM.
+   */
+  /** A range of lines, counted from 1, both ends included. */
+  export interface LineRange {
+      start: number;
+      end: number;
+  }
+  /** The line at the top of the box and how far its row starts below the box's top, in CSS pixels. */
+  export interface Place {
+      line: number;
+      offset: number;
+      /** How far the lines are scrolled sideways. */
+      left: number;
+  }
+  /** A place as the page's draft keeps it, with the last `reveal` that was followed there. */
+  export interface SavedPlace extends Place {
+      reveal?: string | number;
+  }
+  /**
+   * Where `line` of `before` is in `after`. Lines outside the changed part move with it; one
+   * inside is looked for by its text, then kept where it was.
+   */
+  export function movedLine(before: string, after: string, line: number): number;
+  /** A range moved with the text, as movedLine moves a line. */
+  export function movedRange(before: string, after: string, { start, end }: LineRange): LineRange;
+  /** The draft's key for the places of a page's files. */
+  export const PLACES_KEY = "cf.code";
+  /** The place kept for a file in a page's draft. */
+  export function savedPlace(draft: unknown, name: string): SavedPlace | undefined;
+  /** The draft with a file's place put in it; null when the page keeps something there that is no record. */
+  export function withPlace(draft: unknown, name: string, place: SavedPlace): Record<string, unknown> | null;
+}
+declare module "@cf/internal/pagelib/copyText" {
+  /**
+   * Copies text to the clipboard and resolves to whether it did. WebKit allows it only for a few
+   * seconds after a click or a key press in the page, so have the text ready, or nearly. It
+   * leaves the focus and what is selected alone.
+   */
+  export function copyText(text: string): Promise<boolean>;
 }
 declare module "@cf/internal/pagelib/operations" {
   /** Why a read or a watch failed. Treat one you do not know as "failed": a later app may have more. */
@@ -1766,6 +1640,8 @@ declare module "@cf/view" {
   export { phraseAtCaret } from "@cf/internal/lib/phraseAtCaret";
   export { parsePullRequestUrl, type PullRequestUrl } from "@cf/internal/lib/prUrl";
   export { VirtualList, type VirtualListProps } from "@cf/internal/pagelib/VirtualList";
+  export { Code, type CodeProps, type LineRange } from "@cf/internal/pagelib/Code";
+  export { copyText } from "@cf/internal/pagelib/copyText";
   export { Markdown, type MarkdownProps } from "@cf/internal/pagelib/Markdown";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";
   import type { CommandTypes, PageErrorCode, PullRequestRevision, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "@cf/internal/pagelib/operations";

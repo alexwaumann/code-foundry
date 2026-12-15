@@ -5,6 +5,8 @@ import type { PatchFile } from "./patch";
 export { phraseAtCaret } from "@/lib/phraseAtCaret";
 export { parsePullRequestUrl, type PullRequestUrl } from "@/lib/prUrl";
 export { VirtualList, type VirtualListProps } from "./VirtualList";
+export { Code, type CodeProps, type LineRange } from "./Code";
+export { copyText } from "./copyText";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
 

@@ -53,6 +53,16 @@ export function appTheme(indexCss: string): string {
   return out.join("\n") + "\n";
 }
 
+/**
+ * The look of a Markdown file in the app, for an element of a page with the class
+ * `cf-markdown`: index.css's rules for the class and the File tab's for a document (files.css).
+ */
+export function documentStyles(indexCss: string, filesCss: string): string {
+  const rules = (css: string) => [...css.matchAll(/^((?:\.cf-file-md )?\.cf-markdown[^{}]*)\{([^{}]*)\}/gm)]
+    .map(([, selector = "", body = ""]) => `${selector.replaceAll(".cf-file-md ", "").trim()} {${remRole(body)}}`);
+  return [...rules(indexCss), ...rules(filesCss)].join("\n") + "\n";
+}
+
 /** The `--color-cf-*` names index.css's @theme exposes (bg-cf-surface, text-cf-text-muted, …). */
 export function cfColours(indexCss: string): string[] {
   return [...new Set([...indexCss.matchAll(/--color-(cf-[a-z0-9-]+):/g)].map((m) => m[1] ?? ""))];

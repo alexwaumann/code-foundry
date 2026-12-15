@@ -153,13 +153,12 @@ the updated record when needed. Never retry a write
 because a result field is missing.
 
 The host runs eight calls per page at once and takes 32 per second across the
-plugin. Reads past six wait their turn in the SDK, up to 64 of them, so a page can
-ask for many at once. A read that waits starts its 16 seconds when it is sent, and
-an aborted signal takes it out of the line. An action (`invoke`, `request`, a
-dialog) never waits behind reads, as the host accepts it only just after the click or key
-press it came from. Call it directly in the event handler. With eight calls
-running it fails at once with "Too many actions are running". Keep arguments within 8 KiB of UTF-8 JSON and responses within
-2 MiB. For "pr.review" and "pr.comment" the Markdown body has a separate
+plugin. Reads past six wait in the SDK, up to 64 of them. A read's 16 seconds
+start when it is sent, and an aborted signal takes it out of the line. An action
+(`invoke`, `request`, a dialog) never waits behind reads. Call it directly in the
+click or key handler. With eight calls running it fails at once with
+"Too many actions are running". Keep arguments within
+8 KiB of UTF-8 JSON and responses within 2 MiB. For "pr.review" and "pr.comment" the Markdown body has a separate
 allowance of 65,536 Unicode characters after trimming (up to 384 KiB of
 escaped JSON). Pass JSON booleans and numbers directly. Use the result of
 `view.getSnapshot()` to check capabilities before calling a newer host API.
@@ -346,7 +345,9 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `useThreads()` | Shares one list across components, null until the first snapshot. Check `archivedAt` if you want active threads only. |
 | `useThread(id)` | Shares the same list and index. Returns null while loading and undefined for a missing ID. A linked view can pass `useView()?.model.threadId`. |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
-| `Markdown` | Pass `text`. See [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. Map indices to booleans in `taskOverrides` while saving. Clear on source change. |
+| `Code` | Draws a file in the app's syntax colors. See [files](files.md). |
+| `Markdown` | Pass `text`. See [files](files.md) and [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. Map indices to booleans in `taskOverrides` while saving. Clear on source change. |
+| `copyText(text)` | Copies text after a click or key press. See [files](files.md). |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
 | `useDraft(key, initial)` | A value and setter for temporary tab state such as a filter. Keys share 800 KiB in memory. Keep drafts small as each change sends the whole object. |
 | `Sortable` | A vertical list. Pass `label`, `items` (unique string ids), `getLabel(id)`, `renderItem(id)` and `onReorder(ids)`. The grip supports drag, arrows, Home and End. See the starter's `ui/overview.js`. |
@@ -364,21 +365,7 @@ A live page fills the tab. Right-click its tab for **Plugin details** or
 **Switch to Original** in a provider tab. Code Foundry owns those actions
 and Close. A hidden document can be retained but loses access to input.
 
-To contribute to the tab menu, register up to twelve actions on the page.
-Use unique ASCII keys (letters, digits, dot, dash, underscore, up to 64)
-and plain labels (up to 80 characters). A new call replaces the previous
-set. In React, return the disposer from an effect. Register again when a
-label, `disabled` flag or callback changes.
-
-```js
-const dispose = cfView.setTabMenu?.([
-  { id: "search", label: "Search", onSelect: () => document.querySelector("input")?.focus() },
-])
-```
-
-Only visible, interactive plugin documents receive picks. A pick can run
-one operation synchronously, subject to the usual scope and
-confirmation checks. It confers no background privileges.
+To add to the tab menu, see [tab menu actions](navigation.md#tab-menu-actions).
 `cfView` is the vanilla equivalent of `view` from `@cf/view`.
 
 If WebKit crashes or the document
