@@ -64,6 +64,52 @@ func (s *Store) BeginArtifactUse(ctx context.Context, doc ArtifactDocument) (con
 	}, nil
 }
 
+// heldArtifact is a page that a window shows, under the id the window gave that view of it.
+type heldArtifact struct {
+	doc    ArtifactDocument
+	active context.Context
+}
+
+// HoldArtifact is BeginArtifactUse for as long as a window shows the page, as view. What the
+// page gets in the meantime and may keep only while it is open ends with it (HeldArtifact).
+// A window that lost the daemon holds the same view again.
+func (s *Store) HoldArtifact(ctx context.Context, doc ArtifactDocument, view string) (context.Context, func(), error) {
+	if view == "" {
+		return nil, nil, ErrRefused
+	}
+	active, release, err := s.BeginArtifactUse(ctx, doc)
+	if err != nil {
+		return nil, nil, err
+	}
+	held := &heldArtifact{doc: doc, active: active}
+	s.storeMu.Lock()
+	defer s.storeMu.Unlock()
+	if s.held == nil {
+		s.held = make(map[string]*heldArtifact)
+	}
+	s.held[view] = held
+	return active, func() {
+		release()
+		s.storeMu.Lock()
+		defer s.storeMu.Unlock()
+		if s.held[view] == held {
+			delete(s.held, view)
+		}
+	}, nil
+}
+
+// HeldArtifact is a context that ends when the window closes that view of the page or its
+// trust ends, if a window has it open.
+func (s *Store) HeldArtifact(doc ArtifactDocument, view string) (context.Context, bool) {
+	s.storeMu.Lock()
+	defer s.storeMu.Unlock()
+	held := s.held[view]
+	if held == nil || held.doc != doc || held.active.Err() != nil {
+		return nil, false
+	}
+	return held.active, true
+}
+
 // CheckArtifactUse also detects an edited file, which does not go through
 // saveArtifact: the view has to load the new edition. Check every data
 // delivery, including the first snapshot.

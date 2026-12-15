@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -40,7 +41,11 @@ type operationPages struct {
 	workspaces *workspacetest.Fake
 	pages      pageEnv
 	manager    *plugin.Manager
-	client     struct {
+	root       string // the home folder the file operations have
+	links      *preview.PageLinks
+	// closeTab ends the plugin's page that is mounted first.
+	closeTab func()
+	client   struct {
 		plugin codefoundryv1connect.PluginServiceClient
 		page   codefoundryv1connect.PageServiceClient
 	}
@@ -70,13 +75,19 @@ func newOperationPages(t *testing.T) *operationPages {
 // operationPagesOf is newOperationPages with another GitHub service in front of the app's.
 func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhServiceHandler) *operationPages {
 	t.Helper()
-	events, root := bus.New(), t.TempDir()
-	p := &operationPages{t: t, gh: ghtest.New(events), pages: newPageEnv(t),
+	events := bus.New()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &operationPages{t: t, gh: ghtest.New(events), pages: newPageEnv(t), root: root,
 		threads: threadtest.New(events), projects: projecttest.New(events), workspaces: workspacetest.New(events)}
+	files := preview.PageFiles(root, paths.New(filepath.Join(root, ".code-foundry")), nil)
+	p.links = preview.NewPageLinks(files, "", slog.Default())
 	providers, err := pageop.Providers(pageop.Deps{
 		Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events), Thread: NewThread(p.threads, events),
 		Project: NewProject(p.projects, events), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
-		Files: preview.PageFiles(root, paths.New(filepath.Join(root, ".code-foundry")), nil),
+		Files: files, Links: p.links,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -122,16 +133,18 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	p.client.page = codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
 
 	p.manager = m
-	p.mounted = p.mount("main", command.Context{})
+	tab, closeTab := context.WithCancel(t.Context())
+	p.closeTab = closeTab
+	p.mounted = p.mount(tab, "main", command.Context{})
 	doc := p.pages.artifact(t, "branch.html", "<!-- cf:artifact -->branch")
 	p.file = &v1.ArtifactResourceQuery{Path: doc.Path, ArtifactId: doc.ArtifactID, DocumentId: doc.DocumentID, Resource: "pr.branch"}
 	return p
 }
 
-// mount opens a tab of the demo plugin.
-func (p *operationPages) mount(surface string, in command.Context) *v1.CallFrontendRequest {
+// mount opens a tab of the demo plugin until ctx ends.
+func (p *operationPages) mount(ctx context.Context, surface string, in command.Context) *v1.CallFrontendRequest {
 	p.t.Helper()
-	key, views, err := p.manager.WatchSurface(p.t.Context(), plugin.SurfaceRef{Plugin: "demo", Surface: surface, Context: in})
+	key, views, err := p.manager.WatchSurface(ctx, plugin.SurfaceRef{Plugin: "demo", Surface: surface, Context: in})
 	if err != nil {
 		p.t.Fatal(err)
 	}

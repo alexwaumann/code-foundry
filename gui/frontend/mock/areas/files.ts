@@ -18,7 +18,7 @@ import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { ThreadService, type ShowThreadHtmlResponse } from "../../src/gen/codefoundry/v1/thread_pb";
 import { artifactActionHandlers } from "../artifactActions";
 import { watchArtifactEvents } from "../artifactEvents";
-import { artifactResource, watchArtifactResource } from "../artifactResources";
+import { artifactResource, holdArtifact, watchArtifactResource } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { resolveCheckout, resolveSources, sourceEntries } from "../filesystem";
@@ -429,6 +429,7 @@ export const filesystemService: AreaService<typeof FilesystemService> = (world) 
 export const pageService: AreaService<typeof PageService> = (world) => ({
   getPage: (req) => world.pages.getPage(req.path, req.documentId),
   readArtifactResource: async (req, ctx) => ({ dataJson: await artifactResource(world, req.query, ctx.signal) }),
+  holdArtifact: (req, ctx) => holdArtifact(world, req, ctx.signal),
   watchArtifactResource: (req, ctx) => watchArtifactResource(world, req.query, ctx.signal),
   watchArtifactEvents: (req, ctx) => watchArtifactEvents(world, req, ctx.signal),
   ...artifactActionHandlers(world),

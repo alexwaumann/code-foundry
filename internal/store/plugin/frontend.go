@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -85,7 +86,25 @@ type FrontendPage struct {
 	Reads, Commands []string
 	owner           *frontendPackage
 	done            chan struct{}
-	actions         frontendActions
+	// open ends with the page: at done, or when its package stops.
+	open    func() context.Context
+	actions frontendActions
+}
+
+// untilClosed is a context that ends at the first of these. It is made, with its goroutine,
+// for the first operation that is WhileOpen.
+func untilClosed(done, stop <-chan struct{}) func() context.Context {
+	return sync.OnceValue(func() context.Context {
+		ctx, end := context.WithCancel(context.Background())
+		go func() {
+			defer end()
+			select {
+			case <-done:
+			case <-stop:
+			}
+		}()
+		return ctx
+	})
 }
 
 func (in *instance) closeFrontendLocked() {
@@ -124,6 +143,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	spec := m.Surfaces[i]
 	contextJSON, _ := json.Marshal(in.pctx)
 	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: slices.Clone(pluginsdk.EventSources)}
+	pg.open = untilClosed(pg.done, pkg.stop)
 	details := []ui.Pair{ui.NewPair("package", "Plugin", ui.Plain(m.DisplayNameOr()+" "+m.Version)), ui.NewPair("entry", "Page", ui.Plain(pg.Entry))}
 	for _, op := range in.h.m.opts.Operations {
 		if op.Needs == pageapi.LinkedThread && in.pctx.ThreadID == "" {

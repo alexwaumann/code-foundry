@@ -146,7 +146,11 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		if err != nil {
 			return FrontendResult{}, err
 		}
-		result := r.run(ctx)
+		asking := ctx
+		if spec.WhileOpen {
+			asking = WithOpenPage(ctx, pg.open())
+		}
+		result := r.run(asking)
 		if result.Err != nil {
 			return FrontendResult{}, result.Err
 		}

@@ -84,3 +84,60 @@ func TestUntrustedPageWithAnOwner(t *testing.T) {
 		}
 	}
 }
+
+// A view is held until its window lets go, its trust ends, or the window holds it again.
+func TestHoldArtifact(t *testing.T) {
+	e := newEnv(t)
+	path := e.created("board.html", sdkPage)
+	a := e.access(path)
+	doc := ArtifactDocument{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: a.DocumentID}
+	hold := func(view string) (context.Context, func()) {
+		t.Helper()
+		active, release, err := e.s.HoldArtifact(t.Context(), doc, view)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return active, release
+	}
+	held := func(view string, want context.Context) {
+		t.Helper()
+		if got, ok := e.s.HeldArtifact(doc, view); got != want || ok != (want != nil) {
+			t.Fatalf("view %q: %v %v, want %v", view, got, ok, want)
+		}
+	}
+	if _, _, err := e.s.HoldArtifact(t.Context(), doc, ""); !errors.Is(err, ErrRefused) {
+		t.Fatalf("no view: %v", err)
+	}
+	if _, _, err := e.s.HoldArtifact(t.Context(), ArtifactDocument{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: "old"}, "v1"); !errors.Is(err, ErrRefused) {
+		t.Fatalf("another document: %v", err)
+	}
+	held("v1", nil)
+	held("", nil)
+
+	first, releaseFirst := hold("v1")
+	second, releaseSecond := hold("v2")
+	held("v1", first)
+	held("v2", second)
+	if _, ok := e.s.HeldArtifact(ArtifactDocument{Path: a.Path, ArtifactID: a.ArtifactID, DocumentID: "old"}, "v1"); ok {
+		t.Fatal("another document got the view")
+	}
+	again, releaseAgain := hold("v1")
+	releaseFirst()
+	if first.Err() == nil {
+		t.Fatal("a view that was let go goes on")
+	}
+	held("v1", again)
+	releaseAgain()
+	held("v1", nil)
+	held("v2", second)
+
+	e.changeTrust(path, "untrust")
+	if !errors.Is(context.Cause(second), ErrRefused) {
+		t.Fatalf("a view of a page that is not trusted goes on: %v", context.Cause(second))
+	}
+	held("v2", nil)
+	releaseSecond()
+	if len(e.s.held) != 0 || len(e.s.active) != 0 {
+		t.Fatalf("%d views and %d operations are left", len(e.s.held), len(e.s.active))
+	}
+}

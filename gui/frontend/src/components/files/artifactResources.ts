@@ -2,9 +2,9 @@ import { artifactActions, runArtifactAction } from "@/api/artifactActions";
 import type { ArtifactDocument } from "@/api/page";
 import { credentialArgs } from "@/components/plugin/credentialArgs";
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
-import { isArtifactRead } from "@/api/artifactReads";
+import { isArtifactRead, needsOpenPage } from "@/api/artifactReads";
 import {
-  artifactAccessLost, artifactWatchUnavailable, readArtifactResource, watchArtifactEvents, watchArtifactResource,
+  artifactAccessLost, artifactWatchUnavailable, holdArtifact, readArtifactResource, watchArtifactEvents, watchArtifactResource,
   type ArtifactEvent, type ArtifactResult,
 } from "@/api/artifactResources";
 import { pageFailure, type PageFailure } from "@/api/pageFailure";
@@ -35,6 +35,7 @@ export class ArtifactResources {
   private active = false;
   private readonly watches = new Map<number | string, () => void>();
   private resourceCount = 0;
+  private held?: { ready: Promise<void>; stop: () => void } | undefined;
 
   constructor(private readonly identity: ArtifactDocument, private readonly port: PageHandle, private readonly lost: () => void, private readonly askThread?: ThreadPrompt) {}
 
@@ -124,8 +125,35 @@ export class ArtifactResources {
       void this.call(id, invoke ? "invoke" : "read", signal => invoke
         ? runArtifactAction(this.identity, command, query.argsJson, signal, confirmAction,
           (data, active, check) => runPRWindowAction(command, data, active, check, this.askThread))
-        : readArtifactResource(query, signal));
+        : needsOpenPage(command)
+          ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
+          : readArtifactResource(query, signal));
     }
+  }
+
+  // Not one of the feeds, which pause in a hidden tab: what the page got is for as long as
+  // its document lives. The first read that needs it opens it.
+  private hold(): Promise<void> {
+    if (this.held) return this.held.ready;
+    let stop = () => {};
+    const ready = new Promise<void>((resolve, reject) => {
+      let opened = false;
+      stop = runStream<"held">({
+        open: signal => holdArtifact(this.identity, this.port.id, signal),
+        onEvent: () => { opened = true; resolve(); },
+        onError: err => {
+          const lost = artifactAccessLost(err);
+          // One that was open comes back by itself, and until then the daemon refuses the read.
+          if (opened && !lost) return;
+          stop();
+          this.held = undefined;
+          reject(err instanceof Error ? err : new Error(errorMessage(err)));
+          if (lost) this.lost();
+        },
+      });
+    });
+    this.held = { ready, stop };
+    return ready;
   }
 
   private async call(id: number, kind: Call, run: (signal: AbortSignal) => Promise<object>) {
@@ -170,6 +198,8 @@ export class ArtifactResources {
     for (const call of this.pending.values()) call.controller.abort();
     this.pending.clear();
     this.fetches.stop();
+    this.held?.stop();
+    this.held = undefined;
     for (const stop of this.watches.values()) stop();
     this.watches.clear();
     this.feeds.dispose();

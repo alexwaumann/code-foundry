@@ -243,6 +243,8 @@ export interface PageOperation {
   kind: "read" | "action" | "navigation";
   /** A read that can also be watched. */
   watch: boolean;
+  /** What it returns works only until the page that asked closes. */
+  whileOpen?: true;
   /** What the page must have: nothing more than trust, a thread to act on, or an installed plugin. */
   needs: "" | "thread" | "plugin";
   args: Readonly<Record<string, PageArg>>;
@@ -252,7 +254,11 @@ export interface PageOperation {
 export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string, PageOperation>([
 `)
 	for _, op := range ops {
-		fmt.Fprintf(&b, "  [%s, {\n    kind: %s, watch: %t, needs: %s, args: {", quote(op.Name), quote(string(op.Kind)), op.Watch, quote(string(op.Needs)))
+		whileOpen := ""
+		if op.WhileOpen {
+			whileOpen = "whileOpen: true, "
+		}
+		fmt.Fprintf(&b, "  [%s, {\n    kind: %s, watch: %t, %sneeds: %s, args: {", quote(op.Name), quote(string(op.Kind)), op.Watch, whileOpen, quote(string(op.Needs)))
 		fields := op.OutsideArgs()
 		for _, f := range fields {
 			b.WriteString("\n      " + arg(f) + ",")

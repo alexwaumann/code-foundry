@@ -181,7 +181,7 @@ func TestPageReads(t *testing.T) {
 				tc.set(p)
 			}
 			if tc.inThread {
-				p.mounted = p.mount("thread", command.Context{ActiveThreadID: tabThread})
+				p.mounted = p.mount(t.Context(), "thread", command.Context{ActiveThreadID: tabThread})
 			}
 			p.mounted.Command, p.file.Resource = tc.op, tc.op
 			args := [2]string{tc.args, tc.args}
@@ -285,7 +285,7 @@ func TestPageReadFailures(t *testing.T) {
 				tc.set(p)
 			}
 			if tc.op == "thread.get" {
-				p.mounted = p.mount("thread", command.Context{ActiveThreadID: tabThread})
+				p.mounted = p.mount(t.Context(), "thread", command.Context{ActiveThreadID: tabThread})
 			}
 			p.mounted.Command, p.file.Resource = tc.op, tc.op
 			args := [2]string{tc.args, tc.args}

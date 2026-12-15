@@ -12,6 +12,8 @@ export interface PageOperation {
   kind: "read" | "action" | "navigation";
   /** A read that can also be watched. */
   watch: boolean;
+  /** What it returns works only until the page that asked closes. */
+  whileOpen?: true;
   /** What the page must have: nothing more than trust, a thread to act on, or an installed plugin. */
   needs: "" | "thread" | "plugin";
   args: Readonly<Record<string, PageArg>>;
@@ -51,6 +53,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["file.stat", {
     kind: "read", watch: true, needs: "", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
+    },
+  }],
+  ["file.url", {
+    kind: "read", watch: false, whileOpen: true, needs: "", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
     },

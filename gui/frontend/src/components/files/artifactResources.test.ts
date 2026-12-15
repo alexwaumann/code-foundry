@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, expect, it, vi } from "vitest";
-import { readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
+import { holdArtifact, readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
 import { documentFetch } from "@/api/documentFetch";
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
 import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
@@ -12,6 +12,7 @@ vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/pageCredential", () => ({ artifactCredential: vi.fn(), credentialFetch: vi.fn() }));
 vi.mock("@/api/artifactResources", async original => ({
   ...await original<typeof import("@/api/artifactResources")>(),
+  holdArtifact: vi.fn(),
   readArtifactResource: vi.fn(),
   watchArtifactResource: vi.fn(),
   watchArtifactEvents: vi.fn(),
@@ -310,4 +311,54 @@ it("needs a slot to read in the background and never runs actions even with a st
   expect(JSON.stringify(post.mock.calls)).not.toContain("authenticated");
   client.close();
   expect(events.mock.calls[1]?.[2].aborted).toBe(true);
+});
+
+it("holds the page open from the first read whose value lasts as long as it, also in a hidden tab, until the document goes", async () => {
+  const post = vi.fn();
+  const lost = vi.fn();
+  const client = new ArtifactResources(doc, { id: "view", post } as unknown as PageHandle, lost);
+  const signals: AbortSignal[] = [];
+  let held = () => {};
+  vi.mocked(holdArtifact).mockImplementation(async function* (_doc, _view, signal) {
+    signals.push(signal);
+    await new Promise<void>(resolve => { held = resolve; });
+    yield "held";
+    await new Promise<void>(resolve => { signal.addEventListener("abort", () => { resolve(); }); });
+  });
+  const api = vi.mocked(readArtifactResource).mockResolvedValue(result);
+  const address = { ...read, command: "file.url", args: { path: "~/shot.png" } };
+  client.receive(read);
+  expect(holdArtifact).not.toHaveBeenCalled();
+  client.receive({ ...address, id: 3 });
+  client.receive({ ...address, id: 4 });
+  await vi.waitFor(() => { expect(signals).toHaveLength(1); });
+  expect(api).toHaveBeenCalledTimes(1);
+  held();
+  await vi.waitFor(() => { expect(api).toHaveBeenCalledTimes(3); });
+  expect(holdArtifact).toHaveBeenCalledExactlyOnceWith(doc, "view", expect.any(AbortSignal));
+  expect(api.mock.calls.map(([query]) => query.viewId)).toEqual([undefined, "view", "view"]);
+  client.setHidden(true, false);
+  expect(signals[0]?.aborted).toBe(false);
+  client.close();
+  expect(signals[0]?.aborted).toBe(true);
+  expect(lost).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["trust that ended", new ConnectError("refused", Code.PermissionDenied), { ok: false, error: "This page is no longer trusted to use Code Foundry.", revoked: true }, 1],
+  ["a daemon that does not answer", new ConnectError("down", Code.Unavailable), { ok: false, error: "down", code: "unavailable" }, 0],
+])("answers the read with %s when the page cannot be held, and tries again for the next", async (_, err, told, reloads) => {
+  const post = vi.fn();
+  const lost = vi.fn();
+  const client = new ArtifactResources(doc, { id: "view", post } as unknown as PageHandle, lost);
+  vi.mocked(holdArtifact).mockImplementation(async function* () { yield await Promise.reject<"held">(err); });
+  const address = { ...read, command: "file.url", args: { path: "~/shot.png" } };
+  for (const id of [1, 2]) {
+    client.receive({ ...address, id });
+    await vi.waitFor(() => { expect(post).toHaveBeenLastCalledWith({ type: "cf:view:response", id, result: told }, "*"); });
+  }
+  expect(holdArtifact).toHaveBeenCalledTimes(2);
+  expect(readArtifactResource).not.toHaveBeenCalled();
+  expect(lost).toHaveBeenCalledTimes(2 * reloads);
+  client.close();
 });

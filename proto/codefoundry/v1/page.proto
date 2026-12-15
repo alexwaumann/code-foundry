@@ -23,6 +23,10 @@ service PageService {
   // The daemon checks the page's trust before access and delivery.
   rpc ReadArtifactResource(ReadArtifactResourceRequest) returns (ReadArtifactResourceResponse) {}
   rpc WatchArtifactResource(WatchArtifactResourceRequest) returns (stream ArtifactResource) {}
+  // HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
+  // an empty message once it is held. A read that names the view may give the page what works
+  // only while it is open (file.url), and that ends with the stream.
+  rpc HoldArtifact(HoldArtifactRequest) returns (stream HoldArtifactResponse) {}
   // Subscribe to one SDK event source for this edition.
   rpc WatchArtifactEvents(WatchArtifactEventsRequest) returns (stream ArtifactEvent) {}
   // One gesture, an optional host question, then one result. Never reconnect.
@@ -197,6 +201,20 @@ message ArtifactResourceQuery {
   string document_id = 3;
   string resource = 4;
   string args_json = 5;
+  // The view that asks, if HoldArtifact holds it. Only for a read.
+  string view_id = 6;
+}
+
+message HoldArtifactRequest {
+  string path = 1;
+  string artifact_id = 2;
+  string document_id = 3;
+  // Made by the window, another one for every document it loads.
+  string view_id = 4;
+}
+
+message HoldArtifactResponse {
+  StreamHeartbeat heartbeat = 1;
 }
 
 message ReadArtifactResourceRequest {

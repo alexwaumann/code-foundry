@@ -27,14 +27,9 @@ func (p fileRead) Normalize(a *pageapi.FileReadArgs) error {
 }
 
 func (p fileRead) Read(_ context.Context, a pageapi.FileReadArgs) (pageapi.FilePart, error) {
-	f, c, err := p.Files.Open(a.Path)
-	switch {
-	case err != nil:
-		return pageapi.FilePart{}, fileError(err)
-	case c.NotFound:
-		return pageapi.FilePart{}, pageapi.Errorf(pageapi.NotFound, "there is no file at %s", a.Path)
-	case c.IsDir:
-		return pageapi.FilePart{}, pageapi.Errorf(pageapi.Invalid, "%s is a folder", a.Path)
+	f, c, err := p.openFile(a.Path)
+	if err != nil {
+		return pageapi.FilePart{}, err
 	}
 	defer func() { _ = f.Close() }()
 	changed := pageapi.Errorf(pageapi.Changed, "%s has changed", a.Path)

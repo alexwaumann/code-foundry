@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { ConnectError } from "@connectrpc/connect";
 import type { FileInfo, FilePart } from "../src/pagelib/operations";
 import type { MockFiles, PageFile } from "./files";
-import { invalidArg, resolveReadPath } from "./fsRules";
+import { resolveReadPath } from "./fsRules";
 import { tailOf } from "./media";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 
@@ -76,14 +76,20 @@ function textPart(b: Uint8Array, length: number): { text: string; bytes: number 
   return { text: text.slice(0, chars), bytes: Buffer.byteLength(text.slice(0, chars)) };
 }
 
+/** pageop.openFile: the file at the path, and no folder. */
+export function openFile(files: MockFiles, args: Record<string, unknown>) {
+  const f = files.pageFile(resolve(args));
+  if (!f.realPath) throw pageReadFailed(`there is no file at ${f.path}`, "not-found");
+  if (!f.data) throw pageReadRefused(`${f.path} is a folder`);
+  return { path: f.path, data: f.data, mime: f.mime ?? "", binary: !!f.binary, modifiedAt: f.modifiedAt, revision: revisionOf(f) };
+}
+
 export function fileRead(files: MockFiles, args: Record<string, unknown>): FilePart {
   const { offset = 0, length = 0, tail = false, revision = "" } = args as { offset?: number; length?: number; tail?: boolean; revision?: string };
   if (offset < 0 || length < 0) throw pageReadRefused("offset and length are not negative");
   if (tail && offset) throw pageReadRefused("tail reads the end, so it takes no offset");
-  const f = files.pageFile(resolve(args));
-  if (!f.realPath) throw pageReadFailed(`there is no file at ${f.path}`, "not-found");
-  if (!f.data) throw invalidArg(`${f.path} is a folder`);
-  const now = revisionOf(f);
+  const f = openFile(files, args);
+  const now = f.revision;
   if (revision && revision !== now) throw pageReadFailed(`${f.path} has changed`, "changed");
   const size = f.data.length;
   const most = Math.min(length || MAX_BYTES, MAX_BYTES);
@@ -93,7 +99,7 @@ export function fileRead(files: MockFiles, args: Record<string, unknown>): FileP
   const part = f.binary ? undefined : textPart(rest, most);
   const bytes = part?.bytes ?? Math.min(most, rest.length);
   return {
-    revision: now, size, offset: at, ...(at + bytes < size ? { next: at + bytes } : {}), binary: !!f.binary,
+    revision: now, size, offset: at, ...(at + bytes < size ? { next: at + bytes } : {}), binary: f.binary,
     ...(part ? { text: part.text } : { contents: Buffer.from(rest.subarray(0, bytes)).toString("base64") }),
   };
 }

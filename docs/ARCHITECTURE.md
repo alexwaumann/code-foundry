@@ -1475,7 +1475,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   and a bundled plugin has no operation of its own (`private_door_test.go`). A trusted HTML
   file's events about threads, projects and workspaces carry what the reads answer. A page
   is told a failure's sentence and its code (`PageErrorText`); the log has the whole error.
-* **Files for pages** (`file.stat`, `file.read`). A page reads what the File tab reads, less
+* **Files for pages** (`file.stat`, `file.read`, `file.url`). A page reads what the File tab reads, less
   keys in the home folder and the config homes outside their checkouts and pages.
   `preview.PageFiles` is the one place that says so, and `fsx.Reader` the one way to a file
   for a page: it checks the path the system has for the open file, so no swap of a symlink
@@ -1484,6 +1484,14 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   (`Check`, `CheckOpen`), for a list in a form that shares what its folders have in common
   (`CheckEach`, `Floor.Sweep`) and always agrees with the rule. A watch costs one stat a second for each path, whoever watches, and a
   checkout's file events make it faster.
+* **Addresses of files** (`file.url`). `preview.PageLinks` gives a page an address
+  `/page-files/<id>/<name>` on the API listener, outside the bearer check. The id is random
+  and for one page and one path. Each request opens the file through `fsx.Reader`. It sends
+  CORS headers for any origin, since pages have the origin `null` like every sandboxed
+  document: the id is what keeps others out. `/media/`, the File tab's own route, sends none.
+  An operation declared `WhileOpen` is told how long its page lives (`plugin.OpenPage`): for a
+  plugin's page that is its surface, for a trusted HTML file the stream the window keeps while
+  it shows the file (`PageService.HoldArtifact`).
 * **[Live resources](notes/plugin-resources.md).** Frontend-only pages can
   read or watch typed GitHub snapshots. The daemon
   shares matching queries across pages and stops work when the

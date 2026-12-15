@@ -88,8 +88,8 @@ func (r Reader) Stat(path string) (FileContents, error) {
 	if err != nil || out.NotFound || out.IsDir {
 		return out, err
 	}
-	var named bool
-	if out.MIMEType, named = mimeByName(path); named {
+	if t, named := mimeByName(path); named {
+		out.MIMEType = t
 		return out, nil
 	}
 	f, _, err := r.Open(path)
@@ -97,11 +97,22 @@ func (r Reader) Stat(path string) (FileContents, error) {
 		return out, nil // what Stat saw stays true
 	}
 	defer func() { _ = f.Close() }()
-	head := make([]byte, BinarySniff)
-	if n, err := f.ReadAt(head, 0); err == nil || errors.Is(err, io.EOF) {
-		out.MIMEType = DetectMIME(path, head[:n])
-	}
+	out.MIMEType = MIMEOf(f, path)
 	return out, nil
+}
+
+// MIMEOf is the MIME type of f, opened at path: by the name, else by its first bytes, and ""
+// if those cannot be read.
+func MIMEOf(f io.ReaderAt, path string) string {
+	if t, ok := mimeByName(path); ok {
+		return t
+	}
+	head := make([]byte, BinarySniff)
+	n, err := f.ReadAt(head, 0)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return ""
+	}
+	return DetectMIME(path, head[:n])
 }
 
 // look is ReadRoots.look for a caller who may be refused. A path below what is a file now is

@@ -31,6 +31,7 @@ import { ThreadSubscriptionCondition, ThreadSubscriptionTarget } from "../src/ge
 import { GhWorld, ghEvent } from "./github";
 import { GITHUB_SOURCE, githubCardsFixture, planGitHubNotifications, type GhNotifyInput, type ReviewThread } from "./ghNotifications";
 import type { MockFiles } from "./files";
+import type { PageLinks } from "./pageLinks";
 import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
@@ -1511,6 +1512,7 @@ export class World {
   invocations: Invocation[] = [];
   /** The mock's disk (mock/files.ts), which server.ts sets: the files area reads and writes it. */
   files: MockFiles | null = null;
+  pageLinks: PageLinks | null = null;
   /** A worktree's folder is gone (git worktree remove): its files, tree window and detail with it (server.ts). */
   onWorktreeRemoved: (path: string) => void = () => {};
   /** FilesystemService.ReadFile over the mock's disk (mock/server.ts sets it): what the item verbs read of a file, as the daemon's do. */

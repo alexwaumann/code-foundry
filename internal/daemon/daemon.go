@@ -264,7 +264,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// host/invoke finds them; they stop before the stores close (defers run in reverse),
 	// so a last host/invoke still has a registry and stores behind it.
 	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
-	pageReads, err := pageProviders(events, ghAPI, st.project, preview.PageFiles(st.home, p, tempRoots), threadAPI, projectAPI, workspaceAPI, facts)
+	pageFiles := preview.PageFiles(st.home, p, tempRoots)
+	pageLinks := preview.NewPageLinks(pageFiles, "http://"+tcpLn.Addr().String(), log.With("component", "page-files"))
+	pageReads, err := pageProviders(events, ghAPI, st.project, pageFiles, pageLinks, threadAPI, projectAPI, workspaceAPI, facts)
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}
@@ -501,7 +503,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pageRoutes := newPageRoutes(grants, liveTheme, log)
 	tunnel := newTunnel(log.With("component", "wstunnel"), token, caps, pagesPort, opts.DevOrigins, mux)
 	tcpSrv := newServer(reqCtx, log, "loopback", logRequests(log, "loopback",
-		loopbackHost(port, withMedia(preview.MediaHandler(grants, log.With("component", "media")),
+		loopbackHost(port, withMedia(preview.MediaHandler(grants, log.With("component", "media")), pageLinks,
 			loopbackHandler(token, caps, slices.Collect(maps.Keys(pageRoutes)), pagesPort, opts.DevOrigins, mux, tunnel)))))
 	pagesSrv := newServer(reqCtx, log, "pages", logRequests(log, "pages", pagesHost(pagesPort, pagesHandler(pageRoutes, grantHost(grants, liveTheme, log)))))
 
