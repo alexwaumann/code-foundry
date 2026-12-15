@@ -102,8 +102,8 @@ export function originWords(origin: string): string {
 
 /** plugin.ConsentText. */
 export function consentText(m: Manifest, origin: string): string {
-  const from = origin ? `comes from ${originWords(origin)} and ` : "";
-  const what = m.exec.length === 0 ? "adds pages that can use Code Foundry for you. It runs no program of its own." : `runs programs as you (${m.exec.join(" ")}).`;
+  const from = origin ? `comes from ${originWords(origin)}. It ` : "";
+  const what = m.exec.length === 0 ? "adds pages that can read your files and use Code Foundry for you. It runs no program of its own." : `can read your files and runs programs as you (${m.exec.join(" ")}).`;
   return `Enable ${displayName(m)} ${m.version}? It ${from}${what}`;
 }
 

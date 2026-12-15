@@ -139,7 +139,7 @@ func TestReadFile(t *testing.T) {
 			if !tt.want.NotFound && got.ModifiedAt.IsZero() {
 				t.Error("modified at is zero")
 			}
-			got.Contents, got.ModifiedAt, got.RealPath, got.Mode = nil, tt.want.ModifiedAt, "", 0
+			got.Contents, got.ModifiedAt, got.Revision, got.RealPath, got.Mode = nil, tt.want.ModifiedAt, "", "", 0
 			if tt.want.IsDir {
 				got.Size = 0 // a directory's size is whatever the filesystem says
 			}

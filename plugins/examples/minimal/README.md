@@ -11,7 +11,7 @@ code-foundry plugin install minimal                         # from a registry yo
 code-foundry plugin install <owner>/code-foundry-plugin-minimal   # straight from the latest release
 ```
 
-Code Foundry asks once before it adds the plugin, which runs programs as you.
+Code Foundry asks once before it adds the plugin, which can read your files and runs programs as you.
 
 ## What it adds
 

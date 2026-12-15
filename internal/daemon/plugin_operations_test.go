@@ -7,6 +7,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
@@ -19,7 +21,7 @@ import (
 func TestPageProviders(t *testing.T) {
 	events := bus.New()
 	github := api.NewGh(ghtest.New(events))
-	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events))
+	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), preview.PageFiles(t.TempDir(), paths.New(t.TempDir()), nil))
 	if err != nil {
 		t.Fatal(err)
 	}

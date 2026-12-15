@@ -18,7 +18,7 @@ func pluginFixture(t *testing.T) (*command.Registry, *commandtest.Plugin) {
 	t.Helper()
 	b := &commandtest.Plugin{Plugins: []*v1.Plugin{
 		{Name: "hello", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_DISABLED, NeedsConsent: true,
-			ConsentText: "Enable Hello 0.1.0? It comes from the folder /src/hello and runs programs as you (bin/hello).", DevPath: "/src/hello",
+			ConsentText: "Enable Hello 0.1.0? It comes from the folder /src/hello. It can read your files and runs programs as you (bin/hello).", DevPath: "/src/hello",
 			Commands: []*v1.PluginCommand{{Name: "plugin.hello.greet", Title: "Greet"}}},
 		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_DISABLED,
 			UpdateAvailable: true, UpdateVersion: "1.1.0",
@@ -45,7 +45,7 @@ func TestPluginCommands(t *testing.T) {
 		{name: "list offers updates", cmd: "plugin.list", wantMsg: "1.1.0 available: code-foundry plugin update quiet"},
 		{name: "list says unknown for a clause not known yet", cmd: "plugin.list", wantMsg: "runs(on) checks(unknown) logs(off)"},
 		{name: "enable asks for consent", cmd: "plugin.enable", args: map[string]string{"name": "hello"},
-			wantErr: "Enable Hello 0.1.0? It comes from the folder /src/hello and runs programs as you (bin/hello)."},
+			wantErr: "Enable Hello 0.1.0? It comes from the folder /src/hello. It can read your files and runs programs as you (bin/hello)."},
 		{name: "enable with consent", cmd: "plugin.enable", args: map[string]string{"name": "hello"}, confirmed: true,
 			wantMsg: "enabled hello 0.1.0 (running)\ncommands: code-foundry plugin hello greet", want: &v1.EnablePluginRequest{Name: "hello", Consent: true}},
 		{name: "enable without needed consent", cmd: "plugin.enable", args: map[string]string{"name": "quiet"},

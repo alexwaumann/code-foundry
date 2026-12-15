@@ -26,9 +26,9 @@ coexist. Read `reference/pages.md` before building a page.
 | Declare commands, surfaces, `when` clauses | `manifest.md` |
 | Find an icon name (search, do not read) | `icons.md` |
 | Build a page, migrate an older layout | `pages.md` |
-| Show files | `files.md` |
+| Read or show files | `files.md` |
 | Open tabs, target PRs, reuse terminals | `navigation.md` |
-| Use the network in a page | `network.md` |
+| Use the network | `network.md` |
 | Show Git, diffs | `git.md` |
 | Maintain UI 1 | `legacy-pages.md`, `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |

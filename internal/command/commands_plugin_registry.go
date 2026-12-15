@@ -214,9 +214,9 @@ func ThreadsWords(n int) string {
 }
 
 // installConsent is the confirm text of plugin.install --enable: what is added, where it
-// comes from, and that it may run programs. force says what taking the name deletes.
+// comes from, and that it may read files and run programs. force says what taking the name deletes.
 func installConsent(ctx context.Context, b PluginRegistryBackend, ref string, force bool) string {
-	what, runs := ref, "It can run programs as you."
+	what, runs := ref, "It can read your files and run programs as you."
 	if strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "~") {
 		what = "the plugin in " + ref
 	} else if strings.Contains(ref, "/") {
@@ -232,7 +232,7 @@ func installConsent(ctx context.Context, b PluginRegistryBackend, ref string, fo
 			}
 			what = fmt.Sprintf("%s %s from %s", e.GetDisplayName(), strings.TrimPrefix(version, "v"), e.GetRegistry())
 			if e.GetBundled() {
-				runs = "It adds pages that can use Code Foundry for you."
+				runs = "It adds pages that can read your files and use Code Foundry for you."
 			}
 			break
 		}

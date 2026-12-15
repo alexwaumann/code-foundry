@@ -1,15 +1,68 @@
-# Drawing files
+# Files
 
 {{cf.provenance}}
 
-For a page that shows code or Markdown files. The components come from `@cf/view`
-(see [pages](pages.md)).
+## Reading the user's disk
 
-## Code
+Two reads, the same for a plugin's page and a trusted HTML page. Both take `path`:
+absolute, beginning with `~/`, or relative to `base`, the folder you give with it. There
+is no default `base`.
 
-`Code` draws a file as the app does, in the current theme. It scrolls inside its
-parent, so give the parent a height. Only the rows near the view are in the document,
-and a file of 30,000 lines is fine. The highlighter loads with the first `Code`.
+| Read | Arguments | Data |
+| --- | --- | --- |
+| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `isDir`, `size`, `modifiedAt`, `revision`, `mime`, `media` ("image", "pdf", "audio" or "video"), `outsideHome`. |
+| "file.read" | `{ path, base?, offset?, length?, tail?, revision? }` | `revision`, `size`, `offset`, `next`, `binary`, and `text` or `contents` (base64). |
+
+Watch "file.stat" and read again when `revision` is another one. The watch never carries
+the contents. A path with nothing at it is `exists: false`, not an error, and the
+watch tells when a file appears there. Saves by rename count as a change of the same path.
+
+```js
+const bytes = (part) => part.text === undefined
+  ? Uint8Array.from(atob(part.contents), (c) => c.charCodeAt(0))
+  : new TextEncoder().encode(part.text)
+
+/** The whole file as bytes. Throws the failed result. Start over when its code is "changed". */
+async function readAll(path, signal) {
+  const parts = []
+  let offset = 0, revision
+  do {
+    const part = await cfView.read("file.read", { path, offset, ...(revision && { revision }) }, signal)
+    if (!part.ok) throw part
+    parts.push(bytes(part.data))
+    offset = part.data.next
+    revision = part.data.revision
+  } while (offset !== undefined)
+  return new Blob(parts)
+}
+
+const stop = cfView.watch("file.stat", { path }, (stat) => {
+  if (!stat.ok) showError(stat.error)
+  else if (!stat.data.exists) showMissing()
+  else if (stat.data.revision !== shown) load(stat.data.revision)
+})
+```
+
+- A part is at most 1 MiB and can be shorter: go on at `next` until there is none. Pass
+  the first part's `revision` with every later one. `changed` means the file is another one
+  now, also if it changed during the read: start over.
+- A text file comes as `text`, cut between characters. A part of it that is not valid
+  UTF-8 comes as `contents`, so check which one is there. A file with `binary: true` always
+  has `contents`. An empty file has `text: ""`.
+- For a log, pass `tail: true` and a `length`: the last whole lines. Follow it with
+  `offset: size` from the result and no `revision`. What is written during a read is in the
+  next one.
+- A folder, a pipe or a device is `invalid`. Nothing lists a folder.
+- A page reads what the app's File tab reads: the home folder and the temp folders. Refused
+  as `invalid`, also through a symlink: `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.netrc`,
+  `~/.git-credentials` and Code Foundry's own data, except its checkouts and pages.
+
+## Drawing code
+
+`Code` from `@cf/view` (see [pages](pages.md)) draws a file as the app does, in the
+current theme. It scrolls inside its parent, so give the parent a height. Only the rows
+near the view are in the document, and a file of 30,000 lines is fine. The highlighter
+loads with the first `Code`.
 
 ```jsx
 <Code name="src/queue.ts" text={text} wrap={wrap}
@@ -27,9 +80,9 @@ the model. Do not remount `Code` yourself. It keeps the place in each file by `n
 a reload and through edits to `text`, under the draft key `cf.code`. `useDraft` leaves that
 key alone. If you call `cfView.rememberDraft` yourself, carry it over.
 
-## Markdown
+## Drawing Markdown
 
-Put `Markdown` in an element with the class `cf-markdown` for the
+Put `Markdown`, also from `@cf/view`, in an element with the class `cf-markdown` for the
 app's document styles. Say where relative links and images go.
 
 ```jsx

@@ -16,9 +16,9 @@ func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.GitFile, gitFile{d}) })
 }
 
-// gitFileBytes is what the contents may take in the result, of the 2 MiB a page may be given.
-// Escapes can make a file of 1 MiB six times as long.
-const gitFileBytes = 2<<20 - 8<<10
+// contentsBytes is what a file's contents may take in a result, of the 2 MiB a page may be
+// given. Escapes can make a file of 1 MiB six times as long.
+const contentsBytes = plugin.MaxReadBytes - 8<<10
 
 // gitFile is one side of one file.
 type gitFile struct{ Deps }
@@ -91,11 +91,11 @@ func wholeRunes(b []byte) []byte {
 func fit(text []byte) []byte {
 	for {
 		n := jsonLen(text)
-		if n <= gitFileBytes {
+		if n <= contentsBytes {
 			return text
 		}
 		// Short of the mark if the escapes are at the end, so it ends soon.
-		text = wholeRunes(text[:len(text)*9/10*gitFileBytes/n])
+		text = wholeRunes(text[:len(text)*9/10*contentsBytes/n])
 	}
 }
 

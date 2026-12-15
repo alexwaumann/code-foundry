@@ -6,7 +6,7 @@ import { usePluginsStore } from "@/stores/plugins";
 import { ConsentDialog } from "./ConsentDialog";
 
 // The daemon's plugin.ConsentText.
-const ACME = "Enable Acme Data 1.2.0? It comes from the registry https://plugins.acme.dev/index.json and runs programs as you (bin/acme-data).";
+const ACME = "Enable Acme Data 1.2.0? It comes from the registry https://plugins.acme.dev/index.json. It can read your files and runs programs as you (bin/acme-data).";
 
 /** plugin.enable's daemon confirm, as runCommand hands it to the command's presenter. */
 function askEnable(text: string, name = "acme-data"): Promise<boolean> {
@@ -34,7 +34,7 @@ describe("ConsentDialog", () => {
     const dialog = within(screen.getByTestId("consent-dialog"));
     expect(dialog.getByTestId("consent-title").textContent).toBe("Enable Acme Data?");
     expect(dialog.getByText("Version 1.2.0")).toBeTruthy();
-    expect(dialog.getByText("It comes from the registry https://plugins.acme.dev/index.json and runs programs as you (bin/acme-data).")).toBeTruthy();
+    expect(dialog.getByText("It comes from the registry https://plugins.acme.dev/index.json. It can read your files and runs programs as you (bin/acme-data).")).toBeTruthy();
     expect(dialog.queryByRole("list")).toBeNull();
   });
 

@@ -110,7 +110,7 @@ pinButton.onclick = async () => {
 
 Call `view.read(name, args)` on mount or to refresh a snapshot. For continuous updates
 use a permitted event source. Each read is a single point in time.
-The JSON result uses the existing command's `--json` shape. The generated
+The JSON uses the command's `--json` shape. The generated
 TypeScript declarations describe common fields. An empty proto list can
 omit the field entirely.
 
@@ -275,8 +275,10 @@ Only reads and watches have one. For an action use `reason`.
 
 ## Reading patches and files
 
+Disk files: `files.md`.
+
 For navigation alone request "pr.diff.show". See `navigation.md`.
-To inspect source request "pr.diff" for a PR patch or "pr.file" for any
+For source request "pr.diff" for a PR patch or "pr.file" for any
 repository-relative file at a PR head. File access includes unchanged
 files. Use the full head SHA from the latest detail. These are one-shot
 reads. Cancel them on a target change and discard stale results.

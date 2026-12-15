@@ -125,7 +125,7 @@ describe("invokeConfirmed bind args", () => {
   const consent = new NeedsConfirm({
     command: "plugin.enable",
     title: "Enable Plugin",
-    message: "Enable Hello 0.1.0? It comes from the folder /src/hello and runs programs as you (bin/hello).",
+    message: "Enable Hello 0.1.0? It comes from the folder /src/hello. It can read your files and runs programs as you (bin/hello).",
     bind: { "consent-digest": "d1" },
   });
 

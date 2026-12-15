@@ -74,7 +74,7 @@ The copy has independent settings and data. App upgrades leave your files alone.
 ## What a plugin may do
 
 Everything in the public API. The user is asked once, before the plugin first runs: what
-it is, where it comes from and whether it runs programs as them. After that no call is
+it is, where it comes from, that it can read their files and whether it runs programs as them. After that no call is
 refused for want of a permission, and no update, edit or switch between a frontend-only
 and an executable package asks again. Turning the plugin off, or installing another
 plugin over its name, ends that.

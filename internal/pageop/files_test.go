@@ -1,0 +1,441 @@
+package pageop_test
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/fsx/fsxtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/internal/preview"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// filePages is the file operations as a page calls them, over a home folder of its own.
+type filePages struct {
+	t    *testing.T
+	m    *plugin.Manager
+	home string
+	d    pageop.Deps
+}
+
+func newFilePages(t *testing.T) *filePages {
+	t.Helper()
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &filePages{t: t, home: home, d: deps()}
+	p.d.Files = preview.PageFiles(home, paths.New(filepath.Join(home, ".code-foundry")), nil)
+	p.m, err = plugin.New(plugin.Options{
+		Dir: t.TempDir(), DataDir: t.TempDir(), LogDir: t.TempDir(), DB: dbtest.Open(t), Commands: command.NewRegistry(), Bus: p.d.Bus,
+		Providers: providers(t, p.d),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.m.Close() })
+	return p
+}
+
+func (p *filePages) at(rel string) string { return filepath.Join(p.home, rel) }
+
+func (p *filePages) write(rel, text string) {
+	p.t.Helper()
+	if err := os.MkdirAll(filepath.Dir(p.at(rel)), 0o755); err != nil {
+		p.t.Fatal(err)
+	}
+	if err := os.WriteFile(p.at(rel), []byte(text), 0o644); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+func (p *filePages) stat(args pageapi.FileTarget) (pageapi.FileInfo, error) {
+	return call[pageapi.FileInfo](p, "file.stat", args)
+}
+
+func (p *filePages) read(args pageapi.FileReadArgs) (pageapi.FilePart, error) {
+	return call[pageapi.FilePart](p, "file.read", args)
+}
+
+func call[R any](p *filePages, op string, args any) (out R, err error) {
+	raw, err := json.Marshal(args)
+	if err != nil {
+		return out, err
+	}
+	s := p.m.ReadArtifactResource(p.t.Context(), op, string(raw))
+	if s.Err != nil {
+		return out, s.Err
+	}
+	if len(s.Data) > plugin.MaxReadBytes {
+		return out, errors.New("the result is over the limit")
+	}
+	return out, json.Unmarshal(s.Data, &out)
+}
+
+// body is the part's bytes, and checks that it has text or contents.
+func body(t *testing.T, part pageapi.FilePart) []byte {
+	t.Helper()
+	if (part.Text == nil) == (part.Contents == nil) || part.Binary && part.Text != nil {
+		t.Fatalf("binary %v with text %v and contents %v", part.Binary, part.Text != nil, part.Contents != nil)
+	}
+	if part.Text != nil {
+		return []byte(*part.Text)
+	}
+	return part.Contents
+}
+
+func target(path string) pageapi.FileTarget { return pageapi.FileTarget{Path: path} }
+
+func TestFileStat(t *testing.T) {
+	p := newFilePages(t)
+	for rel, text := range map[string]string{
+		"src/a.md": "# a", "src/photo.PNG": "x", "src/doc.pdf": "%PDF", "src/clip.mov": "x", "src/tone.m4a": "x",
+		"src/logo.svg": "<svg/>", "src/LICENSE": "free", "src/blob": "\x00\x01", ".ssh/id": "key",
+	} {
+		p.write(rel, text)
+	}
+	if err := os.Symlink(p.at(".ssh/id"), p.at("src/key")); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(p.at("src/fifo"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		path, mime string
+		media      pageapi.MediaKind
+		size       int
+	}{
+		{"src/a.md", "text/markdown", "", 3},
+		{"src/photo.PNG", "image/png", "image", 1},
+		{"src/doc.pdf", "application/pdf", "pdf", 4},
+		{"src/clip.mov", "video/quicktime", "video", 1},
+		{"src/tone.m4a", "audio/mp4", "audio", 1},
+		{"src/logo.svg", "image/svg+xml", "image", 6},
+		{"src/LICENSE", "text/plain; charset=utf-8", "", 4},
+		{"src/blob", "application/octet-stream", "", 2},
+	} {
+		got, err := p.stat(pageapi.FileTarget{Base: "~", Path: tt.path})
+		if err != nil || !got.Exists || got.IsDir || got.Path != p.at(tt.path) || got.RealPath != got.Path || got.Size != tt.size ||
+			got.MIME != tt.mime || got.Media != tt.media || got.Revision == "" || got.ModifiedAt.IsZero() || got.OutsideHome {
+			t.Errorf("%s: %+v, %v", tt.path, got, err)
+		}
+	}
+	if got, err := p.stat(target("~/src")); err != nil || !got.Exists || !got.IsDir || got.Size != 0 || got.MIME != "" || got.Revision == "" {
+		t.Errorf("a folder: %+v, %v", got, err)
+	}
+	if got, err := p.stat(target("~/src/none")); err != nil || got != (pageapi.FileInfo{Path: p.at("src/none")}) {
+		t.Errorf("nothing: %+v, %v", got, err)
+	}
+	for _, path := range []string{"", "src/a.md", "~/src/fifo", "~/.ssh", "~/src/key", "/etc/hosts", "/dev/null"} {
+		if got, err := p.stat(target(path)); plugin.ReadErrorCode(err) != pageapi.Invalid {
+			t.Errorf("%q: %+v, %v", path, got, err)
+		}
+	}
+}
+
+func TestFileRead(t *testing.T) {
+	p := newFilePages(t)
+	for rel, text := range map[string]string{
+		"a.txt": "héllo", "empty.txt": "", "latin.txt": "caf\xe9 noir", "blob": "\x00\x01", "log.txt": "one\ntwo\n", ".aws/credentials": "key",
+	} {
+		p.write(rel, text)
+	}
+	if err := os.Symlink(p.at(".aws/credentials"), p.at("key")); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(p.at("fifo"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stat, err := p.stat(target("~/a.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name         string
+		args         pageapi.FileReadArgs
+		want         string
+		offset, next int
+		binary, text bool
+		code         pageapi.ErrorCode
+	}{
+		{name: "text", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt")}, want: "héllo", text: true},
+		{name: "a part", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Offset: 1, Length: 2, Revision: stat.Revision}, want: "é", offset: 1, next: 3, text: true},
+		{name: "empty", args: pageapi.FileReadArgs{FileTarget: target("~/empty.txt")}, text: true},
+		{name: "empty at the end", args: pageapi.FileReadArgs{FileTarget: target("~/blob"), Offset: 2}, offset: 2, binary: true},
+		{name: "not UTF-8", args: pageapi.FileReadArgs{FileTarget: target("~/latin.txt")}, want: "caf\xe9 noir"},
+		{name: "binary", args: pageapi.FileReadArgs{FileTarget: target("~/blob")}, want: "\x00\x01", binary: true},
+		{name: "tail", args: pageapi.FileReadArgs{FileTarget: target("~/log.txt"), Length: 5, Tail: true}, want: "two\n", offset: 4, text: true},
+		{name: "another revision", args: pageapi.FileReadArgs{FileTarget: target("~/log.txt"), Revision: stat.Revision}, code: pageapi.Changed},
+		{name: "a revision of nothing", args: pageapi.FileReadArgs{FileTarget: target("~/none"), Revision: stat.Revision}, code: pageapi.NotFound},
+		{name: "nothing", args: pageapi.FileReadArgs{FileTarget: target("~/none")}, code: pageapi.NotFound},
+		{name: "a folder", args: pageapi.FileReadArgs{FileTarget: target("~")}, code: pageapi.Invalid},
+		{name: "a FIFO", args: pageapi.FileReadArgs{FileTarget: target("~/fifo")}, code: pageapi.Invalid},
+		{name: "a device", args: pageapi.FileReadArgs{FileTarget: target("/dev/zero")}, code: pageapi.Invalid},
+		{name: "refused", args: pageapi.FileReadArgs{FileTarget: target("~/.aws/credentials")}, code: pageapi.Invalid},
+		{name: "a link to a refused one", args: pageapi.FileReadArgs{FileTarget: target("~/key")}, code: pageapi.Invalid},
+		{name: "outside home", args: pageapi.FileReadArgs{FileTarget: target("/etc/hosts")}, code: pageapi.Invalid},
+		{name: "relative without a base", args: pageapi.FileReadArgs{FileTarget: target("a.txt")}, code: pageapi.Invalid},
+		{name: "a negative offset", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Offset: -1}, code: pageapi.Invalid},
+		{name: "a negative length", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Length: -1}, code: pageapi.Invalid},
+		{name: "tail at an offset", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Offset: 1, Tail: true}, code: pageapi.Invalid},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := p.read(tt.args)
+			if tt.code != "" {
+				if plugin.ReadErrorCode(err) != tt.code {
+					t.Errorf("error %v, code %s", err, plugin.ReadErrorCode(err))
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if b := body(t, got); string(b) != tt.want || got.Offset != tt.offset || got.Next != tt.next || got.Binary != tt.binary || (got.Text != nil) != tt.text || got.Revision == "" {
+				t.Errorf("%+v with %q", got, b)
+			}
+		})
+	}
+}
+
+// The parts of a large file are its bytes, and none is over the limit, also where each byte
+// takes six in JSON.
+func TestFileReadInParts(t *testing.T) {
+	p := newFilePages(t)
+	for name, text := range map[string]string{
+		"control.txt": strings.Repeat("\x01\x02\x1b", 700_000),
+		"text.txt":    strings.Repeat("a line of text — “quoted” €\n", 100_000),
+		"mixed.txt":   strings.Repeat("ok\n", 700_000) + "\xff" + strings.Repeat("ok\n", 700_000),
+		"blob.bin":    strings.Repeat("\x00\xff\x10", 1_000_000),
+	} {
+		p.write(name, text)
+		args := pageapi.FileReadArgs{FileTarget: target(p.at(name))}
+		var got bytes.Buffer
+		parts := 0
+		for {
+			part, err := p.read(args)
+			if err != nil {
+				t.Fatalf("%s at %d: %v", name, args.Offset, err)
+			}
+			parts++
+			got.Write(body(t, part))
+			if part.Next == 0 {
+				break
+			}
+			args.Offset, args.Revision = part.Next, part.Revision
+		}
+		if sha256.Sum256(got.Bytes()) != sha256.Sum256([]byte(text)) {
+			t.Errorf("%s: %d bytes in %d parts are not the file's %d", name, got.Len(), parts, len(text))
+		}
+		if parts < 2 {
+			t.Errorf("%s came in one part", name)
+		}
+	}
+}
+
+// A file that is replaced while its parts are read: each read is of one version or says
+// changed, and the parts of one revision are never of two versions.
+func TestFileReplacedDuringRead(t *testing.T) {
+	p := newFilePages(t)
+	const size = 60_000
+	a, b := []byte(strings.Repeat("a", size)), []byte(strings.Repeat("b", size))
+	for name, save := range map[string]func(path string, text []byte) error{
+		"written in place": func(path string, text []byte) error { return os.WriteFile(path, text, 0o644) },
+		"renamed over": func(path string, text []byte) error {
+			if err := os.WriteFile(path+"~", text, 0o644); err != nil {
+				return err
+			}
+			return os.Rename(path+"~", path)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := p.at(strings.ReplaceAll(name, " ", "-"))
+			p.write(filepath.Base(path), string(a))
+			ctx, stop := context.WithCancel(t.Context())
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				for i := 0; ctx.Err() == nil; i++ {
+					if err := save(path, [][]byte{a, b}[i%2]); err != nil {
+						t.Error(err)
+					}
+					time.Sleep(time.Duration(i%5) * 300 * time.Microsecond) // some reads fit between two saves
+				}
+			}()
+			defer func() { stop(); <-done }()
+			changed, whole := 0, 0
+			fsxtest.Hammer(t, func() {
+				info, err := p.stat(target(path))
+				if err != nil || !info.Exists || info.Size != size {
+					return
+				}
+				args := pageapi.FileReadArgs{FileTarget: target(path), Revision: info.Revision, Length: size / 2}
+				var got []byte
+				for {
+					part, err := p.read(args)
+					if code := plugin.ReadErrorCode(err); err != nil && code != pageapi.Changed && code != pageapi.NotFound {
+						t.Errorf("%v", err)
+					}
+					if err != nil {
+						changed++
+						return
+					}
+					got = append(got, body(t, part)...)
+					if args.Offset = part.Next; part.Next == 0 {
+						break
+					}
+				}
+				whole++
+				if !bytes.Equal(got, a) && !bytes.Equal(got, b) {
+					t.Errorf("%d bytes, %d of them a", len(got), bytes.Count(got, []byte("a")))
+				}
+			})
+			t.Logf("%d whole, %d changed", whole, changed)
+		})
+	}
+}
+
+// A watched path: every way to save, remove and make it again reaches the page within a
+// second, however the page spells it, and nothing else does.
+func TestFileStatWatch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := newFilePages(t)
+		p.write("app/a.txt", "one")
+		ctx, leave := context.WithCancel(t.Context())
+		defer leave()
+		watch := func(path string) <-chan plugin.ResourceSnapshot {
+			ch, err := p.m.WatchArtifactResource(ctx, "doc", "file.stat", fmt.Sprintf(`{"base":%q,"path":%q}`, p.at("app"), path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return ch
+		}
+		other := "~/app/../app/a.txt"
+		if _, err := os.Stat(p.at("APP/A.TXT")); err == nil {
+			other = "~/APP/A.TXT" // the disk takes it for the same name
+		}
+		first, second := watch("a.txt"), watch(other)
+		// next is what both pages hear next, which must be the same value.
+		next := func(when string) pageapi.FileInfo {
+			t.Helper()
+			synctest.Wait()
+			var got [2]string
+			for i, ch := range []<-chan plugin.ResourceSnapshot{first, second} {
+				select {
+				case s := <-ch:
+					if s.Err != nil {
+						t.Fatalf("%s: %v", when, s.Err)
+					}
+					got[i] = string(s.Data)
+				default:
+					t.Fatalf("%s: nothing", when)
+				}
+			}
+			var out pageapi.FileInfo
+			if err := json.Unmarshal([]byte(got[0]), &out); err != nil || got[0] != got[1] {
+				t.Fatalf("%s: %q and %q, %v", when, got[0], got[1], err)
+			}
+			return out
+		}
+		quiet := func(when string) {
+			t.Helper()
+			synctest.Wait()
+			if len(first)+len(second) > 0 {
+				t.Fatalf("%s: something", when)
+			}
+		}
+		seen := map[string]bool{}
+		fresh := func(when string, i pageapi.FileInfo, size int) {
+			t.Helper()
+			if !i.Exists || i.Size != size || seen[i.Revision] {
+				t.Errorf("%s: %+v", when, i)
+			}
+			seen[i.Revision] = true
+		}
+		fresh("at first", next("at first"), 3)
+		time.Sleep(time.Minute)
+		quiet("without a change")
+
+		p.write("app/a.txt", "two")
+		time.Sleep(time.Second)
+		fresh("written", next("written"), 3)
+		p.write("app/a.txt~", "by rename")
+		if err := os.Rename(p.at("app/a.txt~"), p.at("app/a.txt")); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Second)
+		fresh("replaced", next("replaced"), 9)
+		if err := os.Remove(p.at("app/a.txt")); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Second)
+		if i := next("removed"); i.Exists || i.Revision != "" {
+			t.Errorf("removed: %+v", i)
+		}
+		if err := os.Rename(p.at("app"), p.at("gone")); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Second)
+		quiet("without its folder")
+		p.write("app/a.txt", "again")
+		time.Sleep(time.Second)
+		fresh("made again", next("made again"), 5)
+
+		// In a checkout the project store's event is faster than the second.
+		files := func(root, path string, truncated bool) {
+			e := project.WorktreeFilesChanged{Path: root, Truncated: truncated}
+			if path != "" {
+				e.Files = []project.ChangedFile{{Path: path, Op: project.FileModified}}
+			}
+			bus.Publish[project.Event](p.d.Bus, e)
+		}
+		for i, e := range []struct {
+			root, path string
+			truncated  bool
+			ours       bool
+		}{
+			{p.at("app"), "a.txt", false, true},
+			{p.home, "app/a.txt", false, true},
+			{p.home, "app/", false, true},
+			{p.home, "", true, true},
+			{p.home, "app/a.txt.bak", false, false},
+			{p.home, "ap", false, false},
+			{p.at("elsewhere"), "a.txt", true, false},
+		} {
+			when := fmt.Sprintf("after event %d", i)
+			p.write("app/a.txt", strings.Repeat("x", 10+i))
+			files(e.root, e.path, e.truncated)
+			if !e.ours {
+				quiet(when)
+				time.Sleep(time.Second)
+			}
+			fresh(when, next(when), 10+i)
+			time.Sleep(2 * time.Second)
+			quiet(when + ", later")
+		}
+
+		leave()
+		synctest.Wait()
+		for _, ch := range []<-chan plugin.ResourceSnapshot{first, second} {
+			if _, open := <-ch; open {
+				t.Error("a watch goes on without its page")
+			}
+		}
+	})
+}

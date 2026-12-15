@@ -15,6 +15,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
@@ -26,6 +27,9 @@ type Deps struct {
 	Gh codefoundryv1connect.GhServiceHandler
 	// Git has the projects' checkouts and what differs in them.
 	Git project.CheckoutReader
+	// Files reads the files a page may read (preview.PageFiles). Nothing here opens one
+	// another way.
+	Files *fsx.Reader
 }
 
 var providers []func(Deps) plugin.Provider

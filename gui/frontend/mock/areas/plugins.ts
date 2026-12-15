@@ -584,10 +584,10 @@ export const commands: AreaCommands = (world) => {
   return [...entries, ...plugins.commands()];
 };
 
-/** installConsent: what plugin install --enable asks: what is added, where it comes from, and that it may run programs. */
+/** installConsent: what plugin install --enable asks: what is added, where it comes from, and that it may read files and run programs. */
 function installConsent(world: World, ref: string, force: boolean): string {
   let what = ref;
-  let runs = "It can run programs as you.";
+  let runs = "It can read your files and run programs as you.";
   if (ref.startsWith("/") || ref.startsWith("~")) what = `the plugin in ${ref}`;
   else if (ref.includes("/")) what += " from its GitHub releases";
   else {
@@ -596,7 +596,7 @@ function installConsent(world: World, ref: string, force: boolean): string {
       const e = (world.plugins.registry.browse(false).entries ?? []).find((x) => x.name === name);
       if (e) {
         what = `${e.displayName ?? ""} ${(version || (e.version ?? "")).replace(/^v/, "")} from ${e.registry ?? ""}`;
-        if (e.bundled) runs = "It adds pages that can use Code Foundry for you.";
+        if (e.bundled) runs = "It adds pages that can read your files and use Code Foundry for you.";
       }
     } catch {
       // as the daemon: no entry, the reference as given

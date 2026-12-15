@@ -264,7 +264,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// host/invoke finds them; they stop before the stores close (defers run in reverse),
 	// so a last host/invoke still has a registry and stores behind it.
 	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
-	pageReads, err := pageProviders(events, ghAPI, st.project)
+	pageReads, err := pageProviders(events, ghAPI, st.project, preview.PageFiles(st.home, p, tempRoots))
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}

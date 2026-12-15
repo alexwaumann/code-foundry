@@ -1467,8 +1467,15 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   read when the last one leaves (`provider.go`, `resources.go`). A watch that is
   `unavailable`, or whose changes cannot be followed, tries again each minute while somebody
   watches, and a provider that panics fails that call alone. `plugintest.CheckProviders`
-  refuses a read without a provider and a provider without a read. Only `pr.branch` has
-  moved so far; `legacy_resources.go` bridges the rest and goes with the last of them.
+  refuses a read without a provider and a provider without a read. `pr.branch` and the file
+  operations have providers; `legacy_resources.go` bridges the rest and goes with the last of them.
+* **Files for pages** (`file.stat`, `file.read`). A page reads what the File tab reads, less
+  keys in the home folder and the config homes outside their checkouts and pages.
+  `preview.PageFiles` is the one place that says so, and `fsx.Reader` the one way to a file
+  for a page: it checks the path the system has for the open file, so no swap of a symlink
+  between check and open gets past it. `fsx.ReadSlice` reads a part, which always fits the
+  2 MiB limit. A watch costs one stat a second for each path, whoever watches, and a
+  checkout's file events make it faster.
 * **[Live resources](notes/plugin-resources.md).** Frontend-only pages can
   read or watch typed GitHub snapshots. The daemon
   shares matching queries across pages and stops work when the

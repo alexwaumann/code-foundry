@@ -25,7 +25,7 @@ import { readFileSync } from "node:fs";
 import { HOME } from "./filesystem";
 import { cleanPath } from "./ghRules";
 import { goQuote } from "./invoke";
-import { cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inGitDir, inTemp, invalidArg, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
+import { cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inGitDir, inTemp, invalidArg, mediaType, pageRefused, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
 import { WELCOME_PAGE } from "./pages";
 import { mockLog, tailOf } from "./media";
 import { UNPLAYABLE_WEBM } from "./mediaPlayer";
@@ -570,6 +570,18 @@ function checkSource(s: CompareSide): void {
 /** A ref the mock's checkouts do not have: one under gone/ (a branch deleted since the tab opened). */
 const gone = (s: CompareSide): s is DiffSource => s?.kind === DiffSourceKind.REF && s.ref.startsWith("gone/");
 
+/** A path as the page operations see it: with data it is a file, and without realPath nothing is there. */
+export interface PageFile {
+  path: string;
+  outsideHome: boolean;
+  realPath?: string;
+  modifiedAt?: number;
+  isDir?: boolean;
+  data?: Uint8Array;
+  mime?: string;
+  binary?: boolean;
+}
+
 export class MockFiles {
   private disk = new SystemDisk(fixtures());
 
@@ -1013,6 +1025,27 @@ export class MockFiles {
       return { ...base, contents: t.contents, size: BigInt(size), truncatedStart: true, offset: BigInt(t.offset), mimeType: mime, modifiedAt };
     }
     return { ...base, contents: e.data.slice(0, limit), size: BigInt(size), truncated: size > Math.min(limit, e.data.length), binary, mimeType: mime, modifiedAt };
+  }
+
+  /** What a page's file operations find at an absolute path (fsx.Reader.look): the whole file, a folder or nothing. */
+  pageFile(abs: string): PageFile {
+    const refuse = () => invalidArg(`pages may not read keys or Code Foundry's own data: ${abs}`);
+    if (pageRefused(abs)) throw refuse();
+    let r: ReadInit;
+    try {
+      r = this.readFile("", abs, 1n);
+    } catch (err) {
+      // Below what is a file now: missing like any other.
+      if (err instanceof ConnectError && err.code === Code.Internal && readable(abs)) return { path: abs, outsideHome: !within(HOME, abs) };
+      throw err;
+    }
+    const base = { path: abs, outsideHome: r.outsideHome ?? false };
+    if (r.notFound) return base;
+    const real = r.realPath ?? abs;
+    if (pageRefused(real)) throw refuse();
+    const at = { ...base, realPath: real, modifiedAt: Number(r.modifiedAt) };
+    const e = this.onDisk(real);
+    return !e || e.dir ? { ...at, isDir: true } : { ...at, data: e.data, mime: r.mimeType ?? "", binary: r.binary ?? false };
   }
 
   /**
