@@ -11,6 +11,7 @@ export type PageErrorCode =
 
 /** The reads a page can also watch. */
 export type WatchName =
+  | "git.worktrees"
   | "pr.branch"
   | "pr.dashboard"
   | "pr.detail"
@@ -23,6 +24,11 @@ export interface ReadTypes {
   "companion.status": [{
     task: string;
   }, CompanionState];
+  /** A project's checkouts with their branch, changed files and sync state. Reading starts no Git command. */
+  "git.worktrees": [{
+    /** Any registered project's id, as project.list gives it. */
+    projectId: string;
+  }, ProjectWorktrees];
   /** The user's pull requests for one branch of a repository. */
   "pr.branch": [{
     /** owner/name */
@@ -253,6 +259,93 @@ export interface CompanionState {
 }
 
 export type CompanionPlace = "missing" | "open" | "hidden";
+
+export interface ProjectWorktrees {
+  /** not-git: the project's folder is no Git repository, so it has no checkouts. cached: the app just started, and this is what it knew when it last ran. current follows. */
+  state: WorktreeListState;
+  /** The branch new worktrees start from, such as main. */
+  defaultBranch?: string;
+  /** The names of the Git remotes. Without any there is nothing to push to or pull from. */
+  remotes: string[];
+  /** The main checkout first, then by path. */
+  worktrees: Worktree[];
+}
+
+export type WorktreeListState = "current" | "cached" | "not-git";
+
+export interface Worktree {
+  /** The checkout's folder, absolute and with symlinks resolved. It identifies the checkout. */
+  path: string;
+  /** The repository's main checkout, not a linked worktree. */
+  main: boolean;
+  /** Code Foundry made this worktree. */
+  managed: boolean;
+  /** Left out when HEAD is detached. During a rebase, status.operation.branch names the branch. */
+  branch?: string;
+  /** The full SHA of the commit checked out. Left out on a branch without a commit. */
+  head?: string;
+  /** How far status can be trusted. loading: not read yet. cached: from when the app last ran. stale: reading failed, and status is what was read before. unavailable: reading failed, and there is nothing from before. */
+  state: WorktreeState;
+  /** Why reading the status failed, when state is stale or unavailable. */
+  error?: string;
+  /** When status was read, if state is cached or stale. A current status is kept up to date and has no time, so a watch is not woken only because it was checked again. */
+  readAt?: string;
+  /** Left out when state is loading or unavailable. */
+  status?: WorktreeStatus;
+}
+
+export type WorktreeState = "loading" | "cached" | "current" | "stale" | "unavailable";
+
+export interface WorktreeStatus {
+  /** Files with staged changes. A file with both staged and unstaged changes is in both counts. */
+  staged: number;
+  /** Files with unstaged changes. */
+  modified: number;
+  /** Files that are neither tracked nor ignored, each one in a new folder too. */
+  untracked: number;
+  /** Files with unresolved conflicts. They are in no other count. */
+  conflicted: number;
+  /** Left out when the branch has none: it was never pushed, or HEAD is detached. */
+  upstream?: WorktreeUpstream;
+  /** Left out when the remote's default branch is not known here. */
+  base?: WorktreeBase;
+  /** The Git operation in progress. A cached status does not tell it. */
+  operation?: WorktreeOperation;
+}
+
+export interface WorktreeUpstream {
+  /** Such as origin/feature. */
+  name: string;
+  /** It is configured and does not exist, usually because it was deleted on the remote. ahead and behind are then 0 and mean nothing. */
+  gone: boolean;
+  /** Commits to push. */
+  ahead: number;
+  /** Commits to pull, as of the app's last fetch. */
+  behind: number;
+}
+
+export interface WorktreeBase {
+  /** Such as origin/main. */
+  name: string;
+  /** Commits the checkout has and the base does not. */
+  ahead: number;
+  /** Commits the base has and the checkout does not, as of the app's last fetch. */
+  behind: number;
+  /** Everything committed here is in the base, as it is or as a rebased or squash-merged copy. Also true without any commits of its own. */
+  landed: boolean;
+}
+
+export interface WorktreeOperation {
+  kind: GitOperation;
+  /** The patch a rebase or an am is at, from 1, if Git records it. */
+  step?: number;
+  /** How many patches it has. */
+  total?: number;
+  /** The branch being rebased. */
+  branch?: string;
+}
+
+export type GitOperation = "rebase" | "am" | "merge" | "cherry-pick" | "revert" | "bisect";
 
 export type MergeMethod = "merge" | "squash" | "rebase";
 

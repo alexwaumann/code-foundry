@@ -1384,9 +1384,10 @@ the new command goes without it, reported on its row.
   snapshot), `GitReader` (refs, worktree detail, comparisons, commits; changes nothing),
   `GitChanges` (create and remove a worktree, delete a branch, init) and `GitStatusReader`
   (`gitstatus.go`): a project's checkouts from the same
-  snapshot, each by path with a state (loading, cached, current, stale, unavailable) and
-  whether its upstream is gone, plus `GitStatusChanged` on its own bus topic when to read
-  again. A caller that needs a method or two declares them itself; only ProjectService has
+  snapshot, each by path with a state (loading, cached, current, stale, unavailable),
+  whether its upstream is gone and when a cached or stale status was read, plus
+  `GitStatusChanged` on its own bus topic when to read again. Pages get it as the page
+  operation `git.worktrees`. A caller that needs a method or two declares them itself; only ProjectService has
   all of them (`api.ProjectStore`). Git does not know what uses a worktree: `CheckHold` and
   `Cleanup` (`cleanup.go`) ask that before they or their caller remove one.
 * `gh`: GitHub GraphQL (and a little REST) sent in-process over one keep-alive HTTP

@@ -12,17 +12,13 @@ import {
 } from "../src/gen/codefoundry/v1/gh_pb";
 import type { ArtifactResourceQuery } from "../src/gen/codefoundry/v1/page_pb";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import type { PageErrorCode } from "../src/pagelib/operations";
 import { prDetailCall } from "./ghRules";
+import { gitWorktrees } from "./gitWorktrees";
+import { pageReadFailed } from "./pageReadFailed";
 import type { World } from "./world";
 
 const defaults = { alwaysEmitImplicit: true };
-// What a failed read says to the page: the daemon's error detail (internal/api pageReadError).
-const codes = new Map<Code, PageErrorCode>([
-  [Code.InvalidArgument, "invalid"], [Code.NotFound, "not-found"], [Code.Unavailable, "unavailable"], [Code.ResourceExhausted, "unavailable"],
-]);
-const failed = (message: string, code: Code, page: PageErrorCode = codes.get(code) ?? "failed") =>
-  new ConnectError(message, code, undefined, [{ desc: PageReadFailureSchema, value: { code: page } }]);
+const failed = pageReadFailed;
 const invalid = () => failed("invalid artifact resource", Code.InvalidArgument);
 
 export function authorized<T extends Pick<ArtifactResourceQuery, "path" | "artifactId" | "documentId">>(
@@ -102,6 +98,7 @@ async function readResource(world: World, q: ArtifactResourceQuery | undefined, 
     if (typeof result === "string") throw invalid();
     return projectResult(q.resource, result.resultJson);
   }
+  if (q.resource === "git.worktrees") return JSON.stringify(gitWorktrees(world, String(args.projectId)));
   const { repo, number, branch, query = "", headSha, path, part = 0, revision = "" } = args;
   const gh = world.gh;
   if (q.resource === "pr.viewer") {
@@ -141,11 +138,24 @@ async function readResource(world: World, q: ArtifactResourceQuery | undefined, 
 }
 
 export async function* watchArtifactResource(world: World, query: ArtifactResourceQuery | undefined, signal: AbortSignal) {
+  const source = query?.resource === "git.worktrees" ? EventSource.PROJECT : EventSource.GH;
   let previous: string | undefined;
   for await (const e of world.events.subscribe(signal, [{ source: EventSource.PAGE, event: { event: { case: "page", value: { all: true } } } }])) {
-    if (e.source !== EventSource.PAGE && e.source !== EventSource.GH) continue;
-    const dataJson = await artifactResource(world, query, signal, true);
-    if (dataJson !== previous) yield { dataJson };
-    previous = dataJson;
+    if (e.source !== EventSource.PAGE && e.source !== source) continue;
+    const update = await watched(world, query, signal);
+    const said = JSON.stringify(update);
+    if (said !== previous) yield update;
+    previous = said;
+  }
+}
+
+/** A read of a watch. One that fails is an update too, unless the arguments are refused. */
+async function watched(world: World, query: ArtifactResourceQuery | undefined, signal: AbortSignal) {
+  try {
+    return { dataJson: await artifactResource(world, query, signal, true) };
+  } catch (err) {
+    const code = err instanceof ConnectError ? err.findDetails(PageReadFailureSchema)[0]?.code : undefined;
+    if (!code || code === "invalid") throw err;
+    return { error: (err as ConnectError).rawMessage, code };
   }
 }

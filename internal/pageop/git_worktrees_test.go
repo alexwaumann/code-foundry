@@ -1,0 +1,309 @@
+package pageop_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// pluginManager is the plugin store over d's providers.
+func pluginManager(t *testing.T, d pageop.Deps) *plugin.Manager {
+	t.Helper()
+	m, err := plugin.New(plugin.Options{
+		Dir: t.TempDir(), DataDir: t.TempDir(), LogDir: t.TempDir(), DB: dbtest.Open(t), Commands: command.NewRegistry(), Bus: d.Bus,
+		Providers: providers(t, d),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+const sha = "0123456789012345678901234567890123456789"
+
+func TestGitWorktreesResults(t *testing.T) {
+	at := time.Date(2026, 12, 15, 10, 0, 0, 0, time.FixedZone("CST", -6*3600))
+	row := func(edit func(*project.Checkout)) []project.Checkout {
+		c := project.Checkout{Path: "/p", Main: true, Branch: "main", Head: sha, State: project.GitCurrent}
+		edit(&c)
+		return []project.Checkout{c}
+	}
+	const (
+		open  = `{"state":"current","remotes":[],"worktrees":[`
+		main  = `{"path":"/p","main":true,"managed":false,"branch":"main","head":"` + sha + `",`
+		clean = `"status":{"staged":0,"modified":0,"untracked":0,"conflicted":0`
+	)
+	for _, tc := range []struct {
+		name string
+		st   project.GitStatus
+		want string // or "code: text"
+	}{
+		{"everything", project.GitStatus{State: project.GitCurrent, DefaultBranch: "main", Remotes: []string{"fork", "origin"}, Checkouts: []project.Checkout{
+			{Path: "/p", Main: true, Branch: "main", Head: sha, State: project.GitCurrent, Upstream: "origin/main", Behind: 2, BaseRef: "origin/main", BaseBehind: 2, Landed: true},
+			{Path: "/w", Managed: true, Head: sha, Detached: true, State: project.GitStale, Error: "git status: exit 128", ReadAt: at,
+				Staged: 1, Modified: 2, Untracked: 3, Conflicted: 4, Upstream: "origin/f", Ahead: 5, Behind: 6, BaseRef: "origin/main", BaseAhead: 7, BaseBehind: 8,
+				Operation: project.OpRebase, OperationStep: 2, OperationTotal: 9, OperationBranch: "f"},
+		}}, `{"state":"current","defaultBranch":"main","remotes":["fork","origin"],"worktrees":[` + main +
+			`"state":"current",` + clean + `,"upstream":{"name":"origin/main","gone":false,"ahead":0,"behind":2},"base":{"name":"origin/main","ahead":0,"behind":2,"landed":true}}},` +
+			`{"path":"/w","main":false,"managed":true,"head":"` + sha + `","state":"stale","error":"git status: exit 128","readAt":"2026-12-15T16:00:00Z",` +
+			`"status":{"staged":1,"modified":2,"untracked":3,"conflicted":4,"upstream":{"name":"origin/f","gone":false,"ahead":5,"behind":6},` +
+			`"base":{"name":"origin/main","ahead":7,"behind":8,"landed":false},"operation":{"kind":"rebase","step":2,"total":9,"branch":"f"}}}]}`},
+		{"clean, local only", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(*project.Checkout) {})},
+			open + main + `"state":"current",` + clean + `}}]}`},
+		{"detached", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.Branch, c.Detached = "", true })},
+			open + `{"path":"/p","main":true,"managed":false,"head":"` + sha + `","state":"current",` + clean + `}}]}`},
+		{"no commit yet", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.Head, c.Unborn = "", true })},
+			open + `{"path":"/p","main":true,"managed":false,"branch":"main","state":"current",` + clean + `}}]}`},
+		{"upstream deleted", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.Upstream, c.UpstreamGone = "origin/main", true })},
+			open + main + `"state":"current",` + clean + `,"upstream":{"name":"origin/main","gone":true,"ahead":0,"behind":0}}}]}`},
+		{"a merge", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.Operation, c.Conflicted = project.OpMerge, 1 })},
+			open + main + `"state":"current","status":{"staged":0,"modified":0,"untracked":0,"conflicted":1,"operation":{"kind":"merge"}}}]}`},
+		{"status not read yet", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.State = project.GitLoading })},
+			open + main + `"state":"loading"}]}`},
+		{"status never read", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.State, c.Error = project.GitUnavailable, "boom" })},
+			open + main + `"state":"unavailable","error":"boom"}]}`},
+		{"from the last run", project.GitStatus{State: project.GitCached, Checkouts: row(func(c *project.Checkout) { c.State, c.ReadAt = project.GitCached, at })},
+			`{"state":"cached","remotes":[],"worktrees":[` + main + `"state":"cached","readAt":"2026-12-15T16:00:00Z",` + clean + `}}]}`},
+		{"not Git", project.GitStatus{State: project.GitNone}, `{"state":"not-git","remotes":[],"worktrees":[]}`},
+		{"not read yet", project.GitStatus{State: project.GitLoading}, `unavailable: the project's checkouts have not been read yet`},
+		{"failed", project.GitStatus{State: project.GitUnavailable, Error: "boom"}, `unavailable: cannot read the project's checkouts: boom`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := deps()
+			git := projecttest.NewGitStatuses(d.Bus)
+			d.Git = git
+			git.Set("p-1", tc.st)
+			m := pluginManager(t, d)
+			defer m.Close()
+			res := m.ReadArtifactResource(t.Context(), "git.worktrees", `{"projectId":"p-1"}`)
+			if got := told(res); got != tc.want {
+				t.Errorf("got  %s\nwant %s", got, tc.want)
+			}
+			if res.Err == nil {
+				if err := plugintest.CheckResult(pageapi.GitWorktrees.Operation, res.Data, false); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+}
+
+// told is what a page is told: the value, or the code and text of the failure.
+func told(res plugin.ResourceSnapshot) string {
+	if coded := (*pageapi.Error)(nil); errors.As(res.Err, &coded) {
+		return string(coded.Code) + ": " + coded.Error()
+	}
+	if res.Err != nil {
+		return string(plugin.ReadErrorCode(res.Err)) + ": " + res.Err.Error()
+	}
+	return string(res.Data)
+}
+
+func TestGitWorktreesArguments(t *testing.T) {
+	m := pluginManager(t, deps())
+	defer m.Close()
+	for args, want := range map[string]string{
+		`{"projectId":"p-2"}`:           `not-found: no project with the id "p-2"`,
+		`{"projectId":""}`:              `invalid: invalid argument: expected a project's id`,
+		`{}`:                            `invalid: invalid argument: git.worktrees needs "projectId"`,
+		`{"projectId":"p","path":"/p"}`: `invalid: invalid argument: git.worktrees does not accept "path"`,
+	} {
+		if got := told(m.ReadArtifactResource(t.Context(), "git.worktrees", args)); got != want {
+			t.Errorf("%s: %q, want %q", args, got, want)
+		}
+	}
+}
+
+// Every operation the store can report is one the declaration has.
+func TestGitWorktreesKnowsEveryOperation(t *testing.T) {
+	for _, op := range []string{project.OpRebase, project.OpAm, project.OpMerge, project.OpCherryPick, project.OpRevert, project.OpBisect} {
+		d := deps()
+		git := projecttest.NewGitStatuses(d.Bus)
+		d.Git = git
+		git.Set("p", project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{{Path: "/p", State: project.GitCurrent, Operation: op}}})
+		m := pluginManager(t, d)
+		if res := m.ReadArtifactResource(t.Context(), "git.worktrees", `{"projectId":"p"}`); !strings.Contains(string(res.Data), `"kind":"`+op+`"`) {
+			t.Errorf("%s: %s", op, told(res))
+		}
+		_ = m.Close()
+	}
+}
+
+// Only a change to the project is a reason to read, an equal value reaches no page, and after
+// the last page has left nothing is read.
+func TestGitWorktreesIsReadAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := deps()
+		git := projecttest.NewGitStatuses(d.Bus)
+		d.Git = git
+		one := project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{{Path: "/p", Branch: "main", State: project.GitCurrent}}}
+		git.Set("p", one)
+		m := pluginManager(t, d)
+		defer m.Close()
+		ctx, leave := context.WithCancel(t.Context())
+		ch, err := m.WatchArtifactResource(ctx, "doc", "git.worktrees", `{"projectId":"p"}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := func(when string, reads int, value string) {
+			t.Helper()
+			synctest.Wait()
+			if got := git.Reads(); got != reads {
+				t.Errorf("%s: %d reads, want %d", when, got, reads)
+			}
+			got := ""
+			select {
+			case res := <-ch:
+				got = told(res)
+			default:
+			}
+			if value == "" && got != "" || !strings.Contains(got, value) {
+				t.Errorf("%s: the page got %q, want %q", when, got, value)
+			}
+		}
+		want("at first", 1, `"branch":"main"`)
+		git.Set("other", one)
+		want("another project's change", 1, "")
+		git.Set("p", one)
+		want("an event without a change", 2, "")
+		two := one
+		two.Checkouts = []project.Checkout{{Path: "/p", Branch: "two", State: project.GitCurrent}}
+		git.Set("p", two)
+		want("a change", 3, `"branch":"two"`)
+		git.Remove("p")
+		want("removed", 4, "not-found: ")
+		git.Set("p", one)
+		want("added again", 5, `"branch":"main"`)
+		time.Sleep(time.Hour)
+		want("an hour without a change", 5, "")
+		leave()
+		synctest.Wait()
+		git.Set("p", two)
+		synctest.Wait()
+		if got := git.Reads(); got != 5 {
+			t.Errorf("without a page: %d reads, want 5", got)
+		}
+	})
+}
+
+// A page follows a real repository through the project store: an edit, a commit, a push by
+// somebody else, a detached HEAD, a missing folder and no .git.
+func TestGitWorktreesFollowsARepository(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo, origin, other := filepath.Join(base, "repo"), filepath.Join(base, "origin.git"), filepath.Join(base, "other")
+	git := func(dir string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git(base, "init", "-q", "--bare", "-b", "main", origin)
+	git(base, "clone", "-q", origin, repo)
+	git(repo, "commit", "-q", "--allow-empty", "-m", "one")
+	git(repo, "push", "-q", "-u", "origin", "HEAD:main")
+	git(base, "clone", "-q", origin, other)
+
+	d := deps()
+	store, err := project.Start(t.Context(), project.Options{DB: dbtest.Open(t), Bus: d.Bus, WorktreeRoot: filepath.Join(base, "wt"),
+		AllowedRoot: base, FetchInterval: -1, PollInterval: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	p, err := store.Register(t.Context(), repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Git = store
+	m := pluginManager(t, d)
+	defer m.Close()
+	ch, err := m.WatchArtifactResource(t.Context(), "doc", "git.worktrees", `{"projectId":"`+p.ID+`"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	until := func(what string, ok func(v pageapi.ProjectWorktrees, failed string) bool) {
+		t.Helper()
+		// The store hears of it from the file system; the refresh only saves waiting for that.
+		if err := store.Refresh(t.Context(), p.ID); err != nil {
+			t.Fatal(err)
+		}
+		last := ""
+		for {
+			select {
+			case res := <-ch:
+				var v pageapi.ProjectWorktrees
+				failed := ""
+				if last = told(res); res.Err != nil {
+					failed = last
+				} else if err := json.Unmarshal(res.Data, &v); err != nil {
+					t.Fatal(err)
+				}
+				if ok(v, failed) {
+					return
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatalf("%s: the page last got %s", what, last)
+			}
+		}
+	}
+	status := func(ok func(w pageapi.Worktree, s pageapi.WorktreeStatus) bool) func(pageapi.ProjectWorktrees, string) bool {
+		return func(v pageapi.ProjectWorktrees, _ string) bool {
+			return len(v.Worktrees) == 1 && v.Worktrees[0].Status != nil && v.Worktrees[0].State == pageapi.WorktreeCurrent && ok(v.Worktrees[0], *v.Worktrees[0].Status)
+		}
+	}
+	until("in sync", status(func(w pageapi.Worktree, s pageapi.WorktreeStatus) bool {
+		return w.Path == repo && w.Main && w.Branch == "main" && s.Upstream != nil && *s.Upstream == pageapi.WorktreeUpstream{Name: "origin/main"}
+	}))
+	if err := os.WriteFile(filepath.Join(repo, "new.txt"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	until("an edit", status(func(_ pageapi.Worktree, s pageapi.WorktreeStatus) bool { return s.Untracked == 1 }))
+	git(repo, "add", ".")
+	git(repo, "commit", "-q", "-m", "two")
+	git(other, "commit", "-q", "--allow-empty", "-m", "theirs")
+	git(other, "push", "-q", "origin", "main")
+	git(repo, "fetch", "-q")
+	until("diverged", status(func(_ pageapi.Worktree, s pageapi.WorktreeStatus) bool {
+		return s.Untracked == 0 && s.Upstream != nil && s.Upstream.Ahead == 1 && s.Upstream.Behind == 1
+	}))
+	git(repo, "switch", "-q", "--detach")
+	until("detached", status(func(w pageapi.Worktree, s pageapi.WorktreeStatus) bool {
+		return w.Branch == "" && len(w.Head) == 40 && s.Upstream == nil
+	}))
+	if err := os.Rename(repo, repo+"-away"); err != nil {
+		t.Fatal(err)
+	}
+	until("without its folder", func(_ pageapi.ProjectWorktrees, failed string) bool {
+		return strings.HasPrefix(failed, "unavailable: cannot read the project's checkouts: project directory: ")
+	})
+	if err := os.Rename(repo+"-away", repo); err != nil {
+		t.Fatal(err)
+	}
+	until("with it back", status(func(w pageapi.Worktree, _ pageapi.WorktreeStatus) bool { return w.Path == repo }))
+	if err := os.RemoveAll(filepath.Join(repo, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	until("without .git", func(v pageapi.ProjectWorktrees, _ string) bool {
+		return v.State == pageapi.WorktreesNotGit && v.Worktrees != nil && len(v.Worktrees) == 0
+	})
+}

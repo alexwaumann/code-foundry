@@ -1,11 +1,17 @@
 package project
 
-import "github.com/alexwaumann/code-foundry/internal/bus"
+import (
+	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
+)
 
 // GitStatusReader is local git state alone, for readers that need nothing else of the
-// project store: no registration, no managed-worktree records and no cleanup policy. It is
-// a view of the current Snapshot, so a read costs no git process, no disk access and no
-// request, however many readers there are.
+// project store: no registration and no cleanup policy. It is a view of the current
+// Snapshot, so a read costs no git process, no disk access and no request, however many
+// readers there are. The store follows every registered checkout, whether anybody reads it
+// or not (fsevents.go, with activity.go's polls behind it), so a reader has nothing to keep
+// alive.
 type GitStatusReader interface {
 	// GitStatus returns the project's checkouts, or false when no such project is
 	// registered. GitStatusChanged says when to read again.
@@ -43,6 +49,12 @@ const (
 // GitStatus is one project's checkouts.
 type GitStatus struct {
 	State GitState
+	// Error is why State is GitUnavailable, "" otherwise.
+	Error string
+	// DefaultBranch and Remotes are the project's (Project), empty unless State is
+	// GitCached or GitCurrent. Never mutate Remotes.
+	DefaultBranch string
+	Remotes       []string
 	// Checkouts has the main one first, then by path; empty unless State is GitCached or
 	// GitCurrent.
 	Checkouts []Checkout
@@ -58,9 +70,16 @@ type Checkout struct {
 	Head     string // "" when Unborn
 	Detached bool
 	Unborn   bool // on a branch with no commit yet
-	// State is of the fields below, which are zero when it is GitLoading or
-	// GitUnavailable.
-	State                                   GitState
+	Managed  bool // the app made it (Worktree.Managed)
+	// State is of the fields below Error and ReadAt, which are zero when it is GitLoading
+	// or GitUnavailable.
+	State GitState
+	// Error is why the last read failed, "" unless State is GitStale or GitUnavailable.
+	Error string
+	// ReadAt is when the fields below were read, for GitCached and GitStale. It is zero for
+	// GitCurrent: those are kept up to date, and a time that moved with every check would
+	// make an unchanged checkout look like another one.
+	ReadAt                                  time.Time
 	Staged, Modified, Untracked, Conflicted int
 	Upstream                                string // "" when the branch has none
 	// UpstreamGone: the branch has Upstream configured, but its ref does not exist (deleted
@@ -68,6 +87,20 @@ type Checkout struct {
 	// to date. Not told for an unborn branch.
 	UpstreamGone  bool
 	Ahead, Behind int // of Upstream
+	// BaseRef is the remote's default branch ("origin/main") that BaseAhead and BaseBehind
+	// compare Head with, "" when there is none.
+	BaseRef               string
+	BaseAhead, BaseBehind int
+	// Landed: Head's commits are in BaseRef, as they are (so also when it has none of its
+	// own) or as a rebased or squash-merged copy. Worktree.Landed, but of the values here
+	// even when they are stale.
+	Landed bool
+	// Operation is the git operation in progress, with its step and branch, as
+	// Status.Operation. The last run does not tell it, so it is "" until this run has read
+	// the checkout.
+	Operation                     string
+	OperationStep, OperationTotal int
+	OperationBranch               string
 }
 
 // GitStatus implements GitStatusReader.
@@ -83,7 +116,7 @@ func gitStatusOf(p Project) GitStatus {
 	st := GitStatus{State: GitCurrent}
 	switch {
 	case p.Error != "":
-		return GitStatus{State: GitUnavailable}
+		return GitStatus{State: GitUnavailable, Error: p.Error}
 	case len(p.Worktrees) == 0:
 		// Every reconcile that succeeds lists the main checkout, a plain folder's
 		// included, so none ran. Before Git: a folder missing at startup has it unset.
@@ -93,6 +126,7 @@ func gitStatusOf(p Project) GitStatus {
 	case p.Cached:
 		st.State = GitCached
 	}
+	st.DefaultBranch, st.Remotes = p.DefaultBranch, p.Remotes
 	st.Checkouts = make([]Checkout, len(p.Worktrees))
 	for i, w := range p.Worktrees {
 		st.Checkouts[i] = checkoutOf(w)
@@ -103,7 +137,7 @@ func gitStatusOf(p Project) GitStatus {
 func checkoutOf(w Worktree) Checkout {
 	c := Checkout{
 		Path: w.Path, Main: w.IsMain, Branch: w.Branch, Head: w.Head, Detached: w.Detached,
-		Unborn: w.Head == "" && w.Branch != "" && !w.Detached,
+		Unborn: w.Head == "" && w.Branch != "" && !w.Detached, Managed: w.Managed, Error: w.Status.Error,
 	}
 	switch {
 	case w.counts == statusUnread && w.Status.Error != "":
@@ -119,9 +153,15 @@ func checkoutOf(w Worktree) Checkout {
 	default:
 		c.State = GitCurrent
 	}
+	if c.State != GitCurrent {
+		c.ReadAt = w.countsAt
+	}
 	s := w.Status
 	c.Staged, c.Modified, c.Untracked, c.Conflicted = s.Staged, s.Modified, s.Untracked, s.Conflicted
 	c.Upstream, c.UpstreamGone, c.Ahead, c.Behind = s.Upstream, s.upstreamGone, s.Ahead, s.Behind
+	c.BaseRef, c.BaseAhead, c.BaseBehind = s.BaseRef, s.BaseAhead, s.BaseBehind
+	c.Landed = s.BaseRef != "" && (s.BaseAhead == 0 || s.BaseMerged)
+	c.Operation, c.OperationStep, c.OperationTotal, c.OperationBranch = s.Operation, s.OperationStep, s.OperationTotal, s.OperationBranch
 	return c
 }
 

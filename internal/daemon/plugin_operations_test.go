@@ -10,6 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 // A read declared in pluginsdk/pageapi without its provider, or with two, is a page's call
@@ -18,7 +19,7 @@ import (
 func TestPageProviders(t *testing.T) {
 	events := bus.New()
 	github := api.NewGh(ghtest.New(events))
-	providers, err := pageProviders(events, github)
+	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events))
 	if err != nil {
 		t.Fatal(err)
 	}

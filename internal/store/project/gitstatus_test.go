@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -61,17 +63,31 @@ func mustGitStatus(t *testing.T, h *harness, id string) GitStatus {
 }
 
 func TestGitStatusStates(t *testing.T) {
-	counts := Status{Upstream: "origin/a", Ahead: 1, Behind: 2, Staged: 3, Modified: 4, Untracked: 5, Conflicted: 6}
+	read := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	counts := Status{Upstream: "origin/a", Ahead: 1, Behind: 2, Staged: 3, Modified: 4, Untracked: 5, Conflicted: 6,
+		BaseRef: "origin/main", BaseAhead: 7, BaseBehind: 8, BaseMerged: true,
+		Operation: OpRebase, OperationStep: 9, OperationTotal: 10, OperationBranch: "b", RefreshedAt: read.Add(time.Hour)}
 	failed := counts
 	failed.Error = "boom"
 	row := func(c Checkout) Checkout {
 		c.Path, c.Branch, c.Head = "/p", "a", "sha"
 		return c
 	}
-	full := Checkout{Upstream: "origin/a", Ahead: 1, Behind: 2, Staged: 3, Modified: 4, Untracked: 5, Conflicted: 6}
-	in := func(state GitState) Checkout { c := full; c.State = state; return row(c) }
+	full := Checkout{Upstream: "origin/a", Ahead: 1, Behind: 2, Staged: 3, Modified: 4, Untracked: 5, Conflicted: 6,
+		BaseRef: "origin/main", BaseAhead: 7, BaseBehind: 8, Landed: true, Managed: true,
+		Operation: OpRebase, OperationStep: 9, OperationTotal: 10, OperationBranch: "b"}
+	in := func(state GitState) Checkout {
+		c := full
+		if c.State = state; state != GitCurrent {
+			c.ReadAt = read
+		}
+		if state == GitStale {
+			c.Error = "boom"
+		}
+		return row(c)
+	}
 	wt := func(src statusSource, s Status) []Worktree {
-		return []Worktree{{Path: "/p", Branch: "a", Head: "sha", counts: src, Status: s}}
+		return []Worktree{{Path: "/p", Branch: "a", Head: "sha", Managed: true, counts: src, countsAt: read, Status: s}}
 	}
 	tests := []struct {
 		name string
@@ -88,14 +104,17 @@ func TestGitStatusStates(t *testing.T) {
 		{"current", Project{Git: true, Worktrees: wt(statusLive, counts)}, GitCurrent, new(in(GitCurrent))},
 		{"a failed status over a live one", Project{Git: true, Worktrees: wt(statusLive, failed)}, GitCurrent, new(in(GitStale))},
 		{"a failed status over a cached one", Project{Git: true, Worktrees: wt(statusCached, failed)}, GitCurrent, new(in(GitStale))},
-		{"a failed first status", Project{Git: true, Worktrees: wt(statusUnread, failed)}, GitCurrent, new(row(Checkout{State: GitUnavailable}))},
-		{"no status yet", Project{Git: true, Worktrees: wt(statusUnread, counts)}, GitCurrent, new(row(Checkout{State: GitLoading}))},
+		{"a failed first status", Project{Git: true, Worktrees: wt(statusUnread, failed)}, GitCurrent, new(row(Checkout{State: GitUnavailable, Managed: true, Error: "boom"}))},
+		{"no status yet", Project{Git: true, Worktrees: wt(statusUnread, counts)}, GitCurrent, new(row(Checkout{State: GitLoading, Managed: true}))},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := gitStatusOf(tt.p)
 			if got.State != tt.want {
 				t.Errorf("State = %q, want %q", got.State, tt.want)
+			}
+			if got.Error != tt.p.Error {
+				t.Errorf("Error = %q, want %q", got.Error, tt.p.Error)
 			}
 			switch {
 			case tt.row == nil && len(got.Checkouts) != 0:
@@ -198,6 +217,12 @@ func TestGitStatusCheckouts(t *testing.T) {
 	if c := s.Checkouts[0]; c.Ahead != 1 || c.Behind != 0 || c.UpstreamGone {
 		t.Fatalf("main after a commit = %+v", c)
 	}
+	if c := s.Checkouts[1]; s.DefaultBranch != "main" || !slices.Equal(s.Remotes, []string{"origin"}) || c.BaseRef != "origin/main" || c.BaseAhead != 0 || !c.Landed || c.Managed {
+		t.Fatalf("a side branch without commits = %+v", s)
+	}
+	if c := s.Checkouts[0]; c.BaseAhead != 1 || c.Landed {
+		t.Fatalf("main against its base = %+v", c)
+	}
 	git(t, side, "switch", "-q", "--detach")
 	if c := refresh().Checkouts[1]; c.Path != side || !c.Detached || c.Unborn || c.Branch != "" || c.Head == "" {
 		t.Fatalf("detached = %+v", c)
@@ -263,7 +288,10 @@ func TestGitStatusRestart(t *testing.T) {
 	for i, c := range cached.Checkouts {
 		old := before.Checkouts[i]
 		old.State = GitCached
-		if c != old {
+		if c.ReadAt.IsZero() || c.ReadAt.After(time.Now()) || time.Since(c.ReadAt) > time.Hour {
+			t.Errorf("read at %v", c.ReadAt)
+		}
+		if old.ReadAt = c.ReadAt; c != old {
 			t.Errorf("cached row = %+v, want %+v", c, old)
 		}
 	}
@@ -271,7 +299,7 @@ func TestGitStatusRestart(t *testing.T) {
 	live := w.until("the live state", current)
 	for i, c := range live.Checkouts {
 		want := cached.Checkouts[i]
-		want.State = GitCurrent
+		want.State, want.ReadAt = GitCurrent, time.Time{}
 		if c != want {
 			t.Errorf("live row = %+v, want %+v", c, want)
 		}
@@ -313,10 +341,15 @@ func TestGitStatusFailures(t *testing.T) {
 	want := refresh().Checkouts[0]
 
 	fr.status.Store(true)
+	before := time.Now()
+	s := refresh()
 	stale := want
-	stale.State = GitStale
-	if s := refresh(); s.State != GitCurrent || s.Checkouts[0] != stale {
-		t.Fatalf("a failed status = %+v, want %+v", s, stale)
+	stale.State, stale.Error, stale.ReadAt = GitStale, "boom", s.Checkouts[0].ReadAt
+	if s.State != GitCurrent || s.Checkouts[0] != stale || stale.ReadAt.IsZero() || !stale.ReadAt.Before(before) {
+		t.Fatalf("a failed status = %+v, want %+v read before %v", s, stale, before)
+	}
+	if s := refresh(); s.Checkouts[0] != stale {
+		t.Fatalf("failed again = %+v, want %+v", s, stale)
 	}
 	fr.status.Store(false)
 	if s := refresh(); s.Checkouts[0] != want {
@@ -324,7 +357,7 @@ func TestGitStatusFailures(t *testing.T) {
 	}
 
 	fr.list.Store(true)
-	if s := refresh(); s.State != GitUnavailable || len(s.Checkouts) != 0 {
+	if s := refresh(); s.State != GitUnavailable || len(s.Checkouts) != 0 || s.Error != "boom" {
 		t.Fatalf("a failed reconcile = %+v", s)
 	}
 	fr.list.Store(false)
@@ -336,7 +369,7 @@ func TestGitStatusFailures(t *testing.T) {
 	if err := os.Rename(f.project, away); err != nil {
 		t.Fatal(err)
 	}
-	if s := refresh(); s.State != GitUnavailable || len(s.Checkouts) != 0 {
+	if s := refresh(); s.State != GitUnavailable || len(s.Checkouts) != 0 || !strings.Contains(s.Error, "no such file") {
 		t.Fatalf("without its folder = %+v", s)
 	}
 	if err := os.Rename(away, f.project); err != nil {
@@ -396,7 +429,7 @@ func TestGitStatusUpstreamGone(t *testing.T) {
 	h.close()
 
 	h = startHarness(t, dbPath, Options{Runner: blockedRunner{}})
-	gone.State = GitCached
+	gone.State, gone.ReadAt = GitCached, mustGitStatus(t, h, r.ID).Checkouts[1].ReadAt
 	if s := mustGitStatus(t, h, r.ID); !sideIs(gone)(s) {
 		t.Fatalf("from the cache = %+v, want %+v", s, gone)
 	}
