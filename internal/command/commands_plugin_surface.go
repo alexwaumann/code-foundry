@@ -225,7 +225,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				ArgSpec{Name: "value", Type: String, Description: "A change's new value"},
 				ArgSpec{Name: "values", Type: String, Description: `Form values as a JSON object, e.g. {"name":"Ada","notify":true}`},
 				ArgSpec{Name: "request", Type: String, Description: "Send --args to a request listed by the current executable page and print its JSON reply"},
-				ArgSpec{Name: "invoke", Type: String, Description: "Run one frontend command listed by plugin surface --model and print its result. Confirmation stays with the app."},
+				ArgSpec{Name: "invoke", Type: String, Description: "Run one frontend command listed by plugin surface --model and print its result. A question it has goes to the app's window, unless --yes answers it."},
 				pageArgsArg, pageVersionArg,
 				ArgSpec{Name: "asked", Type: String, Description: "Set by the app's question: what the user said yes to. A call that is no longer that runs nothing"},
 				settleArg("500ms", "before printing the view"),
@@ -290,20 +290,22 @@ func actAsked(parts ...any) string {
 	return ConfirmDigest(string(js))
 }
 
-// agreedTo is whether the user already said yes to asked. A pinned yes (pinsYes) that names no
-// question was to something else, so the command asks; one that names another is refused
-// before anything runs.
-func agreedTo(ctx context.Context, uctx Context, a Args, asked string) (bool, error) {
-	if !ConfirmedIn(ctx) || !pinsYes(uctx) {
-		return ConfirmedIn(ctx), nil
+// agreedTo is the answer that a call brings for asked. A pinned yes (pinsYes) that names no
+// question was to something else, so the command asks, unless the caller said yes up front
+// (Yes). One that names another question is refused before anything runs.
+func agreedTo(ctx context.Context, uctx Context, a Args, asked string) (invokeOptions, error) {
+	said := answerIn(ctx)
+	if !said.answered() || !pinsYes(uctx) {
+		return said, nil
 	}
 	switch a.String("asked") {
-	case "":
-		return false, nil
 	case asked:
-		return true, nil
+	case "":
+		said.confirmed = false
+	default:
+		return invokeOptions{}, Failed(errors.New("plugin.act: this is not what the user agreed to; nothing ran"))
 	}
-	return false, Failed(errors.New("plugin.act: this is not what the user agreed to; nothing ran"))
+	return said, nil
 }
 
 // actResult is plugin.act's --json: what happened, then the view after it.
@@ -385,7 +387,11 @@ func pluginAct(ctx context.Context, r *Registry, b PluginSurfaceBackend, uctx Co
 		if !pinsYes(pressed) {
 			pressed.Origin = OriginPlugin
 		}
-		res, err := r.Invoke(ctx, pressed, el.GetAction(), args, Confirmed(agreed))
+		opts := []InvokeOption{agreed.passOn()}
+		if el.GetYes() {
+			opts = append(opts, Yes("plugin:"+a.String("name")))
+		}
+		res, err := r.Invoke(ctx, pressed, el.GetAction(), args, opts...)
 		if err != nil {
 			return Result{}, pinToView(err, pressed, view.GetVersion(), asked)
 		}
@@ -408,7 +414,7 @@ func pluginAct(ctx context.Context, r *Registry, b PluginSurfaceBackend, uctx Co
 		if err != nil {
 			return Result{}, err
 		}
-		if uctx.Unnamed() && !agreed {
+		if uctx.Unnamed() && !agreed.answered() {
 			return Result{}, pinToView(&ConfirmError{Command: "plugin.act", Title: "Act on Plugin Surface", Label: "Allow",
 				Message: fmt.Sprintf("Press %q on the %q surface of plugin %q?", what, a.String("surface"), a.String("name"))}, uctx, view.GetVersion(), event(view.GetVersion()))
 		}

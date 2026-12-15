@@ -97,6 +97,17 @@ func okPlugin() pluginsdk.Plugin {
 			},
 			"archive": invoke("thread.archive", nil),
 			"manage":  invoke("plugin.enable", map[string]string{"name": "x"}),
+			"yes": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+				args := map[string]string{}
+				if req.Arg("force") != "" {
+					args["force"] = req.Arg("force")
+				}
+				res, err := h.InvokeYes(ctx, req.Arg("command"), args, req.Context)
+				if err != nil {
+					return msg(fmt.Sprintf("code %d: %v", pluginsdk.ErrorCode(err), err))
+				}
+				return res, nil
+			},
 			"flag": func(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				_ = h.UpdateView("i", map[string]any{"nodes": []any{}})
 				err := h.SetFlag(ctx, pluginsdk.Flag{ThreadID: "t", Level: pluginsdk.FlagAttention})

@@ -136,7 +136,7 @@ func TestActionsAskAlike(t *testing.T) {
 			}
 
 			// A trusted file's action is the same one, with the file's name on the question.
-			a, err := e.m.ArtifactAction(name, desk, "a file")
+			a, err := e.m.ArtifactAction(name, desk, "a file", false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -187,7 +187,7 @@ func TestActionLimits(t *testing.T) {
 			`{"times":1}`:                                                 `needs "place"`,
 			`{"place":"wall","why":""}`:                                   `does not accept "why"`,
 		} {
-			_, err := m.ArtifactAction(name, raw, "a file")
+			_, err := m.ArtifactAction(name, raw, "a file", false)
 			if (want == "") != (err == nil) || err != nil && (!errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), want)) {
 				t.Errorf("%s %.40s: %v, want %q", name, raw, err, want)
 			}
@@ -224,7 +224,7 @@ func TestActionResults(t *testing.T) {
 				tc.fails = pageapi.Errorf(pageapi.Invalid, "no ink")
 			}
 			result, fails = tc.result, tc.fails
-			a, err := m.ArtifactAction(name, `{"place":"wall"}`, "a file")
+			a, err := m.ArtifactAction(name, `{"place":"wall"}`, "a file", false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -237,7 +237,7 @@ func TestActionResults(t *testing.T) {
 	// A command's result that lacks a declared field is not completed with a guess.
 	result, fails = nil, nil
 	for name, want := range map[string]string{byCommand.Name: "", byActor.Name: "null"} {
-		a, err := m.ArtifactAction(name, `{"place":"wall"}`, "a file")
+		a, err := m.ArtifactAction(name, `{"place":"wall"}`, "a file", false)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -602,6 +602,8 @@ message CallFrontendRequest {
   bool interactive = 7;
   string confirmation_id = 8;
   bool approved = 9;
+  // The page says yes to the command's question up front (InvokeCommandRequest.yes).
+  bool yes = 10;
 }
 
 message FrontendConfirmation {
@@ -757,6 +759,9 @@ message SurfaceElement {
   map<string, string> args = 6;
   // A node tab's tabs node, a select's master-detail (the act's node); empty otherwise.
   string node = 7;
+  // A command element whose plugin says yes to the command's question up front
+  // (InvokeCommandRequest.yes).
+  bool yes = 8;
 }
 
 message GetSurfaceResponse {

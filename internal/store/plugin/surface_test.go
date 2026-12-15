@@ -55,7 +55,7 @@ func (p *panel) view() ui.View {
 		ui.NewText("count", ui.Plain(fmt.Sprintf("count %d; got %s", p.n, p.got))),
 		ui.NewActions("bar", ui.EventButton("inc", "Inc", "inc"), ui.EventButton("append", "Append", "append"),
 			ui.EventButton("bad", "Bad", "bad"), ui.EventButton("flood", "Flood", "flood"), ui.EventButton("fail", "Fail", "fail"),
-			ui.CommandButton("cmd", "Cmd", "plugin.surf.on", nil)),
+			ui.CommandButton("cmd", "Cmd", "plugin.surf.on", nil).WithYes()),
 		ui.NewActions("bar2", ui.EventButton("hang", "Hang", "hang"), ui.EventButton("exit", "Exit", "exit"),
 			ui.EventButton("companion", "Open terminal", "companion")),
 		form,
@@ -598,6 +598,11 @@ func TestSurfaceActs(t *testing.T) {
 	elements := e.m.SurfaceElements(w.key, 0)
 	if len(elements) != 18 || elements[0].Key != "inc" || elements[8].Key != "companion" || elements[9].Kind != "submit" || elements[9].Form != "form" || elements[10].Kind != "select" {
 		t.Errorf("elements %+v", elements)
+	}
+	for _, el := range elements {
+		if el.Yes != (el.Key == "cmd") { // WithYes is on that one
+			t.Errorf("%s yes = %v", el.Key, el.Yes)
+		}
 	}
 }
 

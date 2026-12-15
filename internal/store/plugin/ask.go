@@ -13,7 +13,7 @@ import (
 // it hands the command to the GUI as UiIntent.InvokeCommand (the GUI runs it through its
 // own confirm dialog, with the daemon's text) and answers the plugin at once. It does
 // nothing (false) for any other error, without confirm "ask", or with no GUI watching.
-// The plugin never confirms on the user's behalf; it learns the outcome from events.
+// The plugin learns the outcome from events.
 func (a *actor) askUser(err error, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, bool) {
 	var ce *command.ConfirmError
 	if p.Confirm != pluginsdk.ConfirmAsk || !errors.As(err, &ce) || a.m.opts.Emitter == nil {

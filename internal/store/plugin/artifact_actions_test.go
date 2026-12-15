@@ -67,7 +67,7 @@ func TestArtifactActions(t *testing.T) {
 		{"pr.auto-merge", target + `,"off":true}`, pr(map[string]string{"off": "true"})},
 	} {
 		tried[tc.name] = true
-		a, err := m.ArtifactAction(tc.name, tc.raw, "a file")
+		a, err := m.ArtifactAction(tc.name, tc.raw, "a file", false)
 		if err != nil {
 			t.Errorf("%s %s: %v", tc.name, tc.raw, err)
 			continue
@@ -97,7 +97,7 @@ func TestArtifactActions(t *testing.T) {
 		{"pr.merge", target + `,"method":"merge"}`}, {"pr.comment", target + `,"body":true}`},
 		{"pr.revert", target + `,"confirmed":true}`}, {"pr.close", `{"repo":"org/repo","number":0}`}, {"pr.close", `{"repo":"","number":7}`}, {"pr.close", `{"number":7}`},
 	} {
-		if _, err := m.ArtifactAction(tc.name, tc.raw, "a file"); !errors.Is(err, plugin.ErrInvalidArgument) {
+		if _, err := m.ArtifactAction(tc.name, tc.raw, "a file", false); !errors.Is(err, plugin.ErrInvalidArgument) {
 			t.Errorf("%s %s: %v", tc.name, tc.raw, err)
 		}
 	}

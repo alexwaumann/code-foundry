@@ -88,6 +88,25 @@ func TestServeCommands(t *testing.T) {
 	}
 }
 
+// What the host does with a command's question is the method's: fail, ask, or take the yes.
+func TestInvokeConfirm(t *testing.T) {
+	invoke := func(f func(*pluginsdk.Host, context.Context, string, map[string]string, pluginsdk.UiContext) (pluginsdk.CommandResult, error)) pluginsdk.CommandFunc {
+		return func(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+			return f(h, ctx, "pr.merge", nil, pluginsdk.UiContext{})
+		}
+	}
+	h := plugintest.Start(t, pluginsdk.Plugin{Commands: map[string]pluginsdk.CommandFunc{
+		"never": invoke((*pluginsdk.Host).Invoke), "ask": invoke((*pluginsdk.Host).InvokeAsk), "yes": invoke((*pluginsdk.Host).InvokeYes),
+	}}, plugintest.Options{Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.CommandResult, error) {
+		return pluginsdk.CommandResult{Message: p.Confirm}, nil
+	}})
+	for name, want := range map[string]string{"never": "", "ask": "ask", "yes": "yes"} {
+		if res, err := h.Command(t.Context(), name, nil, pluginsdk.UiContext{}); err != nil || res.Message != want {
+			t.Errorf("%s: confirm = %q, %v, want %q", name, res.Message, err, want)
+		}
+	}
+}
+
 func TestServeInitErrorEndsServe(t *testing.T) {
 	h := plugintest.Start(t, pluginsdk.Plugin{Init: func(context.Context, *pluginsdk.Host) error {
 		return errors.New("no config")

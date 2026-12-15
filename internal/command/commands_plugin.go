@@ -87,6 +87,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			Category:     "Plugin",
 			Args:         []ArgSpec{nameArg, consentArg},
 			Confirm:      "Enable plugin {name}?",
+			Consent:      true,
 			ConfirmLabel: "Enable",
 			BindConfirm:  consentArg.Name,
 			ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
@@ -193,6 +194,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				consentArg,
 			},
 			Confirm:      "Link {path} as a dev plugin and enable it?",
+			Consent:      true,
 			ConfirmLabel: "Enable",
 			BindConfirm:  consentArg.Name,
 			ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {

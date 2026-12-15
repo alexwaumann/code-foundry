@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -26,7 +27,12 @@ type Registry struct {
 	refResolvers map[IDKind]RefResolver
 	// projectNames names project ids in messages (project_names.go).
 	projectNames ProjectNameLister
+	log          *slog.Logger
 }
+
+// SetLogger is where Invoke says that a question was skipped (Yes), and by whom. Call it
+// before the first Invoke.
+func (r *Registry) SetLogger(log *slog.Logger) { r.log = log }
 
 // Overrides adjust registered commands without re-registering them. The daemon sets
 // them from the user's settings.
@@ -79,7 +85,7 @@ func (r *Registry) effective(c *Command) Command {
 
 // NewRegistry returns an empty registry.
 func NewRegistry() *Registry {
-	return &Registry{cmds: make(map[string]*Command)}
+	return &Registry{cmds: make(map[string]*Command), log: slog.New(slog.DiscardHandler)}
 }
 
 // Register adds cmd. It returns an error wrapping ErrInvalidCommand for a malformed
@@ -158,9 +164,9 @@ func (r *Registry) Get(name string) (Command, bool) {
 // it. Errors wrap ErrUnknownCommand, ErrInvalidArgs (*ArgError), or ErrUnavailable;
 // anything else comes from Run. Checks run in this order: name, arg syntax, id
 // suffixes (resolve.go), availability (with explicit context-bound args overlaid,
-// resolved), required args, confirmation (*ConfirmError unless Confirmed(true) for a command with Confirm whose
-// ConfirmIf, if any, says this call needs it, and for any call of an unnamed caller that
-// is not read-only). Run sees the overlaid context.
+// resolved), required args, confirmation (*ConfirmError unless Confirmed(true), or a Yes that
+// counts, for a command with Confirm whose ConfirmIf, if any, says this call needs it, and for
+// any call of an unnamed caller that is not read-only). Run sees the overlaid context.
 func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw map[string]string, opts ...InvokeOption) (Result, error) {
 	var o invokeOptions
 	for _, opt := range opts {
@@ -196,7 +202,12 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 		return Result{}, fmt.Errorf("%s: %w", name, err)
 	}
 	eff.CallerThreadID = uctx.ActiveThreadID
-	if c.Confirm != "" && !o.confirmed && (c.ConfirmIf == nil || c.ConfirmIf(ctx, eff, args)) {
+	// The one place that decides whose yes counts, and for what.
+	if c.Consent || eff.Unnamed() {
+		o.yes = ""
+	}
+	asks := c.Confirm != "" && !o.confirmed && (c.ConfirmIf == nil || c.ConfirmIf(ctx, eff, args))
+	if asks && o.yes == "" {
 		msg := renderConfirm(c.Confirm, c.Args, args)
 		if c.DynamicConfirm != nil {
 			if m := c.DynamicConfirm(ctx, eff, args); m != "" {
@@ -226,8 +237,11 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 	if !o.confirmed && eff.Unnamed() && !c.ReadOnly {
 		return Result{}, c.unnamedQuestion(ctx, eff, args)
 	}
-	if o.confirmed {
-		ctx = context.WithValue(ctx, confirmedKey{}, true)
+	if asks {
+		r.log.Info("command invoked", "caller", o.yes, "command", name, "yes", true)
+	}
+	if o.answered() {
+		ctx = context.WithValue(ctx, answerKey{}, o)
 	}
 	if eff.FromWindow() {
 		// A window's own controls: the layout store tells what such a call opens before the

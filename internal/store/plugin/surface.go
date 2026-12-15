@@ -172,8 +172,10 @@ type SurfaceElement struct {
 	Form   string
 	// Node is a node tab's tabs node or a select's master-detail.
 	Node string
-	// Args are a command element's args as the view sets them.
+	// Args are a command element's args as the view sets them, and Yes is the plugin's to its
+	// question (ui.Command).
 	Args map[string]string
+	Yes  bool
 }
 
 // ActRequest is an action on an instance's view element.
@@ -1037,8 +1039,11 @@ func (m *Manager) SurfaceElements(key string, version uint64) []SurfaceElement {
 	for _, k := range idx.order {
 		el := idx.elements[k]
 		se := SurfaceElement{Key: el.key, Kind: el.kind, Action: el.actionName(), Label: el.label, Form: el.form, Node: el.node}
-		if el.action != nil && el.action.Command != nil && len(el.action.Command.Args) > 0 {
-			se.Args = maps.Clone(el.action.Command.Args)
+		if el.action != nil && el.action.Command != nil {
+			se.Yes = el.action.Command.Yes
+			if len(el.action.Command.Args) > 0 {
+				se.Args = maps.Clone(el.action.Command.Args)
+			}
 		}
 		out = append(out, se)
 	}

@@ -164,6 +164,7 @@ func normalizeAction(source string, spec ActionSpec, threadExists func(string) b
 		if a.Command == "" || len(a.Command) > MaxCommand || !commandPattern.MatchString(a.Command) {
 			return a, invalid("command %q is not one of a plugin's command names", spec.Command)
 		}
+		a.Yes = spec.Yes
 		if len(spec.Args) > MaxArgs {
 			return a, invalid("%d args; at most %d", len(spec.Args), MaxArgs)
 		}

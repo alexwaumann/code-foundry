@@ -156,6 +156,8 @@ message InvokeArtifactActionRequest {
   string document_id = 3;
   string command = 4;
   string args_json = 5;
+  // The page says yes to the command's question up front (InvokeCommandRequest.yes).
+  bool yes = 6;
 }
 
 // What a plugin's page gets for the same action. A response with a confirmation is followed by

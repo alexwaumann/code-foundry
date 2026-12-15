@@ -29,6 +29,7 @@ type NotificationActionView struct {
 	Resolves  bool              `json:"resolves"`
 	Command   string            `json:"command,omitempty"`
 	Args      map[string]string `json:"args,omitempty"`
+	Yes       bool              `json:"yes,omitempty"`
 	ThreadID  string            `json:"thread_id,omitempty"`
 	Text      string            `json:"text,omitempty"`
 	Prompt    string            `json:"prompt,omitempty"`
@@ -102,7 +103,7 @@ func notificationTime(t time.Time) string {
 }
 
 func notificationActionView(a notification.Action) NotificationActionView {
-	return NotificationActionView{Label: a.Label, Kind: string(a.Kind), Resolves: a.Resolves, Command: a.Command, Args: a.Args,
+	return NotificationActionView{Label: a.Label, Kind: string(a.Kind), Resolves: a.Resolves, Command: a.Command, Args: a.Args, Yes: a.Yes,
 		ThreadID: a.ThreadID, Text: a.Text, Prompt: a.Prompt, ProjectID: a.ProjectID, URL: a.URL}
 }
 

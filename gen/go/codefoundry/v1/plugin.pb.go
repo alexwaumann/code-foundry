@@ -3578,8 +3578,10 @@ type CallFrontendRequest struct {
 	Interactive    bool   `protobuf:"varint,7,opt,name=interactive,proto3" json:"interactive,omitempty"`
 	ConfirmationId string `protobuf:"bytes,8,opt,name=confirmation_id,json=confirmationId,proto3" json:"confirmation_id,omitempty"`
 	Approved       bool   `protobuf:"varint,9,opt,name=approved,proto3" json:"approved,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The page says yes to the command's question up front (InvokeCommandRequest.yes).
+	Yes           bool `protobuf:"varint,10,opt,name=yes,proto3" json:"yes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CallFrontendRequest) Reset() {
@@ -3671,6 +3673,13 @@ func (x *CallFrontendRequest) GetConfirmationId() string {
 func (x *CallFrontendRequest) GetApproved() bool {
 	if x != nil {
 		return x.Approved
+	}
+	return false
+}
+
+func (x *CallFrontendRequest) GetYes() bool {
+	if x != nil {
+		return x.Yes
 	}
 	return false
 }
@@ -4835,7 +4844,10 @@ type SurfaceElement struct {
 	// command's context args; a form submit adds the form's values).
 	Args map[string]string `protobuf:"bytes,6,rep,name=args,proto3" json:"args,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// A node tab's tabs node, a select's master-detail (the act's node); empty otherwise.
-	Node          string `protobuf:"bytes,7,opt,name=node,proto3" json:"node,omitempty"`
+	Node string `protobuf:"bytes,7,opt,name=node,proto3" json:"node,omitempty"`
+	// A command element whose plugin says yes to the command's question up front
+	// (InvokeCommandRequest.yes).
+	Yes           bool `protobuf:"varint,8,opt,name=yes,proto3" json:"yes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4917,6 +4929,13 @@ func (x *SurfaceElement) GetNode() string {
 		return x.Node
 	}
 	return ""
+}
+
+func (x *SurfaceElement) GetYes() bool {
+	if x != nil {
+		return x.Yes
+	}
+	return false
 }
 
 type GetSurfaceResponse struct {
@@ -7572,7 +7591,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\n" +
 	"input_json\x18\x05 \x01(\tR\tinputJson\"9\n" +
 	"\x1aRequestPageBackendResponse\x12\x1b\n" +
-	"\tdata_json\x18\x01 \x01(\tR\bdataJson\"\xa0\x02\n" +
+	"\tdata_json\x18\x01 \x01(\tR\bdataJson\"\xb2\x02\n" +
 	"\x13CallFrontendRequest\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x04R\aversion\x12\x18\n" +
@@ -7582,7 +7601,9 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\tread_only\x18\x06 \x01(\bR\breadOnly\x12 \n" +
 	"\vinteractive\x18\a \x01(\bR\vinteractive\x12'\n" +
 	"\x0fconfirmation_id\x18\b \x01(\tR\x0econfirmationId\x12\x1a\n" +
-	"\bapproved\x18\t \x01(\bR\bapproved\"\xcc\x01\n" +
+	"\bapproved\x18\t \x01(\bR\bapproved\x12\x10\n" +
+	"\x03yes\x18\n" +
+	" \x01(\bR\x03yes\"\xcc\x01\n" +
 	"\x14FrontendConfirmation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06caller\x18\x02 \x01(\tR\x06caller\x12\x14\n" +
@@ -7659,7 +7680,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x11GetSurfaceRequest\x12,\n" +
 	"\x03ref\x18\x01 \x01(\v2\x1a.codefoundry.v1.SurfaceRefR\x03ref\x12\x17\n" +
 	"\await_ms\x18\x02 \x01(\x05R\x06waitMs\x12\x1b\n" +
-	"\tsettle_ms\x18\x03 \x01(\x05R\bsettleMs\"\x83\x02\n" +
+	"\tsettle_ms\x18\x03 \x01(\x05R\bsettleMs\"\x95\x02\n" +
 	"\x0eSurfaceElement\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x16\n" +
@@ -7667,7 +7688,8 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x05label\x18\x04 \x01(\tR\x05label\x12\x12\n" +
 	"\x04form\x18\x05 \x01(\tR\x04form\x12<\n" +
 	"\x04args\x18\x06 \x03(\v2(.codefoundry.v1.SurfaceElement.ArgsEntryR\x04args\x12\x12\n" +
-	"\x04node\x18\a \x01(\tR\x04node\x1a7\n" +
+	"\x04node\x18\a \x01(\tR\x04node\x12\x10\n" +
+	"\x03yes\x18\b \x01(\bR\x03yes\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb5\x01\n" +

@@ -27,8 +27,8 @@ const (
 	CodePermissionDenied = -32001
 	// CodeUnavailable: the command is not available in that context (its message says why).
 	CodeUnavailable = -32002
-	// CodeConfirmationRequired: the command asks the user first; data is {"message": …}.
-	// A plugin can never confirm on the user's behalf.
+	// CodeConfirmationRequired: the command asks the user first; data is {"message": …}, with
+	// "args" when only those arguments answer the question (InvokeParams.Confirm).
 	CodeConfirmationRequired = -32003
 	CodeNotFound             = -32004
 	CodeRateLimited          = -32005

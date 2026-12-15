@@ -52,7 +52,7 @@ const (
 // Notification action kinds.
 const (
 	// ActionCommand runs one of this plugin's manifest commands with Args, as the palette
-	// would (its confirm, if any, asks the user first).
+	// would (its confirm, if any, asks the user first, unless Yes answers).
 	ActionCommand = "command"
 	// ActionSend sends Text to the thread ThreadID.
 	ActionSend = "send"
@@ -106,6 +106,8 @@ type NotificationAction struct {
 	// the command declares).
 	Command string            `json:"command,omitempty"`
 	Args    map[string]string `json:"args,omitempty"`
+	// Yes answers the command's own confirm, so the button runs it at once (ConfirmYes).
+	Yes bool `json:"yes,omitempty"`
 	// ActionSend: the thread and the text.
 	ThreadID string `json:"threadId,omitempty"`
 	Text     string `json:"text,omitempty"`

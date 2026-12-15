@@ -20,6 +20,8 @@ type PluginPageRequest struct {
 	Surface                                   *v1.GetSurfaceRequest
 	Version                                   uint64
 	Read, Invoke, Request, Snapshot, ArgsJSON string
+	// Yes answers the question of the command behind Invoke (the CLI's --yes).
+	Yes bool
 }
 
 // PluginPageBackend is local to the daemon's registry. The CLI uses the
@@ -77,6 +79,6 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 	}
 	return p.RunPluginPage(ctx, PluginPageRequest{
 		Surface: &v1.GetSurfaceRequest{Ref: ref, SettleMs: int32(settle.Milliseconds())},
-		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Request: a.String("request"), Snapshot: a.String("snapshot"), ArgsJSON: raw,
+		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Request: a.String("request"), Snapshot: a.String("snapshot"), ArgsJSON: raw, Yes: ConfirmedIn(ctx),
 	})
 }

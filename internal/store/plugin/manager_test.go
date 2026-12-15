@@ -98,6 +98,7 @@ func testManifest(name string) pluginsdk.Manifest {
 			{Name: "send", Title: "Send", Args: []pluginsdk.ArgSpec{{Name: "text", Required: true}}},
 			{Name: "archive", Title: "Archive"},
 			{Name: "manage", Title: "Manage"},
+			{Name: "yes", Title: "Yes", Args: []pluginsdk.ArgSpec{{Name: "command", Required: true}, {Name: "force"}}},
 			{Name: "flag", Title: "Flag"},
 			{Name: "remember", Title: "Remember", Args: []pluginsdk.ArgSpec{{Name: "word", Required: true}}},
 			{Name: "recall", Title: "Recall"},

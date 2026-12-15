@@ -20,6 +20,8 @@ type FrontendCall struct {
 	Interactive       bool
 	ConfirmationID    string
 	Approved          bool
+	// Yes is the page's own to a command's question (command.Yes).
+	Yes bool
 }
 
 // FrontendResult distinguishes an operation that ran from a pending confirmation. Both that and
@@ -136,7 +138,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: result.Data}}, nil
 	}
 	by := a.caller(uctx)
-	by.window = req.Interactive
+	by.window, by.yes = req.Interactive, req.Yes
 	act, err := m.action(spec, g.call(req), by)
 	if err != nil {
 		return FrontendResult{}, err

@@ -278,17 +278,32 @@ type Pill struct {
 type Command struct {
 	Name string            `json:"name"`
 	Args map[string]string `json:"args,omitempty"`
+	// Yes answers the question the command asks first, so the click runs it at once
+	// (pluginsdk.ConfirmYes says what it does not answer). Only for a button that says what
+	// happens, such as "Merge now". An older host ignores it and asks.
+	Yes bool `json:"yes,omitempty"`
 }
 
 // Action is what an element does: exactly one of Event (sent to the plugin as a
 // surface act, with Data), Command (run with the panel's context, through the host's
-// confirm dialog when it asks), OpenURL or Copy (handled by the host).
+// confirm dialog when it asks, unless Command.Yes answers), OpenURL or Copy (handled by the host).
 type Action struct {
 	Event   string   `json:"event,omitempty"`
 	Command *Command `json:"command,omitempty"`
 	OpenURL string   `json:"openUrl,omitempty"`
 	Copy    string   `json:"copy,omitempty"`
 	Data    string   `json:"data,omitempty"` // event only, at most 1 KB
+}
+
+// withYes is a copy of a whose command says yes; a itself when it has none.
+func (a *Action) withYes() *Action {
+	if a == nil || a.Command == nil {
+		return a
+	}
+	out, c := *a, *a.Command
+	c.Yes = true
+	out.Command = &c
+	return &out
 }
 
 // Button is a button inside a header, row, section, notice, empty state, actions bar or

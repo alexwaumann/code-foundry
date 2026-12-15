@@ -156,7 +156,7 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 		}
 		r, err := h.surfaces.CallFrontend(ctx, plugin.FrontendCall{
 			Instance: v.Instance, Version: v.Version, Binding: v.PreferencesID,
-			Command: cmp.Or(q.Read, q.Invoke), ArgsJSON: q.ArgsJSON, ReadOnly: q.Read != "",
+			Command: cmp.Or(q.Read, q.Invoke), ArgsJSON: q.ArgsJSON, ReadOnly: q.Read != "", Yes: q.Yes,
 		})
 		if err != nil {
 			return pluginError(err)
