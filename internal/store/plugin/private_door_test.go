@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -24,10 +25,12 @@ import (
 // pageapi's.
 func TestBundledPluginsHaveNoPrivateDoor(t *testing.T) {
 	ctx := t.Context()
-	names := []string{"app.private"}
+	names := append(appCommands(t), "app.private")
 	for _, op := range pageapi.Operations() {
 		names = append(names, op.Name)
 	}
+	slices.Sort(names)
+	names = slices.Compact(names)
 	dirs, err := fs.ReadDir(plugins.Bundled, "bundled")
 	if err != nil {
 		t.Fatal(err)
@@ -37,9 +40,6 @@ func TestBundledPluginsHaveNoPrivateDoor(t *testing.T) {
 	e := bundledEnv(t)
 	e.opts.Bundled = plugins.Bundled
 	e.opts.Now = func() time.Time { return time.Unix(0, now.Load()) }
-	for _, c := range e.reg.List(command.Context{}, true) {
-		names = append(names, c.Name)
-	}
 	m := e.start()
 	for _, d := range dirs {
 		if !d.IsDir() {
@@ -78,6 +78,28 @@ func TestBundledPluginsHaveNoPrivateDoor(t *testing.T) {
 			}
 		}
 	}
+}
+
+// appCommands are the names of every command the app has, as make mockgen lists them for the
+// mock. The registry of these tests has a few made up ones.
+func appCommands(t *testing.T) []string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "gui", "frontend", "mock", "gen", "commands.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list struct{ Commands []struct{ Name string } }
+	if err := json.Unmarshal(raw, &list); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, c := range list.Commands {
+		names = append(names, c.Name)
+	}
+	if !slices.Contains(names, "thread.unread") || !slices.Contains(names, "pr.merge") {
+		t.Fatalf("%d commands, and not the app's", len(names))
+	}
+	return names
 }
 
 func door(name string, read bool) string {
