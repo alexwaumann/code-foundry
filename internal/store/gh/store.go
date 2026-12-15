@@ -290,6 +290,7 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 		warmCtx:     warmCtx,
 		warmCancel:  warmCancel,
 	}
+	s.full.seen.reqSeq, s.prDetails.seen.reqSeq = &s.reqSeq, &s.reqSeq
 	s.initWakeDetector()
 	now := opts.Now()
 	if err := s.cache.prune(ctx, now); err != nil {
@@ -464,6 +465,15 @@ func (s *Store) PullRequest(ctx context.Context, slug string, number int) (PullR
 		}
 	}
 	res := s.submit(ctx, &job{kind: jobPullRequest, slug: key, number: number, read: true})
+	if res.err == nil {
+		// GitHub may have answered before what a poll has told since, also when this call
+		// joined a fetch already under way. Nothing tells the caller later, so ask again now.
+		if _, _, old, _ := s.prDetails.get(k); old {
+			if again := s.submit(ctx, &job{kind: jobPullRequest, slug: key, number: number, read: true}); again.err == nil {
+				res = again
+			}
+		}
+	}
 	if res.err != nil {
 		if ok && ctx.Err() == nil {
 			cached.LastError = res.err.Error()
@@ -477,7 +487,7 @@ func (s *Store) PullRequest(ctx context.Context, slug string, number int) (PullR
 // cachedPullRequestDetail returns k's best in-memory PullRequestDetail from prDetails
 // or a non-stale s.full entry without touching SQLite, and whether k moved since.
 func (s *Store) cachedPullRequestDetail(k fullKey) (d PullRequestDetail, moved, ok, fromMem bool) {
-	d, fetchSeq, ok := s.prDetails.getWithSeq(k)
+	d, fetchSeq, old, ok := s.prDetails.get(k)
 	fromMem = ok
 	if e, hasFull := s.full.entry(k); hasFull && !e.stale && !e.checksStale && !e.written && !e.d.ChecksTruncated && e.d.LastError == "" {
 		fromFull := PullRequestDetail{
@@ -489,7 +499,7 @@ func (s *Store) cachedPullRequestDetail(k fullKey) (d PullRequestDetail, moved, 
 			return clonePullRequestDetail(fromFull), s.moved.movedSinceFull(k, e.d.FetchedAt, e.fetchSeq), true, true
 		}
 	}
-	return d, ok && s.moved.movedSinceSeq(k, d.FetchedAt, fetchSeq), ok, fromMem
+	return d, ok && (old || s.moved.movedSinceSeq(k, d.FetchedAt, fetchSeq)), ok, fromMem
 }
 
 // submit queues an on-demand job (coalescing with an identical queued one) and waits

@@ -177,9 +177,9 @@ func (w *writeMemos[K, T]) remember(k K, m writeMemo[T]) {
 type fullCache struct {
 	mu sync.Mutex
 	m  map[fullKey]*fullEntry
-	// movedSeq records the highest poll fpSeq that observed a move on k, so a late
-	// response from a fetch started before that poll lands as stale instead of fresh.
-	movedSeq map[fullKey]uint64
+	// seen is what a fetch that lands is compared with: one that GitHub answered before
+	// something else it told lands as stale instead of fresh.
+	seen lastSeen
 	// reverts and merges answer repeats of a recent revert or merge (pr_actions.go,
 	// pr_merge.go); mergeLocks runs one merge, state change or description edit of a pull
 	// request at a time. reviews and comments answer an identical review or comment sent
@@ -204,27 +204,31 @@ func (c *fullCache) entry(k fullKey) (fullEntry, bool) {
 
 // put stores d as fresh and returns the entry it replaced.
 func (c *fullCache) put(k fullKey, d FullPullRequest) (prev fullEntry, had bool) {
-	return c.putWithSeq(k, d, 0)
+	_, prev, had = c.putWithSeq(k, d, 0)
+	return prev, had
 }
 
-// putWithSeq stores d as fresh with its monotonic request sequence and returns the
-// entry it replaced. A late response from an older sequence never overwrites a newer
-// cached fetch, and a response started before a moving poll lands as stale.
-func (c *fullCache) putWithSeq(k fullKey, d FullPullRequest, seq uint64) (prev fullEntry, had bool) {
+// putWithSeq stores d, the answer to the request seq, and returns the entry cached
+// afterwards and the one it replaced. It is fresh unless GitHub has told something newer
+// (lastSeen.judge): then it lands as stale, or only its checks do. It never replaces the
+// answer to a later request, nor, when it is old, a copy with a later updatedAt.
+func (c *fullCache) putWithSeq(k fullKey, d FullPullRequest, seq uint64) (cur, prev fullEntry, had bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if old, ok := c.m[k]; ok && seq > 0 && old.fetchSeq > seq {
-		return *old, true
+	old, ok := c.m[k]
+	if ok && seq > 0 && old.fetchSeq > seq {
+		return *old, *old, true
 	}
-	stale := false
-	if seq > 0 && c.movedSeq != nil {
-		if mSeq := c.movedSeq[k]; mSeq > seq {
-			stale = true
-		} else if mSeq > 0 {
-			delete(c.movedSeq, k)
-		}
+	worth := c.seen.judge(k, d.PullRequest, seq)
+	if ok && worth == copyOld && old.d.PullRequest.UpdatedAt.After(d.PullRequest.UpdatedAt) {
+		return *old, *old, true
 	}
-	return c.putLocked(k, &fullEntry{d: d, stale: stale, fetchSeq: seq})
+	if worth == copyCurrent {
+		c.seen.note(k, stateOf(d.PullRequest), seq, false)
+	}
+	next := fullEntry{d: d, stale: worth == copyOld, checksStale: worth == copyOldChecks, fetchSeq: seq}
+	prev, had = c.putLocked(k, &next)
+	return next, prev, had
 }
 
 // putChecks lays a checks-only refresh, sent at seq for the head of base (the entry it
@@ -232,8 +236,9 @@ func (c *fullCache) putWithSeq(k fullKey, d FullPullRequest, seq uint64) (prev f
 // Only the checks change (apply). The rest keeps its fetch time (FetchedAt), its
 // confirmation and its request sequence, so the refresh never makes it look fresher
 // than it is and a full fetch sent before this one still lands over it. The refresh is
-// dropped when the entry is on another head or came from a fetch sent after it. It
-// returns the entry cached afterwards and the one it replaced.
+// dropped when the entry is on another head or came from a fetch sent after it. The checks
+// stay marked as old when a request that overlapped with it, a full read on the read lane,
+// told other ones. It returns the entry cached afterwards and the one it replaced.
 func (c *fullCache) putChecks(k fullKey, base fullEntry, seq uint64, now time.Time, apply func(*FullPullRequest)) (cur, prev fullEntry, had bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -245,9 +250,13 @@ func (c *fullCache) putChecks(k fullKey, base fullEntry, seq uint64, now time.Ti
 	}
 	next := *old
 	apply(&next.d)
-	next.checksStale, next.checksAt, next.failure, next.failedAt = false, now, nil, time.Time{}
-	if seq > 0 && c.movedSeq[k] > seq {
+	next.checksAt, next.failure, next.failedAt = now, nil, time.Time{}
+	if st, ok := c.seen.m[k]; ok && seq > 0 && st.moved > seq {
 		next.stale = true // a poll sent after this request saw the pull request move
+	}
+	next.checksStale = c.seen.judgeChecks(k, next.d.PullRequest, seq) != copyCurrent
+	if !next.stale && !next.checksStale {
+		c.seen.note(k, stateOf(next.d.PullRequest), seq, false)
 	}
 	prev, had = c.putLocked(k, &next)
 	return next, prev, had
@@ -358,35 +367,6 @@ func (c *fullCache) applyPoll(fps []prFingerprint, now time.Time) []fullKey {
 	return c.applyPollAt(fps, nil, 0, now)
 }
 
-func (c *fullCache) recordMovedSeqLocked(k fullKey, fpSeq uint64) {
-	if fpSeq == 0 {
-		return
-	}
-	if c.movedSeq == nil {
-		c.movedSeq = map[fullKey]uint64{}
-	}
-	if fpSeq > c.movedSeq[k] {
-		c.movedSeq[k] = fpSeq
-	}
-}
-
-func (c *fullCache) pruneMovedSeqLocked() {
-	if len(c.movedSeq) <= fullCacheMax*4 {
-		return
-	}
-	for len(c.movedSeq) > fullCacheMax*2 {
-		var minK fullKey
-		var minV uint64
-		first := true
-		for k, v := range c.movedSeq {
-			if first || v < minV {
-				minK, minV, first = k, v, false
-			}
-		}
-		delete(c.movedSeq, minK)
-	}
-}
-
 func (c *fullCache) applyPollAt(fps []prFingerprint, known map[string]PullRequest, fpSeq uint64, now time.Time) []fullKey {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -396,10 +376,9 @@ func (c *fullCache) applyPollAt(fps []prFingerprint, known map[string]PullReques
 				continue
 			}
 			if prev, ok := known[f.ID]; !ok || fingerprintMoved(prev, f) {
-				c.recordMovedSeqLocked(fullKey{f.Repo, f.Number}, fpSeq)
+				c.seen.note(fullKey{f.Repo, f.Number}, hotNode{fp: f}, fpSeq, true)
 			}
 		}
-		c.pruneMovedSeqLocked()
 	}
 	if len(c.m) == 0 {
 		return nil
@@ -411,6 +390,9 @@ func (c *fullCache) applyPollAt(fps []prFingerprint, known map[string]PullReques
 	var out []fullKey
 	for k, e := range c.m {
 		f, ok := byID[e.d.PullRequest.ID]
+		if ok && e.fetchSeq <= fpSeq && fingerprintMoved(e.d.PullRequest, f) {
+			c.seen.note(k, hotNode{fp: f}, fpSeq, true)
+		}
 		switch {
 		case !ok || e.stale:
 		case fpSeq > 0 && e.fetchSeq > fpSeq && e.d.PullRequest.UpdatedAt.After(f.UpdatedAt):
@@ -486,10 +468,16 @@ func (s *Store) FullPullRequest(ctx context.Context, slug string, number int, re
 	switch {
 	case !ok, refresh, e.written:
 		d, err := s.fetchOrCached(ctx, k, e, ok)
-		if err == nil {
-			s.touchHot(k, d.PullRequest, false)
+		if err != nil {
+			return d, err
 		}
-		return d, err
+		// GitHub may have answered before what a poll has told since. Nobody has heard of
+		// that copy yet, so it says itself that a newer one is on its way.
+		if cur, ok := s.full.entry(k); ok && !d.FetchFailed && !cur.written && (cur.stale || cur.checksStale) {
+			d = s.staleFirst(k, cur)
+		}
+		s.touchHot(k, d.PullRequest, false)
+		return d, nil
 	case s.current(e):
 		s.touchHot(k, e.d.PullRequest, false)
 		return e.d, nil
@@ -785,7 +773,8 @@ func (s *Store) fetchFull(ctx context.Context, k fullKey, announce bool) (FullPu
 	d.Checks = runs
 	d.ChecksTruncated = next.HasNextPage
 	d.FetchedAt = s.opts.Now()
-	prev, had := s.full.putWithSeq(k, d, fetchSeq)
+	cur, prev, had := s.full.putWithSeq(k, d, fetchSeq)
+	d = cur.d
 	if d.PullRequest.State != PullRequestOpen {
 		s.hot.drop(k)
 	}
