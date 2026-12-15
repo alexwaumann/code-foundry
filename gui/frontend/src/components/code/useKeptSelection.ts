@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef } from "react";
-import { composedRange, rowAt } from "@/pagelib/code/textSelection";
+import { composedRange, partAt } from "@/pagelib/code/textSelection";
 
 /**
  * An end of a selection: a character of a row, both as they are however the row is coloured.
  * A row is known by its column (a split diff has two) and its index there, since a diff's line
- * numbers repeat. A file has one column, and its rows are its lines, from 0.
+ * numbers repeat. A file has one column, and its rows are its lines, from 0. A drag can also end
+ * over the line numbers beside the rows, or over the bar of lines that are left out.
  */
 interface End {
   column: number;
+  part: "line" | "number" | "bar";
+  /** A bar's is its place among the bars. */
   row: string;
   at: number;
 }
@@ -20,9 +23,10 @@ export interface KeptSelection {
   backward: boolean;
 }
 
-const sameEnd = (a: End, b: End) => a.column === b.column && a.row === b.row && a.at === b.at;
+const sameEnd = (a: End, b: End) => a.column === b.column && a.part === b.part && a.row === b.row && a.at === b.at;
 
-const columnsOf = (root: ShadowRoot) => [...root.querySelectorAll("[data-content]")];
+const columnsOf = (root: ShadowRoot) => [...root.querySelectorAll("[data-content], [data-gutter]")];
+const barsOf = (column: Element | undefined) => [...(column?.querySelectorAll("[data-separator]") ?? [])];
 
 /**
  * The text selected in the code's rows, or the point where the mouse went down; null with
@@ -33,13 +37,16 @@ export function selectionIn(root: ShadowRoot, before: KeptSelection | null): Kep
   const range = composedRange(root);
   if (!range) return null;
   const end = (node: Node, offset: number): End | null => {
-    const row = rowAt(root, node, offset);
+    const row = partAt(root, node, offset);
     if (!row) return null;
     const upTo = document.createRange();
     upTo.setStart(row, 0);
     // A point on the rows' own element is where a row starts.
     if (row.contains(node)) upTo.setEnd(node, offset);
-    return { column: columnsOf(root).findIndex((column) => column.contains(row)), row: row.dataset.lineIndex ?? "", at: upTo.toString().length };
+    const columns = columnsOf(root);
+    const column = columns.findIndex((column) => column.contains(row));
+    const part = row.dataset.line !== undefined ? "line" : row.dataset.separator === undefined ? "number" : "bar";
+    return { column, part, row: part === "bar" ? String(barsOf(columns[column]).indexOf(row)) : row.dataset.lineIndex ?? "", at: upTo.toString().length };
   };
   const start = end(range.startContainer, range.startOffset);
   const last = end(range.endContainer, range.endOffset);
@@ -53,8 +60,8 @@ export function selectionIn(root: ShadowRoot, before: KeptSelection | null): Kep
 /** Selects the same text again in rows drawn anew; nothing when they no longer hold it. */
 export function selectAgain(root: ShadowRoot, { start, end, text, backward }: KeptSelection): void {
   const columns = columnsOf(root);
-  const point = ({ column, row: index, at }: End): [Node, number] | null => {
-    const row = columns[column]?.querySelector(`[data-line][data-line-index="${index}"]`);
+  const point = ({ column, part, row: index, at }: End): [Node, number] | null => {
+    const row = part === "bar" ? barsOf(columns[column])[Number(index)] : columns[column]?.querySelector(`${part === "line" ? "[data-line]" : "[data-column-number]"}[data-line-index="${index}"]`);
     if (!row) return null;
     const texts = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
     let left = at;
@@ -76,17 +83,25 @@ export function selectAgain(root: ShadowRoot, { start, end, text, backward }: Ke
 /**
  * Keeps the text selected in a code view when the library draws its rows anew: a large file's or
  * diff's colours arrive while the reader may have selected some of it. Give the result to the library
- * after it drew, with where a line went when the text is another one. Off while `editing`: the editor has its own selection.
+ * after it drew, with where a line went when the text is another one. Several boxes can be given
+ * to one result, each with what it shows (`of`), since the library uses a box again for another
+ * file. Off while `editing`: the editor has its own selection.
  */
-export function useKeptSelection(editing: boolean): (container: HTMLElement, lineNow?: (line: number) => number) => void {
-  const host = useRef<HTMLElement | null>(null);
-  const kept = useRef<KeptSelection | null>(null);
+export function useKeptSelection(editing: boolean): (container: HTMLElement, lineNow?: (line: number) => number, of?: string) => void {
+  const boxes = useRef(new Map<HTMLElement, string>());
+  const kept = useRef<{ box: HTMLElement; selection: KeptSelection } | null>(null);
   useEffect(() => {
     if (editing) return;
     // Sent after the script that changed the selection, so rows replaced in one have not cleared it yet.
     const note = () => {
-      const root = host.current?.shadowRoot;
-      kept.current = root ? selectionIn(root, kept.current) : null;
+      const before = kept.current;
+      kept.current = null;
+      for (const box of boxes.current.keys()) {
+        const selection = box.shadowRoot && selectionIn(box.shadowRoot, before?.box === box ? before.selection : null);
+        if (!selection) continue;
+        kept.current = { box, selection };
+        return;
+      }
     };
     document.addEventListener("selectionchange", note);
     return () => {
@@ -94,16 +109,27 @@ export function useKeptSelection(editing: boolean): (container: HTMLElement, lin
       kept.current = null;
     };
   }, [editing]);
-  return useCallback((container, lineNow) => {
-    host.current = container;
+  return useCallback((container, lineNow, of = "") => {
+    const same = boxes.current.get(container) === of;
+    if (!same) {
+      for (const box of boxes.current.keys()) if (!box.isConnected) boxes.current.delete(box);
+      boxes.current.set(container, of);
+    }
     const root = container.shadowRoot;
-    if (!root || !kept.current) return;
+    const was = kept.current;
+    if (!root || was?.box !== container) return;
+    if (!same) {
+      kept.current = null;
+      return;
+    }
+    let { selection } = was;
     if (lineNow) {
-      const moved = (end: End): End => ({ ...end, row: String(lineNow(Number(end.row) + 1) - 1) });
-      kept.current = { ...kept.current, start: moved(kept.current.start), end: moved(kept.current.end) };
+      const moved = (end: End): End => (end.part === "bar" ? end : { ...end, row: String(lineNow(Number(end.row) + 1) - 1) });
+      selection = { ...selection, start: moved(selection.start), end: moved(selection.end) };
+      kept.current = { box: container, selection };
     }
     // Of rows that were replaced, what is left selected may be whole other ones.
-    const left = selectionIn(root, kept.current);
-    if (!left || !sameEnd(left.start, kept.current.start) || !sameEnd(left.end, kept.current.end)) selectAgain(root, kept.current);
+    const left = selectionIn(root, selection);
+    if (!left || !sameEnd(left.start, selection.start) || !sameEnd(left.end, selection.end)) selectAgain(root, selection);
   }, []);
 }

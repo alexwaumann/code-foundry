@@ -76,6 +76,29 @@ describe("useKeptSelection", () => {
     expect(ends()).toEqual([["one two", 4], ["five six", 6]]);
   });
 
+  it("keeps it in the one of several boxes that it is in, while that box shows the same", () => {
+    const kept = keep();
+    const other = document.createElement("div");
+    other.attachShadow({ mode: "open" }).innerHTML = '<div data-code><div data-content><div data-line="1" data-line-index="0">one two</div></div></div>';
+    document.body.append(other);
+    draw(text);
+    kept(other, undefined, "b.ts");
+    kept(host, undefined, "a.ts");
+    const choose = () => { select(point(1, 0, 0), point(1, 0, 3), "forward"); };
+    choose();
+    draw(text, true);
+    selected = null;
+    kept(other, undefined, "b.ts");
+    expect(ends()).toBeUndefined();
+    kept(host, undefined, "a.ts");
+    expect(ends()).toEqual([["one two", 0], ["one two", 3]]);
+    choose();
+    draw(text, true);
+    selected = null;
+    kept(host, undefined, "c.ts");
+    expect(ends()).toBeUndefined();
+  });
+
   it("goes on from where a drag began, though WebKit does not tell", () => {
     const kept = keep();
     draw(text);
