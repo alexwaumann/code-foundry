@@ -146,7 +146,15 @@ export function invoked(page: Page): Promise<[command: string, args: unknown][]>
   return page.evaluate(() => (window as unknown as HostWindow).pluginHost.invoked);
 }
 
-/** The app's theme changes while the page is up. */
+/**
+ * The app's theme changes while the page is up. It reaches the page as a message, so this waits
+ * until the page's root has it: what a test then reads of the page's colours is the new theme's.
+ */
 export async function setPluginTheme(page: Page, id: string): Promise<void> {
-  await page.evaluate((next) => { (window as unknown as HostWindow).pluginHost.theme?.(next); }, theme(id));
+  const next = theme(id);
+  await page.evaluate((next) => { (window as unknown as HostWindow).pluginHost.theme?.(next); }, next);
+  await page.waitForFunction(({ scheme, slots }) => {
+    const { style } = document.documentElement;
+    return style.colorScheme === scheme && Object.entries(slots).every(([slot, value]) => style.getPropertyValue(slot) === value.trim());
+  }, next);
 }
