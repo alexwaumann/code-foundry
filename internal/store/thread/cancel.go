@@ -148,6 +148,23 @@ func holdUserQueued(ctx context.Context, w itemWriter, conn *claudestream.Conn, 
 	return held
 }
 
+// interruptHolding holds the user's queued messages (holdUserQueued) and interrupts the
+// turn, off the run goroutine, then calls done with what the interrupt said. Shutdown waits
+// for it, since a held message is saved; it ends with the process at the latest, whose end
+// fails its requests. Run goroutine (its runner is still counted: no race with Shutdown's
+// Wait).
+func (r *runner) interruptHolding(done func(error)) {
+	conn, w := r.st.conn, r.st.proj.w
+	r.m.wg.Add(1)
+	go func() {
+		defer r.m.wg.Done()
+		holdUserQueued(context.Background(), w, conn, streamControlTimeout, r.m.log.With("thread", r.id))
+		ctx, cancel := context.WithTimeout(context.Background(), streamControlTimeout)
+		defer cancel()
+		done(conn.Interrupt(ctx))
+	}()
+}
+
 // writer is thread id's item writer outside its runner (the projector's has the same
 // save).
 func (m *Manager) writer(id string, log *threadLog) itemWriter {

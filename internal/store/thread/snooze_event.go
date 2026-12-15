@@ -456,10 +456,9 @@ func (m *Manager) endSnoozesLocked(ends []snoozeEnd) []string {
 // markSnoozesEnded marks live threads "snooze ended" on their runners (setSnoozeEnded),
 // in the background: callers come from the GitHub poll and the plugin store.
 func (m *Manager) markSnoozesEnded(ids []string) {
-	if len(ids) == 0 {
+	if len(ids) == 0 || !m.track() {
 		return
 	}
-	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
 		for _, id := range ids {

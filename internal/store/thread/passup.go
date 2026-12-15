@@ -588,14 +588,11 @@ func (m *Manager) requestSettled(id string, it Item) {
 	}
 	go func() {
 		// Shutting down: the lead's item is withdrawn when its log next loads, as lost to
-		// the restart. closed, not m.ctx: Shutdown stops the runners (which settles their
-		// requests) before it cancels the context.
-		m.mu.Lock()
-		closed := m.closed
-		m.mu.Unlock()
-		if closed || m.ctx.Err() != nil {
+		// the restart. Tracked here, not before the goroutine: the caller may hold m.mu.
+		if !m.track() {
 			return
 		}
+		defer m.wg.Done()
 		m.withdrawPassUps(func(p *passUp) bool { return p.worker == id && p.kind != PassUpAsk && p.workerReq == req },
 			"withdrawn: the worker's "+what+" was answered or withdrawn")
 	}()
