@@ -295,7 +295,7 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 			}
 			continue
 		}
-		if err := checkArg(op.Name, f.Name, value, f.Type); err != nil {
+		if err := checkField(op.Name, f.Name, value, f); err != nil {
 			return args, err
 		}
 	}
@@ -347,6 +347,15 @@ func argFields(op, raw string, names []string) (map[string]json.RawMessage, erro
 	return fields, nil
 }
 
+// checkField is checkArg for an argument or a member that may be optional: one of a fixed
+// set of words may then also be "", as a form's empty choice gives it, and means none.
+func checkField(op, name string, raw json.RawMessage, f pageapi.Field) error {
+	if f.Optional && string(raw) == `""` && pageapi.Values(f.Type) != nil {
+		return nil
+	}
+	return checkArg(op, name, raw, f.Type)
+}
+
 // checkArg holds one argument to its declared type: a plain value, a list of strings, or an
 // object of plain values, whose names are as strict as the arguments' own.
 func checkArg(op, name string, raw json.RawMessage, t reflect.Type) error {
@@ -383,7 +392,7 @@ func checkArg(op, name string, raw json.RawMessage, t reflect.Type) error {
 				return fmt.Errorf("%w: %s argument %q needs %q", ErrInvalidArgument, op, name, f.Name)
 			}
 			if ok {
-				if err := checkArg(op, name+"."+f.Name, value, f.Type); err != nil {
+				if err := checkField(op, name+"."+f.Name, value, f); err != nil {
 					return err
 				}
 			}

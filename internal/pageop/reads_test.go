@@ -196,6 +196,8 @@ func TestThreadListFilter(t *testing.T) {
 	m := manager(t, d)
 	for raw, want := range map[string]*v1.ThreadFilter{
 		`{}`: {Limit: 50},
+		// A page's "All".
+		`{"status":"","state":"","project":"","workspace":"","label":""}`: {Limit: 50},
 		`{"archived":true,"status":"attention","state":"closing","project":" p-1 ","workspace":" w-1 ","label":"a, ,b ","limit":3}`: {
 			IncludeArchived: true, Status: v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, State: v1.ThreadState_THREAD_STATE_CLOSING,
 			Project: "p-1", Workspace: "w-1", Labels: []string{"a", "b"}, Limit: 3,

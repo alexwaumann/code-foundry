@@ -56,6 +56,12 @@ type moodArgs struct {
 	Mood  mood   `json:"mood"`
 	Times int32  `json:"times,omitempty" was:"how-often"`
 	Limit *int32 `json:"limit,omitempty"`
+	Then  mood   `json:"then,omitempty"`
+	In    *room  `json:"in,omitempty"`
+}
+
+type room struct {
+	Light mood `json:"light,omitempty"`
 }
 
 type mood string
@@ -199,6 +205,10 @@ func TestProviderArguments(t *testing.T) {
 		{"test.branch", `{"repo":"o/r","branch":"` + strings.Repeat("b", 8<<10) + `"}`, "", "expected an argument object of at most 8 KiB"},
 		{"test.mood", `{"mood":"loud","times":2}`, `{"mood":"loud","times":2}`, ""},
 		{"test.mood", `{"mood":"angry"}`, "", `invalid test.mood argument "mood": expected one of ["calm" "loud"]`},
+		{"test.mood", `{"mood":""}`, "", `invalid test.mood argument "mood": expected one of ["calm" "loud"]`},
+		// The choice of a page's empty option is none.
+		{"test.mood", `{"mood":"loud","then":"","in":{"light":""}}`, `{"mood":"loud","in":{}}`, ""},
+		{"test.mood", `{"mood":"loud","then":" "}`, "", `invalid test.mood argument "then": expected one of ["calm" "loud"]`},
 		{"test.mood", `{"mood":"loud","times":1.5}`, "", `invalid test.mood argument "times"`},
 		// A number that may be left out can still be zero.
 		{"test.mood", `{"mood":"loud","limit":0}`, `{"mood":"loud","limit":0}`, ""},

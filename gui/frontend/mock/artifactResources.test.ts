@@ -113,6 +113,11 @@ it("refuses arguments as the daemon does", async () => {
   }
 });
 
+it("takes an empty choice of a filter as none", async () => {
+  const { read } = trustedPage();
+  expect(await read("thread.list", { status: "", state: "", project: "" })).toEqual(await read("thread.list"));
+});
+
 it("tells a page why a read failed", async () => {
   const { failure } = trustedPage();
   const stale = "a".repeat(40);

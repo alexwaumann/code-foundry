@@ -41,6 +41,7 @@ function onlyDeclared(what: string, given: object, args: Readonly<Record<string,
 
 /** The manager's checkArg: a plain value, a list of strings, or an object of plain values. */
 function checkArg(op: string, name: string, value: unknown, arg: PageArg) {
+  if (arg.values && !arg.required && value === "") return; // a form's empty choice: none
   if (!isType(value, arg)) throw pageReadRefused(`invalid ${op} argument ${goQuote(name)}`);
   if (arg.values && !arg.values.includes(value as string)) {
     throw pageReadRefused(`invalid ${op} argument ${goQuote(name)}: expected one of [${arg.values.map(goQuote).join(" ")}]`);
