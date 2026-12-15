@@ -179,9 +179,10 @@ type Setup struct {
 	// Background: the caller of Create did not wait for it. One that waits hears of a
 	// failure itself, so nothing of it may stay behind.
 	Background bool `json:"background,omitempty"`
-	// Made are the worktrees it made so far, Adding the adds that have not ended, Held the worktrees of others it is about to work in (no checkout says so before the
-	// placement lands), and Request what it needs to run again. Not on the API; dropped
-	// with a success.
+	// Made are the worktrees it made so far, Adding the adds that have not ended, Held the
+	// worktrees, its own or another's, it is about to work in (no checkout says so before
+	// the placement lands), and Request what it needs to run again. Not on the API;
+	// dropped with a success.
 	Made    []SetupWorktree `json:"made,omitempty"`
 	Adding  []SetupAdd      `json:"adding,omitempty"`
 	Held    []string        `json:"held,omitempty"`
@@ -330,9 +331,9 @@ func (t Thread) setupUnfinished() bool { return t.Setup != nil && t.Setup.Phase 
 // made, or a setup that failed never got that far. A cwd says the placement landed.
 func (t Thread) unplaced() bool { return t.setupUnfinished() && t.WorktreePath == "" }
 
-// setupStopped reports whether t's setup failed or was cancelled: the two it can be tried
+// SetupStopped reports whether t's setup failed or was cancelled: the two it can be tried
 // again from.
-func (t Thread) setupStopped() bool {
+func (t Thread) SetupStopped() bool {
 	return t.Setup != nil && (t.Setup.Phase == SetupFailed || t.Setup.Phase == SetupCancelled)
 }
 
@@ -540,7 +541,8 @@ func (t *setupTracker) made(w madeWorktree) {
 	})
 }
 
-// holds records that the setup is about to work in a worktree it did not make.
+// holds records that the setup is about to work in the worktree at path, its own or one it
+// did not make.
 func (t *setupTracker) holds(path string) {
 	t.edit(func(s *Setup, _ time.Time) { s.Held = append(s.Held, path) })
 }

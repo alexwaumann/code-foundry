@@ -163,9 +163,7 @@ func (m *Manager) Move(ctx context.Context, id string, o MoveOptions) (Thread, e
 	if o.Report != nil {
 		*o.Report = CreateReport{MadeWorktree: job.placed.madePrimary, MadeBranch: job.placed.madeBranch, ExistingWorktree: job.placed.reusedPrimary}
 		if o.Report.ExistingWorktree {
-			if other, ok := m.otherHolder(id, job.placed.path); ok {
-				o.Report.SharedWith = holderLabel(other)
-			}
+			o.Report.SharedWith, _ = m.heldElsewhere(id, job.placed.path)
 		}
 	}
 	// The move goes on once it started, whether or not the caller still waits: runMove's

@@ -45,10 +45,11 @@ type wakeRemovedThread struct {
 
 // fireRemovedLocked sends the removed wake about r, just removed, to each thread
 // subscribed to it: once per subscriber, under its oldest subscription. forgetLocked
-// deletes the subscriptions after it. Callers hold m.mu.
-func (m *Manager) fireRemovedLocked(r RemovedThread) {
+// deletes the subscriptions after it. It returns the threads told. Callers hold m.mu.
+func (m *Manager) fireRemovedLocked(r RemovedThread) map[string]bool {
+	told := map[string]bool{}
 	if m.subs == nil {
-		return
+		return told
 	}
 	s := m.subs
 	s.mu.Lock()
@@ -62,7 +63,6 @@ func (m *Manager) fireRemovedLocked(r RemovedThread) {
 	slices.SortFunc(hit, func(a, b *subRec) int {
 		return cmp.Or(a.s.CreatedAt.Compare(b.s.CreatedAt), strings.Compare(a.s.ID, b.s.ID))
 	})
-	told := map[string]bool{}
 	for _, sr := range hit {
 		if told[sr.s.SubscriberID] {
 			continue
@@ -73,10 +73,16 @@ func (m *Manager) fireRemovedLocked(r RemovedThread) {
 		}
 		m.fireLocked(sr, func(sub Subscription, at time.Time) Message { return removedWake(sub, r, at) })
 	}
+	return told
 }
 
 // removedWake is the removed wake of sub about r, fired at.
 func removedWake(sub Subscription, r RemovedThread, at time.Time) Message {
+	return wakeMessage("Thread "+r.Label()+" was removed.", removedPayload(sub, r, at))
+}
+
+// removedPayload is the JSON of a wake of sub about r, removed, fired at.
+func removedPayload(sub Subscription, r RemovedThread, at time.Time) wakeRemovedPayload {
 	p := wakeRemovedPayload{Kind: "thread", SubscriptionID: sub.ID, Note: sub.Note, Condition: CondRemoved, FiredAt: wakeTime(at), Thread: wakeRemovedThread{
 		ID: r.ID, Name: r.Name, ProjectID: r.ProjectID, CreatedBy: r.CreatedBy, Labels: r.Labels,
 		RemovedAt: wakeTime(r.RemovedAt), Report: wakeReportOf(r.Report),
@@ -84,5 +90,5 @@ func removedWake(sub Subscription, r RemovedThread, at time.Time) Message {
 	if p.Thread.Labels == nil {
 		p.Thread.Labels = []string{}
 	}
-	return wakeMessage("Thread "+r.Label()+" was removed.", p)
+	return p
 }

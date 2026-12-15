@@ -3,6 +3,7 @@ package thread
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,6 +27,8 @@ import (
 //     nothing at its stop;
 //   - a subscription whose target the daemon's death cut after its final report
 //     (restartcut.go: loaded finished, not interrupted) fires then too;
+//   - so does a subscription whose target's setup the stop lost, and the threads whose
+//     messages that setup had not delivered are told (setup_unread.go);
 //   - each subscriber that gets one of those, or whose own turn the stop cut, is told
 //     the app restarted, which of the threads it watches were interrupted, and how many
 //     subscriptions it holds. The notice goes first, the thread wakes after it, as one
@@ -203,7 +206,8 @@ type restartInput struct {
 	// thread is a live thread (not archived or going) as loaded; false otherwise.
 	thread func(string) (Thread, bool)
 	// reported are the threads the daemon's death cut after their final report
-	// (restartcut.go): loaded finished, their settle never fired.
+	// (restartcut.go): loaded finished, their settle never fired. So with those whose
+	// setup it lost (lostSetups): loaded failed.
 	reported map[string]bool
 	// cut are the live threads whose own turn the stop cut (interruptedByStop), ids
 	// sorted: those with no plan otherwise get a notice alone (selfOnly).
@@ -305,13 +309,29 @@ func planRestartWakes(in restartInput, now time.Time) (plans []restartPlan, clea
 func (m *Manager) DeliverRestartWakes() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	for _, id := range m.deliverRestartWakesLocked() {
+		if rec, ok := m.recs[id]; ok && rec.s.SetupStopped() && rec.s.ArchivedAt.IsZero() {
+			m.tellSetupStoppedLocked(rec)
+		}
+	}
+}
+
+// deliverRestartWakesLocked is DeliverRestartWakes for the subscriptions. It returns the
+// threads whose setup the stop lost, once. Callers hold m.mu.
+func (m *Manager) deliverRestartWakesLocked() []string {
 	s := m.subs
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if m.closed || s.restarted {
-		return
+		return nil
 	}
 	s.restarted = true
+	lost := slices.Sorted(maps.Keys(s.lostSetups))
+	for _, id := range lost {
+		if rec, ok := m.recs[id]; ok {
+			m.rearmQueuedLocked(rec.s)
+		}
+	}
 	now := m.opts.Now().Round(0).Truncate(time.Millisecond)
 	all := make([]Subscription, 0, len(s.byID))
 	for _, r := range s.byID {
@@ -331,7 +351,12 @@ func (m *Manager) DeliverRestartWakes() {
 		}
 	}
 	slices.Sort(cut)
-	plans, clear := planRestartWakes(restartInput{subs: all, thread: live, reported: s.reportedAtStop, cut: cut}, now)
+	reported := maps.Clone(s.lostSetups)
+	if reported == nil {
+		reported = map[string]bool{}
+	}
+	maps.Copy(reported, s.reportedAtStop)
+	plans, clear := planRestartWakes(restartInput{subs: all, thread: live, reported: reported, cut: cut}, now)
 	s.reportedAtStop = nil
 	for _, p := range plans {
 		if !s.allowLocked(p.subscriber, now, m.opts.WakeLimit) {
@@ -368,6 +393,8 @@ func (m *Manager) DeliverRestartWakes() {
 			}
 		}
 	}
+	s.lostSetups = nil
+	return lost
 }
 
 // keepLive drops what a restart's wakes say about threads archived or removed since

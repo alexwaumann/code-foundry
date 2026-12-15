@@ -21,7 +21,7 @@ func (m *Manager) markArchivingLocked(id, by string) {
 	if !ok {
 		return
 	}
-	rec.archiving = true
+	rec.archiving, rec.archiveTold, rec.archivedBy = true, nil, by
 	s := m.subs
 	if s == nil {
 		return
@@ -58,7 +58,7 @@ func (m *Manager) endArchiving(id string, failed bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if rec, ok := m.recs[id]; ok {
-		rec.archiving = false
+		rec.archiving, rec.archiveTold, rec.archivedBy = false, nil, ""
 	}
 	if failed && m.subs != nil {
 		m.subs.unnoteArchived(id)

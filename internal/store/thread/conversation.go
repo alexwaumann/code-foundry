@@ -79,7 +79,13 @@ func (m *Manager) Send(ctx context.Context, id string, msg Message) (Item, error
 // already (a short turn), and then the renewal fires at once and ends; so whether the
 // sender's own worker's answer reaches it is what renotify found, not a later look at
 // the subscriptions, which would add a reply-wait and wake the sender twice.
+//
+// The message is out, so this is the store's to finish, not the caller's: a caller whose
+// deadline passed, or who left, would otherwise lose the note or the wake it asked for.
 func (m *Manager) afterSend(ctx context.Context, id string, msg Message, it Item) {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancel()
+	defer context.AfterFunc(m.ctx, cancel)() // Shutdown ends it
 	notified := false
 	// No reply wanted: no wake for the turn that reads it, unless the message answers the
 	// receiver's open question to the sender. The receiver may have ended its turn to wait
@@ -150,7 +156,11 @@ func (m *Manager) send(ctx context.Context, id string, msg Message) (Item, error
 		// No process to send it to, and maybe no worktrees yet (setup_actions.go).
 		o := &outgoing{text: strings.TrimSpace(msg.Text), composer: strings.TrimSpace(msg.ComposerText), attachments: attachments, prompt: prompt,
 			by: strings.TrimSpace(msg.ByThreadID), reply: msg.Reply, shown: msg.shownAttachments}
-		o.relation, _, _ = m.sender(s, msg)
+		var who string
+		var fromThread bool
+		if o.relation, who, fromThread = m.sender(s, msg); fromThread {
+			o.prompt = saidBy(s, o.relation, who, o.by, msg.Reply, prompt)
+		}
 		m.nameFromFirstMessage(id, log, o)
 		it, handled, err := m.sendToSetup(ctx, id, log, o, rv)
 		if handled || err != nil {
@@ -180,8 +190,8 @@ func (m *Manager) send(ctx context.Context, id string, msg Message) (Item, error
 		prompt = note + "\n\n" + prompt
 	}
 	rel, who, fromThread := m.sender(s, msg)
-	if from := withWorkerReplyNote(s, rel, fromNote(rel, who, strings.TrimSpace(msg.ByThreadID), msg.Reply)); fromThread && from != "" {
-		prompt = from + "\n\n" + prompt
+	if fromThread {
+		prompt = saidBy(s, rel, who, strings.TrimSpace(msg.ByThreadID), msg.Reply, prompt)
 	}
 	o := &outgoing{text: strings.TrimSpace(msg.Text), composer: strings.TrimSpace(msg.ComposerText), attachments: attachments, prompt: prompt,
 		origin: msg.Origin, wakeTitle: msg.WakeTitle, wakeJSON: msg.WakeJSON, wakeGuard: msg.WakeGuard, by: strings.TrimSpace(msg.ByThreadID), relation: rel, reply: msg.Reply,

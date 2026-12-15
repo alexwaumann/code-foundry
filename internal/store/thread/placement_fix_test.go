@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
@@ -34,18 +33,6 @@ func branchRefs(rr *recordingProjects) func(context.Context, string, string) boo
 	}
 }
 
-// waitPlaced waits until a thread has its worktree on its row.
-func (e *env) waitPlaced() {
-	deadline := time.Now().Add(5 * time.Second)
-	for !slices.ContainsFunc(e.m.Snapshot().Threads, func(t Thread) bool { return t.WorktreePath != "" }) {
-		if time.Now().After(deadline) {
-			e.t.Error("timed out waiting for a thread to have its worktree")
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
-}
-
 // Finding A2: two Creates at the same time on the same new --branch share one worktree
 // per project instead of the second failing on the first's; two whose auto-named
 // branch is alike get branch and branch-2.
@@ -64,21 +51,10 @@ func TestParallelCreatesOnANewBranch(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			var e *env
-			var rr *recordingProjects
-			e, rr = multiEnv(t, func(o *Options) {
+			e, rr := multiEnv(t, func(o *Options) {
 				p := o.Projects.(*recordingProjects)
 				p.MakeDirs = true
-				exists := branchRefs(p)
-				o.RefExists = func(ctx context.Context, dir, ref string) bool {
-					ok := exists(ctx, dir, ref)
-					if ok && tt.shared && dir == e.wt {
-						// The other create made the worktree. It gives up the worktree's lock before
-						// its thread has the path, and until then no report can name that thread.
-						e.waitPlaced()
-					}
-					return ok
-				}
+				o.RefExists = branchRefs(p)
 				o.FetchBranch = func(context.Context, string, string) bool { return false }
 				o.BranchNaming = func() BranchNaming { return BranchNaming{Mode: BranchModePrefix, Prefix: "cf"} }
 			})
@@ -294,4 +270,43 @@ func TestUnregisteredMemberNotedOnce(t *testing.T) {
 	if n := count(e.items(s.ID).Items); n != 1 {
 		t.Errorf("%d notes about the unregistered project, want 1", n)
 	}
+}
+
+// A create that shares a worktree another create made names that thread while it is still
+// being set up: its row has no checkout yet.
+func TestSharedWorktreeNamesAThreadInSetup(t *testing.T) {
+	t.Parallel()
+	e, rr := multiEnv(t, func(o *Options) { o.RefExists = branchRefs(o.Projects.(*recordingProjects)) })
+	gate := make(chan struct{})
+	release := sync.OnceFunc(func() { close(gate) })
+	t.Cleanup(release)
+	rr.OnFetch = func(ctx context.Context, o project.CreateWorktreeOptions) error {
+		if o.ProjectID != "r2" {
+			return nil
+		}
+		select {
+		case <-gate:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	first, err := e.m.Create(e.ctx(), CreateOptions{Name: "first", ProjectIDs: []string{"r1", "r2"}, NewWorktree: &NewWorktree{Branch: "feat/both"}, BackgroundSetup: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitFor(first.ID, "r1's worktree", func(s Thread) bool { return s.Setup != nil && len(s.Setup.Made) == 1 })
+	var report CreateReport
+	second, err := e.m.Create(e.ctx(), CreateOptions{Name: "second", ProjectID: "r1", NewWorktree: &NewWorktree{Branch: "feat/both"}, Report: &report})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := e.waitFor(first.ID, "its state", func(Thread) bool { return true }); !s.unplaced() {
+		t.Fatalf("the first thread is placed: the test held nothing: %+v", s)
+	}
+	if !report.ExistingWorktree || report.SharedWith != holderLabel(first) {
+		t.Errorf("report = %+v for %s, want it shared with %s", report, second.WorktreePath, holderLabel(first))
+	}
+	release()
+	e.waitFor(first.ID, "the first to be placed", func(s Thread) bool { return s.WorktreePath == second.WorktreePath })
 }

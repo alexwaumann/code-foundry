@@ -725,10 +725,10 @@ func threadWake(sub Subscription, t Thread, at time.Time, d wakeDetail) Message 
 	return wakeTextMessage(joinSentences(partTitle(sub, t, d), siblingsSentence(d.siblings)), threadWakePayload(sub, t, at, d), wakeBody(sub, t, d))
 }
 
-// partTitle is the header of sub's wake about t: threadWakeTitle, and a reply-wait's
-// sentence (replies.go).
+// partTitle is the header of sub's wake about t: threadWakeTitle, and what it says of the
+// subscriber's message (replySentence).
 func partTitle(sub Subscription, t Thread, d wakeDetail) string {
-	return joinSentences(threadWakeTitle(sub.Condition, t, d), replySentence(sub))
+	return joinSentences(threadWakeTitle(sub.Condition, t, d), replySentence(sub, t))
 }
 
 // threadWakePayload is the JSON of sub's wake about thread t, fired at, with detail d.
@@ -807,6 +807,8 @@ func threadWakeTitle(c Condition, t Thread, d wakeDetail) string {
 		line += ": " + oneLine(t.StatusReason, maxHeaderReason)
 	}
 	switch {
+	case t.SetupStopped() && t.Setup.Error != "":
+		line += ": " + oneLine(t.Setup.Error, maxHeaderReason)
 	case t.Status == StatusError && t.StatusReason == ReasonCrashed:
 		// Not "interrupted": no one stopped it, so no one needs asking before it resumes.
 		line = who + " crashed: its process died (not stopped by anyone)"
