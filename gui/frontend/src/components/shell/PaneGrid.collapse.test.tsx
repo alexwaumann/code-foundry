@@ -16,6 +16,8 @@ vi.mock("@/components/diff/DiffView", () => ({ DiffView: ({ tabId }: { tabId: st
 vi.mock("@/shell/viewport", () => ({ reportViewport: () => undefined, resendViewport: () => undefined }));
 const ran: [string, Record<string, string>][] = [];
 const focusedTabs: string[] = [];
+/** While an array, commands are not answered: each one's answer waits here. */
+let held: (() => void)[] | null = null;
 vi.mock("@/shell/commands", () => ({
   focusPaneNow: () => Promise.resolve(true),
   focusTabNow: (id: string) => {
@@ -25,6 +27,8 @@ vi.mock("@/shell/commands", () => ({
   closeTabNow: () => Promise.resolve(null),
   runLayoutCommand: (name: string, args: Record<string, string> = {}) => {
     ran.push([name, args]);
+    const waiting = held;
+    if (waiting) return new Promise((resolve) => waiting.push(() => { resolve({ rev: 1, changed: true }); }));
     return Promise.resolve({ rev: 1, changed: true });
   },
   afterRev: () => Promise.resolve(),
@@ -50,6 +54,7 @@ async function seed(root: LayoutNodeView = TREE, focus = "p-a"): Promise<void> {
 let width = 1400;
 beforeEach(() => {
   ran.length = 0;
+  held = null;
   focusedTabs.length = 0;
   width = 1400;
   resetLayout();
@@ -174,6 +179,52 @@ describe("the strip's collapse control", () => {
   });
 });
 
+/** The sizes of each pane.resize sent. */
+const resizes = () => ran.filter(([name]) => name === "pane.resize").map(([, a]) => a.sizes?.split(",").map(Number) ?? []);
+
+describe("a divider moved again while its resize is on its way", () => {
+  const TWO = row("s-r", [pane("p-a", [tab("t-th", "thread", "s-1")]), pane("p-c", [tab("t-d", "diff", "s-1")])], [0.6, 0.4]);
+  const at = () => parseFloat(screen.getByTestId("shell-gutter").style.left);
+  const key = () => {
+    fireEvent.keyDown(screen.getByTestId("shell-gutter"), { key: "ArrowLeft" });
+  };
+
+  it("a press on it leaves it where it is drawn, so a double click lands on it", async () => {
+    // jsdom has no pointer capture.
+    Object.assign(Element.prototype, { setPointerCapture: () => undefined });
+    await seed(TWO);
+    held = [];
+    render(<PaneGrid />);
+    const stored = at();
+    key();
+    const moved = at();
+    expect(moved).toBe(stored - 16);
+    fireEvent.pointerDown(screen.getByTestId("shell-gutter"), { button: 0, pointerId: 1, clientX: moved });
+    expect(at()).toBe(moved);
+    fireEvent.pointerUp(screen.getByTestId("shell-gutter"), { pointerId: 1, clientX: moved });
+    expect(at()).toBe(moved);
+  });
+
+  it("the next resize is sent once the one before is answered, so the daemon ends with the last", async () => {
+    await seed(TWO);
+    held = [];
+    render(<PaneGrid />);
+    key();
+    fireEvent.doubleClick(screen.getByTestId("shell-gutter"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(resizes()).toHaveLength(1);
+    await act(async () => {
+      held?.[0]?.();
+      await vi.waitFor(() => {
+        expect(resizes()).toHaveLength(2);
+      });
+    });
+    expect(resizes()[1]).toEqual([0.5, 0.5]);
+  });
+});
+
 describe("dividers' cursors", () => {
   const gutters = () => screen.queryAllByTestId("shell-gutter").map((g) => [g.getAttribute("data-index"), g.style.cursor]);
   const fixed = () => screen.queryAllByTestId("shell-gutter-fixed").map((g) => [g.getAttribute("data-index"), g.style.cursor]);
@@ -190,10 +241,14 @@ describe("dividers' cursors", () => {
     if (!g0 || !g1) throw new Error("gutters");
     expect(g1.getAttribute("tabindex")).toBe("0");
     // A key on either grows the first open pane at the last one's cost; the collapsed pane's third is untouched.
-    fireEvent.keyDown(g0, { key: "ArrowRight" });
-    fireEvent.keyDown(g1, { key: "ArrowRight" });
-    const sent = ran.filter(([name]) => name === "pane.resize").map(([, a]) => a.sizes?.split(",").map(Number) ?? []);
-    expect(sent).toHaveLength(2);
+    await act(async () => {
+      fireEvent.keyDown(g0, { key: "ArrowRight" });
+      fireEvent.keyDown(g1, { key: "ArrowRight" });
+      await vi.waitFor(() => {
+        expect(resizes()).toHaveLength(2);
+      });
+    });
+    const sent = resizes();
     for (const [a, b, c] of sent) {
       expect(b).toBe(0.333333);
       expect(a).toBeGreaterThan(c ?? 1);

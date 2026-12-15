@@ -48,7 +48,7 @@ import { openNextFinished } from "@/stores/finishedNext";
 import { dismissUndo, noteFieldEdit, runUndo, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/putAwayUndo";
 import { notify } from "@/lib/notify";
 import { topModal } from "@/lib/modalFocus";
-import { chordFromEvent, normalizeChord, terminalYieldable } from "./chord";
+import { chordFromEvent, isTakenChord, normalizeChord, terminalYieldable } from "./chord";
 import { digitsJumpToThreads } from "./jumpHold";
 
 /**
@@ -877,9 +877,11 @@ export function handleKeyDown(e: KeyboardEvent): void {
 /**
  * Clicking a worktree and pressing cmd+n at once beats the debounced re-list: when the
  * list is for an older context, re-list now and look the chord up again. Nothing happens
- * when the list is current (the chord is simply unbound).
+ * when the list is current (the chord is simply unbound). A chord no command may bind is not
+ * held: it is the surface's under it (a pull request's cmd+shift+c) or the browser's (cmd+c).
  */
 function startWhenListed(e: KeyboardEvent, chord: string, shell = false): void {
+  if (isTakenChord(chord)) return;
   const ctx = getUiContext();
   if (useCommandsStore.getState().contextKey === contextKey(ctx)) return;
   e.preventDefault();

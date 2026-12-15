@@ -77,6 +77,10 @@ describe("direction keys", () => {
     // Back right: b, where the key came from, though d shares more of a's edge.
     presentShellCommand("pane.focus.right");
     expect(focus()).toBe("p-b");
+    // The second key's command is sent once the first one's is answered.
+    await vi.waitFor(() => {
+      expect(ran).toHaveLength(2);
+    });
     expect(ran.map(([n, a]) => `${n} ${a.to ?? ""}`)).toEqual(["pane.focus.left p-a", "pane.focus.right p-b"]);
   });
 

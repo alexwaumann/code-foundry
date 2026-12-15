@@ -7,7 +7,7 @@ import { dragSizes, evenSizes, gutterCursor, gutterReach, sizesArg, startDrag, w
 import { useBackgroundPanes } from "@/shell/pageCache";
 import { useSettingValue } from "@/stores/settings";
 import { reportViewport } from "@/shell/viewport";
-import { geoTree, useCurrentSpaceId, useLayoutStore, useTree, type LayoutState } from "@/stores/layout";
+import { geoTree, inOrder, useCurrentSpaceId, useLayoutStore, useTree, type LayoutState } from "@/stores/layout";
 import { setShellFrame } from "@/stores/shellView";
 import { EmptySpace } from "./EmptySpace";
 import { Gutter } from "./Gutter";
@@ -51,7 +51,9 @@ export function PaneGrid() {
   const full = useFullscreenPane();
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const [drag, setDrag] = useState<{ d: GutterDrag; sizes: number[]; delta?: number } | null>(null);
+  // The gutter being dragged, and the sizes last committed until the layout holds them.
+  const [drag, setDrag] = useState<{ d: GutterDrag; sizes: number[]; delta: number } | null>(null);
+  const [sent, setSent] = useState<{ split: string; sizes: number[] } | null>(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -69,14 +71,17 @@ export function PaneGrid() {
     };
   }, []);
 
-  // The tree with its tabs (minimums and fold order), and the gutter being dragged's sizes on top.
+  // The tree with its tabs (minimums and fold order), and on top the sizes on their way to the daemon, then the gutter being dragged's.
   const stored = useMemo<GeoNode | null>(
     () => (tree ? geoTree(useLayoutStore.getState(), spaceId) : null),
     // `tabs` stands for what the tree reads from the panes and tabs.
     // oxlint-disable-next-line react/exhaustive-deps
     [tree, tabs, spaceId],
   );
-  const shown = useMemo(() => (drag ? withSizes(stored, drag.d.split, drag.sizes) : stored), [stored, drag]);
+  const shown = useMemo(() => {
+    const committed = sent ? withSizes(stored, sent.split, sent.sizes) : stored;
+    return drag ? withSizes(committed, drag.d.split, drag.sizes) : committed;
+  }, [stored, sent, drag]);
   const frame = useMemo<Frame | null>(() => {
     if (!size || !shown) return null;
     if (full) return fullscreenFrame(full, size.w, size.h);
@@ -92,15 +97,18 @@ export function PaneGrid() {
     [],
   );
 
-  /** pane.resize with these sizes; their preview stays until the daemon's commit arrives (or a newer one replaces it), so the panes do not jump back. */
-  const commit = (next: { d: GutterDrag; sizes: number[]; delta?: number }) => {
-    // Committed: the preview stays, no longer a drag in progress (the grid's cursor is the panes' again).
-    next = { d: next.d, sizes: next.sizes };
-    setDrag(next);
-    void runLayoutCommand("pane.resize", { split: next.d.split, sizes: sizesArg(next.sizes) })
+  /**
+   * pane.resize with these sizes, after the resizes already on their way (the last one made wins);
+   * they stay drawn until the daemon's commit arrives (or newer ones replace them), so the panes do
+   * not jump back.
+   */
+  const commit = (d: GutterDrag, sizes: number[]) => {
+    const next = { split: d.split, sizes };
+    setSent(next);
+    void inOrder(() => runLayoutCommand("pane.resize", { split: next.split, sizes: sizesArg(next.sizes) }))
       .then((res) => (res ? afterRev(res.rev) : undefined))
       .finally(() => {
-        setDrag((cur) => (cur === next ? null : cur));
+        setSent((cur) => (cur === next ? null : cur));
       });
   };
 
@@ -123,7 +131,7 @@ export function PaneGrid() {
     }
     return out;
   }, [frame, shown, drag]);
-  const dragCursor = drag?.delta !== undefined ? cursors.get(`${drag.d.split}/${String(drag.d.i)}`) : undefined;
+  const dragCursor = drag ? cursors.get(`${drag.d.split}/${String(drag.d.i)}`) : undefined;
   return (
     <div ref={ref} className="relative min-h-0 min-w-0 flex-1" data-testid="shell-grid" data-space-id={spaceId}>
       {tree === null && <EmptySpace />}
@@ -138,7 +146,8 @@ export function PaneGrid() {
             gutter={g}
             cursor={cursors.get(`${g.split}/${String(g.i)}`) ?? "not-allowed"}
             onStart={() => {
-              const d = startDrag(stored, frame, g.split, g.i);
+              // From what is drawn, as a key's step (a resize whose commit is on its way included).
+              const d = startDrag(shown, frame, g.split, g.i);
               // A gutter that cannot move either way does nothing (docs/notes/shell-model.md, "Dividers").
               if (!d || gutterCursor(g.row, gutterReach(d)) === "not-allowed") return false;
               setDrag({ d, sizes: [...d.sizes], delta: 0 });
@@ -148,23 +157,19 @@ export function PaneGrid() {
               setDrag((cur) => (cur ? { d: cur.d, sizes: dragSizes(cur.d, delta), delta } : cur));
             }}
             onEnd={(moved) => {
-              const cur = drag;
-              if (!moved || !cur) {
-                setDrag(null);
-                return;
-              }
-              commit(cur);
+              setDrag(null);
+              if (moved && drag) commit(drag.d, drag.sizes);
             }}
             onStep={(delta) => {
               // From what is drawn (a step whose commit is on its way included), so quick presses add up.
               const d = startDrag(shown, frame, g.split, g.i);
               const reach = d ? gutterReach(d) : null;
               // A key the way it cannot go does nothing (no commit of the same sizes).
-              if (d && reach && (delta < 0 ? reach.back : reach.forward)) commit({ d, sizes: dragSizes(d, delta) });
+              if (d && reach && (delta < 0 ? reach.back : reach.forward)) commit(d, dragSizes(d, delta));
             }}
             onReset={() => {
               const d = startDrag(shown, frame, g.split, g.i);
-              if (d) commit({ d, sizes: evenSizes(d) });
+              if (d) commit(d, evenSizes(d));
             }}
           />
         ))}

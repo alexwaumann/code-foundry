@@ -297,6 +297,32 @@ describe("optimistic focus", () => {
     expect(state().currentSpaceId).toBe("sp-a");
   });
 
+  // ctrl+cmd+j then ctrl+cmd+h: with both on their way at once, the daemon could take them in either order.
+  it("sends focus changes one at a time in the order made, a refused one included; the view shows the last at once", async () => {
+    applyLayoutEvent(snapshot(layout(4)));
+    const sent: string[] = [];
+    const answers: ((rev: number | null) => void)[] = [];
+    const run = (name: string) => () => {
+      sent.push(name);
+      return new Promise<number | null>((r) => answers.push(r));
+    };
+    const first = focusPane("p-b", run("p-b"));
+    const second = focusPane("p-a", run("p-a"));
+    const third = focusTab("t-f", run("t-f"));
+    expect(state().spaces["sp-a"]).toMatchObject({ focus: "p-b", mru: ["t-f", "t-a", "t-d"] });
+    expect(sent).toEqual(["p-b"]);
+    answers[0]?.(5);
+    expect(await first).toBe(true);
+    expect(sent).toEqual(["p-b", "p-a"]);
+    answers[1]?.(null);
+    expect(await second).toBe(false);
+    await vi.waitFor(() => {
+      expect(sent).toEqual(["p-b", "p-a", "t-f"]);
+    });
+    answers[2]?.(6);
+    expect(await third).toBe(true);
+  });
+
   it("drops a focus the daemon found already made (it answers the current rev)", async () => {
     applyLayoutEvent(snapshot(layout(4)));
     applyLayoutOp.mockResolvedValue(applied(4));
