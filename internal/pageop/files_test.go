@@ -195,6 +195,10 @@ func TestFileRead(t *testing.T) {
 		{name: "relative without a base", args: pageapi.FileReadArgs{FileTarget: target("a.txt")}, code: pageapi.Invalid},
 		{name: "a negative offset", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Offset: -1}, code: pageapi.Invalid},
 		{name: "a negative length", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Length: -1}, code: pageapi.Invalid},
+		{name: "after and an offset", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Offset: 1, After: "0.0.e3b0c44298fc1c149afbf4c8996fb924"}, code: pageapi.Invalid},
+		{name: "after and tail", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Tail: true, After: "0.0.e3b0c44298fc1c149afbf4c8996fb924"}, code: pageapi.Invalid},
+		{name: "after no mark", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), After: "0.0"}, code: pageapi.Invalid},
+		{name: "after a mark that is too long", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), After: "0.99999999999.e3b0c44298fc1c149afbf4c8996fb924"}, code: pageapi.Invalid},
 		{name: "tail at an offset", args: pageapi.FileReadArgs{FileTarget: target("~/a.txt"), Offset: 1, Tail: true}, code: pageapi.Invalid},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -246,6 +250,84 @@ func TestFileReadInParts(t *testing.T) {
 		}
 		if parts < 2 {
 			t.Errorf("%s came in one part", name)
+		}
+	}
+}
+
+// A page that gives the mark of what it has gets what was added since, or hears that the file
+// is another one now. Neither the size nor the inode tells the two apart.
+func TestFileReadAfter(t *testing.T) {
+	p := newFilePages(t)
+	const had = "one\ntwo\n"
+	for _, tt := range []struct {
+		name, now string
+		want      string
+		changed   bool
+	}{
+		{name: "grown", now: had + "three\n", want: "three\n"},
+		{name: "the same", now: had},
+		{name: "another one of the same size", now: "one\n2wo\n", changed: true},
+		{name: "edited, and grown", now: "0ne\ntwo\nthree\n", changed: true},
+		{name: "cut", now: "one\n", changed: true},
+		{name: "empty", now: "", changed: true},
+	} {
+		for how, save := range map[string]func(){
+			"in place":     func() { p.write("log.txt", tt.now) },
+			"renamed over": func() { p.write("next", tt.now); _ = os.Rename(p.at("next"), p.at("log.txt")) },
+		} {
+			t.Run(tt.name+" "+how, func(t *testing.T) {
+				p.write("log.txt", had)
+				first, err := p.read(pageapi.FileReadArgs{FileTarget: target("~/log.txt")})
+				if err != nil {
+					t.Fatal(err)
+				}
+				save()
+				got, err := p.read(pageapi.FileReadArgs{FileTarget: target("~/log.txt"), After: first.Mark})
+				if tt.changed {
+					if plugin.ReadErrorCode(err) != pageapi.Changed {
+						t.Errorf("%+v, %v", got, err)
+					}
+					return
+				}
+				if err != nil || string(body(t, got)) != tt.want || got.Offset != len(had) || got.Next != 0 || got.Size != len(tt.now) {
+					t.Errorf("%+v, %v", got, err)
+				}
+			})
+		}
+	}
+}
+
+// The marks of parts that were read one after another stand for all of them, up to 1 MiB.
+func TestFileReadAfterParts(t *testing.T) {
+	p := newFilePages(t)
+	const mib = 1 << 20
+	text := strings.Repeat("0123456789abcde\n", 3*mib/16)
+	p.write("log.txt", text)
+	var mark string
+	var got bytes.Buffer
+	for _, length := range []int{mib, mib, mib / 2, 100, mib} {
+		part, err := p.read(pageapi.FileReadArgs{FileTarget: target("~/log.txt"), After: mark, Length: length})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mark = part.Mark
+		got.Write(body(t, part))
+	}
+	if got.String() != text {
+		t.Fatalf("%d bytes are not the file's %d", got.Len(), len(text))
+	}
+	for _, tt := range []struct {
+		name string
+		at   int
+		code pageapi.ErrorCode
+	}{
+		{"in the last MiB", 2*mib + 1, pageapi.Changed},
+		{"before it, which is not looked at", 2*mib - 1, ""},
+	} {
+		p.write("log.txt", text[:tt.at]+"!"+text[tt.at+1:]+"more")
+		part, err := p.read(pageapi.FileReadArgs{FileTarget: target("~/log.txt"), After: mark})
+		if tt.code != "" && plugin.ReadErrorCode(err) != tt.code || tt.code == "" && (err != nil || *part.Text != "more") {
+			t.Errorf("a change %s: %v", tt.name, err)
 		}
 	}
 }

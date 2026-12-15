@@ -22,6 +22,11 @@ func (p fileRead) Normalize(a *pageapi.FileReadArgs) error {
 		return errors.New("offset and length are not negative")
 	case a.Tail && a.Offset != 0:
 		return errors.New("tail reads the end, so it takes no offset")
+	case a.After != "" && (a.Tail || a.Offset != 0):
+		return errors.New("after says where to begin, so it takes no offset and no tail")
+	}
+	if _, err := parseMark(a.After); err != nil {
+		return err
 	}
 	return p.fileTarget(&a.FileTarget)
 }
@@ -36,8 +41,18 @@ func (p fileRead) Read(_ context.Context, a pageapi.FileReadArgs) (pageapi.FileP
 	if a.Revision != "" && a.Revision != c.Revision {
 		return pageapi.FilePart{}, changed
 	}
-	s, err := fsx.ReadSlice(f, a.Path, c.Size, fsx.SliceRange{
-		Offset: int64(a.Offset), Length: int64(a.Length), Tail: a.Tail, MaxJSON: contentsBytes,
+	after, err := parseMark(a.After)
+	if err != nil {
+		return pageapi.FilePart{}, err
+	}
+	before, err := after.bytes(f)
+	if errors.Is(err, errNotThere) {
+		return pageapi.FilePart{}, pageapi.Errorf(pageapi.Changed, "%s was written anew", a.Path)
+	} else if err != nil {
+		return pageapi.FilePart{}, fileError(err)
+	}
+	s, err := fsx.ReadSlice(f, a.Path, max(c.Size, after.end()), fsx.SliceRange{
+		Offset: int64(a.Offset) + after.end(), Length: int64(a.Length), Tail: a.Tail, MaxJSON: contentsBytes,
 	})
 	if err != nil {
 		return pageapi.FilePart{}, fileError(err)
@@ -45,7 +60,8 @@ func (p fileRead) Read(_ context.Context, a pageapi.FileReadArgs) (pageapi.FileP
 	if a.Revision != "" && !c.Unchanged(f) {
 		return pageapi.FilePart{}, changed
 	}
-	out := pageapi.FilePart{Revision: c.Revision, Size: int(s.Size), Offset: int(s.Offset), Next: int(s.Next), Binary: s.Binary}
+	out := pageapi.FilePart{Revision: c.Revision, Size: int(s.Size), Offset: int(s.Offset), Next: int(s.Next), Binary: s.Binary,
+		Mark: markOf(s.Offset, before, s.Contents).String()}
 	if s.Text {
 		text := string(s.Contents)
 		out.Text = &text

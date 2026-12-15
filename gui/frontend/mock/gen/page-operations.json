@@ -540,6 +540,10 @@
           "optional": true
         },
         {
+          "name": "mark",
+          "type": "string"
+        },
+        {
           "name": "binary",
           "type": "boolean"
         },

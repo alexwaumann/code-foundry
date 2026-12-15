@@ -11,7 +11,7 @@ is no default `base`.
 | Read | Arguments | Data |
 | --- | --- | --- |
 | "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `isDir`, `size`, `modifiedAt`, `revision`, `mime`, `media` ("image", "pdf", "audio" or "video"), `outsideHome`, `editable`. |
-| "file.read" | `{ path, base?, offset?, length?, tail?, revision? }` | `revision`, `size`, `offset`, `next`, `binary`, and `text` or `contents` (base64). |
+| "file.read" | `{ path, base?, offset?, length?, tail?, revision?, after? }` | `revision`, `size`, `offset`, `next`, `mark`, `binary`, and `text` or `contents` (base64). |
 | "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `revision`. |
 
 Watch "file.stat" and read again when `revision` is another one. The watch never carries
@@ -50,9 +50,11 @@ const stop = cfView.watch("file.stat", { path }, (stat) => {
 - A text file comes as `text`, cut between characters. A part of it that is not valid
   UTF-8 comes as `contents`, so check which one is there. A file with `binary: true` always
   has `contents`. An empty file has `text: ""`.
-- For a log, pass `tail: true` and a `length`: the last whole lines. Follow it with
-  `offset: size` from the result and no `revision`. What is written during a read is in the
-  next one.
+- For a log, pass `tail: true` and a `length`: the last whole lines. After a change read on
+  with `after: mark` of the last part and no `revision`, until there is no `next`. If the file
+  was cut or written anew, the code is `changed`: read the tail again. A revision cannot tell
+  growth from that. The mark can, by the last 1 MiB you were given. An edit further back goes
+  unnoticed.
 - A folder, a pipe or a device is `invalid`. Nothing lists a folder.
 - A page reads what the app's File tab reads: the home folder and the temp folders. Refused
   as `invalid`, also through a symlink: `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.netrc`,

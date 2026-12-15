@@ -759,6 +759,8 @@ declare module "@cf/internal/pagelib/operations" {
               tail?: boolean;
               /** Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first. */
               revision?: string;
+              /** The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows. */
+              after?: string;
           },
           FilePart
       ];
@@ -1213,6 +1215,8 @@ declare module "@cf/internal/pagelib/operations" {
       offset: number;
       /** The byte to go on at. Left out when the part ends the file. */
       next?: number;
+      /** Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it. */
+      mark: string;
       /** The file is not text, by its type or a zero byte near its start. Its parts have contents. */
       binary: boolean;
       /** The part of a text file, cut between characters. Empty for an empty file. */
