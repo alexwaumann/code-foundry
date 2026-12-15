@@ -1407,8 +1407,10 @@ the new command goes without it, reported on its row.
   `docs/notes/gh-http-transport.md`). Scoped to the viewer: their PRs (authored, review
   requested, reviewed, recently merged), tracked repositories' default-branch CI, and
   their PRs on watched branches. One fingerprint request per poll interval; details only
-  for what changed (`docs/notes/gh-viewer-polling.md`). Results cached in SQLite so
-  startup is instant and offline is tolerable.
+  for what changed (`docs/notes/gh-viewer-polling.md`). A read can overlap with a poll, so
+  a copy that lands is compared with the newest state GitHub has told of that pull request
+  (`last_seen.go`), not only with the order the requests were sent in. Results cached in
+  SQLite so startup is instant and offline is tolerable.
 
 ## 10. Plugins
 

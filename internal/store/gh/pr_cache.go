@@ -240,6 +240,8 @@ type detailEntry struct {
 	d        PullRequestDetail
 	seq      uint64
 	fetchSeq uint64
+	// old: GitHub answered before something newer it has told (lastSeen.judge).
+	old bool
 }
 
 // detailCache is the bounded in-memory PullRequestDetail cache for Store.PullRequest.
@@ -248,25 +250,39 @@ type detailCache struct {
 	mu  sync.Mutex
 	m   map[fullKey]*detailEntry
 	seq uint64
+	// seen is what a fetch that lands is compared with, as fullCache.seen.
+	seen lastSeen
 }
 
-func (c *detailCache) getWithSeq(k fullKey) (PullRequestDetail, uint64, bool) {
+// get returns k's detail, the request that fetched it, and whether it was old when it
+// landed.
+func (c *detailCache) get(k fullKey) (d PullRequestDetail, fetchSeq uint64, old, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.m[k]
 	if !ok {
-		return PullRequestDetail{}, 0, false
+		return PullRequestDetail{}, 0, false, false
 	}
 	c.seq++
 	e.seq = c.seq
-	return clonePullRequestDetail(e.d), e.fetchSeq, true
+	return clonePullRequestDetail(e.d), e.fetchSeq, e.old, true
+}
+
+// note records that the poll fpSeq told h of k.
+func (c *detailCache) note(k fullKey, h hotNode, fpSeq uint64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.seen.note(k, h, fpSeq, false)
 }
 
 func (c *detailCache) put(k fullKey, d PullRequestDetail) {
 	c.putWithSeq(k, d, 0)
 }
 
-func (c *detailCache) putWithSeq(k fullKey, d PullRequestDetail, fetchSeq uint64) {
+// putWithSeq stores d, the answer to the request fetchSeq, and reports whether d is
+// current: neither the answer to an earlier request than the one held, nor older than what
+// GitHub has told since (lastSeen.judge).
+func (c *detailCache) putWithSeq(k fullKey, d PullRequestDetail, fetchSeq uint64) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.m == nil {
@@ -274,10 +290,14 @@ func (c *detailCache) putWithSeq(k fullKey, d PullRequestDetail, fetchSeq uint64
 	}
 	// Never let a late response from an older request overwrite a strictly newer fetch.
 	if old, ok := c.m[k]; ok && fetchSeq > 0 && old.fetchSeq > fetchSeq {
-		return
+		return false
+	}
+	current := c.seen.judge(k, d.PullRequest, fetchSeq) == copyCurrent
+	if current {
+		c.seen.note(k, stateOf(d.PullRequest), fetchSeq, false)
 	}
 	c.seq++
-	c.m[k] = &detailEntry{d: clonePullRequestDetail(d), seq: c.seq, fetchSeq: fetchSeq}
+	c.m[k] = &detailEntry{d: clonePullRequestDetail(d), seq: c.seq, fetchSeq: fetchSeq, old: !current}
 	for len(c.m) > detailCacheMax {
 		var oldest fullKey
 		var minSeq uint64
@@ -288,10 +308,11 @@ func (c *detailCache) putWithSeq(k fullKey, d PullRequestDetail, fetchSeq uint64
 			}
 		}
 		if first {
-			return
+			break
 		}
 		delete(c.m, oldest)
 	}
+	return current
 }
 
 // newerThan reports whether k has an in-memory detail fetched after fpSeq that already

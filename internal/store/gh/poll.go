@@ -1156,8 +1156,11 @@ func (s *Store) fetchPullRequest(ctx context.Context, slug string, number int) (
 	sortRuns(runs)
 	d := PullRequestDetail{PullRequest: pr, Checks: runs, FetchedAt: s.opts.Now()}
 	k := fullKey{slug, number}
-	s.prDetails.putWithSeq(k, d, fetchSeq)
+	current := s.prDetails.putWithSeq(k, d, fetchSeq)
 	s.summaries.put(k, pr)
+	if !current {
+		return d, nil // a row says nothing of its order, so it would be read as current
+	}
 	if err := s.cache.saveDetail(ctx, slug, d); err != nil {
 		s.log.Warn("gh cache write failed", "err", err)
 	}

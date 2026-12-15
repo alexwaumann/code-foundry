@@ -477,7 +477,6 @@ func (c *fullCache) applyHotAt(nodes []hotNode, fpSeq uint64, now time.Time) (ch
 	for _, n := range nodes {
 		byID[n.fp.ID] = n
 	}
-	movedAny := false
 	for k, e := range c.m {
 		h, ok := byID[e.d.PullRequest.ID]
 		if !ok {
@@ -488,8 +487,7 @@ func (c *fullCache) applyHotAt(nodes []hotNode, fpSeq uint64, now time.Time) (ch
 		}
 		if e.stale {
 			if fpSeq > 0 && hotMoved(e.d.PullRequest, h) {
-				c.recordMovedSeqLocked(k, fpSeq)
-				movedAny = true
+				c.seen.note(k, h, fpSeq, true)
 			}
 			continue
 		}
@@ -504,8 +502,7 @@ func (c *fullCache) applyHotAt(nodes []hotNode, fpSeq uint64, now time.Time) (ch
 				}
 			case hotMergeabilityResolved(e.d.PullRequest, h):
 				e.stale, e.checksStale = true, false
-				c.recordMovedSeqLocked(k, fpSeq)
-				movedAny = true
+				c.seen.note(k, h, fpSeq, true)
 				changes = append(changes, hotChange{key: k, stale: true, fp: h.fp})
 			case e.d.PullRequest.Checks != h.fp.Checks:
 				e.checksStale = true
@@ -517,22 +514,19 @@ func (c *fullCache) applyHotAt(nodes []hotNode, fpSeq uint64, now time.Time) (ch
 			if confirmable(e.d) { // as applyPollAt: only pending counts moved
 				e.confirmed = now
 			}
+			c.seen.note(k, h, fpSeq, false)
 			changes = append(changes, hotChange{key: k, checksStale: true, pr: e.d.PullRequest, fp: h.fp})
 		case hotMetaOnlyRegressedToUnknown(e.d.PullRequest, h):
 			// Avoid flickering a resolved entry back to UNKNOWN while GitHub recomputes.
 		case hotMoved(e.d.PullRequest, h):
 			e.stale, e.checksStale = true, false
 			if fpSeq > 0 {
-				c.recordMovedSeqLocked(k, fpSeq)
-				movedAny = true
+				c.seen.note(k, h, fpSeq, true)
 			}
 			changes = append(changes, hotChange{key: k, stale: true, fp: h.fp})
 		case confirmable(e.d) && !e.checksStale:
 			e.confirmed = now
 		}
-	}
-	if movedAny {
-		c.pruneMovedSeqLocked()
 	}
 	return changes, closed
 }
@@ -628,6 +622,12 @@ func (s *Store) applyHotPoll(targets []hotCandidate, nodes []hotNode, complete b
 		}
 	}
 	s.summaries.putFingerprints(snap, fps, hotStart)
+	for _, n := range nodes {
+		s.prDetails.note(fullKey{n.fp.Repo, n.fp.Number}, n, fpSeq)
+		if local := snap.LocalRepo(n.fp.Repo); local != n.fp.Repo {
+			s.prDetails.note(fullKey{local, n.fp.Number}, n, fpSeq)
+		}
+	}
 
 	changes, closed := s.full.applyHotAt(nodes, fpSeq, now)
 	for _, k := range closed {

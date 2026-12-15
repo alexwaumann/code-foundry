@@ -122,11 +122,13 @@ func (s *Store) markMovedDetails(fps []prFingerprint, known map[string]PullReque
 		}
 		if prev, ok := known[f.ID]; !ok || fingerprintMoved(prev, f) {
 			k := fullKey{f.Repo, f.Number}
+			s.prDetails.note(k, hotNode{fp: f}, fpSeq)
 			if !s.prDetails.newerThan(k, fpSeq, f) {
 				s.moved.markSeq(k, now, fpSeq, s.opts.DetailTTL)
 			}
 			if localSlug := snap.LocalRepo(f.Repo); localSlug != f.Repo {
 				lk := fullKey{localSlug, f.Number}
+				s.prDetails.note(lk, hotNode{fp: f}, fpSeq)
 				if !s.prDetails.newerThan(lk, fpSeq, f) {
 					s.moved.markSeq(lk, now, fpSeq, s.opts.DetailTTL)
 				}
