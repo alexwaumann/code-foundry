@@ -167,9 +167,11 @@ func table(ops []pageapi.Operation) string {
 	b.WriteString(header)
 	b.WriteString(`
 export interface PageArg {
-  type: "string" | "number" | "boolean";
+  type: "string" | "number" | "boolean" | "strings" | "object";
   required: boolean;
   values?: readonly string[];
+  /** An object's members. */
+  fields?: Readonly<Record<string, PageArg>>;
 }
 
 export interface PageOperation {
@@ -188,15 +190,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
 		fmt.Fprintf(&b, "  [%s, {\n    kind: %s, watch: %t, needs: %s, args: {", quote(op.Name), quote(string(op.Kind)), op.Watch, quote(string(op.Needs)))
 		fields := op.OutsideArgs()
 		for _, f := range fields {
-			name := f.Name
-			if strings.Contains(name, "-") {
-				name = quote(name)
-			}
-			fmt.Fprintf(&b, "\n      %s: { type: %s, required: %t", name, quote(scalar(f.Type)), !f.Optional)
-			if values := pageapi.Values(f.Type); values != nil {
-				fmt.Fprintf(&b, ", values: [%s]", quoteAll(values, ", "))
-			}
-			b.WriteString(" },")
+			b.WriteString("\n      " + arg(f) + ",")
 		}
 		if len(fields) > 0 {
 			b.WriteString("\n    ")
@@ -207,8 +201,35 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
 	return b.String()
 }
 
-func scalar(t reflect.Type) string {
+// arg is one argument in the table.
+func arg(f pageapi.Field) string {
+	name, t := f.Name, f.Type
+	if strings.Contains(name, "-") {
+		name = quote(name)
+	}
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	more := ""
+	if values := pageapi.Values(t); values != nil {
+		more = fmt.Sprintf(", values: [%s]", quoteAll(values, ", "))
+	}
+	if t.Kind() == reflect.Struct {
+		var members []string
+		for _, m := range pageapi.Fields(t) {
+			members = append(members, arg(m))
+		}
+		more = ", fields: { " + strings.Join(members, ", ") + " }"
+	}
+	return fmt.Sprintf("%s: { type: %s, required: %t%s }", name, quote(argType(t)), !f.Optional, more)
+}
+
+func argType(t reflect.Type) string {
 	switch t.Kind() {
+	case reflect.Slice:
+		return "strings"
+	case reflect.Struct:
+		return "object"
 	case reflect.Bool:
 		return "boolean"
 	case reflect.String:

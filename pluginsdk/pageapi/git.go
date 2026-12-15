@@ -6,7 +6,17 @@ import "time"
 var (
 	// GitWorktrees is git.worktrees.
 	GitWorktrees = watch[GitWorktreesArgs, ProjectWorktrees]("git.worktrees", AnyPage, "A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.")
+	// GitChanges is git.changes.
+	GitChanges = watch[CheckoutTarget, CheckoutChanges]("git.changes", AnyPage, "A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.")
+	// GitCompare is git.compare.
+	GitCompare = read[GitCompareArgs, GitComparison]("git.compare", AnyPage, "The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.")
+	// GitFile is git.file.
+	GitFile = read[GitFileArgs, GitFileVersion]("git.file", AnyPage, "One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.")
 )
+
+// Comparing. A page watches git.changes, asks git.compare for the list at each new revision,
+// and git.file for the two sides of the files on screen, with the revisions from the list. It
+// never shows two versions as one: git.file answers Changed once the side is another one.
 
 // GitWorktreesArgs are git.worktrees's.
 type GitWorktreesArgs struct {
@@ -105,4 +115,125 @@ type GitOperation string
 
 func (GitOperation) Values() []string {
 	return []string{"rebase", "am", "merge", "cherry-pick", "revert", "bisect"}
+}
+
+// CheckoutTarget names one checkout of a project.
+type CheckoutTarget struct {
+	ProjectID string `json:"projectId" doc:"The project's id, as project.list gives it."`
+	Worktree  string `json:"worktree" doc:"The checkout's path, as git.worktrees gives it."`
+}
+
+// CheckoutChanges is git.changes's result.
+type CheckoutChanges struct {
+	Revision string `json:"revision" doc:"Another one whenever a comparison could have another result. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was."`
+}
+
+// DiffSource is one side of a comparison.
+type DiffSource struct {
+	Kind DiffSourceKind `json:"kind" doc:"merge-base: where the checkout's branch left the base branch, git.worktrees's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository."`
+	Ref  string         `json:"ref,omitempty" doc:"With the kind ref, and only then: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. A range or a path in a commit is invalid."`
+}
+
+// DiffSourceKind is where a side's files come from.
+type DiffSourceKind string
+
+// The values of DiffSourceKind.
+const (
+	DiffMergeBase   DiffSourceKind = "merge-base"
+	DiffWorkingTree DiffSourceKind = "working-tree"
+	DiffIndex       DiffSourceKind = "index"
+	DiffRef         DiffSourceKind = "ref"
+	DiffEmpty       DiffSourceKind = "empty"
+)
+
+func (DiffSourceKind) Values() []string {
+	return []string{string(DiffMergeBase), string(DiffWorkingTree), string(DiffIndex), string(DiffRef), string(DiffEmpty)}
+}
+
+// GitCompareArgs are git.compare's.
+type GitCompareArgs struct {
+	CheckoutTarget
+	Base  *DiffSource `json:"base,omitempty" doc:"The old side. {kind: \"merge-base\"} if left out."`
+	Head  *DiffSource `json:"head,omitempty" doc:"The new side. {kind: \"working-tree\"} if left out. Without both the comparison is everything the branch changed, committed or not."`
+	Paths []string    `json:"paths,omitempty" doc:"Only these files and folders, relative to the checkout. They are names, not patterns."`
+	After string      `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it."`
+}
+
+// GitComparison is git.compare's result: a page of the files, with what is the same on every
+// page.
+type GitComparison struct {
+	Base           ResolvedSource `json:"base"`
+	Head           ResolvedSource `json:"head"`
+	Files          []ComparedFile `json:"files" doc:"Files with conflicts first, then tracked ones, then untracked ones, each by path. Up to 2000 on a page."`
+	Next           string         `json:"next,omitempty" doc:"Give it to git.compare as after for the files that follow. Left out on the last page."`
+	Totals         CompareTotals  `json:"totals" doc:"Of all pages."`
+	SkippedNames   int            `json:"skippedNames" doc:"Files that differ and are in neither files nor totals, since their names are not valid UTF-8."`
+	UnmatchedPaths []string       `json:"unmatchedPaths" doc:"Those of paths where nothing differs."`
+}
+
+// CompareTotals counts a whole comparison.
+type CompareTotals struct {
+	Files   int `json:"files"`
+	Added   int `json:"added" doc:"Lines."`
+	Deleted int `json:"deleted" doc:"Lines."`
+}
+
+// ResolvedSource is a side as the comparison found it.
+type ResolvedSource struct {
+	Kind   DiffSourceKind `json:"kind"`
+	Ref    string         `json:"ref,omitempty" doc:"The ref as it was given. For merge-base the base branch, such as origin/main: left out when none is known, and commit is then HEAD."`
+	Commit string         `json:"commit,omitempty" doc:"The full SHA. Left out for the files on disk, the index and no files."`
+}
+
+// ComparedFile is a file that differs.
+type ComparedFile struct {
+	Path         string     `json:"path" doc:"Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /."`
+	OldPath      string     `json:"oldPath,omitempty" doc:"Its path on the base side, if it was renamed or copied."`
+	Status       FileChange `json:"status"`
+	Added        int        `json:"added" doc:"Lines. 0 for a binary file."`
+	Deleted      int        `json:"deleted"`
+	Binary       bool       `json:"binary"`
+	Submodule    bool       `json:"submodule" doc:"A repository inside the checkout. Its text is the commit it is at."`
+	BaseRevision string     `json:"baseRevision" doc:"Give it to git.file as revision, with the base source and oldPath, or path without one. It stays the same until that side of this file changes."`
+	HeadRevision string     `json:"headRevision" doc:"The same for the head source and path."`
+}
+
+// FileChange is how a file differs.
+type FileChange string
+
+// The values of FileChange.
+const (
+	FileAdded       FileChange = "added"
+	FileModified    FileChange = "modified"
+	FileDeleted     FileChange = "deleted"
+	FileRenamed     FileChange = "renamed"
+	FileCopied      FileChange = "copied"
+	FileTypeChanged FileChange = "type-changed"
+	FileConflicted  FileChange = "conflicted"
+	FileUntracked   FileChange = "untracked"
+)
+
+func (FileChange) Values() []string {
+	return []string{string(FileAdded), string(FileModified), string(FileDeleted), string(FileRenamed), string(FileCopied), string(FileTypeChanged), string(FileConflicted), string(FileUntracked)}
+}
+
+// GitFileArgs are git.file's.
+type GitFileArgs struct {
+	CheckoutTarget
+	Source   DiffSource `json:"source" doc:"The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: \"ref\", ref: commit}."`
+	Path     string     `json:"path" doc:"Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink."`
+	Revision string     `json:"revision,omitempty" doc:"Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again."`
+}
+
+// GitFileVersion is git.file's result. It has text or contents, never both, and neither
+// without the file.
+type GitFileVersion struct {
+	Exists    bool    `json:"exists" doc:"False when the side does not have the file."`
+	Revision  string  `json:"revision" doc:"Of this side of the file, also when it does not exist."`
+	Size      int     `json:"size" doc:"The whole file's, in bytes."`
+	Binary    bool    `json:"binary"`
+	Submodule bool    `json:"submodule" doc:"The path is a repository inside the checkout, and text says which commit it is at."`
+	Truncated bool    `json:"truncated" doc:"Only the beginning of the file is here. Of a file over 32 MiB it can be nothing."`
+	Text      *string `json:"text,omitempty" doc:"The file if it is text, cut between characters. Of a symlink it is the target."`
+	Contents  []byte  `json:"contents,omitzero" doc:"The bytes in base64, in place of text: for a binary file and for one that is not valid UTF-8."`
 }

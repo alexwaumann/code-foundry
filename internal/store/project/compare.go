@@ -119,12 +119,18 @@ type CompareChange struct {
 	Added, Deleted int
 	Binary         bool
 	Submodule      bool
+	// BaseRevision and HeadRevision are the sides' FileVersion.Revision, "" for a side
+	// without the file. Only CheckoutReader.Compare sets them.
+	BaseRevision, HeadRevision string
 	// unread is the stored oid of a row git listed without reading the file: only its
 	// stat changed, perhaps nothing else. dropUnchanged settles it.
 	unread string
 	// untracked: from ls-files --others, whatever its Status says (D with the working tree
 	// as base). It is the first to go past the cap.
 	untracked bool
+	// baseOID and headOID are the sides' object names as git printed them, "" for a side
+	// that has none: the file is not there, or it is the one on disk.
+	baseOID, headOID string
 }
 
 // WorktreeCompare is what differs between two sources.
@@ -474,7 +480,7 @@ func parseCompareZ(out []byte) []CompareChange {
 				i++
 				continue
 			}
-			c := CompareChange{Status: f[4][:1], Path: toks[i+1], Submodule: f[0] == ":"+submoduleMode || f[1] == submoduleMode, unread: statOnlyOID(f)}
+			c := CompareChange{Status: f[4][:1], Path: toks[i+1], Submodule: f[0] == ":"+submoduleMode || f[1] == submoduleMode, unread: statOnlyOID(f), baseOID: rawOID(f[2]), headOID: rawOID(f[3])}
 			i += 2
 			if (c.Status == "R" || c.Status == "C") && i < len(toks) {
 				c.OldPath, c.Path = c.Path, toks[i]
@@ -540,6 +546,14 @@ func statOnlyOID(raw []string) string {
 		return a
 	}
 	return ""
+}
+
+// rawOID is an object name of a raw record, "" for the zeros of a side without one.
+func rawOID(oid string) string {
+	if strings.Trim(oid, "0") == "" {
+		return ""
+	}
+	return oid
 }
 
 // parseUnmergedZ parses `git ls-files --unmerged -z` ("<mode> <oid> <stage>\t<path>\0",
@@ -760,16 +774,9 @@ func matchesPath(file, path string) bool {
 // CompareWorktree implements GitReader.
 func (g *Git) CompareWorktree(ctx context.Context, req CompareRequest) (WorktreeCompare, error) {
 	ctx = guarded(ctx)
-	if len(req.Paths) > comparePathsMax {
-		return WorktreeCompare{}, fmt.Errorf("%w: %d paths, at most %d", ErrInvalidArgument, len(req.Paths), comparePathsMax)
-	}
-	paths := make([]string, len(req.Paths))
-	for i, p := range req.Paths {
-		c, err := comparePath(p)
-		if err != nil {
-			return WorktreeCompare{}, err
-		}
-		paths[i] = c
+	paths, err := comparePaths(req.Paths)
+	if err != nil {
+		return WorktreeCompare{}, err
 	}
 	c, err := g.openCompare(ctx, req.ProjectID, req.Path, req.Base, req.Head, true)
 	if err != nil {
@@ -779,16 +786,7 @@ func (g *Git) CompareWorktree(ctx context.Context, req CompareRequest) (Worktree
 	if c.err != "" {
 		return res, nil
 	}
-	immutable := c.base.SHA != "" && c.head.SHA != ""
-	var cacheKey compareWorktreeKey
-	if immutable && g.compareCache != nil {
-		cacheKey = compareWorktreeKey{projectID: req.ProjectID, baseSHA: c.base.SHA, headSHA: c.head.SHA}
-		if cached, ok := g.compareCache.worktree.get(cacheKey); ok {
-			res.fill(slices.Clone(cached), paths, CompareFilesMax)
-			return res, nil
-		}
-	}
-	list, err := c.changes()
+	list, err := c.list()
 	if isMissingObject(err) {
 		res.Error = objectsMissing
 		return res, nil
@@ -796,12 +794,43 @@ func (g *Git) CompareWorktree(ctx context.Context, req CompareRequest) (Worktree
 	if err != nil {
 		return WorktreeCompare{}, err
 	}
-	if immutable && g.compareCache != nil {
-		stored := slices.Clone(list)
-		g.compareCache.worktree.put(cacheKey, stored, compareChangesWeight(stored))
-	}
 	res.fill(list, paths, CompareFilesMax)
 	return res, nil
+}
+
+// list is changes, from the cache when both sides are commits: nothing between two of those
+// ever differs again. The caller may change what it gets.
+func (c *comparison) list() ([]CompareChange, error) {
+	if c.base.SHA == "" || c.head.SHA == "" || c.g.compareCache == nil {
+		return c.changes()
+	}
+	key := compareWorktreeKey{projectID: c.projectID, baseSHA: c.base.SHA, headSHA: c.head.SHA}
+	if cached, ok := c.g.compareCache.worktree.get(key); ok {
+		return slices.Clone(cached), nil
+	}
+	list, err := c.changes()
+	if err != nil {
+		return nil, err
+	}
+	stored := slices.Clone(list)
+	c.g.compareCache.worktree.put(key, stored, compareChangesWeight(stored))
+	return list, nil
+}
+
+// comparePaths are the paths a comparison is limited to, checked and cleaned.
+func comparePaths(list []string) ([]string, error) {
+	if len(list) > comparePathsMax {
+		return nil, fmt.Errorf("%w: %d paths, at most %d", ErrInvalidArgument, len(list), comparePathsMax)
+	}
+	paths := make([]string, len(list))
+	for i, p := range list {
+		c, err := comparePath(p)
+		if err != nil {
+			return nil, err
+		}
+		paths[i] = c
+	}
+	return paths, nil
 }
 
 // fill keeps what paths ask for (all of it without any), sorted, totals every file and
@@ -1068,7 +1097,8 @@ func hasGitDir(dir, file string) bool {
 
 // submoduleVersion is a submodule as `git diff` shows one.
 func submoduleVersion(oid string) FileVersion {
-	return FileVersion{Present: true, Submodule: true, Contents: []byte("Subproject commit " + oid + "\n")}
+	text := "Subproject commit " + oid + "\n"
+	return FileVersion{Present: true, Submodule: true, Contents: []byte(text), Size: int64(len(text)), Revision: oid}
 }
 
 type indexRecord struct{ mode, oid string }
@@ -1080,6 +1110,12 @@ func (g *Git) indexEntry(ctx context.Context, dir, file string) (indexRecord, bo
 	if err != nil {
 		return indexRecord{}, false, err
 	}
+	e, ok := pickStage(out, file)
+	return e, ok, nil
+}
+
+// pickStage finds file's entry in `git ls-files --stage -z`, by indexEntry's order.
+func pickStage(out []byte, file string) (indexRecord, bool) {
 	stages := map[string]indexRecord{}
 	for _, rec := range splitZ(out) {
 		meta, path, ok := strings.Cut(rec, "\t")
@@ -1090,10 +1126,10 @@ func (g *Git) indexEntry(ctx context.Context, dir, file string) (indexRecord, bo
 	}
 	for _, stage := range []string{"0", "2", "3", "1"} {
 		if e, ok := stages[stage]; ok {
-			return e, true, nil
+			return e, true
 		}
 	}
-	return indexRecord{}, false, nil
+	return indexRecord{}, false
 }
 
 // countReader counts r's newlines (plus a final unterminated line), reading at most limit

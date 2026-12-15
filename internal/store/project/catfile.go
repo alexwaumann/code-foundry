@@ -157,7 +157,7 @@ func (p *catFilePool) readRevSide(ctx context.Context, repoDir, commonDir, rev, 
 			return nil
 		case "blob":
 			if info.size > blobReadMax {
-				v = FileVersion{Present: true, Truncated: true}
+				v = FileVersion{Present: true, Truncated: true, Size: info.size, Revision: info.oid}
 				return nil
 			}
 			bv, berr := w.readBlob(info.oid)
@@ -197,7 +197,7 @@ func (p *catFilePool) readBlobByOID(ctx context.Context, repoDir, commonDir, oid
 			return nil
 		}
 		if info.size > blobReadMax {
-			v = FileVersion{Present: true, Truncated: true}
+			v = FileVersion{Present: true, Truncated: true, Size: info.size, Revision: info.oid}
 			return nil
 		}
 		bv, berr := w.readBlob(info.oid)
@@ -781,6 +781,8 @@ func (w *catFileWorker) readBlobMax(oid string, maxBytes int) (FileVersion, erro
 	}
 	return FileVersion{
 		Present:   true,
+		Size:      info.size,
+		Revision:  info.oid,
 		Contents:  buf,
 		Truncated: info.size > int64(maxBytes),
 		Binary:    fsx.LooksBinary(buf),

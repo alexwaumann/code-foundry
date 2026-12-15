@@ -1207,6 +1207,11 @@ export class MockFiles {
     return { body: log[0]?.sha === sha ? (this.longCommitSubject ? `${body}\n`.repeat(20) : body) : "", error: "" };
   }
 
+  /** The renamed file that was at path before, if the checkout has one. */
+  detailRenamedFrom(worktree: string, path: string): ChangedFile | undefined {
+    return this.detailOf(cleanPath(worktree))?.files?.find((f) => f.oldPath === path);
+  }
+
   /** One file of a comparison: fileDiff's two sides, a ref on the head side being the branch. */
   compareFile(projectId: string, worktree: string, base: CompareSide, head: CompareSide, file: string, oldPath: string): CompareFileInit {
     if (projectId === "" || worktree === "") throw new ConnectError("project_id and path are required", Code.InvalidArgument);

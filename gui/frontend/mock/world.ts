@@ -883,6 +883,8 @@ export class World {
   /** EventService: every hub below tees into this one, so its order is publish order (mock/eventHub.ts). */
   readonly events = new EventHub();
   readonly termEvents = new Hub<TerminalEventInit>((v) => this.events.publish({ source: EventSource.TERMINAL, event: { event: { case: "terminal", value: v } } }));
+  /** A checkout's files were read again (project.CheckoutChanged): its path. No client hears of it. */
+  readonly checkoutReads = new Hub<string>();
   readonly projectEvents = new Hub<ProjectEventInit>((v) => {
     this.events.publish({ source: EventSource.PROJECT, event: { event: { case: "project", value: v } } });
     // A repository that became tracked or untracked is announced (mock/github.ts).

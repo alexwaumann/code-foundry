@@ -26,28 +26,37 @@ func (gitWorktrees) Normalize(a *pageapi.GitWorktreesArgs) error {
 }
 
 func (p gitWorktrees) Read(_ context.Context, a pageapi.GitWorktreesArgs) (pageapi.ProjectWorktrees, error) {
-	st, ok := p.Git.GitStatus(a.ProjectID)
-	if !ok {
-		return pageapi.ProjectWorktrees{}, pageapi.Errorf(pageapi.NotFound, "no project with the id %q", a.ProjectID)
+	st, err := p.gitStatus(a.ProjectID)
+	if err != nil {
+		return pageapi.ProjectWorktrees{}, err
 	}
-	out := pageapi.ProjectWorktrees{DefaultBranch: st.DefaultBranch, Remotes: st.Remotes}
+	out := pageapi.ProjectWorktrees{State: pageapi.WorktreesCurrent, DefaultBranch: st.DefaultBranch, Remotes: st.Remotes}
 	switch st.State {
-	case project.GitCurrent:
-		out.State = pageapi.WorktreesCurrent
 	case project.GitCached:
 		out.State = pageapi.WorktreesCached
 	case project.GitNone:
 		out.State = pageapi.WorktreesNotGit
-	case project.GitLoading:
-		return out, pageapi.Errorf(pageapi.Unavailable, "the project's checkouts have not been read yet")
-	default:
-		return out, pageapi.Errorf(pageapi.Unavailable, "cannot read the project's checkouts: %s", st.Error)
 	}
 	out.Worktrees = make([]pageapi.Worktree, len(st.Checkouts))
 	for i, c := range st.Checkouts {
 		out.Worktrees[i] = worktree(c)
 	}
 	return out, nil
+}
+
+// gitStatus is a project's Git state, or why there is none.
+func (d Deps) gitStatus(projectID string) (project.GitStatus, error) {
+	st, ok := d.Git.GitStatus(projectID)
+	if !ok {
+		return st, pageapi.Errorf(pageapi.NotFound, "no project with the id %q", projectID)
+	}
+	switch st.State {
+	case project.GitCurrent, project.GitCached, project.GitNone:
+		return st, nil
+	case project.GitLoading:
+		return st, pageapi.Errorf(pageapi.Unavailable, "the project's checkouts have not been read yet")
+	}
+	return st, pageapi.Errorf(pageapi.Unavailable, "cannot read the project's checkouts: %s", st.Error)
 }
 
 func worktree(c project.Checkout) pageapi.Worktree {

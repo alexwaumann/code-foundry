@@ -280,7 +280,7 @@ func compareSidesWeight(s CompareSides) int64 {
 func compareChangesWeight(list []CompareChange) int64 {
 	w := int64(64)
 	for _, f := range list {
-		w += int64(len(f.Path)+len(f.OldPath)) + 96
+		w += int64(len(f.Path)+len(f.OldPath)+len(f.baseOID)+len(f.headOID)) + 128
 	}
 	return w
 }

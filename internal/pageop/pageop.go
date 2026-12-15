@@ -24,8 +24,8 @@ type Deps struct {
 	Bus *bus.Bus
 	// Gh answers as it answers the app, so a page and the app never disagree.
 	Gh codefoundryv1connect.GhServiceHandler
-	// Git has the projects' checkouts.
-	Git project.GitStatusReader
+	// Git has the projects' checkouts and what differs in them.
+	Git project.CheckoutReader
 }
 
 var providers []func(Deps) plugin.Provider

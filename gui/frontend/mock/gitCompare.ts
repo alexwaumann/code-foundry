@@ -1,0 +1,125 @@
+/**
+ * git.changes, git.compare and git.file, the pages' reads of what differs in a checkout
+ * (internal/pageop/git_changes.go, git_compare.go, git_file.go), over the fixtures that the
+ * Diff tab has (MockFiles.compare and compareFile).
+ */
+import { createHash } from "node:crypto";
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { CompareWorktreeResponseSchema, DiffSourceKind as Kind, DiffSourceSchema } from "../src/gen/codefoundry/v1/project_pb";
+import type { CheckoutChanges, CheckoutTarget, DiffSource, FileChange, GitComparison, GitFileVersion, PageErrorCode, ReadTypes, ResolvedSource } from "../src/pagelib/operations";
+import type { MockFiles } from "./files";
+import { goQuote } from "./invoke";
+import { pageReadFailed } from "./pageReadFailed";
+import type { World } from "./world";
+
+/** project.EmptyTree. */
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+const PAGE_FILES = 2000;
+const CHANGES: Record<string, FileChange> = {
+  A: "added", M: "modified", D: "deleted", R: "renamed", C: "copied", T: "type-changed", U: "conflicted", "?": "untracked",
+};
+const KINDS = { "merge-base": Kind.MERGE_BASE, "working-tree": Kind.WORKING_TREE, index: Kind.STAGED, ref: Kind.REF, empty: Kind.REF };
+
+type Version = { present?: boolean; contents?: Uint8Array; binary?: boolean };
+
+const invalid = (text: string) => pageReadFailed(`invalid argument: ${text}`, Code.InvalidArgument);
+const fail = (text: string, code: PageErrorCode) => pageReadFailed(`failed precondition: ${text}`, Code.FailedPrecondition, code);
+const digest = (v: string | Uint8Array) => createHash("sha256").update(v).digest("hex");
+
+/** findCheckout: the checkout, and the mock's files. */
+function checkout(world: World, { projectId, worktree }: CheckoutTarget): MockFiles {
+  if (!projectId || !worktree) throw invalid("expected a project's id and the path of one of its checkouts");
+  const project = world.projects.get(projectId);
+  if (!project) throw fail(`no project with the id ${goQuote(projectId)}`, "not-found");
+  if (project.error) throw fail(`cannot read the project's checkouts: ${project.error}`, "unavailable");
+  if (project.git === false) throw fail("the project's folder is not a Git repository", "not-found");
+  if (!world.files || !world.projectMsg(project).worktrees?.some((w) => w.path === worktree)) throw fail(`the project has no checkout at ${goQuote(worktree)}`, "not-found");
+  return world.files;
+}
+
+/** A side as the project store takes it. */
+function source(s: DiffSource) {
+  if (s.kind !== "ref" && s.ref) throw invalid(`a side has a ref only with the kind "ref"`);
+  if (s.kind === "ref" && !s.ref) throw invalid(`a side of the kind "ref" needs a ref`);
+  return create(DiffSourceSchema, { kind: KINDS[s.kind], ref: s.kind === "empty" ? EMPTY_TREE : (s.ref ?? "") });
+}
+
+/** The store's refusals with the page's code (compareError). */
+function asked<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (err) {
+    if (!(err instanceof ConnectError) || err.details.length) throw err;
+    const text = err.rawMessage.replace(/^(?:invalid argument|not found|failed precondition): /, "");
+    throw fail(text, err.code === Code.InvalidArgument ? "invalid" : err.code === Code.NotFound || err.code === Code.FailedPrecondition ? "not-found" : "failed");
+  }
+}
+
+/** One file of a side. The fixtures have two versions of a file: the branch's base and what is there now. */
+function version(files: MockFiles, t: CheckoutTarget, s: DiffSource, path: string): Version {
+  if (s.kind === "empty") return {};
+  const old = files.detailRenamedFrom(t.worktree, path);
+  const at = old?.path ?? path;
+  // The index has nothing staged: it is what is committed.
+  const head = s.kind === "index" ? source({ kind: "ref", ref: "HEAD" }) : s.kind === "ref" ? source(s) : undefined;
+  const sides = files.compareFile(t.projectId, t.worktree, undefined, head, at, old?.oldPath ?? "");
+  if (sides.error) throw fail(sides.error, "not-found");
+  return (s.kind === "merge-base" ? sides.old : old ? undefined : sides.new) ?? {};
+}
+
+const revision = (v: Version) => (v.present ? digest(v.contents ?? new Uint8Array()).slice(0, 40) : "none");
+
+export function gitChanges(world: World, a: CheckoutTarget): CheckoutChanges {
+  const files = checkout(world, a);
+  const w = [...world.projects.values()].flatMap((p) => p.worktrees).find((x) => x.path === a.worktree);
+  const c = asked(() => files.compare(a.projectId, a.worktree, undefined, undefined));
+  const versions = (c.files ?? []).map((f) => [f, revision(version(files, a, { kind: "working-tree" }, f.path ?? ""))]);
+  return { revision: digest(JSON.stringify([w?.branch, w?.head, w?.status, c.baseRef, versions])).slice(0, 32) };
+}
+
+export function gitCompare(world: World, a: ReadTypes["git.compare"][0]): GitComparison {
+  const base = a.base ?? { kind: "merge-base" }, head = a.head ?? { kind: "working-tree" };
+  const [from, to] = [source(base), source(head)];
+  if (a.paths?.length === 0) throw invalid("paths is empty: leave it out to compare every file");
+  const cursor = a.after ? /^([1-9]\d*)\.(.+)$/.exec(a.after) : undefined;
+  if (cursor === null) throw invalid("after is not the next of an earlier page");
+  const files = checkout(world, a);
+  const c = asked(() => create(CompareWorktreeResponseSchema, files.compare(a.projectId, a.worktree, from, to, [...new Set(a.paths)].sort())));
+  if (c.error) throw fail(c.error, "not-found");
+  const resolved = (s: DiffSource, sha: string | undefined): ResolvedSource => ({
+    ...s, ...(s.kind === "merge-base" && c.baseRef && { ref: c.baseRef }), ...(sha && s.kind !== "empty" && { commit: sha.padEnd(40, "0") }),
+  });
+  const rank = (status: string) => (status === "U" ? 0 : status === "?" ? 2 : 1);
+  const all = c.files.sort((x, y) => rank(x.status) - rank(y.status)).map((f) => ({
+    path: f.path, ...(f.oldPath && { oldPath: f.oldPath }), status: CHANGES[f.status] ?? "modified",
+    added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule,
+    baseRevision: revision(version(files, a, base, f.oldPath || f.path)), headRevision: revision(version(files, a, head, f.path)),
+  }));
+  const whole = {
+    base: resolved(base, c.base?.sha), head: resolved(head, c.head?.sha), files: all,
+    totals: { files: c.totalFiles, added: c.totalAdded, deleted: c.totalDeleted }, skippedNames: c.skippedNames, unmatchedPaths: c.unmatchedPaths,
+  };
+  const id = digest(JSON.stringify([a.projectId, a.worktree, base, head, a.paths, whole])).slice(0, 24);
+  if (cursor && cursor[2] !== id) throw fail("the comparison has changed since its first page", "changed");
+  const start = Number(cursor?.[1] ?? 0), end = start + PAGE_FILES;
+  return { ...whole, files: all.slice(start, end), ...(end < all.length && { next: `${String(end)}.${id}` }) };
+}
+
+export function gitFile(world: World, a: ReadTypes["git.file"][0]): GitFileVersion {
+  if (!a.path) throw invalid("expected a file's path in the checkout");
+  source(a.source);
+  const files = checkout(world, a);
+  const v = asked(() => version(files, a, a.source, a.path));
+  const bytes = v.contents ?? new Uint8Array();
+  const out = { exists: !!v.present, revision: revision(v), size: v.present ? bytes.length : 0, binary: !!v.binary, submodule: false, truncated: bytes.length > 1 << 20 };
+  if (a.revision && a.revision !== out.revision) throw fail(`${a.path} has changed since the comparison`, "changed");
+  if (!v.present) return out;
+  const part = bytes.subarray(0, 1 << 20);
+  if (!v.binary) {
+    try {
+      return { ...out, text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(part, { stream: out.truncated }) };
+    } catch { /* not UTF-8 */ }
+  }
+  return { ...out, contents: Buffer.from(part).toString("base64") };
+}

@@ -1,6 +1,17 @@
-# Follow a project's worktrees from a page
+# Read a project's Git state from a page
 
 {{cf.provenance}}
+
+| Read | Gives |
+| --- | --- |
+| `git.worktrees` | A project's checkouts with their branch, counts and sync state. Also to watch. |
+| `git.changes` | A revision of one checkout that moves when a comparison in it may have another result. Also to watch. |
+| `git.compare` | The files that differ between two sides of a checkout. |
+| `git.file` | One side of one file. |
+
+None of them writes to the repository or fetches.
+
+## Worktrees
 
 "git.worktrees" gives the checkouts of one project: the main one and its linked
 worktrees, each with its branch, changed files and sync state. Pass the `id` of any
@@ -53,3 +64,85 @@ Reading and watching start no Git command, so a page can watch every project it 
 within its 16 watches. The result has no threads and no pull requests. Match threads by
 `projectId` and `branch` from "thread.list", and ask "pr.branch" with the project's
 `githubSlug` for the pull requests of a branch.
+
+## Show a diff
+
+Watch "git.changes", and at each value ask "git.compare" for the list and "git.file" for
+the two sides of the files on screen. `worktree` is the checkout's `path` from
+"git.worktrees".
+
+```js
+const checkout = { projectId, worktree }
+const base = { kind: "merge-base" }, head = { kind: "working-tree" }
+let run = 0
+
+const stop = cfView.watch("git.changes", checkout, result => {
+  if (result.ok) void refresh()
+  else showError(result.error, result.code)
+})
+
+async function refresh() {
+  const mine = ++run
+  let list, after
+  const files = []
+  do {
+    list = await cfView.read("git.compare", { ...checkout, base, head, ...(after && { after }) })
+    if (mine !== run) return // a newer revision is on its way
+    if (!list.ok) return list.code === "changed" ? refresh() : showError(list.error, list.code)
+    files.push(...list.data.files)
+    after = list.data.next
+  } while (after)
+  renderList(files, list.data.totals)
+}
+
+async function open(file) {
+  const [before, now] = await Promise.all([
+    cfView.read("git.file", { ...checkout, source: base, path: file.oldPath ?? file.path, revision: file.baseRevision }),
+    cfView.read("git.file", { ...checkout, source: head, path: file.path, revision: file.headRevision }),
+  ])
+  const failed = [before, now].find(side => !side.ok)
+  if (failed) return failed.code === "changed" ? refresh() : showError(failed.error, failed.code)
+  renderDiff(file, before.data, now.data)
+}
+```
+
+A side is an object, so that a branch may have any name:
+
+| Side | Its files |
+| --- | --- |
+| `{ kind: "merge-base" }` | Where the checkout's branch left its base branch. The default for `base`. |
+| `{ kind: "working-tree" }` | The files on disk, with the untracked ones. The default for `head`. |
+| `{ kind: "index" }` | What is staged. |
+| `{ kind: "ref", ref: "v1.2" }` | The commit that a branch, a tag, `origin/main`, a SHA, `HEAD` or `HEAD~2` names. |
+| `{ kind: "empty" }` | None. Compare the first commit of a repository with it. |
+
+So unstaged changes are `index` to `working-tree`, staged ones `HEAD` to `index`, and
+one commit is `<sha>^` to `<sha>`. The result's `base.commit` and `head.commit` say which
+commits these were.
+
+**Two versions never mix.** Each file has a `baseRevision` and a `headRevision`. Pass them
+to "git.file": if that side of the file is another one by now, the read fails with the code
+`changed` instead of giving other contents. The revision of a side stays the same until that
+side of that file changes, so an edit elsewhere leaves what you show valid. Use it as a
+cache key. A file that was being written during the comparison has a revision that "git.file"
+refuses. Compare again, as for any `changed`.
+
+A list ends a page at 2000 files and has `next` if there are more. `totals` counts all pages. Files
+that cannot be listed because their name is not UTF-8 are counted in `skippedNames`.
+
+"git.file" returns `text`, or `contents` in base64 for a binary file and for text that is
+not UTF-8. It gives at most 1 MiB, with `truncated: true` if the file is longer. A side without the
+file has `exists: false` and is no error.
+
+| Code | Meaning |
+| --- | --- |
+| `not-found` | No such project or checkout, or the ref names no commit here. |
+| `invalid` | A ref that looks like an option, a range or `HEAD:file`, a path outside the checkout or inside `.git`. |
+| `changed` | The revision or the page is of an earlier comparison. |
+| `unavailable` | Git took more than 15 seconds, or the checkout cannot be read now. |
+| `failed` | Git failed, or a partial clone lacks the contents. A read never downloads them. |
+
+A comparison in a large repository is slow. Identical requests at the same time share one
+run of Git, which is stopped when nobody waits for it any more, so drop an answer you no
+longer need instead of asking in a loop. "git.changes" can move without a change in your
+comparison, for example when another branch moves.

@@ -1,26 +1,34 @@
 package projecttest
 
 import (
+	"cmp"
+	"context"
 	"sync"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// GitStatuses is a project.GitStatusReader with the values a test gives it.
+// GitStatuses is a project.CheckoutReader with the values a test gives it.
 type GitStatuses struct {
+	// OnCompare and OnReadSource answer Compare and ReadSource. Without one they find
+	// nothing. Set them before the first read.
+	OnCompare    func(context.Context, project.CompareRequest) (project.WorktreeCompare, error)
+	OnReadSource func(context.Context, project.SourceFileRequest) (project.FileVersion, error)
+
 	bus *bus.Bus
 
-	mu    sync.Mutex
-	reads int
-	byID  map[string]project.GitStatus
+	mu        sync.Mutex
+	reads     int
+	byID      map[string]project.GitStatus
+	revisions map[project.CheckoutChanged]string
 }
 
-var _ project.GitStatusReader = (*GitStatuses)(nil)
+var _ project.CheckoutReader = (*GitStatuses)(nil)
 
 // NewGitStatuses has no projects. Set and Remove are published on b.
 func NewGitStatuses(b *bus.Bus) *GitStatuses {
-	return &GitStatuses{bus: b, byID: map[string]project.GitStatus{}}
+	return &GitStatuses{bus: b, byID: map[string]project.GitStatus{}, revisions: map[project.CheckoutChanged]string{}}
 }
 
 // GitStatus implements project.GitStatusReader.
@@ -53,4 +61,36 @@ func (g *GitStatuses) Remove(id string) {
 	delete(g.byID, id)
 	g.mu.Unlock()
 	bus.Publish(g.bus, project.GitStatusChanged{ProjectID: id})
+}
+
+// CheckoutRevision implements project.CheckoutReader: the one SetRevision gave, or "0".
+func (g *GitStatuses) CheckoutRevision(_ context.Context, id, path string) (string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return cmp.Or(g.revisions[project.CheckoutChanged{ProjectID: id, Path: path}], "0"), nil
+}
+
+// SetRevision moves a checkout's revision.
+func (g *GitStatuses) SetRevision(id, path, revision string) {
+	e := project.CheckoutChanged{ProjectID: id, Path: path}
+	g.mu.Lock()
+	g.revisions[e] = revision
+	g.mu.Unlock()
+	bus.Publish(g.bus, e)
+}
+
+// Compare implements project.CheckoutReader.
+func (g *GitStatuses) Compare(ctx context.Context, req project.CompareRequest) (project.WorktreeCompare, error) {
+	if g.OnCompare == nil {
+		return project.WorktreeCompare{}, project.ErrNotFound
+	}
+	return g.OnCompare(ctx, req)
+}
+
+// ReadSource implements project.CheckoutReader.
+func (g *GitStatuses) ReadSource(ctx context.Context, req project.SourceFileRequest) (project.FileVersion, error) {
+	if g.OnReadSource == nil {
+		return project.FileVersion{}, project.ErrNotFound
+	}
+	return g.OnReadSource(ctx, req)
 }
