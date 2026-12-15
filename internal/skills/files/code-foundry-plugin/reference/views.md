@@ -79,10 +79,11 @@ when they are full, those of the files saved longest ago go. Shared values never
 
 ## When the page is given another target
 
-Each tab gets a document of its own today. The app may keep the document of a `file` surface
-and give it the next file, so write the page for that. `snapshot.instance` names the plugin,
-the surface and the target. Another `instance` is another target, also when it is one that the
-page had before.
+The tabs of a pane share the documents of a `file` surface. The file in view has one, and the
+file before it keeps its own for a while, so going back to that is instant. The next file gets
+the document of the one before those. Write the page for that: one document shows many files.
+`snapshot.instance` names the plugin, the surface and the target. Another `instance` is another
+target, also when it is one that the page had before.
 
 What the app promises, in this order:
 
@@ -94,6 +95,14 @@ What the app promises, in this order:
    target in between can be skipped.
 3. The document scrolls to where the reader left the new target, or to the top. If the page
    scrolls it to a line of its own, that stays.
+4. The page is covered until the frame after it heard of the new target, so the old one is
+   never seen under the new tab's name. What you draw later than that is seen to change: draw
+   the new file's name and a loading state at once.
+
+A page that is too busy to hear of a new target within half a second is closed, and the file
+opens in a new document. So is one that fails on it, or that throws before it has drawn it: the
+plugin's log then says "Page opened again" and why. After an error that nothing caught, the
+document gets no other target.
 
 - A call belongs to the target it was made for. It is never run for another, and no answer
   comes after the change. An action that the app already had may have been done:
@@ -116,7 +125,15 @@ What the page does:
 - Take the target from the current snapshot in each handler, not from the first one.
 - After your own `await`, timer or plain `fetch`, check that `cfView.getSnapshot()?.instance` is
   still the one you started with.
-- A cache may stay if its keys name the file and its revision.
+- A cache may stay if its keys name the file and its revision. Give it a limit: the page can
+  live through hundreds of files.
+
+Without the key, React keeps the old view for the new file: its `useState` and `useRef` values,
+open menus, what was typed or selected, the scroll of inner boxes, and effects that do not
+depend on the file. In plain JavaScript everything that you drew once stays. `useView`,
+`usePreference` and `useDraft` move to the new target by themselves, `useFile` and `useFileUrl`
+start empty for it, and `useResource` drops the old data when its arguments change. To test a
+page, open three files in one pane and go from one to the next.
 
 ```js
 let shown = null

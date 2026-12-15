@@ -1478,11 +1478,24 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   with a `seq` that every open at a line writes, so the same line again is news and no document
   is made for it. Values that a surface's pages share (`cf:view:shared`) are in the plugin's
   preference file beside each target's own. When it is full, the values of the targets saved
-  longest ago go. A document may later be given another target. Every message of a page names
-  its instance, and the window (`PluginPageBody.tsx`) refuses one that names another than the
-  current one, except for a value to keep, which it stores for the target it names. What the
-  host promises then and what a page must do is in the plugin skill's `reference/views.md`, and
-  `pageClient.js` already keeps the page's side.
+  longest ago go.
+* **One document for several files** (`components/files/pageDocuments.ts`, `NativePage.tsx`,
+  `plugin/PluginPageBody.tsx`). A new document costs a process and some hundred milliseconds,
+  so the File tabs of one pane, surface and package session are a group. The warm page cache
+  (`shell/pageCache.ts`) keeps the last page left of a group, and the one before it goes: its
+  tab leaves the document, hidden, and the tab that comes up takes it. If none does in two
+  seconds it closes. React state is never passed on. Each target has a `PluginPageBody` of its
+  own, and what stays with a document (the targets it has had, its tab menu) is in its
+  `DocumentMemory`. Every message of a page names its instance, and the window refuses one that
+  names another than the current one, except for a value to keep, which it stores for the target
+  it names. Each such value has a number, and a snapshot says the last one that the window
+  heard, so of two documents that have had a target the later write stays. The window covers a
+  document it took until that says it has drawn the new target. If it does not answer, fails or
+  stops on that target, the tab opens a new one before it shows a failure. An uncaught error, or
+  a switch to the original, ends a document's use for others. The daemon is told nothing: the
+  old target's stream ends, and with it its reads, watches and file addresses. What the host
+  promises and what a page must do is in the plugin skill's `reference/views.md`, and
+  `pageClient.js` keeps the page's side.
 * **Page operations** (`pluginsdk/pageapi`). Every read, action and navigation a page may
   ask for is declared once: its name, what it needs, its argument and result types, the
   limits of an argument and one line of documentation. `cmd/pageapigen` (in `make mockgen`)

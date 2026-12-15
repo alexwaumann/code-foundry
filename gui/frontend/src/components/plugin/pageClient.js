@@ -5,11 +5,12 @@
   /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: import("../../pagelib/view").ViewLocation | null, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
-  // What each target that this document has shown keeps of its own. Only this document writes
-  // it, also for a target it has left, so what the shell sends for one again is never newer.
-  /** @typedef {{state: unknown, draft: unknown, scroll?: {x: number, y: number}}} Values */
+  // What each target that this document has shown keeps of its own. The shell has all of it,
+  // and what another document of that target wrote since, but for the writes still on their way.
+  /** @typedef {{state: unknown, draft: unknown, scroll?: {x: number, y: number}, writes: number}} Values */
   /** @type {Map<string, Values>} */
   const kept = new Map();
+  const maxKept = 64;
   // What all pages of this surface share. A write shows here at once. Until the
   // shell has taken it, what arrives is older and would undo it for a moment.
   /** @type {Record<string, unknown>} */
@@ -385,6 +386,15 @@
       sub.listener({ ok: false, code: "invalid", error: "Invalid resource arguments" });
     }
   }
+  /** Not a timer, which a hidden document gets late. @param {() => void} run */
+  function nextTask(run) {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      run();
+    };
+    port2.postMessage(null);
+  }
 
   // Another target for the same document. A call belongs to the target it was made for: it ends
   // as cancelled, and an answer still under way finds nobody. The page hears that while it
@@ -397,13 +407,7 @@
   function leaveTarget(enter, turns = 8) {
     later ??= [];
     if (endCalls() && turns) {
-      // Not a timer, which a hidden document gets late.
-      const { port1, port2 } = new MessageChannel();
-      port1.onmessage = () => {
-        port1.close();
-        leaveTarget(enter, turns - 1);
-      };
-      port2.postMessage(null);
+      nextTask(() => { leaveTarget(enter, turns - 1); });
       return;
     }
     const rest = later;
@@ -448,7 +452,7 @@
     if (!values) return;
     values[field] = value;
     if (instance === snapshot.instance) snapshot = { ...snapshot, [field]: value };
-    send(field === "state" ? "remember" : "draft", { state: value, instance });
+    send(field === "state" ? "remember" : "draft", { state: value, instance, write: ++values.writes });
     if (instance === snapshot.instance) tellObservers();
   }
 
@@ -683,7 +687,7 @@
     const values = snapshot && kept.get(snapshot.instance);
     if (!values || ((values.scroll?.x ?? 0) === seen.x && (values.scroll?.y ?? 0) === seen.y)) return;
     values.scroll = seen;
-    send("scroll", seen);
+    send("scroll", { ...seen, write: ++values.writes });
   }
   // React and the initial event snapshot may arrive after the document
   // loads. Wait for enough content, but never fight a user's own scroll.
@@ -720,7 +724,7 @@
     keepScroll();
   }, { passive: true });
 
-  /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
+  /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}, writes?: number, covered?: boolean}} Update */
   host.onmessage = (e) => { receive(e.data); };
   /** @param {unknown} data */
   function receive(data) {
@@ -776,8 +780,30 @@
       else show(msg);
     }
   }
+  // The shell covers a document that another tab had until it hears that the new target is on
+  // screen. Before that it hears that the page came to it at all, or it opens a new document.
+  // A script that throws meanwhile did not set the page up for the target: what the page still
+  // shows is of the old one, and the shell must not uncover that.
+  /** @param {string} instance */
+  function tellDrawn(instance) {
+    send("entered", { instance });
+    drawn = false;
+    // React puts off what is not urgent by a task, which it asks for after the page has heard of
+    // the target. So the frame is the one after the second task, and "after" it is a third.
+    nextTask(() => {
+      nextTask(() => {
+        requestAnimationFrame(() => {
+          nextTask(() => {
+            send("drawn", { instance });
+            draw();
+          });
+        });
+      });
+    });
+  }
   /** @param {Update} msg */
   function show(msg) {
+    if (msg.covered) tellDrawn(msg.instance);
     const root = document.documentElement;
     root.style.colorScheme = msg.scheme;
     for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
@@ -798,8 +824,13 @@
     }
     // A model update can be in flight when the user edits a local value.
     // Only a new document or target needs the shell's initial state.
-    const values = kept.get(msg.instance) ?? { state: msg.state, draft: msg.draft, ...(msg.scroll && { scroll: msg.scroll }) };
+    let values = kept.get(msg.instance);
+    if (!values || ((initial || moved) && values.writes <= (msg.writes ?? 0))) {
+      values = { state: msg.state, draft: msg.draft, ...(msg.scroll && { scroll: msg.scroll }), writes: values?.writes ?? msg.writes ?? 0 };
+    }
+    kept.delete(msg.instance);
     kept.set(msg.instance, values);
+    if (kept.size > maxKept) kept.delete(/** @type {string} */ (kept.keys().next().value));
     if (initial || moved) restoreScroll(values.scroll);
     const location = same && !moved ? snapshot?.location : place;
     snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), events: msg.events, reads: msg.reads, commands: msg.commands };
@@ -875,14 +906,14 @@
     if (!started || !snapshot || drawn) return;
     const broken = capture && held.find(problem => !problem.remote);
     if (broken) failed(broken);
-    const done = () => {
-      if (drawn) return;
-      drawn = true;
-      if (held.length) weigh();
-    };
-    requestAnimationFrame(() => { requestAnimationFrame(done); });
+    requestAnimationFrame(() => { requestAnimationFrame(draw); });
     // A hidden document gets no frames.
-    setTimeout(done, 1000);
+    setTimeout(draw, 1000);
+  }
+  function draw() {
+    if (drawn) return;
+    drawn = true;
+    if (held.length) weigh();
   }
   /** @param {unknown} text */
   function clip(text) {

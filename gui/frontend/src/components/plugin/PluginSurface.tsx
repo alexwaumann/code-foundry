@@ -71,10 +71,11 @@ function EnableButton({ plugin }: { plugin: string }) {
   );
 }
 
-/** The first paint: bars where the body will be. */
-export function Opening() {
+/** The first paint: bars where the body will be. `late`, only if that takes a while: a tab that
+ * is there in a moment would flash them. */
+export function Opening({ late = false }: { late?: boolean }) {
   return (
-    <div className="flex flex-col gap-3 px-4 py-3" data-testid="plugin-opening" aria-busy="true" aria-label="Opening">
+    <div className={cn("flex flex-col gap-3 px-4 py-3", late && "animate-late")} data-testid="plugin-opening" aria-busy="true" aria-label="Opening">
       <Skeleton className="h-3.5 w-2/3" />
       <Skeleton className="h-3 w-1/2" />
       <Skeleton className="mt-2 h-6 w-40" />
@@ -215,6 +216,8 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, lo
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
+  // What a page of a file surface is promised, and does (reference/views.md in the plugin skill).
+  const reusable = usePluginsStore((s) => surfaceManifestOf(kind, s)?.scope === "file");
   const pluginName = usePluginsStore((s) => s.byName[plugin]?.displayName ?? plugin);
 
   const phase = useSurfaceEntry(watchKey, (e) => e?.phase ?? "connecting");
@@ -291,10 +294,10 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, lo
   // showing the original so recovery does not require changing settings.
   if (originalView !== undefined) {
     if (banner || hostRendered || (phase === "live" && view && !view.page)) return originalView;
-    if (!pageDocument) return <Opening />;
+    if (!pageDocument) return <Opening late />;
     return (
       <ViewContext.Provider value={ctx}>
-        <PluginPageBody key={pageDocument.identity} {...pageDocument} provider={pluginName} location={location}>{originalView}</PluginPageBody>
+        <PluginPageBody key={pageDocument.identity} {...pageDocument} provider={pluginName} location={location} reusable={reusable}>{originalView}</PluginPageBody>
       </ViewContext.Provider>
     );
   }

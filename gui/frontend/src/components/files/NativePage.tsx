@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { frameNonce } from "@/lib/bridge";
+import { closeDocument, leaveDocument, newDocument, takeDocument, type PageDocument } from "./pageDocuments";
 import { pagePort, type Port } from "./pagePort";
 import "./nativePage.css";
 
@@ -11,6 +11,9 @@ export type PageHandle = {
   element: HTMLElement;
   focusShell: () => void;
   evict: () => void;
+  document: PageDocument;
+  /** The document had another tab before this one. It has drawn what that one showed. */
+  taken: boolean;
 };
 
 type Packet = { type: "navigate" | "missing"; url: string } | { type: "failed"; reason?: string } | { type: "ready" | "load" | "enter" | "leave" } | { type: "message"; json: string; origin: string };
@@ -96,10 +99,16 @@ export function NativePage(props: ({
   onNavigate?: ((url: string) => void) | undefined;
   srcDoc?: never;
   packageSession?: never;
+  group?: never;
+  fresh?: never;
   assets?: never;
 } | {
   srcDoc: string;
   packageSession?: string | undefined;
+  /** Tabs whose documents are the same but for what they show, and can have each other's. */
+  group?: string | undefined;
+  /** Not with a document that another tab left. */
+  fresh?: boolean | undefined;
   assets?: Record<string, { mime: string; data: string }> | undefined;
   src?: never;
   previewID?: never;
@@ -120,7 +129,7 @@ export function NativePage(props: ({
   /** The document asked for a file that its package does not have. */
   onMissing?: ((url: string) => void) | undefined;
 }) {
-  const { attach, src, srcDoc, assets, packageSession, sandbox, previewID, scheme, background } = props;
+  const { attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, scheme, background } = props;
   const slot = useRef<HTMLDivElement>(null);
   const current = useRef(props);
   useLayoutEffect(() => {
@@ -134,8 +143,12 @@ export function NativePage(props: ({
       current.current.onFailed("WebKit is unavailable in this window");
       return;
     }
-    const id = frameNonce();
-    const write = (packet: Record<string, unknown>) => { channel.postMessage({ ...packet, id }); };
+    const left = group && !current.current.fresh ? takeDocument(group) : undefined;
+    const doc = left ?? newDocument();
+    const { id } = doc;
+    // The document can go on with another tab, where this one has nothing to say to it.
+    let gone = false;
+    const write = (packet: Record<string, unknown>) => { if (!gone) channel.postMessage({ ...packet, id }); };
     send.current = write;
     let present = false;
     attach({
@@ -144,10 +157,13 @@ export function NativePage(props: ({
       post: (data, target) => { write({ type: "post", data, target }); },
       present: () => present,
       focusShell: () => { write({ type: "shell" }); },
-      evict: () => { if (packageSession) write({ type: "evict" }); },
+      // A document of a group is left for the next tab as it is, and not its process alone.
+      evict: () => { if (packageSession && !group) write({ type: "evict" }); },
+      document: doc,
+      taken: !!left,
     });
     // Time out the native bridge only. The file can take as long as it needs.
-    const timer = setTimeout(() => { current.current.onFailed("WebKit did not open the page within 4 seconds"); }, 4000);
+    const timer = left ? undefined : setTimeout(() => { current.current.onFailed("WebKit did not open the page within 4 seconds"); }, 4000);
     const receive = (event: Event) => {
       const delivery = (event as CustomEvent<Delivery | undefined>).detail;
       if (delivery?.id !== id) return;
@@ -185,22 +201,25 @@ export function NativePage(props: ({
           }
       }
     };
-    const close = () => { write({ type: "close" }); };
+    const close = () => { closeDocument(doc); };
     window.addEventListener("cf-page-view", receive);
     window.addEventListener("pagehide", close);
     const source = srcDoc === undefined ? (previewID ? { src, previewID, name: current.current.name } : { src, sandbox }) : {
       srcDoc, name: current.current.name, ...(assets && { assets }), ...(packageSession && { packageSession }),
     };
-    write({ type: "mount", ...source, scheme: current.current.scheme, background: current.current.background });
+    if (!left) write({ type: "mount", ...source, scheme: current.current.scheme, background: current.current.background });
+    // Once the tab has rendered with it.
+    else queueMicrotask(() => { if (!gone) left.missed.splice(0).forEach(receive); });
     return () => {
       clearTimeout(timer);
       window.removeEventListener("cf-page-view", receive);
       window.removeEventListener("pagehide", close);
       attach(null);
       send.current = null;
-      close();
+      gone = true;
+      leaveDocument(group, doc);
     };
-  }, [attach, src, srcDoc, assets, packageSession, sandbox, previewID]);
+  }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID]);
   useLayoutEffect(() => {
     const el = slot.current;
     const write = send.current;
@@ -212,7 +231,7 @@ export function NativePage(props: ({
       return;
     }
     return watchLayout(el, write, () => current.current.blocked);
-  }, [attach, src, srcDoc, assets, packageSession, sandbox, previewID, props.backgrounded]);
+  }, [attach, src, srcDoc, assets, packageSession, group, sandbox, previewID, props.backgrounded]);
   useLayoutEffect(() => {
     send.current?.({ type: "theme", scheme, background });
   }, [scheme, background]);

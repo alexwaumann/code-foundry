@@ -66,7 +66,7 @@ function PageView({ tabId, threadId, target, children }: { tabId: string; thread
   const path = usePagePath(target);
   const { line, endLine, seq = 0 } = target;
   const location = useMemo<ViewLocation | null>(() => (line ? { line, ...(endLine && { endLine }), seq } : null), [line, endLine, seq]);
-  if (path === undefined) return hidden ? null : <Opening />;
+  if (path === undefined) return hidden ? null : <Opening late />;
   if (path === null) return children;
   return (
     <DefaultView view="file" tabId={tabId} threadId={threadId} target={`file:${path}`} location={location}>
@@ -78,9 +78,14 @@ function PageView({ tabId, threadId, target, children }: { tabId: string; thread
 /** How long until a daemon that did not answer is asked again. */
 const RETRY_MS = 3000;
 
+/** What was found last for a file, so that going back to it waits for no answer. */
+const lastFound = new Map<string, string | null>();
+const MAX_FOUND = 200;
+
 /**
  * The file a page gets: the tab's, absolute, or the one its path meant (findMissing), as FileTab
- * finds it. Undefined until that is known; null for what only the viewer shows.
+ * finds it. Undefined until that is known; null for what only the viewer shows. It is looked up
+ * each time the tab comes up, and what was found last time goes until then.
  */
 function usePagePath({ project, base, path }: FileTarget): string | null | undefined {
   const key = `${base}\u0000${path}`;
@@ -98,7 +103,11 @@ function usePagePath({ project, base, path }: FileTarget): string | null | undef
     const run = () => {
       find().then(
         (path) => {
-          if (!signal.aborted) setFound({ key, path });
+          if (signal.aborted) return;
+          lastFound.delete(key);
+          lastFound.set(key, path);
+          if (lastFound.size > MAX_FOUND) lastFound.delete(lastFound.keys().next().value ?? "");
+          setFound({ key, path });
         },
         (err: unknown) => {
           if (signal.aborted) return;
@@ -113,5 +122,5 @@ function usePagePath({ project, base, path }: FileTarget): string | null | undef
       clearTimeout(retry);
     };
   }, [key, project, base, path]);
-  return found?.key === key ? found.path : undefined;
+  return found?.key === key ? found.path : lastFound.get(key);
 }

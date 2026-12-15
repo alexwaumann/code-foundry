@@ -1,19 +1,22 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyContext } from "@/stores/context";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { callFrontend, pagePreferences, reportPageErrors, watchFrontendEvents, watchFrontendResource } from "@/api/plugin";
 import { documentFetch } from "@/api/documentFetch";
+import { ShellPaneContext } from "@/shell/paneContext";
 import { ViewContext } from "./context";
 import { PluginPageBody } from "./PluginPageBody";
-import { tabState } from "./pageState";
+import { rememberTab, tabState } from "./pageState";
+import { useMenus } from "./tabMenu";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn(), watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn() }));
 
 /**
- * One document that is given another target, as a file viewer is when its tab goes on to the
- * next file: each message counts for the target it names (PluginPageBody).
+ * One document that goes from tab to tab and from target to target, as a file viewer's does:
+ * which one gets it, what is seen meanwhile, and that each message counts for the target that it
+ * names (PluginPageBody, files/pageDocuments.ts).
  */
 
 const A = "reader/file/file:1:/w/a.ts";
@@ -24,35 +27,45 @@ const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id 
 const posts = (type?: string) => messages.filter((m) => m.type === "post").map((m) => m.data as Record<string, unknown>).filter((m) => !type || m.type === "cf:view:" + type);
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-function receive(instance: string | undefined, data: object, present = true) {
+function receive(instance: string | undefined, data: object, { present = true, doc = mounts().at(-1) } = {}) {
   act(() => {
-    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "message", origin: "null", json: JSON.stringify({ instance, ...data }) }, present } }));
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc, packet: { type: "message", origin: "null", json: JSON.stringify({ instance, ...data }) }, present } }));
   });
 }
 
 const id = (instance: string) => "session-" + instance;
 const tabOf = (instance: string) => "tab " + instance;
-/** The body as it is for a target. Its place in the tree stays, so the document does too. */
-function view(instance: string, version = 1) {
-  const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], bundle };
+/** The body of the tab that shows a target, in place of the one before. */
+function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1 } = {}) {
+  const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], bundle: { ...bundle, packageSession: session } };
+  const watchKey = "w " + instance;
   act(() => {
-    usePluginSurfacesStore.setState({ watches: { w: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, view: { nodes: [], page }, hostRendered: false, error: null } } });
+    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, view: { nodes: [], page }, hostRendered: false, error: null } } }));
   });
   return (
-    <ViewContext value={{ watchKey: "w", instance, viewTab: "", uiContext: emptyContext, inert: false }}>
-      <PluginPageBody page={page} version={version} identity={tabOf(instance)} tabId="t-1" provider="Reader">viewer</PluginPageBody>
-    </ViewContext>
+    <ShellPaneContext key={tabOf(instance)} value={{ paneId: pane, tabId: tabOf(instance), focused: true }}>
+      <ViewContext value={{ watchKey, instance, viewTab: "", uiContext: emptyContext, inert: false }}>
+        <PluginPageBody page={page} version={version} identity={tabOf(instance)} tabId={tabOf(instance)} provider="Reader" reusable={reusable}>viewer</PluginPageBody>
+      </ViewContext>
+    </ShellPaneContext>
   );
 }
 
 /** A document that shows A. */
-async function opened() {
-  const tab = render(view(A));
+async function opened(of = A) {
+  const tab = render(view(of));
   receive(undefined, { type: "cf:view:ready" });
   await tick();
-  expect(posts("snapshot")).toHaveLength(1);
+  expect(posts("snapshot").at(-1)).toMatchObject({ instance: of });
   return tab;
 }
+/** The page has taken up its target and drawn it. */
+function drawn(instance: string) {
+  receive(instance, { type: "cf:view:entered" });
+  receive(instance, { type: "cf:view:drawn" });
+}
+const cover = () => screen.queryByRole("status", { name: "Loading view" });
+const closed = () => messages.filter((m) => m.type === "close").map((m) => m.id);
 
 beforeEach(() => {
   messages.length = 0;
@@ -63,7 +76,10 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  // No document waits for the next test.
+  window.dispatchEvent(new Event("pagehide"));
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 it("waits for the new target's own values, and keeps the document", async () => {
@@ -114,12 +130,15 @@ it("runs no late call for the new target, whose version is the same, and answers
   receive(A, { ...call, type: "cf:view:watchResource", id: 4, command: "git.file" });
   receive(A, { type: "cf:view:act", id: 5, key: "click", version: 1 });
   receive(A, { type: "cf:view:watch", source: "thread" });
+  // One that has said yes to the question already runs no more than the others.
+  receive(A, { ...call, type: "cf:view:invoke", id: 7, command: "thread.pin", yes: true });
   await tick();
   const cancelled = { ok: false, reason: "cancelled", error: "The page was given another target" };
   expect(posts().slice(sent)).toEqual([
     ...[1, 2, 3].map((id) => ({ type: "cf:view:response", id, result: cancelled })),
     { type: "cf:view:resource", id: 4, result: cancelled },
     { type: "cf:view:result", id: 5, ok: false },
+    { type: "cf:view:response", id: 7, result: cancelled },
   ]);
   for (const api of [callFrontend, watchFrontendEvents, watchFrontendResource, documentFetch]) expect(api).not.toHaveBeenCalled();
   vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, data: "B" } as never);
@@ -209,8 +228,179 @@ it("keeps what went wrong with the target and the version it is of", async () =>
   expect(failure()).toBeTruthy();
   // The author saved the fix: the page opens again by itself.
   const before = mounts().length;
-  tab.rerender(view(A, 2));
+  tab.rerender(view(A, { version: 2 }));
   expect(failure()).toBeUndefined();
   expect(mounts()).toHaveLength(before + 1);
   await tick();
+});
+
+describe("what is seen of it", () => {
+  it("is covered, with no menu or input, until the next target is drawn", async () => {
+    const tab = await opened();
+    receive(A, { type: "cf:view:tabMenu", revision: 1, items: [{ id: "wrap", label: "Wrap" }] });
+    expect(useMenus.getState().get(tabOf(A))?.contribution?.items).toHaveLength(1);
+    tab.rerender(view(B));
+    expect(cover()).toBeTruthy();
+    await tick();
+    expect(posts("snapshot").at(-1)).toMatchObject({ instance: B, covered: true });
+    // What it says of the old one says nothing of the new one.
+    drawn(A);
+    receive(B, { type: "cf:view:entered" });
+    expect(cover()).toBeTruthy();
+    expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("blocked");
+    expect(useMenus.getState().get(tabOf(B))?.contribution).toBeUndefined();
+    receive(B, { type: "cf:view:drawn" });
+    expect(cover()).toBeNull();
+    expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("ready");
+    // It told its menu once, for all its targets.
+    expect(useMenus.getState().get(tabOf(B))?.contribution?.items).toHaveLength(1);
+    expect(mounts()).toHaveLength(1);
+  });
+
+  it("is a new document when the old one is busy, with nothing lost of the new target", async () => {
+    const tab = await opened();
+    const [first] = mounts();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    tab.rerender(view(B));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(499));
+    expect(mounts()).toEqual([first]);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(mounts()).toHaveLength(2);
+    expect(closed()).toEqual([first]);
+    // Once the old one gets to it, nobody hears it.
+    receive(B, { type: "cf:view:remember", state: "late" }, { doc: first });
+    act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet: { type: "ready" } } })); });
+    receive(undefined, { type: "cf:view:ready" });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(posts("snapshot").at(-1)).toMatchObject({ instance: B, state: { of: B } });
+    expect(posts("snapshot").at(-1)).not.toHaveProperty("covered");
+    expect(cover()).toBeNull();
+    // This one is the target's own, so it has all the time it needs.
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(mounts()).toHaveLength(2);
+    expect(screen.queryByText("Custom view failed")).toBeNull();
+  });
+
+  it("has as long as it needs once it has come to the target", async () => {
+    const tab = await opened();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    tab.rerender(view(B));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    receive(B, { type: "cf:view:entered" });
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(mounts()).toHaveLength(1);
+    expect(cover()).toBeTruthy();
+  });
+});
+
+describe("a target that has a document of its own", () => {
+  async function next(tab: Awaited<ReturnType<typeof opened>>, more?: Parameters<typeof view>[1]) {
+    tab.rerender(view(B, more));
+    await tick();
+    expect(mounts()).toHaveLength(2);
+    expect(cover()).toBeTruthy();
+    receive(undefined, { type: "cf:view:ready" });
+    await tick();
+    expect(posts("snapshot").at(-1)).toMatchObject({ instance: B });
+    expect(cover()).toBeNull();
+  }
+
+  it.each([
+    ["another pane", { pane: "q" }],
+    ["another package or run of the plugin", { session: "s2" }],
+    ["a surface that keeps its documents", { reusable: false }],
+  ])("is in %s", async (_name, more) => {
+    const tab = await opened();
+    await next(tab, more);
+  });
+
+  it("follows one whose page had an error", async () => {
+    const tab = await opened();
+    receive(A, { type: "cf:view:error", message: "no such row" });
+    await next(tab);
+    expect(closed()).toEqual(mounts().slice(0, 1));
+  });
+
+  it("follows one that failed", async () => {
+    const tab = await opened();
+    receive(A, { type: "cf:view:failed", message: "gone" });
+    expect(screen.getByRole("status").textContent).toBe("Custom view failed");
+    await next(tab);
+  });
+
+  it("follows a switch to the original, and is what the switch back opens", async () => {
+    const tab = await opened();
+    const menu = (of: string) => useMenus.getState().get(tabOf(of))?.fallback;
+    act(() => { menu(A)?.run(); });
+    expect(screen.getByText("viewer")).toBeTruthy();
+    expect(closed()).toEqual(mounts());
+    // The choice is of that tab alone.
+    await next(tab);
+    act(() => { menu(B)?.run(); });
+    act(() => { menu(B)?.run(); });
+    expect(mounts()).toHaveLength(3);
+    expect(closed()).toEqual(mounts().slice(0, 2));
+    tab.rerender(view(A));
+    expect(screen.getByText("viewer")).toBeTruthy();
+    expect(menu(A)?.title).toBe("Show Reader");
+    rememberTab(tabOf(A), tabOf(A), { standard: false });
+  });
+
+  it("is the second chance of one that fails in a document that another had, and the last", async () => {
+    const tab = await opened();
+    const [first] = mounts();
+    tab.rerender(view(B));
+    await tick();
+    receive(B, { type: "cf:view:failed", kind: "error", message: "gone", where: "" });
+    expect(screen.queryByText("viewer")).toBeNull();
+    expect(mounts()).toHaveLength(2);
+    expect(closed()).toEqual([first]);
+    receive(undefined, { type: "cf:view:ready" });
+    await tick();
+    expect(posts("snapshot").at(-1)).toMatchObject({ instance: B, state: { of: B } });
+    // The user has the file, and whoever develops the plugin can read what happened.
+    expect(reported()).toEqual([[expect.objectContaining({ instance: B }), [{ message: "Page opened again: gone", failed: false, count: 1 }]]]);
+    receive(B, broken);
+    expect(screen.getByText("viewer")).toBeTruthy();
+    expect(failure()).toContain("no <b>rows</b>");
+    expect(mounts()).toHaveLength(2);
+  });
+
+  it("is not for an error that the page survived, which only the next one gets no part of", async () => {
+    const tab = await opened();
+    tab.rerender(view(B));
+    await tick();
+    drawn(B);
+    // Of A, whose work ended late.
+    receive(A, { type: "cf:view:error", kind: "rejection", message: "Error: a fetch", where: "" });
+    await tick();
+    expect(reported()).toEqual([]);
+    receive(B, { type: "cf:view:error", kind: "error", message: "TypeError: a click", where: "" });
+    await tick();
+    expect(reported()).toEqual([[expect.objectContaining({ instance: B }), [expect.objectContaining({ message: "Uncaught error: TypeError: a click" })]]]);
+    expect(mounts()).toHaveLength(1);
+    expect(failure()).toBeUndefined();
+    tab.rerender(view(A));
+    expect(mounts()).toHaveLength(2);
+    await tick();
+  });
+});
+
+it("hears which of a target's writes the shell has, whichever document made them", async () => {
+  const tab = await opened();
+  receive(A, { type: "cf:view:draft", state: "one", write: 1 });
+  receive(A, { type: "cf:view:draft", state: "two", write: 2 });
+  tab.rerender(view(B));
+  await tick();
+  drawn(B);
+  expect(posts("snapshot").at(-1)).toMatchObject({ instance: B, writes: 0 });
+  tab.rerender(view(A));
+  await tick();
+  expect(posts("snapshot").at(-1)).toMatchObject({ instance: A, writes: 2, draft: "two" });
+  // Another document has written none.
+  tab.rerender(view(A, { pane: "q" }));
+  receive(undefined, { type: "cf:view:ready" });
+  await tick();
+  expect(posts("snapshot").at(-1)).toMatchObject({ instance: A, writes: 0, draft: "two" });
 });

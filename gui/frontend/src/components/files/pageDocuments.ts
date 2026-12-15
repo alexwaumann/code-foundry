@@ -1,0 +1,76 @@
+/**
+ * The window's native page documents (gui/pageview_darwin.m), apart from the components that
+ * show them. A plugin's file page costs a process and a few hundred milliseconds to start, so
+ * one whose tab has gone waits a moment for the next tab of its group, which gives it another
+ * file instead of opening one of its own (reference/views.md in the plugin skill, "When the page
+ * is given another target").
+ */
+import { frameNonce } from "@/lib/bridge";
+import { pagePort } from "./pagePort";
+
+export interface PageDocument {
+  readonly id: string;
+  /** Whether the next tab can have it. Its tab says so once it runs, and not if anything went wrong in it. */
+  fit?: boolean;
+  /** What it said while no tab had it. */
+  readonly missed: Event[];
+}
+
+/** How long one waits. The next tab asks the daemon for its file and its values first. */
+const WAIT_MS = 2000;
+
+interface Waiting {
+  group: string;
+  doc: PageDocument;
+  /** Ends the wait, with the document still there. */
+  end: () => void;
+}
+let waiting: Waiting[] = [];
+
+function tell(doc: PageDocument, packet: object) {
+  pagePort()?.postMessage({ ...packet, id: doc.id });
+}
+
+export function newDocument(): PageDocument {
+  return { id: frameNonce(), missed: [] };
+}
+
+export function closeDocument(doc: PageDocument) {
+  tell(doc, { type: "close" });
+}
+
+/** A tab is done with its document. It is out of sight at once, and no one can act in it. */
+export function leaveDocument(group: string | undefined, doc: PageDocument) {
+  if (!group || !doc.fit) {
+    closeDocument(doc);
+    return;
+  }
+  tell(doc, { type: "layout", x: 0, y: 0, w: 0, h: 0, blocked: true, exclude: [] });
+  const hear = (event: Event) => {
+    if ((event as CustomEvent<{ id: string } | undefined>).detail?.id === doc.id) doc.missed.push(event);
+  };
+  const close = () => {
+    entry.end();
+    closeDocument(doc);
+  };
+  const timer = setTimeout(close, WAIT_MS);
+  window.addEventListener("cf-page-view", hear);
+  window.addEventListener("pagehide", close);
+  const entry: Waiting = {
+    group, doc,
+    end() {
+      clearTimeout(timer);
+      window.removeEventListener("cf-page-view", hear);
+      window.removeEventListener("pagehide", close);
+      waiting = waiting.filter((w) => w !== entry);
+    },
+  };
+  waiting.push(entry);
+}
+
+/** The document that a tab of the group left last, if one waits. */
+export function takeDocument(group: string): PageDocument | undefined {
+  const entry = waiting.filter((w) => w.group === group).at(-1);
+  entry?.end();
+  return entry?.doc;
+}

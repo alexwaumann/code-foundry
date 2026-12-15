@@ -171,6 +171,43 @@ describe("useFile", () => {
     expect([...page.watches.values()]).toEqual([path]);
   });
 
+  it("holds nothing of the files that a page has left, however many and however fast", async () => {
+    const paths = Array.from({ length: 8 }, (_, i) => `/${String(i)}`);
+    const page = await openPage(Object.fromEntries([...paths, "/a"].map((path) => [path, fakeFile(`text of ${path}`)])));
+    const wrong: string[] = [];
+    const { result } = renderHook(() => {
+      const at = page.useView<{ path: string }>()?.model.path ?? "";
+      const file = page.useFile({ path: at });
+      const address = page.useFileUrl({ path: at });
+      if ((file.data && file.data.text !== `text of ${at}`) || file.error || address.error) wrong.push(`${at}: ${file.data?.text ?? ""} ${file.error ?? ""} ${address.error ?? ""}`);
+      return { at, file, address };
+    });
+    const go = (path: string) => { page.deliver("snapshot", { ...snap, instance: "viewer/file/file:1:" + path, model: { path } }); };
+    const arrived = (path: string) => soon(() => { expect(result.current.at).toBe(path); });
+    await soon(() => { expect(result.current.file.data && result.current.address.data).toBeTruthy(); });
+    // Each is left while it is read. A page has 16 watches, and these would be 18.
+    page.hold();
+    for (const path of paths) {
+      page.watches.clear(); // The shell drops those of the old target.
+      go(path);
+      await arrived(path);
+      expect(result.current).toMatchObject({ file: { loading: true }, address: { loading: true } });
+      expect([...page.watches.values()]).toEqual([path, path]);
+    }
+    // And some that nothing was read of, back to the one that was.
+    page.watches.clear();
+    for (const path of ["/a", "/3", "/a"]) go(path);
+    await arrived("/a");
+    // Now all that was asked for is answered, also for the files that were left.
+    page.hold();
+    await soon(() => { expect(result.current).toMatchObject({ file: { data: { text: "text of /a" } }, address: { loading: false } }); });
+    expect([...page.watches.values()]).toEqual(["/a", "/a"]);
+    expect(wrong).toEqual([]);
+    const before = reads(page);
+    page.write("/3", "changed");
+    expect(reads(page)).toBe(before);
+  });
+
   it("still reads a file that it cannot watch, and says so", async () => {
     const page = await openPage({ "/a": fakeFile("a") });
     for (let i = 0; i < 16; i++) page.view.watch("file.stat", { path: "/other" }, () => {});
