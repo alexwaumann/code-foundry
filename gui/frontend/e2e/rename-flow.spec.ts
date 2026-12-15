@@ -23,7 +23,7 @@ async function frames(page: Page): Promise<void> {
         })));
 }
 
-/** s-3 opens with its prompt focused, among 150 more threads, and the list scrolls to its far end: s-3's row is not drawn. */
+/** s-3 opens with its prompt focused, below 150 newer threads (looking at a thread does not move it), and the list scrolls to its top: s-3's row is not drawn. */
 async function openScrolledAway(page: Page): Promise<void> {
   await mockPost("threads?project=repo-cf&count=150&status=idle&prefix=Job");
   await openApp(page);
@@ -34,8 +34,8 @@ async function openScrolledAway(page: Page): Promise<void> {
   await expect
     .poll(() =>
       main.evaluate((el) => {
-        el.scrollTop = el.scrollHeight;
-        return Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop) < 1;
+        el.scrollTop = 0;
+        return el.scrollTop === 0 && el.scrollHeight > 2 * el.clientHeight;
       }),
     )
     .toBe(true);
@@ -61,6 +61,8 @@ test("cmd+R on the open thread scrolled out of the list: the list scrolls to its
   await main.evaluate((el) => {
     el.scrollTop = 0;
   });
+  // The rename scrolled the list to s-3: its first row is drawn once s-3's no longer is.
+  await expect(row(page, key)).toHaveCount(0);
   // cmd+1 (off while a rename is on) jumps to the list's first thread.
   const first = main.locator('[data-row-kind="thread"]').first();
   await expect(first).toBeVisible();

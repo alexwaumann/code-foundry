@@ -23,7 +23,7 @@ import type { UiService } from "../../src/gen/codefoundry/v1/ui_pb";
 import { CommandError } from "../errors";
 import { goQuote } from "../invoke";
 import { HOME } from "../filesystem";
-import { WELCOME_PAGE } from "../files";
+import { WELCOME_PAGE } from "../pages";
 import { daemonCommands, MOCK_BUILD } from "../daemonCommands";
 import { folderOnDisk, terminalCommands } from "../terminalCommands";
 import { capabilitiesCommand } from "../capabilities";

@@ -169,6 +169,31 @@ describe("the bridge", () => {
     });
   });
 
+  it("back to the focused thread while another one's open is on its way: it is opened after that one, so the window ends on it", async () => {
+    const two = (focus: string, rev: number) => layoutOf([space(pane("p-1", [tab("t-s1", "thread", "s-1"), tab("t-s2", "thread", "s-2")], focus), "p-1")], rev);
+    await seedLayout(two("t-s1", 1));
+    stop = startSelectionBridge();
+    const answers: (() => void)[] = [];
+    runLayoutCommand.mockImplementation(() => new Promise((resolve) => answers.push(() => { resolve({ rev: 2, changed: true }); })));
+    useUiStore.getState().select({ kind: "thread", id: "s-2" });
+    useUiStore.getState().select({ kind: "thread", id: "s-1" });
+    expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
+    expect(runLayoutCommand.mock.calls.map(([, a]) => a.id)).toEqual(["s-2"]);
+
+    await seedLayout(two("t-s2", 2));
+    answers[0]?.();
+    await vi.waitFor(() => {
+      expect(runLayoutCommand.mock.calls.map(([, a]) => a.id)).toEqual(["s-2", "s-1"]);
+    });
+    // Never the first one's thread in between.
+    expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
+    await seedLayout(two("t-s1", 3));
+    answers[1]?.();
+    await vi.waitFor(() => {
+      expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
+    });
+  });
+
   it("without a layout (an older daemon) select() is the store's", () => {
     stop = startSelectionBridge();
     useUiStore.getState().select({ kind: "thread", id: "s-4" });

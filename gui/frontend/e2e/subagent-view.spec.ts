@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { infoCardOff, invocations, mockPost, openApp, resetMock, row, threadPrompt, threadsOpenAsTabs } from "./fixtures";
+import { commandsCurrent, infoCardOff, invocations, mockPost, openApp, resetMock, row, threadPrompt, threadsOpenAsTabs } from "./fixtures";
 
 /**
  * The subagent view, drawn as a thread (docs/notes/subagent-as-thread.md), over the mock's scripted thread
@@ -138,6 +138,7 @@ test("on a narrow pane the toggle floats the card, and Escape closes it before i
   await page.setViewportSize({ width: 980, height: 800 });
   await openThread(page);
   await openFromRow(page, "PR 1: daemon task frames");
+  await expect(view(page)).toBeVisible(); // the thread's own pane has the same toggle
   await expect(page.getByTestId("thread-info")).toHaveCount(0);
   await page.getByTestId("thread-info-toggle").click();
   const overlay = page.getByTestId("thread-info-overlay");
@@ -146,6 +147,7 @@ test("on a narrow pane the toggle floats the card, and Escape closes it before i
   await page.keyboard.press("Escape");
   await expect(overlay).toHaveCount(0);
   await expect(view(page)).toBeVisible();
+  await commandsCurrent(page); // Escape goes up once the view's own commands are listed
   await page.keyboard.press("Escape");
   await expectParent(page);
 });

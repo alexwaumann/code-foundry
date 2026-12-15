@@ -33,6 +33,9 @@ type PageEventInit = MessageInitShape<typeof PageEventSchema>;
 /** The pages root: each thread's pages directory is under it, the welcome page directly in it. */
 export const PAGES_ROOT = `${HOME}/.code-foundry/pages`;
 
+/** Where the daemon places the first-run welcome page (internal/skills welcome.go), which it trusts at every start. */
+export const WELCOME_PAGE = `${PAGES_ROOT}/welcome.html`;
+
 /** What the mock needs from the rest of the world. */
 export interface PageWorld {
   bytesAt: (path: string) => Uint8Array | undefined;
@@ -74,12 +77,15 @@ const digest = (...parts: (string | Uint8Array)[]) => {
   return h.digest("hex");
 };
 
+/** The trust in a page an agent or the app itself created (page.Store.recordCreation). */
+const created = (id: string): TrustRecord => ({ id, binding: crypto.randomUUID(), revision: crypto.randomUUID(), credentials: {} });
+
 export class MockPages {
   world: PageWorld | null = null;
   /** Owners recorded by view.open.page and scripted by tests, per page and thread, with when each first did (ms). */
   private owners = new Map<string, Map<string, { how: How; at: number }>>();
   /** The trust in each path (artifactRecord): no edit, replacement or deletion touches it. */
-  private artifacts = new Map<string, TrustRecord>();
+  private artifacts = new Map<string, TrustRecord>([[WELCOME_PAGE, created("welcome")]]);
   private unavailable = new Map<string, string>();
   private storage = new Map<string, Record<string, string>>();
   /** The EventService page source (world.ts sets it). */
@@ -87,7 +93,7 @@ export class MockPages {
 
   reset(): void {
     this.owners.clear();
-    this.artifacts.clear();
+    this.artifacts = new Map([[WELCOME_PAGE, created("welcome")]]);
     this.unavailable.clear();
     this.storage.clear();
   }
@@ -346,7 +352,7 @@ export class MockPages {
     const real = this.world?.resolve(abs) ?? abs;
     if (q.artifact === "") this.artifacts.delete(real);
     else if (q.artifact) {
-      if (this.artifacts.get(real)?.id !== q.artifact) this.artifacts.set(real, { id: q.artifact, binding: crypto.randomUUID(), revision: crypto.randomUUID(), credentials: {} });
+      if (this.artifacts.get(real)?.id !== q.artifact) this.artifacts.set(real, created(q.artifact));
     }
     if (q.owner === "") this.owners.delete(real);
     else if (q.owner) {

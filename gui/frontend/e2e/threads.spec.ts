@@ -132,24 +132,10 @@ test("new thread: a checkout's New thread here on its project page opens the com
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", (key ?? "").slice(2));
 });
 
-/** An opened thread that was at rest moves to the top of its section a moment after it is selected: waits for the move. */
-async function openedRowSettled(page: Page, key: string): Promise<void> {
-  const section = (await row(page, key).getAttribute("data-section")) ?? "";
-  const first = () =>
-    page
-      .getByTestId("thread-list")
-      .locator(`[data-row-kind="thread"][data-section="${section}"]`)
-      .evaluateAll((els) => els[0]?.getAttribute("data-row-key"));
-  await expect.poll(first).toBe(key);
-}
-
 test("rename inline: double-click commits via thread.rename, cmd+r from the prompt, Escape cancels", async ({ page }) => {
   await openApp(page);
-  // Open it first: opening can move the row within its band, which would leave a
-  // double click's second press on another row.
   await row(page, "s:s-3").click();
   await expect(row(page, "s:s-3")).toHaveAttribute("aria-selected", "true");
-  await openedRowSettled(page, "s:s-3");
   await row(page, "s:s-3").dblclick();
   const input = page.getByTestId("rename-input");
   await expect(input).toBeFocused();

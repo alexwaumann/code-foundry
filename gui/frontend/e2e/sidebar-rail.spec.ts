@@ -14,6 +14,9 @@ import { mockPost, openApp, resetMock } from "./fixtures";
 async function collapse(page: Page): Promise<void> {
   await page.getByTestId("top-bar-sidebar-toggle").click();
   await expect(page.getByTestId("sidebar-rail")).toBeVisible();
+  // The footer's buttons show with the daemon's command list and push the icons above them up: a
+  // pointer put on one before that is no longer on it.
+  await expect(page.getByTestId("rail-footer").getByTestId("status-settings")).toBeVisible();
 }
 
 const fades = (page: Page, testId: string) =>

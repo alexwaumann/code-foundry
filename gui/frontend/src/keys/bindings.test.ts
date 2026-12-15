@@ -365,6 +365,18 @@ describe("handleKeyDown precedence", () => {
     });
   });
 
+  it.each<[string, string | null]>([
+    ["before the first list", null],
+    ["on a list for an older context", "older"],
+  ])("%s a chord no command may bind goes on to what has it (a pull request's cmd+shift+c, cmd+c), and is not held for the list", (_name, key) => {
+    useCommandsStore.setState({ commands: [], contextKey: key });
+    document.body.insertAdjacentHTML("beforeend", '<button id="plain"></button>');
+    const at = document.getElementById("plain") as HTMLElement;
+    expect(press(at, { key: "C", code: "KeyC", metaKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+    expect(press(at, { key: "c", code: "KeyC", metaKey: true }).defaultPrevented).toBe(false);
+    expect(press(at, { key: "t", code: "KeyT", metaKey: true }).defaultPrevented).toBe(true);
+  });
+
   it("thread prompt focus before the first list: a cmd chord waits for it (cmd+t as the window opens on the composer); an editing chord does not", async () => {
     document.body.insertAdjacentHTML("beforeend", '<div data-chord-yield><div id="pr" contenteditable="true"></div></div>');
     const prompt = document.getElementById("pr") as HTMLElement;

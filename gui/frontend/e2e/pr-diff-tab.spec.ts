@@ -42,7 +42,8 @@ test("opens beside the pull request's tab, a second open shows that one, and the
   // The longest file's code scrolls inside the tab, under its header.
   await pane.getByRole("option").filter({ hasText: "greeting.ts" }).click();
   const code = pane.getByTestId("diff-code");
-  await expect(code.locator("[data-line-type='change-addition']").first()).toBeVisible();
+  // A line of this file: the one shown before has added lines too, and its header and code go.
+  await expect(code.locator("[data-line-type='change-addition']").filter({ hasText: "RangeError" }).first()).toBeVisible();
   const header = await pane.getByTestId("file-header").boundingBox();
   const box = await code.boundingBox();
   await page.mouse.move((box?.x ?? 0) + 100, (box?.y ?? 0) + 100);

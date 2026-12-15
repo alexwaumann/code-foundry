@@ -4,7 +4,7 @@ import { EmberTaskState, type EmberService } from "../src/gen/codefoundry/v1/emb
 import { CompareWorktreeResponseSchema, GetWorktreeCompareFileResponseSchema, type CompareWorktreeResponse, type GetWorktreeCompareFileResponse } from "../src/gen/codefoundry/v1/project_pb";
 import { ThreadReportStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { AreaService } from "./areas/area";
-import { fixturePng } from "./files";
+import { previewImage } from "./png";
 import type { World } from "./world";
 
 interface SavedVersion {
@@ -144,25 +144,6 @@ export class MockEmberVersions {
       this.world.ember.updateTask(id, { state: EmberTaskState.DONE, outcome: index ? "Grouped the notes by feature and added links to the pull requests." : "Drafted the release notes for 0.20." });
     }
   }
-}
-
-// The release notes thumbnail, then links, then the revision after feedback.
-export function previewImage(revision: number) {
-  return fixturePng(480, 264, (row, y) => {
-    const rect = (x: number, top: number, width: number, height: number, rgb: number[]) => {
-      if (y >= top && y < top + height) row.fill(Buffer.from(rgb), x * 3, (x + width) * 3);
-    };
-    row.fill(249);
-    rect(32, 32, revision ? 232 : 136, 18, [35, 41, 56]);
-    rect(32, 68, 416, 2, [220, 222, 228]);
-    if (revision >= 2) rect(32, 92, 78, 12, [111, 71, 185]);
-    for (let i = 0; i < (revision ? 3 : 1); i++) {
-      const top = (revision >= 2 ? 132 : 96) + 36 * i;
-      rect(32, top, 9, 9, [111, 71, 185]);
-      rect(56, top, [210, 260, 166][i] ?? 0, 9, [112, 120, 138]);
-      if (revision >= 2) rect(revision === 3 ? 378 : 353, top - 4, 70, 17, [178, 195, 251]);
-    }
-  });
 }
 
 export const emberService: AreaService<typeof EmberService> = ({ emberVersions: history }) => ({

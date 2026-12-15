@@ -56,6 +56,7 @@ test("a chord bound to dictation.toggle dictates into the open dialog's field, w
 test("Enter on a hit opens its thread with the quote revealed and marked as a citation", async ({ page }) => {
   await openApp(page);
   await page.keyboard.press("Meta+Shift+F");
+  await expect(input(page)).toBeFocused();
   await page.keyboard.type("where did we decide the badge fix?");
   await page.keyboard.press("Enter");
   await expect(dialog(page).getByTestId("agent-results")).toHaveAttribute("data-status", "done");
@@ -92,6 +93,7 @@ test("a long answer leaves the hits in view: the pane scrolls on its own and the
   await mockPost("search?stepMs=20&long=1");
   await openApp(page);
   await page.keyboard.press("Meta+Shift+F");
+  await expect(input(page)).toBeFocused();
   await page.keyboard.type("which threads talked about the PR badge fix");
   await page.keyboard.press("Enter");
   const results = dialog(page).getByTestId("agent-results");

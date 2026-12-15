@@ -22,11 +22,11 @@ import type { PreviewFileResponseSchema, ReadFileResponseSchema, StreamFileRespo
 import { DiffSourceKind, type CompareWorktreeResponseSchema, type DiffSource, type GetWorktreeCompareFileResponseSchema, type ListCompareCommitsResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { crc32, deflateSync } from "node:zlib";
 import { HOME } from "./filesystem";
 import { cleanPath } from "./ghRules";
 import { goQuote } from "./invoke";
 import { cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inGitDir, inTemp, invalidArg, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
+import { WELCOME_PAGE } from "./pages";
 import { mockLog, tailOf } from "./media";
 import { UNPLAYABLE_WEBM } from "./mediaPlayer";
 import { MERMAID_FILES } from "./mermaid";
@@ -35,6 +35,7 @@ import { patchFixtures } from "./patches";
 import { pagelibPages } from "./pagelib";
 import { tableFiles } from "./tables";
 import { testPdf } from "./pdf";
+import { fixturePng } from "./png";
 
 type ReadInit = MessageInitShape<typeof ReadFileResponseSchema>;
 type WriteInit = MessageInitShape<typeof WriteFileResponseSchema>;
@@ -83,31 +84,6 @@ const BIG_PNG = (() => {
   b.set(PNG);
   return b;
 })();
-
-/** A small RGB fixture with one unfiltered scanline per row. */
-export function fixturePng(width: number, height: number, paint?: (row: Buffer, y: number) => void): Uint8Array {
-  const chunk = (type: string, data: Buffer) => {
-    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
-    const out = Buffer.alloc(body.length + 8);
-    out.writeUInt32BE(data.length, 0);
-    body.copy(out, 4);
-    out.writeUInt32BE(crc32(body), body.length + 4);
-    return out;
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header.set([8, 2], 8); // 8 bits, RGB
-  const row = Buffer.alloc(1 + width * 3, 0x60);
-  row[0] = 0; // no filter
-  const rows = Buffer.concat(Array.from({ length: height }, (_, y) => {
-    if (!paint) return row;
-    const line = Buffer.from(row);
-    paint(line.subarray(1), y);
-    return line;
-  }));
-  return Uint8Array.from(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]));
-}
 
 const README_OLD = `# code-foundry
 
@@ -296,8 +272,6 @@ const total = totl + 1;
 </body></html>
 `;
 
-/** Where the daemon places the first-run welcome page (internal/skills welcome.go). */
-export const WELCOME_PAGE = `${HOME}/.code-foundry/pages/welcome.html`;
 /** The page itself, from the pages skill (the one source the daemon embeds). */
 const WELCOME_HTML = readFileSync(new URL("../../../internal/skills/files/code-foundry-pages/reference/welcome.html", import.meta.url), "utf8");
 

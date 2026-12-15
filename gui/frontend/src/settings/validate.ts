@@ -5,22 +5,16 @@
  */
 import type { SettingFieldView } from "@/api/settings";
 import { isViewActionChord } from "@/keys/bindings";
-import { isEditingChord, normalizeChord } from "@/keys/chord";
+import { isTakenChord, normalizeChord } from "@/keys/chord";
 
 export type Validated = { ok: true; value: string } | { ok: false; error: string };
-
-/**
- * Chords the Wails app menu takes (gui/app.go appMenu; ReservedChords in chord.go), plus
- * cmd+shift+c, which the Pull request surface takes to copy its link.
- */
-const menuChords = new Set(["cmd+shift+c", "cmd+q", "cmd+h", "cmd+alt+h", "cmd+m", "cmd+ctrl+f"]);
 
 const keyPattern =
   /^([a-z0-9]|enter|escape|tab|space|backspace|delete|arrowup|arrowdown|arrowleft|arrowright|home|end|pageup|pagedown|f([1-9]|1[0-2])|[,./=\-[\];'`\\])$/;
 
 /** True for chords the app reserves (view actions, editing chords, menu chords). */
 export function isReservedChord(chord: string): boolean {
-  return isViewActionChord(chord) || isEditingChord(chord) || menuChords.has(chord);
+  return isViewActionChord(chord) || isTakenChord(chord);
 }
 
 /** Validates a keybinding value: a chord a command may bind, or "none". */

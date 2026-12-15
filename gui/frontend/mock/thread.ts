@@ -117,7 +117,8 @@ export interface ThreadWorld {
    * thread list; a thread already starting just queues); `ready` runs once Claude is up.
    */
   start(id: string, ready: () => void): void;
-  setStatus(id: string, status: ThreadStatus, reason: string): void;
+  /** `looked`: the user only looked at the thread, which the daemon does not count as activity (attended.go seenStoppedLocked). */
+  setStatus(id: string, status: ThreadStatus, reason: string, looked?: boolean): void;
   /**
    * A worker's question passed up to lead `id` is shown over its own status ("question: From …"),
    * or no longer (null): the daemon's overlay (internal/store/thread/waiting.go). setStatus then
@@ -849,12 +850,12 @@ export class MockThreadLogs {
   private seen(id: string): void {
     const l = this.log(id);
     if (this.attendedBy(l) && this.world.clearWakeLimit(id) && this.world.reasonOf(id) === "wake limit") {
-      this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
+      this.world.setStatus(id, ThreadStatus.IDLE, "at prompt", true);
       return;
     }
     const last = l.items[l.items.length - 1];
     // A thread reading waiting stays so: the overlay outlives a look, like the daemon's (mock/wakes.ts).
-    if (this.attendedBy(l) && l.pending.length === 0 && last?.payload?.case === "turnEnd" && this.world.statusOf(id) !== ThreadStatus.ERROR && this.world.reasonOf(id) !== "snooze ended" && !this.wakes.has(id)) this.world.setStatus(id, ThreadStatus.IDLE, "at prompt");
+    if (this.attendedBy(l) && l.pending.length === 0 && last?.payload?.case === "turnEnd" && this.world.statusOf(id) !== ThreadStatus.ERROR && this.world.reasonOf(id) !== "snooze ended" && !this.wakes.has(id)) this.world.setStatus(id, ThreadStatus.IDLE, "at prompt", true);
   }
 
   private item(id: string, payload: ItemInit["payload"], over: Partial<ItemInit> & { at?: Date; until?: Date } = {}): ItemInit {

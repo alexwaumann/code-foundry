@@ -150,9 +150,15 @@ export function formatChord(input: string): string {
 /** Clipboard and editing chords: always left to the focused terminal or text field. */
 const editingChords = new Set(["cmd+c", "cmd+v", "cmd+x", "cmd+a", "cmd+z", "cmd+shift+z"]);
 
-/** True for a normalized clipboard/editing chord (never bindable). */
-export function isEditingChord(chord: string): boolean {
-  return editingChords.has(chord);
+/**
+ * Chords the Wails app menu takes (gui/app.go appMenu; ReservedChords in chord.go), plus
+ * cmd+shift+c, which the Pull request surface takes to copy its link.
+ */
+const menuChords = new Set(["cmd+shift+c", "cmd+q", "cmd+h", "cmd+alt+h", "cmd+m", "cmd+ctrl+f"]);
+
+/** True for a normalized chord no command may bind because an editor, the app menu or a surface has it (the view actions aside). */
+export function isTakenChord(chord: string): boolean {
+  return editingChords.has(chord) || menuChords.has(chord);
 }
 
 /**

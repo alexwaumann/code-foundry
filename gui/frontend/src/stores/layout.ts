@@ -237,15 +237,15 @@ export function applyImportedLayout(layout: LayoutView): void {
 let tail: Promise<void> | null = null;
 
 /**
- * Runs an op on the daemon (no change here until its event arrives), after this window's ops
- * already on their way: each LayoutService.Apply takes one op, and two requests in flight can
- * reach the daemon in either order, so one action's ops (several tabs opened, the one to show
- * last) would end with another tab active. With none on its way the op is sent at once. Each
- * caller handles its own op's refusal; the next op is sent after it either way.
- * docs/notes/shell-25i-open-order.md.
+ * Sends a request once this window's ops already on their way are answered: two requests in
+ * flight can reach the daemon in either order, so one action's ops (several tabs opened, the one
+ * to show last) would end with another tab active, two direction keys in a row with the first
+ * one's pane focused, and two resizes at the first one's sizes. With none on its way it is sent at
+ * once. Each caller handles its own refusal; the next request is sent after it either way, so
+ * `send` must not wait for another request of this queue. docs/notes/shell-25i-open-order.md.
  */
-export function applyLayout(op: LayoutOpView): Promise<LayoutApplyView> {
-  const sent = tail === null ? applyLayoutOp(op) : tail.then(() => applyLayoutOp(op));
+export function inOrder<T>(send: () => Promise<T>): Promise<T> {
+  const sent = tail === null ? send() : tail.then(send);
   const settled = sent.then(
     () => undefined,
     () => undefined,
@@ -257,9 +257,15 @@ export function applyLayout(op: LayoutOpView): Promise<LayoutApplyView> {
   return sent;
 }
 
+/** Runs an op on the daemon (no change here until its event arrives), in the window's order (inOrder). */
+export function applyLayout(op: LayoutOpView): Promise<LayoutApplyView> {
+  return inOrder(() => applyLayoutOp(op));
+}
+
 /**
  * Runs a focus op another way than LayoutService.Apply (a command: pane.focus, tab.focus) and
- * answers the rev of the commit it made, or null when it was refused or failed.
+ * answers the rev of the commit it made, or null when it was refused or failed. Called in the
+ * window's order (inOrder), so it must not wait for another op of this queue.
  */
 export type FocusRunner = () => Promise<number | null>;
 
@@ -277,13 +283,13 @@ export function focusPane(paneId: string, run?: FocusRunner): Promise<boolean> {
   return optimistic({ op: "focus_pane", pane: paneId }, run);
 }
 
-async function optimistic(op: FocusOp, run: FocusRunner = async () => (await applyLayout(op)).rev): Promise<boolean> {
+async function optimistic(op: FocusOp, run: FocusRunner = async () => (await applyLayoutOp(op)).rev): Promise<boolean> {
   const p: Pending = { op, rev: null };
   pending.push(p);
   publish();
   let rev: number | null;
   try {
-    rev = await run();
+    rev = await inOrder(run);
   } catch {
     rev = null;
   }
