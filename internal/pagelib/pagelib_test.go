@@ -23,8 +23,8 @@ func TestServedFiles(t *testing.T) {
 		}
 	}
 	for _, p := range paths {
-		if !strings.HasPrefix(p, Prefix) || !(strings.HasSuffix(p, ".js") || strings.HasSuffix(p, ".css")) {
-			t.Errorf("serves %s: want only .js and .css under %s", p, Prefix)
+		if !strings.HasPrefix(p, Prefix) || !(strings.HasSuffix(p, ".js") || strings.HasSuffix(p, ".css") || strings.HasSuffix(p, ".woff2")) {
+			t.Errorf("serves %s: want only .js, .css and .woff2 under %s", p, Prefix)
 		}
 	}
 	// The loader's import map names the same files.

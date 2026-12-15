@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openPluginPage, setPluginTheme } from "./pluginPage";
 
-/** `Code` from `@cf/view` in a plugin page, on the example that shows it (plugins/examples/reader). */
+/** `Code` and `Markdown` from `@cf/view` in a plugin page, on the example that shows it (plugins/examples/reader). */
 
 const READER = "plugins/examples/reader/ui/index.html";
 const row = (page: Page, line: number) => page.locator(`[data-content] [data-line="${String(line)}"]`);
@@ -74,7 +74,7 @@ test("the line in view stays when lines go in above it, and when the box gets na
 });
 
 test("a link to lines marks them and scrolls there, the second time too", async ({ page }) => {
-  const link = page.getByRole("button", { name: "its events" });
+  const link = page.getByRole("link", { name: "its events" });
   const place = () => row(page, 15_000).evaluate((el) => {
     const root = document.querySelector("[role=region]")?.getBoundingClientRect();
     return root ? Math.round(((el.getBoundingClientRect().top - root.top) / root.height) * 100) : 0;
@@ -133,8 +133,39 @@ test("lines are selected by their text or their numbers", async ({ page }) => {
   // Pressing what acts on the lines keeps them.
   await page.getByRole("button", { name: "Copy lines" }).click();
   await expect(status).toHaveText("Copied");
+  expect(await page.evaluate(() => (window as unknown as { pluginHost: { copied: string } }).pluginHost.copied)).toMatch(/^ {2}run: .*\n(.*\n){2}.*$/);
   await page.locator('[data-column-number="12"]').click();
   await expect(status).toHaveText("Line 12");
   await page.locator('[data-column-number="15"]').click({ modifiers: ["Shift"] });
   await expect(status).toHaveText("Lines 12–15");
+});
+
+test("a document's code has the theme's colours, its own Copy, the app's font, and a highlighter loaded once", async ({ page }) => {
+  const keyword = page.locator(".cf-markdown pre .hljs-keyword", { hasText: "const" });
+  const colours = async () => [
+    await keyword.evaluate((el) => getComputedStyle(el).color),
+    await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = "var(--syn-kw)";
+      const { color } = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    }),
+  ];
+  const [dark, slot] = await colours();
+  expect(dark).toBe(slot);
+  const loaded = await page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name));
+  expect(loaded).toEqual([...new Set(loaded)]);
+  // The app's code font comes from the library, the weight that is drawn and no other.
+  const fonts = () => page.evaluate(() => [...document.fonts].map((f) => [f.weight, f.status]));
+  await expect.poll(fonts).toEqual([["400", "loaded"], ["700", "unloaded"]]);
+  expect(await keyword.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?JetBrainsMono Nerd Font Mono/);
+  await setPluginTheme(page, "github-light");
+  await expect.poll(async () => (await colours())[0]).not.toBe(dark);
+  const [light, lightSlot] = await colours();
+  expect(light).toBe(lightSlot);
+
+  await page.getByRole("button", { name: "Copy code" }).first().click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { pluginHost: { copied: string } }).pluginHost.copied)).toBe("npm install --save job-queue # needs Node 22");
 });

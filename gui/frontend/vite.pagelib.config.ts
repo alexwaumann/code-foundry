@@ -21,6 +21,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { appTheme, documentStyles, pageSafelist } from "./src/pagelib/theme.ts";
+import { BUNDLED_FONT_FAMILY } from "./src/terminal/fonts.ts";
 
 const here = import.meta.dirname;
 const outDir = path.resolve(here, "../../internal/pagelib/dist");
@@ -70,19 +71,41 @@ function reactEntries(): Plugin {
 function uiStylesheet(): Plugin {
   const file = path.resolve(here, "src/pagelib/ui.css");
   const index = path.resolve(here, "src/index.css");
-  const files = path.resolve(here, "src/components/files/files.css");
+  // What a File tab loads for a Markdown file, in its order (MarkdownPreview.tsx).
+  const sheets = [index, ...["thread/thread.css", "thread/codeActions.css", "files/files.css"].map((f) => path.resolve(here, "src/components", f))];
   return {
     name: "cf-pagelib-css",
     enforce: "pre",
     load(id) {
       if (id.split("?")[0] !== file) return undefined;
-      this.addWatchFile(index);
-      this.addWatchFile(files);
+      for (const sheet of sheets) this.addWatchFile(sheet);
       return readFileSync(file, "utf8")
         .replace("/* cf:app-theme */", appTheme(readFileSync(index, "utf8")))
-        .replace("/* cf:document */", documentStyles(readFileSync(index, "utf8"), readFileSync(files, "utf8")))
+        .replace("/* cf:document */", documentStyles(...sheets.map((f) => readFileSync(f, "utf8"))))
         .replace("/* cf:safelist */", pageSafelist(readFileSync(index, "utf8")));
     },
+  };
+}
+
+/**
+ * The app's code font, for what draws code in a page (the family's name is in code.css and
+ * thread.css). Appended to ui.css as built: a library build would put the files themselves in
+ * the stylesheet, and as files a browser loads one only once a page shows text in it.
+ */
+function codeFont(): Plugin {
+  return {
+    name: "cf-pagelib-font",
+    // After Vite's own, which puts the stylesheet in the bundle.
+    generateBundle: { order: "post", handler(_opts, bundle) {
+      const css = bundle["ui.css"];
+      if (css?.type !== "asset") throw new Error("no ui.css in the bundle");
+      const faces = ([["regular", 400], ["bold", 700]] as const).map(([name, weight]) => {
+        const file = `fonts/jetbrains-mono-${name}.woff2`;
+        this.emitFile({ type: "asset", fileName: file, source: readFileSync(path.resolve(here, "src/pagelib", file)) });
+        return `@font-face{font-family:"${BUNDLED_FONT_FAMILY}";font-weight:${String(weight)};font-display:block;src:url(${file}) format("woff2")}\n`;
+      });
+      css.source = `${String(css.source).trimEnd()}\n${faces.join("")}`;
+    } },
   };
 }
 
@@ -169,7 +192,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
     ...shared,
-    plugins: [reactEntries(), withoutUnusedHighlighting(), uiStylesheet(), react(), tailwindcss(), uiExports()],
+    plugins: [reactEntries(), withoutUnusedHighlighting(), uiStylesheet(), react(), tailwindcss(), codeFont(), uiExports()],
     build: {
       outDir,
       emptyOutDir: true,

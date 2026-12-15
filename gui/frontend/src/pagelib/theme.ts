@@ -53,14 +53,38 @@ export function appTheme(indexCss: string): string {
   return out.join("\n") + "\n";
 }
 
+/** What a document's rules are written under in the app: a thread, a plugin's node, a File tab. */
+const DOCUMENT_PARENTS = /(?::is\(\.cf-thread, \.cf-plugin-md\)|\.cf-(?:thread|file-md)) (?=\.(?:cf-markdown|cf-code|hljs)\b)/g;
+
 /**
  * The look of a Markdown file in the app, for an element of a page with the class
- * `cf-markdown`: index.css's rules for the class and the File tab's for a document (files.css).
+ * `cf-markdown`: the rules for the class, its code blocks and their colours, from the
+ * stylesheets a File tab loads, in their order. The `--t-*` values they use come along.
  */
-export function documentStyles(indexCss: string, filesCss: string): string {
-  const rules = (css: string) => [...css.matchAll(/^((?:\.cf-file-md )?\.cf-markdown[^{}]*)\{([^{}]*)\}/gm)]
-    .map(([, selector = "", body = ""]) => `${selector.replaceAll(".cf-file-md ", "").trim()} {${remRole(body)}}`);
-  return [...rules(indexCss), ...rules(filesCss)].join("\n") + "\n";
+export function documentStyles(...sheets: string[]): string {
+  const rules: string[] = [];
+  const values = new Map<string, string>();
+  for (const css of sheets.map((s) => s.replace(/\/\*[^]*?\*\//g, ""))) {
+    for (const [, name = "", value = ""] of css.matchAll(/^\s+(--t-[a-z-]+):\s*([^;]+);/gm)) if (!values.has(name)) values.set(name, value);
+    for (const [, written = "", body = ""] of css.matchAll(/^([.:][^{}@]*)\{([^{}]*)\}/gm)) {
+      // The class twice where a parent went, so the same rule wins as in the app.
+      const selector = written.trim().replace(DOCUMENT_PARENTS, ".cf-markdown").replace(/^\.cf-markdown\.(?=cf-code|hljs)/gm, ".cf-markdown .");
+      // A reply being written has rules of its own.
+      if (!/^\.cf-markdown(?!-)\b/.test(selector) || selector.includes("cf-streaming")) continue;
+      rules.push(`${selector} {${remRole(body)}}`);
+    }
+  }
+  const used = new Set<string>();
+  const take = (css: string) => {
+    for (const [, name = ""] of css.matchAll(/var\((--t-[a-z-]+)/g)) {
+      if (used.has(name)) continue;
+      used.add(name);
+      take(values.get(name) ?? "");
+    }
+  };
+  take(rules.join("\n"));
+  const vars = [...used].map((name) => `  ${name}: ${values.get(name) ?? ""};\n`).join("");
+  return [`.cf-markdown {\n${vars}}`, ...rules].join("\n") + "\n";
 }
 
 /** The `--color-cf-*` names index.css's @theme exposes (bg-cf-surface, text-cf-text-muted, …). */

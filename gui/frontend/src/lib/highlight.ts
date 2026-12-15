@@ -16,8 +16,8 @@ export interface Token {
   cls: string;
 }
 
-/** The hast lowlight returns, as far as this file reads it. */
-interface HastNode {
+/** The hast lowlight returns, as far as it is read here. */
+export interface HastNode {
   type: string;
   value?: string;
   properties?: { className?: unknown };
@@ -98,14 +98,20 @@ export function treeLines(root: HastNode): Token[][] {
   return lines;
 }
 
+/** Code as a hast tree, highlighted with `grammar` (grammarFor) or plain when "". */
+export function highlightTree(code: string, grammar: string): HastNode {
+  const plain: HastNode = { type: "root", children: [{ type: "text", value: code }] };
+  if (!grammar) return plain;
+  try {
+    return lowlight.highlight(grammar, code);
+  } catch {
+    return plain;
+  }
+}
+
 /** Code as lines of tokens, highlighted with `grammar` (grammarFor) or plain when "". */
 export function highlightLines(code: string, grammar: string): Token[][] {
-  if (!grammar) return code.split("\n").map((text) => (text ? [{ text, cls: "" }] : []));
-  try {
-    return treeLines(lowlight.highlight(grammar, code));
-  } catch {
-    return code.split("\n").map((text) => (text ? [{ text, cls: "" }] : []));
-  }
+  return treeLines(highlightTree(code, grammar));
 }
 
 /**

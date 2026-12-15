@@ -1704,6 +1704,9 @@ without giving its content to the shell.
   `Code` runs the app's highlighter (`@pierre/diffs`) on the page's own thread a few
   milliseconds at a time, as a page has no worker, with colours that are the theme's custom
   properties. It and each language are chunks that load with the first file that needs them.
+  A document in `cf-markdown` has the File tab's styles, taken from its stylesheets, and
+  `lib/highlight`'s colours, in slices too. `ui.css` names the app's code font, without its
+  icons (`scripts/page-fonts.sh`), so a page draws code alike on a Mac that lacks it.
 * **The theme**: the GUI publishes its active theme and resolved slots with
   `UiService.PublishTheme`; the pages listener serves them as `/cf/theme.css` and
   `/cf/theme.json` (`internal/theme`, `docs/notes/theme-css-route.md`).

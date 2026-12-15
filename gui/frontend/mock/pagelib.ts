@@ -9,9 +9,9 @@ import { fileURLToPath } from "node:url";
 
 const dist = fileURLToPath(new URL("../../../internal/pagelib/dist/", import.meta.url));
 
-const TYPES: Record<string, string> = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+const TYPES: Record<string, string> = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
 
-/** GET /cf/<a .js or .css file in dist>; undefined for any other path. */
+/** GET /cf/<a .js, .css or .woff2 file in dist>; undefined for any other path. */
 export function pagelibRoute(pathname: string): { type: string; body: Buffer } | undefined {
   if (!pathname.startsWith("/cf/")) return undefined;
   const rel = pathname.slice("/cf/".length);

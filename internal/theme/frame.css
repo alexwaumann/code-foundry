@@ -7,7 +7,8 @@
  * /cf/ui.css or /cf/tailwind.js (later in that layer) beats them; the statement names
  * Tailwind's layer order first, so a layer this file opens keeps its place: properties too,
  * whose --tw-* fallbacks (a WebKit without margin-trim) must lose to every utility.
- * html's background is in the base layer, so a utility on <html> beats it. It is
+ * html's background is in the base layer, so a utility on <html> beats it, and code's font,
+ * so /cf/ui.css's look of a document does. The background is
  * transparent where the app draws the surface behind the page (--cf-page-canvas,
  * internal/preview/paint.go): a body's background fills the view only while html has none. */
 @layer properties, theme, base, components, utilities;
@@ -71,13 +72,13 @@
   :where(html) {
     background-color: var(--cf-page-canvas, var(--cf-surface));
   }
+  :where(code, kbd, pre, samp) {
+    font-family: var(--font-mono);
+  }
 }
 :where(html) {
   color: var(--cf-text);
   font-family: var(--font-sans);
-}
-:where(code, kbd, pre, samp) {
-  font-family: var(--font-mono);
 }
 :where(a) {
   color: var(--cf-link);

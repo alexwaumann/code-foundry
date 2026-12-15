@@ -70,6 +70,10 @@ const readme = `<img src="docs/logo.svg" alt="Three lines of text" width="48">
 A small job queue. It runs **four** jobs at once unless you say otherwise, and the rest wait
 by priority. The whole of it is [one file](src/queue.ts).
 
+\`\`\`sh
+npm install --save job-queue # needs Node 22
+\`\`\`
+
 ## Usage
 
 \`\`\`ts

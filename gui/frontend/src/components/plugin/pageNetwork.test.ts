@@ -39,6 +39,8 @@ it("opens the network in the document's policy and keeps frames, plugins, forms 
     const policy = new Map(/content="([^"]+)"/.exec(src)?.[1]?.split("; ").map(rule => { const [name = "", ...rest] = rule.split(" "); return [name, rest]; }));
     for (const name of ["script-src", "style-src", "img-src", "font-src", "media-src", "connect-src"]) expect(policy.get(name)).toEqual(expect.arrayContaining(["http:", "https:"]));
     expect(policy.get("connect-src")).toEqual(expect.arrayContaining(["ws:", "wss:"]));
+    // The library's stylesheet brings a font.
+    expect(policy.get("font-src")).toContain("cf-sdk:");
     expect(policy.get("default-src")).toEqual(["'none'"]);
     expect(policy.get("form-action")).toEqual(["'none'"]);
     expect(policy.get("script-src")).not.toContain("'unsafe-eval'");

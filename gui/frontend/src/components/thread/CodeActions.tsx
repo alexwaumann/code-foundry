@@ -9,7 +9,7 @@ import { useCodeRun } from "./codeContext";
 import "./codeActions.css";
 
 /** The header's quiet buttons: an icon and a word, no tooltip (the word is the name), no transition. */
-const HEAD_BUTTON = "h-5 gap-1 px-1.5 text-caption-sm text-cf-text-muted transition-none hover:text-cf-text has-[>svg]:px-1.5 [&_svg]:size-3";
+export const HEAD_BUTTON = "h-5 gap-1 px-1.5 text-caption-sm text-cf-text-muted transition-none hover:text-cf-text has-[>svg]:px-1.5 [&_svg]:size-3";
 
 /**
  * Copy with its word: "Copy", then a check and "Copied" in the success colour for a moment

@@ -62,7 +62,8 @@ const stop = cfView.watch("file.stat", { path }, (stat) => {
 `Code` from `@cf/view` (see [pages](pages.md)) draws a file as the app does, in the
 current theme. It scrolls inside its parent, so give the parent a height. Only the rows
 near the view are in the document, and a file of 30,000 lines is fine. The highlighter
-loads with the first `Code`.
+loads with the first `Code`. `Code` and `Markdown` need `ui.css`, which also brings the app's
+code font. The font loads when the page first shows text in it, so do not ship or name one.
 
 ```jsx
 <Code name="src/queue.ts" text={text} wrap={wrap}
@@ -82,8 +83,10 @@ key alone. If you call `cfView.rememberDraft` yourself, carry it over.
 
 ## Drawing Markdown
 
-Put `Markdown`, also from `@cf/view`, in an element with the class `cf-markdown` for the
-app's document styles. Say where relative links and images go.
+Put `Markdown`, also from `@cf/view`, in an element with the class `cf-markdown` and it
+looks as a file in the app does. Code blocks have their colours, their language and a Copy button. Tables have a
+frame. Without the class you get bare elements for your own styles, and code has no colours.
+Set the class from the start, not later. Say where relative links and images go.
 
 ```jsx
 <div className="cf-markdown">

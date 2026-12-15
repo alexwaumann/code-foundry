@@ -67,6 +67,8 @@ type file struct {
 var contentTypes = map[string]string{
 	".js":  "text/javascript; charset=utf-8",
 	".css": "text/css; charset=utf-8",
+	// The app's code font, which ui.css names.
+	".woff2": "font/woff2",
 }
 
 // files is every served file by its URL path, read once from the embedded dist.

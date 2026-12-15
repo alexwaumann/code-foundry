@@ -15,5 +15,11 @@ Files are unmodified. Licenses:
 - `NERD-FONTS-LICENSE.md`: the Nerd Fonts repository LICENSE at tag v3.5.1 (OFL for patched
   fonts; MIT for the patcher; icon-set licenses are listed in the upstream license audit).
 
+The licence is also in `scripts/THIRD-PARTY-NOTICES.txt`, which ships with a release.
+
+Plugin pages get a smaller copy of both weights, without the icons
+(`src/pagelib/fonts`, made from these files by `scripts/page-fonts.sh`; run it again when
+these change).
+
 Declared in `src/index.css` (@font-face) and loaded before the first terminal opens by
 `src/terminal/fonts.ts`. See `docs/notes/bundled-nerd-font.md`.
