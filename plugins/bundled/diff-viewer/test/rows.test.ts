@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { age, commitRows, filterFiles, firstChange, fitTop, inOrder, splitPath, step } from "../src/rows.ts";
+import { age, commitRows, filterFiles, firstChange, fitTop, splitPath, step } from "../src/rows.ts";
 
 test("a path's folder and name", () => {
   expect(splitPath("src/a/b.ts")).toEqual({ folder: "src/a/", name: "b.ts" });
@@ -9,10 +9,6 @@ test("a path's folder and name", () => {
 
 describe("the list", () => {
   const files = [{ path: "a.ts" }, { path: "src/b.ts", oldPath: "lib/Old.ts" }, { path: "c.ts" }];
-  test("has conflicts first, and untracked files among the others", () => {
-    const of = (path: string, status: "modified" | "untracked" | "conflicted") => ({ path, status });
-    expect(inOrder([of("z.ts", "conflicted"), of("b.ts", "modified"), of("c.ts", "modified"), of(".env", "untracked")]).map(({ path }) => path)).toEqual(["z.ts", ".env", "b.ts", "c.ts"]);
-  });
   test("is filtered by both paths of a rename", () => {
     expect(filterFiles(files, " old ")).toEqual([files[1]!]);
     expect(filterFiles(files, "")).toBe(files);

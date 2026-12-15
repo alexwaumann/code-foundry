@@ -1250,7 +1250,8 @@ export const PluginSnapshotSchema: GenMessage<PluginSnapshot> = /*@__PURE__*/
  * instance key from them: <plugin>/<surface>/<scope id>, where the scope id is
  * "global", "thread:<id>", "project:<id>", "worktree:<path>", "item:<id>", "pr:<owner>/<repo>#<n>"
  * or "file:<context>:<path>", where <context> stands for the tab's thread and the file's
- * checkout: the same file opened from two threads is two instances.
+ * checkout: the same file opened from two threads is two instances. So is a pull request, as
+ * "pr:<context>:<owner>/<repo>#<n>", for a surface that draws one of the app's views.
  *
  * @generated from message codefoundry.v1.SurfaceRef
  */

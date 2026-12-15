@@ -34,7 +34,7 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   const { data: answer, error: unread } = useResource("pr.detail", target);
   const detail = answer?.detail;
   const pr = detail?.pullRequest;
-  const { data, error: failed, reload } = usePullRequestDiff(pr ? { ...target, headSha: pr.headSha } : null);
+  const { data, error: failed, code, reload } = usePullRequestDiff(pr ? { ...target, headSha: pr.headSha } : null);
   const error = failed ?? (pr ? undefined : unread ?? detail?.lastError);
 
   const files = data?.files;
@@ -52,7 +52,7 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   function body() {
     if (!files) return error
       ? <State icon={TriangleAlert} title="Cannot load the diff" detail={error}><span className="row">
-          <Button variant="outline" size="sm" onClick={refresh}>Retry</Button><Button variant="outline" size="sm" onClick={onGitHub}>Open on GitHub</Button></span></State>
+          {code !== "too-large" && <Button variant="outline" size="sm" onClick={refresh}>Retry</Button>}<Button variant="outline" size="sm" onClick={onGitHub}>Open on GitHub</Button></span></State>
       : <p className="loading text-caption">Loading…</p>;
     if (!path || !files.length) return <State icon={GitCompare} title="No changes" detail="This pull request changes no files." />;
     return <div className="columns">

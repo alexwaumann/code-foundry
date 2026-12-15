@@ -1630,7 +1630,9 @@ export class MockPlugins {
     const s = p.manifest.surfaces.find((x) => x.id === ref.surface);
     if (!s) throw notFound(`plugin ${ref.plugin} has no surface ${q(ref.surface)}`);
     if (!p.enabled) throw precondition(`plugin ${ref.plugin} is disabled`);
-    const target = ref.target ? placeTarget(s.scope || "thread", ref.target, this.env(ref.context).thread?.id ?? "", this.deps) : undefined;
+    // tabThread (target.go): a pull request surface that draws none of the app's views is told of no thread.
+    const thread = s.scope === "pr" && !s.provides ? "" : (this.env(ref.context).thread?.id ?? "");
+    const target = ref.target ? placeTarget(s.scope || "thread", ref.target, thread, this.deps) : undefined;
     const { scope, why, threadId } = target ? { scope: target.scope, why: "", threadId: target.context.threadId ?? "" } : this.scopeOf(s, ref.context);
     if (why) throw precondition(`${ref.plugin} ${ref.surface} is not available here: ${why}`);
     const a = this.evalWhen(s.when ?? "", ref.context);

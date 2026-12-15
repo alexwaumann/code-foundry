@@ -52,7 +52,7 @@ const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><
     if (diff) $("files").textContent = atob(diff.contents).match(/^diff --git .*$/gm).join(", ");
   }
   cfView.subscribe(({ model, location }) => {
-    $("of").textContent = model.worktreePath || model.repo + "#" + model.number;
+    $("of").textContent = model.worktreePath || model.repo + "#" + model.number + (model.threadId ? " of " + model.threadId : "");
     $("now").textContent = [side(location.base), side(location.head), location.path || "no file", location.seq ? "opened at it" : "", location.paths ? "only " + location.paths : "", location.hide ? "without " + location.hide : ""].filter(Boolean).join(", ");
     if (model.worktreePath) compare(model, location);
     else patch(model);

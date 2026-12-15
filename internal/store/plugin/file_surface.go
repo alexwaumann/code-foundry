@@ -7,7 +7,6 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
@@ -24,10 +23,8 @@ func parseFile(path string) (pluginsdk.UiContext, error) {
 // placeFile adds the registered checkout that holds the file (whatever the tab was opened
 // from, so a file of one project never says it is another's) and the tab's thread. The path in
 // the checkout is spelled as the file's is.
-func (m *Manager) placeFile(path string, model pluginsdk.UiContext, uctx command.Context) (string, pluginsdk.UiContext) {
-	if t, ok := m.factEnv(uctx).thread(); ok {
-		model.ThreadID = t.ID
-	}
+func (m *Manager) placeFile(path string, model pluginsdk.UiContext, thread string) (string, pluginsdk.UiContext) {
+	model.ThreadID = thread
 	if m.opts.Facts != nil {
 		model.ProjectID, model.WorktreePath, model.PathInWorktree = m.opts.Facts.Checkout(path)
 	}

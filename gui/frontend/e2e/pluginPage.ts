@@ -110,8 +110,8 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       }
       if (data.type === "cf:view:unwatchResource") watches.delete(id);
       if (data.type === "cf:view:location" && data.change && served) {
-        // As the app's tab keeps it: null takes a member away, and a path without an oldPath drops the old one.
-        const now: Record<string, unknown> = { ...served.location, ...("path" in data.change && { oldPath: null }), ...data.change };
+        // As the app's tab keeps it: null takes a member away, a path without an oldPath drops the old one, and a side leaves the commit.
+        const now: Record<string, unknown> = { ...served.location, ...("path" in data.change && { oldPath: null }), ...(("base" in data.change || "head" in data.change) && { commit: null }), ...data.change };
         served.location = Object.fromEntries(Object.entries(now).filter(([, value]) => value !== null));
         snapshot(theme);
       }

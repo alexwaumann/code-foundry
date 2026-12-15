@@ -150,6 +150,34 @@ describe("a Diff tab", () => {
     expect(reportPageErrors).not.toHaveBeenCalled();
   });
 
+  it("hands the commit that it is at to the app's own view with the way back, and takes it from there", async () => {
+    const sha = "c".repeat(40), parent = "b".repeat(40);
+    const commit = { sha, back: { base: { kind: "merge-base" }, head: { kind: "working-tree" }, path: "b.ts", oldPath: "a.ts" } };
+    const own = { project: "web", worktree: W, own: "1" };
+    const there = { ...own, base: `ref:${parent}`, head: `ref:${sha}`, commit: sha, backBase: "merge-base", backHead: "working", backPath: "b.ts", backOldPath: "a.ts" };
+    await show(diffTab(target({ file: "b.ts", oldPath: "a.ts" })));
+    await live(I);
+    setLocation(I, { base: { kind: "ref", ref: parent }, head: { kind: "ref", ref: sha }, path: null, commit });
+    await settle();
+    expect(tabNow()?.params).toEqual(there);
+    expect(locations().at(-1)).toEqual({ base: { kind: "ref", ref: parent }, head: { kind: "ref", ref: sha }, commit, seq: 0 });
+    act(() => { useMenus.getState().get("t-0")?.fallback?.run(); });
+    fireEvent.click(screen.getByRole("button", { name: "All changes" }));
+    await settle();
+    expect(tabNow()?.params).toEqual({ ...own, path: "b.ts", oldPath: "a.ts" });
+    // The other way: the app's view went to a commit, and the page knows the way back.
+    const { setTabParams } = await import("@/shell/host");
+    act(() => { setTabParams("current", "t-0", () => there); });
+    act(() => { useMenus.getState().get("t-0")?.fallback?.run(); });
+    await settle();
+    await live(I);
+    expect(locations().at(-1)).toMatchObject({ commit });
+    setLocation(I, { ...commit.back, commit: null });
+    await settle();
+    expect(tabNow()?.params).toEqual({ ...own, path: "b.ts", oldPath: "a.ts" });
+    expect(reportPageErrors).not.toHaveBeenCalled();
+  });
+
   it("changes nothing for what the page may not set, and says so in the plugin's log", async () => {
     await show(diffTab(target({ thread: "s-1", paths: ["a.ts"] })));
     await live(I);
@@ -251,7 +279,7 @@ describe("a pull request's diff tab", () => {
   it("has one page for the pull request, and the file as its location", async () => {
     const tab = prDiffTab({ slug: "O/web", number: 7, file: "a.ts", seq: 3 });
     await show(tab);
-    expect(surfaces.streams.map((s) => s.ref)).toMatchObject([{ surface: "pr-diff", target: "pr:o/web#7", context: { activeThreadId: "" } }]);
+    expect(surfaces.streams.map((s) => s.ref)).toMatchObject([{ surface: "pr-diff", target: "pr:o/web#7", context: { activeThreadId: "s-1" } }]);
     await live(P);
     expect(screen.queryByTestId("pr-diff")).toBeNull();
     expect(locations()).toEqual([{ path: "a.ts", seq: 3 }]);

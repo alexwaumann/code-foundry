@@ -56,12 +56,13 @@ const targetScopes: Readonly<Record<string, (value: string, threadId: string, de
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(item)) throw invalid("expected an item id of 1 to 128 letters, digits, dots, underscores or hyphens starting with a letter or digit");
     return { scope: `item:${item}`, context: { item } };
   },
-  pr(value) {
+  pr(value, threadId) {
     const [, slug = "", number = ""] = /^([^#]*)#([1-9]\d*)$/.exec(value) ?? [];
     let repo = "";
     try { repo = normalizeSlug(slug); } catch { /* refused below */ }
     if (!repo || Number(number) > 2 ** 31 - 1) throw invalid("expected owner/name and a positive pull request number");
-    return { scope: `pr:${repo}#${number}`, context: { repo, number: Number(number) } };
+    const name = `${repo}#${number}`;
+    return { scope: threadId ? scopeId("pr", name, threadId) : `pr:${name}`, context: { repo, number: Number(number), ...(threadId && { threadId }) } };
   },
   file(path, threadId, deps) {
     if (!isCleanPath(path)) throw invalid("expected the absolute path of a file, without . or .. or a slash at its end");
@@ -117,6 +118,8 @@ export class PagePreferences {
   handle(instance: string, q: { stateJson?: string | undefined; sharedJson?: string | undefined }): { stateJson: string; sharedJson: string } {
     const surface = instance.split("/", 2).join("/");
     const done = { stateJson: "", sharedJson: "" };
+    // savedKey (target.go): a pull request has one set of values for all threads.
+    instance = instance.replace(/\/pr:[0-9a-f]{12}:/, "/pr:");
     if (q.stateJson !== undefined) {
       if (q.stateJson === "null") this.own.delete(instance);
       else this.own.set(instance, q.stateJson);

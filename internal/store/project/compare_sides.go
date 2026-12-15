@@ -99,7 +99,17 @@ func (g *Git) Compare(ctx context.Context, req CompareRequest) (WorktreeCompare,
 	if err != nil {
 		return WorktreeCompare{}, err
 	}
-	slices.SortStableFunc(res.Files, func(a, b CompareChange) int { return cmp.Compare(capRank(a), capRank(b)) })
+	// In the order of the app's Diff tab (gui/frontend/src/components/diff/files.ts): the
+	// conflicts, then the others, each by path as fill has them.
+	first, rest := make([]CompareChange, 0, len(res.Files)), []CompareChange(nil)
+	for _, f := range res.Files {
+		if f.Status == "U" {
+			first = append(first, f)
+		} else {
+			rest = append(rest, f)
+		}
+	}
+	res.Files = append(first, rest...)
 	return res, nil
 }
 

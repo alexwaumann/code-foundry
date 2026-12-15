@@ -8,6 +8,6 @@ export const viewRoles = {
   "pull-requests": { scope: "global", setting: "plugins.pull_requests_view", reuse: false, keeps: [] },
   "pull-request": { scope: "pr", setting: "plugins.pull_request_view", reuse: false, keeps: [] },
   "file": { scope: "file", setting: "plugins.file_view", reuse: true, keeps: [] },
-  "diff": { scope: "worktree", setting: "plugins.diff_view", reuse: true, keeps: ["base", "head", "path", "oldPath"] },
+  "diff": { scope: "worktree", setting: "plugins.diff_view", reuse: true, keeps: ["base", "head", "path", "oldPath", "commit"] },
   "pull-request-diff": { scope: "pr", setting: "plugins.pull_request_diff_view", reuse: true, keeps: ["path"] },
 } as const;

@@ -19,14 +19,15 @@ import (
 type targetScope struct {
 	// parse is what value says by itself.
 	parse func(value string) (pluginsdk.UiContext, error)
-	// place is the instance's scope id and its whole context, opened with uctx. It has no
-	// error: what the app does not know is left out. It is nil for a scope whose value says all.
+	// place is the instance's scope id and its whole context, for a tab of thread ("" for
+	// none). It has no error: what the app does not know is left out. It is nil for a scope
+	// whose value says all.
 	//
 	// All that place adds is in the scope id, so an instance's context never changes, and a page
 	// that stays up under one instance key keeps the thread and the checkout it was told of.
 	// While it is watched, the id is made again at each change of the threads and the projects.
 	// When that is another one the watchers go on to the instance it names (surfaceHub.recheck).
-	place func(m *Manager, value string, model pluginsdk.UiContext, uctx command.Context) (string, pluginsdk.UiContext)
+	place func(m *Manager, value string, model pluginsdk.UiContext, thread string) (string, pluginsdk.UiContext)
 	// open checks a placed context and completes it. It may read the disk.
 	open func(m *Manager, model *pluginsdk.UiContext) error
 }
@@ -35,31 +36,39 @@ type targetScope struct {
 // it here, in mock/pluginPages.ts and to plugin.surface's arguments (surfaceRef).
 var targetScopes = map[string]targetScope{
 	pluginsdk.ScopeItem:     {parse: parseItem},
-	pluginsdk.ScopePR:       {parse: parsePR},
+	pluginsdk.ScopePR:       {parse: parsePR, place: placePR},
 	pluginsdk.ScopeFile:     {parse: parseFile, place: (*Manager).placeFile, open: (*Manager).openFile},
 	pluginsdk.ScopeWorktree: {parse: parseWorktree, place: (*Manager).placeWorktree, open: openWorktree},
 }
 
+// tabThread is the thread that the page of a tab opened with uctx is told of, "" for none. A pull
+// request surface that draws none of the app's views has one instance for every viewer, and that
+// one is told of no thread.
+func (m *Manager) tabThread(spec pluginsdk.SurfaceSpec, uctx command.Context) string {
+	if spec.Scope == pluginsdk.ScopePR && spec.Provides == "" {
+		return ""
+	}
+	t, _ := m.factEnv(uctx).thread()
+	return t.ID
+}
+
 // target is a surface's target, resolved with uctx: the instance's scope id and its context.
-func (m *Manager) target(scope, target string, uctx command.Context) (string, pluginsdk.UiContext, error) {
+func (m *Manager) target(spec pluginsdk.SurfaceSpec, target string, uctx command.Context) (string, pluginsdk.UiContext, error) {
 	kind, value, ok := strings.Cut(target, ":")
-	if !ok || scope != kind {
-		return "", pluginsdk.UiContext{}, fmt.Errorf("%w: target does not match %s surface", ErrInvalidArgument, scope)
+	if !ok || spec.Scope != kind {
+		return "", pluginsdk.UiContext{}, fmt.Errorf("%w: target does not match %s surface", ErrInvalidArgument, spec.Scope)
 	}
 	t, ok := targetScopes[kind]
 	if !ok {
-		return "", pluginsdk.UiContext{}, fmt.Errorf("%w: a %s surface takes no target", ErrInvalidArgument, scope)
+		return "", pluginsdk.UiContext{}, fmt.Errorf("%w: a %s surface takes no target", ErrInvalidArgument, spec.Scope)
 	}
 	model, err := t.parse(value)
 	if err != nil {
 		return "", model, err
 	}
 	id := target
-	if model.Repo != "" {
-		id = fmt.Sprintf("pr:%s#%d", model.Repo, model.Number)
-	}
 	if t.place != nil {
-		id, model = t.place(m, value, model, uctx)
+		id, model = t.place(m, value, model, m.tabThread(spec, uctx))
 	}
 	if t.open != nil {
 		err = t.open(m, &model)
@@ -67,21 +76,25 @@ func (m *Manager) target(scope, target string, uctx command.Context) (string, pl
 	return id, model, err
 }
 
-// targetMoved reports whether target, opened with uctx, names another instance now than the
-// one with this scope id: a project or a worktree was added or removed around it, or its
+// targetMoved reports whether a surface's target, opened with uctx, names another instance now than in: a project or a worktree was added or removed around it, or its
 // thread is gone. What the instance says is then wrong.
-func (m *Manager) targetMoved(target string, uctx command.Context, id string) bool {
+func (m *Manager) targetMoved(in *instance, target string, uctx command.Context) bool {
 	kind, value, _ := strings.Cut(target, ":")
 	t := targetScopes[kind]
 	if t.place == nil {
 		return false
 	}
+	p, _ := m.Snapshot().Plugin(in.plugin)
+	spec, ok := surfaceSpec(p, in.surfaceID)
+	if !ok {
+		return false // the plugin or the surface is gone, which is for verdict
+	}
 	model, err := t.parse(value)
 	if err != nil {
 		return false
 	}
-	now, _ := t.place(m, value, model, uctx)
-	return now != id
+	now, _ := t.place(m, value, model, m.tabThread(spec, uctx))
+	return now != in.scope
 }
 
 var itemID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
@@ -101,6 +114,28 @@ func parsePR(value string) (pluginsdk.UiContext, error) {
 		return pluginsdk.UiContext{}, fmt.Errorf("%w: expected owner/name and a positive pull request number", ErrInvalidArgument)
 	}
 	return pluginsdk.UiContext{Repo: repo, Number: int32(n)}, nil
+}
+
+// prID is the scope id of a pull request, and the target that names it.
+func prID(model pluginsdk.UiContext) string { return fmt.Sprintf("pr:%s#%d", model.Repo, model.Number) }
+
+// placePR adds the tab's thread. Without one the id is the target itself.
+func placePR(_ *Manager, _ string, model pluginsdk.UiContext, thread string) (string, pluginsdk.UiContext) {
+	id := prID(model)
+	if thread != "" {
+		model.ThreadID = thread
+		id = scopeID(pluginsdk.ScopePR, strings.TrimPrefix(id, "pr:"), thread)
+	}
+	return id, model
+}
+
+// savedKey names what an instance's page keeps on disk. It is the instance, except that a pull
+// request has one set of values for all threads.
+func savedKey(in *instance) string {
+	if in.pctx.Repo != "" {
+		return InstanceKey(in.plugin, in.surfaceID, prID(in.pctx))
+	}
+	return in.key
 }
 
 // maxTargetPath is the longest path in a target, in bytes (PATH_MAX has the NUL too).

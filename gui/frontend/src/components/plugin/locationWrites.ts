@@ -1,7 +1,7 @@
 import { findTab, tabParamsSent } from "@/shell/host";
 import type { viewRoles } from "@/api/viewRoles";
 import type { LocationChange } from "@/pagelib/view";
-import { checkedChange } from "@/surfaces/pageLocation";
+import { changeableNow, checkedChange, joinedChanges } from "@/surfaces/pageLocation";
 
 /** What a page sets of its tab's location, unchecked: the answer is the text of why not. */
 export type LocationWrite = (change: unknown) => string | undefined;
@@ -25,10 +25,9 @@ export function locationWrites(view: keyof typeof viewRoles, tabId: string, keep
     });
   }
   return (asked) => {
-    const file = next?.path === undefined ? findTab("current", tabId)?.params.path : next.path;
-    const change = checkedChange(view, asked, file ?? "");
+    const change = checkedChange(view, asked, { ...changeableNow(findTab("current", tabId)?.params ?? {}), ...next });
     if (typeof change === "string") return change;
-    if (sending) next = { ...next, ...change };
+    if (sending) next = joinedChanges(next ?? {}, change);
     else send(change);
     return undefined;
   };

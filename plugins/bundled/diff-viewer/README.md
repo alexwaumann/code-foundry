@@ -19,10 +19,10 @@ checkout while it changes.
 and your review in the app's dialog.
 
 Select lines by their numbers or their text to quote them: **Add to message** puts the place and the
-lines in the composer of the tab's thread and sends nothing. A pull request's diff does not have it,
-since the app does not tell a page there which thread the tab belongs to.
+lines in the composer of the tab's thread and sends nothing. A tab without a thread does not have it.
 
-The app keeps the two sides and the file with the tab. The layout and line wrap are kept for all
+The app keeps the two sides, the file and the commit that you are at with the tab, also when you
+change viewers. The layout and line wrap are kept for all
 tabs of a kind.
 
 ## Make it yours
@@ -40,7 +40,7 @@ in Settings.
 - In your copy run `bun install`, then `bun run tsc` to check and emit JavaScript into
   `ui/lib`, and `bun test`. Restart the copy from Settings after rebuilding.
 
-The tab, and not the page, has the two sides and the file. `src/useLocation.ts` reads them from the
+The tab, and not the page, has the two sides, the file and the commit. `src/useLocation.ts` reads them from the
 snapshot and asks the app to change them, so a page draws what it is told, also when the app opens
 the tab at another file. Keep what else should outlive a page in `usePreference` for one tab and in
 `useSharedPreference` for all.

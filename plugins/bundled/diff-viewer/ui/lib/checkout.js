@@ -9,8 +9,8 @@ import { CompareBar } from "./compareBar.js";
 import { FileList } from "./fileList.js";
 import { FileView } from "./fileView.js";
 import { useLook } from "./layout.js";
-import { count, inOrder } from "./rows.js";
-import { commitSides, sideName, visitAt, visitTo } from "./sides.js";
+import { count } from "./rows.js";
+import { allChanges, sideName, toCommit } from "./sides.js";
 import { Notice, State } from "./states.js";
 import { open, useAct } from "./useAct.js";
 import { useLocation } from "./useLocation.js";
@@ -30,7 +30,7 @@ function notesOf({ skippedNames, refusedFiles }) {
 export function Checkout({ model, given }) {
     const { projectId, worktreePath: worktree } = model;
     const { location, go } = useLocation(given);
-    const { base, head, paths, hide = [] } = location;
+    const { base, head, paths, hide = [], commit: visit } = location;
     const beside = useWidthOver(BESIDE);
     const height = useHeight();
     const look = useLook();
@@ -38,8 +38,6 @@ export function Checkout({ model, given }) {
     const [query, setQuery] = useDraft("filter", "");
     const [folded, setFolded] = usePreference("folded", null);
     const [commitsOpen, setCommitsOpen] = usePreference("commits", false);
-    const [lastVisit, setVisit] = usePreference("visit", null);
-    const visit = visitAt(lastVisit, location);
     const target = { projectId, worktree, base, head, ...(paths && { paths }) };
     const { data, error, reload } = useComparison(target);
     // On the way to and from a commit the last list stays until the next is there, and with it the reader's place.
@@ -47,8 +45,7 @@ export function Checkout({ model, given }) {
     if (data && data !== last?.data)
         setLast({ data, visit: !!visit });
     const listed = data ?? (!error && (visit || last?.visit) ? last?.data : undefined);
-    const listedFiles = useMemo(() => inOrder(listed?.files ?? none), [listed]);
-    const files = data ? listedFiles : none;
+    const files = data?.files ?? none;
     const path = location.path ?? files[0]?.path;
     const found = files.find((file) => file.path === path);
     // A tab that lists only some paths can still be opened at another file.
@@ -74,11 +71,9 @@ export function Checkout({ model, given }) {
     const { log, reload: readLog } = useCommits(hasCommits ? { projectId, worktree, base: of.base, head: of.head } : null, stamp);
     const commits = log?.commits ?? [];
     const pickCommit = useCallback((commit) => {
-        if (commit.commit === visit?.commit)
-            return;
-        setVisit(visitTo(commit, visit, location));
-        go({ ...commitSides(commit), path: null });
-    }, [visit, location, go, setVisit]);
+        if (commit.commit !== location.commit?.sha)
+            go(toCommit(commit, location));
+    }, [location, go]);
     const setSides = (toBase, toHead) => {
         // A rename runs the other way once the sides are swapped.
         const swapped = toBase === head && toHead === base;
@@ -108,7 +103,7 @@ export function Checkout({ model, given }) {
                 : _jsx("p", { className: "loading text-caption", children: "Loading\u2026" });
         if (data && !path && !visit && !commits.length)
             return shown();
-        return _jsxs("div", { className: beside ? "columns" : "stack", children: [!hide.includes("files") && _jsx(FileList, { files: listedFiles, current: found?.path, onPick: pick, beside: beside, height: height, query: query, onQuery: setQuery, folded: folded, onFold: setFolded, totals: listed.totals, notes: notes, footHeight: commits.length ? commitsHeight(commits.length, height, beside, commitsOpen) : 0, foot: log && commits.length > 0 && _jsx(CommitList, { log: log, current: visit?.commit, open: commitsOpen, onOpen: setCommitsOpen, onPick: pickCommit, beside: beside, height: height }) }, String(beside)), _jsxs("div", { className: "right", children: [visit && _jsx(CommitBand, { projectId: projectId, worktree: worktree, sha: visit.commit, commit: commits.find(({ commit }) => commit === visit.commit), onUrl: (url) => void act(view.invoke("url.open", { url })) }, visit.commit), shown()] })] });
+        return _jsxs("div", { className: beside ? "columns" : "stack", children: [!hide.includes("files") && _jsx(FileList, { files: listed.files, current: found?.path, onPick: pick, beside: beside, height: height, query: query, onQuery: setQuery, folded: folded, onFold: setFolded, totals: listed.totals, notes: notes, footHeight: commits.length ? commitsHeight(commits.length, height, beside, commitsOpen) : 0, foot: log && commits.length > 0 && _jsx(CommitList, { log: log, current: visit?.sha, open: commitsOpen, onOpen: setCommitsOpen, onPick: pickCommit, beside: beside, height: height }) }, String(beside)), _jsxs("div", { className: "right", children: [visit && _jsx(CommitBand, { projectId: projectId, worktree: worktree, sha: visit.sha, commit: commits.find(({ commit }) => commit === visit.sha), onUrl: (url) => void act(view.invoke("url.open", { url })) }, visit.sha), shown()] })] });
     }
-    return _jsxs("main", { children: [!hide.includes("compare") && _jsx(CompareBar, { projectId: projectId, base: base, head: head, names: names, wide: beside, look: look, onSides: setSides, onAll: visit ? () => go({ base: visit.back.base, head: visit.back.head, path: visit.back.path ?? null, ...(visit.back.oldPath && { oldPath: visit.back.oldPath }) }) : undefined }), problem && _jsx(Notice, { children: problem }), data && error && _jsxs(Notice, { children: ["Refresh failed: ", error] }), body()] });
+    return _jsxs("main", { children: [!hide.includes("compare") && _jsx(CompareBar, { projectId: projectId, base: base, head: head, names: names, wide: beside, look: look, onSides: setSides, onAll: visit ? () => go(allChanges(visit)) : undefined }), problem && _jsx(Notice, { children: problem }), data && error && _jsxs(Notice, { children: ["Refresh failed: ", error] }), body()] });
 }

@@ -1504,7 +1504,7 @@ declare module "@cf/internal/pagelib/operations" {
   export interface GitComparison {
       base: ResolvedSource;
       head: ResolvedSource;
-      /** Files with conflicts first, then tracked ones, then untracked ones, each by path. Up to 2000 on a page. */
+      /** Files with conflicts first, then all the others, each by path, as the app lists them. Up to 2000 on a page. */
       files: ComparedFile[];
       /** Give it to git.compare as after for the files that follow. Left out on the last page. */
       next?: string;
@@ -2147,8 +2147,8 @@ declare module "@cf/internal/pagelib/patch" {
 }
 declare module "@cf/internal/pagelib/pullRequestDiff" {
   import type { DiffFile } from "@cf/internal/pagelib/Diff";
-  import type { PullRequestRevision } from "@cf/internal/pagelib/operations";
-  /** One immutable patch, read in bounded parts. Reject on a changed base or content. */
+  import type { PageErrorCode, PullRequestRevision } from "@cf/internal/pagelib/operations";
+  /** One immutable patch, read in bounded parts. Reject on a changed base or content. The error has the `code` of "pr.diff" if there is one. */
   export function readPullRequestDiff(target: PullRequestRevision, signal?: AbortSignal): Promise<{
       text: string;
       headSha: string;
@@ -2180,6 +2180,8 @@ declare module "@cf/internal/pagelib/pullRequestDiff" {
       /** The last one that was read stays while another head is read, and when that fails. */
       data?: PullRequestDiff;
       error?: string;
+      /** That of "pr.diff". "too-large": GitHub writes no patch of it, and will not when it is asked again. */
+      code?: PageErrorCode;
       /** Reads it again now. */
       reload: () => void;
   }
@@ -2380,6 +2382,14 @@ declare module "@cf/view" {
        * one last followed, and keep that one with the page's state. */
       seq: number;
   }
+  /** One commit that the tab is at: chosen from a list of commits, with the way back from it. */
+  export interface DiffCommit {
+      /** Its full SHA. `head` is this commit, and `base` what it is compared with: its first parent. */
+      sha: string;
+      /** What the tab showed when the user left for the first of the commits, to go back to. Keep it
+       * as it is when they go from one commit to the next. */
+      back: Pick<DiffLocation, "base" | "head" | "path" | "oldPath">;
+  }
   /** What a page with the role "diff" shows of its checkout. */
   export interface DiffLocation {
       /** The two sides, as "git.compare" takes them. */
@@ -2389,6 +2399,9 @@ declare module "@cf/view" {
       path?: string;
       /** Its path on the base side, if it was renamed and the app knows. */
       oldPath?: string;
+      /** The commit that the two sides are, if the user chose one. Left out for any other sides, also
+       * when one of them happens to name a commit. */
+      commit?: DiffCommit;
       /** List only these files and folders: `paths` of "git.compare". Left out for all of them. */
       paths?: readonly string[];
       /** What to leave out: "compare", the choice of the two sides, and "files", the list. The app's
@@ -2402,7 +2415,8 @@ declare module "@cf/view" {
   }
   /** What a page with the role "pull-request-diff" shows of its pull request. */
   export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq">;
-  /** What a page can set of its location (setLocation). Null is what a new tab has. */
+  /** What a page can set of its location (setLocation). Null is what a new tab has. Which members a
+   * view has is its role's. */
   export interface LocationChange {
       base?: DiffSource | null;
       head?: DiffSource | null;
@@ -2410,6 +2424,9 @@ declare module "@cf/view" {
       path?: string | null;
       /** A path without it has none. It needs a path, here or already in the tab. */
       oldPath?: string | null;
+      /** It goes with a `head` that is this commit, here or already in the tab. Another side without
+       * it leaves the commit, and null does with the same sides. */
+      commit?: DiffCommit | null;
   }
   export type Source = "project" | "workspace" | "threads" | "thread" | "gh" | "gitops" | "settings" | "update" | "action" | "plugin";
   export interface Snapshot<Model = ViewContext, Location = ViewLocation> {

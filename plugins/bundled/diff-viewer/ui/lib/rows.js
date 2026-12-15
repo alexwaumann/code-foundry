@@ -14,8 +14,6 @@ export const letters = {
     conflicted: { letter: "U", tone: "conflict" },
     untracked: { letter: "?", tone: "" },
 };
-/** Files with conflicts first, then all by path. "git.compare" has the untracked ones last. */
-export const inOrder = (files) => [...files].sort((a, b) => Number(b.status === "conflicted") - Number(a.status === "conflicted") || (a.path < b.path ? -1 : 1));
 /** The files whose path, also the one before a rename, has `query` in it. */
 export function filterFiles(files, query) {
     const wanted = query.trim().toLowerCase();

@@ -18,10 +18,6 @@ export const letters: Record<NonNullable<DiffFile["status"]>, { letter: string; 
   untracked: { letter: "?", tone: "" },
 };
 
-/** Files with conflicts first, then all by path. "git.compare" has the untracked ones last. */
-export const inOrder = <F extends DiffFile>(files: readonly F[]): F[] =>
-  [...files].sort((a, b) => Number(b.status === "conflicted") - Number(a.status === "conflicted") || (a.path < b.path ? -1 : 1));
-
 /** The files whose path, also the one before a rename, has `query` in it. */
 export function filterFiles<F extends DiffFile>(files: readonly F[], query: string): readonly F[] {
   const wanted = query.trim().toLowerCase();
