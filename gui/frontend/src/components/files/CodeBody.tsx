@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { DEFAULT_VIRTUAL_FILE_METRICS, DIFFS_TAG_NAME, type SupportedLanguages } from "@pierre/diffs";
 import { CodeFile, type CodeFileEdit } from "@/components/code/CodeFile";
 import { CodeScroll } from "@/components/code/CodeDiff";
+import { isLargeFile } from "@/components/code/largeFiles";
 import { useCodeFind } from "./useFileFind";
 import { useKeepTopLine } from "./useKeepTopLine";
 
@@ -66,7 +67,9 @@ export function CodeBody({ name, text, lang, lines, line, edit, findKey, lineAt 
   const virtual = lines > VIRTUALIZE_LINES;
   const selected = useMemo(() => (line ? { start: line, end: line } : null), [line]);
   useScrollToLine(box, line, virtual, lineAt);
-  useKeepTopLine(box, virtual, "line", edit ? `${String(edit.active)}:${String(edit.revision)}` : undefined);
+  // A file that grows large under the reader is drawn anew (CodeFile's LargeFile).
+  const large = useMemo(() => isLargeFile(text), [text]);
+  useKeepTopLine(box, virtual, "line", [large, edit?.active, edit?.revision].join(":"));
   useCodeFind(findKey, box, virtual, text, edit?.active ? edit.stateKey : undefined);
   const focusable = findKey !== undefined ? -1 : undefined;
   const code = edit ? <CodeFile name={name} contents={text} lang={lang} selectedLines={selected} edit={edit} /> : <CodeFile name={name} contents={text} lang={lang} selectedLines={selected} />;

@@ -1,7 +1,7 @@
 import type { LineRange } from "./place";
 
 /** The selection's ends inside a shadow root; `getRangeAt` stops at its host. */
-function composedRange(root: ShadowRoot): StaticRange | null {
+export function composedRange(root: ShadowRoot): StaticRange | null {
   const selection = document.getSelection();
   if (!selection || typeof selection.getComposedRanges !== "function") return null;
   try {
@@ -12,7 +12,8 @@ function composedRange(root: ShadowRoot): StaticRange | null {
   }
 }
 
-function rowAt(root: ShadowRoot, node: Node, offset: number): HTMLElement | null {
+/** The row a point in the code is on. */
+export function rowAt(root: ShadowRoot, node: Node, offset: number): HTMLElement | null {
   const at = node instanceof Element ? (node.childNodes[offset] ?? node.lastChild ?? node) : node;
   const row = (at instanceof Element ? at : at.parentElement)?.closest<HTMLElement>("[data-line]") ?? null;
   return row && root.contains(row) ? row : null;

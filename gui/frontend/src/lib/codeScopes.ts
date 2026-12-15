@@ -1,7 +1,7 @@
 /**
  * The Shiki theme Code Foundry's code is drawn with, from any source of colours: the app's
  * themes give hex values (lib/codeTheme.ts), a plugin page gives the custom properties the
- * host sets on it (pagelib/code/pageTheme.ts). One mapping, so both look the same. No store
+ * host sets on it (pagelib/code/slotTheme.ts). One mapping, so both look the same. No store
  * and no DOM: the page library loads it.
  */
 import type { ThemeRegistration } from "@pierre/diffs";

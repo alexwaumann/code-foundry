@@ -1,16 +1,17 @@
 /**
- * The highlighter behind a page's Code. @pierre/diffs highlights a whole file in one go on the
- * thread that draws the page, or hands it to a pool of web workers. A plugin page has no
- * worker to give it (its content policy has no source for one, and a worker would load the
- * highlighter a second time), so this is a worker in shape only: it answers the pool's
- * messages from the page's own thread, a few milliseconds of lines at a time, and the page
- * draws and takes input between them.
+ * The highlighter behind a page's Code and the app's large files. @pierre/diffs highlights a
+ * whole file in one go on the thread that draws the page, or hands it to a pool of web
+ * workers. A plugin page has no worker to give it (its content policy has no source for one),
+ * and in the app a real one was no better: it loads the highlighter a second time, and taking
+ * its finished rows blocked the window for longer than any slice. So this is a worker in shape
+ * only: it answers the pool's messages from the page's own thread, a few milliseconds of lines
+ * at a time, and the page draws and takes input between them.
  *
  * The pool shows a new file as plain text at once and puts the colours in when the answer
  * comes; a file that changed keeps its old text and colours until then.
  */
-import { getFiletypeFromFileName, getSharedHighlighter, renderFileWithHighlighter, type DiffsHighlighter, type FileContents } from "@pierre/diffs";
-import type { WorkerRequest, WorkerResponse } from "@pierre/diffs/worker";
+import { DEFAULT_TOKENIZE_MAX_LENGTH, getFiletypeFromFileName, getSharedHighlighter, renderFileWithHighlighter, type DiffsHighlighter, type FileContents } from "@pierre/diffs";
+import type { WorkerPoolManager, WorkerRequest, WorkerResponse } from "@pierre/diffs/worker";
 import { inTurns, SLICE_MS } from "./turns";
 
 type RenderedFile = ReturnType<typeof renderFileWithHighlighter>;
@@ -131,19 +132,30 @@ export function* highlightFile(file: FileContents, highlighter: DiffsHighlighter
   }
 }
 
-/** The files a view shows or is about to. The pool does not say when it stops waiting for one. */
+/** The files a page's view shows or is about to. The pool does not say when it stops waiting for one. */
 export const wanted = new Set<FileContents>();
+
+/** Resolves once `pool` has highlighted a file, or will not. The file must be wanted until then. */
+export async function prime(pool: WorkerPoolManager, file: FileContents): Promise<void> {
+  let lines = 0;
+  for (let at = file.contents.indexOf("\n"); at >= 0; at = file.contents.indexOf("\n", at + 1)) lines++;
+  // The library draws a file this long as plain text.
+  if (lines >= DEFAULT_TOKENIZE_MAX_LENGTH) return;
+  await pool.primeFileHighlightCache(file).catch(() => undefined);
+}
 
 /** A `Worker` for the library's pool that works on the page's own thread. */
 export class SliceWorker extends EventTarget {
   #options: RenderOptions | undefined;
   #ended = false;
   readonly #finish: (rows: RenderedFile["code"]) => void;
+  readonly #isWanted: (file: FileContents) => boolean;
 
-  /** `finish` gets a file's rows before they are drawn. */
-  constructor(finish: (rows: RenderedFile["code"]) => void) {
+  /** `finish` gets a file's rows before they are drawn; a file no longer `isWanted` is given up. */
+  constructor(finish: (rows: RenderedFile["code"]) => void, isWanted: (file: FileContents) => boolean = (file) => wanted.has(file)) {
     super();
     this.#finish = finish;
+    this.#isWanted = isWanted;
   }
 
   postMessage(request: WorkerRequest): void {
@@ -176,7 +188,7 @@ export class SliceWorker extends EventTarget {
     const theme = options.theme as string;
     const langs = (request.resolvedLanguages ?? []).map((l) => l.name);
     const highlighter = await getSharedHighlighter({ themes: [theme], langs });
-    const result = await inTurns(highlightFile(file, highlighter, options), () => !this.#ended && wanted.has(file));
+    const result = await inTurns(highlightFile(file, highlighter, options), () => !this.#ended && this.#isWanted(file));
     if (result) this.#finish(result.code);
     // An answer made with other options than the pool's is one it throws away; it only frees
     // this worker.

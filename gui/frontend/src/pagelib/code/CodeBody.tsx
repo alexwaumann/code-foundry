@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_VIRTUAL_FILE_METRICS, DIFFS_TAG_NAME, type SelectedLineRange } from "@pierre/diffs";
 import { File, Virtualizer, WorkerPoolContext, type FileOptions } from "@pierre/diffs/react";
-import { CODE_SHADOW_CSS } from "@/components/code/codeCss";
 import { hasLongLine } from "@/components/code/longLines";
 import type { CodeProps } from "../Code";
 import type { Bridge } from "../bridge";
-import { codeFile, highlighted, PAGE_THEME, pool, wanted } from "./pagePool";
+import { codeFile, highlighted, pool, wanted } from "./pagePool";
 import { movedRange, savedPlace, withPlace, type LineRange } from "./place";
 import { PlaceKeeper } from "./PlaceKeeper";
+import { SLOT_SHADOW_CSS, SLOT_THEME } from "./slotTheme";
 import { linesOfSelection } from "./textSelection";
 import "@/components/code/code.css";
 import "./code.css";
@@ -15,9 +15,6 @@ import "./code.css";
 // The pool draws nothing until it is ready; the fallback shows until then.
 await pool.initialize();
 
-// The page's scheme, dark or light, is on its root element, and the theme's colours are its
-// custom properties.
-const SHADOW_CSS = `${CODE_SHADOW_CSS}\n:host { color-scheme: inherit; }`;
 /** The height of a row (code.css). */
 const METRICS = { ...DEFAULT_VIRTUAL_FILE_METRICS, lineHeight: 19 };
 /** A file this short has all its rows drawn, so that a selection or a search can cover it. */
@@ -164,7 +161,7 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
   useEffect(() => () => { tell(null); }, []);
 
   const options = useMemo((): FileOptions<undefined, undefined> => ({
-    theme: PAGE_THEME, disableFileHeader: true, overflow: wraps ? "wrap" : "scroll", unsafeCSS: SHADOW_CSS,
+    theme: SLOT_THEME, disableFileHeader: true, overflow: wraps ? "wrap" : "scroll", unsafeCSS: SLOT_SHADOW_CSS,
     onPostRender: (_, drawn) => { keeper.drawn(drawn); },
     ...(selectable && { enableLineSelection: true, onLineSelectionEnd: pick }),
   }), [wraps, keeper, selectable, pick]);

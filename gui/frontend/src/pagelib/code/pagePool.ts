@@ -1,21 +1,13 @@
 /**
  * The library's highlighter as a page uses it: one pool whose workers are slices of the page's
- * own thread (highlightSlices.ts), and one theme.
- *
- * The host sets the app theme's slots on the page's root as custom properties, and sets them
- * again when the theme changes. The code theme's colours are those properties, so another
- * theme, dark or light, repaints the rows on screen without highlighting a line again.
+ * own thread (highlightSlices.ts), and one theme, whose colours are the custom properties the
+ * host sets on the page's root (slotTheme.ts).
  */
-import { DEFAULT_TOKENIZE_MAX_LENGTH, registerCustomTheme, type FileContents } from "@pierre/diffs";
+import type { FileContents } from "@pierre/diffs";
 import { WorkerPoolManager } from "@pierre/diffs/worker";
 import { WRAP_MAX_LINE } from "@/components/code/longLines";
-import { shikiTheme } from "@/lib/codeScopes";
-import { SliceWorker, wanted } from "./highlightSlices";
-
-export const PAGE_THEME = "cf-page";
-
-const theme = shikiTheme(PAGE_THEME, "dark", (slot) => `var(${slot})`);
-registerCustomTheme(PAGE_THEME, () => Promise.resolve(theme));
+import { prime, SliceWorker, wanted } from "./highlightSlices";
+import { SLOT_THEME } from "./slotTheme";
 
 /** Characters in one piece of a line too long to draw whole. */
 const PIECE = 1000;
@@ -63,7 +55,7 @@ class PagePool extends WorkerPoolManager {
 }
 
 // As many files highlight at once as there are workers; they share the thread's time.
-export const pool = new PagePool({ workerFactory: () => new SliceWorker(cutLongLines) as unknown as Worker, poolSize: 4, totalASTLRUCacheSize: 8 }, { theme: PAGE_THEME });
+export const pool = new PagePool({ workerFactory: () => new SliceWorker(cutLongLines) as unknown as Worker, poolSize: 4, totalASTLRUCacheSize: 8 }, { theme: SLOT_THEME });
 
 let files = 0;
 
@@ -73,12 +65,8 @@ export function codeFile(name: string, contents: string, language: string | unde
 }
 
 /** Resolves once a file is highlighted, or will not be. It must be in `wanted` until then. */
-export async function highlighted(file: FileContents): Promise<void> {
-  let lines = 0;
-  for (let at = file.contents.indexOf("\n"); at >= 0; at = file.contents.indexOf("\n", at + 1)) lines++;
-  // The library draws a file this long as plain text.
-  if (lines >= DEFAULT_TOKENIZE_MAX_LENGTH) return;
-  await pool.primeFileHighlightCache(file).catch(() => undefined);
+export function highlighted(file: FileContents): Promise<void> {
+  return prime(pool, file);
 }
 
 export { wanted };

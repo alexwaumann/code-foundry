@@ -64,3 +64,38 @@ test("a long file opened at a line far down opens with that line a third down", 
   await expect.poll(async () => (await view(page, 30_000)).at).toBeGreaterThan(0.2);
   expect((await view(page, 30_000)).at).toBeLessThan(0.45);
 });
+
+test("a long file shows its text first, draws while its colours come, and keeps the text selected meanwhile", async ({ page }) => {
+  await openApp(page);
+  await openThread(page, "s-1");
+  // In the page, frame by frame: the rows as first drawn, some of one selected, and the frames drawn until they have colours.
+  const seen = page.evaluate(async () => {
+    const root = () => document.querySelector('[data-testid="file-code"] diffs-container')?.shadowRoot;
+    const coloured = () => !!root()?.querySelector('[data-content] [data-line] span[style*="color"]');
+    const frame = () => new Promise(requestAnimationFrame);
+    // The library draws the first rows more than once: wait for a frame that leaves them alone.
+    let row: Element | null | undefined;
+    while (!row || row !== root()?.querySelector("[data-content] [data-line]")) {
+      row = root()?.querySelector("[data-content] [data-line]");
+      await frame();
+    }
+    const plain = !coloured();
+    const texts = document.createTreeWalker(root()?.querySelector("[data-content]") as Node, NodeFilter.SHOW_TEXT);
+    let text = texts.nextNode() as Text;
+    while (text.data.trim().length < 6) text = texts.nextNode() as Text;
+    const from = text.data.search(/\S/);
+    getSelection()?.setBaseAndExtent(text, from + 1, text, from + 5);
+    const selected = String(getSelection());
+    let frames = 0;
+    for (; !coloured(); frames++) await frame();
+    await frame();
+    return { plain, frames, selected, kept: String(getSelection()), replaced: !text.isConnected };
+  });
+  const target = JSON.stringify({ project: "repo-cf", base: CF, path: "docs/huge.json" });
+  await page.evaluate(`__cfModule("/src/stores/filePanel.ts").then((m) => m.openFileInPanel("current", ${target}))`);
+  const { plain, frames, selected, kept, replaced } = await seen;
+  expect({ plain, replaced }).toEqual({ plain: true, replaced: true });
+  expect(frames).toBeGreaterThan(3);
+  expect(selected).toHaveLength(4);
+  expect(kept).toBe(selected);
+});
