@@ -50,6 +50,18 @@ const compiled = new Set<string>();
 const makers = new WeakMap<Grammar, NonNullable<Grammar["createOnigScanner"]>>();
 /** A slice is running. The grammar is everyone's: outside a slice it makes its scanners as always. */
 let slicing = false;
+/** How long what runs now may still compile, when that is not a slice (`quickly`). */
+let allowance: number | null = null;
+
+/** Has WebKit compile an expression. */
+function compile(pattern: string, make: NonNullable<Grammar["createOnigScanner"]>): void {
+  compiled.add(pattern);
+  try {
+    make([pattern]).findNextMatchSync("", 0);
+  } catch {
+    // What is matched with it meets it again, and says what is wrong.
+  }
+}
 
 /**
  * A grammar's first line is matched with some 150 regular expressions, which WebKit compiles
@@ -62,8 +74,13 @@ function scannersOf(grammar: Grammar): NonNullable<Grammar["createOnigScanner"]>
   const make = grammar.createOnigScanner.bind(grammar);
   makers.set(grammar, make);
   grammar.createOnigScanner = (patterns) => {
-    if (!slicing) return make(patterns);
+    if (!slicing && allowance === null) return make(patterns);
     const missing = patterns.filter((p) => !compiled.has(p));
+    while (allowance !== null && allowance > 0 && missing.length > 0) {
+      const start = performance.now();
+      compile(missing.shift() ?? "", make);
+      allowance -= performance.now() - start;
+    }
     if (missing.length > 0) throw new Unprepared(missing);
     return make(patterns);
   };
@@ -73,12 +90,7 @@ function scannersOf(grammar: Grammar): NonNullable<Grammar["createOnigScanner"]>
 function* prepare(patterns: readonly string[], make: NonNullable<Grammar["createOnigScanner"]>, now: () => number): Generator<undefined, void> {
   let start = now();
   for (const pattern of patterns) {
-    compiled.add(pattern);
-    try {
-      make([pattern]).findNextMatchSync("", 0);
-    } catch {
-      // The slice meets it again, and says what is wrong.
-    }
+    compile(pattern, make);
     if (now() - start < SLICE_MS) continue;
     yield;
     start = now();
@@ -100,6 +112,20 @@ export function* prepared<T>(language: unknown, piece: () => T, now: () => numbe
       slicing = false;
     }
     yield* prepare(missing, make, now);
+  }
+}
+
+/** Does a short piece of highlighting in one go. Undefined, with nothing done, if the languages' expressions take longer than `ms` to compile: that is for slices. */
+export function quickly<T>(languages: readonly unknown[], piece: () => T, ms: number): T | undefined {
+  for (const language of languages) scannersOf(language as Grammar);
+  allowance = ms;
+  try {
+    return piece();
+  } catch (error) {
+    if (!(error instanceof Unprepared)) throw error;
+    return undefined;
+  } finally {
+    allowance = null;
   }
 }
 
