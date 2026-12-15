@@ -159,6 +159,17 @@ func startStore(t *testing.T, opts Options) *Store {
 	return s
 }
 
+// firstPollDone waits for the end of the poll every store starts with. Until then that
+// poll can list a pull request, or judge a cached one, between two steps of a test.
+func firstPollDone(t *testing.T, s *Store) {
+	t.Helper()
+	waitFor(t, "the first poll", func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return !s.lastPoll.IsZero()
+	})
+}
+
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

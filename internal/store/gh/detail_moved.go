@@ -84,6 +84,22 @@ func (d *movedDetails) movedSinceSeq(k fullKey, fetched time.Time, fetchSeq uint
 	return fetchSeq > 0 && d.seq[k] > fetchSeq
 }
 
+// movedSinceFull is movedSinceSeq for a current s.full entry. A poll sent before the
+// entry's fetch does not count, however late its answer landed: it judged the entry itself
+// (fullCache.applyPollAt, applyHotAt) and would have marked it stale. Only a poll sent
+// later or a local write does.
+func (d *movedDetails) movedSinceFull(k fullKey, fetched time.Time, fetchSeq uint64) bool {
+	if fetchSeq == 0 {
+		return d.movedSince(k, fetched) // loaded from SQLite: no request to order by
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if _, ok := d.m[k]; !ok {
+		return false
+	}
+	return d.seq[k] > fetchSeq || d.written[k].After(fetched)
+}
+
 // writtenSince reports whether a local write invalidated k at or after fetched.
 func (d *movedDetails) writtenSince(k fullKey, fetched time.Time) bool {
 	d.mu.Lock()

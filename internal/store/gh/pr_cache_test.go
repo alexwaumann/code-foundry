@@ -3,8 +3,10 @@ package gh
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -36,6 +38,7 @@ func TestPullRequestUsesInMemoryCacheBeforeSQLite(t *testing.T) {
 	opts := testOptions(db, f, nil)
 	opts.DetailTTL = time.Hour
 	s := startStore(t, opts)
+	firstPollDone(t, s)
 
 	// Cold fetch: 1 GraphQL call, populates in-memory detail + summary index + SQLite.
 	d, err := s.PullRequest(ctx, "o/r", 1)
@@ -67,6 +70,7 @@ func TestPullRequestUsesInMemoryCacheBeforeSQLite(t *testing.T) {
 	opts2 := testOptions(db2, f2, nil)
 	opts2.DetailTTL = time.Hour
 	s2 := startStore(t, opts2)
+	firstPollDone(t, s2)
 	db2.queries.Store(0)
 	if _, err := s2.PullRequest(ctx, "o/r", 1); err != nil {
 		t.Fatal(err)
@@ -83,28 +87,82 @@ func TestPullRequestUsesInMemoryCacheBeforeSQLite(t *testing.T) {
 	}
 }
 
+// PullRequest is answered from the detail FullPullRequest read, also when a poll sent
+// before that read lands after it: the detail is the newer of the two.
 func TestPullRequestUsesFullCacheBeforeSQLite(t *testing.T) {
-	ctx := context.Background()
-	g, _ := changeDrivenWorld()
-	f := &fakeRunner{}
-	f.setDoc(answerPullRequest(g))
-	db := &countingDB{DB: openTestDB(t)}
-	opts := testOptions(db, f, nil)
-	opts.DetailTTL = time.Hour
-	s := startStore(t, opts)
+	for _, pollLast := range []bool{false, true} {
+		t.Run(fmt.Sprintf("the poll lands after the read: %t", pollLast), func(t *testing.T) {
+			ctx := context.Background()
+			g, _ := changeDrivenWorld()
+			f := &fakeRunner{}
+			sent, release := make(chan struct{}), make(chan struct{})
+			releasePoll := sync.OnceFunc(func() { close(release) })
+			var hold sync.Once
+			answer := answerPullRequest(g)
+			f.setDoc(func(op, doc string, vars map[string]any) (json.RawMessage, error) {
+				data, err := answer(op, doc, vars)
+				if op == "Poll" {
+					hold.Do(func() { close(sent); <-release })
+				}
+				return data, err
+			})
+			db := &countingDB{DB: openTestDB(t)}
+			opts := testOptions(db, f, nil)
+			opts.DetailTTL = time.Hour
+			s := startStore(t, opts)
+			t.Cleanup(releasePoll) // before the store's own, which waits for the poll
+			<-sent
+			if !pollLast {
+				releasePoll()
+				firstPollDone(t, s)
+			}
+			if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
+				t.Fatal(err)
+			}
+			releasePoll()
+			firstPollDone(t, s)
+			db.queries.Store(0)
+			d, err := s.PullRequest(ctx, "o/r", 1)
+			if err != nil || d.PullRequest.ID != "PR_a" {
+				t.Fatalf("PullRequest from full cache = %+v, %v", d, err)
+			}
+			if q, n := db.queries.Load(), f.count("PullRequest"); q != 0 || n != 0 {
+				t.Errorf("PullRequest after FullPullRequest ran %d SQLite queries, %d GraphQL calls; want 0", q, n)
+			}
+		})
+	}
+}
 
-	// Populate s.full via FullPullRequest; PullRequest should hit it with 0 SQLite / 0 GraphQL.
-	if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
-		t.Fatal(err)
+// What makes PullRequest read again although the full cache holds a current entry.
+func TestMovedSinceFull(t *testing.T) {
+	k := fullKey{"o/r", 1}
+	t0 := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	const fetchSeq = 5
+	tests := []struct {
+		name     string
+		fetchSeq uint64
+		mark     func(d *movedDetails)
+		want     bool
+	}{
+		{"nothing", fetchSeq, func(*movedDetails) {}, false},
+		{"a poll sent before the fetch, landed after it", fetchSeq, func(d *movedDetails) { d.markSeq(k, t0.Add(time.Second), fetchSeq-1, time.Hour) }, false},
+		{"a poll sent after the fetch", fetchSeq, func(d *movedDetails) { d.markSeq(k, t0.Add(time.Second), fetchSeq+1, time.Hour) }, true},
+		{"a local write since", fetchSeq, func(d *movedDetails) { d.markWrite(k, t0.Add(time.Second), time.Hour) }, true},
+		{"a local write before the fetch", fetchSeq, func(d *movedDetails) { d.markWrite(k, t0.Add(-time.Second), time.Hour) }, false},
+		{"a write, then an older poll landing", fetchSeq, func(d *movedDetails) {
+			d.markWrite(k, t0.Add(time.Second), time.Hour)
+			d.markSeq(k, t0.Add(2*time.Second), fetchSeq-1, time.Hour)
+		}, true},
+		{"loaded from SQLite: any later poll", 0, func(d *movedDetails) { d.markSeq(k, t0.Add(time.Second), 1, time.Hour) }, true},
 	}
-	db.queries.Store(0)
-	beforeGQL := f.count("PullRequest")
-	d, err := s.PullRequest(ctx, "o/r", 1)
-	if err != nil || d.PullRequest.ID != "PR_a" {
-		t.Fatalf("PullRequest from full cache = %+v, %v", d, err)
-	}
-	if q := db.queries.Load(); q != 0 || f.count("PullRequest") != beforeGQL {
-		t.Errorf("PullRequest after FullPullRequest ran %d SQLite queries, %d GraphQL calls; want 0", q, f.count("PullRequest")-beforeGQL)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var d movedDetails
+			tt.mark(&d)
+			if got := d.movedSinceFull(k, t0, tt.fetchSeq); got != tt.want {
+				t.Errorf("movedSinceFull = %t, want %t", got, tt.want)
+			}
+		})
 	}
 }
 

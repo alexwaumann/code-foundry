@@ -55,6 +55,14 @@ func mergeWorld(t *testing.T, opt ...func(*Options)) (*fakeGitHub, *fakeWriter, 
 	return g, w, startStore(t, opts), clk, events
 }
 
+// unlisted turns the dashboards off, so the poll never lists #1. An action on a pull
+// request the poll has listed, with no detail cached, takes its state and id from the list
+// and leaves the refusals to GitHub; a test of this store's own refusals must not depend on
+// whether the first poll got there before it.
+func unlisted(o *Options) {
+	o.Config = func() Config { return Config{PollInterval: time.Hour} }
+}
+
 func TestMergePullRequest(t *testing.T) {
 	ctx := context.Background()
 	tests := []struct {
@@ -163,7 +171,7 @@ func TestMergePullRequest(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			g, w, s, _, events := mergeWorld(t)
+			g, w, s, _, events := mergeWorld(t, unlisted)
 			if tt.setup != nil {
 				tt.setup(g, w, s)
 			}

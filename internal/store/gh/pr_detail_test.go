@@ -404,6 +404,7 @@ func TestRevertPullRequest(t *testing.T) {
 	f := (&fakeRunner{}).serve(g)
 	s := startStore(t, testOptions(openTestDB(t), f, b))
 	ctx := context.Background()
+	firstPollDone(t, s)
 
 	// Not merged: refused without calling the mutation (after a fresh look).
 	_, err := s.RevertPullRequest(ctx, "o/r", 1)
@@ -415,6 +416,11 @@ func TestRevertPullRequest(t *testing.T) {
 	}
 	if n := f.count("PullRequestFull"); n != 2 {
 		t.Errorf("detail fetches = %d, want 2 (cache miss, then a refresh to confirm)", n)
+	}
+	// The revert fetches no detail of a pull request the poll has shown merged, so cache the
+	// one it must mark stale.
+	if _, err := s.FullPullRequest(ctx, "o/r", 3, false); err != nil {
+		t.Fatal(err)
 	}
 	drain(events)
 
@@ -429,8 +435,8 @@ func TestRevertPullRequest(t *testing.T) {
 	if drain(events) != 1 {
 		t.Error("want a detail event for the reverted PR")
 	}
-	if _, stale, _ := s.full.get(fullKey{"o/r", 3}); !stale {
-		t.Error("reverted PR's detail not stale")
+	if _, stale, ok := s.full.get(fullKey{"o/r", 3}); !ok || !stale {
+		t.Errorf("reverted PR's detail: cached %v, stale %v; want both", ok, stale)
 	}
 	waitFor(t, "a poll after the revert", func() bool { return f.count("Poll") > polls })
 
@@ -450,6 +456,27 @@ func TestRevertPullRequest(t *testing.T) {
 	}
 	if _, err := s.ReviewerCandidates(ctx, "o/r", 1, ""); !errors.Is(err, ErrRateLimited) {
 		t.Errorf("paused candidates err = %v", err)
+	}
+}
+
+// A merged pull request known only from the poll is reverted without reading its detail;
+// clients are still told to read it again.
+func TestRevertWithNoDetailCached(t *testing.T) {
+	b := bus.New()
+	events := bus.Subscribe[PullRequestDetailUpdated](b, 64)
+	g, _ := changeDrivenWorld() // #3 merged
+	f := (&fakeRunner{}).serve(g)
+	s := startStore(t, testOptions(openTestDB(t), f, b))
+	firstPollDone(t, s)
+	drain(events)
+	if res, err := s.RevertPullRequest(context.Background(), "o/r", 3); err != nil || res.Number != 901 {
+		t.Fatalf("revert = %+v, %v", res, err)
+	}
+	if n := f.count("PullRequestFull"); n != 0 {
+		t.Errorf("detail fetches = %d, want 0", n)
+	}
+	if drain(events) != 1 {
+		t.Error("want a detail event for the reverted PR")
 	}
 }
 
