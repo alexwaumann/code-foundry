@@ -14,12 +14,18 @@ import (
 // writes or edits one (a Write, Edit or MultiEdit call that succeeded, the thread's own or
 // a subagent's); the page store (internal/store/page) keeps it, latest wins. A page written
 // any other way (a Bash redirect, a script) is not seen here: it is owned once it is shown.
+//
+// A page its Claude creates is also trusted (createdPage). Nothing else here grants trust:
+// not a show, not an edit, not a transcript's replay.
 
 // PageRecorder records thread id as the owner of the page at path, how ("shown",
 // "written"); internal/store/page.Store. A path it refuses (not an HTML file under home,
 // a guarded one) is not recorded and its error only logged.
 type PageRecorder interface {
 	Record(ctx context.Context, id, path, how string) error
+	// RecordCreation trusts the page at path, which a live thread created, unless the user
+	// stopped trusting it.
+	RecordCreation(ctx context.Context, path string) error
 }
 
 // How a thread came to own a page (page.Shown, page.Written).
@@ -52,6 +58,37 @@ func (m *Manager) recordPage(id, path, how string) {
 	if err := (*r).Record(ctx, id, path, how); err != nil {
 		m.log.Debug("a page's owner not recorded", "thread", id, "path", path, "how", how, "err", err)
 	}
+}
+
+// recordCreation trusts the page at path, which thread id's Claude created.
+func (m *Manager) recordCreation(id, path string) {
+	r := m.pageRecorder.Load()
+	if r == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), pageRecordTimeout)
+	defer cancel()
+	if err := (*r).RecordCreation(ctx, path); err != nil {
+		m.log.Debug("a created page not trusted", "thread", id, "path", path, "err", err)
+	}
+}
+
+// createdPage is the HTML file a finished Write call created, by its structured result (as
+// it came, before the log shortens it): never by the tool's name, which an overwrite of
+// someone else's file shares.
+func createdPage(t *ToolCall, result []byte) string {
+	path := writtenPage(t)
+	if path == "" || t.Name != "Write" {
+		return ""
+	}
+	var out struct {
+		Type, FilePath string
+		OriginalFile   *string
+	}
+	if json.Unmarshal(result, &out) != nil || out.Type != "create" || out.OriginalFile != nil || filepath.Clean(out.FilePath) != path {
+		return ""
+	}
+	return path
 }
 
 // writtenPage is the HTML file a finished tool call wrote, "" for any other call: a

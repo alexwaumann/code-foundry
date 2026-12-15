@@ -3,21 +3,14 @@ package page
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 )
 
 func TestArtifactUse(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
-	path := e.file(e.home, "board.html")
 	original := "<!-- cf:artifact -->board"
-	if err := os.WriteFile(path, []byte(original), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.s.RecordGeneration(ctx, path, "", nil, original); err != nil {
-		t.Fatal(err)
-	}
+	path := e.created("board.html", original)
 	p := e.review(path)
 	doc := ArtifactDocument{Path: p.Path, ArtifactID: p.ArtifactID, DocumentID: p.DocumentID}
 	set := func(allow, deny []string) {
@@ -63,30 +56,19 @@ func TestArtifactUse(t *testing.T) {
 		t.Fatal(err)
 	}
 	current := start("pr.read")
-	updated := original + "!"
-	if err := os.WriteFile(path, []byte(updated), 0600); err != nil {
-		t.Fatal(err)
-	}
+	e.put(path, original+"!")
 	if err := e.s.CheckArtifactUse(current, doc, "pr.read"); !errors.Is(err, ErrRefused) {
-		t.Fatalf("external change: %v", err)
-	}
-	if err := e.s.RecordGeneration(ctx, path, p.ArtifactID, &original, updated); err != nil {
-		t.Fatal(err)
-	}
-	if current.Err() == nil || unrelated.Err() == nil || len(e.s.active) != 0 {
-		t.Fatal("edit retained old operations")
+		t.Fatalf("a delivery to a view of the old bytes: %v", err)
 	}
 	refused(doc, "pr.read")
 	doc.DocumentID = e.review(path).DocumentID
 	if err := e.s.CheckArtifactUse(ctx, doc, "pr.read"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("ordinary"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.s.RecordGeneration(ctx, path, p.ArtifactID, &updated, "ordinary"); err != nil {
-		t.Fatal(err)
-	}
+	e.put(path, "ordinary")
 	doc.DocumentID = e.review(path).DocumentID
 	refused(doc, "pr.read")
+	if e.changeTrust(path, "untrust"); current.Err() == nil || unrelated.Err() == nil || len(e.s.active) != 0 {
+		t.Fatal("a revocation retained old operations")
+	}
 }

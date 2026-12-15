@@ -128,12 +128,12 @@ it("answers a manually trusted page separately and binds bridge approval to its 
     { path: REAL, revision: "rev", action: "allow-bridge" }, { inView: true }); });
 });
 
-it("places artifact permissions in the host footer only when the daemon verifies the document", async () => {
+it("places artifact permissions in the host footer only while the daemon says the page is trusted", async () => {
   previewFile.mockResolvedValue(grant(access({ artifactId: "a1" })));
   await showPage(<HtmlPreview path={TAB} text="x" name="board.html" />);
   expect(footer().contains(screen.getByTestId("artifact-permissions"))).toBe(true);
   expect(runCommandForResult).not.toHaveBeenCalled();
-  // The tab kept the same bytes but a replacement at the alias lost its identity.
+  // The alias now leads to a page that is not trusted.
   previewFile.mockResolvedValue(grant(access()));
   const watched = watch.mock.calls.find(([p]) => p === TAB);
   if (!watched) throw new Error("no watch on the file tab");

@@ -1,7 +1,6 @@
 package page
 
 import (
-	"bytes"
 	"context"
 	"errors"
 )
@@ -12,16 +11,16 @@ const MaxArtifactDocument = 16 << 20
 
 var ErrArtifactTooLarge = errors.New("verified artifact document exceeds 16 MiB")
 
-func (a *Access) setDocument(doc artifactRecord) {
-	a.ArtifactID, a.DocumentID, a.ArtifactSDK = doc.ID, doc.DocumentID, doc.SDK
-	if doc.Manual {
-		a.TrustState, a.TrustRevision, a.Consent = TrustManual, doc.Revision, doc.Bridge
+func (a *Access) setDocument(ed edition) {
+	a.ArtifactID, a.DocumentID, a.ArtifactSDK, a.TrustRevision = ed.ID, ed.documentID, ed.sdk, ed.Revision
+	if ed.Manual {
+		a.TrustState, a.Consent = TrustManual, ed.Bridge
 	}
-	a.DirectPreview = doc.DocumentID != "" && !doc.SDK && doc.Size <= MaxArtifactDocument
+	a.DirectPreview = ed.documentID != "" && !ed.sdk
 }
 
-// OpenArtifact checks the file once and captures the exact bytes that went
-// into its digest. Never reopen the path to obtain the body after checking it.
+// OpenArtifact reads the file once and returns the exact bytes that its
+// document ID covers. Never reopen the path to obtain the body after that.
 func (s *Store) OpenArtifact(ctx context.Context, path, documentID string) (Access, []byte, error) {
 	if documentID == "" {
 		return Access{}, nil, ErrUnverifiedArtifact
@@ -30,8 +29,7 @@ func (s *Store) OpenArtifact(ctx context.Context, path, documentID string) (Acce
 	if err != nil {
 		return Access{}, nil, err
 	}
-	var body bytes.Buffer
-	_, doc, err := s.verifiedArtifact(ctx, real, documentID, &body)
+	ed, err := s.edition(ctx, real, documentID)
 	if err != nil {
 		return Access{}, nil, err
 	}
@@ -39,10 +37,10 @@ func (s *Store) OpenArtifact(ctx context.Context, path, documentID string) (Acce
 	if err != nil {
 		return Access{}, nil, err
 	}
-	a.setDocument(doc)
+	a.setDocument(ed)
 	// Present and empty must be distinguishable from a metadata-only reply.
-	if body.Len() == 0 {
-		return a, []byte{}, nil
+	if ed.body == nil {
+		ed.body = []byte{}
 	}
-	return a, body.Bytes(), nil
+	return a, ed.body, nil
 }

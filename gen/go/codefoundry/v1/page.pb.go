@@ -228,22 +228,26 @@ type PageAccess struct {
 	// page acts for. Set by every daemon that keeps storage per page file; unset (an older
 	// daemon), a thread's page keeps it in the thread's (ThreadService.PageStorage).
 	StoragePerFile bool `protobuf:"varint,8,opt,name=storage_per_file,json=storagePerFile,proto3" json:"storage_per_file,omitempty"`
-	// For a verified entry only. An opaque identity, never a
-	// permission or evidence that this caller can act for the document.
+	// For a trusted page only: its opaque identity, which no edit changes. Never
+	// a permission or evidence that this caller can act for the document.
 	ArtifactId string `protobuf:"bytes,9,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
-	// Names the specific verified entry, independent of permission changes.
+	// Names the bytes a view is served, independent of permission changes. It
+	// changes with them so a view loads the page again, and never decides trust.
+	// Empty for a page too large to serve as a document.
 	DocumentId string `protobuf:"bytes,10,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
-	// This verified entry opts in to the self-contained view SDK. Grants nothing.
+	// This trusted page opts in to the self-contained view SDK. Grants nothing.
 	ArtifactSdk bool `protobuf:"varint,11,opt,name=artifact_sdk,json=artifactSdk,proto3" json:"artifact_sdk,omitempty"`
-	// The preview server can deliver this ordinary HTML entry directly
+	// The preview server can deliver this ordinary trusted page directly
 	// after rechecking document_id. Absent on older daemons.
 	DirectPreview bool `protobuf:"varint,12,opt,name=direct_preview,json=directPreview,proto3" json:"direct_preview,omitempty"`
-	// "sandbox" for unverified files, "manual" for the user's trusted file.
-	// Empty for verified generated entries and legacy daemons.
+	// "sandbox" for an untrusted page, "manual" for one the user trusted. Empty
+	// for one a thread created and from legacy daemons. Trust is in the page's
+	// path: it lasts through every edit until the user stops it.
 	TrustState string `protobuf:"bytes,13,opt,name=trust_state,json=trustState,proto3" json:"trust_state,omitempty"`
-	// Binds a user decision to this file and its content. Empty when unavailable.
+	// What page.trust.set needs to change the trust: it names the decision the
+	// user saw, not the file's content. Empty when the page cannot be trusted.
 	TrustRevision string `protobuf:"bytes,14,opt,name=trust_revision,json=trustRevision,proto3" json:"trust_revision,omitempty"`
-	// "restore" or "replace" when a decision affects saved access or keys.
+	// "restore" when trusting the page again brings back saved access or keys.
 	TrustHistory  string `protobuf:"bytes,15,opt,name=trust_history,json=trustHistory,proto3" json:"trust_history,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -387,7 +391,7 @@ func (x *PageAccess) GetTrustHistory() string {
 type GetPageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// Supply PageAccess.document_id to load that verified entry, up to 16 MiB.
+	// Supply PageAccess.document_id to load those bytes, up to 16 MiB.
 	// Leaving it empty requests metadata only.
 	DocumentId    string `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	unknownFields protoimpl.UnknownFields

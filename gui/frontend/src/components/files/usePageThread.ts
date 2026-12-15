@@ -13,7 +13,7 @@ const THREAD_KEY = "thread:";
  * Whom a File tab's HTML page acts for, and what it may do (docs/notes/page-ownership-gui.md).
  *
  * Untrusted files never use the bridge. Manually trusted files act only
- * for the exact document with separate approval. For generated pages and
+ * for themselves with separate approval. For pages a thread created and
  * older daemons the owner rules below apply.
  *
  * The daemon decides (the grant's `page`, FilePreview.page; docs/notes/page-ownership-daemon.md,

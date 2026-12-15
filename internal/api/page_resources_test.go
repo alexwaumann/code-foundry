@@ -48,7 +48,7 @@ func TestArtifactResourceDelivery(t *testing.T) {
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.store.RecordGeneration(ctx, path, "", nil, content); err != nil {
+	if err := e.store.RecordCreation(ctx, path); err != nil {
 		t.Fatal(err)
 	}
 	p, err := e.store.ArtifactPermissions(ctx, path, nil)

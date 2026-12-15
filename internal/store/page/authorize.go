@@ -2,7 +2,11 @@ package page
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
+
+	"github.com/alexwaumann/code-foundry/internal/pagestorage"
 )
 
 // ArtifactDocument identifies a host-delivered edition. A path, an owner or
@@ -12,18 +16,24 @@ type ArtifactDocument struct {
 }
 
 type artifactUse struct {
-	doc        ArtifactDocument
-	dir, group string
-	cancel     context.CancelCauseFunc
+	doc                 ArtifactDocument
+	dir, group, binding string
+	cancel              context.CancelCauseFunc
 }
 
 func (u *artifactUse) allowed(record artifactRecord) bool {
-	return !record.Suspended && record.SDK && record.ID == u.doc.ArtifactID && record.DocumentID == u.doc.DocumentID && record.Decisions[u.group]
+	return record.trusted() && record.ID == u.doc.ArtifactID && record.Binding == u.binding && record.Decisions[u.group]
 }
 
 // saveArtifact is called under storeMu. Revoke only affected work, including
 // pending reads. A later regrant cannot revive an earlier operation.
-func (s *Store) saveArtifact(dir string, doc artifactRecord) error {
+func (s *Store) saveArtifact(dir, key string, doc artifactRecord) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := pagestorage.WriteAtomic(filepath.Join(dir, pathFile), []byte(key)); err != nil {
+		return err
+	}
 	if err := writeArtifact(dir, doc); err != nil {
 		return err
 	}
@@ -36,8 +46,8 @@ func (s *Store) saveArtifact(dir string, doc artifactRecord) error {
 	return nil
 }
 
-// BeginArtifactUse verifies the file before any provider lookup, including
-// a cache hit. Registration and the final permission check share the lock
+// BeginArtifactUse checks the trust before any provider lookup, including a
+// cache hit. Registration and the final permission check share the lock
 // with permission changes. Call release when the operation ends.
 func (s *Store) BeginArtifactUse(ctx context.Context, doc ArtifactDocument, group string) (context.Context, func(), error) {
 	use := &artifactUse{doc: doc, group: group}
@@ -55,8 +65,9 @@ func (s *Store) BeginArtifactUse(ctx context.Context, doc ArtifactDocument, grou
 	}, nil
 }
 
-// CheckArtifactUse also detects external changes, which do not go through
-// saveArtifact. Check every data delivery, including the first snapshot.
+// CheckArtifactUse also detects an edited file, which does not go through
+// saveArtifact: the view has to load the new edition. Check every data
+// delivery, including the first snapshot.
 func (s *Store) CheckArtifactUse(ctx context.Context, doc ArtifactDocument, group string) error {
 	return s.checkArtifactUse(ctx, &artifactUse{doc: doc, group: group})
 }
@@ -72,16 +83,17 @@ func (s *Store) checkArtifactUse(ctx context.Context, use *artifactUse) error {
 	if err != nil || real != use.doc.Path {
 		return ErrRefused
 	}
-	dir, record, err := s.verifiedArtifact(ctx, real, use.doc.DocumentID, nil)
-	if err != nil || !use.allowed(record) || record.Size > MaxArtifactDocument {
+	ed, err := s.edition(ctx, real, use.doc.DocumentID)
+	if err != nil || !ed.sdk {
 		return ErrRefused
 	}
+	use.binding = ed.Binding
 	s.storeMu.Lock()
 	defer s.storeMu.Unlock()
 	if err := context.Cause(ctx); err != nil {
 		return err
 	}
-	current, err := readArtifact(dir)
+	dir, _, current, err := s.record(real)
 	if err != nil || !use.allowed(current) {
 		return ErrRefused
 	}

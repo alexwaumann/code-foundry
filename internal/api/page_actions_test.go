@@ -49,7 +49,7 @@ func TestArtifactActions(t *testing.T) {
 	if err := os.WriteFile(path, []byte(html), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.store.RecordGeneration(ctx, path, "", nil, html); err != nil {
+	if err := e.store.RecordCreation(ctx, path); err != nil {
 		t.Fatal(err)
 	}
 	p, err := e.store.ArtifactPermissions(ctx, path, nil)

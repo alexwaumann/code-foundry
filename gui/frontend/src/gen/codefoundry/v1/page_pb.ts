@@ -114,29 +114,31 @@ export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
   storagePerFile: boolean;
 
   /**
-   * For a verified entry only. An opaque identity, never a
-   * permission or evidence that this caller can act for the document.
+   * For a trusted page only: its opaque identity, which no edit changes. Never
+   * a permission or evidence that this caller can act for the document.
    *
    * @generated from field: string artifact_id = 9;
    */
   artifactId: string;
 
   /**
-   * Names the specific verified entry, independent of permission changes.
+   * Names the bytes a view is served, independent of permission changes. It
+   * changes with them so a view loads the page again, and never decides trust.
+   * Empty for a page too large to serve as a document.
    *
    * @generated from field: string document_id = 10;
    */
   documentId: string;
 
   /**
-   * This verified entry opts in to the self-contained view SDK. Grants nothing.
+   * This trusted page opts in to the self-contained view SDK. Grants nothing.
    *
    * @generated from field: bool artifact_sdk = 11;
    */
   artifactSdk: boolean;
 
   /**
-   * The preview server can deliver this ordinary HTML entry directly
+   * The preview server can deliver this ordinary trusted page directly
    * after rechecking document_id. Absent on older daemons.
    *
    * @generated from field: bool direct_preview = 12;
@@ -144,22 +146,24 @@ export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
   directPreview: boolean;
 
   /**
-   * "sandbox" for unverified files, "manual" for the user's trusted file.
-   * Empty for verified generated entries and legacy daemons.
+   * "sandbox" for an untrusted page, "manual" for one the user trusted. Empty
+   * for one a thread created and from legacy daemons. Trust is in the page's
+   * path: it lasts through every edit until the user stops it.
    *
    * @generated from field: string trust_state = 13;
    */
   trustState: string;
 
   /**
-   * Binds a user decision to this file and its content. Empty when unavailable.
+   * What page.trust.set needs to change the trust: it names the decision the
+   * user saw, not the file's content. Empty when the page cannot be trusted.
    *
    * @generated from field: string trust_revision = 14;
    */
   trustRevision: string;
 
   /**
-   * "restore" or "replace" when a decision affects saved access or keys.
+   * "restore" when trusting the page again brings back saved access or keys.
    *
    * @generated from field: string trust_history = 15;
    */
@@ -183,7 +187,7 @@ export type GetPageRequest = Message<"codefoundry.v1.GetPageRequest"> & {
   path: string;
 
   /**
-   * Supply PageAccess.document_id to load that verified entry, up to 16 MiB.
+   * Supply PageAccess.document_id to load those bytes, up to 16 MiB.
    * Leaving it empty requests metadata only.
    *
    * @generated from field: string document_id = 2;
@@ -1252,7 +1256,7 @@ export const PageService: GenService<{
     output: typeof GetPageResponseSchema;
   },
   /**
-   * The shell binds both calls to the verified document it delivered.
+   * The shell binds both calls to the document it delivered.
    * The daemon checks the corresponding group before access and delivery.
    *
    * @generated from rpc codefoundry.v1.PageService.ReadArtifactResource
@@ -1271,7 +1275,7 @@ export const PageService: GenService<{
     output: typeof ArtifactResourceSchema;
   },
   /**
-   * Subscribe to one SDK event source for this verified edition.
+   * Subscribe to one SDK event source for this edition.
    *
    * @generated from rpc codefoundry.v1.PageService.WatchArtifactEvents
    */

@@ -178,7 +178,7 @@ describe("direct artifact documents", () => {
     expect(mountAt(1).previewID).toBe("edited");
   });
 
-  it("opens the verified edition directly and retires the channel on an unverified edit", () => {
+  it("opens a trusted page directly, also after an edit, and goes back to the sandbox when its trust ends", () => {
     const view = render(tab({ ...access, artifactSdk: false, directPreview: true }));
     const first = mountAt();
     expect(first.previewID).toBe("d");
@@ -186,10 +186,13 @@ describe("direct artifact documents", () => {
     expect(documentBytes).not.toHaveBeenCalled();
     deliver(first.id, { type: "load" });
     expect(messages).toContainEqual(expect.objectContaining({ type: "post", target: origin, data: { type: "cf:ping", seq: 1 } }));
-    view.rerender(tab({ ...access, artifactSdk: false, documentId: "", artifactId: "" }));
-    expect(mountAt(1).sandbox).toBe(HTML_PREVIEW_SANDBOX);
-    expect(mountAt(1).previewID).toBeUndefined();
+    view.rerender(tab({ ...access, artifactSdk: false, directPreview: true, documentId: "edited" }));
     expect(messages).toContainEqual({ type: "close", id: first.id });
+    expect(mountAt(1)).toMatchObject({ previewID: "edited" });
+    expect(mountAt(1).sandbox).toBeUndefined();
+    view.rerender(tab({ ...access, artifactSdk: false, trustState: "sandbox", documentId: "", artifactId: "" }));
+    expect(mountAt(2).sandbox).toBe(HTML_PREVIEW_SANDBOX);
+    expect(mountAt(2).previewID).toBeUndefined();
   });
 
   it("never hands another document the entry's direct view, including a same-grant link", () => {

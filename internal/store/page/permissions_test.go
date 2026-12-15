@@ -41,7 +41,7 @@ func TestArtifactPermissionReview(t *testing.T) {
 	if _, err := e.s.ArtifactPermissions(ctx, path, nil); !errors.Is(err, ErrUnverifiedArtifact) {
 		t.Fatalf("show or consent gave identity: %v", err)
 	}
-	if err := e.s.RecordGeneration(ctx, path, "", nil, "<p>hi</p>"); err != nil {
+	if err := e.s.RecordCreation(ctx, path); err != nil {
 		t.Fatal(err)
 	}
 	e.s.o.Bus = bus.New()
@@ -94,7 +94,7 @@ func TestArtifactPermissionBatchRejected(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
 	path := e.file(e.home, "board.html")
-	if err := e.s.RecordGeneration(ctx, path, "", nil, "<p>hi</p>"); err != nil {
+	if err := e.s.RecordCreation(ctx, path); err != nil {
 		t.Fatal(err)
 	}
 	p := e.review(path)
@@ -132,7 +132,7 @@ func TestPermissionConcurrentReviews(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
 	path := e.file(e.home, "board.html")
-	if err := e.s.RecordGeneration(ctx, path, "", nil, "<p>hi</p>"); err != nil {
+	if err := e.s.RecordCreation(ctx, path); err != nil {
 		t.Fatal(err)
 	}
 	// Simulate the original identity format before any permission fields.
@@ -174,56 +174,31 @@ func TestPermissionConcurrentReviews(t *testing.T) {
 	}
 }
 
-func TestPermissionIdentityAcrossWrites(t *testing.T) {
+func TestPermissionsAcrossEdits(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
-	path := e.file(e.home, "board.html")
-	before, after := "<p>hi</p>", "<p>updated</p>"
-	if err := e.s.RecordGeneration(ctx, path, "", nil, before); err != nil {
-		t.Fatal(err)
-	}
+	path := e.created("board.html", "<p>hi</p>")
 	p := e.review(path)
 	change := PermissionChange{ArtifactID: p.ArtifactID, Revision: p.Revision, Allow: []string{"pr.read"}}
 	saved, err := e.s.SetArtifactPermissions(ctx, path, change)
 	if err != nil {
 		t.Fatal(err)
 	}
-	change.Revision = saved.Revision
-	if err := os.WriteFile(path, []byte(after), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.s.SetArtifactPermissions(ctx, path, change); !errors.Is(err, ErrUnverifiedArtifact) {
-		t.Fatalf("decision on unverified edit: %v", err)
-	}
-	if err := e.s.RecordGeneration(ctx, path, p.ArtifactID, &before, after); err != nil {
-		t.Fatal(err)
-	}
+	e.put(path, "<p>updated</p>")
 	updated := e.review(path)
-	if updated.ArtifactID != p.ArtifactID || !reflect.DeepEqual(updated.Groups, saved.Groups) || updated.Revision == saved.Revision {
-		t.Fatalf("verified edit: %+v", updated)
+	if updated.ArtifactID != p.ArtifactID || !reflect.DeepEqual(updated.Groups, saved.Groups) || updated.DocumentID == saved.DocumentID {
+		t.Fatalf("edited: %+v", updated)
 	}
-	if _, err := e.s.SetArtifactPermissions(ctx, path, change); !errors.Is(err, ErrStalePermissions) {
-		t.Fatalf("prompt from before edit: %v", err)
-	}
-	replacement := e.file(e.home, "next.html")
-	if err := os.WriteFile(replacement, []byte(after), 0600); err != nil {
+	// An answer to a review from before the edit still counts. One from before
+	// another answer, or for another page, does not.
+	stale := change
+	change.Revision, change.Deny, change.Allow = saved.Revision, []string{"pr.read"}, nil
+	if _, err := e.s.SetArtifactPermissions(ctx, path, change); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(replacement, path); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.s.ArtifactPermissions(ctx, path, nil); !errors.Is(err, ErrUnverifiedArtifact) {
-		t.Fatalf("replacement: %v", err)
-	}
-	if err := e.s.RecordGeneration(ctx, path, "", nil, after); err != nil {
-		t.Fatal(err)
-	}
-	fresh := e.review(path)
-	if fresh.ArtifactID == p.ArtifactID || len(fresh.Groups) > 0 {
-		t.Fatalf("new file inherited permissions: %+v", fresh)
-	}
-	change.Revision = fresh.Revision
-	if _, err := e.s.SetArtifactPermissions(ctx, path, change); !errors.Is(err, ErrStalePermissions) {
-		t.Fatalf("mismatched artifact: %v", err)
+	for _, c := range []PermissionChange{stale, {ArtifactID: "other", Revision: e.review(path).Revision, Allow: []string{"pr.read"}}} {
+		if _, err := e.s.SetArtifactPermissions(ctx, path, c); !errors.Is(err, ErrStalePermissions) {
+			t.Fatalf("stale: %v", err)
+		}
 	}
 }

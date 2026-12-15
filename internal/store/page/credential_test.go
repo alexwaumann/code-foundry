@@ -49,13 +49,7 @@ func credentialFixture(t *testing.T) (*env, *testKeychain, ArtifactCredentialReq
 	e := newEnv(t)
 	k := &testKeychain{values: make(map[string]string)}
 	e.s.o.Credentials, e.s.o.CredentialMaxBytes = k, 1800
-	path := e.file(e.home, "tracker.html")
-	if err := os.WriteFile(path, []byte(sdkPage), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.s.RecordGeneration(t.Context(), path, "", nil, sdkPage); err != nil {
-		t.Fatal(err)
-	}
+	path := e.created("tracker.html", sdkPage)
 	p := e.review(path)
 	return e, k, ArtifactCredentialRequest{ArtifactDocument: ArtifactDocument{Path: p.Path, ArtifactID: p.ArtifactID, DocumentID: p.DocumentID}, Key: "tracker-token", Revision: p.Revision}
 }
@@ -219,18 +213,22 @@ func TestArtifactCredentialStaleWrites(t *testing.T) {
 	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) {
 		t.Fatalf("stale remove: %v", err)
 	}
+	// An edit while the user saves a key keeps the key: it is the page's.
 	q.Revision, q.Remove, q.Value = doc.Revision, false, &loser
-	k.onWrite = func() {
-		if err := os.WriteFile(q.Path, []byte("other content"), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) || len(k.values) != 1 {
+	k.onWrite = func() { e.put(q.Path, sdkPage+"edited") }
+	if saved, err := e.s.ArtifactCredential(ctx, q); err != nil || !saved.Saved || len(k.values) != 1 {
 		t.Fatalf("file changed during save: %v", err)
 	}
 	q.Value = nil
 	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrUnverifiedArtifact) {
-		t.Fatalf("external edit: %v", err)
+		t.Fatalf("a view of the old bytes: %v", err)
+	}
+	// A revocation during a save discards it.
+	p := e.review(q.Path)
+	q.DocumentID, q.Revision, q.Value = p.DocumentID, p.Revision, &winner
+	k.onWrite = func() { e.changeTrust(q.Path, "untrust") }
+	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrStalePermissions) || len(k.values) != 1 {
+		t.Fatalf("revoked during save: %v, %d keys", err, len(k.values))
 	}
 }
 
@@ -271,7 +269,7 @@ func TestArtifactCredentialPermissionChange(t *testing.T) {
 	}
 }
 
-func TestArtifactCredentialGeneration(t *testing.T) {
+func TestArtifactCredentialEdit(t *testing.T) {
 	e, k, q := credentialFixture(t)
 	ctx := t.Context()
 	value := "first"
@@ -279,17 +277,10 @@ func TestArtifactCredentialGeneration(t *testing.T) {
 	if _, err := e.s.ArtifactCredential(ctx, q); err != nil {
 		t.Fatal(err)
 	}
-	original := sdkPage
-	const plain = "<title>Without SDK</title>"
-	if err := os.WriteFile(q.Path, []byte(plain), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.s.RecordGeneration(ctx, q.Path, q.ArtifactID, &original, plain); err != nil {
-		t.Fatal(err)
-	}
+	e.replace(q.Path, "<title>Without SDK</title>")
 	p := e.review(q.Path)
 	if p.ArtifactID != q.ArtifactID || !slices.Equal(p.CredentialKeys, []string{q.Key}) {
-		t.Fatal("lost keys on verified edit")
+		t.Fatal("lost keys on an edit")
 	}
 	q.Value = nil
 	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrUnverifiedArtifact) {
@@ -305,29 +296,22 @@ func TestArtifactCredentialGeneration(t *testing.T) {
 	}
 }
 
-func TestArtifactCredentialReplacement(t *testing.T) {
-	e, k, q := credentialFixture(t)
-	ctx := t.Context()
+// A page in a pages directory has no record until something is saved for it.
+func TestArtifactCredentialPagesDirectory(t *testing.T) {
+	e := newEnv(t)
+	k := &testKeychain{values: make(map[string]string)}
+	e.s.o.Credentials, e.s.o.CredentialMaxBytes = k, 1800
+	path := e.file(e.pages, "t-a/tracker.html")
+	e.put(path, sdkPage)
+	p := e.review(path)
 	value := "first"
-	q.Value = &value
-	if _, err := e.s.ArtifactCredential(ctx, q); err != nil {
+	q := ArtifactCredentialRequest{ArtifactDocument: ArtifactDocument{Path: p.Path, ArtifactID: p.ArtifactID, DocumentID: p.DocumentID}, Key: "token", Revision: p.Revision, Value: &value}
+	if _, err := e.s.ArtifactCredential(t.Context(), q); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(q.Path+".new", []byte(sdkPage), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(q.Path+".new", q.Path); err != nil {
-		t.Fatal(err)
-	}
-	q.Value = nil
-	if _, err := e.s.ArtifactCredential(ctx, q); !errors.Is(err, ErrUnverifiedArtifact) {
-		t.Fatalf("replacement: %v", err)
-	}
-	if err := e.s.RecordGeneration(ctx, q.Path, "", nil, sdkPage); err != nil {
-		t.Fatal(err)
-	}
-	if p := e.review(q.Path); p.ArtifactID == q.ArtifactID || len(p.CredentialKeys) > 0 || len(k.values) > 0 {
-		t.Fatal("new artifact inherited a credential")
+	e.open()
+	if got := e.review(path); got.ArtifactID != p.ArtifactID || got.DocumentID != p.DocumentID || !slices.Equal(got.CredentialKeys, []string{"token"}) {
+		t.Fatalf("after a restart: %+v", got)
 	}
 }
 
@@ -355,10 +339,11 @@ func TestArtifactCredentialCleanup(t *testing.T) {
 	if len(k.values) != 1 {
 		t.Fatal("sweep should delete only retired item")
 	}
+	id := e.access(q.Path).ArtifactID
 	if err := os.Remove(q.Path); err != nil {
 		t.Fatal(err)
 	}
-	e.now = e.now.Add(SweepAfter - time.Hour)
+	e.now = time.Now().Add(SweepAfter - time.Hour)
 	e.s.Sweep(ctx)
 	if len(k.values) != 1 {
 		t.Fatal("deleted a temporarily missing file's credential")
@@ -371,7 +356,12 @@ func TestArtifactCredentialCleanup(t *testing.T) {
 	}
 	k.locked = false
 	e.s.Sweep(ctx)
-	if _, err := os.Stat(e.s.storageDir(q.Path)); !errors.Is(err, os.ErrNotExist) || len(k.values) != 0 {
-		t.Fatalf("expired cleanup: %v", err)
+	if len(k.values) != 0 {
+		t.Fatal("expired cleanup")
+	}
+	// The trust in the path outlives what the page had stored.
+	e.put(q.Path, sdkPage)
+	if p := e.review(q.Path); p.ArtifactID != id || len(p.CredentialKeys) != 0 {
+		t.Fatalf("back at its path: %+v", p)
 	}
 }

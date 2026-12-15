@@ -26,15 +26,17 @@ export interface PageOwnerView {
 
 /** PageAccess: what the daemon says about one page file. */
 export interface PageAccessView {
-  /** A verified generation needs no manual trust decision. */
+  /** Absent for a page a thread created, which needs no decision by the user. */
   trustState?: "sandbox" | "manual";
+  /** What page.trust.set needs to change the trust. Names the decision, not the file's content. */
   trustRevision?: string;
-  trustHistory?: "restore" | "replace";
-  /** Verified revision. An identity alone grants no access. */
+  /** Trusting the page again brings back what was saved for it. */
+  trustHistory?: "restore";
+  /** A trusted page's identity, the same after every edit. It alone grants no access. */
   artifactId?: string;
-  /** The verified edition. Rewriting the entry changes this even when the artifact ID survives. */
+  /** The bytes a view is served, so an edit loads the page again. It never decides trust. */
   documentId?: string;
-  /** Self-contained verified HTML with the view SDK. */
+  /** Self-contained trusted HTML with the view SDK. */
   artifactSdk?: boolean;
   /** The daemon can serve this ordinary entry directly after rechecking its document ID. */
   directPreview?: boolean;
@@ -74,11 +76,10 @@ const SOURCE: Readonly<Record<PageOwnerSource, PageOwnerSourceView>> = {
 };
 
 function trustFields(state: unknown, revision: unknown, history: unknown): Pick<PageAccessView, "trustState" | "trustRevision" | "trustHistory"> {
-  if (state !== "sandbox" && state !== "manual") return {};
   return {
-    trustState: state,
+    ...((state === "sandbox" || state === "manual") && { trustState: state }),
     ...(typeof revision === "string" && revision && { trustRevision: revision }),
-    ...((history === "restore" || history === "replace") && { trustHistory: history }),
+    ...(history === "restore" && { trustHistory: history }),
   };
 }
 

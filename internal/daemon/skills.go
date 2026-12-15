@@ -62,12 +62,8 @@ func placeWelcome(ctx context.Context, log *slog.Logger, pagesRoot string, pages
 	if wrote {
 		path := skills.WelcomePath(pagesRoot)
 		log.Info("welcome page placed", "path", path)
-		content, err := skills.WelcomeHTML()
-		if err == nil {
-			err = pages.RecordGeneration(ctx, path, "", nil, string(content))
-		}
-		if err != nil {
-			log.Warn("welcome page could not be verified", "err", err)
+		if err := pages.RecordCreation(ctx, path); err != nil {
+			log.Warn("welcome page could not be trusted", "err", err)
 		}
 	}
 }

@@ -47,7 +47,7 @@ var credentialRef = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // ArtifactCredential checks, saves, removes or uses a service credential.
 // Never rely on a path or thread owner alone. Users can still remove keys
-// in Permissions after a verified edit drops the SDK.
+// in Permissions after an edit drops the SDK.
 func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequest) (CredentialStatus, error) {
 	if !credentialKey.MatchString(q.Key) || (q.Value != nil && (q.Remove || len(*q.Value) == 0 || len(*q.Value) > s.o.CredentialMaxBytes || !utf8.ValidString(*q.Value))) {
 		return CredentialStatus{}, ErrInvalidArgument
@@ -68,11 +68,12 @@ func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequ
 	}
 	s.sweepMu.RLock()
 	defer s.sweepMu.RUnlock()
-	dir, doc, err := s.verifiedArtifact(ctx, real, q.DocumentID, nil)
+	ed, err := s.edition(ctx, real, q.DocumentID)
 	if err != nil {
 		return CredentialStatus{}, err
 	}
-	if doc.ID != q.ArtifactID || (!q.Remove && (!doc.SDK || doc.Size > MaxArtifactDocument)) {
+	dir, doc := ed.dir, ed.artifactRecord
+	if doc.ID != q.ArtifactID || (!q.Remove && !ed.sdk) {
 		return CredentialStatus{}, ErrRefused
 	}
 	old := doc.Credentials[q.Key]
@@ -90,18 +91,16 @@ func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequ
 			return CredentialStatus{}, ErrInvalidArgument
 		}
 		ref = contentDigest(doc.ID + ":" + rand.Text())
+		// The first thing kept for a page in a pages directory.
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return CredentialStatus{}, err
+		}
 		if err := pagestorage.WriteAtomic(filepath.Join(dir, markerPrefix+ref), nil); err != nil {
 			return CredentialStatus{}, err
 		}
 		if err := s.o.Credentials.Set(ctx, filepath.Base(dir), ref, *q.Value); err != nil {
 			s.discardCredential(ctx, dir, ref)
 			return CredentialStatus{}, errors.New("could not save artifact credential")
-		}
-		// File changes outside the app do not advance the registry revision.
-		checked, _, err := s.verifiedArtifact(ctx, real, q.DocumentID, nil)
-		if err != nil || checked != dir {
-			s.discardCredential(ctx, dir, ref)
-			return CredentialStatus{}, ErrStalePermissions
 		}
 	}
 	doc.Revision = rand.Text()
@@ -120,7 +119,7 @@ func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequ
 		}
 		doc.Services[q.Key] = artifactService{Ref: ref, Origin: q.ServiceOrigin}
 	}
-	if err := s.commitCredential(ctx, dir, q, doc); err != nil {
+	if err := s.commitCredential(ctx, real, dir, q, doc); err != nil {
 		if ref != "" {
 			s.discardCredential(ctx, dir, ref)
 		}
@@ -141,11 +140,11 @@ func (doc artifactRecord) service(key string) string {
 
 func (s *Store) fetchCredential(ctx context.Context, q ArtifactCredentialRequest) (CredentialStatus, error) {
 	verify := func(ctx context.Context) (string, artifactService, error) {
-		dir, doc, err := s.verifiedArtifact(ctx, q.Path, q.DocumentID, nil)
-		if err != nil || doc.ID != q.ArtifactID || !doc.SDK || doc.Size > MaxArtifactDocument || !proxyfetch.ValidTarget(doc.service(q.Key), *q.FetchURL) {
+		doc, err := s.edition(ctx, q.Path, q.DocumentID)
+		if err != nil || doc.ID != q.ArtifactID || !doc.sdk || !proxyfetch.ValidTarget(doc.service(q.Key), *q.FetchURL) {
 			return "", artifactService{}, ErrRefused
 		}
-		return dir, doc.Services[q.Key], nil
+		return doc.dir, doc.Services[q.Key], nil
 	}
 	dir, grant, err := verify(ctx)
 	if err != nil || s.o.Services == nil {
@@ -171,30 +170,24 @@ func (s *Store) fetchCredential(ctx context.Context, q ArtifactCredentialRequest
 	return CredentialStatus{Response: response}, nil
 }
 
-func (s *Store) commitCredential(ctx context.Context, dir string, q ArtifactCredentialRequest, doc artifactRecord) error {
+func (s *Store) commitCredential(ctx context.Context, real, dir string, q ArtifactCredentialRequest, doc artifactRecord) error {
 	s.storeMu.Lock()
 	defer s.storeMu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	current, err := readArtifact(dir)
+	at, key, current, err := s.record(real)
 	if err != nil {
 		return err
 	}
-	if current.ID != q.ArtifactID || current.DocumentID != q.DocumentID || current.Revision != q.Revision {
+	if at != dir || !current.trusted() || current.ID != q.ArtifactID || current.Revision != q.Revision {
 		return ErrStalePermissions
 	}
-	// Preserve the same missing-file grace period as a page storage write,
-	// even if the HTML was generated months before the user saved a key.
-	now := s.o.Now()
-	if err := os.Chtimes(filepath.Join(dir, pathFile), now, now); err != nil {
-		return err
-	}
-	return s.saveArtifact(dir, doc)
+	return s.saveArtifact(dir, key, doc)
 }
 
-// A marker is written before Set. Only references in the verified artifact
-// record are live. Keep the marker if deletion fails so startup can retry.
+// A marker is written before Set. Only references in the artifact record are
+// live. Keep the marker if deletion fails so startup can retry.
 func (s *Store) discardCredential(ctx context.Context, dir, ref string) bool {
 	if s.o.Credentials == nil || !credentialRef.MatchString(ref) {
 		return false

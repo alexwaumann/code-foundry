@@ -21,11 +21,11 @@ import "codefoundry/v1/plugin.proto";
 service PageService {
   // GetPage says who owns the page and whether it may use the bridge.
   rpc GetPage(GetPageRequest) returns (GetPageResponse) {}
-  // The shell binds both calls to the verified document it delivered.
+  // The shell binds both calls to the document it delivered.
   // The daemon checks the corresponding group before access and delivery.
   rpc ReadArtifactResource(ReadArtifactResourceRequest) returns (ReadArtifactResourceResponse) {}
   rpc WatchArtifactResource(WatchArtifactResourceRequest) returns (stream ArtifactResource) {}
-  // Subscribe to one SDK event source for this verified edition.
+  // Subscribe to one SDK event source for this edition.
   rpc WatchArtifactEvents(WatchArtifactEventsRequest) returns (stream ArtifactEvent) {}
   // One gesture, an optional host question, then one result. Never reconnect.
   rpc InvokeArtifactAction(InvokeArtifactActionRequest) returns (stream ArtifactActionResponse) {}
@@ -126,28 +126,32 @@ message PageAccess {
   // page acts for. Set by every daemon that keeps storage per page file; unset (an older
   // daemon), a thread's page keeps it in the thread's (ThreadService.PageStorage).
   bool storage_per_file = 8;
-  // For a verified entry only. An opaque identity, never a
-  // permission or evidence that this caller can act for the document.
+  // For a trusted page only: its opaque identity, which no edit changes. Never
+  // a permission or evidence that this caller can act for the document.
   string artifact_id = 9;
-  // Names the specific verified entry, independent of permission changes.
+  // Names the bytes a view is served, independent of permission changes. It
+  // changes with them so a view loads the page again, and never decides trust.
+  // Empty for a page too large to serve as a document.
   string document_id = 10;
-  // This verified entry opts in to the self-contained view SDK. Grants nothing.
+  // This trusted page opts in to the self-contained view SDK. Grants nothing.
   bool artifact_sdk = 11;
-  // The preview server can deliver this ordinary HTML entry directly
+  // The preview server can deliver this ordinary trusted page directly
   // after rechecking document_id. Absent on older daemons.
   bool direct_preview = 12;
-  // "sandbox" for unverified files, "manual" for the user's trusted file.
-  // Empty for verified generated entries and legacy daemons.
+  // "sandbox" for an untrusted page, "manual" for one the user trusted. Empty
+  // for one a thread created and from legacy daemons. Trust is in the page's
+  // path: it lasts through every edit until the user stops it.
   string trust_state = 13;
-  // Binds a user decision to this file and its content. Empty when unavailable.
+  // What page.trust.set needs to change the trust: it names the decision the
+  // user saw, not the file's content. Empty when the page cannot be trusted.
   string trust_revision = 14;
-  // "restore" or "replace" when a decision affects saved access or keys.
+  // "restore" when trusting the page again brings back saved access or keys.
   string trust_history = 15;
 }
 
 message GetPageRequest {
   string path = 1;
-  // Supply PageAccess.document_id to load that verified entry, up to 16 MiB.
+  // Supply PageAccess.document_id to load those bytes, up to 16 MiB.
   // Leaving it empty requests metadata only.
   string document_id = 2;
 }
