@@ -86,10 +86,9 @@ export function placeBy(t: Tx, sp: Space, chosenIn: Node | null, tb: Tab, focus:
   if (same) {
     if (inPanes && same.kind === "compose") chosen = null;
     // A pull request's diff opened without a file goes on at the one it shows.
-    if (tb.kind === "prdiff" && tb.params && !tb.params.path && same.params?.path) {
-      tb.params.path = same.params.path;
-      if (same.params.seq) tb.params.seq = same.params.seq;
-    }
+    if (tb.kind === "prdiff" && tb.params && !tb.params.path && same.params?.path) tb.params.path = same.params.path;
+    // keepSeq (merge.go): the number of a diff's last opening never goes back.
+    if ((same.kind === "diff" || same.kind === "prdiff") && tb.params && !tb.params.seq && same.params?.seq) tb.params.seq = same.params.seq;
     reopenFile(same, tb);
     return placeExisting(t, sp, chosen, same, tb, focus);
   }

@@ -185,10 +185,8 @@ func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64,
 		// An explicit file (including a conversation link) still takes precedence.
 		if tb.Kind == "prdiff" && tb.Params["path"] == "" && same.Params["path"] != "" {
 			tb.Params["path"] = same.Params["path"]
-			if seq := same.Params[SeqParam]; seq != "" {
-				tb.Params[SeqParam] = seq
-			}
 		}
+		keepSeq(same, tb)
 		reopenFile(same, tb)
 		return t.placeExisting(sp, chosen, same, tb, focus), nil
 	}

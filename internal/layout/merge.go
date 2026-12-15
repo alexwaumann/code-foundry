@@ -6,6 +6,18 @@ import "maps"
 // it shows: a file's line, a diff's file. The same place asked for again is then news.
 const SeqParam = "seq"
 
+// keepSeq gives req the number of the last opening that the open diff tab same has, unless req is
+// another one. A page that draws the tab follows the number, so it never goes back, also when the
+// tab is opened again at no file.
+func keepSeq(same, req *Tab) {
+	if same.Kind != "diff" && same.Kind != "prdiff" || req.Params == nil {
+		return
+	}
+	if seq := same.Params[SeqParam]; seq != "" && req.Params[SeqParam] == "" {
+		req.Params[SeqParam] = seq
+	}
+}
+
 // diffBack are a Diff tab's params while it shows one commit, each with the param of the
 // comparison before it that it keeps, and puts back when the tab leaves the commit
 // (gui/frontend/src/surfaces/diffTarget.ts).
