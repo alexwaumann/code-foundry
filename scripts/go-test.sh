@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the Go tests (`make go-test`): go test -race over both modules, with the slow
-# packages split (docs/notes/check-speed.md).
+# Runs the Go tests (`make go-test`, in make check and in the sweep): go test -race over
+# both modules, with the slow packages split (docs/notes/check-speed.md).
 #
 # go test runs packages side by side but, without t.Parallel, one package's tests one
 # after another, and three packages hold most of the suite's time in hundreds of short
@@ -17,6 +17,28 @@
 #                                    one group is the plain run. parallel is each group's
 #                                    -parallel. Empty: no splitting.
 set -euo pipefail
+
+# The race detector, but not in SQLite's translated C (a quarter of a million lines) and
+# the libc it runs on: watching every memory access there took more than a third of the
+# suite's CPU time. Their Go driver, modernc.org/sqlite itself, stays in: it is what reads a query's
+# arguments, so a []byte changed meanwhile is still reported, as is any race in our code.
+RACE=(-race -gcflags=modernc.org/sqlite/lib=-race=false -gcflags=modernc.org/libc=-race=false)
+
+# go takes a -gcflags pattern that matches nothing without a word, so look at what it
+# compiled: expect_race <yes|no> <package> <function> fails unless the function calls the
+# detector (yes), or does not (no).
+expect_race() {
+  local want="$1" pkg="$2" fn="$3" archive got
+  archive="$(go list "${RACE[@]}" -export -f '{{.Export}}' "$pkg")" || return 1
+  got="$(go tool objdump -s "$fn" "$archive" | awk '/^TEXT/ { f = 1 } /runtime\.race/ { r = 1 } END { print !f ? "unknown" : r ? "yes" : "no" }')"
+  [ "$got" = "$want" ] && return 0
+  echo "go-test: race detector in $pkg ($fn): $got, want $want; see RACE in scripts/go-test.sh" >&2
+  return 1
+}
+expect_race no modernc.org/sqlite/lib '\.Xsqlite3_step$'
+expect_race no modernc.org/libc '\.Xmalloc$'
+expect_race yes modernc.org/sqlite '\.\(\*conn\)\.bindBlob$'
+expect_race yes ./internal/db '\.OpenWith$'
 
 SPLIT="${GO_TEST_SPLIT-internal/store/thread:4:3 internal/store/plugin:4 internal/store/project:3}"
 cores="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
@@ -46,7 +68,7 @@ for entry in $SPLIT; do
   # Every test, example and fuzz seed go test would run in the package. A listing that
   # fails (the package does not compile) leaves the package to the plain run, which
   # reports it.
-  if ! list="$(go test -race -list '^(Test|Example|Fuzz)' "./$pkg" 2>/dev/null | grep -E '^(Test|Example|Fuzz)')"; then
+  if ! list="$(go test "${RACE[@]}" -list '^(Test|Example|Fuzz)' "./$pkg" 2>/dev/null | grep -E '^(Test|Example|Fuzz)')"; then
     continue
   fi
   split_pkgs+=("$pkg")
@@ -57,7 +79,7 @@ for entry in $SPLIT; do
     [ -n "$group" ] || continue
     covered=$((covered + $(printf '%s\n' "$group" | wc -l)))
     n=$((n + 1))
-    job "split-$n" go test -race ${parallel:+-parallel "$parallel"} -run "^($(printf '%s\n' "$group" | paste -sd'|' -))\$" "./$pkg"
+    job "split-$n" go test "${RACE[@]}" ${parallel:+-parallel "$parallel"} -run "^($(printf '%s\n' "$group" | paste -sd'|' -))\$" "./$pkg"
   done
   if [ "$covered" -ne "$total" ]; then
     echo "go-test: $pkg: the groups hold $covered of $total tests" >&2
@@ -71,7 +93,7 @@ for pkg in ${split_pkgs[@]+"${split_pkgs[@]}"}; do
   rest="$(printf '%s\n' "$rest" | grep -v -E "/$pkg\$")"
 done
 # shellcheck disable=SC2086 # one argument per package
-job rest go test -race $rest
+job rest go test "${RACE[@]}" $rest
 # pluginsdk/ is its own module, so ./... does not reach it.
 job pluginsdk sh -c 'cd pluginsdk && go test -race ./...'
 
