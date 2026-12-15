@@ -155,7 +155,7 @@ export function setTabParams(target: TabTarget, id: string, params: Tab["params"
   shellSetTabParams(target, id, params);
 }
 
-/** Resolves once the daemon has what setTabParams was given for a tab so far. */
+/** Resolves once the layout has what setTabParams was given for a tab so far. */
 export function tabParamsSent(target: TabTarget, id: string): Promise<void> {
   return shellTabParamsSent(target, id);
 }

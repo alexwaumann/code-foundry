@@ -237,10 +237,11 @@ export function shellRetitleTab(target: TabTarget, id: string, title: string): v
 }
 
 /**
- * A tab's params updates still on their way to the daemon: each is computed from the one before
+ * A tab's params updates that the layout does not have yet: each is computed from the one before
  * it, not from the layout's last confirmed params, and sent after it (the window's queue). Two
  * updates in a row (a File tab's save stamps the request, then ends it) would otherwise each
- * start from the same stale params.
+ * start from the same stale params. The daemon's answer is not enough to drop one: the layout
+ * with the change comes on a stream of its own, and can be later.
  */
 const pendingParams = new Map<string, { params: Tab["params"]; chain: Promise<void> }>();
 
@@ -253,7 +254,7 @@ export function shellSetTabParams(target: TabTarget, id: string, params: Tab["pa
   queueParams(tab.id, next);
 }
 
-/** Resolves once the updates of a tab's params on their way now have their answer. */
+/** Resolves once the updates of a tab's params on their way now were refused or are in the layout. */
 export function shellTabParamsSent(target: TabTarget, id: string): Promise<void> {
   const tab = findShellTab(useLayoutStore.getState(), target, id);
   return (tab && pendingParams.get(tab.id)?.chain) ?? Promise.resolve();
@@ -262,7 +263,7 @@ export function shellTabParamsSent(target: TabTarget, id: string): Promise<void>
 /** Sends a tab's params (and title) after the window's ops already on their way, its own among them. */
 function queueParams(tabId: string, params: Tab["params"], title?: string): void {
   const chain = applyLayout({ op: "set_tab_params", tab: tabId, params: { ...params }, ...(title ? { title } : {}) }).then(
-    () => undefined,
+    (done) => whenRev(done.rev),
     // A refusal (the tab went meanwhile) changes nothing; the layout stays the daemon's.
     () => undefined,
   );

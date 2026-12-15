@@ -6,17 +6,19 @@ import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout"
 const ops: LayoutOpView[] = [];
 /** While set, the daemon's answers wait for it (a call in flight). */
 let applyGate: Promise<void> | null = null;
+/** The layout's rev in the daemon's answers. */
+let applyRev = 0;
 vi.mock("@/api/layout", async (orig) => ({
   ...(await orig<typeof import("@/api/layout")>()),
   applyLayoutOp: (op: LayoutOpView) => {
     ops.push(op);
     // An opened tab lands in p-9.
-    return (applyGate ?? Promise.resolve()).then(() => ({ rev: 0, paneId: op.op === "open_surface" ? "p-9" : "" }) as LayoutApplyView);
+    return (applyGate ?? Promise.resolve()).then(() => ({ rev: applyRev, paneId: op.op === "open_surface" ? "p-9" : "" }) as LayoutApplyView);
   },
 }));
 
 const host = await import("./host");
-const { resetLayout } = await import("@/stores/layout");
+const { resetLayout, useLayoutStore } = await import("@/stores/layout");
 const { resetShellView, setShellMode, useShellViewStore } = await import("@/stores/shellView");
 const { useUiStore } = await import("@/stores/ui");
 
@@ -34,6 +36,7 @@ const grid = layoutOf([
 
 beforeEach(async () => {
   ops.length = 0;
+  applyRev = 0;
   resetLayout();
   resetShellView();
   setShellMode("shell");
@@ -190,6 +193,25 @@ describe("the host seam in the shell", () => {
       ]);
     });
     applyGate = null;
+  });
+
+  // The answer to an op and the layout with its change come on streams of their own.
+  it("starts an update from the one before it, also between its answer and the layout that has it", async () => {
+    const own = { project: "pj", worktree: "/w" };
+    applyRev = useLayoutStore.getState().rev + 1;
+    const sent = vi.fn();
+    host.setTabParams("current", "t-d", { ...own, head: "staged" });
+    void host.tabParamsSent("current", "t-d").then(sent);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).not.toHaveBeenCalled();
+    host.setTabParams("current", "t-d", (old) => ({ ...old, path: "a.ts" }));
+    expect(ops.at(-1)).toMatchObject({ params: { ...own, head: "staged", path: "a.ts" } });
+    // From then on the layout's own count.
+    await seedLayout({ ...grid, rev: applyRev });
+    await vi.waitFor(() => { expect(sent).toHaveBeenCalledOnce(); });
+    await host.tabParamsSent("current", "t-d");
+    host.setTabParams("current", "t-d", (old) => ({ ...old, path: "b.ts" }));
+    expect(ops.at(-1)).toMatchObject({ params: { ...own, path: "b.ts" } });
   });
 
   it("names targets by selection; a selection of nothing has none, and its place is empty", () => {
