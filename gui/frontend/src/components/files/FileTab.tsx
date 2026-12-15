@@ -163,12 +163,14 @@ export function FileTab({ target }: { target: FileTarget }) {
   const paneId = useShellPane()?.paneId ?? null;
   // Opened to be edited by no thread (a page's file.open): the param goes once the editor is
   // there, or the file turns out not to be one for it, so that the same opening later is news.
+  // The line goes with it when the editor took it: a viewer that comes back after the editing
+  // keeps the reader's place.
   const openedToEdit = useCallback(async () => {
     if (editable) {
       if (paneServesFocusNow(paneId)) focusEditorLine(editKey, line);
       await startEditing();
     }
-    setTabParams(panelKey, tabId, withoutParams(["edit"]));
+    setTabParams(panelKey, tabId, withoutParams(editable ? ["edit", "line", "endLine", "seq"] : ["edit"]));
   }, [editable, startEditing, paneId, editKey, line, panelKey, tabId]);
   const isRead = read.data !== null;
   useEffect(() => {

@@ -4,3 +4,5 @@ internal/pagelib/dist/** linguist-generated=true -diff
 
 # Compiled from the editable TypeScript beside each bundled view.
 plugins/bundled/*/ui/lib/*.js linguist-generated=true
+plugins/bundled/*/ui/lib/**/*.js linguist-generated=true
+plugins/bundled/*/ui/vendor/** linguist-vendored=true -diff

@@ -1,0 +1,63 @@
+/* The app's look comes from ui.css and the --cf- colours. This is the layout. */
+body { margin: 0; background: var(--cf-surface); color: var(--cf-text) }
+main { display: flex; flex-direction: column; min-height: 100dvh }
+main.fills { height: 100dvh }
+
+header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: border-box; width: 100%; max-width: 100vw; padding: 8px 12px 6px; background: var(--cf-surface); border-bottom: 1px solid var(--cf-divider) }
+.row { display: flex; align-items: center; gap: 8px; height: 28px }
+.row + .row { margin-top: 4px }
+.row .icon { color: var(--cf-text-muted) }
+.row .icon:hover, .row .icon[aria-pressed="true"] { color: var(--cf-text) }
+.row .icon[aria-pressed="true"] { background: var(--cf-control-hover) }
+.file-icon { flex: none; width: 16px; height: 16px; color: var(--cf-text-muted) }
+.path { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap }
+.path strong { font-weight: 500 }
+.path span, .details { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--cf-text-muted) }
+.details { flex: 1; white-space: nowrap; font-variant-numeric: tabular-nums }
+
+.notice { display: flex; align-items: center; gap: 6px; flex: none; min-height: 28px; padding: 0 12px; border-bottom: 1px solid var(--cf-divider); background: var(--cf-surface-sunken); color: var(--cf-text-muted) }
+.notice svg { width: 12px; height: 12px }
+.state { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center }
+.state > svg { width: 24px; height: 24px; color: var(--cf-text-muted) }
+.state h2, .state p { margin: 0; max-width: 100%; overflow-wrap: anywhere }
+
+.code { flex: 1; min-height: 0 }
+.comment { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 12px; border-top: 1px solid var(--cf-divider) }
+.comment input { flex: 1; min-width: 0 }
+.comment span { color: var(--cf-text-muted) }
+.document { box-sizing: border-box; width: 100%; max-width: 48rem; margin: 0 auto; padding: 16px 20px }
+.document :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: 84px }
+.document img { max-width: 100% }
+.missing-image { display: inline-flex; padding: 0 6px; border: 1px solid var(--cf-border); border-radius: 4px }
+
+.picture { --check: color-mix(in oklab, var(--cf-text) 7%, transparent); display: flex; flex: 1; align-items: center; justify-content: center; min-height: 0; padding: 16px;
+  background: conic-gradient(var(--check) 25%, transparent 0 50%, var(--check) 0 75%, transparent 0) 0 0 / 16px 16px }
+.picture img { max-width: 100%; max-height: 100%; object-fit: contain }
+.player { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 0; padding: 16px }
+.player video { max-width: 100%; max-height: 100% }
+.player audio { width: min(100%, 480px) }
+.sheets { display: flex; flex-direction: column; gap: 16px; padding: 16px }
+.sheet { box-sizing: border-box; width: 100%; border: 1px solid var(--cf-border); background: var(--cf-surface-sunken) }
+
+.log { font-size: 12px; line-height: 20px }
+.log code { display: block; padding: 0 12px; white-space: pre }
+.log.wraps code { white-space: pre-wrap; overflow-wrap: anywhere }
+
+.grid-table { width: max-content; min-width: 100%; font-size: 12px; line-height: 20px }
+.grid-head { position: sticky; top: 75px; z-index: 1; background: var(--cf-surface-raised); font-weight: 500 }
+.grid-row { display: grid; border-bottom: 1px solid var(--cf-divider) }
+.grid-row > span { padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid var(--cf-divider) }
+.grid-row > .number { color: var(--cf-text-muted); text-align: right; font-variant-numeric: tabular-nums }
+
+.json, .json ul { margin: 0; padding: 0; list-style: none }
+.json { padding: 12px }
+.json ul { padding-left: 20px }
+.json li { overflow-wrap: anywhere }
+.json-node { display: inline-flex; align-items: center; margin-left: -16px; padding: 0; border: 0; background: none; color: inherit; font: inherit }
+.json > li > .json-node { margin-left: 0 }
+.json-node svg { width: 12px; height: 12px; margin-right: 4px; color: var(--cf-text-muted) }
+.json-node[aria-expanded="true"] svg { transform: rotate(90deg) }
+.json-name { white-space: pre }
+.json-size, .json-null { color: var(--cf-text-muted) }
+.json-string { color: var(--syn-str) }
+.json-number, .json-boolean { color: var(--syn-num) }

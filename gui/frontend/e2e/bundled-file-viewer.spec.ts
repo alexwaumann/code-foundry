@@ -1,0 +1,128 @@
+import { expect, test, type Page } from "@playwright/test";
+import { invoked, openPluginPage, showFile, writeFile } from "./pluginPage";
+
+/**
+ * The bundled file viewer (plugins/bundled/file-viewer) as one document that is given one file
+ * after another, which the app may do with any page of the role "file". How it reads a file is
+ * in the plugin's own tests.
+ */
+const code = (n: number) => Array.from({ length: n }, (_, i) => `const line${String(i + 1)} = ${String(i + 1)}`).join("\n");
+const row = (page: Page, line: number) => page.locator(`[data-content] [data-line="${String(line)}"]`);
+const title = (page: Page) => page.locator("header strong");
+const atEnd = (page: Page) => page.evaluate(() => innerHeight + scrollY >= document.documentElement.scrollHeight - 2);
+
+test.beforeEach(async ({ page }) => {
+  await openPluginPage(page, "plugins/bundled/file-viewer/ui/index.html", "github-dark");
+  await writeFile(page, "/r/a.ts", code(900));
+  await writeFile(page, "/r/b.ts", code(20).replaceAll("line", "other"));
+  await writeFile(page, "/r/readme.md", `# Read me\n\n![Mark](docs/mark.svg)\n\n${"A paragraph.\n\n".repeat(200)}The end.`);
+  await writeFile(page, "/r/docs/mark.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"/>');
+  await writeFile(page, "/r/run.log", Array.from({ length: 300 }, (_, i) => `\u001b[32mstep\u001b[0m ${String(i)}`).join("\n") + "\n");
+});
+
+test("one page shows file after file, each at its line or where it was left", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.evaluate(() => { document.body.dataset.same = "yes"; });
+  await showFile(page, { path: "/r/a.ts", line: 600 });
+  await expect(row(page, 600)).toBeInViewport();
+  await showFile(page, { path: "/r/b.ts" });
+  await expect(title(page)).toHaveText("b.ts");
+  await expect(row(page, 1)).toContainText("other1");
+  await showFile(page, { path: "/r/readme.md" });
+  await expect(page.getByRole("heading", { name: "Read me" })).toBeInViewport();
+  await expect(page.getByRole("img", { name: "Mark" })).toHaveJSProperty("naturalWidth", 40);
+  await expect(page.locator("diffs-container")).toHaveCount(0);
+  // Back without a line: where the reader was.
+  await showFile(page, { path: "/r/a.ts" });
+  await expect(row(page, 600)).toBeInViewport();
+  expect(await page.evaluate(() => document.body.dataset.same)).toBe("yes");
+  expect(errors).toEqual([]);
+});
+
+test("files that follow each other faster than they are read leave only the last", async ({ page }) => {
+  for (const path of ["/r/a.ts", "/r/readme.md", "/r/run.log", "/r/b.ts"]) await showFile(page, { path });
+  await expect(row(page, 1)).toContainText("other1");
+  await expect(title(page)).toHaveText("b.ts");
+  await expect(page.locator(".log, .document")).toHaveCount(0);
+});
+
+test("wrap and the source of a kind are for every file, the same line twice is followed twice", async ({ page }) => {
+  await showFile(page, { path: "/r/readme.md" });
+  await page.getByRole("radio", { name: "Source" }).click();
+  await page.getByRole("button", { name: "Wrap lines" }).click();
+  await writeFile(page, "/r/other.md", "# Other");
+  await showFile(page, { path: "/r/other.md" });
+  await expect(row(page, 1)).toContainText("# Other");
+  await expect(page.getByRole("button", { name: "Wrap lines" })).toHaveAttribute("aria-pressed", "true");
+  await showFile(page, { path: "/r/a.ts", line: 600 });
+  await expect(row(page, 600)).toBeInViewport();
+  await page.getByRole("region").evaluate((box) => { box.scrollTop = 0; });
+  await expect(row(page, 1)).toBeInViewport();
+  await showFile(page, { path: "/r/a.ts", line: 600 });
+  await expect(row(page, 600)).toBeInViewport();
+});
+
+test("a log opens at its end and follows it until the reader scrolls up", async ({ page }) => {
+  await showFile(page, { path: "/r/run.log" });
+  await expect(page.locator(".log code").last()).toHaveText("step 299");
+  await expect.poll(() => atEnd(page)).toBe(true);
+  const log = Array.from({ length: 320 }, (_, i) => `step ${String(i)}`).join("\n") + "\n";
+  await writeFile(page, "/r/run.log", log);
+  await expect(page.locator(".log code").last()).toHaveText("step 319");
+  await expect.poll(() => atEnd(page)).toBe(true);
+  await page.evaluate(() => { scrollTo(0, 500); });
+  await expect(page.locator(".log code", { hasText: /^step 25\s*$/ })).toBeInViewport();
+  await writeFile(page, "/r/run.log", `${log}step 320\n`);
+  await expect(page.locator("header")).toContainText("321 lines");
+  expect(await page.evaluate(() => scrollY)).toBe(500);
+});
+
+test("a file that goes away says so, and comes back where the reader was", async ({ page }) => {
+  await showFile(page, { path: "/r/a.ts", line: 600 });
+  await expect(row(page, 600)).toBeInViewport();
+  await writeFile(page, "/r/a.ts", null);
+  await expect(page.getByText("File not found")).toBeVisible();
+  await writeFile(page, "/r/a.ts", code(900));
+  await expect(row(page, 600)).toBeInViewport();
+});
+
+test("a range is marked whole, and an editor opens where the reader is or at the selection", async ({ page }) => {
+  await showFile(page, { path: "/r/a.ts", line: 600, endLine: 603 });
+  await expect(row(page, 600)).toBeInViewport();
+  await expect(page.locator("[data-content] [data-selected-line]")).toHaveCount(4);
+  await page.getByRole("region").evaluate((box) => { box.scrollTop = 19 * 299; });
+  // The place is kept once the scroll rests.
+  const kept = () => page.evaluate(() => JSON.stringify((window as unknown as { pluginHost: { draft: unknown } }).pluginHost.draft));
+  await expect.poll(kept).toContain('"line":299');
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator('[data-column-number="305"]').click();
+  await page.getByRole("button", { name: "Open in editor" }).click();
+  expect(await invoked(page)).toEqual([["file.open", { path: "/r/a.ts", edit: true, line: 299 }], ["editor.open", { path: "/r/a.ts", line: 305 }]]);
+});
+
+test("a comment on selected lines goes to the message with the place and the lines", async ({ page }) => {
+  await showFile(page, { path: "/r/b.ts" });
+  await page.locator('[data-column-number="3"]').click();
+  await page.locator('[data-column-number="4"]').click({ modifiers: ["Shift"] });
+  const comment = page.getByRole("textbox", { name: "Comment on lines 3–4" });
+  await comment.fill("Why both?");
+  await comment.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Added to the message");
+  await expect(comment).toHaveValue("");
+  expect(await invoked(page)).toEqual([["composer.stage", { text: "/r/b.ts:3-4\n> const other3 = 3\n> const other4 = 4\nWhy both?" }]]);
+});
+
+test("a document's links go to a heading, to a file's lines and to the browser", async ({ page }) => {
+  await writeFile(page, "/r/docs/links.md", `[down](#the-end) [lines](../a.ts#L28-L35) [site](https://example.org/x) [mail](mailto:a@example.org)\n\n${"Text.\n\n".repeat(200)}## The end`);
+  await showFile(page, { path: "/r/docs/links.md" });
+  await expect(page.getByRole("link")).toHaveText(["down", "lines", "site"]);
+  await page.getByRole("link", { name: "lines" }).click();
+  await page.getByRole("link", { name: "site" }).click();
+  await page.getByRole("link", { name: "down" }).click();
+  await expect(page.getByRole("heading", { name: "The end" })).toBeInViewport();
+  expect(await invoked(page)).toEqual([
+    ["file.open", { path: "../a.ts", base: "/r/docs", line: 28, endLine: 35 }],
+    ["url.open", { url: "https://example.org/x" }],
+  ]);
+});

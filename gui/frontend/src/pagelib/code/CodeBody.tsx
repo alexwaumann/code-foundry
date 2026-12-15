@@ -39,7 +39,7 @@ export default function CodeBody(props: CodeProps) {
   return <Reader key={[instance, props.language, props.name].join("\n")} instance={instance} {...props} />;
 }
 
-function Reader({ instance, name, text, language, wrap = false, marked = null, reveal, onSelect, className }: CodeProps & { instance: string | undefined }) {
+function Reader({ instance, name, text, language, wrap = false, marked = null, reveal, onSelect, onTop, className }: CodeProps & { instance: string | undefined }) {
   // What is shown. A text that changed takes its place, with the lines marked in it, once it is
   // highlighted: one at a time, so a file written to faster than that still moves on.
   const [shown, setShown] = useState(() => ({ file: codeFile(name, text, language), marked, reveal }));
@@ -86,6 +86,8 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
     const draft = withPlace(view.valuesOf(instance)?.draft, name, place);
     if (draft) view.rememberDraft(draft, instance);
   }));
+  const tellTop = useEffectEvent((line: number) => { onTop?.(line); });
+  useLayoutEffect(() => keeper.onTop((line) => { tellTop(line); }), [keeper]);
   useLayoutEffect(() => {
     const root = box.current?.firstElementChild;
     if (!(root instanceof HTMLElement)) return;

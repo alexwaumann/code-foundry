@@ -100,7 +100,10 @@ editButton.onclick = () => cfView.invoke("file.open", { path, edit: true })
 
 - `line` counts from 1. `endLine` needs a `line`.
 - `edit` starts the app's own editor. Use it in place of one of your own: it saves, and asks
-  before it overwrites a change made meanwhile. A file it does not take opens in the viewer.
+  before it overwrites a change made meanwhile. With `line` the caret goes there, and your page
+  comes back at the reader's place, not at that line. It takes whole text of up to 1 MiB in the
+  home folder. Another file opens in the viewer and you are not told, so show no Edit button
+  when `size` is larger or `outsideHome` is true.
 - Nothing at the path, and for "file.open" a folder, is an error. No operation makes a file.
 - "file.open" also takes a file that [pages may not read](#reading-the-users-disk), since
   only the user sees it. It succeeds whether there is anything at that path or not. The other
@@ -122,7 +125,8 @@ code font. The font loads when the page first shows text in it, so do not ship o
 
 `marked` tints lines, counted from 1 with both ends included. `Code` scrolls to them
 each time `reveal` changes, so count up to show the same line twice. `onSelect` lets the
-reader select lines by number or text. It receives `{start, end}`, or null.
+reader select lines by number or text. It receives `{start, end}`, or null. `onTop` gets the
+line at the top when the reader's place is kept, for an Edit button to open the editor there.
 Pass `language` when the path does not tell it, such as "xml" for an SVG.
 
 A view can be [given another target](views.md#when-the-page-is-given-another-target) while
