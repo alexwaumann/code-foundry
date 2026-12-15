@@ -95,6 +95,27 @@ http and https addresses without a user name or password, and refuses all others
 request opens there too: use "pr.show" for a tab of the app. For a link inside a pull
 request use "pr.link.open", which checks that the link is in it.
 
+### Put text in a composer
+
+"composer.stage" adds text to what the user is writing to a thread. It goes on a new line
+after their own words and is never sent. Use it for a place in a file, a quote or a question
+that the user may want to change first.
+
+```js
+quote.onclick = async () => {
+  const result = await cfView.invoke("composer.stage", { text: "src/queue.ts:28-35\n> " + line })
+  note.textContent = !result.ok ? result.error
+    : result.data?.staged ? "Added to the message" : "Open the thread first"
+}
+```
+
+- `text` is plain text of up to 16,384 characters, not blank.
+- Without `thread` it is the thread of the page's tab. A page in a tab without one, and a
+  trusted HTML file, name it: `{ text, thread: id }`. Any thread will do.
+- `result.data` is `{ staged, thread }`. Only a thread that is on screen takes text, in any
+  pane and any window, also an archived one. For another, `staged` is false and nothing has
+  changed. Offer the click again then. A thread that is gone is an error.
+
 ### Dictating text
 
 In an installed page, show a voice control when

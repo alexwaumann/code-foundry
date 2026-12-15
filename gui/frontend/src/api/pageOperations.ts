@@ -53,6 +53,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["composer.stage", {
+    kind: "action", watch: false, needs: "", args: {
+      text: { type: "string", required: true, max: 16384 },
+      thread: { type: "string", required: false },
+    },
+    argsLimit: 106496,
+  }],
   ["editor.open", {
     kind: "action", watch: false, needs: "", args: {
       path: { type: "string", required: true },

@@ -48,6 +48,7 @@ func TestArtifactActions(t *testing.T) {
 		{"thread.rename", `{"id":"s-abc","name":"New name"}`, map[string]string{"id": "s-abc", "name": "New name"}},
 		// The command toggles without archived.
 		{"thread.archive", `{"id":"s-abc"}`, map[string]string{"id": "s-abc", "archived": "true"}},
+		{"composer.stage", `{"text":" a\n","thread":"s-abc"}`, map[string]string{"text": " a\n", "thread": "s-abc"}},
 		{"pr.refresh", target + "}", pr(nil)},
 		{"pr.review", target + `,"verdict":"approve"}`, pr(map[string]string{"verdict": "approve"})},
 		{"pr.review", target + `,"verdict":"comment","body":" <why> "}`, pr(map[string]string{"verdict": "comment", "body": "<why>"})},

@@ -28,7 +28,7 @@ coexist. Read `reference/pages.md` before building a page.
 | Build a page, migrate an older layout | `pages.md` |
 | Read, show or open files | `files.md` |
 | Draw the File or PR tabs | `views.md` |
-| Open tabs, PRs, links, terminals | `navigation.md` |
+| Open tabs, PRs, links, terminals, stage text | `navigation.md` |
 | Use the network | `network.md` |
 | Show Git, diffs | `git.md` |
 | Maintain UI 1 | `legacy-pages.md`, `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |

@@ -968,6 +968,16 @@ declare module "@cf/internal/pagelib/operations" {
           },
           null
       ];
+      /** Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error. */
+      "composer.stage": [
+          {
+              /** Plain text as the user would type it, such as a path with its lines and a quote. Not blank. At most 16384 characters. */
+              text: string;
+              /** The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one. */
+              thread?: string;
+          },
+          ComposerStaged | null
+      ];
       /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */
       "editor.open": [
           {
@@ -1190,6 +1200,13 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** CompanionPlace is where a companion terminal is. */
   export type CompanionPlace = "missing" | "open" | "hidden";
+  /** ComposerStaged is composer.stage's result. */
+  export interface ComposerStaged {
+      /** The text is in the composer. False when no window of the app shows the thread. */
+      staged: boolean;
+      /** The id of the thread whose composer it was for. */
+      thread: string;
+  }
   /** FilePart is file.read's result. It has text or contents, never both. */
   export interface FilePart {
       /** The file's when the read began. */

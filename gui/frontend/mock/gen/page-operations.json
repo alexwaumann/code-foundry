@@ -3,6 +3,9 @@
     "companion.status": {
       "result": "CompanionState"
     },
+    "composer.stage": {
+      "result": "ComposerStaged"
+    },
     "file.read": {
       "result": "FilePart"
     },
@@ -372,6 +375,18 @@
         },
         {
           "name": "headRevision",
+          "type": "string"
+        }
+      ]
+    },
+    "ComposerStaged": {
+      "fields": [
+        {
+          "name": "staged",
+          "type": "boolean"
+        },
+        {
+          "name": "thread",
           "type": "string"
         }
       ]
