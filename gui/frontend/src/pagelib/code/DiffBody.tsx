@@ -116,7 +116,7 @@ function moved(picked: Picked, of: DiffFile): Picked | null {
   return { ...picked, of, range: { ...range, start, end }, text: picked.text && start === range.start && end === range.end };
 }
 
-function Reader({ instance, name, files, patch, split = false, wrap = false, header = true, actions, folded, onFold, marked = null, reveal, onSelect, onTop, inserts, className }: DiffProps & { instance: string | undefined }) {
+function Reader({ instance, name, files, patch, split = false, wrap = false, whole = false, header = true, actions, folded, onFold, marked = null, reveal, onSelect, onTop, inserts, className }: DiffProps & { instance: string | undefined }) {
   const [saved] = useState(() => savedDiff(view.valuesOf(instance)?.draft, name));
   const cut = usePatch(patch);
   const list = files ?? cut ?? NO_FILES;
@@ -239,11 +239,29 @@ function Reader({ instance, name, files, patch, split = false, wrap = false, hea
 
   const wraps = wrap && !entries.some((entry) => entry.drawn?.long);
   const [unread, setUnread] = useState<Readonly<Record<string, string>>>({});
+  // While all lines are wanted the library asks for a file's again each time it draws one that
+  // failed. Its question stays open until that ends.
+  const ended = useRef<Promise<void> | null>(null);
+  // Before the library draws, in the layout effects of its own component.
+  useInsertionEffect(() => {
+    if (!whole) return;
+    let end = () => {};
+    ended.current = new Promise((done) => { end = done; });
+    return () => {
+      ended.current = null;
+      end();
+    };
+  }, [whole]);
   const loadDiffFiles = useCallback<FileDiffContentsLoader>(async (diff) => {
     const entry = models.get().find((one) => one.drawn?.diff === diff);
     const expand = entry?.file.expand;
+    const unknown = "the diff does not say where they are";
+    if (!expand && ended.current) {
+      await ended.current;
+      throw new Error(unknown);
+    }
     try {
-      if (!entry || !expand) throw new Error("the diff does not say where they are");
+      if (!entry || !expand) throw new Error(unknown);
       const head = await expand();
       const newFile = { name: diff.name, contents: head };
       if (diff.type === "rename-pure") return { oldFile: null, newFile };
@@ -254,6 +272,7 @@ function Reader({ instance, name, files, patch, split = false, wrap = false, hea
     } catch (e) {
       if (entry) setUnread((now) => ({ ...now, [entry.id]: e instanceof Error ? e.message : String(e) }));
       queueMicrotask(keeper.wholeRead);
+      await ended.current;
       throw e;
     }
   }, [models, keeper]);
@@ -342,7 +361,7 @@ function Reader({ instance, name, files, patch, split = false, wrap = false, hea
   const options = useMemo((): CodeViewReactOptions<string, undefined> => ({
     theme: SLOT_THEME, unsafeCSS: SLOT_SHADOW_CSS,
     diffStyle: split ? "split" : "unified", overflow: wraps ? "wrap" : "scroll",
-    disableFileHeader: !header, stickyHeaders: header, diffIndicators: "bars", lineDiffType: "word-alt",
+    disableFileHeader: !header, stickyHeaders: header, expandUnchanged: whole, diffIndicators: "bars", lineDiffType: "word-alt",
     itemMetrics: { lineHeight: LINE_HEIGHT, diffHeaderHeight: ROW_HEIGHT },
     layout: { paddingTop: 0, paddingBottom: 0, gap: 0 },
     onPostRender: (box: HTMLElement, _: unknown, phase: string, { item, instance }: { item: { id: string }; instance: unknown }) => {
@@ -358,7 +377,7 @@ function Reader({ instance, name, files, patch, split = false, wrap = false, hea
     },
     ...(expands && { loadDiffFiles }),
     ...(selectable && { enableLineSelection: true, onLineSelectionEnd: (range: SelectedLineRange | null, { item }: { item: { id: string } }) => { if (range) pick(item.id, range, false); else setPicked(null); } }),
-  }), [split, wraps, header, keepSideways, keepSelection, keeper, scrolled, expands, loadDiffFiles, selectable, pick]);
+  }), [split, wraps, whole, header, keepSideways, keepSelection, keeper, scrolled, expands, loadDiffFiles, selectable, pick]);
 
   const fold = useCallback((entry: DiffEntry) => {
     const { path } = entry.file;

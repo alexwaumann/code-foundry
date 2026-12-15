@@ -10,14 +10,14 @@ const patch = (to: string) => `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\
 
 async function openPage() {
   const sdk = await loadSDK();
-  const page = { ...sdk, files: {} as Record<string, object>, fail: null as string | null };
+  const page = { ...sdk, files: {} as Record<string, object>, truncated: false, patch, fail: null as string | null };
   sdk.post.mockImplementation((data) => {
     const { type, id, command, args } = data as { type: string; id: number; command: string; args: { headSha: string; part: number; path: string } };
     if (type !== "cf:view:read") return;
-    const bytes = new TextEncoder().encode(patch(args.headSha[0] ?? ""));
+    const bytes = new TextEncoder().encode(page.patch(args.headSha[0] ?? ""));
     // The first part ends inside the é.
     const cut = bytes.indexOf(0xc3) + 1;
-    const read = command === "pr.file" ? page.files[args.path] : { revision: args.headSha, headSha: args.headSha, baseSha: sha("0"), truncated: false, more: args.part === 0, contents: btoa(String.fromCharCode(...(args.part === 0 ? bytes.slice(0, cut) : bytes.slice(cut)))) };
+    const read = command === "pr.file" ? page.files[args.path] : { revision: args.headSha, headSha: args.headSha, baseSha: sha("0"), truncated: page.truncated, more: args.part === 0, contents: btoa(String.fromCharCode(...(args.part === 0 ? bytes.slice(0, cut) : bytes.slice(cut)))) };
     setTimeout(() => { sdk.deliver("response", { id, result: page.fail ? { ok: false, error: page.fail } : { ok: true, asked: false, exitCode: 0, message: "", data: read } }); });
   });
   sdk.deliver("snapshot", snap);
@@ -56,6 +56,15 @@ describe("usePullRequestDiff", () => {
     await expect(a?.expand?.()).resolves.toBe("1\n");
     await a?.expand?.();
     expect(page.sent("read").filter(({ command }) => command === "pr.file")).toHaveLength(2);
+  });
+
+  it("does not say how to read the rest of a file whose own part was cut", async () => {
+    const page = await openPage();
+    page.truncated = true;
+    page.patch = (to) => [patch(to), patch(to).replaceAll("a.ts", "cut.ts").split("diff --git a/new.ts")[0]].join("");
+    const { result } = renderHook(() => page.usePullRequestDiff({ repo: "o/r", number: 1, headSha: sha("1") }));
+    await soon(() => { expect(result.current.data?.truncated).toBe(true); });
+    expect(result.current.data?.files.map(({ path, expand }) => [path, !!expand])).toEqual([["a.ts", true], ["new.ts", false], ["cut.ts", false]]);
   });
 
   it("reads nothing for null", async () => {

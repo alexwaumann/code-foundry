@@ -219,3 +219,62 @@ test("a path that is cut off is told whole on hover, and one that is not is not"
   await page.getByText("a.ts", { exact: true }).hover();
   await expect(tip).toHaveCount(0);
 });
+
+test("a patch's files are shown whole, and one that cannot be read is told once", async ({ page }) => {
+  await openDiffPage(page);
+  const patch = (path: string) => [`--- a/${path}`, `+++ b/${path}`, "@@ -60,3 +60,3 @@", ` ${steps[59] ?? ""}`, "-old", `+${steps[60] ?? ""}`, ` ${steps[61] ?? ""}`, ""].join("\n");
+  // The first cannot be read at first, and the last does not say how.
+  await page.evaluate(([a, b, c, whole]) => {
+    const { diffPage } = window as unknown as { diffPage: { show: (props: object) => void } };
+    Object.assign(window, { asked: 0 });
+    const fails = () => (++(window as unknown as { asked: number }).asked > 1 ? Promise.resolve(whole) : Promise.reject(new Error("no connection")));
+    diffPage.show({ split: true, files: [{ path: "a.ts", patch: a, expand: fails }, { path: "b.ts", patch: b, expand: () => Promise.resolve(whole) }, { path: "c.ts", patch: c }] });
+  }, [patch("a.ts"), patch("b.ts"), patch("c.ts"), textOf(steps)] as const);
+  const asked = () => page.evaluate(() => (window as unknown as { asked: number }).asked);
+  // An unchanged line is on both sides.
+  const first = (path: string) => line(page, path, 1).last();
+  await ready(page);
+  await show(page, { whole: true });
+  await expect(fileRow(page, "a.ts")).toContainText("no connection");
+  await expect(first("b.ts")).toBeInViewport();
+  // Drawn again, but not asked for again.
+  await show(page, { wrap: true });
+  await expect(first("b.ts")).toBeInViewport();
+  expect(await asked()).toBe(1);
+  await show(page, { whole: false });
+  await expect(first("b.ts")).toHaveCount(0);
+  await expect(fileRow(page, "c.ts")).not.toContainText("cannot be read");
+  await show(page, { whole: true });
+  await expect(first("a.ts")).toBeInViewport();
+  expect(await asked()).toBe(2);
+});
+
+test("the line at the top stays there when the lines around the changes come and go", async ({ page }) => {
+  await openDiffPage(page);
+  await page.evaluate(([patch, whole]) => {
+    (window as unknown as { diffPage: { show: (props: object) => void } }).diffPage.show({ files: [{ path: "a.ts", patch, expand: () => Promise.resolve(whole) }] });
+  }, [["--- a/a.ts", "+++ b/a.ts", "@@ -101,80 +101,80 @@", "-old", ...steps.slice(100, 180).map((text, i) => (i ? " " : "+") + text), ""].join("\n"), textOf(steps)] as const);
+  await ready(page);
+  await scroll(page, 600);
+  const told = await toldTop(page);
+  const row = line(page, "a.ts", told + 2);
+  const was = await top(row);
+  await show(page, { whole: true });
+  await expect.poll(() => page.getByRole("region").evaluate((el) => el.scrollTop)).toBeGreaterThan(1500);
+  await expect.poll(() => top(row)).toBe(was);
+  await show(page, { whole: false });
+  await expect.poll(() => page.getByRole("region").evaluate((el) => el.scrollTop)).toBeLessThan(1000);
+  await expect.poll(() => top(row)).toBe(was);
+});
+
+test("a mark after the last part of a patch is read and scrolled to", async ({ page }) => {
+  await openDiffPage(page);
+  await page.evaluate(([patch, whole]) => {
+    (window as unknown as { diffPage: { show: (props: object) => void } }).diffPage.show({
+      files: [{ path: "a.ts", patch, expand: () => Promise.resolve(whole) }], marked: { path: "a.ts", side: "head", start: 300, end: 300 }, reveal: 1,
+    });
+  }, [["--- a/a.ts", "+++ b/a.ts", "@@ -1,2 +1,2 @@", "-old", `+${steps[0] ?? ""}`, ` ${steps[1] ?? ""}`, ""].join("\n"), textOf(steps)] as const);
+  const row = line(page, "a.ts", 300);
+  await expect(row).toBeInViewport();
+  await expect(row).toHaveAttribute("data-selected-line", /./);
+});
