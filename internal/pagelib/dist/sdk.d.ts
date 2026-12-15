@@ -2032,7 +2032,7 @@ declare module "@cf/view" {
   };
   /** Each entry pairs the accepted arguments with the command's JSON result. */
   export type PageReads = {
-      [K in keyof ReadTypes]: [K extends "companion.status" ? Call<K> : Call<K, [signal?: AbortSignal]>, ReadTypes[K][1]];
+      [K in keyof ReadTypes]: [Call<K, [signal?: AbortSignal]>, ReadTypes[K][1]];
   };
   export type PageCommands = {
       [K in keyof CommandTypes]: [Call<K>, CommandTypes[K][1]];

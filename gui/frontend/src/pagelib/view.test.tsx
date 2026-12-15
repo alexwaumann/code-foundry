@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { testPageChannel } from "../components/plugin/testPageChannel";
 import clientScript from "../components/plugin/pageClient.js?raw";
 import { Sortable } from "./Sortable";
+import type { PageReads } from "./view";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -23,6 +24,11 @@ describe("the plugin SDK and injected client", () => {
     const counts = (type: string) => post.mock.calls.filter(([msg]) => (msg as { type: string }).type === "cf:view:" + type).length;
     return { post, deliver, counts, page, ...await import("./view") };
   }
+
+  it("takes an abort signal after the arguments of every read", () => {
+    type Last<T extends unknown[]> = Required<T> extends [...unknown[], infer L] ? L : never;
+    expectTypeOf<{ [K in keyof PageReads]: Last<PageReads[K][0]> }[keyof PageReads]>().toEqualTypeOf<AbortSignal>();
+  });
 
   it("ignores snapshots and replies sent through window.postMessage", async () => {
     const { page, view, deliver } = await loadSDK();

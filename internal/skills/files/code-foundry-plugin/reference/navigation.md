@@ -203,7 +203,7 @@ The `terminals.open` group covers these operations. All take the same task argum
 | "companion.open" | `view.invoke(name, args)` | Focus the existing tab where the user placed it, or open a new shell. |
 | "companion.focus" | `view.invoke(name, args)` | Focus an existing tab. Fail if it is missing. |
 | "companion.detach" | `view.invoke(name, args)` | Remove this task's link and keep the user's shell running. |
-| "companion.status" | `view.read(name, args)` | Read `data.state` and `data.retained` without changing focus. |
+| "companion.status" | `view.read(name, args, signal?)` | Read `data.state` and `data.retained` without changing focus. |
 
 The state describes the **tab**. It can be `open`, `hidden` (put away with
 the thread) or `missing`. Open and focus can bring a hidden tab back. Wake
