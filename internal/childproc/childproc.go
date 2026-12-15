@@ -52,7 +52,7 @@ type Spec struct {
 type Process struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
-	stdout *os.File // read end
+	stdout *output
 
 	done     chan struct{}
 	exitCode int
@@ -105,7 +105,7 @@ func Start(spec Spec) (*Process, error) {
 	}
 	_ = pw.Close()
 	_ = ew.Close()
-	p := &Process{cmd: cmd, stdin: stdin, stdout: pr, done: make(chan struct{}), stderrDone: make(chan struct{})}
+	p := &Process{cmd: cmd, stdin: stdin, stdout: &output{f: pr}, done: make(chan struct{}), stderrDone: make(chan struct{})}
 	go p.readStderr(er, spec.StderrLine)
 	go func() {
 		err := cmd.Wait()
@@ -183,8 +183,27 @@ func (p *Process) readStderr(r *os.File, line func(string)) {
 // Stdin is the process's stdin.
 func (p *Process) Stdin() io.WriteCloser { return p.stdin }
 
-// Stdout is the read end of the process's stdout.
-func (p *Process) Stdout() *os.File { return p.stdout }
+// Stdout reads the process's stdout, for one reader. It closes its pipe once the output
+// has ended, so a reader that reads to the end leaves nothing open.
+func (p *Process) Stdout() io.Reader { return p.stdout }
+
+// output is the read end of stdout.
+type output struct {
+	f   *os.File
+	err error // what ended it, for a read after that
+}
+
+func (o *output) Read(b []byte) (int, error) {
+	if o.err != nil {
+		return 0, o.err
+	}
+	n, err := o.f.Read(b)
+	if err != nil {
+		o.err = err
+		_ = o.f.Close()
+	}
+	return n, err
+}
 
 // Pid is the process id (and its process group's).
 func (p *Process) Pid() int { return p.cmd.Process.Pid }
@@ -247,7 +266,7 @@ func (p *Process) SignalGroup(sig syscall.Signal) (bool, error) {
 
 // CloseOutput closes the read end of stdout, ending a reader if a grandchild kept the
 // pipe open after the process exited.
-func (p *Process) CloseOutput() { _ = p.stdout.Close() }
+func (p *Process) CloseOutput() { _ = p.stdout.f.Close() }
 
 // MergeEnv applies overrides to base in order. "KEY=VALUE" sets KEY; a bare "KEY"
 // removes it. Later entries win. Order of first appearance is preserved.
