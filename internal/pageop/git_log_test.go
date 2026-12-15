@@ -15,8 +15,7 @@ import (
 
 func TestGitLogResult(t *testing.T) {
 	d, git := oneCheckout(t)
-	m := pluginManager(t, d)
-	defer m.Close()
+	m := manager(t, d)
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.FixedZone("", 3600))
 	git.OnLog = func(_ context.Context, req project.LogRequest) (project.CommitLog, error) {
 		want := project.LogRequest{CompareCommitsRequest: project.CompareCommitsRequest{ProjectID: "p", Path: "/p",
@@ -61,8 +60,7 @@ func TestGitLogResult(t *testing.T) {
 // a side is at another commit.
 func TestGitLogPages(t *testing.T) {
 	d, git := oneCheckout(t)
-	m := pluginManager(t, d)
-	defer m.Close()
+	m := manager(t, d)
 	const total = 1200
 	head, subject := "h", ""
 	git.OnLog = func(_ context.Context, req project.LogRequest) (project.CommitLog, error) {
@@ -111,8 +109,7 @@ func TestGitLogPages(t *testing.T) {
 
 func TestGitCommitResult(t *testing.T) {
 	d, git := oneCheckout(t)
-	m := pluginManager(t, d)
-	defer m.Close()
+	m := manager(t, d)
 	git.OnCommit = func(_ context.Context, req project.CompareCommitRequest) (project.CommitDetail, error) {
 		if req != (project.CompareCommitRequest{ProjectID: "p", Path: "/p", SHA: "c"}) {
 			t.Errorf("asks for %+v", req)
@@ -130,8 +127,7 @@ func TestGitCommitResult(t *testing.T) {
 
 func TestGitRefs(t *testing.T) {
 	d, git := oneCheckout(t)
-	m := pluginManager(t, d)
-	defer m.Close()
+	m := manager(t, d)
 	refs := project.Refs{Local: []string{"a", "b"}, Remote: []string{"fork/a", "origin/main"}, DefaultBranch: "main", DefaultRef: "origin/main"}
 	git.OnListRefs = func(context.Context, string) (project.Refs, error) { return refs, nil }
 	res := m.ReadArtifactResource(t.Context(), "git.refs", `{"projectId":"p"}`)

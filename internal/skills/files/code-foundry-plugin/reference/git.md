@@ -64,9 +64,16 @@ when something differs. The counts of commits to pull are as of the last fetch,
 which Code Foundry repeats every 2 to 15 minutes.
 
 Reading and watching start no Git command, so a page can watch every project it shows,
-within its 16 watches. The result has no threads and no pull requests. Match threads by
-`projectId` and `branch` from "thread.list", and ask "pr.branch" with the project's
-`githubSlug` for the pull requests of a branch.
+within its 16 watches. The result has no threads and no pull requests. For the pull requests
+of a branch ask "pr.branch" with the project's `githubSlug`. The threads of a checkout are
+those of "thread.list" that have its path among their `checkouts`:
+
+```js
+const here = threads.filter(t => t.checkouts?.some(c => c.path === w.path))
+```
+
+A thread can work in several projects and has a checkout in each. Its `worktreePath` is only
+the folder it runs in: one of these, or its workspace's folder, which is no checkout at all.
 
 ## Show a diff
 

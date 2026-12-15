@@ -1,0 +1,352 @@
+package pageop_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+const head = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+// What the types cannot say about the arguments. None of it reaches what would be read.
+func TestWrongArguments(t *testing.T) {
+	m := manager(t, deps())
+	revision := strings.Repeat("f", 64)
+	at := func(rest string) string { return `{"repo":"o/r","number":7,"headSha":"` + head + `"` + rest + `}` }
+	for op, args := range map[string][]string{
+		"pr.viewer":    {`{"repo":"o/r"}`},
+		"pr.dashboard": {`{"projects":"yes"}`},
+		"pr.detail":    {`{}`, `{"repo":"nowhere","number":7}`, `{"repo":"o/r","number":0}`, `{"repo":"o/r","number":-1}`, `{"repo":"o/r","number":1.5}`, `{"repo":"a/..","number":1}`},
+		"pr.reviewers": {`{"repo":"o/r"}`, `{"repo":"o/r","number":7,"query":"` + strings.Repeat("a", 257) + `"}`},
+		"pr.diff": {
+			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":7,"headSha":"HEAD"}`, at(`,"path":"x"`),
+			at(`,"part":-1`), at(`,"part":1`), at(`,"part":4,"revision":"` + revision + `"`), at(`,"revision":"` + revision + `"`), at(`,"part":1,"revision":"x"`),
+		},
+		"pr.file": {
+			at(``), at(`,"path":""`), at(`,"path":"/absolute"`), at(`,"path":"../escape"`), at(`,"path":"a/../b"`), at(`,"path":"."`),
+			`{"repo":"o/r","number":7,"headSha":"HEAD","path":"a"}`,
+		},
+		"pr.image": {
+			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":0,"url":"` + "https://github.com/user-attachments/assets/photo" + `"}`,
+			`{"repo":"o/r","number":7,"url":"https://github.com/other"}`, `{"repo":"o/r","number":7,"url":"https://example.com/img"}`,
+			`{"repo":"o/r","number":7,"url":"file:///tmp/test"}`, `{"repo":"o/r","number":7,"url":"https://user@avatars.githubusercontent.com/user"}`,
+			`{"repo":"o/r","number":7,"url":"http://raw.githubusercontent.com/i"}`, `{"repo":"o/r","number":7,"url":"` + "https://github.com/user-attachments/assets/photo" + `/../../x"}`,
+			`{"repo":"o/r","number":7,"url":"https://raw.githubusercontent.com/` + strings.Repeat("a", 4096) + `"}`,
+		},
+		// A trusted file has no thread of its own.
+		"pr.checks": {
+			`{}`, `{"thread":"s-1"}`, `{"repo":"o/r"}`, `{"number":7}`, `{"repo":"a/..","number":1}`, `{"repo":"o/r","number":0}`,
+			`{"repo-slug":"o/r","number":0}`, `{"repo":"o/r","repo-slug":"o/r","number":7}`,
+		},
+		"thread.list":    {`{"all":true}`, `{"archived":"false"}`, `{"limit":1.2}`, `{"limit":0}`, `{"limit":-1}`, `{"status":"asleep"}`, `{"state":"busy"}`},
+		"thread.get":     {`{}`, `{"id":""}`, `{"id":"  "}`, `{"id":123}`},
+		"project.list":   {`{"group":"all"}`},
+		"workspace.list": {`{"id":"w-1"}`},
+	} {
+		for _, raw := range args {
+			got := m.ReadArtifactResource(t.Context(), op, raw)
+			if plugin.ReadErrorCode(got.Err) != pageapi.Invalid || got.Data != nil {
+				t.Errorf("%s %s: %v", op, raw, got.Err)
+			}
+		}
+	}
+}
+
+// Nothing but pr.checks has an argument with an old name: a new one is declared under the
+// name it should have.
+func TestOldNames(t *testing.T) {
+	for _, op := range pageapi.Operations() {
+		for _, f := range op.OutsideArgs() {
+			if f.Was != "" && (op.Name != "pr.checks" || f.Name != "repo" || f.Was != "repo-slug") {
+				t.Errorf("%s: %s was %s", op.Name, f.Name, f.Was)
+			}
+		}
+	}
+}
+
+// diffGitHub has one pull request with a patch.
+type diffGitHub struct {
+	codefoundryv1connect.UnimplementedGhServiceHandler
+	head  string
+	patch *v1.GetPullRequestDiffResponse
+	asked []string
+}
+
+func (g *diffGitHub) GetPullRequestDetail(_ context.Context, q *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {
+	g.asked = append(g.asked, fmt.Sprintf("detail refresh=%t", q.Msg.GetRefresh()))
+	return connect.NewResponse(&v1.GetPullRequestDetailResponse{Detail: &v1.PullRequestDetail{PullRequest: &v1.PullRequest{HeadSha: g.head}}}), nil
+}
+
+func (g *diffGitHub) GetPullRequestDiff(_ context.Context, q *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error) {
+	g.asked = append(g.asked, fmt.Sprintf("diff %s#%d refresh=%t", q.Msg.GetRepoSlug(), q.Msg.GetNumber(), q.Msg.GetRefresh()))
+	return connect.NewResponse(proto.CloneOf(g.patch)), nil
+}
+
+// The parts are those of one patch, each small enough for the host's limit, and add up to it
+// byte for byte, also where a part ends in the middle of a character.
+func TestDiffParts(t *testing.T) {
+	const part = 1 << 20
+	github := &diffGitHub{head: head, patch: &v1.GetPullRequestDiffResponse{
+		HeadSha: head, BaseSha: strings.Repeat("c", 40), Truncated: true,
+		Diff: strings.Repeat("x", part-1) + "😺" + strings.Repeat("\x00", 3*part-3),
+	}}
+	d := deps()
+	d.Gh = github
+	m := manager(t, d)
+	type result struct {
+		Revision, HeadSHA, BaseSHA string
+		More, Truncated            bool
+		Contents                   []byte
+	}
+	read := func(n int, revision string) (out result, err error) {
+		args := map[string]any{"repo": "O/R", "number": 7, "headSha": strings.ToUpper(head), "part": n}
+		if n > 0 {
+			args["revision"] = revision
+		}
+		raw, _ := json.Marshal(args)
+		got := m.ReadArtifactResource(t.Context(), "pr.diff", string(raw))
+		if got.Err == nil {
+			if err := json.Unmarshal(got.Data, &out); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return out, got.Err
+	}
+	var whole strings.Builder
+	var revision string
+	for n := range 4 {
+		got, err := read(n, revision)
+		if err != nil || !got.Truncated || got.More != (n < 3) || got.HeadSHA != head || got.BaseSHA != github.patch.BaseSha || len(got.Revision) != 64 {
+			t.Fatalf("part %d: %.200v %v", n, got, err)
+		}
+		whole.Write(got.Contents)
+		revision = got.Revision
+	}
+	if whole.String() != github.patch.Diff {
+		t.Fatal("the parts are not the patch")
+	}
+	// Only the first asks for the pull request, and none asks GitHub for what the store has.
+	diff := "diff o/r#7 refresh=false"
+	if want := []string{"detail refresh=false", diff, diff, diff, diff}; !slices.Equal(github.asked, want) {
+		t.Errorf("asked %q, want %q", github.asked, want)
+	}
+
+	for name, change := range map[string]func(*v1.GetPullRequestDiffResponse){
+		"another patch":     func(p *v1.GetPullRequestDiffResponse) { p.Diff = "y" + p.Diff[1:] },
+		"a shorter patch":   func(p *v1.GetPullRequestDiffResponse) { p.Diff = "x" },
+		"another base":      func(p *v1.GetPullRequestDiffResponse) { p.BaseSha = strings.Repeat("d", 40) },
+		"another head":      func(p *v1.GetPullRequestDiffResponse) { p.HeadSha = strings.Repeat("e", 40) },
+		"all of the patch":  func(p *v1.GetPullRequestDiffResponse) { p.Truncated = false },
+		"an empty patch":    func(p *v1.GetPullRequestDiffResponse) { p.Diff = "" },
+		"a patch of no one": func(p *v1.GetPullRequestDiffResponse) { proto.Reset(p) },
+	} {
+		before := github.patch
+		github.patch = proto.CloneOf(before)
+		change(github.patch)
+		if _, err := read(3, revision); plugin.ReadErrorCode(err) != pageapi.Changed {
+			t.Errorf("%s: %v", name, err)
+		}
+		github.patch = before
+	}
+	github.head = strings.Repeat("e", 40)
+	if _, err := read(0, ""); plugin.ReadErrorCode(err) != pageapi.Changed {
+		t.Errorf("a pull request with another head: %v", err)
+	}
+}
+
+// threads answers with those it is given and keeps the filter.
+type threads struct {
+	codefoundryv1connect.UnimplementedThreadServiceHandler
+	list   []*v1.Thread
+	filter *v1.ThreadFilter
+}
+
+func (s *threads) List(_ context.Context, q *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
+	s.filter = q.Msg.GetFilter()
+	return connect.NewResponse(&v1.ListThreadsResponse{Threads: s.list}), nil
+}
+
+func (s *threads) Get(_ context.Context, q *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
+	for _, t := range s.list {
+		if t.GetId() == q.Msg.GetId() {
+			return connect.NewResponse(&v1.GetThreadResponse{Thread: t}), nil
+		}
+	}
+	return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no thread %s", q.Msg.GetId()))
+}
+
+// thread.list asks for what the command of its name asks for, with the same default.
+func TestThreadListFilter(t *testing.T) {
+	d, service := deps(), &threads{}
+	d.Thread = service
+	m := manager(t, d)
+	for raw, want := range map[string]*v1.ThreadFilter{
+		`{}`: {Limit: 50},
+		// A page's "All".
+		`{"status":"","state":"","project":"","workspace":"","label":""}`: {Limit: 50},
+		`{"archived":true,"status":"attention","state":"closing","project":" p-1 ","workspace":" w-1 ","label":"a, ,b ","limit":3}`: {
+			IncludeArchived: true, Status: v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, State: v1.ThreadState_THREAD_STATE_CLOSING,
+			Project: "p-1", Workspace: "w-1", Labels: []string{"a", "b"}, Limit: 3,
+		},
+	} {
+		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != `{"threads":[]}` {
+			t.Errorf("%s: %s %v", raw, got.Data, got.Err)
+		}
+		if !proto.Equal(service.filter, want) {
+			t.Errorf("%s asked for %v, want %v", raw, service.filter, want)
+		}
+	}
+}
+
+// The words a page filters by and those it gets are the app's, none left out.
+func TestThreadStates(t *testing.T) {
+	for _, tc := range []struct {
+		words  []string
+		number func(string) int32
+		names  map[int32]string
+		wire   []string
+	}{
+		{pageapi.ThreadStatusFilter("").Values(), func(s string) int32 { return int32(command.ThreadListStatus(s)) }, v1.ThreadStatus_name, pageapi.ThreadStatus("").Values()},
+		{pageapi.ThreadStateFilter("").Values(), func(s string) int32 { return int32(command.ThreadListState(s)) }, v1.ThreadState_name, pageapi.ThreadState("").Values()},
+	} {
+		var filtered, all []string
+		for _, w := range tc.words {
+			filtered = append(filtered, tc.names[tc.number(w)])
+		}
+		for n, name := range tc.names {
+			if n != 0 {
+				all = append(all, name)
+			}
+		}
+		for _, l := range [][]string{filtered, all, tc.wire} {
+			slices.Sort(l)
+		}
+		if !slices.Equal(filtered, all) || !slices.Equal(tc.wire, all) {
+			t.Errorf("the app has %v, a page filters by %v and gets %v", all, filtered, tc.wire)
+		}
+	}
+}
+
+// thread.get also takes the end of an id, if it is that of one thread.
+func TestThreadGetID(t *testing.T) {
+	d := deps()
+	d.Thread = &threads{list: []*v1.Thread{{Id: "s-00000001abcd"}, {Id: "s-00000002abcd"}, {Id: "s-000000003def"}}}
+	m := manager(t, d)
+	for id, want := range map[string]struct {
+		data string
+		code pageapi.ErrorCode
+	}{
+		"s-000000003def":   {`{"id":"s-000000003def"}`, ""},
+		" s-000000003def ": {`{"id":"s-000000003def"}`, ""},
+		"3def":             {`{"id":"s-000000003def"}`, ""},
+		"abcd":             {"", pageapi.Invalid},
+		"s-000000009999":   {"", pageapi.NotFound},
+	} {
+		raw, _ := json.Marshal(map[string]string{"id": id})
+		got := m.ReadArtifactResource(t.Context(), "thread.get", string(raw))
+		if string(got.Data) != want.data || got.Err != nil && plugin.ReadErrorCode(got.Err) != want.code || (got.Err == nil) != (want.code == "") {
+			t.Errorf("%q: %s %v, want %+v", id, got.Data, got.Err, want)
+		}
+	}
+}
+
+// A thread has far more than a page gets. What it was asked, what it said and Claude's id of
+// its session never come along, nor does a field that somebody adds to a thread later.
+func TestThreadSummaryHasOnlyWhatIsDeclared(t *testing.T) {
+	full := &v1.Thread{}
+	fields := full.ProtoReflect().Descriptor().Fields()
+	for i := range fields.Len() {
+		f := fields.Get(i)
+		if f.IsList() {
+			full.ProtoReflect().Mutable(f).List().Append(something(f, full.ProtoReflect().Mutable(f).List().NewElement()))
+		} else {
+			full.ProtoReflect().Set(f, something(f, full.ProtoReflect().NewField(f)))
+		}
+	}
+	full.Id = "s-000000003def"
+	d := deps()
+	d.Thread = &threads{list: []*v1.Thread{full}}
+	got := manager(t, d).ReadArtifactResource(t.Context(), "thread.get", `{"id":"s-000000003def"}`)
+	var given map[string]json.RawMessage
+	if err := json.Unmarshal(got.Data, &given); err != nil {
+		t.Fatal(err, got.Err)
+	}
+	declared := map[string]bool{}
+	for f := range reflect.TypeFor[pageapi.ThreadSummary]().Fields() {
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		declared[name] = true
+		if given[name] == nil {
+			t.Errorf("%s is declared and never given", name)
+		}
+	}
+	for name := range given {
+		if !declared[name] {
+			t.Errorf("%s is given and not declared", name)
+		}
+	}
+}
+
+// something is a value of f that JSON does not leave out.
+func something(f protoreflect.FieldDescriptor, zero protoreflect.Value) protoreflect.Value {
+	switch f.Kind() {
+	case protoreflect.StringKind:
+		return protoreflect.ValueOfString("something")
+	case protoreflect.BoolKind:
+		return protoreflect.ValueOfBool(true)
+	case protoreflect.Int32Kind:
+		return protoreflect.ValueOfInt32(1)
+	case protoreflect.Int64Kind:
+		return protoreflect.ValueOfInt64(1)
+	case protoreflect.DoubleKind:
+		return protoreflect.ValueOfFloat64(1)
+	case protoreflect.EnumKind:
+		return protoreflect.ValueOfEnum(1)
+	case protoreflect.MessageKind:
+		for i := range zero.Message().Descriptor().Fields().Len() {
+			if f := zero.Message().Descriptor().Fields().Get(i); f.Kind() != protoreflect.MessageKind && !f.IsList() {
+				zero.Message().Set(f, something(f, zero))
+			}
+		}
+	}
+	return zero
+}
+
+// A page finds the threads of a checkout by their checkouts: those of every project, also of
+// a thread that runs in its workspace's folder, and only those that are known.
+func TestThreadCheckouts(t *testing.T) {
+	at := func(project, path string) *v1.ThreadCheckoutPath {
+		return &v1.ThreadCheckoutPath{ProjectId: project, Path: path}
+	}
+	d := deps()
+	d.Thread = &threads{list: []*v1.Thread{
+		{Id: "one", ProjectId: "p", ProjectIds: []string{"p"}, WorktreePath: "/p", CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", "/p")}},
+		{Id: "workspace", ProjectIds: []string{"p", "q"}, WorktreePath: "/ws", CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", "/p"), at("q", "/q")}},
+		{Id: "unknown", ProjectId: "q", ProjectIds: []string{"p", "q"}, WorktreePath: "/q", CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", ""), at("q", "/q")}},
+		{Id: "new", ProjectId: "p", ProjectIds: []string{"p"}, CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", "")}},
+		{Id: "home", WorktreePath: "/home"},
+	}}
+	got := manager(t, d).ReadArtifactResource(t.Context(), "thread.list", `{}`)
+	want := `{"threads":[` +
+		`{"id":"one","projectId":"p","projectIds":["p"],"worktreePath":"/p","checkouts":[{"projectId":"p","path":"/p"}]},` +
+		`{"id":"workspace","projectIds":["p","q"],"worktreePath":"/ws","checkouts":[{"projectId":"p","path":"/p"},{"projectId":"q","path":"/q"}]},` +
+		`{"id":"unknown","projectId":"q","projectIds":["p","q"],"worktreePath":"/q","checkouts":[{"projectId":"q","path":"/q"}]},` +
+		`{"id":"new","projectId":"p","projectIds":["p"]},` +
+		`{"id":"home","worktreePath":"/home"}]}`
+	if string(got.Data) != want || got.Err != nil {
+		t.Errorf("got  %s %v\nwant %s", got.Data, got.Err, want)
+	}
+}

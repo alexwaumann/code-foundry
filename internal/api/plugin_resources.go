@@ -2,58 +2,24 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
-// ReadResource reuses the projections, caches and refresh policies of the
-// application. A resource read never forces a remote refresh. TEMPORARY: each case moves
-// to a provider in internal/pageop, as pr.branch did.
-func (h *Gh) ReadResource(ctx context.Context, q plugin.ResourceQuery) (json.RawMessage, error) {
-	switch q.Name {
-	case "pr.diff", "pr.file":
-		return h.readPRSource(ctx, q)
-	case "pr.viewer":
-		return gitHubJSON(h.GetViewer(ctx, connect.NewRequest(&v1.GetViewerRequest{})))
-	case "pr.dashboard":
-		return gitHubJSON(h.GetDashboard(ctx, connect.NewRequest(&v1.GetDashboardRequest{WatchProjects: q.Projects})))
-	case "pr.detail":
-		return gitHubJSON(h.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{RepoSlug: q.Repo, Number: q.Number})))
-	case "pr.reviewers":
-		return gitHubJSON(h.ListReviewerCandidates(ctx, connect.NewRequest(&v1.ListReviewerCandidatesRequest{RepoSlug: q.Repo, Number: q.Number, Query: q.Query})))
-	default:
-		return nil, fmt.Errorf("unknown resource %q", q.Name)
-	}
-}
-
-// gitHubJSON is an answer of h as a page gets it. TEMPORARY, with ReadResource.
-func gitHubJSON[T any, M interface {
-	*T
-	proto.Message
-}](res *connect.Response[T], err error) (json.RawMessage, error) {
-	msg, err := pageop.GitHub(res, err)
-	if err != nil {
-		return nil, err
-	}
-	return plugin.ProtoJSON(M(msg))
+// pageCallError is a failed call of a page: pluginError in the words for a page.
+func pageCallError(err error) *connect.Error {
+	return connect.NewError(connect.CodeOf(pluginError(err)), errors.New(plugin.PageErrorText(err)))
 }
 
 // pageReadError is a failed read or watch of a page, with the code for the page as a detail.
 func pageReadError(err error) error {
-	out := pluginError(err)
-	var ce *connect.Error
-	if errors.As(out, &ce) {
-		if d, derr := connect.NewErrorDetail(&v1.PageReadFailure{Code: string(plugin.ReadErrorCode(err))}); derr == nil {
-			ce.AddDetail(d)
-		}
+	out := pageCallError(err)
+	if d, derr := connect.NewErrorDetail(&v1.PageReadFailure{Code: string(plugin.ReadErrorCode(err))}); derr == nil {
+		out.AddDetail(d)
 	}
 	return out
 }
@@ -88,7 +54,7 @@ func (h *Plugin) WatchFrontendResource(ctx context.Context, req *connect.Request
 				return nil
 			}
 			if ev.Err != nil {
-				msg.Error, msg.Code = ev.Err.Error(), string(plugin.ReadErrorCode(ev.Err))
+				msg.Error, msg.Code = plugin.PageErrorText(ev.Err), string(plugin.ReadErrorCode(ev.Err))
 			} else {
 				msg.DataJson = string(ev.Data)
 			}

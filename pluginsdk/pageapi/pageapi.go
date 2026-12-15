@@ -14,7 +14,9 @@
 //		Branch string `json:"branch"`
 //	}
 //
-// The JSON tag names the argument, and one without omitempty is required. Everything else
+// The JSON tag names the argument, and one without omitempty is required. An optional number
+// whose zero would be a mistake is a pointer, or its provider could not tell the zero from
+// nothing. Everything else
 // follows from the declaration: the TypeScript types and allowlists of the app, its mock
 // and the page SDK are generated from it (make gen), and the host checks a page's
 // arguments against it before the operation's provider sees them.

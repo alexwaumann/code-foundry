@@ -47,8 +47,7 @@ func TestGitCompareArguments(t *testing.T) {
 		got = req
 		return project.WorktreeCompare{}, nil
 	}
-	m := pluginManager(t, d)
-	defer m.Close()
+	m := manager(t, d)
 	mergeBase, disk := project.DiffSource{Kind: project.SourceMergeBase}, project.DiffSource{Kind: project.SourceWorkingTree}
 	for args, want := range map[string]project.CompareRequest{
 		"": {Base: mergeBase, Head: disk},
@@ -82,8 +81,7 @@ func TestGitCompareArguments(t *testing.T) {
 
 func TestGitCompareResult(t *testing.T) {
 	d, git := oneCheckout(t)
-	m := pluginManager(t, d)
-	defer m.Close()
+	m := manager(t, d)
 	const base = "1111111111111111111111111111111111111111"
 	git.OnCompare = func(context.Context, project.CompareRequest) (project.WorktreeCompare, error) {
 		return project.WorktreeCompare{
@@ -148,8 +146,7 @@ func TestGitCompareIsShared(t *testing.T) {
 			stopped.Add(1)
 			return project.WorktreeCompare{}, ctx.Err()
 		}
-		m := pluginManager(t, d)
-		defer m.Close()
+		m := manager(t, d)
 		ask := func(ctx context.Context, args string) <-chan string {
 			out := make(chan string, 1)
 			go func() { out <- told(m.ReadArtifactResource(ctx, "git.compare", with(args))) }()
@@ -201,8 +198,7 @@ func TestGitComparePages(t *testing.T) {
 			ran++
 			return project.WorktreeCompare{TotalFiles: len(files), Files: slices.Clone(files)}, nil
 		}
-		m := pluginManager(t, d)
-		defer m.Close()
+		m := manager(t, d)
 		ask := func(after string) (v pageapi.GitComparison, failed string) {
 			t.Helper()
 			res := m.ReadArtifactResource(t.Context(), "git.compare", with(`,"after":"`+after+`"`))
@@ -266,8 +262,7 @@ func TestGitComparePages(t *testing.T) {
 
 func TestGitFileResult(t *testing.T) {
 	d, git := oneCheckout(t)
-	m := pluginManager(t, d)
-	defer m.Close()
+	m := manager(t, d)
 	const file = `,"source":{"kind":"index"},"path":"a"`
 	for _, tc := range []struct {
 		name, args string
@@ -397,8 +392,7 @@ func newRepository(t *testing.T) repository {
 		t.Fatal(err)
 	}
 	d.Git = store
-	r.m, r.store, r.id = pluginManager(t, d), store, p.ID
-	t.Cleanup(func() { r.m.Close() })
+	r.m, r.store, r.id = manager(t, d), store, p.ID
 	return r
 }
 
@@ -638,8 +632,7 @@ func TestGitChangesFollowsACheckout(t *testing.T) {
 func TestGitChangesIsReadAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, git := oneCheckout(t)
-		m := pluginManager(t, d)
-		defer m.Close()
+		m := manager(t, d)
 		ch, err := m.WatchArtifactResource(t.Context(), "doc", "git.changes", with(""))
 		if err != nil {
 			t.Fatal(err)

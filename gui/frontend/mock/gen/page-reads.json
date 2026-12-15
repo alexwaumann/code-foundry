@@ -1,0 +1,1929 @@
+{
+  "reads": {
+    "companion.status": {
+      "result": "CompanionState"
+    },
+    "file.read": {
+      "result": "FilePart"
+    },
+    "file.stat": {
+      "result": "FileInfo"
+    },
+    "git.changes": {
+      "result": "CheckoutChanges"
+    },
+    "git.commit": {
+      "result": "CommitDetails"
+    },
+    "git.compare": {
+      "result": "GitComparison"
+    },
+    "git.file": {
+      "result": "GitFileVersion"
+    },
+    "git.log": {
+      "result": "GitHistory"
+    },
+    "git.refs": {
+      "result": "ProjectRefs"
+    },
+    "git.worktrees": {
+      "result": "ProjectWorktrees"
+    },
+    "pr.branch": {
+      "result": "GetBranchPullRequestsResponse"
+    },
+    "pr.checks": {
+      "result": "PullRequestChecks",
+      "was": {
+        "repo-slug": "repo"
+      }
+    },
+    "pr.dashboard": {
+      "result": "GetDashboardResponse"
+    },
+    "pr.detail": {
+      "result": "GetPullRequestDetailResponse"
+    },
+    "pr.diff": {
+      "result": "DiffPart"
+    },
+    "pr.file": {
+      "result": "PullRequestFile"
+    },
+    "pr.image": {
+      "result": "PullRequestImage"
+    },
+    "pr.reviewers": {
+      "result": "ListReviewerCandidatesResponse"
+    },
+    "pr.viewer": {
+      "result": "GetViewerResponse"
+    },
+    "project.list": {
+      "result": "ProjectListResult"
+    },
+    "thread.get": {
+      "result": "ThreadSummary"
+    },
+    "thread.list": {
+      "result": "ThreadListResult"
+    },
+    "workspace.list": {
+      "result": "WorkspaceListResult"
+    }
+  },
+  "types": {
+    "ActivityStats": {
+      "fields": [
+        {
+          "name": "months",
+          "type": "MonthActivity[]"
+        },
+        {
+          "name": "commitsSource",
+          "type": "string"
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastError",
+          "type": "string"
+        }
+      ]
+    },
+    "CheckConclusion": {
+      "values": [
+        "CHECK_CONCLUSION_UNSPECIFIED",
+        "CHECK_CONCLUSION_SUCCESS",
+        "CHECK_CONCLUSION_FAILURE",
+        "CHECK_CONCLUSION_NEUTRAL",
+        "CHECK_CONCLUSION_CANCELLED",
+        "CHECK_CONCLUSION_SKIPPED",
+        "CHECK_CONCLUSION_TIMED_OUT",
+        "CHECK_CONCLUSION_ACTION_REQUIRED",
+        "CHECK_CONCLUSION_STALE",
+        "CHECK_CONCLUSION_STARTUP_FAILURE"
+      ]
+    },
+    "CheckRollup": {
+      "fields": [
+        {
+          "name": "state",
+          "type": "CheckRollupState"
+        },
+        {
+          "name": "total",
+          "type": "number"
+        },
+        {
+          "name": "passed",
+          "type": "number"
+        },
+        {
+          "name": "failed",
+          "type": "number"
+        },
+        {
+          "name": "pending",
+          "type": "number"
+        },
+        {
+          "name": "skipped",
+          "type": "number"
+        }
+      ]
+    },
+    "CheckRollupState": {
+      "values": [
+        "CHECK_ROLLUP_STATE_UNSPECIFIED",
+        "CHECK_ROLLUP_STATE_PENDING",
+        "CHECK_ROLLUP_STATE_SUCCESS",
+        "CHECK_ROLLUP_STATE_FAILURE",
+        "CHECK_ROLLUP_STATE_ERROR",
+        "CHECK_ROLLUP_STATE_EXPECTED"
+      ]
+    },
+    "CheckRun": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "workflow",
+          "type": "string"
+        },
+        {
+          "name": "status",
+          "type": "CheckStatus"
+        },
+        {
+          "name": "conclusion",
+          "type": "CheckConclusion"
+        },
+        {
+          "name": "url",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "completedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "app",
+          "type": "string"
+        }
+      ]
+    },
+    "CheckStatus": {
+      "values": [
+        "CHECK_STATUS_UNSPECIFIED",
+        "CHECK_STATUS_QUEUED",
+        "CHECK_STATUS_IN_PROGRESS",
+        "CHECK_STATUS_COMPLETED",
+        "CHECK_STATUS_WAITING",
+        "CHECK_STATUS_PENDING",
+        "CHECK_STATUS_REQUESTED"
+      ]
+    },
+    "CheckoutChanges": {
+      "fields": [
+        {
+          "name": "revision",
+          "type": "string"
+        }
+      ]
+    },
+    "Commit": {
+      "fields": [
+        {
+          "name": "commit",
+          "type": "string"
+        },
+        {
+          "name": "shortCommit",
+          "type": "string"
+        },
+        {
+          "name": "parents",
+          "type": "string[]"
+        },
+        {
+          "name": "shallow",
+          "type": "boolean"
+        },
+        {
+          "name": "subject",
+          "type": "string"
+        },
+        {
+          "name": "author",
+          "type": "string"
+        },
+        {
+          "name": "authoredAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "CommitDetails": {
+      "fields": [
+        {
+          "name": "commit",
+          "type": "string"
+        },
+        {
+          "name": "shortCommit",
+          "type": "string"
+        },
+        {
+          "name": "parents",
+          "type": "string[]"
+        },
+        {
+          "name": "shallow",
+          "type": "boolean"
+        },
+        {
+          "name": "subject",
+          "type": "string"
+        },
+        {
+          "name": "author",
+          "type": "string"
+        },
+        {
+          "name": "authoredAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "authorEmail",
+          "type": "string"
+        },
+        {
+          "name": "body",
+          "type": "string"
+        }
+      ]
+    },
+    "CompanionPlace": {
+      "values": [
+        "missing",
+        "open",
+        "hidden"
+      ]
+    },
+    "CompanionState": {
+      "fields": [
+        {
+          "name": "state",
+          "type": "CompanionPlace"
+        },
+        {
+          "name": "retained",
+          "type": "boolean"
+        }
+      ]
+    },
+    "CompareTotals": {
+      "fields": [
+        {
+          "name": "files",
+          "type": "number"
+        },
+        {
+          "name": "added",
+          "type": "number"
+        },
+        {
+          "name": "deleted",
+          "type": "number"
+        }
+      ]
+    },
+    "ComparedFile": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "oldPath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "FileChange"
+        },
+        {
+          "name": "added",
+          "type": "number"
+        },
+        {
+          "name": "deleted",
+          "type": "number"
+        },
+        {
+          "name": "binary",
+          "type": "boolean"
+        },
+        {
+          "name": "submodule",
+          "type": "boolean"
+        },
+        {
+          "name": "baseRevision",
+          "type": "string"
+        },
+        {
+          "name": "headRevision",
+          "type": "string"
+        }
+      ]
+    },
+    "DiffPart": {
+      "fields": [
+        {
+          "name": "revision",
+          "type": "string"
+        },
+        {
+          "name": "headSha",
+          "type": "string"
+        },
+        {
+          "name": "baseSha",
+          "type": "string"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "contents",
+          "type": "string"
+        }
+      ]
+    },
+    "DiffSide": {
+      "values": [
+        "DIFF_SIDE_UNSPECIFIED",
+        "DIFF_SIDE_LEFT",
+        "DIFF_SIDE_RIGHT"
+      ]
+    },
+    "DiffSourceKind": {
+      "values": [
+        "merge-base",
+        "working-tree",
+        "index",
+        "ref",
+        "empty"
+      ]
+    },
+    "FileChange": {
+      "values": [
+        "added",
+        "modified",
+        "deleted",
+        "renamed",
+        "copied",
+        "type-changed",
+        "conflicted",
+        "untracked"
+      ]
+    },
+    "FileInfo": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "realPath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "exists",
+          "type": "boolean"
+        },
+        {
+          "name": "isDir",
+          "type": "boolean"
+        },
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "modifiedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "revision",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "mime",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "media",
+          "type": "MediaKind",
+          "optional": true
+        },
+        {
+          "name": "outsideHome",
+          "type": "boolean"
+        }
+      ]
+    },
+    "FilePart": {
+      "fields": [
+        {
+          "name": "revision",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "offset",
+          "type": "number"
+        },
+        {
+          "name": "next",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "binary",
+          "type": "boolean"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "contents",
+          "type": "string",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "GetBranchPullRequestsResponse": {
+      "fields": [
+        {
+          "name": "pullRequests",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastError",
+          "type": "string"
+        }
+      ]
+    },
+    "GetDashboardResponse": {
+      "fields": [
+        {
+          "name": "viewer",
+          "type": "GhViewer",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "authenticated",
+          "type": "boolean"
+        },
+        {
+          "name": "authored",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "reviewRequested",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "recentlyMerged",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "stats",
+          "type": "ActivityStats",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastError",
+          "type": "string"
+        },
+        {
+          "name": "trackedSlugs",
+          "type": "string[]"
+        },
+        {
+          "name": "reviewed",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "dashboardsDisabled",
+          "type": "boolean"
+        },
+        {
+          "name": "projectOpen",
+          "type": "ProjectPullRequests",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "projectMerged",
+          "type": "ProjectPullRequests",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "projectsFetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "projectsLastError",
+          "type": "string"
+        }
+      ]
+    },
+    "GetPullRequestDetailResponse": {
+      "fields": [
+        {
+          "name": "detail",
+          "type": "PullRequestDetail",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "GetViewerResponse": {
+      "fields": [
+        {
+          "name": "viewer",
+          "type": "GhViewer",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "authenticated",
+          "type": "boolean"
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastError",
+          "type": "string"
+        }
+      ]
+    },
+    "GhViewer": {
+      "fields": [
+        {
+          "name": "login",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "avatarUrl",
+          "type": "string"
+        },
+        {
+          "name": "url",
+          "type": "string"
+        }
+      ]
+    },
+    "GitComparison": {
+      "fields": [
+        {
+          "name": "base",
+          "type": "ResolvedSource"
+        },
+        {
+          "name": "head",
+          "type": "ResolvedSource"
+        },
+        {
+          "name": "files",
+          "type": "ComparedFile[]"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "totals",
+          "type": "CompareTotals"
+        },
+        {
+          "name": "skippedNames",
+          "type": "number"
+        },
+        {
+          "name": "unmatchedPaths",
+          "type": "string[]"
+        }
+      ]
+    },
+    "GitFileVersion": {
+      "fields": [
+        {
+          "name": "exists",
+          "type": "boolean"
+        },
+        {
+          "name": "revision",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "binary",
+          "type": "boolean"
+        },
+        {
+          "name": "submodule",
+          "type": "boolean"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "contents",
+          "type": "string",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "GitHistory": {
+      "fields": [
+        {
+          "name": "base",
+          "type": "ResolvedSource"
+        },
+        {
+          "name": "head",
+          "type": "ResolvedSource"
+        },
+        {
+          "name": "commits",
+          "type": "Commit[]"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "total",
+          "type": "number"
+        }
+      ]
+    },
+    "GitOperation": {
+      "values": [
+        "rebase",
+        "am",
+        "merge",
+        "cherry-pick",
+        "revert",
+        "bisect"
+      ]
+    },
+    "GitRef": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "remote",
+          "type": "boolean"
+        }
+      ]
+    },
+    "LinkedPullRequest": {
+      "fields": [
+        {
+          "name": "repo",
+          "type": "string"
+        },
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "url",
+          "type": "string"
+        }
+      ]
+    },
+    "ListReviewerCandidatesResponse": {
+      "fields": [
+        {
+          "name": "candidates",
+          "type": "ReviewerCandidate[]"
+        }
+      ]
+    },
+    "MediaKind": {
+      "values": [
+        "image",
+        "pdf",
+        "audio",
+        "video"
+      ]
+    },
+    "MergeStateStatus": {
+      "values": [
+        "MERGE_STATE_STATUS_UNSPECIFIED",
+        "MERGE_STATE_STATUS_BEHIND",
+        "MERGE_STATE_STATUS_BLOCKED",
+        "MERGE_STATE_STATUS_CLEAN",
+        "MERGE_STATE_STATUS_DIRTY",
+        "MERGE_STATE_STATUS_HAS_HOOKS",
+        "MERGE_STATE_STATUS_UNKNOWN",
+        "MERGE_STATE_STATUS_UNSTABLE",
+        "MERGE_STATE_STATUS_DRAFT"
+      ]
+    },
+    "Mergeable": {
+      "values": [
+        "MERGEABLE_UNSPECIFIED",
+        "MERGEABLE_MERGEABLE",
+        "MERGEABLE_CONFLICTING",
+        "MERGEABLE_UNKNOWN"
+      ]
+    },
+    "MonthActivity": {
+      "fields": [
+        {
+          "name": "month",
+          "type": "string"
+        },
+        {
+          "name": "commits",
+          "type": "number"
+        },
+        {
+          "name": "merged",
+          "type": "number"
+        }
+      ]
+    },
+    "ProjectListResult": {
+      "fields": [
+        {
+          "name": "projects",
+          "type": "ProjectSummary[]"
+        }
+      ]
+    },
+    "ProjectPullRequests": {
+      "fields": [
+        {
+          "name": "pullRequests",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "totalCount",
+          "type": "number"
+        },
+        {
+          "name": "searchUrl",
+          "type": "string"
+        }
+      ]
+    },
+    "ProjectRefs": {
+      "fields": [
+        {
+          "name": "defaultBranch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "defaultRef",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "refs",
+          "type": "GitRef[]"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "total",
+          "type": "number"
+        }
+      ]
+    },
+    "ProjectSummary": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "defaultBranch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "githubSlug",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "git",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "ProjectWorktrees": {
+      "fields": [
+        {
+          "name": "state",
+          "type": "WorktreeListState"
+        },
+        {
+          "name": "defaultBranch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "remotes",
+          "type": "string[]"
+        },
+        {
+          "name": "worktrees",
+          "type": "Worktree[]"
+        }
+      ]
+    },
+    "PullRequest": {
+      "fields": [
+        {
+          "name": "repoSlug",
+          "type": "string"
+        },
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "author",
+          "type": "string"
+        },
+        {
+          "name": "headRef",
+          "type": "string"
+        },
+        {
+          "name": "headSha",
+          "type": "string"
+        },
+        {
+          "name": "baseRef",
+          "type": "string"
+        },
+        {
+          "name": "draft",
+          "type": "boolean"
+        },
+        {
+          "name": "reviewDecision",
+          "type": "ReviewDecision"
+        },
+        {
+          "name": "mergeable",
+          "type": "Mergeable"
+        },
+        {
+          "name": "mergeStateStatus",
+          "type": "MergeStateStatus"
+        },
+        {
+          "name": "isCrossRepository",
+          "type": "boolean"
+        },
+        {
+          "name": "headRepoSlug",
+          "type": "string"
+        },
+        {
+          "name": "url",
+          "type": "string"
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "checks",
+          "type": "CheckRollup",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "state",
+          "type": "PullRequestState"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "mergedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "additions",
+          "type": "number"
+        },
+        {
+          "name": "deletions",
+          "type": "number"
+        },
+        {
+          "name": "changedFiles",
+          "type": "number"
+        },
+        {
+          "name": "commentCount",
+          "type": "number"
+        },
+        {
+          "name": "reviewCount",
+          "type": "number"
+        },
+        {
+          "name": "latestReviews",
+          "type": "PullRequestReview[]"
+        },
+        {
+          "name": "reviewRequests",
+          "type": "string[]"
+        },
+        {
+          "name": "partial",
+          "type": "boolean"
+        },
+        {
+          "name": "baseSha",
+          "type": "string"
+        }
+      ]
+    },
+    "PullRequestCheck": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "workflow",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "string"
+        },
+        {
+          "name": "conclusion",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "app",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "provider",
+          "type": "string"
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "completedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "PullRequestChecks": {
+      "fields": [
+        {
+          "name": "repo",
+          "type": "string"
+        },
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "headSha",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastError",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "checks",
+          "type": "PullRequestCheck[]"
+        }
+      ]
+    },
+    "PullRequestComment": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "PullRequestCommentKind"
+        },
+        {
+          "name": "author",
+          "type": "string"
+        },
+        {
+          "name": "authorIsBot",
+          "type": "boolean"
+        },
+        {
+          "name": "authorAvatarUrl",
+          "type": "string"
+        },
+        {
+          "name": "body",
+          "type": "string"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "url",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "reviewState",
+          "type": "PullRequestReviewState"
+        },
+        {
+          "name": "reviewId",
+          "type": "string"
+        }
+      ]
+    },
+    "PullRequestCommentKind": {
+      "values": [
+        "PULL_REQUEST_COMMENT_KIND_UNSPECIFIED",
+        "PULL_REQUEST_COMMENT_KIND_ISSUE_COMMENT",
+        "PULL_REQUEST_COMMENT_KIND_REVIEW",
+        "PULL_REQUEST_COMMENT_KIND_REVIEW_COMMENT"
+      ]
+    },
+    "PullRequestCommit": {
+      "fields": [
+        {
+          "name": "sha",
+          "type": "string"
+        },
+        {
+          "name": "headline",
+          "type": "string"
+        },
+        {
+          "name": "authorLogin",
+          "type": "string"
+        },
+        {
+          "name": "authorName",
+          "type": "string"
+        },
+        {
+          "name": "committedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "PullRequestDetail": {
+      "fields": [
+        {
+          "name": "pullRequest",
+          "type": "PullRequest",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "body",
+          "type": "string"
+        },
+        {
+          "name": "labels",
+          "type": "PullRequestLabel[]"
+        },
+        {
+          "name": "reviewers",
+          "type": "PullRequestReviewer[]"
+        },
+        {
+          "name": "commits",
+          "type": "PullRequestCommit[]"
+        },
+        {
+          "name": "commitCount",
+          "type": "number"
+        },
+        {
+          "name": "comments",
+          "type": "PullRequestComment[]"
+        },
+        {
+          "name": "commentsTruncated",
+          "type": "boolean"
+        },
+        {
+          "name": "reviewThreads",
+          "type": "PullRequestReviewThread[]"
+        },
+        {
+          "name": "reviewThreadsTruncated",
+          "type": "boolean"
+        },
+        {
+          "name": "checks",
+          "type": "CheckRun[]"
+        },
+        {
+          "name": "mergeCommitSha",
+          "type": "string"
+        },
+        {
+          "name": "mergedBy",
+          "type": "string"
+        },
+        {
+          "name": "closedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "nodeId",
+          "type": "string"
+        },
+        {
+          "name": "viewerCanUpdate",
+          "type": "boolean"
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastError",
+          "type": "string"
+        },
+        {
+          "name": "viewerPermission",
+          "type": "string"
+        },
+        {
+          "name": "labelsTruncated",
+          "type": "boolean"
+        },
+        {
+          "name": "reviewersTruncated",
+          "type": "boolean"
+        },
+        {
+          "name": "checksTruncated",
+          "type": "boolean"
+        },
+        {
+          "name": "mergeMethodsAllowed",
+          "type": "PullRequestMergeMethod[]"
+        },
+        {
+          "name": "autoMergeEnabled",
+          "type": "boolean"
+        },
+        {
+          "name": "defaultBranch",
+          "type": "string"
+        },
+        {
+          "name": "autoMergeAllowed",
+          "type": "boolean"
+        },
+        {
+          "name": "autoMergeMethod",
+          "type": "PullRequestMergeMethod"
+        },
+        {
+          "name": "fetchFailed",
+          "type": "boolean"
+        },
+        {
+          "name": "refreshing",
+          "type": "boolean"
+        },
+        {
+          "name": "viewerCanClose",
+          "type": "boolean"
+        },
+        {
+          "name": "viewerCanReopen",
+          "type": "boolean"
+        }
+      ]
+    },
+    "PullRequestFile": {
+      "fields": [
+        {
+          "name": "contents",
+          "type": "string"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean"
+        },
+        {
+          "name": "binary",
+          "type": "boolean"
+        },
+        {
+          "name": "notFound",
+          "type": "boolean"
+        }
+      ]
+    },
+    "PullRequestImage": {
+      "fields": [
+        {
+          "name": "mime",
+          "type": "string"
+        },
+        {
+          "name": "contents",
+          "type": "string"
+        }
+      ]
+    },
+    "PullRequestLabel": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "color",
+          "type": "string"
+        }
+      ]
+    },
+    "PullRequestMergeMethod": {
+      "values": [
+        "PULL_REQUEST_MERGE_METHOD_UNSPECIFIED",
+        "PULL_REQUEST_MERGE_METHOD_MERGE",
+        "PULL_REQUEST_MERGE_METHOD_SQUASH",
+        "PULL_REQUEST_MERGE_METHOD_REBASE"
+      ]
+    },
+    "PullRequestReview": {
+      "fields": [
+        {
+          "name": "author",
+          "type": "string"
+        },
+        {
+          "name": "state",
+          "type": "PullRequestReviewState"
+        },
+        {
+          "name": "submittedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "commitSha",
+          "type": "string"
+        }
+      ]
+    },
+    "PullRequestReviewState": {
+      "values": [
+        "PULL_REQUEST_REVIEW_STATE_UNSPECIFIED",
+        "PULL_REQUEST_REVIEW_STATE_PENDING",
+        "PULL_REQUEST_REVIEW_STATE_COMMENTED",
+        "PULL_REQUEST_REVIEW_STATE_APPROVED",
+        "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED",
+        "PULL_REQUEST_REVIEW_STATE_DISMISSED"
+      ]
+    },
+    "PullRequestReviewThread": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "line",
+          "type": "number"
+        },
+        {
+          "name": "side",
+          "type": "DiffSide"
+        },
+        {
+          "name": "isResolved",
+          "type": "boolean"
+        },
+        {
+          "name": "isOutdated",
+          "type": "boolean"
+        },
+        {
+          "name": "comments",
+          "type": "PullRequestComment[]"
+        },
+        {
+          "name": "commentsTruncated",
+          "type": "boolean"
+        }
+      ]
+    },
+    "PullRequestReviewer": {
+      "fields": [
+        {
+          "name": "login",
+          "type": "string"
+        },
+        {
+          "name": "isTeam",
+          "type": "boolean"
+        },
+        {
+          "name": "state",
+          "type": "PullRequestReviewState"
+        },
+        {
+          "name": "submittedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "requested",
+          "type": "boolean"
+        },
+        {
+          "name": "stale",
+          "type": "boolean"
+        },
+        {
+          "name": "avatarUrl",
+          "type": "string"
+        },
+        {
+          "name": "isBot",
+          "type": "boolean"
+        }
+      ]
+    },
+    "PullRequestState": {
+      "values": [
+        "PULL_REQUEST_STATE_UNSPECIFIED",
+        "PULL_REQUEST_STATE_OPEN",
+        "PULL_REQUEST_STATE_CLOSED",
+        "PULL_REQUEST_STATE_MERGED"
+      ]
+    },
+    "ResolvedSource": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "DiffSourceKind"
+        },
+        {
+          "name": "ref",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "commit",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "ReviewDecision": {
+      "values": [
+        "REVIEW_DECISION_UNSPECIFIED",
+        "REVIEW_DECISION_APPROVED",
+        "REVIEW_DECISION_CHANGES_REQUESTED",
+        "REVIEW_DECISION_REVIEW_REQUIRED"
+      ]
+    },
+    "ReviewerCandidate": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "ReviewerKind"
+        },
+        {
+          "name": "login",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "avatarUrl",
+          "type": "string"
+        },
+        {
+          "name": "isRequested",
+          "type": "boolean"
+        }
+      ]
+    },
+    "ReviewerKind": {
+      "values": [
+        "REVIEWER_KIND_UNSPECIFIED",
+        "REVIEWER_KIND_USER",
+        "REVIEWER_KIND_TEAM"
+      ]
+    },
+    "ThreadCheckout": {
+      "fields": [
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        }
+      ]
+    },
+    "ThreadListResult": {
+      "fields": [
+        {
+          "name": "threads",
+          "type": "ThreadSummary[]"
+        }
+      ]
+    },
+    "ThreadState": {
+      "values": [
+        "THREAD_STATE_STARTING",
+        "THREAD_STATE_CONNECTED",
+        "THREAD_STATE_CLOSING",
+        "THREAD_STATE_DISCONNECTED"
+      ]
+    },
+    "ThreadStatus": {
+      "values": [
+        "THREAD_STATUS_BUSY",
+        "THREAD_STATUS_IDLE",
+        "THREAD_STATUS_NEEDS_ATTENTION",
+        "THREAD_STATUS_ERROR"
+      ]
+    },
+    "ThreadSummary": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "projectId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "projectIds",
+          "type": "string[]",
+          "optional": true
+        },
+        {
+          "name": "worktreePath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "checkouts",
+          "type": "ThreadCheckout[]",
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "model",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "effort",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "ThreadState",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "ThreadStatus",
+          "optional": true
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastActivityAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "statusReason",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "workspaceId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "pinned",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "linkedPullRequests",
+          "type": "LinkedPullRequest[]",
+          "optional": true
+        },
+        {
+          "name": "statusChangedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "archivedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "snoozedUntil",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "createdBy",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "labels",
+          "type": "string[]",
+          "optional": true
+        },
+        {
+          "name": "savedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "WorkspaceListResult": {
+      "fields": [
+        {
+          "name": "workspaces",
+          "type": "WorkspaceSummary[]"
+        }
+      ]
+    },
+    "WorkspaceSummary": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "members",
+          "type": "string[]",
+          "optional": true
+        },
+        {
+          "name": "rootPath",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "Worktree": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "main",
+          "type": "boolean"
+        },
+        {
+          "name": "managed",
+          "type": "boolean"
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "head",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "WorktreeState"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "readAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "WorktreeStatus",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "WorktreeBase": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "ahead",
+          "type": "number"
+        },
+        {
+          "name": "behind",
+          "type": "number"
+        },
+        {
+          "name": "landed",
+          "type": "boolean"
+        }
+      ]
+    },
+    "WorktreeListState": {
+      "values": [
+        "current",
+        "cached",
+        "not-git"
+      ]
+    },
+    "WorktreeOperation": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "GitOperation"
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "total",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "WorktreeState": {
+      "values": [
+        "loading",
+        "cached",
+        "current",
+        "stale",
+        "unavailable"
+      ]
+    },
+    "WorktreeStatus": {
+      "fields": [
+        {
+          "name": "staged",
+          "type": "number"
+        },
+        {
+          "name": "modified",
+          "type": "number"
+        },
+        {
+          "name": "untracked",
+          "type": "number"
+        },
+        {
+          "name": "conflicted",
+          "type": "number"
+        },
+        {
+          "name": "upstream",
+          "type": "WorktreeUpstream",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "base",
+          "type": "WorktreeBase",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "operation",
+          "type": "WorktreeOperation",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "WorktreeUpstream": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "gone",
+          "type": "boolean"
+        },
+        {
+          "name": "ahead",
+          "type": "number"
+        },
+        {
+          "name": "behind",
+          "type": "number"
+        }
+      ]
+    }
+  }
+}

@@ -183,7 +183,7 @@ func (a *actor) invokeCommand(ctx context.Context, p pluginsdk.InvokeParams, mod
 	}
 	var refreshed func(any)
 	if p.Command == "pr.refresh" {
-		refreshed = a.m.resources.refreshing(p.Args)
+		refreshed = a.m.refreshing(p.Args)
 	}
 	res, err := a.m.opts.Commands.Invoke(ctx, uctx, p.Command, p.Args, command.Confirmed(mode == approvedInWindow))
 	if err != nil {

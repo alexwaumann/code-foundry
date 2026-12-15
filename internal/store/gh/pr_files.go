@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"path"
 	"strings"
@@ -203,6 +204,11 @@ func (s *Store) PullRequestFile(ctx context.Context, slug, ref, filePath string)
 		s.prFiles.putFile(fk, f)
 		return f, nil
 	})
+}
+
+// IsRepoPath reports whether path can be a file in a repository, spelled as git lists it.
+func IsRepoPath(path string) bool {
+	return len(path) <= 4096 && fs.ValidPath(path) && path != "." && !strings.ContainsAny(path, "\x00\r\n")
 }
 
 func (s *Store) localRepoSlug(slug string) string {

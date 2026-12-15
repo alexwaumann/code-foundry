@@ -14,7 +14,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -50,8 +53,15 @@ type defaultArgs struct {
 }
 
 type moodArgs struct {
-	Mood  mood  `json:"mood"`
-	Times int32 `json:"times,omitempty"`
+	Mood  mood   `json:"mood"`
+	Times int32  `json:"times,omitempty" was:"how-often"`
+	Limit *int32 `json:"limit,omitempty"`
+	Then  mood   `json:"then,omitempty"`
+	In    *room  `json:"in,omitempty"`
+}
+
+type room struct {
+	Light mood `json:"light,omitempty"`
 }
 
 type mood string
@@ -195,7 +205,20 @@ func TestProviderArguments(t *testing.T) {
 		{"test.branch", `{"repo":"o/r","branch":"` + strings.Repeat("b", 8<<10) + `"}`, "", "expected an argument object of at most 8 KiB"},
 		{"test.mood", `{"mood":"loud","times":2}`, `{"mood":"loud","times":2}`, ""},
 		{"test.mood", `{"mood":"angry"}`, "", `invalid test.mood argument "mood": expected one of ["calm" "loud"]`},
+		{"test.mood", `{"mood":""}`, "", `invalid test.mood argument "mood": expected one of ["calm" "loud"]`},
+		// The choice of a page's empty option is none.
+		{"test.mood", `{"mood":"loud","then":"","in":{"light":""}}`, `{"mood":"loud","in":{}}`, ""},
+		{"test.mood", `{"mood":"loud","then":" "}`, "", `invalid test.mood argument "then": expected one of ["calm" "loud"]`},
 		{"test.mood", `{"mood":"loud","times":1.5}`, "", `invalid test.mood argument "times"`},
+		// A number that may be left out can still be zero.
+		{"test.mood", `{"mood":"loud","limit":0}`, `{"mood":"loud","limit":0}`, ""},
+		{"test.mood", `{"mood":"loud","limit":null}`, "", `invalid test.mood argument "limit"`},
+		{"test.mood", `{"mood":"loud","limit":"5"}`, "", `invalid test.mood argument "limit"`},
+		// The name an argument had before means the same, and is an argument's only name.
+		{"test.mood", `{"how-often":2,"mood":"loud"}`, `{"mood":"loud","times":2}`, ""},
+		{"test.mood", `{"mood":"loud","how-often":"2"}`, "", `invalid test.mood argument "times"`},
+		{"test.mood", `{"mood":"loud","how-often":null}`, "", `invalid test.mood argument "times"`},
+		{"test.mood", `{"mood":"loud","how-often":2,"times":2}`, "", `test.mood does not accept "how-often"`},
 	} {
 		var want error
 		text := tc.want
@@ -487,17 +510,29 @@ func TestReadErrorCodes(t *testing.T) {
 			t.Errorf("%s: %q %v", tc.name, plugin.ReadErrorCode(got.Err), got.Err)
 		}
 	}
-	if got := resourceOf(t, "{"); plugin.ReadErrorCode(got.Err) != pageapi.Failed || got.Err.Error() != "failed precondition: invalid resource response" {
-		t.Errorf("not JSON: %v", got.Err)
-	}
 }
 
-// resourceOf is a read that the bridge answers with raw.
-func resourceOf(t *testing.T, raw string) plugin.ResourceSnapshot {
-	t.Helper()
-	e := resources(t, func(context.Context, plugin.ResourceQuery) (json.RawMessage, error) { return json.RawMessage(raw), nil })
-	e.start()
-	return e.m.ReadArtifactResource(t.Context(), "pr.viewer", "{}")
+// A page gets the sentence, without the kinds of error that were put in front of it on the way.
+func TestPageErrorText(t *testing.T) {
+	signedOut := errors.New("gh is not authenticated")
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("%w: expected a branch name", plugin.ErrInvalidArgument), "expected a branch name"},
+		{fmt.Errorf("%w: %w", plugin.ErrFailedPrecondition, pageapi.Errorf(pageapi.Changed, "the head changed")), "the head changed"},
+		{fmt.Errorf("%w: %w", plugin.ErrFailedPrecondition, &pageapi.Error{Code: pageapi.Unavailable, Err: connect.NewError(connect.CodeFailedPrecondition, signedOut)}), signedOut.Error()},
+		{fmt.Errorf("%w: %w", plugin.ErrFailedPrecondition, fmt.Errorf("%w: --id is required", command.ErrInvalidArgs)), "--id is required"},
+		{fmt.Errorf("%w: %w", plugin.ErrFailedPrecondition, context.DeadlineExceeded), "it took too long"},
+		// What stands further in is part of the sentence, and so is the only thing said.
+		{fmt.Errorf("%w: could not open tab: %w: no space", plugin.ErrFailedPrecondition, plugin.ErrNotFound), "could not open tab: not found: no space"},
+		{errors.New("cannot reach github: dial tcp"), "cannot reach github: dial tcp"},
+		{plugin.ErrFailedPrecondition, "failed precondition"},
+	} {
+		if got := plugin.PageErrorText(tc.err); got != tc.want {
+			t.Errorf("%v: %q, want %q", tc.err, got, tc.want)
+		}
+	}
 }
 
 // The pages of a plugin have a budget of calls a second. One over it can be made again.
@@ -551,38 +586,23 @@ func TestReadTimeLimit(t *testing.T) {
 	})
 }
 
-// A watch that is unavailable tries again by itself, whoever provides it, until it works or
-// the last page leaves. Any other failure waits for a change.
+// A watch that is unavailable tries again by itself until it works or the last page leaves.
+// Any other failure waits for a change.
 func TestUnavailableIsTriedAgain(t *testing.T) {
-	offline := pageapi.Errorf(pageapi.Unavailable, "offline")
 	for _, tc := range []struct {
-		name, op, args string
-		fail           error
-		retried        bool
-		env            func(*testing.T, func(context.Context) (value, error)) *env
+		name    string
+		fail    error
+		retried bool
 	}{
-		{"a provider", "test.branch", branchArgs, offline, true, func(t *testing.T, read func(context.Context) (value, error)) *env {
-			return withBranches(t, func(ctx context.Context, _ pageapi.PRBranchArgs) (value, error) { return read(ctx) })
-		}},
-		{"a provider that failed", "test.branch", branchArgs, errors.New("odd"), false, func(t *testing.T, read func(context.Context) (value, error)) *env {
-			return withBranches(t, func(ctx context.Context, _ pageapi.PRBranchArgs) (value, error) { return read(ctx) })
-		}},
-		{"the bridge", "pr.reviewers", `{"repo":"o/r","number":7}`, offline, true, func(t *testing.T, read func(context.Context) (value, error)) *env {
-			return resources(t, func(ctx context.Context, _ plugin.ResourceQuery) (json.RawMessage, error) {
-				v, err := read(ctx)
-				if err != nil {
-					return nil, err
-				}
-				return json.Marshal(v)
-			})
-		}},
+		{"unavailable", pageapi.Errorf(pageapi.Unavailable, "offline"), true},
+		{"failed", errors.New("odd"), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var calls atomic.Int32
 				var fail atomic.Bool
 				fail.Store(true)
-				e := tc.env(t, func(context.Context) (value, error) {
+				e := withBranches(t, func(context.Context, pageapi.PRBranchArgs) (value, error) {
 					n := calls.Add(1)
 					if fail.Load() {
 						return value{}, tc.fail
@@ -600,7 +620,7 @@ func TestUnavailableIsTriedAgain(t *testing.T) {
 				}
 				ctx, leave := context.WithCancel(t.Context())
 				defer leave()
-				ch := e.follow(ctx, tc.op, tc.args)
+				ch := e.follow(ctx, "test.branch", branchArgs)
 				pass(0, 1)
 				wantFailure(t, <-ch, plugin.ReadErrorCode(tc.fail), tc.fail.Error())
 				if !tc.retried {
@@ -623,7 +643,7 @@ func TestUnavailableIsTriedAgain(t *testing.T) {
 				fail.Store(true)
 				ctx, leave = context.WithCancel(t.Context())
 				defer leave()
-				e.follow(ctx, tc.op, tc.args)
+				e.follow(ctx, "test.branch", branchArgs)
 				pass(0, 5)
 				leave()
 				pass(time.Hour, 5)

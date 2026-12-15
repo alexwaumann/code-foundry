@@ -78,7 +78,7 @@ type DependentArgs = Narrowed<{
   "surface.open": SurfaceTarget;
   "pr.review": PullRequestTarget & ReviewArgs;
   "pr.auto-merge": PullRequestTarget & AutoMergeArgs;
-  "pr.checks": { "repo-slug": string; number: number };
+  "pr.checks": PullRequestTarget;
   "thread.get": { id: string };
 }>;
 type ArgsOf<K extends keyof Declared> = K extends keyof DependentArgs ? DependentArgs[K] : Declared[K][0];
@@ -92,9 +92,7 @@ export type PageResources = Pick<ReadTypes, WatchName>;
 export type ResourceResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: PageErrorCode; revoked?: boolean };
 
 /** Each entry pairs the accepted arguments with the command's JSON result. */
-export type PageReads = {
-  [K in keyof ReadTypes]: [K extends "companion.status" ? Call<K> : Call<K, [signal?: AbortSignal]>, ReadTypes[K][1]];
-};
+export type PageReads = { [K in keyof ReadTypes]: [Call<K, [signal?: AbortSignal]>, ReadTypes[K][1]] };
 export type PageCommands = { [K in keyof CommandTypes]: [Call<K>, CommandTypes[K][1]] };
 
 export type HostResult<T> =

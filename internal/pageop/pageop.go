@@ -10,26 +10,38 @@
 package pageop
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"reflect"
+
+	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Deps is what the providers read from. Every field is required.
+// Deps is what the providers read from. Every field is required. The services answer as
+// they answer the app, so a page and the app never disagree.
 type Deps struct {
 	Bus *bus.Bus
-	// Gh answers as it answers the app, so a page and the app never disagree.
-	Gh codefoundryv1connect.GhServiceHandler
 	// Git has the projects' checkouts and what differs in them.
 	Git project.CheckoutReader
 	// Files reads the files a page may read (preview.PageFiles). Nothing here opens one
 	// another way.
-	Files *fsx.Reader
+	Files     *fsx.Reader
+	Gh        codefoundryv1connect.GhServiceHandler
+	Thread    codefoundryv1connect.ThreadServiceHandler
+	Project   codefoundryv1connect.ProjectServiceHandler
+	Workspace codefoundryv1connect.WorkspaceServiceHandler
+	// ThreadPullRequest is the pull request a thread is about, as the command pr.checks
+	// finds it.
+	ThreadPullRequest func(ctx context.Context, threadID string) (slug string, number int, ok bool)
 }
 
 var providers []func(Deps) plugin.Provider
@@ -56,4 +68,29 @@ func Providers(d Deps) ([]plugin.Provider, error) {
 		out[i] = p(d)
 	}
 	return out, nil
+}
+
+// answer is a service's response, or its error with the code a page gets.
+func answer[T any](res *connect.Response[T], err error) (*T, error) {
+	if err != nil {
+		return nil, &pageapi.Error{Code: failure(err), Err: err}
+	}
+	return res.Msg, nil
+}
+
+// failure is what a service's error means to a page. GitHub answers the same for what does
+// not exist and what the user may not see.
+func failure(err error) pageapi.ErrorCode {
+	if errors.Is(err, gh.ErrNotAuthenticated) {
+		return pageapi.Unavailable
+	}
+	switch connect.CodeOf(err) {
+	case connect.CodeInvalidArgument:
+		return pageapi.Invalid
+	case connect.CodeNotFound, connect.CodePermissionDenied:
+		return pageapi.NotFound
+	case connect.CodeUnavailable, connect.CodeResourceExhausted, connect.CodeDeadlineExceeded:
+		return pageapi.Unavailable
+	}
+	return pageapi.Failed
 }

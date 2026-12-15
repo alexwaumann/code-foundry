@@ -3,8 +3,11 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -46,6 +49,7 @@ func TestArtifactEventFields(t *testing.T) {
 	}
 	for _, tc := range []struct{ name, raw, want string }{
 		{"threads", `{"threadList":{"snapshot":{"threads":[{"id":"s","claudeSessionId":"private","lastError":"private"}]}}}`, `"id":"s"`},
+		{"threads", `{"threadList":{"updated":{"id":"s","brief":"private","labels":["api"],"linkedPullRequests":[{"slug":"o/r","number":7,"reviewHeadSha":"private"}]}}}`, `"linkedPullRequests":[{"repo":"o/r","number":7,"url":""}],"labels":["api"]`},
 		{"thread", `{"thread":{"pending":{"threadId":"s","pending":[{"requestId":"r","summary":"private"}]}}}`, `"requestId":"r"`},
 		{"workspace", `{"workspace":{"updated":{"id":"w","managedDir":"private","members":["p"]}}}`, `"members":["p"]`},
 		{"project", `{"project":{"projectUpdated":{"id":"p","remotes":["private"]}}}`, `"id":"p"`},
@@ -55,7 +59,7 @@ func TestArtifactEventFields(t *testing.T) {
 		{"settings", `{"settings":{"snapshot":{"revision":"42","values":{"private":"private"}}}}`, `"revision":"42"`},
 		{"gh", `{"gh":{"polled":{"lastError":"private","fetchedAt":"2026-01-01T00:00:00Z"}}}`, `"fetchedAt"`},
 		{"update", `{"update":{"status":{"currentVersion":"dev","lastCheckError":"private"}}}`, `"currentVersion":"dev"`},
-		{"threads", `{"threadList":{"snapshot":{}}}`, `"snapshot":{}`},
+		{"threads", `{"threadList":{"snapshot":{}}}`, `"snapshot":{"threads":[]}`},
 		{"threads", `{"settings":{"snapshot":{"revision":"1"}}}`, ""},
 		{"update", `{"update":{"restartRequested":{}}}`, ""},
 		{"thread", `{"thread":{"snapshot":{}}}`, ""},
@@ -74,6 +78,65 @@ func TestArtifactEventFields(t *testing.T) {
 			t.Fatalf("mutated %s event", tc.name)
 		}
 	}
+}
+
+// An event about a thread says what a read of it says, to both kinds of page: to a trusted
+// file exactly that, to a plugin's page that and the rest of the app's message.
+func TestThreadEventsMatchTheReads(t *testing.T) {
+	raw := readResult(t, filepath.Join("..", "pageop", "testdata", "thread.get", "full"), "")
+	thread := threadToProto(readThread())
+	feed := NewPluginFeed(NewEvents(EventsDeps{}), nil)
+	for name, ev := range map[string]*v1.ThreadListEvent{
+		"updated":  {Event: &v1.ThreadListEvent_Updated{Updated: thread}},
+		"snapshot": {Event: &v1.ThreadListEvent_Snapshot{Snapshot: &v1.ThreadListSnapshot{Threads: []*v1.Thread{thread}}}},
+	} {
+		ev := &v1.Event{Seq: 1 << 60, Event: &v1.Event_ThreadList{ThreadList: ev}}
+		value := raw
+		if name == "snapshot" {
+			value = `{"threads":[` + raw + `]}`
+		}
+		want := `{"threadList":{"` + name + `":` + value + `}}`
+		if got, err := artifactEventSources["threads"].encode(ev); err != nil || string(got) != want {
+			t.Errorf("a trusted file gets\n%s %v\nwant\n%s", got, err, want)
+		}
+		got, ok := feed.encode(v1.EventSource_EVENT_SOURCE_THREAD_LIST, ev, false)
+		var event, read any
+		if err := errors.Join(json.Unmarshal(got.Event, &event), json.Unmarshal([]byte(want), &read)); !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+		if missing := without(event, read, name); len(missing) > 0 {
+			t.Errorf("a plugin's page gets %s\nwithout %q", got.Event, missing)
+		}
+		for _, old := range []string{`"slug":"o/r"`, `"claudeSessionId":"claude-session"`, `"seq":"1152921504606846976"`} {
+			if !strings.Contains(string(got.Event), old) {
+				t.Errorf("a plugin's page gets %s\nwithout %s", got.Event, old)
+			}
+		}
+	}
+}
+
+// without are the places in want where got has something else. More in an object is fine.
+func without(got, want any, at string) (out []string) {
+	switch want := want.(type) {
+	case map[string]any:
+		got, _ := got.(map[string]any)
+		for name, v := range want {
+			out = append(out, without(got[name], v, at+"."+name)...)
+		}
+	case []any:
+		got, _ := got.([]any)
+		if len(got) != len(want) {
+			return []string{at}
+		}
+		for i, v := range want {
+			out = append(out, without(got[i], v, fmt.Sprintf("%s[%d]", at, i))...)
+		}
+	default:
+		if got != want {
+			out = []string{at}
+		}
+	}
+	return out
 }
 
 func TestArtifactEventSubscription(t *testing.T) {

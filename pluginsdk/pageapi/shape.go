@@ -15,6 +15,9 @@ type Field struct {
 	Text bool
 	// Doc is its doc tag.
 	Doc string
+	// Was is its was tag: the name of an argument in a version that pages were written for.
+	// The host takes it for Name. The generated types and the docs do not have it.
+	Was string
 }
 
 // Fields are the members of the JSON object a struct type is written as. An embedded
@@ -30,7 +33,7 @@ func Fields(t reflect.Type) []Field {
 		}
 		name, options, _ := strings.Cut(tag, ",")
 		out = append(out, Field{
-			Name: name, Type: f.Type, Doc: f.Tag.Get("doc"),
+			Name: name, Type: f.Type, Doc: f.Tag.Get("doc"), Was: f.Tag.Get("was"),
 			Optional: strings.Contains(options, "omitempty") || strings.Contains(options, "omitzero"),
 			Text:     strings.Contains(options, "string"),
 		})

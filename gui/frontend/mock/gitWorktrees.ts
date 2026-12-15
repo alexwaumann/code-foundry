@@ -1,19 +1,17 @@
 /** git.worktrees, the pages' read of a project's checkouts (internal/pageop/git_worktrees.go). */
 import { create } from "@bufbuild/protobuf";
-import { Code } from "@connectrpc/connect";
 import { ProjectSchema, type Worktree as WorktreeMessage } from "../src/gen/codefoundry/v1/project_pb";
 import type { GitOperation, ProjectWorktrees, Worktree } from "../src/pagelib/operations";
 import { goQuote } from "./invoke";
-import { pageReadFailed } from "./pageReadFailed";
+import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { World } from "./world";
 
 export function gitWorktrees(world: World, projectId: string): ProjectWorktrees {
-  if (!projectId) throw pageReadFailed("invalid argument: expected a project's id", Code.InvalidArgument);
+  if (!projectId) throw pageReadRefused("expected a project's id");
   const project = world.projects.get(projectId);
-  const fail = (text: string, code: "not-found" | "unavailable") => pageReadFailed(`failed precondition: ${text}`, Code.FailedPrecondition, code);
-  if (!project) throw fail(`no project with the id ${goQuote(projectId)}`, "not-found");
+  if (!project) throw pageReadFailed(`no project with the id ${goQuote(projectId)}`, "not-found");
   const p = create(ProjectSchema, world.projectMsg(project));
-  if (p.error) throw fail(`cannot read the project's checkouts: ${p.error}`, "unavailable");
+  if (p.error) throw pageReadFailed(`cannot read the project's checkouts: ${p.error}`, "unavailable");
   if (!p.git) return { state: "not-git", remotes: [], worktrees: [] };
   const gone = new Set(project.goneRemote);
   return {

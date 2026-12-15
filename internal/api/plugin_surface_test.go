@@ -456,7 +456,7 @@ func TestCallFrontendConfirmation(t *testing.T) {
 			}}, nil
 		}
 		if r.ConfirmationID != "once" || !r.Approved {
-			return plugin.FrontendResult{}, plugin.ErrFailedPrecondition
+			return plugin.FrontendResult{}, fmt.Errorf("%w: the question is no longer open", plugin.ErrFailedPrecondition)
 		}
 		var out plugin.FrontendResult
 		out.Message = "Closed"
@@ -475,6 +475,10 @@ func TestCallFrontendConfirmation(t *testing.T) {
 	done, err := c.CallFrontend(t.Context(), connect.NewRequest(req))
 	if err != nil || done.Msg.Confirmation != nil || done.Msg.Asked || done.Msg.Message != "Closed" {
 		t.Fatal(done, err)
+	}
+	req.ConfirmationId = "twice"
+	if _, err := c.CallFrontend(t.Context(), connect.NewRequest(req)); err == nil || err.Error() != "failed_precondition: the question is no longer open" {
+		t.Errorf("a failed action: %v, want the sentence alone", err)
 	}
 }
 

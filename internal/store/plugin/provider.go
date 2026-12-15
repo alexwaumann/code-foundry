@@ -10,12 +10,15 @@ import (
 	"reflect"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -35,9 +38,16 @@ type Reader[A, V any] interface {
 	// spellings of the same thing must come out the same, and what comes out must be all
 	// the result depends on: a thread that does not matter after all is cleared. The text
 	// of an error is for the page's author, and its code is invalid unless it has another.
+	//
+	// An error here ends a watch: the same arguments are wrong again later. (With the code
+	// unavailable the page's window asks again.) What may become right by itself, such as a
+	// thing that is not there yet, is not for Normalize to refuse.
 	Normalize(*A) error
 	// Read returns the value. An error with a code (pageapi.Errorf) gives the page that
 	// code. The manager limits the time and the size.
+	//
+	// An error here does not end a watch: the page is told, keeps the value it has, and gets
+	// the next one that is read.
 	Read(context.Context, A) (V, error)
 }
 
@@ -47,7 +57,8 @@ type Watcher[A, V any] interface {
 	// Changes are the reasons to read again, such as On an event or Every interval. They run
 	// while somebody watches these arguments. A read that gives an equal value reaches
 	// nobody, so one reason too many costs a read and one too few a stale page. A read that
-	// is unavailable is tried again without one.
+	// is unavailable is tried again without one. Any other error stays until a change, so the
+	// changes include whatever would end it: the thing that is not-found being made.
 	Changes(A) []Change
 }
 
@@ -200,6 +211,8 @@ type pageRead struct {
 	log     *slog.Logger
 	read    func(context.Context) (json.RawMessage, error)
 	changes func() []Change // nil for a one-shot read
+	// encode writes a value of the read that the host has from elsewhere, as read does.
+	encode func(value any) (json.RawMessage, error)
 }
 
 // provide makes the Provider of r. changes is nil for a one-shot read, and encode writes the
@@ -227,6 +240,13 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 					return nil
 				}
 				return changes(args)
+			},
+			encode: func(value any) (json.RawMessage, error) {
+				v, ok := value.(V)
+				if !ok {
+					return nil, fmt.Errorf("a %T is not the value of %s", value, op.Name)
+				}
+				return encode(v)
 			},
 		}, nil
 	}}
@@ -262,7 +282,8 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 	if call.plugin {
 		declared = op.Args()
 	}
-	fields, err := argFields(op.Name, call.args, pageapi.Names(declared))
+	raw := presentNames(call.args, declared)
+	fields, err := argFields(op.Name, raw, pageapi.Names(declared))
 	if err != nil {
 		return args, err
 	}
@@ -274,11 +295,11 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 			}
 			continue
 		}
-		if err := checkArg(op.Name, f.Name, value, f.Type); err != nil {
+		if err := checkField(op.Name, f.Name, value, f); err != nil {
 			return args, err
 		}
 	}
-	if err := json.Unmarshal([]byte(call.args), &args); err != nil {
+	if err := json.Unmarshal([]byte(raw), &args); err != nil {
 		return args, fmt.Errorf("%w: invalid %s arguments", ErrInvalidArgument, op.Name)
 	}
 	thread := pageapi.ThreadOf(&args)
@@ -289,6 +310,27 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 		return args, fmt.Errorf("%w: %s needs a thread", ErrInvalidArgument, op.Name)
 	}
 	return args, nil
+}
+
+// presentNames is raw with the names its arguments have today, for a page written when one
+// had another (pageapi.Field.Was). A page that gives both names gets the refusal of any
+// name that is not declared.
+func presentNames(raw string, declared []pageapi.Field) string {
+	for _, f := range declared {
+		if f.Was == "" || len(raw) > maxArgsBytes {
+			continue
+		}
+		var fields map[string]json.RawMessage
+		if json.Unmarshal([]byte(raw), &fields) != nil || fields[f.Was] == nil || fields[f.Name] != nil {
+			continue
+		}
+		fields[f.Name] = fields[f.Was]
+		delete(fields, f.Was)
+		if renamed, err := json.Marshal(fields); err == nil {
+			raw = string(renamed)
+		}
+	}
+	return raw
 }
 
 // argFields are the members of a page's argument object, none of them outside names.
@@ -303,6 +345,15 @@ func argFields(op, raw string, names []string) (map[string]json.RawMessage, erro
 		}
 	}
 	return fields, nil
+}
+
+// checkField is checkArg for an argument or a member that may be optional: one of a fixed
+// set of words may then also be "", as a form's empty choice gives it, and means none.
+func checkField(op, name string, raw json.RawMessage, f pageapi.Field) error {
+	if f.Optional && string(raw) == `""` && pageapi.Values(f.Type) != nil {
+		return nil
+	}
+	return checkArg(op, name, raw, f.Type)
 }
 
 // checkArg holds one argument to its declared type: a plain value, a list of strings, or an
@@ -341,7 +392,7 @@ func checkArg(op, name string, raw json.RawMessage, t reflect.Type) error {
 				return fmt.Errorf("%w: %s argument %q needs %q", ErrInvalidArgument, op, name, f.Name)
 			}
 			if ok {
-				if err := checkArg(op, name+"."+f.Name, value, f.Type); err != nil {
+				if err := checkField(op, name+"."+f.Name, value, f); err != nil {
 					return err
 				}
 			}
@@ -371,6 +422,38 @@ func ReadErrorCode(err error) pageapi.ErrorCode {
 		return pageapi.Unavailable
 	}
 	return pageapi.Failed
+}
+
+// kinds are what Go errors start with to say what sort of failure they are, this store's, the
+// commands' and those of a service's error ("not_found").
+var kinds = func() []string {
+	out := []string{command.ErrInvalidArgs.Error()}
+	for _, err := range []error{ErrInvalidArgument, ErrFailedPrecondition, ErrNotFound, ErrUnavailable, ErrPluginRefused} {
+		out = append(out, err.Error())
+	}
+	for code := connect.CodeCanceled; code <= connect.CodeUnauthenticated; code++ {
+		out = append(out, code.String())
+	}
+	return out
+}()
+
+// PageErrorText is what a page is told of a failure: the sentence alone, since a page may show
+// it to the user. What sort of failure it is, which an error's text starts with, is the code's
+// to say (ReadErrorCode). A log and the app's own clients get the error as it is.
+func PageErrorText(err error) string {
+	text := err.Error()
+	for cut := true; cut; {
+		cut = false
+		for _, kind := range kinds {
+			if rest, ok := strings.CutPrefix(text, kind+": "); ok {
+				text, cut = rest, true
+			}
+		}
+	}
+	if text == context.DeadlineExceeded.Error() {
+		return "it took too long"
+	}
+	return text
 }
 
 // ProtoJSON is a message as a page gets it: every field, also one with its zero value, and
@@ -420,12 +503,11 @@ func byName(ops map[string]pageapi.Operation, providers []Provider) (map[string]
 // of them do, so that a declaration without its provider is found by a test.
 // plugintest.CheckProviders also checks what they answer with.
 func CheckProviders(providers []Provider) error {
-	return checkProviders(pageapi.Operations(), append(legacyProviders(&Manager{}), providers...), legacyCommands)
+	return checkProviders(pageapi.Operations(), providers)
 }
 
-// checkProviders is CheckProviders for any declarations. bridged are the reads that the
-// command of the same name still answers.
-func checkProviders(ops []pageapi.Operation, providers []Provider, bridged []pageapi.Operation) error {
+// checkProviders is CheckProviders for any declarations.
+func checkProviders(ops []pageapi.Operation, providers []Provider) error {
 	all, err := byName(operations(ops), providers)
 	if err != nil {
 		return err
@@ -434,10 +516,6 @@ func checkProviders(ops []pageapi.Operation, providers []Provider, bridged []pag
 		_, provided := all[op.Name]
 		switch {
 		case op.Kind != pageapi.Read:
-		case slices.Contains(bridged, op):
-			if provided {
-				return fmt.Errorf("%s has a provider and is still one of legacyCommands", op.Name)
-			}
 		case op.Needs == pageapi.InstalledPlugin:
 			if !pluginsdk.CompanionOp(op.Name).Valid() {
 				return fmt.Errorf("%s is about the plugin that calls, and its actor does not answer it", op.Name)

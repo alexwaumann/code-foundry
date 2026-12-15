@@ -71,9 +71,6 @@ func resourceResult(data json.RawMessage, err error) ResourceSnapshot {
 	if len(data) > MaxReadBytes {
 		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.TooLarge, "resource exceeds 2 MiB"))}
 	}
-	if !json.Valid(data) {
-		return ResourceSnapshot{Err: fmt.Errorf("%w: invalid resource response", ErrFailedPrecondition)}
-	}
 	return ResourceSnapshot{Data: data}
 }
 

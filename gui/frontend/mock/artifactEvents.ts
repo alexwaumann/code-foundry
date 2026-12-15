@@ -5,6 +5,8 @@ import type { WatchArtifactEventsRequest } from "../src/gen/codefoundry/v1/page_
 import { authorized } from "./artifactResources";
 import { sdkSnapshots } from "./eventSnapshots";
 import catalog from "./gen/artifact-events.json";
+import { threadList, threadSummary } from "./pageReads";
+import { declaredValue } from "./pageResults";
 import type { EventInit, World } from "./world";
 
 interface Fields { [name: string]: Fields | null }
@@ -20,10 +22,15 @@ function project(value: unknown, fields: Fields | null): unknown {
   return result;
 }
 
+/** A change that says what a read returns (internal/api pageResult). */
+function pageResult(type: string, value: unknown) {
+  return declaredValue(type, type === "ThreadSummary" ? threadSummary(value) : type === "ThreadListResult" ? threadList(value) : value);
+}
+
 export async function* watchArtifactEvents(world: World, request: WatchArtifactEventsRequest, signal: AbortSignal) {
   if (!Object.hasOwn(catalog, request.source)) throw new ConnectError("unknown artifact event source", Code.InvalidArgument);
   const source = request.source as keyof typeof catalog;
-  const { field, fields } = catalog[source];
+  const { field, fields, results = {} }: { field: string; fields: Fields; results?: Record<string, string> } = catalog[source];
   function check() {
     if (!authorized(world, request)) throw new ConnectError("refused", Code.PermissionDenied);
   }
@@ -33,7 +40,9 @@ export async function* watchArtifactEvents(world: World, request: WatchArtifactE
   function encode(event: EventInit, snapshot: boolean) {
     check();
     const data = toJson(EventSchema, create(EventSchema, event)) as Record<string, unknown>;
-    const body = project(data[field], fields);
+    const change = (data[field] ?? {}) as Record<string, unknown>;
+    const read = Object.entries(results).find(([name]) => Object.hasOwn(change, name));
+    const body = read ? { [read[0]]: pageResult(read[1], change[read[0]]) } : project(change, fields);
     if (!body || typeof body !== "object" || !Object.keys(body).length) return;
     const eventJson = JSON.stringify({ [field]: body });
     if (Buffer.byteLength(eventJson) > 2 << 20) throw new ConnectError("artifact event exceeds 2 MiB", Code.ResourceExhausted);

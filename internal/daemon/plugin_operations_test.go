@@ -13,6 +13,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
+	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
 )
 
 // A read declared in pluginsdk/pageapi without its provider, or with two, is a page's call
@@ -20,8 +22,10 @@ import (
 // with other fields than declared. The plugin store takes the daemon's list as it is.
 func TestPageProviders(t *testing.T) {
 	events := bus.New()
+	threads, projects := threadtest.New(events), projecttest.New(events)
 	github := api.NewGh(ghtest.New(events))
-	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), preview.PageFiles(t.TempDir(), paths.New(t.TempDir()), nil))
+	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), preview.PageFiles(t.TempDir(), paths.New(t.TempDir()), nil),
+		api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspacetest.New(events)), pluginFacts{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +34,7 @@ func TestPageProviders(t *testing.T) {
 	}
 	m, err := plugin.New(plugin.Options{
 		Dir: t.TempDir(), DataDir: t.TempDir(), LogDir: t.TempDir(), DB: dbtest.Open(t), Commands: command.NewRegistry(), Bus: events,
-		Providers: providers, Resources: github,
+		Providers: providers,
 	})
 	if err != nil {
 		t.Fatal(err)

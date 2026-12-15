@@ -59,7 +59,7 @@ const unsubscribe = cfView.on("threads", ({ event, snapshot }) => {
 })
 ```
 
-Supply the row functions for your UI. A subscription covers the **whole source**,
+A subscription covers the **whole source**,
 including other threads. See `events.md` for payloads. A feed starts with its
 snapshot where available and can repeat it after reconnecting. Call the returned
 function to stop listening. Leaving the page releases its subscriptions.
@@ -96,7 +96,7 @@ before the page is connected, such as a read in its first script, is sent once i
 async function recent() {
   const result = await view.read("thread.list", { status: "idle", limit: 20 })
   if (!result.ok) throw new Error(result.error)
-  return result.data.threads ?? []
+  return result.data.threads
 }
 
 view.subscribe(({ commands }) => {
@@ -108,20 +108,22 @@ pinButton.onclick = async () => {
 }
 ```
 
-Call `view.read(name, args)` on mount or to refresh a snapshot. For continuous updates
-use a permitted event source. Each read is a single point in time.
-The JSON uses the command's `--json` shape. The generated
-TypeScript declarations describe common fields. An empty proto list can
-omit the field entirely.
+Call `view.read(name, args)` on mount or to refresh. Each read is a single point in time.
+A result has the fields that `@cf/view`'s TypeScript declarations list and describe, the
+same for every plugin page and trusted HTML file. An empty optional field is left out.
 
 | Read | Arguments |
 | --- | --- |
-| `thread.list` | Optional `archived` boolean, `status`, `state`, `project`, `workspace`, `label` and positive integer `limit`. Filters use the CLI values. |
-| `project.list`, `workspace.list` | None. These lists cover the whole application. |
+| `thread.list` | Optional `archived`, `status`, `state`, `project`, `workspace`, `label` and `limit`. Filters use the CLI values. |
+| `thread.get` | None. Returns the linked thread. |
+| `project.list`, `workspace.list` | None. All of the app's. |
 | `git.worktrees` | `{ projectId }`. A project's checkouts and their Git status, also to watch. See `git.md`. |
 | The other `git.*` reads | A checkout's diff, files, commits, branches. See `git.md`. |
-| `pr.checks` | `{ "repo-slug": "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. |
-| `thread.get` | None. Returns the linked thread. |
+| `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. |
+
+A thread says where it works and how it is, but nothing that was asked or answered in it.
+It can have several `checkouts` (see `git.md`). `worktreePath` is the folder it runs in. To
+keep a list current follow the `threads` events: a thread has the same fields there.
 
 Call `view.invoke(name, args)` directly from a click or key press. The app allows one
 action per gesture. The host supplies the linked thread. A page cannot set
@@ -130,7 +132,7 @@ the linked thread ID, confirm a prompt itself or pass extra CLI flags.
 | Command | Arguments |
 | --- | --- |
 | `thread.rename` | `{ name: "New title" }` |
-| `thread.pin` | `{ pinned: true }` or `{ pinned: false }`. Changes the app's sidebar. Pulse's local pin order is independent. |
+| `thread.pin` | `{ pinned: true }` or `{ pinned: false }`. Changes the app's sidebar. |
 | `thread.archive` | None. Archives only the linked thread. |
 
 Both methods resolve to `{ ok: false, error }` on refusal or failure. A failed read also
@@ -148,9 +150,8 @@ calls. If true, confirmation is still pending. Otherwise inspect `message`,
 `exitCode` and `data`. Most mutations return null for `data`. A successful
 "pr.merge" can return `{ merged, branchDeleted }`. An accepted merge may
 still be pending. A successful "pr.revert" can return `{ number }` for
-the new PR in the same repository. Handle null on earlier hosts. Read
-the updated record when needed. Never retry a write
-because a result field is missing.
+the new PR in the same repository. Handle null on earlier hosts. A missing
+result field is no reason to retry a write.
 
 The host runs eight calls per page at once and takes 32 per second across the
 plugin. Reads past six wait in the SDK, up to 64 of them. A read's 16 seconds
@@ -203,8 +204,6 @@ button.onclick = async () => {
 
 ## Watching pull request data
 
-Use "pr.read" in global or linked views. Check `snapshot.reads` for availability.
-
 | Read | Arguments | Data |
 | --- | --- | --- |
 | "pr.viewer" | `{}` | Authentication state, optional viewer, fetch time and last error. |
@@ -213,7 +212,6 @@ Use "pr.read" in global or linked views. Check `snapshot.reads` for availability
 | "pr.detail" | `{ repo, number }` | Optional `detail` with PR, body, labels, checks, reviews, commits, comments and refresh state. |
 | "pr.reviewers" | `{ repo, number, query? }` | Reviewer candidates. Limit the search text to 256 UTF-8 bytes. |
 
-Use `"owner/name"` for `repo` and a positive integer for `number`.
 The dashboard includes viewer data. Detail and branch reads take any
 target available to the signed-in account, even without a linked thread.
 These reads share the host's
@@ -267,7 +265,7 @@ app may have more: treat one you do not know as `failed`.
 | `not-found` | Nothing is there, or the account may not see it. | Show that. |
 | `changed` | A pinned value, such as a head commit, is no longer current. | Read it again and start over. |
 | `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Keep the last good value. A watch tries again by itself, within about a minute. Make a single read again later. |
-| `too-large` | The result is over the host's limit. | Ask for less. |
+| `too-large` | The result is over the host's limit, or GitHub does not write a patch this large ("pr.diff"). | Ask for less if the read can. For the patch, link to the pull request on GitHub. |
 | `failed` | Anything else. | Show `error`. |
 
 `code` can be missing: an older app sends none, and neither does a read you cancelled.
@@ -296,7 +294,7 @@ if (!file.binary && !file.truncated && !file.notFound) showSource(file.text)
 
 Handle rejected reads, including a changed head or base. Compare the
 head file against the hunks before expanding surrounding context.
-The helpers work in vanilla JavaScript. For the raw injected client
+The helpers work without React. For the raw injected client
 use `cfView.read("pr.diff", target, signal)`, then pass the first
 `revision` and an incrementing `part` starting at 1 while `more` is true.
 Decode the base64 `contents` of each part with a streaming UTF-8 decoder.

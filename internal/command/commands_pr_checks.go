@@ -109,31 +109,40 @@ func RegisterPullRequestChecks(r *Registry, d PullRequestChecksDeps) error {
 			default:
 				return Result{}, InvalidArg("repo-slug", "name a pull request (repo-slug and number) or a thread (--thread)")
 			}
-			res, err := d.Gh.GetPullRequest(ctx, connect.NewRequest(&v1.GetPullRequestRequest{RepoSlug: slug, Number: int32(number)}))
+			out, err := ReadPullRequestChecks(ctx, d.Gh, slug, number)
 			if err != nil {
 				return Result{}, err
-			}
-			out := PullRequestChecksJSON{Repo: slug, Number: number, URL: res.Msg.GetPullRequest().GetUrl(),
-				HeadSHA: res.Msg.GetPullRequest().GetHeadSha(), LastError: res.Msg.GetLastError(), Checks: []CheckRunJSON{}}
-			if t := res.Msg.GetFetchedAt(); t != nil {
-				out.FetchedAt = t.AsTime()
-			}
-			for _, c := range res.Msg.GetChecks() {
-				cj := CheckRunJSON{Name: c.GetName(), Workflow: c.GetWorkflow(),
-					Status:     lowerEnum(c.GetStatus().String(), "CHECK_STATUS_"),
-					Conclusion: lowerEnum(c.GetConclusion().String(), "CHECK_CONCLUSION_"),
-					App:        c.GetApp(), Provider: pluginsdk.CheckProvider(c.GetApp(), c.GetUrl()), URL: c.GetUrl()}
-				if t := c.GetStartedAt(); t != nil {
-					cj.StartedAt = t.AsTime()
-				}
-				if t := c.GetCompletedAt(); t != nil {
-					cj.CompletedAt = t.AsTime()
-				}
-				out.Checks = append(out.Checks, cj)
 			}
 			return Result{Message: formatChecks(out), JSON: out}, nil
 		},
 	})
+}
+
+// ReadPullRequestChecks is what pr.checks prints of a pull request.
+func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, slug string, number int) (PullRequestChecksJSON, error) {
+	res, err := b.GetPullRequest(ctx, connect.NewRequest(&v1.GetPullRequestRequest{RepoSlug: slug, Number: int32(number)}))
+	if err != nil {
+		return PullRequestChecksJSON{}, err
+	}
+	out := PullRequestChecksJSON{Repo: slug, Number: number, URL: res.Msg.GetPullRequest().GetUrl(),
+		HeadSHA: res.Msg.GetPullRequest().GetHeadSha(), LastError: res.Msg.GetLastError(), Checks: []CheckRunJSON{}}
+	if t := res.Msg.GetFetchedAt(); t != nil {
+		out.FetchedAt = t.AsTime()
+	}
+	for _, c := range res.Msg.GetChecks() {
+		cj := CheckRunJSON{Name: c.GetName(), Workflow: c.GetWorkflow(),
+			Status:     lowerEnum(c.GetStatus().String(), "CHECK_STATUS_"),
+			Conclusion: lowerEnum(c.GetConclusion().String(), "CHECK_CONCLUSION_"),
+			App:        c.GetApp(), Provider: pluginsdk.CheckProvider(c.GetApp(), c.GetUrl()), URL: c.GetUrl()}
+		if t := c.GetStartedAt(); t != nil {
+			cj.StartedAt = t.AsTime()
+		}
+		if t := c.GetCompletedAt(); t != nil {
+			cj.CompletedAt = t.AsTime()
+		}
+		out.Checks = append(out.Checks, cj)
+	}
+	return out, nil
 }
 
 func formatChecks(p PullRequestChecksJSON) string {

@@ -28,7 +28,7 @@ func (m *Manager) ReadArtifactResource(ctx context.Context, name, args string) R
 	}
 	p, ok := m.providers[name]
 	if !ok {
-		return m.readArtifactCommand(ctx, name, args)
+		return ResourceSnapshot{Err: fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, name)}
 	}
 	r, err := m.open(p, pageCall{args: args})
 	if err != nil {

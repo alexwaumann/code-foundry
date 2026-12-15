@@ -1,5 +1,7 @@
 package pageapi
 
+import "time"
+
 // The pull requests of GitHub, as the user sees them.
 var (
 	// PRViewer is pr.viewer.
@@ -98,9 +100,10 @@ type PRImageArgs struct {
 
 // PRChecksArgs are pr.checks's: a pull request, or without one that of the tab's thread.
 type PRChecksArgs struct {
-	RepoSlug string `json:"repo-slug,omitempty" doc:"owner/name"`
-	Number   int32  `json:"number,omitempty"`
-	Thread   Thread `json:"thread,omitempty"`
+	// Pages were first told to spell it as the command of the same name does.
+	Repo   string `json:"repo,omitempty" doc:"owner/name" was:"repo-slug"`
+	Number *int32 `json:"number,omitempty"`
+	Thread Thread `json:"thread,omitempty"`
 }
 
 // PRMergeArgs are pr.merge's.
@@ -200,11 +203,11 @@ func (PullRequestTaskKind) Values() []string {
 
 // DiffPart is pr.diff's result.
 type DiffPart struct {
+	Revision  string `json:"revision"`
 	HeadSHA   string `json:"headSha"`
 	BaseSHA   string `json:"baseSha"`
-	Revision  string `json:"revision"`
-	More      bool   `json:"more"`
 	Truncated bool   `json:"truncated"`
+	More      bool   `json:"more"`
 	Contents  []byte `json:"contents" doc:"Base64 bytes. A single UTF-8 character can span two parts."`
 }
 
@@ -224,18 +227,26 @@ type PullRequestImage struct {
 
 // PullRequestChecks is pr.checks's result.
 type PullRequestChecks struct {
-	Repo      string `json:"repo"`
-	Number    int32  `json:"number"`
-	URL       string `json:"url,omitempty"`
-	HeadSHA   string `json:"headSha,omitempty"`
-	LastError string `json:"lastError,omitempty"`
-	Checks    *[]struct {
-		Name       string `json:"name"`
-		Status     string `json:"status"`
-		Conclusion string `json:"conclusion,omitempty"`
-		Provider   string `json:"provider"`
-		URL        string `json:"url,omitempty"`
-	} `json:"checks"`
+	Repo      string             `json:"repo"`
+	Number    int32              `json:"number"`
+	URL       string             `json:"url,omitempty"`
+	HeadSHA   string             `json:"headSha,omitempty"`
+	FetchedAt time.Time          `json:"fetchedAt,omitzero"`
+	LastError string             `json:"lastError,omitempty" doc:"Why the checks are older than they should be."`
+	Checks    []PullRequestCheck `json:"checks"`
+}
+
+// PullRequestCheck is one check of pr.checks.
+type PullRequestCheck struct {
+	Name        string    `json:"name"`
+	Workflow    string    `json:"workflow,omitempty"`
+	Status      string    `json:"status" doc:"queued, in_progress, completed, waiting, pending or requested."`
+	Conclusion  string    `json:"conclusion,omitempty" doc:"Once completed: success, failure, neutral, cancelled, skipped, timed_out, action_required, stale or startup_failure."`
+	App         string    `json:"app,omitempty" doc:"The GitHub App that ran it."`
+	Provider    string    `json:"provider" doc:"The app, github-actions, or status for a commit status."`
+	URL         string    `json:"url,omitempty"`
+	StartedAt   time.Time `json:"startedAt,omitzero"`
+	CompletedAt time.Time `json:"completedAt,omitzero"`
 }
 
 // MergeOutcome is pr.merge's result, null when the host could not tell.

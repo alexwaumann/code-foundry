@@ -25,21 +25,41 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
+	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // operationPages is the two kinds of page over the real plugin store and providers: the
 // mounted page of a plugin, and an HTML file the user trusts.
 type operationPages struct {
-	t      *testing.T
-	gh     *ghtest.Store
-	pages  pageEnv
-	client struct {
+	t          *testing.T
+	gh         *ghtest.Store
+	threads    *threadtest.Fake
+	projects   *projecttest.Fake
+	workspaces *workspacetest.Fake
+	pages      pageEnv
+	manager    *plugin.Manager
+	client     struct {
 		plugin codefoundryv1connect.PluginServiceClient
 		page   codefoundryv1connect.PageServiceClient
 	}
 	mounted *v1.CallFrontendRequest
 	file    *v1.ArtifactResourceQuery
+}
+
+// tabThread is the thread of the demo plugin's thread tab, and o/r#7 its pull request.
+const tabThread = "s-00000000a001"
+
+// tabFacts knows tabThread and nothing else.
+type tabFacts struct{}
+
+func (tabFacts) Thread(id string) (plugin.ThreadFacts, bool) {
+	return plugin.ThreadFacts{ID: id}, id == tabThread
+}
+func (tabFacts) Project(string) (plugin.ProjectFacts, bool) { return plugin.ProjectFacts{}, false }
+func (tabFacts) PullRequestChecks(context.Context, string, int) ([]plugin.CheckRun, error) {
+	return nil, nil
 }
 
 func newOperationPages(t *testing.T) *operationPages {
@@ -51,9 +71,11 @@ func newOperationPages(t *testing.T) *operationPages {
 func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhServiceHandler) *operationPages {
 	t.Helper()
 	events, root := bus.New(), t.TempDir()
-	p := &operationPages{t: t, gh: ghtest.New(events), pages: newPageEnv(t)}
+	p := &operationPages{t: t, gh: ghtest.New(events), pages: newPageEnv(t),
+		threads: threadtest.New(events), projects: projecttest.New(events), workspaces: workspacetest.New(events)}
 	providers, err := pageop.Providers(pageop.Deps{
-		Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events),
+		Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events), Thread: NewThread(p.threads, events),
+		Project: NewProject(p.projects, events), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
 		Files: preview.PageFiles(root, paths.New(filepath.Join(root, ".code-foundry")), nil),
 	})
 	if err != nil {
@@ -65,7 +87,9 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	}
 	for name, text := range map[string]string{
 		"ui/index.html": "<p>demo</p>",
-		"plugin.json":   `{"name":"demo","protocol":1,"version":"1.0.0","surfaces":[{"id":"main","title":"Demo","scope":"global","entry":"ui/index.html"}]}`,
+		"plugin.json": `{"name":"demo","protocol":1,"version":"1.0.0","surfaces":[
+			{"id":"main","title":"Demo","scope":"global","entry":"ui/index.html"},
+			{"id":"thread","title":"Demo thread","scope":"thread","entry":"ui/index.html"}]}`,
 	} {
 		if err := os.WriteFile(filepath.Join(root, "plugins", "demo", name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -74,7 +98,7 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	m, err := plugin.New(plugin.Options{
 		Dir: filepath.Join(root, "plugins"), DataDir: filepath.Join(root, "data"), LogDir: filepath.Join(root, "logs"),
 		DB: dbtest.Open(t), Commands: command.NewRegistry(), Secrets: plugintest.NewSecrets(), Bus: events,
-		Providers: providers,
+		Providers: providers, Facts: tabFacts{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -97,28 +121,43 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	p.client.plugin = codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
 	p.client.page = codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
 
-	key, views, err := m.WatchSurface(t.Context(), plugin.SurfaceRef{Plugin: "demo", Surface: "main"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for p.mounted == nil {
-		select {
-		case ev := <-views:
-			if v := ev.View; v != nil && v.Frontend != nil {
-				p.mounted = &v1.CallFrontendRequest{Instance: key, Version: v.Version, Binding: v.PreferencesID, Command: "pr.branch", ReadOnly: true}
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("the plugin's page did not open")
-		}
-	}
+	p.manager = m
+	p.mounted = p.mount("main", command.Context{})
 	doc := p.pages.artifact(t, "branch.html", "<!-- cf:artifact -->branch")
 	p.file = &v1.ArtifactResourceQuery{Path: doc.Path, ArtifactId: doc.ArtifactID, DocumentId: doc.DocumentID, Resource: "pr.branch"}
 	return p
 }
 
+// mount opens a tab of the demo plugin.
+func (p *operationPages) mount(surface string, in command.Context) *v1.CallFrontendRequest {
+	p.t.Helper()
+	key, views, err := p.manager.WatchSurface(p.t.Context(), plugin.SurfaceRef{Plugin: "demo", Surface: surface, Context: in})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	for {
+		select {
+		case ev := <-views:
+			if v := ev.View; v != nil && v.Frontend != nil {
+				return &v1.CallFrontendRequest{Instance: key, Version: v.Version, Binding: v.PreferencesID, Command: "pr.branch", ReadOnly: true}
+			}
+		case <-time.After(5 * time.Second):
+			p.t.Fatal("the plugin's page did not open")
+		}
+	}
+}
+
+func threadPullRequest(_ context.Context, id string) (string, int, bool) {
+	return "o/r", 7, id == tabThread
+}
+
 // read is one read by each kind of page, plugin first.
 func (p *operationPages) read(args string) (data [2]string, errs [2]error) {
-	p.mounted.ArgsJson, p.file.ArgsJson = args, args
+	return p.readEach([2]string{args, args})
+}
+
+func (p *operationPages) readEach(args [2]string) (data [2]string, errs [2]error) {
+	p.mounted.ArgsJson, p.file.ArgsJson = args[0], args[1]
 	if res, err := p.client.plugin.CallFrontend(p.t.Context(), connect.NewRequest(p.mounted)); err != nil {
 		errs[0] = err
 	} else {
@@ -305,7 +344,7 @@ func TestBranchOperationErrors(t *testing.T) {
 	} {
 		_, errs := p.read(args)
 		for _, err := range errs {
-			if connect.CodeOf(err) != connect.CodeInvalidArgument || err.Error() != "invalid_argument: invalid argument: "+text || failureCode(t, err) != "invalid" {
+			if connect.CodeOf(err) != connect.CodeInvalidArgument || err.Error() != "invalid_argument: "+text || failureCode(t, err) != "invalid" {
 				t.Errorf("%s: %v (%q)", args, err, failureCode(t, err))
 			}
 		}
@@ -323,7 +362,7 @@ func TestBranchOperationErrors(t *testing.T) {
 	} {
 		p := operationPagesOf(t, func(h *Gh) codefoundryv1connect.GhServiceHandler { return readFailing{h, err} })
 		_, errs := p.read(featureOne)
-		want := "failed precondition: " + ghError(err).Error()
+		want := err.Error() // without the kinds of error that wrap it
 		for _, got := range errs {
 			if got == nil || connect.CodeOf(got) != connect.CodeFailedPrecondition || got.Error() != "failed_precondition: "+want || failureCode(t, got) != code {
 				t.Errorf("read: %v (%q), want %s (%s)", got, failureCode(t, got), want, code)

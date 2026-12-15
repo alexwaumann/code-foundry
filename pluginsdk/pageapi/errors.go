@@ -19,7 +19,7 @@ const (
 	// asked for too often. A watch tries again by itself, at the next change or after about
 	// a minute.
 	Unavailable ErrorCode = "unavailable"
-	// TooLarge: the result is over the host's limit.
+	// TooLarge: the result is over the host's limit, or over that of the service behind it.
 	TooLarge ErrorCode = "too-large"
 	// Failed: anything else.
 	Failed ErrorCode = "failed"

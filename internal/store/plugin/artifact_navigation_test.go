@@ -1,12 +1,11 @@
 package plugin_test
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
@@ -18,17 +17,13 @@ func TestArtifactNavigation(t *testing.T) {
 	const link = "https://example.com/guide"
 	store := layouttest.New(nil)
 	store.Put(stateOf(t, `{"v":1,"current_space":"sp-a","default_space":"sp-a","spaces":[{"id":"sp-a","name":"Main","focus":"p-1","root":{"t":"pane","id":"p-1","active":"t-1","tabs":[{"id":"t-1","kind":"thread","thread":"s-1"}]}}]}`))
+	github := &fakeGitHub{
+		dashboard: &v1.GetDashboardResponse{ProjectOpen: &v1.ProjectPullRequests{SearchUrl: "https://github.com/search?q=open"}},
+		detail:    &v1.PullRequestDetail{PullRequest: &v1.PullRequest{RepoSlug: slug, Number: 7, HeadRef: "topic", HeadSha: sha}, Body: "[Guide](" + link + ")"},
+	}
 	e := newEnv(t, func(o *plugin.Options) {
 		o.Tabs = tabsOver{store}
-		o.Resources = readResource(func(_ context.Context, q plugin.ResourceQuery) (json.RawMessage, error) {
-			if q.Name == "pr.dashboard" {
-				return json.RawMessage(`{"projectOpen":{"searchURL":"https://github.com/search?q=open"}}`), nil
-			}
-			if q.Name != "pr.detail" || q.Repo != slug || q.Number != 7 {
-				t.Errorf("unexpected query: %+v", q)
-			}
-			return json.RawMessage(`{"detail":{"pullRequest":{"repoSlug":"org/repo","number":7,"headRef":"topic","headSHA":"` + sha + `"},"body":"[Guide](` + link + `)"}}`), nil
-		})
+		o.GitHub = github
 	})
 	m := e.start()
 	call := func(name, raw, want string) {
@@ -76,6 +71,11 @@ func TestArtifactNavigation(t *testing.T) {
 	} {
 		if _, err := m.NavigateArtifact(t.Context(), "Board", tc.name, tc.raw); !errors.Is(err, plugin.ErrInvalidArgument) && !errors.Is(err, plugin.ErrFailedPrecondition) {
 			t.Errorf("%s %s: %v", tc.name, tc.raw, err)
+		}
+	}
+	for _, q := range github.asked {
+		if q != "dashboard projects=false" && q != slug+"#7 refresh=false" {
+			t.Errorf("read %s", q)
 		}
 	}
 	if store.Snapshot().Rev != before {

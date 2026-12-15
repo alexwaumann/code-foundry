@@ -25,7 +25,11 @@ import (
 // deps are enough to make the providers, not to read.
 func deps() pageop.Deps {
 	b := bus.New()
-	return pageop.Deps{Bus: b, Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}, Git: projecttest.NewGitStatuses(b), Files: &fsx.Reader{}}
+	return pageop.Deps{
+		Bus: b, Git: projecttest.NewGitStatuses(b), Files: &fsx.Reader{}, Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}, Thread: codefoundryv1connect.UnimplementedThreadServiceHandler{},
+		Project: codefoundryv1connect.UnimplementedProjectServiceHandler{}, Workspace: codefoundryv1connect.UnimplementedWorkspaceServiceHandler{},
+		ThreadPullRequest: func(context.Context, string) (string, int, bool) { return "", 0, false },
+	}
 }
 
 func providers(t *testing.T, d pageop.Deps) []plugin.Provider {
@@ -59,24 +63,6 @@ func TestDepsAreRequired(t *testing.T) {
 	d.Gh = (*codefoundryv1connect.UnimplementedGhServiceHandler)(nil)
 	if _, err := pageop.Providers(d); err == nil {
 		t.Error("a nil pointer for the GitHub service")
-	}
-}
-
-// The reads that the bridge still answers with the app's own messages.
-func TestBridgedResultsMatchTheirMessages(t *testing.T) {
-	for _, tc := range []struct {
-		op      pageapi.Operation
-		message proto.Message
-	}{
-		{pageapi.PRDashboard.Operation, &v1.GetDashboardResponse{}},
-		{pageapi.PRDetail.Operation, &v1.GetPullRequestDetailResponse{}},
-		{pageapi.PRFile.Operation, &v1.GetPullRequestFileResponse{}},
-		{pageapi.PRReviewers.Operation, &v1.ListReviewerCandidatesResponse{}},
-		{pageapi.PRViewer.Operation, &v1.GetViewerResponse{}},
-	} {
-		if err := plugintest.CheckMessage(tc.op, tc.message); err != nil {
-			t.Error(err)
-		}
 	}
 }
 
@@ -118,25 +104,18 @@ type noWindows struct{}
 func (noWindows) Emit(*v1.UiIntent) int { return 0 }
 func (noWindows) Windows() int          { return 0 }
 
-// What runs the command of the same name takes arguments that command has, of the same type.
-func TestOperationsMatchTheirCommands(t *testing.T) {
+// An action runs the command of its name, which has its arguments, of the same type.
+func TestActionsMatchTheirCommands(t *testing.T) {
 	reg := command.NewRegistry()
 	if err := all.Register(reg, all.Deps{Emitter: noWindows{}}); err != nil {
 		t.Fatal(err)
 	}
-	provided := map[string]bool{}
-	for _, p := range providers(t, deps()) {
-		provided[p.Operation().Name] = true
-	}
 	for _, op := range pageapi.Operations() {
+		if op.Kind != pageapi.Action || strings.HasPrefix(op.Name, "companion.") {
+			continue // a provider's, or the host's own
+		}
 		cmd, ok := reg.Get(op.Name)
-		if strings.HasPrefix(op.Name, "companion.") || op.Kind == pageapi.Navigation {
-			continue // the host's own
-		}
-		if op.Kind == pageapi.Read && (provided[op.Name] || !ok) {
-			continue // a provider's, or one the bridge reads without a command
-		}
-		if !ok || cmd.ReadOnly != (op.Kind == pageapi.Read) {
+		if !ok || cmd.ReadOnly {
 			t.Errorf("%s: command found %v, read-only %v", op.Name, ok, cmd.ReadOnly)
 			continue
 		}

@@ -8,32 +8,39 @@ import (
 	"strings"
 	"unicode"
 
+	"connectrpc.com/connect"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// Project only the fields that can supply a browser or clipboard destination.
-// A page can name a candidate, but cannot turn a gesture into an arbitrary
-// external launch or clipboard write.
-type linkedComment struct{ URL, Body, AuthorAvatarURL string }
+// GitHub is the part of the app's GitHub service that the host itself reads, to check where
+// a page wants to go: a page can name a candidate, but cannot turn a gesture into an
+// arbitrary external launch or clipboard write. The daemon passes the service its windows
+// use.
+type GitHub interface {
+	GetPullRequestDetail(context.Context, *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error)
+	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
+}
 
-type linkedDetail struct {
-	PullRequest struct {
-		RepoSlug, HeadRef, HeadSHA string
-		Number                     int32
+// askGitHub is one read of it, within the time a page's read has.
+func askGitHub[Q, R any](ctx context.Context, g GitHub, read func(GitHub, context.Context, *connect.Request[Q]) (*connect.Response[R], error), q *Q) (*R, error) {
+	if g == nil {
+		return nil, fmt.Errorf("%w: GitHub is unavailable", ErrFailedPrecondition)
 	}
-	Body          string
-	Reviewers     []struct{ AvatarURL string }
-	Checks        []struct{ URL string }
-	Commits       []struct{ SHA string }
-	Comments      []linkedComment
-	ReviewThreads []struct{ Comments []linkedComment }
+	ctx, cancel := context.WithTimeout(ctx, maxReadTime)
+	defer cancel()
+	res, err := read(g, ctx, connect.NewRequest(q))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
+	}
+	return res.Msg, nil
 }
 
 func (m *Manager) detailDestination(ctx context.Context, caller navigationCaller, command, repo string, number int32, link, head string) (FrontendResult, error) {
@@ -48,27 +55,23 @@ func (m *Manager) detailDestination(ctx context.Context, caller navigationCaller
 			return FrontendResult{}, fmt.Errorf("%w: expected an HTTP or HTTPS link without credentials", ErrInvalidArgument)
 		}
 	}
-	snapshot := m.readResource(ctx, ResourceQuery{Name: "pr.detail", Repo: repo, Number: number})
-	if snapshot.Err != nil {
-		return FrontendResult{}, snapshot.Err
+	res, err := askGitHub(ctx, m.opts.GitHub, GitHub.GetPullRequestDetail, &v1.GetPullRequestDetailRequest{RepoSlug: repo, Number: number})
+	if err != nil {
+		return FrontendResult{}, err
 	}
-	var result struct{ Detail linkedDetail }
-	if err := json.Unmarshal(snapshot.Data, &result); err != nil {
-		return FrontendResult{}, fmt.Errorf("%w: cannot read pull request", ErrFailedPrecondition)
-	}
-	d := &result.Detail
-	pr := d.PullRequest
-	if !strings.EqualFold(pr.RepoSlug, repo) || pr.Number != number {
+	d := res.GetDetail()
+	pr := d.GetPullRequest()
+	if !strings.EqualFold(pr.GetRepoSlug(), repo) || pr.GetNumber() != number {
 		return FrontendResult{}, fmt.Errorf("%w: pull request unavailable", ErrFailedPrecondition)
 	}
 	if copyBranch {
-		if !strings.EqualFold(pr.HeadSHA, head) || pr.HeadRef == "" || strings.IndexFunc(pr.HeadRef, unicode.IsControl) >= 0 {
+		if !strings.EqualFold(pr.GetHeadSha(), head) || pr.GetHeadRef() == "" || strings.IndexFunc(pr.GetHeadRef(), unicode.IsControl) >= 0 {
 			return FrontendResult{}, fmt.Errorf("%w: branch unavailable or head changed, refresh the pull request", ErrFailedPrecondition)
 		}
-		raw, err := json.Marshal(pr.HeadRef)
+		raw, err := json.Marshal(pr.GetHeadRef())
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
 	}
-	if !d.contains(link) {
+	if !detailContains(d, link) {
 		return FrontendResult{}, fmt.Errorf("%w: link unavailable, refresh the pull request", ErrFailedPrecondition)
 	}
 	raw, err := json.Marshal(struct {
@@ -78,31 +81,31 @@ func (m *Manager) detailDestination(ctx context.Context, caller navigationCaller
 	return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
 }
 
-func (d *linkedDetail) contains(link string) bool {
-	for _, c := range d.Checks {
-		if c.URL == link {
+func detailContains(d *v1.PullRequestDetail, link string) bool {
+	for _, c := range d.GetChecks() {
+		if c.GetUrl() == link {
 			return true
 		}
 	}
-	for _, c := range d.Commits {
-		if gh.IsCommitSHA(c.SHA) && link == "https://github.com/"+d.PullRequest.RepoSlug+"/commit/"+c.SHA {
+	for _, c := range d.GetCommits() {
+		if gh.IsCommitSHA(c.GetSha()) && link == "https://github.com/"+d.GetPullRequest().GetRepoSlug()+"/commit/"+c.GetSha() {
 			return true
 		}
 	}
-	if markdownContains(d.Body, link) || commentsContain(d.Comments, link) {
+	if markdownContains(d.GetBody(), link) || commentsContain(d.GetComments(), link) {
 		return true
 	}
-	for _, t := range d.ReviewThreads {
-		if commentsContain(t.Comments, link) {
+	for _, t := range d.GetReviewThreads() {
+		if commentsContain(t.GetComments(), link) {
 			return true
 		}
 	}
 	return false
 }
 
-func commentsContain(comments []linkedComment, link string) bool {
+func commentsContain(comments []*v1.PullRequestComment, link string) bool {
 	for _, c := range comments {
-		if c.URL == link || markdownContains(c.Body, link) {
+		if c.GetUrl() == link || markdownContains(c.GetBody(), link) {
 			return true
 		}
 	}

@@ -140,7 +140,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["pr.checks", {
     kind: "read", watch: false, needs: "", args: {
-      "repo-slug": { type: "string", required: false },
+      repo: { type: "string", required: false },
       number: { type: "number", required: false },
     },
   }],

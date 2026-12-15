@@ -1,11 +1,11 @@
 /** The page operations file.stat and file.read over the mock's disk (internal/pageop file_*.go, internal/fsx slice.go). */
 import { createHash } from "node:crypto";
-import { Code } from "@connectrpc/connect";
+import { ConnectError } from "@connectrpc/connect";
 import type { FileInfo, FilePart } from "../src/pagelib/operations";
 import type { MockFiles, PageFile } from "./files";
 import { invalidArg, resolveReadPath } from "./fsRules";
 import { tailOf } from "./media";
-import { pageReadFailed } from "./pageReadFailed";
+import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 
 const MAX_BYTES = 1 << 20;
 /** plugin.MaxReadBytes, less the part's other fields. */
@@ -19,8 +19,12 @@ const textOf = (b: Uint8Array): string | undefined => {
 /** fsx.Reader.Resolve. */
 function resolve(args: Record<string, unknown>): string {
   const { path = "", base = "" } = args as { path?: string; base?: string };
-  if ((base + path).includes("\0")) throw invalidArg("a path has no NUL");
-  return resolveReadPath(base && resolveReadPath("", base), path);
+  if ((base + path).includes("\0")) throw pageReadRefused("a path has no NUL");
+  try {
+    return resolveReadPath(base && resolveReadPath("", base), path);
+  } catch (err) {
+    throw pageReadRefused(ConnectError.from(err).rawMessage.replace(/^invalid argument: /, ""));
+  }
 }
 
 /** fsx.RevisionOf: size, time and, for the inode of a file that was replaced, what is in it. */
@@ -74,13 +78,13 @@ function textPart(b: Uint8Array, length: number): { text: string; bytes: number 
 
 export function fileRead(files: MockFiles, args: Record<string, unknown>): FilePart {
   const { offset = 0, length = 0, tail = false, revision = "" } = args as { offset?: number; length?: number; tail?: boolean; revision?: string };
-  if (offset < 0 || length < 0) throw invalidArg("offset and length are not negative");
-  if (tail && offset) throw invalidArg("tail reads the end, so it takes no offset");
+  if (offset < 0 || length < 0) throw pageReadRefused("offset and length are not negative");
+  if (tail && offset) throw pageReadRefused("tail reads the end, so it takes no offset");
   const f = files.pageFile(resolve(args));
-  if (!f.realPath) throw pageReadFailed(`there is no file at ${f.path}`, Code.NotFound);
+  if (!f.realPath) throw pageReadFailed(`there is no file at ${f.path}`, "not-found");
   if (!f.data) throw invalidArg(`${f.path} is a folder`);
   const now = revisionOf(f);
-  if (revision && revision !== now) throw pageReadFailed(`${f.path} has changed`, Code.FailedPrecondition, "changed");
+  if (revision && revision !== now) throw pageReadFailed(`${f.path} has changed`, "changed");
   const size = f.data.length;
   const most = Math.min(length || MAX_BYTES, MAX_BYTES);
   let at = Math.min(offset, size);

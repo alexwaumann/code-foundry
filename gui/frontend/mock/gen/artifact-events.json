@@ -191,20 +191,6 @@
     "field": "project",
     "fields": {
       "projectRemovedId": null,
-      "projectUpdated": {
-        "githubSlug": null,
-        "id": null,
-        "name": null,
-        "path": null
-      },
-      "snapshot": {
-        "projects": {
-          "githubSlug": null,
-          "id": null,
-          "name": null,
-          "path": null
-        }
-      },
       "worktreeDetailUpdated": {
         "computedAt": null,
         "path": null,
@@ -227,6 +213,10 @@
         "path": null,
         "projectId": null
       }
+    },
+    "results": {
+      "projectUpdated": "ProjectSummary",
+      "snapshot": "ProjectListResult"
     }
   },
   "settings": {
@@ -270,35 +260,11 @@
   "threads": {
     "field": "threadList",
     "fields": {
-      "removedId": null,
-      "snapshot": {
-        "threads": {
-          "archivedAt": null,
-          "branch": null,
-          "createdAt": null,
-          "id": null,
-          "lastActivityAt": null,
-          "model": null,
-          "name": null,
-          "pinned": null,
-          "projectId": null,
-          "status": null,
-          "statusReason": null
-        }
-      },
-      "updated": {
-        "archivedAt": null,
-        "branch": null,
-        "createdAt": null,
-        "id": null,
-        "lastActivityAt": null,
-        "model": null,
-        "name": null,
-        "pinned": null,
-        "projectId": null,
-        "status": null,
-        "statusReason": null
-      }
+      "removedId": null
+    },
+    "results": {
+      "snapshot": "ThreadListResult",
+      "updated": "ThreadSummary"
     }
   },
   "update": {
@@ -319,21 +285,11 @@
   "workspace": {
     "field": "workspace",
     "fields": {
-      "removedId": null,
-      "snapshot": {
-        "workspaces": {
-          "id": null,
-          "members": null,
-          "name": null,
-          "rootPath": null
-        }
-      },
-      "updated": {
-        "id": null,
-        "members": null,
-        "name": null,
-        "rootPath": null
-      }
+      "removedId": null
+    },
+    "results": {
+      "snapshot": "WorkspaceListResult",
+      "updated": "WorkspaceSummary"
     }
   }
 }

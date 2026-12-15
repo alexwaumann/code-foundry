@@ -88,7 +88,7 @@ func (h *Page) WatchArtifactResource(ctx context.Context, req *connect.Request[v
 				return pageError(err)
 			}
 			if result.Err != nil {
-				out.Error, out.Code = result.Err.Error(), string(plugin.ReadErrorCode(result.Err))
+				out.Error, out.Code = plugin.PageErrorText(result.Err), string(plugin.ReadErrorCode(result.Err))
 			} else {
 				out.DataJson = string(result.Data)
 			}

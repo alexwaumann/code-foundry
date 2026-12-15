@@ -1,7 +1,9 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -77,11 +79,49 @@ func (f PluginFeed) selectPluginSources(names []string) ([]eventSource, error) {
 // encode is an event's protojson, nil when it cannot be encoded (logged).
 func (f PluginFeed) encode(kind v1.EventSource, ev *v1.Event, snapshot bool) (plugin.FeedEvent, bool) {
 	b, err := protojson.Marshal(ev)
+	if err == nil && ev.GetThreadList() != nil {
+		b, err = addReadNames(b)
+	}
 	if err != nil {
 		f.log.Warn("plugin feed: encode event", "err", err)
 		return plugin.FeedEvent{}, false
 	}
 	return plugin.FeedEvent{Source: sourceName(kind), Snapshot: snapshot, Event: b}, true
+}
+
+// addReadNames gives the threads of an event also the fields of pageapi.ThreadSummary that
+// the app's own message calls otherwise, so that a page can follow a list it has read. The
+// names that plugins always had stay.
+func addReadNames(raw []byte) ([]byte, error) {
+	var ev map[string]any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&ev); err != nil {
+		return nil, err
+	}
+	list, _ := ev["threadList"].(map[string]any)
+	snapshot, _ := list["snapshot"].(map[string]any)
+	threads, _ := snapshot["threads"].([]any)
+	for _, t := range append(threads, list["updated"]) {
+		t, _ := t.(map[string]any)
+		linked, _ := t["linkedPullRequests"].([]any)
+		for _, l := range linked {
+			if l, ok := l.(map[string]any); ok {
+				l["repo"] = l["slug"]
+			}
+		}
+		recorded, _ := t["checkoutPaths"].([]any)
+		var checkouts []any
+		for _, c := range recorded {
+			if c, ok := c.(map[string]any); ok && c["path"] != nil { // pageop.ThreadSummary
+				checkouts = append(checkouts, c)
+			}
+		}
+		if checkouts != nil {
+			t["checkouts"] = checkouts
+		}
+	}
+	return json.Marshal(ev)
 }
 
 // Feed implements plugin.EventFeed.

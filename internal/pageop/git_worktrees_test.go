@@ -12,28 +12,13 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
-	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
-
-// pluginManager is the plugin store over d's providers.
-func pluginManager(t *testing.T, d pageop.Deps) *plugin.Manager {
-	t.Helper()
-	m, err := plugin.New(plugin.Options{
-		Dir: t.TempDir(), DataDir: t.TempDir(), LogDir: t.TempDir(), DB: dbtest.Open(t), Commands: command.NewRegistry(), Bus: d.Bus,
-		Providers: providers(t, d),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return m
-}
 
 const sha = "0123456789012345678901234567890123456789"
 
@@ -89,8 +74,7 @@ func TestGitWorktreesResults(t *testing.T) {
 			git := projecttest.NewGitStatuses(d.Bus)
 			d.Git = git
 			git.Set("p-1", tc.st)
-			m := pluginManager(t, d)
-			defer m.Close()
+			m := manager(t, d)
 			res := m.ReadArtifactResource(t.Context(), "git.worktrees", `{"projectId":"p-1"}`)
 			if got := told(res); got != tc.want {
 				t.Errorf("got  %s\nwant %s", got, tc.want)
@@ -116,8 +100,7 @@ func told(res plugin.ResourceSnapshot) string {
 }
 
 func TestGitWorktreesArguments(t *testing.T) {
-	m := pluginManager(t, deps())
-	defer m.Close()
+	m := manager(t, deps())
 	for args, want := range map[string]string{
 		`{"projectId":"p-2"}`:           `not-found: no project with the id "p-2"`,
 		`{"projectId":""}`:              `invalid: invalid argument: expected a project's id`,
@@ -137,11 +120,10 @@ func TestGitWorktreesKnowsEveryOperation(t *testing.T) {
 		git := projecttest.NewGitStatuses(d.Bus)
 		d.Git = git
 		git.Set("p", project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{{Path: "/p", State: project.GitCurrent, Operation: op}}})
-		m := pluginManager(t, d)
+		m := manager(t, d)
 		if res := m.ReadArtifactResource(t.Context(), "git.worktrees", `{"projectId":"p"}`); !strings.Contains(string(res.Data), `"kind":"`+op+`"`) {
 			t.Errorf("%s: %s", op, told(res))
 		}
-		_ = m.Close()
 	}
 }
 
@@ -154,8 +136,7 @@ func TestGitWorktreesIsReadAgain(t *testing.T) {
 		d.Git = git
 		one := project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{{Path: "/p", Branch: "main", State: project.GitCurrent}}}
 		git.Set("p", one)
-		m := pluginManager(t, d)
-		defer m.Close()
+		m := manager(t, d)
 		ctx, leave := context.WithCancel(t.Context())
 		ch, err := m.WatchArtifactResource(ctx, "doc", "git.worktrees", `{"projectId":"p"}`)
 		if err != nil {
@@ -235,8 +216,7 @@ func TestGitWorktreesFollowsARepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Git = store
-	m := pluginManager(t, d)
-	defer m.Close()
+	m := manager(t, d)
 	ch, err := m.WatchArtifactResource(t.Context(), "doc", "git.worktrees", `{"projectId":"`+p.ID+`"}`)
 	if err != nil {
 		t.Fatal(err)
