@@ -1,0 +1,111 @@
+{
+  "doc": "A thread's page opened again as a file stays its page, with its title, and a file that waits for its thread's checkout still does.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-b","kind":"prs"},
+                {
+                  "id": "t-f",
+                  "kind": "file",
+                  "title": "Plan",
+                  "thread": "th-a",
+                  "params": {
+                    "project": "",
+                    "base": "/w",
+                    "path": "/w/plan.html",
+                    "page": "1",
+                    "title": "Plan",
+                    "heldFor": "th-a"
+                  }
+                }
+              ],
+              "active": "t-b"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {
+    "op": "open_surface",
+    "tab": {
+      "kind": "file",
+      "title": "plan.html",
+      "params": {"project":"","base":"/w","path":"/w/plan.html","edit":"1"}
+    },
+    "focus": true
+  },
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-b","kind":"prs"},
+                {
+                  "id": "t-f",
+                  "kind": "file",
+                  "thread": "th-a",
+                  "params": {
+                    "base": "/w",
+                    "edit": "1",
+                    "heldFor": "th-a",
+                    "page": "1",
+                    "path": "/w/plan.html",
+                    "project": "",
+                    "title": "Plan"
+                  },
+                  "title": "Plan"
+                }
+              ],
+              "active": "t-f"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-b",
+        "mru": ["t-f"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-b","tab":"t-f","existing":true,"rule":"1"}
+}

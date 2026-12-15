@@ -175,6 +175,7 @@ func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64,
 		if tb.Kind == "prdiff" && tb.Params["path"] == "" && same.Params["path"] != "" {
 			tb.Params["path"] = same.Params["path"]
 		}
+		reopenFile(same, tb)
 		return t.placeExisting(sp, chosen, same, tb, focus), nil
 	}
 	if panes && tb.Kind == "compose" {

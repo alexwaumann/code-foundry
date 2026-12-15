@@ -1,0 +1,114 @@
+{
+  "doc": "Another request that the user edit the file takes the place of the one before.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-b","kind":"prs"},
+                {
+                  "id": "t-f",
+                  "kind": "file",
+                  "title": ".env",
+                  "thread": "th-a",
+                  "params": {
+                    "project": "pj",
+                    "base": "/w",
+                    "path": "/w/.env",
+                    "line": "3",
+                    "edit": "1",
+                    "askId": "aa",
+                    "asker": "th-a",
+                    "note": "The key",
+                    "askSaved": "v1"
+                  }
+                }
+              ],
+              "active": "t-b"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {
+    "op": "open_surface",
+    "tab": {
+      "kind": "file",
+      "title": ".env",
+      "thread": "th-a",
+      "params": {"project":"pj","base":"/w","path":"/w/.env","edit":"1","askId":"bb","asker":"th-a"}
+    },
+    "focus": true
+  },
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {"id":"t-b","kind":"prs"},
+                {
+                  "id": "t-f",
+                  "kind": "file",
+                  "thread": "th-a",
+                  "params": {
+                    "askId": "bb",
+                    "asker": "th-a",
+                    "base": "/w",
+                    "edit": "1",
+                    "path": "/w/.env",
+                    "project": "pj"
+                  },
+                  "title": ".env"
+                }
+              ],
+              "active": "t-f"
+            }
+          ],
+          "sizes": [0.6,0.4]
+        },
+        "focus": "p-b",
+        "mru": ["t-f"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-b","tab":"t-f","existing":true,"rule":"1"}
+}
