@@ -1,7 +1,9 @@
 package childproc
 
 import (
+	"errors"
 	"io"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,6 +71,25 @@ func TestStartStderrLinesAndExit(t *testing.T) {
 	if p.LastStderrLine() != "partial" {
 		t.Errorf("last line %q", p.LastStderrLine())
 	}
+}
+
+// Reading stdout to its end closes the pipe: nobody else does, and left to the garbage
+// collector each ended process held a file descriptor until it ran.
+func TestStdoutClosesAtItsEnd(t *testing.T) {
+	p, err := Start(Spec{Argv: []string{"/bin/sh", "-c", "echo out"}, BaseEnv: []string{"PATH=/usr/bin:/bin"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := io.ReadAll(p.Stdout()); err != nil || string(out) != "out\n" {
+		t.Fatalf("stdout = %q, %v", out, err)
+	}
+	if _, err := p.stdout.f.Stat(); !errors.Is(err, os.ErrClosed) {
+		t.Errorf("the pipe after the end of the output: %v, want it closed", err)
+	}
+	if n, err := p.Stdout().Read(make([]byte, 1)); n != 0 || !errors.Is(err, io.EOF) {
+		t.Errorf("a read past the end = %d, %v, want EOF", n, err)
+	}
+	<-p.Done()
 }
 
 func TestSignalGroup(t *testing.T) {

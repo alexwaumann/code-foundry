@@ -315,6 +315,13 @@ func TestListRefsCacheAndInvalidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The store runs for-each-ref for its own jobs too, and its base job clears the cache. What
+	// Register asked for ends first, and the events below arm timers that never fire by
+	// themselves, so the counts are ListRefs' own.
+	h.settle()
+	clock := &manualClock{}
+	h.store.deb.setClock(clock.after)
+	h.store.treeDeb.setClock(clock.after)
 
 	// First call populates cache.
 	before := cr.count("for-each-ref")
@@ -396,6 +403,8 @@ func TestListRefsCacheAndInvalidation(t *testing.T) {
 	}
 
 	// packed-refs and FETCH_HEAD FSEvents invalidate cache.
+	clock.fire()
+	h.settle()
 	for _, name := range []string{"packed-refs", "FETCH_HEAD"} {
 		before = cr.count("for-each-ref")
 		h.store.onEvents([]fsevents.Event{{

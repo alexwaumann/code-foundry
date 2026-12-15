@@ -133,8 +133,7 @@ func (m *Manager) collectBatch(subscriber string, first delivery) []delivery {
 		if due.After(limit) {
 			due = limit
 		}
-		wait := due.Sub(m.opts.batchClock.Now())
-		if wait <= 0 || m.ctx.Err() != nil {
+		if !due.After(m.opts.batchClock.Now()) || m.ctx.Err() != nil {
 			batch := []delivery{first}
 			if q != nil {
 				var rest []delivery
@@ -152,7 +151,7 @@ func (m *Manager) collectBatch(subscriber string, first delivery) []delivery {
 			return batch
 		}
 		s.mu.Unlock()
-		c, stop := m.opts.batchClock.After(wait)
+		c, stop := m.opts.batchClock.At(due)
 		select {
 		case <-c:
 		case <-m.ctx.Done():
