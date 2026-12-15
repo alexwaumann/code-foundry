@@ -47,6 +47,8 @@ async function openAllButJump(page: Page): Promise<void> {
 /** Scrolls the list up: Jump to bottom joins the pill. */
 async function scrollUp(page: Page): Promise<void> {
   const timeline = page.getByTestId("thread-timeline");
+  // The pill can be there before the conversation: wheel once its rows are in and it sits at their bottom.
+  await expect.poll(() => timeline.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   const b = await timeline.boundingBox();
   if (!b) throw new Error("no timeline");
   await page.mouse.move(b.x + 200, b.y + 120);

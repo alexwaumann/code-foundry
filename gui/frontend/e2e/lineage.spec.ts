@@ -44,15 +44,20 @@ async function storedPreviews(): Promise<string[]> {
 
 async function open(page: Page, id: string): Promise<void> {
   await row(page, `s:${id}`).click();
-  await expect(page.getByTestId("thread-pane")).toBeVisible();
+  // Its own pane: the one it replaces has a card too, whose fold is another thread's.
+  await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", id);
 }
 
 /** Shows the thread info card (its lineage rows) and unfolds its finished rows. */
 async function openCard(page: Page): Promise<void> {
   if ((await page.getByTestId("thread-info-toggle").getAttribute("aria-pressed")) !== "true") await page.getByTestId("thread-info-toggle").click();
-  await expect(card(page)).toBeVisible();
   const previous = card(page).getByTestId("ti-previous");
-  if ((await previous.count()) > 0 && (await previous.getAttribute("aria-expanded")) !== "true") await previous.click();
+  // The group's rows come after the card: until then there is no Previous to unfold.
+  await expect(card(page).getByTestId("ti-lineage-row").or(previous).first()).toBeVisible();
+  if ((await previous.count()) > 0 && (await previous.getAttribute("aria-expanded")) !== "true") {
+    await previous.click();
+    await expect(previous).toHaveAttribute("aria-expanded", "true");
+  }
 }
 
 /** Opens a child thread the way the user reaches it: from its creator's (open) thread info card. */
@@ -155,6 +160,7 @@ test.describe("child threads", () => {
     await openFromCard(page, C, "Add retry to login redirect");
     await expect.poll(storedPreviews).toEqual([C]);
     await page.locator(`[data-testid="shell-tab"][data-kind="thread"]`).filter({ hasText: "Fix login redirect" }).first().click();
+    await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", P);
     await openFromCard(page, "s-l-e2e", "Update redirect e2e tests");
     await expect.poll(storedPreviews).toEqual(["s-l-e2e"]);
   });

@@ -361,6 +361,7 @@ import { serveTunnel, streamRefusal, tunnelUpgrade } from "./tunnel";
 import { checkedRpc } from "./requestBody";
 import { allowedHost, allowedOrigin, CORS_ALLOW_HEADERS, CORS_EXPOSE_HEADERS } from "./origin";
 import { withHeartbeats } from "./heartbeat";
+import { SlowSubscriberError } from "./hub";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
 import { areaService } from "./areas";
@@ -532,15 +533,19 @@ function guard<T>(fn: () => T): T {
   }
 }
 
+/** How many events the daemon lets an Attach fall behind (internal/store/terminal SubscriberBuffer). */
+const ATTACH_BUFFER = 256;
+
 /**
- * TerminalService.Attach: a snapshot, then live events. An exited terminal's stream gets
+ * TerminalService.Attach: a snapshot, then live events; one that falls ATTACH_BUFFER events behind
+ * is dropped, as the daemon does, and attaches again for a fresh snapshot. An exited terminal's stream gets
  * its exit after the snapshot and stays open, as a running one's does after it exits (a
  * later resize still arrives); it ends when the terminal is removed.
  */
 async function* attach(id: string, signal: AbortSignal): AsyncGenerator<AttachEventInit> {
   const t = guard(() => world.term(id));
   // Subscribe before taking the snapshot so no output falls between them.
-  const live = t.attach.subscribe(signal);
+  const live = t.attach.subscribe(signal, [], ATTACH_BUFFER);
   const first = live.next();
   // Exited before the subscription: a later exit comes through it.
   const exited = t.state === TerminalState.RUNNING ? null : t.exitCode;
@@ -551,6 +556,9 @@ async function* attach(id: string, signal: AbortSignal): AsyncGenerator<AttachEv
       if (r.value === "end") return;
       yield r.value;
     }
+  } catch (err) {
+    if (err instanceof SlowSubscriberError) throw new ConnectError("attach subscriber too slow; re-attach for a fresh snapshot", Code.ResourceExhausted);
+    throw err;
   } finally {
     void live.return(undefined);
   }

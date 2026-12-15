@@ -921,7 +921,7 @@ export class World {
       start: (id, ready) => {
         this.startThread(id, ready);
       },
-      setStatus: (id, status, reason) => {
+      setStatus: (id, status, reason, looked = false) => {
         const s = this.thread(id);
         // stream_status.go Status: the wake limit shows over a turn's end until the user's message or a look.
         if (this.wakeLimited.has(id) && wakeLimitShows(status, reason)) [status, reason] = [ThreadStatus.NEEDS_ATTENTION, "wake limit"];
@@ -933,7 +933,7 @@ export class World {
           pu.raw = { status, reason };
           this.showPassUp(s, pu);
         } else this.setStatus(s, status, reason);
-        s.lastActivityAt = new Date();
+        if (!looked) s.lastActivityAt = new Date();
         this.publishThread(s);
       },
       passUp: (id, question) => {
@@ -4954,13 +4954,13 @@ export class World {
 
   /**
    * A program printing `line` as fast as it can (`yes`), until the shell reads ^C (mock-only):
-   * 256 KiB a millisecond, more than xterm parses, so the GUI falls behind as it does on a real
-   * flood (docs/notes/terminal-find-flood.md).
+   * 64 KiB (the daemon's largest output event) a millisecond, several times what xterm parses, so
+   * the GUI falls behind as it does on a real flood (docs/notes/terminal-find-flood.md).
    */
   flood(id: string, line: string): void {
     const t = this.term(id);
     if (t.flood || !line) return;
-    const chunk = line.repeat(Math.ceil((256 << 10) / line.length));
+    const chunk = line.repeat(Math.ceil((64 << 10) / line.length));
     const gen = this.generation;
     t.flood = setInterval(() => {
       if (gen !== this.generation || this.terms.get(t.id) !== t || t.state !== TerminalState.RUNNING) this.stopFlood(t);

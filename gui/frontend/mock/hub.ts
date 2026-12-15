@@ -1,4 +1,7 @@
-/** Minimal fan-out pub/sub with per-subscriber unbounded queues, for mock streams. */
+/** A subscription with a `limit` fell that many values behind: it gets what was queued, then this. */
+export class SlowSubscriberError extends Error {}
+
+/** Minimal fan-out pub/sub, for mock streams; a subscriber's queue is unbounded unless it sets a `limit`. */
 export class Hub<T> {
   private readonly subs = new Set<(v: T) => void>();
   private readonly enders = new Set<() => void>();
@@ -21,17 +24,23 @@ export class Hub<T> {
     for (const end of [...this.enders]) end();
   }
 
-  /** Yields published values until the signal aborts (or endAll). `initial` values are yielded first. */
-  async *subscribe(signal: AbortSignal, initial: readonly T[] = []): AsyncGenerator<T> {
+  /**
+   * Yields published values until the signal aborts (or endAll). `initial` values are yielded first.
+   * With a `limit`, a subscriber that has that many waiting is dropped (SlowSubscriberError).
+   */
+  async *subscribe(signal: AbortSignal, initial: readonly T[] = [], limit = Infinity): AsyncGenerator<T> {
     const queue: T[] = [...initial];
     let wake: (() => void) | null = null;
     const push = (v: T) => {
-      queue.push(v);
+      if (queue.length >= limit) {
+        this.subs.delete(push);
+        state.dropped = true;
+      } else queue.push(v);
       wake?.();
     };
     const onAbort = () => wake?.();
-    // An object, so the loop re-reads what endAll set from outside it.
-    const state = { ended: false };
+    // An object, so the loop re-reads what endAll and push set from outside it.
+    const state = { ended: false, dropped: false };
     const end = () => {
       state.ended = true;
       wake?.();
@@ -46,6 +55,7 @@ export class Hub<T> {
           yield next;
           continue;
         }
+        if (state.dropped) throw new SlowSubscriberError();
         await new Promise<void>((r) => {
           wake = r;
         });

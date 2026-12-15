@@ -133,6 +133,30 @@ export async function openApp(page: Page): Promise<void> {
 }
 
 /**
+ * Waits until the window has the daemon's first command list. Until then a prompt keeps Enter
+ * chords as its own (keys/bindings.ts editingChord), so a key like cmd+shift+enter pressed with
+ * the keyboard in one runs nothing.
+ */
+export async function commandsListed(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(`__cfModule("/src/stores/commands.ts").then((m) => m.useCommandsStore.getState().contextKey !== null)`)).toBe(true);
+}
+
+/**
+ * Waits until the window has the command list for what it shows now. A command offered only
+ * there (Escape in a subagent view) has no key until then.
+ */
+export async function commandsCurrent(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(`Promise.all([__cfModule("/src/stores/commands.ts"), __cfModule("/src/stores/context.ts")]).then(([c, x]) => {
+        const s = c.useCommandsStore.getState();
+        return !s.loading && s.contextKey === x.contextKey(x.getUiContext());
+      })`),
+    )
+    .toBe(true);
+}
+
+/**
  * cmd+N, then the nth project row of the picker (registry order, whatever the rows above
  * it: No project and the workspaces): that project's composer, its prompt focused.
  */
@@ -140,8 +164,15 @@ export async function composeProject(page: Page, n = 1): Promise<void> {
   await page.keyboard.press("Meta+n");
   const palette = page.getByTestId("palette");
   await expect(palette).toHaveAttribute("data-mode", "projects");
-  await palette.locator("[data-project]").nth(n - 1).click();
+  const project = palette.locator("[data-project]").nth(n - 1);
+  const id = await project.getAttribute("data-project");
+  const name = (await listProjects()).find((p) => p.id === id)?.name ?? "";
+  expect(name).not.toBe("");
+  await project.click();
   await expect(palette).toHaveCount(0);
+  // The daemon opens the project's tab: until it answers, the composer that was there (an empty
+  // space's No project one) has the keyboard back, and keys typed now would go to it.
+  await expect(page.getByTestId("composer-project-name")).toContainText(name);
   await expect(page.getByTestId("composer-input")).toBeFocused();
 }
 

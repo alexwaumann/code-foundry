@@ -246,6 +246,8 @@ frontend-check: frontend-deps pagelib-check
 	bash scripts/bundled-plugins.sh
 	$(BUN) typecheck
 	$(BUN) lint
+	@# gui-e2e is not part of check, so at least load every spec: one import Node refuses stops the whole suite.
+	@out=$$($(BUN) e2e:list 2>&1) || { echo "$$out"; exit 1; }
 	$(BUN) test
 
 ## dev: run the daemon in the foreground with text logs on stderr.

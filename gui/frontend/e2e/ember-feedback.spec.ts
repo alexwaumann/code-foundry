@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
-import { previewImage } from "../mock/emberVersions";
+import { previewImage } from "../mock/png";
 import { CF, mockPost, mockUrl, openApp, resetMock } from "./fixtures";
 
 async function openPreview(page: Page) {

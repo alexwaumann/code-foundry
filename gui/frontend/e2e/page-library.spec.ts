@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CF, mockPost, openApp, resetMock, row, infoCardOff } from "./fixtures";
 
 /**
@@ -20,7 +20,26 @@ const doc = (page: Page, file: string) => card(page, file).frameLocator('[data-t
 async function openViewer(page: Page, file: string) {
   const close = page.getByTestId("thread-html-close");
   if (await close.isVisible()) await close.click();
-  await page.locator(`[data-testid="thread-html-row"][data-page$="/${file}.html"]`).click();
+  const link = page.locator(`[data-testid="thread-html-row"][data-page$="/${file}.html"]`);
+  await wheelTo(page, link);
+  await link.click();
+}
+
+/**
+ * Wheels the conversation up until the row is below its top edge. Opened, it is at its bottom
+ * and follows the tail: it undoes a scroll that is not the user's (lib/scrollIntent.ts), so
+ * the click's own scroll into view never brings a row above the fold out.
+ */
+async function wheelTo(page: Page, link: Locator): Promise<void> {
+  const list = page.getByTestId("thread-timeline");
+  await expect(link).toBeVisible();
+  const above = async () => ((await list.boundingBox())?.y ?? 0) - ((await link.boundingBox())?.y ?? 0);
+  if ((await above()) <= 0) return;
+  await list.hover();
+  await expect(async () => {
+    await page.mouse.wheel(0, -200);
+    expect(await above()).toBeLessThanOrEqual(0);
+  }).toPass();
 }
 
 async function openPages(page: Page): Promise<void> {

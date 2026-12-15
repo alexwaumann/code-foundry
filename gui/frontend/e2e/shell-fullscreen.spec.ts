@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { appPath, CF, invocations, mockUrl, openStreams, resetMock, threadsOpenAsTabs } from "./fixtures";
+import { appPath, CF, commandsListed, invocations, mockUrl, openStreams, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
  * Full screen and the floating composer (docs/notes/shell-model.md, "Full screen"; docs/notes/
@@ -30,6 +30,7 @@ async function openShell(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto(`${appPath}&shell=1`);
   await expect(page.getByTestId("shell-grid")).toBeVisible();
+  await commandsListed(page);
 }
 
 const paneEl = (page: Page, id: string) => page.locator(`[data-testid="shell-pane"][data-pane-id="${id}"]`);

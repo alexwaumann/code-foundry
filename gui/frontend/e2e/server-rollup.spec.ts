@@ -23,6 +23,9 @@ async function openParent(page: Page): Promise<string> {
   await expect(pane(page)).toHaveAttribute("data-thread-id", id);
   await page.getByTestId("thread-info-toggle").click();
   await expect(server(page, 5173)).toBeVisible();
+  // The thread's pull requests load after the card opens and push the servers down: a pointer put
+  // on one before that is no longer on it.
+  await expect(card(page).getByTestId("ti-pr-fold")).toBeVisible();
   return id;
 }
 

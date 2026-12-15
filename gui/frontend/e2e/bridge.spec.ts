@@ -183,7 +183,7 @@ test("a page's errors show on its strip; Ask Claude's text lands in the thread's
   await expect(pop).toBeVisible();
   await pop.getByTestId("page-errors-ask").click();
   const prompt = page.getByTestId("thread-composer").getByTestId("composer-prompt");
-  await expect(prompt).toHaveAttribute("data-value", /^The page Bridge check \(.*bridge\.html\) got these errors from Code Foundry/);
+  await expect(prompt).toHaveAttribute("data-value", /^The page Bridge check \(.*bridge\.html\) got these errors\. Please fix the page:/);
   // A reload of the page clears them.
   const pageRow = page.getByTestId("thread-html-row");
   await pageRow.click();
@@ -262,7 +262,9 @@ test("a frame led to another grant's page, or to its own without its nonce, has 
   }, other);
   await expect(doc(page).locator("body")).toHaveAttribute("data-ready", "no");
   await expect(doc(page).locator("#thread")).toHaveText(/^unavailable: this page was not opened by Code Foundry in this frame/);
-  await doc(page).locator("#notify").click();
+  // The card covers a page that left; its own script can still press its button.
+  await expect(card(page).getByTestId("thread-html-lightbox-frame-left")).toBeVisible();
+  await doc(page).locator("#notify").dispatchEvent("click");
   await expect(doc(page).locator("#notify-out")).toHaveText(/^unavailable: /);
   // A raw run with no nonce, or a guessed one, is not heard either.
   await doc(page).locator("body").evaluate(() => {

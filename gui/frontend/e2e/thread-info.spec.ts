@@ -541,7 +541,10 @@ test("the card lays over the conversation: the list and composer keep clear, the
   const c = await box(card(page));
   // The card is the scroller's sibling, not inside it, and its aside is exactly its box (docs/notes/thread-info-own-scroll.md).
   await expect(timeline.getByTestId("thread-info")).toHaveCount(0);
-  expect(await box(page.getByTestId("thread-info"))).toEqual(await box(card(page)));
+  // Both boxes in one look: the card still grows as its rows load.
+  const [aside, inner] = await page.evaluate(() => ["thread-info", "thread-info-card"].map((id) => JSON.stringify(document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect())));
+  expect(aside).toBeDefined();
+  expect(aside).toBe(inner);
   // The list's scroller spans the body, its thin scrollbar in the card's 12px gutter; the rows and the composer end left of the card.
   const t = await box(timeline);
   expect(Math.abs(t.x + t.width - (body.x + body.width))).toBeLessThan(1);
@@ -702,6 +705,8 @@ test("a wheel under the card leaves no gap: the rows under the list's top and bo
 test("a wheel over a menu of the card leaves the conversation where it is", async ({ page }) => {
   await openVeryLongWithCard(page);
   const timeline = page.getByTestId("thread-timeline");
+  // At the bottom of the laid out list, not of one whose rows are still to come.
+  await expect.poll(() => timeline.evaluate((el) => el.scrollTop > 0 && el.scrollHeight - el.clientHeight - el.scrollTop < 1)).toBe(true);
   const before = await timeline.evaluate((el) => el.scrollTop);
   await card(page).getByTestId("ti-project").click();
   const menu = page.getByTestId("ti-project-menu");
