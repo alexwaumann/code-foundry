@@ -65,6 +65,8 @@ interface DocumentMemory {
   sharedSeq: number;
   /** Files it asked for that are not in its package. */
   missing: string[];
+  /** It was given a read back that met a hidden page, and asks nothing until it hears that it is in view. */
+  parked?: boolean;
   menu?: { revision: number; items: PageMenuItem[] };
 }
 const memories = new WeakMap<PageDocument, DocumentMemory>();
@@ -72,6 +74,13 @@ function memoryOf(doc: PageDocument): DocumentMemory {
   const memory = memories.get(doc) ?? { targets: new Map(), sharedSeq: 0, missing: [] };
   memories.set(doc, memory);
   return memory;
+}
+
+/** Gives a read back to a page behind another tab, which asks again once it is in view (cf:view:resume). */
+function park(port: PageHandle | null, id: number) {
+  if (!port) return;
+  memoryOf(port.document).parked = true;
+  port.post({ type: "cf:view:held", id }, "*");
 }
 
 type DocumentProps = PageBodyProps & {
@@ -188,7 +197,8 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       }
       call.controller.abort();
       calls.current.delete(seq);
-      handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: call.readOnly ? "Read cancelled" : "Action cancelled" } }, "*");
+      if (call.readOnly) park(handle.current, seq);
+      else handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: "Action cancelled" } }, "*");
     }
   }, [hidden, feeds, fetches, dashboard, background]);
   const resources = useRef(new Map<number, () => void>());
@@ -303,6 +313,15 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       ...(isCovered() && { covered: true }),
     }, "*");
   }, [page, version, theme, ready, loaded, tabId, identity, id, instance, capture, inHostTab, told, setLocation, canDictate, mergeMethod, recentReviewers]);
+
+  // After the snapshot, so a page with another target has ended what waited.
+  useEffect(() => {
+    if (!ready || ready !== handle.current || (hidden && !background)) return;
+    const memory = memoryOf(ready.document);
+    if (!memory.parked) return;
+    memory.parked = false;
+    ready.post({ type: "cf:view:resume" }, "*");
+  }, [ready, hidden, background]);
 
   /** Keeps what a page says of one target, which may be one that it has left since. */
   function keep(msg: Record<string, unknown>, of: string, { tabId, identity, id }: { tabId: string; identity: string; id: string | undefined }) {
@@ -488,18 +507,22 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       };
       const input = credential ? credentialArgs(msg.type, args) : null;
       const readOnly = service || watch || msg.type === "cf:view:read" || msg.type === "cf:view:credentialStatus";
+      if (hidden && !background && readOnly && !watch) {
+        park(port, seq);
+        return;
+      }
       const allowed = backend ? page.details?.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       const permitted = typeof command === "string" && (windowPrompt ? !dictation.request && !dialog
         : dictate ? canDictate && !dialog && !windowDialog.request : credential
-        ? input && (service || !hidden) && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
+        ? input && (readOnly || !hidden) && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
         : allowed?.includes(command));
       if (!id || !permitted ||
-        (hidden && !watch && !(readOnly && background)) || (!readOnly && (capture || !(credential || dictate ? port.present() : gesture()))) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
+        (hidden && !readOnly) || (!readOnly && (capture || !(credential || dictate ? port.present() : gesture()))) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {
-        respond({ ok: false, error: "Command unavailable for this page or gesture", ...(hostRead && { code: hidden ? "unavailable" : "failed" }) });
+        respond({ ok: false, error: "Command unavailable for this page or gesture", ...(hostRead && { code: "failed" }) });
         return;
       }
       const argsJson = JSON.stringify(args);
@@ -740,8 +763,8 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
         </div>
         {reason && <p className="mt-1 line-clamp-4 wrap-anywhere text-caption text-cf-text-muted select-text" data-testid="page-failure">{reason}</p>}
       </div>}
-      {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
       {custom && above}
+      {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
       {custom ? <DocumentBody key={documentKey} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} setLocation={setLocation} reusable={reusable} onFail={fail} onErrors={setErrors} /> : fallback}
     </>
   );

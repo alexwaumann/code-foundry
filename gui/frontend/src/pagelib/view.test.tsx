@@ -143,6 +143,78 @@ describe("the plugin SDK and injected client", () => {
     }
   });
 
+  describe("behind another tab, where the host runs no reads", () => {
+    const snap = { instance: "demo", version: 1, reads: ["thread.list", "pr.detail"], commands: ["thread.pin"], actions: [], events: [], theme: {} };
+    const ok = (limit: number) => ({ ok: true, data: { threads: [], limit } });
+    const list = (limit: number) => ({ type: "cf:view:read", version: 1, command: "thread.list", args: { limit } });
+
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("keeps a read until the page is in view, however long that takes", async () => {
+      const { view, deliver, sent, counts } = await loadSDK();
+      deliver("snapshot", snap);
+      const done = vi.fn();
+      const first = view.read("thread.list", { limit: 1 });
+      void first.then(done);
+      deliver("held", { id: 1 });
+      const second = view.read("thread.list", { limit: 2 });
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(done).not.toHaveBeenCalled();
+      expect(counts("read")).toBe(1);
+      deliver("snapshot", { ...snap, version: 2 });
+      deliver("resume", {});
+      // As if it were asked now.
+      expect(sent("read").slice(1)).toEqual([{ ...list(1), id: 2, version: 2 }, { ...list(2), id: 3, version: 2 }]);
+      deliver("response", { id: 1, result: ok(0) });
+      deliver("response", { id: 2, result: ok(1) });
+      deliver("response", { id: 3, result: ok(2) });
+      expect(await Promise.all([first, second])).toEqual([ok(1), ok(2)]);
+      void view.read("thread.list", { limit: 3 });
+      expect(counts("read")).toBe(4);
+    });
+
+    it("asks once for the same read, and gives each its own answer", async () => {
+      const { view, deliver, sent } = await loadSDK();
+      deliver("snapshot", snap);
+      const controller = new AbortController();
+      const reads = [view.read("thread.list", { limit: 1 }, controller.signal)];
+      deliver("held", { id: 1 });
+      // More than can wait, as a watch that moves with every save would have it.
+      for (let i = 0; i < 70; i++) reads.push(view.read("thread.list", { limit: 1 }));
+      const other = view.read("pr.detail", { repo: "o/r", number: 1 });
+      // The one that the rest wait with goes, and they do not.
+      controller.abort();
+      expect(await reads[0]).toMatchObject({ ok: false, reason: "cancelled" });
+      deliver("resume", {});
+      expect(sent("read").slice(1).map(msg => [msg.id, msg.command])).toEqual([[2, "pr.detail"], [3, "thread.list"]]);
+      deliver("response", { id: 2, result: { ok: true } });
+      deliver("response", { id: 3, result: ok(1) });
+      expect((await other).ok).toBe(true);
+      const answers = await Promise.all(reads.slice(1));
+      expect(answers).toEqual(Array.from({ length: 70 }, () => ok(1)));
+      expect(new Set(answers).size).toBe(70);
+      // In view again, each read is one.
+      void view.read("thread.list", { limit: 1 });
+      void view.read("thread.list", { limit: 1 });
+      expect(sent("read")).toHaveLength(5);
+    });
+
+    it("does not let what waits stand in the way of an action, and drops it with its target", async () => {
+      const { view, deliver, sent } = await loadSDK();
+      deliver("snapshot", snap);
+      const reads = Array.from({ length: 8 }, (_, limit) => view.read("thread.list", { limit }));
+      for (let id = 1; id <= 6; id++) deliver("held", { id });
+      void view.invoke("thread.pin", { pinned: true });
+      expect(sent("invoke")).toHaveLength(1);
+      const twin = view.read("thread.list", { limit: 7 });
+      deliver("snapshot", { ...snap, instance: "other" });
+      for (const result of await Promise.all([...reads, twin])) expect(result).toMatchObject({ ok: false, reason: "cancelled" });
+      deliver("resume", {});
+      expect(sent("read")).toHaveLength(6);
+    });
+  });
+
   describe("with more calls than the host runs at once", () => {
     const snap = { instance: "demo", version: 1, reads: ["thread.list"], commands: ["thread.pin"], actions: [], events: [], theme: {} };
     const ok = { ok: true, data: { threads: [] } };

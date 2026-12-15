@@ -1112,7 +1112,7 @@ describe("custom plugin pages", () => {
         <PluginSurface tab={tab} />
       </ShellPaneContext.Provider>
     );
-    const view = render(show(false));
+    render(show(false));
     await tick();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const page = { key: "custom", title: "Review", html, preferencesId: "key",
@@ -1147,9 +1147,6 @@ describe("custom plugin pages", () => {
     expect(await call("read", 4, "pr.viewer")).toEqual([{ ...refused, code: "failed" }]);
     expect(await call("watchResource", 5, "pr.viewer")).toEqual([{ ...refused, code: "failed" }]);
     expect(await call("invoke", 6, "thread.archive")).toEqual([refused]);
-    // The same read works once the page is on screen again.
-    view.rerender(show(true));
-    expect(await call("read", 7, "pr.branch")).toEqual([{ ...refused, code: "unavailable" }]);
   });
 
   it("parks the document without input, suspends reads and resumes the same subscription", async () => {
@@ -1211,6 +1208,60 @@ describe("custom plugin pages", () => {
     expect(messages.at(-1)).toMatchObject({ type: "close", id });
   });
 
+  it("gives a read that meets a hidden tab back to the page, which asks again in view", async () => {
+    enable();
+    const tab = makeTab("plugin.hello.demo", "Hello Demo");
+    const show = (background: boolean) => (
+      <ShellPaneContext.Provider value={{ paneId: "pane", focused: !background, background }}>
+        <PluginSurface tab={tab} />
+      </ShellPaneContext.Provider>
+    );
+    const view = render(show(false));
+    await tick();
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    let answer!: (result: Awaited<ReturnType<typeof callFrontend>>) => void;
+    const api = vi.mocked(callFrontend).mockReset().mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    vi.mocked(credentialFetch).mockClear();
+    vi.mocked(pageCredential).mockClear();
+    const page = { key: "custom", title: "Review", html, preferencesId: "key",
+      bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["git.compare", "git.file"], commands: ["thread.pin"] } };
+    await send(
+      { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
+      { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
+    );
+    const id = mount();
+    receive(id, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    const since = messages.length;
+    const told = () => messages.slice(since).filter(m => m.id === id && m.type === "post").map(m => m.data as { type: string; id?: number }).map(m => [m.type.slice("cf:view:".length), m.id]);
+    const ask = (seq: number, type: string, command: string, args = {}) => { receive(id, { type: "cf:view:" + type, id: seq, command, version: 2, args }, type === "invoke"); };
+    ask(1, "read", "git.compare");
+    view.rerender(show(true));
+    // What was on its way goes on.
+    answer({ ok: true, exitCode: 0, asked: false, message: "", data: null });
+    await tick();
+    ask(2, "read", "git.file");
+    ask(3, "credentialStatus", "tracker");
+    ask(4, "credentialFetch", "tracker", { url: "https://api.test/" });
+    ask(5, "invoke", "thread.pin");
+    await tick();
+    expect(told()).toEqual([["response", 1], ["held", 2], ["held", 3], ["held", 4], ["response", 5]]);
+    expect(lastPost()?.data).toMatchObject({ id: 5, result: { ok: false } });
+    expect(api).toHaveBeenCalledOnce();
+    expect(credentialFetch).not.toHaveBeenCalled();
+    expect(pageCredential).not.toHaveBeenCalled();
+    view.rerender(show(false));
+    await tick();
+    expect(told().slice(5)).toEqual([["resume", undefined]]);
+    ask(6, "read", "git.file");
+    expect(api).toHaveBeenCalledTimes(2);
+    // A page that had nothing to wait for hears nothing.
+    view.rerender(show(true));
+    view.rerender(show(false));
+    await tick();
+    expect(told().filter(([type]) => type === "resume")).toHaveLength(1);
+  });
+
   it("continues approved reads across grace, blocks hidden actions and responds to a live pause", async () => {
     enable();
     const tab = makeTab("plugin.hello.demo", "Hello Demo");
@@ -1251,15 +1302,21 @@ describe("custom plugin pages", () => {
       expect(watch.mock.calls[0]?.[1].aborted).toBe(false);
       receive(id, { ...msg, type: "cf:view:invoke", command: "thread.pin", id: 11 }, true);
       expect(api).not.toHaveBeenCalled();
+      vi.mocked(pageCredential).mockReturnValue(new Promise(() => {}));
+      receive(id, { ...msg, type: "cf:view:credentialStatus", command: "tracker", id: 14 });
+      expect(pageCredential).toHaveBeenCalledOnce();
       receive(id, { ...msg, type: "cf:view:read", id: 12 });
       expect(api).toHaveBeenCalledOnce();
       view.rerender(<Dashboard hidden paused="hello" />);
       expect(watch.mock.calls[0]?.[1].aborted).toBe(true);
       expect(api.mock.calls[0]?.[1].aborted).toBe(true);
+      expect(messages.slice(-2).map(m => m.data)).toEqual([{ type: "cf:view:held", id: 14 }, { type: "cf:view:held", id: 12 }]);
       receive(id, { ...msg, type: "cf:view:read", id: 13 });
       expect(api).toHaveBeenCalledOnce();
+      expect(lastPost()?.data).toEqual({ type: "cf:view:held", id: 13 });
       view.rerender(<Dashboard hidden />);
       expect(watch).toHaveBeenCalledTimes(2);
+      expect(messages.filter(m => m.type === "post").map(m => m.data)).toContainEqual({ type: "cf:view:resume" });
       view.unmount();
       expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
     } finally {
