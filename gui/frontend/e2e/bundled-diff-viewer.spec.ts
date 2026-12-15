@@ -119,17 +119,19 @@ test("at a commit that the app's viewer went to, All changes goes back to what t
   const at = (commit: string, parent: string) => ({ commit, shortCommit: commit.slice(0, 7), parents: [parent], shallow: false, subject: `Commit ${commit.slice(0, 1)}`, author: "o" });
   const [b, c] = ["b".repeat(40), "c".repeat(40)];
   const ref = (name: string) => ({ kind: "ref", ref: name });
-  const all = { ...answers(files), "git.log": { base: sides.base, head: sides.head, commits: [at(c, b), at(b, sha)], total: 2 }, "git.commit": { ...at(c, b), body: "" } };
+  const all = { ...answers(files), "git.log": { base: sides.base, head: sides.head, commits: [at(c, b), at(b, sha)], total: 2 } };
   const back = { base: sides.base, head: sides.head, path: "src/b.ts" };
   await serve(page, { model: checkout, location: { ...sides, base: ref(sha), head: ref(b), commit: { sha: b, back } }, answers: all });
   await expect(title(page)).toHaveText("guide.md");
+  const band = page.getByRole("region", { name: "Commit", exact: true });
+  await expect(band).toContainText("Commit b");
   // On to another commit, which keeps the way back.
   await page.getByRole("button", { name: /^Commits/ }).click();
-  await page.getByText("Commit c").click();
-  await expect(page.getByRole("region", { name: "Commit" })).toContainText("Commit c");
+  await option(page, "Commit c").click();
+  await expect(band).toContainText("Commit c");
   await page.getByRole("button", { name: "All changes" }).click();
   await expect(title(page)).toHaveText("b.ts");
-  await expect(page.getByRole("region", { name: "Commit" })).toHaveCount(0);
+  await expect(band).toHaveCount(0);
   await expect(page.getByRole("button", { name: "All changes" })).toHaveCount(0);
 });
 
