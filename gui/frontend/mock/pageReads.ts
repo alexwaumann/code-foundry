@@ -80,8 +80,11 @@ type Json = Record<string, unknown>;
 
 /** The app's thread with the names it has for a page (internal/pageop ThreadSummary). */
 export function threadSummary(thread: unknown): Json {
-  const { linkedPullRequests = [], ...rest } = thread as Json & { linkedPullRequests?: Json[] };
-  return { ...rest, linkedPullRequests: linkedPullRequests.map(({ slug, ...l }) => ({ ...l, repo: slug })) };
+  const { linkedPullRequests = [], checkoutPaths = [], ...rest } = thread as Json & { linkedPullRequests?: Json[]; checkoutPaths?: Json[] };
+  return {
+    ...rest, checkouts: checkoutPaths.filter((c) => c.path),
+    linkedPullRequests: linkedPullRequests.map(({ slug, ...l }) => ({ ...l, repo: slug })),
+  };
 }
 
 /** The same for a list of them. */

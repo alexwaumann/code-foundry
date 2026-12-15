@@ -1765,11 +1765,14 @@ declare module "@cf/internal/pagelib/operations" {
    */
   export interface ThreadSummary {
       id: string;
+      /** The project whose checkout it runs in. Left out for one that runs in its workspace's folder, and for one without a project. */
       projectId?: string;
       /** Every project it works in, projectId among them. */
       projectIds?: string[];
-      /** The folder it runs in, spelled like the path of a checkout in git.worktrees. Left out while a new worktree is being made for it. A thread without a project has the home folder. */
+      /** The folder it runs in: its checkout of projectId, or without one its workspace's folder or the home folder. Left out while a new worktree is being made for it. */
       worktreePath?: string;
+      /** The checkout it works in of each of its projects, that of projectId among them. One that is not known yet is left out. Threads can share a checkout. */
+      checkouts?: ThreadCheckout[];
       name?: string;
       model?: string;
       effort?: string;
@@ -1791,6 +1794,12 @@ declare module "@cf/internal/pagelib/operations" {
       labels?: string[];
       /** When it was saved for later. */
       savedAt?: string;
+  }
+  /** ThreadCheckout is a checkout that a thread works in. */
+  export interface ThreadCheckout {
+      projectId: string;
+      /** Spelled like the path of git.worktrees, so compare the two as they are. */
+      path: string;
   }
   /** ThreadState is how a thread's Claude session is. */
   export type ThreadState = "THREAD_STATE_STARTING" | "THREAD_STATE_CONNECTED" | "THREAD_STATE_CLOSING" | "THREAD_STATE_DISCONNECTED";

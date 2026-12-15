@@ -110,6 +110,16 @@ func addReadNames(raw []byte) ([]byte, error) {
 				l["repo"] = l["slug"]
 			}
 		}
+		recorded, _ := t["checkoutPaths"].([]any)
+		var checkouts []any
+		for _, c := range recorded {
+			if c, ok := c.(map[string]any); ok && c["path"] != nil { // pageop.ThreadSummary
+				checkouts = append(checkouts, c)
+			}
+		}
+		if checkouts != nil {
+			t["checkouts"] = checkouts
+		}
 	}
 	return json.Marshal(ev)
 }

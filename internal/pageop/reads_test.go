@@ -315,6 +315,38 @@ func something(f protoreflect.FieldDescriptor, zero protoreflect.Value) protoref
 		return protoreflect.ValueOfFloat64(1)
 	case protoreflect.EnumKind:
 		return protoreflect.ValueOfEnum(1)
+	case protoreflect.MessageKind:
+		for i := range zero.Message().Descriptor().Fields().Len() {
+			if f := zero.Message().Descriptor().Fields().Get(i); f.Kind() != protoreflect.MessageKind && !f.IsList() {
+				zero.Message().Set(f, something(f, zero))
+			}
+		}
 	}
-	return zero // an empty message
+	return zero
+}
+
+// A page finds the threads of a checkout by their checkouts: those of every project, also of
+// a thread that runs in its workspace's folder, and only those that are known.
+func TestThreadCheckouts(t *testing.T) {
+	at := func(project, path string) *v1.ThreadCheckoutPath {
+		return &v1.ThreadCheckoutPath{ProjectId: project, Path: path}
+	}
+	d := deps()
+	d.Thread = &threads{list: []*v1.Thread{
+		{Id: "one", ProjectId: "p", ProjectIds: []string{"p"}, WorktreePath: "/p", CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", "/p")}},
+		{Id: "workspace", ProjectIds: []string{"p", "q"}, WorktreePath: "/ws", CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", "/p"), at("q", "/q")}},
+		{Id: "unknown", ProjectId: "q", ProjectIds: []string{"p", "q"}, WorktreePath: "/q", CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", ""), at("q", "/q")}},
+		{Id: "new", ProjectId: "p", ProjectIds: []string{"p"}, CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", "")}},
+		{Id: "home", WorktreePath: "/home"},
+	}}
+	got := manager(t, d).ReadArtifactResource(t.Context(), "thread.list", `{}`)
+	want := `{"threads":[` +
+		`{"id":"one","projectId":"p","projectIds":["p"],"worktreePath":"/p","checkouts":[{"projectId":"p","path":"/p"}]},` +
+		`{"id":"workspace","projectIds":["p","q"],"worktreePath":"/ws","checkouts":[{"projectId":"p","path":"/p"},{"projectId":"q","path":"/q"}]},` +
+		`{"id":"unknown","projectId":"q","projectIds":["p","q"],"worktreePath":"/q","checkouts":[{"projectId":"q","path":"/q"}]},` +
+		`{"id":"new","projectId":"p","projectIds":["p"]},` +
+		`{"id":"home","worktreePath":"/home"}]}`
+	if string(got.Data) != want || got.Err != nil {
+		t.Errorf("got  %s %v\nwant %s", got.Data, got.Err, want)
+	}
 }

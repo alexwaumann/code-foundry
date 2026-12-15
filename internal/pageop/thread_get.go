@@ -63,6 +63,11 @@ func ThreadSummary(t *v1.Thread) pageapi.ThreadSummary {
 	if t.GetStatus() != v1.ThreadStatus_THREAD_STATUS_UNSPECIFIED {
 		out.Status = pageapi.ThreadStatus(t.GetStatus().String())
 	}
+	for _, c := range t.GetCheckoutPaths() {
+		if c.GetPath() != "" { // else the thread has not recorded it yet
+			out.Checkouts = append(out.Checkouts, pageapi.ThreadCheckout{ProjectID: c.GetProjectId(), Path: c.GetPath()})
+		}
+	}
 	for _, l := range t.GetLinkedPullRequests() {
 		out.LinkedPullRequests = append(out.LinkedPullRequests, pageapi.LinkedPullRequest{
 			PullRequestTarget: pageapi.PullRequestTarget{Repo: l.GetSlug(), Number: l.GetNumber()}, URL: l.GetUrl(),

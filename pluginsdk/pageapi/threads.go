@@ -88,9 +88,10 @@ func (ThreadState) Values() []string {
 // The app's thread events have the same fields, so that a page can follow a list it read.
 type ThreadSummary struct {
 	ID                 string              `json:"id"`
-	ProjectID          string              `json:"projectId,omitempty"`
+	ProjectID          string              `json:"projectId,omitempty" doc:"The project whose checkout it runs in. Left out for one that runs in its workspace's folder, and for one without a project."`
 	ProjectIDs         []string            `json:"projectIds,omitempty" doc:"Every project it works in, projectId among them."`
-	WorktreePath       string              `json:"worktreePath,omitempty" doc:"The folder it runs in, spelled like the path of a checkout in git.worktrees. Left out while a new worktree is being made for it. A thread without a project has the home folder."`
+	WorktreePath       string              `json:"worktreePath,omitempty" doc:"The folder it runs in: its checkout of projectId, or without one its workspace's folder or the home folder. Left out while a new worktree is being made for it."`
+	Checkouts          []ThreadCheckout    `json:"checkouts,omitempty" doc:"The checkout it works in of each of its projects, that of projectId among them. One that is not known yet is left out. Threads can share a checkout."`
 	Name               string              `json:"name,omitempty"`
 	Model              string              `json:"model,omitempty"`
 	Effort             string              `json:"effort,omitempty"`
@@ -109,6 +110,12 @@ type ThreadSummary struct {
 	CreatedBy          string              `json:"createdBy,omitempty" doc:"The thread that made it."`
 	Labels             []string            `json:"labels,omitempty"`
 	SavedAt            time.Time           `json:"savedAt,omitzero" doc:"When it was saved for later."`
+}
+
+// ThreadCheckout is a checkout that a thread works in.
+type ThreadCheckout struct {
+	ProjectID string `json:"projectId"`
+	Path      string `json:"path" doc:"Spelled like the path of git.worktrees, so compare the two as they are."`
 }
 
 // LinkedPullRequest is a pull request of a thread.

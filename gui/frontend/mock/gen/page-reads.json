@@ -1578,6 +1578,18 @@
         "REVIEWER_KIND_TEAM"
       ]
     },
+    "ThreadCheckout": {
+      "fields": [
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        }
+      ]
+    },
     "ThreadListResult": {
       "fields": [
         {
@@ -1621,6 +1633,11 @@
         {
           "name": "worktreePath",
           "type": "string",
+          "optional": true
+        },
+        {
+          "name": "checkouts",
+          "type": "ThreadCheckout[]",
           "optional": true
         },
         {

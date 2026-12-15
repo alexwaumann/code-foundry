@@ -154,6 +154,7 @@ it("says in an event about a thread what a read of it says", async () => {
   if (!linked) throw new Error("no thread with a pull request");
   const thread = await read<ThreadSummary>("thread.get", { id: linked.id });
   expect(thread.linkedPullRequests?.[0]).toEqual({ repo: expect.stringContaining("/") as string, number: expect.any(Number) as number, url: expect.any(String) as string });
+  expect(thread.checkouts).toContainEqual({ projectId: linked.projectId, path: linked.worktreePath });
   const { path, artifactId, documentId } = query("thread.list", {});
   const stop = new AbortController();
   const events = watchArtifactEvents(world, create(WatchArtifactEventsRequestSchema, { source: "threads", path, artifactId, documentId }), stop.signal);
