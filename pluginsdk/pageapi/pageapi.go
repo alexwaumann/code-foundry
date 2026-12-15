@@ -41,7 +41,8 @@ const (
 	// Action changes something. The app's command of the same name answers it, or a provider
 	// of its own.
 	Action Kind = "action"
-	// Navigation opens a tab, or hands the user over to the window.
+	// Navigation takes the user somewhere and changes nothing of theirs: to a tab of the app,
+	// or through the window to their browser, their clipboard or a thread they pick.
 	Navigation Kind = "navigation"
 )
 
@@ -57,7 +58,7 @@ const (
 	// thread itself.
 	LinkedThread Needs = "thread"
 	// InstalledPlugin works on the plugin itself, so a trusted HTML file does not get it. The
-	// plugin's own actor answers it, never a provider.
+	// plugin store answers it, never a provider.
 	InstalledPlugin Needs = "plugin"
 )
 
@@ -89,6 +90,10 @@ type WatchOp[A, R any] struct{ Operation }
 // pointer may be null: what the action did is done, also when the host cannot tell how it went.
 type ActionOp[A, R any] struct{ Operation }
 
+// NavigationOp is a navigation, with the types of its arguments and its result: None, or a
+// NavigationResult for one that may say which tab it ended in.
+type NavigationOp[A, R any] struct{ Operation }
+
 // NewRead makes a read without declaring it, for the host's own tests: no page has it and
 // nothing is generated from it.
 func NewRead[A, R any](name string, needs Needs) ReadOp[A, R] {
@@ -103,6 +108,11 @@ func NewWatch[A, R any](name string, needs Needs) WatchOp[A, R] {
 // NewAction is NewRead for an action.
 func NewAction[A, R any](name string, needs Needs) ActionOp[A, R] {
 	return ActionOp[A, R]{operation[A, R](Operation{Name: name, Kind: Action, Needs: needs})}
+}
+
+// NewNavigation is NewRead for a navigation.
+func NewNavigation[A, R any](name string, needs Needs) NavigationOp[A, R] {
+	return NavigationOp[A, R]{operation[A, R](Operation{Name: name, Kind: Navigation, Needs: needs})}
 }
 
 func operation[A, R any](op Operation) Operation {
@@ -140,8 +150,8 @@ func action[A, R any](name string, needs Needs, doc string) ActionOp[A, R] {
 	return ActionOp[A, R]{declare[A, R](Operation{Name: name, Kind: Action, Needs: needs, Doc: doc})}
 }
 
-func navigation[A, R any](name string, needs Needs, doc string) Operation {
-	return declare[A, R](Operation{Name: name, Kind: Navigation, Needs: needs, Doc: doc})
+func navigation[A, R any](name string, needs Needs, doc string) NavigationOp[A, R] {
+	return NavigationOp[A, R]{declare[A, R](Operation{Name: name, Kind: Navigation, Needs: needs, Doc: doc})}
 }
 
 // Lookup is the operation of that name.

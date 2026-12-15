@@ -51,6 +51,9 @@
     "pr.diff": {
       "result": "DiffPart"
     },
+    "pr.diff.show": {
+      "result": "NavigationResult"
+    },
     "pr.file": {
       "result": "PullRequestFile"
     },
@@ -66,11 +69,17 @@
     "pr.reviewers": {
       "result": "ListReviewerCandidatesResponse"
     },
+    "pr.show": {
+      "result": "NavigationResult"
+    },
     "pr.viewer": {
       "result": "GetViewerResponse"
     },
     "project.list": {
       "result": "ProjectListResult"
+    },
+    "surface.open": {
+      "result": "NavigationResult"
     },
     "thread.get": {
       "result": "ThreadSummary"
@@ -875,6 +884,18 @@
         {
           "name": "merged",
           "type": "number"
+        }
+      ]
+    },
+    "NavigationResult": {
+      "fields": [
+        {
+          "name": "existing",
+          "type": "boolean"
+        },
+        {
+          "name": "focused",
+          "type": "boolean"
         }
       ]
     },

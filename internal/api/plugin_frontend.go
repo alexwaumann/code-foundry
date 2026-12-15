@@ -148,9 +148,31 @@ func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallF
 	if err != nil {
 		return nil, pageCallError(err)
 	}
-	out := &v1.CallFrontendResponse{Message: res.Message, DataJson: string(res.JSON), ExitCode: int32(res.ExitCode), Asked: res.Asked}
-	if q := res.Confirmation; q != nil {
-		out.Confirmation = &v1.FrontendConfirmation{Id: q.ID, Caller: q.Caller, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone}
-	}
+	out := pageActionResult(plugin.ActionResult{
+		Data: res.JSON, Message: res.Message, ExitCode: res.ExitCode, Question: res.Confirmation, Handover: res.Handover,
+	})
+	out.Asked = res.Asked
 	return connect.NewResponse(out), nil
+}
+
+// pageActionResult is what an action did, the same for a plugin's page and a trusted HTML file.
+// The question and the handover are for the window.
+func pageActionResult(res plugin.ActionResult) *v1.CallFrontendResponse {
+	out := &v1.CallFrontendResponse{
+		Message: res.Message, DataJson: string(res.Data), ExitCode: int32(res.ExitCode), Asked: res.Question != nil,
+	}
+	if q := res.Question; q != nil {
+		out.Confirmation = &v1.FrontendConfirmation{Id: q.ID, Caller: q.Caller, Title: q.Title, Message: q.Message, Label: q.Label, Tone: q.Tone}
+		if t := q.Thread; t != nil {
+			out.Confirmation.Thread = &v1.ThreadWork{Repo: t.Repo, Number: t.Number, Operation: t.Operation, Task: t.Task}
+		}
+	}
+	switch h := res.Handover; {
+	case h == nil:
+	case h.OpenURL != "":
+		out.Handover = &v1.Handover{Value: &v1.Handover_OpenUrl{OpenUrl: h.OpenURL}}
+	default:
+		out.Handover = &v1.Handover{Value: &v1.Handover_Copy{Copy: h.Copy}}
+	}
+	return out
 }

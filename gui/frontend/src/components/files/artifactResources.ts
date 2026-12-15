@@ -10,11 +10,10 @@ import {
 import { pageFailure, type PageFailure } from "@/api/pageFailure";
 import { errorMessage, runStream, type StreamHandlers } from "@/api/stream";
 import type { Source } from "@/pagelib/view";
-import { confirmAction } from "@/components/plugin/confirmAction";
 import { PageFetches } from "@/components/plugin/pageFetch";
 import { PageStreams } from "@/components/plugin/pageStreams";
 import { pageCachePolicy } from "@/shell/pageCache";
-import { runPRWindowAction, type ThreadPrompt } from "@/components/plugin/prWindowAction";
+import { endAction, type ThreadPrompt } from "@/components/plugin/pageAction";
 import type { PageHandle } from "./NativePage";
 
 const revoked = { ok: false, error: "This page is no longer trusted to use Code Foundry.", revoked: true };
@@ -123,8 +122,8 @@ export class ArtifactResources {
         failure => { this.respond(id, true, { ok: false, ...failure }); });
     } else {
       void this.call(id, invoke ? "invoke" : "read", signal => invoke
-        ? runArtifactAction(this.identity, command, query.argsJson, signal, confirmAction,
-          (data, active, check) => runPRWindowAction(command, data, active, check, this.askThread))
+        ? runArtifactAction(this.identity, command, query.argsJson, signal,
+          (reply, active, answer) => endAction(command, reply, active, answer, this.askThread))
         : needsOpenPage(command)
           ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))
           : readArtifactResource(query, signal));

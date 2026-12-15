@@ -276,7 +276,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(),
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version, APIEnv: threadEnv(port, token),
-		Providers: pageReads, FileRefused: pageFiles.Refused, GitHub: ghAPI, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},
+		Providers: pageReads, FileRefused: pageFiles.Refused, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},
 		Companions: &pluginCompanions{emitter: pluginEmitter, layout: st.layout, terminals: st.terminal, threads: st.thread.Snapshot},
 		Flags:      st.flags,
 		// Wake sources: the thread store keeps the subscriptions (plugin_wakes.go).
@@ -304,7 +304,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// Plugins subscribe to the same events (events/subscribe).
 	plugins.SetEvents(api.NewPluginFeed(eventsAPI, log.With("component", "plugins")))
 	// page.check renders a page in the app's hidden shot window (docs/notes/page-self-check.md).
-	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithEvents(eventsAPI).WithArtifactActions(plugins).WithArtifactNavigation(plugins)
+	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithEvents(eventsAPI).WithArtifactActions(plugins)
 	if err := all.Register(commands, all.Deps{
 		Daemon: command.DaemonInfo{
 			PID: os.Getpid(), Version: opts.Version, Started: started, Home: p.Home(), Socket: p.Socket(),

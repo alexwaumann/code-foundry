@@ -586,6 +586,29 @@ message FrontendConfirmation {
   string message = 4;
   string label = 5;
   string tone = 6;
+  // Set instead of the texts above: the window asks which thread is to have this, and approves
+  // once the user has picked one.
+  ThreadWork thread = 7;
+}
+
+// ThreadWork is a pull request for a thread that the user picks, or for a new one.
+message ThreadWork {
+  string repo = 1;
+  int32 number = 2;
+  // link, ask, explain, fix or task
+  string operation = 3;
+  // For a task: checks, review, conversations, conflicts, behind or review-request.
+  string task = 4;
+}
+
+// Handover is what the window does at the end of a navigation. It never tells the page.
+message Handover {
+  oneof value {
+    // For the user's browser.
+    string open_url = 1;
+    // For the clipboard.
+    string copy = 2;
+  }
 }
 
 message CallFrontendResponse {
@@ -595,6 +618,7 @@ message CallFrontendResponse {
   // Handed to the app for confirmation. No action has run yet.
   bool asked = 4;
   FrontendConfirmation confirmation = 5;
+  Handover handover = 6;
 }
 
 message WatchFrontendResourceRequest {

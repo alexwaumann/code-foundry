@@ -359,7 +359,7 @@ func mockOperations(ops []pageapi.Operation) mockFileContent {
 	out := mockFileContent{Operations: map[string]mockOperation{}, Types: map[string]mockType{}}
 	for _, op := range ops {
 		var known mockOperation
-		if op.Kind != pageapi.Navigation && op.Result() != reflect.TypeFor[pageapi.None]() {
+		if op.Result() != reflect.TypeFor[pageapi.None]() {
 			known.Result = out.ref(op.Result())
 		}
 		for _, f := range op.OutsideArgs() {

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CONFIRM_ARM_MS } from "@/components/confirm/useArmed";
 import { useThreadPrompt, type ThreadRequest } from "./useThreadPrompt";
-import type { ThreadOutcome } from "./frontendAction";
+import type { ThreadOutcome } from "./pageAction";
 
 const services = vi.hoisted(() => ({
   start: vi.fn(), link: vi.fn(), task: vi.fn(), open: vi.fn(), ids: ["old", "new"],

@@ -1,7 +1,7 @@
 import { confirmButtonLabel } from "@/api/command";
 import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "@/stores/confirm";
 
-export async function confirm(pending: ConfirmRequest, signal: AbortSignal) {
+async function confirm(pending: ConfirmRequest, signal: AbortSignal) {
   const timeout = new AbortController();
   const cancel = () => { withdrawConfirm(pending); };
   const timer = setTimeout(() => { timeout.abort(); cancel(); }, 90000);
@@ -26,7 +26,7 @@ export function confirmAction(command: string, question: Question, signal: Abort
   const pending: ConfirmRequest = {
     guarded: true, caller: question.caller, title: question.title, message: question.message,
     command, confirmLabel: confirmButtonLabel(question.title, question.label),
-    ...(question.tone === "success" ? { tone: "success" } : {}),
+    ...(question.tone === "success" || question.tone === "neutral" ? { tone: question.tone } : {}),
   };
   return confirm(pending, signal);
 }

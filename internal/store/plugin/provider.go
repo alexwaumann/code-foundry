@@ -161,14 +161,15 @@ func guard(log *slog.Logger, f func() error) (err error) {
 	return f()
 }
 
-// Provider is a declared read or action with what answers it. OneShot or Watched makes one
-// from a Reader or a Watcher of the declared result, whose fields the compiler then checks,
-// Action from an Actor, and ByCommand from the app's command of the same name.
+// Provider is a declared operation with what answers it. OneShot or Watched makes one from a
+// Reader or a Watcher of the declared result, whose fields the compiler then checks, Action
+// from an Actor, ByCommand from the app's command of the same name, and ToTab, InWindow or
+// ToThread from a Navigator.
 type Provider struct {
 	op      pageapi.Operation
 	message proto.Message
 	open    func(pageCall) (pageRead, error)              // a read's
-	act     func(*Manager, pageCall) (*PageAction, error) // an action's
+	act     func(*Manager, pageCall) (*PageAction, error) // an action's or a navigation's
 	command bool
 	fixed   map[string]string
 }
@@ -225,10 +226,9 @@ func keyOf[A any](op pageapi.Operation, normalized A) readKey {
 // pageCall is the arguments of one call, and whose they are.
 type pageCall struct {
 	args string
-	// plugin: a plugin's page calls, from a tab with this thread or none. Any other page
-	// names the thread it means among args.
-	plugin bool
-	thread string
+	// plugin is whose page calls, from a tab with this thread or none. Any other page has no
+	// plugin, and names the thread it means among args.
+	plugin, thread string
 }
 
 // pageRead is a read with its arguments, ready to run.
@@ -303,7 +303,7 @@ func (m *Manager) open(p Provider, call pageCall) (r pageRead, err error) {
 func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 	var args A
 	declared := op.OutsideArgs()
-	if call.plugin {
+	if call.plugin != "" {
 		declared = op.Args()
 	}
 	raw := presentNames(call.args, declared)
@@ -327,7 +327,7 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 		return args, fmt.Errorf("%w: invalid %s arguments", ErrInvalidArgument, op.Name)
 	}
 	thread := pageapi.ThreadOf(&args)
-	if thread != nil && call.plugin {
+	if thread != nil && call.plugin != "" {
 		*thread = pageapi.Thread(call.thread)
 	}
 	if op.Needs == pageapi.LinkedThread && (thread == nil || *thread == "") {
@@ -548,10 +548,19 @@ func byName(ops map[string]pageapi.Operation, providers []Provider) (map[string]
 		}
 		out[p.op.Name] = p
 	}
+	for _, p := range ownProviders {
+		if ops[p.op.Name] == p.op {
+			out[p.op.Name] = p
+		}
+	}
 	return out, nil
 }
 
-// CheckProviders reports a declared read or action that none of these providers answers, or
+// ownProviders answer what is about the plugin that calls and not about one of its processes
+// (pageCompanion).
+var ownProviders = []Provider{openSurface()}
+
+// CheckProviders reports a declared operation that none of these providers answers, or
 // that two of them do, so that a declaration without its provider is found by a test.
 // plugintest.CheckProviders also checks what they answer with.
 func CheckProviders(providers []Provider) error {
@@ -567,13 +576,11 @@ func checkProviders(ops []pageapi.Operation, providers []Provider) error {
 	for _, op := range ops {
 		_, provided := all[op.Name]
 		switch {
-		case op.Kind == pageapi.Navigation:
-		case op.Needs == pageapi.InstalledPlugin:
-			if !pluginsdk.CompanionOp(op.Name).Valid() {
-				return fmt.Errorf("%s is about the plugin that calls, and its actor does not answer it", op.Name)
-			}
-		case !provided:
+		case provided:
+		case op.Needs != pageapi.InstalledPlugin:
 			return fmt.Errorf("%s has no provider", op.Name)
+		case !pluginsdk.CompanionOp(op.Name).Valid():
+			return fmt.Errorf("%s is about the plugin that calls, and the store does not answer it", op.Name)
 		}
 	}
 	return nil

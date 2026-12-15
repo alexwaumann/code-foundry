@@ -2,7 +2,8 @@ package pageapi
 
 // A plugin's own tabs and companion terminals.
 var (
-	_ = navigation[SurfaceOpenArgs, NavigationResult]("surface.open", InstalledPlugin, "Opens another surface of this plugin, for an item or a pull request if it has that scope.")
+	// SurfaceOpen is surface.open.
+	SurfaceOpen = navigation[SurfaceOpenArgs, NavigationResult]("surface.open", InstalledPlugin, "Opens another surface of this plugin, for an item or a pull request if it has that scope.")
 
 	// CompanionStatus is companion.status.
 	CompanionStatus = read[CompanionArgs, CompanionState]("companion.status", InstalledPlugin, "Whether the task's companion terminal is open.")

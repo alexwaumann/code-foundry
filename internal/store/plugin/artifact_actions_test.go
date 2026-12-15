@@ -79,13 +79,13 @@ func TestArtifactActions(t *testing.T) {
 		}
 	}
 	for _, op := range pageapi.Operations() {
-		if plugin.ArtifactAction(op.Name) && !tried[op.Name] {
+		if op.Kind == pageapi.Action && plugin.ArtifactAction(op.Name) && !tried[op.Name] {
 			t.Errorf("%s is not among these tests", op.Name)
 		}
 	}
 	reg.name = ""
 	for _, tc := range []struct{ name, raw string }{
-		{"pr.viewer", "{}"}, {"pr.thread.ask", target + "}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
+		{"pr.viewer", "{}"}, {"pr.thread.ask", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
 		{"plugin.enable", `{"name":"demo"}`}, {"surface.open", `{"surface":"main"}`}, {"companion.open", `{"task":"a"}`}, {"pr.merge ", target + "}"},
 		{"thread.pin", `{"id":"s-abc"}`}, {"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"id":"s-abc","archived":false}`}, {"thread.archive", `{"ids":"s-a,s-b"}`},

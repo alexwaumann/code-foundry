@@ -3,12 +3,12 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -129,13 +129,21 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 // OpenPluginTab is shared by direct deep links, linked PR shortcuts and
 // a page opening another surface of its own plugin.
 func (m *Manager) OpenPluginTab(ctx context.Context, ref SurfaceRef, pane string, focus bool) (ShowResult, error) {
+	tb, err := m.surfaceTab(ref)
+	if err != nil {
+		return ShowResult{}, err
+	}
+	return m.placeTab(ctx, tb, pane, focus)
+}
+
+func (m *Manager) surfaceTab(ref SurfaceRef) (*layout.Tab, error) {
 	l, err := m.locate(ref)
 	// Before err, which without a target asks for one that no tab takes.
 	if l.spec.Scope == pluginsdk.ScopeFile {
-		return ShowResult{}, fmt.Errorf("%w: a file surface has no tab of its own: it draws the app's File tabs once it is chosen in Settings, and view.open.file opens one", ErrFailedPrecondition)
+		return nil, fmt.Errorf("%w: a file surface has no tab of its own: it draws the app's File tabs once it is chosen in Settings, and view.open.file opens one", ErrFailedPrecondition)
 	}
 	if err != nil {
-		return ShowResult{}, err
+		return nil, err
 	}
 	tb := &layout.Tab{Kind: SurfaceKind(ref.Plugin, ref.Surface), Title: l.spec.Title}
 	if l.model.Repo != "" || l.model.Item != "" {
@@ -143,7 +151,7 @@ func (m *Manager) OpenPluginTab(ctx context.Context, ref SurfaceRef, pane string
 		tb.Thread = ref.Context.ActiveThreadID
 		if tb.Thread != "" {
 			if th, ok := m.factEnv(ref.Context).thread(); !ok || th.Archived {
-				return ShowResult{}, fmt.Errorf("%w: the linked thread is unavailable", ErrFailedPrecondition)
+				return nil, fmt.Errorf("%w: the linked thread is unavailable", ErrFailedPrecondition)
 			}
 		}
 		if l.model.Repo != "" {
@@ -154,9 +162,9 @@ func (m *Manager) OpenPluginTab(ctx context.Context, ref SurfaceRef, pane string
 	} else if threadScoped(l.spec.Scope) {
 		tb.Thread = ref.Context.ActiveThreadID
 	} else if l.spec.Scope != pluginsdk.ScopeGlobal {
-		return ShowResult{}, fmt.Errorf("%w: use the surface's show command for %s tabs", ErrFailedPrecondition, l.spec.Scope)
+		return nil, fmt.Errorf("%w: use the surface's show command for %s tabs", ErrFailedPrecondition, l.spec.Scope)
 	}
-	return m.placeTab(ctx, tb, pane, focus)
+	return tb, nil
 }
 
 func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, pane string, focus bool) (ShowResult, error) {
@@ -174,126 +182,41 @@ func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, pane string, foc
 	return ShowResult{Thread: thread, Space: r.Space, Pane: r.Pane, Tab: r.Tab, Existing: r.Existing, Focused: focus}, nil
 }
 
-// The caller can neither choose another installation nor supply an
-// arbitrary tab, thread, pane, or layout operation.
-func (m *Manager) navigate(ctx context.Context, g pageCaller, req FrontendCall) (FrontendResult, error) {
-	caller := navigationCaller{plugin: g.in.plugin, thread: g.uctx.ThreadID, name: g.actor.frontend.manifest.DisplayNameOr()}
-	return m.navigatePage(ctx, caller, g.op, req)
-}
-
-// The caller comes from the host. Only installed plugins can open their own
-// surfaces or carry a linked thread. Artifact actions start with neither.
-type navigationCaller struct{ plugin, thread, name string }
-
-func (m *Manager) navigatePage(ctx context.Context, caller navigationCaller, op pageapi.Operation, req FrontendCall) (FrontendResult, error) {
-	failed := func(why string) (FrontendResult, error) {
-		return FrontendResult{}, fmt.Errorf("%w: %s", ErrInvalidArgument, why)
-	}
-	if req.ConfirmationID != "" {
-		return failed("navigation has no confirmation")
-	}
-	var surface, repo, item, path, kind, link, head string
-	var number int32
-	fields, err := pageFields(req, op, map[string]any{
-		"surface": &surface, "repo": &repo, "number": &number, "item": &item, "path": &path, "kind": &kind,
-		"url": &link, "headSha": &head,
-	})
-	if err != nil {
-		return FrontendResult{}, err
-	}
-	hasPR := fields["repo"] != nil || fields["number"] != nil
-	var target string
-	if hasPR {
-		repo, err = gh.NormalizeSlug(repo)
-		if err != nil || number <= 0 || fields["item"] != nil {
-			return failed("expected a repository and positive number without an item")
-		}
-		target = fmt.Sprintf("pr:%s#%d", repo, number)
-	} else if fields["item"] != nil {
-		target = "item:" + item
-	}
-	var out ShowResult
-	switch req.Command {
-	case "surface.open":
-		if caller.plugin == "" || surface == "" {
-			return failed("a surface id is required")
-		}
-		ref := SurfaceRef{Plugin: caller.plugin, Surface: surface, Target: target, Context: command.Context{ActiveThreadID: caller.thread, Origin: command.OriginPlugin}}
-		out, err = m.OpenPluginTab(ctx, ref, "", req.Interactive)
-	case "pr.thread.link", "pr.thread.ask", "pr.thread.explain", "pr.thread.fix", "pr.thread.task":
-		// This only opens the host's chooser. Neither a destination nor
-		// a prompt crosses the page boundary, even on an approved call.
-		if !req.Interactive || !hasPR {
-			return failed("expected a user gesture and a pull request")
-		}
-		if req.Command == "pr.thread.task" {
-			switch kind {
-			case "checks", "review", "conversations", "conflicts", "behind", "review-request":
-			default:
-				return failed("expected a pull request task kind")
+// openSurface is surface.open, which the manager answers itself since it is about the plugin
+// whose page calls: the surface, the tab's thread and the pane are never another's.
+func openSurface() Provider {
+	op := pageapi.SurfaceOpen.Operation
+	return Provider{op: op, act: func(m *Manager, call pageCall) (*PageAction, error) {
+		a, err := checkedArgs(op, call, func(a *pageapi.SurfaceOpenArgs) error {
+			if a.Surface == "" {
+				return errors.New("a surface id is required")
 			}
-		}
-		raw, err := json.Marshal(struct {
-			Repo   string `json:"repo"`
-			Number int32  `json:"number"`
-			Caller string `json:"caller"`
-			Kind   string `json:"kind,omitempty"`
-		}{repo, number, caller.name, kind})
-		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
-	case "pr.link.open", "pr.branch.copy":
-		if !req.Interactive || !hasPR {
-			return failed("expected a user gesture and a pull request")
-		}
-		return m.detailDestination(ctx, caller, req.Command, repo, number, link, head)
-	case "pr.search.open":
-		// Only the two host-built project searches. Resolve against the
-		// current snapshot, without renewing a lease or trusting a page URL.
-		if !req.Interactive || (kind != "open" && kind != "merged") {
-			return failed("expected a user gesture and an open or merged project search")
-		}
-		d, err := askGitHub(ctx, m.opts.GitHub, GitHub.GetDashboard, &v1.GetDashboardRequest{})
+			if a.Repo == "" && a.Number == 0 {
+				return nil
+			}
+			repo, err := gh.NormalizeSlug(a.Repo)
+			if err != nil || a.Number <= 0 || a.Item != "" {
+				return errors.New("expected a repository and positive number without an item")
+			}
+			a.Repo = repo
+			return nil
+		})
 		if err != nil {
-			return FrontendResult{}, err
+			return nil, err
 		}
-		link := d.GetProjectOpen().GetSearchUrl()
-		if kind == "merged" {
-			link = d.GetProjectMerged().GetSearchUrl()
+		ref := SurfaceRef{Plugin: call.plugin, Surface: a.Surface, Context: command.Context{ActiveThreadID: call.thread, Origin: command.OriginPlugin}}
+		switch {
+		case a.Repo != "":
+			ref.Target = fmt.Sprintf("pr:%s#%d", a.Repo, a.Number)
+		case a.Item != "":
+			ref.Target = "item:" + a.Item
 		}
-		if d.GetDashboardsDisabled() || !strings.HasPrefix(link, "https://github.com/search?") {
-			return FrontendResult{}, fmt.Errorf("%w: project search unavailable", ErrFailedPrecondition)
-		}
-		raw, err := json.Marshal(link)
-		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
-	case "pr.github.open", "pr.link.copy":
-		// Only the interactive shell can perform this operation. Derive the
-		// link here, after authorization. A page cannot supply a URL or text.
-		if !req.Interactive || !hasPR {
-			return failed("expected a user gesture and a pull request")
-		}
-		raw, err := json.Marshal(fmt.Sprintf("https://github.com/%s/pull/%d", repo, number))
-		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
-	case "pr.show", "pr.diff.show":
-		if !hasPR {
-			return failed("expected a repository and number")
-		}
-		n := strconv.Itoa(int(number))
-		tb := &layout.Tab{Kind: "pullrequest", Title: "#" + n, Thread: caller.thread, Params: map[string]string{"slug": repo, "number": n}}
-		if req.Command == "pr.diff.show" {
-			tb.Kind, tb.Title = "prdiff", "Diff #"+n
-			if path != "" {
-				if !gh.IsRepoPath(path) {
-					return failed("expected a repository-relative file path")
-				}
-				tb.Params["path"] = path
+		return &PageAction{key: keyOf(op, a), step: func(ctx context.Context, by actionCaller) (stepResult, error) {
+			tb, err := m.surfaceTab(ref)
+			if err != nil {
+				return stepResult{}, err
 			}
-		}
-		out, err = m.placeTab(ctx, tb, "", req.Interactive)
-	default:
-		return failed("unknown navigation command")
-	}
-	if err != nil {
-		return FrontendResult{}, err
-	}
-	raw, err := json.Marshal(map[string]bool{"existing": out.Existing, "focused": out.Focused})
-	return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: raw}}, err
+			return m.openedTab(ctx, op, by, tb)
+		}}, nil
+	}}
 }

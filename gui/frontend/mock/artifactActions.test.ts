@@ -5,7 +5,9 @@ import { expect, it, vi } from "vitest";
 import { CallOrigin } from "../src/gen/codefoundry/v1/command_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { ApproveArtifactActionRequestSchema, InvokeArtifactActionRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
+import { pageOperations } from "../src/api/pageOperations";
 import { artifactActionHandlers } from "./artifactActions";
+import { navigations } from "./artifactNavigation";
 import { EventHub } from "./eventHub";
 import { HOME } from "./filesystem";
 import { MockPages } from "./pages";
@@ -44,6 +46,18 @@ function fixture() {
   return { run, invoke, decide, approve, events, apply, detail };
 }
 
+/** The question of a reply that asks one. */
+function asked(reply: unknown) {
+  const { result } = reply as { result: { asked: boolean; confirmation: { id: string } } };
+  expect(result.asked).toBe(true);
+  return result.confirmation;
+}
+
+it("answers every navigation that a trusted file can make", () => {
+  const declared = [...pageOperations].flatMap(([name, op]) => op.kind === "navigation" && op.needs !== "plugin" ? [name] : []);
+  expect(Object.keys(navigations).sort()).toEqual(declared.sort());
+});
+
 it("requires a trusted page and accepts just the public arguments", async () => {
   const { run, decide, invoke } = fixture();
   decide(false);
@@ -54,7 +68,7 @@ it("requires a trusted page and accepts just the public arguments", async () => 
   }
   expect(invoke).not.toHaveBeenCalled();
   const pin = run("thread.pin", { id: "s-1", pinned: false });
-  expect((await pin.next()).value).toEqual({ value: { case: "dataJson", value: "null" } });
+  expect((await pin.next()).value).toEqual({ result: { message: "private" } });
   expect(invoke).toHaveBeenCalledWith("thread.pin", expect.objectContaining({ origin: CallOrigin.PAGE }), { id: "s-1", pinned: "false" }, false, true, expect.anything());
   await pin.return?.();
 });
@@ -63,14 +77,12 @@ it.each([true, false])("honors an answer only while the page is trusted (%s)", a
   const { run, decide, invoke, approve, events } = fixture();
   const action = run();
   const first = await action.next();
-  const msg = first.value as { value: { case: string; value: { id: string } } };
-  expect(msg.value.case).toBe("question");
-  const id = msg.value.value.id;
+  const { id } = asked(first.value);
   const pending = action.next();
   await expect(run().next()).rejects.toMatchObject({ code: Code.FailedPrecondition });
   if (allowed) {
     await approve(id);
-    expect((await pending).value).toEqual({ value: { case: "dataJson", value: '{"number":8}' } });
+    expect((await pending).value).toEqual({ result: { message: "private", dataJson: '{"number":8}' } });
     expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.anything(), { "repo-slug": "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
   } else {
     decide(false);
@@ -86,14 +98,12 @@ it.each([true, false])("withdraws the thread chooser with the page's trust (%s)"
   const { run, decide, invoke, approve, events } = fixture();
   await expect(run("pr.thread.ask", { repo: "org/repo", number: 7, question: "forged" }).next()).rejects.toMatchObject({ code: Code.InvalidArgument });
   const task = run("pr.thread.ask");
-  const first = (await task.next()).value as { value: { case: string; value: { id: string; dataJson: string } } };
-  expect(first.value.case).toBe("navigation");
-  expect(JSON.parse(first.value.value.dataJson)).toEqual({ repo: "org/repo", number: 7, caller: 'HTML artifact "dashboard.html"' });
-  const id = first.value.value.id;
+  const { id, ...question } = asked((await task.next()).value);
+  expect(question).toEqual({ thread: { repo: "org/repo", number: 7, operation: "ask", task: "" }, caller: 'HTML artifact "dashboard.html"' });
   const pending = task.next();
   if (allowed) {
     await approve(id);
-    expect((await pending).value).toEqual({ value: { case: "dataJson", value: "null" } });
+    expect((await pending).value).toEqual({ result: {} });
   } else {
     decide(false);
     await expect(pending).rejects.toMatchObject({ code: Code.PermissionDenied });
@@ -109,18 +119,27 @@ it("opens an unlinked diff once and revalidates a link before handing it to the 
   const target = { repo: "Org/Repo", number: 7 };
   await expect(run("pr.diff.show", { ...target, path: "../bad" }).next()).rejects.toThrow();
   const tab = run("pr.diff.show", { ...target, path: "src/main.go" });
-  expect((await tab.next()).value).toEqual({ value: { case: "dataJson", value: '{"existing":true,"focused":true}' } });
+  expect((await tab.next()).value).toEqual({ result: { dataJson: '{"existing":true,"focused":true}' } });
   expect(apply).toHaveBeenCalledExactlyOnceWith({
     op: "open_surface", focus: true, user: false,
     tab: { id: "", kind: "prdiff", title: "Diff #7", params: { slug: "org/repo", number: "7", path: "src/main.go" } },
   }, "", {}, false);
   await tab.return?.();
-  const link = run("pr.link.open", { ...target, url: "https://example.org/guide" });
-  const first = (await link.next()).value as { value: { value: { id: string } } };
-  const pending = link.next();
-  detail.body = "`https://example.org/guide`";
-  await approve(first.value.value.id);
-  await expect(pending).rejects.toMatchObject({ code: Code.FailedPrecondition });
+  const url = "https://example.org/guide", handover = { value: { case: "openUrl", value: url } };
+  for (const gone of [false, true]) {
+    const link = run("pr.link.open", { ...target, url });
+    const question = asked((await link.next()).value);
+    expect(question).toMatchObject({ title: "Open example.org in your browser?", message: url, tone: "neutral" });
+    const pending = link.next();
+    if (gone) detail.body = "`" + url + "`";
+    await approve(question.id);
+    if (gone) await expect(pending).rejects.toMatchObject({ code: Code.FailedPrecondition });
+    else expect((await pending).value).toEqual({ result: { handover } });
+    await link.return?.();
+  }
+  const copied = run("pr.link.copy", target);
+  expect((await copied.next()).value).toEqual({ result: { handover: { value: { case: "copy", value: "https://github.com/org/repo/pull/7" } } } });
+  await copied.return?.();
 });
 
 it("holds an action to its declared limits and to what its provider checks", async () => {
@@ -142,7 +161,7 @@ it("holds an action to its declared limits and to what its provider checks", asy
   ] as const) {
     const action = run(command, args);
     // None of these has a result, whatever its command returns.
-    expect((await action.next()).value).toEqual({ value: { case: "dataJson", value: "null" } });
+    expect((await action.next()).value).toEqual({ result: { message: "private" } });
     expect(invoke).toHaveBeenLastCalledWith(command, expect.anything(), given, false, true, expect.anything());
     await action.return?.();
   }

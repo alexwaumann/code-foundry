@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
@@ -23,11 +22,13 @@ type FrontendCall struct {
 	Approved          bool
 }
 
-// FrontendResult distinguishes a command that ran from a pending confirmation.
+// FrontendResult distinguishes an operation that ran from a pending confirmation. Both that and
+// a handover are for the window, never for the page.
 type FrontendResult struct {
 	pluginsdk.CommandResult
 	Asked        bool
 	Confirmation *FrontendConfirmation
+	Handover     *Handover
 }
 
 type pageCaller struct {
@@ -77,22 +78,7 @@ func (m *Manager) authorizePage(req FrontendCall) (pageCaller, error) {
 
 // call is req as its provider gets it.
 func (g pageCaller) call(req FrontendCall) pageCall {
-	return pageCall{args: req.ArgsJSON, plugin: true, thread: g.uctx.ThreadID}
-}
-
-// pageFields decodes the exact public argument names, including the
-// distinction between an omitted field and an explicitly empty value.
-func pageFields(req FrontendCall, op pageapi.Operation, into map[string]any) (map[string]json.RawMessage, error) {
-	fields, err := argFields(req.Command, req.ArgsJSON, op.Args())
-	if err != nil {
-		return nil, err
-	}
-	for name, raw := range fields {
-		if err := decodeArg(req.Command, name, raw, into[name]); err != nil {
-			return nil, err
-		}
-	}
-	return fields, nil
+	return pageCall{args: req.ArgsJSON, plugin: g.in.plugin, thread: g.uctx.ThreadID}
 }
 
 // CallFrontend runs one operation on a mounted page.
@@ -127,9 +113,6 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		case <-ctx.Done():
 		}
 	}()
-	if spec.Kind == pageapi.Navigation {
-		return m.navigate(ctx, g, req)
-	}
 	if op := pluginsdk.CompanionOp(req.Command); op.Valid() {
 		return a.pageCompanion(ctx, in, req, op)
 	}
@@ -152,7 +135,9 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		}
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: result.Data}}, nil
 	}
-	act, err := m.action(spec, g.call(req), a.caller(uctx))
+	by := a.caller(uctx)
+	by.window = req.Interactive
+	act, err := m.action(spec, g.call(req), by)
 	if err != nil {
 		return FrontendResult{}, err
 	}
@@ -173,7 +158,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	}
 	return FrontendResult{
 		CommandResult: pluginsdk.CommandResult{Message: res.Message, JSON: res.Data, ExitCode: res.ExitCode},
-		Asked:         res.Question != nil, Confirmation: res.Question,
+		Asked:         res.Question != nil, Confirmation: res.Question, Handover: res.Handover,
 	}, nil
 }
 

@@ -14,7 +14,7 @@ func TestArtifactOperations(t *testing.T) {
 	var plugins []string
 	for _, op := range pageapi.Operations() {
 		name, kinds := op.Name, 0
-		for _, is := range []bool{plugin.ArtifactAction(name), plugin.ArtifactRead(name, false), plugin.ArtifactNavigation(name)} {
+		for _, is := range []bool{plugin.ArtifactAction(name), plugin.ArtifactRead(name, false)} {
 			if is {
 				kinds++
 			}
@@ -32,7 +32,7 @@ func TestArtifactOperations(t *testing.T) {
 		t.Errorf("only for plugins: %v, want %v", plugins, want)
 	}
 	for _, name := range []string{"", "terminal.new", "plugin.enable", "pr.merge "} {
-		if plugin.ArtifactAction(name) || plugin.ArtifactRead(name, false) || plugin.ArtifactNavigation(name) {
+		if plugin.ArtifactAction(name) || plugin.ArtifactRead(name, false) {
 			t.Errorf("admitted %q", name)
 		}
 	}

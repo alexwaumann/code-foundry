@@ -19,14 +19,14 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// appActions are the providers of the app's own actions, each the command of its name.
+// appActions are the providers of the app's own actions and navigations.
 func appActions(t *testing.T) []plugin.Provider {
 	t.Helper()
 	all, err := pageop.Providers(pageoptest.Deps())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return slices.DeleteFunc(all, func(p plugin.Provider) bool { return p.Operation().Kind != pageapi.Action })
+	return slices.DeleteFunc(all, func(p plugin.Provider) bool { return p.Operation().Kind == pageapi.Read })
 }
 
 func actionEnv(t *testing.T) (*env, *commandtest.Gh, *atomic.Int64) {

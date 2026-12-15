@@ -68,9 +68,6 @@ type Options struct {
 	Operations []pageapi.Operation
 	// Providers answer the page operations of the host (internal/pageop).
 	Providers []Provider
-	// GitHub is what the host itself reads before it opens or copies something for a page;
-	// nil refuses those.
-	GitHub GitHub
 	// Dir holds the packages (paths.Plugins), DataDir the plugins' own state
 	// (paths.PluginData), LogDir their logs (paths.PluginLogs).
 	Dir, DataDir, LogDir string

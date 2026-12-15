@@ -19,6 +19,7 @@ import {
   SurfacePhase,
   InstallPluginResponseSchema,
   type BrowsePluginsResponse,
+  type CallFrontendResponse,
   type Plugin,
   type PluginHostNeed,
   type PluginIndexEntry,
@@ -1008,16 +1009,33 @@ export interface FrontendCall {
   instance: string; binding: string; version: number; command: string; argsJson: string; readOnly: boolean;
 }
 
-export async function callFrontend(req: FrontendCall, signal: AbortSignal, answer?: { confirmationId: string; approved: boolean }) {
-  const c = await daemon.client(PluginService);
-  const { message, dataJson, exitCode, asked, confirmation } = await c.callFrontend({
-    ...req, version: BigInt(req.version), interactive: !req.readOnly, ...answer,
-  }, { signal, timeoutMs: 15000 });
+/** What an action of a page did, the same for a plugin's page and a trusted HTML file. */
+export type PageReply = ReturnType<typeof pageReply>;
+export type PageQuestion = NonNullable<PageReply["question"]>;
+
+/** With a question nothing has run yet. That and the handover are for the window, never for the page. */
+export function pageReply({ message, dataJson, exitCode, asked, confirmation, handover }: CallFrontendResponse) {
   const question = confirmation && {
     id: confirmation.id, title: confirmation.title, message: confirmation.message,
     label: confirmation.label, caller: confirmation.caller, tone: confirmation.tone,
+    ...(confirmation.thread && { thread: {
+      repo: confirmation.thread.repo, number: confirmation.thread.number,
+      operation: confirmation.thread.operation, task: confirmation.thread.task,
+    } }),
   };
-  return { ok: true, message, data: dataJson ? JSON.parse(dataJson) as unknown : null, exitCode, asked, ...(question && { question }) };
+  const to = handover?.value;
+  return {
+    ok: true, message, data: dataJson ? JSON.parse(dataJson) as unknown : null, exitCode, asked,
+    ...(question && { question }),
+    ...(to?.case && { handover: { to: to.case, text: to.value } }),
+  };
+}
+
+export async function callFrontend(req: FrontendCall, signal: AbortSignal, answer?: { confirmationId: string; approved: boolean }) {
+  const c = await daemon.client(PluginService);
+  return pageReply(await c.callFrontend({
+    ...req, version: BigInt(req.version), interactive: !req.readOnly, ...answer,
+  }, { signal, timeoutMs: 15000 }));
 }
 
 /** A page's own values and what all pages of its surface share, as JSON ("" for none). With

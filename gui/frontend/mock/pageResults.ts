@@ -74,13 +74,13 @@ function isType(value: unknown, { type }: PageArg): boolean {
 }
 
 /** Value as the declared result: the fields a page gets and no other, one that is always
- * there with its zero value, one that is optional left out when it has none. An action
- * without a result gives null. */
+ * there with its zero value, one that is optional left out when it has none. An action or a
+ * navigation without a result gives null. */
 export function declaredResult(name: string, value: unknown): unknown {
   const result = declared.operations[name]?.result;
-  if (pageOperations.get(name)?.kind === "action" && (!result || value === undefined || value === null)) return null;
+  if (pageOperations.has(name) && pageOperations.get(name)?.kind !== "read" && (!result || value === undefined || value === null)) return null;
   if (result) return shaped(result, value, name);
-  throw new Error(`${name} is not a read or an action of pluginsdk/pageapi`);
+  throw new Error(`${name} is no operation of pluginsdk/pageapi`);
 }
 
 /** The same for an event about what a read returns: type is the name of the read's result. */

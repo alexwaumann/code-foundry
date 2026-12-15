@@ -4,8 +4,7 @@ import { runArtifactAction } from "@/api/artifactActions";
 import { answerConfirm, useConfirmStore } from "@/stores/confirm";
 import type { PageHandle } from "./NativePage";
 import { ArtifactResources } from "./artifactResources";
-import type { ThreadPrompt } from "@/components/plugin/prWindowAction";
-import { confirmAction } from "@/components/plugin/confirmAction";
+import type { ThreadPrompt } from "@/components/plugin/pageAction";
 
 const rpc = vi.hoisted(() => ({ invokeArtifactAction: vi.fn(), approveArtifactAction: vi.fn(), copy: vi.fn(), external: vi.fn() }));
 vi.mock("@wailsio/runtime", () => ({ Clipboard: { SetText: rpc.copy } }));
@@ -16,7 +15,8 @@ const command = "pr.revert";
 const args = { repo: "org/repo", number: 7 };
 const request = { type: "cf:view:invoke", command, args, id: 1, version: 1 };
 const question = { id: "secret", caller: "HTML artifact", title: "Revert", message: "Revert #7?", label: "Revert", tone: "" };
-const success = { value: { case: "dataJson", value: '{"number":8}' } };
+const reply = (more: object = {}) => ({ result: { message: "", dataJson: "", exitCode: 0, asked: false, ...more } });
+const thread = { repo: args.repo, number: args.number, operation: "ask", task: "" };
 
 function open(askThread?: ThreadPrompt) {
   const post = vi.fn(), present = vi.fn(() => true);
@@ -24,17 +24,16 @@ function open(askThread?: ThreadPrompt) {
   return { session, post, present };
 }
 
-function prompt(navigation?: unknown) {
+function prompt(more: object = {}, result = reply({ dataJson: '{"number":8}' })) {
   let resolve!: () => void, reject!: (reason: unknown) => void;
   const promise = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
   const done = { promise, resolve, reject };
   rpc.invokeArtifactAction.mockImplementation(async function* (_req, { signal }: { signal: AbortSignal }) {
-    yield navigation ? { value: { case: "navigation", value: { id: "secret", dataJson: JSON.stringify(navigation) } } }
-      : { value: { case: "question", value: question } };
+    yield reply({ asked: true, confirmation: { ...question, ...more } });
     if (!signal.aborted) signal.addEventListener("abort", () => { done.resolve(); }, { once: true });
     await done.promise;
     signal.throwIfAborted();
-    yield navigation ? { value: { case: "dataJson", value: "null" } } : success;
+    yield result;
   });
   rpc.approveArtifactAction.mockImplementation(() => { done.resolve(); return Promise.resolve({}); });
   return done;
@@ -89,14 +88,14 @@ it.each(["closed", "cancelled", "declined", "lost", "hidden"] as const)("withdra
 
 it("treats a lost result as an error without replaying the command", async () => {
   rpc.invokeArtifactAction.mockReturnValue({ [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ done: true }) }) });
-  await expect(runArtifactAction(doc, command, "{}", new AbortController().signal, confirmAction)).rejects.toThrow("without a result");
+  await expect(runArtifactAction(doc, command, "{}", new AbortController().signal, vi.fn())).rejects.toThrow("without a result");
   expect(rpc.invokeArtifactAction).toHaveBeenCalledOnce();
 });
 
 it("keeps PR thread decisions in the host and waits for the daemon", async () => {
   const ask = vi.fn<ThreadPrompt>(async (_intent, _signal, check) => { await check(); return "done"; });
   const { session, post } = open(ask);
-  prompt({ ...args, caller: "private" });
+  prompt({ thread, caller: "private" }, reply());
   session.receive({ ...request, command: "pr.thread.ask" });
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
   expect(ask.mock.calls[0]?.[0]).toEqual({ operation: "ask", caller: "private", pr: { slug: args.repo, number: 7 } });
@@ -110,7 +109,7 @@ it("withdraws the host chooser when the page loses its trust before the decision
     signal.addEventListener("abort", () => { resolve("cancelled"); });
   }));
   const { session, post } = open(ask);
-  const pending = prompt({ ...args, caller: "private" });
+  const pending = prompt({ thread, caller: "private" }, reply());
   session.receive({ ...request, command: "pr.thread.link" });
   await vi.waitFor(() => { expect(ask).toHaveBeenCalledOnce(); });
   pending.reject(new ConnectError("refused", Code.PermissionDenied));
@@ -119,21 +118,19 @@ it("withdraws the host chooser when the page loses its trust before the decision
   expect(rpc.approveArtifactAction).not.toHaveBeenCalled();
 });
 
-it("copies only the host destination and refuses a normal data reply for a window command", async () => {
+it("does what the daemon leaves to the window, and the page learns only that it is done", async () => {
   const url = "https://github.com/org/repo/pull/7";
   const { session, post } = open();
-  const reply = (value: unknown) => ({
-    [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ done: false, value: { value } }) }),
+  rpc.invokeArtifactAction.mockImplementation(async function* ({ command: name }: { command: string }) {
+    yield await Promise.resolve(reply({ handover: { value: { case: name === "pr.link.copy" ? "copy" : "openUrl", value: url } } }));
   });
-  rpc.invokeArtifactAction.mockReturnValueOnce(reply({ case: "navigation", value: { dataJson: JSON.stringify(url), id: "" } }));
   session.receive({ ...request, command: "pr.link.copy" });
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
   expect(rpc.copy).toHaveBeenCalledExactlyOnceWith(url);
-  expect(post.mock.calls[0]?.[0]).toMatchObject({ result: { ok: true, data: null } });
-  rpc.invokeArtifactAction.mockReturnValueOnce(reply({ case: "dataJson", value: JSON.stringify(url) }));
+  expect(rpc.external).not.toHaveBeenCalled();
   session.receive({ ...request, command: "pr.github.open", id: 2 });
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
-  expect(rpc.external).not.toHaveBeenCalled();
-  expect(post.mock.calls[1]?.[0]).toMatchObject({ result: { ok: false } });
+  expect(rpc.external).toHaveBeenCalledExactlyOnceWith(url);
+  for (const [message] of post.mock.calls) expect(message).toMatchObject({ result: { ok: true, data: null } });
   expect(JSON.stringify(post.mock.calls)).not.toContain(url);
 });

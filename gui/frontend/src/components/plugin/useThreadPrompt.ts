@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import type { ThreadOutcome, ThreadPrompt } from "./prWindowAction";
+import type { ThreadOutcome, ThreadPrompt } from "./pageAction";
 
 export interface ThreadRequest {
   intent: Parameters<ThreadPrompt>[0];
@@ -12,7 +12,7 @@ export interface ThreadRequest {
 export function useThreadPrompt() {
   const [request, show] = useState<ThreadRequest | null>(null);
   const active = useRef(false);
-  const prompt = useCallback<ThreadPrompt>((intent, signal, recheck) => new Promise(resolve => {
+  const prompt = useCallback<ThreadPrompt>((intent, signal, agree) => new Promise(resolve => {
     if (signal.aborted || active.current) {
       resolve("cancelled");
       return;
@@ -39,7 +39,7 @@ export function useThreadPrompt() {
     function accept(run: () => Promise<boolean>, retry?: () => void) {
       if (checking || closed) return;
       checking = true;
-      void recheck().then(async () => {
+      void agree().then(async () => {
         if (closed) return;
         if (retry && intent.operation === "ask") {
           if (await run().catch(() => false)) finish("done");
