@@ -10,14 +10,16 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
+// pageCallError is a failed call of a page: pluginError in the words for a page.
+func pageCallError(err error) *connect.Error {
+	return connect.NewError(connect.CodeOf(pluginError(err)), errors.New(plugin.PageErrorText(err)))
+}
+
 // pageReadError is a failed read or watch of a page, with the code for the page as a detail.
 func pageReadError(err error) error {
-	out := pluginError(err)
-	var ce *connect.Error
-	if errors.As(out, &ce) {
-		if d, derr := connect.NewErrorDetail(&v1.PageReadFailure{Code: string(plugin.ReadErrorCode(err))}); derr == nil {
-			ce.AddDetail(d)
-		}
+	out := pageCallError(err)
+	if d, derr := connect.NewErrorDetail(&v1.PageReadFailure{Code: string(plugin.ReadErrorCode(err))}); derr == nil {
+		out.AddDetail(d)
 	}
 	return out
 }
@@ -52,7 +54,7 @@ func (h *Plugin) WatchFrontendResource(ctx context.Context, req *connect.Request
 				return nil
 			}
 			if ev.Err != nil {
-				msg.Error, msg.Code = ev.Err.Error(), string(plugin.ReadErrorCode(ev.Err))
+				msg.Error, msg.Code = plugin.PageErrorText(ev.Err), string(plugin.ReadErrorCode(ev.Err))
 			} else {
 				msg.DataJson = string(ev.Data)
 			}

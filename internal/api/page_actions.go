@@ -127,7 +127,7 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 	}
 	args, err := plugin.ArtifactActionArgs(cmd, q.ArgsJson)
 	if err != nil {
-		return pluginError(err)
+		return pageCallError(err)
 	}
 	slot, finish, err := h.actions.begin(doc.DocumentID, cmd.Name, args)
 	if err != nil {

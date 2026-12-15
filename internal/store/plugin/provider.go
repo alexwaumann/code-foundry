@@ -10,12 +10,15 @@ import (
 	"reflect"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -402,6 +405,38 @@ func ReadErrorCode(err error) pageapi.ErrorCode {
 		return pageapi.Unavailable
 	}
 	return pageapi.Failed
+}
+
+// kinds are what Go errors start with to say what sort of failure they are, this store's, the
+// commands' and those of a service's error ("not_found").
+var kinds = func() []string {
+	out := []string{command.ErrInvalidArgs.Error()}
+	for _, err := range []error{ErrInvalidArgument, ErrFailedPrecondition, ErrNotFound, ErrUnavailable, ErrPluginRefused} {
+		out = append(out, err.Error())
+	}
+	for code := connect.CodeCanceled; code <= connect.CodeUnauthenticated; code++ {
+		out = append(out, code.String())
+	}
+	return out
+}()
+
+// PageErrorText is what a page is told of a failure: the sentence alone, since a page may show
+// it to the user. What sort of failure it is, which an error's text starts with, is the code's
+// to say (ReadErrorCode). A log and the app's own clients get the error as it is.
+func PageErrorText(err error) string {
+	text := err.Error()
+	for cut := true; cut; {
+		cut = false
+		for _, kind := range kinds {
+			if rest, ok := strings.CutPrefix(text, kind+": "); ok {
+				text, cut = rest, true
+			}
+		}
+	}
+	if text == context.DeadlineExceeded.Error() {
+		return "it took too long"
+	}
+	return text
 }
 
 // ProtoJSON is a message as a page gets it: every field, also one with its zero value, and

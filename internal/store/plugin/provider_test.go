@@ -14,7 +14,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -495,6 +498,29 @@ func TestReadErrorCodes(t *testing.T) {
 		got := e.m.ReadArtifactResource(t.Context(), "test.branch", branchArgs)
 		if got.Data != nil || got.Err == nil || got.Err.Error() != tc.text || plugin.ReadErrorCode(got.Err) != tc.code {
 			t.Errorf("%s: %q %v", tc.name, plugin.ReadErrorCode(got.Err), got.Err)
+		}
+	}
+}
+
+// A page gets the sentence, without the kinds of error that were put in front of it on the way.
+func TestPageErrorText(t *testing.T) {
+	signedOut := errors.New("gh is not authenticated")
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("%w: expected a branch name", plugin.ErrInvalidArgument), "expected a branch name"},
+		{fmt.Errorf("%w: %w", plugin.ErrFailedPrecondition, pageapi.Errorf(pageapi.Changed, "the head changed")), "the head changed"},
+		{fmt.Errorf("%w: %w", plugin.ErrFailedPrecondition, &pageapi.Error{Code: pageapi.Unavailable, Err: connect.NewError(connect.CodeFailedPrecondition, signedOut)}), signedOut.Error()},
+		{fmt.Errorf("%w: %w", plugin.ErrFailedPrecondition, fmt.Errorf("%w: --id is required", command.ErrInvalidArgs)), "--id is required"},
+		{fmt.Errorf("%w: %w", plugin.ErrFailedPrecondition, context.DeadlineExceeded), "it took too long"},
+		// What stands further in is part of the sentence, and so is the only thing said.
+		{fmt.Errorf("%w: could not open tab: %w: no space", plugin.ErrFailedPrecondition, plugin.ErrNotFound), "could not open tab: not found: no space"},
+		{errors.New("cannot reach github: dial tcp"), "cannot reach github: dial tcp"},
+		{plugin.ErrFailedPrecondition, "failed precondition"},
+	} {
+		if got := plugin.PageErrorText(tc.err); got != tc.want {
+			t.Errorf("%v: %q, want %q", tc.err, got, tc.want)
 		}
 	}
 }

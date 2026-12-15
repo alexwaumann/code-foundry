@@ -344,7 +344,7 @@ func TestBranchOperationErrors(t *testing.T) {
 	} {
 		_, errs := p.read(args)
 		for _, err := range errs {
-			if connect.CodeOf(err) != connect.CodeInvalidArgument || err.Error() != "invalid_argument: invalid argument: "+text || failureCode(t, err) != "invalid" {
+			if connect.CodeOf(err) != connect.CodeInvalidArgument || err.Error() != "invalid_argument: "+text || failureCode(t, err) != "invalid" {
 				t.Errorf("%s: %v (%q)", args, err, failureCode(t, err))
 			}
 		}
@@ -362,7 +362,7 @@ func TestBranchOperationErrors(t *testing.T) {
 	} {
 		p := operationPagesOf(t, func(h *Gh) codefoundryv1connect.GhServiceHandler { return readFailing{h, err} })
 		_, errs := p.read(featureOne)
-		want := "failed precondition: " + ghError(err).Error()
+		want := err.Error() // without the kinds of error that wrap it
 		for _, got := range errs {
 			if got == nil || connect.CodeOf(got) != connect.CodeFailedPrecondition || got.Error() != "failed_precondition: "+want || failureCode(t, got) != code {
 				t.Errorf("read: %v (%q), want %s (%s)", got, failureCode(t, got), want, code)

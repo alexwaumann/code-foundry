@@ -138,7 +138,7 @@ func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallF
 		return nil, pageReadError(err)
 	}
 	if err != nil {
-		return nil, pluginError(err)
+		return nil, pageCallError(err)
 	}
 	out := &v1.CallFrontendResponse{Message: res.Message, DataJson: string(res.JSON), ExitCode: int32(res.ExitCode), Asked: res.Asked}
 	if q := res.Confirmation; q != nil {
