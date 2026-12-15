@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
@@ -40,11 +39,9 @@ func parseWorktree(value string) (pluginsdk.UiContext, error) {
 
 // placeWorktree adds the checkout's project and the tab's thread. A path that is no registered
 // checkout has no project.
-func (m *Manager) placeWorktree(value string, model pluginsdk.UiContext, uctx command.Context) (string, pluginsdk.UiContext) {
+func (m *Manager) placeWorktree(value string, model pluginsdk.UiContext, thread string) (string, pluginsdk.UiContext) {
 	frame, path := cutFrame(value)
-	if t, ok := m.factEnv(uctx).thread(); ok {
-		model.ThreadID = t.ID
-	}
+	model.ThreadID = thread
 	if m.opts.Facts != nil {
 		if project, root, inside := m.opts.Facts.Checkout(path); root == path && inside == "" {
 			model.ProjectID = project

@@ -1139,7 +1139,7 @@ func (in *instance) accept(v *ui.View, canon []byte, now time.Time, a *actor) (u
 		if v.Tabs != nil {
 			tab = v.Tabs.Active
 		}
-		page = bindPage(a.pageSession, in.key, tab, v.Page.Key)
+		page = bindPage(a.pageSession, savedKey(in), tab, v.Page.Key)
 	}
 	if page == in.page && !in.hostRendered && in.view != nil && bytes.Equal(canon, in.base) && !hasLogContent(v) {
 		// The same view again: no new version, but the instance is live.

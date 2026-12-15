@@ -251,7 +251,7 @@ describe("a pull request's diff tab", () => {
   it("has one page for the pull request, and the file as its location", async () => {
     const tab = prDiffTab({ slug: "O/web", number: 7, file: "a.ts", seq: 3 });
     await show(tab);
-    expect(surfaces.streams.map((s) => s.ref)).toMatchObject([{ surface: "pr-diff", target: "pr:o/web#7", context: { activeThreadId: "" } }]);
+    expect(surfaces.streams.map((s) => s.ref)).toMatchObject([{ surface: "pr-diff", target: "pr:o/web#7", context: { activeThreadId: "s-1" } }]);
     await live(P);
     expect(screen.queryByTestId("pr-diff")).toBeNull();
     expect(locations()).toEqual([{ path: "a.ts", seq: 3 }]);

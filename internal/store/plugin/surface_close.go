@@ -61,7 +61,7 @@ func (h *surfaceHub) recheck() {
 		reopen := !open && watched && in.closedFor == pluginsdk.CloseUnavailable
 		target, uctx := in.target, in.uctx
 		in.mu.Unlock()
-		if watched && h.m.targetMoved(target, uctx, in.scope) {
+		if watched && h.m.targetMoved(in, target, uctx) {
 			in.leave()
 			continue
 		}

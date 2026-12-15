@@ -10,7 +10,6 @@ import { useHeight, useWidth } from "@/lib/useWidth";
 import type { DiffLocation, LocationChange } from "@/pagelib/view";
 import { setTabParams } from "@/shell/host";
 import { useShellPane } from "@/shell/paneContext";
-import { usePanelKey } from "@/shell/panelKeyContext";
 import { findWorktree, useProjectsStore } from "@/stores/projects";
 import { diffOfTab, diffTab, sameSource, sourceParam, type DiffTarget } from "@/surfaces/diffTarget";
 import { diffLocation, diffViewTarget, movedDiff } from "@/surfaces/pageLocation";
@@ -254,7 +253,6 @@ function Comparison({ tabId, tabTitle, target }: DiffViewProps) {
 /** The tab for whoever draws it: a plugin's page with the role "diff" if one is chosen in Settings (pluginsdk/view_role.go), or `children`. */
 function ProvidedDiff({ children, ...props }: DiffViewProps & { children: ReactNode }) {
   const { tabId, target } = props;
-  const panelKey = usePanelKey();
   const pane = useShellPane();
   const keep = useKeep(tabId, target);
   const of = diffViewTarget(target);
@@ -273,7 +271,6 @@ function ProvidedDiff({ children, ...props }: DiffViewProps & { children: ReactN
     <DefaultView
       view="diff"
       tabId={pane?.tabId ?? tabId}
-      threadId={panelKey.startsWith("thread:") ? panelKey.slice("thread:".length) : ""}
       target={of}
       location={location}
       keep={keepPage}

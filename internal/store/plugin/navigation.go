@@ -53,7 +53,7 @@ func (m *Manager) locate(ref SurfaceRef) (location, error) {
 		}
 	}
 	if target != "" {
-		scope, model, err := m.target(spec.Scope, target, ref.Context)
+		scope, model, err := m.target(spec, target, ref.Context)
 		if err != nil {
 			return l, err
 		}
@@ -111,6 +111,7 @@ func (m *Manager) surfaceTab(ref SurfaceRef) (*layout.Tab, error) {
 			}
 		}
 		if l.model.Repo != "" {
+			tb.Params["scope"] = prID(l.model)
 			tb.Title = fmt.Sprintf("%s #%d", tb.Title, l.model.Number)
 		} else {
 			tb.Title += " · " + l.model.Item

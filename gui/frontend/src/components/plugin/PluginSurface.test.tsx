@@ -22,6 +22,7 @@ import { demoView, type DemoTab } from "@/test/pluginFixtures";
 import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { seedWorld } from "@/test/projectsWorld";
 import { PageCaptureContext, type PageCapture } from "./pageCapture";
+import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { ShellPaneContext } from "@/shell/paneContext";
 import { pageCachePolicy, useBackgroundPanes } from "@/shell/pageCache";
 import { PluginSurface } from "./PluginSurface";
@@ -543,6 +544,11 @@ describe("custom plugin pages", () => {
     unmount();
     await tick();
     expect(surfaces.streams).toHaveLength(0);
+    const linked = render(<PanelKeyContext value="thread:s-7"><DefaultView view="pull-request" target="pr:owner/repo#42" tabId="host-pr">{original}</DefaultView></PanelKeyContext>);
+    await tick();
+    expect(surfaces.streams[0]?.ref).toMatchObject({ surface: "detail", target: "pr:owner/repo#42", context: { activeThreadId: "s-7", activeProjectId: "" } });
+    linked.unmount();
+    await tick();
     choose("");
   });
 
@@ -551,10 +557,10 @@ describe("custom plugin pages", () => {
     const installed: PluginView = { ...hello, enabled: true, state: "running", needsConsent: false, surfaces: [queue] };
     usePluginsStore.setState((s) => applyPluginEvent(s, { kind: "snapshot", plugins: [installed] }));
     useSettingsStore.setState({ snapshot: { values: { "plugins.pull_requests_view": queue.kind, "plugins.pull_request_view": queue.kind }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
-    const { unmount } = render(<>
+    const { unmount } = render(<PanelKeyContext value="thread:s-7">
       <DefaultView view="pull-requests" tabId="host-queue"><div>Original list</div></DefaultView>
       <DefaultView view="pull-request" target="pr:owner/repo#1" tabId="host-pr"><div>Original detail</div></DefaultView>
-    </>);
+    </PanelKeyContext>);
     await tick();
     expect(screen.getByText("Original detail")).toBeTruthy();
     expect(surfaces.streams).toHaveLength(1);

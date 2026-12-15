@@ -17,7 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// readerEnv runs "reader", a page plugin whose surfaces draw File tabs and Diff tabs.
+// readerEnv runs "reader", a page plugin whose surfaces draw tabs of the app.
 type readerEnv struct {
 	*env
 	dir   string
@@ -26,11 +26,16 @@ type readerEnv struct {
 
 func newReaderEnv(t *testing.T, refused func(string) bool) *readerEnv {
 	t.Helper()
+	return newReaderEnvWith(t, func(o *plugin.Options) { o.FileRefused = refused })
+}
+
+func newReaderEnvWith(t *testing.T, more func(*plugin.Options)) *readerEnv {
+	t.Helper()
 	facts := &fakeFacts{
 		threads:   map[string]plugin.ThreadFacts{"s-1": {ID: "s-1", ProjectID: "p-1"}, "s-2": {ID: "s-2", ProjectID: "p-1"}},
 		checkouts: map[string]string{"/wt/one": "p-1", "/wt/two": "p-2"},
 	}
-	e := newEnv(t, func(o *plugin.Options) { o.FileRefused, o.Facts = refused, facts })
+	e := newEnv(t, func(o *plugin.Options) { o.Facts = facts; more(o) })
 	e.start()
 	r := &readerEnv{env: e, dir: t.TempDir(), facts: facts}
 	r.install(1)
@@ -48,6 +53,9 @@ func (r *readerEnv) install(version int) {
 	manifest := fmt.Sprintf(`{"name":"reader","protocol":1,"version":"1.0.0","uiVersion":2,"surfaces":[
 		{"id":"file","title":"File","scope":"file","provides":"file","entry":"ui/index.html","preferenceVersion":%d},
 		{"id":"diff","title":"Diff","scope":"worktree","provides":"diff","entry":"ui/index.html"},
+		{"id":"pr","title":"Pull request","scope":"pr","provides":"pull-request","entry":"ui/index.html"},
+		{"id":"pr-diff","title":"Pull request diff","scope":"pr","provides":"pull-request-diff","entry":"ui/index.html"},
+		{"id":"review","title":"Review","scope":"pr","entry":"ui/index.html"},
 		{"id":"board","title":"Board","scope":"global","entry":"ui/index.html"}]}`, version)
 	if err := os.WriteFile(filepath.Join(r.dir, "plugin.json"), []byte(manifest), 0o600); err != nil {
 		r.t.Fatal(err)

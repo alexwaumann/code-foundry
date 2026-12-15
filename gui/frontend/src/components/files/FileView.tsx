@@ -40,7 +40,7 @@ export function FileView({ tabId, target }: { tabId: string; target: FileTarget 
       {chosen && (!builtIn || gaveWay) && (
         // What the plugin's side has to say, such as Retry, is not for a file being edited.
         <div className={builtIn ? "hidden" : "contents"}>
-          <PageView tabId={pane?.tabId ?? tabId} threadId={panelKey.startsWith("thread:") ? panelKey.slice("thread:".length) : ""} target={target}>
+          <PageView tabId={pane?.tabId ?? tabId} target={target}>
             <GaveWay tell={setGaveWay} />
           </PageView>
         </div>
@@ -61,7 +61,7 @@ function GaveWay({ tell }: { tell: (gaveWay: boolean) => void }) {
   return null;
 }
 
-function PageView({ tabId, threadId, target, children }: { tabId: string; threadId: string; target: FileTarget; children: ReactNode }) {
+function PageView({ tabId, target, children }: { tabId: string; target: FileTarget; children: ReactNode }) {
   const hidden = useShellPane()?.background;
   const path = usePagePath(target);
   const { line, endLine, seq = 0 } = target;
@@ -69,7 +69,7 @@ function PageView({ tabId, threadId, target, children }: { tabId: string; thread
   if (path === undefined) return hidden ? null : <Opening late />;
   if (path === null) return children;
   return (
-    <DefaultView view="file" tabId={tabId} threadId={threadId} target={`file:${path}`} location={location}>
+    <DefaultView view="file" tabId={tabId} target={`file:${path}`} location={location}>
       {children}
     </DefaultView>
   );
