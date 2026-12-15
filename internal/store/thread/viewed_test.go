@@ -7,6 +7,7 @@ import (
 
 // Viewed follows the thread's viewers (WatchItems), whatever presence says.
 func TestViewed(t *testing.T) {
+	t.Parallel()
 	e, _ := attendedEnv(t, false)
 	s := e.create(CreateOptions{})
 	if e.m.Viewed(s.ID) {

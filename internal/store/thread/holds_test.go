@@ -51,6 +51,7 @@ func (e *env) snoozeFor(id string) Thread {
 }
 
 func TestCreatedByLocked(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	l := e.family()
 	tests := []struct {
@@ -102,6 +103,7 @@ func TestCreatedByLocked(t *testing.T) {
 // Every route that unarchives, for each kind of caller: the user and the thread's
 // creators may, any other thread (or a wake) is refused and the thread stays archived.
 func TestArchivedRefusesThreadsThatDidNotCreateIt(t *testing.T) {
+	t.Parallel()
 	type caller func(l family) string
 	user := func(family) string { return "" }
 	lead := func(l family) string { return l.lead.ID }
@@ -157,6 +159,7 @@ func TestArchivedRefusesThreadsThatDidNotCreateIt(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			l := e.family()
 			target := tt.target(l)
@@ -199,6 +202,7 @@ func TestArchivedRefusesThreadsThatDidNotCreateIt(t *testing.T) {
 // A wake (no thread, not the user) to an archived thread is refused: its subscriptions
 // went with the archive, so only a race gets here.
 func TestArchivedRefusesAWake(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.stopped("archived")
 	e.archive(s.ID)
@@ -214,6 +218,7 @@ func TestArchivedRefusesAWake(t *testing.T) {
 // A message or a wake that is not the user's does not end a snooze: the thread starts,
 // answers and stays snoozed with its time. The user's message ends it.
 func TestSnoozeHoldsAMessage(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		msg  func(l family) Message
@@ -226,6 +231,7 @@ func TestSnoozeHoldsAMessage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			l := e.family()
 			snoozed := e.snoozeFor(l.worker.ID)
@@ -256,6 +262,7 @@ func TestSnoozeHoldsAMessage(t *testing.T) {
 // Ending a snooze any other way than a message is the user's, or its creator's: a thread
 // that did not create it is refused and the snooze stays.
 func TestSnoozeRefusesThreadsThatDidNotCreateIt(t *testing.T) {
+	t.Parallel()
 	dismiss := func(e *env, id, by string) (Thread, error) {
 		return e.m.Snooze(AskedBy(e.ctx(), by), id, time.Time{})
 	}
@@ -308,6 +315,7 @@ func TestSnoozeRefusesThreadsThatDidNotCreateIt(t *testing.T) {
 // is not the user picking it back up: the snooze holds through the ask and its answer,
 // with its time unchanged.
 func TestSnoozeHoldsThroughAnAsk(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "write-allow")
 	asker := e.stopped("asker")
 	b := e.stopped("snoozed")
@@ -331,6 +339,7 @@ func TestSnoozeHoldsThroughAnAsk(t *testing.T) {
 // The snooze's time arriving while a thread's message keeps it working ends the snooze
 // as it always did: cleared, with no "snooze ended" attention (it is working).
 func TestSnoozeEndsWhileWorking(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newFixtureEnvAt(t, hangFixture(t), nil, clk.opts())
 	asker := e.stopped("asker")
@@ -353,6 +362,7 @@ func TestSnoozeEndsWhileWorking(t *testing.T) {
 // A setup retry unarchives: refused on an archived thread a thread did not create. Like a
 // message it never ends a thread's snooze.
 func TestRetrySetupHolds(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		put  func(rec *record)
@@ -370,6 +380,7 @@ func TestRetrySetupHolds(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, flaky, _ := flakyEnv(t)
 			s := failedOnR2(t, e, flaky)
 			e.m.update(s.ID, true, tt.put)

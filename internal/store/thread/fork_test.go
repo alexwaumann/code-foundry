@@ -13,6 +13,7 @@ import (
 )
 
 func TestForkItems(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 13, 9, 0, 0, 0, time.UTC)
 	now := at.Add(time.Hour)
 	note := Item{ID: "note-fork-p", Kind: KindNote, Text: "Forked from base", CreatedAt: now, UpdatedAt: now}
@@ -89,6 +90,7 @@ func TestForkItems(t *testing.T) {
 // order): what came after, a background agent's later items and a message placed after
 // the turn end included, is not copied.
 func TestForkItemsAtTurn(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 19, 9, 0, 0, 0, time.UTC)
 	items := []Item{
 		{ID: "u1", Ordinal: 1, Kind: KindUserMessage, Text: "go"},
@@ -150,6 +152,7 @@ func history(items []Item) []string {
 }
 
 func TestForkCopiesItems(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "base"})
 	e.resumable(s.ID)
@@ -211,6 +214,7 @@ func TestForkCopiesItems(t *testing.T) {
 }
 
 func TestForkOfAFork(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "base"})
 	e.resumable(s.ID)
@@ -278,6 +282,7 @@ func (e *env) twoTurns(o CreateOptions, transcript ...string) Thread {
 }
 
 func TestForkFromTurn(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.twoTurns(CreateOptions{Name: "base"})
 	noteFor := func(n int) string {
@@ -322,6 +327,7 @@ func TestForkFromTurn(t *testing.T) {
 
 // A fork from a turn is refused before anything is made: no thread, no spawn.
 func TestForkFromTurnRefusals(t *testing.T) {
+	t.Parallel()
 	compacted := []string{
 		transcriptRecord("u1", "", ""), transcriptRecord("a1", "u1", "m1"),
 		transcriptRecord("u2", "a1", ""), transcriptRecord("a2", "u2", "m2"),
@@ -348,6 +354,7 @@ func TestForkFromTurnRefusals(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := e.twoTurns(CreateOptions{Name: "base"}, tt.transcript...)
 			before, err := e.m.List(e.ctx(), ListOptions{})
@@ -371,6 +378,7 @@ func TestForkFromTurnRefusals(t *testing.T) {
 
 // The kept tail of the last compaction can be forked from.
 func TestForkFromTurnKeptTail(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.twoTurns(CreateOptions{Name: "base"},
 		transcriptRecord("u1", "", ""), transcriptRecord("a1", "u1", "m1"),

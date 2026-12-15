@@ -74,6 +74,7 @@ func (f *fakePluginWakes) waitNotes(t *testing.T, want ...string) {
 }
 
 func TestSubscribePluginTarget(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		o        SubscribeOptions
 		target   string
@@ -104,6 +105,7 @@ func TestSubscribePluginTarget(t *testing.T) {
 }
 
 func TestPluginWakeMessage(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)
 	sub := Subscription{ID: "sub-1", TargetKind: TargetPlugin, TargetID: "hello/tick", Args: map[string]string{"every": "2s"}}
 	m := pluginWake(sub, "Hello", "tick 3\n(every 2s)", json.RawMessage(`{"n":3}`), at)
@@ -134,6 +136,7 @@ func TestPluginWakeMessage(t *testing.T) {
 // Fires reach the subscriptions their match covers; a one-shot goes after its first;
 // the plugin is told of every subscription that comes and goes, in order.
 func TestPluginWakes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	pw := &fakePluginWakes{}
 	parent, other := e.stopped("parent"), e.stopped("other")
@@ -250,6 +253,7 @@ func TestPluginWakes(t *testing.T) {
 // A context arg filled by the plugin side is kept: two threads subscribing to the same
 // source get their own subscriptions and only their own fires.
 func TestPluginWakeContextArgs(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.m.SetPluginWakes(&fakePluginWakes{})
 	a, b := e.stopped("a"), e.stopped("b")
@@ -271,6 +275,7 @@ func TestPluginWakeContextArgs(t *testing.T) {
 // A source that goes sends each subscriber one last wake and removes its subscriptions;
 // the other sources' stay.
 func TestPluginWakesGone(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.m.SetPluginWakes(&fakePluginWakes{})
 	parent := e.stopped("parent")
@@ -305,6 +310,7 @@ func TestPluginWakesGone(t *testing.T) {
 // The wake limit applies to plugin fires: a dropped one does not count as delivered,
 // and a one-shot it dropped stays for the next.
 func TestPluginWakeLimit(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.WakeLimit = 1 })
 	e.m.SetPluginWakes(&fakePluginWakes{})
 	parent := e.stopped("parent")
@@ -331,6 +337,7 @@ func TestPluginWakeLimit(t *testing.T) {
 // subscriber counts, since the wake starts it (and unsnoozes it); an archived one does
 // not, since archiving ended its subscriptions.
 func TestPluginWakeDelivered(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.m.SetPluginWakes(&fakePluginWakes{})
 	stopped, snoozed, archived := e.stopped("stopped"), e.stopped("snoozed"), e.stopped("archived")

@@ -9,6 +9,7 @@ import (
 // TestCleanNameCountsCharacters: the name limit is 200 characters, not bytes, so a name in a
 // script of three-byte characters is as long as an ASCII one may be.
 func TestCleanNameCountsCharacters(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		in      string

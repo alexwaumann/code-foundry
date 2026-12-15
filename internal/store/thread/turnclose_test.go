@@ -11,6 +11,7 @@ import (
 
 // TestOpenTurn: which turn a log ends in without a turn end, and where it starts.
 func TestOpenTurn(t *testing.T) {
+	t.Parallel()
 	user := func(id string) Item { return Item{ID: id, Kind: KindUserMessage} }
 	text := func(id string) Item { return Item{ID: id, Kind: KindAssistantText} }
 	tool := func(id string) Item { return Item{ID: id, Kind: KindToolCall} }
@@ -68,6 +69,7 @@ func TestOpenTurn(t *testing.T) {
 // TestCloseOpenTurn: the turn end the daemon writes, once, persisted, and the cost seed
 // of the next process skipping it.
 func TestCloseOpenTurn(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	now := t0
 	clock := func() time.Time { return now }
@@ -126,6 +128,7 @@ func TestCloseOpenTurn(t *testing.T) {
 // after what the process left; a thread at its prompt gets nothing. The item is
 // persisted: a restarted daemon reads it back.
 func TestProcessEndClosesTheTurn(t *testing.T) {
+	t.Parallel()
 	type end func(e *env, s Thread)
 	exit := func(code int) end {
 		return func(e *env, s Thread) { e.exit(s.ID, code) }
@@ -222,6 +225,7 @@ func TestProcessEndClosesTheTurn(t *testing.T) {
 // turn ends were closed) is closed on its first read. Logs without an open turn are
 // left alone.
 func TestRestartClosesTheLostTurn(t *testing.T) {
+	t.Parallel()
 	t0 := time.Now().Add(-time.Hour).Truncate(time.Millisecond)
 	user := Item{ID: "u1", Ordinal: 1, Kind: KindUserMessage, Text: "go", CreatedAt: t0, UpdatedAt: t0}
 	tool := Item{ID: "toolu_1", Ordinal: 2, Kind: KindToolCall, CreatedAt: t0.Add(time.Second), UpdatedAt: t0.Add(4 * time.Second),

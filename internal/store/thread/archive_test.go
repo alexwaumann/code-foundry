@@ -12,6 +12,7 @@ import (
 )
 
 func TestArchive(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// setup returns the thread to archive.
@@ -36,6 +37,7 @@ func TestArchive(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := tt.setup(e)
 			mine, err := e.terms.Create(e.ctx(), terminal.Spec{Argv: []string{"zsh"}, Cwd: e.wt, Labels: termlabel.Shell(s.ID, "r1", e.wt)})
@@ -82,6 +84,7 @@ func TestArchive(t *testing.T) {
 // (a board showed it under errors while the shells stopped); a thread interrupted before
 // keeps its status.
 func TestArchiveStatus(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		setup      statusSetup
@@ -149,6 +152,7 @@ func (e *env) archived() Thread {
 }
 
 func TestUnarchive(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// act unarchives thread id one way and returns the thread afterwards.
@@ -193,6 +197,7 @@ func TestUnarchive(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := e.archived()
 			got := tt.act(e, s.ID)
@@ -209,6 +214,7 @@ func TestUnarchive(t *testing.T) {
 }
 
 func TestArchivedAtPersistsAcrossRestart(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.archived()
 	e.restart()
@@ -225,6 +231,7 @@ func TestArchivedAtPersistsAcrossRestart(t *testing.T) {
 // The cascade closes the hidden threads together: four children that each take a second
 // to exit archive in about that second, not four, still committed in tree order.
 func TestArchiveCascadeClosesTogether(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_EXIT_DELAY=1s"})
 	lead := e.connected(CreateOptions{Name: "lead"})
 	var kids []Thread

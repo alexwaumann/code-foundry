@@ -10,6 +10,7 @@ import (
 // Every claude process gets Options.Env: the daemon's loopback endpoint and token,
 // so the CLI inside a thread reaches the daemon without the Unix socket.
 func TestSpawnPassesEnv(t *testing.T) {
+	t.Parallel()
 	env := []string{"CODE_FOUNDRY_ENDPOINT=http://127.0.0.1:1234", "CODE_FOUNDRY_TOKEN=secret"}
 	e := newEnv(t, func(o *Options) { o.Env = append(o.Env, env...) })
 	s := e.connected(CreateOptions{})
@@ -30,6 +31,7 @@ func TestSpawnPassesEnv(t *testing.T) {
 // A new worktree for a thread calls Options.WorktreeCreated once the thread started; a
 // thread in an existing worktree does not.
 func TestCreateNewWorktreeCallsWorktreeCreated(t *testing.T) {
+	t.Parallel()
 	type call struct{ thread, project, worktree string }
 	var calls []call
 	e, _ := newWorktreeEnv(t, nil, func(o *Options) {

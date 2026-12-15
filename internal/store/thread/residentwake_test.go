@@ -17,8 +17,10 @@ func (e *env) wakeResident() string {
 }
 
 func TestGuardedResidentWake(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []string{"accepted", "expired", "disabled"} {
 		t.Run(tc, func(t *testing.T) {
+			t.Parallel()
 			gate := initGate(t)
 			e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
 			t.Cleanup(gate.open)
@@ -70,7 +72,8 @@ func TestGuardedResidentWake(t *testing.T) {
 }
 
 func TestGuardedResidentWakeCannotSteer(t *testing.T) {
-	e := newFixtureEnvAt(t, fixturePath("text-table"), stalled)
+	t.Parallel()
+	e := newFixtureEnvAt(t, hangFixture(t), nil)
 	id := e.wakeResident()
 	if _, err := e.m.Send(e.ctx(), id, Message{Text: "User turn"}); err != nil {
 		t.Fatal(err)
@@ -91,6 +94,7 @@ func TestGuardedResidentWakeCannotSteer(t *testing.T) {
 }
 
 func TestGuardedResidentWakeLimit(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.WakeLimit = 1 })
 	id := e.wakeResident()
 	msg := Message{Text: "Scheduled check", Origin: OriginWake, WakeGuard: func() error { return nil }}

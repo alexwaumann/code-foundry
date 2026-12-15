@@ -11,6 +11,7 @@ import (
 )
 
 func TestCleanLabels(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		in   []string
@@ -48,6 +49,7 @@ func TestCleanLabels(t *testing.T) {
 }
 
 func TestEditLabels(t *testing.T) {
+	t.Parallel()
 	cur := []string{"a", "b"}
 	for _, tc := range []struct {
 		name        string
@@ -84,6 +86,7 @@ func TestEditLabels(t *testing.T) {
 }
 
 func TestCleanReport(t *testing.T) {
+	t.Parallel()
 	big := `{"k":"` + strings.Repeat("x", MaxReportDataBytes) + `"}`
 	for _, tc := range []struct {
 		name string
@@ -124,6 +127,7 @@ func TestCleanReport(t *testing.T) {
 }
 
 func TestCreateRecordsMetadataAndNote(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent := e.connected(CreateOptions{Name: "Parent"})
 	child := e.create(CreateOptions{CreatedBy: parent.ID, Brief: "  say hi  ", Labels: []string{"test", "Agent", "test"},
@@ -193,6 +197,7 @@ func TestCreateRecordsMetadataAndNote(t *testing.T) {
 }
 
 func TestForkDoesNotSetCreatedBy(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent := e.connected(CreateOptions{Name: "Parent"})
 	child := e.connected(CreateOptions{CreatedBy: parent.ID, Labels: []string{"x"}, Brief: "b"})
@@ -219,6 +224,7 @@ func TestForkDoesNotSetCreatedBy(t *testing.T) {
 }
 
 func TestLabelReportAndBudget(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Labels: []string{"test"}})
 
@@ -294,6 +300,7 @@ func (e *env) interruptsSent() int {
 }
 
 func TestBudgetStop(t *testing.T) {
+	t.Parallel()
 	// interrupt-pending: the turn holds at a permission prompt until interrupted, then
 	// ends interrupted.
 	e := newFixtureEnv(t, "interrupt-pending")
@@ -361,6 +368,7 @@ func TestBudgetStop(t *testing.T) {
 }
 
 func TestBudgetStatus(t *testing.T) {
+	t.Parallel()
 	var d streamStatus
 	d.initialized()
 	d.sent(true)

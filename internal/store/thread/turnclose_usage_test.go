@@ -15,6 +15,7 @@ import (
 // and message_delta all report the same one), so it matches what the result would have
 // said; a turn whose stream reported no usage yet keeps zeros.
 func TestCutTurnUsage(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		fixture string
 		// frames is how many stream lines the process got through before it ended; 0

@@ -37,6 +37,7 @@ func msgLines(uuid string) []string {
 }
 
 func TestCdEchoDrop(t *testing.T) {
+	t.Parallel()
 	echo := echoLines(t)
 	// The capture: ui_invalidate, started, init, result, completed.
 	echoDrops := []bool{false, true, false, true, true}

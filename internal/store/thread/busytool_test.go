@@ -33,6 +33,7 @@ func busyResult(id string) string {
 const busyTurnEnd = `{"type":"result","subtype":"success","is_error":false,"result":"done"}`
 
 func TestBusyToolFollowsTopLevelCalls(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		frames []string
@@ -98,6 +99,7 @@ func TestBusyToolFollowsTopLevelCalls(t *testing.T) {
 }
 
 func TestBusyToolFromCapture(t *testing.T) {
+	t.Parallel()
 	// bash.jsonl: one Bash call in one turn. Its line shows between the call and its
 	// result, and nothing is left once the turn ended.
 	data, err := os.ReadFile(fixturePath("bash"))
@@ -123,6 +125,7 @@ func TestBusyToolFromCapture(t *testing.T) {
 }
 
 func TestSetStatusDropsBusyTool(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		st     Status
 		reason string
@@ -143,6 +146,7 @@ func TestSetStatusDropsBusyTool(t *testing.T) {
 }
 
 func TestToolLine(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, input, want string
 	}{
@@ -177,6 +181,7 @@ func TestToolLine(t *testing.T) {
 // replays the turn but its result) publishes the call on the record, and the record
 // drops it with the process.
 func TestBusyToolPublishedWhileTheCallRuns(t *testing.T) {
+	t.Parallel()
 	lines := []string{
 		busyInput("toolu_1", "Bash", `{"command":"make check"}`),
 		busyTurnEnd,

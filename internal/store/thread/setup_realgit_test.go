@@ -3,6 +3,7 @@ package thread
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -76,35 +78,45 @@ func (r *realRepo) clean() {
 	}
 }
 
-// newRealGit is a thread env with one registered project, r.id, whose origin is a bare
-// repository.
+// originTemplate makes the repository every real-git test's origin is a copy of: bare, one
+// commit on main.
+var originTemplate = sync.OnceValues(func() (string, error) {
+	work, origin := filepath.Join(suiteDir, "template"), filepath.Join(suiteDir, "template.git")
+	if err := os.Mkdir(work, 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(work, "README.md"), []byte("hello\n"), 0o644); err != nil {
+		return "", err
+	}
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "."}, {"commit", "-q", "-m", "init"}, {"clone", "-q", "--bare", work, origin}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = work
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return "", fmt.Errorf("git %s: %w\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+	return origin, nil
+})
+
+// newRealGit is a thread env with one registered project, r.id: a clone of its origin, a
+// bare repository of its own.
 func newRealGit(t *testing.T, mutate ...func(*Options)) (*env, *realRepo) {
 	t.Helper()
-	cfg := filepath.Join(t.TempDir(), "gitconfig")
-	if err := os.WriteFile(cfg, []byte("[user]\n\tname = T\n\temail = t@example.com\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	r := &realRepo{t: t, path: filepath.Join(base, "proj"), root: filepath.Join(base, "worktrees"), originPath: filepath.Join(base, "origin.git")}
-	if out, err := exec.Command("git", "init", "-q", "--bare", "-b", "main", r.originPath).CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	if out, err := exec.Command("git", "init", "-q", "-b", "main", r.path).CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	if err := os.WriteFile(filepath.Join(r.path, "README.md"), []byte("hello\n"), 0o644); err != nil {
+	origin, err := originTemplate()
+	if err != nil {
 		t.Fatal(err)
 	}
-	r.git("add", ".")
-	r.git("commit", "-q", "-m", "init")
-	r.git("remote", "add", "origin", r.originPath)
-	r.git("push", "-q", "-u", "origin", "main")
-	r.git("remote", "set-head", "origin", "main")
+	if err := os.CopyFS(r.originPath, os.DirFS(origin)); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "clone", "-q", r.originPath, r.path).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
 	d, err := db.Open(context.Background(), dbtest.Path(t))
 	if err != nil {
 		t.Fatal(err)
@@ -159,6 +171,7 @@ func waitProcessGone(t *testing.T, pid int) {
 // A cancel during a real `git worktree add`, half way through its checkout: git is
 // killed, and neither the directory, its entry nor the new branch stays. Try again works.
 func TestCancelKillsARealWorktreeAdd(t *testing.T) {
+	t.Parallel()
 	e, r := newRealGit(t)
 	pidFile := filepath.Join(t.TempDir(), "smudge.pid")
 	if err := os.WriteFile(filepath.Join(r.path, ".gitattributes"), []byte("slow.txt filter=slow\n"), 0o644); err != nil {
@@ -207,12 +220,14 @@ func TestCancelKillsARealWorktreeAdd(t *testing.T) {
 // A cancel during a real fetch from a remote that never answers: the fetch goes, with what
 // it started, at once. A named branch has a fetch of its own, to ask origin about it.
 func TestCancelKillsARealFetch(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		wt   NewWorktree
 	}{{"of the base", NewWorktree{}}, {"of a named branch", NewWorktree{Branch: "cf/named"}}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, r := newRealGit(t)
 			pidFile := filepath.Join(t.TempDir(), "remote.pid")
 			script := filepath.Join(t.TempDir(), "remote.sh")
@@ -247,6 +262,7 @@ func TestCancelKillsARealFetch(t *testing.T) {
 // So a cleanup asks git, without force, and work stays with its branch; a clean worktree
 // goes, and a branch with commits outlives it.
 func TestCleanupOfARealWorktree(t *testing.T) {
+	t.Parallel()
 	ends := []struct {
 		name string
 		end  func(t *testing.T, e *env, id string) []string
@@ -295,6 +311,7 @@ func TestCleanupOfARealWorktree(t *testing.T) {
 	for _, end := range ends {
 		for _, w := range works {
 			t.Run(end.name+" with "+w.name, func(t *testing.T) {
+				t.Parallel()
 				e, r := newRealGit(t, func(o *Options) { o.Claude = "/nonexistent/claude" })
 				s, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: r.id, InitialPrompt: "do x", NewWorktree: &NewWorktree{Branch: "cf/mine"}, BackgroundSetup: true})
 				if err != nil {
@@ -325,6 +342,7 @@ func TestCleanupOfARealWorktree(t *testing.T) {
 // The user fixes what stopped the setup, and tries again at once: the retry looks at the
 // repository, not at what the project store last saw of it.
 func TestRetrySeesWhatTheUserJustFixed(t *testing.T) {
+	t.Parallel()
 	e, r := newRealGit(t)
 	s, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: r.id, InitialPrompt: "do x", NewWorktree: &NewWorktree{Branch: "main"}, BackgroundSetup: true})
 	if err != nil {
@@ -408,6 +426,7 @@ func (r *realRepo) checkedOutOrigins(s Thread, branch, tip string) {
 // A branch on origin only, with a base given: the first run saw it existed and dropped the
 // base, and a retry must not forget that.
 func TestRetryChecksOutOriginsBranch(t *testing.T) {
+	t.Parallel()
 	e, r, fg := newFlakyGit(t)
 	tip := r.onOrigin("feat/x")
 	s, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: r.id, InitialPrompt: "do x", NewWorktree: &NewWorktree{Branch: "feat/x", BaseRef: "main"}, BackgroundSetup: true})
@@ -428,6 +447,7 @@ func TestRetryChecksOutOriginsBranch(t *testing.T) {
 // The same for a typed branch that appeared on origin after the first run: it is what a
 // first run now would check out.
 func TestRetryChecksOutATypedBranchThatAppeared(t *testing.T) {
+	t.Parallel()
 	e, r, fg := newFlakyGit(t)
 	s, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: r.id, InitialPrompt: "do x", NewWorktree: &NewWorktree{Branch: "feat/y", BaseRef: "main"}, BackgroundSetup: true})
 	if err != nil {
@@ -452,6 +472,7 @@ func TestRetryChecksOutATypedBranchThatAppeared(t *testing.T) {
 // A fails after naming fix/login, an unrelated thread gets the same name and lands: Try
 // again on A must not land in B's worktree.
 func TestRetryDoesNotLandInAnUnrelatedThreadsWorktree(t *testing.T) {
+	t.Parallel()
 	e, r, fg := newFlakyGit(t)
 	e.namer = func(string) (string, error) { return "Title: Fix login\nBranch: fix/login", nil }
 	a, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: r.id, InitialPrompt: "do x", NewWorktree: &NewWorktree{}, BackgroundSetup: true})
@@ -491,6 +512,7 @@ func TestRetryDoesNotLandInAnUnrelatedThreadsWorktree(t *testing.T) {
 // A setup that made a local branch of origin's goes back to not having it: it was this
 // setup's, while origin's stays.
 func TestCleanupTakesALocalBranchOfOrigins(t *testing.T) {
+	t.Parallel()
 	e, r := newRealGit(t, func(o *Options) { o.Claude = "/nonexistent/claude" })
 	r.git("branch", "feature")
 	r.git("push", "-q", "origin", "feature")
@@ -512,6 +534,7 @@ func TestCleanupTakesALocalBranchOfOrigins(t *testing.T) {
 // Work left in a worktree after a failed start is there when the setup is tried again: the
 // placement stands, and nothing touches it.
 func TestRetryAfterAFailedStartKeepsTheWorktree(t *testing.T) {
+	t.Parallel()
 	e, r := newRealGit(t, func(o *Options) { o.Claude = "/nonexistent/claude" })
 	s, err := e.m.Create(e.ctx(), CreateOptions{ProjectID: r.id, InitialPrompt: "do x", NewWorktree: &NewWorktree{Branch: "cf/mine"}, BackgroundSetup: true})
 	if err != nil {

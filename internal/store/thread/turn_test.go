@@ -13,6 +13,7 @@ import (
 // one placed after the turn end does, subagents' items do not count, a dropped message
 // takes its start with it, and a log loaded from the database reads the same.
 func TestTurnStarted(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	now := t0
 	clock := func() time.Time { return now }
@@ -64,6 +65,7 @@ func TestTurnStarted(t *testing.T) {
 // A report is stale once a turn started after it, compared at millisecond precision (a
 // fire's and a persisted time are cut to it); never without a report.
 func TestThreadReportStale(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	done := func(at time.Time) Report { return Report{Status: ReportDone, Summary: "ok", At: at} }
 	tests := []struct {
@@ -89,6 +91,7 @@ func TestThreadReportStale(t *testing.T) {
 // A running thread publishes its turn start with the status and saves it: the prompt's
 // time after the first turn, the follow-up's after the second; the row has it too.
 func TestTurnStartedPublished(t *testing.T) {
+	t.Parallel()
 	const result = `{"type":"result","subtype":"success","is_error":false,"duration_ms":1,"num_turns":1,"result":"ok","session_id":"x","total_cost_usd":0,"usage":{"input_tokens":1,"output_tokens":1}}`
 	path := t.TempDir() + "/two-turns.jsonl"
 	if err := os.WriteFile(path, []byte(result+"\n"+result+"\n"), 0o600); err != nil {

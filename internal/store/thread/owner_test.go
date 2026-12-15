@@ -13,6 +13,7 @@ import (
 // An owned thread runs in its own cwd under home, keeps its owner across a restart, and
 // is left out of a filtered list unless asked for.
 func TestCreateOwnedThread(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	cwd := filepath.Join(e.home, "plugin-data", "hello")
 	if err := os.MkdirAll(cwd, 0o700); err != nil {
@@ -65,6 +66,7 @@ func TestCreateOwnedThread(t *testing.T) {
 }
 
 func TestCreateOwnedRefuses(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	outside := t.TempDir()
 	tests := []struct {
@@ -89,6 +91,7 @@ func TestCreateOwnedRefuses(t *testing.T) {
 // over: the plugin store calls Remove, as thread.remove does) stops Claude first, then
 // goes, Removed telling every client.
 func TestRemoveOwnedThreadMidTurn(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "write-allow")
 	cwd := filepath.Join(e.home, "plugin-data", "hello")
 	if err := os.MkdirAll(cwd, 0o700); err != nil {

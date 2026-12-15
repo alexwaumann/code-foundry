@@ -7,6 +7,7 @@ import (
 )
 
 func TestRewriteFileRefs(t *testing.T) {
+	t.Parallel()
 	worktrees := map[string]string{
 		"r-web": "/Users/me/.code-foundry/worktrees/web/cf-x",
 		"r-api": "/Users/me/.code-foundry/worktrees/api/cf-x/",

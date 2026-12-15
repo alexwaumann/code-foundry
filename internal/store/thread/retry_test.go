@@ -50,6 +50,7 @@ func retryFixture(t *testing.T) string {
 // time from the frame's clock), replaced by the next one, cleared by the next frame of
 // any other kind, and cleared when the process ends.
 func TestAPIRetryFollowsStream(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 10, 13, 9, 0, 0, 0, time.UTC)
 	re := newFixtureEnvAt(t, retryFixture(t), nil, func(o *Options) { o.Now = func() time.Time { return now } })
 	sub := bus.Subscribe[Event](re.bus, 256)

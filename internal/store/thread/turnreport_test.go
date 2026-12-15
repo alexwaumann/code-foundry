@@ -11,6 +11,7 @@ import (
 )
 
 func TestTurnReport(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 	now := t0.Add(time.Minute)
 	finished := Report{Status: ReportFinished, Summary: "Pushed it. Tests pass.", At: now}
@@ -43,6 +44,7 @@ func TestTurnReport(t *testing.T) {
 // lastTurn: the turn starts at the first top-level user message after the turn before it
 // ended; a message Claude read mid-turn (a steer, an ask's answer) does not restart it.
 func TestLastTurn(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 8, 8, 58, 34, 0, time.UTC)
 	at := func(s int) time.Time { return t0.Add(time.Duration(s) * time.Second) }
 	user := func(s int) Item { return Item{Kind: KindUserMessage, Text: "m", CreatedAt: at(s)} }
@@ -76,6 +78,7 @@ func TestLastTurn(t *testing.T) {
 // An explicit report filed before a steer in the same turn stays the turn's report: the
 // daemon's finished does not replace it.
 func TestTurnReportAcrossASteer(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 8, 8, 58, 34, 0, time.UTC)
 	blocked := Report{Status: ReportBlocked, Summary: "no key", At: t0.Add(5 * time.Second)}
 	tests := []struct {
@@ -104,6 +107,7 @@ func TestTurnReportAcrossASteer(t *testing.T) {
 
 // A message that reached the thread after the wake fired does not take its last message away.
 func TestItemsUntil(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 	items := []Item{{Kind: KindUserMessage, CreatedAt: t0}, {Kind: KindAssistantText, Text: "Done.", CreatedAt: t0.Add(time.Second)},
 		{Kind: KindTurnEnd, CreatedAt: t0.Add(time.Second)}, {Kind: KindUserMessage, CreatedAt: t0.Add(3 * time.Second)}}
@@ -117,6 +121,7 @@ func TestItemsUntil(t *testing.T) {
 }
 
 func TestParseShortstat(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		in      string
 		f, a, d int
@@ -135,6 +140,7 @@ func TestParseShortstat(t *testing.T) {
 
 // Against a real repository: a local branch, then pushed, then behind its push, then dirty.
 func TestGitCheckoutFacts(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	origin, repo := filepath.Join(dir, "origin.git"), filepath.Join(dir, "repo")
 	git := func(d string, args ...string) {
@@ -192,6 +198,7 @@ func TestGitCheckoutFacts(t *testing.T) {
 // End to end on the fake claude: a created thread's turn ends without a report, the daemon
 // files finished, and its creator's wake has the whole message and the git facts.
 func TestCreatedThreadTurnEndsInAReport(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnvAt(t, fixturePath("text-table"), nil, func(o *Options) {
 		o.CheckoutFacts = func(context.Context, string, string) (CheckoutFacts, bool) {
 			return CheckoutFacts{Branch: "cf/work", Head: "3f2a1c", Pushed: true, Files: 2}, true
@@ -212,6 +219,7 @@ func TestCreatedThreadTurnEndsInAReport(t *testing.T) {
 
 // A user's own thread gets no report it did not file.
 func TestUserThreadTurnFilesNoReport(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnvAt(t, fixturePath("text-table"), nil)
 	s := e.create(CreateOptions{Name: "mine", InitialPrompt: "go"})
 	e.waitItems(s.ID, "the turn end", func(items []Item) bool { return turnEnds(items) == 1 })

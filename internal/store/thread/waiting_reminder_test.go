@@ -8,6 +8,7 @@ import (
 // Which turns are a timer's: a message that starts a turn decides; one that joins a
 // running turn can only make it one.
 func TestNoteTurnMessage(t *testing.T) {
+	t.Parallel()
 	timer := &outgoing{origin: OriginWake, wakeJSON: `{"kind": "timer"}`}
 	child := &outgoing{origin: OriginWake, wakeJSON: `{"kind": "thread"}`}
 	user := &outgoing{text: "hi"}
@@ -27,6 +28,7 @@ func TestNoteTurnMessage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := e.stopped("p")
 			e.m.mu.Lock()
@@ -46,6 +48,7 @@ func TestNoteTurnMessage(t *testing.T) {
 // e13-1: a turn a timer started ends needing attention though the thread still waits on
 // a working child; a turn the user started waits as before.
 func TestTimerTurnNeedsAttention(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(), timerOpts)
 	p := e.stopped("orchestrator")

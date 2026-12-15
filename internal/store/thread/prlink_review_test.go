@@ -29,6 +29,7 @@ func reviewFacts(links []LinkedPullRequest) []string {
 // manual, as a link by hand does), and records the head and the time; it publishes; the
 // creator's copy carries no role; it all survives a restart.
 func TestLinkReviewPullRequest(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		setup func(e *env, c string) // what c has before the review
@@ -54,6 +55,7 @@ func TestLinkReviewPullRequest(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			var clock atomic.Int64
 			clock.Store(time.UnixMilli(1_000_000).UnixNano())
 			e := newEnv(t, func(o *Options) { o.Now = func() time.Time { return time.Unix(0, clock.Load()) } })
@@ -100,6 +102,7 @@ func TestLinkReviewPullRequest(t *testing.T) {
 // hand-off without a head keeps the recorded one; marking does not change the link's
 // first-seen time.
 func TestLinkReviewAgain(t *testing.T) {
+	t.Parallel()
 	var clock atomic.Int64
 	clock.Store(time.UnixMilli(1_000_000).UnixNano())
 	e := newEnv(t, func(o *Options) { o.Now = func() time.Time { return time.Unix(0, clock.Load()) } })
@@ -147,6 +150,7 @@ func TestLinkReviewAgain(t *testing.T) {
 // neither by the default-branch settle nor by a member's removal, and so the creator's
 // copy of it stays too; the plain branch link beside it goes, with its copy.
 func TestReviewLinkSurvivesBranchSettle(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ids, _ := lineage(e, [][2]string{{"p", ""}, {"c", "p"}})
 	c, p := ids["c"], ids["p"]
@@ -178,6 +182,7 @@ func TestReviewLinkSurvivesBranchSettle(t *testing.T) {
 // TestLoadLinksIgnoresReviewOnChildRow: a review row under a child copy (never written
 // by the store) is not read as a review: the copy carries no role.
 func TestLoadLinksIgnoresReviewOnChildRow(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "t"})
 	l := childLink(1)

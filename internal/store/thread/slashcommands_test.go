@@ -46,6 +46,7 @@ func names(cs []SlashCommand) []string {
 }
 
 func TestDeniedSlashCommand(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, description string
 		reason            SlashDenyReason // "" when offered
@@ -85,6 +86,7 @@ func TestDeniedSlashCommand(t *testing.T) {
 }
 
 func TestRefusedSlashCommand(t *testing.T) {
+	t.Parallel()
 	offered := func(names ...string) func(string) bool {
 		return func(n string) bool { return slices.Contains(names, n) }
 	}
@@ -146,6 +148,7 @@ func TestRefusedSlashCommand(t *testing.T) {
 }
 
 func TestVisibleSlashCommands(t *testing.T) {
+	t.Parallel()
 	b := func(name, desc string) claudestream.SlashCommand {
 		return claudestream.SlashCommand{Name: name, Description: desc, Builtin: true}
 	}
@@ -192,6 +195,7 @@ func TestVisibleSlashCommands(t *testing.T) {
 
 // The real list: 68 commands from Claude Code 2.1.296, 26 of them denied (6 replaced, 18 terminal-only, 2 retired).
 func TestVisibleSlashCommandsFixture(t *testing.T) {
+	t.Parallel()
 	init, pushes := fixtureCommands(t)
 	got := visibleSlashCommands(init)
 	have := names(got)
@@ -223,6 +227,7 @@ func TestVisibleSlashCommandsFixture(t *testing.T) {
 
 // setSlashCommands publishes a change only; nil (dropped) differs from an empty list.
 func TestThreadLogSlashCommands(t *testing.T) {
+	t.Parallel()
 	b := bus.New()
 	sub := bus.Subscribe[ThreadEvent](b, 16)
 	defer sub.Close()
@@ -262,6 +267,7 @@ func TestThreadLogSlashCommands(t *testing.T) {
 
 // A push handled before the handshake's answer wins: the answer is older.
 func TestRunnerSlashCommandsOrder(t *testing.T) {
+	t.Parallel()
 	init := []claudestream.SlashCommand{{Name: "compact", Builtin: true}}
 	push := []claudestream.SlashCommand{{Name: "compact", Builtin: true}, {Name: "mine"}}
 	tests := []struct {
@@ -330,6 +336,7 @@ func (re *env) waitCommands(id, what string, cond func([]SlashCommand) bool) []S
 // commands_changed push replaces it; an effort restart takes the new process's list;
 // the process ending drops it.
 func TestRenderedSlashCommands(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnvAt(t, writeCommandsTurn(t), []string{"CF_FAKE_CLAUDE_COMMANDS=" + fixturePath("commands")})
 	sub := bus.Subscribe[ThreadEvent](re.bus, 1024)
 	defer sub.Close()

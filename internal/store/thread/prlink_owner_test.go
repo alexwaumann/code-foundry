@@ -7,6 +7,7 @@ import (
 )
 
 func TestLinkOwner(t *testing.T) {
+	t.Parallel()
 	own := func(slug string, n int, src LinkSource) LinkedPullRequest {
 		return LinkedPullRequest{Slug: slug, Number: n, Source: src}
 	}
@@ -60,6 +61,7 @@ func TestLinkOwner(t *testing.T) {
 }
 
 func TestLinkOwnerDepth(t *testing.T) {
+	t.Parallel()
 	// A chain of MaxLineageDepth hops resolves; one more answers the thread itself.
 	chain := func(hops int) func(string) ([]LinkedPullRequest, bool) {
 		return func(id string) ([]LinkedPullRequest, bool) {
@@ -82,6 +84,7 @@ func TestLinkOwnerDepth(t *testing.T) {
 }
 
 func TestPullRequestOwnerManager(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	ids, _ := lineage(e, [][2]string{{"p", ""}, {"c", "p"}, {"g", "c"}, {"solo", ""}})
 	e.m.linkPullRequests(ids["g"], childLinks(1))
@@ -127,6 +130,7 @@ func TestPullRequestOwnerManager(t *testing.T) {
 }
 
 func TestAddNote(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	live := e.connected(CreateOptions{Name: "live"})
 	stopped := e.stopped("stopped")

@@ -52,6 +52,7 @@ func hasEffortNote(label string) func([]Item) bool {
 // An idle thread restarts at once: the new process resumes the conversation with the
 // new effort and keeps the rest of the launch; a send during the restart waits for it.
 func TestRenderedSetEffortIdleRestarts(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "text-table")
 	s := re.create(CreateOptions{Model: "haiku", Effort: "low", PermissionMode: PermissionSupervised})
 	re.waitFor(s.ID, "idle", func(s Thread) bool { return s.Status == StatusIdle })
@@ -99,6 +100,7 @@ func TestRenderedSetEffortIdleRestarts(t *testing.T) {
 
 // A busy thread keeps its process until the turn ends; then it restarts.
 func TestRenderedSetEffortWaitsForTheTurn(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "write-allow")
 	s := re.create(CreateOptions{Effort: "low", PermissionMode: PermissionSupervised, InitialPrompt: "write"})
 	re.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })
@@ -127,6 +129,7 @@ func TestRenderedSetEffortWaitsForTheTurn(t *testing.T) {
 }
 
 func TestRenderedSetEffortRefusals(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "text-table")
 	s := re.create(CreateOptions{})
 	re.waitFor(s.ID, "idle", func(s Thread) bool { return s.Status == StatusIdle })
@@ -149,6 +152,7 @@ func TestRenderedSetEffortRefusals(t *testing.T) {
 // A mode change Claude reports (allow for session applying a setMode suggestion) is
 // recorded on the row; modes the app does not offer are ignored.
 func TestRenderedFollowsClaudesModeChange(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "text-table")
 	s := re.create(CreateOptions{PermissionMode: PermissionSupervised})
 	re.waitFor(s.ID, "idle", func(s Thread) bool { return s.Status == StatusIdle })
@@ -290,6 +294,7 @@ func waitErr(t *testing.T, what string, ch <-chan error) error {
 // What happens to calls made while an effort restart is between processes (the old one
 // lingers 400 ms after its stdin closes, so they land in the gap).
 func TestRenderedSetEffortGap(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		env    []string
@@ -418,6 +423,7 @@ func TestRenderedSetEffortGap(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			vars := append([]string{"CF_FAKE_CLAUDE_EXIT_DELAY=400ms", "CF_FAKE_CLAUDE_ONCE=" + filepath.Join(t.TempDir(), "once")}, tt.env...)
 			var mutate []func(*Options)
 			if tt.mutate != nil {
@@ -473,6 +479,7 @@ func heldItemThenStarted(t *testing.T, re *env, s Thread, failText string) {
 // returns its item, which stays in the timeline with the failures after it; the thread
 // is stopped, and the next message (claude back) starts it.
 func TestRenderedSetEffortRespawnExecFails(t *testing.T) {
+	t.Parallel()
 	link := filepath.Join(t.TempDir(), "claude")
 	if err := os.Symlink(fakeClaudeBin, link); err != nil {
 		t.Fatal(err)
@@ -524,6 +531,7 @@ func TestRenderedSetEffortRespawnExecFails(t *testing.T) {
 // The respawn's argv is the original launch's but for the conversation (--resume, no
 // --session-id) and the effort, plus what allow for session granted the old process.
 func TestRenderedSetEffortRespawnArgv(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "bash")
 	s := re.create(CreateOptions{Model: "haiku", Effort: "low", PermissionMode: PermissionAcceptEdits, InitialPrompt: "run it"})
 	re.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })
@@ -572,6 +580,7 @@ func TestRenderedSetEffortRespawnArgv(t *testing.T) {
 }
 
 func TestGrants(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		json []string
@@ -604,6 +613,7 @@ func TestGrants(t *testing.T) {
 // Answering a request Claude already withdrew (an interrupt withdraws what is pending)
 // is NotFound, which the GUI shows as a quiet notice; the item stays withdrawn.
 func TestRenderedRespondToWithdrawnRequest(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "interrupt-pending")
 	s := re.create(CreateOptions{PermissionMode: PermissionSupervised, InitialPrompt: "write"})
 	re.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })

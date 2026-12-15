@@ -10,6 +10,7 @@ import (
 // gone from the snapshot and its tombstone is in: the hidden children it takes with it
 // first, then the thread. A failed removal calls nothing.
 func TestRemoveCallsRemovedHook(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// children are created by the removed thread; missing removes an unknown id.
@@ -23,6 +24,7 @@ func TestRemoveCallsRemovedHook(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			type call struct {
 				t                  Thread
 				inSnap, tombstoned bool

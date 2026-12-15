@@ -60,6 +60,7 @@ func fakeCalls(t *testing.T, dir string) [][]string {
 }
 
 func TestClaudeNamer(t *testing.T) {
+	t.Parallel()
 	hardened := append(namingArgs("claude-opus-5-5[1m]", false), "--", "<prompt>")
 	minimal := append(namingArgs("claude-opus-5-5[1m]", true), "--", "<prompt>")
 	tests := []struct {
@@ -154,6 +155,7 @@ echo "API Error: 429 rate limited"; exit 1`,
 }
 
 func TestIsFlagRefused(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		msg  string
 		want bool
@@ -183,6 +185,7 @@ func TestIsFlagRefused(t *testing.T) {
 // TestClaudeNamerModel checks the model reaches the command per call: no
 // WithUtilityModel names with the default, and a later call can pick another model.
 func TestClaudeNamerModel(t *testing.T) {
+	t.Parallel()
 	bin, dir := fakeClaude(t, `echo fix-login-bug`)
 	namer := ClaudeNamer(bin, t.TempDir(), slog.New(slog.DiscardHandler))
 	for _, ctx := range []context.Context{context.Background(), WithUtilityModel(context.Background(), "claude-haiku-5-5[1m]")} {
@@ -202,6 +205,7 @@ func TestClaudeNamerModel(t *testing.T) {
 // TestClaudeNamerBranch checks one call returns both fields when a branch is asked for,
 // and that a reply with neither is an error.
 func TestClaudeNamerBranch(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, body string
 		want       Naming

@@ -53,6 +53,7 @@ func envValue(env []string, key string) (string, bool) {
 // entries in front of PATH. A spawn may wait for them, the effort restart never, and it
 // reads the current contribution.
 func TestSpawnExtras(t *testing.T) {
+	t.Parallel()
 	skills, att, plug := filepath.Join(t.TempDir(), "claude"), filepath.Join(t.TempDir(), "attachments"), t.TempDir()
 	bin := filepath.Join(t.TempDir(), "bin")
 	rec := &extrasRecorder{x: SpawnExtras{Env: []string{"CF_HELLO=1"}, PathPrepend: []string{bin}, AddDirs: []string{plug}}}
@@ -140,6 +141,7 @@ func TestSpawnExtras(t *testing.T) {
 }
 
 func TestPrependPath(t *testing.T) {
+	t.Parallel()
 	sep := string(os.PathListSeparator)
 	tests := []struct {
 		name   string

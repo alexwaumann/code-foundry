@@ -248,6 +248,7 @@ func (w *watchRecorder) list() []string { return slices.Sorted(maps.Keys(w.watch
 // A subagent run's own file is watched while the run is open, never its subagents/
 // directory.
 func TestRunWatchesItsFile(t *testing.T) {
+	t.Parallel()
 	c := runLines(t)
 	tests := []struct {
 		name string
@@ -373,6 +374,7 @@ func TestThreadsInOneFolderCostFewFDs(t *testing.T) {
 // A first turn that ends before the tick finds its transcript is read at turn end: its
 // usage is folded at once, and only once.
 func TestTurnEndReadsANewTranscript(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.Tick = time.Hour })
 	s := e.connected(CreateOptions{Name: "driver"})
 	cid := argOf(e.spec(s.ID).Argv, "--session-id")

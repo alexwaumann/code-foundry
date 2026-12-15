@@ -30,6 +30,7 @@ type forwardStep struct {
 // change before that (the parent's waiting-on-children count, a viewed "finished"
 // cleared, the turn that was running when the message came ending without reading it).
 func TestSubscribeSendGate(t *testing.T) {
+	t.Parallel()
 	const msg = 5
 	tests := []struct {
 		name   string
@@ -57,6 +58,7 @@ func TestSubscribeSendGate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			parent, child := e.stopped("parent"), e.stopped("child")
 			e.handledStep(child.ID, finished, 3) // a finished turn from before the task
@@ -101,6 +103,7 @@ func TestSubscribeSendGate(t *testing.T) {
 // Unarmed (the send failed, or has not happened yet): never fires, whatever the target
 // does. Armed without a subscription before it (AfterOrdinal alone): gated the same way.
 func TestSubscribeSendGateUnarmed(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent, child := e.stopped("parent"), e.stopped("child")
 	e.handledStep(child.ID, busy, 0)
@@ -131,6 +134,7 @@ func TestSubscribeSendGateUnarmed(t *testing.T) {
 // forwards' both), not an earlier wake about a turn from before. A reused one-shot (another
 // forward's) waits for the later message and carries both notes once.
 func TestSubscribeSendGateExisting(t *testing.T) {
+	t.Parallel()
 	t.Run("a repeat --notify subscription", func(t *testing.T) {
 		e := newEnv(t)
 		parent, child := e.stopped("parent"), e.stopped("child")
@@ -233,6 +237,7 @@ func TestSubscribeSendGateExisting(t *testing.T) {
 
 // The gate is for thread targets, one of the two at a time.
 func TestSubscribeSendGateRefused(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	parent, child := e.stopped("parent"), e.stopped("child")
 	for name, o := range map[string]SubscribeOptions{
@@ -251,6 +256,7 @@ func TestSubscribeSendGateRefused(t *testing.T) {
 // is fine, the send revives it, and the arming then gates the wake as for any owner: one
 // wake, after the turn that read the message. Without a send it stays refused once armed.
 func TestSubscribeSendGateArchivedTarget(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "text-table")
 	parent := e.stopped("parent")
 	child := e.create(CreateOptions{InitialPrompt: "first"})

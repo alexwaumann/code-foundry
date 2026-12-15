@@ -64,6 +64,7 @@ func (h *createdHook) got() []string {
 // recorded base. The conversation resumes; the timeline says what happened; the
 // on-worktree-create hook runs again. Anything outside the rule keeps the refusal.
 func TestSendRecreatesRemovedWorktree(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		base string // CreateOptions.NewWorktree.BaseRef
@@ -122,6 +123,7 @@ func TestSendRecreatesRemovedWorktree(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, re := newRecreatingEnv(t)
 			s := e.create(CreateOptions{ProjectID: "r1", InitialPrompt: "first", NewWorktree: &NewWorktree{BaseRef: tt.base}})
 			e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -212,6 +214,7 @@ func TestSendRecreatesRemovedWorktree(t *testing.T) {
 
 // A start without a message (Reconnect, running) recreates too, and still notes it.
 func TestReconnectRecreatesRemovedWorktree(t *testing.T) {
+	t.Parallel()
 	e, re := newRecreatingEnv(t)
 	s := e.create(CreateOptions{ProjectID: "r1", InitialPrompt: "first", NewWorktree: &NewWorktree{}})
 	e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -239,6 +242,7 @@ func TestReconnectRecreatesRemovedWorktree(t *testing.T) {
 
 // Fork copies what the parent's worktree was made for.
 func TestForkCopiesWorktreeOrigin(t *testing.T) {
+	t.Parallel()
 	e, _ := newRecreatingEnv(t)
 	s := e.create(CreateOptions{ProjectID: "r1", InitialPrompt: "first", NewWorktree: &NewWorktree{BaseRef: "origin/release"}})
 	e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -259,6 +263,7 @@ func TestForkCopiesWorktreeOrigin(t *testing.T) {
 // the on-worktree-create hook runs for the fork, and neither row keeps the stale HEAD.
 // A cwd that cannot be made again, a refused turn and a failed recreation make nothing.
 func TestForkRecreatesRemovedWorktree(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// refs as TestSendRecreatesRemovedWorktree's ("<b>" is the thread's branch).
@@ -291,6 +296,7 @@ func TestForkRecreatesRemovedWorktree(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, re := newRecreatingEnv(t)
 			s := e.create(CreateOptions{ProjectID: "r1", InitialPrompt: "first", NewWorktree: &NewWorktree{}})
 			e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -394,6 +400,7 @@ func newRecreatingEnv(t *testing.T) (*env, *recreatingEnv) {
 // The default FetchBranch is the project store's, which takes turns with the other fetches
 // of the repository.
 func TestOriginFetcher(t *testing.T) {
+	t.Parallel()
 	f := projecttest.New(nil)
 	f.Put(project.Project{ID: "r1", Path: "/r", Git: true})
 	f.SetRefs("r1", project.Refs{Remote: []string{"origin/there", "fork/elsewhere"}})
@@ -420,6 +427,7 @@ func TestOriginFetcher(t *testing.T) {
 // Another command can bring origin's branch while this one's own fetch fails. The branch is
 // then there, and making it new would hide origin's.
 func TestLooksAgainAfterAFailedFetch(t *testing.T) {
+	t.Parallel()
 	refs := &recreateRefs{}
 	e, _ := newWorktreeEnv(t, nil, func(o *Options) {
 		o.RefExists = refs.exists
@@ -448,6 +456,7 @@ func TestLooksAgainAfterAFailedFetch(t *testing.T) {
 // Rows from before the branch column get it from their worktree once their project
 // listed worktrees; the others are left without one.
 func TestBackfillBranch(t *testing.T) {
+	t.Parallel()
 	snap := &project.Snapshot{Projects: []project.Project{
 		{ID: "r1", Worktrees: []project.Worktree{
 			{ProjectID: "r1", Path: "/w/main", IsMain: true, Branch: "main"},
@@ -485,6 +494,7 @@ func TestBackfillBranch(t *testing.T) {
 // At startup a row the app made the worktree of, without a branch, gets its worktree's
 // branch, persisted.
 func TestBackfillBranchesAtStartup(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	wt := filepath.Join(t.TempDir(), "wt")
 	if err := os.MkdirAll(wt, 0o755); err != nil {

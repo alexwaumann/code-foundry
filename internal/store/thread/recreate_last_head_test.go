@@ -14,6 +14,7 @@ import (
 // The branch a removed checkout is made again on: its last HEAD while that exists
 // locally or on origin, else the created-for branch, looked up as before.
 func TestRecreateBranch(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, last string
 		local      []string // local branches
@@ -61,6 +62,7 @@ func TestRecreateBranch(t *testing.T) {
 // A cleanup about to remove a worktree records the branch it has for the threads whose
 // checkout it is, persisted; a detached HEAD or the created-for branch records nothing.
 func TestRememberHead(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// w is the worktree removed; "<path>" is the thread's cwd, "<b>" its branch.
@@ -75,6 +77,7 @@ func TestRememberHead(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, _ := newRecreatingEnv(t)
 			s := e.create(CreateOptions{ProjectID: "r1", InitialPrompt: "first", NewWorktree: &NewWorktree{}})
 			e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -115,6 +118,7 @@ func mapsEqual(a, b map[string]string) bool {
 // or checked out in the main checkout, on the created-for branch as before. The note
 // names the branch checked out, and the record is dropped once HEAD is live again.
 func TestSendRecreatesOnLastHead(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// refs and onFetch as TestSendRecreatesRemovedWorktree's ("<b>" the created-for branch).
@@ -137,6 +141,7 @@ func TestSendRecreatesOnLastHead(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, re := newRecreatingEnv(t)
 			s := e.create(CreateOptions{ProjectID: "r1", InitialPrompt: "first", NewWorktree: &NewWorktree{}})
 			e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -207,6 +212,7 @@ func TestSendRecreatesOnLastHead(t *testing.T) {
 // HEAD, or the created-for branch with nothing recorded) the thread takes that one over
 // and the timeline says so.
 func TestStartRemakesMemberOnLastHead(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		last string // recorded for r1's worktree; "" none
@@ -226,6 +232,7 @@ func TestStartRemakesMemberOnLastHead(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			refs := &recreateRefs{}
 			refs.set([]string{"refs/heads/feat/f", "refs/heads/feat/y"}, nil)
 			e, rr := multiEnv(t, func(o *Options) {

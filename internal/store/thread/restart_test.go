@@ -16,6 +16,7 @@ func hasRestartNote(items []Item) bool {
 // session, the rest of the launch kept) and the current spawn extras; the timeline
 // says so, and the effort is unchanged (no effort note).
 func TestRestartIdle(t *testing.T) {
+	t.Parallel()
 	re := newEnv(t)
 	x := &scopedExtras{}
 	x.set(extrasOf(hello("CF_HELLO=1")), SpawnExtras{})
@@ -62,6 +63,7 @@ func TestRestartIdle(t *testing.T) {
 // interrupt-pending would ask the withdrawn request again under the same id and reopen
 // its item.
 func TestRestartBusyInterrupts(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnvAt(t, fixturePath("interrupt-pending"), []string{"CF_FAKE_CLAUDE_RESUME_FIXTURE=" + fixturePath("text-table")})
 	s := re.create(CreateOptions{PermissionMode: PermissionSupervised, InitialPrompt: "write"})
 	re.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })
@@ -108,6 +110,7 @@ func hasRestartNoteItem(it Item) bool { return it.Kind == KindCommandOutput && i
 
 // A thread whose Claude is not running is left as it is; an unknown one is NotFound.
 func TestRestartNotRunning(t *testing.T) {
+	t.Parallel()
 	re := newEnv(t)
 	s := re.connected(CreateOptions{})
 	if err := re.m.Close(re.ctx(), s.ID); err != nil {
@@ -130,6 +133,7 @@ func TestRestartNotRunning(t *testing.T) {
 // does not hold the restart forever: after CloseTimeout it goes ahead, the open turn is
 // closed and the new process resumes the conversation.
 func TestRestartForcedAfterTimeout(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "write-allow", func(o *Options) { o.CloseTimeout = 300 * time.Millisecond })
 	s := re.create(CreateOptions{PermissionMode: PermissionSupervised, InitialPrompt: "write"})
 	re.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })

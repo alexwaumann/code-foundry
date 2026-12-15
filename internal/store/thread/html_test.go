@@ -15,6 +15,7 @@ import (
 )
 
 func TestHTMLPage(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
 	cwd := filepath.Join(home, "proj")
@@ -91,6 +92,7 @@ func TestHTMLPage(t *testing.T) {
 // ShowHTML puts the item in a running thread's log through its runner and in a stopped
 // one's directly; both persist and come back after a restart.
 func TestShowHTMLLiveStoppedAndRestart(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	if err := os.MkdirAll(e.home, 0o755); err != nil {
 		t.Fatal(err)
@@ -145,6 +147,7 @@ func TestShowHTMLLiveStoppedAndRestart(t *testing.T) {
 // process ends afterwards, no "Interrupted" turn end follows it, and the log ends with
 // the page (inline-html-2-fixes.md).
 func TestPageOutsideATurnEndsNoTurn(t *testing.T) {
+	t.Parallel()
 	type end func(e *env, s Thread)
 	exit := func(e *env, s Thread) { e.exit(s.ID, 0) }
 	closeIt := func(e *env, s Thread) {
@@ -211,6 +214,7 @@ func TestPageOutsideATurnEndsNoTurn(t *testing.T) {
 // shownHTML: the card of a page shown since the last message the user sent (a queued
 // one does not count), matched by the path it shows whether stored relative or not.
 func TestLiveHTML(t *testing.T) {
+	t.Parallel()
 	page := func(id, path, base string) Item {
 		return Item{ID: id, Kind: KindHTML, HTML: &HTMLPage{Path: path, BaseDir: base}}
 	}
@@ -247,6 +251,7 @@ func TestLiveHTML(t *testing.T) {
 // ShowHTML of a page still live adds no card: it returns that card, renamed when a new
 // title is given; again adds one anyway.
 func TestShowHTMLReusesTheLiveCard(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	if err := os.MkdirAll(e.home, 0o755); err != nil {
 		t.Fatal(err)
@@ -312,6 +317,7 @@ func TestShowHTMLReusesTheLiveCard(t *testing.T) {
 }
 
 func TestVisualSnapshots(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{NoProject: true})
 	for _, o := range []ShowHTMLOptions{{Markup: " "}, {Markup: "x", Panel: true}, {Markup: "x", Again: true}, {Markup: strings.Repeat("x", 256<<10+1)}} {
@@ -356,6 +362,7 @@ func TestVisualSnapshots(t *testing.T) {
 }
 
 func TestPageCardMetadata(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.create(CreateOptions{NoProject: true})
 	path := filepath.Join(e.home, "report.html")

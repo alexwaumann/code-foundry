@@ -10,6 +10,7 @@ import (
 // answer names how it was resolved, keeping the error kind it had (thread.respond reads
 // the items again on it; docs/notes/thread-respond-resolved-requests.md).
 func TestRespondNotPendingNamesResolution(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		first func(e *env, id, req string)

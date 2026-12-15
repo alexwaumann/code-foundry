@@ -9,6 +9,7 @@ import (
 )
 
 func TestReportCoversTurn(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 10, 21, 1, 22, 35, 0, time.UTC)
 	user := func(at time.Time, origin MessageOrigin) Item {
 		return Item{Kind: KindUserMessage, CreatedAt: at, Origin: origin}
@@ -48,6 +49,7 @@ func TestReportCoversTurn(t *testing.T) {
 // Who gets a restart notice for a cut turn of its own (e10-1), and the fires about
 // threads the daemon's death cut after their final report (e10-7).
 func TestPlanRestartWakesCutTurns(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 10, 21, 1, 24, 6, 0, time.UTC)
 	now := t0.Add(time.Second)
 	cut := func(id string) Thread {
@@ -120,6 +122,7 @@ func TestPlanRestartWakesCutTurns(t *testing.T) {
 // queued behind it that Claude never got; a notice alone about a turn a wake started is
 // not sent.
 func TestRestartNoticeOwnTurn(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 21, 1, 24, 30, 0, time.UTC)
 	user := func(text string, origin MessageOrigin) Item {
 		return Item{Kind: KindUserMessage, Text: text, Origin: origin}
@@ -217,6 +220,7 @@ func TestRestartNoticeOwnTurn(t *testing.T) {
 // End to end: a thread with no subscriptions whose turn on the user's message the stop
 // cut is told after the restart, quoting it (e10-1).
 func TestRestartNoticeForACutTurn(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnvAt(t, hangFixture(t), nil)
 	s := e.create(CreateOptions{Name: "Ember", InitialPrompt: "Add a streak freeze"})
 	e.waitFor(s.ID, "busy", func(s Thread) bool { return s.Status == StatusBusy && s.State == StateConnected })
@@ -244,6 +248,7 @@ func TestRestartNoticeForACutTurn(t *testing.T) {
 // last one, counts the two, and delivers neither: they stay not sent, for the user's
 // Re-send (a fuzz pass found the last queued one quoted as the turn's message).
 func TestRestartNoticeWithMessagesQueuedBehindTheCutTurn(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnvAt(t, hangFixture(t), nil)
 	s := e.create(CreateOptions{Name: "Ember", InitialPrompt: "Add a streak freeze"})
 	e.waitFor(s.ID, "busy", func(s Thread) bool { return s.Status == StatusBusy && s.State == StateConnected })
@@ -292,6 +297,7 @@ func TestRestartNoticeWithMessagesQueuedBehindTheCutTurn(t *testing.T) {
 // e10-7: a turn the stop cut after its final report finished: needs attention
 // "finished", no resume note; its subscriber's wake after the restart says so.
 func TestReportedBeforeTheStop(t *testing.T) {
+	t.Parallel()
 	t.Run("a clean stop", func(t *testing.T) {
 		r := newRestartEnv(t)
 		done := r.kids[0]

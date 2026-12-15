@@ -19,6 +19,7 @@ func (e *env) waitUserText(prefix string) string {
 // sends it, starts with it (the budget raised since), its item keeps it, and it is
 // cleared, for good, once sent.
 func TestResumeNoteBudget(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "interrupt-pending")
 	s := e.create(CreateOptions{BudgetUSD: 0.001, InitialPrompt: "write hello.txt"})
 	e.waitFor(s.ID, "the permission prompt", func(s Thread) bool { return strings.HasPrefix(s.StatusReason, "permission:") })
@@ -90,6 +91,7 @@ func TestResumeNoteBudget(t *testing.T) {
 // Another thread's interrupt of a running turn leaves a note naming it; the user's
 // (no by), a thread's own, or one of an idle thread does not.
 func TestResumeNoteInterrupt(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "interrupt-pending")
 	lead := e.connected(CreateOptions{Name: "Lead"})
 	s := e.create(CreateOptions{InitialPrompt: "write hello.txt"})
@@ -134,6 +136,7 @@ func TestResumeNoteInterrupt(t *testing.T) {
 }
 
 func TestMidTurn(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		s    Thread
@@ -161,6 +164,7 @@ func TestMidTurn(t *testing.T) {
 // A turn the daemon's stop cuts off, or one that died with the daemon, leaves a
 // restart note; a thread at its prompt gets none.
 func TestResumeNoteRestart(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "interrupt-pending")
 	idle := e.connected(CreateOptions{})
 	s := e.create(CreateOptions{InitialPrompt: "write hello.txt"})

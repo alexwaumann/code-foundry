@@ -12,6 +12,7 @@ import (
 )
 
 func TestParsePullRequestTarget(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct{ in, want string }{
 		{"alexwaumann/code-foundry#210", "alexwaumann/code-foundry#210"},
 		{"  Acme/Web.Site#7 ", "acme/web.site#7"},
@@ -43,6 +44,7 @@ func TestParsePullRequestTarget(t *testing.T) {
 }
 
 func TestSubscribeTargetPullRequest(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		o    SubscribeOptions
 		cond Condition
@@ -87,6 +89,7 @@ func checksChange(old, new PRChecks) PullRequestChange {
 }
 
 func TestMatchPullRequest(t *testing.T) {
+	t.Parallel()
 	push := PullRequestChange{Kind: PRChangeHeadPushed, OldHeadSHA: "a", NewHeadSHA: "b"}
 	reviews := PullRequestChange{Kind: PRChangeReviews, OldCount: 0, NewCount: 1}
 	decision := PullRequestChange{Kind: PRChangeReviewDecision, OldReviewDecision: "REVIEW_REQUIRED", NewReviewDecision: "APPROVED"}
@@ -147,6 +150,7 @@ func TestMatchPullRequest(t *testing.T) {
 }
 
 func TestPRAlreadyMet(t *testing.T) {
+	t.Parallel()
 	open := func(c PRChecks) PullRequestInfo { return PullRequestInfo{State: "open", Checks: c} }
 	tests := []struct {
 		p    PullRequestInfo
@@ -170,6 +174,7 @@ func TestPRAlreadyMet(t *testing.T) {
 }
 
 func TestPRWakeMessage(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)
 	p := PullRequestInfo{Slug: "alexwaumann/code-foundry", Number: 210, URL: "https://github.com/alexwaumann/code-foundry/pull/210",
 		Title: "gh: pullRequestChanged events", State: "open", HeadSHA: "4a3d1baedec1", HeadRef: "cf/x", ReviewDecision: "APPROVED",
@@ -318,6 +323,7 @@ func wakeTitles(items []Item) []string {
 }
 
 func TestPullRequestSubscriptions(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	prs := newFakePRs()
 	e := newEnv(t, prs.opts)
@@ -429,6 +435,7 @@ func TestPullRequestSubscriptions(t *testing.T) {
 }
 
 func TestPullRequestSubscriptionsClosed(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	prs := newFakePRs()
 	e := newEnv(t, prs.opts)
@@ -462,6 +469,7 @@ func TestPullRequestSubscriptionsClosed(t *testing.T) {
 }
 
 func TestPullRequestSubscriptionsRefuse(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.stopped("a")
 	if _, err := e.m.Subscribe(e.ctx(), SubscribeOptions{SubscriberID: a.ID, TargetPullRequest: "a/b#1"}); !errors.Is(err, ErrFailedPrecondition) {
@@ -491,6 +499,7 @@ func TestPullRequestSubscriptionsRefuse(t *testing.T) {
 // for what happened while the daemon was stopped, and the next change fires. Archiving
 // the subscriber deletes them.
 func TestPullRequestSubscriptionsRehydrate(t *testing.T) {
+	t.Parallel()
 	const target = "acme/web#7"
 	prs := newFakePRs()
 	e := newEnv(t, prs.opts)

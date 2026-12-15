@@ -47,6 +47,7 @@ func isIdleStatus(s Thread) bool { return s.Status == StatusIdle && s.StatusReas
 // The acknowledge rule against presence: a viewer acknowledges a finished turn only
 // while presence is attended, and a rise to attended acknowledges the viewed threads.
 func TestAttendedAcknowledge(t *testing.T) {
+	t.Parallel()
 	type step string
 	const (
 		watch      step = "watch"     // open a viewer
@@ -95,6 +96,7 @@ func TestAttendedAcknowledge(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, att := attendedEnv(t, tt.attended)
 			cancel := func() {}
 			s := e.create(CreateOptions{InitialPrompt: "a table please"})
@@ -150,6 +152,7 @@ func TestAttendedAcknowledge(t *testing.T) {
 // An until-seen flag raised while Seen is true is seen at once; one raised before is seen
 // when the hook next hears of the thread.
 func TestAttendedUntilSeenFlags(t *testing.T) {
+	t.Parallel()
 	type step string
 	const (
 		watch   step = "watch"
@@ -176,6 +179,7 @@ func TestAttendedUntilSeenFlags(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, att := attendedEnv(t, tt.attended)
 			s := e.stopped("flagged")
 			var mu sync.Mutex

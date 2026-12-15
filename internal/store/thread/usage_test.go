@@ -51,6 +51,7 @@ func h1(n int64) string {
 }
 
 func TestUsageFoldLine(t *testing.T) {
+	t.Parallel()
 	c := usageLines(t)
 	const day = "2026-10-09T12:00:00.000Z"
 	opus := UsageBucket{Model: "claude-opus-5-5", Day: "2026-10-06", Requests: 1, Input: 2, Output: 199, CacheRead: 27402, CacheWrite1h: 748}
@@ -163,6 +164,7 @@ func TestUsageFoldLine(t *testing.T) {
 // A fold of a prefix read by scanLines, continued with the lines after it, is the
 // fold of the whole file: what backfill plus the tailer compute on a resume.
 func TestUsageRescanPlusLiveIsWholeFold(t *testing.T) {
+	t.Parallel()
 	c := usageLines(t)
 	path := filepath.Join(t.TempDir(), "t.jsonl")
 	data := strings.Join(c, "\n") + "\n"
@@ -198,6 +200,7 @@ func TestUsageRescanPlusLiveIsWholeFold(t *testing.T) {
 }
 
 func TestSumBuckets(t *testing.T) {
+	t.Parallel()
 	a := []UsageBucket{{Model: "m", Day: "2026-10-09", Requests: 1, Input: 1, Output: 2, CacheRead: 3, CacheWrite5m: 4, CacheWrite1h: 5}}
 	b := []UsageBucket{
 		{Model: "m", Day: "2026-10-09", Requests: 2, Input: 10, Output: 20, CacheRead: 30, CacheWrite5m: 40, CacheWrite1h: 50},
@@ -229,6 +232,7 @@ func totalRequests(bs []UsageBucket) (n int64) {
 }
 
 func TestUsageFromLiveTranscript(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "driver"})
 	cid := argOf(e.spec(s.ID).Argv, "--session-id")
@@ -278,6 +282,7 @@ func TestUsageFromLiveTranscript(t *testing.T) {
 }
 
 func TestUsageRescanOnReconnect(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "driver"})
 	cid := argOf(e.spec(s.ID).Argv, "--session-id")
@@ -314,6 +319,7 @@ func TestUsageRescanOnReconnect(t *testing.T) {
 }
 
 func TestForkSkipsParentUsage(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "driver"})
 	cid := argOf(e.spec(s.ID).Argv, "--session-id")
@@ -354,6 +360,7 @@ func TestForkSkipsParentUsage(t *testing.T) {
 }
 
 func TestRemoveRetiresUsage(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.connected(CreateOptions{Name: "a"})
 	b := e.connected(CreateOptions{Name: "b"})
@@ -425,6 +432,7 @@ func TestRemoveRetiresUsage(t *testing.T) {
 }
 
 func TestSaveAndLoadUsage(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.connected(CreateOptions{Name: "a"})
 	ctx := e.ctx()

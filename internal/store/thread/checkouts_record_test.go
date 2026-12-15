@@ -51,6 +51,7 @@ func checkoutOf(t *testing.T, e *env, id, projectID string) Checkout {
 // start does not make another, and a thread in the worktree that took the branch does
 // not collide with it while one at the moved checkout does.
 func TestCheckoutsSurviveABranchMove(t *testing.T) {
+	t.Parallel()
 	e, rr := multiEnv(t, func(o *Options) {
 		o.Projects.(*recordingProjects).MakeDirs = true
 		o.RefExists = func(_ context.Context, _, ref string) bool { return ref == "refs/heads/feat/x" }
@@ -111,6 +112,7 @@ func TestCheckoutsSurviveABranchMove(t *testing.T) {
 // A member whose worktree is gone is made again on the branch it was created for and
 // recorded; a row with nothing recorded gets its checkouts recorded at the start.
 func TestStartRecordsCheckouts(t *testing.T) {
+	t.Parallel()
 	e, rr := multiEnv(t, func(o *Options) { o.Projects.(*recordingProjects).MakeDirs = true })
 	s := e.create(CreateOptions{ProjectID: "r2", ProjectIDs: []string{"r1", "r2"}, NewWorktree: &NewWorktree{Branch: "feat/y"}})
 	repoWT := s.CheckoutPaths["r1"]
@@ -147,6 +149,7 @@ func TestStartRecordsCheckouts(t *testing.T) {
 // Run in keeps the checkout the thread leaves: a user's worktree a checkout-mode thread
 // ran in is still its checkout of that project (the derivation said the main checkout).
 func TestRunInKeepsTheCheckoutItLeaves(t *testing.T) {
+	t.Parallel()
 	e, rr := multiEnv(t)
 	mine := mkWorktree(t, rr, "r1", "mine")
 	s := e.create(CreateOptions{ProjectID: "r1", WorktreePath: mine, ProjectIDs: []string{"r1", "r2"}})
@@ -173,6 +176,7 @@ func TestRunInKeepsTheCheckoutItLeaves(t *testing.T) {
 // At startup a row from before migration 0049 gets its checkouts recorded from the
 // derivation, persisted: a missing member worktree as "".
 func TestFillCheckoutsAtStartup(t *testing.T) {
+	t.Parallel()
 	e, rr := multiEnv(t, func(o *Options) { o.Projects.(*recordingProjects).MakeDirs = true })
 	s := e.create(CreateOptions{ProjectID: "r2", ProjectIDs: []string{"r1", "r2"}, NewWorktree: &NewWorktree{Branch: "feat/z"}})
 	gone := e.create(CreateOptions{ProjectID: "r2", ProjectIDs: []string{"r1", "r2"}, NewWorktree: &NewWorktree{Branch: "feat/gone"}})
@@ -211,6 +215,7 @@ func TestFillCheckoutsAtStartup(t *testing.T) {
 // branch, a start making a missing member again). Another worktree on the branch is
 // shared as before.
 func TestMovedDefaultWorktreeIsNotTheBranchs(t *testing.T) {
+	t.Parallel()
 	e, rr := multiEnv(t, func(o *Options) {
 		o.Projects.(*recordingProjects).MakeDirs = true
 		o.RefExists = func(_ context.Context, _, ref string) bool { return ref == "refs/heads/feat/m" }
@@ -266,6 +271,7 @@ func TestMovedDefaultWorktreeIsNotTheBranchs(t *testing.T) {
 // project's own checkout, recorded, with a timeline note (its set never changes, so it
 // could not start otherwise).
 func TestGoneUserCheckoutFallsBackToTheProjects(t *testing.T) {
+	t.Parallel()
 	e, rr := multiEnv(t)
 	mine := mkWorktree(t, rr, "r1", "mine")
 	s := e.create(CreateOptions{ProjectID: "r1", WorktreePath: mine, ProjectIDs: []string{"r1", "r2"}})

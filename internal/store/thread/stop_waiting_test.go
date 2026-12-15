@@ -23,6 +23,7 @@ func stopSubIDs(subs []Subscription) []string {
 // StopWaiting takes every kind of subscription of the thread, a repeat one too, leaves
 // other threads' alone and ends the waiting it held up. The target is not stopped.
 func TestStopWaitingRemovesTheWakes(t *testing.T) {
+	t.Parallel()
 	l := newLeadEnv(t)
 	other := l.stopped("other")
 	l.tick(time.Second) // listing order is creation order
@@ -67,6 +68,7 @@ func TestStopWaitingRemovesTheWakes(t *testing.T) {
 
 // A resident thread refuses, leaving its wakes alone: they run its board.
 func TestStopWaitingRefuses(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	resident, _, err := e.m.EnsureResident(e.ctx(), "ember", ResidentOptions{Cwd: t.TempDir()})
 	if err != nil {
@@ -182,9 +184,11 @@ var takeBacks = []struct {
 // never goes, for a one-shot (nothing but the wake is left of it) or a repeat one, the
 // wake limit slot comes back, and the thread stops reading waiting at once.
 func TestWakeTakenBackInTheBatchWindow(t *testing.T) {
+	t.Parallel()
 	for _, tt := range takeBacks {
 		for _, repeat := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s repeat=%t", tt.name, repeat), func(t *testing.T) {
+				t.Parallel()
 				e := newEnv(t, withBatchWindow)
 				top, child := e.stopped("top"), e.stopped("child")
 				e.setStep(child.ID, busy)
@@ -219,6 +223,7 @@ func TestWakeTakenBackInTheBatchWindow(t *testing.T) {
 // A queued wake the drain has not taken yet gives its wake limit slot back when it is
 // taken back; one of another subscription keeps its own.
 func TestQueuedWakeTakenBackRefundsItsSlot(t *testing.T) {
+	t.Parallel()
 	at, other := time.Now(), time.Now().Add(time.Second)
 	s := &subscriptions{
 		sent: map[string][]time.Time{"top": {at, other}},
@@ -242,8 +247,10 @@ func TestQueuedWakeTakenBackRefundsItsSlot(t *testing.T) {
 // drain would hold the wake after the stop: the list would go from 0 rows to 1 and the
 // thread be woken once the team settled, maybe hours later.
 func TestLeadWakeTakenBackInTheBatchWindow(t *testing.T) {
+	t.Parallel()
 	for _, tt := range takeBacks {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			l := newLeadEnv(t, withBatchWindow)
 			l.setStep(l.lead.ID, finished)
 			inWindow(t, l.env, l.top.ID)
@@ -270,6 +277,7 @@ func TestLeadWakeTakenBackInTheBatchWindow(t *testing.T) {
 // Taking one wake back leaves what the user did not take back: another subscription's in
 // the same batch, and one that fires after a stop and joins the batch still open.
 func TestTakeBackIsPerWake(t *testing.T) {
+	t.Parallel()
 	titled := func(e *env, id string) []string {
 		var out []string
 		for _, w := range wakes(e.items(id).Items) {
@@ -304,6 +312,7 @@ func TestTakeBackIsPerWake(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t, withBatchWindow)
 			top, a, b := e.stopped("top"), e.stopped("about-a"), e.stopped("about-b")
 			e.setStep(a.ID, busy)
@@ -328,6 +337,7 @@ func TestTakeBackIsPerWake(t *testing.T) {
 
 // Without a take-back the same wake goes: the window above is a real one.
 func TestBatchWindowDeliversUntouched(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, withBatchWindow)
 	top, child := e.stopped("top"), e.stopped("child")
 	e.setStep(child.ID, busy)
@@ -343,6 +353,7 @@ func TestBatchWindowDeliversUntouched(t *testing.T) {
 // It is listed until the wake goes, and every way of dropping it drops it; wakes held for
 // the lead's subscribers are not the lead's to drop.
 func TestHeldOneShot(t *testing.T) {
+	t.Parallel()
 	oneShot := func(t *testing.T) (*leadEnv, string) {
 		t.Helper()
 		l := newLeadEnv(t)
@@ -435,6 +446,7 @@ func TestHeldOneShot(t *testing.T) {
 // a stop note, the process group gone. One that cannot be found is an error naming it,
 // and the wakes are gone all the same.
 func TestStopWaitingStopsShells(t *testing.T) {
+	t.Parallel()
 	const task = "by3gxdr0o"
 	tests := []struct {
 		name    string
@@ -446,6 +458,7 @@ func TestStopWaitingStopsShells(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			sleeper := exec.Command("sleep", "60")
 			sleeper.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			if err := sleeper.Start(); err != nil {

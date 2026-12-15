@@ -65,6 +65,7 @@ func stopped(s Thread) bool { return s.State == StateDisconnected }
 // up; claude resumes the conversation with it as the first prompt (one delivery, under
 // the item's id); the thread is unarchived.
 func TestSendStartsStoppedThread(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.create(CreateOptions{InitialPrompt: "first"})
 	e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -119,6 +120,7 @@ func TestSendStartsStoppedThread(t *testing.T) {
 // items at once, in order after the first prompt's, and Claude gets them in that order.
 // Two messages racing to start a stopped thread start one process.
 func TestSendWhileStartingQueues(t *testing.T) {
+	t.Parallel()
 	gate := initGate(t)
 	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
 	t.Cleanup(gate.open) // before the env's shutdown (cleanups run last first)
@@ -173,6 +175,7 @@ func TestSendWhileStartingQueues(t *testing.T) {
 // finished turn here) becomes busy "working" before Claude answers its handshake, as a
 // send to a live thread does; an MCP start (no message) keeps it.
 func TestSendToStoppedThreadIsBusyAtOnce(t *testing.T) {
+	t.Parallel()
 	gate := initGate(t)
 	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_INIT_GATE=" + gate.path})
 	t.Cleanup(gate.open) // before the env's shutdown (cleanups run last first)
@@ -201,6 +204,7 @@ func TestSendToStoppedThreadIsBusyAtOnce(t *testing.T) {
 // A message's start that fails before anything is told in the timeline (here its log
 // cannot load) leaves the thread stopped with the status it had, not working.
 func TestMessageStartFailureKeepsStatus(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.stopped("a")
 	e.setThread(s.ID, StateDisconnected, StatusNeedsAttention, "finished")
@@ -239,6 +243,7 @@ func (g gateFile) open() {
 
 // A message to a closing thread waits for the exit, then starts a new process.
 func TestSendWhileClosingWaits(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnvAt(t, fixturePath("text-table"), []string{"CF_FAKE_CLAUDE_EXIT_DELAY=400ms"})
 	s := e.connected(CreateOptions{})
 	old := e.pid(s.ID)
@@ -268,6 +273,7 @@ func TestSendWhileClosingWaits(t *testing.T) {
 // delivers it as a new message and drops the old one (a fuzz pass found it refused as
 // "already read by Claude").
 func TestSendSpawnFailure(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// breakIt makes the next start fail; fixIt undoes it.
@@ -312,6 +318,7 @@ func TestSendSpawnFailure(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := e.create(CreateOptions{NoProject: true, InitialPrompt: "first"})
 			e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -365,6 +372,7 @@ func TestSendSpawnFailure(t *testing.T) {
 // The message of a start that failed is the user's to take back: Cancel removes it. One
 // another thread sent is marked not sent too, and stays that thread's (cancel.go).
 func TestFailedStartTakeBack(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.create(CreateOptions{NoProject: true, InitialPrompt: "first"})
 	e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -410,6 +418,7 @@ func mustRename(t *testing.T, from, to string) {
 
 // Respond and Interrupt on a stopped thread: no pending request there; nothing to stop.
 func TestRespondInterruptStopped(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{})
 	if err := e.m.Close(e.ctx(), s.ID); err != nil {
@@ -430,6 +439,7 @@ func TestRespondInterruptStopped(t *testing.T) {
 // Model, effort and permission mode changed while a thread is stopped go to its row
 // (persisted) without starting Claude; the next start passes them.
 func TestSettingsOnStoppedThread(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.create(CreateOptions{Model: "opus", Effort: "low", PermissionMode: PermissionSupervised, InitialPrompt: "first"})
 	e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -470,6 +480,7 @@ func TestSettingsOnStoppedThread(t *testing.T) {
 // The slash commands and the MCP status Claude last reported outlive its process and a
 // daemon restart; a cached MCP read does not start Claude.
 func TestThreadCacheSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnvAt(t, writeCommandsTurn(t), []string{"CF_FAKE_CLAUDE_COMMANDS=" + fixturePath("commands"),
 		"CF_FAKE_CLAUDE_MCP=" + mcpFixture()})
 	s := e.connected(CreateOptions{})
@@ -504,6 +515,7 @@ func TestThreadCacheSurvivesRestart(t *testing.T) {
 
 // A process that ends mid-turn adds one error item; one that ends idle adds none.
 func TestProcessDeathItems(t *testing.T) {
+	t.Parallel()
 	t.Run("mid-turn", func(t *testing.T) {
 		e := newFixtureEnv(t, "write-allow")
 		s := e.create(CreateOptions{InitialPrompt: "write it"})
@@ -524,6 +536,7 @@ func TestProcessDeathItems(t *testing.T) {
 	})
 	for _, code := range []int{0, 1} {
 		t.Run("idle exit "+map[int]string{0: "0", 1: "1"}[code], func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := e.create(CreateOptions{InitialPrompt: "hi"})
 			e.waitItems(s.ID, "the turn", turnCount(1))
@@ -580,6 +593,7 @@ func (e *env) idleHold(id string, now time.Time) string {
 // stays ("finished" unseen), the disconnect reason is idle, and nothing is added to the
 // timeline. The next message starts it again.
 func TestIdleStopAtCacheExpiry(t *testing.T) {
+	t.Parallel()
 	e, clock := idleEnv(t, "text-table", nil)
 	s := e.create(CreateOptions{InitialPrompt: "hi"})
 	e.waitItems(s.ID, "the turn", turnCount(1))
@@ -610,6 +624,7 @@ func TestIdleStopAtCacheExpiry(t *testing.T) {
 
 // The loop: on its own tick it stops an expired thread.
 func TestIdleStopLoop(t *testing.T) {
+	t.Parallel()
 	e, clock := idleEnv(t, "text-table", nil, func(o *Options) { o.IdleCheckInterval = 5 * time.Millisecond })
 	s := e.create(CreateOptions{InitialPrompt: "hi"})
 	e.waitItems(s.ID, "the turn", turnCount(1))
@@ -627,6 +642,7 @@ func TestIdleStopLoop(t *testing.T) {
 // threads.cache_ttl_seconds moves the expiry both ways; a thread without a result
 // counts from its last activity; the grace holds a young process past an old expiry.
 func TestIdleStopExpiryRules(t *testing.T) {
+	t.Parallel()
 	t.Run("ttl changes", func(t *testing.T) {
 		e, clock := idleEnv(t, "text-table", nil)
 		s := e.create(CreateOptions{InitialPrompt: "hi"})
@@ -671,6 +687,7 @@ func TestIdleStopExpiryRules(t *testing.T) {
 
 // What holds a running thread past its expiry, through the runner.
 func TestIdleStopHolds(t *testing.T) {
+	t.Parallel()
 	far := 24 * time.Hour
 	tests := []struct {
 		name, fixture string
@@ -705,6 +722,7 @@ func TestIdleStopHolds(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			vars := tt.vars
 			var gate gateFile
 			if tt.gated {
@@ -730,6 +748,7 @@ func TestIdleStopHolds(t *testing.T) {
 // (the wake hold, wake.go), so the thread is not idle yet, even with nothing running.
 // Once that turn ended it stops.
 func TestIdleStopHoldsForTheWake(t *testing.T) {
+	t.Parallel()
 	gates := t.TempDir()
 	release := func(name string) {
 		t.Helper()
@@ -764,6 +783,7 @@ func TestIdleStopHoldsForTheWake(t *testing.T) {
 // thread's process runs on (docs/notes/snooze-without-teardown.md): the idle stop stops it
 // at its prompt cache expiry as any other's, and it stays snoozed.
 func TestIdleStopSkipsStopped(t *testing.T) {
+	t.Parallel()
 	e, clock := idleEnv(t, "text-table", nil)
 	a := e.connected(CreateOptions{Name: "archived"})
 	z := e.connected(CreateOptions{Name: "snoozed"})
@@ -797,6 +817,7 @@ func TestIdleStopSkipsStopped(t *testing.T) {
 
 // Every hold, one at a time, against an idle thread past its expiry.
 func TestIdleHoldOf(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
 	base := idleInputs{
 		now: now, atPrompt: true, startedAt: now.Add(-time.Hour), cacheExpiresAt: now.Add(-time.Second),
@@ -839,6 +860,7 @@ func TestIdleHoldOf(t *testing.T) {
 // Shutdown began while claude started: spawn's commit does not attach the runner (no
 // m.wg.Add racing Shutdown's Wait); the process goes and the start fails.
 func TestSpawnAfterShutdownBegan(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{})
 	if err := e.m.Close(e.ctx(), s.ID); err != nil {
@@ -865,6 +887,7 @@ func TestSpawnAfterShutdownBegan(t *testing.T) {
 // The MCP saves follow the checks' tickets: a save that comes after a later check's is
 // dropped (setMcp saves outside its lock).
 func TestThreadLogMcpSavesInOrder(t *testing.T) {
+	t.Parallel()
 	log := newThreadLog("s1", bus.New(), time.Now, nil)
 	var saved []McpTrigger
 	log.saveMcp = func(s *McpStatus) { saved = append(saved, s.Trigger) }

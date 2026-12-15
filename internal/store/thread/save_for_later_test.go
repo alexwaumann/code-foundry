@@ -22,6 +22,7 @@ func (e *env) saved() Thread {
 // Saving for later only hides the thread, as a snooze does: its process, its shells and its
 // pin stay; an archived thread is unarchived, a timed snooze replaced.
 func TestSaveForLater(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		setup     func(e *env) Thread
@@ -47,6 +48,7 @@ func TestSaveForLater(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := tt.setup(e)
 			shell, err := e.terms.Create(e.ctx(), terminal.Spec{Argv: []string{"zsh"}, Cwd: e.wt, Labels: termlabel.Shell(s.ID, "r1", e.wt)})
@@ -78,6 +80,7 @@ func TestSaveForLater(t *testing.T) {
 }
 
 func TestSaveForLaterKeepsItsTime(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(time.Hour))
 	first := e.saved()
@@ -89,6 +92,7 @@ func TestSaveForLaterKeepsItsTime(t *testing.T) {
 }
 
 func TestSavedNeverWakes(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts())
 	s := e.saved()
@@ -107,6 +111,7 @@ func TestSavedNeverWakes(t *testing.T) {
 }
 
 func TestSavedClearedBy(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		act          func(e *env, id string) Thread
@@ -157,6 +162,7 @@ func TestSavedClearedBy(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			s := e.saved()
 			got := tt.act(e, s.ID)
@@ -176,6 +182,7 @@ func TestSavedClearedBy(t *testing.T) {
 }
 
 func TestSaveClearsSnoozeEnded(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts())
 	s := e.wokenThread(clk)

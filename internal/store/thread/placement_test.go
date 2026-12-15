@@ -10,6 +10,7 @@ import (
 // another copies its set, branch, workspace, primary and mode unless told otherwise;
 // like is the same, explicit.
 func TestDecidePlacement(t *testing.T) {
+	t.Parallel()
 	// A multi-project parent in worktree mode on feat/x, running in web.
 	wtParent := Thread{ID: "p", ProjectID: "web", ProjectIDs: []string{"api", "web"}, WorktreePath: "/wt/web/feat-x",
 		CreatedWorktree: true, Branch: "feat/x", WorkspaceID: "w-1"}

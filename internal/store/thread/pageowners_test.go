@@ -16,6 +16,7 @@ import (
 )
 
 func TestWrittenPage(t *testing.T) {
+	t.Parallel()
 	done := func(name, input string) *ToolCall {
 		return &ToolCall{Name: name, InputJSON: input, Status: ToolDone}
 	}
@@ -51,6 +52,7 @@ func TestWrittenPage(t *testing.T) {
 // The projector tells of the HTML file a call wrote once its result says it succeeded, a
 // subagent's too; a failed call and any other file are not told.
 func TestProjectorTellsWrittenPages(t *testing.T) {
+	t.Parallel()
 	log := newThreadLog("s", bus.New(), time.Now, nil)
 	p := newProjector(itemWriter{log: log, save: func(Item) {}}, runningTotals{known: true})
 	var got []string
@@ -86,6 +88,7 @@ func TestProjectorTellsWrittenPages(t *testing.T) {
 // ShowHTML records the thread as the page's owner, a reused card too; a refused page is
 // not recorded.
 func TestShowHTMLRecordsThePage(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	rec := &pagetest.Recorder{}
 	e.m.SetPageRecorder(rec)
@@ -118,6 +121,7 @@ func TestShowHTMLRecordsThePage(t *testing.T) {
 // Removing a thread leaves its pages no one's: the page store's records go with the
 // thread's row, so a page is never the bridge of a thread that is gone.
 func TestRemoveLeavesItsPagesOwnerless(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	if err := os.MkdirAll(e.home, 0o755); err != nil {
 		t.Fatal(err)
@@ -158,6 +162,7 @@ func TestRemoveLeavesItsPagesOwnerless(t *testing.T) {
 // replay, an overwrite, an edit, or a result that does not say so. Its size does not matter,
 // though the log keeps no result over maxResultJSON.
 func TestProjectorTellsCreatedPages(t *testing.T) {
+	t.Parallel()
 	const path = "/h/report.html"
 	content := strings.Repeat("x", maxResultJSON+1)
 	create := fmt.Sprintf(`{"type":"create","filePath":%q,"content":%q,"originalFile":null}`, path, content)

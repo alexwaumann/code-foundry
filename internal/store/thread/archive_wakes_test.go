@@ -9,6 +9,7 @@ import (
 // before the close settles it, and a wake about it already fired is dropped; the
 // subscriber no longer waits on it.
 func TestArchiveWakesNoOne(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// fireFirst: the child settles (its wake queued, in a batch window) before the
@@ -22,6 +23,7 @@ func TestArchiveWakesNoOne(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			clock := newManualClock()
 			e := newFixtureEnvAt(t, hangFixture(t), nil, func(o *Options) { o.WakeBatch = tt.batch }, withManualClock(clock))
 			parent := e.stopped("Ember")

@@ -47,6 +47,7 @@ func lastUser(items []Item) Item {
 }
 
 func TestCleanSeed(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name           string
 		prompt, prefix string
@@ -83,6 +84,7 @@ func TestCleanSeed(t *testing.T) {
 // The reseed's holds are the idle stop's, without the effort change, the grace and the
 // cache.
 func TestReseedHoldOf(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
 	quiet := idleInputs{now: now, atPrompt: true, startedAt: now, cacheExpiresAt: now.Add(time.Hour), lastActive: now,
 		cacheTTL: time.Hour, idleGrace: 5 * time.Minute, effortChange: true}
@@ -119,6 +121,7 @@ func TestReseedHoldOf(t *testing.T) {
 // A stopped thread records the reseed; its next message starts a new conversation with
 // the seed, the prefix before that message only.
 func TestReseedStopped(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "worker", InitialPrompt: "first"})
 	e.waitFor(s.ID, "the turn", turnOver)
@@ -182,6 +185,7 @@ func TestReseedStopped(t *testing.T) {
 
 // A connected thread idle at its prompt stops at once; its next message starts fresh.
 func TestReseedIdleStops(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "idle"})
 	cid := argOf(e.argvOf(), "--session-id")
@@ -205,6 +209,7 @@ func TestReseedIdleStops(t *testing.T) {
 // A thread waiting on a permission prompt keeps its process until the turn is over
 // (ReseedPending meanwhile), then stops.
 func TestReseedWaitsForTheTurn(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "write-allow")
 	s := e.create(CreateOptions{PermissionMode: PermissionSupervised, InitialPrompt: "write"})
 	e.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })
@@ -230,6 +235,7 @@ func TestReseedWaitsForTheTurn(t *testing.T) {
 }
 
 func TestReseedRefusals(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.stopped("x")
 	for _, o := range []ReseedOptions{{AddDirs: []string{"rel"}}, {Prefix: "a\x00"}} {
@@ -251,6 +257,7 @@ func TestReseedRefusals(t *testing.T) {
 }
 
 func TestEnsureResident(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	cwd := filepath.Join(e.home, "residents", "ember")
 	r, created, err := e.m.EnsureResident(e.ctx(), "ember", ResidentOptions{Cwd: cwd, DisplayName: "Ember", Model: "haiku", Effort: "low",
@@ -361,6 +368,7 @@ func TestEnsureResident(t *testing.T) {
 }
 
 func TestPendingResidentSeedRefresh(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.m.SetResidentSeedRefresh("ember", func(prefix string) string { return "updated " + prefix })
 	resident, _, err := e.m.EnsureResident(e.ctx(), "ember", ResidentOptions{Cwd: filepath.Join(e.home, "ember"), Prefix: "memory"})

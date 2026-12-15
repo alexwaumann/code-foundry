@@ -11,6 +11,7 @@ import (
 )
 
 func TestTimerSubscribeTarget(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 20, 14, 0, 0, 123456789, time.FixedZone("CDT", -5*3600))
 	tests := []struct {
 		name    string
@@ -55,6 +56,7 @@ func TestTimerSubscribeTarget(t *testing.T) {
 }
 
 func TestTimerNext(t *testing.T) {
+	t.Parallel()
 	created := time.Date(2026, 10, 20, 9, 0, 0, 0, time.UTC)
 	at := created.Add(3 * time.Hour)
 	tests := []struct {
@@ -82,6 +84,7 @@ func TestTimerNext(t *testing.T) {
 }
 
 func TestTimerWakeMessage(t *testing.T) {
+	t.Parallel()
 	due := time.Date(2026, 10, 20, 14, 30, 0, 0, time.UTC)
 	at := due.Add(4 * time.Second)
 	for _, tt := range []struct {
@@ -127,6 +130,7 @@ func (e *env) timerWakes(id string) []Item {
 }
 
 func TestTimerAt(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(), timerOpts)
 	sub := e.stopped("sleeper")
@@ -167,6 +171,7 @@ func TestTimerAt(t *testing.T) {
 }
 
 func TestTimerEvery(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(), timerOpts)
 	sub := e.stopped("ticker")
@@ -214,6 +219,7 @@ func TestTimerEvery(t *testing.T) {
 }
 
 func TestTimerAtFiresAfterRestart(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(), timerOpts)
 	sub := e.stopped("sleeper")
@@ -234,6 +240,7 @@ func TestTimerAtFiresAfterRestart(t *testing.T) {
 }
 
 func TestTimerRefusedAndCleanedUp(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(), timerOpts)
 	sub := e.stopped("sub")
@@ -266,6 +273,7 @@ func TestTimerRefusedAndCleanedUp(t *testing.T) {
 }
 
 func TestTimerWakeLimit(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(), timerOpts, func(o *Options) { o.WakeLimit = 1 })
 	sub := e.stopped("busy")
@@ -287,6 +295,7 @@ func TestTimerWakeLimit(t *testing.T) {
 // A timer's note is kept, listed, persisted, replaced by a second subscribe that gives
 // one, and carried by the wake; the changes are published as SubscriptionsChanged.
 func TestTimerNote(t *testing.T) {
+	t.Parallel()
 	clk := newTestClock()
 	e := newEnv(t, clk.opts(), timerOpts)
 	changes := bus.Subscribe[SubscriptionsChanged](e.bus, 64)

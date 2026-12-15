@@ -11,6 +11,7 @@ import (
 
 // Which subscriptions a restart fires, and who gets a notice.
 func TestPlanRestartWakes(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 10, 19, 10, 45, 49, 0, time.UTC)
 	now := t0.Add(time.Second)
 	cut := func(id string) Thread {
@@ -124,6 +125,7 @@ func TestPlanRestartWakes(t *testing.T) {
 // The restart wake's header and JSON: the notice alone, or first with the thread
 // wakes after it.
 func TestRestartWakeMessage(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 10, 19, 10, 45, 50, 0, time.UTC)
 	kid := func(id, name string) Thread {
 		return Thread{ID: id, Name: name, State: StateDisconnected, Status: StatusError, StatusReason: ReasonInterrupted,
@@ -265,6 +267,7 @@ func newRestartEnv(t *testing.T, mutate ...func(*Options)) *restartEnv {
 // A busy child the daemon's stop interrupts: its parent's wake is recorded at the stop
 // and goes at the next start, with the restart notice, as one message; only once.
 func TestRestartWakesDelivered(t *testing.T) {
+	t.Parallel()
 	r := newRestartEnv(t)
 	r.restart(r.restartMutate...)
 	for _, id := range []string{r.subA, r.subB} {
@@ -331,6 +334,7 @@ func TestRestartWakesDelivered(t *testing.T) {
 // A crash records nothing at its stop: a child left busy is loaded interrupted
 // ("daemon restarted") and its subscriber hears it all the same.
 func TestRestartWakesAfterCrash(t *testing.T) {
+	t.Parallel()
 	r := newRestartEnv(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -360,6 +364,7 @@ func TestRestartWakesAfterCrash(t *testing.T) {
 // A thread archived between the restart and the delivery is left out of the message;
 // one archived before is not planned at all (its subscriptions went with it).
 func TestRestartWakesSkipArchived(t *testing.T) {
+	t.Parallel()
 	clock := newManualClock()
 	r := newRestartEnv(t, func(o *Options) { o.WakeBatch = 300 * time.Millisecond }, withManualClock(clock))
 	r.restart(r.restartMutate...)
@@ -379,6 +384,7 @@ func TestRestartWakesSkipArchived(t *testing.T) {
 // subscriber is on a thread it did not create, so its line can tell its children from
 // threads it asked (restartLine).
 func TestPlanRestartWakesPeers(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 12, 4, 3, 0, 0, 0, time.UTC)
 	cut := func(id, by string) Thread {
 		return Thread{ID: id, CreatedBy: by, State: StateDisconnected, Status: StatusError, StatusReason: ReasonInterrupted,

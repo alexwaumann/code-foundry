@@ -11,6 +11,7 @@ import (
 // view already open when it was marked does not see it, running or stopped, until a new
 // view, the focus or a message.
 func TestMarkUnread(t *testing.T) {
+	t.Parallel()
 	type step string
 	const (
 		watch      step = "watch"       // open a viewer (another one when one is open)
@@ -57,6 +58,7 @@ func TestMarkUnread(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, att := attendedEnv(t, true)
 			s := e.create(CreateOptions{InitialPrompt: "a table please"})
 			cancels := []func(){openViewer(t, e, s.ID)}
@@ -152,6 +154,7 @@ func runnerViewers(e *env, id string) int {
 // reuse while the focus is given, so the signal waits in its buffer, and the mark is made
 // there, as onThreadCmd would make it.
 func TestMarkUnreadAfterAPendingFocus(t *testing.T) {
+	t.Parallel()
 	e, _ := attendedEnv(t, true)
 	s := e.create(CreateOptions{InitialPrompt: "a table please"})
 	openViewer(t, e, s.ID)
@@ -198,6 +201,7 @@ func TestMarkUnreadAfterAPendingFocus(t *testing.T) {
 // Only an idle thread at its prompt can be marked: anything else is refused and keeps
 // its status.
 func TestMarkUnreadRefusals(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		set  func(e *env, id string)
@@ -298,6 +302,7 @@ func containsMsg(err error, s string) bool {
 // Marking fires nothing: no subscription to the thread fires, whatever its condition,
 // and its subscriber gets no wake; the thread's next real attention fires as ever.
 func TestMarkUnreadFiresNoWake(t *testing.T) {
+	t.Parallel()
 	for _, running := range []bool{false, true} {
 		for _, cond := range []Condition{CondSettled, CondIdle, CondAttention, CondError, CondDisconnected} {
 			name := string(cond) + " stopped"

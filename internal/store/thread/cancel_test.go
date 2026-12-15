@@ -44,6 +44,7 @@ func wireSteps(t *testing.T, name string) []wireStep {
 // interrupt's hold asks without a claim and marks it unsent on {"cancelled":true}.
 // "{"cancelled":false}" changes nothing: Claude read it.
 func TestCancelCaptured(t *testing.T) {
+	t.Parallel()
 	const pineapple, mango = "Also reply with the word PINEAPPLE.", "Also reply with the word MANGO."
 	tests := []struct {
 		fixture string
@@ -189,6 +190,7 @@ func dedupe(items []Item) []Item {
 // Cancel, Re-send and the interrupt's hold through the Manager with the fake claude: a
 // message sent while a permission is pending is queued (TestSendWhileWorkingIsQueued).
 func TestCancelQueuedMessage(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		late bool // the fake answers {"cancelled":false}: Claude read it first
@@ -198,6 +200,7 @@ func TestCancelQueuedMessage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			var vars []string
 			if tt.late {
 				vars = []string{"CF_FAKE_CLAUDE_CANCEL=late"}
@@ -257,6 +260,7 @@ func TestCancelQueuedMessage(t *testing.T) {
 // thread's queued messages are left in the queue. Re-send sends one again as a new
 // message and drops the old one; Cancel drops a not sent one.
 func TestInterruptHoldsUserQueued(t *testing.T) {
+	t.Parallel()
 	re := newFixtureEnv(t, "write-allow")
 	s := re.create(CreateOptions{Model: "haiku", PermissionMode: PermissionSupervised, InitialPrompt: "create hello.txt"})
 	re.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })
@@ -361,6 +365,7 @@ func str(v any) string {
 // Re-send keeps a gone attachment on show (the bubble draws it dashed) but sends without
 // it, and says which.
 func TestResendGoneAttachment(t *testing.T) {
+	t.Parallel()
 	keep := filepath.Join(t.TempDir(), "keep.png")
 	if err := os.WriteFile(keep, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)

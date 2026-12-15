@@ -38,6 +38,7 @@ func trusted(t *testing.T, path string) map[string]bool {
 // that has not seen trust written just before set_cwd. With DisablePreTrust nothing is
 // written.
 func TestSpawnPreTrustsEveryCheckout(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		disable bool
@@ -47,6 +48,7 @@ func TestSpawnPreTrustsEveryCheckout(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e, rr := multiEnv(t, func(o *Options) { o.DisablePreTrust = tt.disable })
 			s := e.create(CreateOptions{ProjectID: "r1", ProjectIDs: []string{"r1", "r2"}, CheckoutMode: true})
 			e.waitFor(s.ID, "connected", func(s Thread) bool { return s.State == StateConnected })

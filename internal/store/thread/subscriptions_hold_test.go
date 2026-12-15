@@ -11,6 +11,7 @@ import (
 // blocked report, children working when it fired. A report that is missing, a
 // progress one, or one older than the last message (whatever its status) is held.
 func TestHeldLeadWake(t *testing.T) {
+	t.Parallel()
 	progress := Report{Status: ReportProgress, Summary: "2 workers started"}
 	lead := func(s step, rep Report) Thread {
 		return Thread{ID: "s-l", State: s.st, Status: s.status, StatusReason: s.reason, Report: rep}
@@ -52,6 +53,7 @@ func TestHeldLeadWake(t *testing.T) {
 }
 
 func TestTeamWorking(t *testing.T) {
+	t.Parallel()
 	th := func(id, by string, s step) Thread {
 		return Thread{ID: id, CreatedBy: by, State: s.st, Status: s.status, StatusReason: s.reason}
 	}
@@ -157,6 +159,7 @@ func (l *leadEnv) held() bool {
 // The hold rule end to end: how the lead's turn ends decides whether the top thread is
 // woken while the workers run; settling them releases a held wake, once.
 func TestLeadWakeHeld(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		// end ends the lead's turn (it is busy, its workers too).
@@ -197,6 +200,7 @@ func TestLeadWakeHeld(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			l := newLeadEnv(t)
 			tt.end(l)
 			l.settled(1)
@@ -233,6 +237,7 @@ func TestLeadWakeHeld(t *testing.T) {
 // A held wake goes once a lead's team settled while the lead stayed quiet; a fire of
 // the same subscription replaces it (the lead woke and settled again).
 func TestLeadWakeReplacedByNextSettle(t *testing.T) {
+	t.Parallel()
 	l := newLeadEnv(t)
 	l.setStep(l.lead.ID, finished)
 	l.settled(1)
@@ -264,8 +269,10 @@ func TestLeadWakeReplacedByNextSettle(t *testing.T) {
 
 // Unsubscribing, or archiving the top thread, drops a held wake: it is never sent.
 func TestLeadWakeHeldForgotten(t *testing.T) {
+	t.Parallel()
 	for _, drop := range []string{"unsubscribe", "archive the top thread"} {
 		t.Run(drop, func(t *testing.T) {
+			t.Parallel()
 			l := newLeadEnv(t)
 			l.setStep(l.lead.ID, finished)
 			l.settled(1)
@@ -296,6 +303,7 @@ func TestLeadWakeHeldForgotten(t *testing.T) {
 // The realistic flow: a lead subscribed to its three workers (--notify) is woken by
 // each and settles after each turn; its parent is woken once, after the last.
 func TestLeadSubscribedToWorkers(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	top, lead := e.stopped("top"), e.stopped("lead")
 	var workers []Thread
@@ -352,6 +360,7 @@ func TestLeadSubscribedToWorkers(t *testing.T) {
 // note once: the held wake's notes are handed on one by one, so a forward of the same
 // task again does not repeat its note, and another forward's note joins them.
 func TestLeadWakeHeldKeepsForwardNote(t *testing.T) {
+	t.Parallel()
 	l := newLeadEnv(t)
 	arm := func(note string, ordinal int64) {
 		t.Helper()

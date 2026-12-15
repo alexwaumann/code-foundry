@@ -12,6 +12,7 @@ import (
 // markdown markers aside), the message must be the thread's own indexed one, and the
 // thread in the default search scope.
 func TestVerifyQuote(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	top := e.connected(CreateOptions{Name: "Top"})
 	child := e.connected(CreateOptions{Name: "Child", CreatedBy: top.ID})
@@ -166,6 +167,7 @@ func trimmedWant(s string) string {
 
 // trimQuote cuts at the last space within MaxQuoteRunes, never under MinQuoteRunes.
 func TestTrimQuote(t *testing.T) {
+	t.Parallel()
 	word := strings.Repeat("a", MaxQuoteRunes+5)
 	for _, c := range []struct {
 		name, in, want string
@@ -189,6 +191,7 @@ func TestTrimQuote(t *testing.T) {
 // as a fresh conversation for the app memory; it refuses a project and a missing
 // transcript.
 func TestCreateResumeSession(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	const sid = "0a1b2c3d-0000-4000-8000-000000000001"
 	if _, err := e.m.Create(e.ctx(), CreateOptions{NoProject: true, ResumeSession: sid}); !errors.Is(err, ErrTranscriptMissing) {

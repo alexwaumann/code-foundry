@@ -12,6 +12,7 @@ import (
 // or a start without a prompt. Nothing is written. Another thread ignores the gate, and
 // a gate that passes, or none, lets the resident start as before.
 func TestResidentGate(t *testing.T) {
+	t.Parallel()
 	off := fmt.Errorf("%w: Ember is off", ErrFailedPrecondition)
 	tests := []struct {
 		name    string
@@ -29,6 +30,7 @@ func TestResidentGate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			r, _, err := e.m.EnsureResident(e.ctx(), "ember", ResidentOptions{Cwd: filepath.Join(e.home, "residents", "ember")})
 			if err != nil {
@@ -75,6 +77,7 @@ func TestResidentGate(t *testing.T) {
 // written, nothing started, and the subscription fired. Once the gate is gone the
 // resident takes messages again.
 func TestResidentGateDropsWorkerWake(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	r, _, err := e.m.EnsureResident(e.ctx(), "ember", ResidentOptions{Cwd: filepath.Join(e.home, "residents", "ember")})
 	if err != nil {

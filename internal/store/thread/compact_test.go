@@ -10,6 +10,7 @@ import (
 )
 
 func TestCompactHold(t *testing.T) {
+	t.Parallel()
 	sd := func(busy, compacting bool) *streamStatus {
 		return &streamStatus{started: true, busy: busy, compacting: compacting}
 	}
@@ -35,15 +36,12 @@ func TestCompactHold(t *testing.T) {
 	}
 }
 
-// stalled keeps the fake's first turn open: it never reaches its result.
-var stalled = []string{"CF_FAKE_CLAUDE_STALL=1"}
-
 // What Compact refuses before and in the runner: nothing reaches Claude or the timeline.
 func TestCompactRefusals(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
-		fixture string
-		vars    []string
+		fixture string              // a capture name, or "" for hangFixture
 		prepare func(e *env) string // the thread to compact
 		want    string
 		code    error
@@ -59,7 +57,7 @@ func TestCompactRefusals(t *testing.T) {
 			want:    "has no conversation to compact yet", code: ErrFailedPrecondition,
 		},
 		{
-			name: "mid-turn", fixture: "text-table", vars: stalled,
+			name: "mid-turn",
 			prepare: func(e *env) string {
 				s := e.create(CreateOptions{InitialPrompt: "count"})
 				e.waitFor(s.ID, "the turn", func(s Thread) bool { return s.State == StateConnected && s.Status == StatusBusy })
@@ -88,7 +86,12 @@ func TestCompactRefusals(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			e := newFixtureEnvAt(t, fixturePath(tt.fixture), tt.vars)
+			t.Parallel()
+			path := hangFixture(t)
+			if tt.fixture != "" {
+				path = fixturePath(tt.fixture)
+			}
+			e := newFixtureEnvAt(t, path, nil)
 			id := tt.prepare(e)
 			before := len(e.sent())
 			_, err := e.m.Compact(e.ctx(), id)
@@ -104,7 +107,8 @@ func TestCompactRefusals(t *testing.T) {
 
 // A second press, before the first's turn ended, is refused: one /compact reaches Claude.
 func TestCompactTwice(t *testing.T) {
-	e := newFixtureEnvAt(t, fixturePath("text-table"), stalled)
+	t.Parallel()
+	e := newFixtureEnvAt(t, hangFixture(t), nil)
 	s := e.connected(CreateOptions{Name: "twice"})
 	e.putItems(s.ID, Item{ID: "u0", Kind: KindUserMessage, Text: "earlier"})
 	if _, err := e.m.Compact(e.ctx(), s.ID); err != nil {
@@ -132,6 +136,7 @@ func countSent(e *env, text string) int {
 // A /compact the app sent is in the timeline, not in the user's prompt history; one the
 // user typed stays there.
 func TestCompactLeavesPromptHistory(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "compact")
 	s := e.create(CreateOptions{InitialPrompt: "a table"})
 	e.waitItems(s.ID, "the first turn", turnCount(1))
@@ -170,6 +175,7 @@ func TestCompactLeavesPromptHistory(t *testing.T) {
 // On a stopped thread with notes waiting, Claude gets a bare /compact: anything before it
 // makes it plain text. The notes go with the next message.
 func TestCompactStoppedKeepsNotes(t *testing.T) {
+	t.Parallel()
 	entries := []string{"Use tabs"}
 	e := newEnv(t, func(o *Options) { o.Memory = func() ([]string, error) { return slices.Clone(entries), nil } })
 	s := e.create(CreateOptions{InitialPrompt: "a table"})

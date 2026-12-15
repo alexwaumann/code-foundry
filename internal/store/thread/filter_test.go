@@ -8,6 +8,7 @@ import (
 )
 
 func TestFilterThreads(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 10, 17, 9, 0, 0, 0, time.UTC)
 	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
 	threads := []Thread{
@@ -63,6 +64,7 @@ func TestFilterThreads(t *testing.T) {
 // List resolves a project by name or path and a workspace by name; refs naming nothing
 // are invalid arguments.
 func TestListResolvesRefs(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.create(CreateOptions{ProjectID: "r1", Labels: []string{"api"}})
 	for _, ref := range []string{"r1", "repo", e.wt} {

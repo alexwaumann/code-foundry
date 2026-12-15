@@ -12,6 +12,7 @@ import (
 // An answer listing no servers from a process that has listed none yet keeps the
 // cached servers, as pending; a late answer of an ended process is dropped.
 func TestThreadLogAnswerMcp(t *testing.T) {
+	t.Parallel()
 	cached := []McpServer{
 		{Name: "docs", Status: McpConnected, ServerName: "Docs", Version: "0.1.0", Scope: "claudeai", Source: "claudeai", Transport: "claudeai-proxy", Tools: []McpTool{{Name: "query"}}},
 		{Name: "broken", Status: McpFailed, Error: "ENOENT", Scope: "dynamic", Source: "dynamic", Transport: "stdio"},
@@ -103,6 +104,7 @@ func TestThreadLogAnswerMcp(t *testing.T) {
 // at once, while Claude is still starting its servers: the answer shows the cached
 // servers connecting (never none of none), and polls settle it.
 func TestMcpSettlesAfterStart(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		knobs     []string
@@ -122,6 +124,7 @@ func TestMcpSettlesAfterStart(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			re := newFixtureEnvAt(t, fixturePath("text-table"), append([]string{"CF_FAKE_CLAUDE_MCP=" + mcpFixture()}, tt.knobs...),
 				func(o *Options) { o.McpPollInterval = 10 * time.Millisecond })
 			s := re.connected(CreateOptions{})

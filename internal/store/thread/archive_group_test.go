@@ -12,6 +12,7 @@ import (
 // group's wake goes before ArchivedAt is stamped. The member is not counted as a settled
 // sibling, and, archived by anyone but the subscriber, it is named.
 func TestGroupMemberArchived(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		by   func(parent string) string
@@ -24,6 +25,7 @@ func TestGroupMemberArchived(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			b := &batchEnv{env: newFixtureEnvAt(t, hangFixture(t), []string{"CF_FAKE_CLAUDE_EXIT_DELAY=500ms"},
 				func(o *Options) { o.WakeBatch = 20 * time.Millisecond })}
 			b.parent = b.stopped("parent")
@@ -80,6 +82,7 @@ func TestGroupMemberArchived(t *testing.T) {
 // archived. Here the member reads connected with no process, as a start that won the race
 // with the close leaves it, so the archive refuses.
 func TestGroupMemberArchiveFailed(t *testing.T) {
+	t.Parallel()
 	b := newGroupEnv(t, 3)
 	if _, err := b.m.Archive(b.ctx(), b.kids[0].ID, true); !errors.Is(err, ErrFailedPrecondition) {
 		t.Fatalf("archive err = %v, want a failed precondition", err)

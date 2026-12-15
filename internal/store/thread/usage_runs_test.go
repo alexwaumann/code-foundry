@@ -44,6 +44,7 @@ const (
 )
 
 func TestParseRunEvents(t *testing.T) {
+	t.Parallel()
 	c := runLines(t)
 	all := func([]byte) bool { return true }
 	tests := []struct {
@@ -234,6 +235,7 @@ func (fx *runFixture) wantRun(id string, open bool, requests int64) {
 }
 
 func TestRunLifecycle(t *testing.T) {
+	t.Parallel()
 	c := runLines(t)
 	fx := newRunFixture(t)
 
@@ -367,6 +369,7 @@ func (fx *runFixture) rescan() *threadUsage {
 }
 
 func TestRunRescan(t *testing.T) {
+	t.Parallel()
 	c := runLines(t)
 	fx := newRunFixture(t)
 	own := usageLine("r-own", "2026-10-11T11:00:00Z", fixtureCID, "claude-opus-5-5", 1, 1, 1, 0, h1(0), "standard")
@@ -483,6 +486,7 @@ func agentMetaJSON(tool string) string {
 }
 
 func TestAgentRunsRollUpAndPersist(t *testing.T) {
+	t.Parallel()
 	c := runLines(t)
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "driver"})
@@ -519,6 +523,7 @@ func TestAgentRunsRollUpAndPersist(t *testing.T) {
 }
 
 func TestClearRescansEveryTranscript(t *testing.T) {
+	t.Parallel()
 	c := runLines(t)
 	e := newEnv(t)
 	s := e.connected(CreateOptions{Name: "driver"})

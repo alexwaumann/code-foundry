@@ -77,6 +77,7 @@ func (f *shellFeed) tool(t *testing.T, id string) ToolCall {
 }
 
 func TestBgShellsFromCapturedFrames(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		fixture, call string
 		monitor       bool
@@ -130,6 +131,7 @@ func TestBgShellsFromCapturedFrames(t *testing.T) {
 // A subagent's shells are not the thread's: never counted, their frames left to the
 // agents model.
 func TestBgShellsSkipSubagentShells(t *testing.T) {
+	t.Parallel()
 	for _, fixture := range []string{"agents", "agents-stop"} {
 		t.Run(fixture, func(t *testing.T) {
 			f := playShells(t, fixture)
@@ -147,6 +149,7 @@ func TestBgShellsSkipSubagentShells(t *testing.T) {
 
 // The captured tool results that launch a shell, and others that do not.
 func TestIsShellLaunch(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		fixture, call string
 		want          bool
@@ -192,6 +195,7 @@ func capturedResult(t *testing.T, fixture, call string) json.RawMessage {
 }
 
 func TestBackgroundWork(t *testing.T) {
+	t.Parallel()
 	run := func(st AgentStatus, background bool, depth int) AgentRun {
 		return AgentRun{ID: "a", Status: st, Background: background, SpawnDepth: depth}
 	}
@@ -226,6 +230,7 @@ func shellsRunning(n int) func(Thread) bool {
 // runs past its turn and the Thread counts the shell; the next message replays the
 // end and Claude's own turn: the call done or failed with the summary, the count 0.
 func TestBgShellsThroughTheStream(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		fixture, call, launch string
 		status                ToolStatus
@@ -239,6 +244,7 @@ func TestBgShellsThroughTheStream(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.fixture, func(t *testing.T) {
+			t.Parallel()
 			e := newFixtureEnv(t, tt.fixture)
 			s := e.create(CreateOptions{InitialPrompt: "launch"})
 			items := e.waitItems(s.ID, "launched", turnCount(1))
@@ -269,6 +275,7 @@ func TestBgShellsThroughTheStream(t *testing.T) {
 // Shells run inside the thread's process: when it ends or the daemon stops, the shells
 // it left running end with it.
 func TestBgShellsOrphaned(t *testing.T) {
+	t.Parallel()
 	t.Run("process ended", func(t *testing.T) {
 		e := newFixtureEnv(t, "shells")
 		s := e.create(CreateOptions{InitialPrompt: "launch"})
@@ -302,6 +309,7 @@ func TestBgShellsOrphaned(t *testing.T) {
 
 // An effort change waits for the shell: restarting Claude would kill it.
 func TestBgShellBlocksTheEffortRestart(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "shells")
 	s := e.create(CreateOptions{Effort: "low", InitialPrompt: "launch"})
 	e.waitItems(s.ID, "launched", turnCount(1))
@@ -339,6 +347,7 @@ func (e *env) restartBegun(id string) bool {
 // A shell that task_updated ended keeps that end when its process goes before the
 // notification: the call gets Claude's status and no longer follows the shell.
 func TestBgShellOrphanKeepsTheUpdatedEnd(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		fixture, call string
 		status        ToolStatus
@@ -392,6 +401,7 @@ func TestBgShellOrphanKeepsTheUpdatedEnd(t *testing.T) {
 // the gap would close stdin under the reply. The fake replays the capture's second turn
 // unprompted: its end frames, then (held) the turn's init, reply and result.
 func TestBackgroundEndHoldsTheEffortRestartForClaudesTurn(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		fixture string
 		running func(Thread) bool
@@ -401,6 +411,7 @@ func TestBackgroundEndHoldsTheEffortRestartForClaudesTurn(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.fixture, func(t *testing.T) {
+			t.Parallel()
 			gates := t.TempDir()
 			release := func(name string) {
 				t.Helper()
@@ -456,6 +467,7 @@ func TestBackgroundEndHoldsTheEffortRestartForClaudesTurn(t *testing.T) {
 
 // No turn comes after the end (Claude stayed quiet): the hold lapses after WakeTimeout.
 func TestBackgroundWakeTimesOut(t *testing.T) {
+	t.Parallel()
 	gates := t.TempDir()
 	e := newFixtureEnvAt(t, fixturePath("shells"), []string{"CF_FAKE_CLAUDE_UNPROMPTED=" + gates},
 		func(o *Options) { o.WakeTimeout = 150 * time.Millisecond })

@@ -46,6 +46,7 @@ func testPDF(n, pad int) []byte {
 }
 
 func TestParsePDFInfoPages(t *testing.T) {
+	t.Parallel()
 	// Captured from pdfinfo 26.10.0 (poppler) on testPDF(3).
 	captured := "Custom Metadata: no\nMetadata Stream: no\nTagged:          no\nUserProperties:  no\n" +
 		"Suspects:        no\nForm:            none\nJavaScript:      no\nPages:           3\nEncrypted:       no\n" +
@@ -110,6 +111,7 @@ func TestSettlePDFPagesEstimate(t *testing.T) {
 
 // TestSettlePDFPagesPdfinfo runs the real pdfinfo when it is installed.
 func TestSettlePDFPagesPdfinfo(t *testing.T) {
+	t.Parallel()
 	if pdfinfoPath() == "" {
 		t.Skip("pdfinfo not installed")
 	}

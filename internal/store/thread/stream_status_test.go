@@ -7,6 +7,7 @@ import (
 )
 
 func TestStreamStatus(t *testing.T) {
+	t.Parallel()
 	str := func(s string) *string { return &s }
 	perm := Item{Kind: KindPermission, Request: &Request{ToolName: "Write", Description: "hello.txt"}}
 	quest := Item{Kind: KindQuestion, Request: &Request{ToolName: "AskUserQuestion", InputJSON: `{"questions":[{"question":"Red or blue?"}]}`}}
@@ -67,6 +68,7 @@ func TestStreamStatus(t *testing.T) {
 // A mark (markUnread) is "finished" held against the viewer there: Acknowledge, a
 // message and a new turn end the hold, and the turn after a message ends unseen as ever.
 func TestStreamStatusMarkUnread(t *testing.T) {
+	t.Parallel()
 	result := func(d *streamStatus) { d.event(claudestream.Parse([]byte(`{"type":"result","subtype":"success"}`))) }
 	tests := []struct {
 		name     string

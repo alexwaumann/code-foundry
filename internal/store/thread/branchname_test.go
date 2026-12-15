@@ -8,6 +8,7 @@ import (
 )
 
 func TestParseNaming(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		out        string
@@ -39,6 +40,7 @@ func TestParseNaming(t *testing.T) {
 }
 
 func TestComposeBranch(t *testing.T) {
+	t.Parallel()
 	semantic := BranchNaming{Mode: BranchModeSemantic, Prefix: "cf"}
 	prefix := BranchNaming{Mode: BranchModePrefix, Prefix: "cf"}
 	custom := BranchNaming{Mode: BranchModeCustom, Instructions: "x"}
@@ -80,6 +82,7 @@ func TestComposeBranch(t *testing.T) {
 }
 
 func TestOffBranch(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name, mode, hint, threadName, want string
 	}{
@@ -101,6 +104,7 @@ func TestOffBranch(t *testing.T) {
 }
 
 func TestNewBranchChoice(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		flag, wantVerbatim, wantHint string
 		wantErr                      error
@@ -135,6 +139,7 @@ func TestNewBranchChoice(t *testing.T) {
 }
 
 func TestBranchRequest(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		bc   branchChoice
@@ -159,6 +164,7 @@ func TestBranchRequest(t *testing.T) {
 }
 
 func TestValidBranch(t *testing.T) {
+	t.Parallel()
 	for b, want := range map[string]bool{"ab/T-1-do-x": true, "fix/x": true, "ab/..x": false, "a~b": false, "-x": false, "a b": false, "x.lock": false} {
 		if got := validBranch(context.Background(), b); got != want {
 			t.Errorf("validBranch(%q) = %v, want %v", b, got, want)

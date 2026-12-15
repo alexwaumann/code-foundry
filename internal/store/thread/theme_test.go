@@ -24,6 +24,7 @@ func oceanDusk(t *testing.T) theme.File {
 // given (a later save of the same id is another card), a refinement's Undo is the version
 // it replaced, and the cards come back after a restart.
 func TestShowTheme(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{NoProject: true})
 	f := oceanDusk(t)
@@ -71,6 +72,7 @@ func TestShowTheme(t *testing.T) {
 }
 
 func TestShowThemeRefusesABadFile(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{NoProject: true})
 	bad := oceanDusk(t)
@@ -86,6 +88,7 @@ func TestShowThemeRefusesABadFile(t *testing.T) {
 // ShowTheme keeps only an Undo that can mean something (theme-fuzz-daemon, model 4-6):
 // another theme, or this theme's replaced version; nothing for a card not applied.
 func TestShowThemeUndoTarget(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{NoProject: true})
 	f := oceanDusk(t)

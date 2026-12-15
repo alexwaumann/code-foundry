@@ -18,6 +18,7 @@ import (
 
 // The pure halves of a set change: the set, the record and the workspace reference.
 func TestWithAndWithoutMember(t *testing.T) {
+	t.Parallel()
 	base := Thread{ID: "s-1", ProjectID: "web", ProjectIDs: []string{"api", "web"}, WorktreePath: "/w/web",
 		CheckoutPaths: map[string]string{"web": "/w/web", "api": "/w/api"}, WorkspaceID: "w-plat"}
 	t.Run("add", func(t *testing.T) {
@@ -104,6 +105,7 @@ func hasNote(prefix string) func([]Item) bool {
 // with the worktree as an --add-dir; removing it drops the record, keeps the worktree on
 // disk and restarts Claude without it. The cwd's project cannot be removed.
 func TestAddAndRemoveProjectLive(t *testing.T) {
+	t.Parallel()
 	e, rr, _ := memberEnv(t)
 	s := e.connected(CreateOptions{ProjectID: "r1", WorkspaceID: "w-plat", ProjectIDs: []string{"r1"}, NewWorktree: &NewWorktree{Branch: "feat/x"}})
 	if s.WorkspaceID != "w-plat" || !slices.Equal(s.ProjectIDs, []string{"r1"}) {
@@ -164,6 +166,7 @@ func TestAddAndRemoveProjectLive(t *testing.T) {
 // folder, recorded and noted, nothing made and nothing started; the next start passes
 // both as --add-dirs. Persisted.
 func TestAddProjectStopped(t *testing.T) {
+	t.Parallel()
 	e, rr, lib := memberEnv(t)
 	s := e.create(CreateOptions{ProjectID: "r1"})
 	if err := e.m.Close(e.ctx(), s.ID); err != nil {
@@ -209,6 +212,7 @@ func TestAddProjectStopped(t *testing.T) {
 // to another branch), an unknown project, a thread without a project and one in its
 // workspace's folder; nothing changes.
 func TestAddProjectRefusals(t *testing.T) {
+	t.Parallel()
 	e, rr, _ := memberEnv(t, func(o *Options) {
 		o.RefExists = func(_ context.Context, _, ref string) bool { return ref == "refs/heads/feat/m" }
 	})
@@ -260,6 +264,7 @@ func TestAddProjectRefusals(t *testing.T) {
 // A set change while Claude works: the note at once, the restart only once the turn is
 // over (a permission request holds it), then the restart's own note.
 func TestAddProjectRestartWaitsForTheTurn(t *testing.T) {
+	t.Parallel()
 	e := newFixtureEnv(t, "write-allow")
 	api := filepath.Join(t.TempDir(), "api")
 	if err := os.MkdirAll(api, 0o755); err != nil {
@@ -292,6 +297,7 @@ func TestAddProjectRestartWaitsForTheTurn(t *testing.T) {
 // failure are queued on it and written at its next maybeRestart, and the flag still
 // restarts it once it is idle.
 func TestFailedSetChangeNoteRetriesTheRestart(t *testing.T) {
+	t.Parallel()
 	e, _, _ := memberEnv(t)
 	s := e.connected(CreateOptions{ProjectID: "r1"})
 	e.waitFor(s.ID, "idle", func(s Thread) bool { return s.Status == StatusIdle })
@@ -310,6 +316,7 @@ func TestFailedSetChangeNoteRetriesTheRestart(t *testing.T) {
 }
 
 func TestDropBranchLinks(t *testing.T) {
+	t.Parallel()
 	api := LinkedPullRequest{Slug: "acme/api", Number: 5, URL: "u5", Source: LinkBranch}
 	web := LinkedPullRequest{Slug: "acme/web", Number: 6, URL: "u6", Source: LinkBranch}
 	claude := LinkedPullRequest{Slug: "acme/api", Number: 7, URL: "u7", Source: LinkClaude}
@@ -347,6 +354,7 @@ func TestDropBranchLinks(t *testing.T) {
 // restart; Claude's own link and a child's link in the same repository stay, and so do
 // web's branch links.
 func TestRemoveProjectDropsItsBranchLinks(t *testing.T) {
+	t.Parallel()
 	e, rr, _ := memberEnv(t)
 	for _, id := range []string{"r1", "r2"} {
 		r, _ := rr.Snapshot().Project(id)

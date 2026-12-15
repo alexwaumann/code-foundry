@@ -8,6 +8,7 @@ import (
 )
 
 func TestRunInRefuses(t *testing.T) {
+	t.Parallel()
 	e := newWSEnv(t)
 	ws := e.connected(CreateOptions{WorkspaceID: "login"})
 	project := e.connected(CreateOptions{})
@@ -57,6 +58,7 @@ func (e *env) answer(id string) {
 // A live thread moves with set_cwd once it is idle at its prompt; the row's cwd changes
 // when Claude accepts, and survives a restart.
 func TestRunInMovesWhenIdle(t *testing.T) {
+	t.Parallel()
 	e := newWSPermissionEnv(t)
 	s := e.create(CreateOptions{WorkspaceID: "login", InitialPrompt: "write"})
 	e.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })
@@ -87,6 +89,7 @@ func TestRunInMovesWhenIdle(t *testing.T) {
 
 // Asking for the member the thread is in cancels a queued move.
 func TestRunInBackCancels(t *testing.T) {
+	t.Parallel()
 	e := newWSPermissionEnv(t)
 	s := e.create(CreateOptions{WorkspaceID: "login", InitialPrompt: "write"})
 	e.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })
@@ -111,6 +114,7 @@ func TestRunInBackCancels(t *testing.T) {
 // A disconnected thread moves at once and reconnects in the new member, with the old
 // one as an --add-dir. A move still queued when the process exits is applied too.
 func TestRunInWithoutAProcess(t *testing.T) {
+	t.Parallel()
 	e := newWSPermissionEnv(t)
 	s := e.create(CreateOptions{WorkspaceID: "login", InitialPrompt: "write"})
 	e.waitFor(s.ID, "permission", func(s Thread) bool { return s.Status == StatusNeedsAttention })

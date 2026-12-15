@@ -12,6 +12,7 @@ import (
 // A thread without a project runs in Options.Home with no owner, and its home is
 // pre-trusted like any cwd.
 func TestCreateNoProject(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.DisablePreTrust = false })
 	s, err := e.m.Create(e.ctx(), CreateOptions{NoProject: true, Model: "haiku"})
 	if err != nil {
@@ -31,6 +32,7 @@ func TestCreateNoProject(t *testing.T) {
 }
 
 func TestCreateNoProjectIsExclusive(t *testing.T) {
+	t.Parallel()
 	e := newWSEnv(t)
 	tests := []struct {
 		name string
@@ -60,6 +62,7 @@ func TestCreateNoProjectIsExclusive(t *testing.T) {
 }
 
 func TestRunInRefusesNoProjectThread(t *testing.T) {
+	t.Parallel()
 	e := newWSEnv(t)
 	s := e.connected(CreateOptions{NoProject: true})
 	for _, target := range []RunInTarget{{ProjectID: "r1"}, {WorktreePath: e.wt2}} {
@@ -74,6 +77,7 @@ func TestRunInRefusesNoProjectThread(t *testing.T) {
 
 // Fork, reconnect and a daemon restart keep the home cwd and the empty owner.
 func TestNoProjectThreadSurvivesForkReconnectAndRestart(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	s := e.connected(CreateOptions{NoProject: true, Name: "scratch"})
 	cid := argOf(e.spec(s.ID).Argv, "--session-id")

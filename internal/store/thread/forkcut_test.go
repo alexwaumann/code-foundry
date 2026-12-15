@@ -74,6 +74,7 @@ func forkFixture(t *testing.T, name string) ([]Item, []cutRecord) {
 }
 
 func TestForkCut(t *testing.T) {
+	t.Parallel()
 	// Cuts are written as the record uuid's first 8 digits; "" is the whole conversation.
 	tests := []struct {
 		fixture, at string
@@ -192,6 +193,7 @@ func checkForkCut(t *testing.T, fixture, at string, busy, drop, legacy bool, wan
 
 // The next opening message the transcript does not have: refused, not guessed.
 func TestForkCutOpeningMissing(t *testing.T) {
+	t.Parallel()
 	items, recs := forkFixture(t, "two-turns")
 	turn, err := forkAt(items, "#4", false)
 	if err != nil {
@@ -214,6 +216,7 @@ func TestForkCutOpeningMissing(t *testing.T) {
 // where the turn before it ended, and is no opening for the turn before it; one that
 // has not finished is still not in the transcript yet.
 func TestForkCutNoRecordTurn(t *testing.T) {
+	t.Parallel()
 	items, recs := forkFixture(t, "unavailable")
 	// recs[:15] ends with /exit's stdout record: /context not sent yet.
 	if !strings.HasPrefix(recs[14].uuid, "7d4a0ca4") {
@@ -271,6 +274,7 @@ func TestForkCutNoRecordTurn(t *testing.T) {
 }
 
 func TestForkAt(t *testing.T) {
+	t.Parallel()
 	user := func(id string, ord int64) Item { return Item{ID: id, Ordinal: ord, Kind: KindUserMessage} }
 	text := func(id string, ord int64) Item { return Item{ID: id, Ordinal: ord, Kind: KindAssistantText} }
 	end := func(id string, ord int64) Item {
@@ -319,6 +323,7 @@ func TestForkAt(t *testing.T) {
 // A message Claude read late is placed after the item it answers (queued.go): one
 // placed after the turn end is the next turn's, not the forked turn's.
 func TestForkAtPlacedMessage(t *testing.T) {
+	t.Parallel()
 	items := []Item{
 		{ID: "u1", Ordinal: 1, Kind: KindUserMessage},
 		{ID: "late", Ordinal: 2, Kind: KindUserMessage, PlacedAfter: 4},
@@ -352,6 +357,7 @@ func TestForkAtPlacedMessage(t *testing.T) {
 }
 
 func TestParseCutRecord(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		line string
 		want cutRecord
@@ -395,6 +401,7 @@ func cutRecordEqual(a, b cutRecord) bool {
 
 // A compaction whose boundary names only its preserved segment keeps head..tail.
 func TestForkCutKeptSegment(t *testing.T) {
+	t.Parallel()
 	x := newCutIndex([]cutRecord{
 		{uuid: "u1", typ: "user"}, {uuid: "a1", parent: "u1", typ: "assistant"},
 		{uuid: "u2", parent: "a1", typ: "user"}, {uuid: "a2", parent: "u2", typ: "assistant"},
