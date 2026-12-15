@@ -1,0 +1,76 @@
+/**
+ * The reads and watches of a page, whoever has it open: a trusted HTML page (artifactResources.ts) or
+ * a plugin's (pluginStore.ts). internal/store/plugin resources.go.
+ */
+import { setInterval } from "node:timers/promises";
+import { ConnectError, Code } from "@connectrpc/connect";
+import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
+import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { Hub } from "./hub";
+import { pageReadError, pageReadFailed } from "./pageReadFailed";
+import { pageReads } from "./pageReads";
+import { declaredArgs, declaredResult } from "./pageResults";
+import type { World } from "./world";
+
+export interface PageCaller {
+  path: string;
+  /** What the window holds the page open by. */
+  view: string;
+  /** Throws when the page may not read, or not any more. */
+  check: () => void;
+}
+interface Query { resource: string; argsJson: string }
+
+export async function pageResource(world: World, { path, view, check }: PageCaller, { resource, argsJson }: Query, signal: AbortSignal): Promise<string> {
+  check();
+  const args = declaredArgs(resource, argsJson);
+  const answer = pageReads.get(resource);
+  if (!answer) throw pageReadFailed(`${resource} is unavailable`);
+  let value: unknown;
+  let failure: unknown;
+  try { value = await answer({ world, args, path, view, signal }); } catch (err) { failure = pageReadError(err); }
+  // A page that may not read any more hears neither the value nor what went wrong.
+  signal.throwIfAborted();
+  check();
+  // oxlint-disable-next-line typescript/only-throw-error
+  if (failure) throw failure;
+  return JSON.stringify(declaredResult(resource, value));
+}
+
+export async function* watchPageResource(world: World, caller: PageCaller, query: Query, signal: AbortSignal) {
+  let previous: string | undefined;
+  for await (const reason of changes(world, query.resource, signal)) {
+    void reason;
+    const update = await watched(world, caller, query, signal);
+    const said = JSON.stringify(update);
+    if (said !== previous) yield update;
+    previous = said;
+  }
+}
+
+/** The reasons to read a watch's value, first at once (the provider's Changes). */
+async function* changes(world: World, resource: string, signal: AbortSignal) {
+  const source = resource.startsWith("git.") ? EventSource.PROJECT : EventSource.GH;
+  const reasons = new Hub<null>();
+  const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; reasons.publish(null); } };
+  const events = async function* () {
+    for await (const e of world.events.subscribe(signal)) if (e.source === EventSource.PAGE || e.source === source) yield e;
+  };
+  // The stream ends with the events', as when the daemon goes away.
+  void pass(events()).catch(() => {}).finally(() => { reasons.endAll(); });
+  if (resource === "git.changes") void pass(world.checkoutReads.subscribe(signal));
+  // As the daemon, a file is asked for every second, and only another answer is news.
+  if (resource === "file.stat") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
+  yield* reasons.subscribe(signal, [null]);
+}
+
+/** A read of a watch. One that fails is an update too, unless the arguments are refused. */
+async function watched(world: World, caller: PageCaller, query: Query, signal: AbortSignal) {
+  try {
+    return { dataJson: await pageResource(world, caller, query, signal) };
+  } catch (err) {
+    const code = err instanceof ConnectError ? err.findDetails(PageReadFailureSchema)[0]?.code : undefined;
+    if (!code || !(err instanceof ConnectError) || err.code === Code.InvalidArgument) throw err;
+    return { error: err.rawMessage, code };
+  }
+}

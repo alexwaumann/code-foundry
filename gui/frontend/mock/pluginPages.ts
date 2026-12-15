@@ -2,14 +2,15 @@
  * Page plugins in the mock: uiVersion 2 and no program of their own. A surface's view is its
  * document, read from the plugin's folder on the mock disk, with the context it is told
  * (internal/store/plugin frontend.go, target.go, file_surface.go, worktree_surface.go); a page keeps its own values and shares
- * some with its surface's other pages (page_preferences.go). The operations a page can ask for are
- * not here: its reads, commands and events are empty.
+ * some with its surface's other pages (page_preferences.go). Of the operations a page can ask for
+ * it has the reads (pageResources.ts); its commands and events are empty.
  */
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { SurfaceViewSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { pageOperations } from "../src/api/pageOperations";
 import { pageRefused } from "./fsRules";
 import { normalizeSlug } from "./ghRules";
 
@@ -91,6 +92,9 @@ export function placeTarget(scope: string, target: string, threadId: string, dep
   return place(target.slice(cut + 1), threadId, deps);
 }
 
+/** What a page may read here: not what needs a thread's tab or the page to be held open. */
+const READS = [...pageOperations].flatMap(([name, op]) => (op.kind === "read" && !op.needs && !op.whileOpen ? [name] : []));
+
 /** The document of a surface, and the files beside it that it names. */
 export function pageView(dir: string, entry: string, context: PageContext, session: string, text: (path: string) => string | null): PageView {
   const html = text(posix.join(dir, entry)) ?? "";
@@ -100,7 +104,7 @@ export function pageView(dir: string, entry: string, context: PageContext, sessi
     const body = text(posix.join(dir, file));
     if (body !== null) files[file] = { mime: MIME[posix.extname(file)] ?? "text/plain", data: new TextEncoder().encode(body) };
   }
-  return { frontend: { entry, files, contextJson: JSON.stringify(context), events: [], actions: [], reads: [], commands: [], packageSession: session } };
+  return { frontend: { entry, files, contextJson: JSON.stringify(context), events: [], actions: [], reads: READS, commands: [], packageSession: session } };
 }
 
 const MAX_PREFERENCES = 8 << 10;

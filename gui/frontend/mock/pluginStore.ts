@@ -49,6 +49,8 @@ import type { InvokeOut } from "./gitops";
 import { goJSON } from "./goJson";
 import { Hub } from "./hub";
 import { confirmDigest as confirmDigestOf, goQuote, type CallContext } from "./invoke";
+import { pageReadFailed } from "./pageReadFailed";
+import type { PageCaller } from "./pageResources";
 import { predicateIssues } from "./pluginPredicate";
 import { loadManifest, readManifest, type PluginSource } from "./pluginSource";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
@@ -1684,6 +1686,18 @@ export class MockPlugins {
       else if (p.name === "minimal" && s.id === "status") i.demo.show(minimalView(i.demo.threadId, i.demo.openedAt, i.demo.count));
       else i.demo.show(simpleView({ name: p.name, version: p.manifest.version }, s, i.demo.threadId));
     });
+  }
+
+  /** Manager.authorizePage: the page on screen that reads name; its `check` refuses another one in its place. */
+  pageCaller(q: { instance: string; version: bigint; binding: string }, name: string): PageCaller {
+    const page = this.instances.get(q.instance)?.demo.page;
+    const check = () => {
+      const demo = this.instances.get(q.instance)?.demo;
+      if (!page || demo?.page !== page || q.version !== BigInt(demo.version) || q.binding !== page.preferencesId) throw pageReadFailed("the view changed before this action reached it; try again");
+    };
+    check();
+    if (!page?.frontend?.reads?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}`);
+    return { path: "", view: q.instance, check };
   }
 
   /** PluginService.PagePreferences: a mounted page's own values and what its surface shares. */
