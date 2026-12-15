@@ -288,7 +288,7 @@ func compareChangesWeight(list []CompareChange) int64 {
 func compareLogWeight(l CompareLog) int64 {
 	w := int64(64)
 	for _, c := range l.Commits {
-		w += int64(len(c.SHA)+len(c.ShortSHA)+len(c.Parent)+len(c.Subject)) + 96
+		w += int64(len(c.SHA)+len(c.ShortSHA)+len(c.Parents)*(len(c.SHA)+16)+len(c.Subject)+len(c.Author)) + 128
 	}
 	return w
 }

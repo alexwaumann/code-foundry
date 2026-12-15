@@ -5956,6 +5956,12 @@ export class World {
    * one).
    */
   listRefs(projectId: string): { refs: string[]; defaultRef: string; branches: string[]; defaultBranch: string } {
+    const { local, remote, ...rest } = this.refsOf(projectId);
+    return { refs: [...local, ...remote], ...rest };
+  }
+
+  /** project.Refs: listRefs with the two kinds of branch apart. */
+  refsOf(projectId: string): { local: string[]; remote: string[]; defaultRef: string; branches: string[]; defaultBranch: string } {
     const project = this.projects.get(projectId);
     if (!project) throw noProject(projectId);
     requireGit(project);
@@ -5968,7 +5974,7 @@ export class World {
     const names = [...new Set([...local, ...remote.filter((r) => r.startsWith("origin/")).map((r) => r.slice("origin/".length))])];
     const branches = names.sort((a, b) => age(a) - age(b) || cmp(a, b));
     const defaultRef = !local.includes(def) && remote.includes(`origin/${def}`) ? `origin/${def}` : def;
-    return { refs: [...local, ...remote], defaultRef, branches, defaultBranch: def };
+    return { local, remote, defaultRef, branches, defaultBranch: def };
   }
 
   /** Test control: the worktree at `path` checks out `branch` ("" detaches HEAD). False when there is no such worktree. */

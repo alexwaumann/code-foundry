@@ -34,6 +34,13 @@ type CheckoutReader interface {
 	Compare(ctx context.Context, req CompareRequest) (WorktreeCompare, error)
 	// ReadSource reads one side of one file, with CompareWorktree's refusals.
 	ReadSource(ctx context.Context, req SourceFileRequest) (FileVersion, error)
+	// Log is CompareCommits in pages, at most CompareCommitsMax commits each. It fails as
+	// Compare does.
+	Log(ctx context.Context, req LogRequest) (CommitLog, error)
+	// Commit is one commit with its message. A sha that names none is ErrNotFound.
+	Commit(ctx context.Context, req CompareCommitRequest) (CommitDetail, error)
+	// ListRefs is GitReader's.
+	ListRefs(ctx context.Context, projectID string) (Refs, error)
 }
 
 var _ CheckoutReader = (*Git)(nil)

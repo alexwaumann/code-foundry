@@ -1,0 +1,61 @@
+package pageop
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// A long list reaches a page in parts. Each ends at a number of items or at listPageBytes,
+// whichever is first, and has a cursor for the next: where that begins and in which list. A
+// part of another list than the one before is refused, so a page never joins two.
+
+// listPageBytes is well under the 2 MiB a page may be given.
+const listPageBytes = 1 << 20
+
+var errCursor = pageapi.Errorf(pageapi.Invalid, "after is not the next of an earlier page")
+
+func cursor(from int, id string) string { return strconv.Itoa(from) + "." + id }
+
+func cutCursor(s string) (from int, id string, ok bool) {
+	at, id, ok := strings.Cut(s, ".")
+	from, err := strconv.Atoi(at)
+	return from, id, ok && err == nil && from > 0 && id != ""
+}
+
+// checkAfter is nil for no cursor and for what looks like one.
+func checkAfter(after string) error {
+	if _, _, ok := cutCursor(after); after != "" && !ok {
+		return errors.New("after is not the next of an earlier page")
+	}
+	return nil
+}
+
+// digest is the id of a list that is made of parts.
+func digest(parts ...string) string {
+	sum := sha256.New()
+	for _, p := range parts {
+		sum.Write([]byte(strconv.Itoa(len(p)) + ":" + p))
+	}
+	return hex.EncodeToString(sum.Sum(nil)[:12])
+}
+
+// pageSize is how many of rest go on one page, at least one if there is any.
+func pageSize[T any](rest []T, limit int) (int, error) {
+	size := 0
+	for n, item := range rest[:min(limit, len(rest))] {
+		text, err := json.Marshal(item)
+		if err != nil {
+			return 0, err
+		}
+		if size += len(text) + 1; size > listPageBytes && n > 0 {
+			return n, nil
+		}
+	}
+	return min(limit, len(rest)), nil
+}

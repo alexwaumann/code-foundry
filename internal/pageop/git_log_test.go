@@ -1,0 +1,207 @@
+package pageop_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+func TestGitLogResult(t *testing.T) {
+	d, git := oneCheckout(t)
+	m := pluginManager(t, d)
+	defer m.Close()
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.FixedZone("", 3600))
+	git.OnLog = func(_ context.Context, req project.LogRequest) (project.CommitLog, error) {
+		want := project.LogRequest{CompareCommitsRequest: project.CompareCommitsRequest{ProjectID: "p", Path: "/p",
+			Base: project.DiffSource{Kind: project.SourceMergeBase}, Head: project.DiffSource{Kind: project.SourceWorkingTree}}}
+		if req != want {
+			t.Errorf("asks for %+v", req)
+		}
+		return project.CommitLog{Base: project.ResolvedSource{SHA: "b"}, Head: project.ResolvedSource{SHA: "h"}, BaseRef: "origin/main", Total: 3, Commits: []project.CompareCommit{
+			{SHA: "h", ShortSHA: "h1", Parents: []string{"c", "d"}, Subject: "s", Author: "Ann", AuthoredAt: at},
+			{SHA: "c", Shallow: true, AuthoredAt: time.Unix(1<<40, 0)}, // a year JSON cannot have
+			{SHA: "d", AuthoredAt: time.Unix(-1<<40, 0)},
+		}}, nil
+	}
+	want := `{"base":{"kind":"merge-base","ref":"origin/main","commit":"b"},"head":{"kind":"working-tree","commit":"h"},"commits":[` +
+		`{"commit":"h","shortCommit":"h1","parents":["c","d"],"shallow":false,"subject":"s","author":"Ann","authoredAt":"2026-01-02T02:04:05Z"},` +
+		`{"commit":"c","shortCommit":"","parents":[],"shallow":true,"subject":"","author":""},` +
+		`{"commit":"d","shortCommit":"","parents":[],"shallow":false,"subject":"","author":""}],"total":3}`
+	res := m.ReadArtifactResource(t.Context(), "git.log", with(""))
+	if got := told(res); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if err := plugintest.CheckResult(pageapi.GitLog.Operation, res.Data, false); err != nil {
+		t.Error(err)
+	}
+	for args, want := range map[string]string{
+		`,"head":{"kind":"ref"}`: `invalid: git.log: a side of the kind "ref" needs a ref`,
+		`,"after":"x"`:           "invalid: git.log: after is not the next of an earlier page",
+	} {
+		if got := told(m.ReadArtifactResource(t.Context(), "git.log", with(args))); !strings.HasPrefix(got, "invalid: ") || !strings.HasSuffix(got, want[strings.LastIndex(want, ": ")+2:]) {
+			t.Errorf("%s: %q", args, got)
+		}
+	}
+	git.OnLog = func(context.Context, project.LogRequest) (project.CommitLog, error) {
+		return project.CommitLog{}, fmt.Errorf("git -C /secret log: exit 128")
+	}
+	if got := told(m.ReadArtifactResource(t.Context(), "git.log", with(""))); got != "failed: Git failed listing this checkout's commits" {
+		t.Errorf("a failure: %q", got)
+	}
+}
+
+// The pages follow each other also when long messages end them early, and one is refused once
+// a side is at another commit.
+func TestGitLogPages(t *testing.T) {
+	d, git := oneCheckout(t)
+	m := pluginManager(t, d)
+	defer m.Close()
+	const total = 1200
+	head, subject := "h", ""
+	git.OnLog = func(_ context.Context, req project.LogRequest) (project.CommitLog, error) {
+		l := project.CommitLog{Head: project.ResolvedSource{SHA: head}, Total: total}
+		for i := req.Skip; i < min(total, req.Skip+project.CompareCommitsMax); i++ {
+			l.Commits = append(l.Commits, project.CompareCommit{SHA: fmt.Sprint(i), Subject: subject})
+		}
+		return l, nil
+	}
+	ask := func(after string) (v pageapi.GitHistory, failed string) {
+		t.Helper()
+		res := m.ReadArtifactResource(t.Context(), "git.log", with(`,"after":"`+after+`"`))
+		if res.Err != nil {
+			return v, told(res)
+		}
+		if err := json.Unmarshal(res.Data, &v); err != nil {
+			t.Fatal(err)
+		}
+		return v, ""
+	}
+	for _, subject = range []string{"short", strings.Repeat("\x01", 1000)} {
+		n, pages := 0, 0
+		for after := ""; pages == 0 || after != ""; pages++ {
+			v, failed := ask(after)
+			if failed != "" || len(v.Commits) == 0 || v.Total != total {
+				t.Fatalf("page %d: %d commits of %d, %s", pages, len(v.Commits), v.Total, failed)
+			}
+			for _, c := range v.Commits {
+				if c.Commit != fmt.Sprint(n) {
+					t.Fatalf("commit %d is %s", n, c.Commit)
+				}
+				n++
+			}
+			after = v.Next
+		}
+		if n != total || (pages != 3) != (len(subject) > 100) {
+			t.Errorf("%d commits on %d pages", n, pages)
+		}
+	}
+	first, _ := ask("")
+	head = "h2"
+	if _, failed := ask(first.Next); failed != "changed: a side is at another commit since the first page" {
+		t.Errorf("after a commit: %q", failed)
+	}
+}
+
+func TestGitCommitResult(t *testing.T) {
+	d, git := oneCheckout(t)
+	m := pluginManager(t, d)
+	defer m.Close()
+	git.OnCommit = func(_ context.Context, req project.CompareCommitRequest) (project.CommitDetail, error) {
+		if req != (project.CompareCommitRequest{ProjectID: "p", Path: "/p", SHA: "c"}) {
+			t.Errorf("asks for %+v", req)
+		}
+		return project.CommitDetail{CompareCommit: project.CompareCommit{SHA: "c", ShortSHA: "c1", Subject: "s", Author: "Ann", AuthoredAt: time.Unix(0, 0)}, AuthorEmail: "ann@example.com", Body: "b"}, nil
+	}
+	res := m.ReadArtifactResource(t.Context(), "git.commit", with(`,"commit":"c"`))
+	if got, want := told(res), `{"commit":"c","shortCommit":"c1","parents":[],"shallow":false,"subject":"s","author":"Ann","authoredAt":"1970-01-01T00:00:00Z","authorEmail":"ann@example.com","body":"b"}`; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if err := plugintest.CheckResult(pageapi.GitCommit.Operation, res.Data, false); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestGitRefs(t *testing.T) {
+	d, git := oneCheckout(t)
+	m := pluginManager(t, d)
+	defer m.Close()
+	refs := project.Refs{Local: []string{"a", "b"}, Remote: []string{"fork/a", "origin/main"}, DefaultBranch: "main", DefaultRef: "origin/main"}
+	git.OnListRefs = func(context.Context, string) (project.Refs, error) { return refs, nil }
+	res := m.ReadArtifactResource(t.Context(), "git.refs", `{"projectId":"p"}`)
+	if got, want := told(res), `{"defaultBranch":"main","defaultRef":"origin/main","refs":[{"name":"a","remote":false},{"name":"b","remote":false},{"name":"fork/a","remote":true},{"name":"origin/main","remote":true}],"total":4}`; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if err := plugintest.CheckResult(pageapi.GitRefs.Operation, res.Data, false); err != nil {
+		t.Error(err)
+	}
+
+	refs = project.Refs{}
+	for i := range 2500 {
+		refs.Local = append(refs.Local, fmt.Sprintf("l%04d", i))
+		refs.Remote = append(refs.Remote, fmt.Sprintf("origin/r%04d", i))
+	}
+	page := func(after string) (v pageapi.ProjectRefs, failed string) {
+		t.Helper()
+		res := m.ReadArtifactResource(t.Context(), "git.refs", `{"projectId":"p","after":"`+after+`"}`)
+		if res.Err != nil {
+			return v, told(res)
+		}
+		if err := json.Unmarshal(res.Data, &v); err != nil {
+			t.Fatal(err)
+		}
+		return v, ""
+	}
+	var names []string
+	for after := ""; len(names) == 0 || after != ""; {
+		v, failed := page(after)
+		if failed != "" || v.Total != 5000 {
+			t.Fatalf("%s, total %d", failed, v.Total)
+		}
+		for _, r := range v.Refs {
+			names = append(names, r.Name)
+		}
+		after = v.Next
+	}
+	if want := append(append([]string{}, refs.Local...), refs.Remote...); strings.Join(names, " ") != strings.Join(want, " ") {
+		t.Errorf("%d names, want %d", len(names), len(want))
+	}
+	first, _ := page("")
+	refs.Local[0] = "other"
+	if _, failed := page(first.Next); failed != "changed: the project's branches have changed since the first page" {
+		t.Errorf("after a branch was renamed: %q", failed)
+	}
+	git.Set("p", project.GitStatus{State: project.GitNone})
+	if _, failed := page(""); failed != "not-found: the project's folder is not a Git repository" {
+		t.Errorf("a plain folder: %q", failed)
+	}
+}
+
+// What a page lists in a real repository names commits that it can ask for.
+func TestGitHistoryOfARepository(t *testing.T) {
+	r := newRepository(t)
+	var log pageapi.GitHistory
+	if err := json.Unmarshal([]byte(r.ask(t, "git.log", "")), &log); err != nil {
+		t.Fatal(err)
+	}
+	if log.Total != 1 || len(log.Commits) != 1 || log.Commits[0].Subject != "two" || log.Commits[0].Author != "t" ||
+		log.Head.Commit != log.Commits[0].Commit || len(log.Commits[0].Parents) != 1 || log.Commits[0].Parents[0] != log.Base.Commit {
+		t.Errorf("log = %+v", log)
+	}
+	if got := r.ask(t, "git.commit", `,"commit":"`+log.Commits[0].Commit+`"`); !strings.Contains(got, `"subject":"two","author":"t"`) || !strings.Contains(got, `"authorEmail":"t@example.com","body":""`) {
+		t.Errorf("git.commit: %s", got)
+	}
+	if got := r.ask(t, "git.commit", `,"commit":"`+strings.Repeat("0", 40)+`"`); got != "not-found: this commit is not in this checkout" {
+		t.Errorf("a commit that is not there: %s", got)
+	}
+	refs := told(r.m.ReadArtifactResource(t.Context(), "git.refs", `{"projectId":"`+r.id+`"}`))
+	if want := `{"defaultBranch":"main","defaultRef":"main","refs":[{"name":"index","remote":false},{"name":"main","remote":false},{"name":"origin/main","remote":true}],"total":3}`; refs != want {
+		t.Errorf("git.refs: %s", refs)
+	}
+}

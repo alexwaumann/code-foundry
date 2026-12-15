@@ -119,7 +119,7 @@ omit the field entirely.
 | `thread.list` | Optional `archived` boolean, `status`, `state`, `project`, `workspace`, `label` and positive integer `limit`. Filters use the CLI values. |
 | `project.list`, `workspace.list` | None. These lists cover the whole application. |
 | `git.worktrees` | `{ projectId }`. A project's checkouts and their Git status, also to watch. See `git.md`. |
-| `git.changes`, `git.compare`, `git.file` | What differs in a checkout. See `git.md`. |
+| The other `git.*` reads | A checkout's diff, files, commits, branches. See `git.md`. |
 | `pr.checks` | `{ "repo-slug": "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. |
 | `thread.get` | None. Returns the linked thread. |
 

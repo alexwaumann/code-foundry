@@ -8,6 +8,9 @@
 | `git.changes` | A revision of one checkout that moves when a comparison in it may have another result. Also to watch. |
 | `git.compare` | The files that differ between two sides of a checkout. |
 | `git.file` | One side of one file. |
+| `git.log` | The commits between two sides. |
+| `git.commit` | One commit with its whole message. |
+| `git.refs` | A project's default branch and all its branches. |
 
 None of them writes to the repository or fetches.
 
@@ -136,7 +139,7 @@ file has `exists: false` and is no error.
 
 | Code | Meaning |
 | --- | --- |
-| `not-found` | No such project or checkout, or the ref names no commit here. |
+| `not-found` | No such project or checkout, or the ref or SHA names no commit here. |
 | `invalid` | A ref that looks like an option, a range or `HEAD:file`, a path outside the checkout or inside `.git`. |
 | `changed` | The revision or the page is of an earlier comparison. |
 | `unavailable` | Git took more than 15 seconds, or the checkout cannot be read now. |
@@ -146,3 +149,49 @@ A comparison in a large repository is slow. Identical requests at the same time 
 run of Git, which is stopped when nobody waits for it any more, so drop an answer you no
 longer need instead of asking in a loop. "git.changes" can move without a change in your
 comparison, for example when another branch moves.
+
+## List the commits
+
+"git.log" takes the same `base` and `head` as "git.compare" and gives the commits that
+`head` has and `base` does not, newest first. Without both that is everything the branch
+committed.
+
+```js
+const log = await cfView.read("git.log", { projectId, worktree, base, head })
+if (!log.ok) return showError(log.error, log.code)
+for (const c of log.data.commits) renderCommit(c.shortCommit, c.subject, c.author, c.authoredAt)
+if (log.data.next) showMoreButton(log.data.next) // 500 at a time: pass it as after
+```
+
+| Side | In "git.log" |
+| --- | --- |
+| `working-tree`, `index` | HEAD. What is not committed is no commit, so it is not listed, and `index` to `working-tree` has none. `base.commit` and `head.commit` are HEAD's, if there is a commit yet. |
+| `empty` as `base` | Nothing is left out: the whole history of `head`. |
+| `merge-base`, `ref` | That commit. |
+
+To show what one commit changed, compare `{ kind: "ref", ref: c.parents[0] }` with
+`{ kind: "ref", ref: c.commit }`. The first commit of a repository has no parents: use
+`{ kind: "empty" }`. With `shallow: true` the parents were not downloaded, so there is
+nothing to compare with.
+
+"git.commit" adds the `body` of the message and the `authorEmail`. It takes a full SHA and
+no other name, and what it gives never changes. Ask for it when a commit is opened, not for
+each row.
+
+A page of commits is refused with `changed` once one of the sides is at another commit.
+List again when "git.changes" moves and `base.commit` or `head.commit` is another one.
+
+## Pick a branch
+
+"git.refs" has the names for a picker of a side: the project's local branches and those of
+its remotes, as the app's own picker lists them, 2000 at a time.
+
+```js
+const refs = await cfView.read("git.refs", { projectId })
+if (!refs.ok) return showError(refs.error, refs.code)
+const choices = refs.data.refs.map(r => r.name) // "main", "feat/x", "origin/main"
+const side = { kind: "ref", ref: refs.data.defaultRef }
+```
+
+Tags and commits are not in it. Let the person type one: any name is a valid `ref`, and one
+that names nothing is the error `not-found`. Read the list each time the picker opens.

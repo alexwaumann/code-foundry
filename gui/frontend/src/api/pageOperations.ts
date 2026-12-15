@@ -45,6 +45,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       worktree: { type: "string", required: true },
     },
   }],
+  ["git.commit", {
+    kind: "read", watch: false, needs: "", args: {
+      projectId: { type: "string", required: true },
+      worktree: { type: "string", required: true },
+      commit: { type: "string", required: true },
+    },
+  }],
   ["git.compare", {
     kind: "read", watch: false, needs: "", args: {
       projectId: { type: "string", required: true },
@@ -62,6 +69,21 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       source: { type: "object", required: true, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       path: { type: "string", required: true },
       revision: { type: "string", required: false },
+    },
+  }],
+  ["git.log", {
+    kind: "read", watch: false, needs: "", args: {
+      projectId: { type: "string", required: true },
+      worktree: { type: "string", required: true },
+      base: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
+      head: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
+      after: { type: "string", required: false },
+    },
+  }],
+  ["git.refs", {
+    kind: "read", watch: false, needs: "", args: {
+      projectId: { type: "string", required: true },
+      after: { type: "string", required: false },
     },
   }],
   ["git.worktrees", {

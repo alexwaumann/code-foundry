@@ -27,6 +27,15 @@ export interface ReadTypes {
   }, CompanionState];
   /** A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command. */
   "git.changes": [CheckoutTarget, CheckoutChanges];
+  /** One commit with its whole message, author, date and parents. A commit never changes, so ask once. */
+  "git.commit": [{
+    /** The project's id, as project.list gives it. */
+    projectId: string;
+    /** The checkout's path, as git.worktrees gives it. */
+    worktree: string;
+    /** The full SHA, as git.log, git.compare or git.worktrees gives it. Anything else is invalid. */
+    commit: string;
+  }, CommitDetails];
   /** The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file. */
   "git.compare": [{
     /** The project's id, as project.list gives it. */
@@ -55,6 +64,26 @@ export interface ReadTypes {
     /** Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again. */
     revision?: string;
   }, GitFileVersion];
+  /** The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison. */
+  "git.log": [{
+    /** The project's id, as project.list gives it. */
+    projectId: string;
+    /** The checkout's path, as git.worktrees gives it. */
+    worktree: string;
+    /** The side whose commits are left out. {kind: "merge-base"} if left out. {kind: "empty"} leaves out none, so that the result is the whole history of head. */
+    base?: DiffSource;
+    /** The side whose commits are listed. {kind: "working-tree"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed. */
+    head?: DiffSource;
+    /** next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it. */
+    after?: string;
+  }, GitHistory];
+  /** A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. */
+  "git.refs": [{
+    /** The project's id, as project.list gives it. */
+    projectId: string;
+    /** next of the page before. If the branches are others by now, the error is changed: start again without it. */
+    after?: string;
+  }, ProjectRefs];
   /** A project's checkouts with their branch, changed files and sync state. Reading starts no Git command. */
   "git.worktrees": [{
     /** Any registered project's id, as project.list gives it. */
@@ -303,6 +332,26 @@ export interface CheckoutChanges {
   revision: string;
 }
 
+export interface CommitDetails {
+  /** The full SHA. As a side it is {kind: "ref", ref: commit}. */
+  commit: string;
+  /** As much of it as names the commit in this repository, for showing. */
+  shortCommit: string;
+  /** Full SHAs, more than one for a merge. Compare with the first to see what the commit changed. Without any, compare with {kind: "empty"}. */
+  parents: string[];
+  /** The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known. */
+  shallow: boolean;
+  /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. */
+  subject: string;
+  /** The author's name. */
+  author: string;
+  /** Left out if the commit has no date that can be read. */
+  authoredAt?: string;
+  authorEmail: string;
+  /** The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end. */
+  body: string;
+}
+
 export interface DiffSource {
   /** merge-base: where the checkout's branch left the base branch, git.worktrees's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */
   kind: DiffSourceKind;
@@ -331,7 +380,7 @@ export interface ResolvedSource {
   kind: DiffSourceKind;
   /** The ref as it was given. For merge-base the base branch, such as origin/main: left out when none is known, and commit is then HEAD. */
   ref?: string;
-  /** The full SHA. Left out for the files on disk, the index and no files. */
+  /** The full SHA. Left out for no files, and by git.compare also for the files on disk and the index. git.log gives HEAD's for those two, if there is a commit yet. */
   commit?: string;
 }
 
@@ -379,6 +428,54 @@ export interface GitFileVersion {
   text?: string;
   /** The bytes in base64, in place of text: for a binary file and for one that is not valid UTF-8. */
   contents?: string;
+}
+
+export interface GitHistory {
+  base: ResolvedSource;
+  head: ResolvedSource;
+  /** In the order of git log: newest first by the commit date. Up to 500 on a page. */
+  commits: Commit[];
+  /** Give it to git.log as after for the commits that follow. Left out on the last page. */
+  next?: string;
+  /** The commits of all pages. */
+  total: number;
+}
+
+export interface Commit {
+  /** The full SHA. As a side it is {kind: "ref", ref: commit}. */
+  commit: string;
+  /** As much of it as names the commit in this repository, for showing. */
+  shortCommit: string;
+  /** Full SHAs, more than one for a merge. Compare with the first to see what the commit changed. Without any, compare with {kind: "empty"}. */
+  parents: string[];
+  /** The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known. */
+  shallow: boolean;
+  /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. */
+  subject: string;
+  /** The author's name. */
+  author: string;
+  /** Left out if the commit has no date that can be read. */
+  authoredAt?: string;
+}
+
+export interface ProjectRefs {
+  /** Such as main. Left out if it is not known. */
+  defaultBranch?: string;
+  /** The same branch as a ref to compare with: origin/main if there is no local main. */
+  defaultRef?: string;
+  /** Local branches first, then those of the remotes, each by name. Up to 2000 on a page. */
+  refs: GitRef[];
+  /** Give it to git.refs as after for the branches that follow. Left out on the last page. */
+  next?: string;
+  /** The branches of all pages. */
+  total: number;
+}
+
+export interface GitRef {
+  /** Such as main, or origin/main for a remote's. As a side it is {kind: "ref", ref: name}. */
+  name: string;
+  /** A remote's branch, as of the app's last fetch. */
+  remote: boolean;
 }
 
 export interface ProjectWorktrees {

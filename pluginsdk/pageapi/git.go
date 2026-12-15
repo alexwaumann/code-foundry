@@ -12,11 +12,18 @@ var (
 	GitCompare = read[GitCompareArgs, GitComparison]("git.compare", AnyPage, "The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.")
 	// GitFile is git.file.
 	GitFile = read[GitFileArgs, GitFileVersion]("git.file", AnyPage, "One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.")
+	// GitLog is git.log.
+	GitLog = read[GitLogArgs, GitHistory]("git.log", AnyPage, "The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.")
+	// GitCommit is git.commit.
+	GitCommit = read[GitCommitArgs, CommitDetails]("git.commit", AnyPage, "One commit with its whole message, author, date and parents. A commit never changes, so ask once.")
+	// GitRefs is git.refs.
+	GitRefs = read[GitRefsArgs, ProjectRefs]("git.refs", AnyPage, "A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them.")
 )
 
 // Comparing. A page watches git.changes, asks git.compare for the list at each new revision,
 // and git.file for the two sides of the files on screen, with the revisions from the list. It
 // never shows two versions as one: git.file answers Changed once the side is another one.
+// git.log has the commits between the same two sides, and git.refs the names to pick one by.
 
 // GitWorktreesArgs are git.worktrees's.
 type GitWorktreesArgs struct {
@@ -182,7 +189,7 @@ type CompareTotals struct {
 type ResolvedSource struct {
 	Kind   DiffSourceKind `json:"kind"`
 	Ref    string         `json:"ref,omitempty" doc:"The ref as it was given. For merge-base the base branch, such as origin/main: left out when none is known, and commit is then HEAD."`
-	Commit string         `json:"commit,omitempty" doc:"The full SHA. Left out for the files on disk, the index and no files."`
+	Commit string         `json:"commit,omitempty" doc:"The full SHA. Left out for no files, and by git.compare also for the files on disk and the index. git.log gives HEAD's for those two, if there is a commit yet."`
 }
 
 // ComparedFile is a file that differs.
@@ -236,4 +243,67 @@ type GitFileVersion struct {
 	Truncated bool    `json:"truncated" doc:"Only the beginning of the file is here. Of a file over 32 MiB it can be nothing."`
 	Text      *string `json:"text,omitempty" doc:"The file if it is text, cut between characters. Of a symlink it is the target."`
 	Contents  []byte  `json:"contents,omitzero" doc:"The bytes in base64, in place of text: for a binary file and for one that is not valid UTF-8."`
+}
+
+// GitLogArgs are git.log's.
+type GitLogArgs struct {
+	CheckoutTarget
+	Base  *DiffSource `json:"base,omitempty" doc:"The side whose commits are left out. {kind: \"merge-base\"} if left out. {kind: \"empty\"} leaves out none, so that the result is the whole history of head."`
+	Head  *DiffSource `json:"head,omitempty" doc:"The side whose commits are listed. {kind: \"working-tree\"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed."`
+	After string      `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it."`
+}
+
+// GitHistory is git.log's result: a page of the commits, with what is the same on every page.
+type GitHistory struct {
+	Base    ResolvedSource `json:"base"`
+	Head    ResolvedSource `json:"head"`
+	Commits []Commit       `json:"commits" doc:"In the order of git log: newest first by the commit date. Up to 500 on a page."`
+	Next    string         `json:"next,omitempty" doc:"Give it to git.log as after for the commits that follow. Left out on the last page."`
+	Total   int            `json:"total" doc:"The commits of all pages."`
+}
+
+// Commit is one commit as a list shows it.
+type Commit struct {
+	Commit      string    `json:"commit" doc:"The full SHA. As a side it is {kind: \"ref\", ref: commit}."`
+	ShortCommit string    `json:"shortCommit" doc:"As much of it as names the commit in this repository, for showing."`
+	Parents     []string  `json:"parents" doc:"Full SHAs, more than one for a merge. Compare with the first to see what the commit changed. Without any, compare with {kind: \"empty\"}."`
+	Shallow     bool      `json:"shallow" doc:"The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known."`
+	Subject     string    `json:"subject" doc:"The first paragraph of the message on one line, cut at 1 KiB with an … at the end."`
+	Author      string    `json:"author" doc:"The author's name."`
+	AuthoredAt  time.Time `json:"authoredAt,omitzero" doc:"Left out if the commit has no date that can be read."`
+}
+
+// GitCommitArgs are git.commit's.
+type GitCommitArgs struct {
+	CheckoutTarget
+	Commit string `json:"commit" doc:"The full SHA, as git.log, git.compare or git.worktrees gives it. Anything else is invalid."`
+}
+
+// CommitDetails is git.commit's result.
+type CommitDetails struct {
+	Commit
+	AuthorEmail string `json:"authorEmail"`
+	Body        string `json:"body" doc:"The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end."`
+}
+
+// GitRefsArgs are git.refs's.
+type GitRefsArgs struct {
+	ProjectID string `json:"projectId" doc:"The project's id, as project.list gives it."`
+	After     string `json:"after,omitempty" doc:"next of the page before. If the branches are others by now, the error is changed: start again without it."`
+}
+
+// ProjectRefs is git.refs's result: a page of the branches, with what is the same on every
+// page.
+type ProjectRefs struct {
+	DefaultBranch string   `json:"defaultBranch,omitempty" doc:"Such as main. Left out if it is not known."`
+	DefaultRef    string   `json:"defaultRef,omitempty" doc:"The same branch as a ref to compare with: origin/main if there is no local main."`
+	Refs          []GitRef `json:"refs" doc:"Local branches first, then those of the remotes, each by name. Up to 2000 on a page."`
+	Next          string   `json:"next,omitempty" doc:"Give it to git.refs as after for the branches that follow. Left out on the last page."`
+	Total         int      `json:"total" doc:"The branches of all pages."`
+}
+
+// GitRef is one branch.
+type GitRef struct {
+	Name   string `json:"name" doc:"Such as main, or origin/main for a remote's. As a side it is {kind: \"ref\", ref: name}."`
+	Remote bool   `json:"remote" doc:"A remote's branch, as of the app's last fetch."`
 }

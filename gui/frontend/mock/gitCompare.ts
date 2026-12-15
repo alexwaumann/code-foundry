@@ -23,12 +23,12 @@ const KINDS = { "merge-base": Kind.MERGE_BASE, "working-tree": Kind.WORKING_TREE
 
 type Version = { present?: boolean; contents?: Uint8Array; binary?: boolean };
 
-const invalid = (text: string) => pageReadFailed(`invalid argument: ${text}`, Code.InvalidArgument);
-const fail = (text: string, code: PageErrorCode) => pageReadFailed(`failed precondition: ${text}`, Code.FailedPrecondition, code);
-const digest = (v: string | Uint8Array) => createHash("sha256").update(v).digest("hex");
+export const invalid = (text: string) => pageReadFailed(`invalid argument: ${text}`, Code.InvalidArgument);
+export const fail = (text: string, code: PageErrorCode) => pageReadFailed(`failed precondition: ${text}`, Code.FailedPrecondition, code);
+export const digest = (v: string | Uint8Array) => createHash("sha256").update(v).digest("hex");
 
 /** findCheckout: the checkout, and the mock's files. */
-function checkout(world: World, { projectId, worktree }: CheckoutTarget): MockFiles {
+export function checkout(world: World, { projectId, worktree }: CheckoutTarget): MockFiles {
   if (!projectId || !worktree) throw invalid("expected a project's id and the path of one of its checkouts");
   const project = world.projects.get(projectId);
   if (!project) throw fail(`no project with the id ${goQuote(projectId)}`, "not-found");
@@ -39,14 +39,14 @@ function checkout(world: World, { projectId, worktree }: CheckoutTarget): MockFi
 }
 
 /** A side as the project store takes it. */
-function source(s: DiffSource) {
+export function source(s: DiffSource) {
   if (s.kind !== "ref" && s.ref) throw invalid(`a side has a ref only with the kind "ref"`);
   if (s.kind === "ref" && !s.ref) throw invalid(`a side of the kind "ref" needs a ref`);
   return create(DiffSourceSchema, { kind: KINDS[s.kind], ref: s.kind === "empty" ? EMPTY_TREE : (s.ref ?? "") });
 }
 
 /** The store's refusals with the page's code (compareError). */
-function asked<T>(read: () => T): T {
+export function asked<T>(read: () => T): T {
   try {
     return read();
   } catch (err) {
@@ -54,6 +54,19 @@ function asked<T>(read: () => T): T {
     const text = err.rawMessage.replace(/^(?:invalid argument|not found|failed precondition): /, "");
     throw fail(text, err.code === Code.InvalidArgument ? "invalid" : err.code === Code.NotFound || err.code === Code.FailedPrecondition ? "not-found" : "failed");
   }
+}
+
+/** A side as a page gets it. */
+export const resolved = (s: DiffSource, sha: string | undefined, baseRef: string): ResolvedSource => ({
+  ...s, ...(s.kind === "merge-base" && baseRef && { ref: baseRef }), ...(sha && s.kind !== "empty" && { commit: sha.padEnd(40, "0") }),
+});
+
+/** Where the page after another begins, and in which list (cutCursor). */
+export function cursor(after: string | undefined): { start: number; id?: string } {
+  if (!after) return { start: 0 };
+  const [, start, id] = /^([1-9]\d*)\.(.+)$/.exec(after) ?? [];
+  if (!id) throw invalid("after is not the next of an earlier page");
+  return { start: Number(start), id };
 }
 
 /** One file of a side. The fixtures have two versions of a file: the branch's base and what is there now. */
@@ -82,14 +95,10 @@ export function gitCompare(world: World, a: ReadTypes["git.compare"][0]): GitCom
   const base = a.base ?? { kind: "merge-base" }, head = a.head ?? { kind: "working-tree" };
   const [from, to] = [source(base), source(head)];
   if (a.paths?.length === 0) throw invalid("paths is empty: leave it out to compare every file");
-  const cursor = a.after ? /^([1-9]\d*)\.(.+)$/.exec(a.after) : undefined;
-  if (cursor === null) throw invalid("after is not the next of an earlier page");
+  const { start, id: wanted } = cursor(a.after);
   const files = checkout(world, a);
   const c = asked(() => create(CompareWorktreeResponseSchema, files.compare(a.projectId, a.worktree, from, to, [...new Set(a.paths)].sort())));
   if (c.error) throw fail(c.error, "not-found");
-  const resolved = (s: DiffSource, sha: string | undefined): ResolvedSource => ({
-    ...s, ...(s.kind === "merge-base" && c.baseRef && { ref: c.baseRef }), ...(sha && s.kind !== "empty" && { commit: sha.padEnd(40, "0") }),
-  });
   const rank = (status: string) => (status === "U" ? 0 : status === "?" ? 2 : 1);
   const all = c.files.sort((x, y) => rank(x.status) - rank(y.status)).map((f) => ({
     path: f.path, ...(f.oldPath && { oldPath: f.oldPath }), status: CHANGES[f.status] ?? "modified",
@@ -97,12 +106,12 @@ export function gitCompare(world: World, a: ReadTypes["git.compare"][0]): GitCom
     baseRevision: revision(version(files, a, base, f.oldPath || f.path)), headRevision: revision(version(files, a, head, f.path)),
   }));
   const whole = {
-    base: resolved(base, c.base?.sha), head: resolved(head, c.head?.sha), files: all,
+    base: resolved(base, c.base?.sha, c.baseRef), head: resolved(head, c.head?.sha, c.baseRef), files: all,
     totals: { files: c.totalFiles, added: c.totalAdded, deleted: c.totalDeleted }, skippedNames: c.skippedNames, unmatchedPaths: c.unmatchedPaths,
   };
   const id = digest(JSON.stringify([a.projectId, a.worktree, base, head, a.paths, whole])).slice(0, 24);
-  if (cursor && cursor[2] !== id) throw fail("the comparison has changed since its first page", "changed");
-  const start = Number(cursor?.[1] ?? 0), end = start + PAGE_FILES;
+  if (wanted && wanted !== id) throw fail("the comparison has changed since its first page", "changed");
+  const end = start + PAGE_FILES;
   return { ...whole, files: all.slice(start, end), ...(end < all.length && { next: `${String(end)}.${id}` }) };
 }
 
