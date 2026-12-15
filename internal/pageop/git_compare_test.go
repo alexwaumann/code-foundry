@@ -436,9 +436,10 @@ func TestGitComparisonRefusesWhatLeadsOut(t *testing.T) {
 	out := filepath.Join(r.base, "written")
 	for _, ref := range []string{"--output=" + out, "-O" + out, "--upload-pack=touch " + out, "HEAD:a.txt", ":a.txt", "main..index", "^main", "main\n--all", "HEAD@{upstream}x y", "../../x"} {
 		side := `{"kind":"ref","ref":` + quote(ref) + `}`
-		for op, more := range map[string]string{"git.compare": `,"base":` + side, "git.file": `,"path":"a.txt","source":` + side} {
-			if got := r.ask(t, op, more); !strings.HasPrefix(got, "invalid: ") {
-				t.Errorf("%s with the ref %q: %s", op, ref, got)
+		for _, ask := range [][2]string{{"git.compare", `,"base":` + side}, {"git.file", `,"path":"a.txt","source":` + side},
+			{"git.log", `,"base":` + side}, {"git.log", `,"head":` + side}, {"git.commit", `,"commit":` + quote(ref)}} {
+			if got := r.ask(t, ask[0], ask[1]); !strings.HasPrefix(got, "invalid: ") {
+				t.Errorf("%s with the ref %q: %s", ask[0], ref, got)
 			}
 		}
 	}
@@ -480,9 +481,10 @@ func TestGitComparisonRunsAndWritesNothing(t *testing.T) {
 	if err := os.WriteFile(evil, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"diff.external", "diff.evil.command", "diff.evil.textconv", "core.fsmonitor", "core.pager", "pager.diff", "pager.log", "core.sshCommand"} {
+	for _, key := range []string{"diff.external", "diff.evil.command", "diff.evil.textconv", "core.fsmonitor", "core.pager", "pager.diff", "pager.log", "core.sshCommand", "gpg.program"} {
 		r.git(t, "config", key, evil)
 	}
+	r.git(t, "config", "log.showSignature", "true")
 	hooks := filepath.Join(r.repo, ".git", "hooks")
 	if err := os.MkdirAll(hooks, 0o700); err != nil {
 		t.Fatal(err)
@@ -502,8 +504,10 @@ func TestGitComparisonRunsAndWritesNothing(t *testing.T) {
 	sides := []string{`{"kind":"merge-base"}`, `{"kind":"working-tree"}`, `{"kind":"index"}`, `{"kind":"ref","ref":"HEAD"}`, `{"kind":"empty"}`}
 	for _, base := range sides {
 		for _, head := range sides {
-			if got := r.ask(t, "git.compare", `,"base":`+base+`,"head":`+head); !strings.HasPrefix(got, "{") {
-				t.Errorf("%s to %s: %s", base, head, got)
+			for _, op := range []string{"git.compare", "git.log"} {
+				if got := r.ask(t, op, `,"base":`+base+`,"head":`+head); !strings.HasPrefix(got, "{") {
+					t.Errorf("%s of %s to %s: %s", op, base, head, got)
+				}
 			}
 		}
 		if got := r.ask(t, "git.file", `,"path":"a.txt","source":`+base); !strings.HasPrefix(got, "{") {
@@ -512,6 +516,16 @@ func TestGitComparisonRunsAndWritesNothing(t *testing.T) {
 	}
 	if got := r.ask(t, "git.changes", ""); !strings.HasPrefix(got, "{") {
 		t.Errorf("git.changes: %s", got)
+	}
+	var log pageapi.GitHistory
+	if err := json.Unmarshal([]byte(r.ask(t, "git.log", "")), &log); err != nil || len(log.Commits) != 1 {
+		t.Fatalf("git.log: %+v, %v", log, err)
+	}
+	if got := r.ask(t, "git.commit", `,"commit":"`+log.Commits[0].Commit+`"`); !strings.HasPrefix(got, "{") {
+		t.Errorf("git.commit: %s", got)
+	}
+	if res := r.m.ReadArtifactResource(t.Context(), "git.refs", `{"projectId":"`+r.id+`"}`); res.Err != nil {
+		t.Errorf("git.refs: %v", res.Err)
 	}
 	if ran, err := os.ReadFile(canary); err == nil {
 		t.Errorf("a comparison ran:\n%s", ran)

@@ -4,7 +4,7 @@ import { Code, type ConnectError } from "@connectrpc/connect";
 import { expect, it, vi } from "vitest";
 import { ArtifactResourceQuerySchema } from "../src/gen/codefoundry/v1/page_pb";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import type { CheckoutChanges, GitComparison, GitFileVersion, ProjectWorktrees } from "../src/pagelib/operations";
+import type { CheckoutChanges, CommitDetails, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees } from "../src/pagelib/operations";
 import { artifactResource, watchArtifactResource } from "./artifactResources";
 import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
@@ -153,5 +153,30 @@ it("compares a checkout for a page and refuses what changed since", async () => 
     [{ paths: [1] }, "invalid: invalid artifact resource"],
     [{ worktree: "/nowhere" }, 'not-found: failed precondition: the project has no checkout at "/nowhere"'],
   ] as const) expect(await failure("git.compare", args)).toBe(want);
+
+  files.extraCompareCommits = 600;
+  const log = await read<GitHistory>("git.log");
+  expect(log).toMatchObject({ base: { kind: "merge-base", ref: "origin/main" }, head: { kind: "working-tree" }, total: 600 });
+  expect(log.head.commit).toBe((await read<GitComparison>("git.compare", { head: { kind: "ref", ref: "HEAD" } })).head.commit);
+  expect(log.commits).toHaveLength(500);
+  expect(log.commits[0]?.parents).toEqual([log.commits[1]?.commit]);
+  const older = await read<GitHistory>("git.log", { after: log.next });
+  expect(older.commits).toHaveLength(100);
+  expect(older).not.toHaveProperty("next");
+  expect(older.commits.at(-1)?.parents).toEqual([]);
+  expect(await read<GitHistory>("git.log", { base: { kind: "index" } })).toMatchObject({ commits: [], total: 0 });
+  const newest = await read<CommitDetails>("git.commit", { commit: log.commits[0]?.commit });
+  expect(newest).toMatchObject({ ...log.commits[0], authoredAt: expect.any(String) as string, body: "Why it changed, in a few words.\n\nA second paragraph." });
+  files.extraCompareCommits = 601;
+  expect(await failure("git.log", { after: log.next })).toBe("changed: failed precondition: a side is at another commit since the first page");
+  expect(await failure("git.log", { head: { kind: "ref", ref: "gone/x" } })).toBe("not-found: failed precondition: gone/x does not name a commit in this checkout");
+  expect(await failure("git.commit", { commit: "HEAD" })).toBe('invalid: failed precondition: "HEAD" is not a full sha');
+  expect(await failure("git.commit", { commit: "0".repeat(40) })).toBe("not-found: failed precondition: this commit is not in this checkout");
+
+  const { refs, ...rest } = JSON.parse(await artifactResource(world, create(ArtifactResourceQuerySchema, {
+    resource: "git.refs", argsJson: JSON.stringify({ projectId: project.id }), path, artifactId: "diff", documentId }), stop.signal)) as ProjectRefs;
+  expect(rest).toEqual({ defaultBranch: "main", defaultRef: "main", total: refs.length });
+  expect(refs.map(r => r.name)).toEqual(world.listRefs(project.id).refs);
+  expect(refs.find(r => r.name === "origin/main")).toEqual({ name: "origin/main", remote: true });
   stop.abort();
 });

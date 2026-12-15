@@ -174,7 +174,7 @@ func TestListCompareCommitsMaps(t *testing.T) {
 	}
 	id := projecttest.ID("/code/proj")
 	at := time.Unix(1000, 0)
-	fake.SetCompareCommits(project.CompareLog{Total: 7, Commits: []project.CompareCommit{{SHA: "s", ShortSHA: "sh", Parent: "p", Subject: "sub", AuthoredAt: at}, {SHA: "t", Shallow: true}}})
+	fake.SetCompareCommits(project.CompareLog{Total: 7, Commits: []project.CompareCommit{{SHA: "s", ShortSHA: "sh", Parents: []string{"p", "q"}, Subject: "sub", AuthoredAt: at}, {SHA: "t", Shallow: true}}})
 	res, err := c.ListCompareCommits(ctx, connect.NewRequest(&v1.ListCompareCommitsRequest{ProjectId: id, Path: "/code/proj",
 		Base: &v1.DiffSource{Kind: v1.DiffSourceKind_DIFF_SOURCE_KIND_REF, Ref: "main"}}))
 	if err != nil {

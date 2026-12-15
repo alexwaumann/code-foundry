@@ -139,7 +139,7 @@ func (h gitReads) ListCompareCommits(ctx context.Context, req *connect.Request[v
 	}
 	commits := make([]*v1.CompareCommit, len(l.Commits))
 	for i, c := range l.Commits {
-		commits[i] = &v1.CompareCommit{Sha: c.SHA, ShortSha: c.ShortSHA, Parent: c.Parent, Subject: c.Subject, Shallow: c.Shallow}
+		commits[i] = &v1.CompareCommit{Sha: c.SHA, ShortSha: c.ShortSHA, Parent: c.Parent(), Subject: c.Subject, Shallow: c.Shallow}
 		commits[i].AuthoredAt = timestamp(c.AuthoredAt)
 	}
 	return connect.NewResponse(&v1.ListCompareCommitsResponse{Commits: commits, Total: int32(l.Total), Error: l.Error}), nil

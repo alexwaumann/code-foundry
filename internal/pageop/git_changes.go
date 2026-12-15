@@ -49,6 +49,8 @@ func checkTarget(a pageapi.CheckoutTarget) error {
 	return nil
 }
 
+var errNotGit = pageapi.Errorf(pageapi.NotFound, "the project's folder is not a Git repository")
+
 // findCheckout is nil for a checkout that git.worktrees has, spelled as it has it.
 func (d Deps) findCheckout(a pageapi.CheckoutTarget) error {
 	st, err := d.gitStatus(a.ProjectID)
@@ -56,7 +58,7 @@ func (d Deps) findCheckout(a pageapi.CheckoutTarget) error {
 		return err
 	}
 	if st.State == project.GitNone {
-		return pageapi.Errorf(pageapi.NotFound, "the project's folder is not a Git repository")
+		return errNotGit
 	}
 	for _, c := range st.Checkouts {
 		if c.Path == a.Worktree {

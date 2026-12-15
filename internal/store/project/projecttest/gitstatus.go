@@ -11,10 +11,13 @@ import (
 
 // GitStatuses is a project.CheckoutReader with the values a test gives it.
 type GitStatuses struct {
-	// OnCompare and OnReadSource answer Compare and ReadSource. Without one they find
-	// nothing. Set them before the first read.
+	// Each answers the method of its name. Without one that finds nothing. Set them before
+	// the first read.
 	OnCompare    func(context.Context, project.CompareRequest) (project.WorktreeCompare, error)
 	OnReadSource func(context.Context, project.SourceFileRequest) (project.FileVersion, error)
+	OnLog        func(context.Context, project.LogRequest) (project.CommitLog, error)
+	OnCommit     func(context.Context, project.CompareCommitRequest) (project.CommitDetail, error)
+	OnListRefs   func(ctx context.Context, projectID string) (project.Refs, error)
 
 	bus *bus.Bus
 
@@ -93,4 +96,28 @@ func (g *GitStatuses) ReadSource(ctx context.Context, req project.SourceFileRequ
 		return project.FileVersion{}, project.ErrNotFound
 	}
 	return g.OnReadSource(ctx, req)
+}
+
+// Log implements project.CheckoutReader.
+func (g *GitStatuses) Log(ctx context.Context, req project.LogRequest) (project.CommitLog, error) {
+	if g.OnLog == nil {
+		return project.CommitLog{}, project.ErrNotFound
+	}
+	return g.OnLog(ctx, req)
+}
+
+// Commit implements project.CheckoutReader.
+func (g *GitStatuses) Commit(ctx context.Context, req project.CompareCommitRequest) (project.CommitDetail, error) {
+	if g.OnCommit == nil {
+		return project.CommitDetail{}, project.ErrNotFound
+	}
+	return g.OnCommit(ctx, req)
+}
+
+// ListRefs implements project.CheckoutReader.
+func (g *GitStatuses) ListRefs(ctx context.Context, req string) (project.Refs, error) {
+	if g.OnListRefs == nil {
+		return project.Refs{}, project.ErrNotFound
+	}
+	return g.OnListRefs(ctx, req)
 }

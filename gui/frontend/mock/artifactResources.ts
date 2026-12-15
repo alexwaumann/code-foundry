@@ -15,6 +15,7 @@ import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { prDetailCall } from "./ghRules";
 import type { CheckoutTarget, ReadTypes } from "../src/pagelib/operations";
 import { gitChanges, gitCompare, gitFile } from "./gitCompare";
+import { gitCommit, gitLog, gitRefs } from "./gitLog";
 import { gitWorktrees } from "./gitWorktrees";
 import { Hub } from "./hub";
 import { pageReadFailed } from "./pageReadFailed";
@@ -115,6 +116,9 @@ async function readResource(world: World, q: ArtifactResourceQuery | undefined, 
   if (q.resource === "git.changes") return JSON.stringify(gitChanges(world, args as unknown as CheckoutTarget));
   if (q.resource === "git.compare") return JSON.stringify(gitCompare(world, args as unknown as ReadTypes["git.compare"][0]));
   if (q.resource === "git.file") return JSON.stringify(gitFile(world, args as unknown as ReadTypes["git.file"][0]));
+  if (q.resource === "git.log") return JSON.stringify(gitLog(world, args as unknown as ReadTypes["git.log"][0]));
+  if (q.resource === "git.commit") return JSON.stringify(gitCommit(world, args as unknown as ReadTypes["git.commit"][0]));
+  if (q.resource === "git.refs") return JSON.stringify(gitRefs(world, args as unknown as ReadTypes["git.refs"][0]));
   const { repo, number, branch, query = "", headSha, path, part = 0, revision = "" } = args;
   const gh = world.gh;
   if (q.resource === "pr.viewer") {

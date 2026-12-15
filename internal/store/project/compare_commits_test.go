@@ -100,8 +100,8 @@ func TestCompareCommitsFields(t *testing.T) {
 	if m := f.body(t, merge.SHA); m.Body != "Both halves.\n\nSecond paragraph." || m.Error != "" {
 		t.Errorf("message = %+v", m)
 	}
-	if merge.Parent != parent {
-		t.Errorf("parent = %q, want the first, %q", merge.Parent, parent)
+	if merge.Parent() != parent {
+		t.Errorf("parent = %q, want the first, %q", merge.Parent(), parent)
 	}
 	if len(merge.SHA) != 40 || !strings.HasPrefix(merge.SHA, merge.ShortSHA) || merge.ShortSHA == "" || merge.AuthoredAt.IsZero() {
 		t.Errorf("commit = %+v", merge)
@@ -109,7 +109,7 @@ func TestCompareCommitsFields(t *testing.T) {
 
 	all := f.commits(t, sourceRef(emptyTree), sourceRef("HEAD"))
 	root := all.Commits[len(all.Commits)-1]
-	if root.Parent != "" || len(all.Commits) < 3 {
+	if root.Parent() != "" || len(all.Commits) < 3 {
 		t.Errorf("root = %+v of %d", root, len(all.Commits))
 	}
 }
@@ -137,24 +137,24 @@ func TestCompareEmptyTree(t *testing.T) {
 // none, a message may be empty, and its bytes cannot break the response.
 func TestParseCompareCommits(t *testing.T) {
 	sha, parent := strings.Repeat("a", 40), strings.Repeat("b", 40)
-	row := func(fields ...string) string { return strings.Join(fields, "\x00") + "\x00" }
+	row := func(fields ...string) string { return strings.Join(append(fields, "Ann"), "\x00") + "\x00" }
 	tests := []struct {
 		name string
 		out  string
 		want []CompareCommit
 	}{
 		{name: "nothing", out: ""},
-		{name: "a row", out: row(sha, "aaaa", parent+" "+strings.Repeat("c", 40), "1000", "  a subject\n"),
-			want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parent: parent, Subject: "a subject", AuthoredAt: time.Unix(1000, 0)}}},
+		{name: "a row", out: row(sha, "aaaa", parent+" "+strings.Repeat("c", 40)+" "+strings.Repeat("d", 9), "1000", "  a subject\n"),
+			want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parents: []string{parent, strings.Repeat("c", 40)}, Subject: "a subject", AuthoredAt: time.Unix(1000, 0)}}},
 		{name: "a bad byte", out: row(sha, "aaaa", parent, "1000", "bad \xff byte"),
-			want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parent: parent, Subject: "bad \uFFFD byte", AuthoredAt: time.Unix(1000, 0)}}},
+			want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parents: []string{parent}, Subject: "bad \uFFFD byte", AuthoredAt: time.Unix(1000, 0)}}},
 		{name: "a root", out: row(sha, "aaaa", "", "1000", "root"), want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Subject: "root", AuthoredAt: time.Unix(1000, 0)}}},
-		{name: "a date that is no number", out: row(sha, "aaaa", parent, "soon", "s"), want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parent: parent, Subject: "s"}}},
-		{name: "no date", out: row(sha, "aaaa", parent, "", "s"), want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parent: parent, Subject: "s"}}},
-		{name: "an empty message", out: row(sha, "aaaa", parent, "1000", ""), want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parent: parent, AuthoredAt: time.Unix(1000, 0)}}},
+		{name: "a date that is no number", out: row(sha, "aaaa", parent, "soon", "s"), want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parents: []string{parent}, Subject: "s"}}},
+		{name: "no date", out: row(sha, "aaaa", parent, "", "s"), want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parents: []string{parent}, Subject: "s"}}},
+		{name: "an empty message", out: row(sha, "aaaa", parent, "1000", ""), want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parents: []string{parent}, AuthoredAt: time.Unix(1000, 0)}}},
 		{name: "a parent that is no sha", out: row(sha, "aaaa", "--output=x", "1000", "s"), want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Subject: "s", AuthoredAt: time.Unix(1000, 0)}}},
 		{name: "a row that is no row, and the next that is", out: row("junk", "x", "y", "z", "w") + row(sha, "aaaa", parent, "1000", "real"),
-			want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parent: parent, Subject: "real", AuthoredAt: time.Unix(1000, 0)}}},
+			want: []CompareCommit{{SHA: sha, ShortSHA: "aaaa", Parents: []string{parent}, Subject: "real", AuthoredAt: time.Unix(1000, 0)}}},
 		{name: "a short sha is no sha", out: row("aaaa", "aaaa", parent, "1000", "s")},
 		{name: "half a row", out: sha + "\x00aaaa\x00"},
 	}
@@ -162,7 +162,7 @@ func TestParseCompareCommits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := parseCompareCommits([]byte(tt.out))
 			if !slices.EqualFunc(got, tt.want, func(a, b CompareCommit) bool {
-				return a.AuthoredAt.Equal(b.AuthoredAt) && a.SHA == b.SHA && a.ShortSHA == b.ShortSHA && a.Parent == b.Parent && a.Subject == b.Subject
+				return a.AuthoredAt.Equal(b.AuthoredAt) && a.SHA == b.SHA && a.ShortSHA == b.ShortSHA && a.Author == "Ann" && slices.Equal(a.Parents, b.Parents) && a.Subject == b.Subject
 			}) {
 				t.Errorf("parsed %+v, want %+v", got, tt.want)
 			}
@@ -309,7 +309,7 @@ func TestCompareCommitsShallow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(l.Commits) != 1 || !l.Commits[0].Shallow || l.Commits[0].Parent != "" {
+	if len(l.Commits) != 1 || !l.Commits[0].Shallow || l.Commits[0].Parent() != "" {
 		t.Errorf("commits = %+v", l.Commits)
 	}
 }

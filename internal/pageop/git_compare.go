@@ -2,13 +2,9 @@ package pageop
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"slices"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -22,9 +18,7 @@ func init() {
 }
 
 const (
-	// A page of files ends at either, well under the 2 MiB a page may be given.
 	comparePageFiles = 2000
-	comparePageBytes = 1 << 20
 	// keepComparison is for how long the further pages of a list come from the same one. A
 	// page that is slower gets them from a new one, if that is still the same.
 	keepComparison  = 30 * time.Second
@@ -51,25 +45,28 @@ func (*gitCompare) Normalize(a *pageapi.GitCompareArgs) error {
 	if err := checkTarget(a.CheckoutTarget); err != nil {
 		return err
 	}
-	if a.Base == nil {
-		a.Base = &pageapi.DiffSource{Kind: pageapi.DiffMergeBase}
-	}
-	if a.Head == nil {
-		a.Head = &pageapi.DiffSource{Kind: pageapi.DiffWorkingTree}
-	}
-	for _, s := range []*pageapi.DiffSource{a.Base, a.Head} {
-		if _, err := source(*s); err != nil {
-			return err
-		}
+	if err := checkSides(&a.Base, &a.Head); err != nil {
+		return err
 	}
 	if a.Paths != nil && len(a.Paths) == 0 {
 		return errors.New("paths is empty: leave it out to compare every file")
 	}
 	slices.Sort(a.Paths)
 	a.Paths = slices.Compact(a.Paths)
-	if a.After != "" {
-		if _, _, ok := cutCursor(a.After); !ok {
-			return errors.New("after is not the next of an earlier page")
+	return checkAfter(a.After)
+}
+
+// checkSides checks the two sides, and fills in the ones that were left out.
+func checkSides(base, head **pageapi.DiffSource) error {
+	if *base == nil {
+		*base = &pageapi.DiffSource{Kind: pageapi.DiffMergeBase}
+	}
+	if *head == nil {
+		*head = &pageapi.DiffSource{Kind: pageapi.DiffWorkingTree}
+	}
+	for _, s := range []*pageapi.DiffSource{*base, *head} {
+		if _, err := source(*s); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -142,8 +139,12 @@ func (p *gitCompare) compare(ctx context.Context, a pageapi.GitCompareArgs, args
 	if err != nil {
 		return comparison{}, err
 	}
+	baseRef := c.BaseRef
+	if c.MergeBase == "" {
+		baseRef = ""
+	}
 	whole := pageapi.GitComparison{
-		Base: resolved(*a.Base, c.Base, c), Head: resolved(*a.Head, c.Head, c),
+		Base: resolved(*a.Base, c.Base, baseRef), Head: resolved(*a.Head, c.Head, baseRef),
 		Files:        make([]pageapi.ComparedFile, len(c.Files)),
 		Totals:       pageapi.CompareTotals{Files: c.TotalFiles, Added: c.TotalAdded, Deleted: c.TotalDeleted},
 		SkippedNames: c.SkippedNames, UnmatchedPaths: c.UnmatchedPaths,
@@ -158,20 +159,17 @@ func (p *gitCompare) compare(ctx context.Context, a pageapi.GitCompareArgs, args
 	if err != nil {
 		return comparison{}, err
 	}
-	sum := sha256.New()
-	sum.Write([]byte(args))
-	sum.Write(text)
-	return comparison{args: args, id: hex.EncodeToString(sum.Sum(nil)[:12]), whole: whole}, nil
+	return comparison{args: args, id: digest(args, string(text)), whole: whole}, nil
 }
 
-// resolved is a side of c as a page gets it.
-func resolved(asked pageapi.DiffSource, s project.ResolvedSource, c project.WorktreeCompare) pageapi.ResolvedSource {
+// resolved is a side as a page gets it. baseRef is the branch that a merge base is with.
+func resolved(asked pageapi.DiffSource, s project.ResolvedSource, baseRef string) pageapi.ResolvedSource {
 	out := pageapi.ResolvedSource{Kind: asked.Kind, Ref: asked.Ref}
 	if s.SHA != project.EmptyTree { // also the merge base in a repository without a commit
 		out.Commit = s.SHA
 	}
-	if asked.Kind == pageapi.DiffMergeBase && c.MergeBase != "" {
-		out.Ref = c.BaseRef
+	if asked.Kind == pageapi.DiffMergeBase {
+		out.Ref = baseRef
 	}
 	return out
 }
@@ -208,20 +206,13 @@ func sideRevision(rev string) string {
 // page is the part of c that begins at from. The rest is kept for who asks next.
 func (p *gitCompare) page(c comparison, from int) (pageapi.GitComparison, error) {
 	if from > len(c.whole.Files) {
-		return pageapi.GitComparison{}, pageapi.Errorf(pageapi.Invalid, "after is not the next of an earlier page")
+		return pageapi.GitComparison{}, errCursor
 	}
 	out := c.whole
 	rest := out.Files[from:]
-	size, n := 0, 0
-	for n < len(rest) && n < comparePageFiles {
-		text, err := json.Marshal(rest[n])
-		if err != nil {
-			return pageapi.GitComparison{}, err
-		}
-		if size += len(text) + 1; size > comparePageBytes && n > 0 {
-			break
-		}
-		n++
+	n, err := pageSize(rest, comparePageFiles)
+	if err != nil {
+		return pageapi.GitComparison{}, err
 	}
 	out.Files = rest[:n:n]
 	if n < len(rest) {
@@ -229,15 +220,6 @@ func (p *gitCompare) page(c comparison, from int) (pageapi.GitComparison, error)
 		p.keep(c)
 	}
 	return out, nil
-}
-
-// A cursor is where a page begins, and in which comparison.
-func cursor(from int, id string) string { return strconv.Itoa(from) + "." + id }
-
-func cutCursor(s string) (from int, id string, ok bool) {
-	at, id, ok := strings.Cut(s, ".")
-	from, err := strconv.Atoi(at)
-	return from, id, ok && err == nil && from > 0 && id != ""
 }
 
 func (p *gitCompare) keptOne(id string) (comparison, bool) {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -25,11 +26,14 @@ const (
 	// every live update.
 	commitSubjectMax = 1 << 10
 	commitBodyMax    = 8 << 10
-	// commitFormat is sha, short sha, parents, author time and subject, which `-z` ends with a
-	// NUL too: no message can hold one.
-	commitFormat = "%H%x00%h%x00%P%x00%at%x00%s"
+	// commitFieldMax is what the list keeps of each field as it arrives: enough for the parents
+	// of any real merge, 99 of them.
+	commitFieldMax = 4 << 10
+	// commitFormat is sha, short sha, parents, author time, subject and author, which `-z` ends
+	// with a NUL too: no message can hold one.
+	commitFormat = "%H%x00%h%x00%P%x00%at%x00%s%x00%an"
 	// commitFields is how many NUL-separated fields one commit has.
-	commitFields = 5
+	commitFields = 6
 	// commitGone is the answer for a sha that names no commit here.
 	commitGone = "this commit is not in this checkout"
 )
@@ -41,13 +45,21 @@ var commitLogArgs = []string{"log", "-z", "--no-color", "--no-show-signature", "
 // CompareCommit is one commit of a comparison.
 type CompareCommit struct {
 	SHA, ShortSHA string
-	// Parent is the first parent, which a merge compares against; "" for a root commit.
-	Parent  string
-	Subject string
+	// Parents has none for a root commit and several for a merge.
+	Parents         []string
+	Subject, Author string
 	// AuthoredAt is zero when the commit's date cannot be read.
 	AuthoredAt time.Time
-	// Shallow is a commit with no Parent only because the clone stops there.
+	// Shallow is a commit without Parents only because the clone stops there.
 	Shallow bool
+}
+
+// Parent is the first parent, which a merge compares against; "" for a root commit.
+func (c CompareCommit) Parent() string {
+	if len(c.Parents) == 0 {
+		return ""
+	}
+	return c.Parents[0]
 }
 
 // CompareLog is the commits between two sources.
@@ -100,33 +112,42 @@ func parseCompareCommits(out []byte) []CompareCommit {
 	f := strings.Split(string(out), "\x00")
 	var res []CompareCommit
 	for ; len(f) >= commitFields; f = f[commitFields:] {
-		if !isSHA(f[0]) {
-			continue
+		if c, ok := parseCommit(f); ok {
+			res = append(res, c)
 		}
-		c := CompareCommit{SHA: f[0], ShortSHA: f[1], Subject: commitText(f[4], commitSubjectMax)}
-		if parent, _, _ := strings.Cut(f[2], " "); isSHA(parent) {
-			c.Parent = parent
-		}
-		if sec, err := strconv.ParseInt(f[3], 10, 64); err == nil {
-			c.AuthoredAt = time.Unix(sec, 0)
-		}
-		res = append(res, c)
 	}
 	return res
 }
 
+// parseCommit reads the fields of commitFormat.
+func parseCommit(f []string) (CompareCommit, bool) {
+	if len(f) < commitFields || !isSHA(f[0]) {
+		return CompareCommit{}, false
+	}
+	c := CompareCommit{SHA: f[0], ShortSHA: f[1], Subject: commitText(f[4], commitSubjectMax), Author: commitText(f[5], commitSubjectMax)}
+	for parent := range strings.FieldsSeq(f[2]) {
+		if isSHA(parent) { // not the last one of a cut field
+			c.Parents = append(c.Parents, parent)
+		}
+	}
+	if sec, err := strconv.ParseInt(f[3], 10, 64); err == nil {
+		c.AuthoredAt = time.Unix(sec, 0)
+	}
+	return c, true
+}
+
 // markShallow marks the parentless commits of a shallow clone: git shows the boundary as a root,
 // and only says which kind of repository this is. One question, asked only with such a commit.
-func (c *comparison) markShallow(commits []CompareCommit) error {
-	if !slices.ContainsFunc(commits, func(x CompareCommit) bool { return x.Parent == "" }) {
+func markShallow(run func(args ...string) ([]byte, error), commits []CompareCommit) error {
+	if !slices.ContainsFunc(commits, func(x CompareCommit) bool { return len(x.Parents) == 0 }) {
 		return nil
 	}
-	out, err := c.run("rev-parse", "--is-shallow-repository")
+	out, err := run("rev-parse", "--is-shallow-repository")
 	if err != nil {
 		return err
 	}
 	for i := range commits {
-		commits[i].Shallow = commits[i].Parent == "" && string(trimNL(out)) == "true"
+		commits[i].Shallow = len(commits[i].Parents) == 0 && string(trimNL(out)) == "true"
 	}
 	return nil
 }
@@ -134,63 +155,95 @@ func (c *comparison) markShallow(commits []CompareCommit) error {
 // CompareCommits implements GitReader.
 func (g *Git) CompareCommits(ctx context.Context, req CompareCommitsRequest) (CompareLog, error) {
 	ctx = guarded(ctx)
-	needBase := req.Base.Kind != SourceRef || req.Head.Kind != SourceRef
-	c, err := g.openCompare(ctx, req.ProjectID, req.Path, req.Base, req.Head, needBase)
+	c, err := g.openLog(ctx, req)
 	if err != nil {
 		return CompareLog{}, err
 	}
 	if c.err != "" {
 		return CompareLog{Error: c.err}, nil
 	}
-	from, to := c.commitOf(c.base), c.commitOf(c.head)
+	res, err := c.log(ctx, c.commitOf(c.base), c.commitOf(c.head), 0)
+	if isMissingObject(err) {
+		return CompareLog{Error: objectsMissing}, nil
+	}
+	return res, err
+}
+
+func (g *Git) openLog(ctx context.Context, req CompareCommitsRequest) (*comparison, error) {
+	needBase := req.Base.Kind != SourceRef || req.Head.Kind != SourceRef
+	return g.openCompare(ctx, req.ProjectID, req.Path, req.Base, req.Head, needBase)
+}
+
+// log is the commits that to has and from does not, at most CompareCommitsMax after the newest
+// skip ones, with the Total of all. No to has none, and no from is to's whole history.
+func (c *comparison) log(ctx context.Context, from, to string, skip int) (CompareLog, error) {
 	if to == "" {
 		return CompareLog{}, nil
 	}
-	cacheKey := compareCommitsKey{projectID: req.ProjectID, fromSHA: from, toSHA: to}
-	if g.compareCache != nil {
-		if cached, ok := g.compareCache.commits.get(cacheKey); ok {
-			cached.Commits = slices.Clone(cached.Commits)
-			return cached, nil
+	cache := c.g.compareCache
+	cacheKey := compareCommitsKey{projectID: c.projectID, fromSHA: from, toSHA: to}
+	total := -1 // not known yet
+	if cache != nil {
+		if cached, ok := cache.commits.get(cacheKey); ok {
+			if skip == 0 {
+				cached.Commits = slices.Clone(cached.Commits)
+				return cached, nil
+			}
+			total = cached.Total
 		}
 	}
 	rng := to
 	if from != "" {
 		rng = from + ".." + to
 	}
-	// The extra bytes let commitText see that a field was cut.
-	args := append(slices.Clone(commitLogArgs), "-n", strconv.Itoa(CompareCommitsMax), "--format="+commitFormat, rng, "--")
-	out, err := runFields(ctx, g.runner, c.dir, commitSubjectMax+utf8.UTFMax, args...)
-	if isMissingObject(err) {
-		return CompareLog{Error: objectsMissing}, nil
-	}
+	// More than a subject may have, so that commitText sees that a field was cut.
+	args := append(slices.Clone(commitLogArgs), "-n", strconv.Itoa(CompareCommitsMax), "--skip="+strconv.Itoa(skip), "--format="+commitFormat, rng, "--")
+	out, err := runFields(ctx, c.g.runner, c.dir, commitFieldMax, args...)
 	if err != nil {
 		return CompareLog{}, err
 	}
-	res := CompareLog{Commits: parseCompareCommits(out)}
-	if err := c.markShallow(res.Commits); err != nil {
+	res := CompareLog{Commits: parseCompareCommits(out), Total: total}
+	if err := markShallow(c.run, res.Commits); err != nil {
 		return CompareLog{}, err
 	}
-	res.Total = len(res.Commits)
-	if res.Total >= CompareCommitsMax {
-		if out, err = c.run("rev-list", "--count", rng, "--"); err != nil {
+	if skip == 0 && len(res.Commits) < CompareCommitsMax {
+		res.Total = len(res.Commits)
+	}
+	if res.Total < 0 {
+		count, err := c.run("rev-list", "--count", rng, "--")
+		if err != nil {
 			return CompareLog{}, err
 		}
-		res.Total, _ = strconv.Atoi(string(trimNL(out)))
+		res.Total, _ = strconv.Atoi(string(trimNL(count)))
 	}
-	if g.compareCache != nil && !slices.ContainsFunc(res.Commits, func(x CompareCommit) bool { return x.Shallow }) {
+	if skip == 0 && cache != nil && !slices.ContainsFunc(res.Commits, func(x CompareCommit) bool { return x.Shallow }) {
 		stored := CompareLog{Commits: slices.Clone(res.Commits), Total: res.Total}
-		g.compareCache.commits.put(cacheKey, stored, compareLogWeight(stored))
+		// Its strings are parts of all that git wrote.
+		cache.commits.put(cacheKey, stored, max(compareLogWeight(stored), int64(len(out))))
 	}
 	return res, nil
 }
 
+// errCommitGone is readCommit's answer for a sha that names no commit.
+var errCommitGone = fmt.Errorf("%w: %s", ErrNotFound, commitGone)
+
+// readCommit is `git log --format=format` of one commit, each field cut at limit bytes.
+func (g *Git) readCommit(ctx context.Context, dir, sha, format string, limit int) ([]byte, error) {
+	// Only a commit: anything else this sha names has no message to show.
+	if _, err := g.runner.Run(ctx, dir, "rev-parse", "--verify", "--quiet", "--end-of-options", sha+"^{commit}"); err != nil {
+		if noSuchCommit(err) {
+			return nil, errCommitGone
+		}
+		return nil, err
+	}
+	args := append(slices.Clone(commitLogArgs), "-n", "1", "--format="+format, sha, "--")
+	return runFields(ctx, g.runner, dir, limit, args...)
+}
+
 // CompareCommitBody implements GitReader.
 func (g *Git) CompareCommitBody(ctx context.Context, req CompareCommitRequest) (CompareCommitMessage, error) {
-	if !isSHA(req.SHA) {
-		return CompareCommitMessage{}, fmt.Errorf("%w: %q is not a full sha", ErrInvalidArgument, req.SHA)
-	}
 	ctx = guarded(ctx)
-	_, _, dir, err := g.gitWorktree(req.ProjectID, req.Path)
+	dir, err := g.commitDir(req)
 	if err != nil {
 		return CompareCommitMessage{}, err
 	}
@@ -200,19 +253,13 @@ func (g *Git) CompareCommitBody(ctx context.Context, req CompareCommitRequest) (
 			return cached, nil
 		}
 	}
-	// Only a commit: anything else this sha names has no message to show.
-	if _, err := g.runner.Run(ctx, dir, "rev-parse", "--verify", "--quiet", "--end-of-options", req.SHA+"^{commit}"); err != nil {
-		if noSuchCommit(err) {
-			return CompareCommitMessage{Error: commitGone}, nil
-		}
-		return CompareCommitMessage{}, err
-	}
-	args := append(slices.Clone(commitLogArgs), "-n", "1", "--format=%b", req.SHA, "--")
-	out, err := runFields(ctx, g.runner, dir, commitBodyMax+utf8.UTFMax, args...)
-	if isMissingObject(err) {
+	out, err := g.readCommit(ctx, dir, req.SHA, "%b", commitBodyMax+utf8.UTFMax)
+	switch {
+	case errors.Is(err, errCommitGone):
+		return CompareCommitMessage{Error: commitGone}, nil
+	case isMissingObject(err):
 		return CompareCommitMessage{Error: objectsMissing}, nil
-	}
-	if err != nil {
+	case err != nil:
 		return CompareCommitMessage{}, err
 	}
 	msg := CompareCommitMessage{Body: commitText(string(bytes.TrimRight(out, "\x00")), commitBodyMax)}
@@ -220,4 +267,13 @@ func (g *Git) CompareCommitBody(ctx context.Context, req CompareCommitRequest) (
 		g.compareCache.bodies.put(cacheKey, msg, int64(len(msg.Body))+128)
 	}
 	return msg, nil
+}
+
+// commitDir is the checkout that req names a commit of.
+func (g *Git) commitDir(req CompareCommitRequest) (string, error) {
+	if !isSHA(req.SHA) {
+		return "", fmt.Errorf("%w: %q is not a full sha", ErrInvalidArgument, req.SHA)
+	}
+	_, _, dir, err := g.gitWorktree(req.ProjectID, req.Path)
+	return dir, err
 }
