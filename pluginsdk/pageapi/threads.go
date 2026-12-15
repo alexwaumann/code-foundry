@@ -89,6 +89,7 @@ type ThreadSummary struct {
 	ID                 string              `json:"id"`
 	ProjectID          string              `json:"projectId,omitempty"`
 	ProjectIDs         []string            `json:"projectIds,omitempty" doc:"Every project it works in, projectId among them."`
+	WorktreePath       string              `json:"worktreePath,omitempty" doc:"The folder it runs in, spelled like the path of a checkout in git.worktrees. Left out while a new worktree is being made for it. A thread without a project has the home folder."`
 	Name               string              `json:"name,omitempty"`
 	Model              string              `json:"model,omitempty"`
 	Effort             string              `json:"effort,omitempty"`

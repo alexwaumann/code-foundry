@@ -974,6 +974,8 @@ export interface ThreadSummary {
   projectId?: string;
   /** Every project it works in, projectId among them. */
   projectIds?: string[];
+  /** The folder it runs in, spelled like the path of a checkout in git.worktrees. Left out while a new worktree is being made for it. A thread without a project has the home folder. */
+  worktreePath?: string;
   name?: string;
   model?: string;
   effort?: string;

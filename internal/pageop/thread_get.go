@@ -49,7 +49,7 @@ func (p threadGet) Read(ctx context.Context, a pageapi.OnThread) (pageapi.Thread
 // was asked and what it reported: a field comes here by being declared, never by being there.
 func threadSummary(t *v1.Thread) pageapi.ThreadSummary {
 	out := pageapi.ThreadSummary{
-		ID: t.GetId(), ProjectID: t.GetProjectId(), ProjectIDs: t.GetProjectIds(),
+		ID: t.GetId(), ProjectID: t.GetProjectId(), ProjectIDs: t.GetProjectIds(), WorktreePath: t.GetWorktreePath(),
 		Name: t.GetName(), Model: t.GetModel(), Effort: t.GetEffort(),
 		CreatedAt: timeOf(t.GetCreatedAt()), LastActivityAt: timeOf(t.GetLastActivityAt()),
 		StatusReason: t.GetStatusReason(), Branch: t.GetBranch(), WorkspaceID: t.GetWorkspaceId(), Pinned: t.GetPinned(),

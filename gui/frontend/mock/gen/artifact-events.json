@@ -301,7 +301,8 @@
           "status": null,
           "statusChangedAt": null,
           "statusReason": null,
-          "workspaceId": null
+          "workspaceId": null,
+          "worktreePath": null
         }
       },
       "updated": {
@@ -329,7 +330,8 @@
         "status": null,
         "statusChangedAt": null,
         "statusReason": null,
-        "workspaceId": null
+        "workspaceId": null,
+        "worktreePath": null
       }
     }
   },
