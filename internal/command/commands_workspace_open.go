@@ -18,7 +18,7 @@ type WorkspaceOpenDeps struct {
 	// Editors lists the installed editor apps (GitOpsService.ListEditorApps): only one of
 	// them opens the folder, which it does as a gitops op (GitOpsService.OpenEditor).
 	// Nil works like Terminal.
-	Editors GitOpsBackend
+	Editors DesktopBackend
 }
 
 // RegisterWorkspaceOpen registers workspace.open.editor: the workspace page's Open in
@@ -76,7 +76,7 @@ func RegisterWorkspaceOpen(r *Registry, d WorkspaceOpenDeps) error {
 
 // installedEditor is the installed editor app with the bundle id, looking again once
 // (an app installed since the daemon last looked).
-func installedEditor(ctx context.Context, b GitOpsBackend, bundle string) (*v1.EditorApp, error) {
+func installedEditor(ctx context.Context, b DesktopBackend, bundle string) (*v1.EditorApp, error) {
 	var names []string
 	for _, refresh := range []bool{false, true} {
 		res, err := b.ListEditorApps(ctx, connect.NewRequest(&v1.ListEditorAppsRequest{Refresh: refresh}))

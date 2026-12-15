@@ -21,6 +21,12 @@ type GitOpsBackend interface {
 	Push(context.Context, *connect.Request[v1.GitPushRequest]) (*connect.Response[v1.GitPushResponse], error)
 	CreatePullRequest(context.Context, *connect.Request[v1.CreatePullRequestRequest]) (*connect.Response[v1.CreatePullRequestResponse], error)
 	OpenPullRequest(context.Context, *connect.Request[v1.OpenPullRequestRequest]) (*connect.Response[v1.OpenPullRequestResponse], error)
+	DesktopBackend
+}
+
+// DesktopBackend is the slice of GitOpsService that opens things in other apps, for the
+// worktree.* and workspace.open.editor commands and view.open.url.
+type DesktopBackend interface {
 	OpenEditor(context.Context, *connect.Request[v1.OpenEditorRequest]) (*connect.Response[v1.OpenEditorResponse], error)
 	Reveal(context.Context, *connect.Request[v1.RevealRequest]) (*connect.Response[v1.RevealResponse], error)
 	OpenUrl(context.Context, *connect.Request[v1.OpenUrlRequest]) (*connect.Response[v1.OpenUrlResponse], error)

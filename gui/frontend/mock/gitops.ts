@@ -1,6 +1,7 @@
 /**
- * The mock's git operations store (internal/store/gitops): a fake operation per worktree,
- * one at a time per worktree like the real store, publishing queued (only when it waits),
+ * The mock's operations (internal/store/gitops and internal/store/desktop, recorded in one
+ * journal, internal/store/operation): fake Git operations, one at a time per worktree like
+ * the real ones, and app launches, which wait for no Git operation; publishing queued (only when it waits),
  * started and finished GitOpsEvents that the mock's EventService carries. The commands and
  * GitOpsService that submit them are mock/areas/projectGitOps.ts. Test control:
  * POST /__mock/gitops/fail?command=git.push makes that kind's next op finish FAILED.
@@ -59,6 +60,9 @@ export const OP_KIND_OF: Readonly<Record<string, GitOpKind>> = {
   "view.open.url": GitOpKind.OPEN_URL,
 };
 
+/** The kinds that only open another app (the desktop store's). */
+const LAUNCHES: ReadonlySet<GitOpKind> = new Set([GitOpKind.OPEN_EDITOR, GitOpKind.REVEAL, GitOpKind.OPEN_URL]);
+
 export class MockGitOps {
   /** Finished ops newest first, after active ones (like the real snapshot). */
   private active: GitOp[] = [];
@@ -82,7 +86,7 @@ export class MockGitOps {
   }
 
   /**
-   * The store's submit: the op is recorded queued, runs after the worktree's lane is free,
+   * The executor's submit: the op is recorded queued, runs after its lane is free,
    * and resolves finished (SUCCEEDED with `work`'s outcome, or FAILED with `failure`'s when
    * the fail control asked for this kind).
    */
@@ -99,7 +103,8 @@ export class MockGitOps {
       queuedAt: timestampFromDate(now),
     });
     const fail = this.failNext.delete(kind);
-    const key = t.path;
+    // Launches take turns per folder, apart from its Git operations; a URL, which has none, with nothing.
+    const key = LAUNCHES.has(kind) ? `launch:${t.path || op.id}` : t.path;
     const prev = this.lanes.get(key);
     this.active.push(op);
     if (prev) this.publish({ event: { case: "queued", value: clone(GitOpSchema, op) } });

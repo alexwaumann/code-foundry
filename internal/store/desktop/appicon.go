@@ -1,4 +1,4 @@
-package gitops
+package desktop
 
 import (
 	"bytes"

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
 // checkouts is every kind of directory an operation is started from, around the
@@ -64,15 +65,17 @@ func newCheckouts(t *testing.T) *checkouts {
 	return c
 }
 
-// manager is a manager of its own whose operations block on gate while they run key.
-func (c *checkouts) manager(t *testing.T, key string) (m *Manager, fr *fakeRunner, sub *bus.Subscription[Event], release func()) {
+// manager is a manager of its own, with a new c.journal, whose operations block while
+// they run key until release.
+func (c *checkouts) manager(t *testing.T, key string) (m *Manager, fr *fakeRunner, sub *bus.Subscription[operation.Event], release func()) {
 	t.Helper()
 	gate := make(chan struct{})
 	release = sync.OnceFunc(func() { close(gate) })
-	fr = &fakeRunner{block: map[string]chan struct{}{key: gate}, reply: map[string]Result{"fetch": {}, "pull": {}, "push": {}}}
+	fr = &fakeRunner{block: map[string]chan struct{}{key: gate}, reply: map[string]operation.Result{"fetch": {}, "pull": {}, "push": {}}}
 	b := bus.New()
-	m = New(Options{Bus: b, Projects: c.projects, Runner: fr, Gh: "gh"})
-	sub = bus.Subscribe[Event](b, 64)
+	c.journal = operation.NewJournal(b, nil)
+	m = New(Options{Journal: c.journal, Projects: c.projects, Runner: fr, Gh: "gh"})
+	sub = bus.Subscribe[operation.Event](b, 64)
 	t.Cleanup(func() { release(); _ = m.Close(); sub.Close() })
 	return m, fr, sub, release
 }
@@ -111,7 +114,7 @@ func TestQueueByCheckout(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			m, fr, sub, release := c.manager(t, "fetch")
 			var wg sync.WaitGroup
-			fetch := func(dir string) Event {
+			fetch := func(dir string) operation.Event {
 				wg.Go(func() { _, _ = m.Fetch(context.Background(), FetchOptions{WorktreePath: dir}) })
 				ev := next(t, sub)
 				if want := resolved(t, dir); ev.Op.WorktreePath != want {
@@ -119,11 +122,11 @@ func TestQueueByCheckout(t *testing.T) {
 				}
 				return ev
 			}
-			if ev := fetch(tt.first); ev.Type != Started || ev.Op.ID != "op-1" {
+			if ev := fetch(tt.first); ev.Type != operation.Started || ev.Op.ID != "op-1" {
 				t.Fatalf("first op = %+v, want op-1 started", ev)
 			}
 			ev := fetch(tt.second)
-			if waits := ev.Type == Queued; waits != tt.waits || ev.Op.ID != "op-2" {
+			if waits := ev.Type == operation.Queued; waits != tt.waits || ev.Op.ID != "op-2" {
 				t.Errorf("second op waits = %v, want %v (%+v)", waits, tt.waits, ev)
 			}
 			release()
@@ -146,19 +149,21 @@ func TestQueueByCheckout(t *testing.T) {
 // checkout waits for a fetch of its root, and spawns no process to find that out.
 func TestEveryGitOperationQueuesByCheckout(t *testing.T) {
 	c := newCheckouts(t)
-	tests := map[Kind]func(*Manager) (Op, error){
-		KindFetch:    func(m *Manager) (Op, error) { return m.Fetch(t.Context(), FetchOptions{WorktreePath: c.src}) },
-		KindPull:     func(m *Manager) (Op, error) { return m.Pull(t.Context(), PullOptions{WorktreePath: c.src}) },
-		KindPush:     func(m *Manager) (Op, error) { return m.Push(t.Context(), PushOptions{WorktreePath: c.src}) },
-		KindPRCreate: func(m *Manager) (Op, error) { return m.CreatePR(t.Context(), CreatePROptions{WorktreePath: c.src}) },
-		KindPROpen:   func(m *Manager) (Op, error) { return m.OpenPR(t.Context(), c.src) },
+	tests := map[operation.Kind]func(*Manager) (operation.Op, error){
+		operation.KindFetch: func(m *Manager) (operation.Op, error) { return m.Fetch(t.Context(), FetchOptions{WorktreePath: c.src}) },
+		operation.KindPull:  func(m *Manager) (operation.Op, error) { return m.Pull(t.Context(), PullOptions{WorktreePath: c.src}) },
+		operation.KindPush:  func(m *Manager) (operation.Op, error) { return m.Push(t.Context(), PushOptions{WorktreePath: c.src}) },
+		operation.KindPRCreate: func(m *Manager) (operation.Op, error) {
+			return m.CreatePR(t.Context(), CreatePROptions{WorktreePath: c.src})
+		},
+		operation.KindPROpen: func(m *Manager) (operation.Op, error) { return m.OpenPR(t.Context(), c.src) },
 	}
 	for kind, start := range tests {
 		t.Run(kind.String(), func(t *testing.T) {
 			m, fr, sub, release := c.manager(t, "fetch")
 			var wg sync.WaitGroup
 			wg.Go(func() { _, _ = m.Fetch(context.Background(), FetchOptions{WorktreePath: c.a}) })
-			if ev := next(t, sub); ev.Type != Started {
+			if ev := next(t, sub); ev.Type != operation.Started {
 				t.Fatalf("first event = %+v", ev)
 			}
 			fr.mu.Lock()
@@ -166,7 +171,7 @@ func TestEveryGitOperationQueuesByCheckout(t *testing.T) {
 			fr.mu.Unlock()
 			wg.Go(func() { _, _ = start(m) })
 			ev := next(t, sub)
-			if ev.Type != Queued || ev.Op.Kind != kind || ev.Op.WorktreePath != c.src || ev.Op.ProjectID != "ra" {
+			if ev.Type != operation.Queued || ev.Op.Kind != kind || ev.Op.WorktreePath != c.src || ev.Op.ProjectID != "ra" {
 				t.Errorf("event = %+v, want %s queued in %s", ev, kind, c.src)
 			}
 			// The first fetch may reach the runner after its Started event.
@@ -183,43 +188,6 @@ func TestEveryGitOperationQueuesByCheckout(t *testing.T) {
 	}
 }
 
-// TestLaunchesDoNotWaitForTheCheckout: queueing Git operations by checkout must not put
-// more of them in front of Finder and the editor.
-func TestLaunchesDoNotWaitForTheCheckout(t *testing.T) {
-	c := newCheckouts(t)
-	for _, from := range []string{c.a, c.src} {
-		for _, at := range []string{c.a, c.src} {
-			t.Run(filepath.Base(from)+" then "+filepath.Base(at), func(t *testing.T) {
-				m, _, sub, release := c.manager(t, "fetch")
-				var wg sync.WaitGroup
-				wg.Go(func() { _, _ = m.Fetch(context.Background(), FetchOptions{WorktreePath: from}) })
-				if ev := next(t, sub); ev.Type != Started {
-					t.Fatalf("first event = %+v", ev)
-				}
-				wg.Go(func() { _, _ = m.Reveal(context.Background(), OpenOptions{WorktreePath: at}) })
-				if ev := next(t, sub); ev.Type != Started || ev.Op.Kind != KindReveal {
-					t.Errorf("event = %+v, want reveal started", ev)
-				}
-				release()
-				wg.Wait()
-			})
-		}
-	}
-
-	t.Run("two from one directory still take turns", func(t *testing.T) {
-		m, _, sub, release := c.manager(t, "open")
-		var wg sync.WaitGroup
-		for _, want := range []EventType{Started, Queued} {
-			wg.Go(func() { _, _ = m.Reveal(context.Background(), OpenOptions{WorktreePath: c.a}) })
-			if ev := next(t, sub); ev.Type != want {
-				t.Fatalf("event = %+v, want type %d", ev, want)
-			}
-		}
-		release()
-		wg.Wait()
-	})
-}
-
 // A caller that leaves while its operation waits gets its context's error at once; the
 // operation keeps its place and runs.
 func TestCallerLeavesWhileQueued(t *testing.T) {
@@ -227,7 +195,7 @@ func TestCallerLeavesWhileQueued(t *testing.T) {
 	m, fr, sub, release := c.manager(t, "fetch")
 	var wg sync.WaitGroup
 	wg.Go(func() { _, _ = m.Fetch(context.Background(), FetchOptions{WorktreePath: c.a}) })
-	if ev := next(t, sub); ev.Type != Started {
+	if ev := next(t, sub); ev.Type != operation.Started {
 		t.Fatalf("first event = %+v", ev)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -238,7 +206,7 @@ func TestCallerLeavesWhileQueued(t *testing.T) {
 		errc <- err
 	}()
 	queued := next(t, sub)
-	if queued.Type != Queued {
+	if queued.Type != operation.Queued {
 		t.Fatalf("second event = %+v, want queued", queued)
 	}
 	cancel()
@@ -250,14 +218,14 @@ func TestCallerLeavesWhileQueued(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Fetch did not return after the caller cancelled")
 	}
-	if s := m.Snapshot(); len(s.Ops) != 2 || s.Ops[1].ID != queued.Op.ID || s.Ops[1].State != StateQueued {
+	if s := c.journal.Snapshot(); len(s.Ops) != 2 || s.Ops[1].ID != queued.Op.ID || s.Ops[1].State != operation.StateQueued {
 		t.Fatalf("after the caller left: %+v, want its op still queued", s.Ops)
 	}
 	release()
 	var got []string
 	for range 3 {
 		ev := next(t, sub)
-		got = append(got, ev.Op.ID+" "+ev.Op.State.name())
+		got = append(got, ev.Op.ID+" "+stateName(ev.Op.State))
 	}
 	if want := []string{"op-1 succeeded", "op-2 running", "op-2 succeeded"}; !slices.Equal(got, want) {
 		t.Errorf("events = %s, want %s", strings.Join(got, ", "), strings.Join(want, ", "))
@@ -268,8 +236,61 @@ func TestCallerLeavesWhileQueued(t *testing.T) {
 	}
 }
 
-func (s State) name() string {
-	return map[State]string{StateQueued: "queued", StateRunning: "running", StateSucceeded: "succeeded", StateFailed: "failed"}[s]
+func stateName(s operation.State) string {
+	return map[operation.State]string{operation.StateQueued: "queued", operation.StateRunning: "running",
+		operation.StateSucceeded: "succeeded", operation.StateFailed: "failed"}[s]
+}
+
+// An operation holds its whole checkout, whichever directory it was started from, from
+// the moment it is queued until it finishes; a repository inside it is another checkout.
+func TestBusy(t *testing.T) {
+	c := newCheckouts(t)
+	tests := []struct {
+		name, at string
+		busy     []string
+		free     []string
+	}{
+		{"from a child", c.src, []string{c.a, c.src, c.link}, []string{c.b, c.nested, c.linked, c.inner, c.submodule}},
+		{"through a symlink", c.linkSrc, []string{c.a}, []string{c.nested}},
+		{"from a nested repository's child", filepath.Join(c.nested, "pkg"), []string{c.nested}, []string{c.a}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m, _, sub, release := c.manager(t, "fetch")
+			check := func(when string, busy bool) {
+				t.Helper()
+				for _, dir := range tt.busy {
+					if m.Busy(dir) != busy {
+						t.Errorf("%s: Busy(%s) = %v", when, dir, !busy)
+					}
+				}
+				for _, dir := range tt.free {
+					if m.Busy(dir) {
+						t.Errorf("%s: Busy(%s) = true", when, dir)
+					}
+				}
+			}
+			check("before", false)
+			var wg sync.WaitGroup
+			for _, want := range []operation.EventType{operation.Started, operation.Queued} {
+				wg.Go(func() { _, _ = m.Fetch(context.Background(), FetchOptions{WorktreePath: tt.at}) })
+				if ev := next(t, sub); ev.Type != want {
+					t.Fatalf("event = %+v, want type %d", ev, want)
+				}
+				check("with a fetch there", true)
+			}
+			release()
+			var last operation.Event
+			for range 3 { // finished, started, finished
+				last = next(t, sub)
+			}
+			if last.Type != operation.Finished {
+				t.Fatalf("last event = %+v", last)
+			}
+			check("once the last is finished", false)
+			wg.Wait()
+		})
+	}
 }
 
 func TestCheckout(t *testing.T) {

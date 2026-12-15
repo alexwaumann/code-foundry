@@ -8,23 +8,27 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
 // gitopsWatchBuffer is the per-stream event buffer. Ops are few and slow; a client that
 // falls this far behind gets a fresh snapshot instead.
 const gitopsWatchBuffer = 64
 
-// GitOps implements codefoundryv1connect.GitOpsServiceHandler over a gitops.Store.
+// GitOps implements codefoundryv1connect.GitOpsServiceHandler: the Git operations over a
+// gitops.Store, and the launches (editor, Finder, browser) over a desktop.Store.
 type GitOps struct {
-	store gitops.Store
+	store   gitops.Store
+	desktop desktop.Store
 }
 
 var _ codefoundryv1connect.GitOpsServiceHandler = (*GitOps)(nil)
 
 // NewGitOps returns a GitOpsService handler.
-func NewGitOps(store gitops.Store) *GitOps {
-	return &GitOps{store: store}
+func NewGitOps(store gitops.Store, desk desktop.Store) *GitOps {
+	return &GitOps{store: store, desktop: desk}
 }
 
 // Route mounts the service.
@@ -83,8 +87,8 @@ func (h *GitOps) OpenPullRequest(ctx context.Context, req *connect.Request[v1.Op
 
 // OpenEditor implements GitOpsServiceHandler.
 func (h *GitOps) OpenEditor(ctx context.Context, req *connect.Request[v1.OpenEditorRequest]) (*connect.Response[v1.OpenEditorResponse], error) {
-	op, err := h.store.OpenEditor(ctx, gitops.OpenOptions{
-		WorktreePath: req.Msg.GetWorktreePath(), File: req.Msg.GetFile(), Line: int(req.Msg.GetLine()), App: req.Msg.GetApp(),
+	op, err := h.desktop.OpenEditor(ctx, desktop.OpenOptions{
+		Dir: req.Msg.GetWorktreePath(), File: req.Msg.GetFile(), Line: int(req.Msg.GetLine()), App: req.Msg.GetApp(),
 	})
 	if err != nil {
 		return nil, gitopsError(err)
@@ -94,7 +98,7 @@ func (h *GitOps) OpenEditor(ctx context.Context, req *connect.Request[v1.OpenEdi
 
 // ListEditorApps implements GitOpsServiceHandler.
 func (h *GitOps) ListEditorApps(ctx context.Context, req *connect.Request[v1.ListEditorAppsRequest]) (*connect.Response[v1.ListEditorAppsResponse], error) {
-	apps := h.store.EditorApps(ctx, req.Msg.GetRefresh())
+	apps := h.desktop.EditorApps(ctx, req.Msg.GetRefresh())
 	out := &v1.ListEditorAppsResponse{Apps: make([]*v1.EditorApp, len(apps))}
 	for i, a := range apps {
 		out.Apps[i] = &v1.EditorApp{Name: a.Name, BundleId: a.BundleID, Path: a.Path}
@@ -106,7 +110,7 @@ func (h *GitOps) ListEditorApps(ctx context.Context, req *connect.Request[v1.Lis
 // order, each id once.
 func (h *GitOps) ListAppIcons(ctx context.Context, req *connect.Request[v1.ListAppIconsRequest]) (*connect.Response[v1.ListAppIconsResponse], error) {
 	ids := req.Msg.GetBundleIds()
-	icons := h.store.AppIcons(ctx, ids)
+	icons := h.desktop.AppIcons(ctx, ids)
 	out := &v1.ListAppIconsResponse{}
 	seen := make(map[string]bool, len(ids))
 	for _, id := range ids {
@@ -120,7 +124,7 @@ func (h *GitOps) ListAppIcons(ctx context.Context, req *connect.Request[v1.ListA
 
 // Reveal implements GitOpsServiceHandler.
 func (h *GitOps) Reveal(ctx context.Context, req *connect.Request[v1.RevealRequest]) (*connect.Response[v1.RevealResponse], error) {
-	op, err := h.store.Reveal(ctx, gitops.OpenOptions{WorktreePath: req.Msg.GetWorktreePath(), File: req.Msg.GetFile()})
+	op, err := h.desktop.Reveal(ctx, desktop.OpenOptions{Dir: req.Msg.GetWorktreePath(), File: req.Msg.GetFile()})
 	if err != nil {
 		return nil, gitopsError(err)
 	}
@@ -129,7 +133,7 @@ func (h *GitOps) Reveal(ctx context.Context, req *connect.Request[v1.RevealReque
 
 // OpenUrl implements GitOpsServiceHandler.
 func (h *GitOps) OpenUrl(ctx context.Context, req *connect.Request[v1.OpenUrlRequest]) (*connect.Response[v1.OpenUrlResponse], error) {
-	op, err := h.store.OpenURL(ctx, req.Msg.GetUrl())
+	op, err := h.desktop.OpenURL(ctx, req.Msg.GetUrl())
 	if err != nil {
 		return nil, gitopsError(err)
 	}
@@ -139,11 +143,11 @@ func (h *GitOps) OpenUrl(ctx context.Context, req *connect.Request[v1.OpenUrlReq
 func gitopsError(err error) error {
 	code := connect.CodeInternal
 	switch {
-	case errors.Is(err, gitops.ErrInvalidArgument):
+	case errors.Is(err, operation.ErrInvalidArgument):
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, gitops.ErrNoRemote):
 		code = connect.CodeFailedPrecondition
-	case errors.Is(err, gitops.ErrClosed):
+	case errors.Is(err, operation.ErrClosed):
 		code = connect.CodeUnavailable
 	case errors.Is(err, context.Canceled):
 		code = connect.CodeCanceled
@@ -153,26 +157,26 @@ func gitopsError(err error) error {
 	return connect.NewError(code, err)
 }
 
-func gitopsSnapshotEvent(s *gitops.Snapshot) *v1.GitOpsEvent {
+func gitopsSnapshotEvent(s *operation.Snapshot) *v1.GitOpsEvent {
 	return &v1.GitOpsEvent{Event: &v1.GitOpsEvent_Snapshot{Snapshot: &v1.GitOpsSnapshot{Ops: gitOpsToProto(s.Ops)}}}
 }
 
 // gitopsEventToProto maps a bus event for the EventService source.
-func gitopsEventToProto(ev gitops.Event) *v1.GitOpsEvent {
+func gitopsEventToProto(ev operation.Event) *v1.GitOpsEvent {
 	op := gitOpToProto(ev.Op)
 	switch ev.Type {
-	case gitops.Queued:
+	case operation.Queued:
 		return &v1.GitOpsEvent{Event: &v1.GitOpsEvent_Queued{Queued: op}}
-	case gitops.Started:
+	case operation.Started:
 		return &v1.GitOpsEvent{Event: &v1.GitOpsEvent_Started{Started: op}}
-	case gitops.Finished:
+	case operation.Finished:
 		return &v1.GitOpsEvent{Event: &v1.GitOpsEvent_Finished{Finished: op}}
 	default:
 		return nil
 	}
 }
 
-func gitOpsToProto(ops []gitops.Op) []*v1.GitOp {
+func gitOpsToProto(ops []operation.Op) []*v1.GitOp {
 	out := make([]*v1.GitOp, len(ops))
 	for i, o := range ops {
 		out[i] = gitOpToProto(o)
@@ -180,8 +184,8 @@ func gitOpsToProto(ops []gitops.Op) []*v1.GitOp {
 	return out
 }
 
-// gitOpToProto maps an op. gitops.Kind and gitops.State share the proto enums' values.
-func gitOpToProto(o gitops.Op) *v1.GitOp {
+// gitOpToProto maps an op. operation.Kind and operation.State share the proto enums' values.
+func gitOpToProto(o operation.Op) *v1.GitOp {
 	return &v1.GitOp{
 		Id:           o.ID,
 		Kind:         v1.GitOpKind(o.Kind),

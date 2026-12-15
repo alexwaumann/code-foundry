@@ -8,11 +8,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 )
 
-// editorAppsRefresher is the part of the gitops store the settings glue drives.
-// *gitops.Manager implements it.
+// editorAppsRefresher is the part of the desktop store the settings glue drives.
+// *desktop.Manager implements it.
 type editorAppsRefresher interface{ RefreshEditorApps() }
 
-// startEditorAppsRefresh makes the gitops store detect the installed editor apps again
+// startEditorAppsRefresh makes the desktop store detect the installed editor apps again
 // after any settings change (the "Open in" list is cached from its first use): a user who
 // installed an editor and changed a setting, the editor command included, sees it
 // without a restart. ListEditorApps' refresh does the same on demand. The returned func

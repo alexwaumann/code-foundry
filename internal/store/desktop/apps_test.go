@@ -1,4 +1,4 @@
-package gitops
+package desktop
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
 // fakeApps is an appEnv over a set of bundle paths; ids maps a bundle path to the id
@@ -73,7 +75,7 @@ func TestDetectEditorApps(t *testing.T) {
 
 func TestOpenEditorApp(t *testing.T) {
 	fr := &fakeRunner{}
-	w := newWorld(t, Options{Runner: fr, Editor: func() string { return "zed" }})
+	w := newWorld(t, fr)
 	bundles := []string{"/Applications/Zed.app"}
 	env := fakeApps("/Users/me", bundles, nil)
 	isApp := env.isApp
@@ -100,14 +102,13 @@ func TestOpenEditorApp(t *testing.T) {
 		t.Errorf("apps after a refresh = %+v", apps)
 	}
 
-	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a, App: "dev.zed.Zed"})), "opened a in Zed")
+	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{Dir: w.a, App: "dev.zed.Zed"})), "opened a in Zed")
 	if c := fr.called("open"); len(c) != 1 || !slices.Equal(c[0].Args, []string{"-b", "dev.zed.Zed", w.a}) {
 		t.Errorf("open -b calls = %+v", c)
 	}
 	// A file opens with the app too (no line).
-	w.m.opts.Root = filepath.Dir(w.a)
 	readme := filepath.Join(w.a, "README")
-	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a, File: "README", Line: 4, App: "com.todesktop.230313mzl4w4u92"})), "opened README in Cursor")
+	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{Dir: w.a, File: "README", Line: 4, App: "com.todesktop.230313mzl4w4u92"})), "opened README in Cursor")
 	if c := fr.called("open"); len(c) != 2 || !slices.Equal(c[1].Args, []string{"-b", "com.todesktop.230313mzl4w4u92", readme}) {
 		t.Errorf("open -b file calls = %+v", c)
 	}
@@ -116,14 +117,14 @@ func TestOpenEditorApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{WorktreePath: plain, App: "dev.zed.Zed"})), "opened "+filepath.Base(plain)+" in Zed")
+	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{Dir: plain, App: "dev.zed.Zed"})), "opened "+filepath.Base(plain)+" in Zed")
 	if c := fr.called("open"); len(c) != 3 || !slices.Equal(c[2].Args, []string{"-b", "dev.zed.Zed", plain}) {
 		t.Errorf("open -b folder calls = %+v", c)
 	}
 	// An app installed since the last detection is found; one that is not refuses.
 	bundles = append(bundles, "/Applications/Xcode.app")
-	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a, App: "com.apple.dt.Xcode"})), "opened a in Xcode")
-	if _, err := w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a, App: "com.example.nope"}); !errors.Is(err, ErrInvalidArgument) {
+	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{Dir: w.a, App: "com.apple.dt.Xcode"})), "opened a in Xcode")
+	if _, err := w.m.OpenEditor(ctx, OpenOptions{Dir: w.a, App: "com.example.nope"}); !errors.Is(err, operation.ErrInvalidArgument) {
 		t.Errorf("unknown app err = %v", err)
 	}
 	if len(fr.called("zed")) != 0 {

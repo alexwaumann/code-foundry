@@ -1,4 +1,4 @@
-package gitops
+package desktop
 
 import (
 	"errors"
@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
 // PathPlaceholder in an editor command is replaced by the worktree path. Without it the
@@ -66,7 +68,7 @@ func resolveEditor(configured, path string, env editorEnv) ([]string, error) {
 	if strings.TrimSpace(configured) != "" {
 		argv, err := splitWords(configured)
 		if err != nil {
-			return nil, fmt.Errorf("%w: editor command: %v", ErrInvalidArgument, err)
+			return nil, fmt.Errorf("%w: editor command: %v", operation.ErrInvalidArgument, err)
 		}
 		if len(argv) == 0 {
 			return nil, errNoEditor
@@ -170,4 +172,13 @@ func splitWords(s string) ([]string, error) {
 		words = append(words, cur.String())
 	}
 	return words, nil
+}
+
+// editorName is a display name for argv: the app for `open -a App` (a name or a
+// bundle's path), else the binary.
+func editorName(argv []string) string {
+	if len(argv) >= 3 && filepath.Base(argv[0]) == "open" && argv[1] == "-a" {
+		return strings.TrimSuffix(filepath.Base(argv[2]), ".app")
+	}
+	return filepath.Base(argv[0])
 }

@@ -19,8 +19,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
-	"github.com/alexwaumann/code-foundry/internal/store/gitops"
 	"github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
@@ -41,9 +41,11 @@ type EventsDeps struct {
 	Terminal terminal.Store
 	Thread   thread.Store
 	Gh       gh.Service
-	GitOps   gitops.Store
-	Settings settings.Service
-	Update   update.Service
+	// Operations is the journal of the Git operations and the app launches (the gitops
+	// source).
+	Operations *operation.Journal
+	Settings   settings.Service
+	Update     update.Service
 	// Workspace is the workspace store (branch sets).
 	Workspace workspace.Store
 	// Action is the action store (per-project commands and their runs).
@@ -167,8 +169,8 @@ func (h *Events) sources() []eventSource {
 	if d.Gh != nil {
 		out = append(out, ghSource{store: d.Gh, bus: d.Bus})
 	}
-	if d.GitOps != nil {
-		out = append(out, gitopsSource{store: d.GitOps, bus: d.Bus})
+	if d.Operations != nil {
+		out = append(out, gitopsSource{journal: d.Operations, bus: d.Bus})
 	}
 	// Before settings: appearance.theme_dark / theme_light may name a user theme.
 	if d.Themes != nil {
@@ -792,10 +794,10 @@ func (s ghSource) snapshot(context.Context) []*v1.Event {
 // ---- gitops --------------------------------------------------------------------
 
 // gitopsSource reuses GitOpsService's mapping (api/gitops.go). Its snapshot is the
-// running and recent operations.
+// running and recent operations of every store that runs them.
 type gitopsSource struct {
-	store gitops.Store
-	bus   *bus.Bus
+	journal *operation.Journal
+	bus     *bus.Bus
 }
 
 func (gitopsSource) kind() v1.EventSource { return v1.EventSource_EVENT_SOURCE_GITOPS }
@@ -803,7 +805,7 @@ func (gitopsSource) kind() v1.EventSource { return v1.EventSource_EVENT_SOURCE_G
 func gitopsWrap(e *v1.GitOpsEvent) *v1.Event { return &v1.Event{Event: &v1.Event_Gitops{Gitops: e}} }
 
 func (s gitopsSource) topics() []topic {
-	return []topic{busTopic(s.bus, gitopsWatchBuffer, func(ev gitops.Event) *v1.Event {
+	return []topic{busTopic(s.bus, gitopsWatchBuffer, func(ev operation.Event) *v1.Event {
 		if m := gitopsEventToProto(ev); m != nil {
 			return gitopsWrap(m)
 		}
@@ -812,7 +814,7 @@ func (s gitopsSource) topics() []topic {
 }
 
 func (s gitopsSource) snapshot(context.Context) []*v1.Event {
-	return []*v1.Event{gitopsWrap(gitopsSnapshotEvent(s.store.Snapshot()))}
+	return []*v1.Event{gitopsWrap(gitopsSnapshotEvent(s.journal.Snapshot()))}
 }
 
 // ---- ui ------------------------------------------------------------------------

@@ -13,6 +13,8 @@ package project
 import (
 	"context"
 	"errors"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -172,6 +174,28 @@ func (s *Snapshot) Worktree(projectID, path string) (Worktree, bool) {
 		}
 	}
 	return Worktree{}, false
+}
+
+// Containing returns the worktree path is in and its project: an exact match, else the
+// longest worktree path containing it. path must be absolute with its symlinks resolved.
+func (s *Snapshot) Containing(path string) (Project, Worktree, bool) {
+	if s == nil {
+		return Project{}, Worktree{}, false
+	}
+	var in Project
+	var best Worktree
+	found := false
+	for _, r := range s.Projects {
+		for _, w := range r.Worktrees {
+			if w.Path == path {
+				return r, w, true
+			}
+			if strings.HasPrefix(path, w.Path+string(filepath.Separator)) && len(w.Path) > len(best.Path) {
+				in, best, found = r, w, true
+			}
+		}
+	}
+	return in, best, found
 }
 
 // Owner returns the project with a worktree at worktreePath, else the project with id

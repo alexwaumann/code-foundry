@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
@@ -53,6 +54,7 @@ type world struct {
 	origin, a, b string
 	projects     *projecttest.Fake
 	bus          *bus.Bus
+	journal      *operation.Journal
 	m            *Manager
 }
 
@@ -78,15 +80,16 @@ func newWorld(t *testing.T, opts Options) *world {
 
 	w.projects = projecttest.New(w.bus)
 	w.projects.Put(project.Project{ID: "ra", Path: w.a, Name: "a", GitHubSlug: "me/a", Remotes: []string{"origin"}, Worktrees: []project.Worktree{{ProjectID: "ra", Path: w.a, Branch: "main", IsMain: true}}})
-	opts.Bus, opts.Projects = w.bus, w.projects
+	w.journal = operation.NewJournal(w.bus, nil)
+	opts.Journal, opts.Projects = w.journal, w.projects
 	w.m = New(opts)
 	t.Cleanup(func() { _ = w.m.Close() })
 	return w
 }
 
 // mustOp(t)(store.Method(...)) fails the test on an error and returns the op.
-func mustOp(t *testing.T) func(Op, error) Op {
-	return func(op Op, err error) Op {
+func mustOp(t *testing.T) func(operation.Op, error) operation.Op {
+	return func(op operation.Op, err error) operation.Op {
 		t.Helper()
 		if err != nil {
 			t.Fatal(err)
@@ -95,7 +98,7 @@ func mustOp(t *testing.T) func(Op, error) Op {
 	}
 }
 
-func wantOK(t *testing.T, op Op, summary string) {
+func wantOK(t *testing.T, op operation.Op, summary string) {
 	t.Helper()
 	if !op.OK() {
 		t.Fatalf("%s failed: %s\n%s", op.Title, op.Summary, op.Output)
@@ -105,7 +108,7 @@ func wantOK(t *testing.T, op Op, summary string) {
 	}
 }
 
-func wantFailed(t *testing.T, op Op, contains string) {
+func wantFailed(t *testing.T, op operation.Op, contains string) {
 	t.Helper()
 	if op.OK() {
 		t.Fatalf("%s succeeded (%s), want failure\n%s", op.Title, op.Summary, op.Output)
@@ -217,7 +220,7 @@ func TestFetchArgs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := fetchArgs(tt.o)
 			if tt.want == nil {
-				if !errors.Is(err, ErrInvalidArgument) {
+				if !errors.Is(err, operation.ErrInvalidArgument) {
 					t.Fatalf("args %q, err %v, want ErrInvalidArgument", got, err)
 				}
 				return
@@ -275,7 +278,7 @@ func TestPushEdgeCases(t *testing.T) {
 	wantFailed(t, mustOp(t)(w.m.Push(ctx, PushOptions{WorktreePath: w.b})), "no remote named origin")
 
 	for _, p := range []string{"", "relative/path", filepath.Join(w.a, "missing"), filepath.Join(w.a, "README")} {
-		if _, err := w.m.Fetch(ctx, FetchOptions{WorktreePath: p}); !errors.Is(err, ErrInvalidArgument) {
+		if _, err := w.m.Fetch(ctx, FetchOptions{WorktreePath: p}); !errors.Is(err, operation.ErrInvalidArgument) {
 			t.Errorf("Fetch(%q) err = %v, want ErrInvalidArgument", p, err)
 		}
 	}
@@ -287,58 +290,58 @@ func TestEventsAndSnapshot(t *testing.T) {
 	gate := make(chan struct{})
 	fr := &fakeRunner{block: map[string]chan struct{}{"fetch": gate}}
 	w := newWorld(t, Options{Runner: fr})
-	sub := bus.Subscribe[Event](w.bus, 16)
+	sub := bus.Subscribe[operation.Event](w.bus, 16)
 	defer sub.Close()
 	ctx := context.Background()
 
 	var wg sync.WaitGroup
-	results := make([]Op, 2)
+	results := make([]operation.Op, 2)
 	wg.Go(func() { results[0], _ = w.m.Fetch(ctx, FetchOptions{WorktreePath: w.a}) })
 	first := next(t, sub)
-	if first.Type != Started || first.Op.Kind != KindFetch || first.Op.State != StateRunning {
+	if first.Type != operation.Started || first.Op.Kind != operation.KindFetch || first.Op.State != operation.StateRunning {
 		t.Fatalf("first event = %+v", first)
 	}
 	wg.Go(func() { results[1], _ = w.m.Push(ctx, PushOptions{WorktreePath: w.a}) })
 	queued := next(t, sub)
-	if queued.Type != Queued || queued.Op.Kind != KindPush {
+	if queued.Type != operation.Queued || queued.Op.Kind != operation.KindPush {
 		t.Fatalf("second event = %+v, want push queued behind fetch", queued)
 	}
-	snap := w.m.Snapshot()
-	if len(snap.Ops) != 2 || snap.Ops[0].State != StateRunning || snap.Ops[1].State != StateQueued {
+	snap := w.journal.Snapshot()
+	if len(snap.Ops) != 2 || snap.Ops[0].State != operation.StateRunning || snap.Ops[1].State != operation.StateQueued {
 		t.Fatalf("snapshot while running = %+v", snap.Ops)
 	}
 	close(gate)
-	var types []EventType
-	var kinds []Kind
+	var types []operation.EventType
+	var kinds []operation.Kind
 	for range 3 {
 		ev := next(t, sub)
 		types = append(types, ev.Type)
 		kinds = append(kinds, ev.Op.Kind)
 	}
-	if !slices.Equal(types, []EventType{Finished, Started, Finished}) || !slices.Equal(kinds, []Kind{KindFetch, KindPush, KindPush}) {
+	if !slices.Equal(types, []operation.EventType{operation.Finished, operation.Started, operation.Finished}) || !slices.Equal(kinds, []operation.Kind{operation.KindFetch, operation.KindPush, operation.KindPush}) {
 		t.Errorf("events = %v %v, want fetch finished, push started, push finished", types, kinds)
 	}
 	wg.Wait()
-	snap = w.m.Snapshot()
+	snap = w.journal.Snapshot()
 	if len(snap.Ops) != 2 || snap.Ops[0].ID != results[1].ID || snap.Ops[1].ID != results[0].ID {
 		t.Errorf("finished snapshot = %+v, want push then fetch (newest first)", snap.Ops)
 	}
 }
 
-func next(t *testing.T, sub *bus.Subscription[Event]) Event {
+func next(t *testing.T, sub *bus.Subscription[operation.Event]) operation.Event {
 	t.Helper()
 	select {
 	case ev := <-sub.C():
 		return ev
 	case <-time.After(5 * time.Second):
 		t.Fatal("no event")
-		return Event{}
+		return operation.Event{}
 	}
 }
 
 func TestTimeout(t *testing.T) {
 	fr := &fakeRunner{block: map[string]chan struct{}{"fetch": make(chan struct{})}}
-	w := newWorld(t, Options{Runner: fr, Timeouts: map[Kind]time.Duration{KindFetch: 50 * time.Millisecond}})
+	w := newWorld(t, Options{Runner: fr, Timeouts: map[operation.Kind]time.Duration{operation.KindFetch: 50 * time.Millisecond}})
 	op := mustOp(t)(w.m.Fetch(context.Background(), FetchOptions{WorktreePath: w.a}))
 	wantFailed(t, op, "timed out after 50ms")
 }
@@ -350,7 +353,7 @@ func TestTimeout(t *testing.T) {
 func TestCallerLeavesThenClose(t *testing.T) {
 	fr := &fakeRunner{block: map[string]chan struct{}{"fetch": make(chan struct{})}}
 	w := newWorld(t, Options{Runner: fr})
-	sub := bus.Subscribe[Event](w.bus, 16)
+	sub := bus.Subscribe[operation.Event](w.bus, 16)
 	defer sub.Close()
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -360,7 +363,7 @@ func TestCallerLeavesThenClose(t *testing.T) {
 		_, err := w.m.Fetch(ctx, FetchOptions{WorktreePath: w.a})
 		errc <- err
 	}()
-	if ev := next(t, sub); ev.Type != Started || ev.Op.Kind != KindFetch {
+	if ev := next(t, sub); ev.Type != operation.Started || ev.Op.Kind != operation.KindFetch {
 		t.Fatalf("first event = %+v, want fetch started", ev)
 	}
 	cancel()
@@ -372,24 +375,24 @@ func TestCallerLeavesThenClose(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Fetch did not return after the caller cancelled")
 	}
-	if s := w.m.Snapshot(); len(s.Ops) != 1 || s.Ops[0].State != StateRunning {
+	if s := w.journal.Snapshot(); len(s.Ops) != 1 || s.Ops[0].State != operation.StateRunning {
 		t.Fatalf("op should still run after the caller left: %+v", s.Ops)
 	}
 
 	_ = w.m.Close()
-	if s := w.m.Snapshot(); len(s.Ops) != 1 || s.Ops[0].State != StateFailed || !strings.Contains(s.Ops[0].Summary, "shutting down") {
+	if s := w.journal.Snapshot(); len(s.Ops) != 1 || s.Ops[0].State != operation.StateFailed || !strings.Contains(s.Ops[0].Summary, "shutting down") {
 		t.Errorf("after Close: %+v", s.Ops)
 	}
-	if _, err := w.m.Fetch(context.Background(), FetchOptions{WorktreePath: w.a}); !errors.Is(err, ErrClosed) {
+	if _, err := w.m.Fetch(context.Background(), FetchOptions{WorktreePath: w.a}); !errors.Is(err, operation.ErrClosed) {
 		t.Errorf("Fetch after Close err = %v", err)
 	}
 }
 
 func TestOutputCap(t *testing.T) {
-	fr := &fakeRunner{reply: map[string]Result{"fetch": {Combined: strings.Repeat("x", MaxOutput*2)}}}
+	fr := &fakeRunner{reply: map[string]operation.Result{"fetch": {Combined: strings.Repeat("x", operation.MaxOutput*2)}}}
 	w := newWorld(t, Options{Runner: fr})
 	op := mustOp(t)(w.m.Fetch(context.Background(), FetchOptions{WorktreePath: w.a}))
-	if len(op.Output) > MaxOutput+64 || !strings.HasPrefix(op.Output, "…(truncated)") {
+	if len(op.Output) > operation.MaxOutput+64 || !strings.HasPrefix(op.Output, "…(truncated)") {
 		t.Errorf("output len %d, prefix %q", len(op.Output), op.Output[:20])
 	}
 }
@@ -503,19 +506,19 @@ func TestLocalOnly(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	ops := map[string]func() (Op, error){
-		"fetch":     func() (Op, error) { return w.m.Fetch(ctx, FetchOptions{WorktreePath: local}) },
-		"pull":      func() (Op, error) { return w.m.Pull(ctx, PullOptions{WorktreePath: local}) },
-		"push":      func() (Op, error) { return w.m.Push(ctx, PushOptions{WorktreePath: local}) },
-		"create pr": func() (Op, error) { return w.m.CreatePR(ctx, CreatePROptions{WorktreePath: local}) },
-		"open pr":   func() (Op, error) { return w.m.OpenPR(ctx, local) },
+	ops := map[string]func() (operation.Op, error){
+		"fetch":     func() (operation.Op, error) { return w.m.Fetch(ctx, FetchOptions{WorktreePath: local}) },
+		"pull":      func() (operation.Op, error) { return w.m.Pull(ctx, PullOptions{WorktreePath: local}) },
+		"push":      func() (operation.Op, error) { return w.m.Push(ctx, PushOptions{WorktreePath: local}) },
+		"create pr": func() (operation.Op, error) { return w.m.CreatePR(ctx, CreatePROptions{WorktreePath: local}) },
+		"open pr":   func() (operation.Op, error) { return w.m.OpenPR(ctx, local) },
 	}
 	for name, op := range ops {
 		if _, err := op(); !errors.Is(err, ErrNoRemote) || !strings.Contains(err.Error(), "momentum: repository has no remote") {
 			t.Errorf("%s: err = %v, want ErrNoRemote", name, err)
 		}
 	}
-	if n := len(w.m.Snapshot().Ops); n != 0 {
+	if n := len(w.journal.Snapshot().Ops); n != 0 {
 		t.Errorf("%d ops recorded, want none", n)
 	}
 }

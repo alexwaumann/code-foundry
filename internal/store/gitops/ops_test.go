@@ -8,20 +8,22 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
 // fakeRunner answers gh, open and editor commands (and selected git subcommands) with
 // canned results and runs every other git command for real.
 type fakeRunner struct {
-	reply map[string]Result
+	reply map[string]operation.Result
 	block map[string]chan struct{}
 
 	mu    sync.Mutex
-	calls []Cmd
+	calls []operation.Cmd
 }
 
 // key is the git subcommand ("fetch"), "gh <verb> <verb>", or the binary's base name.
-func runnerKey(c Cmd) string {
+func runnerKey(c operation.Cmd) string {
 	switch base := filepath.Base(c.Name); {
 	case base == "git" && len(c.Args) > 0:
 		return c.Args[0]
@@ -32,7 +34,7 @@ func runnerKey(c Cmd) string {
 	}
 }
 
-func (f *fakeRunner) Run(ctx context.Context, c Cmd) Result {
+func (f *fakeRunner) Run(ctx context.Context, c operation.Cmd) operation.Result {
 	k := runnerKey(c)
 	f.mu.Lock()
 	f.calls = append(f.calls, c)
@@ -43,7 +45,7 @@ func (f *fakeRunner) Run(ctx context.Context, c Cmd) Result {
 		select {
 		case <-ch:
 		case <-ctx.Done():
-			return Result{ExitCode: -1, Err: ctx.Err()}
+			return operation.Result{ExitCode: -1, Err: ctx.Err()}
 		}
 	}
 	if canned {
@@ -53,15 +55,15 @@ func (f *fakeRunner) Run(ctx context.Context, c Cmd) Result {
 		return res
 	}
 	if filepath.Base(c.Name) == "git" {
-		return ExecRunner{}.Run(ctx, c)
+		return operation.ExecRunner{}.Run(ctx, c)
 	}
-	return Result{}
+	return operation.Result{}
 }
 
-func (f *fakeRunner) called(key string) []Cmd {
+func (f *fakeRunner) called(key string) []operation.Cmd {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var out []Cmd
+	var out []operation.Cmd
 	for _, c := range f.calls {
 		if runnerKey(c) == key {
 			out = append(out, c)
@@ -77,7 +79,7 @@ func TestCreatePR(t *testing.T) {
 	tests := []struct {
 		name     string
 		opts     CreatePROptions
-		gh       Result
+		gh       operation.Result
 		wantOK   bool
 		summary  string
 		wantURL  string
@@ -85,7 +87,7 @@ func TestCreatePR(t *testing.T) {
 	}{
 		{
 			name:     "defaults: title from last commit, empty body",
-			gh:       Result{Stdout: "\nhttps://github.com/me/a/pull/42\n", Combined: "Creating pull request\nhttps://github.com/me/a/pull/42\n"},
+			gh:       operation.Result{Stdout: "\nhttps://github.com/me/a/pull/42\n", Combined: "Creating pull request\nhttps://github.com/me/a/pull/42\n"},
 			wantOK:   true,
 			summary:  "created pull request #42",
 			wantURL:  url,
@@ -94,7 +96,7 @@ func TestCreatePR(t *testing.T) {
 		{
 			name:     "draft with title, body and base",
 			opts:     CreatePROptions{Title: "My PR", Body: "Details", Draft: true, Base: "develop"},
-			gh:       Result{Stdout: url + "\n"},
+			gh:       operation.Result{Stdout: url + "\n"},
 			wantOK:   true,
 			summary:  "created draft pull request #42",
 			wantURL:  url,
@@ -102,20 +104,20 @@ func TestCreatePR(t *testing.T) {
 		},
 		{
 			name:    "already exists is success",
-			gh:      Result{Combined: "a pull request for branch \"feat\" into branch \"main\" already exists:\n" + url + "\n", Err: errExit},
+			gh:      operation.Result{Combined: "a pull request for branch \"feat\" into branch \"main\" already exists:\n" + url + "\n", Err: errExit},
 			wantOK:  true,
 			summary: "pull request #42 already exists",
 			wantURL: url,
 		},
 		{
 			name:    "gh failure",
-			gh:      Result{Combined: "GraphQL: Head sha can't be blank (createPullRequest)\n", Err: errExit},
+			gh:      operation.Result{Combined: "GraphQL: Head sha can't be blank (createPullRequest)\n", Err: errExit},
 			summary: "GraphQL: Head sha can't be blank (createPullRequest)",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fr := &fakeRunner{reply: map[string]Result{"gh pr create": tt.gh}}
+			fr := &fakeRunner{reply: map[string]operation.Result{"gh pr create": tt.gh}}
 			w := newWorld(t, Options{Runner: fr, Gh: "/usr/local/bin/gh"})
 			git(t, w.a, "switch", "-q", "-c", "feat")
 			commit(t, w.a, "f.txt", "x\n", "feat: add thing")
@@ -143,7 +145,7 @@ func TestCreatePR(t *testing.T) {
 }
 
 func TestCreatePRStopsWhenPushFails(t *testing.T) {
-	fr := &fakeRunner{reply: map[string]Result{"push": {Combined: "fatal: could not read from remote\n", Err: errExit}}}
+	fr := &fakeRunner{reply: map[string]operation.Result{"push": {Combined: "fatal: could not read from remote\n", Err: errExit}}}
 	w := newWorld(t, Options{Runner: fr, Gh: "gh"})
 	op := mustOp(t)(w.m.CreatePR(context.Background(), CreatePROptions{WorktreePath: w.a}))
 	wantFailed(t, op, "could not read from remote")
@@ -154,7 +156,7 @@ func TestCreatePRStopsWhenPushFails(t *testing.T) {
 
 func TestOpenPR(t *testing.T) {
 	const url = "https://github.com/me/a/pull/9"
-	fr := &fakeRunner{reply: map[string]Result{"gh pr view": {Stdout: url + "\n"}}}
+	fr := &fakeRunner{reply: map[string]operation.Result{"gh pr view": {Stdout: url + "\n"}}}
 	w := newWorld(t, Options{Runner: fr, Gh: "gh"})
 	op := mustOp(t)(w.m.OpenPR(context.Background(), w.a))
 	wantOK(t, op, "opened pull request #9")
@@ -169,71 +171,6 @@ func TestOpenPR(t *testing.T) {
 		t.Errorf("open calls = %+v", open)
 	}
 
-	fr.reply["gh pr view"] = Result{Combined: "no pull requests found for branch \"main\"\n", Err: errExit}
+	fr.reply["gh pr view"] = operation.Result{Combined: "no pull requests found for branch \"main\"\n", Err: errExit}
 	wantFailed(t, mustOp(t)(w.m.OpenPR(context.Background(), w.a)), "no pull requests found")
-}
-
-func TestRevealOpenURLEditor(t *testing.T) {
-	fr := &fakeRunner{}
-	editor := "zed"
-	w := newWorld(t, Options{Runner: fr, Editor: func() string { return editor }})
-	w.m.opts.editorEnv = &editorEnv{
-		getenv:   func(string) string { return "" },
-		lookPath: func(n string) (string, error) { return "/opt/bin/" + n, nil },
-	}
-	ctx := context.Background()
-
-	wantOK(t, mustOp(t)(w.m.Reveal(ctx, OpenOptions{WorktreePath: w.a})), "opened "+w.a+" in Finder")
-	if c := fr.called("open"); len(c) != 1 || !slices.Equal(c[0].Args, []string{"-R", w.a}) {
-		t.Errorf("open -R calls = %+v", c)
-	}
-
-	op := mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a}))
-	wantOK(t, op, "opened a in zed")
-	if c := fr.called("zed"); len(c) != 1 || c[0].Name != "/opt/bin/zed" || !slices.Equal(c[0].Args, []string{w.a}) {
-		t.Errorf("editor calls = %+v", c)
-	}
-	// The setting is read on every call.
-	editor = "open -a 'Visual Studio Code'"
-	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a})), "opened a in Visual Studio Code")
-	editor = "code 'unterminated"
-	if _, err := w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a}); !errors.Is(err, ErrInvalidArgument) {
-		t.Errorf("bad editor setting err = %v", err)
-	}
-	fr.reply = map[string]Result{"code": {ExitCode: -1, Err: errors.New(`exec: "code": executable file not found in $PATH`)}}
-	editor = "code"
-	wantFailed(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a})), "executable file not found")
-
-	// A file: revealed itself, opened at a line where the editor takes one.
-	w.m.opts.Root = filepath.Dir(w.a)
-	readme := filepath.Join(w.a, "README")
-	fr.reply = nil
-	wantOK(t, mustOp(t)(w.m.Reveal(ctx, OpenOptions{WorktreePath: w.a, File: "README"})), "opened "+readme+" in Finder")
-	if c := fr.called("open"); len(c) == 0 || !slices.Equal(c[len(c)-1].Args, []string{"-R", readme}) {
-		t.Errorf("open -R file calls = %+v", c)
-	}
-	editor = "zed"
-	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a, File: readme, Line: 7})), "opened README in zed")
-	if c := fr.called("zed"); len(c) != 2 || !slices.Equal(c[1].Args, []string{readme + ":7"}) {
-		t.Errorf("zed file calls = %+v", c)
-	}
-	for _, bad := range []string{"../../outside", "/etc/hosts"} {
-		if _, err := w.m.Reveal(ctx, OpenOptions{WorktreePath: w.a, File: bad}); !errors.Is(err, ErrInvalidArgument) {
-			t.Errorf("Reveal file %q err = %v, want ErrInvalidArgument", bad, err)
-		}
-		if _, err := w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a, File: bad}); !errors.Is(err, ErrInvalidArgument) {
-			t.Errorf("OpenEditor file %q err = %v, want ErrInvalidArgument", bad, err)
-		}
-	}
-
-	op = mustOp(t)(w.m.OpenURL(ctx, "https://github.com/me/a/pull/1"))
-	wantOK(t, op, "opened https://github.com/me/a/pull/1")
-	if op.WorktreePath != "" || op.URL != "https://github.com/me/a/pull/1" {
-		t.Errorf("open url op = %+v", op)
-	}
-	for _, bad := range []string{"", "file:///etc/passwd", "javascript:alert(1)", "github.com/x", "https://"} {
-		if _, err := w.m.OpenURL(ctx, bad); !errors.Is(err, ErrInvalidArgument) {
-			t.Errorf("OpenURL(%q) err = %v, want ErrInvalidArgument", bad, err)
-		}
-	}
 }
