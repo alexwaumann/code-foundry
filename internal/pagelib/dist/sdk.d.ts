@@ -1136,11 +1136,14 @@ declare module "@cf/internal/pagelib/operations" {
           null
       ];
   }
+  /** CompanionState is companion.status's result. */
   export interface CompanionState {
       state: CompanionPlace;
       retained: boolean;
   }
+  /** CompanionPlace is where a companion terminal is. */
   export type CompanionPlace = "missing" | "open" | "hidden";
+  /** FilePart is file.read's result. It has text or contents, never both. */
   export interface FilePart {
       /** The file's when the read began. */
       revision: string;
@@ -1157,12 +1160,14 @@ declare module "@cf/internal/pagelib/operations" {
       /** The bytes in base64, in place of text: for a binary file, and for a part of a text file that is not valid UTF-8. */
       contents?: string;
   }
+  /** FileTarget names a file or a folder. */
   export interface FileTarget {
       /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
       path: string;
       /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
       base?: string;
   }
+  /** FileInfo is file.stat's result. */
   export interface FileInfo {
       /** Absolute, spelled as the disk has it. Symlinks are not followed. */
       path: string;
@@ -1183,17 +1188,21 @@ declare module "@cf/internal/pagelib/operations" {
       /** It is in a temp folder or was reached through one, where other programs may replace it. */
       outsideHome: boolean;
   }
+  /** MediaKind is the element or viewer a file that is not text alone needs. */
   export type MediaKind = "image" | "pdf" | "audio" | "video";
+  /** CheckoutTarget names one checkout of a project. */
   export interface CheckoutTarget {
       /** The project's id, as project.list gives it. */
       projectId: string;
       /** The checkout's path, as git.worktrees gives it. */
       worktree: string;
   }
+  /** CheckoutChanges is git.changes's result. */
   export interface CheckoutChanges {
       /** Another one whenever a comparison could have another result. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was. */
       revision: string;
   }
+  /** CommitDetails is git.commit's result. */
   export interface CommitDetails {
       /** The full SHA. As a side it is {kind: "ref", ref: commit}. */
       commit: string;
@@ -1213,13 +1222,19 @@ declare module "@cf/internal/pagelib/operations" {
       /** The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end. */
       body: string;
   }
+  /** DiffSource is one side of a comparison. */
   export interface DiffSource {
       /** merge-base: where the checkout's branch left the base branch, git.worktrees's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */
       kind: DiffSourceKind;
       /** With the kind ref, and only then: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. A range or a path in a commit is invalid. */
       ref?: string;
   }
+  /** DiffSourceKind is where a side's files come from. */
   export type DiffSourceKind = "merge-base" | "working-tree" | "index" | "ref" | "empty";
+  /**
+   * GitComparison is git.compare's result: a page of the files, with what is the same on every
+   * page.
+   */
   export interface GitComparison {
       base: ResolvedSource;
       head: ResolvedSource;
@@ -1234,6 +1249,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** Those of paths where nothing differs. */
       unmatchedPaths: string[];
   }
+  /** ResolvedSource is a side as the comparison found it. */
   export interface ResolvedSource {
       kind: DiffSourceKind;
       /** The ref as it was given. For merge-base the base branch, such as origin/main: left out when none is known, and commit is then HEAD. */
@@ -1241,6 +1257,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** The full SHA. Left out for no files, and by git.compare also for the files on disk and the index. git.log gives HEAD's for those two, if there is a commit yet. */
       commit?: string;
   }
+  /** ComparedFile is a file that differs. */
   export interface ComparedFile {
       /** Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /. */
       path: string;
@@ -1258,7 +1275,9 @@ declare module "@cf/internal/pagelib/operations" {
       /** The same for the head source and path. */
       headRevision: string;
   }
+  /** FileChange is how a file differs. */
   export type FileChange = "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "conflicted" | "untracked";
+  /** CompareTotals counts a whole comparison. */
   export interface CompareTotals {
       files: number;
       /** Lines. */
@@ -1266,6 +1285,10 @@ declare module "@cf/internal/pagelib/operations" {
       /** Lines. */
       deleted: number;
   }
+  /**
+   * GitFileVersion is git.file's result. It has text or contents, never both, and neither
+   * without the file.
+   */
   export interface GitFileVersion {
       /** False when the side does not have the file. */
       exists: boolean;
@@ -1283,6 +1306,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** The bytes in base64, in place of text: for a binary file and for one that is not valid UTF-8. */
       contents?: string;
   }
+  /** GitHistory is git.log's result: a page of the commits, with what is the same on every page. */
   export interface GitHistory {
       base: ResolvedSource;
       head: ResolvedSource;
@@ -1293,6 +1317,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** The commits of all pages. */
       total: number;
   }
+  /** Commit is one commit as a list shows it. */
   export interface Commit {
       /** The full SHA. As a side it is {kind: "ref", ref: commit}. */
       commit: string;
@@ -1309,6 +1334,10 @@ declare module "@cf/internal/pagelib/operations" {
       /** Left out if the commit has no date that can be read. */
       authoredAt?: string;
   }
+  /**
+   * ProjectRefs is git.refs's result: a page of the branches, with what is the same on every
+   * page.
+   */
   export interface ProjectRefs {
       /** Such as main. Left out if it is not known. */
       defaultBranch?: string;
@@ -1321,12 +1350,17 @@ declare module "@cf/internal/pagelib/operations" {
       /** The branches of all pages. */
       total: number;
   }
+  /** GitRef is one branch. */
   export interface GitRef {
       /** Such as main, or origin/main for a remote's. As a side it is {kind: "ref", ref: name}. */
       name: string;
       /** A remote's branch, as of the app's last fetch. */
       remote: boolean;
   }
+  /**
+   * ProjectWorktrees is git.worktrees's result. A project whose checkouts cannot be listed is
+   * the error unavailable, so an empty list never stands for a failure.
+   */
   export interface ProjectWorktrees {
       /** not-git: the project's folder is no Git repository, so it has no checkouts. cached: the app just started, and this is what it knew when it last ran. current follows. */
       state: WorktreeListState;
@@ -1337,7 +1371,9 @@ declare module "@cf/internal/pagelib/operations" {
       /** The main checkout first, then by path. */
       worktrees: Worktree[];
   }
+  /** WorktreeListState is how far a project's list of checkouts can be trusted. */
   export type WorktreeListState = "current" | "cached" | "not-git";
+  /** Worktree is one checkout of a project: its main one or a linked worktree. */
   export interface Worktree {
       /** The checkout's folder, absolute and with symlinks resolved. It identifies the checkout. */
       path: string;
@@ -1358,7 +1394,9 @@ declare module "@cf/internal/pagelib/operations" {
       /** Left out when state is loading or unavailable. */
       status?: WorktreeStatus;
   }
+  /** WorktreeState is how far a checkout's status can be trusted. */
   export type WorktreeState = "loading" | "cached" | "current" | "stale" | "unavailable";
+  /** WorktreeStatus is the state of a checkout's files and commits. */
   export interface WorktreeStatus {
       /** Files with staged changes. A file with both staged and unstaged changes is in both counts. */
       staged: number;
@@ -1375,6 +1413,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** The Git operation in progress. A cached status does not tell it. */
       operation?: WorktreeOperation;
   }
+  /** WorktreeUpstream compares a checkout's branch with the one it pushes to. */
   export interface WorktreeUpstream {
       /** Such as origin/feature. */
       name: string;
@@ -1385,6 +1424,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** Commits to pull, as of the app's last fetch. */
       behind: number;
   }
+  /** WorktreeBase compares a checkout with the remote's default branch. */
   export interface WorktreeBase {
       /** Such as origin/main. */
       name: string;
@@ -1395,6 +1435,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** Everything committed here is in the base, as it is or as a rebased or squash-merged copy. Also true without any commits of its own. */
       landed: boolean;
   }
+  /** WorktreeOperation is a Git operation that has not finished. */
   export interface WorktreeOperation {
       kind: GitOperation;
       /** The patch a rebase or an am is at, from 1, if Git records it. */
@@ -1404,7 +1445,9 @@ declare module "@cf/internal/pagelib/operations" {
       /** The branch being rebased. */
       branch?: string;
   }
+  /** GitOperation is a Git operation that can stop halfway. */
   export type GitOperation = "rebase" | "am" | "merge" | "cherry-pick" | "revert" | "bisect";
+  /** MergeMethod is how to merge. */
   export type MergeMethod = "merge" | "squash" | "rebase";
   export interface GetBranchPullRequestsResponse {
       pullRequests: PullRequest[];
@@ -1461,6 +1504,7 @@ declare module "@cf/internal/pagelib/operations" {
       commitSha: string;
   }
   export type PullRequestReviewState = "PULL_REQUEST_REVIEW_STATE_UNSPECIFIED" | "PULL_REQUEST_REVIEW_STATE_PENDING" | "PULL_REQUEST_REVIEW_STATE_COMMENTED" | "PULL_REQUEST_REVIEW_STATE_APPROVED" | "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" | "PULL_REQUEST_REVIEW_STATE_DISMISSED";
+  /** PullRequestRevision names a pull request at one head commit. */
   export interface PullRequestRevision {
       /** owner/name */
       repo: string;
@@ -1468,6 +1512,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** The full commit. */
       headSha: string;
   }
+  /** PullRequestChecks is pr.checks's result. */
   export interface PullRequestChecks {
       repo: string;
       number: number;
@@ -1478,6 +1523,7 @@ declare module "@cf/internal/pagelib/operations" {
       lastError?: string;
       checks: PullRequestCheck[];
   }
+  /** PullRequestCheck is one check of pr.checks. */
   export interface PullRequestCheck {
       name: string;
       workflow?: string;
@@ -1493,6 +1539,7 @@ declare module "@cf/internal/pagelib/operations" {
       startedAt?: string;
       completedAt?: string;
   }
+  /** PullRequestTarget names a pull request. */
   export interface PullRequestTarget {
       /** owner/name */
       repo: string;
@@ -1633,6 +1680,7 @@ declare module "@cf/internal/pagelib/operations" {
   export type CheckStatus = "CHECK_STATUS_UNSPECIFIED" | "CHECK_STATUS_QUEUED" | "CHECK_STATUS_IN_PROGRESS" | "CHECK_STATUS_COMPLETED" | "CHECK_STATUS_WAITING" | "CHECK_STATUS_PENDING" | "CHECK_STATUS_REQUESTED";
   export type CheckConclusion = "CHECK_CONCLUSION_UNSPECIFIED" | "CHECK_CONCLUSION_SUCCESS" | "CHECK_CONCLUSION_FAILURE" | "CHECK_CONCLUSION_NEUTRAL" | "CHECK_CONCLUSION_CANCELLED" | "CHECK_CONCLUSION_SKIPPED" | "CHECK_CONCLUSION_TIMED_OUT" | "CHECK_CONCLUSION_ACTION_REQUIRED" | "CHECK_CONCLUSION_STALE" | "CHECK_CONCLUSION_STARTUP_FAILURE";
   export type PullRequestMergeMethod = "PULL_REQUEST_MERGE_METHOD_UNSPECIFIED" | "PULL_REQUEST_MERGE_METHOD_MERGE" | "PULL_REQUEST_MERGE_METHOD_SQUASH" | "PULL_REQUEST_MERGE_METHOD_REBASE";
+  /** DiffPart is pr.diff's result. */
   export interface DiffPart {
       revision: string;
       headSha: string;
@@ -1642,11 +1690,13 @@ declare module "@cf/internal/pagelib/operations" {
       /** Base64 bytes. A single UTF-8 character can span two parts. */
       contents: string;
   }
+  /** NavigationResult says which tab a navigation ended in. */
   export interface NavigationResult {
       /** The tab was already open. */
       existing: boolean;
       focused: boolean;
   }
+  /** PullRequestFile is pr.file's result. */
   export interface PullRequestFile {
       /** Base64 bytes. */
       contents: string;
@@ -1654,19 +1704,24 @@ declare module "@cf/internal/pagelib/operations" {
       binary: boolean;
       notFound: boolean;
   }
+  /** PullRequestImage is pr.image's result. */
   export interface PullRequestImage {
       mime: string;
       /** Base64 bytes. */
       contents: string;
   }
+  /** MergeOutcome is pr.merge's result, null when the host could not tell. */
   export interface MergeOutcome {
       merged: boolean;
       branchDeleted: boolean;
   }
+  /** RevertOutcome is pr.revert's result: the pull request it opened. */
   export interface RevertOutcome {
       number: number;
   }
+  /** ReviewVerdict is what a review says. */
   export type ReviewVerdict = "approve" | "comment" | "request-changes";
+  /** ReviewerChoice is what a login names. */
   export type ReviewerChoice = "user" | "team";
   export interface ListReviewerCandidatesResponse {
       candidates: ReviewerCandidate[];
@@ -1680,7 +1735,9 @@ declare module "@cf/internal/pagelib/operations" {
       isRequested: boolean;
   }
   export type ReviewerKind = "REVIEWER_KIND_UNSPECIFIED" | "REVIEWER_KIND_USER" | "REVIEWER_KIND_TEAM";
+  /** ProjectSearch is one of the dashboard's two searches. */
   export type ProjectSearch = "open" | "merged";
+  /** PullRequestTaskKind is something a pull request needs done. */
   export type PullRequestTaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
   export interface GetViewerResponse {
       viewer?: GhViewer;
@@ -1688,10 +1745,12 @@ declare module "@cf/internal/pagelib/operations" {
       fetchedAt?: string;
       lastError: string;
   }
+  /** ProjectListResult is project.list's result. */
   export interface ProjectListResult {
       /** Left out when there are none. */
       projects?: ProjectSummary[];
   }
+  /** ProjectSummary is a project of project.list, and of the app's project events. */
   export interface ProjectSummary {
       id: string;
       path: string;
@@ -1701,6 +1760,10 @@ declare module "@cf/internal/pagelib/operations" {
       githubSlug?: string;
       git?: boolean;
   }
+  /**
+   * ThreadSummary is a thread: where it works and how it is, and nothing it was told or said.
+   * The app's thread events have the same fields, so that a page can follow a list it read.
+   */
   export interface ThreadSummary {
       id: string;
       projectId?: string;
@@ -1730,14 +1793,21 @@ declare module "@cf/internal/pagelib/operations" {
       /** When it was saved for later. */
       savedAt?: string;
   }
+  /**
+   * ThreadConnection is how a thread's Claude session is. ThreadState has the words that
+   * thread.list filters by.
+   */
   export type ThreadConnection = "THREAD_STATE_STARTING" | "THREAD_STATE_CONNECTED" | "THREAD_STATE_CLOSING" | "THREAD_STATE_DISCONNECTED";
+  /** ThreadStatus is what a thread is doing. */
   export type ThreadStatus = "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
+  /** LinkedPullRequest is a pull request of a thread. */
   export interface LinkedPullRequest {
       /** owner/name */
       slug: string;
       number: number;
       url: string;
   }
+  /** ThreadFilter narrows thread.list. */
   export interface ThreadFilter {
       /** Also the archived ones. */
       archived?: boolean;
@@ -1752,16 +1822,21 @@ declare module "@cf/internal/pagelib/operations" {
       /** At most this many, the most recently active. 50 if left out. */
       limit?: number;
   }
+  /** ThreadActivity is what a thread is doing, as thread.list filters it. */
   export type ThreadActivity = "busy" | "idle" | "attention" | "error";
+  /** ThreadState is how a thread's Claude session is, as thread.list filters it. */
   export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
+  /** ThreadListResult is thread.list's result. */
   export interface ThreadListResult {
       /** Left out when there are none. */
       threads?: ThreadSummary[];
   }
+  /** WorkspaceListResult is workspace.list's result. */
   export interface WorkspaceListResult {
       /** Left out when there are none. */
       workspaces?: WorkspaceSummary[];
   }
+  /** WorkspaceSummary is a workspace of workspace.list, and of the app's workspace events. */
   export interface WorkspaceSummary {
       id: string;
       name: string;
