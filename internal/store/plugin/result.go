@@ -12,68 +12,120 @@ import (
 )
 
 // encodeResult writes a declared result as its type promises it to a page. The compiler has
-// checked the fields. What it cannot check, a list that is nil and a value its enum does not
-// have, is seen to here.
+// checked the fields. What it cannot check is seen to here: a list that is nil is an empty
+// one, an enum with another value than the declared ones is an error, and a time is spelled
+// as in the app's protobuf messages, which a page gets from the other reads and its events.
 func encodeResult[R any](op pageapi.Operation) func(R) (json.RawMessage, error) {
 	return func(r R) (json.RawMessage, error) {
-		v, err := promised(reflect.ValueOf(&r).Elem(), op.Name)
-		if err != nil {
+		var w resultWriter
+		if err := w.value(reflect.ValueOf(&r).Elem(), op.Name); err != nil {
 			return nil, err
 		}
-		var b bytes.Buffer
-		enc := json.NewEncoder(&b)
-		enc.SetEscapeHTML(false) // a file or a patch is full of < and &
-		if err := enc.Encode(v.Interface()); err != nil {
-			return nil, err
-		}
-		return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
+		return w.Bytes(), nil
 	}
 }
 
-// promised is a copy of v in which every nil slice is an empty one, or an error for an enum
-// with another value than the declared ones. The provider may share v with others.
-func promised(v reflect.Value, at string) (reflect.Value, error) {
+// resultWriter writes what encoding/json would, but for the differences above.
+type resultWriter struct{ bytes.Buffer }
+
+func (w *resultWriter) value(v reflect.Value, at string) error {
 	t := v.Type()
 	switch {
-	case t == reflect.TypeFor[time.Time]() || t == reflect.TypeFor[string]():
+	case t == reflect.TypeFor[time.Time]():
+		return w.plain(wireTime(v.Interface().(time.Time)))
 	case t.Kind() == reflect.String:
 		if values := pageapi.Values(t); values != nil && !slices.Contains(values, v.String()) {
-			return v, pageapi.Errorf(pageapi.Failed, "%s is %q, not one of %q", at, v.String(), values)
+			return pageapi.Errorf(pageapi.Failed, "%s is %q, not one of %q", at, v.String(), values)
 		}
 	case t.Kind() == reflect.Pointer && !v.IsNil():
-		to, err := promised(v.Elem(), at)
-		if err != nil {
-			return v, err
-		}
-		v = reflect.New(t.Elem())
-		v.Elem().Set(to)
-	case t.Kind() == reflect.Slice && v.Len() == 0:
-		return reflect.MakeSlice(t, 0, 0), nil
+		return w.value(v.Elem(), at)
+	case t.Kind() == reflect.Slice && v.Len() == 0 && t.Elem().Kind() != reflect.Uint8:
+		w.WriteString("[]")
+		return nil
+	case t.Kind() == reflect.Slice && v.IsNil():
+		w.WriteString(`""`)
+		return nil
 	case t.Kind() == reflect.Slice && t.Elem().Kind() != reflect.Uint8:
-		list := reflect.MakeSlice(t, v.Len(), v.Len())
 		for i := range v.Len() {
-			e, err := promised(v.Index(i), at+"[]")
-			if err != nil {
-				return v, err
+			w.WriteByte("[,"[min(i, 1)])
+			if err := w.value(v.Index(i), at+"[]"); err != nil {
+				return err
 			}
-			list.Index(i).Set(e)
 		}
-		v = list
+		w.WriteByte(']')
+		return nil
 	case t.Kind() == reflect.Struct:
-		object := reflect.New(t).Elem()
-		for i := range t.NumField() {
-			name, options, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
-			f := v.Field(i)
-			// One that is left out promises nothing.
-			if !f.IsZero() || !strings.Contains(options, "omit") {
-				var err error
-				if f, err = promised(f, strings.TrimSuffix(at+"."+name, ".")); err != nil {
-					return v, err
-				}
-			}
-			object.Field(i).Set(f)
+		w.WriteByte('{')
+		first := true
+		if err := w.members(v, at, &first); err != nil {
+			return err
 		}
-		v = object
+		w.WriteByte('}')
+		return nil
 	}
-	return v, nil
+	return w.plain(v.Interface())
+}
+
+// members writes the fields of a struct, an embedded one's among them.
+func (w *resultWriter) members(v reflect.Value, at string, first *bool) error {
+	for i := range v.NumField() {
+		f, member := v.Type().Field(i), v.Field(i)
+		tag, tagged := f.Tag.Lookup("json")
+		if f.Anonymous && !tagged {
+			if err := w.members(member, at, first); err != nil {
+				return err
+			}
+			continue
+		}
+		name, options, _ := strings.Cut(tag, ",")
+		if leftOut(member, options) {
+			continue
+		}
+		if !*first {
+			w.WriteByte(',')
+		}
+		*first = false
+		if err := w.plain(name); err != nil {
+			return err
+		}
+		w.WriteByte(':')
+		text := strings.Contains(options, "string")
+		if text {
+			w.WriteByte('"')
+		}
+		if err := w.value(member, at+"."+name); err != nil {
+			return err
+		}
+		if text {
+			w.WriteByte('"')
+		}
+	}
+	return nil
+}
+
+func leftOut(v reflect.Value, options string) bool {
+	switch {
+	case strings.Contains(options, "omitempty"):
+		return v.Kind() == reflect.Slice && v.Len() == 0 || v.Kind() != reflect.Struct && v.IsZero()
+	case strings.Contains(options, "omitzero"):
+		return v.IsZero()
+	}
+	return false
+}
+
+func (w *resultWriter) plain(v any) error {
+	enc := json.NewEncoder(&w.Buffer)
+	enc.SetEscapeHTML(false) // a file or a patch is full of < and &
+	if err := enc.Encode(v); err != nil {
+		return err
+	}
+	w.Truncate(w.Len() - 1) // the encoder's newline
+	return nil
+}
+
+// wireTime spells t as protojson does: in UTC, with 0, 3, 6 or 9 digits of a second.
+func wireTime(t time.Time) string {
+	s := t.UTC().Format("2006-01-02T15:04:05.000000000")
+	s = strings.TrimSuffix(strings.TrimSuffix(s, "000"), "000")
+	return strings.TrimSuffix(s, ".000") + "Z"
 }

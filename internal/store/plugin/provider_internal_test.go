@@ -8,6 +8,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -112,6 +114,60 @@ func TestDeclaredResults(t *testing.T) {
 	}
 	if got, want := reflect.TypeOf(result{}), op.Result(); got != want {
 		t.Errorf("declared %s", want)
+	}
+}
+
+// A typed result is the JSON its type has anywhere, but for what TestDeclaredResults and
+// TestResultTimes say.
+func TestResultsAreTheirJSON(t *testing.T) {
+	type Inner struct {
+		A string `json:"a"`
+		B bool   `json:"b,omitempty"`
+	}
+	type result struct {
+		Inner
+		Count int64   `json:"count,string"`
+		Small int32   `json:"small"`
+		None  *int32  `json:"none,omitempty"`
+		Null  *Inner  `json:"null"`
+		Deep  []Inner `json:"deep"`
+		Raw   []byte  `json:"raw,omitempty"`
+		Kept  Inner   `json:"kept,omitempty"`
+		Zero  Inner   `json:"zero,omitzero"`
+	}
+	n := int32(4)
+	for _, v := range []result{
+		{Deep: []Inner{}},
+		{Inner: Inner{"\"\\\n\x01 é \U0001F63A", true}, Count: 1 << 60, Small: -3, None: &n, Null: &Inner{A: "x"}, Deep: []Inner{{}, {A: "y"}}, Raw: []byte{0, 255}, Zero: Inner{A: "z"}},
+	} {
+		want, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := encodeResult[result](pageapi.Operation{Name: "test"})(v); err != nil || string(got) != string(want) {
+			t.Errorf("got %s %v, want %s", got, err, want)
+		}
+	}
+}
+
+// A time reads the same in a typed result, in a protobuf message and in an event.
+func TestResultTimes(t *testing.T) {
+	type result struct {
+		At time.Time `json:"at,omitzero"`
+	}
+	second := time.Date(2026, 12, 14, 9, 30, 15, 0, time.FixedZone("", 3600))
+	for _, at := range []time.Time{{}, second, second.Add(120 * time.Millisecond), second.Add(1500 * time.Microsecond), second.Add(7)} {
+		want := "{}"
+		if !at.IsZero() {
+			raw, err := ProtoJSON(timestamppb.New(at))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want = `{"at":` + string(raw) + `}`
+		}
+		if got, err := encodeResult[result](pageapi.Operation{Name: "test"})(result{at}); err != nil || string(got) != want {
+			t.Errorf("got %s %v, want %s", got, err, want)
+		}
 	}
 }
 
