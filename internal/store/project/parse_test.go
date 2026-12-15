@@ -99,7 +99,12 @@ func TestParseStatusV2(t *testing.T) {
 		{
 			name: "upstream gone (no branch.ab line)",
 			in:   "# branch.oid abc\x00# branch.head x\x00# branch.upstream origin/x\x00",
-			want: statusInfo{Head: "abc", Branch: "x", Upstream: "origin/x"},
+			want: statusInfo{Head: "abc", Branch: "x", Upstream: "origin/x", UpstreamGone: true},
+		},
+		{
+			name: "unborn branch with an upstream: nothing compared, not known to be gone",
+			in:   "# branch.oid (initial)\x00# branch.head main\x00# branch.upstream origin/main\x00",
+			want: statusInfo{Branch: "main", Upstream: "origin/main"},
 		},
 		{
 			name: "rename whose original path looks like an entry is skipped",

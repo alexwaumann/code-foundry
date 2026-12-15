@@ -181,7 +181,7 @@ func (g *Git) applyBaseCount(st *projectState, projectID, path string, slot *wtS
 	if cur.Status.Upstream == c.ref {
 		// Tracking the base ref itself (the main checkout, usually): git status's
 		// upstream ahead/behind is this same comparison, and moved with it.
-		next.Status.Ahead, next.Status.Behind = c.ahead, c.behind
+		next.Status.Ahead, next.Status.Behind, next.Status.upstreamGone = c.ahead, c.behind, false
 	}
 	changed := next.Status != cur.Status
 	if changed {
@@ -193,7 +193,7 @@ func (g *Git) applyBaseCount(st *projectState, projectID, path string, slot *wtS
 	}
 	g.log.Debug("worktree base counts changed", "project", projectID, "path", path, "head", shortSHA(c.head),
 		"base", shortSHA(c.sha), "ahead", c.ahead, "behind", c.behind, "merged", c.merged)
-	g.commit(func(s *Snapshot) []Event {
+	g.commitGitStatus(projectID, func(s *Snapshot) []Event {
 		if w, ok := s.Worktree(projectID, path); ok {
 			return []Event{WorktreeUpdated{Worktree: w}}
 		}

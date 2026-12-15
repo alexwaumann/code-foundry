@@ -40,16 +40,19 @@ func mainWorktreeFromCommonDir(out string) (string, error) {
 
 // statusInfo is what `git status --porcelain=v2 --branch -z` reports.
 type statusInfo struct {
-	Head       string // "" when unborn
-	Branch     string // "" when detached
-	Detached   bool
-	Upstream   string
-	Ahead      int
-	Behind     int
-	Staged     int
-	Modified   int
-	Untracked  int // files: untracked directories are expanded (--untracked-files=all)
-	Conflicted int
+	Head     string // "" when unborn
+	Branch   string // "" when detached
+	Detached bool
+	Upstream string
+	// UpstreamGone: Upstream's ref does not exist. Never set on an unborn branch, where
+	// git compares nothing and so does not say.
+	UpstreamGone bool
+	Ahead        int
+	Behind       int
+	Staged       int
+	Modified     int
+	Untracked    int // files: untracked directories are expanded (--untracked-files=all)
+	Conflicted   int
 	// Entries lists every changed path in output order, nil when there are none. It
 	// stays here rather than on Status, which is compared with ==; the detail job
 	// derives the uncommitted file list from it (wtSlot.entries, uncommittedFiles).
@@ -82,7 +85,7 @@ var statusArgs = []string{"status", "--porcelain=v2", "--branch", "-z", "--untra
 //	# branch.oid <sha> | (initial)
 //	# branch.head <name> | (detached)
 //	# branch.upstream <upstream>
-//	# branch.ab +<ahead> -<behind>
+//	# branch.ab +<ahead> -<behind>   (absent without an upstream ref to compare with)
 //	1 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <path>
 //	2 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <X><score> <path>\0<origPath>
 //	u <XY> <sub> <m1> <m2> <m3> <mW> <h1> <h2> <h3> <path>
@@ -92,6 +95,7 @@ var statusArgs = []string{"status", "--porcelain=v2", "--branch", "-z", "--untra
 // X is the index (staged) state and Y the worktree state; "." means unchanged.
 func parseStatusV2(out []byte) (statusInfo, error) {
 	var st statusInfo
+	compared := false // branch.ab was there
 	fields := bytes.Split(out, []byte{0})
 	for i := 0; i < len(fields); i++ {
 		rec := string(fields[i])
@@ -122,6 +126,7 @@ func parseStatusV2(out []byte) (statusInfo, error) {
 					return statusInfo{}, fmt.Errorf("parse status: bad branch.ab %q", val)
 				}
 				st.Ahead, st.Behind = ahead, behind
+				compared = true
 			}
 		case '1', '2':
 			if len(rec) < 4 || rec[1] != ' ' {
@@ -171,6 +176,7 @@ func parseStatusV2(out []byte) (statusInfo, error) {
 			return statusInfo{}, fmt.Errorf("parse status: unknown entry %q", rec)
 		}
 	}
+	st.UpstreamGone = st.Upstream != "" && st.Head != "" && !compared
 	return st, nil
 }
 

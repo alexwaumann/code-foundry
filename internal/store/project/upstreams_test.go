@@ -212,11 +212,11 @@ func TestParseUpstreams(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]upstreamInfo{
-		"refs/heads/a": {true, "aaa", "origin/a", 2, 3},
-		"refs/heads/b": {true, "bbb", "origin/b", 1, 0},
-		"refs/heads/c": {true, "ccc", "main", 0, 4},
-		"refs/heads/d": {true, "ddd", "origin/d", 0, 0},
-		"refs/heads/e": {true, "eee", "", 0, 0},
+		"refs/heads/a": {true, "aaa", "origin/a", 2, 3, false},
+		"refs/heads/b": {true, "bbb", "origin/b", 1, 0, false},
+		"refs/heads/c": {true, "ccc", "main", 0, 4, false},
+		"refs/heads/d": {true, "ddd", "origin/d", 0, 0, true},
+		"refs/heads/e": {true, "eee", "", 0, 0, false},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("parseUpstreams = %v", got)
@@ -243,16 +243,18 @@ func TestUpstreamMatches(t *testing.T) {
 		u    upstreamInfo
 		want bool
 	}{
-		{"same", w("h", "origin/b", 1, 2), upstreamInfo{true, "h", "origin/b", 1, 2}, true},
-		{"no upstream", w("h", "", 0, 0), upstreamInfo{true, "h", "", 0, 0}, true},
+		{"same", w("h", "origin/b", 1, 2), upstreamInfo{true, "h", "origin/b", 1, 2, false}, true},
+		{"no upstream", w("h", "", 0, 0), upstreamInfo{true, "h", "", 0, 0, false}, true},
 		{"not listed", w("h", "", 0, 0), upstreamInfo{}, false},
-		{"branch moved", w("h", "origin/b", 0, 0), upstreamInfo{true, "h2", "origin/b", 0, 0}, false},
-		{"upstream set", w("h", "", 0, 0), upstreamInfo{true, "h", "origin/main", 0, 0}, false},
-		{"upstream unset", w("h", "origin/b", 0, 0), upstreamInfo{true, "h", "", 0, 0}, false},
-		{"counts moved", w("h", "origin/b", 1, 0), upstreamInfo{true, "h", "origin/b", 0, 0}, false},
+		{"branch moved", w("h", "origin/b", 0, 0), upstreamInfo{true, "h2", "origin/b", 0, 0, false}, false},
+		{"upstream set", w("h", "", 0, 0), upstreamInfo{true, "h", "origin/main", 0, 0, false}, false},
+		{"upstream unset", w("h", "origin/b", 0, 0), upstreamInfo{true, "h", "", 0, 0, false}, false},
+		{"counts moved", w("h", "origin/b", 1, 0), upstreamInfo{true, "h", "origin/b", 0, 0, false}, false},
+		{"upstream gone, counts as before", w("h", "origin/b", 0, 0), upstreamInfo{true, "h", "origin/b", 0, 0, true}, false},
+		{"base ref gone", w("h", "origin/main", 0, 0), upstreamInfo{true, "h", "origin/main", 0, 0, true}, false},
 		// the base ref's counts are the base jobs' (they may not have run yet)
-		{"base ref, counts differ", w("h", "origin/main", 0, 0), upstreamInfo{true, "h", "origin/main", 0, 1}, true},
-		{"base ref named only", w("h", "origin/b", 0, 0), upstreamInfo{true, "h", "origin/main", 0, 1}, false},
+		{"base ref, counts differ", w("h", "origin/main", 0, 0), upstreamInfo{true, "h", "origin/main", 0, 1, false}, true},
+		{"base ref named only", w("h", "origin/b", 0, 0), upstreamInfo{true, "h", "origin/main", 0, 1, false}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

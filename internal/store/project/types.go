@@ -83,6 +83,10 @@ type Worktree struct {
 	// Set only on CreateWorktree's return value, never in a snapshot; "" when it
 	// checked out an existing branch.
 	StartPoint string
+
+	// counts is where Status came from, for GitStatus (gitstatus.go). Unexported:
+	// whatever maps a Worktree for a client or a plugin cannot carry it.
+	counts statusSource
 }
 
 // Status is the git status of a worktree.
@@ -90,8 +94,12 @@ type Status struct {
 	Upstream string // e.g. "origin/main"; empty when the branch has none
 	Ahead    int    // commits on HEAD not on Upstream
 	Behind   int    // commits on Upstream not on HEAD
-	Staged   int
-	Modified int
+	// upstreamGone: Upstream is configured but its ref does not exist (deleted, usually),
+	// so Ahead and Behind are 0 for want of anything to compare. Only GitStatus shows it;
+	// unexported like Worktree.counts.
+	upstreamGone bool
+	Staged       int
+	Modified     int
 	// Untracked counts untracked, non-ignored files; an untracked directory counts
 	// each file in it (git status --untracked-files=all).
 	Untracked  int
@@ -125,9 +133,11 @@ type Status struct {
 	RefreshedAt time.Time
 }
 
-// equalIgnoringTime reports whether two statuses differ only in RefreshedAt.
-func (s Status) equalIgnoringTime(o Status) bool {
+// equalPublished reports whether two statuses differ in nothing that warrants an Event:
+// only in RefreshedAt, or in upstreamGone, which no Event's reader can see.
+func (s Status) equalPublished(o Status) bool {
 	s.RefreshedAt, o.RefreshedAt = time.Time{}, time.Time{}
+	s.upstreamGone, o.upstreamGone = false, false
 	return s == o
 }
 

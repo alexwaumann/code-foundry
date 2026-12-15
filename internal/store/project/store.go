@@ -747,7 +747,7 @@ func (g *Git) Unregister(ctx context.Context, id string) error {
 	g.forgetDetails(id)
 	g.fetches.forget(id)
 	g.log.Info("project unregistered", "id", id)
-	g.commit(func(*Snapshot) []Event { return []Event{ProjectRemoved{ID: id}} })
+	g.commitGitStatus(id, func(*Snapshot) []Event { return []Event{ProjectRemoved{ID: id}} })
 	return nil
 }
 
@@ -974,7 +974,7 @@ func (g *Git) registerCreatedWorktree(ctx context.Context, st *projectState, m *
 	// CreateWorktree's undo, which removes the worktree from disk and then tells
 	// subscribers (dropUndoneWorktree).
 	g.fs.sync(ctx)
-	g.commit(projectUpdated(m.ID))
+	g.commitGitStatus(m.ID, projectUpdated(m.ID))
 	g.snapCache.markDirty(m.ID)
 	if st.base.Load() == nil || fetched {
 		if err := g.sched.wait(ctx, jobKey{kind: jobBase, projectID: m.ID}); err != nil {
@@ -1005,7 +1005,7 @@ func (g *Git) dropUndoneWorktree(ctx context.Context, st *projectState, id, path
 	g.mu.Unlock()
 	g.forgetDetails(id, path)
 	g.fs.sync(ctx)
-	g.commit(func(s *Snapshot) []Event {
+	g.commitGitStatus(id, func(s *Snapshot) []Event {
 		return append([]Event{WorktreeRemoved{ProjectID: id, Path: path}}, projectUpdated(id)(s)...)
 	})
 	g.snapCache.markDirty(id)
@@ -1501,7 +1501,7 @@ func (g *Git) reconcile(ctx context.Context, id string) {
 	g.fs.sync(ctx)
 
 	if metaChanged || setChanged || firstPublish || wasCached != st.cached {
-		g.commit(func(s *Snapshot) []Event {
+		g.commitGitStatus(id, func(s *Snapshot) []Event {
 			var evs []Event
 			for _, p := range removed {
 				evs = append(evs, WorktreeRemoved{ProjectID: id, Path: p})
@@ -1678,10 +1678,11 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 		next.Status.RefreshedAt = now
 		g.log.Debug("status failed", "project", projectID, "path", path, "err", err)
 	} else {
+		next.counts = statusLive
 		next.Branch, next.Head, next.Detached = info.Branch, info.Head, info.Detached
 		op := readOperation(gitDir) // marker files only, no git command
 		next.Status = Status{
-			Upstream: info.Upstream, Ahead: info.Ahead, Behind: info.Behind,
+			Upstream: info.Upstream, Ahead: info.Ahead, Behind: info.Behind, upstreamGone: info.UpstreamGone,
 			Staged: info.Staged, Modified: info.Modified, Untracked: info.Untracked,
 			Conflicted: info.Conflicted,
 			Dirty:      info.Staged+info.Modified+info.Untracked+info.Conflicted > 0,
@@ -1716,7 +1717,7 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 	}
 	slot.cur.Store(&next)
 	changed := next.Branch != prev.Branch || next.Head != prev.Head || next.Detached != prev.Detached ||
-		!next.Status.equalIgnoringTime(prev.Status)
+		!next.Status.equalPublished(prev.Status)
 	if !changed {
 		// Nothing but RefreshedAt moved. The snapshot is rebuilt for the first refresh
 		// (unset RefreshedAt means "status not known yet") and, for the main worktree
@@ -1724,12 +1725,12 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 		// RefreshedAt), once the published RefreshedAt is older than republishAfter.
 		// Linked worktrees never emit periodic unchanged WorktreeUpdated wakeups.
 		if prev.Status.RefreshedAt.IsZero() {
-			g.commit(nil)
+			g.commitGitStatus(projectID, nil) // no Event: only the counts' source changed
 			if err == nil {
 				g.snapCache.markDirty(projectID)
 			}
 		} else if next.IsMain && g.publishedBefore(projectID, path, now.Add(-republishAfter)) {
-			g.commit(func(s *Snapshot) []Event {
+			g.commitGitStatus(projectID, func(s *Snapshot) []Event {
 				if w, ok := s.Worktree(projectID, path); ok {
 					return []Event{WorktreeUpdated{Worktree: w}}
 				}
@@ -1738,12 +1739,15 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 			if err == nil {
 				g.snapCache.markDirty(projectID)
 			}
+		} else if next.Status.upstreamGone != prev.Status.upstreamGone {
+			g.commitGitStatus(projectID, nil) // no Event: its readers are not sent upstreamGone
+			g.snapCache.markDirty(projectID)
 		}
 		return
 	}
 	g.log.Debug("worktree status changed", "project", projectID, "path", path, "head", shortSHA(next.Head),
 		"staged", next.Status.Staged, "modified", next.Status.Modified, "untracked", next.Status.Untracked)
-	g.commit(func(s *Snapshot) []Event {
+	g.commitGitStatus(projectID, func(s *Snapshot) []Event {
 		if w, ok := s.Worktree(projectID, path); ok {
 			return []Event{WorktreeUpdated{Worktree: w}}
 		}
