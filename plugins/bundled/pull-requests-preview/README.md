@@ -55,8 +55,9 @@ Code Foundry collects questions and destinations and checks the request
 when you confirm.
 
 Version 0.5 adds **Files**. Filter changed files, select a path and
-switch between unified and split views. Show context reads the file at
-the PR head. **Open diff** goes to the selected file in the app's full viewer.
+switch between unified and split views. The bars between the changes show
+the lines they stand for. **Show context** shows all of them, read from the
+file at the PR head. **Open diff** goes to the selected file in the app's full viewer.
 **Diff** resumes the previous file. Select a review location to jump to
 the commented line in Files. Outdated or unpositioned threads open the
 file in the host diff.
@@ -82,7 +83,7 @@ declarations. The copy starts off; turn it on in Settings.
 - Edit `src/queue.tsx` and `src/review.tsx` for the two views.
 - Edit `src/discussion.tsx` for the conversation and activity views.
 - Edit `src/compose.tsx` for feedback and `src/reviewers.tsx` for requests.
-- Edit `src/files.tsx` for file navigation and `src/patch.ts` for diff rows.
+- Edit `src/files.tsx` for the changed files. `Diff` and `usePullRequestDiff` of `@cf/view` draw them.
 - Edit `src/readiness.ts` for status rules and `src/lifecycle.tsx` for actions.
 - In your editable copy run `bun install`, then `bun run tsc` to check and
   emit JavaScript into `ui/lib`. Run `bun test` for the queue, timeline, review and lifecycle rules.

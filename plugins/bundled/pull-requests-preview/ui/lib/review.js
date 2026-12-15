@@ -74,7 +74,7 @@ export function Review({ prTarget, hosted }) {
                 diff(t.path);
                 return;
             }
-            locate({ path: t.path, line: t.line, side: t.side === "DIFF_SIDE_LEFT" ? "old" : "next", head: pr.headSha });
+            locate({ path: t.path, line: t.line, side: t.side === "DIFF_SIDE_LEFT" ? "base" : "head", head: pr.headSha, at: Date.now() });
             selectFile(t.path);
             setTab("files");
         },
@@ -123,7 +123,7 @@ export function Review({ prTarget, hosted }) {
                                     { id: "overview", label: "Overview" }, { id: "activity", label: "Activity" },
                                     ...(hasFiles ? [{ id: "files", label: "Files" }] : []),
                                 ] }), timeline && _jsxs(_Fragment, { children: [_jsxs("span", { className: "activity-count muted text-caption", children: [_jsx(History, {}), timeline.length, " ", timeline.length === 1 ? "entry" : "entries", " \u00B7 ", _jsx(GitCommitHorizontal, {}), d.commitCount] }), _jsxs("button", { className: "sort", onClick: () => order(!oldest), "aria-label": oldest ? "Show newest first" : "Show oldest first", children: [_jsx(ArrowDownUp, {}), _jsx("span", { children: oldest ? "Oldest first" : "Newest first" })] })] }), _jsxs(Button, { variant: "outline", size: "xs", className: "push diff", title: pr.changedFiles + " files, +" + pr.additions + " −" + pr.deletions, disabled: !!busy, onClick: () => diff(), children: [_jsx(FileDiff, {}), "Diff ", _jsxs("span", { className: "muted file-count", children: [pr.changedFiles, " ", pr.changedFiles === 1 ? "file" : "files"] }), _jsx(Changes, { pr: pr })] })] }), !login && !viewer.loading && _jsx("p", { className: "alert warning", children: viewer.error || viewer.data?.lastError || "Sign in to GitHub to post feedback." }), section === "files" ? pr.headSha ?
-                        _jsx(Files, { target: { ...prTarget, headSha: pr.headSha }, baseSha: pr.baseSha, diff: diff, location: location?.head === pr.headSha ? location : undefined, clearLocation: () => locate(undefined) }, pr.headSha + ":" + pr.baseSha) :
+                        _jsx(Files, { target: { ...prTarget, headSha: pr.headSha }, baseSha: pr.baseSha, diff: diff, location: location?.head === pr.headSha ? location : undefined, clearLocation: () => locate(undefined) }, pr.baseSha) :
                         _jsx(Empty, { title: "Refresh to load the latest commit" }) :
                         section === "activity" ? _jsx(Discussion, { detail: d, now: now, timeline: timeline, links: links }) :
                             _jsx(Description, { detail: d, prTarget: prTarget, actions: actions, allowWrites: fresh, login: login, writable: writable, links: links, now: now, manage: access?.request && granted.reviewers && _jsx(ReviewerPicker, { detail: d, target: prTarget, login: login, writable: writable, actions: actions }, login) }, d.body)] })] });
