@@ -231,25 +231,6 @@ func (f *resourceFeed) publish(next ResourceSnapshot) {
 	}
 }
 
-// missedUpdates returns a check for events sub dropped since the last check.
-// A dropped event may have been the only one for this query. One read started
-// after the check covers it and everything still queued, since stores publish
-// after they change, so the check also empties the queue. Another miss then
-// takes another full queue, which bounds the reads in a storm.
-func missedUpdates[T any](sub *bus.Subscription[T]) func() bool {
-	var seen uint64
-	return func() bool {
-		if sub.Dropped() == seen {
-			return false
-		}
-		for range len(sub.C()) {
-			<-sub.C()
-		}
-		seen = sub.Dropped()
-		return true
-	}
-}
-
 // Subscribe before reading. A change that races a slow initial load is
 // observed on the next pass. The regular GitHub poller owns network work.
 func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceFeed) {
@@ -274,11 +255,11 @@ func (m *Manager) runResource(ctx context.Context, q ResourceQuery, f *resourceF
 	case "pr.detail", "pr.reviewers":
 		sub := bus.Subscribe[gh.PullRequestDetailUpdated](b, 64)
 		defer sub.Close()
-		detail, missed = sub.C(), missedUpdates(sub)
+		detail, missed = sub.C(), sub.Missed
 	case "pr.branch":
 		sub := bus.Subscribe[gh.BranchPullRequestsUpdated](b, 64)
 		defer sub.Close()
-		branch, missed = sub.C(), missedUpdates(sub)
+		branch, missed = sub.C(), sub.Missed
 	}
 	// Keep host interest alive only while a tab is watching. Do not
 	// re-run a search or force an uncached GitHub refresh on a timer.

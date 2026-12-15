@@ -260,11 +260,9 @@ func newSurfaceHub(m *Manager) *surfaceHub {
 
 // run follows plugin state changes: a plugin that starts (again) reopens the instances
 // someone watches; one that stops leaves them showing that.
-func (h *surfaceHub) run() {
+func (h *surfaceHub) run(sub *bus.Subscription[Event]) {
 	defer close(h.done)
-	sub := bus.Subscribe[Event](h.m.opts.Bus, 256)
 	defer sub.Close()
-	var dropped uint64
 	for {
 		select {
 		case <-h.stop:
@@ -273,11 +271,11 @@ func (h *surfaceHub) run() {
 			if !ok {
 				return
 			}
-			if d := sub.Dropped(); d != dropped {
-				dropped = d
-				for _, p := range h.m.Snapshot().Plugins {
-					h.pluginChanged(p.Name)
+			if sub.Missed() {
+				for _, name := range h.plugins() {
+					h.pluginChanged(name)
 				}
+				h.recheckSoon()
 				continue
 			}
 			switch e := ev.(type) {
@@ -318,6 +316,17 @@ func (h *surfaceHub) close() {
 		in.stopTimer(&in.flood)
 		in.mu.Unlock()
 	}
+}
+
+// plugins names the plugins with instances, also ones that were removed since.
+func (h *surfaceHub) plugins() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	names := map[string]bool{}
+	for _, in := range h.inst {
+		names[in.plugin] = true
+	}
+	return slices.Collect(maps.Keys(names))
 }
 
 func (h *surfaceHub) instancesOf(plugin string) []*instance {

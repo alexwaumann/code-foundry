@@ -22,7 +22,8 @@ type envChecker interface{ CheckSpawnExtras(ctx context.Context) }
 // startPluginEnvWatch asks the thread store to compare its running threads' spawn
 // extras with the current ones whenever a plugin's contribution may have changed: a
 // push or withdrawal (EnvironmentChanged), an enable, disable, grant change or crash
-// (Changed), a removal. Events that arrive together make one check.
+// (Changed), a removal, or events the bus dropped. Events that arrive together make one
+// check.
 func startPluginEnvWatch(ctx context.Context, b *bus.Bus, threads envChecker) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	sub := bus.Subscribe[plugin.Event](b, 256)
@@ -34,7 +35,7 @@ func startPluginEnvWatch(ctx context.Context, b *bus.Bus, threads envChecker) (s
 			case <-ctx.Done():
 				return
 			case ev := <-sub.C():
-				if !envMayChange(ev) {
+				if !sub.Missed() && !envMayChange(ev) {
 					continue
 				}
 			drain:

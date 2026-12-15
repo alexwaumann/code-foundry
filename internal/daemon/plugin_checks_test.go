@@ -23,6 +23,12 @@ func (r *recordChecks) InvalidatePullRequestChecks(slug string, number int) {
 	r.got = append(r.got, fmt.Sprintf("%s#%d", slug, number))
 }
 
+func (r *recordChecks) InvalidateAllPullRequestChecks() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.got = append(r.got, "all")
+}
+
 func (r *recordChecks) calls() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()

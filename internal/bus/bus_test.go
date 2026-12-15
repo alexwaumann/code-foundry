@@ -97,6 +97,36 @@ func TestSlowSubscriberDropsWithoutBlocking(t *testing.T) {
 	}
 }
 
+func TestMissed(t *testing.T) {
+	b := New()
+	s := Subscribe[evA](b, 2)
+	defer s.Close()
+	publish := func(n int) {
+		for i := range n {
+			Publish(b, evA{N: i})
+		}
+	}
+	publish(2)
+	if s.Missed() {
+		t.Error("missed with a full queue that dropped nothing")
+	}
+	if n := len(s.C()); n != 2 {
+		t.Errorf("%d events left without a miss, want 2", n)
+	}
+	for range 2 {
+		publish(5)
+		if !s.Missed() {
+			t.Error("not missed after a drop")
+		}
+		if n := len(s.C()); n != 0 {
+			t.Errorf("%d events left after a miss, want 0", n)
+		}
+		if s.Missed() {
+			t.Error("the same drops missed twice")
+		}
+	}
+}
+
 func TestCloseIsIdempotentAndUnsubscribes(t *testing.T) {
 	b := New()
 	s := Subscribe[evA](b, 1)
