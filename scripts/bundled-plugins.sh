@@ -7,6 +7,16 @@ trap 'rm -rf "$tmp"' EXIT
 ln -s "$PWD/gui/frontend/node_modules" "$tmp/node_modules"
 for dir in plugins/bundled/*; do
   [[ -f "$dir/tsconfig.json" ]] || continue
+  # What it has in common with the file viewer. Each has its own, so that a copy of it is complete.
+  if [[ -f "$dir/shared.txt" ]]; then
+    while read -r file; do
+      [[ "${1:-}" != --write ]] || cp "plugins/bundled/file-viewer/$file" "$dir/$file"
+      cmp "plugins/bundled/file-viewer/$file" "$dir/$file" || {
+        echo "Edit plugins/bundled/file-viewer/$file and run bash scripts/bundled-plugins.sh --write" >&2
+        exit 1
+      }
+    done < "$dir/shared.txt"
+  fi
   out="$tmp/${dir##*/}"
   mkdir -p "$out"
   cp -R "$dir/src" "$dir/tsconfig.json" internal/pagelib/dist/sdk.d.ts "$out/"
