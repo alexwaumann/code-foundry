@@ -12,10 +12,15 @@ const imports = JSON.stringify({ imports: {
   "@cf/view": "cf-sdk://v1/view.js",
 } });
 
+// Page code may use the whole network, so a remote script gets what page code has. The
+// main document's origin, its private port and the ban on frames, plugins and forms stay.
+const web = "http: https:";
+const sockets = "ws: wss:";
+
 export function documentSource(html: string, { entry, artifact }: { entry?: string | undefined; artifact?: never } | { artifact: true; entry?: never } = {}) {
   const pkg = entry ? " cf-package:" : "";
   const base = entry ? new URL(".", new URL(entry, "cf-package://bundle/")).href : "";
   return `<!doctype html><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' cf-sdk:${pkg}; style-src 'unsafe-inline' cf-sdk:${pkg}; img-src data: blob:${pkg}; font-src data:${pkg}; base-uri ${base ? "cf-package:" : "'none'"}; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' cf-sdk:${pkg} ${web}; style-src 'unsafe-inline' cf-sdk:${pkg} ${web}; img-src data: blob:${pkg} ${web}; font-src data:${pkg} ${web}; media-src data: blob: ${web}; connect-src ${web} ${sockets}; base-uri ${base ? "cf-package:" : "'none'"}; form-action 'none'">
 ${base ? `<base href="${base}">` : ""}<script type="importmap">${imports}</script><script${artifact ? " data-artifact" : ""}>${client}</script>${html}`;
 }

@@ -94,6 +94,8 @@ var (
 	// uiImport is an import of @cf/ui (or its file); cdnLib a CDN's React, Babel or Tailwind.
 	uiImport = regexp.MustCompile(`["'](@cf/ui|/cf/ui\.js)["']`)
 	cdnLib   = regexp.MustCompile(`(?i)src\s*=\s*["']https?://[^"']*(react|babel|tailwind)`)
+	// selfContained starts a page that runs outside the preview, where /cf/ does not exist.
+	selfContained = regexp.MustCompile(`^\x{FEFF}?[ \t\r\n]*<!-- cf:artifact -->`)
 )
 
 // pageReadMax is how much of a page pageWarnings reads.
@@ -146,7 +148,7 @@ var pageChecks = []pageCheck{
 			(jsxScript.MatchString(p.text) || libImport.MatchString(p.text) && !strings.Contains(p.text, `type="importmap"`))
 	}},
 	{WarnNoUICSS, func(p page) bool { return uiImport.MatchString(p.text) && !strings.Contains(p.text, pagelib.UICSSPath) }},
-	{WarnCDN, func(p page) bool { return cdnLib.MatchString(p.text) }},
+	{WarnCDN, func(p page) bool { return cdnLib.MatchString(p.text) && !selfContained.MatchString(p.text) }},
 	{WarnPolling, func(p page) bool { return pollsCfRun(p.text) }},
 	{WarnConfirm, func(p page) bool { return confirmCall.MatchString(p.text) }},
 	{WarnReservedArg, func(p page) bool { return reservedArg.MatchString(p.text) }},

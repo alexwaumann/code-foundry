@@ -1,0 +1,152 @@
+package api
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+)
+
+// echoUpstream answers "METHOD body" as a teapot, and a client that may reach it.
+func echoUpstream(t *testing.T) (string, *proxyfetch.Client) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		w.Header().Set("X-Test", r.Header.Get("Authorization"))
+		w.WriteHeader(http.StatusTeapot)
+		_, _ = fmt.Fprintf(w, "%s %s", r.Method, b)
+	}))
+	t.Cleanup(srv.Close)
+	c := proxyfetch.New(proxyfetch.Options{Allow: []netip.AddrPort{netip.MustParseAddrPort(strings.TrimPrefix(srv.URL, "http://"))}})
+	t.Cleanup(c.Close)
+	return srv.URL, c
+}
+
+func TestPluginProxyFetch(t *testing.T) {
+	url, client := echoUpstream(t)
+	surfaces := plugintest.NewSurfaces()
+	surfaces.Mounted = func(instance, binding string) (string, error) {
+		if instance != "i-1" || binding != "live" {
+			return "", fmt.Errorf("stale: %w", plugin.ErrFailedPrecondition)
+		}
+		return "hello", nil
+	}
+	b := bus.New()
+	h := NewPlugin(plugintest.New(b)).WithSurfaces(surfaces).WithFetch(client)
+	req := func(change func(*v1.PluginProxyFetchRequest)) *connect.Request[v1.PluginProxyFetchRequest] {
+		m := &v1.PluginProxyFetchRequest{Instance: "i-1", Binding: "live", Url: url, Method: "POST", Headers: map[string]string{"Authorization": "t"}, Body: []byte("x")}
+		change(m)
+		return connect.NewRequest(m)
+	}
+	res, err := h.ProxyFetch(t.Context(), req(func(*v1.PluginProxyFetchRequest) {}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := res.Msg; m.GetStatus() != 418 || m.GetStatusText() != "I'm a teapot" || string(m.GetBody()) != "POST x" || m.GetHeaders()["x-test"] != "t" || m.GetUrl() != url {
+		t.Errorf("answer %v", m)
+	}
+	for name, tc := range map[string]struct {
+		change func(*v1.PluginProxyFetchRequest)
+		code   connect.Code
+	}{
+		"another document": {func(m *v1.PluginProxyFetchRequest) { m.Binding = "old" }, connect.CodeFailedPrecondition},
+		"loopback":         {func(m *v1.PluginProxyFetchRequest) { m.Url = "http://127.0.0.1:1/" }, connect.CodeInvalidArgument},
+		"a cookie":         {func(m *v1.PluginProxyFetchRequest) { m.Headers = map[string]string{"Cookie": "a=b"} }, connect.CodeInvalidArgument},
+	} {
+		if _, err := h.ProxyFetch(t.Context(), req(tc.change)); connect.CodeOf(err) != tc.code {
+			t.Errorf("%s: %v, want %v", name, err, tc.code)
+		}
+	}
+	bare := NewPlugin(plugintest.New(b)).WithSurfaces(surfaces)
+	if _, err := bare.ProxyFetch(t.Context(), req(func(*v1.PluginProxyFetchRequest) {})); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("no client: %v", err)
+	}
+}
+
+// A self-contained page fetches while its path is trusted, as the document it was served. A
+// page that only has the marker gets nothing.
+func TestArtifactProxyFetch(t *testing.T) {
+	ctx := t.Context()
+	url, client := echoUpstream(t)
+	e := newPageEnv(t)
+	h := NewPage(e.store, e.root, client)
+	const marked = "<!-- cf:artifact -->"
+	file := func(name, html string) string {
+		t.Helper()
+		path := filepath.Join(e.root, name)
+		if err := os.WriteFile(path, []byte(html), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	access := func(path string) *v1.PageAccess {
+		t.Helper()
+		got, err := h.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: path}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Msg.GetPage()
+	}
+	trust := func(path, action string) *v1.PageAccess {
+		t.Helper()
+		if _, err := e.store.SetTrust(ctx, path, access(path).GetTrustRevision(), action); err != nil {
+			t.Fatal(err)
+		}
+		return access(path)
+	}
+	fetch := func(what, path, artifact, document string, want connect.Code) {
+		t.Helper()
+		_, err := h.ProxyFetch(ctx, connect.NewRequest(&v1.PageProxyFetchRequest{Path: path, ArtifactId: artifact, DocumentId: document, Url: url}))
+		if (want == 0 && err != nil) || (want != 0 && connect.CodeOf(err) != want) {
+			t.Errorf("%s: %v, want code %v", what, err, want)
+		}
+	}
+	const stale, refused = connect.CodeFailedPrecondition, connect.CodePermissionDenied
+
+	created := file("created.html", marked+"made by a thread")
+	if err := e.store.RecordCreation(ctx, created); err != nil {
+		t.Fatal(err)
+	}
+	a := access(created)
+	fetch("a page a thread created", created, a.GetArtifactId(), a.GetDocumentId(), 0)
+
+	board := file("board.html", marked+"board")
+	first := trust(board, "trust")
+	fetch("trusted by the user", board, first.GetArtifactId(), first.GetDocumentId(), 0)
+	fetch("another page's id", board, a.GetArtifactId(), first.GetDocumentId(), refused)
+	plain := file("plain.html", "<p>ordinary</p>")
+	ordinary := trust(plain, "trust")
+	fetch("not self-contained", plain, ordinary.GetArtifactId(), ordinary.GetDocumentId(), refused)
+	untrusted := file("untrusted.html", marked+"board")
+	fetch("untrusted, with a trusted page's ids", untrusted, first.GetArtifactId(), first.GetDocumentId(), stale)
+	fetch("untrusted, without a document", untrusted, "", "", stale)
+
+	// An edit needs a reload, not another decision.
+	file("board.html", marked+"edited")
+	fetch("the view of the old bytes", board, first.GetArtifactId(), first.GetDocumentId(), stale)
+	edited := access(board)
+	if edited.GetArtifactId() != first.GetArtifactId() || edited.GetDocumentId() == first.GetDocumentId() {
+		t.Fatalf("after the edit: %v", edited)
+	}
+	fetch("reloaded after an edit", board, edited.GetArtifactId(), edited.GetDocumentId(), 0)
+
+	trust(board, "untrust")
+	fetch("revoked", board, edited.GetArtifactId(), edited.GetDocumentId(), stale)
+	fetch("revoked, without a document", board, "", "", refused)
+	again := trust(board, "trust")
+	fetch("the view from before the revocation", board, edited.GetArtifactId(), edited.GetDocumentId(), stale)
+	fetch("trusted again", board, again.GetArtifactId(), again.GetDocumentId(), 0)
+}

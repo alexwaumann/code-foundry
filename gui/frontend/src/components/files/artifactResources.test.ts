@@ -1,11 +1,13 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, expect, it, vi } from "vitest";
 import { readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
+import { documentFetch } from "@/api/documentFetch";
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { ArtifactResources } from "./artifactResources";
 import type { PageHandle } from "./NativePage";
 
+vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/pageCredential", () => ({ artifactCredential: vi.fn(), credentialFetch: vi.fn() }));
 vi.mock("@/api/artifactResources", async original => ({
   ...await original<typeof import("@/api/artifactResources")>(),
@@ -52,6 +54,25 @@ it("allows service reads only in view or with a background slot, and aborts on e
   client.setHidden(true, false);
   expect(api.mock.calls[0]?.[3].aborted).toBe(true);
   client.close();
+});
+
+it("fetches for the mounted document without a grant, in view or with a background slot", () => {
+  const { client, post } = open();
+  const api = vi.mocked(documentFetch).mockReturnValue(new Promise(() => {}));
+  const msg = { type: "cf:view:fetch", id: 1, args: { url: "https://api.test/", method: "GET", headers: {}, body: "", timeout: 1000 }, documentId: "forged" };
+  client.receive(msg);
+  expect(api).toHaveBeenCalledWith(doc, expect.objectContaining({ url: "https://api.test/" }), expect.any(AbortSignal));
+  client.setHidden(true, true);
+  expect(api.mock.calls[0]?.[2].aborted).toBe(false);
+  client.setHidden(true, false);
+  expect(api.mock.calls[0]?.[2].aborted).toBe(true);
+  client.receive({ ...msg, id: 2 });
+  expect(api).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:response", id: 2, result: { ok: false, reason: "failed", error: "Requests are paused while this tab is hidden" } }, "*");
+  client.setHidden(false);
+  client.receive({ ...msg, id: 3 });
+  client.close();
+  expect(api.mock.calls[1]?.[2].aborted).toBe(true);
 });
 
 it("checks the credential gesture and cancels the editor even on an active hidden tab", async () => {

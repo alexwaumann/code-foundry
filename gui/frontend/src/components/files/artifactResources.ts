@@ -10,6 +10,7 @@ import {
 import { errorMessage, runStream, type StreamHandlers } from "@/api/stream";
 import type { ArtifactCapability, Source } from "@/pagelib/view";
 import { confirmAction } from "@/components/plugin/confirmAction";
+import { PageFetches } from "@/components/plugin/pageFetch";
 import { PageStreams } from "@/components/plugin/pageStreams";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { runPRWindowAction, type ThreadPrompt } from "@/components/plugin/prWindowAction";
@@ -31,6 +32,7 @@ type Subscription = { group: string; start: () => () => void; fail: (reason: Fai
 export class ArtifactResources {
   private readonly pending = new Map<number, { group: string | null; controller: AbortController; invoke: boolean; service: boolean }>();
   private readonly feeds = new PageStreams();
+  private readonly fetches = new PageFetches();
   private active = false;
   private readonly watches = new Map<number | string, Subscription>();
   private resourceCount = 0;
@@ -43,6 +45,7 @@ export class ArtifactResources {
     this.active = hidden && active === true;
     this.feeds.setHidden(hidden, pageCachePolicy.subscribeMs, active);
     if (!hidden) return;
+    if (active === false) this.fetches.stop(this.port);
     for (const [id, call] of this.pending) {
       if ((call.group && !call.invoke && active !== false) || (call.service && this.active)) continue;
       call.controller.abort();
@@ -63,6 +66,7 @@ export class ArtifactResources {
   }
 
   receive(msg: Record<string, unknown>) {
+    if (this.fetches.receive(msg, this.port, this.identity, this.feeds.hidden && !this.active && "Requests are paused while this tab is hidden")) return;
     const { id, command, args, type, source } = msg;
     if (type === "cf:view:watch" || type === "cf:view:unwatch") {
       if (typeof source !== "string" || !Object.hasOwn(sourceGroups, source)) return;
@@ -191,6 +195,7 @@ export class ArtifactResources {
   close() {
     for (const call of this.pending.values()) call.controller.abort();
     this.pending.clear();
+    this.fetches.stop();
     for (const sub of this.watches.values()) sub.stop?.();
     this.watches.clear();
     this.feeds.dispose();

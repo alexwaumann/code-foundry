@@ -91,7 +91,9 @@ type PageServiceClient interface {
 	SetPageStorage(context.Context, *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error)
 	// ProxyFetch is ThreadService.ProxyFetch for a page no thread owns: the same rules,
 	// limits and errors, at most 8 requests at once per page file (more wait). The consent
-	// errors of PageStorage.
+	// errors of PageStorage. With document_id, for the page SDK's fetch from a trusted
+	// self-contained page instead: the path's trust decides, not the consent, and the id must
+	// be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
 	ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error)
 	// CheckPage has the app render the page once, off screen, as a card of the thread it acts
 	// for would show it, and answers what that render saw (page.check;
@@ -285,7 +287,9 @@ type PageServiceHandler interface {
 	SetPageStorage(context.Context, *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error)
 	// ProxyFetch is ThreadService.ProxyFetch for a page no thread owns: the same rules,
 	// limits and errors, at most 8 requests at once per page file (more wait). The consent
-	// errors of PageStorage.
+	// errors of PageStorage. With document_id, for the page SDK's fetch from a trusted
+	// self-contained page instead: the path's trust decides, not the consent, and the id must
+	// be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
 	ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error)
 	// CheckPage has the app render the page once, off screen, as a card of the thread it acts
 	// for would show it, and answers what that render saw (page.check;

@@ -27,7 +27,7 @@ export interface ProxyFetchAnswer {
 }
 
 /** How long past the request's own timeout the call waits for the daemon to say so. */
-const ANSWER_GRACE_MS = 3000;
+export const ANSWER_GRACE_MS = 3000;
 
 /** ThreadService.ProxyFetch; aborting `signal` aborts the request in the daemon. */
 export async function proxyFetch(threadId: string, call: ProxyFetchCall, opts: { signal?: AbortSignal } = {}, conn: DaemonConnection = daemon): Promise<ProxyFetchAnswer> {

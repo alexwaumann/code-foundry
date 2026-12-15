@@ -1,0 +1,63 @@
+import { documentFetch, type DocumentCaller } from "@/api/documentFetch";
+import type { ProxyFetchCall } from "@/api/proxyFetch";
+import { BRIDGE_LIMITS } from "@/lib/bridge";
+import type { PageHandle } from "@/components/files/NativePage";
+
+const maxRunning = 8;
+
+/** The request in the document's message, or null for one the SDK would not send. */
+export function fetchCallOf(args: unknown): ProxyFetchCall | null {
+  if (!args || typeof args !== "object") return null;
+  const { url, method, headers, body, timeout } = args as Record<string, unknown>;
+  if (typeof url !== "string" || !url || typeof method !== "string" || typeof body !== "string" ||
+      !headers || typeof headers !== "object" || Array.isArray(headers) ||
+      typeof timeout !== "number" || !(timeout > 0)) return null;
+  const entries = Object.entries(headers);
+  if (!entries.every((e): e is [string, string] => typeof e[1] === "string")) return null;
+  const size = entries.reduce((n, [name, value]) => n + name.length + value.length, url.length + method.length + body.length);
+  if (size > BRIDGE_LIMITS.fetchChars) return null;
+  return { url, method, body, headers: Object.fromEntries(entries), timeoutMs: Math.min(Math.ceil(timeout), BRIDGE_LIMITS.fetchMaxTimeoutMs) };
+}
+
+/** One mounted document's SDK fetches. The caller is the shell's, never the document's. They
+ * have their own places, apart from the document's calls into Code Foundry. */
+export class PageFetches {
+  private readonly running = new Map<number, AbortController>();
+
+  /** Answers true for a message it takes. `refused` says why the document may not fetch now. */
+  receive(msg: Record<string, unknown>, port: PageHandle, caller: DocumentCaller, refused: string | false): boolean {
+    const { type, id } = msg;
+    if (type !== "cf:view:fetch" && type !== "cf:view:cancelFetch") return false;
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return true;
+    if (type === "cf:view:cancelFetch") {
+      this.running.get(id)?.abort();
+      this.running.delete(id);
+      return true;
+    }
+    if (this.running.has(id)) return true;
+    const call = fetchCallOf(msg.args);
+    const error = refused || (!call && "Invalid request") || (this.running.size >= maxRunning && "Too many requests at once");
+    const respond = (result: object) => { port.post({ type: "cf:view:response", id, result }, "*"); };
+    if (error || !call) {
+      respond({ ok: false, reason: "failed", error });
+      return true;
+    }
+    const controller = new AbortController();
+    this.running.set(id, controller);
+    void documentFetch(caller, call, controller.signal).then(result => {
+      if (this.running.get(id) !== controller) return;
+      this.running.delete(id);
+      respond(result);
+    });
+    return true;
+  }
+
+  /** Ends every request. The document hears of it through port, unless it is gone. */
+  stop(port?: PageHandle | null) {
+    for (const [id, controller] of this.running) {
+      controller.abort();
+      port?.post({ type: "cf:view:response", id, result: { ok: false, reason: "cancelled", error: "Request cancelled" } }, "*");
+    }
+    this.running.clear();
+  }
+}

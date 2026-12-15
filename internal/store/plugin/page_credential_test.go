@@ -141,6 +141,15 @@ func TestPageCredential(t *testing.T) {
 			stale := submit
 			stale.Binding = "other-plugin"
 			call(stale, plugin.ErrFailedPrecondition)
+			// What every plugin page may do asks only for the mounted document.
+			if name, err := m.PagePlugin(req.Instance, req.Binding); err != nil || name != "surf" {
+				t.Fatalf("mounted page: %q, %v", name, err)
+			}
+			for _, ref := range [][2]string{{req.Instance, "other-plugin"}, {req.Instance, ""}, {"other", req.Binding}} {
+				if _, err := m.PagePlugin(ref[0], ref[1]); !errors.Is(err, plugin.ErrFailedPrecondition) {
+					t.Fatalf("page %q: %v", ref, err)
+				}
+			}
 			saved := call(submit, nil)
 			if saved.UpdatedAtMS == 0 || call(req, nil) != saved {
 				t.Fatal("save did not publish metadata")
@@ -171,6 +180,9 @@ func TestPageCredential(t *testing.T) {
 			}
 			e.waitState("surf", plugin.StateRunning)
 			call(req, plugin.ErrFailedPrecondition)
+			if _, err := m.PagePlugin(req.Instance, req.Binding); !errors.Is(err, plugin.ErrFailedPrecondition) {
+				t.Fatalf("page of an ended run: %v", err)
+			}
 			submit.ExpectedUpdatedAtMS = 0
 			call(submit, plugin.ErrFailedPrecondition)
 		})
