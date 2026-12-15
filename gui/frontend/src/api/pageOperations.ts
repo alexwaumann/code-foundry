@@ -4,6 +4,10 @@ export interface PageArg {
   type: "string" | "number" | "boolean" | "strings" | "object";
   required: boolean;
   values?: readonly string[];
+  /** The smallest a number may be. */
+  min?: number;
+  /** The most characters a text may have. It may then take more room than the arguments share. */
+  max?: number;
   /** An object's members. */
   fields?: Readonly<Record<string, PageArg>>;
 }
@@ -17,7 +21,11 @@ export interface PageOperation {
   /** What the page must have: nothing more than trust, a thread to act on, or an installed plugin. */
   needs: "" | "thread" | "plugin";
   args: Readonly<Record<string, PageArg>>;
+  /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
+  argsLimit: number;
 }
+
+export const sharedArgs = 8192;
 
 /** Every operation a page can call. The daemon checks a call against the same declarations. */
 export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string, PageOperation>([
@@ -25,21 +33,25 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "action", watch: false, needs: "plugin", args: {
       task: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["companion.focus", {
     kind: "action", watch: false, needs: "plugin", args: {
       task: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["companion.open", {
     kind: "action", watch: false, needs: "plugin", args: {
       task: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["companion.status", {
     kind: "read", watch: false, needs: "plugin", args: {
       task: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["file.read", {
     kind: "read", watch: false, needs: "", args: {
@@ -50,24 +62,28 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       tail: { type: "boolean", required: false },
       revision: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["file.stat", {
     kind: "read", watch: true, needs: "", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["file.url", {
     kind: "read", watch: false, whileOpen: true, needs: "", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["git.changes", {
     kind: "read", watch: true, needs: "", args: {
       projectId: { type: "string", required: true },
       worktree: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["git.commit", {
     kind: "read", watch: false, needs: "", args: {
@@ -75,6 +91,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       worktree: { type: "string", required: true },
       commit: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["git.compare", {
     kind: "read", watch: false, needs: "", args: {
@@ -85,6 +102,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       paths: { type: "strings", required: false },
       after: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["git.file", {
     kind: "read", watch: false, needs: "", args: {
@@ -94,6 +112,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       path: { type: "string", required: true },
       revision: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["git.log", {
     kind: "read", watch: false, needs: "", args: {
@@ -103,239 +122,276 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       head: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       after: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["git.refs", {
     kind: "read", watch: false, needs: "", args: {
       projectId: { type: "string", required: true },
       after: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["git.worktrees", {
     kind: "read", watch: true, needs: "", args: {
       projectId: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["pr.auto-merge", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       off: { type: "boolean", required: false },
       method: { type: "string", required: false, values: ["merge", "squash", "rebase"] },
       headSha: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["pr.branch", {
     kind: "read", watch: true, needs: "", args: {
       repo: { type: "string", required: true },
       branch: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["pr.branch.copy", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       headSha: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["pr.checkbox", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
-      index: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
+      index: { type: "number", required: true, min: 0 },
       text: { type: "string", required: true },
       checked: { type: "boolean", required: true },
     },
+    argsLimit: 8192,
   }],
   ["pr.checks", {
     kind: "read", watch: false, needs: "", args: {
       repo: { type: "string", required: false },
-      number: { type: "number", required: false },
+      number: { type: "number", required: false, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.close", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.comment", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
-      body: { type: "string", required: true },
+      number: { type: "number", required: true, min: 1 },
+      body: { type: "string", required: true, max: 65536 },
     },
+    argsLimit: 401408,
   }],
   ["pr.dashboard", {
     kind: "read", watch: true, needs: "", args: {
       projects: { type: "boolean", required: false },
     },
+    argsLimit: 8192,
   }],
   ["pr.detail", {
     kind: "read", watch: true, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.diff", {
     kind: "read", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       headSha: { type: "string", required: true },
-      part: { type: "number", required: false },
+      part: { type: "number", required: false, min: 0 },
       revision: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["pr.diff.show", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       path: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["pr.draft", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.file", {
     kind: "read", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       headSha: { type: "string", required: true },
       path: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["pr.github.open", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.image", {
     kind: "read", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       url: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["pr.link.copy", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.link.open", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       url: { type: "string", required: true },
     },
+    argsLimit: 8192,
   }],
   ["pr.merge", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       method: { type: "string", required: true, values: ["merge", "squash", "rebase"] },
       headSha: { type: "string", required: true },
       deleteBranch: { type: "boolean", required: false },
     },
+    argsLimit: 8192,
   }],
   ["pr.ready", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.refresh", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.reopen", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.revert", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.review", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       verdict: { type: "string", required: true, values: ["approve", "comment", "request-changes"] },
-      body: { type: "string", required: false },
+      body: { type: "string", required: false, max: 65536 },
     },
+    argsLimit: 401408,
   }],
   ["pr.review.request", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       login: { type: "string", required: true },
       kind: { type: "string", required: false, values: ["user", "team"] },
       requested: { type: "boolean", required: false },
     },
+    argsLimit: 8192,
   }],
   ["pr.reviewers", {
     kind: "read", watch: true, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       query: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["pr.search.open", {
     kind: "navigation", watch: false, needs: "", args: {
       kind: { type: "string", required: true, values: ["open", "merged"] },
     },
+    argsLimit: 8192,
   }],
   ["pr.show", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.thread.ask", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.thread.explain", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.thread.fix", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.thread.link", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
     },
+    argsLimit: 8192,
   }],
   ["pr.thread.task", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
-      number: { type: "number", required: true },
+      number: { type: "number", required: true, min: 1 },
       kind: { type: "string", required: true, values: ["checks", "review", "conversations", "conflicts", "behind", "review-request"] },
     },
+    argsLimit: 8192,
   }],
   ["pr.viewer", {
     kind: "read", watch: true, needs: "", args: {},
+    argsLimit: 8192,
   }],
   ["project.list", {
     kind: "read", watch: false, needs: "", args: {},
+    argsLimit: 8192,
   }],
   ["surface.open", {
     kind: "navigation", watch: false, needs: "plugin", args: {
@@ -344,16 +400,19 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       number: { type: "number", required: false },
       item: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["thread.archive", {
     kind: "action", watch: false, needs: "thread", args: {
       id: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["thread.get", {
     kind: "read", watch: false, needs: "thread", args: {
       id: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["thread.list", {
     kind: "read", watch: false, needs: "", args: {
@@ -365,20 +424,24 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       label: { type: "string", required: false },
       limit: { type: "number", required: false },
     },
+    argsLimit: 8192,
   }],
   ["thread.pin", {
     kind: "action", watch: false, needs: "thread", args: {
       pinned: { type: "boolean", required: true },
       id: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["thread.rename", {
     kind: "action", watch: false, needs: "thread", args: {
       name: { type: "string", required: true },
       id: { type: "string", required: false },
     },
+    argsLimit: 8192,
   }],
   ["workspace.list", {
     kind: "read", watch: false, needs: "", args: {},
+    argsLimit: 8192,
   }],
 ]);

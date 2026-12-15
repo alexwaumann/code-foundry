@@ -13,8 +13,9 @@ import (
 
 // encodeResult writes a declared result as its type promises it to a page. The compiler has
 // checked the fields. What it cannot check is seen to here: a list that is nil is an empty
-// one, an enum with another value than the declared ones is an error, and a time is spelled
-// as in the app's protobuf messages, which a page gets from the other reads and its events.
+// one, an enum with another value than the declared ones and a number under its min are an
+// error, and a time is spelled as in the app's protobuf messages, which a page gets from the
+// other reads and its events.
 func encodeResult[R any](op pageapi.Operation) func(R) (json.RawMessage, error) {
 	return func(r R) (json.RawMessage, error) { return EncodeResult(r, op.Name) }
 }
@@ -84,6 +85,9 @@ func (w *resultWriter) members(v reflect.Value, at string, first *bool) error {
 		name, options, _ := strings.Cut(tag, ",")
 		if leftOut(member, options) {
 			continue
+		}
+		if least := pageapi.MinOf(f.Tag); least != nil && member.CanInt() && member.Int() < int64(*least) {
+			return pageapi.Errorf(pageapi.Failed, "%s.%s is %d, less than %d", at, name, member.Int(), *least)
 		}
 		if !*first {
 			w.WriteByte(',')

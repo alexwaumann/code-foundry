@@ -1,5 +1,5 @@
 {
-  "reads": {
+  "operations": {
     "companion.status": {
       "result": "CompanionState"
     },
@@ -56,6 +56,12 @@
     },
     "pr.image": {
       "result": "PullRequestImage"
+    },
+    "pr.merge": {
+      "result": "MergeOutcome"
+    },
+    "pr.revert": {
+      "result": "RevertOutcome"
     },
     "pr.reviewers": {
       "result": "ListReviewerCandidatesResponse"
@@ -823,6 +829,18 @@
         "video"
       ]
     },
+    "MergeOutcome": {
+      "fields": [
+        {
+          "name": "merged",
+          "type": "boolean"
+        },
+        {
+          "name": "branchDeleted",
+          "type": "boolean"
+        }
+      ]
+    },
     "MergeStateStatus": {
       "values": [
         "MERGE_STATE_STATUS_UNSPECIFIED",
@@ -1559,6 +1577,14 @@
           "name": "commit",
           "type": "string",
           "optional": true
+        }
+      ]
+    },
+    "RevertOutcome": {
+      "fields": [
+        {
+          "name": "number",
+          "type": "number"
         }
       ]
     },

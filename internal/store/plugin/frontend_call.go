@@ -87,7 +87,7 @@ func (g pageCaller) call(req FrontendCall) pageCall {
 // pageFields decodes the exact public argument names, including the
 // distinction between an omitted field and an explicitly empty value.
 func pageFields(req FrontendCall, op pageapi.Operation, into map[string]any) (map[string]json.RawMessage, error) {
-	fields, err := argFields(req.Command, req.ArgsJSON, pageapi.Names(op.Args()))
+	fields, err := argFields(req.Command, req.ArgsJSON, op.Args())
 	if err != nil {
 		return nil, err
 	}

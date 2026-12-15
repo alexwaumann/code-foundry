@@ -2,6 +2,7 @@ package pageapi
 
 import (
 	"reflect"
+	"strconv"
 	"strings"
 )
 
@@ -15,6 +16,11 @@ type Field struct {
 	Text bool
 	// Doc is its doc tag.
 	Doc string
+	// Min is its min tag, the smallest a number may be: nil without one.
+	Min *int32
+	// Max is its max tag, the most characters a text may have: 0 without one. The text may
+	// then take more room than the arguments share (Operation.ArgsLimit).
+	Max int
 	// Was is its was tag: the name of an argument in a version that pages were written for.
 	// The host takes it for Name. The generated types and the docs do not have it.
 	Was string
@@ -33,12 +39,27 @@ func Fields(t reflect.Type) []Field {
 		}
 		name, options, _ := strings.Cut(tag, ",")
 		out = append(out, Field{
-			Name: name, Type: f.Type, Doc: f.Tag.Get("doc"), Was: f.Tag.Get("was"),
+			Name: name, Type: f.Type, Doc: f.Tag.Get("doc"), Was: f.Tag.Get("was"), Min: MinOf(f.Tag), Max: maxOf(f.Tag),
 			Optional: strings.Contains(options, "omitempty") || strings.Contains(options, "omitzero"),
 			Text:     strings.Contains(options, "string"),
 		})
 	}
 	return out
+}
+
+// MinOf is a field's min tag (Field.Min). The package's test finds one that is no number.
+func MinOf(tag reflect.StructTag) *int32 {
+	n, err := strconv.ParseInt(tag.Get("min"), 10, 32)
+	if err != nil {
+		return nil
+	}
+	least := int32(n)
+	return &least
+}
+
+func maxOf(tag reflect.StructTag) int {
+	n, _ := strconv.Atoi(tag.Get("max"))
+	return n
 }
 
 // Thread is a thread's id among an operation's arguments. The host puts it there, so that the

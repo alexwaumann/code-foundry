@@ -101,7 +101,7 @@ it("refuses arguments as the daemon does", async () => {
     ["thread.list", { status: "asleep" }, 'invalid thread.list argument "status": expected one of ["busy" "idle" "attention" "error"]'],
     ["thread.get", {}, 'thread.get needs a thread'],
     ["pr.detail", { repo: "nowhere", number }, "repo must be owner/name"],
-    ["pr.detail", { repo, number: 0 }, "number must be a positive integer"],
+    ["pr.detail", { repo, number: 0 }, 'invalid pr.detail argument "number": expected at least 1'],
     ["pr.diff", { repo, number, headSha: "HEAD" }, "expected the full pull request head SHA"],
     ["pr.diff", { repo, number, headSha, part: 1 }, "expected the first diff part or its revision and a continuation"],
     ["pr.file", { repo, number, headSha, path: "../x" }, "expected a repository-relative file path"],

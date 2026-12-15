@@ -13,9 +13,12 @@ var (
 	// WorkspaceList is workspace.list.
 	WorkspaceList = read[None, WorkspaceListResult]("workspace.list", AnyPage, "The user's workspaces.")
 
-	_ = action[ThreadRenameArgs, None]("thread.rename", LinkedThread, "Renames the thread.")
-	_ = action[ThreadPinArgs, None]("thread.pin", LinkedThread, "Pins the thread in the sidebar, or unpins it.")
-	_ = action[OnThread, None]("thread.archive", LinkedThread, "Archives the thread.")
+	// ThreadRename is thread.rename.
+	ThreadRename = action[ThreadRenameArgs, None]("thread.rename", LinkedThread, "Renames the thread.")
+	// ThreadPin is thread.pin.
+	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, "Pins the thread in the sidebar, or unpins it.")
+	// ThreadArchive is thread.archive.
+	ThreadArchive = action[OnThread, None]("thread.archive", LinkedThread, "Archives the thread.")
 )
 
 // ThreadFilter narrows thread.list.

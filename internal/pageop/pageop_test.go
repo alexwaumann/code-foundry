@@ -131,6 +131,9 @@ func TestActionsMatchTheirCommands(t *testing.T) {
 
 func matches(cmd command.Command, f pageapi.Field) error {
 	name := plugin.CommandArg(f.Name)
+	if f.Type.Kind() == reflect.Pointer {
+		f.Type = f.Type.Elem()
+	}
 	for _, a := range cmd.Args {
 		if a.Name != name {
 			continue

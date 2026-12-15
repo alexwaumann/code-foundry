@@ -222,6 +222,7 @@ export interface CommandTypes {
     /** owner/name */
     repo: string;
     number: number;
+    /** Markdown. At most 65536 characters. */
     body: string;
   }, null];
   /** Opens the pull request's diff in a tab, at a file. */
@@ -268,6 +269,7 @@ export interface CommandTypes {
     repo: string;
     number: number;
     verdict: ReviewVerdict;
+    /** Markdown. At most 65536 characters. */
     body?: string;
   }, null];
   /** Asks somebody for a review, or takes the request back. */

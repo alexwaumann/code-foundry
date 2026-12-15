@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -289,10 +290,8 @@ func (m *Manager) open(p Provider, call pageCall) (r pageRead, err error) {
 	return r, err
 }
 
-const maxArgsBytes = 8 << 10
-
 // decodeArgs checks a page's argument object against the declaration: its exact names, their
-// types and values, and that the required ones are there. Nothing is null.
+// types, values and limits, and that the required ones are there. Nothing is null.
 func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 	var args A
 	declared := op.OutsideArgs()
@@ -300,7 +299,7 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 		declared = op.Args()
 	}
 	raw := presentNames(call.args, declared)
-	fields, err := argFields(op.Name, raw, pageapi.Names(declared))
+	fields, err := argFields(op.Name, raw, declared)
 	if err != nil {
 		return args, err
 	}
@@ -334,7 +333,7 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 // name that is not declared.
 func presentNames(raw string, declared []pageapi.Field) string {
 	for _, f := range declared {
-		if f.Was == "" || len(raw) > maxArgsBytes {
+		if f.Was == "" || len(raw) > pageapi.SharedArgs {
 			continue
 		}
 		var fields map[string]json.RawMessage
@@ -350,12 +349,27 @@ func presentNames(raw string, declared []pageapi.Field) string {
 	return raw
 }
 
-// argFields are the members of a page's argument object, none of them outside names.
-func argFields(op, raw string, names []string) (map[string]json.RawMessage, error) {
-	var fields map[string]json.RawMessage
-	if len(raw) > maxArgsBytes || json.Unmarshal([]byte(raw), &fields) != nil || fields == nil {
-		return nil, fmt.Errorf("%w: expected an argument object of at most %d KiB", ErrInvalidArgument, maxArgsBytes>>10)
+// argFields are the members of a page's argument object, all of them declared. Together they
+// are at most pageapi.SharedArgs, beside which each text with a Max has room of its own.
+func argFields(op, raw string, declared []pageapi.Field) (map[string]json.RawMessage, error) {
+	limit, own := pageapi.SharedArgs, []string{}
+	for _, f := range declared {
+		if f.Max > 0 {
+			limit, own = limit+6*f.Max, append(own, f.Name)
+		}
 	}
+	var fields map[string]json.RawMessage
+	if len(raw) > limit || json.Unmarshal([]byte(raw), &fields) != nil || fields == nil {
+		return nil, fmt.Errorf("%w: expected an argument object of at most %d KiB", ErrInvalidArgument, limit>>10)
+	}
+	shared := len(raw)
+	for _, name := range own {
+		shared -= len(fields[name])
+	}
+	if shared > pageapi.SharedArgs {
+		return nil, fmt.Errorf("%w: the arguments other than %s exceed %d KiB", ErrInvalidArgument, strings.Join(own, " and "), pageapi.SharedArgs>>10)
+	}
+	names := pageapi.Names(declared)
 	for name := range fields {
 		if !slices.Contains(names, name) {
 			return nil, fmt.Errorf("%w: %s does not accept %q", ErrInvalidArgument, op, name)
@@ -364,13 +378,23 @@ func argFields(op, raw string, names []string) (map[string]json.RawMessage, erro
 	return fields, nil
 }
 
-// checkField is checkArg for an argument or a member that may be optional: one of a fixed
-// set of words may then also be "", as a form's empty choice gives it, and means none.
+// checkField is checkArg for an argument or a member as it is declared: with its limits, and
+// if it is optional. One of a fixed set of words may then also be "", as a form's empty choice
+// gives it, and means none.
 func checkField(op, name string, raw json.RawMessage, f pageapi.Field) error {
 	if f.Optional && string(raw) == `""` && pageapi.Values(f.Type) != nil {
 		return nil
 	}
-	return checkArg(op, name, raw, f.Type)
+	if err := checkArg(op, name, raw, f.Type); err != nil {
+		return err
+	}
+	if n := int32(0); f.Min != nil && json.Unmarshal(raw, &n) == nil && n < *f.Min {
+		return fmt.Errorf("%w: invalid %s argument %q: expected at least %d", ErrInvalidArgument, op, name, *f.Min)
+	}
+	if text := ""; f.Max > 0 && json.Unmarshal(raw, &text) == nil && utf8.RuneCountInString(text) > f.Max {
+		return fmt.Errorf("%w: invalid %s argument %q: expected at most %d characters", ErrInvalidArgument, op, name, f.Max)
+	}
+	return nil
 }
 
 // checkArg holds one argument to its declared type: a plain value, a list of strings, or an
@@ -399,7 +423,7 @@ func checkArg(op, name string, raw json.RawMessage, t reflect.Type) error {
 		}
 	case reflect.Struct:
 		declared := pageapi.Fields(t)
-		fields, err := argFields(op+" "+name, string(raw), pageapi.Names(declared))
+		fields, err := argFields(op+" "+name, string(raw), declared)
 		if err != nil {
 			return err
 		}

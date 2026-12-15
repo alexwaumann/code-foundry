@@ -1004,6 +1004,7 @@ declare module "@cf/internal/pagelib/operations" {
               /** owner/name */
               repo: string;
               number: number;
+              /** Markdown. At most 65536 characters. */
               body: string;
           },
           null
@@ -1062,6 +1063,7 @@ declare module "@cf/internal/pagelib/operations" {
               repo: string;
               number: number;
               verdict: ReviewVerdict;
+              /** Markdown. At most 65536 characters. */
               body?: string;
           },
           null
