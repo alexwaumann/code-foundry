@@ -81,7 +81,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   const rootRef = useRef<HTMLDivElement>(null);
   // The list is fresh once a List for this palette's context has completed.
   const fresh = useCommandsStore((s) => !s.loading && s.contextKey === contextKey(context));
-  // Enter pressed before the list was fresh: run the highlighted command once it is.
+  // Enter pressed before the list was fresh: take the highlighted item once it is.
   const pendingEnter = useRef(false);
 
   useEffect(() => {
@@ -100,6 +100,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   };
 
   const enterPrompt = (p: ArgPrompt) => {
+    pendingEnter.current = false;
     setPrompt(p);
     setQuery("");
     setArgError(null);
@@ -133,21 +134,27 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   // With a given context, wait for that context's list (the current one may not have it).
   // Only a command with args to ask is opened this way (startCommand runs one with none), and
   // the prompted args do not depend on the context, so there is never one to run from here.
+  // What was typed while the list loaded was the prompt's answer: the query stays.
   if (pendingCommand && (!initialContext || fresh)) {
     const c = commands.find((x) => x.name === pendingCommand && isStartable(x));
     if (c) {
       setPendingCommand(null);
       const p = startPrompt(c);
-      if (p.specs.length > 0) enterPrompt(p);
+      if (p.specs.length > 0) setPrompt(p);
     }
   }
 
   useEffect(() => {
-    if (!pendingEnter.current || !fresh || prompt) return;
+    if (!pendingEnter.current || !fresh) return;
     // cmdk highlights the best match in a layout effect after the list changes and does
     // not report automatic highlights through onValueChange, so read it from the DOM.
     const raf = requestAnimationFrame(() => {
       const name = rootRef.current?.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute("data-value");
+      if (prompt) {
+        pendingEnter.current = false;
+        if (name) submit(name === "__submit" ? query : name);
+        return;
+      }
       const c = available.find((x) => x.name === name);
       if (!c) return;
       pendingEnter.current = false;
@@ -195,8 +202,9 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   const composing = useRef<{ fromEmpty: boolean } | null>(null);
   // The command list's field, empty, given its first characters: "#", or a digit no command
   // matches, makes the palette Go to Pull Request with them (docs/notes/palette-go-to-pull-request.md).
+  // Not while a named command's prompt is on its way: they start its answer.
   const jumpIfNumber = (typed: string) => {
-    if (prompt || !jumpsToPullRequests(typed, available)) return false;
+    if (prompt || (pendingCommand && !fresh) || !jumpsToPullRequests(typed, available)) return false;
     useUiStore.getState().jumpToPullRequests(typed);
     return true;
   };

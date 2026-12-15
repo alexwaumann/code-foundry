@@ -9,15 +9,14 @@ import { dropToasterTimers } from "@/test/toaster";
  * thread.new with a project; the rest always. Unavailable ones come too (the GUI asks for
  * them, for thread.new's picker); terminal.remove is a NoPalette verb.
  */
-const listed = vi.hoisted(() => ({ commands: [] as CommandView[], contexts: [] as UiContextView[] }));
+const listed = vi.hoisted(() => ({ commands: [] as CommandView[], contexts: [] as UiContextView[], held: null as Promise<void> | null }));
 vi.mock("@/api/command", async (orig) => ({
   ...(await orig<typeof import("@/api/command")>()),
   ...(await import("@/test/daemonFakes")).commandFakes,
-  listCommands: (ctx: UiContextView) => {
+  listCommands: async (ctx: UiContextView) => {
     listed.contexts.push(ctx);
-    return Promise.resolve(
-      listed.commands.map((c) => ({ ...c, available: c.name.startsWith("terminal.") ? ctx.activeTerminalId !== "" : c.name === "thread.new" ? ctx.activeProjectId !== "" : true })),
-    );
+    await listed.held;
+    return listed.commands.map((c) => ({ ...c, available: c.name.startsWith("terminal.") ? ctx.activeTerminalId !== "" : c.name === "thread.new" ? ctx.activeProjectId !== "" : true }));
   },
 }));
 
@@ -27,6 +26,7 @@ const { invocationsOf, lastInvocation, resetDaemon } = await import("@/test/daem
 const { CF, FEAT, seedWorld } = await import("@/test/projectsWorld");
 const { applyIntent } = await import("@/stores/intents");
 const { useCommandsStore } = await import("@/stores/commands");
+const { getUiContext } = await import("@/stores/context");
 const { useTerminalsStore } = await import("@/stores/terminals");
 const { HOME, useUiStore } = await import("@/stores/ui");
 const { resetLayout } = await import("@/stores/layout");
@@ -90,6 +90,7 @@ beforeEach(() => {
   seedWorld();
   listed.commands = COMMANDS;
   listed.contexts.length = 0;
+  listed.held = null;
   useCommandsStore.setState({ commands: [], contextKey: "", loading: false, error: null });
   act(() => {
     useUiStore.getState().closePalette();
@@ -363,6 +364,52 @@ describe("opened on a command", () => {
     await settle();
     expect(palette()?.dataset.mode).not.toBe("args");
     expect(row("thread.new")).not.toBeNull();
+  });
+});
+
+// A child thread's Rename opens the palette on thread.rename, whose prompt comes with the
+// daemon's list for that thread: the keyboard is in the palette before it.
+describe("typing before a named command's prompt is there", () => {
+  const openHeld = async () => {
+    let release = () => {};
+    listed.held = new Promise((done) => {
+      release = done;
+    });
+    act(() => {
+      useUiStore.getState().openPalette("", "worktree.create", getUiContext());
+    });
+    await settle();
+    expect(palette()?.dataset.mode).toBe("commands");
+    return async () => {
+      release();
+      await settle();
+    };
+  };
+
+  it("what was typed stays, as the start of the answer", async () => {
+    const release = await openHeld();
+    await type("Chi");
+    await release();
+    expect(palette()?.dataset.mode).toBe("args");
+    expect(input()).toHaveProperty("value", "Chi");
+    expect(document.activeElement).toBe(input());
+    await type("Child renamed");
+    await enter();
+    expect(invocationsOf("worktree.create").map((i) => i.args)).toEqual([{ branch: "Child renamed" }]);
+  });
+
+  it("an answer typed and entered whole is sent once the prompt is there; its first digit is no pull request number", async () => {
+    const release = await openHeld();
+    await type("3");
+    expect(useUiStore.getState().palette.page).toBe("commands");
+    await type("3 fixes");
+    await enter();
+    expect(invocationsOf("worktree.create")).toEqual([]);
+    await release();
+    await waitFor(() => {
+      expect(invocationsOf("worktree.create").map((i) => i.args)).toEqual([{ branch: "3 fixes" }]);
+    });
+    expect(palette()).toBeNull();
   });
 });
 
