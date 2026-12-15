@@ -5,19 +5,13 @@ import "time"
 // Threads, projects and workspaces.
 var (
 	// ThreadList is thread.list.
-	ThreadList = read[ThreadFilter, struct {
-		Threads []ThreadSummary `json:"threads,omitempty"`
-	}]("thread.list", AnyPage, "The user's threads, all or those a filter matches.")
+	ThreadList = read[ThreadFilter, ThreadListResult]("thread.list", AnyPage, "The user's threads, all or those a filter matches.")
 	// ThreadGet is thread.get.
 	ThreadGet = read[OnThread, ThreadSummary]("thread.get", LinkedThread, "One thread.")
 	// ProjectList is project.list.
-	ProjectList = read[None, struct {
-		Projects []ProjectSummary `json:"projects,omitempty"`
-	}]("project.list", AnyPage, "The user's projects.")
+	ProjectList = read[None, ProjectListResult]("project.list", AnyPage, "The user's projects.")
 	// WorkspaceList is workspace.list.
-	WorkspaceList = read[None, struct {
-		Workspaces []WorkspaceSummary `json:"workspaces,omitempty"`
-	}]("workspace.list", AnyPage, "The user's workspaces.")
+	WorkspaceList = read[None, WorkspaceListResult]("workspace.list", AnyPage, "The user's workspaces.")
 
 	_ = action[ThreadRenameArgs, None]("thread.rename", LinkedThread, "Renames the thread.")
 	_ = action[ThreadPinArgs, None]("thread.pin", LinkedThread, "Pins the thread in the sidebar, or unpins it.")
@@ -26,13 +20,28 @@ var (
 
 // ThreadFilter narrows thread.list.
 type ThreadFilter struct {
-	Archived  bool           `json:"archived,omitempty"`
+	Archived  bool           `json:"archived,omitempty" doc:"Also the archived ones."`
 	Status    ThreadActivity `json:"status,omitempty"`
 	State     ThreadState    `json:"state,omitempty"`
-	Project   string         `json:"project,omitempty"`
-	Workspace string         `json:"workspace,omitempty"`
-	Label     string         `json:"label,omitempty"`
-	Limit     int32          `json:"limit,omitempty"`
+	Project   string         `json:"project,omitempty" doc:"An id, a name or an absolute path inside it."`
+	Workspace string         `json:"workspace,omitempty" doc:"An id or a name."`
+	Label     string         `json:"label,omitempty" doc:"Labels separated by commas: the threads that have them all."`
+	Limit     *int32         `json:"limit,omitempty" doc:"At most this many, the most recently active. 50 if left out."`
+}
+
+// ThreadListResult is thread.list's result.
+type ThreadListResult struct {
+	Threads []ThreadSummary `json:"threads,omitempty" doc:"Left out when there are none."`
+}
+
+// ProjectListResult is project.list's result.
+type ProjectListResult struct {
+	Projects []ProjectSummary `json:"projects,omitempty" doc:"Left out when there are none."`
+}
+
+// WorkspaceListResult is workspace.list's result.
+type WorkspaceListResult struct {
+	Workspaces []WorkspaceSummary `json:"workspaces,omitempty" doc:"Left out when there are none."`
 }
 
 // ThreadRenameArgs are thread.rename's.
@@ -66,30 +75,31 @@ func (ThreadStatus) Values() []string {
 	return prefixed("THREAD_STATUS_", "BUSY", "IDLE", "NEEDS_ATTENTION", "ERROR")
 }
 
-// ThreadSummary has the fields a thread list uses, as EventService writes them.
+// ThreadSummary is a thread: where it works and how it is, and nothing it was told or said.
+// The app's thread events have the same fields, so that a page can follow a list it read.
 type ThreadSummary struct {
 	ID             string       `json:"id"`
-	Name           string       `json:"name,omitempty"`
-	Status         ThreadStatus `json:"status,omitempty"`
-	Model          string       `json:"model,omitempty"`
-	StatusReason   string       `json:"statusReason,omitempty"`
-	Branch         string       `json:"branch,omitempty"`
 	ProjectID      string       `json:"projectId,omitempty"`
+	Name           string       `json:"name,omitempty"`
+	Model          string       `json:"model,omitempty"`
+	Status         ThreadStatus `json:"status,omitempty"`
 	CreatedAt      time.Time    `json:"createdAt,omitzero"`
 	LastActivityAt time.Time    `json:"lastActivityAt,omitzero"`
-	ArchivedAt     time.Time    `json:"archivedAt,omitzero"`
+	StatusReason   string       `json:"statusReason,omitempty"`
+	Branch         string       `json:"branch,omitempty" doc:"The branch its worktree was made for."`
 	Pinned         bool         `json:"pinned,omitempty"`
+	ArchivedAt     time.Time    `json:"archivedAt,omitzero"`
 }
 
-// ProjectSummary is a project of project.list.
+// ProjectSummary is a project of project.list, and of the app's project events.
 type ProjectSummary struct {
 	ID         string `json:"id"`
-	Name       string `json:"name"`
 	Path       string `json:"path"`
-	GithubSlug string `json:"githubSlug,omitempty"`
+	Name       string `json:"name"`
+	GithubSlug string `json:"githubSlug,omitempty" doc:"owner/name, if its origin is on GitHub."`
 }
 
-// WorkspaceSummary is a workspace of workspace.list.
+// WorkspaceSummary is a workspace of workspace.list, and of the app's workspace events.
 type WorkspaceSummary struct {
 	ID       string   `json:"id"`
 	Name     string   `json:"name"`

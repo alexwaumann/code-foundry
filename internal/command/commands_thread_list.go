@@ -79,7 +79,7 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 			}
 			f := &v1.ThreadFilter{
 				All: a.Bool("all"), IncludeArchived: a.Bool("archived"), IncludeRemoved: a.Bool("all"),
-				Status: threadListStatuses[a.String("status")], State: threadListState(a.String("state")),
+				Status: ThreadListStatus(a.String("status")), State: ThreadListState(a.String("state")),
 				Project: strings.TrimSpace(a.String("project")), Workspace: strings.TrimSpace(a.String("workspace")),
 				Labels: splitList(a.String("label")), Limit: int32(a.Int("limit")), Owner: pluginOwner(a.String("plugin")),
 				DescendantsOf: a.String("descendants-of"), IncludeResident: a.Bool("resident"),
@@ -155,7 +155,11 @@ func pluginOwner(name string) string {
 	}
 }
 
-func threadListState(s string) v1.ThreadState {
+// ThreadListStatus is the status that one of ThreadListStatuses names, unspecified for "".
+func ThreadListStatus(s string) v1.ThreadStatus { return threadListStatuses[s] }
+
+// ThreadListState is the state that one of ThreadListStates names, unspecified for "".
+func ThreadListState(s string) v1.ThreadState {
 	if s == "" {
 		return v1.ThreadState_THREAD_STATE_UNSPECIFIED
 	}

@@ -68,8 +68,9 @@ type Options struct {
 	Operations []pageapi.Operation
 	// Providers answer the page operations of the host (internal/pageop).
 	Providers []Provider
-	// Resources answers those that have no provider yet (legacy_resources.go).
-	Resources ResourceReader
+	// GitHub is what the host itself reads before it opens or copies something for a page;
+	// nil refuses those.
+	GitHub GitHub
 	// Dir holds the packages (paths.Plugins), DataDir the plugins' own state
 	// (paths.PluginData), LogDir their logs (paths.PluginLogs).
 	Dir, DataDir, LogDir string
@@ -293,12 +294,8 @@ func New(opts Options) (*Manager, error) {
 		}
 	}
 	m := &Manager{opts: opts, log: opts.Log, entries: map[string]*entry{}, operations: operations(opts.Operations)}
-	providers := opts.Providers
-	if opts.Resources != nil {
-		providers = append(legacyProviders(m), providers...)
-	}
 	var err error
-	if m.providers, err = byName(m.operations, providers); err != nil {
+	if m.providers, err = byName(m.operations, opts.Providers); err != nil {
 		return nil, fmt.Errorf("plugin: %w", err)
 	}
 	m.bundles = loadBundles(opts.Bundled, opts.Log)

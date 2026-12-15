@@ -22,12 +22,11 @@ func init() {
 type prBranch struct{ Deps }
 
 func (prBranch) Normalize(a *pageapi.PRBranchArgs) error {
-	slug, err := gh.NormalizeSlug(a.Repo)
-	if err != nil {
-		return errors.New("repo must be owner/name")
+	if err := normalizeRepo(&a.Repo); err != nil {
+		return err
 	}
 	// The store trims the name and publishes it trimmed.
-	a.Repo, a.Branch = slug, strings.TrimSpace(a.Branch)
+	a.Branch = strings.TrimSpace(a.Branch)
 	if a.Branch == "" || len(a.Branch) > 255 || strings.ContainsAny(a.Branch, "\x00\r\n") {
 		return errors.New("expected a branch name")
 	}
@@ -35,14 +34,13 @@ func (prBranch) Normalize(a *pageapi.PRBranchArgs) error {
 }
 
 func (p prBranch) Read(ctx context.Context, a pageapi.PRBranchArgs) (*v1.GetBranchPullRequestsResponse, error) {
-	return GitHub(p.Gh.GetBranchPullRequests(ctx, connect.NewRequest(&v1.GetBranchPullRequestsRequest{RepoSlug: a.Repo, HeadRef: a.Branch})))
+	return answer(p.Gh.GetBranchPullRequests(ctx, connect.NewRequest(&v1.GetBranchPullRequestsRequest{RepoSlug: a.Repo, HeadRef: a.Branch})))
 }
 
 func (p prBranch) Changes(a pageapi.PRBranchArgs) []plugin.Change {
 	return []plugin.Change{
 		plugin.On(p.Bus, func(e gh.BranchPullRequestsUpdated) bool { return e.Slug == a.Repo && e.HeadRef == a.Branch }),
-		plugin.On[gh.ViewerUpdated](p.Bus, nil),
-		// The store stops polling a branch nobody has read for a while.
-		plugin.Every(gh.DefaultHotLease / 2),
+		p.anotherViewer(),
+		lease(),
 	}
 }

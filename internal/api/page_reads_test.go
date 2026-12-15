@@ -2,8 +2,10 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -12,6 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -125,8 +131,9 @@ func pageReads() []pageReadCase {
 			p.gh.SetPullRequestFile("fork/repo", readHead, "src/b.go", gh.PullRequestFile{NotFound: true})
 		}},
 		{op: "pr.image", name: "photo", args: `{"repo":"O/R","number":7,"url":"` + readPhoto + `"}`, set: detail},
-		{op: "pr.checks", name: "named", args: `{"repo-slug":"O/R","number":7}`, set: checks},
-		{op: "pr.checks", name: "thread", args: `{"repo-slug":"o/r","number":7}`, plugin: `{}`, inThread: true, set: checks},
+		{op: "pr.checks", name: "named", args: `{"repo":"O/R","number":7}`, set: checks},
+		{op: "pr.checks", name: "named", args: `{"repo-slug":"O/R","number":7}`, set: checks}, // as pages spelled it once
+		{op: "pr.checks", name: "thread", args: `{"repo":"o/r","number":7}`, plugin: `{}`, inThread: true, set: checks},
 		{op: "thread.list", name: "full", args: `{"archived":true}`, set: threads},
 		{op: "thread.list", name: "none", args: `{"status":"busy"}`, set: threads},
 		{op: "thread.get", name: "full", args: `{"id":"` + tabThread + `"}`, plugin: `{}`, inThread: true, set: threads},
@@ -233,5 +240,64 @@ func writeReads(t *testing.T, base string, got [2]string) {
 				t.Fatal(err)
 			}
 		}
+	}
+}
+
+// diffRefusing is the GitHub service when a patch is more than GitHub writes.
+type diffRefusing struct{ *Gh }
+
+func (diffRefusing) GetPullRequestDiff(context.Context, *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error) {
+	return nil, ghError(fmt.Errorf("%w: more than 300 files", gh.ErrFailedPrecondition))
+}
+
+// A page can tell the failures apart that it should act on: what is not there, what changed
+// since the page looked, what works again later, what is too much.
+func TestPageReadFailures(t *testing.T) {
+	const target = `{"repo":"o/r","number":7}`
+	at := func(head, more string) string {
+		return `{"repo":"o/r","number":7,"headSha":"` + head + `"` + more + `}`
+	}
+	detail := func(p *operationPages) { p.gh.SetFullPullRequest("o/r", readDetail()) }
+	fails := func(err error) func(*operationPages) { return func(p *operationPages) { p.gh.SetError(err) } }
+	for _, tc := range []struct {
+		op, args string
+		set      func(*operationPages)
+		code     string
+	}{
+		{"pr.detail", target, nil, "not-found"},
+		{"pr.detail", target, fails(gh.ErrNotAuthenticated), "unavailable"},
+		{"pr.detail", target, fails(gh.ErrRateLimited), "unavailable"},
+		{"pr.detail", target, fails(gh.ErrNetwork), "unavailable"},
+		{"pr.reviewers", target, nil, "not-found"},
+		{"pr.checks", target, nil, "not-found"},
+		{"pr.checks", target, fails(gh.ErrNotAuthenticated), "unavailable"},
+		{"pr.diff", at(readHead, ""), nil, "not-found"},
+		{"pr.diff", at(readHead, ""), detail, "too-large"},
+		{"pr.diff", at(readBase, ""), detail, "changed"},
+		{"pr.file", at(readHead, `,"path":"a"`), fails(gh.ErrNetwork), "unavailable"},
+		{"pr.file", at(readBase, `,"path":"a"`), detail, "changed"},
+		{"pr.image", `{"repo":"o/r","number":7,"url":"` + readPhoto + `2"}`, detail, "not-found"},
+		{"thread.get", `{"id":"` + tabThread + `"}`, nil, "not-found"},
+	} {
+		t.Run(tc.op+" "+tc.code, func(t *testing.T) {
+			p := operationPagesOf(t, func(h *Gh) codefoundryv1connect.GhServiceHandler { return diffRefusing{h} })
+			if tc.set != nil {
+				tc.set(p)
+			}
+			if tc.op == "thread.get" {
+				p.mounted = p.mount("thread", command.Context{ActiveThreadID: tabThread})
+			}
+			p.mounted.Command, p.file.Resource = tc.op, tc.op
+			args := [2]string{tc.args, tc.args}
+			if tc.op == "thread.get" {
+				args[0] = "{}"
+			}
+			got, errs := p.readEach(args)
+			for i, err := range errs {
+				if err == nil || failureCode(t, err) != tc.code {
+					t.Errorf("page %d: %s %v, want %s", i, got[i], err, tc.code)
+				}
+			}
+		})
 	}
 }

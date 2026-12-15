@@ -134,7 +134,14 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	if spec.Kind == pageapi.Navigation {
 		return m.navigate(ctx, g, req)
 	}
-	if p, ok := m.providers[req.Command]; ok {
+	if op := pluginsdk.CompanionOp(req.Command); op.Valid() {
+		return a.pageCompanion(ctx, in, req, op)
+	}
+	if req.ReadOnly {
+		p, ok := m.providers[req.Command]
+		if !ok {
+			return FrontendResult{}, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, req.Command)
+		}
 		r, err := m.open(p, g.call(req))
 		if err != nil {
 			return FrontendResult{}, err
@@ -145,11 +152,8 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		}
 		return FrontendResult{CommandResult: pluginsdk.CommandResult{JSON: result.Data}}, nil
 	}
-	if op := pluginsdk.CompanionOp(req.Command); op.Valid() {
-		return a.pageCompanion(ctx, in, req, op)
-	}
 	cmd, ok := m.opts.Commands.Get(req.Command)
-	if !ok || cmd.ReadOnly != req.ReadOnly {
+	if !ok || cmd.ReadOnly {
 		return FrontendResult{}, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, req.Command)
 	}
 	args, err := frontendArgs(req.ArgsJSON, cmd, spec.Args())
@@ -170,7 +174,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		if finish == nil {
 			return FrontendResult{CommandResult: pluginsdk.CommandResult{Message: "Action declined"}}, nil
 		}
-	} else if !req.ReadOnly {
+	} else {
 		p.Confirm = pluginsdk.ConfirmAsk
 	}
 
@@ -184,9 +188,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		}
 		return FrontendResult{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, err)
 	}
-	if !req.ReadOnly {
-		res.JSON = pageActionResult(req.Command, res)
-	}
+	res.JSON = pageActionResult(req.Command, res)
 	if len(res.Message)+len(res.JSON) > 2<<20 {
 		return FrontendResult{}, fmt.Errorf("%w: response exceeds 2 MiB", ErrFailedPrecondition)
 	}
@@ -295,7 +297,7 @@ func frontendArgs(raw string, cmd command.Command, declared []pageapi.Field) (ma
 		}
 		return nil, fmt.Errorf("invalid %s argument %q for %s", kind, key, cmd.Name)
 	}
-	if !cmd.ReadOnly && strings.HasPrefix(cmd.Name, "pr.") {
+	if strings.HasPrefix(cmd.Name, "pr.") {
 		slug, err := gh.NormalizeSlug(args["repo-slug"])
 		if err != nil || args["number"] == "" {
 			return nil, fmt.Errorf("%s needs repo (owner/name) and a positive number", cmd.Name)

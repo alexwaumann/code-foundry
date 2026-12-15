@@ -1456,8 +1456,9 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   to the original pages. Every installation uses the same page bridge.
 * **Page operations** (`pluginsdk/pageapi`). Every read, action and navigation a page may
   ask for is declared once: its name, what it needs, its argument and result types and one
-  line of documentation. `cmd/pageapigen` (in `make mockgen`) writes the SDK's types and the
-  bridge's and the mock's lists from it. A read's work is one provider file in
+  line of documentation. `cmd/pageapigen` (in `make mockgen`) writes the SDK's types, with
+  the Go types' comments, the bridge's and the mock's lists, and each read's result for the
+  mock, which answers with the declared fields alone. A read's work is one provider file in
   `internal/pageop`, which registers itself: it normalizes the arguments, reads, and names
   the changes that make a running feed read again. It returns the declared result type, or
   with `OneShotMessage` and `WatchedMessage` one of the app's protobuf messages, whose
@@ -1467,8 +1468,12 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   read when the last one leaves (`provider.go`, `resources.go`). A watch that is
   `unavailable`, or whose changes cannot be followed, tries again each minute while somebody
   watches, and a provider that panics fails that call alone. `plugintest.CheckProviders`
-  refuses a read without a provider and a provider without a read. `pr.branch` and the file
-  operations have providers; `legacy_resources.go` bridges the rest and goes with the last of them.
+  refuses a read without a provider and a provider without a read. What the host itself
+  checks before it opens or copies a link for a page it asks the app's GitHub service
+  (`Options.GitHub`), and a manual refresh gives what it fetched to the pages that watch
+  `pr.detail` (`refresh.go`). A plugin's page and a trusted HTML file get the same result,
+  and a bundled plugin has no operation of its own (`private_door_test.go`). A page is told
+  a failure's sentence and its code (`PageErrorText`); the log has the whole error.
 * **Files for pages** (`file.stat`, `file.read`). A page reads what the File tab reads, less
   keys in the home folder and the config homes outside their checkouts and pages.
   `preview.PageFiles` is the one place that says so, and `fsx.Reader` the one way to a file

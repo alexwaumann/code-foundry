@@ -1,0 +1,76 @@
+package pageop
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+func init() {
+	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.PRDiff, prDiff{d}) })
+}
+
+// prDiff is a pull request's patch in parts, all of one patch. The page names the pull
+// request and the commit, never a checkout, a ref or a fork.
+type prDiff struct{ Deps }
+
+// diffPartBytes keeps a part under the host's limit for a result when it is base64.
+const diffPartBytes = 1 << 20
+
+func (prDiff) Normalize(a *pageapi.PRDiffArgs) error {
+	if a.Part < 0 || a.Part >= gh.PullRequestDiffMax/diffPartBytes || (a.Part == 0) != (a.Revision == "") {
+		return errors.New("expected the first diff part or its revision and a continuation")
+	}
+	if raw, err := hex.DecodeString(a.Revision); a.Part > 0 && (err != nil || len(raw) != sha256.Size) {
+		return errors.New("invalid diff revision")
+	}
+	return normalizeRevision(&a.PullRequestRevision)
+}
+
+func (p prDiff) Read(ctx context.Context, a pageapi.PRDiffArgs) (pageapi.DiffPart, error) {
+	var none pageapi.DiffPart
+	if a.Part == 0 {
+		// Also so that the store knows the commits of the patch it fetches.
+		if _, err := p.pullRequestAt(ctx, a.PullRequestRevision); err != nil {
+			return none, err
+		}
+	}
+	d, err := answer(p.Gh.GetPullRequestDiff(ctx, connect.NewRequest(&v1.GetPullRequestDiffRequest{RepoSlug: a.Repo, Number: a.Number})))
+	if errors.Is(err, gh.ErrFailedPrecondition) {
+		return none, &pageapi.Error{Code: pageapi.TooLarge, Err: err} // more than GitHub writes as a patch
+	}
+	if err != nil {
+		return none, err
+	}
+	if !strings.EqualFold(d.GetHeadSha(), a.HeadSHA) {
+		return none, pageapi.Errorf(pageapi.Changed, "diff head changed, refresh before reading changes")
+	}
+	revision, start := patchRevision(a.PullRequestTarget, d), a.Part*diffPartBytes
+	if a.Part > 0 && (revision != a.Revision || start >= len(d.GetDiff())) {
+		return none, pageapi.Errorf(pageapi.Changed, "diff changed or part unavailable, reload the file list")
+	}
+	end := min(start+diffPartBytes, len(d.GetDiff()))
+	return pageapi.DiffPart{
+		Revision: revision, HeadSHA: d.GetHeadSha(), BaseSHA: d.GetBaseSha(), Truncated: d.GetTruncated(),
+		More: end < len(d.GetDiff()), Contents: []byte(d.GetDiff()[start:end]),
+	}, nil
+}
+
+// patchRevision names one exact patch: the same head can have another base or a refreshed
+// patch, and the store may have dropped the one the first part came from.
+func patchRevision(t pageapi.PullRequestTarget, d *v1.GetPullRequestDiffResponse) string {
+	hash := sha256.New()
+	fmt.Fprintf(hash, "%s\x00pr.diff\x00%d\x00%s\x00%s\x00%t\x00", t.Repo, t.Number, d.GetHeadSha(), d.GetBaseSha(), d.GetTruncated())
+	_, _ = hash.Write([]byte(d.GetDiff()))
+	return hex.EncodeToString(hash.Sum(nil))
+}

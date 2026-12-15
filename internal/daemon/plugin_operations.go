@@ -9,8 +9,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// pageProviders answer what a page reads from the host. The test beside this file checks
-// that they are there for every declared read.
-func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, files *fsx.Reader) ([]plugin.Provider, error) {
-	return pageop.Providers(pageop.Deps{Bus: events, Gh: github, Git: git, Files: files})
+// pageProviders answer what a page reads from the host, with the services the app's windows
+// use. The test beside this file checks that they are there for every declared read.
+func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, files *fsx.Reader, threads *api.Thread, projects *api.Project, workspaces *api.Workspace, facts pluginFacts) ([]plugin.Provider, error) {
+	return pageop.Providers(pageop.Deps{
+		Bus: events, Gh: github, Git: git, Files: files, Thread: threads, Project: projects, Workspace: workspaces,
+		ThreadPullRequest: facts.threadPullRequest,
+	})
 }

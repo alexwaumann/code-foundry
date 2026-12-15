@@ -1,1 +1,0 @@
-{"repo":"o/r","number":7,"url":"https://github.com/o/r/pull/7","headSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","lastError":"stale","checks":[{"name":"test \u0026 \u003clint\u003e","status":"completed","conclusion":"failure","provider":"github-actions","url":"https://github.com/o/r/actions/runs/1/job/2"},{"name":"deploy","status":"queued","provider":"status"}]}

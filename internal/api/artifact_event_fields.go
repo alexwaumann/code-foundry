@@ -1,10 +1,13 @@
 package api
 
 import (
+	"reflect"
+
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A nil leaf permits a scalar or timestamp, never an arbitrary submessage.
@@ -24,14 +27,27 @@ type artifactEventSource struct {
 	Fields eventFields `json:"fields"`
 }
 
+// declared are the fields of a page operation's result. An event about the same thing has the
+// same ones, so that a page can follow a list it has read.
+func declared(t reflect.Type) eventFields {
+	out := eventFields{}
+	for _, f := range pageapi.Fields(t) {
+		out[f.Name] = nil
+		if f.Type.Kind() == reflect.Slice && f.Type.Elem().Kind() == reflect.Struct {
+			out[f.Name] = declared(f.Type.Elem())
+		}
+	}
+	return out
+}
+
 // ArtifactEventSources are the event sources an HTML page may follow, with the
 // fields it gets of each. mockgen shares this exact field list with the development daemon.
 func ArtifactEventSources() map[string]artifactEventSource {
-	thread := leaves("id", "name", "status", "model", "statusReason", "branch", "projectId", "createdAt", "lastActivityAt", "archivedAt", "pinned")
+	thread := declared(reflect.TypeFor[pageapi.ThreadSummary]())
 	pending := leaves("threadId", "seq")
 	pending["pending"] = leaves("requestId", "itemId", "question", "toolName", "fromThreadId")
-	project := leaves("id", "name", "path", "githubSlug")
-	workspace := leaves("id", "name", "members", "rootPath")
+	project := declared(reflect.TypeFor[pageapi.ProjectSummary]())
+	workspace := declared(reflect.TypeFor[pageapi.WorkspaceSummary]())
 	op := leaves("id", "kind", "state", "worktreePath", "projectId", "branch", "queuedAt", "startedAt", "finishedAt", "durationMs")
 	action := leaves("id", "projectId", "name", "icon", "inTerminal", "onWorktreeCreate", "position")
 	run := leaves("id", "actionId", "actionName", "projectId", "mode", "state", "exitCode", "startedAt", "finishedAt", "trigger")

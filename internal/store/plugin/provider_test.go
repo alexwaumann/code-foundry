@@ -497,17 +497,6 @@ func TestReadErrorCodes(t *testing.T) {
 			t.Errorf("%s: %q %v", tc.name, plugin.ReadErrorCode(got.Err), got.Err)
 		}
 	}
-	if got := resourceOf(t, "{"); plugin.ReadErrorCode(got.Err) != pageapi.Failed || got.Err.Error() != "failed precondition: invalid resource response" {
-		t.Errorf("not JSON: %v", got.Err)
-	}
-}
-
-// resourceOf is a read that the bridge answers with raw.
-func resourceOf(t *testing.T, raw string) plugin.ResourceSnapshot {
-	t.Helper()
-	e := resources(t, func(context.Context, plugin.ResourceQuery) (json.RawMessage, error) { return json.RawMessage(raw), nil })
-	e.start()
-	return e.m.ReadArtifactResource(t.Context(), "pr.viewer", "{}")
 }
 
 // The pages of a plugin have a budget of calls a second. One over it can be made again.
@@ -561,38 +550,23 @@ func TestReadTimeLimit(t *testing.T) {
 	})
 }
 
-// A watch that is unavailable tries again by itself, whoever provides it, until it works or
-// the last page leaves. Any other failure waits for a change.
+// A watch that is unavailable tries again by itself until it works or the last page leaves.
+// Any other failure waits for a change.
 func TestUnavailableIsTriedAgain(t *testing.T) {
-	offline := pageapi.Errorf(pageapi.Unavailable, "offline")
 	for _, tc := range []struct {
-		name, op, args string
-		fail           error
-		retried        bool
-		env            func(*testing.T, func(context.Context) (value, error)) *env
+		name    string
+		fail    error
+		retried bool
 	}{
-		{"a provider", "test.branch", branchArgs, offline, true, func(t *testing.T, read func(context.Context) (value, error)) *env {
-			return withBranches(t, func(ctx context.Context, _ pageapi.PRBranchArgs) (value, error) { return read(ctx) })
-		}},
-		{"a provider that failed", "test.branch", branchArgs, errors.New("odd"), false, func(t *testing.T, read func(context.Context) (value, error)) *env {
-			return withBranches(t, func(ctx context.Context, _ pageapi.PRBranchArgs) (value, error) { return read(ctx) })
-		}},
-		{"the bridge", "pr.reviewers", `{"repo":"o/r","number":7}`, offline, true, func(t *testing.T, read func(context.Context) (value, error)) *env {
-			return resources(t, func(ctx context.Context, _ plugin.ResourceQuery) (json.RawMessage, error) {
-				v, err := read(ctx)
-				if err != nil {
-					return nil, err
-				}
-				return json.Marshal(v)
-			})
-		}},
+		{"unavailable", pageapi.Errorf(pageapi.Unavailable, "offline"), true},
+		{"failed", errors.New("odd"), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var calls atomic.Int32
 				var fail atomic.Bool
 				fail.Store(true)
-				e := tc.env(t, func(context.Context) (value, error) {
+				e := withBranches(t, func(context.Context, pageapi.PRBranchArgs) (value, error) {
 					n := calls.Add(1)
 					if fail.Load() {
 						return value{}, tc.fail
@@ -610,7 +584,7 @@ func TestUnavailableIsTriedAgain(t *testing.T) {
 				}
 				ctx, leave := context.WithCancel(t.Context())
 				defer leave()
-				ch := e.follow(ctx, tc.op, tc.args)
+				ch := e.follow(ctx, "test.branch", branchArgs)
 				pass(0, 1)
 				wantFailure(t, <-ch, plugin.ReadErrorCode(tc.fail), tc.fail.Error())
 				if !tc.retried {
@@ -633,7 +607,7 @@ func TestUnavailableIsTriedAgain(t *testing.T) {
 				fail.Store(true)
 				ctx, leave = context.WithCancel(t.Context())
 				defer leave()
-				e.follow(ctx, tc.op, tc.args)
+				e.follow(ctx, "test.branch", branchArgs)
 				pass(0, 5)
 				leave()
 				pass(time.Hour, 5)

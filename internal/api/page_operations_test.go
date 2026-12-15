@@ -73,27 +73,13 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	events, root := bus.New(), t.TempDir()
 	p := &operationPages{t: t, gh: ghtest.New(events), pages: newPageEnv(t),
 		threads: threadtest.New(events), projects: projecttest.New(events), workspaces: workspacetest.New(events)}
-	github := service(NewGh(p.gh))
 	providers, err := pageop.Providers(pageop.Deps{
-		Bus: events, Gh: github, Git: projecttest.NewGitStatuses(events),
+		Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events), Thread: NewThread(p.threads, events),
+		Project: NewProject(p.projects, events), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
 		Files: preview.PageFiles(root, paths.New(filepath.Join(root, ".code-foundry")), nil),
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	reg := command.NewRegistry()
-	threads, projects, workspaces := NewThread(p.threads, events), NewProject(p.projects, events), NewWorkspace(p.workspaces)
-	for _, err := range []error{
-		command.RegisterThread(reg, threads),
-		command.RegisterThreadLifecycle(reg, threads, command.BusEmitter{Bus: events}),
-		command.RegisterThreadList(reg, command.ThreadListDeps{Thread: threads, Project: projects, Workspace: workspaces}),
-		command.RegisterProject(reg, projects, nil),
-		command.RegisterWorkspace(reg, workspaces),
-		command.RegisterPullRequestChecks(reg, command.PullRequestChecksDeps{Gh: github, ThreadPullRequest: threadPullRequest}),
-	} {
-		if err != nil {
-			t.Fatal(err)
-		}
 	}
 	dir := filepath.Join(root, "plugins", "demo", "ui")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -111,8 +97,8 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	}
 	m, err := plugin.New(plugin.Options{
 		Dir: filepath.Join(root, "plugins"), DataDir: filepath.Join(root, "data"), LogDir: filepath.Join(root, "logs"),
-		DB: dbtest.Open(t), Commands: reg, Secrets: plugintest.NewSecrets(), Bus: events,
-		Providers: providers, Resources: NewGh(p.gh), Facts: tabFacts{},
+		DB: dbtest.Open(t), Commands: command.NewRegistry(), Secrets: plugintest.NewSecrets(), Bus: events,
+		Providers: providers, Facts: tabFacts{},
 	})
 	if err != nil {
 		t.Fatal(err)

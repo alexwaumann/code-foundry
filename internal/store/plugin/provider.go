@@ -200,6 +200,8 @@ type pageRead struct {
 	log     *slog.Logger
 	read    func(context.Context) (json.RawMessage, error)
 	changes func() []Change // nil for a one-shot read
+	// encode writes a value of the read that the host has from elsewhere, as read does.
+	encode func(value any) (json.RawMessage, error)
 }
 
 // provide makes the Provider of r. changes is nil for a one-shot read, and encode writes the
@@ -227,6 +229,13 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 					return nil
 				}
 				return changes(args)
+			},
+			encode: func(value any) (json.RawMessage, error) {
+				v, ok := value.(V)
+				if !ok {
+					return nil, fmt.Errorf("a %T is not the value of %s", value, op.Name)
+				}
+				return encode(v)
 			},
 		}, nil
 	}}
@@ -442,12 +451,11 @@ func byName(ops map[string]pageapi.Operation, providers []Provider) (map[string]
 // of them do, so that a declaration without its provider is found by a test.
 // plugintest.CheckProviders also checks what they answer with.
 func CheckProviders(providers []Provider) error {
-	return checkProviders(pageapi.Operations(), append(legacyProviders(&Manager{}), providers...), legacyCommands)
+	return checkProviders(pageapi.Operations(), providers)
 }
 
-// checkProviders is CheckProviders for any declarations. bridged are the reads that the
-// command of the same name still answers.
-func checkProviders(ops []pageapi.Operation, providers []Provider, bridged []pageapi.Operation) error {
+// checkProviders is CheckProviders for any declarations.
+func checkProviders(ops []pageapi.Operation, providers []Provider) error {
 	all, err := byName(operations(ops), providers)
 	if err != nil {
 		return err
@@ -456,10 +464,6 @@ func checkProviders(ops []pageapi.Operation, providers []Provider, bridged []pag
 		_, provided := all[op.Name]
 		switch {
 		case op.Kind != pageapi.Read:
-		case slices.Contains(bridged, op):
-			if provided {
-				return fmt.Errorf("%s has a provider and is still one of legacyCommands", op.Name)
-			}
 		case op.Needs == pageapi.InstalledPlugin:
 			if !pluginsdk.CompanionOp(op.Name).Valid() {
 				return fmt.Errorf("%s is about the plugin that calls, and its actor does not answer it", op.Name)

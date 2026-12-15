@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -236,23 +237,15 @@ func (m *Manager) navigatePage(ctx context.Context, caller navigationCaller, op 
 		if !req.Interactive || (kind != "open" && kind != "merged") {
 			return failed("expected a user gesture and an open or merged project search")
 		}
-		snap := m.readResource(ctx, ResourceQuery{Name: "pr.dashboard"})
-		if snap.Err != nil {
-			return FrontendResult{}, snap.Err
+		d, err := askGitHub(ctx, m.opts.GitHub, GitHub.GetDashboard, &v1.GetDashboardRequest{})
+		if err != nil {
+			return FrontendResult{}, err
 		}
-		type list struct{ SearchURL string }
-		var d struct {
-			ProjectOpen, ProjectMerged list
-			DashboardsDisabled         bool
-		}
-		if err := json.Unmarshal(snap.Data, &d); err != nil {
-			return FrontendResult{}, fmt.Errorf("%w: cannot read project search", ErrFailedPrecondition)
-		}
-		link := d.ProjectOpen.SearchURL
+		link := d.GetProjectOpen().GetSearchUrl()
 		if kind == "merged" {
-			link = d.ProjectMerged.SearchURL
+			link = d.GetProjectMerged().GetSearchUrl()
 		}
-		if d.DashboardsDisabled || !strings.HasPrefix(link, "https://github.com/search?") {
+		if d.GetDashboardsDisabled() || !strings.HasPrefix(link, "https://github.com/search?") {
 			return FrontendResult{}, fmt.Errorf("%w: project search unavailable", ErrFailedPrecondition)
 		}
 		raw, err := json.Marshal(link)
@@ -274,7 +267,7 @@ func (m *Manager) navigatePage(ctx context.Context, caller navigationCaller, op 
 		if req.Command == "pr.diff.show" {
 			tb.Kind, tb.Title = "prdiff", "Diff #"+n
 			if path != "" {
-				if !validPRPath(path) {
+				if !gh.IsRepoPath(path) {
 					return failed("expected a repository-relative file path")
 				}
 				tb.Params["path"] = path

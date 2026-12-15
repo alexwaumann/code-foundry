@@ -2,49 +2,13 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
-
-// ReadResource reuses the projections, caches and refresh policies of the
-// application. A resource read never forces a remote refresh. TEMPORARY: each case moves
-// to a provider in internal/pageop, as pr.branch did.
-func (h *Gh) ReadResource(ctx context.Context, q plugin.ResourceQuery) (json.RawMessage, error) {
-	switch q.Name {
-	case "pr.diff", "pr.file":
-		return h.readPRSource(ctx, q)
-	case "pr.viewer":
-		return gitHubJSON(h.GetViewer(ctx, connect.NewRequest(&v1.GetViewerRequest{})))
-	case "pr.dashboard":
-		return gitHubJSON(h.GetDashboard(ctx, connect.NewRequest(&v1.GetDashboardRequest{WatchProjects: q.Projects})))
-	case "pr.detail":
-		return gitHubJSON(h.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{RepoSlug: q.Repo, Number: q.Number})))
-	case "pr.reviewers":
-		return gitHubJSON(h.ListReviewerCandidates(ctx, connect.NewRequest(&v1.ListReviewerCandidatesRequest{RepoSlug: q.Repo, Number: q.Number, Query: q.Query})))
-	default:
-		return nil, fmt.Errorf("unknown resource %q", q.Name)
-	}
-}
-
-// gitHubJSON is an answer of h as a page gets it. TEMPORARY, with ReadResource.
-func gitHubJSON[T any, M interface {
-	*T
-	proto.Message
-}](res *connect.Response[T], err error) (json.RawMessage, error) {
-	msg, err := pageop.GitHub(res, err)
-	if err != nil {
-		return nil, err
-	}
-	return plugin.ProtoJSON(M(msg))
-}
 
 // pageReadError is a failed read or watch of a page, with the code for the page as a detail.
 func pageReadError(err error) error {

@@ -108,20 +108,18 @@ pinButton.onclick = async () => {
 }
 ```
 
-Call `view.read(name, args)` on mount or to refresh a snapshot. For continuous updates
-use a permitted event source. Each read is a single point in time.
-The JSON uses the command's `--json` shape. The generated
-TypeScript declarations describe common fields. An empty proto list can
-omit the field entirely.
+Call `view.read(name, args)` on mount or to refresh. Each read is a single point in time.
+A result has the fields that `@cf/view`'s TypeScript declarations list and describe, the
+same for every plugin page and trusted HTML file. An empty optional field is left out.
 
 | Read | Arguments |
 | --- | --- |
 | `thread.list` | Optional `archived` boolean, `status`, `state`, `project`, `workspace`, `label` and positive integer `limit`. Filters use the CLI values. |
-| `project.list`, `workspace.list` | None. These lists cover the whole application. |
+| `thread.get` | None. Returns the linked thread. |
+| `project.list`, `workspace.list` | None. All of the app's. |
 | `git.worktrees` | `{ projectId }`. A project's checkouts and their Git status, also to watch. See `git.md`. |
 | The other `git.*` reads | A checkout's diff, files, commits, branches. See `git.md`. |
-| `pr.checks` | `{ "repo-slug": "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. |
-| `thread.get` | None. Returns the linked thread. |
+| `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. |
 
 Call `view.invoke(name, args)` directly from a click or key press. The app allows one
 action per gesture. The host supplies the linked thread. A page cannot set
@@ -202,8 +200,6 @@ button.onclick = async () => {
 ```
 
 ## Watching pull request data
-
-Use "pr.read" in global or linked views. Check `snapshot.reads` for availability.
 
 | Read | Arguments | Data |
 | --- | --- | --- |

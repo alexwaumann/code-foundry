@@ -117,7 +117,7 @@ export interface ReadTypes {
   /** A pull request's checks. Only a plugin's page with a linked thread may leave the target out. */
   "pr.checks": [{
     /** owner/name */
-    "repo-slug"?: string;
+    repo?: string;
     number?: number;
   }, PullRequestChecks];
   /** The user's pull requests, the reviews asked of them and their recent activity. */
@@ -165,22 +165,16 @@ export interface ReadTypes {
   /** The GitHub account the user is signed in to. */
   "pr.viewer": [Record<string, never>, GetViewerResponse];
   /** The user's projects. */
-  "project.list": [Record<string, never>, {
-    projects?: ProjectSummary[];
-  }];
+  "project.list": [Record<string, never>, ProjectListResult];
   /** One thread. */
   "thread.get": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     id?: string;
   }, ThreadSummary];
   /** The user's threads, all or those a filter matches. */
-  "thread.list": [ThreadFilter, {
-    threads?: ThreadSummary[];
-  }];
+  "thread.list": [ThreadFilter, ThreadListResult];
   /** The user's workspaces. */
-  "workspace.list": [Record<string, never>, {
-    workspaces?: WorkspaceSummary[];
-  }];
+  "workspace.list": [Record<string, never>, WorkspaceListResult];
 }
 
 /** Every action and navigation: what it takes, and its result. */
@@ -710,14 +704,20 @@ export interface PullRequestChecks {
   number: number;
   url?: string;
   headSha?: string;
+  /** Why the checks are older than they should be. */
   lastError?: string;
-  checks: {
-    name: string;
-    status: string;
-    conclusion?: string;
-    provider: string;
-    url?: string;
-  }[] | null;
+  checks: PullRequestCheck[];
+}
+
+export interface PullRequestCheck {
+  name: string;
+  /** queued, in_progress, completed, waiting, pending or requested. */
+  status: string;
+  /** Once completed: success, failure, neutral, cancelled, skipped, timed_out, action_required, stale or startup_failure. */
+  conclusion?: string;
+  /** The app, github-actions, or status for a commit status. */
+  provider: string;
+  url?: string;
 }
 
 export interface PullRequestTarget {
@@ -880,11 +880,11 @@ export type CheckConclusion = "CHECK_CONCLUSION_UNSPECIFIED" | "CHECK_CONCLUSION
 export type PullRequestMergeMethod = "PULL_REQUEST_MERGE_METHOD_UNSPECIFIED" | "PULL_REQUEST_MERGE_METHOD_MERGE" | "PULL_REQUEST_MERGE_METHOD_SQUASH" | "PULL_REQUEST_MERGE_METHOD_REBASE";
 
 export interface DiffPart {
+  revision: string;
   headSha: string;
   baseSha: string;
-  revision: string;
-  more: boolean;
   truncated: boolean;
+  more: boolean;
   /** Base64 bytes. A single UTF-8 character can span two parts. */
   contents: string;
 }
@@ -948,42 +948,64 @@ export interface GetViewerResponse {
   lastError: string;
 }
 
+export interface ProjectListResult {
+  /** Left out when there are none. */
+  projects?: ProjectSummary[];
+}
+
 export interface ProjectSummary {
   id: string;
-  name: string;
   path: string;
+  name: string;
+  /** owner/name, if its origin is on GitHub. */
   githubSlug?: string;
 }
 
 export interface ThreadSummary {
   id: string;
-  name?: string;
-  status?: ThreadStatus;
-  model?: string;
-  statusReason?: string;
-  branch?: string;
   projectId?: string;
+  name?: string;
+  model?: string;
+  status?: ThreadStatus;
   createdAt?: string;
   lastActivityAt?: string;
-  archivedAt?: string;
+  statusReason?: string;
+  /** The branch its worktree was made for. */
+  branch?: string;
   pinned?: boolean;
+  archivedAt?: string;
 }
 
 export type ThreadStatus = "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
 
 export interface ThreadFilter {
+  /** Also the archived ones. */
   archived?: boolean;
   status?: ThreadActivity;
   state?: ThreadState;
+  /** An id, a name or an absolute path inside it. */
   project?: string;
+  /** An id or a name. */
   workspace?: string;
+  /** Labels separated by commas: the threads that have them all. */
   label?: string;
+  /** At most this many, the most recently active. 50 if left out. */
   limit?: number;
 }
 
 export type ThreadActivity = "busy" | "idle" | "attention" | "error";
 
 export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
+
+export interface ThreadListResult {
+  /** Left out when there are none. */
+  threads?: ThreadSummary[];
+}
+
+export interface WorkspaceListResult {
+  /** Left out when there are none. */
+  workspaces?: WorkspaceSummary[];
+}
 
 export interface WorkspaceSummary {
   id: string;

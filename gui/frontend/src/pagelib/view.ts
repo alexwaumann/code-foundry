@@ -78,7 +78,7 @@ type DependentArgs = Narrowed<{
   "surface.open": SurfaceTarget;
   "pr.review": PullRequestTarget & ReviewArgs;
   "pr.auto-merge": PullRequestTarget & AutoMergeArgs;
-  "pr.checks": { "repo-slug": string; number: number };
+  "pr.checks": PullRequestTarget;
   "thread.get": { id: string };
 }>;
 type ArgsOf<K extends keyof Declared> = K extends keyof DependentArgs ? DependentArgs[K] : Declared[K][0];

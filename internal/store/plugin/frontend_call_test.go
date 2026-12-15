@@ -26,12 +26,9 @@ func TestFrontendCalls(t *testing.T) {
 	pins := 0
 	if err := e.reg.RegisterAll(
 		command.Command{Name: "thread.list", Title: "Threads", Category: "Thread", ReadOnly: true,
-			Args: []command.ArgSpec{{Name: "archived", Type: command.Bool}, {Name: "limit", Type: command.Int}, {Name: "status", Type: command.Enum, Enum: []string{"idle", "busy"}}},
-			Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
-				if c.Origin != command.OriginPlugin || c.ActiveThreadID != "" || !a.Bool("archived") || a.Int("limit") != 3 || a.String("status") != "idle" {
-					t.Errorf("read context %+v args %+v", c, a)
-				}
-				return command.Result{Message: "found", JSON: map[string]int{"count": 2}}, nil
+			Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
+				t.Error("a command answered a read")
+				return command.Result{}, nil
 			}},
 		command.Command{Name: "thread.pin", Title: "Pin", Category: "Thread",
 			Args: []command.ArgSpec{id, {Name: "pinned", Type: command.Bool}}, Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
@@ -51,18 +48,13 @@ func TestFrontendCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	board, detail, w, call := e.frontendCalls()
-	if r := call(board, true, "thread.list", `{"archived":true,"limit":3,"status":"idle"}`, nil); r.Message != "found" || string(r.JSON) != `{"count":2}` || r.Asked {
-		t.Fatal(r)
-	}
 	denied := plugin.ErrFailedPrecondition
+	call(board, true, "thread.list", "{}", denied)
 	call(board, false, "thread.pin", `{"pinned":false}`, denied)
 	call(detail, true, "thread.pin", `{"pinned":false}`, denied)
 	call(detail, false, "plugin.enable", "{}", denied)
 	call(detail, false, "thread.list", "{}", denied)
-	for _, raw := range []string{`{"limit":1.5}`, `{"limit":-1}`, `{"archived":"true"}`, `{"status":"wrong"}`, `{"all":true}`, "null", "[]", "{", strings.Repeat(" ", 8192) + "{}"} {
-		call(board, true, "thread.list", raw, plugin.ErrInvalidArgument)
-	}
-	for _, raw := range []string{`{"id":"s-2","pinned":true}`, `{"pinned":1}`, `{"pinned":null}`, "{}"} {
+	for _, raw := range []string{`{"id":"s-2","pinned":true}`, `{"pinned":1}`, `{"pinned":null}`, "{}", "null", "[]", "{", strings.Repeat(" ", 8192) + `{"pinned":true}`} {
 		call(detail, false, "thread.pin", raw, plugin.ErrInvalidArgument)
 	}
 	stale := detail

@@ -336,6 +336,19 @@ func (h hinted) Unwrap() error { return h.err }
 // IDHelp is the description suffix of an id arg: "id or unique suffix".
 const IDHelp = " (or a unique suffix of 4+ characters)"
 
+// ResolveThread is the id of the thread that ref names, its id or the end of one, as an arg
+// of kind ThreadID is resolved. arg names it in errors.
+func ResolveThread(ctx context.Context, b ThreadBackend, arg, ref string) (string, error) {
+	if !needsResolve(ThreadID, ref) {
+		return ref, nil
+	}
+	ids, err := threadIDs(b)(ctx)
+	if err != nil {
+		return "", err
+	}
+	return ResolveID(ThreadID, arg, ref, ids)
+}
+
 // threadIDs lists every thread's id (archived ones too).
 func threadIDs(b ThreadBackend) IDLister {
 	return func(ctx context.Context) ([]string, error) {

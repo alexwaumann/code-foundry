@@ -1,12 +1,13 @@
 package plugin_test
 
 import (
-	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
@@ -17,20 +18,17 @@ func TestPageDetailDestinations(t *testing.T) {
 	body := "[Guide](https://docs.example.org/guide?a=b&c=d) [PR](/owner/repo/pull/3) " +
 		"![Image](https://example.org/img) `https://example.org/code`\n\n" +
 		"[Reference][1]\n\n[1]: https://example.org/ref"
-	snapshot := map[string]any{
-		"pullRequest":   map[string]any{"repoSlug": "Owner/Repo", "number": 7, "headRef": "feature/one", "headSha": sha},
-		"body":          body,
-		"commits":       []any{map[string]string{"sha": sha}},
-		"checks":        []any{map[string]string{"url": "https://ci.example.org/result"}},
-		"comments":      []any{map[string]string{"url": base + "/pull/7#r1", "body": "See https://example.org/bare."}},
-		"reviewThreads": []any{map[string]any{"comments": []any{map[string]string{"body": "[Comment](https://example.org/thread)"}}}},
+	comments := func(list ...*v1.PullRequestComment) []*v1.PullRequestComment { return list }
+	detail := &v1.PullRequestDetail{
+		PullRequest:   &v1.PullRequest{RepoSlug: "Owner/Repo", Number: 7, HeadRef: "feature/one", HeadSha: sha},
+		Body:          body,
+		Commits:       []*v1.PullRequestCommit{{Sha: sha}},
+		Checks:        []*v1.CheckRun{{Url: "https://ci.example.org/result"}},
+		Comments:      comments(&v1.PullRequestComment{Url: base + "/pull/7#r1", Body: "See https://example.org/bare."}),
+		ReviewThreads: []*v1.PullRequestReviewThread{{Comments: comments(&v1.PullRequestComment{Body: "[Comment](https://example.org/thread)"})}},
 	}
-	e := resources(t, func(_ context.Context, q plugin.ResourceQuery) (json.RawMessage, error) {
-		if q != (plugin.ResourceQuery{Name: "pr.detail", Repo: "owner/repo", Number: 7}) {
-			t.Errorf("unexpected lookup: %+v", q)
-		}
-		return json.Marshal(map[string]any{"detail": snapshot})
-	})
+	github := &fakeGitHub{detail: detail}
+	e := newEnv(t, func(o *plugin.Options) { o.GitHub = github })
 	req, _, _, call := e.frontendCalls()
 	const prefix = `{"repo":"owner/repo","number":7,`
 	copyArgs := prefix + `"headSha":"` + sha + `"}`
@@ -61,6 +59,13 @@ func TestPageDetailDestinations(t *testing.T) {
 	for _, link := range []string{"", "file:///secret", "javascript:run()", "https://a@b.com/x", "https://example.org\\host"} {
 		visit(link, plugin.ErrInvalidArgument)
 	}
-	snapshot["body"] = ""
+	detail.Body = ""
 	visit("https://example.org/ref", plugin.ErrFailedPrecondition)
+	github.err = errors.New("offline")
+	visit("https://example.org/thread", plugin.ErrFailedPrecondition)
+	for _, q := range github.asked {
+		if q != "owner/repo#7 refresh=false" {
+			t.Errorf("read %s", q)
+		}
+	}
 }
