@@ -19,6 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/guide"
 	"github.com/alexwaumann/code-foundry/plugins"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
@@ -56,14 +57,13 @@ func placeholders(src Sources) map[string]string {
 	}
 }
 
-// pageOperations are the operations a frontend-only page has (pluginsdk.PageCommands), with
+// pageOperations are the operations a frontend-only page has (pageapi.Operations), with
 // the arguments each takes.
 func pageOperations() string {
 	var b strings.Builder
 	b.WriteString("| Operation | Arguments |\n|---|---|")
-	for _, name := range pluginsdk.PageCommands() {
-		spec, _ := pluginsdk.PageCommand(name)
-		fmt.Fprintf(&b, "\n| `%s` | %s |", name, codeList(spec.Args))
+	for _, op := range pageapi.Operations() {
+		fmt.Fprintf(&b, "\n| `%s` | %s |", op.Name, codeList(pageapi.Names(op.Args())))
 	}
 	return b.String()
 }

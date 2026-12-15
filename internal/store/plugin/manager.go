@@ -61,7 +61,10 @@ type Options struct {
 	Services proxyfetch.ServiceClient
 	// Bundled is the app's read-only filesystem with one plugin per
 	// bundled/<name>/ directory. Nil omits bundled packages.
-	Bundled   fs.FS
+	Bundled fs.FS
+	// Providers answer the page operations of the host (internal/pageop).
+	Providers []Provider
+	// Resources answers those that have no provider yet (legacy_resources.go).
 	Resources ResourceReader
 	// Dir holds the packages (paths.Plugins), DataDir the plugins' own state
 	// (paths.PluginData), LogDir their logs (paths.PluginLogs).
@@ -200,6 +203,7 @@ func (o *Options) defaults() {
 // Manager is the Store: discovery, consent, and one actor per enabled plugin.
 type Manager struct {
 	resources    resourcePool
+	providers    map[string]Provider
 	secretOwners secretOwners
 	shareMu      sync.Mutex // serializes the host's credential sharing record
 	opts         Options
@@ -281,6 +285,14 @@ func New(opts Options) (*Manager, error) {
 		}
 	}
 	m := &Manager{opts: opts, log: opts.Log, entries: map[string]*entry{}}
+	providers := opts.Providers
+	if opts.Resources != nil {
+		providers = append(legacyProviders(m), providers...)
+	}
+	var err error
+	if m.providers, err = byName(providers); err != nil {
+		return nil, fmt.Errorf("plugin: %w", err)
+	}
 	m.bundles = loadBundles(opts.Bundled, opts.Log)
 	m.avail.interval = availabilityInterval
 	m.devw.ticker = realTicker

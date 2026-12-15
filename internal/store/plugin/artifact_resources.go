@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ArtifactRead reports a read, or with watch a snapshot to follow, that a trusted HTML page
-// may ask for (pluginsdk's page operations).
+// may ask for (pageapi's operations).
 func ArtifactRead(name string, watch bool) bool {
-	spec, ok := pluginsdk.PageCommand(name)
-	return ok && !spec.Plugin && spec.ReadOnly && (!watch || spec.Resource && !spec.OneShot)
+	op, ok := pageapi.Lookup(name)
+	return ok && op.Kind == pageapi.Read && op.Needs != pageapi.InstalledPlugin && (op.Watch || !watch)
 }
 
 var errNoArtifactResource = fmt.Errorf("%w: unavailable artifact resource", ErrInvalidArgument)
@@ -22,15 +22,15 @@ func (m *Manager) ReadArtifactResource(ctx context.Context, name, args string) R
 	if !ArtifactRead(name, false) {
 		return ResourceSnapshot{Err: errNoArtifactResource}
 	}
-	spec, _ := pluginsdk.PageCommand(name)
-	if !spec.Resource {
-		return m.readArtifactCommand(ctx, name, args, spec)
+	p, ok := m.providers[name]
+	if !ok {
+		return m.readArtifactCommand(ctx, name, args)
 	}
-	q, err := resourceQuery(FrontendCall{Command: name, ArgsJSON: args, ReadOnly: true}, spec)
+	r, err := p.open(args)
 	if err != nil {
 		return ResourceSnapshot{Err: err}
 	}
-	return m.readResource(ctx, q)
+	return r.run(ctx)
 }
 
 // WatchArtifactResource shares the consumer limit across copies of one
@@ -39,13 +39,13 @@ func (m *Manager) WatchArtifactResource(ctx context.Context, documentID, name, a
 	if !ArtifactRead(name, true) {
 		return nil, errNoArtifactResource
 	}
-	spec, _ := pluginsdk.PageCommand(name)
-	q, err := resourceQuery(FrontendCall{Command: name, ArgsJSON: args, ReadOnly: true}, spec)
+	p, ok := m.providers[name]
+	if !ok || documentID == "" {
+		return nil, fmt.Errorf("%w: missing artifact document or provider", ErrFailedPrecondition)
+	}
+	r, err := p.open(args)
 	if err != nil {
 		return nil, err
 	}
-	if documentID == "" || m.opts.Resources == nil {
-		return nil, fmt.Errorf("%w: missing artifact document or provider", ErrFailedPrecondition)
-	}
-	return m.watchResource(ctx, q, resourceOwner{artifactDocument: documentID}, nil, nil)
+	return m.resources.watch(ctx, r, resourceOwner{artifactDocument: documentID}, nil, nil)
 }

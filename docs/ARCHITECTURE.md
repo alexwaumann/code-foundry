@@ -191,6 +191,7 @@ internal/
   guide/                   the agent guide and the skills' references, rendered from commands and settings
   skills/                  the Claude Code skills written for every thread at daemon start
                            (the entry skill, orchestrate, help, plugin, pages), and Ember's own (ember)
+  pageop/                  the page operations' providers, one file per operation (§10)
   pluginscaffold/          `plugin new`: a plugin repository from the minimal example (§10)
   fsx/                     the home-directory boundary, directory completion, file reads and writes,
                            file search's candidates and the ignored files include patterns add
@@ -207,7 +208,7 @@ internal/
   preview/, proxyfetch/,   route, cf.fetch, and the daemon's view of the colour themes (§13)
   theme/
 pluginsdk/                 the plugin SDK, its own module (stdlib only, Go 1.24): manifest, protocol,
-                           Serve, Host, ui (view model), plugintest (§10)
+                           Serve, Host, ui (view model), pageapi (the page operations), plugintest (§10)
 plugins/                   example plugins, built by `make plugins`: hello (every protocol method),
                            minimal (the plugin skill's template, embedded by embed.go)
 gui/
@@ -1414,7 +1415,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   runs, to a question that says what is added, where it comes from and whether it runs
   programs (`plugin.ConsentText`). From then on it may use the whole public API: the
   executable's host calls (`internal/store/plugin/host.go`, `hostMethods`) and the page
-  operations (`pluginsdk.PageCommands`) have no per-plugin grants, and no update, rescan
+  operations (`pluginsdk/pageapi`) have no per-plugin grants, and no update, rescan
   or change of runtime asks again. Consent belongs to the plugin's source: a package from
   elsewhere under the same name starts without it, and without the old one's secrets and
   data. Checks that remain are correctness: arguments, limits, ownership of threads and
@@ -1440,6 +1441,17 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   the pull requests dashboard or a specific PR view. User settings select
   the content independently. The host owns tab identity, links and fallback
   to the original pages. Every installation uses the same page bridge.
+* **Page operations** (`pluginsdk/pageapi`). Every read, action and navigation a page may
+  ask for is declared once: its name, what it needs, its argument and result types and one
+  line of documentation. `cmd/pageapigen` (in `make mockgen`) writes the SDK's types and the
+  bridge's and the mock's lists from it. A read's work is one provider file in
+  `internal/pageop`, which registers itself: it normalizes the arguments, reads, and names
+  the changes that make a running feed read again. The plugin store knows no operation. It
+  decodes the arguments, checks the listener, shares one read among equal watches, keeps
+  only the newest value for a slow one, and cancels the read when the last one leaves
+  (`provider.go`, `resources.go`). `CheckProviders` refuses a read without a provider and a
+  provider without a read. Only `pr.branch` has moved so far; `legacy_resources.go` bridges
+  the rest and goes with the last of them.
 * **[Live resources](notes/plugin-resources.md).** Frontend-only pages can
   read or watch typed GitHub snapshots. The daemon
   shares matching queries across pages and stops work when the
@@ -1688,13 +1700,14 @@ without giving its content to the shell.
 * **Whether a page is trusted** (`trust.go`, `authorize.go`): the one question there is. A page
   an agent created is trusted from the start, any other once the user says so on it; an edit
   changes nothing, and only the user ends it. A trusted page has the whole page API at once:
-  `cf.*`, and `cfView` with the operations listed in `pluginsdk/frontend.go` for a
+  `cf.*`, and `cfView` with the operations declared in `pluginsdk/pageapi` for a
   self-contained one. It runs a command as a plugin does: from a click, with no question but the
-  command's own (`Command.Confirm`). Only a caller that does not say who it is is asked before
-  every command that is not read-only (`internal/command/unnamed_ask.go`). An untrusted page has nothing, whichever thread owns or shows it: the GUI
-  gives it an opaque frame and a bridge that refuses every call (`usePageThread.ts`
-  `pageBridge`), and the daemon refuses what names it (`UiContext.page_path`, `PageService`).
-  Ending the trust cancels its running operations and streams. Trust kept by older versions (an
+  command's own (`Command.Confirm`), which the host's dialog asks with the page named. Only a
+  caller that does not say who it is is asked before every command that is not read-only
+  (`internal/command/unnamed_ask.go`). An untrusted page has nothing, whichever thread owns or
+  shows it: the GUI gives it an opaque frame and a bridge that refuses every call
+  (`usePageThread.ts` `pageBridge`), and the daemon refuses what names it
+  (`UiContext.page_path`, `PageService`). Ending the trust cancels its running operations and streams. Trust kept by older versions (an
   owner row without a record, an answer in `page_consent`) is read where it is and never
   rewritten; a refusal among it still wins.
 * **Page storage**: WebKit keeps a cross-site frame's localStorage for the session only, so

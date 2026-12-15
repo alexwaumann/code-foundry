@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
 import { documentFetch } from "@/api/documentFetch";
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
+import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { ArtifactResources } from "./artifactResources";
 import type { PageHandle } from "./NativePage";
@@ -159,6 +160,24 @@ it("answers a read refused for the page's trust as revoked", async () => {
   await vi.waitFor(() => { expect(post.mock.lastCall?.[0]).toMatchObject({ id: 1, result: { ok: false, revoked: true } }); });
 });
 
+it("gives a failed read the daemon's code, and says when there was no answer", async () => {
+  const { post, client } = open();
+  const answer = async (err: unknown) => {
+    vi.mocked(readArtifactResource).mockRejectedValueOnce(err);
+    client.receive(read);
+    await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
+    const [{ result }] = post.mock.lastCall as [{ result: unknown }];
+    post.mockClear();
+    return result;
+  };
+  const changed = new ConnectError("failed precondition: head changed", Code.FailedPrecondition, undefined, [{ desc: PageReadFailureSchema, value: { code: "changed" } }]);
+  expect(await answer(changed)).toEqual({ ok: false, error: "head changed", code: "changed" });
+  expect(await answer(new TypeError("Load failed"))).toMatchObject({ ok: false, code: "unavailable" });
+  expect(await answer(new ConnectError("slow", Code.DeadlineExceeded))).toEqual({ ok: false, error: "slow", code: "unavailable" });
+  // A daemon from before the codes: the text alone.
+  expect(await answer(new ConnectError("odd", Code.FailedPrecondition))).toEqual({ ok: false, error: "odd" });
+});
+
 it("treats a full subscription pool as an ordinary error", async () => {
   const { post, client, lost } = open();
   vi.mocked(watchArtifactResource).mockImplementationOnce(async function* () {
@@ -241,7 +260,7 @@ it("continues existing feeds for 15 seconds and starts deferred watches with fre
   client.receive({ type: "cf:view:watch", source: "settings" });
   client.receive(read);
   expect(readArtifactResource).not.toHaveBeenCalled();
-  expect(post.mock.lastCall?.[0]).toMatchObject({ result: { ok: false, error: "Reads are paused while this tab is hidden." } });
+  expect(post.mock.lastCall?.[0]).toMatchObject({ result: { ok: false, code: "unavailable", error: "Reads are paused while this tab is hidden." } });
   await vi.advanceTimersByTimeAsync(pageCachePolicy.subscribeMs - 1);
   expect(events).toHaveBeenCalledOnce();
   expect(resources.mock.calls[0]?.[1].aborted).toBe(false);

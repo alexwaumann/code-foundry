@@ -7,6 +7,7 @@ import {
   artifactAccessLost, artifactWatchUnavailable, readArtifactResource, watchArtifactEvents, watchArtifactResource,
   type ArtifactEvent, type ArtifactResult,
 } from "@/api/artifactResources";
+import { pageFailure, type PageFailure } from "@/api/pageFailure";
 import { errorMessage, runStream, type StreamHandlers } from "@/api/stream";
 import type { Source } from "@/pagelib/view";
 import { confirmAction } from "@/components/plugin/confirmAction";
@@ -23,7 +24,7 @@ export const artifactSources: readonly string[] = [
 
 // A read or a credential request may go on while the tab works in the background.
 type Call = "read" | "invoke" | "credential" | "service";
-type Failure = { error: string; revoked?: boolean };
+type Failure = PageFailure & { revoked?: boolean };
 
 /** Owned by one mounted native document. `lost` hears the daemon end a
  * stream because the page, or this version of it, is no longer trusted. */
@@ -102,13 +103,15 @@ export class ArtifactResources {
     if (!watch && !invoke && type !== "cf:view:read") return;
     if (this.watches.has(id) || this.pending.has(id)) return;
     if (this.feeds.hidden && !watch && !invoke && !this.active) {
-      this.respond(id, false, { ok: false, error: "Reads are paused while this tab is hidden." });
+      this.respond(id, false, { ok: false, code: "unavailable", error: "Reads are paused while this tab is hidden." });
       return;
     }
     if (msg.version !== 1 || typeof command !== "string" || !(invoke ? artifactActions.includes(command) : isArtifactRead(command, watch)) || (invoke && (this.feeds.hidden || !this.port.present())) ||
         !args || typeof args !== "object" || Array.isArray(args) ||
         (watch ? this.resourceCount >= 16 : this.pending.size >= 8)) {
-      this.respond(id, watch, { ok: false, error: invoke ? "Action unavailable for this page or gesture" : "Invalid or unavailable artifact resource" });
+      this.respond(id, watch, invoke
+        ? { ok: false, error: "Action unavailable for this page or gesture" }
+        : { ok: false, code: "failed", error: "Invalid or unavailable artifact resource" });
       return;
     }
     const query = { ...this.identity, resource: command, argsJson: JSON.stringify(args) };
@@ -132,7 +135,8 @@ export class ArtifactResources {
       const result = await run(controller.signal);
       if (!controller.signal.aborted) this.respond(id, false, result);
     } catch (err) {
-      if (!controller.signal.aborted) this.respond(id, false, artifactAccessLost(err) ? revoked : { ok: false, error: errorMessage(err) });
+      if (!controller.signal.aborted) this.respond(id, false, artifactAccessLost(err) ? revoked
+        : { ok: false, ...(kind === "read" ? pageFailure(err) : { error: errorMessage(err) }) });
     } finally {
       if (this.pending.get(id)?.controller === controller) this.pending.delete(id);
     }
@@ -157,7 +161,7 @@ export class ArtifactResources {
           return;
         }
         if (artifactWatchUnavailable(err)) this.remove(key);
-        fail({ error: errorMessage(err) });
+        fail(typeof key === "number" ? pageFailure(err) : { error: errorMessage(err) });
       },
     })));
   }

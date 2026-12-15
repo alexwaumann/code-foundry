@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 const sampleImage = "https://github.com/user-attachments/assets/photo"
@@ -38,14 +36,14 @@ func TestPRImageSources(t *testing.T) {
 	if !detail.containsImage("reviewer") || !detail.containsImage("author") || !detail.containsImage(sampleImage) || detail.containsImage("other") {
 		t.Fatal("expected only the referenced images")
 	}
-	spec, ok := pluginsdk.PageCommand("pr.image")
-	if !ok || !spec.ReadOnly || !spec.OneShot || !spec.Resource {
-		t.Fatal("expected one-shot read")
+	providers, err := byName(legacyProviders(&Manager{}))
+	if err != nil {
+		t.Fatal(err)
 	}
 	for _, source := range []string{sampleImage, "https://github.com/other", "https://example.com/img", "file:///tmp/test", "https://user@avatars.githubusercontent.com/user", "http://raw.githubusercontent.com/i"} {
 		raw, _ := json.Marshal(map[string]any{"repo": "Org/Project", "number": 22, "url": source})
-		q, err := resourceQuery(FrontendCall{Command: "pr.image", ArgsJSON: string(raw)}, spec)
-		if (err == nil) != (source == sampleImage) || q.Repo != "org/project" {
+		r, err := providers["pr.image"].open(string(raw))
+		if (err == nil) != (source == sampleImage) || err == nil && !strings.Contains(r.key.args, `"repo":"org/project"`) {
 			t.Fatalf("image %s: %v", source, err)
 		}
 	}

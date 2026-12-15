@@ -216,6 +216,8 @@ message ArtifactResource {
   // A provider refresh can fail without revoking the subscription.
   string error = 2;
   StreamHeartbeat heartbeat = 3;
+  // Set with error: one of pageapi.ErrorCodes (pluginsdk/pageapi).
+  string code = 4;
 }
 
 message PageFileStorageRequest {

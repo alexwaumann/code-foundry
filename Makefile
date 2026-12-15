@@ -92,22 +92,27 @@ all: build
 gen: frontend-deps
 	$(BUF) lint
 	$(BUF) generate
-	$(BUN) scripts/resourceTypes.ts
+	go run ./cmd/pageapigen
 	$(MAKE) --no-print-directory pagelib
 	cd gui && $(WAILS3) generate bindings -clean=true -ts -i
 	$(MAKE) --no-print-directory mockgen
 
-## mockgen: write the command registry and the settings schema, as the daemon answers them,
-## into gui/frontend/mock/gen for the mock daemon (cmd/mockgen). Committed like generated code.
+## mockgen: write what the frontend copies from the Go code. The command registry and the
+## settings schema, as the daemon answers them, go into gui/frontend/mock/gen for the mock
+## daemon (cmd/mockgen); the page operations' types and table go into gui/frontend/src
+## (cmd/pageapigen), and `make pagelib` then publishes the types in the page SDK. Committed
+## like generated code.
 mockgen: ghostty-vt whisper-cpp
+	go run ./cmd/pageapigen
 	go run ./cmd/mockgen -out gui/frontend/mock/gen
 
-# mockgen-check: regenerate and fail when the result differs from what git has (a command
-# or a setting changed without `make mockgen`). Staged counts.
+# mockgen-check: regenerate and fail when the result differs from what git has (a command,
+# a setting or a page operation changed without `make mockgen`). Staged counts.
+MOCKGEN_FILES := gui/frontend/mock/gen gui/frontend/src/pagelib/operations.ts gui/frontend/src/api/pageOperations.ts
 mockgen-check: mockgen
-	@if ! git diff --quiet -- gui/frontend/mock/gen || [ -n "$$(git ls-files --others --exclude-standard -- gui/frontend/mock/gen)" ]; then \
-		echo "gui/frontend/mock/gen differs from what the daemon declares: run make mockgen and commit it"; \
-		git status --short -- gui/frontend/mock/gen; exit 1; \
+	@if ! git diff --quiet -- $(MOCKGEN_FILES) || [ -n "$$(git ls-files --others --exclude-standard -- $(MOCKGEN_FILES))" ]; then \
+		echo "the generated files differ from what the daemon declares: run make mockgen and commit them"; \
+		git status --short -- $(MOCKGEN_FILES); exit 1; \
 	fi
 
 ## pagelib: build the page library (React, @cf/ui, @cf/icons, the TSX loader, the Tailwind

@@ -1,9 +1,6 @@
 package pluginsdk
 
-import (
-	"slices"
-	"testing"
-)
+import "testing"
 
 func TestFrontendManifest(t *testing.T) {
 	for _, tc := range []struct {
@@ -43,20 +40,5 @@ func TestFrontendManifest(t *testing.T) {
 		if FrontendPath(p) {
 			t.Errorf("accepted %q", p)
 		}
-	}
-}
-
-func TestPageCommands(t *testing.T) {
-	names := PageCommands()
-	if !slices.IsSorted(names) || !slices.Contains(names, "pr.merge") || slices.Contains(names, "plugin.enable") {
-		t.Fatalf("page commands %q", names)
-	}
-	for _, name := range names {
-		if _, ok := PageCommand(name); !ok {
-			t.Errorf("%s has no spec", name)
-		}
-	}
-	if _, ok := PageCommand("plugin.enable"); ok {
-		t.Error("plugin management is open to pages")
 	}
 }

@@ -5,13 +5,13 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// ArtifactAction reports a write a trusted HTML page may ask for (pluginsdk's page operations).
+// ArtifactAction reports a write a trusted HTML page may ask for (pageapi's operations).
 func ArtifactAction(name string) bool {
-	spec, ok := pluginsdk.PageCommand(name)
-	return ok && !spec.Plugin && !spec.ReadOnly && !spec.Resource && !spec.Navigation
+	op, ok := pageapi.Lookup(name)
+	return ok && op.Kind == pageapi.Action && op.Needs != pageapi.InstalledPlugin
 }
 
 // ArtifactActionArgs applies the plugin SDK's exact schema. A document never
@@ -24,15 +24,12 @@ func ArtifactActionArgs(cmd command.Command, raw string) (map[string]string, err
 	if cmd.ReadOnly {
 		return nil, fmt.Errorf("%w: unavailable artifact action", ErrFailedPrecondition)
 	}
-	spec, _ := pluginsdk.PageCommand(cmd.Name)
-	if spec.Thread {
-		spec.Args = append(spec.Args, "id")
-	}
-	args, err := frontendArgs(raw, cmd, spec)
+	op, _ := pageapi.Lookup(cmd.Name)
+	args, err := frontendArgs(raw, cmd, op.OutsideArgs())
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
 	}
-	if spec.Thread && (!strings.HasPrefix(args["id"], "s-") || len(args["id"]) <= 2 || strings.ContainsAny(args["id"], " ,\t\r\n")) {
+	if op.Needs == pageapi.LinkedThread && (!strings.HasPrefix(args["id"], "s-") || len(args["id"]) <= 2 || strings.ContainsAny(args["id"], " ,\t\r\n")) {
 		return nil, fmt.Errorf("%w: supply an explicit thread id", ErrInvalidArgument)
 	}
 	return args, nil

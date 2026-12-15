@@ -13,7 +13,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/skills"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // pluginSkillFiles are the code-foundry-plugin skill's files.
@@ -64,9 +64,9 @@ func TestRenderPluginSkill(t *testing.T) {
 		t.Error("publishing.md lacks the example's installed path")
 	}
 	manifest := string(files[skills.Plugin+"/reference/manifest.md"])
-	for _, name := range pluginsdk.PageCommands() {
-		if !strings.Contains(manifest, "`"+name+"`") {
-			t.Errorf("manifest.md lacks page operation %s", name)
+	for _, op := range pageapi.Operations() {
+		if !strings.Contains(manifest, "`"+op.Name+"`") {
+			t.Errorf("manifest.md lacks page operation %s", op.Name)
 		}
 	}
 	for _, fact := range src.Facts {

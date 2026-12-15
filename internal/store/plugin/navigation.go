@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // location is resolved before placing a tab and again when its watch
@@ -162,14 +163,14 @@ func (m *Manager) placeTab(ctx context.Context, tb *layout.Tab, pane string, foc
 // arbitrary tab, thread, pane, or layout operation.
 func (m *Manager) navigate(ctx context.Context, g pageCaller, req FrontendCall) (FrontendResult, error) {
 	caller := navigationCaller{plugin: g.in.plugin, thread: g.uctx.ThreadID, name: g.actor.frontend.manifest.DisplayNameOr()}
-	return m.navigatePage(ctx, caller, g.spec, req)
+	return m.navigatePage(ctx, caller, g.op, req)
 }
 
 // The caller comes from the host. Only installed plugins can open their own
 // surfaces or carry a linked thread. Artifact actions start with neither.
 type navigationCaller struct{ plugin, thread, name string }
 
-func (m *Manager) navigatePage(ctx context.Context, caller navigationCaller, spec pluginsdk.PageCommandSpec, req FrontendCall) (FrontendResult, error) {
+func (m *Manager) navigatePage(ctx context.Context, caller navigationCaller, op pageapi.Operation, req FrontendCall) (FrontendResult, error) {
 	failed := func(why string) (FrontendResult, error) {
 		return FrontendResult{}, fmt.Errorf("%w: %s", ErrInvalidArgument, why)
 	}
@@ -178,7 +179,7 @@ func (m *Manager) navigatePage(ctx context.Context, caller navigationCaller, spe
 	}
 	var surface, repo, item, path, kind, link, head string
 	var number int32
-	fields, err := pageFields(req, spec, map[string]any{
+	fields, err := pageFields(req, op, map[string]any{
 		"surface": &surface, "repo": &repo, "number": &number, "item": &item, "path": &path, "kind": &kind,
 		"url": &link, "headSha": &head,
 	})

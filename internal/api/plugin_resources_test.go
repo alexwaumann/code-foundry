@@ -23,7 +23,6 @@ func TestGitHubResources(t *testing.T) {
 	store.SetViewer(gh.ViewerState{Authenticated: true, Viewer: &gh.Viewer{ID: "node", Login: "Ada"}})
 	store.SetFullPullRequest("o/r", d)
 	store.SetDashboard(gh.Dashboard{ReviewRequested: []gh.PullRequest{d.PullRequest}, LastError: "partial"})
-	store.SetBranchPullRequests(gh.BranchPullRequests{Slug: "o/r", HeadRef: "feature", PullRequests: []gh.PullRequest{d.PullRequest}})
 	store.SetReviewerCandidates("o/r", 7, gh.ReviewerCandidates{Candidates: []gh.ReviewerCandidate{{Login: "Tess"}}})
 	for _, tc := range []struct {
 		q    plugin.ResourceQuery
@@ -32,7 +31,6 @@ func TestGitHubResources(t *testing.T) {
 		{plugin.ResourceQuery{Name: "pr.viewer"}, []string{`"login":"Ada"`, `"authenticated":true`}},
 		{plugin.ResourceQuery{Name: "pr.dashboard", Projects: true}, []string{`"authored":[]`, `"reviewRequested":[{`, `"lastError":"partial"`}},
 		{plugin.ResourceQuery{Name: "pr.detail", Repo: "o/r", Number: 7}, []string{`"headSha":"abc"`, `"refreshing":true`, `"number":7`}},
-		{plugin.ResourceQuery{Name: "pr.branch", Repo: "o/r", Branch: "feature"}, []string{`"pullRequests":[{`}},
 		{plugin.ResourceQuery{Name: "pr.reviewers", Repo: "o/r", Number: 7, Query: "Tes"}, []string{`"login":"Tess"`}},
 	} {
 		raw, err := h.ReadResource(t.Context(), tc.q)

@@ -4,15 +4,16 @@ import (
 	"testing"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
 
 func TestRefreshPublishesOnlyToCurrentMatchingDetail(t *testing.T) {
-	q := ResourceQuery{Name: "pr.detail", Repo: "org/repo", Number: 12}
+	q := keyOf(pageapi.PRDetail.Operation, pageapi.PullRequestTarget{Repo: "org/repo", Number: 12})
 	ch := make(chan ResourceSnapshot, 1)
 	f := &resourceFeed{listeners: map[chan ResourceSnapshot]struct{}{ch: {}}}
-	p := resourcePool{active: map[ResourceQuery]*resourceFeed{q: f}}
+	p := resourcePool{active: map[readKey]*resourceFeed{q: f}}
 	args := map[string]string{"repo-slug": "Org/Repo", "number": "12"}
 	detail := &v1.PullRequestDetail{PullRequest: &v1.PullRequest{RepoSlug: "org/repo", Number: 12, Title: "Latest"}}
 	deliver := p.refreshing(args)

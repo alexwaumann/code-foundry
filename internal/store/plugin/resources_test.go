@@ -43,7 +43,6 @@ func TestResourceRead(t *testing.T) {
 		{"pr.viewer", "{}", plugin.ResourceQuery{Name: "pr.viewer"}},
 		{"pr.dashboard", `{"projects":true}`, plugin.ResourceQuery{Name: "pr.dashboard", Projects: true}},
 		{"pr.detail", `{"repo":"Octo/Project","number":7}`, plugin.ResourceQuery{Name: "pr.detail", Repo: "octo/project", Number: 7}},
-		{"pr.branch", `{"repo":"O/R","branch":"Some/Branch"}`, plugin.ResourceQuery{Name: "pr.branch", Repo: "o/r", Branch: "Some/Branch"}},
 		{"pr.reviewers", `{"repo":"o/r","number":12,"query":"Ada"}`, plugin.ResourceQuery{Name: "pr.reviewers", Repo: "o/r", Number: 12, Query: "Ada"}},
 	} {
 		r := call(board, true, tc.name, tc.args, nil)
@@ -56,7 +55,7 @@ func TestResourceRead(t *testing.T) {
 		{"pr.viewer", `{"projects":true}`}, {"pr.dashboard", `{"projects":null}`}, {"pr.dashboard", `{"projects":"false"}`},
 		{"pr.detail", "null"}, {"pr.detail", "{}"}, {"pr.detail", `{"number":0,"repo":"o/r"}`}, {"pr.detail", `{"repo":"o/r","number":1.2}`},
 		{"pr.detail", `{"repo":"o/r","number":1,"refresh":true}`}, {"pr.detail", `{"repo":"o/..","number":2}`},
-		{"pr.branch", `{"repo":"o/r","branch":""}`}, {"pr.reviewers", `{"repo":"o/r","number":7,"query":["anything"]}`},
+		{"pr.reviewers", `{"repo":"o/r","number":7,"query":["anything"]}`},
 	} {
 		call(board, true, tc.name, tc.args, plugin.ErrInvalidArgument)
 	}

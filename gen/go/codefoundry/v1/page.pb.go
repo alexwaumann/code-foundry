@@ -1066,8 +1066,10 @@ type ArtifactResource struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	DataJson string                 `protobuf:"bytes,1,opt,name=data_json,json=dataJson,proto3" json:"data_json,omitempty"`
 	// A provider refresh can fail without revoking the subscription.
-	Error         string           `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	Heartbeat     *StreamHeartbeat `protobuf:"bytes,3,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
+	Error     string           `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	Heartbeat *StreamHeartbeat `protobuf:"bytes,3,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
+	// Set with error: one of pageapi.ErrorCodes (pluginsdk/pageapi).
+	Code          string `protobuf:"bytes,4,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1121,6 +1123,13 @@ func (x *ArtifactResource) GetHeartbeat() *StreamHeartbeat {
 		return x.Heartbeat
 	}
 	return nil
+}
+
+func (x *ArtifactResource) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
 }
 
 type PageFileStorageRequest struct {
@@ -2280,11 +2289,12 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x1cReadArtifactResourceResponse\x12\x1b\n" +
 	"\tdata_json\x18\x01 \x01(\tR\bdataJson\"[\n" +
 	"\x1cWatchArtifactResourceRequest\x12;\n" +
-	"\x05query\x18\x01 \x01(\v2%.codefoundry.v1.ArtifactResourceQueryR\x05query\"\x84\x01\n" +
+	"\x05query\x18\x01 \x01(\v2%.codefoundry.v1.ArtifactResourceQueryR\x05query\"\x98\x01\n" +
 	"\x10ArtifactResource\x12\x1b\n" +
 	"\tdata_json\x18\x01 \x01(\tR\bdataJson\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12=\n" +
-	"\theartbeat\x18\x03 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\",\n" +
+	"\theartbeat\x18\x03 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\x12\x12\n" +
+	"\x04code\x18\x04 \x01(\tR\x04code\",\n" +
 	"\x16PageFileStorageRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"\xa1\x01\n" +
 	"\x17PageFileStorageResponse\x12K\n" +

@@ -14,6 +14,7 @@ import { usePageDictation } from "./usePageDictation";
 import { useReviewPreferences } from "./reviewPreferences";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
+import { pageFailure } from "@/api/pageFailure";
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
@@ -322,6 +323,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
       const { id: seq, command, args } = msg;
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
       const watch = msg.type === "cf:view:watchResource";
+      const hostRead = watch || msg.type === "cf:view:read";
       if (resources.current.has(seq)) return;
       const respond = (result: object) => {
         if (handle.current === port) port.post({ type: watch ? "cf:view:resource" : "cf:view:response", id: seq, result }, "*");
@@ -339,7 +341,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {
-        respond({ ok: false, error: "Command unavailable for this page or gesture" });
+        respond({ ok: false, error: "Command unavailable for this page or gesture", ...(hostRead && { code: hidden ? "unavailable" : "failed" }) });
         return;
       }
       const argsJson = JSON.stringify(args);
@@ -357,7 +359,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
             if (!feeds.hidden) warm?.update(result);
             respond(result);
           },
-          onError: err => { board?.update(seq); warm?.release(); respond({ ok: false, error: errorMessage(err) }); },
+          onError: err => { board?.update(seq); warm?.release(); respond({ ok: false, ...pageFailure(err) }); },
         }), warm?.release);
         resources.current.set(seq, () => { board?.update(seq); warm?.release(); stop(); });
         return;
@@ -390,7 +392,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
             void followRevert(request, page.model, args, result.data, controller.signal);
           }
         }, (err: unknown) => {
-          if (!controller.signal.aborted) respond({ ok: false, reason: "failed", error: errorMessage(err) });
+          if (!controller.signal.aborted) respond({ ok: false, reason: "failed", ...(hostRead ? pageFailure(err) : { error: errorMessage(err) }) });
         })
         .finally(() => {
           if (resources.current.get(seq) === cancel) resources.current.delete(seq);

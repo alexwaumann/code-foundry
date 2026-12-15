@@ -602,6 +602,14 @@ message FrontendResource {
   // A failed refresh preserves the last successful snapshot in the client.
   string error = 2;
   StreamHeartbeat heartbeat = 3;
+  // Set with error: one of pageapi.ErrorCodes (pluginsdk/pageapi).
+  string code = 4;
+}
+
+// PageReadFailure is the error detail of a page's read or watch that was refused or failed.
+message PageReadFailure {
+  // One of pageapi.ErrorCodes (pluginsdk/pageapi), for the page beside the error's text.
+  string code = 1;
 }
 
 message FrontendAsset {

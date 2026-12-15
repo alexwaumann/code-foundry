@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
 
@@ -70,8 +71,8 @@ func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
 		}
 		for _, names := range [][]string{f.Reads, f.Commands} {
 			for _, name := range names {
-				if spec, ok := pluginsdk.PageCommand(name); ok && len(spec.Args) > 0 {
-					p.Arguments[name] = spec.Args
+				if op, ok := pageapi.Lookup(name); ok && len(op.Args()) > 0 {
+					p.Arguments[name] = pageapi.Names(op.Args())
 				}
 			}
 		}
@@ -153,7 +154,7 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 		out.Asked, out.Message, out.ExitCode = r.Asked, r.Message, r.ExitCode
 		// Navigation reports only existing and focused. Ordinary writes
 		// can contain records outside the page's read grants.
-		if spec, _ := pluginsdk.PageCommand(q.Invoke); q.Read != "" || spec.Navigation {
+		if op, _ := pageapi.Lookup(q.Invoke); q.Read != "" || op.Kind == pageapi.Navigation {
 			out.Data = r.JSON
 		}
 		return nil

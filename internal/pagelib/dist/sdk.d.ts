@@ -855,64 +855,336 @@ declare module "@cf/internal/pagelib/VirtualList" {
   /** A vertical list that scrolls with the document. Rows can wrap and change height. */
   export function VirtualList(props: VirtualListProps): import("react").JSX.Element;
 }
-declare module "@cf/internal/pagelib/patch" {
-  export type PatchBlock = {
-      type: "context";
-      lines: string[];
-  } | {
-      type: "change";
-      before: string[];
-      after: string[];
-  };
-  export interface PatchHunk {
-      heading: string;
-      /** Zero-based offsets into the original and updated files. */
-      oldStart: number;
-      newStart: number;
-      /** Lines keep their original line endings. */
-      blocks: PatchBlock[];
+declare module "@cf/internal/pagelib/operations" {
+  /** Why a read or a watch failed. */
+  export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "too-large" | "failed";
+  /** The reads a page can also watch. */
+  export type WatchName = "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.viewer";
+  /** Every read: what it takes, and its result. */
+  export interface ReadTypes {
+      /** Whether the task's companion terminal is open. */
+      "companion.status": [
+          {
+              task: string;
+          },
+          CompanionState
+      ];
+      /** The user's pull requests for one branch of a repository. */
+      "pr.branch": [
+          {
+              /** owner/name */
+              repo: string;
+              /** The head branch. */
+              branch: string;
+          },
+          GetBranchPullRequestsResponse
+      ];
+      /** A pull request's checks. Only a plugin's page with a linked thread may leave the target out. */
+      "pr.checks": [
+          {
+              /** owner/name */
+              "repo-slug"?: string;
+              number?: number;
+          },
+          PullRequestChecks
+      ];
+      /** The user's pull requests, the reviews asked of them and their recent activity. */
+      "pr.dashboard": [
+          {
+              /** Also the pull requests of the user's projects, by anyone. */
+              projects?: boolean;
+          },
+          GetDashboardResponse
+      ];
+      /** One pull request with its reviews, conversations, commits and checks. */
+      "pr.detail": [PullRequestTarget, GetPullRequestDetailResponse];
+      /** One part of a pull request's patch at a given head commit. */
+      "pr.diff": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              /** The full commit. */
+              headSha: string;
+              /** Counted from 0. A later part needs the first one's revision. */
+              part?: number;
+              revision?: string;
+          },
+          DiffPart
+      ];
+      /** One file of the head repository at a pull request's head commit. */
+      "pr.file": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              /** The full commit. */
+              headSha: string;
+              /** Relative to the repository. */
+              path: string;
+          },
+          PullRequestFile
+      ];
+      /** A GitHub-hosted raster image from the current pull request. */
+      "pr.image": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              url: string;
+          },
+          PullRequestImage
+      ];
+      /** Who can be asked to review a pull request, narrowed by a search. */
+      "pr.reviewers": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              query?: string;
+          },
+          ListReviewerCandidatesResponse
+      ];
+      /** The GitHub account the user is signed in to. */
+      "pr.viewer": [Record<string, never>, GetViewerResponse];
+      /** The user's projects. */
+      "project.list": [
+          Record<string, never>,
+          {
+              projects?: ProjectSummary[];
+          }
+      ];
+      /** One thread. */
+      "thread.get": [
+          {
+              /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+              id?: string;
+          },
+          ThreadSummary
+      ];
+      /** The user's threads, all or those a filter matches. */
+      "thread.list": [
+          ThreadFilter,
+          {
+              threads?: ThreadSummary[];
+          }
+      ];
+      /** The user's workspaces. */
+      "workspace.list": [
+          Record<string, never>,
+          {
+              workspaces?: WorkspaceSummary[];
+          }
+      ];
   }
-  export interface PatchFile {
-      path: string;
-      previousPath: string;
-      status: "added" | "deleted" | "modified" | "renamed";
-      binary: boolean;
-      added: number;
-      deleted: number;
-      hunks: PatchHunk[];
+  /** Every action and navigation: what it takes, and its result. */
+  export interface CommandTypes {
+      /** Lets go of the task's companion terminal and keeps it open. */
+      "companion.detach": [
+          {
+              task: string;
+          },
+          null
+      ];
+      /** Focuses the task's companion terminal if it is open. */
+      "companion.focus": [
+          {
+              task: string;
+          },
+          null
+      ];
+      /** Opens the task's companion terminal, or focuses it. */
+      "companion.open": [
+          {
+              task: string;
+          },
+          null
+      ];
+      /** Merges the pull request once its requirements are met, or stops waiting with off. */
+      "pr.auto-merge": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              off?: boolean;
+              method?: MergeMethod;
+              headSha?: string;
+          },
+          null
+      ];
+      /** Copies the host's branch name for the expected head. */
+      "pr.branch.copy": [PullRequestRevision, null];
+      /** Ticks or clears a task in the description. */
+      "pr.checkbox": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              /** Counted from 0, in the description. */
+              index: number;
+              /** The task as shown. */
+              text: string;
+              checked: boolean;
+          },
+          null
+      ];
+      /** Closes the pull request. */
+      "pr.close": [PullRequestTarget, null];
+      /** Comments on the pull request. */
+      "pr.comment": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              body: string;
+          },
+          null
+      ];
+      /** Opens the pull request's diff in a tab, at a file. */
+      "pr.diff.show": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              path?: string;
+          },
+          NavigationResult
+      ];
+      /** Turns the pull request back into a draft. */
+      "pr.draft": [PullRequestTarget, null];
+      /** Opens the pull request on GitHub. */
+      "pr.github.open": [PullRequestTarget, null];
+      /** Copies the pull request's link. */
+      "pr.link.copy": [PullRequestTarget, null];
+      /** Opens a link found in this pull request. Other sites require a host prompt. */
+      "pr.link.open": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              url: string;
+          },
+          null
+      ];
+      /** Merges the pull request if its head is still the commit shown. */
+      "pr.merge": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              method: MergeMethod;
+              /** The full commit the user was shown. */
+              headSha: string;
+              deleteBranch?: boolean;
+          },
+          MergeOutcome | null
+      ];
+      /** Marks a draft ready for review. */
+      "pr.ready": [PullRequestTarget, null];
+      /** Fetches the pull request from GitHub now. */
+      "pr.refresh": [PullRequestTarget, null];
+      /** Reopens the pull request. */
+      "pr.reopen": [PullRequestTarget, null];
+      /** Opens a pull request that reverts a merged one. */
+      "pr.revert": [PullRequestTarget, RevertOutcome | null];
+      /** Submits a review. Only an approval may leave the body out. */
+      "pr.review": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              verdict: ReviewVerdict;
+              body?: string;
+          },
+          null
+      ];
+      /** Asks somebody for a review, or takes the request back. */
+      "pr.review.request": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              login: string;
+              kind?: ReviewerChoice;
+              /** False takes the request back. */
+              requested?: boolean;
+          },
+          null
+      ];
+      /** Opens the dashboard's project search on GitHub. */
+      "pr.search.open": [
+          {
+              kind: ProjectSearch;
+          },
+          null
+      ];
+      /** Opens the pull request in a tab. */
+      "pr.show": [PullRequestTarget, NavigationResult];
+      /** Asks a thread the user picks about the pull request. */
+      "pr.thread.ask": [PullRequestTarget, null];
+      /** Has a thread the user picks explain the pull request. */
+      "pr.thread.explain": [PullRequestTarget, null];
+      /** Has a thread the user picks fix the review's findings. */
+      "pr.thread.fix": [PullRequestTarget, null];
+      /** Links the pull request to a thread the user picks. */
+      "pr.thread.link": [PullRequestTarget, null];
+      /** Gives a thread the user picks one task of the pull request. */
+      "pr.thread.task": [
+          {
+              /** owner/name */
+              repo: string;
+              number: number;
+              kind: PullRequestTaskKind;
+          },
+          null
+      ];
+      /** Opens another surface of this plugin, for an item or a pull request if it has that scope. */
+      "surface.open": [
+          {
+              surface: string;
+              repo?: string;
+              number?: number;
+              item?: string;
+          },
+          NavigationResult
+      ];
+      /** Archives the thread. */
+      "thread.archive": [
+          {
+              /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+              id?: string;
+          },
+          null
+      ];
+      /** Pins the thread in the sidebar, or unpins it. */
+      "thread.pin": [
+          {
+              pinned: boolean;
+              /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+              id?: string;
+          },
+          null
+      ];
+      /** Renames the thread. */
+      "thread.rename": [
+          {
+              name: string;
+              /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+              id?: string;
+          },
+          null
+      ];
   }
-  /** Use the host parser but keep mutable renderer state and dependencies out of the SDK types. */
-  export function parse(text: string): PatchFile[];
-}
-declare module "@cf/internal/pagelib/resourceTypes" {
-  export interface GetViewerResponse {
-      viewer?: GhViewer;
-      authenticated: boolean;
+  export interface CompanionState {
+      state: CompanionPlace;
+      retained: boolean;
+  }
+  export type CompanionPlace = "missing" | "open" | "hidden";
+  export type MergeMethod = "merge" | "squash" | "rebase";
+  export interface GetBranchPullRequestsResponse {
+      pullRequests: PullRequest[];
       fetchedAt?: string;
       lastError: string;
-  }
-  export interface GhViewer {
-      login: string;
-      name: string;
-      avatarUrl: string;
-      url: string;
-  }
-  export interface GetDashboardResponse {
-      viewer?: GhViewer;
-      authenticated: boolean;
-      authored: PullRequest[];
-      reviewRequested: PullRequest[];
-      recentlyMerged: PullRequest[];
-      stats?: ActivityStats;
-      fetchedAt?: string;
-      lastError: string;
-      trackedSlugs: string[];
-      reviewed: PullRequest[];
-      dashboardsDisabled: boolean;
-      projectOpen?: ProjectPullRequests;
-      projectMerged?: ProjectPullRequests;
-      projectsFetchedAt?: string;
-      projectsLastError: string;
   }
   export interface PullRequest {
       repoSlug: string;
@@ -964,6 +1236,55 @@ declare module "@cf/internal/pagelib/resourceTypes" {
       commitSha: string;
   }
   export type PullRequestReviewState = "PULL_REQUEST_REVIEW_STATE_UNSPECIFIED" | "PULL_REQUEST_REVIEW_STATE_PENDING" | "PULL_REQUEST_REVIEW_STATE_COMMENTED" | "PULL_REQUEST_REVIEW_STATE_APPROVED" | "PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED" | "PULL_REQUEST_REVIEW_STATE_DISMISSED";
+  export interface PullRequestRevision {
+      /** owner/name */
+      repo: string;
+      number: number;
+      /** The full commit. */
+      headSha: string;
+  }
+  export interface PullRequestChecks {
+      repo: string;
+      number: number;
+      url?: string;
+      headSha?: string;
+      lastError?: string;
+      checks: {
+          name: string;
+          status: string;
+          conclusion?: string;
+          provider: string;
+          url?: string;
+      }[] | null;
+  }
+  export interface PullRequestTarget {
+      /** owner/name */
+      repo: string;
+      number: number;
+  }
+  export interface GetDashboardResponse {
+      viewer?: GhViewer;
+      authenticated: boolean;
+      authored: PullRequest[];
+      reviewRequested: PullRequest[];
+      recentlyMerged: PullRequest[];
+      stats?: ActivityStats;
+      fetchedAt?: string;
+      lastError: string;
+      trackedSlugs: string[];
+      reviewed: PullRequest[];
+      dashboardsDisabled: boolean;
+      projectOpen?: ProjectPullRequests;
+      projectMerged?: ProjectPullRequests;
+      projectsFetchedAt?: string;
+      projectsLastError: string;
+  }
+  export interface GhViewer {
+      login: string;
+      name: string;
+      avatarUrl: string;
+      url: string;
+  }
   export interface ActivityStats {
       months: MonthActivity[];
       commitsSource: string;
@@ -1076,11 +1397,41 @@ declare module "@cf/internal/pagelib/resourceTypes" {
   export type CheckStatus = "CHECK_STATUS_UNSPECIFIED" | "CHECK_STATUS_QUEUED" | "CHECK_STATUS_IN_PROGRESS" | "CHECK_STATUS_COMPLETED" | "CHECK_STATUS_WAITING" | "CHECK_STATUS_PENDING" | "CHECK_STATUS_REQUESTED";
   export type CheckConclusion = "CHECK_CONCLUSION_UNSPECIFIED" | "CHECK_CONCLUSION_SUCCESS" | "CHECK_CONCLUSION_FAILURE" | "CHECK_CONCLUSION_NEUTRAL" | "CHECK_CONCLUSION_CANCELLED" | "CHECK_CONCLUSION_SKIPPED" | "CHECK_CONCLUSION_TIMED_OUT" | "CHECK_CONCLUSION_ACTION_REQUIRED" | "CHECK_CONCLUSION_STALE" | "CHECK_CONCLUSION_STARTUP_FAILURE";
   export type PullRequestMergeMethod = "PULL_REQUEST_MERGE_METHOD_UNSPECIFIED" | "PULL_REQUEST_MERGE_METHOD_MERGE" | "PULL_REQUEST_MERGE_METHOD_SQUASH" | "PULL_REQUEST_MERGE_METHOD_REBASE";
-  export interface GetBranchPullRequestsResponse {
-      pullRequests: PullRequest[];
-      fetchedAt?: string;
-      lastError: string;
+  export interface DiffPart {
+      headSha: string;
+      baseSha: string;
+      revision: string;
+      more: boolean;
+      truncated: boolean;
+      /** Base64 bytes. A single UTF-8 character can span two parts. */
+      contents: string;
   }
+  export interface NavigationResult {
+      /** The tab was already open. */
+      existing: boolean;
+      focused: boolean;
+  }
+  export interface PullRequestFile {
+      /** Base64 bytes. */
+      contents: string;
+      truncated: boolean;
+      binary: boolean;
+      notFound: boolean;
+  }
+  export interface PullRequestImage {
+      mime: string;
+      /** Base64 bytes. */
+      contents: string;
+  }
+  export interface MergeOutcome {
+      merged: boolean;
+      branchDeleted: boolean;
+  }
+  export interface RevertOutcome {
+      number: number;
+  }
+  export type ReviewVerdict = "approve" | "comment" | "request-changes";
+  export type ReviewerChoice = "user" | "team";
   export interface ListReviewerCandidatesResponse {
       candidates: ReviewerCandidate[];
   }
@@ -1093,6 +1444,81 @@ declare module "@cf/internal/pagelib/resourceTypes" {
       isRequested: boolean;
   }
   export type ReviewerKind = "REVIEWER_KIND_UNSPECIFIED" | "REVIEWER_KIND_USER" | "REVIEWER_KIND_TEAM";
+  export type ProjectSearch = "open" | "merged";
+  export type PullRequestTaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
+  export interface GetViewerResponse {
+      viewer?: GhViewer;
+      authenticated: boolean;
+      fetchedAt?: string;
+      lastError: string;
+  }
+  export interface ProjectSummary {
+      id: string;
+      name: string;
+      path: string;
+      githubSlug?: string;
+  }
+  export interface ThreadSummary {
+      id: string;
+      name?: string;
+      status?: ThreadStatus;
+      model?: string;
+      statusReason?: string;
+      branch?: string;
+      projectId?: string;
+      createdAt?: string;
+      lastActivityAt?: string;
+      archivedAt?: string;
+      pinned?: boolean;
+  }
+  export type ThreadStatus = "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
+  export interface ThreadFilter {
+      archived?: boolean;
+      status?: ThreadActivity;
+      state?: ThreadState;
+      project?: string;
+      workspace?: string;
+      label?: string;
+      limit?: number;
+  }
+  export type ThreadActivity = "busy" | "idle" | "attention" | "error";
+  export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
+  export interface WorkspaceSummary {
+      id: string;
+      name: string;
+      /** Project ids. */
+      members?: string[];
+      rootPath?: string;
+  }
+}
+declare module "@cf/internal/pagelib/patch" {
+  export type PatchBlock = {
+      type: "context";
+      lines: string[];
+  } | {
+      type: "change";
+      before: string[];
+      after: string[];
+  };
+  export interface PatchHunk {
+      heading: string;
+      /** Zero-based offsets into the original and updated files. */
+      oldStart: number;
+      newStart: number;
+      /** Lines keep their original line endings. */
+      blocks: PatchBlock[];
+  }
+  export interface PatchFile {
+      path: string;
+      previousPath: string;
+      status: "added" | "deleted" | "modified" | "renamed";
+      binary: boolean;
+      added: number;
+      deleted: number;
+      hunks: PatchHunk[];
+  }
+  /** Use the host parser but keep mutable renderer state and dependencies out of the SDK types. */
+  export function parse(text: string): PatchFile[];
 }
 declare module "@cf/ui" {
   /**
@@ -1140,8 +1566,8 @@ declare module "@cf/view" {
   export { VirtualList, type VirtualListProps } from "@cf/internal/pagelib/VirtualList";
   export { Markdown, type MarkdownProps } from "@cf/internal/pagelib/Markdown";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";
-  import type { GetViewerResponse, GetDashboardResponse, GetBranchPullRequestsResponse, GetPullRequestDetailResponse, ListReviewerCandidatesResponse } from "@cf/internal/pagelib/resourceTypes";
-  export type * from "@cf/internal/pagelib/resourceTypes";
+  import type { CommandTypes, PageErrorCode, PullRequestRevision, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "@cf/internal/pagelib/operations";
+  export type * from "@cf/internal/pagelib/operations";
   export interface ViewContext {
       /** Stable item scope, or the pair repo/number on a PR scope. */
       item?: string;
@@ -1185,131 +1611,7 @@ declare module "@cf/view" {
       snapshot: boolean;
       event: T;
   }
-  export interface ThreadFilter {
-      archived?: boolean;
-      status?: "busy" | "idle" | "attention" | "error";
-      state?: "starting" | "connected" | "closing" | "disconnected";
-      project?: string;
-      workspace?: string;
-      label?: string;
-      limit?: number;
-  }
-  export interface PullRequestChecks {
-      repo: string;
-      number: number;
-      url?: string;
-      headSha?: string;
-      lastError?: string;
-      checks: {
-          name: string;
-          status: string;
-          conclusion?: string;
-          provider: string;
-          url?: string;
-      }[] | null;
-  }
-  export type PullRequestTaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
-  export interface PullRequestTarget {
-      repo: string;
-      number: number;
-  }
-  export interface PullRequestRevision extends PullRequestTarget {
-      headSha: string;
-  }
-  export interface DiffPart {
-      headSha: string;
-      baseSha: string;
-      revision: string;
-      more: boolean;
-      truncated: boolean;
-      /** Base64 bytes. A single UTF-8 character can span two parts. */
-      contents: string;
-  }
   export type { PatchFile, PatchHunk, PatchBlock } from "@cf/internal/pagelib/patch";
-  export interface PageResources {
-      "pr.viewer": [Record<string, never>, GetViewerResponse];
-      "pr.dashboard": [{
-          projects?: boolean;
-      }, GetDashboardResponse];
-      "pr.branch": [{
-          repo: string;
-          branch: string;
-      }, GetBranchPullRequestsResponse];
-      "pr.detail": [PullRequestTarget, GetPullRequestDetailResponse];
-      "pr.reviewers": [PullRequestTarget & {
-          query?: string;
-      }, ListReviewerCandidatesResponse];
-  }
-  export type ResourceResult<T> = {
-      ok: true;
-      data: T;
-  } | {
-      ok: false;
-      error: string;
-      revoked?: boolean;
-  };
-  type ResourceReads = {
-      [K in keyof PageResources]: [
-          K extends "pr.viewer" | "pr.dashboard" ? [args?: PageResources[K][0], signal?: AbortSignal] : [args: PageResources[K][0], signal?: AbortSignal],
-          PageResources[K][1]
-      ];
-  };
-  /** Each entry pairs the accepted arguments with the command's JSON result. */
-  export interface PageReads extends ResourceReads {
-      "pr.diff": [[target: PullRequestRevision & {
-          part?: number;
-          revision?: string;
-      }, signal?: AbortSignal], DiffPart];
-      /** A GitHub-hosted raster image from the current PR detail. */
-      "pr.image": [[target: PullRequestTarget & {
-          url: string;
-      }, signal?: AbortSignal], {
-          mime: string;
-          contents: string;
-      }];
-      "pr.file": [[target: PullRequestRevision & {
-          path: string;
-      }, signal?: AbortSignal], {
-          contents: string;
-          truncated: boolean;
-          binary: boolean;
-          notFound: boolean;
-      }];
-      "companion.status": [[args: {
-          task: string;
-      }], {
-          state: "missing" | "open" | "hidden";
-          retained: boolean;
-      }];
-      "thread.list": [[filter?: ThreadFilter, signal?: AbortSignal], {
-          threads?: ThreadSummary[];
-      }];
-      /** Artifacts must name the target. A linked plugin omits the argument and reads its linked thread. */
-      "thread.get": [[target?: {
-          id: string;
-      }, signal?: AbortSignal], ThreadSummary];
-      "project.list": [[args?: Record<string, never>, signal?: AbortSignal], {
-          projects?: {
-              id: string;
-              name: string;
-              path: string;
-              githubSlug?: string;
-          }[];
-      }];
-      "workspace.list": [[args?: Record<string, never>, signal?: AbortSignal], {
-          workspaces?: {
-              id: string;
-              name: string;
-              members?: string[];
-              rootPath?: string;
-          }[];
-      }];
-      /** Omission is only supported for plugins with a linked thread. */
-      "pr.checks": [[target?: {
-          "repo-slug": string;
-          number: number;
-      }, signal?: AbortSignal], PullRequestChecks];
-  }
   type MergeMethod = "merge" | "squash" | "rebase";
   type ReviewArgs = {
       verdict: "approve";
@@ -1339,91 +1641,50 @@ declare module "@cf/view" {
       surface: string;
       item?: never;
   } & PullRequestTarget);
-  export interface NavigationResult {
-      existing: boolean;
-      focused: boolean;
-  }
-  export interface PageCommands {
-      "surface.open": [[target: SurfaceTarget], NavigationResult];
-      "pr.show": [[target: PullRequestTarget], NavigationResult];
-      "pr.search.open": [[args: {
-          kind: "open" | "merged";
-      }], null];
-      "pr.github.open": [[target: PullRequestTarget], null];
-      /** Only a link found in this PR. Other sites require a host prompt. */
-      "pr.link.open": [[args: PullRequestTarget & {
-          url: string;
-      }], null];
-      /** Copy the host's branch name for the expected head. */
-      "pr.branch.copy": [[target: PullRequestRevision], null];
-      "pr.link.copy": [[target: PullRequestTarget], null];
-      /** The host collects all questions and destinations. These never return thread details. */
-      "pr.thread.link": [[target: PullRequestTarget], null];
-      "pr.thread.ask": [[target: PullRequestTarget], null];
-      "pr.thread.explain": [[target: PullRequestTarget], null];
-      "pr.thread.fix": [[target: PullRequestTarget], null];
-      "pr.thread.task": [[target: PullRequestTarget & {
-          kind: PullRequestTaskKind;
-      }], null];
-      "pr.diff.show": [[target: PullRequestTarget & {
-          path?: string;
-      }], NavigationResult];
-      "pr.refresh": [[target: PullRequestTarget], null];
-      "pr.ready": [[target: PullRequestTarget], null];
-      "pr.draft": [[target: PullRequestTarget], null];
-      "pr.close": [[target: PullRequestTarget], null];
-      "pr.reopen": [[target: PullRequestTarget], null];
-      "pr.revert": [[target: PullRequestTarget], {
+  type Declared = ReadTypes & CommandTypes;
+  type Narrowed<T extends {
+      [K in keyof Declared]?: Declared[K][0];
+  }> = T;
+  /** Arguments that depend on each other, which a declaration cannot say. */
+  type DependentArgs = Narrowed<{
+      "surface.open": SurfaceTarget;
+      "pr.review": PullRequestTarget & ReviewArgs;
+      "pr.auto-merge": PullRequestTarget & AutoMergeArgs;
+      "pr.checks": {
+          "repo-slug": string;
           number: number;
-      } | null];
-      "pr.checkbox": [[args: PullRequestTarget & {
-          index: number;
-          text: string;
-          checked: boolean;
-      }], null];
-      "pr.review.request": [[args: PullRequestTarget & {
-          login: string;
-          kind?: "user" | "team";
-          requested?: boolean;
-      }], null];
-      "pr.review": [[args: PullRequestTarget & ReviewArgs], null];
-      "pr.comment": [[args: PullRequestTarget & {
-          body: string;
-      }], null];
-      "pr.merge": [[args: PullRequestTarget & {
-          method: MergeMethod;
-          headSha: string;
-          deleteBranch?: boolean;
-      }], {
-          merged: boolean;
-          branchDeleted: boolean;
-      } | null];
-      "pr.auto-merge": [[args: PullRequestTarget & AutoMergeArgs], null];
-      "companion.open": [[args: {
-          task: string;
-      }], null];
-      "companion.focus": [[args: {
-          task: string;
-      }], null];
-      "companion.detach": [[args: {
-          task: string;
-      }], null];
-      /** Artifacts must supply id. Linked plugin pages omit it and use the host's target. */
-      "thread.pin": [[args: {
-          pinned: boolean;
-          id?: string;
-      }], null];
-      "thread.rename": [[args: {
-          name: string;
-          id?: string;
-      }], null];
-      "thread.archive": [[args?: {
-          id?: string;
-      }], null];
-  }
-  export type HostResult<T> = {
+      };
+      "thread.get": {
+          id: string;
+      };
+  }>;
+  type ArgsOf<K extends keyof Declared> = K extends keyof DependentArgs ? DependentArgs[K] : Declared[K][0];
+  /** Arguments without a required member can be left out altogether. */
+  type Omissible<A> = A extends Record<string, never> ? true : Partial<A> extends A ? true : false;
+  type Call<K extends keyof Declared, Rest extends unknown[] = []> = Omissible<Declared[K][0]> extends true ? [args?: ArgsOf<K>, ...Rest] : [args: ArgsOf<K>, ...Rest];
+  export type PageResources = Pick<ReadTypes, WatchName>;
+  export type ResourceResult<T> = {
+      ok: true;
+      data: T;
+  } | {
       ok: false;
       error: string;
+      code?: PageErrorCode;
+      revoked?: boolean;
+  };
+  /** Each entry pairs the accepted arguments with the command's JSON result. */
+  export type PageReads = {
+      [K in keyof ReadTypes]: [K extends "companion.status" ? Call<K> : Call<K, [signal?: AbortSignal]>, ReadTypes[K][1]];
+  };
+  export type PageCommands = {
+      [K in keyof CommandTypes]: [Call<K>, CommandTypes[K][1]];
+  };
+  export type HostResult<T> = 
+  /** A failed read has a code; an action or a navigation that did not run has a reason. */
+  {
+      ok: false;
+      error: string;
+      code?: PageErrorCode;
       revoked?: boolean;
       reason?: "declined" | "cancelled" | "timeout" | "failed";
   } | {
@@ -1616,6 +1877,7 @@ declare module "@cf/view" {
       loading: boolean;
       data?: PageResources[K][1];
       error?: string;
+      code?: PageErrorCode;
   };
   /** Save a small JSON preference across reopens of this page and context. */
   export function usePreference<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void];
@@ -1623,20 +1885,6 @@ declare module "@cf/view" {
   export function useDraft<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void];
   /** Keep one subscription through re-renders, always delivering to the latest callback. */
   export function useEvent<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): void;
-  /** Fields used by the thread list. The wire format is EventService protojson. */
-  export interface ThreadSummary {
-      id: string;
-      name?: string;
-      status?: "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
-      model?: string;
-      statusReason?: string;
-      branch?: string;
-      projectId?: string;
-      createdAt?: string;
-      lastActivityAt?: string;
-      archivedAt?: string;
-      pinned?: boolean;
-  }
   export interface ThreadListEvent {
       threadList: {
           snapshot?: {

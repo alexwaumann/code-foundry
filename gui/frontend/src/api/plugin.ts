@@ -36,6 +36,7 @@ import { toUiContext, type UiContextView } from "./command";
 import type { BarsData, StatsData } from "./pluginCharts";
 import type { TableData } from "./pluginTable";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { streamedFailure, type PageFailure } from "./pageFailure";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { ms } from "./timestamp";
 
@@ -1025,7 +1026,7 @@ export async function pagePreferences(instance: string, preferencesId: string, s
   return response.stateJson;
 }
 
-export type ResourceResultView = { ok: true; data: unknown } | { ok: false; error: string };
+export type ResourceResultView = { ok: true; data: unknown } | ({ ok: false } & PageFailure);
 
 export async function* watchFrontendResource(req: {
   instance: string; binding: string; version: number; resource: string; argsJson: string;
@@ -1033,7 +1034,7 @@ export async function* watchFrontendResource(req: {
   const c = await daemon.client(PluginService);
   for await (const msg of c.watchFrontendResource({ ...req, version: BigInt(req.version) }, { signal })) {
     if (msg.heartbeat) yield HEARTBEAT;
-    else if (msg.error) yield { ok: false, error: msg.error };
+    else if (msg.error) yield streamedFailure(msg);
     else yield { ok: true, data: JSON.parse(msg.dataJson) as unknown };
   }
 }

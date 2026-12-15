@@ -8,8 +8,8 @@ export { VirtualList, type VirtualListProps } from "./VirtualList";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
 
-import type { GetViewerResponse, GetDashboardResponse, GetBranchPullRequestsResponse, GetPullRequestDetailResponse, ListReviewerCandidatesResponse } from "./resourceTypes";
-export type * from "./resourceTypes";
+import type { CommandTypes, PageErrorCode, PullRequestRevision, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "./operations";
+export type * from "./operations";
 
 export interface ViewContext {
   /** Stable item scope, or the pair repo/number on a PR scope. */
@@ -52,71 +52,7 @@ export interface SourceEvent<T = unknown> {
   event: T;
 }
 
-export interface ThreadFilter {
-  archived?: boolean;
-  status?: "busy" | "idle" | "attention" | "error";
-  state?: "starting" | "connected" | "closing" | "disconnected";
-  project?: string;
-  workspace?: string;
-  label?: string;
-  limit?: number;
-}
-
-export interface PullRequestChecks {
-  repo: string;
-  number: number;
-  url?: string;
-  headSha?: string;
-  lastError?: string;
-  checks: { name: string; status: string; conclusion?: string; provider: string; url?: string }[] | null;
-}
-
-export type PullRequestTaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
-export interface PullRequestTarget { repo: string; number: number }
-export interface PullRequestRevision extends PullRequestTarget { headSha: string }
-export interface DiffPart {
-  headSha: string;
-  baseSha: string;
-  revision: string;
-  more: boolean;
-  truncated: boolean;
-  /** Base64 bytes. A single UTF-8 character can span two parts. */
-  contents: string;
-}
 export type { PatchFile, PatchHunk, PatchBlock } from "./patch";
-export interface PageResources {
-  "pr.viewer": [Record<string, never>, GetViewerResponse];
-  "pr.dashboard": [{ projects?: boolean }, GetDashboardResponse];
-  "pr.branch": [{ repo: string; branch: string }, GetBranchPullRequestsResponse];
-  "pr.detail": [PullRequestTarget, GetPullRequestDetailResponse];
-  "pr.reviewers": [PullRequestTarget & { query?: string }, ListReviewerCandidatesResponse];
-}
-export type ResourceResult<T> = { ok: true; data: T } | { ok: false; error: string; revoked?: boolean };
-type ResourceReads = {
-  [K in keyof PageResources]: [
-    K extends "pr.viewer" | "pr.dashboard"
-      ? [args?: PageResources[K][0], signal?: AbortSignal]
-      : [args: PageResources[K][0], signal?: AbortSignal],
-    PageResources[K][1],
-  ];
-};
-
-/** Each entry pairs the accepted arguments with the command's JSON result. */
-export interface PageReads extends ResourceReads {
-  "pr.diff": [[target: PullRequestRevision & { part?: number; revision?: string }, signal?: AbortSignal], DiffPart];
-  /** A GitHub-hosted raster image from the current PR detail. */
-  "pr.image": [[target: PullRequestTarget & { url: string }, signal?: AbortSignal], { mime: string; contents: string }];
-  "pr.file": [[target: PullRequestRevision & { path: string }, signal?: AbortSignal], { contents: string; truncated: boolean; binary: boolean; notFound: boolean }];
-  "companion.status": [[args: { task: string }], { state: "missing" | "open" | "hidden"; retained: boolean }];
-  "thread.list": [[filter?: ThreadFilter, signal?: AbortSignal], { threads?: ThreadSummary[] }];
-  /** Artifacts must name the target. A linked plugin omits the argument and reads its linked thread. */
-  "thread.get": [[target?: { id: string }, signal?: AbortSignal], ThreadSummary];
-  "project.list": [[args?: Record<string, never>, signal?: AbortSignal], { projects?: { id: string; name: string; path: string; githubSlug?: string }[] }];
-  "workspace.list": [[args?: Record<string, never>, signal?: AbortSignal], { workspaces?: { id: string; name: string; members?: string[]; rootPath?: string }[] }];
-  /** Omission is only supported for plugins with a linked thread. */
-  "pr.checks": [[target?: { "repo-slug": string; number: number }, signal?: AbortSignal], PullRequestChecks];
-}
-
 type MergeMethod = "merge" | "squash" | "rebase";
 type ReviewArgs = { verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string };
 type AutoMergeArgs = { off: true } | { off?: false; method: MergeMethod; headSha: string };
@@ -125,48 +61,36 @@ export type SurfaceTarget =
   | { surface: string; item?: never; repo?: never; number?: never }
   | { surface: string; item: string; repo?: never; number?: never }
   | ({ surface: string; item?: never } & PullRequestTarget);
-export interface NavigationResult { existing: boolean; focused: boolean }
 
-export interface PageCommands {
-  "surface.open": [[target: SurfaceTarget], NavigationResult];
-  "pr.show": [[target: PullRequestTarget], NavigationResult];
-  "pr.search.open": [[args: { kind: "open" | "merged" }], null];
-  "pr.github.open": [[target: PullRequestTarget], null];
-  /** Only a link found in this PR. Other sites require a host prompt. */
-  "pr.link.open": [[args: PullRequestTarget & { url: string }], null];
-  /** Copy the host's branch name for the expected head. */
-  "pr.branch.copy": [[target: PullRequestRevision], null];
-  "pr.link.copy": [[target: PullRequestTarget], null];
-  /** The host collects all questions and destinations. These never return thread details. */
-  "pr.thread.link": [[target: PullRequestTarget], null];
-  "pr.thread.ask": [[target: PullRequestTarget], null];
-  "pr.thread.explain": [[target: PullRequestTarget], null];
-  "pr.thread.fix": [[target: PullRequestTarget], null];
-  "pr.thread.task": [[target: PullRequestTarget & { kind: PullRequestTaskKind }], null];
-  "pr.diff.show": [[target: PullRequestTarget & { path?: string }], NavigationResult];
-  "pr.refresh": [[target: PullRequestTarget], null];
-  "pr.ready": [[target: PullRequestTarget], null];
-  "pr.draft": [[target: PullRequestTarget], null];
-  "pr.close": [[target: PullRequestTarget], null];
-  "pr.reopen": [[target: PullRequestTarget], null];
-  "pr.revert": [[target: PullRequestTarget], { number: number } | null];
-  "pr.checkbox": [[args: PullRequestTarget & { index: number; text: string; checked: boolean }], null];
-  "pr.review.request": [[args: PullRequestTarget & { login: string; kind?: "user" | "team"; requested?: boolean }], null];
-  "pr.review": [[args: PullRequestTarget & ReviewArgs], null];
-  "pr.comment": [[args: PullRequestTarget & { body: string }], null];
-  "pr.merge": [[args: PullRequestTarget & { method: MergeMethod; headSha: string; deleteBranch?: boolean }], { merged: boolean; branchDeleted: boolean } | null];
-  "pr.auto-merge": [[args: PullRequestTarget & AutoMergeArgs], null];
-  "companion.open": [[args: { task: string }], null];
-  "companion.focus": [[args: { task: string }], null];
-  "companion.detach": [[args: { task: string }], null];
-  /** Artifacts must supply id. Linked plugin pages omit it and use the host's target. */
-  "thread.pin": [[args: { pinned: boolean; id?: string }], null];
-  "thread.rename": [[args: { name: string; id?: string }], null];
-  "thread.archive": [[args?: { id?: string }], null];
-}
+type Declared = ReadTypes & CommandTypes;
+type Narrowed<T extends { [K in keyof Declared]?: Declared[K][0] }> = T;
+/** Arguments that depend on each other, which a declaration cannot say. */
+type DependentArgs = Narrowed<{
+  "surface.open": SurfaceTarget;
+  "pr.review": PullRequestTarget & ReviewArgs;
+  "pr.auto-merge": PullRequestTarget & AutoMergeArgs;
+  "pr.checks": { "repo-slug": string; number: number };
+  "thread.get": { id: string };
+}>;
+type ArgsOf<K extends keyof Declared> = K extends keyof DependentArgs ? DependentArgs[K] : Declared[K][0];
+/** Arguments without a required member can be left out altogether. */
+type Omissible<A> = A extends Record<string, never> ? true : Partial<A> extends A ? true : false;
+type Call<K extends keyof Declared, Rest extends unknown[] = []> = Omissible<Declared[K][0]> extends true
+  ? [args?: ArgsOf<K>, ...Rest]
+  : [args: ArgsOf<K>, ...Rest];
+
+export type PageResources = Pick<ReadTypes, WatchName>;
+export type ResourceResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: PageErrorCode; revoked?: boolean };
+
+/** Each entry pairs the accepted arguments with the command's JSON result. */
+export type PageReads = {
+  [K in keyof ReadTypes]: [K extends "companion.status" ? Call<K> : Call<K, [signal?: AbortSignal]>, ReadTypes[K][1]];
+};
+export type PageCommands = { [K in keyof CommandTypes]: [Call<K>, CommandTypes[K][1]] };
 
 export type HostResult<T> =
-  | { ok: false; error: string; revoked?: boolean; reason?: "declined" | "cancelled" | "timeout" | "failed" }
+  /** A failed read has a code; an action or a navigation that did not run has a reason. */
+  | { ok: false; error: string; code?: PageErrorCode; revoked?: boolean; reason?: "declined" | "cancelled" | "timeout" | "failed" }
   | { ok: true; asked: true; message: string }
   | { ok: true; asked: false; exitCode: number; message: string; data: T };
 
@@ -366,7 +290,7 @@ export function useView<Model = ViewContext>(): Snapshot<Model> | null {
  * the same key. Pass null to suspend a subscription. */
 export function useResource<K extends keyof PageResources>(name: K, args: PageResources[K][0] | null) {
   type Data = PageResources[K][1];
-  type State = { loading: boolean; data?: Data; error?: string };
+  type State = { loading: boolean; data?: Data; error?: string; code?: PageErrorCode };
   const key = JSON.stringify(args);
   const store = useMemo(() => {
     const query = JSON.parse(key) as PageResources[K][0] | null;
@@ -374,7 +298,7 @@ export function useResource<K extends keyof PageResources>(name: K, args: PageRe
     return {
       get: () => state,
       subscribe: (notify: () => void) => query === null ? () => {} : client.watch(name, query, result => {
-        state = result.ok ? { loading: false, data: result.data } : { ...(result.revoked ? {} : state), loading: false, error: result.error };
+        state = result.ok ? { loading: false, data: result.data } : { ...(result.revoked ? {} : state), loading: false, error: result.error, code: result.code };
         notify();
       }),
     };
@@ -412,21 +336,6 @@ function useValue<T>(field: "state" | "draft", name: string, initial: T): [T, (n
 export function useEvent<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): void {
   const receive = useEffectEvent(listener);
   useEffect(() => view.on<T>(source, (event) => { receive(event); }), [source]);
-}
-
-/** Fields used by the thread list. The wire format is EventService protojson. */
-export interface ThreadSummary {
-  id: string;
-  name?: string;
-  status?: "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
-  model?: string;
-  statusReason?: string;
-  branch?: string;
-  projectId?: string;
-  createdAt?: string;
-  lastActivityAt?: string;
-  archivedAt?: string;
-  pinned?: boolean;
 }
 
 export interface ThreadListEvent {

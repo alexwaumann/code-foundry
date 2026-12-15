@@ -2,6 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import { daemon } from "./endpoint";
 import type { ArtifactDocument } from "./page";
+import { streamedFailure, type PageFailure } from "./pageFailure";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 
 export interface ArtifactQuery extends ArtifactDocument {
@@ -9,7 +10,7 @@ export interface ArtifactQuery extends ArtifactDocument {
   argsJson: string;
 }
 
-export type ArtifactResult = { ok: true; data: unknown } | { ok: false; error: string; revoked?: boolean };
+export type ArtifactResult = { ok: true; data: unknown } | ({ ok: false; revoked?: boolean } & PageFailure);
 
 export function artifactAccessLost(error: unknown): boolean {
   return error instanceof ConnectError && error.code === Code.PermissionDenied;
@@ -42,7 +43,7 @@ export async function* watchArtifactResource(query: ArtifactQuery, signal: Abort
   const client = await daemon.client(PageService);
   for await (const msg of client.watchArtifactResource({ query }, { signal })) {
     if (msg.heartbeat) yield HEARTBEAT;
-    else if (msg.error) yield { ok: false, error: msg.error };
+    else if (msg.error) yield streamedFailure(msg);
     else yield { ok: true, data: JSON.parse(msg.dataJson) as unknown };
   }
 }

@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { ReviewerCandidate } from "@/pagelib/resourceTypes";
+import type { ReviewerCandidate } from "@/pagelib/operations";
 import type { PluginPage } from "@/api/plugin";
 import { useMergeMethodDefault, setMergeMethodDefault } from "@/stores/mergeDefaults";
 import { useRecentReviewers, addRecentReviewer, removeRecentReviewer } from "@/stores/reviewerRecents";

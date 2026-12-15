@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestFrontendCalls(t *testing.T) {
@@ -177,15 +178,14 @@ func (e *env) frontendCalls() (plugin.FrontendCall, plugin.FrontendCall, *watche
 		w := &watcher{t: t, key: key, ch: ch, cancel: cancel}
 		v := w.view("bound page", func(v *plugin.SurfaceView) bool { return v.Frontend != nil })
 		var reads, writes []string
-		for _, name := range pluginsdk.PageCommands() {
-			spec, _ := pluginsdk.PageCommand(name)
-			if spec.Thread && surface == "overview" {
+		for _, op := range pageapi.Operations() {
+			if op.Needs == pageapi.LinkedThread && surface == "overview" {
 				continue
 			}
-			if spec.ReadOnly {
-				reads = append(reads, name)
+			if op.Kind == pageapi.Read {
+				reads = append(reads, op.Name)
 			} else {
-				writes = append(writes, name)
+				writes = append(writes, op.Name)
 			}
 		}
 		if !slices.Equal(v.Frontend.Reads, reads) || !slices.Equal(v.Frontend.Commands, writes) {

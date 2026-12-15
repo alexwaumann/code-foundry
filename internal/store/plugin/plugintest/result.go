@@ -1,0 +1,164 @@
+package plugintest
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"math"
+	"reflect"
+	"slices"
+	"strconv"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// CheckResult reports how data, a provider's value, differs from the operation's declared
+// result: a field that is not declared, one that is missing, a wrong type, an unknown enum
+// value or a null the types do not allow. With every, an optional field must be there too,
+// which checks the declaration against a value that has everything.
+func CheckResult(op pageapi.Operation, data []byte, every bool) error {
+	var v any
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	return checkValue(op.Result(), v, op.Name, every)
+}
+
+func checkValue(t reflect.Type, v any, at string, every bool) error {
+	bad := func() error { return fmt.Errorf("%s: %v (%T) is not a %s", at, v, v, t) }
+	if t.Kind() == reflect.Pointer {
+		if v == nil {
+			return nil
+		}
+		return checkValue(t.Elem(), v, at, every)
+	}
+	if t == reflect.TypeFor[time.Time]() {
+		s, _ := v.(string)
+		if _, err := time.Parse(time.RFC3339, s); err != nil {
+			return bad()
+		}
+		return nil
+	}
+	switch t.Kind() {
+	case reflect.Bool:
+		if _, ok := v.(bool); !ok {
+			return bad()
+		}
+	case reflect.Int, reflect.Int32:
+		if n, ok := v.(float64); !ok || n != math.Trunc(n) {
+			return bad()
+		}
+	case reflect.String:
+		s, ok := v.(string)
+		if values := pageapi.Values(t); !ok || values != nil && !slices.Contains(values, s) {
+			return bad()
+		}
+	case reflect.Slice:
+		if t.Elem().Kind() == reflect.Uint8 {
+			s, ok := v.(string)
+			if _, err := base64.StdEncoding.DecodeString(s); !ok || err != nil {
+				return bad()
+			}
+			return nil
+		}
+		list, ok := v.([]any)
+		if !ok {
+			return bad()
+		}
+		for i, e := range list {
+			if err := checkValue(t.Elem(), e, at+"["+strconv.Itoa(i)+"]", every); err != nil {
+				return err
+			}
+		}
+	case reflect.Struct:
+		object, ok := v.(map[string]any)
+		if !ok {
+			return bad()
+		}
+		fields := pageapi.Fields(t)
+		for name := range object {
+			if !slices.Contains(pageapi.Names(fields), name) {
+				return fmt.Errorf("%s.%s is not declared", at, name)
+			}
+		}
+		for _, f := range fields {
+			member, ok := object[f.Name]
+			if !ok {
+				if every || !f.Optional {
+					return fmt.Errorf("%s.%s is missing", at, f.Name)
+				}
+				continue
+			}
+			if member == nil && f.Optional {
+				return fmt.Errorf("%s.%s is null and not left out", at, f.Name)
+			}
+			if f.Text {
+				s, ok := member.(string)
+				if _, err := strconv.ParseInt(s, 10, 64); !ok || err != nil {
+					return fmt.Errorf("%s.%s: %v is not a number in a string", at, f.Name, member)
+				}
+				continue
+			}
+			if err := checkValue(f.Type, member, at+"."+f.Name, every); err != nil {
+				return err
+			}
+		}
+	default:
+		return fmt.Errorf("%s: no check for a %s", at, t)
+	}
+	return nil
+}
+
+// Fill gives every field of m a value, and one element to every list. An enum gets its nth
+// value, counted around, so that a few rounds see them all.
+func Fill(m proto.Message, n int) { fill(m.ProtoReflect(), n) }
+
+func fill(m protoreflect.Message, n int) {
+	fields := m.Descriptor().Fields()
+	for i := range fields.Len() {
+		f := fields.Get(i)
+		switch {
+		case f.IsMap():
+			continue
+		case f.IsList() && f.Message() != nil:
+			fill(m.Mutable(f).List().AppendMutable().Message(), n)
+		case f.IsList():
+			m.Mutable(f).List().Append(scalar(f, n))
+		case f.Message() != nil:
+			fill(m.Mutable(f).Message(), n)
+		default:
+			m.Set(f, scalar(f, n))
+		}
+	}
+}
+
+func scalar(f protoreflect.FieldDescriptor, n int) protoreflect.Value {
+	switch f.Kind() {
+	case protoreflect.BoolKind:
+		return protoreflect.ValueOfBool(true)
+	case protoreflect.StringKind:
+		return protoreflect.ValueOfString("text")
+	case protoreflect.BytesKind:
+		return protoreflect.ValueOfBytes([]byte("bytes"))
+	case protoreflect.EnumKind:
+		values := f.Enum().Values()
+		return protoreflect.ValueOfEnum(values.Get(n % values.Len()).Number())
+	case protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind:
+		return protoreflect.ValueOfInt32(7)
+	case protoreflect.Uint32Kind, protoreflect.Fixed32Kind:
+		return protoreflect.ValueOfUint32(7)
+	case protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
+		return protoreflect.ValueOfInt64(7)
+	case protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+		return protoreflect.ValueOfUint64(7)
+	case protoreflect.FloatKind:
+		return protoreflect.ValueOfFloat32(7)
+	case protoreflect.DoubleKind:
+		return protoreflect.ValueOfFloat64(7)
+	}
+	return f.Default()
+}

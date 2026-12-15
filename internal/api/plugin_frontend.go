@@ -134,6 +134,9 @@ func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallF
 		ArgsJSON: msg.ArgsJson, ReadOnly: msg.ReadOnly, Interactive: msg.Interactive,
 		ConfirmationID: msg.ConfirmationId, Approved: msg.Approved,
 	})
+	if err != nil && msg.ReadOnly {
+		return nil, pageReadError(err)
+	}
 	if err != nil {
 		return nil, pluginError(err)
 	}
