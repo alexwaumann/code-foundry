@@ -20,7 +20,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/ripgrep"
 	"github.com/alexwaumann/code-foundry/internal/ripgrep/ripgreptest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 // textHome is a home with a git project "p" (an ignored .env.local the setting's pattern
@@ -60,7 +59,7 @@ func textHome(t *testing.T, engine *ripgrep.Engine) (proj string, c codefoundryv
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	fake := projecttest.New(nil)
+	fake := &projectList{}
 	fake.Put(project.Project{ID: "p", Name: "proj", Path: proj, Git: true, Worktrees: []project.Worktree{{ProjectID: "p", Path: proj, IsMain: true}}})
 	plain := filepath.Join(root, "plain")
 	fake.Put(project.Project{ID: "n", Name: "plain", Path: plain, Worktrees: []project.Worktree{{ProjectID: "n", Path: plain, IsMain: true}}})

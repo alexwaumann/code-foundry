@@ -77,7 +77,7 @@ func requireGit(m *projectMeta) error {
 	return fmt.Errorf("%w: %s is %w", ErrFailedPrecondition, m.Name, ErrNotGit)
 }
 
-// InitGit implements Store.
+// InitGit implements GitChanges.
 func (g *Git) InitGit(ctx context.Context, id string) (Project, error) {
 	st := g.project(id)
 	if st == nil {

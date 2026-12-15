@@ -8,7 +8,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// DeleteBranch implements project.Store: it records the call and deletes nothing (the
+// DeleteBranch implements project.GitChanges: it records the call and deletes nothing (the
 // fake keeps no branches). The default branch and a branch a worktree has checked out
 // are refused like the real store; otherwise it answers Local, and Remote when asked.
 func (f *Fake) DeleteBranch(_ context.Context, o project.DeleteBranchOptions) (project.DeleteBranchResult, error) {

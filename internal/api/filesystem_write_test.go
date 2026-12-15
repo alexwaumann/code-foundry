@@ -12,7 +12,6 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 // writeHome is a home with a config home at root/.code-foundry, and a client of its
@@ -47,7 +46,7 @@ func writeHome(t *testing.T) (string, codefoundryv1connect.FilesystemServiceClie
 			t.Fatal(err)
 		}
 	}
-	route := NewFilesystem(root, projecttest.New(nil), testGrants(root)).Route()
+	route := NewFilesystem(root, &projectList{}, testGrants(root)).Route()
 	srv := httptest.NewServer(route.Handler)
 	t.Cleanup(srv.Close)
 	return root, codefoundryv1connect.NewFilesystemServiceClient(srv.Client(), srv.URL)
@@ -124,7 +123,7 @@ func TestFilesystemCheckEdit(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			root, _ := writeHome(t)
-			h := NewFilesystem(root, projecttest.New(nil), testGrants(root))
+			h := NewFilesystem(root, &projectList{}, testGrants(root))
 			got, err := h.CheckEdit(context.Background(), "", tt.path)
 			if tt.code != 0 {
 				if connect.CodeOf(err) != tt.code {

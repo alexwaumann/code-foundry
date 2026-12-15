@@ -16,6 +16,12 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 )
 
+// WorktreeCreator lists the projects and creates worktrees.
+type WorktreeCreator interface {
+	ProjectLister
+	CreateWorktree(context.Context, *connect.Request[v1.CreateWorktreeRequest]) (*connect.Response[v1.CreateWorktreeResponse], error)
+}
+
 // PullRequestThreadDeps are the dependencies of pr.ask, pr.explain, pr.fix.findings
 // and pr.task: commands that start a thread about a pull request. Nil
 // backends register the commands against the Unimplemented handlers.
@@ -24,7 +30,7 @@ type PullRequestThreadDeps struct {
 	Gh GhBackend
 	// Project lists registered projects (to find the clone of the slug and its
 	// worktrees) and creates the head branch's worktree for pr.fix.findings.
-	Project ProjectBackend
+	Project WorktreeCreator
 	// Thread starts the thread (Create with an initial prompt).
 	Thread ThreadBackend
 	// GitOps fetches origin before pr.fix.findings and pr.task create a worktree.

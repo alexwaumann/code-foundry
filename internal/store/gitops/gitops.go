@@ -212,14 +212,17 @@ func IsLocalOnly(r project.Project) bool {
 }
 
 // Projects is the part of the project store gitops uses: the snapshot to map a path to its
-// project (id, slug, branch) and Refresh after operations that move refs. project.Store
-// satisfies it.
+// project (id, slug, branch), and Refresh or TouchNow after operations that move refs.
+// *project.Git implements it.
 type Projects interface {
 	Snapshot() *project.Snapshot
 	Refresh(ctx context.Context, id string) error
+	// TouchNow reads one worktree again: a feature-branch push changes nothing in the
+	// project's others.
+	TouchNow(path string)
 }
 
-var _ Projects = project.Store(nil)
+var _ Projects = (*project.Git)(nil)
 
 // GitHub is the optional bridge from gitops to the GitHub store. It lets OpenPR
 // answer immediately from cached pull requests without spawning gh, and lets Push

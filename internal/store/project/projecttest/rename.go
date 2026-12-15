@@ -7,7 +7,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// Rename implements project.Store with the real store's rules (project.CheckName).
+// Rename implements project.Registry with the real store's rules (project.CheckName).
 func (f *Fake) Rename(_ context.Context, id, name string) (project.Project, error) {
 	f.mu.Lock()
 	f.Calls = append(f.Calls, "Rename "+id+" "+name)

@@ -47,7 +47,7 @@ var (
 // thread (Thread) or the registered worktrees (Project) to find who owns a new shell.
 type TerminalDeps struct {
 	Terminal TerminalBackend
-	Project  ProjectBackend
+	Project  ProjectLister
 	Thread   ThreadBackend
 	// IsShell reports whether terminal id is a shell terminal.new started or an action
 	// run (termlabel.IsPanel). It gates terminal.close, which refuses other terminals
@@ -417,7 +417,7 @@ type owner struct {
 // registered worktree containing cwd, else here (the CLI's working directory). The shell
 // starts in cwd, else in here when here chose the owner, else in the thread's worktree or
 // the context's worktree path. Without any of them it fails with missing.
-func shellOwner(ctx context.Context, projects ProjectBackend, threads ThreadBackend, c Context, cwd, here, missing string) (owner, error) {
+func shellOwner(ctx context.Context, projects ProjectLister, threads ThreadBackend, c Context, cwd, here, missing string) (owner, error) {
 	if c.ActiveThreadID != "" {
 		res, err := threads.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: c.ActiveThreadID}))
 		if err != nil {

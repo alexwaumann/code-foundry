@@ -14,8 +14,10 @@ import (
 // `git worktree list`, locked "initializing", and the new branch. So CreateWorktree undoes
 // an add its ctx killed, and a caller that lost one says so with AbandonWorktree.
 
-// AbandonWorktree implements Store. A path outside the worktree root is refused: it
-// cannot have come from CreateWorktree's default.
+// AbandonWorktree removes what a `git worktree add` that never finished left behind. Only
+// for a path a WorktreeAdding event named: it was free when the add began. An error means
+// something may have stayed: whatever cannot be shown to be half made is left alone. A path
+// outside the worktree root is refused: it cannot have come from CreateWorktree's default.
 func (g *Git) AbandonWorktree(ctx context.Context, opts AbandonWorktreeOptions) error {
 	st := g.project(opts.ProjectID)
 	if st == nil {

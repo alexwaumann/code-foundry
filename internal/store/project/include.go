@@ -27,7 +27,7 @@ func CleanIncludes(patterns []string) ([]string, error) {
 	return out, err
 }
 
-// SetIncludeIgnored implements Store.
+// SetIncludeIgnored implements Registry.
 func (g *Git) SetIncludeIgnored(ctx context.Context, id string, patterns []string) (Project, error) {
 	patterns, err := CleanIncludes(patterns)
 	if err != nil {

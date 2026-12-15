@@ -12,7 +12,6 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 // tempFilesystem is the handler as the daemon wires it, on a home and a temp folder under
@@ -47,7 +46,7 @@ func tempFilesystem(t *testing.T) (h *Filesystem, at func(string) string) {
 	temps := []string{at("tmp"), at("private/tmp")}
 	home := at("home")
 	grants := preview.NewGrants(preview.NewFloor(home, paths.New(filepath.Join(home, ".code-foundry"))).WithTemp(temps))
-	return NewFilesystem(home, projecttest.New(nil), grants).WithTemp(temps), at
+	return NewFilesystem(home, &projectList{}, grants).WithTemp(temps), at
 }
 
 func TestFilesystemReadTemp(t *testing.T) {

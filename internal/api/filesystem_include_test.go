@@ -15,13 +15,12 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 // includeHome is a home with a git project "proj" whose ignored files are .env,
 // notes/todo.md (notes/ is ignored as a whole) and node_modules/x/.env, a project without
 // git, and a Filesystem whose setting patterns are *all.
-func includeHome(t *testing.T, all *[]string) (*projecttest.Fake, codefoundryv1connect.FilesystemServiceClient) {
+func includeHome(t *testing.T, all *[]string) (*projectList, codefoundryv1connect.FilesystemServiceClient) {
 	t.Helper()
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -56,7 +55,7 @@ func includeHome(t *testing.T, all *[]string) (*projecttest.Fake, codefoundryv1c
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	fake := projecttest.New(nil)
+	fake := &projectList{}
 	fake.Put(project.Project{ID: "p", Name: "proj", Path: proj, Git: true, Worktrees: []project.Worktree{{ProjectID: "p", Path: proj, IsMain: true}}})
 	plain := filepath.Join(root, "plain")
 	fake.Put(project.Project{ID: "n", Name: "plain", Path: plain, Worktrees: []project.Worktree{{ProjectID: "n", Path: plain, IsMain: true}}})

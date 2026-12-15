@@ -37,7 +37,7 @@ type ChildRepo struct {
 	Name string
 }
 
-// Inspect implements Store.
+// Inspect implements Registry.
 func (g *Git) Inspect(ctx context.Context, path string) (Folder, error) {
 	if path == "" {
 		return Folder{}, fmt.Errorf("%w: path is required", ErrInvalidArgument)

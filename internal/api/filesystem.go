@@ -30,7 +30,7 @@ type Filesystem struct {
 	root string
 	// temp are the temp folders ReadFile and PreviewFile also read (WithTemp).
 	temp     []string
-	projects project.Store
+	projects ProjectSnapshots
 	files    *fsx.FileIndex
 	engine   *ripgrep.Engine
 	text     *textsearch.Searcher
@@ -59,7 +59,7 @@ var _ codefoundryv1connect.FilesystemServiceHandler = (*Filesystem)(nil)
 // files of their checkouts. PreviewFile mints its grants in grants, the table the
 // preview route (preview.Handler) serves from, and WriteFile keeps out of the config
 // homes they know.
-func NewFilesystem(root string, projects project.Store, grants *preview.Grants) *Filesystem {
+func NewFilesystem(root string, projects ProjectSnapshots, grants *preview.Grants) *Filesystem {
 	log := slog.Default().With("api", "filesystem")
 	files := fsx.NewFileIndex(log)
 	engine := ripgrep.NewEngine(nil)

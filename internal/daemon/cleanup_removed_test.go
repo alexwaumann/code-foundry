@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/project"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
@@ -60,7 +59,7 @@ func TestRemoveCleanup(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pf := projecttest.New(nil)
+			pf := &cleanupProjects{}
 			apiStatus := clean
 			if tt.dirty {
 				apiStatus.Untracked = 1
@@ -83,12 +82,12 @@ func TestRemoveCleanup(t *testing.T) {
 			c.ctx, c.cancel = context.WithCancel(context.Background())
 			c.removed(removed)
 			c.stop()
-			if got := removedPaths(pf); !slices.Equal(got, tt.wantRemoved) {
+			if got := pf.removed(); !slices.Equal(got, tt.wantRemoved) {
 				t.Errorf("removed %q, want %q", got, tt.wantRemoved)
 			}
-			for _, call := range pf.Calls {
-				if strings.Contains(call, "Branch") {
-					t.Errorf("a branch was touched: %s", call)
+			for _, o := range pf.removes {
+				if o.DeleteBranch || o.DeleteMadeBranch != "" {
+					t.Errorf("a branch was touched: %+v", o)
 				}
 			}
 			for _, want := range tt.wantLog {

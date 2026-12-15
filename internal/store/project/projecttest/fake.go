@@ -1,5 +1,5 @@
-// Package projecttest provides an in-memory project.Store for tests of code that consumes
-// the project store (API handlers, commands, the gh store).
+// Package projecttest provides an in-memory project store for tests of code that consumes
+// most of it. Code that needs a method or two is tested with a fake of just those.
 package projecttest
 
 import (
@@ -18,7 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// Fake is an in-memory project.Store. It never runs git: Register treats the path as the
+// Fake is an in-memory project store. It never runs git: Register treats the path as the
 // main worktree, CreateWorktree records a worktree, and every mutation publishes the
 // same events the real store does on the bus it was given (if any).
 type Fake struct {
@@ -72,7 +72,12 @@ type Fake struct {
 	Creates []project.CreateWorktreeOptions
 }
 
-var _ project.Store = (*Fake)(nil)
+var (
+	_ project.Registry     = (*Fake)(nil)
+	_ project.GitReader    = (*Fake)(nil)
+	_ project.GitChanges   = (*Fake)(nil)
+	_ project.CleanupStore = (*Fake)(nil)
+)
 
 // DefaultWorktreeRoot is the fake's initial WorktreeRoot.
 const DefaultWorktreeRoot = "/worktrees"
@@ -112,14 +117,14 @@ func (f *Fake) UpdateWorktree(w project.Worktree) {
 	f.publish(project.WorktreeUpdated{Worktree: w})
 }
 
-// Snapshot implements project.Store.
+// Snapshot implements project.Registry.
 func (f *Fake) Snapshot() *project.Snapshot {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.snap
 }
 
-// Register implements project.Store.
+// Register implements project.Registry.
 func (f *Fake) Register(_ context.Context, path string) (project.Project, error) {
 	f.mu.Lock()
 	f.Calls = append(f.Calls, "Register "+path)
@@ -164,7 +169,7 @@ func notGit(r project.Project) error {
 	return fmt.Errorf("%w: %s is %w", project.ErrFailedPrecondition, r.Name, project.ErrNotGit)
 }
 
-// InitGit implements project.Store: the project becomes a git project on main with the
+// InitGit implements project.GitChanges: the project becomes a git project on main with the
 // main worktree on main.
 func (f *Fake) InitGit(_ context.Context, id string) (project.Project, error) {
 	f.mu.Lock()
@@ -189,7 +194,7 @@ func (f *Fake) InitGit(_ context.Context, id string) (project.Project, error) {
 	return r, nil
 }
 
-// Unregister implements project.Store.
+// Unregister implements project.Registry.
 func (f *Fake) Unregister(_ context.Context, id string) error {
 	f.mu.Lock()
 	f.Calls = append(f.Calls, "Unregister "+id)
@@ -208,7 +213,7 @@ func (f *Fake) Unregister(_ context.Context, id string) error {
 	return nil
 }
 
-// CreateWorktree implements project.Store.
+// CreateWorktree implements project.GitChanges.
 func (f *Fake) CreateWorktree(ctx context.Context, o project.CreateWorktreeOptions) (project.Worktree, error) {
 	switch {
 	case o.Fetch && f.originOnly(o):
@@ -329,7 +334,7 @@ func (f *Fake) DefaultWorktreePath(projectID, branch string) string {
 	return filepath.Join(f.WorktreeRoot, filepath.FromSlash(slug), strings.ReplaceAll(branch, "/", "-"))
 }
 
-// RemoveWorktree implements project.Store.
+// RemoveWorktree implements project.GitChanges.
 func (f *Fake) RemoveWorktree(_ context.Context, o project.RemoveWorktreeOptions) error {
 	f.mu.Lock()
 	f.Calls = append(f.Calls, "RemoveWorktree "+o.ProjectID+" "+o.Path)
@@ -350,12 +355,6 @@ func (f *Fake) RemoveWorktree(_ context.Context, o project.RemoveWorktreeOptions
 	if r.Worktrees[i].IsMain {
 		f.mu.Unlock()
 		return fmt.Errorf("%w: cannot remove the main worktree", project.ErrInvalidArgument)
-	}
-	if !o.Force && o.Hold != nil {
-		if held := o.Hold(r.Worktrees[i]); held != "" {
-			f.mu.Unlock()
-			return fmt.Errorf("%w: worktree %s is in use: %s", project.ErrFailedPrecondition, o.Path, held)
-		}
 	}
 	if !o.Force && r.Worktrees[i].Status.HasUncommitted() {
 		// As git refuses a worktree with modified or untracked files without --force.
@@ -380,8 +379,8 @@ func (f *Fake) RemoveWorktree(_ context.Context, o project.RemoveWorktreeOptions
 	return nil
 }
 
-// AbandonWorktree implements project.Store: it records the call and takes the worktree
-// out of the listing, if it got there.
+// AbandonWorktree records the call and takes the worktree out of the listing, if it got
+// there.
 func (f *Fake) AbandonWorktree(_ context.Context, o project.AbandonWorktreeOptions) error {
 	f.mu.Lock()
 	f.Calls = append(f.Calls, "AbandonWorktree "+o.ProjectID+" "+o.Path+" "+o.Branch)
@@ -410,7 +409,7 @@ func (f *Fake) AbandonWorktree(_ context.Context, o project.AbandonWorktreeOptio
 	return err
 }
 
-// Refresh implements project.Store.
+// Refresh implements project.Registry.
 func (f *Fake) Refresh(_ context.Context, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -434,7 +433,7 @@ func (f *Fake) SetRefs(projectID string, refs project.Refs) {
 	f.refs[projectID] = refs
 }
 
-// ListRefs implements project.Store. Without SetRefs, a known project lists its worktrees'
+// ListRefs implements project.GitReader. Without SetRefs, a known project lists its worktrees'
 // branches as local refs and Branches (sorted by name, not date) and its default
 // branch as DefaultRef.
 func (f *Fake) ListRefs(_ context.Context, projectID string) (project.Refs, error) {

@@ -9,7 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// InspectFolder says what Register would make of a folder (project.Store.Inspect): the
+// InspectFolder says what Register would make of a folder (project.Registry.Inspect): the
 // Add Project dialog asks before it adds one, to offer a folder of repos as a workspace.
 // The path is expanded like Register's.
 func (h *Project) InspectFolder(ctx context.Context, req *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error) {
@@ -21,7 +21,7 @@ func (h *Project) InspectFolder(ctx context.Context, req *connect.Request[v1.Ins
 		}
 		path = p
 	}
-	f, err := h.store.Inspect(ctx, path)
+	f, err := h.projects.Inspect(ctx, path)
 	if err != nil {
 		return nil, projectError(err)
 	}

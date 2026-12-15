@@ -12,7 +12,7 @@ import (
 // DeleteBranch deletes a branch no worktree has checked out (project.branch.delete).
 func (h *Project) DeleteBranch(ctx context.Context, req *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {
 	m := req.Msg
-	res, err := h.store.DeleteBranch(ctx, project.DeleteBranchOptions{
+	res, err := h.changes.DeleteBranch(ctx, project.DeleteBranchOptions{
 		ProjectID: m.GetProjectId(), Branch: m.GetBranch(), Force: m.GetForce(), Remote: m.GetRemote(),
 	})
 	if err != nil {

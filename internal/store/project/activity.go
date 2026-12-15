@@ -380,7 +380,11 @@ func (g *Git) projectLive(id string, now time.Time) bool {
 	return false
 }
 
-// SetLiveWorktrees implements Store.
+// SetLiveWorktrees replaces the set of worktree paths that have a live thread (not
+// archived, not snoozed). A project with one of them is polled and fetched on the
+// live tier; one that turns live is fetched now if its last fetch is older than the live
+// interval. Paths are symlink-resolved; unknown ones are kept and match once the worktree
+// appears.
 func (g *Git) SetLiveWorktrees(paths []string) {
 	next := make(map[string]bool, len(paths))
 	for _, p := range paths {
@@ -424,14 +428,16 @@ func (g *Git) nudgeTiers() {
 	}
 }
 
-// Touch implements Store.
+// Touch asks for a status refresh of the worktree at path after a short trailing
+// debounce (a thread's tool edited files there). Unknown paths are ignored.
 func (g *Git) Touch(path string) {
 	if k, ok := g.statusKey(path); ok {
 		g.touch.trigger(k)
 	}
 }
 
-// TouchNow implements Store.
+// TouchNow asks for a status refresh of the worktree at path at once (a thread's
+// turn ended there), replacing a pending Touch. Unknown paths are ignored.
 func (g *Git) TouchNow(path string) {
 	if k, ok := g.statusKey(path); ok {
 		g.log.Debug("worktree touched", "path", k.path, "debounced", false)

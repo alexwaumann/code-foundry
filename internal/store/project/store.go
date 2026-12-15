@@ -183,7 +183,7 @@ type wtSlot struct {
 	gitDir string
 }
 
-// Git is the daemon's Store, backed by the git CLI.
+// Git is the daemon's project store, backed by the git CLI.
 type Git struct {
 	db     *sql.DB
 	bus    *bus.Bus
@@ -258,7 +258,12 @@ type Git struct {
 	wg     sync.WaitGroup
 }
 
-var _ Store = (*Git)(nil)
+var (
+	_ Registry     = (*Git)(nil)
+	_ GitReader    = (*Git)(nil)
+	_ GitChanges   = (*Git)(nil)
+	_ CleanupStore = (*Git)(nil)
+)
 
 // Start loads registered projects, starts the watcher, workers, and periodic loops, and
 // schedules an initial reconcile of every project. It returns without waiting for git.
@@ -405,7 +410,7 @@ func (g *Git) Close() error {
 	return nil
 }
 
-// Snapshot implements Store.
+// Snapshot implements Registry.
 func (g *Git) Snapshot() *Snapshot { return g.snap.Load() }
 
 func (g *Git) load(ctx context.Context) ([]*projectMeta, error) {
@@ -599,7 +604,7 @@ func (g *Git) refresh(ctx context.Context, id string) error {
 
 // --- intents ---------------------------------------------------------------------
 
-// Register implements Store.
+// Register implements Registry.
 func (g *Git) Register(ctx context.Context, path string) (Project, error) {
 	if path == "" {
 		return Project{}, fmt.Errorf("%w: path is required", ErrInvalidArgument)
@@ -711,7 +716,7 @@ func resolveDir(path string) (string, error) {
 	return real, nil
 }
 
-// Unregister implements Store.
+// Unregister implements Registry.
 func (g *Git) Unregister(ctx context.Context, id string) error {
 	res, err := g.db.ExecContext(ctx, `DELETE FROM projects WHERE id = ?`, id)
 	if err != nil {
@@ -751,7 +756,7 @@ func (g *Git) Unregister(ctx context.Context, id string) error {
 	return nil
 }
 
-// Refresh implements Store.
+// Refresh implements Registry.
 func (g *Git) Refresh(ctx context.Context, id string) error {
 	ids := []string{id}
 	if id == "" {
@@ -796,7 +801,7 @@ func (g *Git) republishMainFreshness(projectID string) {
 	})
 }
 
-// CreateWorktree implements Store.
+// CreateWorktree implements GitChanges.
 func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (Worktree, error) {
 	st := g.project(opts.ProjectID)
 	if st == nil {
@@ -1181,7 +1186,7 @@ func splitRemoteRef(remotes []string, ref string) (remote, branch string) {
 	return remote, branch
 }
 
-// ListRefs implements Store.
+// ListRefs implements GitReader.
 func (g *Git) ListRefs(ctx context.Context, projectID string) (Refs, error) {
 	st := g.project(projectID)
 	if st == nil {
@@ -1222,7 +1227,7 @@ func (g *Git) refExists(ctx context.Context, dir, ref string) bool {
 	return err == nil
 }
 
-// RemoveWorktree implements Store.
+// RemoveWorktree implements GitChanges.
 func (g *Git) RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) error {
 	st := g.project(opts.ProjectID)
 	if st == nil {
@@ -1232,25 +1237,13 @@ func (g *Git) RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) er
 	if err := requireGit(m); err != nil {
 		return err
 	}
-	path := filepath.Clean(opts.Path)
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real
-	}
+	path := resolved(filepath.Clean(opts.Path))
 	wt, ok := g.Snapshot().Worktree(m.ID, path)
 	if !ok {
 		return errNoWorktree(opts.Path, m.Name)
 	}
 	if wt.IsMain {
 		return fmt.Errorf("%w: cannot remove the main worktree", ErrInvalidArgument)
-	}
-	if !opts.Force && opts.Hold != nil {
-		if held := opts.Hold(wt); held != "" {
-			also := ""
-			if wt.Status.HasUncommitted() {
-				also = ", deleting its uncommitted changes"
-			}
-			return fmt.Errorf("%w: worktree %s is in use: %s; --force removes it anyway%s", ErrFailedPrecondition, path, held, also)
-		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, worktreeTimeout)
 	defer cancel()

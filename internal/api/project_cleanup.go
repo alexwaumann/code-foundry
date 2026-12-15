@@ -33,11 +33,11 @@ func (h *Project) WithCleanupAbandoned(abandoned func(project.Worktree) bool, re
 // a path, a worktree it kept fails the call (FailedPrecondition, with why); a dry run
 // with a path lists nothing for it instead (the real run fetches first and may differ).
 func (h *Project) CleanupWorktrees(ctx context.Context, req *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error) {
-	r, err := workspace.ResolveProject(h.store.Snapshot(), req.Msg.GetProject())
+	r, err := workspace.ResolveProject(h.projects.Snapshot(), req.Msg.GetProject())
 	if err != nil {
 		return nil, workspaceError(err)
 	}
-	res, err := project.Cleanup(ctx, h.store, project.CleanupOptions{
+	res, err := project.Cleanup(ctx, h.cleanup, project.CleanupOptions{
 		ProjectID: r.ID, Path: req.Msg.GetPath(), DryRun: req.Msg.GetDryRun(), Hold: h.cleanupHold,
 		Abandoned: h.cleanupAbandoned, Removing: h.cleanupRemoving,
 	})

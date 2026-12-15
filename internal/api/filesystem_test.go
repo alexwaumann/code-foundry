@@ -18,7 +18,6 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 func TestFilesystemListDirectories(t *testing.T) {
@@ -31,7 +30,7 @@ func TestFilesystemListDirectories(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fake := projecttest.New(nil)
+	fake := &projectList{}
 	proj := filepath.Join(root, "proj")
 	fake.Put(project.Project{ID: "p", Path: proj, Worktrees: []project.Worktree{
 		{ProjectID: "p", Path: proj, IsMain: true},
@@ -204,7 +203,7 @@ func TestInferFilesRPC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	projects := projecttest.New(nil)
+	projects := &projectList{}
 	var sources []*v1.FileSource
 	for _, name := range []string{"main", "other"} {
 		dir := filepath.Join(root, name)

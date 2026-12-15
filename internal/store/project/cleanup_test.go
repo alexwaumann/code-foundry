@@ -176,6 +176,56 @@ func TestCleanupVerdictAbandoned(t *testing.T) {
 	}
 }
 
+// CheckHold refuses a worktree something uses, as a removal without force does, and leaves
+// what cannot be removed at all to RemoveWorktree.
+func TestCheckHold(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	held, link := filepath.Join(root, "held"), filepath.Join(root, "link")
+	if err := os.Mkdir(held, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(held, link); err != nil {
+		t.Fatal(err)
+	}
+	snap := &Snapshot{Projects: []Project{{ID: "p", Git: true, Worktrees: []Worktree{
+		{ProjectID: "p", Path: "/code/p", IsMain: true},
+		{ProjectID: "p", Path: held},
+		{ProjectID: "p", Path: "/wt/dirty", Status: Status{Modified: 1}},
+	}}}}
+	inUse := func(Worktree) string { return "a terminal is open in it" }
+	tests := []struct {
+		name, project, path string
+		hold                func(Worktree) string
+		want                string // "" is not refused
+	}{
+		{"held", "p", held, inUse, "worktree " + held + " is in use: a terminal is open in it; --force removes it anyway"},
+		{"through a symlink", "p", link, inUse, "worktree " + held + " is in use: a terminal is open in it; --force removes it anyway"},
+		{"held with changes", "p", "/wt/dirty", inUse, "worktree /wt/dirty is in use: a terminal is open in it; --force removes it anyway, deleting its uncommitted changes"},
+		{"not held", "p", held, func(Worktree) string { return "" }, ""},
+		{"no hold", "p", held, nil, ""},
+		{"the main worktree", "p", "/code/p", inUse, ""},
+		{"an unknown worktree", "p", "/wt/nope", inUse, ""},
+		{"an unknown project", "nope", held, inUse, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := CheckHold(snap, tt.project, tt.path, tt.hold)
+			if tt.want == "" {
+				if err != nil {
+					t.Fatalf("CheckHold = %v, want nil", err)
+				}
+				return
+			}
+			if !errors.Is(err, ErrFailedPrecondition) || err.Error() != ErrFailedPrecondition.Error()+": "+tt.want {
+				t.Fatalf("CheckHold = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
 func TestInsideRoot(t *testing.T) {
 	tests := []struct {
 		name  string

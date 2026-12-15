@@ -11,9 +11,9 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 )
 
-// ProjectBackend is the slice of ProjectService the project.* commands (and the pull request
-// thread commands, which list projects) need, in generated Connect signatures (see
-// TerminalBackend for why). The daemon's API handler, any ProjectServiceHandler, and a
+// ProjectBackend is the slice of ProjectService the project.* commands need, in generated
+// Connect signatures (see TerminalBackend for why). Other commands take the few methods they
+// call (ProjectLister, WorktreeCreator, ...). The daemon's API handler, any ProjectServiceHandler, and a
 // ProjectServiceClient satisfy it. For a nil one, all.Register passes
 // codefoundryv1connect.UnimplementedProjectServiceHandler.
 type ProjectBackend interface {

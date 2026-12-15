@@ -23,7 +23,7 @@ func (f *Fake) SetDetail(d project.WorktreeDetail) {
 	f.publish(project.WorktreeDetailUpdated{ProjectID: d.ProjectID, Path: d.Path, ComputedAt: d.ComputedAt})
 }
 
-// WorktreeDetail implements project.Store. A known worktree without a SetDetail returns
+// WorktreeDetail implements project.GitReader. A known worktree without a SetDetail returns
 // an empty detail.
 func (f *Fake) WorktreeDetail(_ context.Context, projectID, path string) (project.WorktreeDetail, error) {
 	f.mu.Lock()
@@ -45,7 +45,7 @@ func (f *Fake) SetCompare(c project.WorktreeCompare, sides project.CompareSides)
 	f.compare, f.compareSides = c, sides
 }
 
-// CompareWorktree implements project.Store: the SetCompare value for a known worktree.
+// CompareWorktree implements project.GitReader: the SetCompare value for a known worktree.
 func (f *Fake) CompareWorktree(_ context.Context, req project.CompareRequest) (project.WorktreeCompare, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -63,7 +63,7 @@ func (f *Fake) SetCompareCommits(l project.CompareLog) {
 	f.compareLog = l
 }
 
-// CompareCommits implements project.Store: the SetCompareCommits value for a known worktree.
+// CompareCommits implements project.GitReader: the SetCompareCommits value for a known worktree.
 func (f *Fake) CompareCommits(_ context.Context, req project.CompareCommitsRequest) (project.CompareLog, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -81,7 +81,7 @@ func (f *Fake) SetCompareCommitBody(m project.CompareCommitMessage) {
 	f.commitMessage = m
 }
 
-// CompareCommitBody implements project.Store: the SetCompareCommitBody value for a known worktree.
+// CompareCommitBody implements project.GitReader: the SetCompareCommitBody value for a known worktree.
 func (f *Fake) CompareCommitBody(_ context.Context, req project.CompareCommitRequest) (project.CompareCommitMessage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -92,7 +92,7 @@ func (f *Fake) CompareCommitBody(_ context.Context, req project.CompareCommitReq
 	return f.commitMessage, nil
 }
 
-// CompareFile implements project.Store: the SetCompare value for any file of a known
+// CompareFile implements project.GitReader: the SetCompare value for any file of a known
 // worktree.
 func (f *Fake) CompareFile(_ context.Context, req project.CompareFileRequest) (project.CompareSides, error) {
 	f.mu.Lock()

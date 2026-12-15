@@ -315,12 +315,6 @@ type postOp struct {
 	worktreePath  string
 }
 
-// worktreeToucher is implemented by project.Store (TouchNow) so a feature-branch push
-// refreshes only that worktree instead of reconciling every worktree in the project.
-type worktreeToucher interface {
-	TouchNow(path string)
-}
-
 // lane is the queue an operation of kind k started in path runs on. Git operations share
 // their checkout's. Launching an app touches no checkout, so a launch only takes turns
 // with launches from the same directory: on the checkout's lane, Finder and the editor
@@ -433,11 +427,9 @@ func (m *Manager) afterOpLocked(final Op, post postOp, setUpstream bool) {
 			// and ahead/behind counts; use TouchNow on the registered worktree root when
 			// available instead of scanning every worktree in the project.
 			if post.defaultBranch != "" && final.Branch != "" && final.Branch != post.defaultBranch && post.worktreePath != "" {
-				if wt, ok := m.opts.Projects.(worktreeToucher); ok {
-					path := post.worktreePath
-					m.bg.Go(func() { wt.TouchNow(path) })
-					break
-				}
+				path := post.worktreePath
+				m.bg.Go(func() { m.opts.Projects.TouchNow(path) })
+				break
 			}
 			m.bg.Go(func() { m.refresh(final.ProjectID) })
 		}

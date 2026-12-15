@@ -10,7 +10,7 @@ import (
 
 // Rename sets a project's display name (project.CheckName's rules).
 func (h *Project) Rename(ctx context.Context, req *connect.Request[v1.RenameProjectRequest]) (*connect.Response[v1.RenameProjectResponse], error) {
-	r, err := h.store.Rename(ctx, req.Msg.GetId(), req.Msg.GetName())
+	r, err := h.projects.Rename(ctx, req.Msg.GetId(), req.Msg.GetName())
 	if err != nil {
 		return nil, projectError(err)
 	}
