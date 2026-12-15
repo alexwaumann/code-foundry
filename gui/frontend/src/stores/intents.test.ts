@@ -7,6 +7,16 @@ const notify = vi.hoisted(() => vi.fn<(n: Notice) => void>());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 const playAlertSound = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("@/api/app", () => ({ playAlertSound }));
+// A thread's stream, which stays open and says nothing.
+vi.mock("@/api/thread", async (orig) => ({
+  ...(await orig<typeof import("@/api/thread")>()),
+  watchThread: async function* (_id: string, signal: AbortSignal) {
+    await new Promise((done) => {
+      signal.addEventListener("abort", done);
+    });
+    yield* [];
+  },
+}));
 
 const { applyIntent, clearPendingFocus, PENDING_FOCUS_MS } = await import("./intents");
 const { useThreadsStore } = await import("./threads");
@@ -14,6 +24,7 @@ const { useTerminalsStore } = await import("./terminals");
 const { HOME, useUiStore } = await import("./ui");
 const { getDraft, updateDraft } = await import("./compose");
 const { threadDraftKey } = await import("./threadActions");
+const { startThreadWatch } = await import("./thread");
 const { resetLayout } = await import("./layout");
 const { resetShellView, useShellViewStore } = await import("./shellView");
 const { registerQuickHost, resetQuickHosts } = await import("@/shell/quickTerminal");
@@ -159,8 +170,13 @@ describe("the stageComposer intent (composer.stage)", () => {
   const stage = (text: string, threadId = "s1") => {
     applyIntent({ kind: "stageComposer", threadId, text });
   };
+  let hide: () => void;
   beforeEach(() => {
     updateDraft(threadDraftKey("s1"), { text: "" });
+    hide = startThreadWatch("s1");
+  });
+  afterEach(() => {
+    hide();
   });
 
   it("fills an empty draft of the thread the window shows and focuses its prompt", () => {
@@ -177,10 +193,18 @@ describe("the stageComposer intent (composer.stage)", () => {
     expect(getDraft(threadDraftKey("s1")).text).toBe("I was typing\nthen this");
   });
 
-  it("a window showing something else leaves the thread and its selection alone", () => {
+  it("fills the draft of a thread in another pane, and the keyboard stays where the user is", () => {
+    stage("hello");
+    expect(getDraft(threadDraftKey("s1")).text).toBe("hello");
+    expect(useUiStore.getState()).toMatchObject({ selection: HOME, promptFocusSeq: 0 });
+  });
+
+  it("a window that does not show the thread leaves it alone, also with a tab of it selected", () => {
+    hide();
+    useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
     stage("hello");
     expect(getDraft(threadDraftKey("s1")).text).toBe("");
-    expect(useUiStore.getState()).toMatchObject({ selection: HOME, promptFocusSeq: 0 });
+    expect(useUiStore.getState().promptFocusSeq).toBe(0);
   });
 });
 

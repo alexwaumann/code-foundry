@@ -457,6 +457,11 @@ export function openThreadWatches(): number {
   return openWatches.size;
 }
 
+/** Whether a view of this window shows the thread: what the daemon's Viewed asks of all windows. */
+export function isThreadShown(threadId: string): boolean {
+  return openWatches.has(threadId);
+}
+
 /**
  * Holds the Watch of a thread a view shows, opening it for the first holder and keeping
  * it open (reconnecting with backoff) until the last one calls the returned function: one
