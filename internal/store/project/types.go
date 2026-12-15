@@ -385,7 +385,7 @@ type AbandonWorktreeOptions struct {
 // caller that only reads it declares the one method it needs.
 //
 // The project store has no interface for all of it. *Git implements Registry, GitReader,
-// GitChanges, CleanupStore and GitStatusReader over one snapshot; a fake of the first four is
+// GitChanges, CleanupStore, GitStatusReader and CheckoutReader over one snapshot; a fake of the first four is
 // in project/projecttest. A caller that needs another mix declares it where it uses it.
 type Registry interface {
 	// Snapshot returns the current immutable snapshot. It never returns nil.

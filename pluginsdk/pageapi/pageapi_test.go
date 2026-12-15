@@ -66,23 +66,44 @@ func checkArgs(op Operation) error {
 			return fmt.Errorf("argument %q has no name or is there twice", f.Name)
 		}
 		seen[f.Name] = true
-		if f.Text {
-			return fmt.Errorf("%s: an argument is a plain value, not a number in a string", f.Name)
+		if f.Type == reflect.TypeFor[Thread]() {
+			continue
 		}
-		switch f.Type.Kind() {
-		case reflect.Bool, reflect.Int, reflect.Int32:
-		case reflect.String:
-			if f.Type == reflect.TypeFor[Thread]() {
-				continue
-			}
-			if err := checkEnum(f.Type, f.Name); err != nil {
-				return err
-			}
-		default:
-			return fmt.Errorf("%s: an argument is a string, a number or a bool, not a %s", f.Name, f.Type)
+		if err := checkArg(f, true); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// checkArg allows a plain value, and at the top a list of strings or an object of plain
+// values. An object that may be left out is a pointer, so that the provider can tell.
+func checkArg(f Field, top bool) error {
+	if f.Name == "" || f.Text {
+		return fmt.Errorf("%q: an argument has a name and is no number in a string", f.Name)
+	}
+	t := f.Type
+	if t.Kind() == reflect.Pointer && f.Optional && t.Elem().Kind() == reflect.Struct {
+		t = t.Elem()
+	} else if t.Kind() == reflect.Struct && f.Optional {
+		return fmt.Errorf("%s: an object that may be left out is a pointer", f.Name)
+	}
+	switch k := t.Kind(); {
+	case k == reflect.Bool || k == reflect.Int || k == reflect.Int32:
+		return nil
+	case k == reflect.String:
+		return checkEnum(t, f.Name)
+	case top && t == reflect.TypeFor[[]string]():
+		return nil
+	case top && k == reflect.Struct && t.Name() != "":
+		for _, member := range Fields(t) {
+			if err := checkArg(member, false); err != nil {
+				return fmt.Errorf("%s: %w", f.Name, err)
+			}
+		}
+		return nil
+	}
+	return fmt.Errorf("%s: an argument is a string, a number, a bool, a list of strings or an object of those, not a %s", f.Name, f.Type)
 }
 
 func checkEnum(t reflect.Type, at string) error {
@@ -187,6 +208,51 @@ func TestThreadArguments(t *testing.T) {
 	}
 	if _, ok := Lookup("test"); ok {
 		t.Error("a test's operation is declared")
+	}
+}
+
+// TestCheckArg: what an argument can be.
+func TestCheckArg(t *testing.T) {
+	type side struct {
+		Kind string `json:"kind"`
+		Ref  string `json:"ref,omitempty"`
+	}
+	type nested struct {
+		Side side `json:"side"`
+	}
+	for name, tc := range map[string]struct {
+		typ reflect.Type
+		ok  bool
+	}{
+		"plain": {reflect.TypeFor[struct {
+			A string `json:"a"`
+			N int32  `json:"n,omitempty"`
+			B bool   `json:"b,omitempty"`
+		}](), true},
+		"a list and objects": {reflect.TypeFor[struct {
+			Paths []string `json:"paths,omitempty"`
+			Must  side     `json:"must"`
+			May   *side    `json:"may,omitempty"`
+		}](), true},
+		"a list of numbers": {reflect.TypeFor[struct {
+			N []int `json:"n"`
+		}](), false},
+		"an object in an object": {reflect.TypeFor[struct {
+			N nested `json:"n"`
+		}](), false},
+		"an optional object that is no pointer": {reflect.TypeFor[struct {
+			S side `json:"s,omitzero"`
+		}](), false},
+		"a required pointer": {reflect.TypeFor[struct {
+			S *side `json:"s"`
+		}](), false},
+		"a number in a string": {reflect.TypeFor[struct {
+			N int64 `json:"n,string"`
+		}](), false},
+	} {
+		if err := checkArgs(Operation{args: tc.typ}); (err == nil) != tc.ok {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
 

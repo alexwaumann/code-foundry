@@ -3,6 +3,7 @@ package project
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -178,6 +179,9 @@ type wtSlot struct {
 	// written only by the status job, which keeps the last list when a refresh fails.
 	// It is kept off Status, which is compared with ==.
 	entries atomic.Pointer[[]statusEntry]
+	// seen is what the last successful `git status` said, for CheckoutRevision; written only
+	// by the status job.
+	seen atomic.Pointer[statusSeen]
 	// statusStamp records the index and root stamps captured right before the last
 	// successful `git status`; written only by the status job.
 	statusStamp atomic.Pointer[statusDiskStamp]
@@ -257,6 +261,8 @@ type Git struct {
 	compareCache *compareCaches
 	// refsCache caches ListRefs per project until invalidated by mutations or FSEvents.
 	refsCache refsCache
+	// refSums memoizes refsSum per project (checkout_revision.go).
+	refSums refSums
 	// aheadBehindUnsupported is set once git rejects for-each-ref's %(ahead-behind:)
 	// (before 2.41): jobBaseCounts then uses rev-list per worktree (basecounts.go).
 	aheadBehindUnsupported atomic.Bool
@@ -759,6 +765,7 @@ func (g *Git) Unregister(ctx context.Context, id string) error {
 	}
 	g.compareCache.forgetProject(id)
 	g.refsCache.forget(id)
+	g.refSums.forget(id)
 	g.snapCache.forget(id)
 	g.forgetDetails(id)
 	g.fetches.forget(id)
@@ -1356,6 +1363,8 @@ func (g *Git) runJob(ctx context.Context, k jobKey) {
 		g.baseCountsBatch(ctx, k.projectID)
 	case jobUpstreams:
 		g.upstreamsCheck(ctx, k.projectID)
+	case jobRefs:
+		bus.Publish(g.bus, CheckoutChanged{ProjectID: k.projectID})
 	}
 }
 
@@ -1713,6 +1722,7 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 		return // removed while we ran
 	}
 	if err == nil {
+		slot.seen.Store(&statusSeen{sum: sha256.Sum256(out), entries: info.Entries})
 		slot.entries.Store(&info.Entries) // a failed refresh keeps the last list, like Status
 		if gitDir != "" {
 			s := preStamp
@@ -1722,6 +1732,10 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 		}
 	}
 	slot.cur.Store(&next)
+	if err == nil {
+		// After whatever this publishes below. An edit can leave every count as it was.
+		defer bus.Publish(g.bus, CheckoutChanged{ProjectID: projectID, Path: path})
+	}
 	changed := next.Branch != prev.Branch || next.Head != prev.Head || next.Detached != prev.Detached ||
 		!next.Status.equalPublished(prev.Status)
 	if !changed {

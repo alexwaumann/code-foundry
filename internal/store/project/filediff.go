@@ -37,6 +37,11 @@ type FileVersion struct {
 	// Submodule: a submodule at the path, in a comparison (compare.go); Contents is then
 	// "Subproject commit <sha>\n".
 	Submodule bool
+	// Size is the whole version's in bytes, also when Contents is cut.
+	Size int64
+	// Revision is the version's object name, or for a file on disk its stat (diskRevision):
+	// another one for every other version of the file. "" when not Present.
+	Revision string
 }
 
 // gitWorktree finds the git worktree at path, symlinks resolved: its project, its slot
@@ -129,7 +134,7 @@ func worktreeRelative(p string) (string, error) {
 
 // readObject reads a blob of the given size, up to FileDiffMax of it.
 func (g *Git) readObject(ctx context.Context, dir, oid string, size int64) (FileVersion, error) {
-	v := FileVersion{Present: true, Truncated: size > FileDiffMax}
+	v := FileVersion{Present: true, Truncated: size > FileDiffMax, Size: size, Revision: oid}
 	if size > blobReadMax {
 		return v, nil
 	}
@@ -256,7 +261,7 @@ func readWorktreeFile(dir, file string) (FileVersion, error) {
 		if err != nil {
 			return FileVersion{}, fmt.Errorf("project: read %s: %w", file, err)
 		}
-		return FileVersion{Present: true, Contents: []byte(target)}, nil
+		return FileVersion{Present: true, Contents: []byte(target), Size: int64(len(target)), Revision: diskRevision(fi)}, nil
 	case !fi.Mode().IsRegular():
 		return FileVersion{}, nil
 	}
@@ -268,11 +273,18 @@ func readWorktreeFile(dir, file string) (FileVersion, error) {
 		return FileVersion{}, nil
 	}
 	defer func() { _ = f.Close() }()
+	before, err := f.Stat()
+	if err != nil {
+		return FileVersion{}, fmt.Errorf("project: read %s: %w", file, err)
+	}
 	b, err := io.ReadAll(io.LimitReader(f, FileDiffMax+1))
 	if err != nil {
 		return FileVersion{}, fmt.Errorf("project: read %s: %w", file, err)
 	}
-	v := FileVersion{Present: true}
+	v := FileVersion{Present: true, Size: before.Size(), Revision: diskRevision(before)}
+	if after, err := f.Stat(); err != nil || diskRevision(after) != v.Revision {
+		v.Revision += unsettled // what was read may be of both
+	}
 	if len(b) > FileDiffMax {
 		b, v.Truncated = b[:FileDiffMax], true
 	}

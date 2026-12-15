@@ -447,6 +447,7 @@ const treeWindows = new TreeWindows((path, tw) => {
   const project = [...world.projects.values()].find((r) => r.git !== false && r.worktrees.some((x) => x.path === path));
   const w = project?.worktrees.find((x) => x.path === path);
   if (!project || !w) return;
+  world.checkoutReads.publish(path);
   if (tw.files.size > 0 && liveWorktree(path)) {
     const files: { path: string; op: FileOp }[] = [];
     for (const [rel, existed] of tw.files) {

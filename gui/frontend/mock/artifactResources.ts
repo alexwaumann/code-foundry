@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { isArtifactRead } from "../src/api/artifactReads";
-import { pageOperations } from "../src/api/pageOperations";
+import { pageOperations, type PageArg } from "../src/api/pageOperations";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import {
@@ -13,7 +13,10 @@ import {
 import type { ArtifactResourceQuery } from "../src/gen/codefoundry/v1/page_pb";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { prDetailCall } from "./ghRules";
+import type { CheckoutTarget, ReadTypes } from "../src/pagelib/operations";
+import { gitChanges, gitCompare, gitFile } from "./gitCompare";
 import { gitWorktrees } from "./gitWorktrees";
+import { Hub } from "./hub";
 import { pageReadFailed } from "./pageReadFailed";
 import type { World } from "./world";
 
@@ -60,9 +63,19 @@ function projectResult(name: string, json: string): string {
 export function declaredArgs(name: string, data: unknown): Record<string, unknown> {
   const declared = pageOperations.get(name)?.args ?? {};
   if (!data || typeof data !== "object" || Array.isArray(data)) throw invalid();
-  const args = data as Record<string, unknown>;
+  return checkedArgs(declared, data as Record<string, unknown>);
+}
+
+function checkedArgs(declared: Readonly<Record<string, PageArg>>, args: Record<string, unknown>): Record<string, unknown> {
   for (const [key, value] of Object.entries(args)) {
-    if (!Object.hasOwn(declared, key) || typeof value !== declared[key]?.type) throw invalid();
+    const arg = Object.hasOwn(declared, key) ? declared[key] : undefined;
+    if (arg?.type === "strings") {
+      if (!Array.isArray(value) || value.some(v => typeof v !== "string")) throw invalid();
+    } else if (arg?.type === "object") {
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw invalid();
+      checkedArgs(arg.fields ?? {}, value as Record<string, unknown>);
+    } else if (!arg || typeof value !== arg.type) throw invalid();
+    if (typeof value === "string" && arg.values && !arg.values.includes(value)) throw invalid();
     if (typeof value === "number" && (!Number.isInteger(value) || Math.abs(value) > 2147483647)) throw invalid();
   }
   if (Object.entries(declared).some(([key, arg]) => arg.required && !Object.hasOwn(args, key))) throw invalid();
@@ -99,6 +112,9 @@ async function readResource(world: World, q: ArtifactResourceQuery | undefined, 
     return projectResult(q.resource, result.resultJson);
   }
   if (q.resource === "git.worktrees") return JSON.stringify(gitWorktrees(world, String(args.projectId)));
+  if (q.resource === "git.changes") return JSON.stringify(gitChanges(world, args as unknown as CheckoutTarget));
+  if (q.resource === "git.compare") return JSON.stringify(gitCompare(world, args as unknown as ReadTypes["git.compare"][0]));
+  if (q.resource === "git.file") return JSON.stringify(gitFile(world, args as unknown as ReadTypes["git.file"][0]));
   const { repo, number, branch, query = "", headSha, path, part = 0, revision = "" } = args;
   const gh = world.gh;
   if (q.resource === "pr.viewer") {
@@ -138,15 +154,28 @@ async function readResource(world: World, q: ArtifactResourceQuery | undefined, 
 }
 
 export async function* watchArtifactResource(world: World, query: ArtifactResourceQuery | undefined, signal: AbortSignal) {
-  const source = query?.resource === "git.worktrees" ? EventSource.PROJECT : EventSource.GH;
   let previous: string | undefined;
-  for await (const e of world.events.subscribe(signal, [{ source: EventSource.PAGE, event: { event: { case: "page", value: { all: true } } } }])) {
-    if (e.source !== EventSource.PAGE && e.source !== source) continue;
+  for await (const reason of changes(world, query, signal)) {
+    void reason;
     const update = await watched(world, query, signal);
     const said = JSON.stringify(update);
     if (said !== previous) yield update;
     previous = said;
   }
+}
+
+/** The reasons to read a watch's value, first at once (the provider's Changes). */
+async function* changes(world: World, query: ArtifactResourceQuery | undefined, signal: AbortSignal) {
+  const source = query?.resource.startsWith("git.") ? EventSource.PROJECT : EventSource.GH;
+  const reasons = new Hub<null>();
+  const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; reasons.publish(null); } };
+  const events = async function* () {
+    for await (const e of world.events.subscribe(signal)) if (e.source === EventSource.PAGE || e.source === source) yield e;
+  };
+  // The stream ends with the events', as when the daemon goes away.
+  void pass(events()).catch(() => {}).finally(() => { reasons.endAll(); });
+  if (query?.resource === "git.changes") void pass(world.checkoutReads.subscribe(signal));
+  yield* reasons.subscribe(signal, [null]);
 }
 
 /** A read of a watch. One that fails is an update too, unless the arguments are refused. */

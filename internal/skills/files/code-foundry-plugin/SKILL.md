@@ -28,7 +28,7 @@ coexist. Read `reference/pages.md` before building a page.
 | Build a page, add actions or migrate an older layout | `pages.md` |
 | Open tabs, target PRs or items, reuse terminals | `navigation.md` |
 | Use the network in a page | `network.md` |
-| Show worktrees | `git.md` |
+| Show Git, diffs | `git.md` |
 | Maintain UI 1 | `legacy-pages.md`, `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |
 | React to daemon events | `events.md` |

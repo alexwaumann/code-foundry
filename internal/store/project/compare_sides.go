@@ -1,0 +1,218 @@
+package project
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// A comparison for a reader that asks for the list and the files apart, as a page does
+// (CheckoutReader): every file of the list has a revision of each side, and reading a side
+// gives its revision again, so whoever holds both knows when they are not of one comparison.
+// The commands, the checks and the caches are CompareWorktree's.
+
+// CheckoutReader reads what differs in a checkout, for who draws it. Every read is of the
+// checkout as it is now and writes nothing.
+type CheckoutReader interface {
+	GitStatusReader
+	// CheckoutRevision is another string whenever a comparison in the checkout at path may
+	// have another result: a file on disk, the index, HEAD, a branch or tag, or the base
+	// branch changed. It runs no git, except the checkout's first status. CheckoutChanged
+	// and GitStatusChanged say when to read again.
+	CheckoutRevision(ctx context.Context, projectID, path string) (string, error)
+	// Compare is CompareWorktree with every file, however many, and with the revisions of
+	// their sides. Conflicts come first, then tracked changes, then untracked files, each
+	// by path. A source that names no commit is ErrNotFound, and Error is not set.
+	Compare(ctx context.Context, req CompareRequest) (WorktreeCompare, error)
+	// ReadSource reads one side of one file, with CompareWorktree's refusals.
+	ReadSource(ctx context.Context, req SourceFileRequest) (FileVersion, error)
+}
+
+var _ CheckoutReader = (*Git)(nil)
+
+// EmptyTree as the ref of a source is no files at all: what a root commit is compared with.
+const EmptyTree = emptyTree
+
+// ErrObjectsMissing: a partial clone lacks what the read needs, and a read does not fetch.
+var ErrObjectsMissing = errors.New(objectsMissing)
+
+// SourceFileRequest names one file of one source of a worktree.
+type SourceFileRequest struct {
+	ProjectID string
+	Path      string // the worktree
+	Source    DiffSource
+	File      string // worktree-relative
+}
+
+// unsettled ends the revision of a file on disk that was written while it was looked at. No
+// later revision is equal to it, so its reader finds out and reads again.
+const unsettled = "~"
+
+// settleTime is how long before a comparison a file may have been written for the comparison
+// to have missed it, by the file system's clock.
+const settleTime = 20 * time.Millisecond
+
+// Compare implements CheckoutReader.
+func (g *Git) Compare(ctx context.Context, req CompareRequest) (WorktreeCompare, error) {
+	ctx = guarded(ctx)
+	paths, err := comparePaths(req.Paths)
+	if err != nil {
+		return WorktreeCompare{}, err
+	}
+	// The time of the files' system, not the store's clock, which a test may hold.
+	start := time.Now().Add(-settleTime)
+	c, err := g.openCompare(ctx, req.ProjectID, req.Path, req.Base, req.Head, true)
+	if err != nil {
+		return WorktreeCompare{}, err
+	}
+	if c.err != "" {
+		return WorktreeCompare{}, fmt.Errorf("%w: %s", ErrNotFound, c.err)
+	}
+	res := WorktreeCompare{Base: c.base, Head: c.head, BaseRef: c.baseRef, MergeBase: c.mergeBase}
+	list, err := c.list()
+	if err == nil {
+		res.fill(list, paths, math.MaxInt)
+		err = c.identify(ctx, res.Files, start)
+	}
+	if isMissingObject(err) {
+		return WorktreeCompare{}, ErrObjectsMissing
+	}
+	if err != nil {
+		return WorktreeCompare{}, err
+	}
+	slices.SortStableFunc(res.Files, func(a, b CompareChange) int { return cmp.Compare(capRank(a), capRank(b)) })
+	return res, nil
+}
+
+// ReadSource implements CheckoutReader.
+func (g *Git) ReadSource(ctx context.Context, req SourceFileRequest) (FileVersion, error) {
+	ctx = guarded(ctx)
+	file, err := comparePath(req.File)
+	if err != nil {
+		return FileVersion{}, err
+	}
+	c, err := g.openCompare(ctx, req.ProjectID, req.Path, req.Source, req.Source, false)
+	if err != nil {
+		return FileVersion{}, err
+	}
+	if c.err != "" {
+		return FileVersion{}, fmt.Errorf("%w: %s", ErrNotFound, c.err)
+	}
+	v, err := g.readSide(ctx, c, c.base, file)
+	if isMissingObject(err) {
+		return FileVersion{}, ErrObjectsMissing
+	}
+	return v, err
+}
+
+// identify sets the revisions of both sides of every file, as readSide has them. A file on
+// disk is looked at only now, so one that was written after start, while git compared, gets
+// a revision that nothing matches: its counts may be of the version before.
+func (c *comparison) identify(ctx context.Context, files []CompareChange, start time.Time) error {
+	root, err := os.OpenRoot(c.dir)
+	if err != nil {
+		return fmt.Errorf("project: read %s: %w", c.dir, err)
+	}
+	defer func() { _ = root.Close() }()
+	for _, side := range []struct {
+		source, other ResolvedSource
+		path          func(CompareChange) string
+		oid           func(CompareChange) string
+		revision      func(*CompareChange) *string
+	}{
+		{c.base, c.head, func(f CompareChange) string { return cmp.Or(f.OldPath, f.Path) },
+			func(f CompareChange) string { return f.baseOID }, func(f *CompareChange) *string { return &f.BaseRevision }},
+		{c.head, c.base, func(f CompareChange) string { return f.Path },
+			func(f CompareChange) string { return f.headOID }, func(f *CompareChange) *string { return &f.HeadRevision }},
+	} {
+		var ask []int
+		for i := range files {
+			f := files[i]
+			to := side.revision(&files[i])
+			switch {
+			case side.source.SHA == emptyTree:
+			case side.source.Kind == SourceWorkingTree && f.Submodule:
+				v, err := c.g.readWorkingSide(ctx, c.dir, strings.TrimSuffix(side.path(f), "/"))
+				if err != nil {
+					return err
+				}
+				*to = v.Revision
+			case side.source.Kind == SourceWorkingTree:
+				*to = statRevision(root, side.path(f), start)
+			case f.Status == "U", side.source.Kind == SourceStaged && side.other.Kind == SourceWorkingTree && side.oid(f) == "" && !f.untracked:
+				// git prints no object of an unmerged path, nor of one that is only
+				// intended to be added.
+				ask = append(ask, i)
+			default:
+				*to = side.oid(f)
+			}
+		}
+		if len(ask) == 0 {
+			continue
+		}
+		paths := make([]string, len(ask))
+		for n, i := range ask {
+			paths[n] = side.path(files[i])
+		}
+		oids, err := c.objects(side.source, paths)
+		if err != nil {
+			return err
+		}
+		for _, i := range ask {
+			*side.revision(&files[i]) = oids[side.path(files[i])]
+		}
+	}
+	return nil
+}
+
+// objects are the object names of paths in a commit or the index, as readSide picks them.
+func (c *comparison) objects(s ResolvedSource, paths []string) (map[string]string, error) {
+	out := map[string]string{}
+	for batch := range slices.Chunk(paths, hashBatch) {
+		args := []string{"--literal-pathspecs", "ls-files", "--stage", "-z", "--"}
+		if s.Kind != SourceStaged {
+			args = []string{"--literal-pathspecs", "ls-tree", "-z", "--long", "--full-tree", s.SHA, "--"}
+		}
+		raw, err := c.run(append(args, batch...)...)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range batch {
+			if s.Kind == SourceStaged {
+				if e, ok := pickStage(raw, p); ok {
+					out[p] = e.oid
+				}
+			} else if e, ok := parseLsTree(raw, p); ok && e.kind != "tree" {
+				out[p] = e.oid
+			}
+		}
+	}
+	return out, nil
+}
+
+// statRevision is the revision readWorktreeFile would give file, without reading it: "" for
+// what it has not Present.
+func statRevision(root *os.Root, file string, start time.Time) string {
+	real, ok, err := followParents(root, file)
+	if err != nil || !ok || insideGit(real) {
+		return ""
+	}
+	fi, err := root.Lstat(filepath.FromSlash(real))
+	if err != nil || !fi.Mode().IsRegular() && fi.Mode()&os.ModeSymlink == 0 {
+		return ""
+	}
+	rev := diskRevision(fi)
+	// Not when it was modified, which a program may set to any time.
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok && time.Unix(st.Ctimespec.Unix()).After(start) {
+		rev += unsettled
+	}
+	return rev
+}

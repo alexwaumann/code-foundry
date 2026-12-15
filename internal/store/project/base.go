@@ -3,6 +3,8 @@ package project
 import (
 	"context"
 	"errors"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // Base resolution: every worktree compares HEAD with origin/<default branch> (status's
@@ -80,6 +82,9 @@ func (g *Git) resolveBase(ctx context.Context, projectID string) {
 		g.log.Debug("base resolved", "project", projectID, "ref", next.ref, "sha", next.sha)
 	}
 	st.base.Store(next)
+	if changed {
+		bus.Publish(g.bus, CheckoutChanged{ProjectID: projectID})
+	}
 	keys := g.uninitializedStatusKeys(projectID)
 	switch {
 	case !changed:

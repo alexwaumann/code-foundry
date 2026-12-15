@@ -35,6 +35,9 @@ const (
 	// jobUpstreams checks a project's branch worktrees' upstreams after a packed-refs
 	// or config rewrite and refreshes only the ones that changed (upstreams.go).
 	jobUpstreams
+	// jobRefs tells the readers of a project's comparisons that a ref moved
+	// (checkout_revision.go).
+	jobRefs
 )
 
 func (k jobKind) String() string {
@@ -53,6 +56,8 @@ func (k jobKind) String() string {
 		return "base-counts"
 	case jobUpstreams:
 		return "upstreams"
+	case jobRefs:
+		return "refs"
 	}
 	return "jobKind(?)"
 }

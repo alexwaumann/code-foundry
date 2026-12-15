@@ -859,7 +859,7 @@ declare module "@cf/internal/pagelib/operations" {
   /** Why a read or a watch failed. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "too-large" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "git.worktrees" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.viewer";
+  export type WatchName = "git.changes" | "git.worktrees" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.viewer";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** Whether the task's companion terminal is open. */
@@ -868,6 +868,42 @@ declare module "@cf/internal/pagelib/operations" {
               task: string;
           },
           CompanionState
+      ];
+      /** A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command. */
+      "git.changes": [CheckoutTarget, CheckoutChanges];
+      /** The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file. */
+      "git.compare": [
+          {
+              /** The project's id, as project.list gives it. */
+              projectId: string;
+              /** The checkout's path, as git.worktrees gives it. */
+              worktree: string;
+              /** The old side. {kind: "merge-base"} if left out. */
+              base?: DiffSource;
+              /** The new side. {kind: "working-tree"} if left out. Without both the comparison is everything the branch changed, committed or not. */
+              head?: DiffSource;
+              /** Only these files and folders, relative to the checkout. They are names, not patterns. */
+              paths?: string[];
+              /** next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it. */
+              after?: string;
+          },
+          GitComparison
+      ];
+      /** One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error. */
+      "git.file": [
+          {
+              /** The project's id, as project.list gives it. */
+              projectId: string;
+              /** The checkout's path, as git.worktrees gives it. */
+              worktree: string;
+              /** The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: "ref", ref: commit}. */
+              source: DiffSource;
+              /** Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. */
+              path: string;
+              /** Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again. */
+              revision?: string;
+          },
+          GitFileVersion
       ];
       /** A project's checkouts with their branch, changed files and sync state. Reading starts no Git command. */
       "git.worktrees": [
@@ -1188,6 +1224,86 @@ declare module "@cf/internal/pagelib/operations" {
       retained: boolean;
   }
   export type CompanionPlace = "missing" | "open" | "hidden";
+  export interface CheckoutTarget {
+      /** The project's id, as project.list gives it. */
+      projectId: string;
+      /** The checkout's path, as git.worktrees gives it. */
+      worktree: string;
+  }
+  export interface CheckoutChanges {
+      /** Another one whenever a comparison could have another result. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was. */
+      revision: string;
+  }
+  export interface DiffSource {
+      /** merge-base: where the checkout's branch left the base branch, git.worktrees's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */
+      kind: DiffSourceKind;
+      /** With the kind ref, and only then: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. A range or a path in a commit is invalid. */
+      ref?: string;
+  }
+  export type DiffSourceKind = "merge-base" | "working-tree" | "index" | "ref" | "empty";
+  export interface GitComparison {
+      base: ResolvedSource;
+      head: ResolvedSource;
+      /** Files with conflicts first, then tracked ones, then untracked ones, each by path. Up to 2000 on a page. */
+      files: ComparedFile[];
+      /** Give it to git.compare as after for the files that follow. Left out on the last page. */
+      next?: string;
+      /** Of all pages. */
+      totals: CompareTotals;
+      /** Files that differ and are in neither files nor totals, since their names are not valid UTF-8. */
+      skippedNames: number;
+      /** Those of paths where nothing differs. */
+      unmatchedPaths: string[];
+  }
+  export interface ResolvedSource {
+      kind: DiffSourceKind;
+      /** The ref as it was given. For merge-base the base branch, such as origin/main: left out when none is known, and commit is then HEAD. */
+      ref?: string;
+      /** The full SHA. Left out for the files on disk, the index and no files. */
+      commit?: string;
+  }
+  export interface ComparedFile {
+      /** Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /. */
+      path: string;
+      /** Its path on the base side, if it was renamed or copied. */
+      oldPath?: string;
+      status: FileChange;
+      /** Lines. 0 for a binary file. */
+      added: number;
+      deleted: number;
+      binary: boolean;
+      /** A repository inside the checkout. Its text is the commit it is at. */
+      submodule: boolean;
+      /** Give it to git.file as revision, with the base source and oldPath, or path without one. It stays the same until that side of this file changes. */
+      baseRevision: string;
+      /** The same for the head source and path. */
+      headRevision: string;
+  }
+  export type FileChange = "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "conflicted" | "untracked";
+  export interface CompareTotals {
+      files: number;
+      /** Lines. */
+      added: number;
+      /** Lines. */
+      deleted: number;
+  }
+  export interface GitFileVersion {
+      /** False when the side does not have the file. */
+      exists: boolean;
+      /** Of this side of the file, also when it does not exist. */
+      revision: string;
+      /** The whole file's, in bytes. */
+      size: number;
+      binary: boolean;
+      /** The path is a repository inside the checkout, and text says which commit it is at. */
+      submodule: boolean;
+      /** Only the beginning of the file is here. Of a file over 32 MiB it can be nothing. */
+      truncated: boolean;
+      /** The file if it is text, cut between characters. Of a symlink it is the target. */
+      text?: string;
+      /** The bytes in base64, in place of text: for a binary file and for one that is not valid UTF-8. */
+      contents?: string;
+  }
   export interface ProjectWorktrees {
       /** not-git: the project's folder is no Git repository, so it has no checkouts. cached: the app just started, and this is what it knew when it last ran. current follows. */
       state: WorktreeListState;

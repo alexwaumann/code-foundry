@@ -252,6 +252,7 @@ func (g *Git) onEvents(evs []fsevents.Event) {
 	g.mu.RUnlock()
 	for pid := range refsDirty {
 		g.refsCache.invalidate(pid)
+		g.deb.trigger(jobKey{kind: jobRefs, projectID: pid})
 	}
 	now := time.Now()
 	fetchSuppress := max(2*g.deb.window, 500*time.Millisecond)

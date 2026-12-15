@@ -10,6 +10,6 @@ import (
 
 // pageProviders answer what a page reads from the host. The test beside this file checks
 // that they are there for every declared read.
-func pageProviders(events *bus.Bus, github *api.Gh, git project.GitStatusReader) ([]plugin.Provider, error) {
+func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader) ([]plugin.Provider, error) {
 	return pageop.Providers(pageop.Deps{Bus: events, Gh: github, Git: git})
 }

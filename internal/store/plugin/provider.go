@@ -274,12 +274,7 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 			}
 			continue
 		}
-		v := reflect.New(f.Type)
-		err := decodeArg(op.Name, f.Name, value, v.Interface())
-		if values := pageapi.Values(f.Type); err == nil && values != nil && !slices.Contains(values, v.Elem().String()) {
-			err = fmt.Errorf("%w: invalid %s argument %q: expected one of %q", ErrInvalidArgument, op.Name, f.Name, values)
-		}
-		if err != nil {
+		if err := checkArg(op.Name, f.Name, value, f.Type); err != nil {
 			return args, err
 		}
 	}
@@ -308,6 +303,51 @@ func argFields(op, raw string, names []string) (map[string]json.RawMessage, erro
 		}
 	}
 	return fields, nil
+}
+
+// checkArg holds one argument to its declared type: a plain value, a list of strings, or an
+// object of plain values, whose names are as strict as the arguments' own.
+func checkArg(op, name string, raw json.RawMessage, t reflect.Type) error {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem() // one that may be left out
+	}
+	v := reflect.New(t)
+	if err := decodeArg(op, name, raw, v.Interface()); err != nil {
+		return err
+	}
+	if values := pageapi.Values(t); values != nil && !slices.Contains(values, v.Elem().String()) {
+		return fmt.Errorf("%w: invalid %s argument %q: expected one of %q", ErrInvalidArgument, op, name, values)
+	}
+	switch t.Kind() {
+	case reflect.Slice:
+		var items []json.RawMessage
+		if err := decodeArg(op, name, raw, &items); err != nil {
+			return err
+		}
+		for i, item := range items {
+			if err := checkArg(op, fmt.Sprintf("%s[%d]", name, i), item, t.Elem()); err != nil {
+				return err
+			}
+		}
+	case reflect.Struct:
+		declared := pageapi.Fields(t)
+		fields, err := argFields(op+" "+name, string(raw), pageapi.Names(declared))
+		if err != nil {
+			return err
+		}
+		for _, f := range declared {
+			value, ok := fields[f.Name]
+			if !ok && !f.Optional {
+				return fmt.Errorf("%w: %s argument %q needs %q", ErrInvalidArgument, op, name, f.Name)
+			}
+			if ok {
+				if err := checkArg(op, name+"."+f.Name, value, f.Type); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func decodeArg(op, name string, raw json.RawMessage, into any) error {
