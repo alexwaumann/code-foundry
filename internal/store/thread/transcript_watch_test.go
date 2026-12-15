@@ -28,6 +28,21 @@ func openFDs(t *testing.T) int {
 	return len(names)
 }
 
+// waitFDs waits until at most limit more file descriptors are open than before, and returns how
+// many are. fsnotify's reader closes Events, which is all a tailer's close can wait for, and its
+// kqueue and pipe just after.
+func waitFDs(t *testing.T, before, limit int) int {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		grew := openFDs(t) - before
+		if grew <= limit || time.Now().After(deadline) {
+			return grew
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 // mkdirs makes n empty folders named <prefix><i> under dir.
 func mkdirs(t *testing.T, dir, prefix string, n int) {
 	t.Helper()
@@ -165,6 +180,10 @@ func TestTailerWatchesOnlyItsTranscript(t *testing.T) {
 	if err := os.Rename(cleared, moved); err != nil {
 		t.Fatal(err)
 	}
+	// Taken before the move is followed, as the runner takes it: following closes the old
+	// file's fds and opens the new one's under the same numbers, and an event still on its
+	// way inside fsnotify would then drop the new watch.
+	nextEvent(t, tl, cleared, fsnotify.Rename)
 	tl.relocated(wt2)
 	appendLines(t, moved, `{"d":4}`)
 	if lines, _ := tl.poll(); len(lines) != 1 || string(lines[0]) != `{"d":4}` {
@@ -204,7 +223,7 @@ func TestTailerWatchesOnlyItsTranscript(t *testing.T) {
 	default:
 		t.Error("close returned before the watcher's reader ended")
 	}
-	if grew := openFDs(t) - before; grew > 0 {
+	if grew := waitFDs(t, before, 0); grew > 0 {
 		t.Errorf("%d fds left open after close", grew)
 	}
 }
@@ -346,7 +365,7 @@ func TestThreadsInOneFolderCostFewFDs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if left := openFDs(t) - before; left > 3 {
+	if left := waitFDs(t, before, 3); left > 3 {
 		t.Errorf("%d more fds open after the threads closed (%d while live)", left, live)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -235,6 +236,26 @@ type halfOpenServer struct {
 	handled    atomic.Int32
 }
 
+// warm sends requests until one's connection is back in the client's idle pool, where the next
+// request finds it. One is not always enough: net/http drops a connection whose write loop has
+// not reported the request written 50 ms after its answer came, as on a busy machine.
+func warm(t *testing.T, send func(context.Context) error) {
+	t.Helper()
+	for range 100 {
+		var pooled atomic.Bool
+		ctx := httptrace.WithClientTrace(context.Background(), &httptrace.ClientTrace{
+			PutIdleConn: func(err error) { pooled.Store(err == nil) },
+		})
+		if err := send(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if pooled.Load() {
+			return
+		}
+	}
+	t.Fatal("no connection went back to the idle pool")
+}
+
 func newHalfOpenServer(t *testing.T, rst bool, handle func(w http.ResponseWriter, r *http.Request, body []byte)) *halfOpenServer {
 	t.Helper()
 	hs := &halfOpenServer{seenConn: map[string]bool{}, rst: rst}
@@ -269,7 +290,10 @@ func newHalfOpenServer(t *testing.T, rst bool, handle func(w http.ResponseWriter
 	return hs
 }
 
+// armDrop drops the next n requests, and counts dropped and handled from here.
 func (hs *halfOpenServer) armDrop(n int, reusedOnly bool) {
+	hs.dropped.Store(0)
+	hs.handled.Store(0)
 	hs.mu.Lock()
 	hs.dropsLeft = n
 	hs.reusedOnly = reusedOnly
@@ -291,17 +315,17 @@ func TestHTTPRunnerRetryOnStaleConnReset(t *testing.T) {
 				serveViewer(w, r)
 			})
 			r := NewHTTPRunner(HTTPOptions{BaseURL: hs.URL, Tokens: &fakeTokens{tokens: []string{"tok"}}})
-			// Warm keep-alive pool.
-			if _, err := r.GraphQL(ctx, "query Viewer { viewer { login } }", nil); err != nil {
-				t.Fatal(err)
-			}
+			warm(t, func(ctx context.Context) error {
+				_, err := r.GraphQL(ctx, "query Viewer { viewer { login } }", nil)
+				return err
+			})
 			hs.armDrop(1, true)
 			data, err := r.GraphQL(ctx, "query Viewer { viewer { login } }", nil)
 			if err != nil || len(data) == 0 {
 				t.Fatalf("read after stale conn reset: data=%d err=%v, want success", len(data), err)
 			}
-			if hs.dropped.Load() != 1 || hs.handled.Load() != 2 {
-				t.Errorf("dropped=%d handled=%d, want 1, 2", hs.dropped.Load(), hs.handled.Load())
+			if hs.dropped.Load() != 1 || hs.handled.Load() != 1 {
+				t.Errorf("dropped=%d handled=%d, want 1, 1", hs.dropped.Load(), hs.handled.Load())
 			}
 		})
 
@@ -310,15 +334,16 @@ func TestHTTPRunnerRetryOnStaleConnReset(t *testing.T) {
 				serveViewer(w, r)
 			})
 			r := NewHTTPRunner(HTTPOptions{BaseURL: hs.URL, Tokens: &fakeTokens{tokens: []string{"tok"}}})
-			if _, err := r.REST(ctx, "search/commits", nil); err != nil {
-				t.Fatal(err)
-			}
+			warm(t, func(ctx context.Context) error {
+				_, err := r.REST(ctx, "search/commits", nil)
+				return err
+			})
 			hs.armDrop(1, true)
 			if _, err := r.REST(ctx, "search/commits", nil); err != nil {
 				t.Fatalf("REST GET after stale conn reset: err=%v, want nil", err)
 			}
-			if hs.dropped.Load() != 1 || hs.handled.Load() != 2 {
-				t.Errorf("dropped=%d handled=%d, want 1, 2", hs.dropped.Load(), hs.handled.Load())
+			if hs.dropped.Load() != 1 || hs.handled.Load() != 1 {
+				t.Errorf("dropped=%d handled=%d, want 1, 1", hs.dropped.Load(), hs.handled.Load())
 			}
 		})
 
@@ -328,16 +353,17 @@ func TestHTTPRunnerRetryOnStaleConnReset(t *testing.T) {
 				_, _ = w.Write([]byte("diff"))
 			})
 			r := NewHTTPRunner(HTTPOptions{BaseURL: hs.URL, Tokens: &fakeTokens{tokens: []string{"tok"}}})
-			if _, err := r.RESTRaw(ctx, "repos/o/r/pulls/1", nil, "application/vnd.github.diff", 1024); err != nil {
-				t.Fatal(err)
-			}
+			warm(t, func(ctx context.Context) error {
+				_, err := r.RESTRaw(ctx, "repos/o/r/pulls/1", nil, "application/vnd.github.diff", 1024)
+				return err
+			})
 			hs.armDrop(1, true)
 			res, err := r.RESTRaw(ctx, "repos/o/r/pulls/1", nil, "application/vnd.github.diff", 1024)
 			if err != nil || string(res.Body) != "diff" {
 				t.Fatalf("RESTRaw after stale conn reset: res=%+v err=%v", res, err)
 			}
-			if hs.dropped.Load() != 1 || hs.handled.Load() != 2 {
-				t.Errorf("dropped=%d handled=%d, want 1, 2", hs.dropped.Load(), hs.handled.Load())
+			if hs.dropped.Load() != 1 || hs.handled.Load() != 1 {
+				t.Errorf("dropped=%d handled=%d, want 1, 1", hs.dropped.Load(), hs.handled.Load())
 			}
 		})
 
@@ -346,9 +372,10 @@ func TestHTTPRunnerRetryOnStaleConnReset(t *testing.T) {
 				serveViewer(w, r)
 			})
 			r := NewHTTPRunner(HTTPOptions{BaseURL: hs.URL, Tokens: &fakeTokens{tokens: []string{"tok"}}})
-			if _, err := r.AuthStatus(ctx); err != nil {
-				t.Fatal(err)
-			}
+			warm(t, func(ctx context.Context) error {
+				_, err := r.AuthStatus(ctx)
+				return err
+			})
 			hs.armDrop(1, true)
 			st, err := r.AuthStatus(ctx)
 			if err != nil || !st.LoggedIn {
@@ -362,16 +389,17 @@ func TestHTTPRunnerRetryOnStaleConnReset(t *testing.T) {
 			serveViewer(w, r)
 		})
 		r := NewHTTPRunner(HTTPOptions{BaseURL: hs.URL, Tokens: &fakeTokens{tokens: []string{"tok"}}})
-		if _, err := r.GraphQL(ctx, "query Viewer { viewer { login } }", nil); err != nil {
-			t.Fatal(err)
-		}
+		warm(t, func(ctx context.Context) error {
+			_, err := r.GraphQL(ctx, "query Viewer { viewer { login } }", nil)
+			return err
+		})
 		hs.armDrop(1, true)
 		_, err := r.GraphQL(ctx, "mutation ClosePullRequest($id: ID!) { closePullRequest(input: {pullRequestId: $id}) { clientMutationId } }", map[string]any{"id": "PR_1"})
 		if !errors.Is(err, ErrNetwork) {
 			t.Fatalf("mutation err = %v, want ErrNetwork", err)
 		}
-		if hs.dropped.Load() != 1 || hs.handled.Load() != 1 {
-			t.Errorf("mutation was retried! dropped=%d handled=%d, want 1, 1", hs.dropped.Load(), hs.handled.Load())
+		if hs.dropped.Load() != 1 || hs.handled.Load() != 0 {
+			t.Errorf("mutation was retried! dropped=%d handled=%d, want 1, 0", hs.dropped.Load(), hs.handled.Load())
 		}
 	})
 
@@ -380,16 +408,17 @@ func TestHTTPRunnerRetryOnStaleConnReset(t *testing.T) {
 			_, _ = w.Write([]byte(`{}`))
 		})
 		r := NewHTTPRunner(HTTPOptions{BaseURL: hs.URL, Tokens: &fakeTokens{tokens: []string{"tok"}}})
-		if _, err := r.REST(ctx, "repos/o/r", nil); err != nil {
-			t.Fatal(err)
-		}
+		warm(t, func(ctx context.Context) error {
+			_, err := r.REST(ctx, "repos/o/r", nil)
+			return err
+		})
 		hs.armDrop(1, true)
 		_, err := r.RESTWrite(ctx, http.MethodDelete, "repos/o/r/git/refs/heads/feat", nil)
 		if !errors.Is(err, ErrNetwork) {
 			t.Fatalf("RESTWrite err = %v, want ErrNetwork", err)
 		}
-		if hs.dropped.Load() != 1 || hs.handled.Load() != 1 {
-			t.Errorf("RESTWrite was retried! dropped=%d handled=%d, want 1, 1", hs.dropped.Load(), hs.handled.Load())
+		if hs.dropped.Load() != 1 || hs.handled.Load() != 0 {
+			t.Errorf("RESTWrite was retried! dropped=%d handled=%d, want 1, 0", hs.dropped.Load(), hs.handled.Load())
 		}
 	})
 
@@ -398,17 +427,17 @@ func TestHTTPRunnerRetryOnStaleConnReset(t *testing.T) {
 			serveViewer(w, r)
 		})
 		r := NewHTTPRunner(HTTPOptions{BaseURL: hs.URL, Tokens: &fakeTokens{tokens: []string{"tok"}}})
-		if _, err := r.GraphQL(ctx, "query Viewer { viewer { login } }", nil); err != nil {
-			t.Fatal(err)
-		}
-		// Drop both the reused attempt AND the fresh retry attempt.
-		hs.armDrop(5, false)
+		warm(t, func(ctx context.Context) error {
+			_, err := r.GraphQL(ctx, "query Viewer { viewer { login } }", nil)
+			return err
+		})
+		hs.armDrop(5, false) // both the reused attempt and the fresh retry
 		_, err := r.GraphQL(ctx, "query Viewer { viewer { login } }", nil)
 		if !errors.Is(err, ErrNetwork) {
 			t.Fatalf("err = %v, want ErrNetwork", err)
 		}
-		if hs.dropped.Load() != 2 || hs.handled.Load() != 1 {
-			t.Errorf("dropped=%d handled=%d, want 2 (1 initial + 1 retry), 1", hs.dropped.Load(), hs.handled.Load())
+		if hs.dropped.Load() != 2 || hs.handled.Load() != 0 {
+			t.Errorf("dropped=%d handled=%d, want 2 (1 initial + 1 retry), 0", hs.dropped.Load(), hs.handled.Load())
 		}
 	})
 
@@ -470,7 +499,7 @@ func TestHTTPRunnerRetryOnStaleConnReset(t *testing.T) {
 		if _, err := r.GraphQL(ctx, "mutation Close($id: ID!) { closePullRequest(input:{pullRequestId:$id}) { clientMutationId } }", map[string]any{"id": "PR_1"}); !errors.Is(err, ErrNetwork) {
 			t.Fatalf("mutation within wake grace: err = %v, want ErrNetwork", err)
 		}
-		if hs.handled.Load() != 1 {
+		if hs.handled.Load() != 0 {
 			t.Errorf("mutation within wake grace was retried: handled=%d", hs.handled.Load())
 		}
 		// Past wake grace window, non-reused connection reset is NOT retried.
@@ -518,6 +547,11 @@ func TestStoreDeadKeepAliveNoNetworkPause(t *testing.T) {
 			s := startStore(t, opts)
 
 			waitFor(t, "initial poll", func() bool { return hs.handled.Load() >= 1 })
+			// The poll's answer is out before its connection is back in the pool.
+			warm(t, func(ctx context.Context) error {
+				_, err := runner.GraphQL(ctx, "query Viewer { viewer { login } }", nil)
+				return err
+			})
 			hs.armDrop(1, true)
 
 			ctx := context.Background()

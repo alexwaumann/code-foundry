@@ -398,8 +398,12 @@ func TestStreamSeesAMissingProjectReturn(t *testing.T) {
 				t.Fatal(err)
 			}
 			mustRename(t, f.project, dir)
+			wtRoot := filepath.Join(f.base, "wt")
+			if err := os.MkdirAll(wtRoot, 0o755); err != nil {
+				t.Fatal(err)
+			}
 			rec := &streamRecorder{}
-			h := startHarness(t, "", Options{WorktreeRoot: filepath.Join(f.base, "wt"), streams: rec.source})
+			h := startHarness(t, "", Options{WorktreeRoot: wtRoot, streams: rec.source})
 			r, err := h.store.Register(context.Background(), dir)
 			if err != nil {
 				t.Fatal(err)
@@ -412,6 +416,10 @@ func TestStreamSeesAMissingProjectReturn(t *testing.T) {
 				return ok && u.Project.ID == r.ID && u.Project.Error != ""
 			})
 			rec.waitRunning(t, "the missing project", func(p []string) bool { return slices.Contains(p, dir) })
+			// FSEvents reports a root's directory above it moving (WatchRoot), then takes a moment
+			// to watch the path again, and a return within that moment is never reported. An event
+			// delivered after the report comes once it watches.
+			rec.catchUp(t, wtRoot)
 			tt.back(t, f, dir)
 			h.waitFor("project recovered", func(ev Event) bool {
 				u, ok := ev.(ProjectUpdated)
