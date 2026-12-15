@@ -76,6 +76,29 @@ describe("lastTabOf", () => {
   });
 });
 
+describe("openFileInPanel", () => {
+  const file = { project: "repo-cf", base: W, path: "README.md" };
+  const params = () => tabPlace(KEY).tabs.map((t) => t.params);
+
+  it("numbers each opening at a line, so the same line again changes its one tab", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1000);
+    openFileInPanel("current", { ...file, line: 4, endLine: 9 });
+    await layoutSettled();
+    expect(params()).toEqual([expect.objectContaining({ line: "4", endLine: "9", seq: "1000" })]);
+    openFileInPanel("current", { ...file, line: 4 });
+    await layoutSettled();
+    expect(params()).toEqual([{ ...file, path: `${W}/README.md`, line: "4", seq: "1001" }]);
+    vi.restoreAllMocks();
+  });
+
+  it("opened without a line, it says no place at all", async () => {
+    openFileInPanel("current", { ...file, line: 4 });
+    openFileInPanel("current", file);
+    await layoutSettled();
+    expect(params()).toEqual([{ ...file, path: `${W}/README.md` }]);
+  });
+});
+
 describe("openLooseFile", () => {
   const DIR = "/Users/dev/.claude/skills/pr-review";
   const shown = (key: string) => {

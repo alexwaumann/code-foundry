@@ -2771,7 +2771,9 @@ func (x *PluginSnapshot) GetPlugins() []*Plugin {
 // SurfaceRef names a surface instance by plugin, surface and the context its scope reads
 // (a thread scope the thread, a project scope the project, …). The daemon derives the
 // instance key from them: <plugin>/<surface>/<scope id>, where the scope id is
-// "global", "thread:<id>", "project:<id>", "worktree:<path>", "item:<id>" or "pr:<owner>/<repo>#<n>".
+// "global", "thread:<id>", "project:<id>", "worktree:<path>", "item:<id>", "pr:<owner>/<repo>#<n>"
+// or "file:<context>:<path>", where <context> stands for the tab's thread and the file's
+// checkout: the same file opened from two threads is two instances.
 type SurfaceRef struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Plugin  string                 `protobuf:"bytes,1,opt,name=plugin,proto3" json:"plugin,omitempty"`
@@ -2780,7 +2782,8 @@ type SurfaceRef struct {
 	// Instead of a surface and target: the key of an instance the daemon already has (one
 	// opened before, e.g. by GetSurface), as GetSurfaceResponse.state.instance names it.
 	Instance string `protobuf:"bytes,4,opt,name=instance,proto3" json:"instance,omitempty"`
-	// A plugin tab's saved scope, e.g. pr:owner/name#42 or item:build-7.
+	// A plugin tab's saved scope, e.g. pr:owner/name#42 or item:build-7, or the file a File
+	// tab shows, file:/absolute/path, with its thread in context.
 	// The host validates it against the manifest on every open and restore.
 	Target        string `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -3030,7 +3033,10 @@ type PagePreferencesRequest struct {
 	Instance      string                 `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
 	PreferencesId string                 `protobuf:"bytes,2,opt,name=preferences_id,json=preferencesId,proto3" json:"preferences_id,omitempty"`
 	// Omitted reads. JSON null removes the saved preferences.
-	StateJson     *string `protobuf:"bytes,3,opt,name=state_json,json=stateJson,proto3,oneof" json:"state_json,omitempty"`
+	StateJson *string `protobuf:"bytes,3,opt,name=state_json,json=stateJson,proto3,oneof" json:"state_json,omitempty"`
+	// Members to change in what every page of the surface shares, a JSON object: null removes
+	// one, and the others stay. Sent without state_json, which is then not read either.
+	SharedJson    *string `protobuf:"bytes,4,opt,name=shared_json,json=sharedJson,proto3,oneof" json:"shared_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3086,10 +3092,19 @@ func (x *PagePreferencesRequest) GetStateJson() string {
 	return ""
 }
 
+func (x *PagePreferencesRequest) GetSharedJson() string {
+	if x != nil && x.SharedJson != nil {
+		return *x.SharedJson
+	}
+	return ""
+}
+
 type PagePreferencesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty if nothing was saved.
-	StateJson     string `protobuf:"bytes,1,opt,name=state_json,json=stateJson,proto3" json:"state_json,omitempty"`
+	// Empty if nothing was saved, and after a change.
+	StateJson string `protobuf:"bytes,1,opt,name=state_json,json=stateJson,proto3" json:"state_json,omitempty"`
+	// What every page of the surface shares, the same way.
+	SharedJson    string `protobuf:"bytes,2,opt,name=shared_json,json=sharedJson,proto3" json:"shared_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3127,6 +3142,13 @@ func (*PagePreferencesResponse) Descriptor() ([]byte, []int) {
 func (x *PagePreferencesResponse) GetStateJson() string {
 	if x != nil {
 		return x.StateJson
+	}
+	return ""
+}
+
+func (x *PagePreferencesResponse) GetSharedJson() string {
+	if x != nil {
+		return x.SharedJson
 	}
 	return ""
 }
@@ -7149,16 +7171,21 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\bfrontend\x18\x05 \x01(\v2\x1c.codefoundry.v1.FrontendPageR\bfrontend\x12%\n" +
 	"\x0epreferences_id\x18\x06 \x01(\tR\rpreferencesId\x12;\n" +
 	"\vpage_assets\x18\a \x01(\v2\x1a.codefoundry.v1.PageAssetsR\n" +
-	"pageAssets\"\x8e\x01\n" +
+	"pageAssets\"\xc4\x01\n" +
 	"\x16PagePreferencesRequest\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12%\n" +
 	"\x0epreferences_id\x18\x02 \x01(\tR\rpreferencesId\x12\"\n" +
 	"\n" +
-	"state_json\x18\x03 \x01(\tH\x00R\tstateJson\x88\x01\x01B\r\n" +
-	"\v_state_json\"8\n" +
+	"state_json\x18\x03 \x01(\tH\x00R\tstateJson\x88\x01\x01\x12$\n" +
+	"\vshared_json\x18\x04 \x01(\tH\x01R\n" +
+	"sharedJson\x88\x01\x01B\r\n" +
+	"\v_state_jsonB\x0e\n" +
+	"\f_shared_json\"Y\n" +
 	"\x17PagePreferencesResponse\x12\x1d\n" +
 	"\n" +
-	"state_json\x18\x01 \x01(\tR\tstateJson\"\x97\x03\n" +
+	"state_json\x18\x01 \x01(\tR\tstateJson\x12\x1f\n" +
+	"\vshared_json\x18\x02 \x01(\tR\n" +
+	"sharedJson\"\x97\x03\n" +
 	"\fFrontendPage\x12\x14\n" +
 	"\x05entry\x18\x01 \x01(\tR\x05entry\x12=\n" +
 	"\x05files\x18\x02 \x03(\v2'.codefoundry.v1.FrontendPage.FilesEntryR\x05files\x12!\n" +

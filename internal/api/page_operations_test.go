@@ -63,6 +63,7 @@ func (tabFacts) Thread(id string) (plugin.ThreadFacts, bool) {
 	return plugin.ThreadFacts{ID: id}, id == tabThread
 }
 func (tabFacts) Project(string) (plugin.ProjectFacts, bool) { return plugin.ProjectFacts{}, false }
+func (tabFacts) Checkout(string) (string, string, string)   { return "", "", "" }
 func (tabFacts) PullRequestChecks(context.Context, string, int) ([]plugin.CheckRun, error) {
 	return nil, nil
 }

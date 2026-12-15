@@ -270,9 +270,9 @@ type Plugins struct {
 	// Registries is the plugins.registries value: registry URLs separated by commas
 	// (registry.ParseList reads it).
 	Registries string
-	// Kind of the selected plugin surface, or empty for the original view.
-	PullRequestsView string
-	PullRequestView  string
+	// Views is the kind of the plugin surface chosen for each of the app's views, by the
+	// role's name (pluginsdk.ViewRoles); empty for the original.
+	Views            map[string]string
 	BackgroundTabs   int
 	PausedBackground string // comma-separated plugin names
 }
@@ -459,7 +459,7 @@ func (r resolved) fileValues(raw map[string]string) (keep map[string]string, dro
 	return keep, slices.Compact(dropped)
 }
 
-// set stores the canonical string v into a *string, *int, or *bool.
+// set stores the canonical string v into a *string, *int, or *bool, or hands it to a func.
 func set(p any, v string) {
 	switch p := p.(type) {
 	case *string:
@@ -468,5 +468,7 @@ func set(p any, v string) {
 		*p, _ = strconv.Atoi(v)
 	case *bool:
 		*p = v == "true"
+	case func(string):
+		p(v)
 	}
 }

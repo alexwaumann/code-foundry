@@ -52,6 +52,7 @@ import { confirmDigest as confirmDigestOf, goQuote, type CallContext } from "./i
 import { predicateIssues } from "./pluginPredicate";
 import { loadManifest, readManifest, type PluginSource } from "./pluginSource";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, newer, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
+import { fileScope, frontendOnly, PagePreferences, pageView, refuseTarget, type FileSurfaceDeps, type PageContext } from "./pluginPages";
 import { consentText, devFolder, displayName, HELLO_DEV_PATH, helloManifest, manifest, originWords, wakeSubscribeLine, type Manifest, type ManifestSurface } from "./pluginManifests";
 import { DemoInstance, fuzzControl, HELLO_TERMINAL, HELLO_THREAD, minimalView, simpleView, type DemoAct, type SurfaceUpdateInit } from "./plugins";
 import { actionName, actValues, findElement, MAX_ACT_VALUES, rowOpValue, searchQuery, sortDir, surfaceElements, withChange } from "./pluginSurface";
@@ -226,6 +227,10 @@ export interface PluginDeps {
   pluginSource?: (dir: string) => PluginSource;
   /** Whether the mock disk has a file at the path (POST /__mock/fs/write). */
   fileOnDisk?: (path: string) => boolean;
+  /** A text file of the mock disk, for a page plugin's document; null when it is not there. */
+  diskText?: (path: string) => string | null;
+  /** The registered checkout that holds a file. */
+  checkout: FileSurfaceDeps["checkout"];
   /** The thread store's FirePlugin: the subscriptions to the source whose args match woken; how many. */
   fireWake?: (plugin: string, display: string, source: string, match: Record<string, string>, title: string, payload: unknown) => number;
 }
@@ -358,6 +363,10 @@ interface Instance {
   /** Closed: its context went away (closed: <why>), its plugin stopped, or no one watched it for the grace. */
   closed: boolean;
   grace: ReturnType<typeof setTimeout> | null;
+  /** A file surface's context, which is part of its key. */
+  file?: PageContext;
+  /** Aborted when the file is another instance's now: its watchers go on with that one. */
+  moved: AbortController;
 }
 
 /** commandToProto: a context-bound arg's description, as List gives it, says its default (ContextField.Describe). */
@@ -395,6 +404,7 @@ export class MockPlugins {
   /** New log lines, for FollowLogs. */
   private readonly logHub = new Hub<{ name: string; line: LogLine }>();
   private instances = new Map<string, Instance>();
+  private preferences = new PagePreferences();
   /** Threads the demo's Pin button pinned (hello's context fact `pinned`). */
   private pinned = new Set<string>();
   private epoch = 0;
@@ -538,6 +548,7 @@ export class MockPlugins {
           scope: s.scope || "thread",
           placements: s.placement?.length ? [...s.placement] : ["panel"],
           when: s.when ?? "",
+          provides: s.provides ?? "",
           showCommand: `plugin.${p.name}.show.${s.id}`,
           kind: `plugin.${p.name}.${s.id}`,
           ...(a ? { available: a.ok, unavailableReason: a.ok ? "" : a.reason, unknown: a.unknown ?? false } : {}),
@@ -821,9 +832,9 @@ export class MockPlugins {
       this.refuseStart(p, `cannot start: ${refused}`);
       return;
     }
-    p.pid = 50_000 + Math.floor(Math.random() * 1000);
+    p.pid = frontendOnly(p.manifest) ? 0 : 50_000 + Math.floor(Math.random() * 1000);
     this.changed(p);
-    this.log(p.name, `starting ${p.name} ${p.manifest.version} (pid ${String(p.pid)})`);
+    if (p.pid) this.log(p.name, `starting ${p.name} ${p.manifest.version} (pid ${String(p.pid)})`);
     this.later(START_MS, () => {
       if (this.plugins.get(p.name) !== p || p.state !== PluginState.STARTING) return;
       if (p.name === "crasher") {
@@ -854,6 +865,8 @@ export class MockPlugins {
     const m = p.manifest;
     if ((m.protocol ?? 0) !== 1) return `it speaks protocol ${String(m.protocol ?? 0)}, this Code Foundry speaks 1`;
     const bin = m.exec[0] ?? "";
+    // A package of pages has no program to start.
+    if (frontendOnly(m)) return "";
     if (bin === "") return "plugin.json has no exec";
     if (!bin.includes("/")) {
       const found = (process.env.PATH ?? "").split(":").some((d) => {
@@ -1568,6 +1581,10 @@ export class MockPlugins {
         if (env.thread?.pr) return { scope: `pr:${env.thread.pr.slug}#${String(env.thread.pr.number)}`, why: "", threadId: env.thread.id };
         if (!env.thread) return { scope: "", why: "it shows a thread's pull request: select a thread (or pass --context-thread)", threadId: "" };
         return { scope: "", why: "the thread has no pull request", threadId: "" };
+      case "item":
+        return { scope: "", why: "it needs an item id (pass --item)", threadId: "" };
+      case "file":
+        return { scope: "", why: "it shows a file: choose it in Settings to draw File tabs (or pass --file)", threadId: "" };
       default:
         if (env.thread?.archived) return { scope: "", why: "the thread is archived", threadId: "" };
         if (env.thread) return { scope: `thread:${env.thread.id}`, why: "", threadId: env.thread.id };
@@ -1611,7 +1628,9 @@ export class MockPlugins {
     const s = p.manifest.surfaces.find((x) => x.id === ref.surface);
     if (!s) throw notFound(`plugin ${ref.plugin} has no surface ${q(ref.surface)}`);
     if (!p.enabled) throw precondition(`plugin ${ref.plugin} is disabled`);
-    const { scope, why, threadId } = this.scopeOf(s, ref.context);
+    const file = s.scope === "file" && ref.target ? fileScope(ref.target, this.env(ref.context).thread?.id ?? "", this.deps) : undefined;
+    if (!file && ref.target && s.scope !== "item" && s.scope !== "pr") refuseTarget(s.scope || "global", ref.target);
+    const { scope, why, threadId } = file ? { scope: file.scope, why: "", threadId: file.context.threadId ?? "" } : this.scopeOf(s, ref.context);
     if (why) throw precondition(`${ref.plugin} ${ref.surface} is not available here: ${why}`);
     const a = this.evalWhen(s.when ?? "", ref.context);
     if (!a.ok) throw precondition(`${ref.plugin} ${ref.surface} is not available here: ${a.reason}`);
@@ -1634,7 +1653,7 @@ export class MockPlugins {
         this.deps.sendToThread(id, text);
       },
     );
-    const inst: Instance = { key, plugin: ref.plugin, surface: ref.surface, ref, demo, watchers: 0, closed: false, grace: null };
+    const inst: Instance = { key, plugin: ref.plugin, surface: ref.surface, ref, demo, watchers: 0, closed: false, grace: null, moved: new AbortController(), ...(file && { file: file.context }) };
     this.instances.set(key, inst);
     if (p.state === PluginState.RUNNING) this.openView(inst);
     else {
@@ -1656,10 +1675,27 @@ export class MockPlugins {
     }
     this.later(150, () => {
       if (this.instances.get(i.key) !== i || i.closed || p.state !== PluginState.RUNNING) return;
-      if (p.name === "hello" && s.id === "demo") i.demo.render();
+      if (frontendOnly(p.manifest)) {
+        const context = i.file ?? (i.demo.threadId ? { threadId: i.demo.threadId } : {});
+        const dir = p.dev ? p.devPath : this.link(p.name);
+        i.demo.page = { ...pageView(dir, s.entry ?? "", context, `${p.name}-${String(p.restarts)}`, (path) => this.deps.diskText?.(path) ?? null), preferencesId: `page:${i.key}` };
+        i.demo.show({ header: { title: s.title }, nodes: [] });
+      } else if (p.name === "hello" && s.id === "demo") i.demo.render();
       else if (p.name === "minimal" && s.id === "status") i.demo.show(minimalView(i.demo.threadId, i.demo.openedAt, i.demo.count));
       else i.demo.show(simpleView({ name: p.name, version: p.manifest.version }, s, i.demo.threadId));
     });
+  }
+
+  /** PluginService.PagePreferences: a mounted page's own values and what its surface shares. */
+  pagePreferences(q: { instance: string; preferencesId: string; stateJson?: string; sharedJson?: string }): { stateJson: string; sharedJson: string } {
+    const i = this.instances.get(q.instance);
+    if (!i || i.demo.page?.preferencesId !== q.preferencesId) throw precondition("the view changed before this action reached it; try again");
+    return this.preferences.handle(q.instance, q);
+  }
+
+  /** A project or a worktree came or went: a file can be in another checkout now. */
+  projectsChanged(): void {
+    this.scheduleRecheck();
   }
 
   /** The open instances whose context went away close (closed: <why>); a closed one that holds again and is watched reopens. */
@@ -1685,7 +1721,12 @@ export class MockPlugins {
       const p = this.plugins.get(i.plugin);
       const s = p?.manifest.surfaces.find((x) => x.id === i.surface);
       if (!p?.enabled || !s) continue;
-      const a = this.availability(s, i.ref.context);
+      if (i.file && i.watchers > 0 && this.resolve(i.ref, true) !== i) {
+        i.moved.abort();
+        i.moved = new AbortController();
+        continue;
+      }
+      const a = i.file ? { ok: true, reason: "" } : this.availability(s, i.ref.context);
       if (!a.ok && !i.closed) {
         i.closed = true;
         i.demo.phase = SurfacePhase.FAILED;
@@ -1700,12 +1741,20 @@ export class MockPlugins {
 
   /** PluginService.WatchSurface: the state, the view when there is one, then every update. */
   async *watch(ref: SurfaceRef, signal: AbortSignal): AsyncGenerator<SurfaceUpdateInit> {
-    const inst = this.resolve(ref, true);
+    for (;;) {
+      const inst = this.resolve(ref, true);
+      const { moved } = inst;
+      yield* this.serve(inst, AbortSignal.any([signal, moved.signal]));
+      if (signal.aborted || !moved.signal.aborted) return;
+    }
+  }
+
+  private async *serve(inst: Instance, signal: AbortSignal): AsyncGenerator<SurfaceUpdateInit> {
     const p = this.plugin(inst.plugin);
     if (inst.closed) {
       // WatchSurface on a closed instance reopens it from OPENING.
       const s = p.manifest.surfaces.find((x) => x.id === inst.surface);
-      if (s && this.availability(s, inst.ref.context).ok) {
+      if (s && (inst.file || this.availability(s, inst.ref.context).ok)) {
         inst.closed = false;
         inst.demo.phase = SurfacePhase.OPENING;
         inst.demo.message = "";

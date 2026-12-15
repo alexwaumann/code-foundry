@@ -276,7 +276,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(),
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version, APIEnv: threadEnv(port, token),
-		Providers: pageReads, GitHub: ghAPI, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},
+		Providers: pageReads, FileRefused: pageFiles.Refused, GitHub: ghAPI, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},
 		Companions: &pluginCompanions{emitter: pluginEmitter, layout: st.layout, terminals: st.terminal, threads: st.thread.Snapshot},
 		Flags:      st.flags,
 		// Wake sources: the thread store keeps the subscriptions (plugin_wakes.go).

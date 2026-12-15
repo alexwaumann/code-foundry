@@ -24,7 +24,7 @@ export function useFileHold(file: FileTarget, panelKey: string): string | null {
   const { paths } = useThreadCheckouts(threadId);
   const checkout = threadId && !unplaced ? (paths[file.project] ?? "") : "";
   const [notThere, setNotThere] = useState(false);
-  const { project, base, path, line } = file;
+  const { project, base, path, line, endLine, seq } = file;
   useEffect(() => {
     if (!threadId || !checkout) return;
     const tabId = fileTab({ project, base, path }).id;
@@ -40,7 +40,7 @@ export function useFileHold(file: FileTarget, panelKey: string): string | null {
       (view) => {
         if (!live) return;
         if (view.notFound) setNotThere(true);
-        else replaceTab(panelKey, tabId, fileTab({ project, base: checkout, path: next, ...(line === undefined ? {} : { line }) }));
+        else replaceTab(panelKey, tabId, fileTab({ project, base: checkout, path: next, ...(line && { line }), ...(endLine && { endLine }), ...(seq && { seq }) }));
       },
       () => {
         if (live) setNotThere(true);
@@ -49,7 +49,7 @@ export function useFileHold(file: FileTarget, panelKey: string): string | null {
     return () => {
       live = false;
     };
-  }, [threadId, checkout, project, base, path, line, panelKey]);
+  }, [threadId, checkout, project, base, path, line, endLine, seq, panelKey]);
   if (!threadId) return null;
   return !unplaced && (notThere || relativeTo(path, base) === null) ? NOT_THERE : UNTIL_READY;
 }

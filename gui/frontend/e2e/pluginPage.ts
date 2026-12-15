@@ -17,27 +17,33 @@ const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/
 const MODULES: Record<string, string> = { react: "react", "react-dom": "react-dom", "react-dom/client": "react-dom-client", "react/jsx-runtime": "jsx-runtime", "@cf/ui": "ui", "@cf/icons": "icons", "@cf/view": "view" };
 
 interface HostWindow {
-  pluginHost: { draft: unknown; state: unknown; copied: string | null; sent: { type: string }[]; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { draft: unknown; state: unknown; copied: string | null; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { draft: kept("draft"), state: kept("state"), sent: [] as { type: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, copied: null as string | null };
+  const self = { draft: kept("draft"), state: kept("state"), sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null };
   (window as unknown as HostWindow).pluginHost = self;
   // What a page copies stays here: a test must leave the clipboard of the machine alone.
   Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
   addEventListener("message", (e) => {
     const port = e.ports[0];
     if (e.data !== "cf:view:connect" || !port) return;
+    let instance = "page";
     const snapshot = ({ scheme, slots }: typeof theme) => {
-      port.postMessage({ type: "cf:view:snapshot", instance: "page", inHostTab: false, version: 1, model: {}, state: self.state, draft: self.draft, reads: [], commands: [], actions: [], requests: [], events: [], scheme, theme: slots });
+      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: false, version: 1, model: {}, state: self.state, draft: self.draft, reads: [], commands: [], actions: [], requests: [], events: [], scheme, theme: slots });
     };
     self.theme = snapshot;
-    port.onmessage = ({ data }: MessageEvent<{ type: string; state?: unknown }>) => {
+    self.target = (other) => {
+      instance = other;
+      Object.assign(self, { draft: null, state: null });
+      snapshot(theme);
+    };
+    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown }>) => {
       self.sent.push(data);
       if (data.type === "cf:view:ready") snapshot(theme);
-      if (data.type !== "cf:view:draft" && data.type !== "cf:view:remember") return;
+      if ((data.type !== "cf:view:draft" && data.type !== "cf:view:remember") || data.instance !== instance) return;
       const key = data.type === "cf:view:draft" ? "draft" : "state";
       self[key] = data.state;
       sessionStorage.setItem(key, JSON.stringify(data.state));
@@ -70,6 +76,11 @@ export async function openPluginPage(page: Page, entry: string, themeId: string)
     return route.fulfill({ contentType: TYPES[path.extname(file)] ?? "text/plain", body: file.endsWith(".html") ? html : body });
   });
   await page.goto(`/plugin-page/${path.basename(entry)}`);
+}
+
+/** The page is given another target, with nothing kept for it. */
+export async function setPluginTarget(page: Page, instance: string): Promise<void> {
+  await page.evaluate((next) => { (window as unknown as HostWindow).pluginHost.target?.(next); }, instance);
 }
 
 /** The app's theme changes while the page is up. */

@@ -2,9 +2,23 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
-  /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, state: unknown, draft: unknown, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
+  /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: import("../../pagelib/view").ViewLocation | null, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
+  // What each target that this document has shown keeps of its own. Only this document writes
+  // it, also for a target it has left, so what the shell sends for one again is never newer.
+  /** @typedef {{state: unknown, draft: unknown, scroll?: {x: number, y: number}}} Values */
+  /** @type {Map<string, Values>} */
+  const kept = new Map();
+  // What all pages of this surface share. A write shows here at once. Until the
+  // shell has taken it, what arrives is older and would undo it for a moment.
+  /** @type {Record<string, unknown>} */
+  let shared = {};
+  let sharedWrites = 0;
+  // Of them all together, in bytes of JSON. The shell and the daemon have the same limit.
+  const maxShared = 8192;
+  /** @param {unknown} value */
+  const jsonBytes = value => new TextEncoder().encode(JSON.stringify(value)).length;
   /** @typedef {{source: string, snapshot: boolean, event: unknown}} SourceEvent */
   /** @typedef {{error: string, revoked?: boolean}} EventFailure */
   /** @type {Map<string, Map<(value: SourceEvent) => void, ((failure: EventFailure) => void) | undefined>>} */
@@ -40,6 +54,17 @@
   const listeners = new Set();
   /** @type {Set<() => void>} */
   const observers = new Set();
+  // Everyone hears of a change, also after one who throws. That error is the page's own.
+  function tellListeners() {
+    for (const listener of listeners) {
+      try { listener(/** @type {Snapshot} */ (snapshot)); } catch (err) { reportError(err); }
+    }
+  }
+  function tellObservers() {
+    for (const notify of observers) {
+      try { notify(); } catch (err) { reportError(err); }
+    }
+  }
   /** @type {Map<number, (ok: boolean) => void>} */
   const pending = new Map();
   // The isolated host world receives this one transfer before author code
@@ -54,10 +79,12 @@
     if (!snapshot || !menuRevision || capture) return;
     send("tabMenu", { revision: menuRevision, items: menu.map(({ id, label, disabled }) => ({ id, label, disabled: !!disabled })) });
   }
+  // Every message names the target it is for. Versions start again with each, so the shell
+  // could not tell a late call by its version.
   /** @param {string} type @param {object} [fields] */
   const send = (type, fields) => {
     const action = selection && (type === "invoke" || type === "request" || type === "act" || type === "dialog");
-    host.postMessage({ type: "cf:view:" + type, ...fields, ...(action && { selection }) });
+    host.postMessage({ type: "cf:view:" + type, ...(snapshot && { instance: snapshot.instance }), ...fields, ...(action && { selection }) });
     if (action) selection = "";
   };
 
@@ -74,7 +101,7 @@
   const maxWaiting = 64;
   // A page can call before it is connected, in its first script.
   const connectWait = 16000;
-  /** @typedef {{start: () => void, read: boolean, connected: () => boolean}} Waiting */
+  /** @typedef {{start: () => void, finish: (result: Reply) => void, read: boolean, connected: () => boolean}} Waiting */
   /** @type {Set<Waiting>} */
   const line = new Set();
   let reading = 0;
@@ -89,6 +116,7 @@
     return wait <= 0;
   }
   function pumpCalls() {
+    if (later) return;
     for (const call of line) {
       if (!call.connected() || !(call.read ? readRoom() : calls.size < maxCalls)) continue;
       line.delete(call);
@@ -173,7 +201,7 @@
           finish({ ok: false, error: "Invalid arguments", ...(type === "read" && { code: "invalid" }) });
         }
       };
-      const waiting = { start, read, connected };
+      const waiting = { start, finish, read, connected };
       signal?.addEventListener("abort", abort, { once: true });
       if (!connected()) timer = setTimeout(() => { if (!connected()) stop("The page did not connect to Code Foundry", "timeout"); }, connectWait);
       line.add(waiting);
@@ -190,7 +218,7 @@
   /** @type {Map<number, object>} */
   const waiting = new Map();
   function pumpFetches() {
-    if (!snapshot) return;
+    if (!snapshot || later) return;
     for (const [id, args] of waiting) {
       if (fetches.size - waiting.size >= maxFetches) return;
       waiting.delete(id);
@@ -326,12 +354,13 @@
     })();
   }
 
-  /** @typedef {{name: string, args: object, listener: (value: Reply) => void}} Watch */
+  /** @typedef {{id: number, name: string, args: object, listener: (value: Reply) => void}} Watch */
   /** @type {Map<number, Watch>} */
   const resources = new Map();
-  /** @param {number} id @param {Watch} sub */
-  function startResource(id, sub) {
-    if (!snapshot) return;
+  /** @param {Watch} sub */
+  function startResource(sub) {
+    if (!snapshot || later) return;
+    const { id } = sub;
     if (!snapshot.reads.includes(sub.name)) {
       sub.listener({ ok: false, code: "failed", error: "Resource unavailable" });
       return;
@@ -347,6 +376,72 @@
       loading.delete("resource:" + String(id));
       sub.listener({ ok: false, code: "invalid", error: "Invalid resource arguments" });
     }
+  }
+
+  // Another target for the same document. A call belongs to the target it was made for: it ends
+  // as cancelled, and an answer still under way finds nobody. The page hears that while it
+  // still has the old target, so what it shows for a failed call never lands on the new one.
+  // Promises settle in this task and the new target comes in the next. A call made meanwhile is
+  // not sent and ends the same way; a page that keeps making them does not hold the change up.
+  /** What the shell says while the page leaves a target. @type {unknown[] | undefined} */
+  let later;
+  /** @param {() => void} enter */
+  function leaveTarget(enter, turns = 8) {
+    later ??= [];
+    if (endCalls() && turns) {
+      // Not a timer, which a hidden document gets late.
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => {
+        port1.close();
+        leaveTarget(enter, turns - 1);
+      };
+      port2.postMessage(null);
+      return;
+    }
+    const rest = later;
+    later = undefined;
+    enter();
+    for (const data of rest) {
+      try { receive(data); } catch (err) { reportError(err); }
+    }
+  }
+  /** Ends every call there is, and says whether there was one. */
+  function endCalls() {
+    const open = [...[...line].map(call => call.finish), ...calls.values(), ...fetches.values()];
+    const acts = [...pending.values()];
+    line.clear();
+    waiting.clear();
+    pending.clear();
+    selection = "";
+    for (const settle of open) settle({ ok: false, reason: "cancelled", error: "This page was given another target" });
+    for (const settle of acts) settle(false);
+    return open.length + acts.length > 0;
+  }
+  // Subscriptions belong to the page, so the ones it had start again, each under another number.
+  // That is after the page has dropped those of the old target, and React commits first.
+  function restartWatches() {
+    const subs = [...resources.values()];
+    const groups = [...sources];
+    resources.clear();
+    for (const sub of subs) resources.set(sub.id = ++seq, sub);
+    return () => {
+      queueMicrotask(() => {
+        for (const sub of subs) if (resources.get(sub.id) === sub) startResource(sub);
+        for (const [source, group] of groups) if (sources.get(source) === group && snapshot?.events.includes(source)) watch(source);
+      });
+    };
+  }
+  // A view that goes away with its target saves after the change, and says for which it does.
+  /** @param {"state" | "draft"} field @param {unknown} value @param {unknown} of */
+  function keep(field, value, of) {
+    if (!snapshot) return;
+    const instance = typeof of === "string" ? of : snapshot.instance;
+    const values = kept.get(instance);
+    if (!values) return;
+    values[field] = value;
+    if (instance === snapshot.instance) snapshot = { ...snapshot, [field]: value };
+    send(field === "state" ? "remember" : "draft", { state: value, instance });
+    if (instance === snapshot.instance) tellObservers();
   }
 
   // Available before DOMContentLoaded so a dashboard can ask for one batch
@@ -407,6 +502,25 @@
           publishMenu();
         };
       },
+      /** @param {Record<string, unknown>} change */
+      rememberShared(change) {
+        // As the shell keeps it: JSON, without the members set to undefined.
+        const json = /** @type {string | undefined} */ (JSON.stringify(change));
+        const patch = /** @type {Record<string, unknown> | null} */ (JSON.parse(json ?? "null"));
+        if (typeof patch !== "object" || !patch || Array.isArray(patch)) throw new TypeError("rememberShared takes an object with the values to change");
+        if (!snapshot) return false;
+        const values = Object.fromEntries(Object.entries({ ...shared, ...patch }).filter(([, value]) => value !== null));
+        // The shell would not hear of a message that is too long, and this page would wait for its answer.
+        if (Math.max(jsonBytes(values), jsonBytes(patch)) > maxShared) {
+          if (reports++ < 100) send("error", { kind: "error", message: "rememberShared: the values of a surface take at most 8 KiB together, so nothing was changed", where: "" });
+          return false;
+        }
+        shared = values;
+        snapshot = { ...snapshot, shared };
+        send("shared", { patch, seq: ++sharedWrites });
+        tellObservers();
+        return true;
+      },
       /** @param {AbortSignal} [signal] */
       dictate(signal) { return call("dictate", "dictate", {}, signal); },
       /** @param {string} method */
@@ -431,11 +545,11 @@
         listener({ ok: false, error: "Too many active resource subscriptions" });
         return () => {};
       }
-      const id = ++seq;
-      const sub = { name, args, listener };
-      resources.set(id, sub);
-      startResource(id, sub);
+      const sub = { id: ++seq, name, args, listener };
+      resources.set(sub.id, sub);
+      startResource(sub);
       return () => {
+        const { id } = sub;
         if (!resources.delete(id)) return;
         if (loading.delete("resource:" + String(id))) reportPaint();
         if (snapshot) send("unwatchResource", { id });
@@ -511,20 +625,13 @@
     open(kind) {
       return this.act("open-" + kind);
     },
-    /** @param {unknown} state */
-    remember(state) {
-      if (!snapshot) return;
-      snapshot = { ...snapshot, state };
-      send("remember", { state });
-      for (const notify of observers) notify();
-    },
-    /** @param {unknown} draft */
-    rememberDraft(draft) {
-      if (!snapshot) return;
-      snapshot = { ...snapshot, draft };
-      send("draft", { state: draft });
-      for (const notify of observers) notify();
-    },
+    /** @param {unknown} state @param {string} [instance] */
+    remember(state, instance) { keep("state", state, instance); },
+    /** @param {unknown} draft @param {string} [instance] */
+    rememberDraft(draft, instance) { keep("draft", draft, instance); },
+    // For @cf/view, which puts one value into those of the target it was rendered for.
+    /** @param {string} [instance] */
+    valuesOf(instance = snapshot?.instance) { return instance === undefined ? undefined : kept.get(instance); },
     /** @param {string} key @returns {Promise<boolean>} */
     act(key) {
       if (!snapshot || !snapshot.actions.includes(key) || pending.size >= 8) return Promise.resolve(false);
@@ -539,41 +646,78 @@
           clearTimeout(timer);
           resolve(ok);
         });
-        send("act", { id, key, version });
+        if (!later) send("act", { id, key, version });
       });
     },
   });
 
+  // Our own jump to the top of another target is no place of the reader's. Events come once a
+  // frame: one that finds the document elsewhere is of the page or the reader, who went on.
+  let jumped = false;
+  const here = () => ({ x: window.scrollX, y: window.scrollY });
+  /** Where the document was when we last knew. */
+  let seen = { x: 0, y: 0 };
+  /** @param {number} left @param {number} top */
+  function scrollToPlace(left, top) {
+    window.scrollTo({ left, top, behavior: "instant" });
+    seen = here();
+  }
+  function scrollToTop() {
+    if (!window.scrollX && !window.scrollY) return;
+    jumped = true;
+    scrollToPlace(0, 0);
+  }
+  function keepScroll() {
+    seen = here();
+    const values = snapshot && kept.get(snapshot.instance);
+    if (!values || ((values.scroll?.x ?? 0) === seen.x && (values.scroll?.y ?? 0) === seen.y)) return;
+    values.scroll = seen;
+    send("scroll", seen);
+  }
   // React and the initial event snapshot may arrive after the document
   // loads. Wait for enough content, but never fight a user's own scroll.
-  /** @param {{x: number, y: number}} position */
-  function restoreScroll({ x, y }) {
+  /** Ends the wait, if there is one. @type {(() => void) | undefined} */
+  let stopRestoring;
+  /** @param {{x: number, y: number} | undefined} position */
+  function restoreScroll({ x, y } = { x: 0, y: 0 }) {
     if (!x && !y) return;
     const stop = () => {
       observer.disconnect();
       clearTimeout(timer);
-      for (const type of ["wheel", "touchstart", "keydown", "scroll"]) removeEventListener(type, stop);
+      for (const type of ["wheel", "touchstart", "keydown"]) removeEventListener(type, stop);
+      stopRestoring = undefined;
     };
     const observer = new ResizeObserver(() => {
       const root = document.scrollingElement || document.documentElement;
       if (root.scrollHeight - root.clientHeight < y || root.scrollWidth - root.clientWidth < x) return;
       stop();
-      window.scrollTo({ left: x, top: y, behavior: "instant" });
+      scrollToPlace(x, y);
     });
     const timer = setTimeout(stop, 5000);
-    for (const type of ["wheel", "touchstart", "keydown", "scroll"]) addEventListener(type, stop, { passive: true });
+    for (const type of ["wheel", "touchstart", "keydown"]) addEventListener(type, stop, { passive: true });
+    stopRestoring = stop;
     observer.observe(document.documentElement);
     // A remote script in the head can hold up the body.
     const body = document.querySelector("body");
     if (body) observer.observe(body);
   }
   addEventListener("scroll", () => {
-    if (snapshot) send("scroll", { x: window.scrollX, y: window.scrollY });
+    const own = jumped && !window.scrollX && !window.scrollY;
+    jumped = false;
+    if (own) return;
+    stopRestoring?.();
+    keepScroll();
   }, { passive: true });
 
-  host.onmessage = (e) => {
-    /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply, selection?: string} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (e.data);
+  /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}}} Update */
+  host.onmessage = (e) => { receive(e.data); };
+  /** @param {unknown} data */
+  function receive(data) {
+    if (later) {
+      later.push(data);
+      return;
+    }
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply, selection?: string} | {type: "cf:view:result", id: number, ok: boolean} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (!item || item.disabled) return;
@@ -609,34 +753,59 @@
       if (group) for (const notify of group.values()) notify?.(msg.failure);
     } else if (msg?.type === "cf:view:event") {
       deliver(msg);
+    } else if (msg?.type === "cf:view:shared") {
+      if (msg.seq < sharedWrites || JSON.stringify(msg.values) === JSON.stringify(shared)) return;
+      shared = msg.values;
+      if (!snapshot || artifact) return;
+      snapshot = { ...snapshot, shared };
+      tellListeners();
+      tellObservers();
     } else if (msg?.type === "cf:view:snapshot") {
-      const root = document.documentElement;
-      root.style.colorScheme = msg.scheme;
-      for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
-      if (snapshot?.version === msg.version && JSON.stringify(snapshot.controls) === JSON.stringify(msg.controls)) return;
-      const initial = !snapshot;
-      capture = !!msg.capture;
-      if (initial && capture) limitRemote();
-      if (!snapshot) {
-        if (msg.scroll) restoreScroll(msg.scroll);
-        for (const source of sources.keys()) {
-          if (msg.events.includes(source)) watch(source);
-        }
-      }
-      // A model update can be in flight when the user edits a local value.
-      // Only a new document needs the shell's initial state.
-      const { state, draft } = snapshot ?? msg;
-      snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, state, draft, events: msg.events, reads: msg.reads, commands: msg.commands };
-      if (initial) publishMenu();
-      pumpFetches();
-      pumpCalls();
-      if (initial) for (const [id, sub] of [...resources]) startResource(id, sub);
-      for (const listener of listeners) listener(snapshot);
-      for (const notify of observers) notify();
-      if (initial) draws();
-      reportPaint();
+      if (snapshot && snapshot.instance !== msg.instance) leaveTarget(() => { show(msg); });
+      else show(msg);
     }
-  };
+  }
+  /** @param {Update} msg */
+  function show(msg) {
+    const root = document.documentElement;
+    root.style.colorScheme = msg.scheme;
+    for (const [key, value] of Object.entries(msg.theme)) root.style.setProperty(key, value);
+    // The native relay does not keep the order of an object's members.
+    const place = msg.location && { line: msg.location.line, ...(msg.location.endLine && { endLine: msg.location.endLine }), seq: msg.location.seq };
+    const same = JSON.stringify(snapshot?.location) === JSON.stringify(place);
+    const moved = !!snapshot && snapshot.instance !== msg.instance;
+    if (!moved && same && snapshot?.version === msg.version && JSON.stringify(snapshot.controls) === JSON.stringify(msg.controls)) return;
+    const initial = !snapshot;
+    capture = !!msg.capture;
+    if (initial && capture) limitRemote();
+    if (moved) {
+      // A scroll of the old target whose event is still to come. Without one, a place that the
+      // document never got back to stays as it was saved.
+      if (window.scrollX !== seen.x || window.scrollY !== seen.y) keepScroll();
+      stopRestoring?.();
+      scrollToTop();
+    }
+    // A model update can be in flight when the user edits a local value.
+    // Only a new document or target needs the shell's initial state.
+    const values = kept.get(msg.instance) ?? { state: msg.state, draft: msg.draft, ...(msg.scroll && { scroll: msg.scroll }) };
+    kept.set(msg.instance, values);
+    if (initial || moved) restoreScroll(values.scroll);
+    const location = same && !moved ? snapshot?.location : place;
+    snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), events: msg.events, reads: msg.reads, commands: msg.commands };
+    if (initial) {
+      for (const source of sources.keys()) if (msg.events.includes(source)) watch(source);
+      publishMenu();
+    }
+    pumpFetches();
+    pumpCalls();
+    if (initial) for (const sub of [...resources.values()]) startResource(sub);
+    const restart = moved ? restartWatches() : undefined;
+    tellListeners();
+    tellObservers();
+    restart?.();
+    if (initial) draws();
+    reportPaint();
+  }
   addEventListener("keydown", (e) => {
     if (!e.isTrusted || e.isComposing || e.repeat || e.defaultPrevented || !(e.metaKey || e.ctrlKey || e.key === "Escape")) return;
     host.postMessage({ type: "cf:chord", key: e.key, code: e.code, meta: e.metaKey, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey });

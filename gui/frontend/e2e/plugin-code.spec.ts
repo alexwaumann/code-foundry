@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openPluginPage, setPluginTheme } from "./pluginPage";
+import { openPluginPage, setPluginTarget, setPluginTheme } from "./pluginPage";
 
 /** `Code` and `Markdown` from `@cf/view` in a plugin page, on the example that shows it (plugins/examples/reader). */
 
@@ -56,6 +56,19 @@ test("each file keeps its place across another file and a reload", async ({ page
   await expect.poll(() => kept(page, "log/events.ts")).toBe(2_000);
   await page.reload();
   await expect.poll(() => top(page)).toEqual({ line: 2_000, offset: -5 });
+});
+
+test("the last scroll before another target is kept for the old one", async ({ page }) => {
+  await tab(page, "events.ts");
+  await scrollTo(page, 12_345);
+  await expect.poll(() => kept(page, "log/events.ts")).toBe(12_345);
+  const saves = () => page.evaluate(() => (window as unknown as { pluginHost: { sent: { type: string; instance: string; state: { "cf.code"?: Record<string, { line: number }> } }[] } }).pluginHost.sent
+    .filter((m) => m.type === "cf:view:draft").map((m) => [m.instance, m.state["cf.code"]?.["log/events.ts"]?.line]));
+  // The box has not come to rest, so this place is not saved yet.
+  await scrollTo(page, 12_445);
+  await setPluginTarget(page, "other");
+  await expect.poll(async () => (await saves()).filter(([instance]) => instance === "page").at(-1)).toEqual(["page", 12_445]);
+  expect((await saves()).filter(([instance, line]) => instance === "other" && line !== 1)).toEqual([]);
 });
 
 test("the line in view stays when lines go in above it, and when the box gets narrower", async ({ page }) => {

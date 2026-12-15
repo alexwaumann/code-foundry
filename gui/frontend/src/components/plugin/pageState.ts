@@ -2,7 +2,8 @@ import type { DialogDraft } from "./windowDialog";
 import { pagePreferences } from "@/api/plugin";
 import { errorMessage } from "@/api/stream";
 import { notify } from "@/lib/notify";
-import { subscribeTabs } from "@/shell/host";
+import { useLayoutStore } from "@/stores/layout";
+import { readingShared } from "./sharedPreferences";
 
 interface TabState {
   tabId: string;
@@ -27,11 +28,9 @@ export function rememberTab(tabId: string, identity: string, patch: Partial<TabS
   if (tabs.size > 64) tabs.delete(tabs.keys().next().value ?? "");
 }
 
-subscribeTabs((places) => {
-  if (!tabs.size) return;
-  const live = new Set<string>();
-  for (const place of Object.values(places)) for (const tab of place.tabs) live.add(tab.id);
-  for (const [key, state] of tabs) if (!live.has(state.tabId)) tabs.delete(key);
+useLayoutStore.subscribe((s, prev) => {
+  if (!tabs.size || s.tabs === prev.tabs) return;
+  for (const [key, state] of tabs) if (!(state.tabId in s.tabs)) tabs.delete(key);
 });
 
 // One in-flight write and at most one replacement per binding. A quick
@@ -40,8 +39,10 @@ const writing = new Map<string, string>();
 
 export async function loadPreferences(instance: string, id: string, signal: AbortSignal): Promise<unknown> {
   const pending = writing.get(id);
-  if (pending !== undefined) return JSON.parse(pending) as unknown;
-  const json = await pagePreferences(instance, id, undefined, signal);
+  const takeShared = readingShared(instance);
+  const { state, shared } = await pagePreferences(instance, id, {}, signal);
+  if (!signal.aborted) takeShared(shared);
+  const json = pending ?? state;
   return json ? JSON.parse(json) as unknown : null;
 }
 
@@ -51,7 +52,7 @@ export async function savePreferences(instance: string, id: string, json: string
   if (busy) return;
   for (;;) {
     try {
-      await pagePreferences(instance, id, json);
+      await pagePreferences(instance, id, { state: json });
     } catch (err) {
       if (writing.get(id) === json) {
         notify({ level: "error", id: "page-write-" + id, title: "Could not save plugin preferences", description: errorMessage(err) });

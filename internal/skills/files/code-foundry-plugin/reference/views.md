@@ -1,0 +1,133 @@
+# Drawing one of the app's views
+
+{{cf.provenance}}
+
+With `provides`, a surface offers to draw a view of the app in place of the built-in one.
+
+| `provides` | `scope` | What it draws | Setting |
+| --- | --- | --- | --- |
+| `pull-requests` | `global` | The Pull Requests page | `plugins.pull_requests_view` |
+| `pull-request` | `pr` | A pull request's tab | `plugins.pull_request_view` |
+| `file` | `file` | A File tab | `plugins.file_view` |
+
+The surface needs UI 2, the panel placement and no `when`. The user chooses a view in
+Settings → Plugins → Default views, and installing a plugin never does. The setting's value
+is the surface's kind, `plugin.<name>.<surface>`. Change it only if the user asks.
+
+The app keeps the tab: its name, place, links and menu. The built-in view is drawn while the
+plugin is off, starting, failed or no longer answers, and yours again once it is back.
+**Switch to Original** in the tab's menu shows the built-in one until the user switches back.
+`snapshot.inHostTab` is true in a tab of the app.
+
+## A file viewer
+
+```json
+{ "id": "file", "title": "File", "icon": "file-text", "entry": "ui/file.html", "scope": "file", "provides": "file" }
+```
+
+| `snapshot.model` | |
+| --- | --- |
+| `path` | The file's absolute path. |
+| `projectId`, `worktreePath` | The project and checkout that hold the file. Not there for a file outside every project. |
+| `pathInWorktree` | The file's path in that checkout, as "git.file" and "git.compare" take it. Never cut it out of `path`, which can lead through a symlink. |
+| `threadId` | The thread the tab belongs to. Not there for a tab without one. |
+
+A path that a thread got slightly wrong is put right before your page hears of it. The file can
+still be missing: "file.stat" then says `exists: false`, and tells when it appears. Read it with
+"file.read" ([files](files.md)). These stay with the built-in view: folders, files
+that cannot be read or that [pages may not read](files.md#reading-the-users-disk), HTML shown
+as a page, editing, and a tab in which a thread waits for the user.
+
+One file open from two threads is two instances, and neither is told of the other's thread. A
+file whose project or worktree is added or removed while it is open is another instance too.
+
+A `file` surface has no tab of its own, so `plugin open` refuses it. Inspect it with
+`plugin surface <name> <id> --file <absolute path> --thread <id> --model`.
+
+## Go to the line
+
+A link, the file finder, the CLI and agents can open a file at a line, also when it is already
+on screen. The page stays and gets a new `snapshot.location`: `{ line, endLine?, seq }`, or null
+for a file opened without a line. `seq` is another number each time, so the same line again
+is news. `Code` follows it and knows after a tab switch that it has.
+
+```jsx
+const { model, location } = useView()
+const lines = location && { start: location.line, end: location.endLine ?? location.line }
+return <Code name={model.path} text={text} marked={lines} reveal={location?.seq} />
+```
+
+Without `Code`, keep the `seq` you last followed in the page's draft, at first null, and scroll
+when the snapshot has another one.
+
+## Keep a choice for all files
+
+`usePreference` and `useDraft` keep a value for one target. For line wrap or a split mode, use
+`useSharedPreference(key, initial)`: one value for the surface, and a change shows at once in its
+other open pages. Plain JavaScript reads `snapshot.shared` and calls
+`cfView.rememberShared({ wrap: true })`. Only the members you name change, and null removes one.
+Together they take at most 8 KiB of JSON. A change that would need more is not made: the call
+returns false.
+
+What you keep for one file can be forgotten. A plugin has 256 KiB for all its saved values, and
+when they are full, those of the files saved longest ago go. Shared values never do.
+
+## When the page is given another target
+
+Each tab gets a document of its own today. The app may keep the document of a `file` surface
+and give it the next file, so write the page for that. `snapshot.instance` names the plugin,
+the surface and the target. Another `instance` is another target, also when it is one that the
+page had before.
+
+What the app promises, in this order:
+
+1. Every read, action, request, dialog and `cfView.fetch` that is still open ends with
+   `reason: "cancelled"`, and `act` with false. The page hears this while `cfView.getSnapshot()`
+   still has the old target. What it calls in answer is not sent and ends the same way.
+2. One snapshot then changes everything: `instance`, `model`, `location`, `state`, `draft`,
+   `reads`, `commands`, `actions` and `requests` are all of the new target. `shared` stays. A
+   target in between can be skipped.
+3. The document scrolls to where the reader left the new target, or to the top. If the page
+   scrolls it to a line of its own, that stays.
+
+- A call belongs to the target it was made for. It is never run for another, and no answer
+  comes after the change. An action that the app already had may have been done:
+  `cancelled` does not say.
+- Watches, event listeners, dialogs and the tab menu belong to the page and stay until you
+  dispose of them. The app asks each watch that is left again, after the page has heard of the
+  new target. What a listener hears from then on is from after the change.
+- A value that you keep is kept for the target that it names. The setters of `usePreference`
+  and `useDraft` stay with the target they were rendered for, so a view can save while it
+  unmounts. In plain JavaScript `cfView.remember(value, instance)` and
+  `cfView.rememberDraft(value, instance)` name one that this page has shown. Without `instance`
+  they mean the current one.
+
+What the page does:
+
+- Compare `instance`, never `version`. Versions count within one instance.
+- Drop everything that shows or describes the old target in the same update. In React a key
+  is enough: `<Viewer key={view.instance} />`.
+- Ignore a result with `reason: "cancelled"`, and never repeat that action by yourself.
+- Take the target from the current snapshot in each handler, not from the first one.
+- After your own `await`, timer or plain `fetch`, check that `cfView.getSnapshot()?.instance` is
+  still the one you started with.
+- A cache may stay if its keys name the file and its revision.
+
+```js
+let shown = null
+cfView.subscribe(({ instance, model, location }) => {
+  if (instance !== shown) {
+    shown = instance
+    clear()
+    load(instance, model.path)
+  }
+  follow(location)
+})
+
+async function load(instance, path) {
+  const file = await cfView.read("file.read", { path })
+  if (file.reason === "cancelled" || cfView.getSnapshot()?.instance !== instance) return
+  if (file.ok) show(file.data)
+  else showError(file.error)
+}
+```

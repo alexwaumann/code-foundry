@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
 func field(t *testing.T, key string) Field {
@@ -455,7 +457,7 @@ func TestBranchPrefix(t *testing.T) {
 // The settings a page, a plugin or a thread may not change. A new one that names a program,
 // a command or where code comes from belongs here (docs/notes/settings-user-only.md).
 func TestUserOnlyFields(t *testing.T) {
-	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries, KeyPullRequestsView, KeyPullRequestView, KeyBackgroundTabs, KeyPausedBackground, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
+	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries, "plugins.pull_requests_view", "plugins.pull_request_view", "plugins.file_view", KeyBackgroundTabs, KeyPausedBackground, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
 	var got []string
 	for _, f := range staticFields {
 		if f.UserOnly {
@@ -521,15 +523,30 @@ func TestSnoozeEventsField(t *testing.T) {
 	}
 }
 
+// The choices of Settings › Plugins › Default views come from pluginsdk.ViewRoles. The keys
+// are in people's settings files, so they are written out here.
 func TestDefaultPluginViews(t *testing.T) {
-	r := resolve(map[string]string{KeyPullRequestsView: "plugin.reviews.queue", KeyPullRequestView: "plugin.my-reviews.detail-2"}, nil)
-	if r.settings.Plugins.PullRequestsView != "plugin.reviews.queue" || r.settings.Plugins.PullRequestView != "plugin.my-reviews.detail-2" {
-		t.Fatal(r.issues)
+	keys := map[string]string{pluginsdk.ViewPullRequests: "plugins.pull_requests_view", pluginsdk.ViewPullRequest: "plugins.pull_request_view", pluginsdk.ViewFile: "plugins.file_view"}
+	if len(keys) != len(pluginsdk.ViewRoles) {
+		t.Errorf("%d roles, and %d keys here", len(pluginsdk.ViewRoles), len(keys))
 	}
-	for _, bad := range []string{"plugin.queue", "plugin.x.show.y", "plugin.x..y", "plugin.X.y", "plugin.foo./bar", "foo.demo.queue"} {
-		r = resolve(map[string]string{KeyPullRequestView: bad}, nil)
-		if r.settings.Plugins.PullRequestView != "" || len(r.issues) == 0 {
-			t.Errorf("accepted %q", bad)
+	for role, key := range keys {
+		f := field(t, key)
+		if f.Page != PagePlugins || f.Section != "views" || f.Type != String || f.Default != "" || !f.UserOnly {
+			t.Errorf("%s = %+v", key, f)
+		}
+		r := resolve(map[string]string{key: "plugin.my-reviews.detail-2"}, nil)
+		if got := r.settings.Plugins.Views[role]; got != "plugin.my-reviews.detail-2" || len(r.issues) > 0 {
+			t.Errorf("%s = %q, %v", key, got, r.issues)
+		}
+		if got := Defaults().Plugins.Views[role]; got != "" {
+			t.Errorf("%s is %q by default", key, got)
+		}
+		for _, bad := range []string{"plugin.queue", "plugin.x.show.y", "plugin.x..y", "plugin.X.y", "plugin.foo./bar", "foo.demo.queue"} {
+			r = resolve(map[string]string{key: bad}, nil)
+			if r.settings.Plugins.Views[role] != "" || len(r.issues) == 0 {
+				t.Errorf("%s accepted %q", key, bad)
+			}
 		}
 	}
 }

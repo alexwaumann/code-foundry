@@ -18,6 +18,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { PluginState, SurfacePhase, type SurfaceUpdateSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { Hub } from "./hub";
+import type { PageView } from "./pluginPages";
 import { applyToCustom, TodoState, type RowOp } from "./pluginRows";
 import { buildIndex, type ActionIndex } from "./pluginSurface";
 import { sortTable } from "./pluginTable";
@@ -279,6 +280,8 @@ export class DemoInstance {
   custom: CustomSpec | null = null;
   version = 0;
   view: Record<string, unknown> | null = null;
+  /** A page plugin's document beside the view (mock/pluginPages.ts). */
+  page: PageView | null = null;
   /** The acting elements of the versions acts may still name (the daemon's index by version). */
   readonly indexes = new Map<number, ActionIndex>();
   phase = SurfacePhase.OPENING;
@@ -302,7 +305,7 @@ export class DemoInstance {
 
   viewUpdate(): SurfaceUpdateInit | null {
     if (!this.view) return null;
-    const value = { instance: this.key, version: BigInt(this.version), viewJson: JSON.stringify(this.view) };
+    const value = { instance: this.key, version: BigInt(this.version), viewJson: JSON.stringify(this.view), ...this.page };
     if (this.key.startsWith("minimal/status/")) {
       const files: Record<string, { mime: string; data: Uint8Array }> = {};
       for (const [file, mime] of [["index.html", "text/html"], ["app.js", "text/javascript"], ["style.css", "text/css"]] as const) {

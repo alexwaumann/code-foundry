@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CircleAlert, Puzzle, RotateCcw, TriangleAlert } from "lucide-react";
 import type { UiContextView } from "@/api/command";
 import type { PluginStateView, ViewNode } from "@/api/plugin";
+import type { ViewLocation } from "@/pagelib/view";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -71,7 +72,7 @@ function EnableButton({ plugin }: { plugin: string }) {
 }
 
 /** The first paint: bars where the body will be. */
-function Opening() {
+export function Opening() {
   return (
     <div className="flex flex-col gap-3 px-4 py-3" data-testid="plugin-opening" aria-busy="true" aria-label="Opening">
       <Skeleton className="h-3.5 w-2/3" />
@@ -187,6 +188,8 @@ export interface PluginSurfaceBodyProps {
   tabId?: string;
   /** For a user-selected provider, the original body of this host tab. */
   originalView?: ReactNode;
+  /** For a view with places, where its tab was opened (Snapshot.location). */
+  location?: ViewLocation | null | undefined;
   /** The watch the view comes from (stores/pluginSurfaces): the caller starts and stops it. */
   watchKey: string;
   plugin: string;
@@ -208,7 +211,7 @@ export interface PluginSurfaceBodyProps {
  * available here). docs/notes/plugins-layout-3-chrome.md has the strips. A plugin
  * tab (PluginSurface) and the shot page (src/shot) draw it.
  */
-export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, plugin, surface, context: uiContext, unavailable = false, off = false }: PluginSurfaceBodyProps) {
+export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, location, plugin, surface, context: uiContext, unavailable = false, off = false }: PluginSurfaceBodyProps) {
   const kind = `plugin.${plugin}.${surface}`;
   const title = usePluginsStore((s) => surfaceManifestOf(kind, s)?.title ?? "");
   const icon = usePluginsStore((s) => surfaceManifestOf(kind, s)?.icon ?? "");
@@ -291,7 +294,7 @@ export function PluginSurfaceBody({ watchKey, tabId = watchKey, originalView, pl
     if (!pageDocument) return <Opening />;
     return (
       <ViewContext.Provider value={ctx}>
-        <PluginPageBody key={pageDocument.identity} {...pageDocument} provider={pluginName}>{originalView}</PluginPageBody>
+        <PluginPageBody key={pageDocument.identity} {...pageDocument} provider={pluginName} location={location}>{originalView}</PluginPageBody>
       </ViewContext.Provider>
     );
   }

@@ -11,7 +11,9 @@
  *
  * The text's syntax is checked first (mock/pluginSource.ts), so the reader here trusts it.
  */
+import { viewRoles } from "../src/api/viewRoles";
 import { goQuote } from "./invoke";
+import { frontendOnly } from "./pluginPages";
 import type { Perms } from "./pluginManifests";
 
 type J = { k: "null" } | { k: "bool"; v: boolean } | { k: "number"; lit: string } | { k: "string"; v: string } | { k: "array"; v: J[] } | { k: "object"; v: [string, J][] };
@@ -133,10 +135,12 @@ const STRUCTS: Record<string, [string, Ty][]> = {
     ["entry", "string"],
     ["id", "string"],
     ["title", "string"],
+    ["preferenceVersion", "int"],
     ["icon", "string"],
     ["scope", "string"],
     ["placement", L("string")],
     ["when", "string"],
+    ["provides", "string"],
   ],
   WakeSpec: [
     ["name", "string"],
@@ -314,6 +318,7 @@ interface Surf {
   scope?: string;
   placement?: string[];
   when?: string;
+  provides?: string;
 }
 interface Wake {
   name?: string;
@@ -543,7 +548,7 @@ export function validateManifest(m: DecodedManifest): string[] {
   if ((m.protocol ?? 0) < 1) bad("protocol", "must be a protocol major (1)");
   if ((m.uiVersion ?? 0) < 0) bad("uiVersion", "must be a positive major version");
   if ((m.uiVersion ?? 0) > 2) bad("uiVersion", `this plugin needs UI ${String(m.uiVersion)}. Update Code Foundry (supports through UI 2)`);
-  const ex = execError(m.exec ?? []);
+  const ex = frontendOnly(m) ? "" : execError(m.exec ?? []);
   if (ex) bad("exec", ex);
   if (commands.length > MAX_COMMANDS) bad("commands", `more than ${String(MAX_COMMANDS)}`);
   const seen = new Set<string>();
@@ -580,7 +585,14 @@ export function validateManifest(m: DecodedManifest): string[] {
     ids.add(id);
     if (!s.title || runes(s.title) > MAX_TITLE) bad(`${f}.title`, `required, at most ${String(MAX_TITLE)} characters`);
     if (s.icon && !ICON.test(s.icon)) bad(`${f}.icon`, `${goQuote(s.icon)} is not a lucide icon name`);
-    if (s.scope && !["global", "thread", "project", "worktree", "pr"].includes(s.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(s.scope)}`);
+    if (s.provides) {
+      const role = (viewRoles as Record<string, { scope: string } | undefined>)[s.provides];
+      if (!role) bad(`${f}.provides`, `unknown view ${goQuote(s.provides)}`);
+      else if (m.uiVersion !== 2 || s.scope !== role.scope || s.when || (s.placement?.length && !s.placement.includes("panel"))) bad(`${f}.provides`, `${goQuote(s.provides)} needs a UI 2 panel with scope ${goQuote(role.scope)} and no when clause`);
+    }
+    if (s.scope === "item" && m.uiVersion !== 2) bad(`${f}.scope`, "item requires UI 2");
+    if (s.scope === "file" && s.provides !== "file") bad(`${f}.scope`, 'file is the scope of a surface with provides "file"');
+    if (s.scope && !["global", "thread", "project", "worktree", "pr", "item", "file"].includes(s.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(s.scope)}`);
     for (const p of s.placement ?? []) if (p !== "panel" && p !== "settings") bad(`${f}.placement`, `unknown placement ${goQuote(p)}`);
   });
   const wakes = m.wakes ?? [];

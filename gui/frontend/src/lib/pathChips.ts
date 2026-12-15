@@ -8,12 +8,13 @@
  */
 import { resolvePath } from "./filePath";
 
-/** A detected path: as typed (without the line suffix), and its line and column. */
+/** A detected path: as typed (without the line suffix), and its line (the first of a range) and column. */
 export interface PathMatch {
   /** The whole token as it appears, suffix included ("src/a.ts:12"). */
   text: string;
   path: string;
   line?: number;
+  endLine?: number;
   col?: number;
 }
 
@@ -101,13 +102,17 @@ export function matchPath(token: string, where: PathContext): PathMatch | null {
   if (token.length < 2 || token.length > 400) return null;
   let path = token;
   let line: number | undefined;
+  let endLine: number | undefined;
   let col: number | undefined;
   const m = SUFFIX.exec(path);
   if (m) {
     path = path.slice(0, m.index);
     line = Number(m[1]);
     // `:12:5` is a column, `:12-30` a range: the first line either way.
-    if (m[2] !== undefined && m[0].charAt((m[1] ?? "").length + 1) === ":") col = Number(m[2]);
+    if (m[2] !== undefined) {
+      if (m[0].charAt((m[1] ?? "").length + 1) === ":") col = Number(m[2]);
+      else if (Number(m[2]) > line) endLine = Number(m[2]);
+    }
     if (!Number.isSafeInteger(line) || line <= 0) return null;
   }
   if (SPACE.test(path) ? !spacedPathOk(path) : !PATH_CHARS.test(path)) return null;
@@ -121,7 +126,7 @@ export function matchPath(token: string, where: PathContext): PathMatch | null {
   if (!path.includes("/") && (name === "console.log" || name === "Node.js" || (where === "prose" && /^[A-Z][^.]*\.js$/.test(name)))) return null;
   const head = segments[0] ?? "";
   if (!path.startsWith("/") && segments.length > 1 && DOMAIN.test(head) && !hasKnownExtension(head)) return null;
-  return { text: token, path, ...(line !== undefined && { line }), ...(col !== undefined && { col }) };
+  return { text: token, path, ...(line !== undefined && { line }), ...(endLine !== undefined && { endLine }), ...(col !== undefined && { col }) };
 }
 
 /** Leading and trailing punctuation a prose word sheds before it is matched. */
@@ -150,8 +155,10 @@ export function linkPath(href: string): PathMatch | null {
   } catch {
     return null;
   }
-  const line = /^L(\d+)(?:-L?\d+)?$/.exec(anchor)?.[1];
-  return matchPath(line && !SUFFIX.test(path) ? `${path}:${line}` : path, "code");
+  const [, line, end] = /^L(\d+)(?:-L?(\d+))?$/.exec(anchor) ?? [];
+  if (!line || SUFFIX.test(path)) return matchPath(path, "code");
+  const match = matchPath(`${path}:${line}`, "code");
+  return match && Number(end) > Number(line) ? { ...match, endLine: Number(end) } : match;
 }
 
 /** A run of a text node: plain text, or a path chip. */
@@ -318,8 +325,8 @@ export function projectPlace(roots: readonly ProjectRoot[], path: string): PathP
 }
 
 /** The File tab a chip opens: absolute and `~/` paths as typed, relative ones against the place's base. */
-export function chipTarget(m: Pick<PathMatch, "path" | "line">, place: PathPlace): { project: string; base: string; path: string; line?: number } {
-  return { project: place.project, base: place.base, path: resolvePath(place.base, m.path), ...(m.line !== undefined && { line: m.line }) };
+export function chipTarget(m: Pick<PathMatch, "path" | "line" | "endLine">, place: PathPlace): { project: string; base: string; path: string; line?: number; endLine?: number } {
+  return { project: place.project, base: place.base, path: resolvePath(place.base, m.path), ...(m.line !== undefined && { line: m.line }), ...(m.endLine !== undefined && { endLine: m.endLine }) };
 }
 
 interface HastNode {

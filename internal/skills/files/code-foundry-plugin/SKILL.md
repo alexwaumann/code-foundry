@@ -23,19 +23,20 @@ coexist. Read `reference/pages.md` before building a page.
 
 | To | Read (in `reference/`) |
 |---|---|
-| Declare commands, surfaces, `when` clauses | `manifest.md` |
+| Declare commands, surfaces, `when` | `manifest.md` |
 | Find an icon name (search, do not read) | `icons.md` |
 | Build a page, migrate an older layout | `pages.md` |
 | Read or show files | `files.md` |
+| Draw the File or PR tabs | `views.md` |
 | Open tabs, target PRs, reuse terminals | `navigation.md` |
 | Use the network | `network.md` |
 | Show Git, diffs | `git.md` |
 | Maintain UI 1 | `legacy-pages.md`, `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |
 | React to daemon events | `events.md` |
-| Let agents wait on the plugin instead of polling | `wakes.md` |
+| Let agents wait on the plugin | `wakes.md` |
 | Run its own Claude threads or terminals | `owned.md` |
-| Debug the wire: lifecycle, process, errors, timeouts, crashes | `protocol.md` |
+| Debug the wire: lifecycle, errors, timeouts, crashes | `protocol.md` |
 | Test, drive the daemon, review layout and accessibility with `--design` | `testing.md` |
 | Release, runners, the registry | `publishing.md` |
 | Look up a CLI flag, or a host command it may run | `cli.md`, `host-commands.md` (threads, views: `host-commands-thread-view.md`) |

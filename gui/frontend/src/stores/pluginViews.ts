@@ -1,20 +1,23 @@
+import { useShallow } from "zustand/react/shallow";
 import type { PluginView } from "@/api/plugin";
-import { surfaceManifestOf, type PluginsState, type SurfaceManifest } from "./plugins";
+import { viewRoles } from "@/api/viewRoles";
+import { surfaceManifestOf, usePluginsStore, type PluginsState, type SurfaceManifest } from "./plugins";
+import { useSettingValue } from "./settings";
 
-export const viewSettings = {
-  "pull-requests": "plugins.pull_requests_view",
-  "pull-request": "plugins.pull_request_view",
-} as const;
-export type ProvidedView = keyof typeof viewSettings;
+/** A view of the app that a plugin's surface can draw. The roles are declared in
+ * pluginsdk/view_role.go: a new one needs a declaration there and its call site here. */
+export type ProvidedView = keyof typeof viewRoles;
+
+const views = Object.keys(viewRoles) as ProvidedView[];
 
 export function viewForSetting(key: string): ProvidedView | undefined {
-  return (Object.keys(viewSettings) as ProvidedView[]).find((view) => viewSettings[view] === key);
+  return views.find((view) => viewRoles[view].setting === key);
 }
 
 /** A declaration alone neither runs a plugin nor selects it. The daemon
  * validates UI version, panel placement, scope and absence of a predicate. */
 export function canProvide(view: ProvidedView, surface: Pick<SurfaceManifest, "provides" | "scope" | "when">): boolean {
-  return surface.provides === view && surface.scope === (view === "pull-requests" ? "global" : "pr") && !surface.when;
+  return surface.provides === view && surface.scope === viewRoles[view].scope && !surface.when;
 }
 
 export function providersForView(state: PluginsState, view: ProvidedView | undefined): PluginView[] {
@@ -34,4 +37,10 @@ export function selectedProvider(state: PluginsState, view: ProvidedView, kind: 
   const surface = surfaceManifestOf(kind, state);
   if (!surface || !canProvide(view, surface) || !readyProvider(state.byName[surface.plugin])) return null;
   return surface;
+}
+
+/** The surface chosen in Settings for a view, while its plugin can draw it. */
+export function useChosenSurface(view: ProvidedView): SurfaceManifest | null {
+  const choice = useSettingValue(viewRoles[view].setting);
+  return usePluginsStore(useShallow((s) => selectedProvider(s, view, choice)));
 }

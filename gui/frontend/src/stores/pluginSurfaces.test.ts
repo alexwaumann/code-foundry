@@ -16,6 +16,14 @@ describe("applySurfaceUpdate", () => {
     expect(applySurfaceUpdate(e, { kind: "view", instance: "", version: 3, view: null, hostRendered: false })).toBe(e);
   });
 
+  it("drops the view with its instance when the target is another one now", () => {
+    const e = { ...entry, instance: "reader/file/file:1:/w/a.ts", phase: "live" as const, version: 4, view: demoView("overview") };
+    const live = { kind: "state", phase: "live", message: "", pluginState: "running" } as const;
+    expect(applySurfaceUpdate(e, { ...live, instance: "reader/file/file:2:/w/a.ts" })).toMatchObject({ instance: "reader/file/file:2:/w/a.ts", version: 0, view: null });
+    for (const instance of [e.instance, ""]) expect(applySurfaceUpdate(e, { ...live, instance })).toMatchObject({ instance: e.instance, version: 4, view: e.view });
+    expect(applySurfaceUpdate({ ...e, instance: "" }, { ...live, instance: e.instance })).toMatchObject({ version: 4, view: e.view });
+  });
+
   it("applies an append to the version on screen only", () => {
     const e = { ...entry, version: 4, view: demoView("log") };
     const next = applySurfaceUpdate(e, { kind: "append", instance: "", version: 4, key: "build-log", text: "[1/6] fetching sources\n", lines: [] });

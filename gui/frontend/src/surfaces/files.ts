@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { FileText } from "lucide-react";
-import { FileTab } from "@/components/files/FileTab";
+import { FileView } from "@/components/files/FileView";
 import { fileEditKey, useFileDirty } from "@/stores/fileEdit";
 import { confirmCloseFile } from "@/stores/fileRequest";
 import { lastTabOf } from "@/stores/filePanel";
@@ -12,9 +12,9 @@ import type { SurfaceContext, SurfaceSpec } from "./types";
 
 /**
  * File: one file read from disk (components/files/FileTab.tsx), as code, rendered markdown
- * or HTML, or an image. Tabs are opened from elsewhere (stores/filePanel.ts: the Diff
- * tab's Open file, path chips), one per file: params { project, base, path, line? }
- * (surfaces/fileTarget.ts). F (and the list) bring back the panel's last File tab, so the
+ * or HTML, or an image, or the page of the plugin chosen for it (components/files/FileView.tsx).
+ * Tabs are opened from elsewhere (stores/filePanel.ts: the Diff tab's Open file, path chips),
+ * one per file: params { project, base, path, line?, endLine?, seq? } (surfaces/fileTarget.ts). F (and the list) bring back the panel's last File tab, so the
  * entry is live only while the panel has one; dimmed otherwise, and hidden for a thread
  * without a project until it has one. A tab editing its file marks unsaved edits in its
  * strip and asks before it closes (stores/fileEdit.ts).
@@ -40,7 +40,7 @@ export const filesSurface: SurfaceSpec = {
   waiting: (tab) => (fileOfTab(tab)?.ask ? "A thread asked you to edit this file" : null),
   render: (tab) => {
     const target = fileOfTab(tab);
-    return target ? createElement(FileTab, { target }) : null;
+    return target ? createElement(FileView, { tabId: tab.id, target }) : null;
   },
   openDefault: (ctx) => lastTabOf(FILE_KIND, ctx.panelKey),
 };

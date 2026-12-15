@@ -95,16 +95,24 @@ func (h *Plugin) PageCredential(ctx context.Context, req *connect.Request[v1.Pag
 	return connect.NewResponse(&v1.PageCredentialResponse{ServiceOrigin: info.ServiceOrigin, HttpStatus: int32(info.Response.Status), BodyJson: info.Response.JSON, Plugin: info.Plugin, BackendAccess: info.BackendAccess, Sharing: info.Sharing, SharingRevision: info.SharingRevision, UpdatedAtMs: info.UpdatedAtMS, MaxBytes: plugin.MaxSecretBytes}), nil
 }
 
-// PagePreferences reads or replaces one page's presentation preferences.
+// PagePreferences reads one page's presentation preferences and what its surface's pages
+// share, or changes one of the two.
 func (h *Plugin) PagePreferences(_ context.Context, req *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error) {
 	if err := h.needSurfaces(); err != nil {
 		return nil, err
 	}
-	state, err := h.surfaces.PagePreferences(req.Msg.Instance, req.Msg.PreferencesId, req.Msg.StateJson)
+	q, out := req.Msg, &v1.PagePreferencesResponse{}
+	var err error
+	if q.SharedJson == nil {
+		out.StateJson, err = h.surfaces.PagePreferences(q.Instance, q.PreferencesId, q.StateJson)
+	}
+	if err == nil && q.StateJson == nil {
+		out.SharedJson, err = h.surfaces.SharedPreferences(q.Instance, q.PreferencesId, q.SharedJson)
+	}
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	return connect.NewResponse(&v1.PagePreferencesResponse{StateJson: state}), nil
+	return connect.NewResponse(out), nil
 }
 
 // RequestPageBackend uses the binding supplied by the shell. The page

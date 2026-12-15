@@ -890,6 +890,7 @@ export class World {
     this.events.publish({ source: EventSource.PROJECT, event: { event: { case: "project", value: v } } });
     // A repository that became tracked or untracked is announced (mock/github.ts).
     this.gh.projectsChanged();
+    this.plugins.projectsChanged();
     this.scheduleBranchLinks();
     this.pokeGitHubCards();
   });
@@ -1207,6 +1208,11 @@ export class World {
       return f.removed(`${dir}/plugin.json`) ? "nomanifest" : "seed";
     },
     fileOnDisk: (path) => (this.files?.textOf(path) ?? null) !== null,
+    diskText: (path) => this.files?.textOf(path) ?? null,
+    checkout: (path) => {
+      const all = [...this.projects.values()].flatMap((p) => p.worktrees.map((w) => ({ projectId: p.id, worktreePath: w.path })));
+      return all.filter((w) => path.startsWith(`${w.worktreePath}/`)).sort((a, b) => b.worktreePath.length - a.worktreePath.length)[0];
+    },
     helloShell: () => {
       // owned.shell: the running Clock terminal, else a new one.
       const t =

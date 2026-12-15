@@ -81,8 +81,8 @@ it("runs a page's reads and none of its writes", async () => {
 it("gives a self-contained page no way to act", async () => {
   const { send } = await checked({ artifactSdk: true, artifactId: "a", documentId: "d" });
   send({ type: "cf:view:ready" });
-  send({ type: "cf:view:invoke", version: 1, id: 1, command: "pr.comment", args: { repo: "o/r", number: 7, body: "hi" } });
-  send({ type: "cf:view:credential", version: 1, id: 2, command: "token", args: {} });
+  send({ type: "cf:view:invoke", instance: "artifact", version: 1, id: 1, command: "pr.comment", args: { repo: "o/r", number: 7, body: "hi" } });
+  send({ type: "cf:view:credential", instance: "artifact", version: 1, id: 2, command: "token", args: {} });
   send({ type: "cf:run", id: "a", verb: "git.push", args: {} });
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
   expect(calls.action).not.toHaveBeenCalled();

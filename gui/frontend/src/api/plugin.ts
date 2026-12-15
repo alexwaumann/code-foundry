@@ -1020,10 +1020,12 @@ export async function callFrontend(req: FrontendCall, signal: AbortSignal, answe
   return { ok: true, message, data: dataJson ? JSON.parse(dataJson) as unknown : null, exitCode, asked, ...(question && { question }) };
 }
 
-export async function pagePreferences(instance: string, preferencesId: string, stateJson?: string, signal?: AbortSignal): Promise<string> {
+/** A page's own values and what all pages of its surface share, as JSON ("" for none). With
+ * `change`, one of them is written instead: `state` replaced, the members of `shared` merged. */
+export async function pagePreferences(instance: string, preferencesId: string, change: { state?: string; shared?: string } = {}, signal?: AbortSignal): Promise<{ state: string; shared: string }> {
   const c = await daemon.client(PluginService);
-  const response = await c.pagePreferences({ instance, preferencesId, stateJson }, { signal });
-  return response.stateJson;
+  const { stateJson, sharedJson } = await c.pagePreferences({ instance, preferencesId, stateJson: change.state, sharedJson: change.shared }, { signal });
+  return { state: stateJson, shared: sharedJson };
 }
 
 export type ResourceResultView = { ok: true; data: unknown } | ({ ok: false } & PageFailure);

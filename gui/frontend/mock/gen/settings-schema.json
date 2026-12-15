@@ -906,6 +906,16 @@
       "userOnly": true
     },
     {
+      "key": "plugins.file_view",
+      "title": "File viewer",
+      "description": "How an open file is shown. Editing and HTML pages stay with Code Foundry.",
+      "group": "plugins",
+      "type": "SETTING_TYPE_STRING",
+      "page": "plugins",
+      "section": "views",
+      "userOnly": true
+    },
+    {
       "key": "plugins.background_tabs",
       "title": "Background tab limit",
       "description": "Shared across all spaces. Set to 0 to pause extended background updates.",

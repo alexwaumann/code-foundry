@@ -18,6 +18,13 @@ export interface FileTarget {
   path: string;
   /** 1-based line to scroll to and mark; absent for none. */
   line?: number;
+  /** The last line of the range the link named; absent for one line. The built-in viewer marks `line` alone. */
+  endLine?: number;
+  /**
+   * The number of this opening at `line` (openFileInPanel and view.open.file make it): opened at
+   * the same line once more, the tab has another one, so a plugin's viewer goes there again.
+   */
+  seq?: number;
   /**
    * An HTML page its thread opened as its own (view.open.page): its bridge acts as
    * that thread though no card in the conversation shows it (usePageThread). Absent for any
@@ -65,14 +72,18 @@ export function withoutParams(names: readonly string[]): (params: Tab["params"])
 }
 
 /**
- * A File tab: params { project, base, path, line?, page?, title?, edit?, heldFor?, askId?, asker?, note?, askSaved? } with the path made
+ * A File tab: params { project, base, path, line?, endLine?, seq?, page?, title?, edit?, heldFor?, askId?, asker?, note?, askSaved? } with the path made
  * absolute against base when it can be, keyed by that path alone, titled with the page's
  * title or the file's name.
  */
 export function fileTab(t: FileTarget): Tab {
   const path = resolvePath(t.base, t.path);
   const params: Record<string, string> = { project: t.project, base: t.base, path };
-  if (t.line !== undefined && t.line > 0) params.line = String(Math.floor(t.line));
+  if (t.line !== undefined && t.line > 0) {
+    params.line = String(Math.floor(t.line));
+    if (t.endLine !== undefined && t.endLine > t.line) params.endLine = String(Math.floor(t.endLine));
+    if (t.seq) params.seq = String(t.seq);
+  }
   if (t.page) {
     params.page = "1";
     if (t.page.title) params.title = t.page.title;
@@ -88,16 +99,24 @@ export function fileTab(t: FileTarget): Tab {
   return { id: tabId(FILE_KIND, { path }), kind: FILE_KIND, title: t.page?.title || fileName(path) || path, params };
 }
 
+/** A param that is a whole number from 1; 0 for any other. */
+function count(param: string | undefined): number {
+  const n = Number(param ?? "");
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
 /** The file a File tab names; null when its params are not one. */
 export function fileOfTab(tab: Pick<Tab, "params">): FileTarget | null {
   const path = tab.params.path ?? "";
   if (!path) return null;
-  const line = Number(tab.params.line ?? "");
+  const line = count(tab.params.line);
+  const endLine = count(tab.params.endLine);
+  const seq = count(tab.params.seq);
   return {
     project: tab.params.project ?? "",
     base: tab.params.base ?? "",
     path,
-    ...(Number.isInteger(line) && line > 0 ? { line } : {}),
+    ...(line ? { line, ...(endLine > line ? { endLine } : {}), ...(seq ? { seq } : {}) } : {}),
     ...(tab.params.page === "1" ? { page: { title: tab.params.title ?? "" } } : {}),
     ...(tab.params.edit === "1" ? { edit: true } : {}),
     ...(tab.params[HELD_PARAM] ? { heldFor: tab.params[HELD_PARAM] } : {}),

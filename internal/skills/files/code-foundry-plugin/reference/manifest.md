@@ -170,7 +170,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | Field | Rules |
 |---|---|
 | `id` | Required, kebab case, unique. |
-| `provides` | Optional on a UI 2 panel without `when`. Offer `pull-requests` with `global` scope or `pull-request` with `pr` scope. The user chooses each default in Settings → Plugins. Request ordinary page permissions. |
+| `provides` | Optional on a UI 2 panel without `when`: offers to draw a view of the app. `pull-requests` with `global` scope, `pull-request` with `pr` or `file` with `file`. The user chooses each in Settings → Plugins. See `views.md`. |
 | `preferenceVersion` | Optional unsigned integer. Bump it when this surface's saved preferences need a reset. See `pages.md`. |
 | `entry` | A panel HTML path like `ui/index.html`. Required for every UI 2 surface, including those backed by an executable. See `pages.md`. |
 | `title` | Required, up to 80 characters: the tab's title and `Show <title>` in the palette. |
@@ -187,6 +187,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | `worktree` | worktree | the worktree | `--context-worktree <path>` |
 | `pr` | pull request | UI 2 supplies `repo` and `number` | `--repo owner/name --number 42` or a linked `--thread` |
 | `item` | plugin item (UI 2) | `item` | `--item build-7` |
+| `file` | file and thread (UI 2, with `provides: "file"`) | `path`, the project and worktree that hold it, the tab's thread | `--file /absolute/path` |
 
 Use the same flags with `plugin surface` and `plugin act`. The global
 `--context-thread` also works for a thread. For a UI 2 target, use

@@ -1,6 +1,7 @@
 /** @cf/view. One module instance per plugin document, with no app store. */
 import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
+import type { Bridge } from "./bridge";
 import type { PatchFile } from "./patch";
 export { phraseAtCaret } from "@/lib/phraseAtCaret";
 export { parsePullRequestUrl, type PullRequestUrl } from "@/lib/prUrl";
@@ -13,17 +14,35 @@ export { Sortable, type SortableProps } from "./Sortable";
 import type { CommandTypes, PageErrorCode, PullRequestRevision, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "./operations";
 export type * from "./operations";
 
+/** What a page shows. */
 export interface ViewContext {
   /** Stable item scope, or the pair repo/number on a PR scope. */
   item?: string;
   repo?: string;
   number?: number;
+  /** On a file scope, the file's absolute path. `projectId` and `worktreePath` are then those of
+   * the checkout that holds it, and `threadId` is the thread its tab belongs to. */
+  path?: string;
+  /** On a file scope, the file's path in `worktreePath` as Git has it, which "git.file" and
+   * "git.compare" take. `path` need not start with `worktreePath`: it can lead through a symlink. */
+  pathInWorktree?: string;
   threadId?: string;
   projectId?: string;
   worktreePath?: string;
   workspaceId?: string;
   terminalId?: string;
   view?: string;
+}
+
+/** Where in its target a page was opened. */
+export interface ViewLocation {
+  /** 1-based. */
+  line: number;
+  /** The last line of a range, when the link named one. */
+  endLine?: number;
+  /** Another number for each opening, also at the same line. Go to the line when it is not the
+   * one last followed, and keep that one with the page's state. */
+  seq: number;
 }
 
 export type Source = "project" | "workspace" | "threads" | "thread" | "gh" | "gitops" | "settings" | "update" | "action" | "plugin";
@@ -36,11 +55,20 @@ export interface Snapshot<Model = ViewContext> {
   };
   /** True when selected as the contents of a host tab, false in a standalone plugin tab. */
   inHostTab?: boolean;
+  /** Names the plugin, the surface and the target: all that `model` says is of this one. Another
+   * value means that the page was given another target. */
   instance: string;
+  /** Of this instance. It says nothing about another one's. */
   version: number;
   model: Model;
+  /** On a file scope: the line the file was opened at, or null when it was opened without one. */
+  location?: ViewLocation | null;
+  /** This target's own saved value (remember). */
   state: unknown;
+  /** This target's own draft (rememberDraft). */
   draft: unknown;
+  /** What all pages of this surface keep together (rememberShared). Installed pages only. */
+  shared?: Readonly<Record<string, unknown>>;
   reads: readonly (keyof PageReads)[];
   commands: readonly (keyof PageCommands)[];
   actions: readonly string[];
@@ -225,19 +253,28 @@ export interface ViewClient {
   subscribe<Model = ViewContext>(listener: (snapshot: Snapshot<Model>) => void): () => void;
   /** Artifact streams report interruption and revocation separately from data. */
   on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void, onError?: (failure: { error: string; revoked?: boolean }) => void): () => void;
-  remember(value: unknown): void;
-  rememberDraft(value: unknown): void;
+  /**
+   * Keep a small JSON value for one target: 8 KiB at most, across restarts. It replaces the one
+   * from before. Without `instance` the target is the current one. A view that goes away after
+   * the change to another target names its own, `snapshot.instance` as it had it. One that this
+   * document never showed is ignored.
+   */
+  remember(value: unknown, instance?: string): void;
+  /** Keep a JSON draft for one target while its tab is open, in memory only. `instance` is as for `remember`. */
+  rememberDraft(value: unknown, instance?: string): void;
+  /**
+   * Keep values for every target of this surface: 8 KiB of JSON at most together, across
+   * restarts. Only the members named change, and null removes one. Every open page of the
+   * surface gets them in `shared`. False when they would take more, and then nothing changes.
+   * Throws for anything but an object. Installed pages only.
+   */
+  rememberShared?(patch: Record<string, unknown>): boolean;
   act(key: string): Promise<boolean>;
   open(kind: "thread" | "terminal"): Promise<boolean>;
 }
 
 // The injected client predates this SDK. Existing vanilla subscribers receive
 // model changes only, while React also observes local preference writes.
-type Bridge = ViewClient & {
-  observe: (listener: () => void) => () => void;
-  getThreads: () => readonly ThreadSummary[] | null;
-  getThread: (id: string | undefined) => ThreadSummary | null | undefined;
-};
 function injected(): Bridge {
   const bridge = (window as Window & { cfView?: Bridge }).cfView;
   if (!bridge) throw new Error("@cf/view requires a Code Foundry plugin page");
@@ -313,29 +350,43 @@ export function useResource<K extends keyof PageResources>(name: K, args: PageRe
   return useSyncExternalStore(store.subscribe, store.get);
 }
 
-/** Save a small JSON preference across reopens of this page and context. */
+/** Save a small JSON preference for this target across reopens. The setter stays with the target
+ * it was rendered for, so a view can still save while it unmounts because of another one. */
 export function usePreference<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
   return useValue("state", name, initial);
 }
 
-/** Keep a small JSON draft while the tab is hidden, in memory only. */
+/** Keep a small JSON preference for every target of this surface, such as line wrap. A change in
+ * one open page shows in the others. */
+export function useSharedPreference<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
+  return useValue("shared", name, initial);
+}
+
+/** Keep a small JSON draft for this target while the tab is hidden, in memory only. Its setter is
+ * as that of usePreference. */
 export function useDraft<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
   return useValue("draft", name, initial);
 }
 
-function useValue<T>(field: "state" | "draft", name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
-  const state = useView()?.[field];
+function useValue<T>(field: "state" | "draft" | "shared", name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
+  const snapshot = useView();
+  const instance = snapshot?.instance;
+  const state = snapshot?.[field];
   function bag(value: unknown): Record<string, unknown> {
     return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
   }
   const read = useCallback((values: Record<string, unknown>) => Object.hasOwn(values, name) ? values[name] as T : initial, [initial, name]);
   const set = useCallback((next: SetStateAction<T>) => {
-    const values = bag(view.getSnapshot()?.[field]);
+    const values = bag(field === "shared" ? view.getSnapshot()?.shared : client.valuesOf(instance)?.[field]);
     const value = typeof next === "function" ? (next as (prev: T) => T)(read(values)) : next;
+    if (field === "shared") {
+      view.rememberShared?.({ [name]: value });
+      return;
+    }
     const updated = { ...values, [name]: value };
-    if (field === "state") view.remember(updated);
-    else view.rememberDraft(updated);
-  }, [field, name, read]);
+    if (field === "state") view.remember(updated, instance);
+    else view.rememberDraft(updated, instance);
+  }, [field, instance, name, read]);
   return [read(bag(state)), set];
 }
 

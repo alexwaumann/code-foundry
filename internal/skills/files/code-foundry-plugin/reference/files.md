@@ -101,10 +101,11 @@ each time `reveal` changes, so count up to show the same line twice. `onSelect` 
 reader select lines by number or text. It receives `{start, end}`, or null.
 Pass `language` when the path does not tell it, such as "xml" for an SVG.
 
-A view can be given another target while it is up, so let `name` and `text` follow
-the model. Do not remount `Code` yourself. It keeps the place in each file by `name`, through
-a reload and through edits to `text`, under the draft key `cf.code`. `useDraft` leaves that
-key alone. If you call `cfView.rememberDraft` yourself, carry it over.
+A view can be [given another target](views.md#when-the-page-is-given-another-target) while
+it is up, so let `name` and `text` follow the model. When the text of the same file changes,
+give `Code` the new `text` and do not remount it: it keeps the lines in view where they are. For
+another target a remount, as with `key={view.instance}`, is right. `Code` keeps the place in
+each file by `name`, through a reload too, under the draft key `cf.code`. `useDraft` leaves that key alone. If you call `cfView.rememberDraft` yourself, carry it over.
 
 ## Drawing Markdown
 

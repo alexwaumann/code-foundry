@@ -318,7 +318,7 @@ describe("picking a file", () => {
     await settle(5);
     await laidOut();
     expect(useUiStore.getState().palette.open).toBe(false);
-    expect(panelActive("thread:s-1")).toEqual({ open: true, kind: "files", title: "tree.ts", params: { project: "repo-cf", base: CF, path: `${CF}/gui/src/lib/tree.ts`, line: "42" } });
+    expect(panelActive("thread:s-1")).toEqual({ open: true, kind: "files", title: "tree.ts", params: { project: "repo-cf", base: CF, path: `${CF}/gui/src/lib/tree.ts`, line: "42", seq: expect.any(String) as string } });
   });
 
   it("Enter before the typed query's answer waits for it and opens its first row, not the previous query's", async () => {
@@ -344,7 +344,7 @@ describe("picking a file", () => {
     await settle(5);
     await laidOut();
     expect(useUiStore.getState().palette.open).toBe(false);
-    expect(panelActive("thread:s-1")?.params).toEqual({ project: "repo-cf", base: CF, path: `${CF}/src/app.ts`, line: "7" });
+    expect(panelActive("thread:s-1")?.params).toEqual({ project: "repo-cf", base: CF, path: `${CF}/src/app.ts`, line: "7", seq: expect.any(String) as string });
   });
 
   it("a waiting Enter is dropped when the query changes or the search fails", async () => {

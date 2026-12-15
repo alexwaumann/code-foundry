@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chipTarget, isRelativeHref, linkPath, projectPlace, matchPath, rehypePathChips, splitProse, type PathContext } from "./pathChips";
 
 describe("matchPath: chips", () => {
-  it.each<[string, PathContext, string, number?, number?]>([
+  it.each<[string, PathContext, string, number?, number?, number?]>([
     ["gui/frontend/src/surfaces/registry.ts:22", "code", "gui/frontend/src/surfaces/registry.ts", 22],
     ["gui/frontend/src/surfaces/registry.ts:22", "prose", "gui/frontend/src/surfaces/registry.ts", 22],
     ["/Users/alex/.code-foundry/config.toml", "prose", "/Users/alex/.code-foundry/config.toml"],
@@ -13,7 +13,8 @@ describe("matchPath: chips", () => {
     ["Makefile", "code", "Makefile"],
     [".gitignore", "code", ".gitignore"],
     ["src/a.ts:12:5", "code", "src/a.ts", 12, 5],
-    ["src/a.ts:12-30", "code", "src/a.ts", 12],
+    ["src/a.ts:12-30", "code", "src/a.ts", 12, undefined, 30],
+    ["src/a.ts:12-9", "code", "src/a.ts", 12],
     ["/config.toml", "code", "/config.toml"],
     ["demo.mp4", "prose", "demo.mp4"],
     ["events.jsonl", "code", "events.jsonl"],
@@ -21,9 +22,9 @@ describe("matchPath: chips", () => {
     [".github/workflows/ci.yml", "prose", ".github/workflows/ci.yml"],
     ["docs.rs/foo.md", "code", "docs.rs/foo.md"],
     ["node_modules/@types/node/index.d.ts", "code", "node_modules/@types/node/index.d.ts"],
-  ])("%s (%s) → %s", (token, where, path, line, col) => {
+  ])("%s (%s) → %s", (token, where, path, line, col, endLine) => {
     const m = matchPath(token, where);
-    expect(m).toEqual({ text: token, path, ...(line !== undefined && { line }), ...(col !== undefined && { col }) });
+    expect(m).toEqual({ text: token, path, ...(line !== undefined && { line }), ...(col !== undefined && { col }), ...(endLine !== undefined && { endLine }) });
   });
 });
 
@@ -118,10 +119,10 @@ describe("matchPath: paths with spaces (a code span, quotes, a line of their own
 });
 
 describe("linkPath (relative links in Claude's answers)", () => {
-  it.each<[string, { path: string; line?: number; text: string } | null]>([
+  it.each<[string, { path: string; line?: number; endLine?: number; text: string } | null]>([
     ["src/main.go", { path: "src/main.go", text: "src/main.go" }],
     ["./docs/a.md#L3", { path: "./docs/a.md", line: 3, text: "./docs/a.md:3" }],
-    ["internal/x.go#L12-L30", { path: "internal/x.go", line: 12, text: "internal/x.go:12" }],
+    ["internal/x.go#L12-L30", { path: "internal/x.go", line: 12, endLine: 30, text: "internal/x.go:12" }],
     ["/Users/me/src/a.go:7", { path: "/Users/me/src/a.go", line: 7, text: "/Users/me/src/a.go:7" }],
     ["docs/My%20Notes.md#intro", { path: "docs/My Notes.md", text: "docs/My Notes.md" }],
     ["README.md?plain=1", { path: "README.md", text: "README.md" }],
@@ -232,6 +233,10 @@ describe("chipTarget", () => {
     ["./docs/", undefined, "/w/docs"],
   ])("%s resolves to %s", (path, line, want) => {
     expect(chipTarget({ path, ...(line !== undefined && { line }) }, place)).toEqual({ project: "p1", base: "/w", path: want, ...(line !== undefined && { line }) });
+  });
+
+  it("keeps the range of lines", () => {
+    expect(chipTarget({ path: "a.ts", line: 2, endLine: 5 }, place)).toEqual({ project: "p1", base: "/w", path: "/w/a.ts", line: 2, endLine: 5 });
   });
 
   it("resolves against home for a thread without a project", () => {

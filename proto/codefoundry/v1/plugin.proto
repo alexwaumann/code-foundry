@@ -458,7 +458,9 @@ message PluginSnapshot {
 // SurfaceRef names a surface instance by plugin, surface and the context its scope reads
 // (a thread scope the thread, a project scope the project, …). The daemon derives the
 // instance key from them: <plugin>/<surface>/<scope id>, where the scope id is
-// "global", "thread:<id>", "project:<id>", "worktree:<path>", "item:<id>" or "pr:<owner>/<repo>#<n>".
+// "global", "thread:<id>", "project:<id>", "worktree:<path>", "item:<id>", "pr:<owner>/<repo>#<n>"
+// or "file:<context>:<path>", where <context> stands for the tab's thread and the file's
+// checkout: the same file opened from two threads is two instances.
 message SurfaceRef {
   string plugin = 1;
   string surface = 2;
@@ -466,7 +468,8 @@ message SurfaceRef {
   // Instead of a surface and target: the key of an instance the daemon already has (one
   // opened before, e.g. by GetSurface), as GetSurfaceResponse.state.instance names it.
   string instance = 4;
-  // A plugin tab's saved scope, e.g. pr:owner/name#42 or item:build-7.
+  // A plugin tab's saved scope, e.g. pr:owner/name#42 or item:build-7, or the file a File
+  // tab shows, file:/absolute/path, with its thread in context.
   // The host validates it against the manifest on every open and restore.
   string target = 5;
 }
@@ -520,11 +523,16 @@ message PagePreferencesRequest {
   string preferences_id = 2;
   // Omitted reads. JSON null removes the saved preferences.
   optional string state_json = 3;
+  // Members to change in what every page of the surface shares, a JSON object: null removes
+  // one, and the others stay. Sent without state_json, which is then not read either.
+  optional string shared_json = 4;
 }
 
 message PagePreferencesResponse {
-  // Empty if nothing was saved.
+  // Empty if nothing was saved, and after a change.
   string state_json = 1;
+  // What every page of the surface shares, the same way.
+  string shared_json = 2;
 }
 
 message FrontendPage {

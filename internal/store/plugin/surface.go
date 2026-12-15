@@ -217,6 +217,9 @@ type Surfaces interface {
 	PagePlugin(instance, binding string) (string, error)
 	// PagePreferences reads the bound page's saved JSON, or replaces it when state is set.
 	PagePreferences(instance, id string, state *string) (string, error)
+	// SharedPreferences reads the JSON object that all pages of the bound page's surface
+	// share, or with patch replaces the members it names (null removes one).
+	SharedPreferences(instance, id string, patch *string) (string, error)
 	// SurfaceElements lists the acting elements of an instance's view version (0: the
 	// current one).
 	SurfaceElements(instance string, version uint64) []SurfaceElement
@@ -477,6 +480,8 @@ type watcher struct {
 	appendSeq uint64
 	stateSeq  uint64
 	toastSeq  uint64
+	leave     chan struct{} // closed (once: left) when the instance is no longer what was asked for
+	left      bool
 }
 
 func (in *instance) wakeLocked() {
@@ -551,6 +556,8 @@ func (m *Manager) scopeOf(spec pluginsdk.SurfaceSpec, uctx command.Context) (str
 		return "", pluginsdk.UiContext{}, "it shows a worktree: select one (or pass --context-worktree)"
 	case pluginsdk.ScopeItem:
 		return "", pluginsdk.UiContext{}, "it needs an item id (pass --item)"
+	case pluginsdk.ScopeFile:
+		return "", pluginsdk.UiContext{}, "it shows a file: choose it in Settings to draw File tabs (or pass --file)"
 	case pluginsdk.ScopePR:
 		if pr, ok := env.pullRequest(); ok {
 			return fmt.Sprintf("pr:%s#%d", pr.Slug, pr.Number), pluginsdk.UiContext{ProjectID: env.projectID()}, ""
@@ -686,11 +693,30 @@ func (m *Manager) WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-c
 	if m.isClosed() {
 		return "", nil, ErrClosed
 	}
-	in, err := m.surf.resolve(ref, true)
+	in, w, err := m.surf.attach(ref)
 	if err != nil {
 		return "", nil, err
 	}
-	w := &watcher{wake: make(chan struct{}, 1), headless: ref.Headless}
+	key, out := in.key, make(chan SurfaceUpdate)
+	go func() {
+		defer close(out)
+		for m.surf.serve(ctx, in, w, out) && ref.Instance == "" && !m.isClosed() {
+			// The updates name their instance, so one stream can go on with another.
+			if in, w, err = m.surf.attach(ref); err != nil {
+				return
+			}
+		}
+	}()
+	return key, out, nil
+}
+
+// attach is a new watcher of the instance ref names, opened if it was not.
+func (h *surfaceHub) attach(ref SurfaceRef) (*instance, *watcher, error) {
+	in, err := h.resolve(ref, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	w := &watcher{wake: make(chan struct{}, 1), leave: make(chan struct{}), headless: ref.Headless}
 	in.mu.Lock()
 	in.headlessOnly = ref.Headless && (len(in.watchers) == 0 || in.headlessOnly)
 	in.watchers[w] = struct{}{}
@@ -702,39 +728,39 @@ func (m *Manager) WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-c
 	w.toastSeq = in.toastSeq
 	in.mu.Unlock()
 	if activate {
-		m.surf.activate(in)
+		h.activate(in)
 	}
 	select {
 	case w.wake <- struct{}{}:
 	default:
 	}
-	out := make(chan SurfaceUpdate)
-	go m.surf.serve(ctx, in, w, out)
-	return in.key, out, nil
+	return in, w, nil
 }
 
-// serve feeds one watcher until ctx ends, at most one batch per interval.
-func (h *surfaceHub) serve(ctx context.Context, in *instance, w *watcher, out chan<- SurfaceUpdate) {
-	defer close(out)
+// serve feeds one watcher, at most one batch per interval, until ctx ends (false) or the
+// watcher is to go on to another instance (true).
+func (h *surfaceHub) serve(ctx context.Context, in *instance, w *watcher, out chan<- SurfaceUpdate) bool {
 	defer h.release(in, w)
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return false
+		case <-w.leave:
+			return true
 		case <-w.wake:
 		}
 		for _, u := range in.pull(w) {
 			select {
 			case out <- u:
 			case <-ctx.Done():
-				return
+				return false
 			}
 		}
 		t := time.NewTimer(in.interval())
 		select {
 		case <-ctx.Done():
 			t.Stop()
-			return
+			return false
 		case <-t.C:
 		}
 	}

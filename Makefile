@@ -100,15 +100,16 @@ gen: frontend-deps
 ## mockgen: write what the frontend copies from the Go code. The command registry and the
 ## settings schema, as the daemon answers them, go into gui/frontend/mock/gen for the mock
 ## daemon (cmd/mockgen); the page operations' types and table go into gui/frontend/src
-## (cmd/pageapigen), and `make pagelib` then publishes the types in the page SDK. Committed
-## like generated code.
+## (cmd/pageapigen), and `make pagelib` then publishes the types in the page SDK; the views a
+## plugin can draw go there too (cmd/viewrolegen). Committed like generated code.
 mockgen: ghostty-vt whisper-cpp
 	go run ./cmd/pageapigen
+	go run ./cmd/viewrolegen
 	go run ./cmd/mockgen -out gui/frontend/mock/gen
 
 # mockgen-check: regenerate and fail when the result differs from what git has (a command,
 # a setting or a page operation changed without `make mockgen`). Staged counts.
-MOCKGEN_FILES := gui/frontend/mock/gen gui/frontend/src/pagelib/operations.ts gui/frontend/src/api/pageOperations.ts
+MOCKGEN_FILES := gui/frontend/mock/gen gui/frontend/src/pagelib/operations.ts gui/frontend/src/api/pageOperations.ts gui/frontend/src/api/viewRoles.ts
 mockgen-check: mockgen
 	@if ! git diff --quiet -- $(MOCKGEN_FILES) || [ -n "$$(git ls-files --others --exclude-standard -- $(MOCKGEN_FILES))" ]; then \
 		echo "the generated files differ from what the daemon declares: run make mockgen and commit them"; \

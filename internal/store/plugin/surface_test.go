@@ -287,6 +287,23 @@ type fakeFacts struct {
 	checks  []plugin.CheckRun
 	release chan struct{}
 	fetches int
+	// checkouts are the registered checkouts by path, with their project.
+	checkouts map[string]string
+}
+
+func (f *fakeFacts) Checkout(path string) (string, string, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	in := ""
+	for dir := range f.checkouts {
+		if strings.HasPrefix(path, dir+"/") && len(dir) > len(in) {
+			in = dir
+		}
+	}
+	if in == "" {
+		return "", "", ""
+	}
+	return f.checkouts[in], in, strings.TrimPrefix(path, in+"/")
 }
 
 func (f *fakeFacts) Thread(id string) (plugin.ThreadFacts, bool) {

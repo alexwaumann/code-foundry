@@ -1239,8 +1239,13 @@ export function readCheck(world: World, ctx: Ctx, thread: string, a: Args): { pa
   if (f.notFound) notFound(`no file at ${path}`);
   if (f.isDir) invalid(`${path} is a directory, not a file`);
   const params: Record<string, string> = { path, project: t.projectId, base: t.worktreePath };
-  if (line > 0) params.line = String(line);
+  atLine(params, line);
   return { params, outsideHome: Boolean(f.outsideHome) };
+}
+
+/** atLine: the line a File tab goes to, and the number of this opening. */
+function atLine(params: Record<string, string>, line: number): void {
+  if (line > 0) Object.assign(params, { line: String(line), seq: String(Date.now()) });
 }
 
 /** A fresh request id: 12 random hex digits (newAskID). */
@@ -1267,7 +1272,7 @@ function editCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: strin
   // A link in a temp folder that leads into home is shown read-only.
   if (readDisk(world, base, a.path ?? "").outsideHome) invalid(`${path} is reached through a temp folder, so the tab cannot edit it: pass the path it leads to`);
   const params: Record<string, string> = { path, project: t.projectId, base };
-  if (line > 0) params.line = String(line);
+  atLine(params, line);
   params.edit = "1";
   params.asker = asker;
   params.askId = newAskId();

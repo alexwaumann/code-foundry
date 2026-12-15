@@ -73,7 +73,7 @@ export const pullRequestSurface: SurfaceSpec = {
     return createElement(DefaultView, {
       view: "pull-request",
       tabId: tab.id,
-      pr: ref,
+      target: `pr:${ref.slug.toLowerCase()}#${String(ref.number)}`,
       children: createElement(PullRequestSurface, { tabId: tab.id, slug: ref.slug, number: ref.number }),
     });
   },

@@ -193,6 +193,11 @@ func TestProvidedViews(t *testing.T) {
 		{ViewPullRequest, ScopeGlobal, "", nil, false},
 		{ViewPullRequest, ScopePR, "thread.hasPr", nil, false},
 		{ViewPullRequest, ScopePR, "", []string{PlacementSettings}, false},
+		{ViewFile, ScopeFile, "", nil, true},
+		{ViewFile, ScopeItem, "", nil, false},
+		{ViewFile, ScopeFile, "thread", nil, false},
+		{ViewPullRequests, ScopeFile, "", nil, false},
+		{"", ScopeItem, "", nil, true},
 		{"unknown", ScopeGlobal, "", nil, false},
 	} {
 		mf := Manifest{Name: "reviews", Version: "1.0.0", Protocol: 1, UIVersion: 2,
@@ -205,5 +210,26 @@ func TestProvidedViews(t *testing.T) {
 	m.Surfaces = []SurfaceSpec{{ID: "queue", Title: "Queue", Provides: ViewPullRequests, Scope: ScopeGlobal}}
 	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), ".provides") {
 		t.Fatalf("legacy UI provider: %v", err)
+	}
+	// Nothing opens a file surface that the app's File tabs cannot show.
+	m = Manifest{Name: "reader", Version: "1.0.0", Protocol: 1, UIVersion: 2, Surfaces: []SurfaceSpec{{ID: "file", Title: "File", Entry: "ui/index.html", Scope: ScopeFile}}}
+	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), ".scope") {
+		t.Fatalf("file surface that provides nothing: %v", err)
+	}
+}
+
+func TestViewRoles(t *testing.T) {
+	names, settings := map[string]bool{}, map[string]bool{}
+	for _, r := range ViewRoles {
+		if r.Name == "" || r.Scope == "" || r.Setting == "" || r.Title == "" || r.Description == "" || names[r.Name] || settings[r.Setting] {
+			t.Errorf("incomplete or declared twice: %+v", r)
+		}
+		names[r.Name], settings[r.Setting] = true, true
+		if got, ok := ViewRoleNamed(r.Name); !ok || got != r {
+			t.Errorf("ViewRoleNamed(%q) = %+v, %v", r.Name, got, ok)
+		}
+	}
+	if _, ok := ViewRoleNamed(""); ok {
+		t.Error("a surface that provides nothing has a role")
 	}
 }

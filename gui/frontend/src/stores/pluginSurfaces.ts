@@ -318,8 +318,12 @@ export function shareView(prev: PluginViewModel | null, next: PluginViewModel): 
 /** An entry after one update (toasts are side effects: see startSurfaceWatch). Pure. */
 export function applySurfaceUpdate(e: SurfaceEntry, u: SurfaceUpdateView): SurfaceEntry {
   switch (u.kind) {
-    case "state":
-      return { ...e, instance: u.instance || e.instance, phase: u.phase, message: u.message, pluginState: u.pluginState, error: null };
+    case "state": {
+      // The target is another instance now, as a file is when its project is removed: what the
+      // old one drew is not a view of it.
+      const moved = e.instance !== "" && u.instance !== "" && u.instance !== e.instance;
+      return { ...e, ...(moved && { version: 0, view: null, hostRendered: false }), instance: u.instance || e.instance, phase: u.phase, message: u.message, pluginState: u.pluginState, error: null };
+    }
     case "view":
       if (!u.view) return e;
       return { ...e, instance: u.instance || e.instance, version: u.version, view: shareView(e.view, u.view), hostRendered: u.hostRendered, error: null };

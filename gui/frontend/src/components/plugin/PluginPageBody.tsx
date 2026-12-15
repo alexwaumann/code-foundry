@@ -33,12 +33,22 @@ import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
 import { loadPreferences, rememberTab, savePreferences, tabState } from "./pageState";
 import { documentSource } from "./documentSource";
+import { changeShared, useSharedPreferences, type SharedValues } from "./sharedPreferences";
+import type { ViewLocation } from "@/pagelib/view";
 
 const WindowPrompt = lazy(() => import("./WindowPrompt"));
 const ComposeDialog = lazy(() => import("./ComposeDialog"));
 const ThreadDialog = lazy(() => import("./ThreadDialog"));
 
 const probeInterval = 3000;
+
+/** What a document says of itself, whatever it shows. All else is of the target it names. */
+const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:shared", "cf:chord"]);
+/** Answers to what a page asks, by the message. The rest of its messages get none. */
+const answers: Readonly<Record<string, "response" | "resource" | "result">> = {
+  "cf:view:act": "result", "cf:view:watchResource": "resource", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
+  "cf:view:dictate": "response", "cf:view:fetch": "response", "cf:view:credential": "response", "cf:view:credentialStatus": "response", "cf:view:credentialFetch": "response",
+};
 
 type DocumentProps = PageBodyProps & {
   provider: string | undefined;
@@ -48,7 +58,7 @@ type DocumentProps = PageBodyProps & {
   onErrors: (change: (list: readonly PageError[]) => readonly PageError[]) => void;
 };
 
-function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors }: DocumentProps) {
+function DocumentBody({ page, version, identity, tabId, provider, location, fail, onErrors }: DocumentProps) {
   const { instance, watchKey } = useViewCtx();
   const inHostTab = !!provider;
   const pane = useShellPane();
@@ -84,9 +94,15 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
     });
     return () => { remove(); if (selection.current?.fromMenu) selection.current = null; };
   }, [tabId, menu, hidden, capture, ready, caller, provider, instance, version]);
+  const shared = useSharedPreferences(instance);
+  // The last write to them that this document sent. It skips what it hears before its own.
+  const [sharedSeq, setSharedSeq] = useState(0);
   const saved = useRef<unknown>(tabState(identity)?.state ?? null);
-  const [loaded, setLoaded] = useState(!id);
-  // Read once for the document, in parallel with WebKit startup. A model
+  // Every target the document was given, with where its values are kept.
+  const targets = useRef(new Map<string, { identity: string; id: string | undefined }>());
+  const [loadedFor, setLoadedFor] = useState("");
+  const loaded = !id || loadedFor === instance;
+  // Read once for the target, in parallel with WebKit startup. A model
   // refresh must never replace the page's latest edits with an old read.
   useEffect(() => {
     if (!id) return;
@@ -95,7 +111,7 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
     void loadPreferences(instance, id, signal).then((state) => {
       if (signal.aborted) return;
       saved.current = state;
-      setLoaded(true);
+      setLoadedFor(instance);
     }, (err: unknown) => {
       if (signal.aborted) return;
       // Do not let a page initialized with defaults overwrite a failed read.
@@ -126,24 +142,31 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
   }, [hidden, feeds, fetches, dashboard, background]);
   const resources = useRef(new Map<number, () => void>());
   const streams = useRef(new Map<string, () => void>());
-  const attach = useCallback((h: PageHandle | null) => {
+  const endCalls = useCallback(() => {
     for (const stop of streams.current.values()) stop();
     streams.current.clear();
     for (const stop of resources.current.values()) stop();
     resources.current.clear();
     for (const call of calls.current.values()) call.controller.abort();
     calls.current.clear();
-    feeds.dispose();
     fetches.stop();
+  }, [fetches]);
+  // A document with another target has ended its calls itself, and gets no answers to them.
+  useLayoutEffect(() => endCalls, [endCalls, instance]);
+  const attach = useCallback((h: PageHandle | null) => {
+    endCalls();
+    feeds.dispose();
     capture?.publish(null);
     handle.current = h;
+    targets.current.clear();
     // A reconnect can deliver a new package with the same version number.
     if (h) {
       setReady(null);
       setWaiting(false);
+      setSharedSeq(0);
       onErrors(() => []);
     }
-  }, [capture, feeds, fetches, onErrors]);
+  }, [capture, endCalls, feeds, onErrors]);
   const lastChord = useRef(-Infinity);
   const assetEntry = page.bundle?.entry;
   const srcDoc = useMemo(() => documentSource(page.html, { entry: assetEntry }), [page.html, assetEntry]);
@@ -184,8 +207,14 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
     };
   }, [capture, ready, loaded, fail, hidden]);
 
+  // Before the snapshot, which must not reach a page without them.
+  useEffect(() => {
+    if (loaded && ready && ready === handle.current) ready.post({ type: "cf:view:shared", values: shared, seq: sharedSeq }, "*");
+  }, [ready, loaded, shared, sharedSeq]);
+
   useEffect(() => {
     if (!loaded || !ready || ready !== handle.current) return;
+    targets.current.set(instance, { identity, id });
     const tab = tabState(identity);
     ready.post({
       type: "cf:view:snapshot",
@@ -200,13 +229,41 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
       reads: page.bundle?.reads ?? [],
       commands: page.bundle?.commands ?? [],
       version,
+      location,
       theme: theme.slots,
       scheme: theme.scheme,
       state: saved.current,
       draft: tab?.draft ?? null,
       scroll: tab?.scroll,
     }, "*");
-  }, [page, version, theme, ready, loaded, identity, instance, capture, inHostTab, canDictate, mergeMethod, recentReviewers]);
+  }, [page, version, theme, ready, loaded, identity, id, instance, capture, inHostTab, location, canDictate, mergeMethod, recentReviewers]);
+
+  /** Keeps what a page says of one target, which may be one that it has left since. */
+  function keep(msg: Record<string, unknown>, of: string, { identity, id }: { identity: string; id: string | undefined }) {
+    if (msg.type === "cf:view:scroll") {
+      const { x, y } = msg;
+      if (typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y)) {
+        rememberTab(tabId, identity, { scroll: { x, y } });
+      }
+      return;
+    }
+    if (msg.state === undefined) return;
+    const json = JSON.stringify(msg.state);
+    // Two full Markdown drafts (65,536 characters with JSON escapes)
+    // plus tab controls. Persistent preferences retain their own limit.
+    const limit = msg.type === "cf:view:draft" ? 800 : 8;
+    if (new TextEncoder().encode(json).length > limit * 1024) {
+      notify({ level: "warning", id: "page-size-" + identity, title: `Plugin state exceeds the ${String(limit)} KiB limit` });
+      return;
+    }
+    if (msg.type === "cf:view:draft") {
+      rememberTab(tabId, identity, { draft: msg.state });
+      return;
+    }
+    if (of === instance) saved.current = msg.state;
+    if (id) void savePreferences(of, id, json);
+    else rememberTab(tabId, identity, { state: msg.state });
+  }
 
   function receive({ origin, data }: PageMessage) {
     const port = handle.current;
@@ -234,6 +291,20 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
       if (!id || capture || typeof msg.revision !== "number" || !Number.isSafeInteger(msg.revision)) return;
       const items = parseMenu(msg.items);
       if (items) setMenu({ port, revision: msg.revision, items });
+      return;
+    }
+    const target = typeof msg.instance === "string" ? targets.current.get(msg.instance) : undefined;
+    if (msg.type === "cf:view:scroll" || msg.type === "cf:view:remember" || msg.type === "cf:view:draft") {
+      // Only a visible interactive document keeps anything.
+      if (target && !capture && !hidden) keep(msg, msg.instance as string, target);
+      return;
+    }
+    if (msg.instance !== instance && !ofDocument.has(String(msg.type))) {
+      // A call of a target that the page has left since, or of none. It never runs for this one.
+      const answer = answers[String(msg.type)];
+      if (answer && Number.isSafeInteger(msg.id)) {
+        port.post({ type: "cf:view:" + answer, id: msg.id, ...(answer === "result" ? { ok: false } : { result: { ok: false, reason: "cancelled", error: "The page was given another target" } }) }, "*");
+      }
       return;
     }
     // Tab picks and dialog confirmations originate in the shell. Consume one receipt for
@@ -400,36 +471,19 @@ function DocumentBody({ page, version, identity, tabId, provider, fail, onErrors
         });
       return;
     }
+    if (msg.type === "cf:view:shared") {
+      if (typeof msg.seq !== "number" || typeof msg.patch !== "object" || !msg.patch || Array.isArray(msg.patch)) return;
+      if (!capture && !hidden && !changeShared(instance, id, msg.patch as SharedValues)) {
+        notify({ level: "warning", id: "page-size-" + identity, title: "Plugin state exceeds the 8 KiB limit" });
+      }
+      // Also when nothing changed: the page then hears what is kept.
+      setSharedSeq(msg.seq);
+      return;
+    }
     // Only a visible interactive document can edit preferences, send
     // shortcuts or dispatch actions, even on a forged gesture.
     if (capture || hidden) {
       if (msg.type === "cf:view:act" && Number.isSafeInteger(msg.id)) port.post({ type: "cf:view:result", id: msg.id, ok: false }, "*");
-      return;
-    }
-    if (msg.type === "cf:view:scroll") {
-      const { x, y } = msg;
-      if (typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y)) {
-        rememberTab(tabId, identity, { scroll: { x, y } });
-      }
-      return;
-    }
-    if (msg.type === "cf:view:remember" || msg.type === "cf:view:draft") {
-      if (msg.state === undefined) return;
-      const json = JSON.stringify(msg.state);
-      // Two full Markdown drafts (65,536 characters with JSON escapes)
-      // plus tab controls. Persistent preferences retain their own limit.
-      const limit = msg.type === "cf:view:draft" ? 800 : 8;
-      if (new TextEncoder().encode(json).length > limit * 1024) {
-        notify({ level: "warning", id: "page-size-" + identity, title: `Plugin state exceeds the ${String(limit)} KiB limit` });
-        return;
-      }
-      if (msg.type === "cf:view:draft") {
-        rememberTab(tabId, identity, { draft: msg.state });
-      } else {
-        saved.current = msg.state;
-        if (id) void savePreferences(instance, id, json);
-        else rememberTab(tabId, identity, { state: msg.state });
-      }
       return;
     }
     const chord = frameChordOf(data);
@@ -516,11 +570,12 @@ export interface PageBodyProps {
   identity: string;
   page: PluginPage;
   version: number;
+  location?: ViewLocation | null | undefined;
 }
 
 /** The switch and fallback live in the shell, so even a stuck document can
  * be dismissed. A screenshot must never pass off a fallback as the page. */
-export function PluginPageBody({ page, version, identity, tabId, children, provider }: PageBodyProps & { children: ReactNode; provider?: string }) {
+export function PluginPageBody({ page, version, identity, tabId, location, children, provider }: PageBodyProps & { children: ReactNode; provider?: string }) {
   const available = usePagePortAvailable();
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
@@ -572,7 +627,7 @@ export function PluginPageBody({ page, version, identity, tabId, children, provi
         {!failed && <PageErrors errors={errors} threadId={null} page={page.title} className="ml-auto" />}
       </div>}
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} provider={provider} fail={fail} onErrors={setErrors} /> : fallback}
+      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} fail={fail} onErrors={setErrors} /> : fallback}
     </>
   );
 }

@@ -1,0 +1,445 @@
+import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
+import { useEffect } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadSDK } from "./testSDK";
+import type { ViewClient } from "./view";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+const snap = {
+  instance: "reader/file/file:1:/w/a.ts", version: 1, model: { path: "/w/a.ts" }, location: null, state: null, draft: null,
+  reads: ["pr.detail", "pr.viewer"], commands: ["pr.comment"], actions: ["click"], requests: [], events: ["threads", "thread"], theme: {},
+};
+const next = { ...snap, instance: "reader/file/file:1:/w/b.ts", model: { path: "/w/b.ts" } };
+
+/** What a promise came to, once it has settled. */
+const settled = async (p: Promise<unknown>) => {
+  let value: unknown = "pending";
+  void p.then((v) => { value = v; });
+  await act(async () => { await Promise.resolve(); });
+  return value;
+};
+/** Until the page has another target: the calls that it ends take some tasks. */
+const changed = (view: ViewClient, { instance }: { instance: string }) => act(() => vi.waitFor(() => { expect(view.getSnapshot()?.instance).toBe(instance); }));
+
+describe("a page's location", () => {
+  it("brings the same line again as news, and nothing for the same opening", async () => {
+    const { view, useView, deliver } = await loadSDK();
+    const heard = vi.fn();
+    view.subscribe(heard);
+    const live = renderHook(() => useView()?.location);
+    deliver("snapshot", snap);
+    expect(live.result.current).toBeNull();
+    deliver("snapshot", { ...snap, location: { line: 4, seq: 10 } });
+    const first = live.result.current;
+    expect(first).toEqual({ line: 4, seq: 10 });
+    deliver("snapshot", { ...snap, location: { seq: 10, line: 4 } });
+    expect(live.result.current).toBe(first);
+    expect(heard).toHaveBeenCalledTimes(2);
+    deliver("snapshot", { ...snap, location: { line: 4, seq: 11 } });
+    expect(live.result.current).toEqual({ line: 4, seq: 11 });
+    // A new model keeps the place's identity, so an effect on it does not run again.
+    const kept = live.result.current;
+    deliver("snapshot", { ...snap, version: 2, location: { line: 4, seq: 11 } });
+    expect(live.result.current).toBe(kept);
+  });
+
+  it("is not there on a surface without places", async () => {
+    const { view, deliver } = await loadSDK();
+    deliver("snapshot", { ...snap, location: undefined });
+    expect(view.getSnapshot()).not.toHaveProperty("location");
+  });
+});
+
+describe("values a surface's pages share", () => {
+  it("shows a write at once, and skips what the shell sent before it took the write", async () => {
+    const { view, useSharedPreference, deliver, sent } = await loadSDK();
+    deliver("shared", { values: { wrap: true, split: "side" }, seq: 0 });
+    deliver("snapshot", snap);
+    const wrap = renderHook(() => useSharedPreference("wrap", false));
+    expect(wrap.result.current[0]).toBe(true);
+    act(() => { wrap.result.current[1]((on) => !on); });
+    expect(wrap.result.current[0]).toBe(false);
+    expect(sent("shared")).toEqual([{ type: "cf:view:shared", patch: { wrap: false }, seq: 1 }]);
+    // Another page's change, sent before the shell read this one's.
+    deliver("shared", { values: { wrap: true, split: "one" }, seq: 0 });
+    expect(view.getSnapshot()?.shared).toEqual({ wrap: false, split: "side" });
+    deliver("shared", { values: { wrap: false, split: "one" }, seq: 1 });
+    expect(view.getSnapshot()?.shared).toEqual({ wrap: false, split: "one" });
+  });
+
+  it("tells a page without React of another page's change, and removes a member set to null", async () => {
+    const { view, deliver } = await loadSDK();
+    deliver("snapshot", snap);
+    const heard = vi.fn();
+    view.subscribe(heard);
+    heard.mockClear();
+    view.rememberShared?.({ a: 1, b: { deep: [true] }, c: undefined });
+    expect(heard).not.toHaveBeenCalled();
+    view.rememberShared?.({ a: null });
+    expect(view.getSnapshot()?.shared).toEqual({ b: { deep: [true] } });
+    deliver("shared", { values: { b: 2 }, seq: 2 });
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(heard.mock.calls[0]?.[0]).toMatchObject({ shared: { b: 2 }, model: snap.model });
+    // Kept apart from what the page keeps for its target.
+    view.remember({ line: 3 });
+    expect(view.getSnapshot()).toMatchObject({ state: { line: 3 }, shared: { b: 2 } });
+  });
+
+  it("refuses what the shell would not keep, and still hears of other pages' changes", async () => {
+    const { view, deliver, sent } = await loadSDK();
+    deliver("snapshot", snap);
+    expect(() => view.rememberShared?.([1] as never)).toThrow(TypeError);
+    expect(() => view.rememberShared?.("wrap" as never)).toThrow(TypeError);
+    // Bytes of JSON, in which "<" is one and "é" two. A member takes its name and punctuation too.
+    expect(view.rememberShared?.({ a: "<".repeat(8192 - 8) })).toBe(true);
+    expect(view.rememberShared?.({ a: "<".repeat(8192 - 7) })).toBe(false);
+    expect(view.rememberShared?.({ a: "é".repeat(4096) })).toBe(false);
+    expect(view.rememberShared?.({ b: 1 })).toBe(false);
+    // A change that removes more than it may carry does not fit the message.
+    expect(view.rememberShared?.({ a: null, ["x".repeat(8192)]: null })).toBe(false);
+    expect(sent("shared")).toHaveLength(1);
+    expect(sent("error")).toHaveLength(4);
+    deliver("shared", { values: { a: 1 }, seq: 1 });
+    expect(view.getSnapshot()?.shared).toEqual({ a: 1 });
+  });
+});
+
+describe("another target for a page that is up", () => {
+  it("ends every call of the old one as cancelled, and lets no late answer through", async () => {
+    const { view, deliver, sent } = await loadSDK();
+    deliver("snapshot", snap);
+    const calls = [
+      ...Array.from({ length: 9 }, () => view.read("pr.viewer")),
+      view.invoke("pr.comment", { "repo-slug": "o/r", number: 1, body: "Hi" } as never),
+      view.fetch("https://api.test/"),
+      ...Array.from({ length: 8 }, () => view.fetch("https://api.test/waiting")),
+    ];
+    const acted = view.act("click");
+    const old = [...sent("read"), ...sent("invoke"), ...sent("fetch")].map((m) => m.id as number);
+    const reads = sent("read").length;
+    const fetches = sent("fetch").length;
+    deliver("snapshot", next);
+    for (const call of calls) expect(await settled(call)).toMatchObject({ ok: false, reason: "cancelled" });
+    expect(await settled(acted)).toBe(false);
+    await changed(view, next);
+    // Nothing that waited for a place is sent for the new target.
+    expect(sent("read")).toHaveLength(reads);
+    expect(sent("fetch")).toHaveLength(fetches);
+    for (const id of old) deliver("response", { id, result: { ok: true, data: "late" } });
+    // Places are free again.
+    const read = view.read("pr.viewer");
+    const id = sent("read").at(-1)?.id;
+    deliver("response", { id, result: { ok: true, asked: false, exitCode: 0, data: "new" } });
+    expect(await settled(read)).toMatchObject({ ok: true, data: "new" });
+  });
+
+  it("tells the page of a cancelled call while it still has the old target, and only then of the new one", async () => {
+    const { view, deliver, sent } = await loadSDK();
+    deliver("snapshot", { ...snap, reads: ["pr.viewer"] });
+    const heard: string[] = [];
+    const at = () => view.getSnapshot<{ path: string }>()?.model.path ?? "";
+    const end = (r: { ok: true } | { ok: false; reason?: string }) => (r.ok ? "ok" : r.reason ?? "");
+    const retry = () => view.read("pr.viewer").then((r) => { heard.push(`again ${end(r)} at ${at()}`); });
+    void view.read("pr.viewer").then((r) => {
+      heard.push(`read ${end(r)} at ${at()}`);
+      // Nothing of this reaches the shell: it is of a target that the page is leaving.
+      void view.act("click").then((ok) => { heard.push(`clicked again ${String(ok)} at ${at()}`); });
+      view.watch("pr.viewer", {}, (result) => { heard.push(`watch ${end(result)}`); });
+      return retry();
+    });
+    void view.act("click").then((ok) => { heard.push(`act ${String(ok)} at ${at()}`); });
+    view.subscribe((s) => { heard.push("target " + (s.model as { path: string }).path); });
+    heard.length = 0;
+    const before = [sent("read").length, sent("act").length];
+    deliver("snapshot", next);
+    // What the shell says next waits for its turn.
+    deliver("snapshot", { ...next, version: 2, location: { line: 5, seq: 1 } });
+    expect(heard).toEqual([]);
+    await changed(view, next);
+    expect(heard).toEqual([
+      "read cancelled at /w/a.ts", "act false at /w/a.ts",
+      "again cancelled at /w/a.ts", "clicked again false at /w/a.ts",
+      "target /w/b.ts", "target /w/b.ts",
+    ]);
+    expect(view.getSnapshot()).toMatchObject({ version: 2, location: { line: 5 } });
+    expect([sent("read").length, sent("act").length]).toEqual(before);
+    // The watch is of the page, so it runs for the new target.
+    expect(sent("watchResource")).toHaveLength(1);
+    deliver("resource", { id: sent("watchResource")[0]?.id, result: { ok: true, data: 1 } });
+    expect(heard.at(-1)).toBe("watch ok");
+  });
+
+  it("is not held up by a page that calls again and again", async () => {
+    const { view, deliver, sent } = await loadSDK();
+    deliver("snapshot", snap);
+    let turns = 0;
+    const again = (): Promise<void> => view.read("pr.viewer").then((r) => { if (!r.ok && ++turns < 1000) return again(); });
+    void again();
+    deliver("snapshot", next);
+    await changed(view, next);
+    expect(turns).toBeLessThan(20);
+    // The page is on the new target now, so its next read is of that one.
+    await vi.waitFor(() => { expect(sent("read")).toHaveLength(2); });
+  });
+
+  it("names its target in every message", async () => {
+    const { view, deliver, named } = await loadSDK();
+    const calls = () => {
+      void view.read("pr.viewer");
+      void view.invoke("pr.comment", { "repo-slug": "o/r", number: 1, body: "Hi" } as never);
+      void view.fetch("https://api.test/");
+      void view.act("click");
+      view.watch("pr.viewer", {}, () => {});
+      view.on("thread", () => {});
+      view.remember({ fold: 1 });
+      view.rememberDraft("draft");
+    };
+    deliver("snapshot", snap);
+    calls();
+    const first = named.length;
+    expect(new Set(named.map((m) => m.instance))).toEqual(new Set([snap.instance]));
+    deliver("snapshot", next);
+    await changed(view, next);
+    calls();
+    expect(new Set(named.slice(first).map((m) => m.instance))).toEqual(new Set([next.instance]));
+    expect(new Set(named.slice(first).map((m) => m.type))).toEqual(new Set(named.slice(0, first).map((m) => m.type)));
+  });
+
+  it("gives the new target's own state, draft and place, and keeps what the surface shares", async () => {
+    const { view, deliver } = await loadSDK();
+    deliver("shared", { values: { wrap: true }, seq: 0 });
+    deliver("snapshot", { ...snap, location: { line: 9, seq: 5 }, state: { followed: 5 } });
+    view.remember({ followed: 5, fold: [1] });
+    view.rememberDraft("half a comment");
+    const heard: unknown[] = [];
+    view.subscribe((s) => { heard.push([s.instance, s.model, s.location, s.state, s.draft, s.shared]); });
+    heard.length = 0;
+    // The same place and the same version say nothing here: it is another target.
+    deliver("snapshot", { ...next, location: { line: 9, seq: 5 }, state: null, draft: "other" });
+    expect(heard).toEqual([[next.instance, next.model, { line: 9, seq: 5 }, null, "other", { wrap: true }]]);
+  });
+
+  it("keeps a value for the target that the page names, as long as it has shown it", async () => {
+    const { view, deliver, named } = await loadSDK();
+    deliver("snapshot", snap);
+    deliver("snapshot", { ...next, state: { of: "b" } });
+    const before = named.length;
+    view.remember({ fold: "a" }, snap.instance);
+    view.rememberDraft("of a", snap.instance);
+    view.remember({ fold: "c" }, "reader/file/file:1:/w/c.ts");
+    expect(named.slice(before)).toEqual([
+      { type: "cf:view:remember", state: { fold: "a" }, instance: snap.instance },
+      { type: "cf:view:draft", state: "of a", instance: snap.instance },
+    ]);
+    expect(view.getSnapshot()).toMatchObject({ state: { of: "b" }, draft: null });
+    // What the shell reads for it again can be older than what the page has saved since.
+    deliver("snapshot", snap);
+    expect(view.getSnapshot()).toMatchObject({ state: { fold: "a" }, draft: "of a" });
+  });
+
+  it("asks again for the watches that the page kept, and hears nothing of the old ones", async () => {
+    const { view, deliver, sent } = await loadSDK();
+    deliver("snapshot", snap);
+    const [kept, dropped, events] = [vi.fn(), vi.fn(), vi.fn()];
+    view.watch("pr.viewer", {}, kept);
+    const drop = view.watch("pr.detail", { repo: "o/r", number: 1 }, dropped);
+    view.on("threads", events);
+    const [first, second] = sent("watchResource").map((m) => m.id as number);
+    view.subscribe((s) => { if (s.instance === next.instance) drop(); });
+    deliver("snapshot", next);
+    await act(async () => { await Promise.resolve(); });
+    expect(sent("watchResource").slice(2)).toEqual([expect.objectContaining({ command: "pr.viewer" })]);
+    expect(sent("watch")).toHaveLength(2);
+    deliver("resource", { id: first, result: { ok: true, data: "old" } });
+    deliver("resource", { id: second, result: { ok: true, data: "old" } });
+    expect(kept).not.toHaveBeenCalled();
+    expect(dropped).not.toHaveBeenCalled();
+    deliver("resource", { id: sent("watchResource").at(-1)?.id, result: { ok: true, data: "new" } });
+    expect(kept).toHaveBeenCalledExactlyOnceWith({ ok: true, data: "new" });
+  });
+
+  it("reaches everyone, and starts the watches again, after a listener that throws", async () => {
+    const { view, useView, deliver, sent } = await loadSDK();
+    const reported = vi.fn();
+    vi.stubGlobal("reportError", reported);
+    deliver("snapshot", snap);
+    const [kept, heard] = [vi.fn(), vi.fn()];
+    view.watch("pr.viewer", {}, kept);
+    view.on("threads", () => {});
+    const broken = new Error("no such element");
+    view.subscribe((s) => { if (s.instance === next.instance) throw broken; });
+    view.subscribe(heard);
+    const drawn = renderHook(() => useView()?.instance);
+    heard.mockClear();
+    deliver("snapshot", next);
+    await act(async () => { await Promise.resolve(); });
+    expect(reported).toHaveBeenCalledExactlyOnceWith(broken);
+    expect(heard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instance: next.instance }));
+    expect(drawn.result.current).toBe(next.instance);
+    expect(sent("watchResource")).toHaveLength(2);
+    expect(sent("watch")).toHaveLength(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("needs only a key in React: the old view saves for its own target as it leaves", async () => {
+    const { view, useView, useResource, usePreference, useDraft, deliver, sent, named } = await loadSDK();
+    function File({ path }: { path: string }) {
+      const { data } = useResource("pr.detail", { repo: path, number: 1 });
+      const [fold, setFold] = usePreference("fold", "none");
+      const [note, setNote] = useDraft("note", "");
+      useEffect(() => { if (fold === "none") setFold(path); }, [fold, path, setFold]);
+      // What a view saves as it goes, or a timer of it that had not run yet.
+      useEffect(() => () => {
+        setFold((was) => was + " left");
+        setNote("note of " + path);
+      }, [path, setFold, setNote]);
+      return <p>{path} {JSON.stringify(data)} {fold} {note}</p>;
+    }
+    function Page() {
+      const snapshot = useView<{ path: string }>();
+      return snapshot && <File key={snapshot.instance} path={snapshot.model.path} />;
+    }
+    render(<Page />);
+    deliver("snapshot", { ...snap, state: { size: 2 } });
+    deliver("resource", { id: sent("watchResource")[0]?.id, result: { ok: true, data: "A" } });
+    expect(screen.getByText('/w/a.ts "A" /w/a.ts')).toBeTruthy();
+    const before = named.length;
+    deliver("snapshot", next);
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByText("/w/b.ts /w/b.ts")).toBeTruthy();
+    expect(sent("watchResource").map((m) => (m.args as { repo: string }).repo)).toEqual(["/w/a.ts", "/w/b.ts"]);
+    expect(view.getSnapshot()).toMatchObject({ state: { fold: "/w/b.ts" }, draft: null });
+    const saved = named.slice(before).filter((m) => m.type === "cf:view:remember" || m.type === "cf:view:draft");
+    expect(saved).toEqual([
+      // With the other values of A, which this view knows nothing of.
+      { type: "cf:view:remember", instance: snap.instance, state: { size: 2, fold: "/w/a.ts left" } },
+      { type: "cf:view:draft", instance: snap.instance, state: { note: "note of /w/a.ts" } },
+      { type: "cf:view:remember", instance: next.instance, state: { fold: "/w/b.ts" } },
+    ]);
+    deliver("snapshot", snap);
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByText("/w/a.ts /w/a.ts left note of /w/a.ts")).toBeTruthy();
+  });
+
+  it("is a new target each time, back to the first one too", async () => {
+    const { view, deliver } = await loadSDK();
+    deliver("snapshot", snap);
+    const seen: string[] = [];
+    view.subscribe((s) => { seen.push(s.instance); });
+    seen.length = 0;
+    deliver("snapshot", next);
+    const read = view.read("pr.viewer");
+    deliver("snapshot", snap);
+    expect(await settled(read)).toMatchObject({ reason: "cancelled" });
+    await changed(view, snap);
+    expect(seen).toEqual([next.instance, snap.instance]);
+  });
+});
+
+/**
+ * The document's scrolling as WebKit does it: `scrollTo` moves at once, and the event comes with
+ * the next frame, one for all the moves since the last. Then the sizes are observed.
+ * e2e/page-target.spec.ts runs the same in WebKit.
+ */
+function scrolling(page: EventTarget) {
+  let height = 5000;
+  let moved = false;
+  const observers = new Set<() => void>();
+  vi.stubGlobal("scrollX", 0);
+  vi.stubGlobal("scrollY", 0);
+  const to = (y: number) => {
+    const top = Math.max(0, Math.min(y, height - 500));
+    moved ||= top !== window.scrollY;
+    vi.stubGlobal("scrollY", top);
+  };
+  vi.spyOn(window, "scrollTo").mockImplementation(((at: ScrollToOptions) => { to(at.top ?? 0); }) as never);
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private readonly run: () => void) {}
+    observe() { observers.add(this.run); }
+    disconnect() { observers.delete(this.run); }
+  });
+  vi.spyOn(document.documentElement, "scrollHeight", "get").mockImplementation(() => height);
+  vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(500);
+  const grow = (to: number) => { height = to; };
+  const frame = () => {
+    if (moved) {
+      moved = false;
+      page.dispatchEvent(new Event("scroll"));
+    }
+    for (const run of [...observers]) run();
+  };
+  return { to, grow, frame };
+}
+
+describe("the place of each target", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const a = { ...snap, scroll: { x: 0, y: 900 } };
+
+  async function opened(first: object = snap) {
+    const sdk = await loadSDK();
+    const doc = scrolling(sdk.page);
+    sdk.deliver("snapshot", first);
+    const saved = () => sdk.named.filter((m) => m.type === "cf:view:scroll").map(({ instance, y }) => [(instance as string).at(-4), y]);
+    return { ...sdk, ...doc, saved };
+  }
+
+  it("starts at the top, and does not save its own jump there", async () => {
+    const { deliver, to, frame, saved } = await opened();
+    to(300);
+    frame();
+    expect(saved()).toEqual([["a", 300]]);
+    deliver("snapshot", next);
+    expect(window.scrollY).toBe(0);
+    frame();
+    expect(saved()).toEqual([["a", 300]]);
+    to(40);
+    frame();
+    expect(saved()).toEqual([["a", 300], ["b", 40]]);
+    // Back to the top is a place like any other.
+    to(0);
+    frame();
+    expect(saved().at(-1)).toEqual(["b", 0]);
+  });
+
+  it("gives up the old target's place with the old target", async () => {
+    const { deliver, grow, frame, saved } = await opened();
+    // The content that A's place needs has not come yet.
+    grow(600);
+    deliver("snapshot", { ...a, instance: "reader/file/file:1:/w/0.ts" });
+    frame();
+    deliver("snapshot", next);
+    grow(5000);
+    frame();
+    frame();
+    expect(window.scrollY).toBe(0);
+    expect(saved()).toEqual([]);
+  });
+
+  it("leaves the page where it scrolled for the new target itself, and saves that", async () => {
+    const { deliver, view, frame, saved, to } = await opened();
+    to(300);
+    frame();
+    view.subscribe((s) => { if (s.location) window.scrollTo({ top: s.location.line * 20 }); });
+    deliver("snapshot", { ...next, location: { line: 60, seq: 1 }, scroll: { x: 0, y: 2000 } });
+    frame();
+    frame();
+    expect(window.scrollY).toBe(1200);
+    expect(saved()).toEqual([["a", 300], ["b", 1200]]);
+  });
+
+  it("saves the last scroll of a target for that one, though its event comes after the change", async () => {
+    const { deliver, frame, saved, to } = await opened();
+    to(300);
+    frame();
+    to(700);
+    deliver("snapshot", next);
+    frame();
+    expect(saved()).toEqual([["a", 300], ["a", 700]]);
+    deliver("snapshot", snap);
+    frame();
+    frame();
+    expect(window.scrollY).toBe(700);
+    expect(saved()).toEqual([["a", 300], ["a", 700]]);
+  });
+});

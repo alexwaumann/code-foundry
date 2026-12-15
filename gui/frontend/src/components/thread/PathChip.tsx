@@ -22,9 +22,9 @@ function usePathPlace(path: string): PathPlace | null {
   return place ?? { project, base: cwd };
 }
 
-function useTarget(path: string, line: number | undefined) {
-  const place = usePathPlace(path);
-  const target = place && chipTarget({ path, ...(line !== undefined && { line }) }, place);
+function useTarget(match: Pick<PathMatch, "path" | "line" | "endLine">) {
+  const place = usePathPlace(match.path);
+  const target = place && chipTarget(match, place);
   const verified = useViewableFile(target?.path ?? null);
   return { target, verified };
 }
@@ -53,7 +53,7 @@ function fileOpen(target: ReturnType<typeof chipTarget>) {
 
 /** Keep the original markdown visible until the daemon confirms the file. */
 export function PathChip({ match, fallback }: { match: PathMatch; fallback: ReactNode }) {
-  const { target, verified } = useTarget(match.path, match.line);
+  const { target, verified } = useTarget(match);
   if (target && verified === true) return <ResolvedChip match={match} target={target} />;
   if (target?.project && verified === "missing" && !match.path.startsWith("/") && !match.path.startsWith("~/") && !match.path.split("/").includes("..")) {
     return <MissingPath match={match} fallback={fallback} place={target} />;
@@ -76,7 +76,7 @@ function MissingPath({ match, fallback, place }: { match: PathMatch; fallback: R
   const first = matches?.[0];
   if (!first) return <>{fallback}</>;
   if (matches.length > 1) return <FileChoices key={JSON.stringify([sources, path])} match={match} sources={sources} names={names} />;
-  const target = chipTarget({ path: first.path, ...(match.line !== undefined && { line: match.line }) }, first);
+  const target = chipTarget({ ...match, path: first.path }, first);
   return <ResolvedChip match={match} target={target} />;
 }
 
@@ -123,7 +123,7 @@ function ResolvedChip({ match, target }: { match: PathMatch; target: ReturnType<
  * it opens the file (at `line`). The rest of the row still expands and collapses it.
  */
 export function ToolPathChip({ path, line, children }: { path: string; line?: number; children: ReactNode }) {
-  const { target, verified } = useTarget(path, line);
+  const { target, verified } = useTarget({ path, ...(line !== undefined && { line }) });
   if (!target || verified !== true) return <>{children}</>;
   const open = fileOpen(target);
   return (
