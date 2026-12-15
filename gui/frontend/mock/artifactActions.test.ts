@@ -36,10 +36,10 @@ function fixture() {
   const gh = { prDetails: { get: () => detail } };
   const files = new MockFiles(() => undefined);
   files.writeFile({ path: HOME + "/notes/a.go", baseDir: "", contents: bytes, modifiedAt: 0n, size: 0n, force: true, create: false });
-  const projects = new Map([["p-1", { id: "p-1", path: HOME + "/notes", worktrees: [{ path: HOME + "/notes", branch: "main" }] }]]);
+  const projects = new Map([["p-1", { id: "p-1", name: "notes", path: HOME + "/notes", worktrees: [{ path: HOME + "/notes", branch: "main" }] }]]);
   const submit = vi.fn((_kind: number, title: string) => Promise.resolve({ state: GitOpState.SUCCEEDED, title, summary: "" }));
   const settings = { value: () => "code" };
-  const api = artifactActionHandlers({ pages, events, invoke, layout: { apply }, gh, files, projects, gitops: { submit, failNext: new Set() }, settings } as unknown as World);
+  const api = artifactActionHandlers({ pages, events, invoke, layout: { apply }, gh, files, projects, projectMsg: (p: object) => p, gitops: { submit, failNext: new Set() }, settings } as unknown as World);
   function decide(trusted: boolean) {
     // Trusting again is another document: the one refused does not come back.
     ({ documentId } = pages.script(path, { trusted: String(trusted) }));
@@ -147,7 +147,7 @@ it("opens an unlinked diff once and revalidates a link before handing it to the 
   expect((await tab.next()).value).toEqual({ result: { dataJson: '{"existing":true,"focused":true}' } });
   expect(apply).toHaveBeenCalledExactlyOnceWith({
     op: "open_surface", focus: true, user: false,
-    tab: { id: "", kind: "prdiff", title: "Diff #7", params: { slug: "org/repo", number: "7", path: "src/main.go" } },
+    tab: { id: "", kind: "prdiff", title: "Diff #7", params: { slug: "org/repo", number: "7", path: "src/main.go", seq: expect.any(String) as string } },
   }, "", {}, false);
   await tab.return?.();
   const url = "https://example.org/guide", handover = { value: { case: "openUrl", value: url } };
@@ -227,6 +227,30 @@ it("opens a file for the user, and tells the page nothing of one that it may not
     [{ path: "~/notes" }, HOME + "/notes is a folder", Code.InvalidArgument],
     [{ path: "~/notes/a.go", endLine: 4 }, "endLine is the last line of a range, and line is its first", Code.InvalidArgument],
   ] as const) await expect(run("file.open", args).next()).rejects.toMatchObject({ rawMessage, code });
+  expect(apply).not.toHaveBeenCalled();
+});
+
+it("opens a checkout's diff, with nothing said of what the page left out", async () => {
+  const { run, apply } = fixture();
+  const at = { projectId: "p-1", worktree: HOME + "/notes" }, params = { project: "p-1", worktree: HOME + "/notes" };
+  for (const [args, more] of [
+    [{}, {}],
+    [{ base: { kind: "merge-base" }, head: { kind: "ref", ref: "HEAD" } }, { base: "", head: "ref:HEAD" }],
+    [{ base: { kind: "empty" }, head: { kind: "index" }, path: "src/a.go" }, { base: "ref:4b825dc642cb6eb9a060e54bf8d69288fbee4904", head: "staged", path: "src/a.go", oldPath: "", seq: expect.any(String) as string }],
+  ] as const) {
+    const open = run("diff.show", { ...at, ...args });
+    expect((await open.next()).value).toEqual({ result: { dataJson: '{"existing":true,"focused":true}' } });
+    expect(apply).toHaveBeenLastCalledWith({ op: "open_surface", focus: true, user: false, merge: true, tab: { id: "", kind: "diff", title: "Diff · notes", params: { ...params, ...more } } }, "", {}, false);
+    await open.return?.();
+  }
+  apply.mockClear();
+  for (const [args, rawMessage, code] of [
+    [{ ...at, worktree: "" }, "expected a project's id and the path of one of its checkouts", Code.InvalidArgument],
+    [{ ...at, worktree: HOME }, `the project has no checkout at "${HOME}"`, Code.FailedPrecondition],
+    [{ ...at, base: { kind: "ref" } }, 'a side of the kind "ref" needs a ref', Code.InvalidArgument],
+    [{ ...at, head: { kind: "ref", ref: "a..b" } }, 'ref "a..b" cannot be a range', Code.InvalidArgument],
+    [{ ...at, path: "../a.go" }, "path is a file of the comparison, relative to the checkout", Code.InvalidArgument],
+  ] as const) await expect(run("diff.show", args).next(), rawMessage).rejects.toMatchObject({ rawMessage, code });
   expect(apply).not.toHaveBeenCalled();
 });
 

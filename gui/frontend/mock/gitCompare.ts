@@ -15,7 +15,7 @@ import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { World } from "./world";
 
 /** project.EmptyTree. */
-const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const PAGE_FILES = 2000;
 const CHANGES: Record<string, FileChange> = {
   A: "added", M: "modified", D: "deleted", R: "renamed", C: "copied", T: "type-changed", U: "conflicted", "?": "untracked",

@@ -6,6 +6,7 @@ import { unified } from "unified";
 import { GetDashboardResponseSchema, PullRequestDetailSchema } from "../src/gen/codefoundry/v1/gh_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
 import { fileTabOf } from "./artifactApps";
+import { diffTabOf } from "./diffShow";
 import { isCommitSha, prDetailCall } from "./ghRules";
 import { pageReadFailed } from "./pageReadFailed";
 import type { World } from "./world";
@@ -39,8 +40,8 @@ const openUrl = (value: string): Destination => ({ handover: { case: "openUrl", 
 const copy = (value: string): Destination => ({ handover: { case: "copy", value } });
 
 // The mock has no plugin's page: a trusted file's tab has no thread.
-function openTab(world: World, kind: string, title: string, params: Record<string, string>): Destination {
-  const { result } = world.layout.apply({ op: "open_surface", tab: { id: "", kind, title, params }, focus: true, user: false }, "", {}, false);
+function openTab(world: World, kind: string, title: string, params: Record<string, string>, into: { merge?: boolean } = {}): Destination {
+  const { result } = world.layout.apply({ op: "open_surface", tab: { id: "", kind, title, params }, focus: true, user: false, ...into }, "", {}, false);
   return { data: { existing: !!result.existing, focused: true } };
 }
 
@@ -96,11 +97,17 @@ function openFile(world: World, a: Args): Destination {
   return {};
 }
 
-/** What answers each navigation (internal/pageop file_open.go, pr_navigation.go, pr_link.go). */
+function showDiff(world: World, a: Args): Destination {
+  const { title, params } = diffTabOf(world, a as never);
+  return openTab(world, "diff", title, params, { merge: true });
+}
+
+/** What answers each navigation (internal/pageop file_open.go, diff_show.go, pr_navigation.go, pr_link.go). */
 export const navigations: Readonly<Record<string, (world: World, args: Args) => Destination>> = {
   "file.open": openFile,
+  "diff.show": showDiff,
   "pr.show": (world, a) => openTab(world, "pullrequest", "#" + String(a.number), target(a)),
-  "pr.diff.show": (world, a) => openTab(world, "prdiff", "Diff #" + String(a.number), { ...target(a), ...(a.path ? { path: String(a.path) } : {}) }),
+  "pr.diff.show": (world, a) => openTab(world, "prdiff", "Diff #" + String(a.number), { ...target(a), ...(a.path ? { path: String(a.path), seq: String(Date.now()) } : {}) }),
   "pr.search.open": searchOf,
   "pr.github.open": (_, a) => openUrl(address(a)),
   "pr.link.copy": (_, a) => copy(address(a)),

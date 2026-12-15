@@ -1401,7 +1401,7 @@ function diffCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: strin
   // One file stays in the whole list; anything else narrows the list.
   const one = c.rels.length === 1 ? m.files.find((f) => f.path === c.rels[0]) : undefined;
   if (one) {
-    params.path = one.path;
+    Object.assign(params, { path: one.path, seq: String(Date.now()) });
     if (one.oldPath) params.oldPath = one.oldPath;
   } else if (c.rels.length > 0) params.paths = listed.join("\n");
   // Anything but choosing a file is the thread's, in a tab of its own: the checkout's is the user's.
@@ -1475,6 +1475,7 @@ function intoUsersDiff(world: World, thread: string, asker: string, asked: Recor
   setOrDrop(mine, "base", base);
   setOrDrop(mine, "head", head);
   mine.path = file;
+  setOrDrop(mine, "seq", asked.seq ?? "");
   if (oldPath === file) oldPath = "";
   setOrDrop(mine, "oldPath", oldPath);
   return mine;

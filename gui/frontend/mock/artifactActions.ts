@@ -10,6 +10,7 @@ import type { CallFrontendResponseSchema } from "../src/gen/codefoundry/v1/plugi
 import { launches } from "./artifactApps";
 import { navigations, type Args, type Destination } from "./artifactNavigation";
 import { authorized } from "./artifactResources";
+import { diffRefused } from "./diffShow";
 import { isCommitSha, normalizeSlug } from "./ghRules";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { declaredArgs, declaredResult } from "./pageResults";
@@ -35,6 +36,7 @@ function isWeb(url: string): boolean {
 // What an operation checks beyond its declaration (internal/pageop), as why it is refused.
 const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "file.open": (a) => !!a.endLine && Number(a.endLine) < Number(a.line ?? Infinity) && "endLine is the last line of a range, and line is its first",
+  "diff.show": (a) => diffRefused(a as never, isRepoPath),
   "url.open": (a) => !isWeb(String(a.url)) && NOT_WEB,
   "pr.merge": (a) => !isSha(a.headSha) && "pr.merge needs the full headSha shown in the review",
   "pr.auto-merge": (a) => a.off

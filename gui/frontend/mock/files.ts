@@ -550,7 +550,7 @@ function comparePath(p: string): string {
 }
 
 /** checkSource: a ref side names one revision; any other side names none. */
-function checkSource(s: CompareSide): void {
+export function checkSource(s: CompareSide): void {
   if (!s) return;
   if (s.kind !== DiffSourceKind.REF) {
     if (s.ref !== "") throw invalidArg(`ref ${JSON.stringify(s.ref)} given for a source that is not a ref`);

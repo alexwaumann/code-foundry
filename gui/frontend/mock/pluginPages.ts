@@ -1,7 +1,7 @@
 /**
  * Page plugins in the mock: uiVersion 2 and no program of their own. A surface's view is its
  * document, read from the plugin's folder on the mock disk, with the context it is told
- * (internal/store/plugin frontend.go, file_surface.go); a page keeps its own values and shares
+ * (internal/store/plugin frontend.go, target.go, file_surface.go, worktree_surface.go); a page keeps its own values and shares
  * some with its surface's other pages (page_preferences.go). The operations a page can ask for are
  * not here: its reads, commands and events are empty.
  */
@@ -11,6 +11,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { SurfaceViewSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageRefused } from "./fsRules";
+import { normalizeSlug } from "./ghRules";
 
 /** The fields of a SurfaceView that a page adds. */
 export type PageView = Pick<MessageInitShape<typeof SurfaceViewSchema>, "frontend" | "preferencesId">;
@@ -22,11 +23,9 @@ export interface PageContext {
   projectId?: string;
   worktreePath?: string;
   pathInWorktree?: string;
-}
-
-export interface FileSurfaceDeps {
-  /** The registered checkout that holds a file (pluginFacts.Checkout). */
-  checkout: (path: string) => { projectId: string; worktreePath: string } | undefined;
+  repo?: string;
+  number?: number;
+  item?: string;
 }
 
 const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
@@ -36,17 +35,60 @@ export function frontendOnly(m: { exec?: string[]; surfaces?: { entry?: string }
   return !m.exec?.length && Boolean(m.surfaces?.[0]?.entry);
 }
 
-/** parseTarget and fileSurface of a file surface: its scope id and what its page is told. */
-export function fileScope(target: string, threadId: string, deps: FileSurfaceDeps): { scope: string; context: PageContext } {
-  const path = target.startsWith("file:") ? target.slice("file:".length) : "";
-  if (!path.startsWith("/") || posix.normalize(path) !== path || path === "/" || path.endsWith("/")) {
-    throw new ConnectError("invalid argument: expected the absolute path of a file, without . or .. or a slash at its end", Code.InvalidArgument);
-  }
-  if (pageRefused(path)) throw new ConnectError("failed precondition: pages may not read this file", Code.FailedPrecondition);
-  const at = deps.checkout(path);
-  const context = { path, ...(threadId && { threadId }), ...(at && { projectId: at.projectId, worktreePath: at.worktreePath, pathInWorktree: posix.relative(at.worktreePath, path) }) };
-  const id = createHash("sha256").update(JSON.stringify([threadId, at?.projectId ?? "", at?.worktreePath ?? ""])).digest("hex").slice(0, 12);
-  return { scope: `file:${id}:${path}`, context };
+const invalid = (text: string) => new ConnectError(`invalid argument: ${text}`, Code.InvalidArgument);
+
+/** cleanPath: absolute and clean, as the host spells the paths in its targets. */
+const isCleanPath = (path: string) => path.startsWith("/") && posix.normalize(path) === path && path !== "/" && !path.endsWith("/");
+
+/** scopeID: an instance's scope id for a path, with the rest of what its context has. */
+const scopeId = (scope: string, path: string, ...more: string[]) => `${scope}:${createHash("sha256").update(JSON.stringify(more)).digest("hex").slice(0, 12)}:${path}`;
+
+export interface TargetDeps {
+  /** The registered checkout that holds a path (pluginFacts.Checkout). */
+  checkout: (path: string) => { projectId: string; worktreePath: string } | undefined;
+}
+interface Placed { scope: string; context: PageContext }
+
+/** targetScopes (target.go): the scopes that take a target, by name. */
+const targetScopes: Readonly<Record<string, (value: string, threadId: string, deps: TargetDeps) => Placed>> = {
+  item(item) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(item)) throw invalid("expected an item id of 1 to 128 letters, digits, dots, underscores or hyphens starting with a letter or digit");
+    return { scope: `item:${item}`, context: { item } };
+  },
+  pr(value) {
+    const [, slug = "", number = ""] = /^([^#]*)#([1-9]\d*)$/.exec(value) ?? [];
+    let repo = "";
+    try { repo = normalizeSlug(slug); } catch { /* refused below */ }
+    if (!repo || Number(number) > 2 ** 31 - 1) throw invalid("expected owner/name and a positive pull request number");
+    return { scope: `pr:${repo}#${number}`, context: { repo, number: Number(number) } };
+  },
+  file(path, threadId, deps) {
+    if (!isCleanPath(path)) throw invalid("expected the absolute path of a file, without . or .. or a slash at its end");
+    if (pageRefused(path)) throw new ConnectError("failed precondition: pages may not read this file", Code.FailedPrecondition);
+    const at = deps.checkout(path);
+    const context = { path, ...(threadId && { threadId }), ...(at && { projectId: at.projectId, worktreePath: at.worktreePath, pathInWorktree: posix.relative(at.worktreePath, path) }) };
+    return { scope: scopeId("file", path, threadId, at?.projectId ?? "", at?.worktreePath ?? ""), context };
+  },
+  // "<path>", or "<frame>:<path>" for a tab that a thread framed, of which the page is not told.
+  worktree(value, threadId, deps) {
+    const cut = value.startsWith("/") ? -1 : value.indexOf(":");
+    const path = value.slice(cut + 1);
+    const frame = cut < 0 ? undefined : value.slice(0, cut);
+    // oxlint-disable-next-line no-control-regex
+    if (!isCleanPath(path) || (frame !== undefined && !/^[^/:\x00-\x1f\x7f]{1,2048}$/.test(frame))) throw invalid("expected the absolute path of a checkout");
+    const at = deps.checkout(path);
+    if (at?.worktreePath !== path) throw new ConnectError(`failed precondition: no project has a checkout at ${path}`, Code.FailedPrecondition);
+    return { scope: scopeId("worktree", path, threadId, at.projectId, frame ?? ""), context: { projectId: at.projectId, worktreePath: path, ...(threadId && { threadId }) } };
+  },
+};
+
+/** Manager.target: the scope id of a surface with a target, and what its page is told. */
+export function placeTarget(scope: string, target: string, threadId: string, deps: TargetDeps): Placed {
+  const cut = target.indexOf(":");
+  if (cut < 0 || target.slice(0, cut) !== scope) throw invalid(`target does not match ${scope} surface`);
+  const place = targetScopes[scope];
+  if (!place) throw invalid(`a ${scope} surface takes no target`);
+  return place(target.slice(cut + 1), threadId, deps);
 }
 
 /** The document of a surface, and the files beside it that it names. */
@@ -85,9 +127,4 @@ export class PagePreferences {
     }
     return { stateJson: this.own.get(instance) ?? "", sharedJson: Object.keys(all).length ? JSON.stringify(all) : "" };
   }
-}
-
-/** Manager.locate's refusal of a target for a surface that takes none. */
-export function refuseTarget(scope: string, target: string): void {
-  if (target) throw new ConnectError(`invalid argument: a ${scope} surface takes no target`, Code.InvalidArgument);
 }
