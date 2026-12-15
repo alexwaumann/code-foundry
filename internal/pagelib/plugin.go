@@ -23,7 +23,7 @@ func PluginAsset(name string) []byte {
 	if p == UICSSPath {
 		return pluginCSS()
 	}
-	if p == Prefix+"view.js" || strings.HasPrefix(p, Prefix+"chunks/") {
+	if p == Prefix+"view.js" || strings.HasPrefix(p, Prefix+"chunks/") || strings.HasPrefix(p, Prefix+"fonts/") {
 		return files[p].body
 	}
 	for _, entry := range ImportMap {

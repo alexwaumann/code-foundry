@@ -57,7 +57,10 @@ export async function openPluginPage(page: Page, entry: string, themeId: string)
   const imports = Object.fromEntries(Object.entries(MODULES).map(([name, file]) => [name, `/cf/${file}.js`]));
   const head = `<script type="importmap">${JSON.stringify({ imports })}</script><script>(${host.toString()})(${JSON.stringify(theme(themeId))})</script><script>${readFileSync(repo("gui/frontend/src/components/plugin/pageClient.js"), "utf8")}</script>`;
   await page.route("**/cf/**", (route) => {
-    const file = pagelibRoute(new URL(route.request().url()).pathname);
+    const { pathname } = new URL(route.request().url());
+    const file = pagelibRoute(pathname);
+    // The app puts the theme's base in front of the stylesheet (internal/pagelib/plugin.go).
+    if (file && pathname === "/cf/ui.css") return route.fulfill({ contentType: file.type, body: readFileSync(repo("internal/theme/frame.css"), "utf8") + file.body.toString() });
     return file ? route.fulfill({ contentType: file.type, body: file.body }) : route.fulfill({ status: 404 });
   });
   await page.route("**/plugin-page/**", (route) => {

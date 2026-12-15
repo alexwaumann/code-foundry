@@ -76,7 +76,7 @@ static WKContentWorld *pluginWorld(void) {
         size_t size = 0;
         void *body = cfPluginAsset(path.UTF8String, &size);
         if (body) bytes = [NSData dataWithBytesNoCopy:body length:size freeWhenDone:YES];
-        mime = [path hasSuffix:@".css"] ? @"text/css" : @"text/javascript";
+        mime = [path hasSuffix:@".css"] ? @"text/css" : [path hasSuffix:@".woff2"] ? @"font/woff2" : @"text/javascript";
     } else if ([url.scheme isEqual:@"cf-package"] && [url.host isEqual:@"bundle"] && [path hasPrefix:@"/ui/"]) {
         NSDictionary *asset = self.files[[path substringFromIndex:1]];
         if (asset) bytes = [[[NSData alloc] initWithBase64EncodedString:asset[@"data"] options:0] autorelease];

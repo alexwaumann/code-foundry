@@ -140,7 +140,7 @@ test("lines are selected by their text or their numbers", async ({ page }) => {
   await expect(status).toHaveText("Lines 12–15");
 });
 
-test("a document's code has the theme's colours, its own Copy, and a highlighter loaded once", async ({ page }) => {
+test("a document's code has the theme's colours, its own Copy, the app's font, and a highlighter loaded once", async ({ page }) => {
   const keyword = page.locator(".cf-markdown pre .hljs-keyword", { hasText: "const" });
   const colours = async () => [
     await keyword.evaluate((el) => getComputedStyle(el).color),
@@ -156,6 +156,10 @@ test("a document's code has the theme's colours, its own Copy, and a highlighter
   expect(dark).toBe(slot);
   const loaded = await page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name));
   expect(loaded).toEqual([...new Set(loaded)]);
+  // The app's code font comes from the library, the weight that is drawn and no other.
+  const fonts = () => page.evaluate(() => [...document.fonts].map((f) => [f.weight, f.status]));
+  await expect.poll(fonts).toEqual([["400", "loaded"], ["700", "unloaded"]]);
+  expect(await keyword.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?JetBrainsMono Nerd Font Mono/);
   await setPluginTheme(page, "github-light");
   await expect.poll(async () => (await colours())[0]).not.toBe(dark);
   const [light, lightSlot] = await colours();
