@@ -1,9 +1,11 @@
 package daemon_test
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/version"
 	"github.com/alexwaumann/code-foundry/internal/wstunnel/wstunneltest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The real daemon: EventService.Watch through the tunnel on the loopback listener, the route
@@ -74,6 +77,8 @@ func TestTunnelOnTheRunningDaemon(t *testing.T) {
 		t.Errorf("pages listener: resp %v, err %v", resp, err)
 	}
 
+	longestAction(ctx, t, root, ep.Token)
+
 	stop()
 	for {
 		f, err := c.ReadFrame(ctx)
@@ -104,5 +109,33 @@ func TestTunnelOnTheRunningDaemon(t *testing.T) {
 	closed, stores := strings.Index(string(logs), "tunnel closed"), strings.Index(string(logs), "closing stores")
 	if closed < 0 || stores < closed {
 		t.Errorf("tunnel closed at %d, stores closing at %d in:\n%s", closed, stores, logs)
+	}
+}
+
+// longestAction sends an action of a trusted HTML file with as many bytes of arguments as any
+// may have (pluginsdk/pageapi). It has to reach its handler, which knows no such file.
+func longestAction(ctx context.Context, t *testing.T, root, token string) {
+	t.Helper()
+	longest := slices.MaxFunc(pageapi.Operations(), func(a, b pageapi.Operation) int { return cmp.Compare(a.ArgsLimit(), b.ArgsLimit()) })
+	c, _, err := wstunneltest.Dial{URL: root + codefoundryv1connect.PageServiceInvokeArtifactActionProcedure, Origins: []string{"wails://localhost"}}.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Conn.CloseNow() }()
+	body, err := wstunneltest.Body(&v1.InvokeArtifactActionRequest{
+		Path: "/" + strings.Repeat("p", 4<<10), ArtifactId: "a", DocumentId: "d",
+		Command: longest.Name, ArgsJson: strings.Repeat(" ", longest.ArgsLimit()),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Send(ctx, wstunneltest.Headers(token), body); err != nil {
+		t.Fatal(err)
+	}
+	if head, err := c.ReadHead(ctx); err != nil || head.Status != http.StatusOK {
+		t.Fatalf("%s with %d bytes of arguments: head %+v, err %v", longest.Name, longest.ArgsLimit(), head, err)
+	}
+	if f, err := c.ReadFrame(ctx); err != nil || !f.Contains(`"error"`) {
+		t.Errorf("%s with %d bytes of arguments: frame %+v, err %v", longest.Name, longest.ArgsLimit(), f, err)
 	}
 }

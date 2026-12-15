@@ -1455,10 +1455,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   the content independently. The host owns tab identity, links and fallback
   to the original pages. Every installation uses the same page bridge.
 * **Page operations** (`pluginsdk/pageapi`). Every read, action and navigation a page may
-  ask for is declared once: its name, what it needs, its argument and result types and one
-  line of documentation. `cmd/pageapigen` (in `make mockgen`) writes the SDK's types, with
-  the Go types' comments, the bridge's and the mock's lists, and each read's result for the
-  mock, which answers with the declared fields alone. A read's work is one provider file in
+  ask for is declared once: its name, what it needs, its argument and result types, the
+  limits of an argument and one line of documentation. `cmd/pageapigen` (in `make mockgen`)
+  writes the SDK's types, with the Go types' comments, the bridge's and the mock's lists, and
+  each result for the mock, which answers with the declared fields alone. A read's work is one provider file in
   `internal/pageop`, which registers itself: it normalizes the arguments, reads, and names
   the changes that make a running feed read again. It returns the declared result type, or
   with `OneShotMessage` and `WatchedMessage` one of the app's protobuf messages, whose
@@ -1467,8 +1467,13 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   one read among equal watches, keeps only the newest value for a slow one, and cancels the
   read when the last one leaves (`provider.go`, `resources.go`). A watch that is
   `unavailable`, or whose changes cannot be followed, tries again each minute while somebody
-  watches, and a provider that panics fails that call alone. `plugintest.CheckProviders`
-  refuses a read without a provider and a provider without a read. What the host itself
+  watches, and a provider that panics fails that call alone. An action has a provider too:
+  the app's command of the same name (`plugin.ByCommand`) or code of its own
+  (`plugin.Action`). `action.go` is the one way to either, for a plugin's page and a trusted
+  HTML file: it checks the declared limits, asks the user what the command or the provider
+  asks, runs the action with the arguments the user was asked about, and gives the page the
+  declared result and nothing else. `plugintest.CheckProviders` refuses a read or an action
+  without a provider and a provider without one. What the host itself
   checks before it opens or copies a link for a page it asks the app's GitHub service
   (`Options.GitHub`), and a manual refresh gives what it fetched to the pages that watch
   `pr.detail` (`refresh.go`). A plugin's page and a trusted HTML file get the same result,

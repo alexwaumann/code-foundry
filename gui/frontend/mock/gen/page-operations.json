@@ -1,5 +1,5 @@
 {
-  "reads": {
+  "operations": {
     "companion.status": {
       "result": "CompanionState"
     },
@@ -56,6 +56,12 @@
     },
     "pr.image": {
       "result": "PullRequestImage"
+    },
+    "pr.merge": {
+      "result": "MergeOutcome"
+    },
+    "pr.revert": {
+      "result": "RevertOutcome"
     },
     "pr.reviewers": {
       "result": "ListReviewerCandidatesResponse"
@@ -823,6 +829,18 @@
         "video"
       ]
     },
+    "MergeOutcome": {
+      "fields": [
+        {
+          "name": "merged",
+          "type": "boolean"
+        },
+        {
+          "name": "branchDeleted",
+          "type": "boolean"
+        }
+      ]
+    },
     "MergeStateStatus": {
       "values": [
         "MERGE_STATE_STATUS_UNSPECIFIED",
@@ -1562,6 +1580,14 @@
         }
       ]
     },
+    "RevertOutcome": {
+      "fields": [
+        {
+          "name": "number",
+          "type": "number"
+        }
+      ]
+    },
     "ReviewDecision": {
       "values": [
         "REVIEW_DECISION_UNSPECIFIED",
@@ -1755,6 +1781,21 @@
         {
           "name": "savedAt",
           "type": "time",
+          "optional": true
+        },
+        {
+          "name": "costUsd",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "contextTokens",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "contextWindow",
+          "type": "number",
           "optional": true
         }
       ]

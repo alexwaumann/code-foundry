@@ -222,6 +222,7 @@ export interface CommandTypes {
     /** owner/name */
     repo: string;
     number: number;
+    /** Markdown. At most 65536 characters. */
     body: string;
   }, null];
   /** Opens the pull request's diff in a tab, at a file. */
@@ -268,6 +269,7 @@ export interface CommandTypes {
     repo: string;
     number: number;
     verdict: ReviewVerdict;
+    /** Markdown. At most 65536 characters. */
     body?: string;
   }, null];
   /** Asks somebody for a review, or takes the request back. */
@@ -1078,6 +1080,12 @@ export interface ThreadSummary {
   labels?: string[];
   /** When it was saved for later. */
   savedAt?: string;
+  /** What it has used so far, its subagents included, in US dollars at the prices of the Claude API. Usage of a model whose price the app does not know is not in it. Left out when there is nothing it could price. */
+  costUsd?: number;
+  /** How many tokens its conversation had after its last turn. Left out before the first one has ended, also of a conversation that was cleared or started over. */
+  contextTokens?: number;
+  /** How many tokens fit in its model's context, so that contextTokens / contextWindow is how full it is. Left out for a model the app does not know. */
+  contextWindow?: number;
 }
 
 /** ThreadCheckout is a checkout that a thread works in. */

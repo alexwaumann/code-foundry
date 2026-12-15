@@ -358,7 +358,7 @@ func TestFirstFrameDeadline(t *testing.T) {
 // A bad first frame is a 1008 and no handler; over the limit, a 1009.
 func TestBadFirstFrames(t *testing.T) {
 	head := func() []byte { return []byte(`{"headers":{"Authorization":"Bearer x"}}`) }
-	big := make([]byte, 64<<10+1)
+	bigHead, bigBody := make([]byte, 64<<10+1), make([]byte, 512<<10+1)
 	frame := func(typ websocket.MessageType, b []byte) struct {
 		typ websocket.MessageType
 		b   []byte
@@ -382,8 +382,8 @@ func TestBadFirstFrames(t *testing.T) {
 		{"headers not strings", sends{frame(websocket.MessageText, []byte(`{"headers":{"Authorization":["a","b"]}}`))}, websocket.StatusPolicyViolation},
 		{"two spellings of a header", sends{frame(websocket.MessageText, []byte(`{"headers":{"Authorization":"Bearer a","authorization":"Bearer b"}}`))}, websocket.StatusPolicyViolation},
 		{"text body", sends{frame(websocket.MessageText, head()), frame(websocket.MessageText, []byte("x"))}, websocket.StatusPolicyViolation},
-		{"oversize head", sends{frame(websocket.MessageText, big)}, websocket.StatusMessageTooBig},
-		{"oversize body", sends{frame(websocket.MessageText, head()), frame(websocket.MessageBinary, big)}, websocket.StatusMessageTooBig},
+		{"oversize head", sends{frame(websocket.MessageText, bigHead)}, websocket.StatusMessageTooBig},
+		{"oversize body", sends{frame(websocket.MessageText, head()), frame(websocket.MessageBinary, bigBody)}, websocket.StatusMessageTooBig},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -414,11 +414,11 @@ func TestBodyAtTheLimit(t *testing.T) {
 	ended := make(chan struct{})
 	r := newRig(t, wstunnel.Options{}, hold(ended))
 	c := r.dial(ctx)
-	body, err := wstunneltest.Body(&v1.AttachRequest{Id: strings.Repeat("x", 64<<10-9)})
+	body, err := wstunneltest.Body(&v1.AttachRequest{Id: strings.Repeat("x", 512<<10-9)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(body) != 64<<10 {
+	if len(body) != 512<<10 {
 		t.Fatalf("body is %d bytes", len(body))
 	}
 	if err := c.Send(ctx, wstunneltest.Headers(token), body); err != nil {

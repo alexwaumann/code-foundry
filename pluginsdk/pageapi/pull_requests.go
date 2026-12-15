@@ -23,18 +23,30 @@ var (
 	// PRChecks is pr.checks.
 	PRChecks = read[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage, "A pull request's checks. Only a plugin's page with a linked thread may leave the target out.")
 
-	_ = action[PullRequestTarget, None]("pr.refresh", AnyPage, "Fetches the pull request from GitHub now.")
-	_ = action[PullRequestTarget, None]("pr.ready", AnyPage, "Marks a draft ready for review.")
-	_ = action[PullRequestTarget, None]("pr.draft", AnyPage, "Turns the pull request back into a draft.")
-	_ = action[PullRequestTarget, None]("pr.close", AnyPage, "Closes the pull request.")
-	_ = action[PullRequestTarget, None]("pr.reopen", AnyPage, "Reopens the pull request.")
-	_ = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage, "Opens a pull request that reverts a merged one.")
-	_ = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, "Merges the pull request if its head is still the commit shown.")
-	_ = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, "Merges the pull request once its requirements are met, or stops waiting with off.")
-	_ = action[PRReviewArgs, None]("pr.review", AnyPage, "Submits a review. Only an approval may leave the body out.")
-	_ = action[PRReviewRequestArgs, None]("pr.review.request", AnyPage, "Asks somebody for a review, or takes the request back.")
-	_ = action[PRCommentArgs, None]("pr.comment", AnyPage, "Comments on the pull request.")
-	_ = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage, "Ticks or clears a task in the description.")
+	// PRRefresh is pr.refresh.
+	PRRefresh = action[PullRequestTarget, None]("pr.refresh", AnyPage, "Fetches the pull request from GitHub now.")
+	// PRReady is pr.ready.
+	PRReady = action[PullRequestTarget, None]("pr.ready", AnyPage, "Marks a draft ready for review.")
+	// PRDraft is pr.draft.
+	PRDraft = action[PullRequestTarget, None]("pr.draft", AnyPage, "Turns the pull request back into a draft.")
+	// PRClose is pr.close.
+	PRClose = action[PullRequestTarget, None]("pr.close", AnyPage, "Closes the pull request.")
+	// PRReopen is pr.reopen.
+	PRReopen = action[PullRequestTarget, None]("pr.reopen", AnyPage, "Reopens the pull request.")
+	// PRRevert is pr.revert.
+	PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage, "Opens a pull request that reverts a merged one.")
+	// PRMerge is pr.merge.
+	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, "Merges the pull request if its head is still the commit shown.")
+	// PRAutoMerge is pr.auto-merge.
+	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, "Merges the pull request once its requirements are met, or stops waiting with off.")
+	// PRReview is pr.review.
+	PRReview = action[PRReviewArgs, None]("pr.review", AnyPage, "Submits a review. Only an approval may leave the body out.")
+	// PRReviewRequest is pr.review.request.
+	PRReviewRequest = action[PRReviewRequestArgs, None]("pr.review.request", AnyPage, "Asks somebody for a review, or takes the request back.")
+	// PRComment is pr.comment.
+	PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage, "Comments on the pull request.")
+	// PRCheckbox is pr.checkbox.
+	PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage, "Ticks or clears a task in the description.")
 
 	_ = navigation[PullRequestTarget, NavigationResult]("pr.show", AnyPage, "Opens the pull request in a tab.")
 	_ = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage, "Opens the pull request's diff in a tab, at a file.")
@@ -53,7 +65,7 @@ var (
 // PullRequestTarget names a pull request.
 type PullRequestTarget struct {
 	Repo   string `json:"repo" doc:"owner/name"`
-	Number int32  `json:"number"`
+	Number int32  `json:"number" min:"1"`
 }
 
 // PullRequestRevision names a pull request at one head commit.
@@ -82,7 +94,7 @@ type PRReviewersArgs struct {
 // PRDiffArgs are pr.diff's.
 type PRDiffArgs struct {
 	PullRequestRevision
-	Part     int    `json:"part,omitempty" doc:"Counted from 0. A later part needs the first one's revision."`
+	Part     int    `json:"part,omitempty" min:"0" doc:"Counted from 0. A later part needs the first one's revision."`
 	Revision string `json:"revision,omitempty"`
 }
 
@@ -102,7 +114,7 @@ type PRImageArgs struct {
 type PRChecksArgs struct {
 	// Pages were first told to spell it as the command of the same name does.
 	Repo   string `json:"repo,omitempty" doc:"owner/name" was:"repo-slug"`
-	Number *int32 `json:"number,omitempty"`
+	Number *int32 `json:"number,omitempty" min:"1"`
 	Thread Thread `json:"thread,omitempty"`
 }
 
@@ -126,7 +138,7 @@ type PRAutoMergeArgs struct {
 type PRReviewArgs struct {
 	PullRequestTarget
 	Verdict ReviewVerdict `json:"verdict"`
-	Body    string        `json:"body,omitempty"`
+	Body    string        `json:"body,omitempty" max:"65536" doc:"Markdown."`
 }
 
 // PRReviewRequestArgs are pr.review.request's.
@@ -134,19 +146,19 @@ type PRReviewRequestArgs struct {
 	PullRequestTarget
 	Login     string         `json:"login"`
 	Kind      ReviewerChoice `json:"kind,omitempty"`
-	Requested bool           `json:"requested,omitempty" doc:"False takes the request back."`
+	Requested *bool          `json:"requested,omitempty" doc:"False takes the request back."`
 }
 
 // PRCommentArgs are pr.comment's.
 type PRCommentArgs struct {
 	PullRequestTarget
-	Body string `json:"body"`
+	Body string `json:"body" max:"65536" doc:"Markdown."`
 }
 
 // PRCheckboxArgs are pr.checkbox's.
 type PRCheckboxArgs struct {
 	PullRequestTarget
-	Index   int32  `json:"index" doc:"Counted from 0, in the description."`
+	Index   int32  `json:"index" min:"0" doc:"Counted from 0, in the description."`
 	Text    string `json:"text" doc:"The task as shown."`
 	Checked bool   `json:"checked"`
 }
@@ -257,7 +269,7 @@ type MergeOutcome struct {
 
 // RevertOutcome is pr.revert's result: the pull request it opened.
 type RevertOutcome struct {
-	Number int32 `json:"number"`
+	Number int32 `json:"number" min:"1"`
 }
 
 // NavigationResult says which tab a navigation ended in.

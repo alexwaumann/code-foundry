@@ -1,12 +1,15 @@
 // Package pageop answers the page operations declared in pluginsdk/pageapi: one file per
-// operation, named after it. The plugin store decides who may read, shares a read between
-// the pages that want the same one, and bounds it; a file here says what the arguments mean,
-// how to read the value and what may change it.
+// read, named after it, and one per kind of action. The plugin store decides who may call,
+// shares a read between the pages that want the same one, has the user confirm an action, and
+// bounds both; a file here says what the arguments mean, how to read the value and what may
+// change it, or what the action does.
 //
-// To add a read: declare it in pluginsdk/pageapi, write its file here, with an init that
-// calls provide, and run `make gen`. The daemon, the page SDK's types, the app's allowlists
-// and the mock's follow from those. If it reads from something no provider has yet, add that
-// to Deps and to the daemon's pageProviders, whose test fails until it is there.
+// To add a read or an action: declare it in pluginsdk/pageapi, write its file here, with an
+// init that calls provide, and run `make gen`. The daemon, the page SDK's types, the app's
+// allowlists and the mock's follow from those. An action that the app has a command for needs
+// no more than the line with plugin.ByCommand; any other is a plugin.Actor. If it uses
+// something no provider has yet, add that to Deps and to the daemon's pageProviders, whose
+// test fails until it is there.
 package pageop
 
 import (

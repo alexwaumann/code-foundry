@@ -15,15 +15,15 @@
 //	}
 //
 // The JSON tag names the argument, and one without omitempty is required. An optional number
-// whose zero would be a mistake is a pointer, or its provider could not tell the zero from
-// nothing. Everything else
-// follows from the declaration: the TypeScript types and allowlists of the app, its mock
-// and the page SDK are generated from it (make gen), and the host checks a page's
-// arguments against it before the operation's provider sees them.
+// or bool whose zero is not the same as nothing is a pointer, or nobody could tell the two
+// apart. The tags min and max are the limits of a value (Field). Everything else follows from
+// the declaration: the TypeScript types and allowlists of the app, its mock and the page SDK
+// are generated from it (make gen), and the host checks a page's arguments against it before
+// the operation's provider sees them.
 //
 // An operation grants nothing and asks nothing. A page is trusted or it is not, and a
-// trusted one may call them all. An action runs from a click and asks the user only if its
-// command has a confirmation of its own, which the host shows in its dialog.
+// trusted one may call them all. An action runs from a click and asks the user only if what
+// answers it has a question of its own, which the host shows in its dialog.
 package pageapi
 
 import (
@@ -38,8 +38,8 @@ type Kind string
 const (
 	// Read returns data and changes nothing.
 	Read Kind = "read"
-	// Action runs the command of the same name, which asks the user first if it has a
-	// confirmation of its own.
+	// Action changes something. The app's command of the same name answers it, or a provider
+	// of its own.
 	Action Kind = "action"
 	// Navigation opens a tab, or hands the user over to the window.
 	Navigation Kind = "navigation"
@@ -85,6 +85,10 @@ type ReadOp[A, R any] struct{ Operation }
 // WatchOp is a read that can also be watched, with the types of its arguments and its result.
 type WatchOp[A, R any] struct{ Operation }
 
+// ActionOp is an action, with the types of its arguments and its result. A result that is a
+// pointer may be null: what the action did is done, also when the host cannot tell how it went.
+type ActionOp[A, R any] struct{ Operation }
+
 // NewRead makes a read without declaring it, for the host's own tests: no page has it and
 // nothing is generated from it.
 func NewRead[A, R any](name string, needs Needs) ReadOp[A, R] {
@@ -94,6 +98,11 @@ func NewRead[A, R any](name string, needs Needs) ReadOp[A, R] {
 // NewWatch is NewRead for a read that can also be watched.
 func NewWatch[A, R any](name string, needs Needs) WatchOp[A, R] {
 	return WatchOp[A, R]{operation[A, R](Operation{Name: name, Kind: Read, Watch: true, Needs: needs})}
+}
+
+// NewAction is NewRead for an action.
+func NewAction[A, R any](name string, needs Needs) ActionOp[A, R] {
+	return ActionOp[A, R]{operation[A, R](Operation{Name: name, Kind: Action, Needs: needs})}
 }
 
 func operation[A, R any](op Operation) Operation {
@@ -127,8 +136,8 @@ func watch[A, R any](name string, needs Needs, doc string) WatchOp[A, R] {
 	return WatchOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Watch: true, Needs: needs, Doc: doc})}
 }
 
-func action[A, R any](name string, needs Needs, doc string) Operation {
-	return declare[A, R](Operation{Name: name, Kind: Action, Needs: needs, Doc: doc})
+func action[A, R any](name string, needs Needs, doc string) ActionOp[A, R] {
+	return ActionOp[A, R]{declare[A, R](Operation{Name: name, Kind: Action, Needs: needs, Doc: doc})}
 }
 
 func navigation[A, R any](name string, needs Needs, doc string) Operation {
@@ -172,6 +181,20 @@ func (o Operation) arguments(thread bool) []Field {
 		out = append(out, f)
 	}
 	return out
+}
+
+// SharedArgs is how many bytes of JSON the arguments of a call may have together. A text with
+// a Max is not among them.
+const SharedArgs = 8 << 10
+
+// ArgsLimit is how many bytes of JSON the operation's arguments may have at most: SharedArgs,
+// and the longest of each text that has a Max. A character takes up to six (\u0007).
+func (o Operation) ArgsLimit() int {
+	limit := SharedArgs
+	for _, f := range o.OutsideArgs() {
+		limit += 6 * f.Max
+	}
+	return limit
 }
 
 // Names are the fields' names.

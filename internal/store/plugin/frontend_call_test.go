@@ -21,6 +21,7 @@ func TestFrontendCalls(t *testing.T) {
 	e := newEnv(t, func(o *plugin.Options) {
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
 		o.Emitter = emit
+		o.Providers = appActions(t)
 	})
 	id := command.ArgSpec{Name: "id", Type: command.String, Context: command.ContextThread, Required: true}
 	pins := 0

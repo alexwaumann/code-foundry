@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -78,16 +79,22 @@ func checkArgs(op Operation) error {
 
 // checkArg allows a plain value, and at the top a list of strings or an object of plain
 // values. An object that may be left out is a pointer, so that the provider can tell, and
-// so is an optional number whose zero means something else than none.
+// so is an optional number or bool whose zero means something else than none.
 func checkArg(f Field, top bool) error {
 	if f.Name == "" || f.Text {
 		return fmt.Errorf("%q: an argument has a name and is no number in a string", f.Name)
 	}
+	if f.Max < 0 || f.Max > 0 && (!top || f.Type != reflect.TypeFor[string]()) {
+		return fmt.Errorf("%s: only a text that is an argument itself has a max", f.Name)
+	}
 	t := f.Type
-	if t.Kind() == reflect.Pointer && f.Optional && t.Elem().Kind() != reflect.String && t.Elem().Kind() != reflect.Bool {
+	if t.Kind() == reflect.Pointer && f.Optional && t.Elem().Kind() != reflect.String {
 		t = t.Elem()
 	} else if t.Kind() == reflect.Struct && f.Optional {
 		return fmt.Errorf("%s: an object that may be left out is a pointer", f.Name)
+	}
+	if k := t.Kind(); f.Min != nil && k != reflect.Int && k != reflect.Int32 {
+		return fmt.Errorf("%s: only a number has a min", f.Name)
 	}
 	switch k := t.Kind(); {
 	case k == reflect.Bool || k == reflect.Int || k == reflect.Int32:
@@ -104,7 +111,7 @@ func checkArg(f Field, top bool) error {
 		}
 		return nil
 	}
-	return fmt.Errorf("%s: an argument is a string, a number, a bool, a list of strings or an object of those, not a %s", f.Name, f.Type)
+	return fmt.Errorf("%s: an argument is a string, a whole number, a bool, a list of strings or an object of those, not a %s", f.Name, f.Type)
 }
 
 func checkEnum(t reflect.Type, at string) error {
@@ -125,7 +132,7 @@ func checkType(t reflect.Type, at string, above []reflect.Type) error {
 	}
 	above = append(above, t)
 	switch t.Kind() {
-	case reflect.Bool, reflect.Int, reflect.Int32:
+	case reflect.Bool, reflect.Int, reflect.Int32, reflect.Float64:
 		return nil
 	case reflect.Int64:
 		return fmt.Errorf("%s: an int64 loses digits in a page; give it the json option string", at)
@@ -257,9 +264,85 @@ func TestCheckArg(t *testing.T) {
 	}
 }
 
+// TestLimits: the limits of a value are read from its tags, and the room that a call's
+// arguments may take follows from them.
+func TestLimits(t *testing.T) {
+	zero, one := int32(0), int32(1)
+	op := NewAction[struct {
+		N    int32  `json:"n" min:"0"`
+		M    *int32 `json:"m,omitempty" min:"1"`
+		Any  int32  `json:"any"`
+		Text string `json:"text" max:"100"`
+		Rest string `json:"rest,omitempty"`
+	}, None]("test", AnyPage)
+	if err := checkArgs(op.Operation); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []Field{{Min: &zero}, {Min: &one}, {}, {Max: 100}, {}} {
+		if got := op.Args()[i]; !reflect.DeepEqual(got.Min, want.Min) || got.Max != want.Max {
+			t.Errorf("%s: min %v max %d", got.Name, got.Min, got.Max)
+		}
+	}
+	if got := op.ArgsLimit(); got != SharedArgs+600 {
+		t.Errorf("the arguments take %d bytes", got)
+	}
+	if close, _ := Lookup("pr.close"); close.ArgsLimit() != SharedArgs {
+		t.Errorf("pr.close takes %d bytes", close.ArgsLimit())
+	}
+	type inner struct {
+		Text string `json:"text" max:"5"`
+	}
+	for name, typ := range map[string]reflect.Type{
+		"a min of a text": reflect.TypeFor[struct {
+			A string `json:"a" min:"1"`
+		}](),
+		"a max of a number": reflect.TypeFor[struct {
+			N int32 `json:"n" max:"5"`
+		}](),
+		"a max in an object": reflect.TypeFor[struct {
+			In inner `json:"in"`
+		}](),
+	} {
+		if checkArgs(Operation{args: typ}) == nil {
+			t.Errorf("%s is accepted", name)
+		}
+	}
+}
+
+// TestTags: a limit that is no number would be none.
+func TestTags(t *testing.T) {
+	var walk func(reflect.Type, string)
+	walk = func(t2 reflect.Type, at string) {
+		for t2.Kind() == reflect.Pointer || t2.Kind() == reflect.Slice {
+			t2 = t2.Elem()
+		}
+		if t2.Kind() != reflect.Struct || t2 == reflect.TypeFor[time.Time]() || strings.Count(at, ".") > 8 {
+			return
+		}
+		for i := range t2.NumField() {
+			f := t2.Field(i)
+			for _, tag := range []string{"min", "max"} {
+				if v, ok := f.Tag.Lookup(tag); ok {
+					if _, err := strconv.ParseInt(v, 10, 32); err != nil {
+						t.Errorf("%s.%s: %s is %q", at, f.Name, tag, v)
+					}
+				}
+			}
+			walk(f.Type, at+"."+f.Name)
+		}
+	}
+	for _, op := range Operations() {
+		walk(op.args, op.Name)
+		walk(op.result, op.Name)
+	}
+}
+
 // TestOptionalNumbers: an argument is a pointer where zero and nothing differ.
 func TestOptionalNumbers(t *testing.T) {
 	for typ, ok := range map[reflect.Type]bool{
+		reflect.TypeFor[struct {
+			B *bool `json:"b,omitempty"`
+		}](): true,
 		reflect.TypeFor[struct {
 			N *int32 `json:"n,omitempty"`
 		}](): true,

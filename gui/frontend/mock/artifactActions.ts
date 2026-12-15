@@ -10,54 +10,36 @@ import { navigateArtifact } from "./artifactNavigation";
 import { authorized } from "./artifactResources";
 import { daemonCommand } from "./gen";
 import { isCommitSha, normalizeSlug } from "./ghRules";
+import { declaredArgs, declaredResult } from "./pageResults";
 import { ConfirmNeeded, type World } from "./world";
 
 const invalid = () => new ConnectError("invalid artifact action", Code.InvalidArgument);
-const aliases = new Map([["repo", "repo-slug"], ["headSha", "head-sha"], ["deleteBranch", "delete-branch"]]);
 
-function argumentsFor(name: string, spec: PageOperation, json: string) {
-  const navigation = spec.kind === "navigation";
-  if (!navigation && !daemonCommand(name)) throw invalid();
-  let data: unknown;
-  try { data = JSON.parse(json); } catch { throw invalid(); }
-  if (!data || typeof data !== "object" || Array.isArray(data)) throw invalid();
-  const values: Record<string, string> = {};
-  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
-    if (!Object.hasOwn(spec.args, key) || typeof value !== spec.args[key]?.type) throw invalid();
-    if (typeof value === "number" && (!Number.isInteger(value) || value < (key === "index" ? 0 : 1) || value > 2147483647)) throw invalid();
-    values[navigation ? key : aliases.get(key) ?? key] = String(value);
-  }
-  const { body, ...rest } = values;
-  if (Buffer.byteLength(json) > ("body" in spec.args ? 392 : 8) * 1024 ||
-      (body && (Array.from(body).length > 65536 || Buffer.byteLength(JSON.stringify(rest)) > 8192))) throw invalid();
-  if (navigation) {
-    if (name !== "pr.search.open") {
-      if (!values.number || !values.repo) throw invalid();
-      try { values.repo = normalizeSlug(values.repo); } catch { throw invalid(); }
-    }
-    return values;
-  }
-  if (name.startsWith("thread.")) {
-    if (!/^s-[^,\s]+$/.test(values.id ?? "") || (name === "thread.pin" && !values.pinned)) throw invalid();
-    if (name === "thread.archive") values.archived = "true";
-  } else {
-    if (!values.number || !values["repo-slug"]) throw invalid();
-    try { values["repo-slug"] = normalizeSlug(values["repo-slug"]); } catch { throw invalid(); }
-    if (name === "pr.merge" || name === "pr.auto-merge") {
-      if (values.off === "true" ? "method" in values || "head-sha" in values : !values.method || !isCommitSha(values["head-sha"] ?? "")) throw invalid();
-    }
-    if (name === "pr.checkbox" && !("text" in values)) throw invalid();
-  }
-  return values;
-}
+/** The registry's name of a page's argument (internal/store/plugin CommandArg). */
+const commandArg = (name: string) => (name === "repo" ? "repo-slug" : name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()));
 
-function outcome(name: string, json: string) {
-  if (json && (name === "pr.merge" || name === "pr.revert")) {
-    const value = JSON.parse(json) as Record<string, unknown>;
-    if (name === "pr.merge") return JSON.stringify({ merged: value.merged === true, branchDeleted: value.branchDeleted === true });
-    if (typeof value.number === "number" && value.number > 0) return JSON.stringify({ number: value.number });
-  }
-  return "null";
+const isSha = (value: unknown) => typeof value === "string" && isCommitSha(value);
+
+// What an action checks beyond its declaration (internal/pageop pr_actions.go).
+const rules: Record<string, (args: Record<string, unknown>) => boolean> = {
+  "pr.merge": (a) => isSha(a.headSha),
+  "pr.auto-merge": (a) => (a.off ? !a.method && !a.headSha : !!a.method && isSha(a.headSha)),
+};
+
+// The arguments of the command that a page does not choose (thread_actions.go).
+const fixed: Record<string, Record<string, string>> = { "thread.archive": { archived: "true" } };
+
+function argumentsFor(name: string, { kind, args: declared }: PageOperation, json: string): Record<string, string> {
+  let args: Record<string, unknown>;
+  try {
+    args = declaredArgs(name, json);
+    if ("repo" in declared) args.repo = normalizeSlug(String(args.repo));
+  } catch { throw invalid(); }
+  const texts = Object.entries(args).map(([key, value]) => [key, String(value)] as const);
+  if (kind === "navigation") return Object.fromEntries(texts);
+  if (!daemonCommand(name) || rules[name]?.(args) === false) throw invalid();
+  if ("id" in declared && !/^s-[^,\s]+$/.test(String(args.id))) throw invalid();
+  return { ...Object.fromEntries(texts.map(([key, value]) => [commandArg(key), value])), ...fixed[name] };
 }
 
 type Handlers = Pick<ServiceImpl<typeof PageService>, "invokeArtifactAction" | "approveArtifactAction">;
@@ -132,7 +114,7 @@ export function artifactActionHandlers(world: World): Handlers {
           result = await run(true);
         }
         check();
-        yield { value: { case: "dataJson", value: outcome(command, typeof result === "string" ? "" : result.resultJson) } };
+        yield { value: { case: "dataJson", value: JSON.stringify(declaredResult(command, typeof result === "string" ? undefined : JSON.parse(result.resultJson || "null"))) } };
       } catch (err) {
         check();
         if (err instanceof ConnectError && err.code === Code.PermissionDenied) throw err;

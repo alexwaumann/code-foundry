@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { pageOperations } from "@/api/pageOperations";
 import relay from "./pageHost.js?raw";
 
 const documentURL = "cf-document://plugin/one/index.html";
@@ -93,8 +94,19 @@ it("marks input independently of plugin fields and limits the serialized envelop
   expect(native).not.toHaveBeenCalled();
   send({ type: "cf:view:draft", state, input: true });
   expect(native).toHaveBeenCalledWith(expect.objectContaining({ input: false }));
-  send({ type: "cf:view:invoke", command: "pr.comment", state });
-  expect(native).toHaveBeenCalledWith(expect.objectContaining({ input: true }));
-  send({ type: "cf:view:invoke", command: "pr.refresh", state });
+  send({ type: "cf:view:invoke", state: state.repeat(25) });
   expect(native).not.toHaveBeenCalled();
+});
+
+it("has room for the largest arguments that an action declares", () => {
+  const { connect, native } = documentPort();
+  const port = connect();
+  native.mockClear();
+  for (const [command, { kind, argsLimit }] of pageOperations) {
+    if (kind === "read") continue;
+    const data = { type: "cf:view:invoke", id: 1, version: 1, command, args: { text: "" } };
+    data.args.text = "x".repeat(argsLimit - JSON.stringify(data.args).length);
+    port.onmessage?.({ data });
+    expect(native, command).toHaveBeenLastCalledWith(expect.objectContaining({ json: JSON.stringify(data) }));
+  }
 });

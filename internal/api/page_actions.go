@@ -3,10 +3,8 @@ package api
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"path/filepath"
 	"sync"
 	"time"
@@ -14,13 +12,17 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
-func (h *Page) WithArtifactCommands(commands *command.Registry) *Page {
-	h.actions.commands = commands
+// ArtifactActor has the actions of a trusted HTML file, the same as a plugin's page has.
+type ArtifactActor interface {
+	ArtifactAction(name, args, caller string) (*plugin.PageAction, error)
+}
+
+func (h *Page) WithArtifactActions(a ArtifactActor) *Page {
+	h.actions.actor = a
 	return h
 }
 
@@ -28,9 +30,9 @@ func (h *Page) WithArtifactCommands(commands *command.Registry) *Page {
 // user. A reply can only wake that call. It cannot supply replacement args,
 // outlive the page's trust or run the command a second time.
 type artifactActions struct {
-	commands *command.Registry
-	mu       sync.Mutex
-	active   map[string]map[string]*artifactAction
+	actor  ArtifactActor
+	mu     sync.Mutex
+	active map[string]map[string]*artifactAction
 }
 
 type artifactAction struct {
@@ -38,12 +40,8 @@ type artifactAction struct {
 	yes chan struct{}
 }
 
-func (a *artifactActions) begin(document, name string, args any) (*artifactAction, func(), error) {
-	raw, err := json.Marshal(args)
-	if err != nil {
-		return nil, nil, err
-	}
-	key := name + ":" + string(raw)
+// begin admits a call of the document. key is the same for two that would do the same.
+func (a *artifactActions) begin(document, key string) (*artifactAction, func(), error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.active == nil {
@@ -117,38 +115,27 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 	if navigation {
 		return h.navigateArtifact(active, doc, caller, q, stream)
 	}
-	reg := h.actions.commands
-	if reg == nil {
+	if h.actions.actor == nil {
 		return connect.NewError(connect.CodeUnimplemented, nil)
 	}
-	cmd, ok := reg.Get(q.Command)
-	if !ok || cmd.Name != q.Command {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("artifact action unavailable"))
-	}
-	args, err := plugin.ArtifactActionArgs(cmd, q.ArgsJson)
+	action, err := h.actions.actor.ArtifactAction(q.Command, q.ArgsJson, caller)
 	if err != nil {
 		return pageCallError(err)
 	}
-	slot, finish, err := h.actions.begin(doc.DocumentID, cmd.Name, args)
+	slot, finish, err := h.actions.begin(doc.DocumentID, action.Key())
 	if err != nil {
 		return err
 	}
 	defer finish()
-	run := func(approved bool) (command.Result, error) {
-		runCtx, cancel := context.WithTimeout(active, 15*time.Second)
-		defer cancel()
-		return reg.Invoke(runCtx, command.Context{Origin: command.OriginPage}, cmd.Name, args, command.Confirmed(approved))
-	}
 	check := func() error { return h.store.CheckArtifactUse(active, doc) }
-	res, err := run(false)
-	var ce *command.ConfirmError
-	if errors.As(err, &ce) && ce.Command == cmd.Name && len(ce.Args) == 0 && ce.Declined == nil {
+	res, err := action.Run(active)
+	if asked := res.Question; err == nil && asked != nil {
 		if err := check(); err != nil {
 			return pageError(err)
 		}
 		question := &v1.FrontendConfirmation{
-			Id: h.actions.question(slot), Caller: caller,
-			Title: ce.Title, Message: ce.Message, Label: ce.Label, Tone: ce.Tone,
+			Id: h.actions.question(slot), Caller: asked.Caller,
+			Title: asked.Title, Message: asked.Message, Label: asked.Label, Tone: asked.Tone,
 		}
 		if err := stream.Send(&v1.ArtifactActionResponse{Value: &v1.ArtifactActionResponse_Question{Question: question}}); err != nil {
 			return err
@@ -159,19 +146,22 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 		if err := check(); err != nil {
 			return pageError(err)
 		}
-		maps.Copy(args, ce.Bind)
-		res, err = run(true)
+		res, err = asked.Yes.Run(active)
 	}
 	if err := check(); err != nil {
 		return pageError(err)
 	}
 	// Never expose a registry error, log message, or second-stage question to
 	// the document. A write that already ran must not be automatically retried.
-	if errors.Is(err, command.ErrInvalidArgs) {
+	if errors.Is(err, plugin.ErrInvalidArgument) {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("invalid artifact action arguments"))
 	}
 	if err != nil || res.ExitCode != 0 {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s could not complete", cmd.Name))
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s could not complete", q.Command))
 	}
-	return stream.Send(&v1.ArtifactActionResponse{Value: &v1.ArtifactActionResponse_DataJson{DataJson: plugin.ArtifactActionData(cmd.Name, res)}})
+	data := "null"
+	if res.Data != nil {
+		data = string(res.Data)
+	}
+	return stream.Send(&v1.ArtifactActionResponse{Value: &v1.ArtifactActionResponse_DataJson{DataJson: data}})
 }

@@ -3,6 +3,7 @@ package plugin
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"reflect"
 	"slices"
 	"strings"
@@ -13,8 +14,9 @@ import (
 
 // encodeResult writes a declared result as its type promises it to a page. The compiler has
 // checked the fields. What it cannot check is seen to here: a list that is nil is an empty
-// one, an enum with another value than the declared ones is an error, and a time is spelled
-// as in the app's protobuf messages, which a page gets from the other reads and its events.
+// one, an enum with another value than the declared ones, a number under its min and one that
+// is none are an error, and a time is spelled as in the app's protobuf messages, which a page
+// gets from the other reads and its events.
 func encodeResult[R any](op pageapi.Operation) func(R) (json.RawMessage, error) {
 	return func(r R) (json.RawMessage, error) { return EncodeResult(r, op.Name) }
 }
@@ -41,6 +43,8 @@ func (w *resultWriter) value(v reflect.Value, at string) error {
 		if values := pageapi.Values(t); values != nil && !slices.Contains(values, v.String()) {
 			return pageapi.Errorf(pageapi.Failed, "%s is %q, not one of %q", at, v.String(), values)
 		}
+	case t.Kind() == reflect.Float64 && (math.IsNaN(v.Float()) || math.IsInf(v.Float(), 0)):
+		return pageapi.Errorf(pageapi.Failed, "%s is %v, which JSON has no number for", at, v.Float())
 	case t.Kind() == reflect.Pointer && !v.IsNil():
 		return w.value(v.Elem(), at)
 	case t.Kind() == reflect.Slice && v.Len() == 0 && t.Elem().Kind() != reflect.Uint8:
@@ -84,6 +88,9 @@ func (w *resultWriter) members(v reflect.Value, at string, first *bool) error {
 		name, options, _ := strings.Cut(tag, ",")
 		if leftOut(member, options) {
 			continue
+		}
+		if least := pageapi.MinOf(f.Tag); least != nil && member.CanInt() && member.Int() < int64(*least) {
+			return pageapi.Errorf(pageapi.Failed, "%s.%s is %d, less than %d", at, name, member.Int(), *least)
 		}
 		if !*first {
 			w.WriteByte(',')

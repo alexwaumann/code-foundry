@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -12,8 +13,21 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
+
+// appActions are the providers of the app's own actions, each the command of its name.
+func appActions(t *testing.T) []plugin.Provider {
+	t.Helper()
+	all, err := pageop.Providers(pageoptest.Deps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.DeleteFunc(all, func(p plugin.Provider) bool { return p.Operation().Kind != pageapi.Action })
+}
 
 func actionEnv(t *testing.T) (*env, *commandtest.Gh, *atomic.Int64) {
 	t.Helper()
@@ -22,6 +36,7 @@ func actionEnv(t *testing.T) (*env, *commandtest.Gh, *atomic.Int64) {
 	e := newEnv(t, func(o *plugin.Options) {
 		o.Now = func() time.Time { return time.Unix(clock.Load(), 0) }
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
+		o.Providers = appActions(t)
 	})
 	gh := &commandtest.Gh{}
 	if err := command.RegisterPullRequest(e.reg, gh, nil); err != nil {

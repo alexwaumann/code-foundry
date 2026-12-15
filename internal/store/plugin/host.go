@@ -162,66 +162,80 @@ func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, er
 	if err != nil {
 		return nil, err
 	}
-	result, err := a.invokeCommand(ctx, p, handoff)
-	return result.CommandResult, err
-}
-
-// Both plugin runtimes enter the registry here. Neither can confirm on
-// the user's behalf. Keep a handoff distinct from a completed command.
-func (a *actor) invokeCommand(ctx context.Context, p pluginsdk.InvokeParams, mode confirmationMode) (FrontendResult, error) {
 	switch {
 	case p.Command == "":
-		return FrontendResult{}, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "host/invoke: command is required")
+		return nil, pluginsdk.NewError(pluginsdk.CodeInvalidParams, "host/invoke: command is required")
 	case managementVerb(p.Command):
 		a.hostLog("refused host/invoke %s: plugins cannot run plugin management commands", p.Command)
-		return FrontendResult{}, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: plugins cannot run %s", p.Command)
+		return nil, pluginsdk.NewError(pluginsdk.CodePermissionDenied, "permission denied: plugins cannot run %s", p.Command)
 	}
-	uctx := command.Context{
-		ActiveThreadID: p.Context.ThreadID, ActiveProjectID: p.Context.ProjectID, ActiveWorktreePath: p.Context.WorktreePath,
-		ActiveTerminalID: p.Context.TerminalID, ActiveWorkspaceID: p.Context.WorkspaceID, ActiveView: p.Context.View,
-		Origin: command.OriginPlugin,
-	}
-	var refreshed func(any)
-	if p.Command == "pr.refresh" {
-		refreshed = a.m.refreshing(p.Args)
-	}
-	res, err := a.m.opts.Commands.Invoke(ctx, uctx, p.Command, p.Args, command.Confirmed(mode == approvedInWindow))
+	by := a.caller(p.Context)
+	res, err := a.m.invoke(ctx, by, p.Command, p.Args, false)
 	if err != nil {
-		var ce *command.ConfirmError
-		if mode == inWindow && errors.As(err, &ce) {
-			// A second-stage question can describe a partially completed
-			// operation. No page command supports those extra arguments.
-			if ce.Command != p.Command || len(ce.Args) != 0 || ce.Declined != nil {
-				return FrontendResult{}, invokeError(err)
-			}
-			return FrontendResult{Asked: true, Confirmation: &FrontendConfirmation{
-				Caller: a.frontend.manifest.DisplayNameOr(), Title: ce.Title, Message: ce.Message,
-				Label: ce.Label, Tone: ce.Tone, bind: ce.Bind,
-			}}, nil
+		asked, ok := a.askUser(err, p)
+		if ok {
+			return asked, nil
 		}
-		if asked, ok := a.askUser(err, p); ok {
-			a.m.log.Info("command invoked", "caller", "plugin:"+a.name, "command", p.Command, "asked", true)
-			return FrontendResult{CommandResult: asked, Asked: true}, nil
-		}
-		a.m.log.Info("command invoked", "caller", "plugin:"+a.name, "command", p.Command, "err", err)
-		a.hostLog("host/invoke %s failed: %v", p.Command, err)
-		return FrontendResult{}, invokeError(err)
-	}
-	// A plugin sweeping (gh-actions asks pr.checks every few seconds) would fill the logs.
-	a.m.log.Debug("command invoked", "caller", "plugin:"+a.name, "command", p.Command)
-	a.hostDebug("host/invoke %s", p.Command)
-	if refreshed != nil && res.ExitCode == 0 {
-		refreshed(res.JSON)
+		a.m.invokeFailed(by, p.Command, err)
+		return nil, invokeError(err)
 	}
 	out := pluginsdk.CommandResult{Message: res.Message, ExitCode: res.ExitCode}
 	js, err := res.EncodeJSON()
 	if err != nil {
-		return FrontendResult{}, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
+		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
 	}
 	if js != "" {
 		out.JSON = json.RawMessage(js)
 	}
-	return FrontendResult{CommandResult: out}, nil
+	return out, nil
+}
+
+// caller is the plugin as the one that runs a command, in the context of one of its tabs.
+func (a *actor) caller(in pluginsdk.UiContext) actionCaller {
+	by := actionCaller{actor: a, context: command.Context{
+		ActiveThreadID: in.ThreadID, ActiveProjectID: in.ProjectID, ActiveWorktreePath: in.WorktreePath,
+		ActiveTerminalID: in.TerminalID, ActiveWorkspaceID: in.WorkspaceID, ActiveView: in.View,
+		Origin: command.OriginPlugin,
+	}}
+	if a.frontend != nil {
+		by.name = a.frontend.manifest.DisplayNameOr()
+	}
+	return by
+}
+
+// invoke is how a plugin and a page enter the registry. agreed: the user has said yes to the
+// command's question in the app's window, which nobody does for them.
+func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args map[string]string, agreed bool) (command.Result, error) {
+	refreshed := m.refreshing(name, args)
+	res, err := m.opts.Commands.Invoke(ctx, by.context, name, args, command.Confirmed(agreed))
+	if err != nil {
+		return res, err
+	}
+	// A plugin sweeping (gh-actions asks pr.checks every few seconds) would fill the logs.
+	m.log.Debug("command invoked", "caller", by.logged(), "command", name)
+	if by.actor != nil {
+		by.actor.hostDebug("host/invoke %s", name)
+	}
+	if refreshed != nil && res.ExitCode == 0 {
+		refreshed(res.JSON)
+	}
+	return res, nil
+}
+
+// invokeFailed logs an error of invoke that was not a question for the user after all.
+func (m *Manager) invokeFailed(by actionCaller, name string, err error) {
+	m.log.Info("command invoked", "caller", by.logged(), "command", name, "err", err)
+	if by.actor != nil {
+		by.actor.hostLog("host/invoke %s failed: %v", name, err)
+	}
+}
+
+// logged is the caller in the daemon's log, which does not name a user's file.
+func (by actionCaller) logged() string {
+	if by.actor == nil {
+		return "page"
+	}
+	return "plugin:" + by.actor.name
 }
 
 // invokeError maps a registry error to the protocol's codes (ARCHITECTURE.md §B.3).

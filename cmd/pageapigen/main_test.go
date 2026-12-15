@@ -49,7 +49,7 @@ func TestWrite(t *testing.T) {
 	if err := json.Unmarshal([]byte(out(mockFile)), &mock); err != nil {
 		t.Fatal(err)
 	}
-	if got := mock.Reads["pr.checks"].Was["repo-slug"]; got != "repo" {
+	if got := mock.Operations["pr.checks"].Was["repo-slug"]; got != "repo" {
 		t.Errorf("the mock takes pr.checks's repo-slug for %q", got)
 	}
 
@@ -60,8 +60,8 @@ func TestWrite(t *testing.T) {
 		return ok || typ == "string" || typ == "number" || typ == "boolean" || typ == "time"
 	}
 	for _, op := range pageapi.Operations() {
-		if op.Kind == pageapi.Read && !known(mock.Reads[op.Name].Result) {
-			t.Errorf("%s's result is a %q", op.Name, mock.Reads[op.Name].Result)
+		if op.Kind == pageapi.Read && !known(mock.Operations[op.Name].Result) {
+			t.Errorf("%s's result is a %q", op.Name, mock.Operations[op.Name].Result)
 		}
 	}
 	for name, typ := range mock.Types {

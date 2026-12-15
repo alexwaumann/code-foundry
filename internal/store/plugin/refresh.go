@@ -9,14 +9,17 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// refreshing is for a manual refresh of a pull request (pr.refresh) that starts now. The
-// function it returns, nil if no page watches the pull request, gives those pages what the
+// refreshing is for a command that starts now. If it is a manual refresh of a pull request
+// (pr.refresh) that pages watch, the function it returns, nil otherwise, gives them what the
 // refresh fetched without waiting for the event of the change, which still brings them and
 // every other client up to date. The page that asked gets no record from its action.
 //
 // A value that reached the pages since the refresh started may be newer than it, and stays;
 // a read that started before it ended does not replace it (resourceFeed.publish).
-func (m *Manager) refreshing(args map[string]string) func(any) {
+func (m *Manager) refreshing(command string, args map[string]string) func(any) {
+	if command != pageapi.PRRefresh.Name {
+		return nil
+	}
 	p, ok := m.providers[pageapi.PRDetail.Name]
 	n, err := strconv.ParseInt(args["number"], 10, 32)
 	if !ok || err != nil {

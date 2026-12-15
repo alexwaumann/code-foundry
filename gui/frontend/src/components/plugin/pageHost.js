@@ -6,7 +6,7 @@
   // queued response nor a late event may cross a WKWebView navigation.
   const documentURL = location.href;
   /** @typedef {{ type: "theme", scheme: string } | { type: "focus", backwards: boolean } | { type: "post", data: unknown }} Delivery */
-  /** @typedef {{ type: string, command?: unknown }} RequestEnvelope */
+  /** @typedef {{ type: string }} RequestEnvelope */
   const world = /** @type {{ webkit: { messageHandlers: { pagePort: { postMessage: (data: object) => void } } }, deliver: (packet: Delivery, url: string) => void }} */ (/** @type {unknown} */ (window));
   /** @param {string} type @param {object} [fields] */
   const send = (type, fields) => { world.webkit.messageHandlers.pagePort.postMessage({ type, ...fields, documentURL }); };
@@ -16,11 +16,11 @@
   // UTF-8 limits and verify each operation against the current binding.
   /** @param {RequestEnvelope} data */
   function messageLimit(data) {
-    if (data.type === "cf:view:dialog") return 400 * 1024;
+    // Room for the largest action. The daemon knows what each one may have.
+    if (data.type === "cf:view:dialog" || data.type === "cf:view:invoke") return 400 * 1024;
     if (data.type === "cf:view:draft") return 808 * 1024;
     // A 1 MiB body grows when its control characters are escaped.
     if (data.type === "cf:view:fetch") return 8 * 1024 * 1024;
-    if (data.type === "cf:view:invoke" && (data.command === "pr.review" || data.command === "pr.comment")) return 400 * 1024;
     return 16 * 1024;
   }
 

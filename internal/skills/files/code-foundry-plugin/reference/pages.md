@@ -158,10 +158,9 @@ plugin. Reads past six wait in the SDK, up to 64 of them. A read's 16 seconds
 start when it is sent, and an aborted signal takes it out of the line. An action
 (`invoke`, `request`, a dialog) never waits behind reads. Call it directly in the
 click or key handler. With eight calls running it fails at once with
-"Too many actions are running". Keep arguments within
-8 KiB of UTF-8 JSON and responses within 2 MiB. For "pr.review" and "pr.comment" the Markdown body has a separate
-allowance of 65,536 Unicode characters after trimming (up to 384 KiB of
-escaped JSON). Pass JSON booleans and numbers directly. Use the result of
+"Too many actions are running". Arguments take up to
+8 KiB of UTF-8 JSON and responses 2 MiB. A Markdown `body` does not count: it has
+65,536 characters of its own. Pass JSON booleans and numbers directly. Use the result of
 `view.getSnapshot()` to check capabilities before calling a newer host API.
 
 ## Acting on a pull request

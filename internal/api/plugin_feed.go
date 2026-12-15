@@ -90,8 +90,8 @@ func (f PluginFeed) encode(kind v1.EventSource, ev *v1.Event, snapshot bool) (pl
 }
 
 // addReadNames gives the threads of an event also the fields of pageapi.ThreadSummary that
-// the app's own message calls otherwise, so that a page can follow a list it has read. The
-// names that plugins always had stay.
+// the app's own message calls or writes otherwise, so that a page can follow a list it has
+// read. The names that plugins always had stay.
 func addReadNames(raw []byte) ([]byte, error) {
 	var ev map[string]any
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -119,6 +119,11 @@ func addReadNames(raw []byte) ([]byte, error) {
 		}
 		if checkouts != nil {
 			t["checkouts"] = checkouts
+		}
+		for _, name := range []string{"contextTokens", "contextWindow"} {
+			if n, ok := t[name].(string); ok { // as protojson writes an int64
+				t[name] = json.Number(n)
+			}
 		}
 	}
 	return json.Marshal(ev)

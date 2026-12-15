@@ -94,6 +94,10 @@ func checkValue(t reflect.Type, v any, at string, every bool) error {
 		if n, ok := v.(float64); !ok || n != math.Trunc(n) {
 			return bad()
 		}
+	case reflect.Float64:
+		if _, ok := v.(float64); !ok {
+			return bad()
+		}
 	case reflect.String:
 		s, ok := v.(string)
 		if values := pageapi.Values(t); !ok || values != nil && !slices.Contains(values, s) {

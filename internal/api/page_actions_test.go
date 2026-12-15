@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -16,6 +17,11 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 )
 
 type testNavigation struct{ links atomic.Int32 }
@@ -36,6 +42,25 @@ func (n *testNavigation) NavigateArtifact(_ context.Context, caller, name, args 
 		return nil, errors.New("private")
 	}
 	return nil, errors.New("unexpected command")
+}
+
+// actionsOver is the plugin store with the app's actions, each a command of reg.
+func actionsOver(t *testing.T, reg *command.Registry) *plugin.Manager {
+	t.Helper()
+	root, deps := t.TempDir(), pageoptest.Deps()
+	providers, err := pageop.Providers(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := plugin.New(plugin.Options{
+		Dir: filepath.Join(root, "plugins"), DataDir: filepath.Join(root, "data"), LogDir: filepath.Join(root, "logs"),
+		DB: dbtest.Open(t), Commands: reg, Secrets: plugintest.NewSecrets(), Bus: deps.Bus, Providers: providers,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+	return m
 }
 
 func TestArtifactActions(t *testing.T) {
@@ -88,7 +113,7 @@ func TestArtifactActions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h := NewPage(e.store, e.root, nil).WithArtifactCommands(reg).WithArtifactNavigation(&testNavigation{})
+	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg)).WithArtifactNavigation(&testNavigation{})
 	srv := httptest.NewServer(h.Route().Handler)
 	t.Cleanup(srv.Close)
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)

@@ -15,6 +15,7 @@ import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
 import { pageReads } from "./pageReads";
 import { declaredResult } from "./pageResults";
+import { sampleUsage, type MockUsage } from "./usage";
 import { World } from "./world";
 
 /** A world with a trusted page, and its reads. */
@@ -101,7 +102,7 @@ it("refuses arguments as the daemon does", async () => {
     ["thread.list", { status: "asleep" }, 'invalid thread.list argument "status": expected one of ["busy" "idle" "attention" "error"]'],
     ["thread.get", {}, 'thread.get needs a thread'],
     ["pr.detail", { repo: "nowhere", number }, "repo must be owner/name"],
-    ["pr.detail", { repo, number: 0 }, "number must be a positive integer"],
+    ["pr.detail", { repo, number: 0 }, 'invalid pr.detail argument "number": expected at least 1'],
     ["pr.diff", { repo, number, headSha: "HEAD" }, "expected the full pull request head SHA"],
     ["pr.diff", { repo, number, headSha, part: 1 }, "expected the first diff part or its revision and a continuation"],
     ["pr.file", { repo, number, headSha, path: "../x" }, "expected a repository-relative file path"],
@@ -130,12 +131,20 @@ it("tells a page why a read failed", async () => {
 });
 
 it("reads threads, checks and patches of the mock's world", async () => {
-  const { read } = trustedPage();
+  const { world, read } = trustedPage();
   const { threads } = await read<ThreadListResult>("thread.list", { limit: 3 });
   expect(threads).toHaveLength(3);
   const [first] = threads;
   expect(await read<ThreadSummary>("thread.get", { id: first?.id.slice(-6) })).toEqual(first);
   expect(first).not.toHaveProperty("claudeSessionId");
+  // What a thread has used is there once it has used something.
+  const row = Object.assign(world.threads.get(first?.id ?? "") ?? {}, { usage: [] as MockUsage[], contextTokens: 0 });
+  const unused = await read<ThreadSummary>("thread.get", { id: first?.id });
+  for (const name of ["costUsd", "contextTokens"]) expect(unused).not.toHaveProperty(name);
+  Object.assign(row, { contextTokens: 410_000, lastResultAt: new Date(), usage: sampleUsage() });
+  const used = await read<ThreadSummary>("thread.get", { id: first?.id });
+  expect(used).toMatchObject({ contextTokens: 410_000, contextWindow: 1_000_000, costUsd: expect.any(Number) as number });
+  expect((await read<ThreadListResult>("thread.list", { limit: 3 })).threads).toContainEqual(used);
 
   const checks = await read<PullRequestChecks>("pr.checks", { ...withChecks, repo: repo.toUpperCase() });
   expect(checks).toMatchObject(withChecks);
