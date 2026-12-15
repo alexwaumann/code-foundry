@@ -157,6 +157,9 @@ export function planRoute(sel: Selection, s: LayoutState, opts: SelectOptions = 
 /** Selections in flight: while one runs, the bridge does not mirror the layout's focus over it. */
 let routing = 0;
 
+/** The last selection in flight, settled once the layout holds what it did; null with none. */
+let last: Promise<void> | null = null;
+
 /** Writes the selection from the focused tab (unless a routed selection is still running). */
 function mirror(opts: { focusPrompt?: boolean } = {}): void {
   if (routing > 0) return;
@@ -166,7 +169,7 @@ function mirror(opts: { focusPrompt?: boolean } = {}): void {
   if (!sameSelection(useUiStore.getState().selection, next) || opts.focusPrompt) mirrorSelection(next, opts);
 }
 
-/** Runs a route; the rev of the commit that opened a tab, when it was a command that did (null otherwise). */
+/** Runs a route; the rev of its last commit, null when it made none (or a focus, which the layout shows at once). */
 async function run(action: RouteAction): Promise<number | null> {
   switch (action.kind) {
     case "stay":
@@ -175,52 +178,58 @@ async function run(action: RouteAction): Promise<number | null> {
     case "command": {
       const res = await runLayoutCommand(action.name, action.args);
       // New thread focuses the space's empty composer: it now starts from what was picked.
-      if (res?.tab && action.params) await applyLayoutOp({ op: "set_tab_params", tab: res.tab, params: action.params });
+      if (res?.tab && action.params) return (await applyLayoutOp({ op: "set_tab_params", tab: res.tab, params: action.params })).rev;
       return res?.rev ?? null;
     }
     case "focus":
       await focusTabNow(action.tab);
-      if (action.params) await applyLayoutOp({ op: "set_tab_params", tab: action.tab, params: action.params });
+      if (action.params) return (await applyLayoutOp({ op: "set_tab_params", tab: action.tab, params: action.params })).rev;
       return null;
     case "params":
-      await applyLayoutOp({ op: "set_tab_params", tab: action.tab, params: action.params });
-      return null;
+      return (await applyLayoutOp({ op: "set_tab_params", tab: action.tab, params: action.params })).rev;
     case "open":
-      await applyLayoutOp({ op: "open_surface", tab: { kind: action.tabKind, params: action.params }, focus: true });
-      return null;
+      return (await applyLayoutOp({ op: "open_surface", tab: { kind: action.tabKind, params: action.params }, focus: true })).rev;
   }
 }
 
 /**
  * Takes a select() to the layout. The selection is set at once (the reader sees what was asked
  * for), the layout follows, and then the selection is mirrored from it again (a refused open puts
- * back what the window shows).
+ * back what the window shows). One made while another is on its way is planned once that one is in
+ * the layout: read before, the tab still focused can be the one asked for, and the selection would
+ * change nothing while the earlier one took the window elsewhere (cmd+1 then cmd+2, quickly).
  */
 export function routeSelect(sel: Selection, opts: SelectOptions): boolean {
-  const s = useLayoutStore.getState();
-  if (!s.loaded) return false;
-  const action = planRoute(sel, s, opts, emberThreadOf(useThreadsStore.getState()));
-  if (action.kind === "none") return false;
+  if (!useLayoutStore.getState().loaded) return false;
+  const plan = () => planRoute(sel, useLayoutStore.getState(), opts, emberThreadOf(useThreadsStore.getState()));
+  const planned = plan();
+  if (planned.kind === "none") return false;
   mirrorSelection(sel, { focusPrompt: opts.focusPrompt });
-  if (action.kind === "stay") return true;
+  const before = last;
+  if (planned.kind === "stay" && !before) return true;
+  const route = async () => {
+    if (before) await before;
+    const action = before ? plan() : planned;
+    const rev = await run(action);
+    if (rev !== null) await afterRev(rev);
+    // The prompt asked for (a sidebar click) is the new tab's: it takes the keyboard once its
+    // pane draws it. Asked for at once, it reached the tab that was still showing.
+    if (!opts.focusPrompt || (action.kind === "command" ? rev === null : !before)) return;
+    const s = useLayoutStore.getState();
+    const pane = s.spaces[s.currentSpaceId]?.focus ?? "";
+    if (pane) requestPaneFocus(pane);
+  };
   routing++;
-  void run(action)
-    .then(async (rev) => {
-      // The prompt asked for (a sidebar click) is the new tab's: it takes the keyboard once its
-      // pane draws it. Asked for at once, it reached the tab that was still showing.
-      if (!opts.focusPrompt || rev === null) return;
-      await afterRev(rev);
-      const s = useLayoutStore.getState();
-      const pane = s.spaces[s.currentSpaceId]?.focus ?? "";
-      if (pane) requestPaneFocus(pane);
-    })
+  const settled = route()
     .catch(() => {
       // A refusal was toasted by the command; the selection goes back to the layout's.
     })
     .finally(() => {
       routing--;
+      if (last === settled) last = null;
       mirror();
     });
+  last = settled;
   return true;
 }
 
