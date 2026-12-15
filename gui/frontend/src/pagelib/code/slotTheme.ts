@@ -14,4 +14,5 @@ const theme = shikiTheme(SLOT_THEME, "dark", (slot) => `var(${slot})`);
 registerCustomTheme(SLOT_THEME, () => Promise.resolve(theme));
 
 /** The scheme, dark or light, is on the root element too. */
-export const SLOT_SHADOW_CSS = `${CODE_SHADOW_CSS}\n:host { color-scheme: inherit; }`;
+export const SLOT_SCHEME_CSS = ":host { color-scheme: inherit; }";
+export const SLOT_SHADOW_CSS = `${CODE_SHADOW_CSS}\n${SLOT_SCHEME_CSS}`;

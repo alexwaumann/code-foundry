@@ -22,14 +22,7 @@ export const ToolDiffView = memo(function ToolDiffView({ diff, cwd }: { diff: To
   const files = useMemo(() => toolDiffFiles(diff), [diff]);
   const lines = files.reduce((n, f) => n + f.unifiedLineCount, 0);
   const { base, dir } = splitPath(diff.path, cwd);
-  const body =
-    diff.kind === "patch" ? (
-      <CodeDiff patch={diff.patch} wrap />
-    ) : (
-      diff.pairs.map((p, i) => (
-        <CodeDiff key={i} oldFile={p.oldText === null ? null : { name: diff.name, contents: p.oldText }} newFile={{ name: diff.name, contents: p.newText }} lineNumbers={diff.numbered} wrap />
-      ))
-    );
+  const body = files.map((f, i) => <CodeDiff key={i} fileDiff={f} lineNumbers={diff.kind === "patch" || diff.numbered} wrap />);
   return (
     <div className="diff selectable" data-testid="thread-diff">
       <div className="dh">

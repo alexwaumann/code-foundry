@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FileDiffMetadata } from "@pierre/diffs";
 import type { CompareCommitView, CompareFileSidesView, CompareFileView, CompareLogView, CompareSideView, CompareTarget, CompareView } from "@/api/compare";
 import type { ProjectView, WorktreeView } from "@/api/project";
 import { useCodeViewStore } from "@/stores/codeView";
@@ -24,7 +25,6 @@ const api = vi.hoisted(() => ({
   /** Each read's rename source, in order. */
   oldPaths: [] as string[],
   /** How many times a file's sides were parsed. */
-  parses: 0,
   log: null as Partial<CompareLogView> | Error | null,
   logs: [] as string[],
   /** What ProjectService.GetCompareCommit answers, by sha. */
@@ -85,19 +85,9 @@ vi.mock("@/stores/gh", async (orig) => ({
 vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/project")>()), listRefs: () => Promise.resolve({ refs: ["main", "origin/main", "v1.2"], defaultRef: "origin/main", branches: [], defaultBranch: "main" }) }));
 vi.mock("@/lib/useWidth", () => ({ useWidth: () => [{ current: null }, api.width], useHeight: () => api.height }));
 vi.mock("@/components/code/CodeDiff", () => ({
-  CodeDiff: ({ oldFile, newFile }: { oldFile: { name: string } | null; newFile: { name: string } }) => <div data-testid="code-diff" data-old={oldFile?.name ?? ""} data-new={newFile.name} />,
+  CodeDiff: ({ fileDiff }: { fileDiff: FileDiffMetadata }) => <div data-testid="code-diff" data-old={fileDiff.prevName ?? ""} data-new={fileDiff.name} data-diff={fileDiff.cacheKey} />,
   CodeScroll: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@pierre/diffs", async (orig) => {
-  const real = await orig<typeof import("@pierre/diffs")>();
-  return {
-    ...real,
-    parseDiffFromFile: (...args: Parameters<typeof real.parseDiffFromFile>) => {
-      api.parses += 1;
-      return real.parseDiffFromFile(...args);
-    },
-  };
-});
 
 const { DiffView, RAIL_MIN } = await import("./DiffView");
 const { clearDiffReadCaches } = await import("./diffCaches");
@@ -176,7 +166,6 @@ beforeEach(() => {
   api.paths.length = 0;
   api.reads.length = 0;
   api.oldPaths.length = 0;
-  api.parses = 0;
   api.log = null;
   api.logs.length = 0;
   api.bodies.clear();
@@ -513,19 +502,19 @@ describe("the open file follows the list", () => {
     expect([...api.watched.keys()]).toEqual([]);
   });
 
-  it("a read that answers the same parses and draws nothing again", async () => {
+  it("a read that answers the same compares and draws nothing again", async () => {
     list([file("package-lock.json")]);
     api.sides.set("package-lock.json", changed("a\n".repeat(50), "b\n".repeat(50)));
     await show(target({ file: "package-lock.json" }));
     const drawn = screen.getByTestId("code-diff");
-    expect(api.parses).toBe(1);
+    const before = drawn.dataset.diff;
     await written(`${W}/package-lock.json`);
     expect(api.reads).toEqual(["package-lock.json", "package-lock.json"]);
-    expect(api.parses).toBe(1);
     expect(screen.getByTestId("code-diff")).toBe(drawn);
+    expect(drawn.dataset.diff).toBe(before);
     api.sides.set("package-lock.json", changed("a\n".repeat(50), "c\n".repeat(50)));
     await written(`${W}/package-lock.json`);
-    expect(api.parses).toBe(2);
+    expect(drawn.dataset.diff).not.toBe(before);
   });
 
   it("the row's counts changing reads the file again, whatever said so", async () => {

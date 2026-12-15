@@ -22,9 +22,8 @@ function movedRow(row: Row, at: number): Row {
   return row.type === "element" && row.properties["data-line-index"] !== at ? { ...row, properties: { ...row.properties, "data-line": at + 1, "data-line-index": at } } : row;
 }
 
-export function carryRows(rows: readonly Row[], before: string, after: string): Row[] {
-  const from = linesOf(before);
-  const to = linesOf(after);
+/** For each line of `to`, the line of `from` it was, or -1 for one that changed. */
+export function keptLines(from: readonly string[], to: readonly string[]): number[] {
   const shorter = Math.min(from.length, to.length);
   let head = 0;
   while (head < shorter && from[head] === to[head]) head++;
@@ -32,14 +31,15 @@ export function carryRows(rows: readonly Row[], before: string, after: string): 
   while (tail < shorter - head && from[from.length - 1 - tail] === to[to.length - 1 - tail]) tail++;
   const moved = to.length - from.length;
   // Between the first change and the last, a line is known by its text.
-  const between = new Map<string, Row>();
-  for (let at = head; at < from.length - tail; at++) {
-    const row = rows[at];
-    if (row) between.set(from[at] ?? "", row);
-  }
-  return to.map((text, at) => {
-    if (at < head) return rows[at] ?? plainRow(text, at);
-    const kept = at >= to.length - tail ? rows[at - moved] : between.get(text);
-    return kept ? movedRow(kept, at) : plainRow(text, at);
+  const between = new Map<string, number>();
+  for (let at = head; at < from.length - tail; at++) between.set(from[at] ?? "", at);
+  return to.map((text, at) => (at < head ? at : at >= to.length - tail ? at - moved : (between.get(text) ?? -1)));
+}
+
+export function carryRows(rows: readonly Row[], before: string, after: string): Row[] {
+  const to = linesOf(after);
+  return keptLines(linesOf(before), to).map((was, at) => {
+    const kept = rows[was];
+    return kept ? movedRow(kept, at) : plainRow(to[at] ?? "", at);
   });
 }

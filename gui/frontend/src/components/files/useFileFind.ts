@@ -117,20 +117,15 @@ function useFindLayer(findKey: string | undefined, text: string, surface: FindSu
       paintFileFind(key, [], []);
       return;
     }
-    let frame = 0;
     const run = () => {
-      frame = 0;
       const p = surface.paint(query, matches, index);
       paintFileFind(key, p.all, p.current);
     };
-    const schedule = () => {
-      if (frame === 0) frame = requestAnimationFrame(run);
-    };
     run();
-    const stop = surface.observe(schedule);
+    // As soon as rows were replaced: in the next frame the matches would be gone for one.
+    const stop = surface.observe(run);
     return () => {
       stop();
-      cancelAnimationFrame(frame);
       paintFileFind(key, [], []);
     };
   }, [open, key, query, matches, index, surface]);

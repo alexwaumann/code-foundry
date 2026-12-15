@@ -1,10 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import { Code, FileDiff, FileQuestion } from "lucide-react";
 import type { CodeViewDiffItem, CodeViewItem, FileDiffMetadata } from "@pierre/diffs";
-import { CodeView, type CodeViewReactOptions } from "@pierre/diffs/react";
+import { CodeView, WorkerPoolContext, type CodeViewReactOptions } from "@pierre/diffs/react";
+import { diffPool } from "@/components/code/diffs";
 import { COLLAPSE_OVER } from "@/components/pr/diffModel";
 import { Button } from "@/components/ui/button";
 import { useCodeTheme } from "@/lib/codeTheme";
+import { SLOT_SCHEME_CSS, SLOT_THEME } from "@/pagelib/code/slotTheme";
 import { useCodeViewStore } from "@/stores/codeView";
 import type { FilePlace } from "../fileActions";
 import { FileEmptyState, NoticeBar } from "../states";
@@ -59,7 +61,7 @@ export function PatchBody({ file, place, onMode }: PreviewBodyProps) {
 }
 
 function PatchView({ model, place }: { model: PatchModel; place: FilePlace }) {
-  const { theme, themeType } = useCodeTheme();
+  const { themeType } = useCodeTheme();
   const diffStyle = useCodeViewStore((s) => s.diffStyle);
   const wrap = useCodeViewStore((s) => s.wrap);
   const several = model.commits.length > 1;
@@ -102,8 +104,9 @@ function PatchView({ model, place }: { model: PatchModel; place: FilePlace }) {
   );
   const options = useMemo(
     (): CodeViewReactOptions<undefined, undefined> => ({
-      theme,
+      theme: SLOT_THEME,
       themeType,
+      unsafeCSS: SLOT_SCHEME_CSS,
       diffStyle,
       overflow: wrap ? "wrap" : "scroll",
       disableFileHeader: false,
@@ -112,7 +115,7 @@ function PatchView({ model, place }: { model: PatchModel; place: FilePlace }) {
       lineDiffType: "word-alt",
       itemMetrics: { lineHeight: LINE_HEIGHT, diffHeaderHeight: HEADER_H },
     }),
-    [theme, themeType, diffStyle, wrap],
+    [themeType, diffStyle, wrap],
   );
   const renderHeader = useCallback(
     (item: CodeViewItem<undefined>) => {
@@ -144,7 +147,9 @@ function PatchView({ model, place }: { model: PatchModel; place: FilePlace }) {
     );
   return (
     <div className="cf-code-view relative min-h-0 flex-1" data-testid="file-patch" data-style={diffStyle}>
-      <CodeView items={items} options={options} className="absolute inset-0 overflow-auto" renderCustomHeader={renderHeader} renderCodeViewHeader={top ? () => top : undefined} />
+      <WorkerPoolContext.Provider value={diffPool()}>
+        <CodeView items={items} options={options} className="absolute inset-0 overflow-auto" renderCustomHeader={renderHeader} renderCodeViewHeader={top ? () => top : undefined} />
+      </WorkerPoolContext.Provider>
     </div>
   );
 }

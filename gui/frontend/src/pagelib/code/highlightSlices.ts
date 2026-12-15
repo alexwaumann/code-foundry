@@ -46,7 +46,7 @@ class Unprepared extends Error {
   }
 }
 
-const prepared = new Set<string>();
+const compiled = new Set<string>();
 const makers = new WeakMap<Grammar, NonNullable<Grammar["createOnigScanner"]>>();
 /** A slice is running. The grammar is everyone's: outside a slice it makes its scanners as always. */
 let slicing = false;
@@ -63,7 +63,7 @@ function scannersOf(grammar: Grammar): NonNullable<Grammar["createOnigScanner"]>
   makers.set(grammar, make);
   grammar.createOnigScanner = (patterns) => {
     if (!slicing) return make(patterns);
-    const missing = patterns.filter((p) => !prepared.has(p));
+    const missing = patterns.filter((p) => !compiled.has(p));
     if (missing.length > 0) throw new Unprepared(missing);
     return make(patterns);
   };
@@ -73,7 +73,7 @@ function scannersOf(grammar: Grammar): NonNullable<Grammar["createOnigScanner"]>
 function* prepare(patterns: readonly string[], make: NonNullable<Grammar["createOnigScanner"]>, now: () => number): Generator<undefined, void> {
   let start = now();
   for (const pattern of patterns) {
-    prepared.add(pattern);
+    compiled.add(pattern);
     try {
       make([pattern]).findNextMatchSync("", 0);
     } catch {
@@ -82,6 +82,24 @@ function* prepare(patterns: readonly string[], make: NonNullable<Grammar["create
     if (now() - start < SLICE_MS) continue;
     yield;
     start = now();
+  }
+}
+
+/** Does one piece of highlighting, `piece`, after compiling what it needs a few expressions at a time. */
+export function* prepared<T>(language: unknown, piece: () => T, now: () => number): Generator<undefined, T> {
+  const make = scannersOf(language as Grammar);
+  for (;;) {
+    let missing: string[];
+    slicing = true;
+    try {
+      return piece();
+    } catch (error) {
+      if (!(error instanceof Unprepared) || !make) throw error;
+      missing = error.patterns;
+    } finally {
+      slicing = false;
+    }
+    yield* prepare(missing, make, now);
   }
 }
 
@@ -99,7 +117,7 @@ export function* highlightFile(file: FileContents, highlighter: DiffsHighlighter
       return root;
     },
   } as unknown as DiffsHighlighter;
-  const make = scannersOf(highlighter.getLanguage(file.lang ?? getFiletypeFromFileName(file.name)) as Grammar);
+  const language = highlighter.getLanguage(file.lang ?? getFiletypeFromFileName(file.name));
   let done: RenderedFile | undefined;
   // One at first: a grammar's first line costs the most. Then as many as the last slice's time allows.
   let lines = 1;
@@ -109,19 +127,7 @@ export function* highlightFile(file: FileContents, highlighter: DiffsHighlighter
     // Without the line break that ends it, or the slice would end in an empty line of its own.
     const last = to >= text.length;
     const end = last ? to : text.endsWith("\r\n", to) ? to - 2 : to - 1;
-    let part: RenderedFile;
-    slicing = true;
-    try {
-      part = renderFileWithHighlighter({ ...file, contents: text.slice(from, end) }, resumed, options);
-    } catch (error) {
-      if (!(error instanceof Unprepared) || !make) throw error;
-      // Before the thread goes back to the page, whose own highlighting may come next.
-      slicing = false;
-      yield* prepare(error.patterns, make, now);
-      continue;
-    } finally {
-      slicing = false;
-    }
+    const part = yield* prepared(language, () => renderFileWithHighlighter({ ...file, contents: text.slice(from, end) }, resumed, options), now);
     if (!done) done = part;
     else {
       for (const row of part.code) {
@@ -152,18 +158,29 @@ export async function prime(pool: WorkerPoolManager, file: FileContents): Promis
   await pool.primeFileHighlightCache(file).catch(() => undefined);
 }
 
+type DiffRequest = Extract<WorkerRequest, { type: "diff" }>;
+type DiffResponse = Extract<WorkerResponse, { requestType: "diff" }>;
+
+/** How a worker that draws diffs does (highlightDiff.ts). It is given one, so that what draws files alone does not carry it. */
+export interface DiffSlices {
+  highlight: (diff: DiffRequest["diff"], highlighter: DiffsHighlighter, options: DiffResponse["options"]) => Generator<undefined, DiffResponse["result"]>;
+  isWanted: (diff: DiffRequest["diff"]) => boolean;
+}
+
 /** A `Worker` for the library's pool that works on the page's own thread. */
 export class SliceWorker extends EventTarget {
-  #options: RenderOptions | undefined;
+  #options: DiffResponse["options"] | undefined;
   #ended = false;
   readonly #finish: (rows: RenderedFile["code"]) => void;
   readonly #isWanted: (file: FileContents) => boolean;
+  readonly #diffs: DiffSlices | undefined;
 
   /** `finish` gets a file's rows before they are drawn; a file no longer `isWanted` is given up. */
-  constructor(finish: (rows: RenderedFile["code"]) => void, isWanted: (file: FileContents) => boolean = (file) => wanted.has(file)) {
+  constructor(finish: (rows: RenderedFile["code"]) => void, isWanted: (file: FileContents) => boolean = (file) => wanted.has(file), diffs?: DiffSlices) {
     super();
     this.#finish = finish;
     this.#isWanted = isWanted;
+    this.#diffs = diffs;
   }
 
   postMessage(request: WorkerRequest): void {
@@ -191,19 +208,22 @@ export class SliceWorker extends EventTarget {
       return;
     }
     const options = this.#options;
-    if (request.type !== "file" || !options) throw new Error("pages draw files only");
-    const { file } = request;
-    const theme = options.theme as string;
+    const diffs = this.#diffs;
+    if (!options || (request.type === "diff" && !diffs)) throw new Error("only files are drawn here");
     const langs = (request.resolvedLanguages ?? []).map((l) => l.name);
-    const highlighter = await getSharedHighlighter({ themes: [theme], langs });
-    const result = await inTurns(highlightFile(file, highlighter, options), () => !this.#ended && this.#isWanted(file));
-    if (result) this.#finish(result.code);
+    const highlighter = await getSharedHighlighter({ themes: [options.theme as string], langs });
     // An answer made with other options than the pool's is one it throws away; it only frees
     // this worker.
-    this.#send(
-      result
-        ? { type: "success", requestType: "file", id, result, options, sentAt }
-        : { type: "success", requestType: "file", id, result: { code: [], themeStyles: "", baseThemeType: undefined }, options: { ...options, theme: "" }, sentAt },
-    );
+    const given = { ...options, theme: "" };
+    if (request.type === "diff") {
+      const { diff } = request;
+      const result = diffs && (await inTurns(diffs.highlight(diff, highlighter, options), () => !this.#ended && diffs.isWanted(diff)));
+      this.#send({ type: "success", requestType: "diff", id, result: result ?? { code: { additionLines: [], deletionLines: [] }, themeStyles: "", baseThemeType: undefined }, options: result ? options : given, sentAt });
+      return;
+    }
+    const { file } = request;
+    const result = await inTurns(highlightFile(file, highlighter, options), () => !this.#ended && this.#isWanted(file));
+    if (result) this.#finish(result.code);
+    this.#send({ type: "success", requestType: "file", id, result: result ?? { code: [], themeStyles: "", baseThemeType: undefined }, options: result ? options : given, sentAt });
   }
 }

@@ -7,6 +7,7 @@
 import { parsePatchFiles, SPLIT_WITH_NEWLINES, type FileDiffContentsLoader, type FileDiffLoadedFiles, type FileDiffMetadata } from "@pierre/diffs";
 import type { PullRequestFileView } from "@/api/prDiff";
 import { binaryPaths } from "@/lib/patchBinary";
+import { diffKey } from "@/pagelib/code/compareSides";
 import { splitPath } from "@/components/diff/files";
 
 export type PrFileStatus = "A" | "M" | "D" | "R";
@@ -50,10 +51,10 @@ const statusOf: Record<FileDiffMetadata["type"], PrFileStatus> = {
   "rename-changed": "R",
 };
 
-/** Parses a pull request's diff; cacheKey (head sha) keys the library's highlight cache. */
-export function parsePrDiff(text: string, cacheKey: string): PrDiffModel {
+/** Parses a pull request's diff. */
+export function parsePrDiff(text: string): PrDiffModel {
   const binary = binaryPaths(text);
-  const files = parsePatchFiles(text, cacheKey || undefined).flatMap((p) => p.files);
+  const files = parsePatchFiles(text, diffKey()).flatMap((p) => p.files);
   let added = 0;
   let deleted = 0;
   const rows = files.map((fd, i): PrDiffFile => {
@@ -108,7 +109,7 @@ export function cachedParsePrDiff(prKey: string, text: string, headSha: string):
     prDiffModelCache.set(cacheKey, hit);
     return hit.model;
   }
-  const model = parsePrDiff(text, headSha);
+  const model = parsePrDiff(text);
   if (hit) prDiffModelCache.delete(cacheKey);
   prDiffModelCache.set(cacheKey, { diff: text, model });
   if (prDiffModelCache.size > PR_DIFF_MODEL_CACHE_MAX) {

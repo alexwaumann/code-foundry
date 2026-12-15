@@ -6,6 +6,7 @@
  * Diff tab and the PR Code tab use it. Pure.
  */
 import { processFile, type FileDiffMetadata } from "@pierre/diffs";
+import { diffKey } from "@/pagelib/code/compareSides";
 
 /** A commit's header: format-patch's mail headers, or `git show`'s. Missing parts are "". */
 export interface PatchCommitHeader {
@@ -248,15 +249,16 @@ function problemOf(err: unknown): string {
 
 /** One file's section: the library parses it; we add what it leaves out (binary, status of a plain diff, copies). */
 function fileOf(section: string, git: boolean, id: string): PatchFile | null {
+  const cacheKey = diffKey();
   let problem: string | null = null;
   let fd: FileDiffMetadata | undefined;
   try {
-    fd = processFile(section, { isGitDiff: git, throwOnError: true });
+    fd = processFile(section, { cacheKey, isGitDiff: git, throwOnError: true });
   } catch (err) {
     problem = problemOf(err);
     try {
       // Best effort: the library repairs what it can (it logs what it could not).
-      fd = processFile(section, { isGitDiff: git, throwOnError: false });
+      fd = processFile(section, { cacheKey, isGitDiff: git, throwOnError: false });
     } catch {
       fd = undefined;
     }
