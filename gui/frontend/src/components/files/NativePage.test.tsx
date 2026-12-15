@@ -254,8 +254,11 @@ describe("dedicated HTML tabs", () => {
   it("does not start a shell frame while Wails is waiting for the native router", async () => {
     const handlers = { external: {} };
     vi.stubGlobal("webkit", { messageHandlers: handlers });
-    render(<HtmlPreview path="/tmp/page.html" name="page.html" text="one" />);
+    const tab = <HtmlPreview path="/tmp/page.html" name="page.html" text="one" />;
+    const view = render(tab);
     expect(await screen.findByTestId("html-view-error")).toBeTruthy();
+    // findBy can return before the effect that listens for the router has run. A rerender runs it.
+    view.rerender(tab);
     expect(document.querySelector("iframe")).toBeNull();
     Object.assign(handlers, { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } });
     act(() => { window.dispatchEvent(new Event("cf-page-available")); });
