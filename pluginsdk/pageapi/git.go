@@ -173,7 +173,7 @@ type DiffShowArgs struct {
 	CheckoutTarget
 	Base   *DiffSource `json:"base,omitempty" doc:"The old side, as git.compare takes it. A tab that opens has {kind: \"merge-base\"} if left out."`
 	Head   *DiffSource `json:"head,omitempty" doc:"The new side. A tab that opens has {kind: \"working-tree\"} if left out."`
-	Path   string      `json:"path,omitempty" doc:"The file to show, as the comparison's files have it. The whole comparison stays listed, and a file that is not in it is no error."`
+	Path   string      `json:"path,omitempty" doc:"The file to show, as git.file takes it. The whole comparison stays listed, and a file that is not in it is no error."`
 	Thread Thread      `json:"thread,omitempty"`
 }
 

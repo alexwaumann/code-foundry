@@ -212,7 +212,7 @@ export interface CommandTypes {
     base?: DiffSource;
     /** The new side. A tab that opens has {kind: "working-tree"} if left out. */
     head?: DiffSource;
-    /** The file to show, as the comparison's files have it. The whole comparison stays listed, and a file that is not in it is no error. */
+    /** The file to show, as git.file takes it. The whole comparison stays listed, and a file that is not in it is no error. */
     path?: string;
   }, NavigationResult];
   /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */

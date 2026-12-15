@@ -68,7 +68,7 @@ when the snapshot has another one.
 ```
 
 The target is a checkout. `snapshot.model` has its `projectId` and `worktreePath`, which is
-`worktree` for "git.changes", "git.compare" and "git.file" ([Git](git.md#show-a-diff)), and the
+`worktree` for "git.changes", "git.compare" and "git.file" ([Git](git.md#draw-a-diff)), and the
 tab's `threadId` if it has a thread. What the tab shows of the checkout is `snapshot.location`.
 It changes while the page and its `instance` stay:
 
@@ -77,8 +77,11 @@ It changes while the page and its `instance` stay:
 | `base`, `head` | The two sides, as "git.compare" takes them. |
 | `path`, `oldPath` | The file to show, and its path on the base side if it was renamed and the app knows. Not there while none is picked. The file can have left the comparison since. |
 | `paths` | List only these files and folders: pass them to "git.compare". Not there for all of them. |
-| `hide` | What to leave out: "compare", your controls for the two sides, and "files", the list. |
-| `seq` | Another number each time the tab is opened at a file, also at the same one, and 0 before that. Go to the file when it is not the `seq` you last followed. |
+| `hide` | What to leave out: "compare", your controls for the two sides, and "files", the list. Not there if you show both. |
+| `seq` | Another number each time the tab is opened at a file, also at the same one, and 0 before that. It stays when the `path` goes. Go to the file when there is a `path` and `seq` is not the one you last followed. |
+
+More values of `hide` and more kinds of side may come. Ignore those that you do not know: the side
+still goes to "git.compare" as it is.
 
 ```js
 const { base, head, paths } = location
@@ -86,7 +89,8 @@ const list = await cfView.read("git.compare", { projectId: model.projectId, work
 ```
 
 The same object comes back until something in it changes, so an effect can depend on it. A page
-behind another tab, where its reads are refused, hears of the last change once it is in view.
+behind another tab, where [its reads wait](pages.md#behind-another-tab), hears of the last change
+once it is in view.
 
 A thread can open a Diff tab of its own beside the user's, with a title, a note, chosen files or
 parts left out. Each is another instance. The app shows the thread, its title and its note in a
@@ -118,6 +122,8 @@ cfView.setLocation({ path: file.path, oldPath: file.oldPath ?? null })
   removes the old one. The table at the top says which members each view can set.
 - Draw from `snapshot.location`. Nothing changes at the call: the new location comes a moment
   later, in the next snapshot, and `seq` stays.
+- A path is one that the view's own read takes: "git.file" for a checkout, "pr.file" for a pull
+  request. An `oldPath` needs a `path`, in the same call or already in the tab.
 - A change with a member or a value that is not allowed changes nothing. The reason is in the
   plugin's log.
 - It is for what the user picks, not for where they scroll. Keep the rest with `usePreference`.

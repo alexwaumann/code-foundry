@@ -1488,8 +1488,8 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   the file, the chosen paths and what to leave out are the page's `location`
   (`surfaces/pageLocation.ts`), made in the window from the tab's params as a File tab's line
   is, so no change of them reaches the plugin store or makes a document. `seq` is written by
-  every open at a file (`layout.SeqParam`). The app keeps the tab's name and the band with the
-  thread's note, above the page.
+  every open at a file (`layout.SeqParam`) and stays when the tab is opened without one. The app
+  keeps the tab's name and the band with the thread's note, above the page.
 * **What a page sets of its tab** (`cfView.setLocation`, `plugin/locationWrites.ts`). The window
   takes the members that the role's `Keeps` names, checks each value, and puts them in the params
   of the tab whose target the page names, never of another. The page hears of it as its next
@@ -1515,6 +1515,13 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   old target's stream ends, and with it its reads, watches and file addresses. What the host
   promises and what a page must do is in the plugin skill's `reference/views.md`, and
   `pageClient.js` keeps the page's side.
+* **Reads behind another tab.** The window runs no read for a page that is not in view, unless it
+  may work in the background. It gives the read back (`cf:view:held`), the client in the page keeps
+  it in its line, and sends it once the window says that the tab is in view (`cf:view:resume`). The
+  wait has no time limit, the same read asked again joins the one that waits, and a page that is
+  released drops them all. Actions fail. A watch runs on for `pageCachePolicy.subscribeMs`, then
+  stops and starts again with the tab. Installed pages (`PluginPageBody.tsx`) and trusted HTML
+  files (`artifactResources.ts`) do the same.
 * **Page operations** (`pluginsdk/pageapi`). Every read, action and navigation a page may
   ask for is declared once: its name, what it needs, its argument and result types, the
   limits of an argument and one line of documentation. `cmd/pageapigen` (in `make mockgen`)

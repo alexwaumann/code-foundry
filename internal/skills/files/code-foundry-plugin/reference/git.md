@@ -237,8 +237,10 @@ staged.onclick = () => cfView.invoke("diff.show", { projectId, worktree, base: {
 ```
 
 The checkout has one such tab, which is the user's. If it is open it comes forward, and a side or
-a file that you leave out stays as it is there. The whole comparison stays listed, and a `path`
-that is not in it is no error. For a pull request use "pr.diff.show".
+a file that you leave out stays as it is there. While the app's own viewer shows one commit, a side
+or a file that you name brings back the comparison from before that commit. The whole comparison
+stays listed. `path` is one that "git.file" takes, and one that does not differ is no error. For a
+pull request use "pr.diff.show".
 
 ## List the commits
 

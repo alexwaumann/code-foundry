@@ -61,10 +61,12 @@ export interface DiffLocation {
   /** List only these files and folders: `paths` of "git.compare". Left out for all of them. */
   paths?: readonly string[];
   /** What to leave out: "compare", the choice of the two sides, and "files", the list. The app's
-   * band above the page says who asked for it, and has the way to bring them back. */
+   * band above the page says who asked for it, and has the way to bring them back. Ignore a value
+   * that you do not know: a later app may have more, also kinds of sides. */
   hide?: readonly ("compare" | "files")[];
   /** Another number each time the tab is opened at a file, also at the same one, and 0 before
-   * that. Go to the file when it is not the one last followed. What the page sets leaves it. */
+   * that. Go to the file when there is a path and this is not the one last followed. It stays when
+   * the path goes, and with what the page sets. */
   seq: number;
 }
 
@@ -75,8 +77,9 @@ export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq">;
 export interface LocationChange {
   base?: DiffSource | null;
   head?: DiffSource | null;
+  /** One that the view's own read takes: "git.file", or "pr.file" for a pull request. */
   path?: string | null;
-  /** A path without it has none. */
+  /** A path without it has none. It needs a path, here or already in the tab. */
   oldPath?: string | null;
 }
 
@@ -101,8 +104,8 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
    * a ViewLocation, the line the file was opened at, or null without one. "diff": a DiffLocation.
    * "pull-request-diff": a PullRequestDiffLocation. It changes while `instance` stays, and the
    * same object comes back until it does. A page behind another tab hears of the last change once
-   * it is in view again, since it can read nothing until then. Left out where there is no such
-   * tab: in a tab of the plugin's own, and for a page that the CLI draws.
+   * it is in view again, when its reads run. Left out where there is no such tab: in a tab of the
+   * plugin's own, and for a page that the CLI draws.
    */
   location?: Location | null;
   /** This target's own saved value (remember). */
@@ -297,8 +300,13 @@ export interface ViewClient {
   };
   /** Send an object to a request declared by this revision of the page's own backend. */
   request<T = unknown>(name: string, input: object, signal?: AbortSignal): Promise<BackendResult<T>>;
-  /** Subscribe to the current snapshot and subsequent changes. Returns the unsubscribe function. */
+  /**
+   * Calls back with the current value and again when it changes. Returns what stops it. Behind
+   * another tab it stops after some seconds, and gives its value again once the tab is back, also
+   * one that has the same `revision` as before.
+   */
   watch<K extends keyof PageResources>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<PageResources[K][1]>) => void): () => void;
+  /** Reads once. Behind another tab it waits, with no time limit, and runs once the tab is in view. */
   read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
   invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: AbortSignal | InvokeOptions]): Promise<HostResult<PageCommands[K][1]>>;
   /** A hint for a row in a live dashboard. Pass null to cancel the dwell. */
