@@ -125,7 +125,7 @@ These draw inside the page's viewer, never over the app: give the page room for 
 - `ContextMenuLabel`: a heading.
 - `ContextMenuSeparator`: a line.
 - `ContextMenuShortcut`: a key hint at an entry's right.
-- `TooltipProvider`: wrap the page's root in one, or no tooltip opens.
+- `TooltipProvider`: around the page's root, the next tooltip opens at once while one is open. Not needed.
 - `Tooltip`: `TooltipTrigger` + `TooltipContent` inside.
 - `TooltipTrigger`: what it describes (`asChild`).
 - `TooltipContent`: the tip, no padding of its own: `className="px-2.5 py-1.5 text-body-sm"`; `side`. Prefer `Tip`, which has it.

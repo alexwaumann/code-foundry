@@ -94,7 +94,7 @@ var rules = []rule{
 	{note: "page-library-fixes-b", file: pagesFile, says: []string{`/cf/theme\.css`, `/cf/bridge\.js`, `view\.visual`}},
 	{note: "page-library-fixes-b", file: skills.Pages + "/reference/examples.md", never: []string{"setinterval", "cf:resize"}},
 	// Overlays and tooltips that broke in a card, arbitrary classes that did nothing.
-	{note: "page-library-fixes-a", file: reactRef, says: []string{"<tooltipprovider>", "<toaster />", "min-h-112", `theme\.css\?scheme=light`}},
+	{note: "page-library-fixes-a", file: reactRef, says: []string{"<toaster />", "min-h-112", `theme\.css\?scheme=light`}},
 	// The theme fuzz: models missed the verbs, the floors, --replace and the scheme.
 	{note: "theme-fuzz-daemon", file: themeRef, says: []string{
 		`body.{0,20}7:1`, `status.{0,20}4\.5:1`, `surface.{0,60}toward the text`, "contrast:", "--replace", "theme set-scheme",

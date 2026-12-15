@@ -426,12 +426,6 @@ declare module "@cf/internal/components/ui/toggle" {
 declare module "@cf/internal/components/ui/tooltip" {
   import * as React from "react";
   import { Tooltip as TooltipPrimitive } from "radix-ui";
-  /**
-   * shadcn-style wrapper of Radix Tooltip. Unlike upstream shadcn, Tooltip does not wrap its
-   * own provider: the app root (App.tsx) has the one TooltipProvider, so its delay (and the
-   * skip delay when moving from one trigger to the next) apply across the whole window.
-   * Unit tests get one from src/test/setup.ts.
-   */
   function TooltipProvider({ delayDuration, ...props }: React.ComponentProps<typeof TooltipPrimitive.Provider>): React.JSX.Element;
   function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>): React.JSX.Element;
   function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>): React.JSX.Element;
