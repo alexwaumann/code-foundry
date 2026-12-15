@@ -138,6 +138,7 @@ These draw inside the page's viewer, never over the app: give the page room for 
 - `CommandItem`: an entry; `onSelect`; `value` (what the filter matches).
 - `CommandSeparator`: a line.
 - `CommandShortcut`: a key hint.
+- `ListBox`: a list of any length to pick one row from, in its own scroll box, with the app's cursor and keys. `label`, `items` (unique string keys), `renderItem(key)`, `onPick(key)`, `current`; `rowHeight` 30, `maxHeight` in pixels or "100%"; `tip(key)` gives `{ label, whenTruncated }`.
 - `Toaster`: sonner's toasts, drawn inside the page (not the app's): render one `<Toaster />` once, then call `toast`.
 - `toast`: `toast("Archived")`, `toast.success(…)`, `toast.error(e.message)`; needs a `Toaster`.
 
