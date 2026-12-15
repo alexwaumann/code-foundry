@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import filesCss from "../components/files/files.css?raw";
+import codeActionsCss from "../components/thread/codeActions.css?raw";
+import threadCss from "../components/thread/thread.css?raw";
 import indexCss from "../index.css?raw";
 import * as ui from "./ui";
 import { appTheme, cfColours, documentStyles, pageSafelist, typeRoleNames } from "./theme";
@@ -50,13 +52,17 @@ describe("the page theme (src/pagelib/theme.ts)", () => {
   });
 
   it("draws .cf-markdown as the File tab draws a Markdown file", () => {
-    const css = documentStyles(indexCss, filesCss);
+    const css = documentStyles(indexCss, threadCss, codeActionsCss, filesCss);
     expect(css).toContain(".cf-markdown blockquote {");
     expect(css).not.toContain("cf-file-md");
     expect(css).not.toContain("cf-thread");
     // The File tab's heading after the one for a comment, which it overrides.
     expect(css.indexOf("@apply text-title")).toBeGreaterThan(css.indexOf("font-size: 1.3em"));
     expect(css.indexOf("font-size: 1.3em")).toBeGreaterThan(0);
+    for (const rule of [".cf-markdown .cf-code-head {", ".cf-markdown.cf-markdown .cf-code > pre {", ".cf-markdown.cf-markdown .cf-table th {", ".cf-markdown .hljs-title,\n.cf-markdown .hljs-section,", "--t-mono: \"JetBrainsMono", "--t-red: var(--cf-error-text)"]) expect(css).toContain(rule);
+    expect(css).not.toContain("streaming");
+    // Nothing is left to a value the page does not have.
+    for (const [, name] of css.matchAll(/var\((--t-[a-z-]+)/g)) expect(css).toMatch(new RegExp(`${name ?? ""}: [^;]+;`));
   });
 
   it("safelists every cf colour and type role", () => {

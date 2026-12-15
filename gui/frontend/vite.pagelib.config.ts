@@ -70,17 +70,17 @@ function reactEntries(): Plugin {
 function uiStylesheet(): Plugin {
   const file = path.resolve(here, "src/pagelib/ui.css");
   const index = path.resolve(here, "src/index.css");
-  const files = path.resolve(here, "src/components/files/files.css");
+  // What a File tab loads for a Markdown file, in its order (MarkdownPreview.tsx).
+  const sheets = [index, ...["thread/thread.css", "thread/codeActions.css", "files/files.css"].map((f) => path.resolve(here, "src/components", f))];
   return {
     name: "cf-pagelib-css",
     enforce: "pre",
     load(id) {
       if (id.split("?")[0] !== file) return undefined;
-      this.addWatchFile(index);
-      this.addWatchFile(files);
+      for (const sheet of sheets) this.addWatchFile(sheet);
       return readFileSync(file, "utf8")
         .replace("/* cf:app-theme */", appTheme(readFileSync(index, "utf8")))
-        .replace("/* cf:document */", documentStyles(readFileSync(index, "utf8"), readFileSync(files, "utf8")))
+        .replace("/* cf:document */", documentStyles(...sheets.map((f) => readFileSync(f, "utf8"))))
         .replace("/* cf:safelist */", pageSafelist(readFileSync(index, "utf8")));
     },
   };

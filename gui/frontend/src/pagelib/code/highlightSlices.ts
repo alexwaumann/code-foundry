@@ -11,9 +11,8 @@
  */
 import { getFiletypeFromFileName, getSharedHighlighter, renderFileWithHighlighter, type DiffsHighlighter, type FileContents } from "@pierre/diffs";
 import type { WorkerRequest, WorkerResponse } from "@pierre/diffs/worker";
+import { inTurns, SLICE_MS } from "./turns";
 
-/** How long one slice may take before the page gets its thread back. */
-const SLICE_MS = 8;
 type RenderedFile = ReturnType<typeof renderFileWithHighlighter>;
 type RenderOptions = Parameters<typeof renderFileWithHighlighter>[2];
 type GrammarState = ReturnType<DiffsHighlighter["getLastGrammarState"]>;
@@ -132,45 +131,6 @@ export function* highlightFile(file: FileContents, highlighter: DiffsHighlighter
   }
 }
 
-interface Job {
-  steps: Generator<undefined, RenderedFile>;
-  /** False once nobody shows the file: the rest of it is not worth doing. */
-  wanted: () => boolean;
-  finish: (result: RenderedFile | null) => void;
-  fail: (error: unknown) => void;
-}
-
-const jobs: Job[] = [];
-const turn = new MessageChannel();
-let running = false;
-
-// One slice for each turn of the event loop, whichever file it is of: two large files share
-// the time instead of doubling what the page waits.
-turn.port1.onmessage = () => {
-  const job = jobs.shift();
-  if (job) {
-    try {
-      if (!job.wanted()) job.finish(null);
-      else {
-        const step = job.steps.next();
-        if (step.done) job.finish(step.value);
-        else jobs.push(job);
-      }
-    } catch (error) {
-      job.fail(error);
-    }
-  }
-  if (jobs.length > 0) turn.port2.postMessage(0);
-  else running = false;
-};
-
-function schedule(job: Job): void {
-  jobs.push(job);
-  if (running) return;
-  running = true;
-  turn.port2.postMessage(0);
-}
-
 /** The files a view shows or is about to. The pool does not say when it stops waiting for one. */
 export const wanted = new Set<FileContents>();
 
@@ -216,9 +176,7 @@ export class SliceWorker extends EventTarget {
     const theme = options.theme as string;
     const langs = (request.resolvedLanguages ?? []).map((l) => l.name);
     const highlighter = await getSharedHighlighter({ themes: [theme], langs });
-    const result = await new Promise<RenderedFile | null>((finish, fail) => {
-      schedule({ steps: highlightFile(file, highlighter, options), wanted: () => !this.#ended && wanted.has(file), finish, fail });
-    });
+    const result = await inTurns(highlightFile(file, highlighter, options), () => !this.#ended && wanted.has(file));
     if (result) this.#finish(result.code);
     // An answer made with other options than the pool's is one it throws away; it only frees
     // this worker.

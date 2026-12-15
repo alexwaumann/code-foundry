@@ -654,7 +654,12 @@ declare module "@cf/internal/pagelib/Markdown" {
        */
       resolveImage?: (src: string, alt: string) => string | null | undefined;
   }
-  /** GFM for packaged pages. The parser loads only when a page renders Markdown. */
+  /**
+   * GFM for packaged pages: bare elements, for the page's own style. In an element with the class
+   * `cf-markdown` a text looks as the app's File tab draws it: code blocks with their colours,
+   * their language and a Copy button, framed tables. The parser loads only when a page renders
+   * Markdown, the colours only with a code block that has some.
+   */
   export function Markdown(props: MarkdownProps): import("react").JSX.Element;
 }
 declare module "@cf/internal/pagelib/Sortable" {

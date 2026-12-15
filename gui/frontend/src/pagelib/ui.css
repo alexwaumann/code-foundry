@@ -10,6 +10,7 @@
 @import "../components/ui/menu.css";
 
 @source "../components/ui";
+@source "./MarkdownFence.tsx";
 /* cf:safelist */
 
 /* cf:app-theme */

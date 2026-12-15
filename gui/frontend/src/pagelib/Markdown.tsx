@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import type { TaskItem } from "@/lib/taskItems";
+import { copyText } from "./copyText";
 
 export interface MarkdownProps {
   text: string;
@@ -32,7 +33,12 @@ export interface MarkdownProps {
 
 const Body = lazy(() => import("./MarkdownBody"));
 
-/** GFM for packaged pages. The parser loads only when a page renders Markdown. */
+/**
+ * GFM for packaged pages: bare elements, for the page's own style. In an element with the class
+ * `cf-markdown` a text looks as the app's File tab draws it: code blocks with their colours,
+ * their language and a Copy button, framed tables. The parser loads only when a page renders
+ * Markdown, the colours only with a code block that has some.
+ */
 export function Markdown(props: MarkdownProps) {
-  return <Suspense fallback={<span role="status" data-cf-loading>Loading Markdown…</span>}><Body {...props} /></Suspense>;
+  return <Suspense fallback={<span role="status" data-cf-loading>Loading Markdown…</span>}><Body {...props} copy={copyText} /></Suspense>;
 }

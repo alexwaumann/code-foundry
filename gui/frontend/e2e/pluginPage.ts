@@ -17,14 +17,16 @@ const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/
 const MODULES: Record<string, string> = { react: "react", "react-dom": "react-dom", "react-dom/client": "react-dom-client", "react/jsx-runtime": "jsx-runtime", "@cf/ui": "ui", "@cf/icons": "icons", "@cf/view": "view" };
 
 interface HostWindow {
-  pluginHost: { draft: unknown; state: unknown; sent: { type: string }[]; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { draft: unknown; state: unknown; copied: string | null; sent: { type: string }[]; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { draft: kept("draft"), state: kept("state"), sent: [] as { type: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined };
+  const self = { draft: kept("draft"), state: kept("state"), sent: [] as { type: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, copied: null as string | null };
   (window as unknown as HostWindow).pluginHost = self;
+  // What a page copies stays here: a test must leave the clipboard of the machine alone.
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
   addEventListener("message", (e) => {
     const port = e.ports[0];
     if (e.data !== "cf:view:connect" || !port) return;

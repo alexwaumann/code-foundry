@@ -1,11 +1,17 @@
-import { createContext, memo, useContext } from "react";
+import { createContext, memo, useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { rehypePluginsFor } from "@/lib/markdownPlugins";
+import { fitScrollbar } from "@/lib/scrollbarFit";
 import { rehypeTaskItems, remarkTaskItems, taskItemOf } from "@/lib/taskItems";
 import type { MarkdownProps } from "./Markdown";
+import { Fence, type CopyText } from "./MarkdownFence";
 
-const Actions = createContext<Omit<MarkdownProps, "text">>({});
+interface BodyProps extends MarkdownProps {
+  copy?: CopyText;
+}
+/** `document`: inside `cf-markdown`, where the parts of a text are the app's and not bare elements. */
+const Actions = createContext<Omit<BodyProps, "text"> & { document?: boolean }>({});
 
 /** The HTTP(S) address of a link no resolver took, null when it has none. */
 function absolute(href: string | undefined, base: string | undefined): string | null {
@@ -17,6 +23,16 @@ function absolute(href: string | undefined, base: string | undefined): string | 
   } catch {
     return null;
   }
+}
+
+type Press = Pick<MouseEvent | KeyboardEvent, "metaKey" | "ctrlKey">;
+
+/** A button; in a document an element that breaks across lines as the text around it does, which a button cannot. */
+function LinkTo({ to, onPress, children }: { to: string | undefined; onPress: (e: Press) => void; children: ReactNode }) {
+  const { document } = useContext(Actions);
+  if (!document) return <button type="button" className="text-link" aria-description={to} onClick={onPress}>{children}</button>;
+  // No href: nothing here may navigate the page's view, whichever way it is pressed.
+  return <a role="link" tabIndex={0} aria-description={to} onClick={onPress} onKeyDown={(e) => { if (e.key === "Enter") onPress(e); }}>{children}</a>;
 }
 
 /** Keep raw HTML and remote images out of the document. A Markdown link
@@ -32,13 +48,26 @@ const components: Components = {
   a: function Link({ href, children }) {
     const { onLink, linkBase, onExternalLink, resolveLink } = useContext(Actions);
     const to = href ? resolveLink?.(href) : undefined;
-    if (typeof to === "function") return <button type="button" className="text-link" aria-description={href} onClick={() => { to(); }}>{children}</button>;
+    if (typeof to === "function") return <LinkTo to={href} onPress={() => { to(); }}>{children}</LinkTo>;
     const url = to === undefined ? absolute(href, linkBase) : to;
     if (!url || !onLink) return <span>{children}</span>;
-    return <button type="button" className="text-link" aria-description={url} onClick={e => {
+    return <LinkTo to={url} onPress={(e) => {
       const open = (e.metaKey || e.ctrlKey) && onExternalLink ? onExternalLink : onLink;
       open(url);
-    }}>{children}</button>;
+    }}>{children}</LinkTo>;
+  },
+  pre: function Pre({ node, ...props }) {
+    const { document, copy } = useContext(Actions);
+    const el = node?.children.find((c) => c.type === "element" && c.tagName === "code");
+    if (!document || !copy || el?.type !== "element") return <pre {...props} />;
+    const classes = Array.isArray(el.properties.className) ? el.properties.className.map(String) : [];
+    const lang = classes.find((c) => c.startsWith("language-"))?.slice("language-".length) ?? "";
+    const code = el.children.map((c) => (c.type === "text" ? c.value : "")).join("");
+    return <Fence lang={lang} code={code.replace(/\n$/, "")} copy={copy} />;
+  },
+  table: function Table({ node: _node, ...props }) {
+    const { document } = useContext(Actions);
+    return document ? <div ref={fitScrollbar} className="cf-table"><table>{props.children}</table></div> : <table {...props} />;
   },
   input: function Task({ node, checked }) {
     const { onTask, taskOverrides } = useContext(Actions);
@@ -57,6 +86,11 @@ const Content = memo(function Content({ text, html }: { text: string; html: bool
   return <ReactMarkdown skipHtml={!html} remarkPlugins={[remarkGfm, remarkTaskItems]} rehypePlugins={html ? github : [rehypeTaskItems]} components={components}>{text}</ReactMarkdown>;
 });
 
-export default function MarkdownBody(props: MarkdownProps) {
-  return <Actions.Provider value={props}><Content text={props.text} html={!!(props.image ?? props.resolveImage)} /></Actions.Provider>;
+export default function MarkdownBody(props: BodyProps) {
+  // Whether the page put it in a `cf-markdown`, asked before anything of it is drawn or parsed.
+  const [document, setDocument] = useState<boolean | null>(null);
+  const place = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => { setDocument(!!place.current?.closest(".cf-markdown")); }, []);
+  if (document === null) return <span ref={place} hidden />;
+  return <Actions.Provider value={{ ...props, document }}><Content text={props.text} html={!!(props.image ?? props.resolveImage)} /></Actions.Provider>;
 }
