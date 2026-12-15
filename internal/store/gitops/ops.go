@@ -106,9 +106,12 @@ func validRefPart(s string) bool {
 	return true
 }
 
-// Pull implements Store: `git pull --ff-only`, or `--rebase`. A rebase that stops on
-// conflicts is aborted so the worktree is left as it was. git pull is a fetch and a merge
-// (or rebase) in one process, so other fetches in the repository wait for both. With
+// errRebasing refuses a pull. The rebase is the user's, with whatever they resolved in it.
+var errRebasing = &opError{summary: "a rebase is in progress in this worktree: continue or abort it, then pull"}
+
+// Pull implements Store: `git pull --ff-only`, or `--rebase`. A rebase of the pull's that
+// stops on conflicts is aborted so the worktree is left as it was. git pull is a fetch and a
+// merge (or rebase) in one process, so other fetches in the repository wait for both. With
 // o.Fetched there is only the merge, and nobody waits for its hooks.
 func (m *Manager) Pull(ctx context.Context, o PullOptions) (operation.Op, error) {
 	t, err := m.resolveRemote(o.WorktreePath, o.Title == "")
@@ -125,11 +128,16 @@ func (m *Manager) Pull(ctx context.Context, o PullOptions) (operation.Op, error)
 		if o.Fetched {
 			return x.fastForward(ctx)
 		}
-		res, err := x.gitHolding(ctx, repolock.RemoteRefs, "pull", mode)
+		res, err := x.gitHoldingIf(ctx, repolock.RemoteRefs, func(ctx context.Context) error {
+			if o.Rebase && x.rebaseInProgress(ctx) {
+				return errRebasing
+			}
+			return nil
+		}, "pull", mode)
 		if err == nil {
 			return pullSummary(res.Combined, o.Rebase), "", nil
 		}
-		if o.Rebase && ctx.Err() == nil && x.rebaseInProgress(ctx) {
+		if o.Rebase && err != errRebasing && ctx.Err() == nil && x.rebaseInProgress(ctx) {
 			if _, aerr := x.git(ctx, "rebase", "--abort"); aerr == nil {
 				return "", "", &opError{summary: "rebase stopped on conflicts and was aborted; the worktree is unchanged"}
 			}

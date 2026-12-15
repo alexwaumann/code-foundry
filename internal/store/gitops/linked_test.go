@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -385,6 +386,56 @@ func TestPushSetsUpRebase(t *testing.T) {
 			wantOK(t, mustOp(t)(p.m.Push(context.Background(), PushOptions{WorktreePath: p.linked})), "")
 			if got := git(t, p.linked, "config", "--default", "", "--get", "branch.feat.rebase"); got != want {
 				t.Errorf("branch.feat.rebase = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// `git pull --rebase` refuses at once while a rebase is in progress, and that rebase is the
+// user's: whatever they resolved in it stays.
+func TestPullKeepsTheUsersRebase(t *testing.T) {
+	const resolved = "both\n"
+	for _, tt := range []struct {
+		name string
+		when string // the rebase starts
+	}{{"under way", "before"}, {"started while the pull waits", "waiting"}} {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newPair(t, Options{})
+			commit(t, p.linked, "new", "mine\n", "conflicts with b's")
+			rebase := func() {
+				git(t, p.linked, "fetch", "-q")
+				if out, err := exec.Command("git", "-C", p.linked, "rebase", "origin/main").CombinedOutput(); err == nil {
+					t.Fatalf("no conflict:\n%s", out)
+				}
+				if err := os.WriteFile(filepath.Join(p.linked, "new"), []byte(resolved), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				git(t, p.linked, "add", "new")
+			}
+			pull := func() <-chan operation.Op {
+				return async(t, func() (operation.Op, error) {
+					return p.m.Pull(context.Background(), PullOptions{WorktreePath: p.linked, Rebase: true})
+				})
+			}
+			var op <-chan operation.Op
+			if tt.when == "before" {
+				rebase()
+				op = pull()
+			} else {
+				_ = p.m.opts.Repos.Do(context.Background(), p.a, repolock.RemoteRefs, func(context.Context) error {
+					op = pull()
+					repolocktest.Next(t, p.waits, "wait")
+					rebase()
+					return nil
+				})
+			}
+			wantFailed(t, finished(t, op), "a rebase is in progress")
+			if got, err := os.ReadFile(filepath.Join(p.linked, "new")); err != nil || string(got) != resolved {
+				t.Errorf("the file is %q (%v), want it as resolved", got, err)
+			}
+			git(t, p.linked, "-c", "core.editor=true", "rebase", "--continue")
+			if got, want := git(t, p.linked, "rev-parse", "HEAD~1"), git(t, p.b, "rev-parse", "main"); got != want {
+				t.Errorf("rebased onto %s, want %s", got, want)
 			}
 		})
 	}

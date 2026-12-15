@@ -300,9 +300,17 @@ func (x *run) git(ctx context.Context, args ...string) (operation.Result, error)
 // gitHolding is git while no other command of the app's changes part of the repository
 // (repolock); the checkout is this operation's own already, by its lane. Waiting is part of
 // the operation: it counts towards its deadline.
-func (x *run) gitHolding(ctx context.Context, part repolock.Part, args ...string) (res operation.Result, err error) {
+func (x *run) gitHolding(ctx context.Context, part repolock.Part, args ...string) (operation.Result, error) {
+	return x.gitHoldingIf(ctx, part, func(context.Context) error { return nil }, args...)
+}
+
+// gitHoldingIf is gitHolding unless check, asked once it has its turn, returns an error.
+func (x *run) gitHoldingIf(ctx context.Context, part repolock.Part, check func(context.Context) error, args ...string) (res operation.Result, err error) {
 	err = x.m.opts.Repos.Do(ctx, x.Dir, part, func(ctx context.Context) error {
-		var err error
+		err := check(ctx)
+		if err != nil {
+			return err
+		}
 		res, err = x.git(ctx, args...)
 		return err
 	})
