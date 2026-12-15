@@ -286,6 +286,8 @@ export class DemoInstance {
   readonly indexes = new Map<number, ActionIndex>();
   phase = SurfacePhase.OPENING;
   message = "";
+  /** What the page on screen did not catch (PluginService.ReportPageErrors). */
+  pageErrors: { message: string; failed: boolean; count: number }[] = [];
   readonly openedAt = Date.now();
   /** The minimal example's counter (its status surface). */
   count = 0;
@@ -300,7 +302,7 @@ export class DemoInstance {
   ) {}
 
   state(pluginState: PluginState): SurfaceUpdateInit {
-    return { update: { case: "state", value: { instance: this.key, phase: this.phase, message: this.message, pluginState } } };
+    return { update: { case: "state", value: { instance: this.key, phase: this.phase, message: this.message, pluginState, pageErrors: this.pageErrors } } };
   }
 
   viewUpdate(): SurfaceUpdateInit | null {

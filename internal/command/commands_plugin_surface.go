@@ -485,12 +485,31 @@ func surfaceStateWords(s *v1.SurfaceState) string {
 	return w
 }
 
-// FormatSurface is plugin.surface's output: the instance, its state, the view's JSON
-// (indented) and the elements that act.
+// pageErrorLines says what the page that the app shows did not catch, a line each.
+func pageErrorLines(s *v1.SurfaceState) []string {
+	var out []string
+	for _, e := range s.GetPageErrors() {
+		line := "page error in the app: " + e.GetMessage()
+		if e.GetFailed() {
+			line = "the page failed in the app: " + e.GetMessage()
+		}
+		if e.GetCount() > 1 {
+			line += fmt.Sprintf(" (%d times)", e.GetCount())
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// FormatSurface is plugin.surface's output: the instance, its state, what its page did not
+// catch, the view's JSON (indented) and the elements that act.
 func FormatSurface(res *v1.GetSurfaceResponse) string {
 	var sb strings.Builder
 	st := res.GetState()
 	fmt.Fprintf(&sb, "instance %s: %s\n", st.GetInstance(), surfaceStateWords(st))
+	for _, e := range pageErrorLines(st) {
+		sb.WriteString(e + "\n")
+	}
 	v := res.GetView()
 	if v == nil {
 		sb.WriteString("(no view yet)")
@@ -530,7 +549,7 @@ func FormatSurface(res *v1.GetSurfaceResponse) string {
 func FormatSurfaceUpdate(u *v1.SurfaceUpdate) string {
 	switch {
 	case u.GetState() != nil:
-		return "state: " + surfaceStateWords(u.GetState())
+		return strings.Join(append([]string{"state: " + surfaceStateWords(u.GetState())}, pageErrorLines(u.GetState())...), "\n")
 	case u.GetView() != nil:
 		v := u.GetView()
 		return fmt.Sprintf("view version %d: %s", v.GetVersion(), v.GetViewJson())

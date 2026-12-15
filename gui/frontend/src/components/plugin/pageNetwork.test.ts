@@ -8,7 +8,7 @@ import { testPageChannel } from "./testPageChannel";
 function load({ readyState = "complete", fonts = Promise.resolve(), frames = true, text = "" }: { readyState?: string; fonts?: Promise<void>; frames?: boolean; text?: string } = {}) {
   const channel = testPageChannel();
   const page = new EventTarget();
-  const bridge = { postMessage: vi.fn() } as unknown as { cfView: ViewClient };
+  const bridge = { postMessage: vi.fn(), dispatchEvent: page.dispatchEvent.bind(page) } as unknown as { cfView: ViewClient; reportError: (error: unknown) => void };
   const root = document.createElement("html");
   const body = { innerText: text, querySelectorAll: () => [] };
   const doc = { currentScript: document.createElement("script"), documentElement: root, scrollingElement: root, readyState, fonts: { ready: fonts }, querySelector: (name: string) => name === "body" ? body : null };
@@ -26,8 +26,10 @@ function load({ readyState = "complete", fonts = Promise.resolve(), frames = tru
     return event;
   };
   const crash = (message: string) => { page.dispatchEvent(new ErrorEvent("error", { message, filename: "cf-package://bundle/ui/app.js", lineno: 3, colno: 9 })); };
+  // The error of an element is dispatched on it, and passes the window only on its way down.
+  const unloaded = (el: object) => { page.dispatchEvent(Object.defineProperty(new Event("error"), "target", { value: { localName: "script", ...el } })); };
   const start = (capture = false) => { page.dispatchEvent(new Event("DOMContentLoaded")); open(capture); };
-  return { ...channel, page, body, fetch, sent, open, start, reject, crash, queued };
+  return { ...channel, page, body, fetch, sent, open, start, reject, crash, unloaded, view: bridge.cfView, reportError: bridge.reportError, queued };
 }
 const answer = (status: number, body = "{}") => ({ ok: true, data: { status, statusText: "", url: "https://api.test/", headers: {}, body } });
 
@@ -180,7 +182,7 @@ it("fails a page whose rejection leaves it empty, also when no frame is ever dra
 it("fails at once on an error before the first content, even over static markup", () => {
   const doc = load({ text: "Heading" });
   doc.crash("SyntaxError: oops");
-  expect(doc.sent("failed")).toEqual([{ type: "cf:view:failed", message: "SyntaxError: oops", where: "cf-package://bundle/ui/app.js:3:9" }]);
+  expect(doc.sent("failed")).toEqual([{ type: "cf:view:failed", kind: "error", message: "SyntaxError: oops", where: "cf-package://bundle/ui/app.js:3:9" }]);
 });
 
 it("fails a page that an error empties, as React does with a root that throws", async () => {
@@ -221,4 +223,79 @@ it("stops reporting a failure in a loop", async () => {
     await vi.advanceTimersByTimeAsync(60);
   }
   expect((await after(doc)).errors).toHaveLength(100);
+});
+
+// An error as WebKit makes it, thrown in the page's own code below the library's.
+function thrown(message: string) {
+  const error = new TypeError(message);
+  error.stack = "map@[native code]\nrender@cf-sdk://v1/react-dom.js:9:120\nBoard@cf-package://bundle/ui/render.js:4:28\nwork@cf-sdk://v1/react-dom.js:9:400";
+  return error;
+}
+
+it("tells what React reports, which WebKit would mute, by the first place of the page's own", () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const doc = load();
+  doc.start();
+  doc.reportError(thrown("rows is undefined"));
+  expect(doc.sent("failed")).toMatchObject([{ kind: "error", message: "TypeError: rows is undefined", where: "cf-package://bundle/ui/render.js:4:28" }]);
+  expect(console.error).toHaveBeenCalledOnce();
+});
+
+it("tells what a listener of the page threw, and goes on with the others", () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const doc = load();
+  const other = vi.fn();
+  doc.view.subscribe(() => { throw thrown("no rows"); });
+  doc.view.subscribe(other);
+  doc.start();
+  expect(other).toHaveBeenCalledOnce();
+  expect(doc.sent("failed")).toMatchObject([{ message: "TypeError: no rows", where: "cf-package://bundle/ui/render.js:4:28" }]);
+});
+
+it("leaves a reported error to a page that handles it, and takes one that is no error", () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const doc = load();
+  const own = (e: Event) => { e.preventDefault(); };
+  doc.page.addEventListener("error", own);
+  doc.start();
+  doc.reportError(new Error("mine"));
+  expect(log).not.toHaveBeenCalled();
+  doc.reportError(Object.create(null));
+  expect(doc.sent("failed").at(-1)).toMatchObject({ message: "An error without a message", where: "" });
+});
+
+it("fails a page whose script did not load only when that leaves it empty", async () => {
+  const src = "cf-package://bundle/ui/app.js";
+  const empty = load();
+  empty.unloaded({ src });
+  empty.start();
+  expect(empty.sent("failed")).toEqual([]);
+  await after(empty);
+  expect(empty.sent("failed")).toMatchObject([{ kind: "load", message: src, where: "" }]);
+
+  const drawn = load({ text: "Board" });
+  drawn.unloaded({ src });
+  drawn.start();
+  expect(await after(drawn)).toMatchObject({ failed: [], errors: [{ kind: "load", message: src }] });
+
+  const handled = load();
+  handled.unloaded({ src, onerror: () => {} });
+  handled.unloaded({ localName: "img", src: "cf-package://bundle/ui/a.png" });
+  handled.start();
+  expect(await after(handled)).toEqual({ failed: [], errors: [] });
+});
+
+it("takes no picture without a script of the plugin, and judges one from the network by what is drawn", async () => {
+  const own = load({ text: "Board" });
+  own.unloaded({ src: "cf-package://bundle/ui/app.js" });
+  own.start(true);
+  expect(own.sent("failed")).toHaveLength(1);
+  const late = load({ text: "Board" });
+  late.start(true);
+  late.unloaded({ src: "cf-package://bundle/ui/app.js" });
+  expect(late.sent("failed")).toHaveLength(1);
+  const remote = load({ text: "Board" });
+  remote.unloaded({ src: "https://cdn.test/lib.js" });
+  remote.start(true);
+  expect(await after(remote)).toMatchObject({ failed: [], errors: [{ message: "https://cdn.test/lib.js" }] });
 });

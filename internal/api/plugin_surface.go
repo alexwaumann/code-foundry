@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"time"
 
@@ -46,7 +47,11 @@ var surfacePhases = map[plugin.SurfacePhase]v1.SurfacePhase{
 }
 
 func surfaceStateToProto(s *plugin.SurfaceState) *v1.SurfaceState {
-	return &v1.SurfaceState{Instance: s.Instance, Phase: surfacePhases[s.Phase], Message: s.Message, PluginState: pluginStates[s.PluginState]}
+	out := &v1.SurfaceState{Instance: s.Instance, Phase: surfacePhases[s.Phase], Message: s.Message, PluginState: pluginStates[s.PluginState]}
+	for _, e := range s.PageErrors {
+		out.PageErrors = append(out.PageErrors, &v1.PageError{Message: e.Message, Failed: e.Failed, Count: int32(min(e.Count, math.MaxInt32))})
+	}
+	return out
 }
 
 func surfaceViewToProto(v *plugin.SurfaceView) *v1.SurfaceView {

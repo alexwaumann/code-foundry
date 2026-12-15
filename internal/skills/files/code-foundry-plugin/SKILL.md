@@ -73,10 +73,10 @@ replaces it, and offer to move it to the new path as part of the work.
    The first time it prints a question (what is enabled and from where) and exits 2: show
    the user that text and re-run with `--yes` once they say yes. Later edits never ask again. `plugin list` must say
    `running (dev, watching)`.
-6. **Check** stderr and refusals with `code-foundry plugin logs <name> --lines 50`.
-   Drive `plugin <name> <command>`, `plugin surface` and `plugin act` (see
-   `reference/testing.md`). Inspect custom pages with `--model --json` and
-   review both schemes and widths with `--design <new-dir>`.
+6. **Check** stderr, refusals and page errors with `code-foundry plugin logs <name> --lines 50`.
+   Drive `plugin <name> <command>`, `plugin surface` and `plugin act`
+   (`reference/testing.md`). Inspect pages with `--model --json` and
+   check schemes and widths with `--design <new-dir>`.
 7. **Test**: `go test ./...` with plugintest: every command and current action. Check the
    page model and verify withdrawn operations are absent.
 8. **Publish** (`publishing.md`): only after asking the user, since it goes out under their

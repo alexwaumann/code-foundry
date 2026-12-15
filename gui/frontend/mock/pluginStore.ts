@@ -1679,6 +1679,7 @@ export class MockPlugins {
         const context = i.file ?? (i.demo.threadId ? { threadId: i.demo.threadId } : {});
         const dir = p.dev ? p.devPath : this.link(p.name);
         i.demo.page = { ...pageView(dir, s.entry ?? "", context, `${p.name}-${String(p.restarts)}`, (path) => this.deps.diskText?.(path) ?? null), preferencesId: `page:${i.key}` };
+        i.demo.pageErrors = [];
         i.demo.show({ header: { title: s.title }, nodes: [] });
       } else if (p.name === "hello" && s.id === "demo") i.demo.render();
       else if (p.name === "minimal" && s.id === "status") i.demo.show(minimalView(i.demo.threadId, i.demo.openedAt, i.demo.count));
@@ -1691,6 +1692,18 @@ export class MockPlugins {
     const i = this.instances.get(q.instance);
     if (!i || i.demo.page?.preferencesId !== q.preferencesId) throw precondition("the view changed before this action reached it; try again");
     return this.preferences.handle(q.instance, q);
+  }
+
+  /** PluginService.ReportPageErrors: kept for GetSurface, and each new one a line in the plugin's log. */
+  reportPageErrors(q: { instance: string; preferencesId: string; version: bigint; errors: { message: string; failed: boolean; count: number }[] }): void {
+    const i = this.instances.get(q.instance);
+    if (!i || i.demo.page?.preferencesId !== q.preferencesId || q.version !== BigInt(i.demo.version)) throw precondition("the view changed before this action reached it; try again");
+    for (const e of q.errors) {
+      if (!i.demo.pageErrors.some((o) => o.message === e.message && o.failed === e.failed)) this.log(i.plugin, `page ${i.key} ${e.failed ? "failed: " : ""}${e.message}`);
+    }
+    i.demo.pageErrors = q.errors.map(({ message, failed, count }) => ({ message, failed, count }));
+    const p = this.plugins.get(i.plugin);
+    if (p) i.demo.hub.publish(i.demo.state(p.state));
   }
 
   /** A project or a worktree came or went: a file can be in another checkout now. */
@@ -1775,6 +1788,7 @@ export class MockPlugins {
       }
     } finally {
       inst.watchers--;
+      if (inst.watchers === 0) inst.demo.pageErrors = [];
       if (inst.watchers === 0 && this.instances.get(inst.key) === inst) {
         inst.grace = setTimeout(() => {
           inst.grace = null;

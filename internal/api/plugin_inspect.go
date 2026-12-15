@@ -52,6 +52,8 @@ type inspectedPage struct {
 type pageReport struct {
 	Instance string `json:"instance"`
 	Version  uint64 `json:"version"`
+	// PageErrors is what the page that the app shows did not catch.
+	PageErrors []uncaughtError `json:"pageErrors,omitempty"`
 	*inspectedPage
 	Read     string          `json:"read,omitempty"`
 	Invoke   string          `json:"invoke,omitempty"`
@@ -61,6 +63,12 @@ type pageReport struct {
 	Asked    bool            `json:"asked,omitempty"`
 	Message  string          `json:"message,omitempty"`
 	ExitCode int             `json:"exitCode,omitempty"`
+}
+
+type uncaughtError struct {
+	Message string `json:"message"`
+	Failed  bool   `json:"failed,omitempty"`
+	Count   int32  `json:"count"`
 }
 
 func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
@@ -127,6 +135,9 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 			return nil
 		}
 		if q.Read == "" && q.Invoke == "" && q.Snapshot == "" {
+			for _, e := range state.GetPageErrors() {
+				out.PageErrors = append(out.PageErrors, uncaughtError{Message: e.GetMessage(), Failed: e.GetFailed(), Count: e.GetCount()})
+			}
 			page, err := inspectPage(v)
 			out.inspectedPage = page
 			return err

@@ -11,6 +11,7 @@ import { credentialFetch, pageCredential } from "@/api/pageCredential";
 import { followRevert, runFrontendCall } from "./frontendAction";
 import { useWindowDialog } from "./windowDialog";
 import { usePageDictation } from "./usePageDictation";
+import { usePageReport } from "./usePageReport";
 import { useReviewPreferences } from "./reviewPreferences";
 import { navigationAsks } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
@@ -25,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf } from "@/keys/frameKeys";
 import { notify } from "@/lib/notify";
-import { addPageError, documentErrorOf, type PageError } from "@/lib/pageErrors";
+import { addPageError, documentErrorOf, documentFailureOf, type PageError } from "@/lib/pageErrors";
 import { useActiveTheme } from "@/lib/theme";
 import { useShellPane } from "@/shell/paneContext";
 import { actOnElement, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
@@ -53,8 +54,8 @@ const answers: Readonly<Record<string, "response" | "resource" | "result">> = {
 
 type DocumentProps = PageBodyProps & {
   provider: string | undefined;
-  /** The document is gone, with what it said last. */
-  fail: (reason?: "stalled" | { message: string }) => void;
+  /** The document is gone. `reason` is why, "" when nothing says. */
+  fail: (reason: string, stalled?: boolean) => void;
   /** Every uncaught failure the document in view survived. */
   onErrors: (change: (list: readonly PageError[]) => readonly PageError[]) => void;
 };
@@ -117,7 +118,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
       if (signal.aborted) return;
       // Do not let a page initialized with defaults overwrite a failed read.
       notify({ level: "error", id: "page-read-" + id, title: "Could not load plugin preferences", description: errorMessage(err) });
-      fail();
+      fail("The page's saved preferences could not be read: " + errorMessage(err));
     });
     return () => { controller.abort(); };
   }, [instance, id, fail]);
@@ -158,8 +159,10 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
   }, [fetches]);
   // A document with another target has ended its calls itself, and gets no answers to them.
   useLayoutEffect(() => endCalls, [endCalls, instance]);
+  const missing = useRef<string[]>([]);
   const attach = useCallback((h: PageHandle | null) => {
     endCalls();
+    missing.current = [];
     feeds.dispose();
     capture?.publish(null);
     handle.current = h;
@@ -179,7 +182,9 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
   // One that runs but waits for a remote script is not broken: WebKit ends that wait.
   useEffect(() => {
     if (ready ? loaded : waiting) return;
-    const timeout = setTimeout(fail, 5000);
+    const timeout = setTimeout(() => {
+      fail(ready ? "The page's saved preferences did not arrive within 5 seconds" : "The page was not ready after 5 seconds. A script in it may not have finished.");
+    }, 5000);
     return () => { clearTimeout(timeout); };
   }, [ready, waiting, loaded, fail]);
 
@@ -198,7 +203,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
       last = now;
       if (document.hidden) return;
       if (probe.current) {
-        if (now - probe.current.sent >= 3 * probeInterval) fail("stalled");
+        if (now - probe.current.sent >= 3 * probeInterval) fail("", true);
         return;
       }
       probe.current = { id: ++seq, sent: now };
@@ -270,16 +275,20 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
     else rememberTab(tabId, identity, { state: msg.state });
   }
 
+  // The document is the SDK's script and then the page's HTML.
+  const source = () => ({ entry: assetEntry, before: srcDoc.slice(0, -page.html.length).split("\n").length - 1, missing: missing.current });
   function receive({ origin, data }: PageMessage) {
     const port = handle.current;
     if (!port || origin !== "null" || typeof data !== "object" || data === null) return;
     const msg = data as Record<string, unknown>;
     if (msg.type === "cf:view:failed") {
-      fail(typeof msg.message === "string" && msg.message ? { message: msg.message.slice(0, 300) } : undefined);
+      fail(documentFailureOf(msg, source()));
       return;
     }
     if (msg.type === "cf:view:error") {
-      const error = documentErrorOf(msg);
+      // One of a target that the document has left says nothing of the one on screen.
+      if (typeof msg.instance === "string" && msg.instance !== instance) return;
+      const error = documentErrorOf(msg, source());
       if (error) onErrors(list => addPageError(list, error));
       return;
     }
@@ -341,15 +350,15 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
         // Send every initial event together, including the empty case. A
         // live feed has no marker for the end of its initial snapshot.
         if (!id) {
-          fail();
+          fail("The page has no binding to read events with");
           return;
         }
         const controller = new AbortController();
         streams.current.set(source, () => { controller.abort(); });
         void getFrontendSnapshot(instance, version, id, source, controller.signal).then((events) => {
           if (!controller.signal.aborted) port.post({ type: "cf:view:events", source, events }, "*");
-        }, () => {
-          if (!controller.signal.aborted) fail();
+        }, (err: unknown) => {
+          if (!controller.signal.aborted) fail(`The events of "${source}" could not be read: ${errorMessage(err)}`);
         });
       } else if (!streams.current.has(source)) {
         streams.current.set(source, feeds.subscribe(() => runStream<FrontendEventView>({
@@ -536,6 +545,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
         onEnter={() => { focusOwnPane(paneId); }}
         onLoad={() => {}}
         onFailed={fail}
+        onMissing={url => { if (missing.current.length < 20) missing.current.push(url); }}
       />
       {!hidden && windowDialog.request && <Suspense fallback={null}><WindowPrompt {...windowDialog.request} scheme={theme.scheme} /></Suspense>}
       {!hidden && dictation.request && <Suspense fallback={null}><ComposeDialog {...dictation.request} /></Suspense>}
@@ -585,32 +595,40 @@ export function PluginPageBody({ page, version, identity, tabId, location, child
   const available = usePagePortAvailable();
   const hidden = useShellPane()?.background;
   const capture = useContext(PageCaptureContext);
-  const [mode, setMode] = useState<"custom" | "standard" | "failed" | "stalled">(() => tabState(identity)?.standard ? "standard" : "custom");
+  const [mode, setMode] = useState<"custom" | "standard">(() => tabState(identity)?.standard ? "standard" : "custom");
+  const [failure, setFailure] = useState<{ reason: string; stalled: boolean } | null>(null);
   const switchTo = useCallback((mode: "standard" | "custom") => {
     rememberTab(tabId, identity, { standard: mode === "standard" });
     setMode(mode);
+    if (mode === "custom") setFailure(null);
   }, [tabId, identity]);
-  const [lastWords, setLastWords] = useState("");
-  const fail = useCallback((reason?: "stalled" | { message: string }) => {
-    setLastWords(typeof reason === "object" ? ": " + reason.message : "");
-    setMode(reason === "stalled" ? reason : "failed");
-  }, []);
+  const fail = useCallback((reason: string, stalled = false) => { setFailure({ reason, stalled }); }, []);
   // Whoever develops the plugin sees them on the page, everyone else next to its details.
   const [errors, setErrors] = useState<readonly PageError[]>([]);
-  const { watchKey } = useViewCtx();
-  const plugin = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
-  const dev = usePluginsStore(s => !!plugin && !!s.byName[plugin]?.dev);
-  const failed = mode === "failed" || mode === "stalled";
-  useEffect(() => {
-    if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
-    else if (failed) capture?.publish({ error: "the custom page failed to load or render" + lastWords });
-  }, [available, failed, capture, lastWords]);
-  const fallback = !provider && page.details ? <PageDetails page={page} version={version} /> : children;
-
-  const custom = mode === "custom";
+  const { watchKey, instance } = useViewCtx();
   // A frontend-only version identifies the package. For an executable
   // the version belongs to the model. NativePage reloads on new assets.
   const frontendOnly = page.bundle && !page.packaged;
+  const documentKey = frontendOnly ? version : page.html;
+  // What went wrong belongs to this target in this document, and goes with either.
+  const [of, setOf] = useState({ instance, documentKey, assets: page.bundle?.assets });
+  if (of.instance !== instance || of.documentKey !== documentKey || of.assets !== page.bundle?.assets) {
+    setOf({ instance, documentKey, assets: page.bundle?.assets });
+    setFailure(null);
+    setErrors([]);
+  }
+  usePageReport({ instance, preferencesId: capture ? undefined : page.preferencesId, version }, failure && (failure.reason || (failure.stalled ? "The page stopped responding" : "The page did not say why")), errors);
+  const plugin = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
+  const dev = usePluginsStore(s => !!plugin && !!s.byName[plugin]?.dev);
+  const failed = mode === "custom" && !!failure;
+  const reason = failed ? failure.reason : "";
+  useEffect(() => {
+    if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
+    else if (failed) capture?.publish({ error: "the custom page failed to load or render" + (reason && ": " + reason) });
+  }, [available, failed, capture, reason]);
+  const fallback = !provider && page.details ? <PageDetails page={page} version={version} /> : children;
+
+  const custom = mode === "custom" && !failure;
   const fullPage = !!(provider || frontendOnly || page.details);
   const other = provider ? "Original" : "Details";
   useLayoutEffect(() => {
@@ -620,20 +638,23 @@ export function PluginPageBody({ page, version, identity, tabId, location, child
       run: () => { switchTo(custom ? "standard" : "custom"); },
     });
   }, [capture, hidden, available, fullPage, tabId, custom, provider, page.title, switchTo]);
-  if (hidden && (!available || mode !== "custom")) return null;
+  if (hidden && (!available || !custom)) return null;
   if (!available) return fallback;
   return (
     <>
-      {(!fullPage || failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom))) && <div className="flex shrink-0 items-center gap-1 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
-        <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
-          <span className="truncate">{failed ? "Retry " : ""}{provider ?? page.title}</span>
-        </Button>
-        <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{fullPage ? other : "Standard"}</Button>
-        {failed && <span role="status" className="text-caption text-cf-text-muted">{mode === "stalled" ? "Custom view stopped responding" : "Custom view failed"}</span>}
-        {!failed && <PageErrors errors={errors} threadId={null} page={page.title} className="ml-auto" />}
+      {(!fullPage || failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom))) && <div className="shrink-0 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
+        <div className="flex items-center gap-1">
+          <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
+            <span className="truncate">{failed ? "Retry " : ""}{provider ?? page.title}</span>
+          </Button>
+          <Button size="xs" variant={!custom ? "secondary" : "ghost"} aria-pressed={!custom} onClick={() => { switchTo("standard"); }}>{fullPage ? other : "Standard"}</Button>
+          {failed && <span role="status" className="text-caption text-cf-text-muted">{failure.stalled ? "Custom view stopped responding" : "Custom view failed"}</span>}
+          {!failed && <PageErrors errors={errors} threadId={null} page={page.title} className="ml-auto" />}
+        </div>
+        {reason && <p className="mt-1 line-clamp-4 wrap-anywhere text-caption text-cf-text-muted select-text" data-testid="page-failure">{reason}</p>}
       </div>}
       {/* A new document must complete its own handshake, even if its HTML reverts during load. */}
-      {custom ? <DocumentBody key={frontendOnly ? version : page.html} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} fail={fail} onErrors={setErrors} /> : fallback}
+      {custom ? <DocumentBody key={documentKey} page={page} version={version} identity={identity} tabId={tabId} provider={provider} location={location} fail={fail} onErrors={setErrors} /> : fallback}
     </>
   );
 }

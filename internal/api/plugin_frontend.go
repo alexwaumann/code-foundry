@@ -115,6 +115,21 @@ func (h *Plugin) PagePreferences(_ context.Context, req *connect.Request[v1.Page
 	return connect.NewResponse(out), nil
 }
 
+// ReportPageErrors takes what the app saw go wrong in a page that it shows.
+func (h *Plugin) ReportPageErrors(_ context.Context, req *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error) {
+	if err := h.needSurfaces(); err != nil {
+		return nil, err
+	}
+	var errs []plugin.PageError
+	for _, e := range req.Msg.Errors {
+		errs = append(errs, plugin.PageError{Message: e.Message, Failed: e.Failed, Count: int(e.Count)})
+	}
+	if err := h.surfaces.ReportPageErrors(req.Msg.Instance, req.Msg.PreferencesId, req.Msg.Version, errs); err != nil {
+		return nil, pluginError(err)
+	}
+	return connect.NewResponse(&v1.ReportPageErrorsResponse{}), nil
+}
+
 // RequestPageBackend uses the binding supplied by the shell. The page
 // cannot address an arbitrary plugin, instance or JSON-RPC method.
 func (h *Plugin) RequestPageBackend(ctx context.Context, req *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error) {

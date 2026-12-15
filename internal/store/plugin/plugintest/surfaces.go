@@ -31,6 +31,9 @@ type Surfaces struct {
 	Shared      func(string, string, *string) (string, error)
 	Credential  func(context.Context, plugin.PageCredentialRequest) (plugin.PageCredentialInfo, error)
 	Mounted     func(instance, binding string) (string, error)
+	PageErrors  func(instance, binding string, version uint64, errs []plugin.PageError) error
+	// ShotLog is what LogPageShot was given.
+	ShotLog []string
 	// Elements is what SurfaceElements returns.
 	Elements []plugin.SurfaceElement
 	// ActErr, when set, is Act's error.
@@ -191,6 +194,21 @@ func (s *Surfaces) PagePreferences(instance, id string, state *string) (string, 
 		return "", plugin.ErrFailedPrecondition
 	}
 	return s.Preferences(instance, id, state)
+}
+
+// ReportPageErrors implements plugin.Surfaces.
+func (s *Surfaces) ReportPageErrors(instance, binding string, version uint64, errs []plugin.PageError) error {
+	if s.PageErrors == nil {
+		return plugin.ErrFailedPrecondition
+	}
+	return s.PageErrors(instance, binding, version, errs)
+}
+
+// LogPageShot implements plugin.Surfaces.
+func (s *Surfaces) LogPageShot(plugin, surface, why string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ShotLog = append(s.ShotLog, plugin+"/"+surface+": "+why)
 }
 
 // SharedPreferences implements plugin.Surfaces.

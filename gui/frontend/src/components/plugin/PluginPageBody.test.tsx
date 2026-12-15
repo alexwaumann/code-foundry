@@ -1,15 +1,15 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { emptyContext } from "@/stores/context";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
-import { callFrontend, pagePreferences, watchFrontendEvents, watchFrontendResource } from "@/api/plugin";
+import { callFrontend, pagePreferences, reportPageErrors, watchFrontendEvents, watchFrontendResource } from "@/api/plugin";
 import { documentFetch } from "@/api/documentFetch";
 import { ViewContext } from "./context";
 import { PluginPageBody } from "./PluginPageBody";
 import { tabState } from "./pageState";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), callFrontend: vi.fn(), watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn(), watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn() }));
 
 /**
  * One document that is given another target, as a file viewer is when its tab goes on to the
@@ -33,14 +33,14 @@ function receive(instance: string | undefined, data: object, present = true) {
 const id = (instance: string) => "session-" + instance;
 const tabOf = (instance: string) => "tab " + instance;
 /** The body as it is for a target. Its place in the tree stays, so the document does too. */
-function view(instance: string) {
+function view(instance: string, version = 1) {
   const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], bundle };
   act(() => {
-    usePluginSurfacesStore.setState({ watches: { w: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version: 1, view: { nodes: [], page }, hostRendered: false, error: null } } });
+    usePluginSurfacesStore.setState({ watches: { w: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, view: { nodes: [], page }, hostRendered: false, error: null } } });
   });
   return (
     <ViewContext value={{ watchKey: "w", instance, viewTab: "", uiContext: emptyContext, inert: false }}>
-      <PluginPageBody page={page} version={1} identity={tabOf(instance)} tabId="t-1" provider="Reader">viewer</PluginPageBody>
+      <PluginPageBody page={page} version={version} identity={tabOf(instance)} tabId="t-1" provider="Reader">viewer</PluginPageBody>
     </ViewContext>
   );
 }
@@ -57,6 +57,7 @@ async function opened() {
 beforeEach(() => {
   messages.length = 0;
   vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
+  vi.mocked(reportPageErrors).mockReset().mockResolvedValue();
   vi.mocked(pagePreferences).mockReset().mockImplementation((instance) => Promise.resolve({ state: JSON.stringify({ of: instance }), shared: "" }));
   for (const api of [callFrontend, watchFrontendEvents, watchFrontendResource, documentFetch]) vi.mocked(api).mockReset();
 });
@@ -144,4 +145,72 @@ it("ends what the old target has running", async () => {
   expect(signals.map((s) => s?.aborted)).toEqual([true, true]);
   receive(B, { type: "cf:view:watch", source: "thread" });
   expect(watchFrontendEvents).toHaveBeenLastCalledWith(B, 1, "thread", expect.any(AbortSignal));
+});
+
+const failure = () => screen.queryByTestId("page-failure")?.textContent;
+const reported = () => vi.mocked(reportPageErrors).mock.calls;
+const native = (packet: object) => { act(() => { window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: mounts().at(-1), packet } })); }); };
+const retry = () => { fireEvent.click(screen.getByRole("button", { name: "Retry Reader" })); };
+const broken = { type: "cf:view:failed", kind: "error", message: "TypeError: no <b>rows</b>", where: "cf-package://bundle/ui/app.js:4:28" };
+const unloaded = { type: "cf:view:failed", kind: "load", message: "cf-package://bundle/ui/app.js", where: "" };
+
+it("says why a page failed, as text under the line, and tells the daemon", async () => {
+  render(view(A));
+  receive(undefined, broken);
+  await tick();
+  expect(screen.getByRole("status").textContent).toBe("Custom view failed");
+  expect(failure()).toBe("TypeError: no <b>rows</b> (ui/app.js:4:28)");
+  const doc = { instance: A, preferencesId: id(A), version: 1 };
+  expect(reported()).toEqual([[doc, [{ message: "TypeError: no <b>rows</b> (ui/app.js:4:28)", failed: true, count: 1 }]]]);
+  // A new document starts with a clean slate, here and there.
+  retry();
+  await tick();
+  expect(failure()).toBeUndefined();
+  expect(reported().slice(1)).toEqual([[doc, []]]);
+});
+
+it("names the line of an inline script and the file that an import misses", async () => {
+  render(view(A));
+  const doc = String(messages.find(m => m.type === "mount")?.srcDoc);
+  receive(undefined, { ...broken, message: "x", where: `cf-document://plugin/A/index.html:${String(doc.split("\n").length + 2)}:7` });
+  expect(failure()).toBe("x (ui/index.html:3:7)");
+  retry();
+  native({ type: "missing", url: "cf-package://bundle/ui/rows.js" });
+  receive(undefined, unloaded);
+  expect(failure()).toBe("Could not load ui/app.js: ui/rows.js is not in the plugin");
+  // What one document missed is not held against the next.
+  retry();
+  receive(undefined, unloaded);
+  expect(failure()).toBe("Could not load ui/app.js or a script it imports");
+  retry();
+  native({ type: "failed", reason: "The page's process ended" });
+  expect(failure()).toBe("The page's process ended");
+  await tick();
+});
+
+it("keeps what went wrong with the target and the version it is of", async () => {
+  const tab = await opened();
+  const rejection = { type: "cf:view:error", kind: "rejection", message: "Error: a", where: "" };
+  receive(A, rejection);
+  await tick();
+  expect(reported().at(-1)).toEqual([expect.objectContaining({ instance: A }), [{ message: "Unhandled rejection: Error: a", failed: false, count: 1 }]]);
+  tab.rerender(view(B));
+  // Work that the page still had for A fails now. B has nothing to do with it.
+  receive(A, rejection);
+  await tick();
+  expect(reported()).toHaveLength(1);
+  receive(B, broken);
+  await tick();
+  expect(reported().at(-1)).toEqual([expect.objectContaining({ instance: B }), [expect.objectContaining({ failed: true })]]);
+  expect(failure()).toBeTruthy();
+  tab.rerender(view(A));
+  expect(failure()).toBeUndefined();
+  receive(undefined, broken);
+  expect(failure()).toBeTruthy();
+  // The author saved the fix: the page opens again by itself.
+  const before = mounts().length;
+  tab.rerender(view(A, 2));
+  expect(failure()).toBeUndefined();
+  expect(mounts()).toHaveLength(before + 1);
+  await tick();
 });

@@ -1046,6 +1046,15 @@ export async function pagePreferences(instance: string, preferencesId: string, c
   return { state: stateJson, shared: sharedJson };
 }
 
+/** An error a page did not catch, as a line of plain text. `failed`: it ended the page. */
+export interface PageErrorReport { message: string; failed: boolean; count: number }
+
+/** Tells the daemon all that went wrong in the document on screen, for the plugin's log and the CLI. None: it is a new one. */
+export async function reportPageErrors(page: { instance: string; preferencesId: string; version: number }, errors: readonly PageErrorReport[]): Promise<void> {
+  const c = await daemon.client(PluginService);
+  await c.reportPageErrors({ ...page, version: BigInt(page.version), errors: [...errors] }, { timeoutMs: 15000 });
+}
+
 export type ResourceResultView = { ok: true; data: unknown } | ({ ok: false } & PageFailure);
 
 export async function* watchFrontendResource(req: {

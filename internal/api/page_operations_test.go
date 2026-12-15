@@ -139,61 +139,29 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	p.manager = m
 	tab, closeTab := context.WithCancel(t.Context())
 	p.closeTab = closeTab
-	p.mounted = p.mountSettled(tab)
+	p.mounted = p.mount(tab, "main", command.Context{})
 	doc := p.pages.artifact(t, "branch.html", "<!-- cf:artifact -->branch")
 	p.file = &v1.ArtifactResourceQuery{Path: doc.Path, ArtifactId: doc.ArtifactID, DocumentId: doc.DocumentID, Resource: "pr.branch"}
 	return p
 }
 
-// mountSettled opens the demo plugin's main tab at the version it keeps. The plugin store
-// follows the plugin's starts in a loop of its own, and Enable and mount do not wait for it:
-// a loop that read "not running" just before the plugin ran closes the page mounted since,
-// and then opens it again at the next version, which refuses every call to the first. A tab
-// that is open across a start is opened by that loop, once it has seen the plugin run, so
-// nothing it still has to do closes that page, or one mounted after it.
-func (p *operationPages) mountSettled(ctx context.Context) *v1.CallFrontendRequest {
-	p.t.Helper()
-	key, views := p.watchTab(ctx, "main", command.Context{})
-	before := p.shown(views, "")
-	if _, err := p.manager.Restart(ctx, "demo"); err != nil {
-		p.t.Fatal(err)
-	}
-	return mountedCall(key, p.shown(views, before.Frontend.PackageSession))
-}
-
 // mount opens a tab of the demo plugin until ctx ends.
 func (p *operationPages) mount(ctx context.Context, surface string, in command.Context) *v1.CallFrontendRequest {
-	p.t.Helper()
-	key, views := p.watchTab(ctx, surface, in)
-	return mountedCall(key, p.shown(views, ""))
-}
-
-func (p *operationPages) watchTab(ctx context.Context, surface string, in command.Context) (string, <-chan plugin.SurfaceUpdate) {
 	p.t.Helper()
 	key, views, err := p.manager.WatchSurface(ctx, plugin.SurfaceRef{Plugin: "demo", Surface: surface, Context: in})
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	return key, views
-}
-
-// shown is the next page a tab shows that is not of the plugin's run before.
-func (p *operationPages) shown(views <-chan plugin.SurfaceUpdate, before string) *plugin.SurfaceView {
-	p.t.Helper()
 	for {
 		select {
 		case ev := <-views:
-			if v := ev.View; v != nil && v.Frontend != nil && v.Frontend.PackageSession != before {
-				return v
+			if v := ev.View; v != nil && v.Frontend != nil {
+				return &v1.CallFrontendRequest{Instance: key, Version: v.Version, Binding: v.PreferencesID, Command: "pr.branch", ReadOnly: true}
 			}
 		case <-time.After(5 * time.Second):
 			p.t.Fatal("the plugin's page did not open")
 		}
 	}
-}
-
-func mountedCall(key string, v *plugin.SurfaceView) *v1.CallFrontendRequest {
-	return &v1.CallFrontendRequest{Instance: key, Version: v.Version, Binding: v.PreferencesID, Command: "pr.branch", ReadOnly: true}
 }
 
 func threadPullRequest(_ context.Context, id string) (string, int, bool) {

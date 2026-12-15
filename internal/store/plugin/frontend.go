@@ -171,6 +171,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 		return
 	}
 	in.version++
+	in.forgetPageErrorsLocked()
 	in.base, _ = json.Marshal(v)
 	in.view, in.frontend, in.hostRendered, in.closedFor = v, pg, false, ""
 	in.assets = nil
