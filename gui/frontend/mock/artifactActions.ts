@@ -93,7 +93,7 @@ export function artifactActionHandlers(world: World): Handlers {
       if (calls.has(key) || calls.size >= 8) throw new ConnectError("action pending", Code.FailedPrecondition);
       active.set(documentId, calls);
       calls.add(key);
-      const run = (yes: boolean) => world.invoke(command, create(UiContextSchema, { origin: CallOrigin.PAGE }), args, yes, true, signal);
+      const run = (yes: boolean) => world.invoke(command, create(UiContextSchema, { origin: CallOrigin.PAGE, pagePath: req.path }), args, yes, true, signal);
       const caller = "HTML artifact " + JSON.stringify(basename(req.path));
       async function* ask(id: string, message: MessageInitShape<typeof ArtifactActionResponseSchema>) {
         const { live, leave } = world.events.join(signal, source => source === EventSource.PAGE);

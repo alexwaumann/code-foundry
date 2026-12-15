@@ -23,14 +23,16 @@ const (
 
 // CallOrigin says what asked for a command when it is not what the context looks like. A
 // page's call has the context of the CLI inside its thread, and a plugin's has whatever the
-// plugin or its panel gave. A setting's user_only and a page's confirmation read it.
+// plugin or its panel gave. A setting's user_only and the question to an
+// unnamed caller read it.
 type CallOrigin int32
 
 const (
-	// The GUI's own controls, which also send a view. With no view the caller is unknown,
-	// and the daemon treats it as a page (docs/notes/page-verb-gate.md).
+	// The GUI's own controls, which also send a view. With no view the caller is
+	// unnamed: the daemon asks before any command that is not read-only.
 	CallOrigin_CALL_ORIGIN_UNSPECIFIED CallOrigin = 0
-	// A page shown in the app. Only the GUI's bridge host sets it, never the page.
+	// A page shown in the app. Only the GUI's bridge host sets it, never the page. It goes
+	// with page_path: without one the caller is unnamed.
 	CallOrigin_CALL_ORIGIN_PAGE CallOrigin = 1
 	// A plugin: host/invoke, or a command button of its panel.
 	CallOrigin_CALL_ORIGIN_PLUGIN CallOrigin = 2

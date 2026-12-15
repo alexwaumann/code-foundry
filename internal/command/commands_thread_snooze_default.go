@@ -37,7 +37,6 @@ func threadSnoozeDefault(b ThreadBackend, idArg ArgSpec) Command {
 	}
 	cmd := Command{
 		Name:  "thread.snooze.default",
-		Page:  PageState,
 		Title: "Snooze to Default",
 		Description: "Snooze a thread to your default snooze (Settings: Default snooze; tomorrow at 9:00 AM unless you change it), " +
 			"or save it for later when that is the default. As thread snooze with that time.",

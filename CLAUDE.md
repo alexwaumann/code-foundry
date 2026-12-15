@@ -68,7 +68,7 @@ make gui-dev    # make build, then the GUI with hot reload (auto-starts the daem
   `docs/notes/testing-gotchas.md`.
 - Daemon rules (refusals, git detection) are tested in Go, not through the mock.
 - The mock daemon (`gui/frontend/mock`) behaves as the real one does. What the Go registry
-  declares (a command's title, args, chords, confirmation, page class; the settings schema) it
+  declares (a command's title, args, chords, confirmation; the settings schema) it
   reads from `mock/gen/`, never from a copy written by hand: after changing a command or a
   setting, run `make mockgen` and commit the result (`make check` refuses a stale one). What a
   command does is the mock's to write: `verb(name, …)` in its area's file under `mock/areas/`,

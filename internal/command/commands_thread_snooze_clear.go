@@ -45,7 +45,6 @@ func activeWoken(b ThreadBackend) func(Context) bool {
 func threadSnoozeClear(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:    "thread.snooze.clear",
-		Page:    PageState,
 		NoIndex: true,
 		Title:   "Clear Snooze Ended",
 		Description: "Clear a woken thread's \"snooze ended\": it stays where it is, idle at its prompt. " +

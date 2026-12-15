@@ -38,7 +38,7 @@ func newNotificationRegistry(t *testing.T, fail error) (*command.Registry, *noti
 		for _, a := range args {
 			specs = append(specs, command.ArgSpec{Name: a, Type: command.String})
 		}
-		return command.Command{Name: name, Title: name, Category: "Test", Page: command.PageState, Args: specs,
+		return command.Command{Name: name, Title: name, Category: "Test", Args: specs,
 			Run: func(_ context.Context, uctx command.Context, a command.Args) (command.Result, error) {
 				got := map[string]string{}
 				for _, n := range args {

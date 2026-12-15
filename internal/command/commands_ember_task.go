@@ -48,7 +48,6 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 	return r.RegisterAll(
 		Command{
 			Name:      "ember.task.add",
-			Page:      PageDrives,
 			NoPalette: true,
 			Title:     "Ember: Add Task",
 			Description: "Add a task to Ember's board, at the end (state todo unless given). A subtask names its parent " +
@@ -84,7 +83,6 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 		},
 		Command{
 			Name:      "ember.task.update",
-			Page:      PageDrives,
 			NoPalette: true,
 			Title:     "Ember: Update Task",
 			Description: "Change a task: its title, detail, state, worker thread or outcome. Done stamps its done time; " +
@@ -115,7 +113,6 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 		},
 		Command{
 			Name:      "ember.task.done",
-			Page:      PageState,
 			NoPalette: true,
 			Title:     "Ember: Task Done",
 			Description: "Save a review version and mark the task done with its outcome. Each completion saves another version. With branch, " +
@@ -169,7 +166,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 		Command{
 			Name: "ember.task.revise", Title: "Ember: Reopen Reviewed Task", Category: emberCategory,
 			Description: "Reopen the current done result with its worker, clearing the outcome. Refuses an outdated receipt. Send the worker the requested changes, then use ember task done again.",
-			NoPalette:   true, NoIndex: true, NoKeybinding: true, Page: PageState,
+			NoPalette:   true, NoIndex: true, NoKeybinding: true,
 			Args: []ArgSpec{{Name: "receipt", Type: String, Required: true, Positional: true, Description: "Exact taskId@updatedAtMs from the review"}},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				if err := emberPrivateAccess(c, d.Ember, "versions"); err != nil {
@@ -187,7 +184,6 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 		emberTaskStart(r, d),
 		Command{
 			Name:         "ember.task.cancel",
-			Page:         PageState,
 			NoPalette:    true,
 			Title:        "Ember: Cancel Task",
 			Description:  "Cancel a task, saying why. Its worker thread, if any, is left as it is.",

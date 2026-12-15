@@ -13,24 +13,17 @@ import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
-import { callerIsUser, callerUntrusted, givenArg, goQuote, pageAskFits, untrusted } from "./invoke";
-import { pageAsks } from "./areas/settingsCommands";
+import { callerIsUser, callerUnnamed, givenArg, goQuote } from "./invoke";
 import { GO_RESULT, goStruct, layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
 import type { World } from "./world";
 
 /** defaultShell: the user's login shell ($SHELL of the mock's user). */
 export const DEFAULT_SHELL: readonly string[] = ["/bin/zsh", "-l"];
 
-/**
- * resetAsks: a reset starts the old terminal's argv again, so one started with a command
- * line of its own (terminal.new --argv, which asks a page) asks a page again before its
- * reset runs it. A plain shell's reset runs unasked, as a plain shell's start does.
- */
-function resetAsks(ctx: UiContext | undefined, old: { id: string; argv: readonly string[] }): void {
-  if (old.argv.length === 0 || (old.argv.length === DEFAULT_SHELL.length && old.argv.every((w, i) => w === DEFAULT_SHELL[i]))) return;
-  const ask = `Run this?\nterminal.reset --id ${goQuote(old.id)}\nIt starts again: ${old.argv.map(goQuote).join(" ")}`;
-  if (callerUntrusted(ctx)) pageAskFits("terminal.reset", ask);
-  pageAsks(ctx, "terminal.reset", "Reset Terminal", "Allow", ask);
+/** resetDetail: the command line a reset starts again, when it is not the plain shell's. */
+function resetDetail(old: { argv: readonly string[] }): string {
+  if (old.argv.length === 0 || (old.argv.length === DEFAULT_SHELL.length && old.argv.every((w, i) => w === DEFAULT_SHELL[i]))) return "";
+  return `It starts again: ${old.argv.map(goQuote).join(" ")}`;
 }
 /** How long a new shell takes to print its prompt before --run types into it (typeRun's wait). */
 const RUN_PROMPT_MS = 150;
@@ -417,8 +410,8 @@ export function terminalCommands(world: World): CommandEntry[] {
     }),
     verb("terminal.list", {
       run: (ctx) => {
-        // A page does not read what was typed in a terminal (terminalsFor).
-        const hide = untrusted(ctx);
+        // An unnamed caller does not read what was typed in a terminal (terminalsFor).
+        const hide = callerUnnamed(ctx);
         const terms = world.terminalList().map((t) => (hide ? { ...t, foreground: "", lastCommand: "" } : t));
         const rows = [["ID", "STATE", "CWD", "RUNNING", "LABELS"]];
         for (const t of terms) {
@@ -462,9 +455,9 @@ export function terminalCommands(world: World): CommandEntry[] {
     verb("terminal.reset", {
       when: (ctx) => hasTerminal(ctx) && isPanelTerminal(ctx),
       whyUnavailable: notShell,
-      run: async (ctx, a) => {
+      callDetail: (_ctx, a) => resetDetail(findShell(world, a.id ?? "", "reset")),
+      run: async (_ctx, a) => {
         const old = findShell(world, a.id ?? "", "reset");
-        resetAsks(ctx, old);
         const { cwd, labels } = resetPlace(world, old);
         labels[REPLACES] = old.id;
         const t = world.create(old.argv, cwd, labels, "shell", { cols: old.cols, rows: old.rows });

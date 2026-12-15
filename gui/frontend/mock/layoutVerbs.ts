@@ -9,8 +9,7 @@
 import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
-import { callerIsUser, callerUntrusted, fromWindow, givenArg } from "./invoke";
-import { pageAsks } from "./areas/settingsCommands";
+import { callerIsUser, callerUnnamed, fromWindow, givenArg } from "./invoke";
 import { afterCount, eachThread } from "./areas/lifecycleWords";
 import { GO_RESULT, goStruct, layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State } from "./layout";
 
@@ -139,12 +138,10 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
     return changed === false ? { ...out, message: `${out.message} (nothing changed)` } : out;
   };
   const placed = (r: ReturnType<MockLayout["apply"]>) => `tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""} of space ${r.result.space ?? ""}`;
-  // usersDraftOp: a page asks the user first, showing the draft; a thread does not end the user's draft.
-  const usersDraft = (c: UiContext | undefined, name: string, title: string, label: string, id: string) => {
-    if (callerUntrusted(c)) {
-      const d = L.state().spaces.flatMap((sp) => sp.drafts ?? []).find((x) => x.id === id);
-      pageAsks(c, name, title, label, `${label} the draft ${JSON.stringify(d?.label || id)}? Its text is lost.`);
-    } else if (!fromUser(c) && c?.origin !== CallOrigin.PLUGIN) refuse(`${name}: draft ${id} is the user's: a thread does not end it (the user can, from its row in the sidebar)`, "unavailable");
+  // usersDraftOp: a thread does not end the user's draft.
+  const usersDraft = (c: UiContext | undefined, name: string, id: string) => {
+    const origin = c?.origin ?? CallOrigin.UNSPECIFIED;
+    if ((origin === CallOrigin.UNSPECIFIED || origin === CallOrigin.CLI) && !callerUnnamed(c) && !fromUser(c)) refuse(`${name}: draft ${id} is the user's: a thread does not end it (the user can, from its row in the sidebar)`, "unavailable");
   };
   const entries: Entry[] = [
     {
@@ -294,14 +291,14 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
     {
       name: "composer.draft.clear",
       run: (c, a) => {
-        usersDraft(c, "composer.draft.clear", "Clear Draft", "Clear", a.draft ?? "");
+        usersDraft(c, "composer.draft.clear", a.draft ?? "");
         return said(c, run(c, { op: "clear_draft", draft: a.draft ?? "" }, !fromUser(c), () => `cleared draft ${a.draft ?? ""}`));
       },
     },
     {
       name: "composer.draft.discard",
       run: (c, a) => {
-        usersDraft(c, "composer.draft.discard", "Discard Draft", "Discard", a.draft ?? "");
+        usersDraft(c, "composer.draft.discard", a.draft ?? "");
         return said(c, run(c, { op: "discard_draft", draft: a.draft ?? "" }, !fromUser(c), () => `discarded draft ${a.draft ?? ""}`));
       },
     },

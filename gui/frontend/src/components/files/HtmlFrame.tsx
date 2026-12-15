@@ -405,7 +405,7 @@ export function HtmlFrame({
       const link = pageOpenUrl(e.data);
       if (link !== null) {
         const now = performance.now();
-        if (!present.current() || now - openedAt.current < OPEN_GAP_MS) return;
+        if (check || !present.current() || now - openedAt.current < OPEN_GAP_MS) return;
         openedAt.current = now;
         void openUrl(link);
         return;

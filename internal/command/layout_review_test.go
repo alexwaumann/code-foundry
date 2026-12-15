@@ -101,8 +101,7 @@ func TestThreadOpenAtADropPlace(t *testing.T) {
 }
 
 // Drafts are the user's text: a thread's model can read their ids (layout show) but cannot
-// discard or clear one, and a page's call asks the user first. The window, the user's CLI and
-// a plugin end one as before.
+// discard or clear one. The window, the user's CLI, a plugin and a trusted page end one.
 func TestDraftsAreTheUsers(t *testing.T) {
 	for _, verb := range []string{"composer.draft.discard", "composer.draft.clear"} {
 		t.Run(verb, func(t *testing.T) {
@@ -121,16 +120,8 @@ func TestDraftsAreTheUsers(t *testing.T) {
 			if !errors.As(err, &fe) || !strings.Contains(err.Error(), "the user's") || drafts() != 1 {
 				t.Fatalf("from a thread: %v, %d drafts; want a refusal and the draft kept", err, drafts())
 			}
-			_, err = f.run(t, fromPage, verb, map[string]string{"draft": d})
-			var ce *command.ConfirmError
-			if !errors.As(err, &ce) || !strings.Contains(ce.Message, `"Fix the login"`) || drafts() != 1 {
-				t.Fatalf("from a page: %v, %d drafts; want the user asked, naming the draft", err, drafts())
-			}
-			f.must(t, fromPage, verb, map[string]string{"draft": d}, command.Confirmed(true))
-			if drafts() != 0 {
-				t.Fatal("the page's call the user allowed did not end the draft")
-			}
-			for _, uctx := range []command.Context{fromApp, fromCLI, {Origin: command.OriginPlugin}} {
+			f.must(t, fromApp, verb, map[string]string{"draft": d})
+			for _, uctx := range []command.Context{fromApp, fromCLI, {Origin: command.OriginPlugin}, fromPage} {
 				d := draft()
 				f.must(t, uctx, verb, map[string]string{"draft": d})
 				if drafts() != 0 {
@@ -141,9 +132,9 @@ func TestDraftsAreTheUsers(t *testing.T) {
 	}
 }
 
-// terminal.reset starts the old terminal's argv again: from a page, a terminal started with
-// a command line of its own asks as terminal.new --argv does; a plain shell's reset does not.
-func TestTerminalResetFromAPage(t *testing.T) {
+// terminal.reset starts the old terminal's argv again, so an unnamed caller's question shows a
+// command line that is not the plain shell's. Nobody else is asked.
+func TestTerminalResetShowsItsCommandLine(t *testing.T) {
 	t.Setenv("SHELL", "/bin/zsh")
 	for _, tt := range []struct {
 		name string
@@ -151,8 +142,8 @@ func TestTerminalResetFromAPage(t *testing.T) {
 		uctx command.Context
 		asks bool
 	}{
-		{"a page resets a plain shell", []string{"/bin/zsh", "-l"}, fromPage, false},
-		{"a page resets a custom command line", []string{"node", "server.js", "--port", "3000"}, fromPage, true},
+		{"a page resets a custom command line", []string{"node", "server.js"}, fromPage, false},
+		{"an unnamed caller resets a custom command line", []string{"node", "server.js", "--port", "3000"}, command.Context{Origin: command.OriginUnknown}, true},
 		{"the window resets a custom command line", []string{"node", "server.js"}, fromApp, false},
 		{"a thread resets a custom command line", []string{"node", "server.js"}, fromThread, false},
 	} {

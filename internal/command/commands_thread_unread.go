@@ -31,7 +31,6 @@ type UnreadBackend interface {
 func threadUnread(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name: "thread.unread",
-		Page: PageState,
 		// The user's own attention, like thread.snooze.clear: no agent needs it.
 		NoIndex: true,
 		Title:   "Mark as Unread",

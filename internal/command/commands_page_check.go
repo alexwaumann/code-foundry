@@ -86,8 +86,9 @@ func RegisterPageCheck(r *Registry, b PageChecker) error {
 			if b == nil {
 				return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon checks no pages"))
 			}
-			// A page checking a page (itself, most likely) would render it again and again.
-			if uctx.Untrusted() {
+			// A page checking a page (itself, most likely) would render it again and again, and
+			// a check runs read-only commands like this one.
+			if uctx.Origin == OriginPage || uctx.Unnamed() {
 				return Result{}, connect.NewError(connect.CodePermissionDenied, errors.New("a page cannot check a page: run page.check from the CLI"))
 			}
 			width := a.Int("width")

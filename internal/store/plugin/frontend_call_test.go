@@ -32,7 +32,7 @@ func TestFrontendCalls(t *testing.T) {
 				}
 				return command.Result{Message: "found", JSON: map[string]int{"count": 2}}, nil
 			}},
-		command.Command{Name: "thread.pin", Title: "Pin", Category: "Thread", Page: command.PageState,
+		command.Command{Name: "thread.pin", Title: "Pin", Category: "Thread",
 			Args: []command.ArgSpec{id, {Name: "pinned", Type: command.Bool}}, Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
 				if c.Origin != command.OriginPlugin || a.String("id") != "s-1" || c.ActiveThreadID != "s-1" || a.Bool("pinned") || !a.Has("pinned") {
 					t.Errorf("target %+v args %+v", c, a)
@@ -40,7 +40,7 @@ func TestFrontendCalls(t *testing.T) {
 				pins++
 				return command.Result{Message: "unpinned", JSON: map[string]string{"name": "private"}}, nil
 			}},
-		command.Command{Name: "thread.rename", Title: "Rename", Category: "Thread", Page: command.PageState,
+		command.Command{Name: "thread.rename", Title: "Rename", Category: "Thread",
 			Args: []command.ArgSpec{id, {Name: "name", Type: command.String, Required: true}}, Confirm: "Rename to {name}?",
 			Run: func(_ context.Context, _ command.Context, _ command.Args) (command.Result, error) {
 				t.Fatal("confirmed for the user")

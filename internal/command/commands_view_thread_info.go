@@ -15,7 +15,6 @@ const ViewThreadInfo = "thread-info"
 func (d ViewDeps) threadInfoCommand() Command {
 	return Command{
 		Name:        "view.thread-info",
-		Page:        PageState,
 		NoIndex:     true,
 		Title:       "Toggle Thread Info",
 		Description: "Show or hide the focused thread's info card beside its conversation: its checkout, branch and pull requests, git state, shells, related threads and agents, MCP servers, context and usage. Each thread keeps its own choice (thread.info).",

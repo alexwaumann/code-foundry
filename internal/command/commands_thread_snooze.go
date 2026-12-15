@@ -25,7 +25,6 @@ import (
 func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.snooze",
-		Page:  PageState,
 		Title: "Snooze or Unsnooze Thread",
 		Description: "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin " +
 			"are left as they are; then it returns needing attention (\"snooze ended\"). " +

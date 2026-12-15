@@ -150,7 +150,7 @@ func TestBuiltinCommands(t *testing.T) {
 		{name: "ui.notify missing title", cmd: "ui.notify", wantErr: command.ErrInvalidArgs},
 		{name: "ui.palette.open", cmd: "ui.palette.open", args: map[string]string{"query": "term"}, wantMsg: "windows=2",
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{Query: "term"}}}},
-		{name: "ui.palette.open from a page opens it empty", cmd: "ui.palette.open", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage},
+		{name: "ui.palette.open from an unnamed caller opens it empty", cmd: "ui.palette.open", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown},
 			args: map[string]string{"query": "term"}, wantMsg: "windows=2",
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{}}}},
 		{name: "ui.palette.open from a thread's CLI keeps the text", cmd: "ui.palette.open", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI},

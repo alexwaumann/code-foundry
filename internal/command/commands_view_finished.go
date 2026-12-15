@@ -17,7 +17,6 @@ const ViewFinishedNext = "finished.next"
 func (d ViewDeps) finishedNextCommand() Command {
 	return Command{
 		Name:        "thread.finished.next",
-		Page:        PageState,
 		Title:       "Next Finished Thread",
 		Description: "Open the thread that finished most recently and you have not seen, in any space: its space is shown and its tab focused.",
 		Category:    "View",

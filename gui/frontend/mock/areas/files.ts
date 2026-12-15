@@ -25,7 +25,7 @@ import { resolveCheckout, resolveSources, sourceEntries } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { splitIncludeSetting, suggestIncludeIgnored } from "../includeIgnored";
-import { blankArg, byteSize, callerThread, callSignal, confirmedIn, fromWindow, givenArg, goQuote, untrusted } from "../invoke";
+import { blankArg, byteSize, callerThread, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed } from "../invoke";
 import { formatPageCheck, nextCheckLine, pageCheckFailed, pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
@@ -118,7 +118,7 @@ function pageCommands(world: World): CommandEntry[] {
     verb("page.check", {
       run: async (ctx, a) => {
         // A page checking a page (itself, most likely) would render it again and again.
-        if (untrusted(ctx)) throw new ConnectError("a page cannot check a page: run page.check from the CLI", Code.PermissionDenied);
+        if (ctx?.origin === CallOrigin.PAGE || callerUnnamed(ctx)) throw new ConnectError("a page cannot check a page: run page.check from the CLI", Code.PermissionDenied);
         const width = Number(a.width ?? "720");
         if (width < 280 || width > 1600) throw new CommandError("invalid", `--width ${String(width)} is out of bounds (280 to 1600)`);
         const settle = parseGoDuration(a.settle ?? "");
@@ -287,7 +287,7 @@ function exportCommand(world: World): CommandEntry {
   };
   return verb("file.export", {
     when: (c) => Boolean(c?.activeThreadId),
-    pageDetail: (ctx, a) => {
+    callDetail: (ctx, a) => {
       const p = plan(ctx, a);
       return `Saves ${byteSize(p.contents.length)} to ${p.target.path}`;
     },
@@ -312,7 +312,7 @@ function exportCommand(world: World): CommandEntry {
         req.size = BigInt(m[1] ?? "0");
         req.modifiedAt = BigInt(m[2] ?? "0");
         replace = true;
-      } else if (confirmedIn(ctx) && !untrusted(ctx)) req.force = true;
+      } else if (confirmedIn(ctx) && !callerUnnamed(ctx)) req.force = true;
       else req.create = true;
       let written: ReturnType<MockFiles["writeFile"]>;
       try {

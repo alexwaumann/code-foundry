@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { daemonCommand, declaredCommand } from "./gen";
-import { asksPage, checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, pageConfirm, pageQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, untrusted, type CallContext, type IdKind } from "./invoke";
+import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry } from "./command";
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
@@ -6460,10 +6460,10 @@ export class World {
   /**
    * Registry.Invoke (internal/command/registry.go), in its order: the name, the args'
    * syntax, id suffixes, availability (with the explicit context-bound args laid over the
-   * caller's context), required args, the confirmation, and a page's question; then the
+   * caller's context), required args, the confirmation, and an unnamed caller's question; then the
    * entry's run, which sees the effective context and the parsed args. `fromRpc` is a call
-   * over CommandService.Invoke: only such a caller can be an untrusted one (a page, or one
-   * that named neither an origin nor a view); the mock's own calls are the app's.
+   * over CommandService.Invoke: only such a caller can be an unnamed one (Context.Unnamed);
+   * the mock's own calls are the app's.
    */
   invoke(name: string, ctx: UiContext | undefined, raw: Record<string, string>, confirmed = false, fromRpc = false, signal?: AbortSignal): string | Promise<InvokeOut> {
     const entry = this.effectiveRegistry().find((e) => e.cmd.name === name);
@@ -6501,9 +6501,9 @@ export class World {
       throw new CommandError("unavailable", `${name}: not available in this context${why ? `: ${why}` : ""}`);
     }
     checkRequired(name, cmd.args, decl, args);
-    const isUntrusted = fromRpc && untrusted(ctx);
+    const isUnnamed = fromRpc && unnamed(ctx);
     const caller = ctx?.activeThreadId ?? "";
-    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, untrusted: isUntrusted, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal };
+    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, confirmed, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal };
     const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
     // ConfirmError.Title is the command's own Title, not its DynamicTitle.
@@ -6517,16 +6517,16 @@ export class World {
         if (computed.has("confirmLabel") && typeof cmd.confirmLabel === "function") label = cmd.confirmLabel(call, values) || label;
         const bind: Record<string, string> = {};
         if (decl.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, message) : confirmDigest(message);
-        throw new ConfirmNeeded(name, title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, decl.confirmTone ?? "", bind);
+        throw new ConfirmNeeded(name, title, isUnnamed ? unnamedConfirm(name, cmd.args, decl, args, message) : message, label, {}, decl.confirmTone ?? "", bind);
       }
     } else if (cmd.confirm && !confirmed && (cmd.confirmIf?.(call, values) ?? true)) {
       // No template: a plugin's command, or a question the daemon's own Run raises.
       const label = typeof cmd.confirmLabel === "function" ? cmd.confirmLabel(call, values) : cmd.confirmLabel;
       const message = cmd.confirm(call, values);
-      throw new ConfirmNeeded(name, title, isUntrusted ? pageConfirm(name, cmd.args, decl, args, message) : message, label, {}, cmd.confirmTone ?? "");
+      throw new ConfirmNeeded(name, title, isUnnamed ? unnamedConfirm(name, cmd.args, decl, args, message) : message, label, {}, cmd.confirmTone ?? "");
     }
-    if (!confirmed && isUntrusted && asksPage(cmd.readOnly ?? false, cmd.args, decl, args)) {
-      throw new ConfirmNeeded(name, title, pageQuestion(name, cmd.args, decl, args, cmd.pageDetail?.(call, values) ?? ""), "Allow");
+    if (!confirmed && isUnnamed && !cmd.readOnly) {
+      throw new ConfirmNeeded(name, title, unnamedQuestion(name, cmd.args, decl, args, cmd.callDetail?.(call, values) ?? ""), "Allow");
     }
     // shortIDHint: a NotFound after an id too short to be a suffix says so.
     const hinted = (err: unknown): unknown => {

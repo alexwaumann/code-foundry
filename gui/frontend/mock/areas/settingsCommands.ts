@@ -7,9 +7,9 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
 import { goJSON } from "../goJson";
-import { callerIsUser, callerUntrusted, confirmedIn, goQuote } from "../invoke";
+import { callerIsUser, goQuote } from "../invoke";
 import type { SettingsSnapshotInit } from "../settings";
-import { ConfirmNeeded, type World } from "../world";
+import { type World } from "../world";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 
 type Field = Pick<SettingField, "key" | "title" | "description" | "type" | "defaultValue" | "userOnly" | "page" | "restartRequired">;
@@ -45,20 +45,8 @@ export function settingsWarnings(snap: SettingsSnapshotInit, key: string): strin
   return out;
 }
 
-/** askValue: a value as a dialog shows it, quoted, and cut past 200 characters with a marker. */
-function askValue(v: string): string {
-  const r = Array.from(v);
-  if (r.length <= 200) return goQuote(v);
-  return `${goQuote(r.slice(0, 200).join(""))}… (${String(r.length - 200)} more characters not shown)`;
-}
-
-/** pageAsks: an untrusted caller's change waits for the user's yes, which the confirmed re-invoke carries. */
-export function pageAsks(ctx: UiContext | undefined, command: string, title: string, label: string, ask: string): void {
-  if (callerUntrusted(ctx) && !confirmedIn(ctx)) throw new ConfirmNeeded(command, title, ask, label);
-}
-
-/** settingChange: a user-only setting refuses all but the user; any other asks a page's user first. */
-function settingChange(world: World, ctx: UiContext | undefined, f: Field, command: string, title: string, label: string, ask: string): void {
+/** settingChange: a user-only setting refuses all but the user. */
+function settingChange(world: World, ctx: UiContext | undefined, f: Field): void {
   if (f.userOnly && !callerIsUser(ctx)) {
     let place = "Settings";
     const page = world.settings.pages().find((p) => p.id === f.page);
@@ -66,7 +54,6 @@ function settingChange(world: World, ctx: UiContext | undefined, f: Field, comma
     if (f.title) place += ` → ${f.title}`;
     throw new CommandError("unavailable", `${f.key} can only be changed by hand, in ${place}; a command from a thread (its terminal too), a page or a plugin cannot change it`, true);
   }
-  pageAsks(ctx, command, title, label, ask);
 }
 
 /** The field of key, or the daemon's refusal of a key it does not know. */
@@ -106,7 +93,7 @@ export function settingsCommands(world: World): CommandEntry[] {
       run: (ctx, a) => {
         const key = a.key ?? "";
         const f = field(world, key);
-        settingChange(world, ctx, f, "settings.set", "Change Setting", "Change", `Change ${key} to ${askValue(a.value ?? "")}?`);
+        settingChange(world, ctx, f);
         const snap = world.settings.update({ [key]: a.value ?? "" });
         const v = snap.values?.[key] ?? "";
         return out(`${key} = ${goQuote(v)}${restartNote(f)}`, settingValue(f, v), settingsWarnings(snap, ""));
@@ -116,7 +103,7 @@ export function settingsCommands(world: World): CommandEntry[] {
       run: (ctx, a) => {
         const key = a.key ?? "";
         const f = field(world, key);
-        settingChange(world, ctx, f, "settings.reset", "Reset Setting", "Reset", `Reset ${key} to its default, ${askValue(f.defaultValue)}?`);
+        settingChange(world, ctx, f);
         const snap = world.settings.update({ [key]: "" });
         const v = snap.values?.[key] ?? "";
         return out(`${key} = ${goQuote(v)} (default)${restartNote(f)}`, settingValue(f, v), settingsWarnings(snap, ""));

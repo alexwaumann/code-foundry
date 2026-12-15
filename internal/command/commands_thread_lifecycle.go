@@ -149,7 +149,6 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 	return r.RegisterAll(
 		Command{
 			Name:  "thread.new",
-			Page:  PageDrives,
 			Title: "New Thread",
 			Description: "Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. " +
 				"Inside a thread it copies that thread's projects, branch and mode. " +
@@ -302,7 +301,6 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		threadNewLike(r, b, e, o),
 		Command{
 			Name:         "thread.focus",
-			Page:         PageState,
 			NoPalette:    true,
 			Title:        "Focus Thread",
 			Description:  "Show a thread in every connected window: the shell window switches to the thread's space and focuses its tab, opening it when it is closed (thread.open --focus).",
@@ -334,7 +332,6 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		},
 		Command{
 			Name:        "thread.rename",
-			Page:        PageState,
 			Title:       "Rename Thread",
 			Description: "Set the thread's name. Turns off automatic naming.",
 			Category:    "Thread",
@@ -351,7 +348,6 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		},
 		Command{
 			Name:        "thread.regenerate-name",
-			Page:        PageState,
 			NoIndex:     true,
 			Title:       "Regenerate Thread Name",
 			Description: "Name the thread again by its overall task, from its first message and latest turns.",
@@ -368,7 +364,6 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		},
 		Command{
 			Name:        "thread.fork",
-			Page:        PageState,
 			Title:       "Fork Thread",
 			Description: "Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. The fork works in this thread's checkouts as they are now: files are never rewound to that turn.",
 			Category:    "Thread",
@@ -390,7 +385,6 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		},
 		Command{
 			Name:         "thread.remove",
-			Page:         PageState,
 			Title:        "Remove Thread",
 			Description:  "Forget a thread, stopping Claude first if it runs.",
 			Category:     "Thread",

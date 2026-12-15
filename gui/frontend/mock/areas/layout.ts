@@ -28,7 +28,7 @@ import { CommandError, wrapError } from "../errors";
 import { SETTING_PAGES } from "../gen";
 import type { InvokeOut } from "../gitops";
 import { goReadValue } from "../goJson";
-import { blankArg, callerIsUser, callerThread, callerUntrusted, fromWindow, givenArg, goQuote } from "../invoke";
+import { blankArg, callerIsUser, callerThread, callerUnnamed, fromWindow, givenArg, goQuote } from "../invoke";
 import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
 import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
@@ -290,7 +290,7 @@ function viewed(world: World, id: string): boolean {
 
 /** layoutFor: a page's or an unnamed caller's copy leaves out the command lines a terminal ran. */
 function layoutFor(ctx: Ctx, st: State): State {
-  if (!callerUntrusted(ctx)) return st;
+  if (!callerUnnamed(ctx)) return st;
   const c = structuredClone(st);
   const withoutRan = (tb: Tab | undefined) => {
     if (!tb?.params?.ran) return;
@@ -1695,8 +1695,8 @@ const NOTIFY_LEVELS: Record<string, UiIntent_Notify_Level> = { success: UiIntent
 function uiCommands(world: World): CommandEntry[] {
   return [
     verb("ui.palette.open", {
-      // A page's query is not put in front of the user.
-      run: (ctx, a) => world.emitTo({ intent: { case: "openPalette", value: { query: callerUntrusted(ctx) ? "" : (a.query ?? "") } } }).result(),
+      // An unnamed caller's query is not put in front of the user.
+      run: (ctx, a) => world.emitTo({ intent: { case: "openPalette", value: { query: callerUnnamed(ctx) ? "" : (a.query ?? "") } } }).result(),
     }),
     verb("ui.notify", {
       run: (_ctx, a) => world.emitTo({ intent: { case: "notify", value: { level: NOTIFY_LEVELS[a.level ?? "info"] ?? UiIntent_Notify_Level.INFO, title: a.title ?? "", body: a.body ?? "" } } }).result(),

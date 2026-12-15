@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"unicode/utf8"
 
 	"connectrpc.com/connect"
 
@@ -43,7 +42,6 @@ func shellWindowTerminalCommands(d TerminalDeps, idArg ArgSpec, quick *sync.Mute
 	return []Command{
 		{
 			Name:  "terminal.new-free",
-			Page:  PageState,
 			Title: "New Terminal in Home Folder",
 			Description: "Start a shell in the home folder, owned by nothing. " +
 				"It belongs to no thread or project: it ends when it exits or is closed, never because a thread or project goes. " +
@@ -52,8 +50,8 @@ func shellWindowTerminalCommands(d TerminalDeps, idArg ArgSpec, quick *sync.Mute
 			// presenter), and cmd+shift+t reopens a closed tab (docs/notes/shell-model.md, "Keys").
 			Category: "Terminal",
 			Args: []ArgSpec{
-				{Name: "argv", Type: String, PageAsks: true, Description: `Command line, split like a shell would (e.g. "htop -d 5")`},
-				{Name: "run", Type: String, PageAsks: true, Description: "A command line typed into the new shell once it has printed its prompt, then Return"},
+				{Name: "argv", Type: String, Description: `Command line, split like a shell would (e.g. "htop -d 5")`},
+				{Name: "run", Type: String, Description: "A command line typed into the new shell once it has printed its prompt, then Return"},
 				terminalPaneArg,
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
@@ -94,7 +92,6 @@ func shellWindowTerminalCommands(d TerminalDeps, idArg ArgSpec, quick *sync.Mute
 		},
 		{
 			Name:  "terminal.reset",
-			Page:  PageState,
 			Title: "Reset Terminal",
 			Description: "Replace a shell with a fresh one in its owner's folder. " +
 				"That is the thread's checkout, the worktree, or the home directory for a free shell; the old shell is closed. The new shell keeps the old one's labels (a quick terminal stays the " +
@@ -103,12 +100,12 @@ func shellWindowTerminalCommands(d TerminalDeps, idArg ArgSpec, quick *sync.Mute
 			Args:           []ArgSpec{positional(idArg)},
 			When:           isShell,
 			WhyUnavailable: notShell,
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			CallDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
+				return resetDetail(ctx, d.Terminal, a.String("id"))
+			},
+			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				old, err := findShell(ctx, d.Terminal, a.String("id"), "reset")
 				if err != nil {
-					return Result{}, err
-				}
-				if err := resetAsks(ctx, uctx, old); err != nil {
 					return Result{}, err
 				}
 				if termlabel.IsQuick(old.GetLabels()) {
@@ -244,22 +241,20 @@ func quickTerminal(ctx context.Context, terms TerminalBackend, thread string) (*
 	return nil, nil
 }
 
-// resetAsks is terminal.reset's question to a page: a reset starts the old terminal's argv
-// again, so a terminal started with a command line of its own (terminal.new --argv, which
-// asks a page) asks again before a page's reset runs it. A plain shell's reset runs
-// unasked, as a plain shell's start does.
-func resetAsks(ctx context.Context, uctx Context, old *v1.Terminal) error {
+// resetDetail is the command line a reset of terminal id starts again, when it is not the
+// plain shell's.
+func resetDetail(ctx context.Context, terms TerminalBackend, id string) (string, error) {
+	old, err := findShell(ctx, terms, id, "reset")
+	if err != nil {
+		return "", err
+	}
 	argv := old.GetArgv()
 	if len(argv) == 0 || slices.Equal(argv, defaultShell()) {
-		return nil
+		return "", nil
 	}
 	words := make([]string, len(argv))
 	for i, w := range argv {
 		words[i] = strconv.Quote(w)
 	}
-	ask := "Run this?\nterminal.reset --id " + strconv.Quote(old.GetId()) + "\nIt starts again: " + strings.Join(words, " ")
-	if n := utf8.RuneCountInString(ask); n > pageAskMax && uctx.Untrusted() {
-		return Failed(fmt.Errorf("terminal.reset: this call is too long to show the user (%d characters, at most %d)", n, pageAskMax))
-	}
-	return pageAsks(ctx, uctx, "terminal.reset", "Reset Terminal", "Allow", ask)
+	return "It starts again: " + strings.Join(words, " "), nil
 }

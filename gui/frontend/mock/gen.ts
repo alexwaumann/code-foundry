@@ -40,8 +40,8 @@ export interface DeclaredArg {
   /** ArgSpec.EnumFunc / EnumMiss: the daemon computes the choices, or a miss's refusal, when asked. */
   enumFunc?: boolean;
   enumMiss?: boolean;
-  pageAsks?: boolean;
-  pageShowsSize?: boolean;
+  /** ArgSpec.ShowSize: an unnamed caller's question shows the value's size. */
+  showSize?: boolean;
 }
 
 /** One command's part (cmd/mockgen DeclaredCommand). */
@@ -52,12 +52,10 @@ export interface DeclaredCommand {
   confirmTone?: string;
   /** Command.BindConfirm: the arg the confirmation fills in with a digest of its message. */
   bindConfirm?: string;
-  /** Command.Page: what a page's call may do unasked. */
-  page: "runs" | "drives" | "state";
   noKeybinding?: boolean;
   keybindingsYield?: boolean;
   /** The funcs the Go Command sets, which follow state and so are the mock entry's to supply. */
-  computed?: ("when" | "whyUnavailable" | "title" | "confirm" | "confirmLabel" | "confirmIf" | "confirmBind" | "pageDetail")[];
+  computed?: ("when" | "whyUnavailable" | "title" | "confirm" | "confirmLabel" | "confirmIf" | "confirmBind" | "callDetail")[];
   args?: Record<string, DeclaredArg>;
 }
 

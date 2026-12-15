@@ -94,13 +94,13 @@ func RegisterFileExport(r *Registry, d FileExportDeps) error {
 		Args: []ArgSpec{
 			{Name: "path", Type: String, Required: true, Positional: true,
 				Description: "A file name, or a path relative to the checkout that stays inside it, in a folder that exists; no name may start with a dot"},
-			{Name: "text", Type: String, FileOrStdin: true, PageShowsSize: true, Description: "The contents, as text" + FileInput},
-			{Name: "base64", Type: String, FileOrStdin: true, PageShowsSize: true, Description: "The contents, as base64, for a file that is not text" + FileInput},
+			{Name: "text", Type: String, FileOrStdin: true, ShowSize: true, Description: "The contents, as text" + FileInput},
+			{Name: "base64", Type: String, FileOrStdin: true, ShowSize: true, Description: "The contents, as base64, for a file that is not text" + FileInput},
 			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID,
 				Description: "Thread whose checkout it goes in (default: the thread this runs in, $CODE_FOUNDRY_THREAD)" + IDHelp},
 			exportReplacesArg,
 		},
-		PageDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
+		CallDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
 			c, err := d.exportCall(ctx, a)
 			if err != nil {
 				return "", err
@@ -145,9 +145,9 @@ func (d FileExportDeps) runExport(ctx context.Context, uctx Context, a Args) (Re
 			return Result{}, InvalidArg(exportReplacesArg.Name, "is set by the confirmation; leave it out")
 		}
 		w.Replace = &ExportTarget{Path: c.target.Path, Exists: true, Size: size, ModifiedAt: modified}
-	case ConfirmedIn(ctx) && !uctx.Untrusted():
-		// The CLI's --yes: whatever is there. A page's yes to its question is not one to
-		// replace a file that appeared since.
+	case ConfirmedIn(ctx) && !uctx.Unnamed():
+		// The CLI's --yes: whatever is there. An unnamed caller's yes was to "Run this?", not
+		// to replacing a file that appeared since.
 		w.Force = true
 	}
 	written, conflict, err := d.Files.ExportFile(ctx, w)

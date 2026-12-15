@@ -61,7 +61,6 @@ func RegisterThreadLook(r *Registry, d ThreadLookDeps) error {
 	}
 	return r.Register(Command{
 		Name: "thread.look",
-		Page: PageState,
 		// Told to a waiting thread by thread.subscribe's reply, when it matters (index_test.go).
 		NoIndex:   true,
 		NoPalette: true,

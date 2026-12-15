@@ -3,7 +3,6 @@ package command
 import (
 	"context"
 	"fmt"
-	"strconv"
 
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
@@ -22,7 +21,7 @@ func draftArg() ArgSpec {
 func (l layout) composerCommands() []Command {
 	return []Command{
 		{
-			Name: "composer.new", Title: "New Thread in a Tab", Category: layoutCategory, Page: PageState,
+			Name: "composer.new", Title: "New Thread in a Tab", Category: layoutCategory,
 			Description: "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an " +
 				"empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of " +
 				"that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as " +
@@ -64,7 +63,7 @@ func (l layout) composerCommands() []Command {
 			},
 		},
 		{
-			Name: "composer.draft.start", Title: "Start Draft", Category: layoutCategory, Page: PageState,
+			Name: "composer.draft.start", Title: "Start Draft", Category: layoutCategory,
 			Description: "Turn an empty composer tab into a draft (its first text was typed). Prints the draft's id.",
 			Args: []ArgSpec{
 				{Name: "tab", Type: String, ID: TabID, Required: true, Description: "The empty composer's tab" + IDHelp},
@@ -81,30 +80,30 @@ func (l layout) composerCommands() []Command {
 			},
 		},
 		{
-			Name: "composer.draft.label", Title: "Label Draft", Category: layoutCategory, Page: PageState,
+			Name: "composer.draft.label", Title: "Label Draft", Category: layoutCategory,
 			Description: "Set a draft's label (one line, at most 80 characters).",
 			Args:        []ArgSpec{draftArg(), positional(ArgSpec{Name: "label", Type: String, Rest: true, Description: "The label"})},
 			NoPalette:   true, NoIndex: true, NoKeybinding: true,
 			Run: l.draftOp("labeled draft", func(a Args) core.Op { return &core.LabelDraft{Draft: a.String("draft"), Label: a.String("label")} }),
 		},
 		{
-			Name: "composer.draft.clear", Title: "Clear Draft", Category: layoutCategory, Page: PageState,
+			Name: "composer.draft.clear", Title: "Clear Draft", Category: layoutCategory,
 			Description: "End a draft whose text was deleted: its tab is the space's empty composer again, or closes when " +
-				"the space has one already. A draft is the user's: a thread cannot clear one, and a page asks the user first.",
+				"the space has one already. A draft is the user's: a thread cannot clear one.",
 			Args:      []ArgSpec{draftArg()},
 			NoPalette: true, NoIndex: true, NoKeybinding: true,
-			Run: l.usersDraftOp("composer.draft.clear", "Clear Draft", "Clear", "cleared draft", func(a Args) core.Op { return &core.ClearDraft{Draft: a.String("draft")} }),
+			Run: l.usersDraftOp("composer.draft.clear", "cleared draft", func(a Args) core.Op { return &core.ClearDraft{Draft: a.String("draft")} }),
 		},
 		{
-			Name: "composer.draft.discard", Title: "Discard Draft", Category: layoutCategory, Page: PageState,
+			Name: "composer.draft.discard", Title: "Discard Draft", Category: layoutCategory,
 			Description: "End a draft and close its tab when it is open; its text is gone. A draft is the user's: a thread " +
-				"cannot discard one, and a page asks the user first.",
+				"cannot discard one.",
 			Args:      []ArgSpec{draftArg()},
 			NoPalette: true, NoIndex: true, NoKeybinding: true,
-			Run: l.usersDraftOp("composer.draft.discard", "Discard Draft", "Discard", "discarded draft", func(a Args) core.Op { return &core.DiscardDraft{Draft: a.String("draft")} }),
+			Run: l.usersDraftOp("composer.draft.discard", "discarded draft", func(a Args) core.Op { return &core.DiscardDraft{Draft: a.String("draft")} }),
 		},
 		{
-			Name: "composer.draft.open", Title: "Open Draft", Category: layoutCategory, Page: PageState,
+			Name: "composer.draft.open", Title: "Open Draft", Category: layoutCategory,
 			Description: "Focus a draft's tab, or open it in its space where a thread's tab opens (thread.open).",
 			Args:        []ArgSpec{draftArg(), focusArg},
 			NoPalette:   true, NoIndex: true, NoKeybinding: true,
@@ -132,36 +131,14 @@ func (l layout) draftOp(did string, build func(Args) core.Op) func(context.Conte
 }
 
 // usersDraftOp is draftOp for a verb that ends a draft and loses its text. A draft is what the
-// user typed: a thread's model may read draft ids (layout show) but never ends one, and a
-// page's call asks the user first, showing the draft. The window's composer and sidebar row,
-// the CLI outside a thread and a plugin run it as before.
-func (l layout) usersDraftOp(name, title, label, did string, build func(Args) core.Op) func(context.Context, Context, Args) (Result, error) {
+// user typed: a thread's model may read draft ids (layout show) but never ends one. The
+// window's composer and sidebar row, the CLI outside a thread, a plugin and a trusted page do.
+func (l layout) usersDraftOp(name, did string, build func(Args) core.Op) func(context.Context, Context, Args) (Result, error) {
 	run := l.draftOp(did, build)
 	return func(ctx context.Context, uctx Context, a Args) (Result, error) {
-		id := a.String("draft")
-		switch {
-		case uctx.Untrusted():
-			ask := fmt.Sprintf("%s the draft %s? Its text is lost.", label, strconv.Quote(l.draftLabel(id)))
-			if err := pageAsks(ctx, uctx, name, title, label, ask); err != nil {
-				return Result{}, err
-			}
-		case !uctx.FromUser() && uctx.Origin != OriginPlugin:
-			return Result{}, Failed(fmt.Errorf("%s: draft %s is the user's: a thread does not end it (the user can, from its row in the sidebar)", name, id))
+		if (uctx.Origin == originApp || uctx.Origin == OriginCLI) && !uctx.FromUser() {
+			return Result{}, Failed(fmt.Errorf("%s: draft %s is the user's: a thread does not end it (the user can, from its row in the sidebar)", name, a.String("draft")))
 		}
 		return run(ctx, uctx, a)
 	}
-}
-
-// draftLabel is draft id's label, else its id.
-func (l layout) draftLabel(id string) string {
-	if snap, err := l.state(); err == nil {
-		for _, sp := range snap.State.Spaces {
-			for _, d := range sp.Drafts {
-				if d.ID == id && d.Label != "" {
-					return d.Label
-				}
-			}
-		}
-	}
-	return id
 }

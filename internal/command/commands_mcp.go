@@ -52,7 +52,6 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 	cmds := []Command{
 		{
 			Name:      "thread.mcp",
-			Page:      PageDrives,
 			NoPalette: true,
 			Title:     "Show Thread MCP Servers",
 			Description: "Print a thread's MCP servers as Claude last reported them (checked at the start of every turn): " +
@@ -76,7 +75,6 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 		},
 		Command{
 			Name:      "thread.mcp-reconnect",
-			Page:      PageDrives,
 			NoPalette: true,
 			Title:     "Reconnect Thread MCP Server",
 			Description: "Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. " +
@@ -114,7 +112,6 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 func mcpOpenCommand(o tabs, b McpBackend, e Emitter) Command {
 	return Command{
 		Name:  "view.open.mcp",
-		Page:  PageState,
 		Title: "Show MCP Servers",
 		Description: "Open the MCP surface " + openLead +
 			"the thread's MCP servers with status, errors and tools, and Reconnect.",

@@ -1,7 +1,6 @@
 {
   "commands": {
     "action.add": {
-      "page": "runs",
       "computed": [
         "when",
         "whyUnavailable"
@@ -19,7 +18,6 @@
       }
     },
     "action.edit": {
-      "page": "runs",
       "computed": [
         "when",
         "whyUnavailable"
@@ -34,7 +32,6 @@
       }
     },
     "action.last": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when",
@@ -51,7 +48,6 @@
       }
     },
     "action.list": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when",
@@ -64,7 +60,6 @@
       }
     },
     "action.remove": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
@@ -79,9 +74,8 @@
       }
     },
     "action.run": {
-      "page": "runs",
       "computed": [
-        "pageDetail",
+        "callDetail",
         "when",
         "whyUnavailable"
       ],
@@ -92,7 +86,6 @@
       }
     },
     "action.runs": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when",
@@ -105,7 +98,6 @@
       }
     },
     "action.stop": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "run": {
@@ -115,7 +107,6 @@
       }
     },
     "action.wait": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "run": {
@@ -124,13 +115,10 @@
         }
       }
     },
-    "app.relaunch": {
-      "page": "state"
-    },
+    "app.relaunch": {},
     "app.restart": {
       "confirm": "Restart Code Foundry? Threads keep their history; a message starts each again.",
       "confirmLabel": "Restart",
-      "page": "runs",
       "computed": [
         "confirm",
         "confirmLabel",
@@ -138,21 +126,16 @@
       ]
     },
     "app.update": {
-      "page": "state",
       "computed": [
         "title",
         "when"
       ]
     },
-    "app.update.check": {
-      "page": "state"
-    },
+    "app.update.check": {},
     "app.version": {
-      "page": "runs",
       "noKeybinding": true
     },
     "composer.draft.clear": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "draft": {
@@ -162,7 +145,6 @@
       }
     },
     "composer.draft.discard": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "draft": {
@@ -172,7 +154,6 @@
       }
     },
     "composer.draft.label": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "draft": {
@@ -182,7 +163,6 @@
       }
     },
     "composer.draft.open": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "draft": {
@@ -192,7 +172,6 @@
       }
     },
     "composer.draft.start": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "tab": {
@@ -201,11 +180,8 @@
         }
       }
     },
-    "composer.history": {
-      "page": "state"
-    },
+    "composer.history": {},
     "composer.new": {
-      "page": "state",
       "args": {
         "like": {
           "id": "thread"
@@ -219,7 +195,6 @@
       }
     },
     "composer.stage": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "text": {
@@ -232,84 +207,69 @@
       }
     },
     "daemon.capabilities": {
-      "page": "runs",
       "noKeybinding": true
     },
     "daemon.restart": {
       "confirm": "Restart the daemon? Threads keep their history; a message starts each again.",
       "confirmLabel": "Restart",
-      "page": "runs",
       "computed": [
         "confirm"
       ]
     },
     "daemon.status": {
-      "page": "runs",
       "noKeybinding": true
     },
     "daemon.version": {
-      "page": "runs",
       "noKeybinding": true
     },
     "dictation.allow": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "dictation.download": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "dictation.download.cancel": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "dictation.hold": {
-      "page": "state",
       "noKeybinding": true
     },
     "dictation.remove": {
       "confirm": "Remove the dictation model? Dictation stops until you download it again (about 0.9 GB).",
       "confirmLabel": "Remove",
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "dictation.start": {
-      "page": "runs",
       "noKeybinding": true
     },
     "dictation.status": {
-      "page": "runs",
       "noKeybinding": true
     },
     "dictation.stop": {
-      "page": "state",
       "noKeybinding": true
     },
     "dictation.toggle": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "ember.archive.list": {
-      "page": "runs",
       "noKeybinding": true
     },
     "ember.archive.read": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -318,19 +278,15 @@
       }
     },
     "ember.board": {
-      "page": "runs",
       "noKeybinding": true
     },
     "ember.disable": {
-      "page": "state",
       "noKeybinding": true
     },
     "ember.enable": {
-      "page": "state",
       "noKeybinding": true
     },
     "ember.followup.act": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "action": {
@@ -345,7 +301,6 @@
       }
     },
     "ember.followup.decide": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "approve": {
@@ -357,11 +312,9 @@
       }
     },
     "ember.followup.list": {
-      "page": "runs",
       "noKeybinding": true
     },
     "ember.followup.propose": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "changes": {
@@ -373,7 +326,6 @@
       }
     },
     "ember.memory.add": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "kind": {
@@ -385,7 +337,6 @@
       }
     },
     "ember.memory.edit": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -400,7 +351,6 @@
       }
     },
     "ember.memory.forget": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -409,15 +359,12 @@
       }
     },
     "ember.memory.list": {
-      "page": "runs",
       "noKeybinding": true
     },
     "ember.recall": {
-      "page": "runs",
       "noKeybinding": true
     },
     "ember.remember": {
-      "page": "drives",
       "noKeybinding": true,
       "args": {
         "fact": {
@@ -426,7 +373,6 @@
       }
     },
     "ember.request.add": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -438,7 +384,6 @@
       }
     },
     "ember.request.link": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -450,15 +395,12 @@
       }
     },
     "ember.request.list": {
-      "page": "runs",
       "noKeybinding": true
     },
     "ember.request.messages": {
-      "page": "runs",
       "noKeybinding": true
     },
     "ember.request.show": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -467,11 +409,9 @@
       }
     },
     "ember.reseed": {
-      "page": "drives",
       "noKeybinding": true
     },
     "ember.reset.apply": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "confirmation": {
@@ -483,15 +423,12 @@
       }
     },
     "ember.reset.review": {
-      "page": "runs",
       "noKeybinding": true
     },
     "ember.status": {
-      "page": "runs",
       "noKeybinding": true
     },
     "ember.task.add": {
-      "page": "drives",
       "noKeybinding": true,
       "args": {
         "parent": {
@@ -506,7 +443,6 @@
       }
     },
     "ember.task.cancel": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -516,7 +452,6 @@
       }
     },
     "ember.task.done": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -526,11 +461,9 @@
       }
     },
     "ember.task.list": {
-      "page": "runs",
       "noKeybinding": true
     },
     "ember.task.revise": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "receipt": {
@@ -539,7 +472,6 @@
       }
     },
     "ember.task.show": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -549,7 +481,6 @@
       }
     },
     "ember.task.start": {
-      "page": "drives",
       "noKeybinding": true,
       "args": {
         "created-by": {
@@ -570,7 +501,6 @@
       }
     },
     "ember.task.update": {
-      "page": "drives",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -583,7 +513,6 @@
       }
     },
     "ember.task.versions": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -596,24 +525,23 @@
       "confirm": "Replace {path}?",
       "confirmLabel": "Replace",
       "bindConfirm": "replaces",
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
+        "callDetail",
         "confirm",
         "confirmBind",
         "confirmIf",
-        "pageDetail",
         "when"
       ],
       "args": {
         "base64": {
-          "pageShowsSize": true
+          "showSize": true
         },
         "path": {
           "required": true
         },
         "text": {
-          "pageShowsSize": true
+          "showSize": true
         },
         "thread": {
           "context": "thread",
@@ -622,45 +550,37 @@
       }
     },
     "file.find": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "file.find.text": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
-    "file.save": {
-      "page": "state"
-    },
+    "file.save": {},
     "file.search": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "file.search.next": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "file.search.previous": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "git.fetch": {
-      "page": "runs",
       "computed": [
         "when",
         "whyUnavailable"
@@ -673,7 +593,6 @@
       }
     },
     "git.pull": {
-      "page": "runs",
       "computed": [
         "when",
         "whyUnavailable"
@@ -686,7 +605,6 @@
       }
     },
     "git.push": {
-      "page": "runs",
       "computed": [
         "when",
         "whyUnavailable"
@@ -699,7 +617,6 @@
       }
     },
     "layout.show": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "space": {
@@ -708,7 +625,6 @@
       }
     },
     "layout.threads-open-as.preview": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "to": {
@@ -717,7 +633,6 @@
       }
     },
     "memory.add": {
-      "page": "drives",
       "noKeybinding": true,
       "args": {
         "text": {
@@ -728,19 +643,15 @@
     "memory.clear": {
       "confirm": "Forget every remembered preference? New threads get none.",
       "confirmLabel": "Forget all",
-      "page": "state",
       "noKeybinding": true
     },
     "memory.remove": {
-      "page": "state",
       "noKeybinding": true
     },
     "memory.show": {
-      "page": "runs",
       "noKeybinding": true
     },
     "notification.act": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -750,11 +661,9 @@
       }
     },
     "notification.clear": {
-      "page": "state",
       "noKeybinding": true
     },
     "notification.dismiss": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -764,11 +673,9 @@
       }
     },
     "notification.list": {
-      "page": "runs",
       "noKeybinding": true
     },
     "notification.post": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "thread": {
@@ -780,7 +687,6 @@
       }
     },
     "notification.seen": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -789,7 +695,6 @@
       }
     },
     "notification.snooze": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -802,7 +707,6 @@
       }
     },
     "notification.withdraw": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "key": {
@@ -810,11 +714,8 @@
         }
       }
     },
-    "notifications.test": {
-      "page": "state"
-    },
+    "notifications.test": {},
     "page.check": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "path": {
@@ -827,7 +728,6 @@
       }
     },
     "page.get": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "path": {
@@ -836,7 +736,6 @@
       }
     },
     "page.trust.set": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "action": {
@@ -851,7 +750,6 @@
       }
     },
     "pane.close": {
-      "page": "state",
       "args": {
         "next": {
           "id": "thread"
@@ -862,7 +760,6 @@
       }
     },
     "pane.collapse": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -870,7 +767,6 @@
       }
     },
     "pane.focus": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "pane": {
@@ -880,7 +776,6 @@
       }
     },
     "pane.focus.down": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -891,7 +786,6 @@
       }
     },
     "pane.focus.left": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -902,7 +796,6 @@
       }
     },
     "pane.focus.right": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -913,7 +806,6 @@
       }
     },
     "pane.focus.up": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -924,7 +816,6 @@
       }
     },
     "pane.fullscreen": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -932,7 +823,6 @@
       }
     },
     "pane.move": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "beside": {
@@ -951,7 +841,6 @@
       }
     },
     "pane.move.down": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -962,7 +851,6 @@
       }
     },
     "pane.move.left": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -973,7 +861,6 @@
       }
     },
     "pane.move.right": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -984,7 +871,6 @@
       }
     },
     "pane.move.up": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -995,7 +881,6 @@
       }
     },
     "pane.resize": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "sizes": {
@@ -1008,7 +893,6 @@
       }
     },
     "pane.split": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -1021,7 +905,6 @@
     "plugin.act": {
       "confirm": "Run the command of {key}?",
       "confirmLabel": "Run",
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "confirmIf"
@@ -1043,11 +926,9 @@
       }
     },
     "plugin.browse": {
-      "page": "state",
       "noKeybinding": true
     },
     "plugin.copy": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "name": {
@@ -1059,7 +940,6 @@
       "confirm": "Link {path} as a dev plugin and enable it?",
       "confirmLabel": "Enable",
       "bindConfirm": "consent-digest",
-      "page": "runs",
       "computed": [
         "confirm",
         "confirmIf"
@@ -1071,7 +951,6 @@
       }
     },
     "plugin.disable": {
-      "page": "state",
       "args": {
         "name": {
           "required": true
@@ -1082,7 +961,6 @@
       "confirm": "Enable plugin {name}?",
       "confirmLabel": "Enable",
       "bindConfirm": "consent-digest",
-      "page": "runs",
       "computed": [
         "confirm",
         "confirmIf"
@@ -1094,13 +972,11 @@
       }
     },
     "plugin.env": {
-      "page": "runs",
       "noKeybinding": true
     },
     "plugin.install": {
       "confirm": "Install {ref} and enable it?",
       "confirmLabel": "Install",
-      "page": "runs",
       "computed": [
         "confirm",
         "confirmIf"
@@ -1112,11 +988,9 @@
       }
     },
     "plugin.list": {
-      "page": "runs",
       "noKeybinding": true
     },
     "plugin.logs": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "name": {
@@ -1125,7 +999,6 @@
       }
     },
     "plugin.new": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "dir": {
@@ -1137,7 +1010,6 @@
       }
     },
     "plugin.open": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "name": {
@@ -1156,15 +1028,12 @@
       }
     },
     "plugin.reload": {
-      "page": "state",
       "noKeybinding": true
     },
     "plugin.removals": {
-      "page": "runs",
       "noKeybinding": true
     },
     "plugin.restart": {
-      "page": "state",
       "args": {
         "name": {
           "required": true
@@ -1174,7 +1043,6 @@
     "plugin.secrets.delete": {
       "confirm": "Delete secret {key} of plugin {name} from the Keychain?",
       "confirmLabel": "Delete",
-      "page": "runs",
       "args": {
         "key": {
           "required": true
@@ -1185,7 +1053,6 @@
       }
     },
     "plugin.secrets.list": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "name": {
@@ -1194,7 +1061,6 @@
       }
     },
     "plugin.surface": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "name": {
@@ -1213,7 +1079,6 @@
       }
     },
     "plugin.terminals": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "name": {
@@ -1222,7 +1087,6 @@
       }
     },
     "plugin.threads": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "name": {
@@ -1233,7 +1097,6 @@
     "plugin.uninstall": {
       "confirm": "Uninstall plugin {name}?",
       "confirmLabel": "Uninstall",
-      "page": "runs",
       "computed": [
         "confirm"
       ],
@@ -1243,15 +1106,11 @@
         }
       }
     },
-    "plugin.update": {
-      "page": "runs"
-    },
+    "plugin.update": {},
     "plugin.wakes": {
-      "page": "runs",
       "noKeybinding": true
     },
     "pr.ask": {
-      "page": "drives",
       "args": {
         "number": {
           "required": true
@@ -1268,7 +1127,6 @@
       "confirm": "Turn on auto-merge for #{number} in {repo-slug} with {method}?",
       "confirmLabel": "Turn on",
       "confirmTone": "success",
-      "page": "runs",
       "computed": [
         "confirm",
         "confirmIf"
@@ -1283,7 +1141,6 @@
       }
     },
     "pr.checkbox": {
-      "page": "runs",
       "args": {
         "checked": {
           "required": true
@@ -1300,7 +1157,6 @@
       }
     },
     "pr.checks": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "thread": {
@@ -1312,7 +1168,6 @@
     "pr.close": {
       "confirm": "Close #{number} in {repo-slug} without merging it?",
       "confirmLabel": "Close pull request",
-      "page": "state",
       "computed": [
         "confirm",
         "confirmIf"
@@ -1327,7 +1182,6 @@
       }
     },
     "pr.comment": {
-      "page": "runs",
       "args": {
         "body": {
           "required": true
@@ -1341,7 +1195,6 @@
       }
     },
     "pr.create": {
-      "page": "runs",
       "computed": [
         "when",
         "whyUnavailable"
@@ -1354,7 +1207,6 @@
       }
     },
     "pr.draft": {
-      "page": "state",
       "args": {
         "number": {
           "required": true
@@ -1365,7 +1217,6 @@
       }
     },
     "pr.explain": {
-      "page": "drives",
       "args": {
         "number": {
           "required": true
@@ -1376,7 +1227,6 @@
       }
     },
     "pr.fix.findings": {
-      "page": "drives",
       "args": {
         "number": {
           "required": true
@@ -1386,14 +1236,11 @@
         }
       }
     },
-    "pr.goto": {
-      "page": "state"
-    },
+    "pr.goto": {},
     "pr.merge": {
       "confirm": "Merge #{number} in {repo-slug} with {method}?",
       "confirmLabel": "Merge",
       "confirmTone": "success",
-      "page": "runs",
       "computed": [
         "confirm"
       ],
@@ -1410,7 +1257,6 @@
       }
     },
     "pr.open": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
@@ -1423,7 +1269,6 @@
       }
     },
     "pr.ready": {
-      "page": "state",
       "args": {
         "number": {
           "required": true
@@ -1434,7 +1279,6 @@
       }
     },
     "pr.refresh": {
-      "page": "state",
       "args": {
         "number": {
           "required": true
@@ -1445,7 +1289,6 @@
       }
     },
     "pr.reopen": {
-      "page": "state",
       "args": {
         "number": {
           "required": true
@@ -1458,7 +1301,6 @@
     "pr.revert": {
       "confirm": "Open a pull request that reverts #{number} in {repo-slug}?",
       "confirmLabel": "Revert",
-      "page": "runs",
       "args": {
         "number": {
           "required": true
@@ -1469,7 +1311,6 @@
       }
     },
     "pr.review": {
-      "page": "runs",
       "args": {
         "number": {
           "required": true
@@ -1483,7 +1324,6 @@
       }
     },
     "pr.review.request": {
-      "page": "runs",
       "args": {
         "login": {
           "required": true
@@ -1497,7 +1337,6 @@
       }
     },
     "pr.task": {
-      "page": "drives",
       "args": {
         "kind": {
           "required": true
@@ -1513,16 +1352,8 @@
         }
       }
     },
-    "project.add": {
-      "page": "state",
-      "args": {
-        "path": {
-          "pageAsks": true
-        }
-      }
-    },
+    "project.add": {},
     "project.add-workspace": {
-      "page": "runs",
       "args": {
         "folder": {
           "required": true
@@ -1532,7 +1363,6 @@
     "project.branch.delete": {
       "confirm": "Delete branch {branch} of project {project}?",
       "confirmLabel": "Delete",
-      "page": "runs",
       "computed": [
         "confirm",
         "when",
@@ -1550,7 +1380,6 @@
       }
     },
     "project.clone": {
-      "page": "runs",
       "args": {
         "repo": {
           "required": true
@@ -1558,7 +1387,6 @@
       }
     },
     "project.create": {
-      "page": "state",
       "args": {
         "name": {
           "required": true
@@ -1568,7 +1396,6 @@
     "project.delete": {
       "confirm": "Delete project {project} and its folder on disk? This cannot be undone.",
       "confirmLabel": "Delete",
-      "page": "runs",
       "computed": [
         "confirm",
         "when",
@@ -1583,7 +1410,6 @@
       }
     },
     "project.files.include": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -1599,7 +1425,6 @@
       }
     },
     "project.git.init": {
-      "page": "runs",
       "computed": [
         "when",
         "whyUnavailable"
@@ -1613,7 +1438,6 @@
       }
     },
     "project.github.publish": {
-      "page": "runs",
       "computed": [
         "when",
         "whyUnavailable"
@@ -1633,11 +1457,9 @@
       }
     },
     "project.list": {
-      "page": "runs",
       "noKeybinding": true
     },
     "project.refresh": {
-      "page": "state",
       "args": {
         "project": {
           "context": "project",
@@ -1646,7 +1468,6 @@
       }
     },
     "project.rename": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -1664,7 +1485,6 @@
     "project.unregister": {
       "confirm": "Remove project {project} from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are deleted (branches stay). Its threads lose their worktree.",
       "confirmLabel": "Remove",
-      "page": "state",
       "computed": [
         "confirm",
         "when"
@@ -1680,7 +1500,6 @@
     "project.worktree.cleanup": {
       "confirm": "Fetch {project} and remove the worktrees Code Foundry made whose work is already in the default branch? Branches are kept.",
       "confirmLabel": "Clean up",
-      "page": "runs",
       "computed": [
         "confirm",
         "when",
@@ -1695,7 +1514,6 @@
       }
     },
     "project.worktree.new": {
-      "page": "runs",
       "computed": [
         "when",
         "whyUnavailable"
@@ -1714,7 +1532,6 @@
     "project.worktree.remove": {
       "confirm": "Remove worktree {path}? This deletes files on disk.",
       "confirmLabel": "Remove",
-      "page": "runs",
       "computed": [
         "confirm",
         "when",
@@ -1732,7 +1549,6 @@
       }
     },
     "search.agent": {
-      "page": "drives",
       "noKeybinding": true,
       "args": {
         "question": {
@@ -1743,11 +1559,9 @@
     "search.clear": {
       "confirm": "Clear the search history? Every agent search's transcript is deleted too.",
       "confirmLabel": "Clear history",
-      "page": "state",
       "noKeybinding": true
     },
     "search.find": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "query": {
@@ -1756,7 +1570,6 @@
       }
     },
     "search.forget": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -1765,7 +1578,6 @@
       }
     },
     "search.get": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -1773,11 +1585,8 @@
         }
       }
     },
-    "search.open": {
-      "page": "state"
-    },
+    "search.open": {},
     "search.open-hit": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "hit": {
@@ -1789,7 +1598,6 @@
       }
     },
     "search.promote": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -1798,11 +1606,9 @@
       }
     },
     "search.recent": {
-      "page": "runs",
       "noKeybinding": true
     },
     "search.report": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "item": {
@@ -1823,7 +1629,6 @@
       }
     },
     "search.seen": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -1832,7 +1637,6 @@
       }
     },
     "search.stop": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -1841,15 +1645,12 @@
       }
     },
     "settings.get": {
-      "page": "runs",
       "noKeybinding": true
     },
     "settings.path": {
-      "page": "runs",
       "noKeybinding": true
     },
     "settings.reset": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "key": {
@@ -1857,11 +1658,8 @@
         }
       }
     },
-    "settings.reveal": {
-      "page": "state"
-    },
+    "settings.reveal": {},
     "settings.set": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "key": {
@@ -1873,13 +1671,11 @@
       }
     },
     "skill.browse": {
-      "page": "state",
       "noKeybinding": true
     },
     "skill.disable": {
       "confirm": "Disable {name}? Threads that are running keep it until they restart. New threads pick this up at once.",
       "confirmLabel": "Disable",
-      "page": "runs",
       "args": {
         "name": {
           "required": true
@@ -1887,7 +1683,6 @@
       }
     },
     "skill.enable": {
-      "page": "runs",
       "args": {
         "name": {
           "required": true
@@ -1895,20 +1690,16 @@
       }
     },
     "skill.install": {
-      "page": "runs",
       "args": {
         "name": {
           "required": true
         }
       }
     },
-    "skill.refresh": {
-      "page": "state"
-    },
+    "skill.refresh": {},
     "skill.remove": {
       "confirm": "Remove the local skill {name}? This deletes its directory. Threads that are running keep it until they restart. New threads pick this up at once.",
       "confirmLabel": "Remove",
-      "page": "runs",
       "computed": [
         "confirm"
       ],
@@ -1919,9 +1710,8 @@
       }
     },
     "skill.setup": {
-      "page": "runs",
       "computed": [
-        "pageDetail"
+        "callDetail"
       ],
       "args": {
         "name": {
@@ -1932,22 +1722,17 @@
     "skill.uninstall": {
       "confirm": "Uninstall {name}? Threads that are running keep it until they restart. New threads pick this up at once.",
       "confirmLabel": "Uninstall",
-      "page": "runs",
       "args": {
         "name": {
           "required": true
         }
       }
     },
-    "skill.update": {
-      "page": "runs"
-    },
+    "skill.update": {},
     "space.list": {
-      "page": "state",
       "noKeybinding": true
     },
     "space.move": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "index": {
@@ -1959,13 +1744,10 @@
         }
       }
     },
-    "space.new": {
-      "page": "state"
-    },
+    "space.new": {},
     "space.remove": {
       "confirm": "Remove space {space}?",
       "confirmLabel": "Remove",
-      "page": "state",
       "computed": [
         "confirm",
         "confirmIf"
@@ -1980,7 +1762,6 @@
       }
     },
     "space.rename": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "name": {
@@ -1992,7 +1773,6 @@
       }
     },
     "space.switch": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "space": {
@@ -2001,7 +1781,6 @@
       }
     },
     "tab.auto-name": {
-      "page": "state",
       "args": {
         "tab": {
           "id": "tab"
@@ -2009,7 +1788,6 @@
       }
     },
     "tab.close": {
-      "page": "state",
       "args": {
         "next": {
           "id": "thread"
@@ -2022,7 +1800,6 @@
     "tab.close-others": {
       "confirm": "Close the other tabs of this pane? Their terminals end.",
       "confirmLabel": "Close",
-      "page": "state",
       "computed": [
         "confirm",
         "confirmIf"
@@ -2034,7 +1811,6 @@
       }
     },
     "tab.closes-with-thread": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "tab": {
@@ -2043,7 +1819,6 @@
       }
     },
     "tab.focus": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "tab": {
@@ -2053,7 +1828,6 @@
       }
     },
     "tab.keep": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "tab": {
@@ -2062,7 +1836,6 @@
       }
     },
     "tab.list": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "space": {
@@ -2074,7 +1847,6 @@
       }
     },
     "tab.move": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "pane": {
@@ -2093,7 +1865,6 @@
       }
     },
     "tab.next": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -2101,7 +1872,6 @@
       }
     },
     "tab.previous": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -2109,7 +1879,6 @@
       }
     },
     "tab.rename": {
-      "page": "state",
       "args": {
         "tab": {
           "id": "tab"
@@ -2117,7 +1886,6 @@
       }
     },
     "tab.reopen": {
-      "page": "state",
       "args": {
         "space": {
           "id": "space"
@@ -2125,7 +1893,6 @@
       }
     },
     "terminal.close": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
@@ -2139,7 +1906,6 @@
       }
     },
     "terminal.cycle": {
-      "page": "state",
       "args": {
         "tab": {
           "id": "tab"
@@ -2147,7 +1913,6 @@
       }
     },
     "terminal.detach-companion": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2159,21 +1924,18 @@
       }
     },
     "terminal.find": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "terminal.find.next": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "terminal.find.previous": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
@@ -2182,7 +1944,6 @@
     "terminal.kill": {
       "confirm": "Kill terminal {id}? Its process is terminated.",
       "confirmLabel": "Kill",
-      "page": "state",
       "computed": [
         "confirm",
         "when"
@@ -2196,43 +1957,27 @@
       }
     },
     "terminal.list": {
-      "page": "runs",
       "noKeybinding": true
     },
     "terminal.new": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ],
       "args": {
-        "argv": {
-          "pageAsks": true
-        },
         "pane": {
           "id": "pane"
-        },
-        "run": {
-          "pageAsks": true
         }
       }
     },
     "terminal.new-free": {
-      "page": "state",
       "args": {
-        "argv": {
-          "pageAsks": true
-        },
         "pane": {
           "id": "pane"
-        },
-        "run": {
-          "pageAsks": true
         }
       }
     },
     "terminal.quick": {
-      "page": "state",
       "args": {
         "id": {
           "context": "thread",
@@ -2241,7 +1986,6 @@
       }
     },
     "terminal.remove": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -2254,7 +1998,6 @@
       }
     },
     "terminal.rerun": {
-      "page": "runs",
       "computed": [
         "when",
         "whyUnavailable"
@@ -2268,8 +2011,8 @@
       }
     },
     "terminal.reset": {
-      "page": "state",
       "computed": [
+        "callDetail",
         "when",
         "whyUnavailable"
       ],
@@ -2282,7 +2025,6 @@
       }
     },
     "theme.ask": {
-      "page": "drives",
       "args": {
         "pair": {
           "enumFunc": true,
@@ -2291,7 +2033,6 @@
       }
     },
     "theme.check": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "theme": {
@@ -2304,14 +2045,12 @@
     "theme.delete": {
       "confirm": "Delete the theme {theme}? Its file in the themes directory is removed.",
       "confirmLabel": "Delete",
-      "page": "state",
       "computed": [
         "confirm",
         "confirmIf"
       ]
     },
     "theme.duplicate": {
-      "page": "state",
       "args": {
         "theme": {
           "required": true,
@@ -2321,7 +2060,6 @@
       }
     },
     "theme.edit": {
-      "page": "state",
       "args": {
         "theme": {
           "required": true,
@@ -2331,17 +2069,11 @@
       }
     },
     "theme.list": {
-      "page": "runs",
       "noKeybinding": true
     },
-    "theme.pick": {
-      "page": "state"
-    },
-    "theme.reset": {
-      "page": "state"
-    },
+    "theme.pick": {},
+    "theme.reset": {},
     "theme.restore": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "theme": {
@@ -2355,11 +2087,9 @@
       }
     },
     "theme.save": {
-      "page": "state",
       "noKeybinding": true
     },
     "theme.set-dark": {
-      "page": "state",
       "args": {
         "theme": {
           "required": true,
@@ -2369,7 +2099,6 @@
       }
     },
     "theme.set-light": {
-      "page": "state",
       "args": {
         "theme": {
           "required": true,
@@ -2379,7 +2108,6 @@
       }
     },
     "theme.set-scheme": {
-      "page": "state",
       "args": {
         "scheme": {
           "required": true
@@ -2387,7 +2115,6 @@
       }
     },
     "theme.show": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "theme": {
@@ -2398,7 +2125,6 @@
       }
     },
     "thread.agent.open": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2415,13 +2141,11 @@
       }
     },
     "thread.agent.up": {
-      "page": "state",
       "computed": [
         "when"
       ]
     },
     "thread.agents": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2437,7 +2161,6 @@
     "thread.archive": {
       "confirm": "Archive thread {id}? Claude is still working; archiving ends the turn.",
       "confirmLabel": "Archive",
-      "page": "state",
       "keybindingsYield": true,
       "computed": [
         "confirm",
@@ -2462,7 +2185,6 @@
       }
     },
     "thread.ask": {
-      "page": "drives",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2482,7 +2204,6 @@
       }
     },
     "thread.budget": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -2498,7 +2219,6 @@
       }
     },
     "thread.checkouts": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -2507,7 +2227,6 @@
       }
     },
     "thread.close": {
-      "page": "state",
       "args": {
         "id": {
           "context": "thread",
@@ -2519,7 +2238,6 @@
       }
     },
     "thread.commands": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2533,7 +2251,6 @@
       }
     },
     "thread.compact": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -2546,32 +2263,27 @@
       }
     },
     "thread.find": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "thread.find.next": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "thread.find.previous": {
-      "page": "state",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
     "thread.finished.next": {
-      "page": "state",
       "keybindingsYield": true
     },
     "thread.flag.clear": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2585,7 +2297,6 @@
       }
     },
     "thread.flags": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2599,7 +2310,6 @@
       }
     },
     "thread.focus": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2613,7 +2323,6 @@
       }
     },
     "thread.fork": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -2626,7 +2335,6 @@
       }
     },
     "thread.get": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2639,11 +2347,8 @@
         }
       }
     },
-    "thread.goto": {
-      "page": "state"
-    },
+    "thread.goto": {},
     "thread.info": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -2653,7 +2358,6 @@
       }
     },
     "thread.interrupt": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -2669,7 +2373,6 @@
       }
     },
     "thread.items": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2683,7 +2386,6 @@
       }
     },
     "thread.label": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -2696,7 +2398,6 @@
       }
     },
     "thread.list": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "descendants-of": {
@@ -2705,7 +2406,6 @@
       }
     },
     "thread.look": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2719,7 +2419,6 @@
       }
     },
     "thread.mcp": {
-      "page": "drives",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2733,7 +2432,6 @@
       }
     },
     "thread.mcp-reconnect": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -2749,7 +2447,6 @@
       }
     },
     "thread.message.cancel": {
-      "page": "drives",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2766,7 +2463,6 @@
       }
     },
     "thread.message.resend": {
-      "page": "drives",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2783,7 +2479,6 @@
       }
     },
     "thread.move": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -2796,7 +2491,6 @@
       }
     },
     "thread.move.open": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when",
@@ -2811,11 +2505,9 @@
       }
     },
     "thread.needs.next": {
-      "page": "state",
       "keybindingsYield": true
     },
     "thread.new": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -2838,7 +2530,6 @@
       }
     },
     "thread.new-like": {
-      "page": "drives",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2854,11 +2545,8 @@
         }
       }
     },
-    "thread.next": {
-      "page": "state"
-    },
+    "thread.next": {},
     "thread.open": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "from": {
@@ -2877,7 +2565,6 @@
       }
     },
     "thread.pass-up": {
-      "page": "drives",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2893,7 +2580,6 @@
       }
     },
     "thread.pin": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -2906,7 +2592,6 @@
       }
     },
     "thread.placement.check": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "projects": {
@@ -2915,7 +2600,6 @@
       }
     },
     "thread.pr.link": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -2930,11 +2614,8 @@
         }
       }
     },
-    "thread.previous": {
-      "page": "state"
-    },
+    "thread.previous": {},
     "thread.project.add": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -2952,7 +2633,6 @@
     "thread.project.remove": {
       "confirm": "Remove {project} from the thread?",
       "confirmLabel": "Remove",
-      "page": "drives",
       "computed": [
         "confirm",
         "confirmIf",
@@ -2970,7 +2650,6 @@
       }
     },
     "thread.prompts": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "thread": {
@@ -2980,7 +2659,6 @@
       }
     },
     "thread.read": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -2994,7 +2672,6 @@
       }
     },
     "thread.regenerate-name": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -3009,7 +2686,6 @@
     "thread.remove": {
       "confirm": "Remove thread {id}? Claude stops if it runs; the thread is deleted with its conversation and terminals.",
       "confirmLabel": "Remove",
-      "page": "state",
       "computed": [
         "confirm",
         "confirmIf",
@@ -3030,7 +2706,6 @@
       }
     },
     "thread.rename": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -3046,7 +2721,6 @@
       }
     },
     "thread.report": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3063,7 +2737,6 @@
       }
     },
     "thread.reports": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "descendants-of": {
@@ -3072,7 +2745,6 @@
       }
     },
     "thread.reseed": {
-      "page": "drives",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3086,7 +2758,6 @@
       }
     },
     "thread.respond": {
-      "page": "drives",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3102,7 +2773,6 @@
     "thread.restart": {
       "confirm": "Restart Claude for {id}? The conversation continues; the current turn is interrupted.",
       "confirmLabel": "Restart",
-      "page": "drives",
       "computed": [
         "confirm",
         "confirmIf",
@@ -3117,7 +2787,6 @@
       }
     },
     "thread.run-in": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -3130,7 +2799,6 @@
       }
     },
     "thread.search": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "query": {
@@ -3139,7 +2807,6 @@
       }
     },
     "thread.send": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -3158,7 +2825,6 @@
       }
     },
     "thread.set-effort": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -3174,7 +2840,6 @@
       }
     },
     "thread.set-mode": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -3190,7 +2855,6 @@
       }
     },
     "thread.set-model": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -3206,7 +2870,6 @@
       }
     },
     "thread.setup.cancel": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3220,7 +2883,6 @@
       }
     },
     "thread.setup.discard": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3234,10 +2896,9 @@
       }
     },
     "thread.setup.retry": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
-        "pageDetail",
+        "callDetail",
         "when"
       ],
       "args": {
@@ -3249,7 +2910,6 @@
       }
     },
     "thread.shell.stop": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3266,7 +2926,6 @@
       }
     },
     "thread.snooze": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -3285,7 +2944,6 @@
       }
     },
     "thread.snooze.clear": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3299,7 +2957,6 @@
       }
     },
     "thread.snooze.default": {
-      "page": "state",
       "keybindingsYield": true,
       "computed": [
         "when"
@@ -3313,7 +2970,6 @@
       }
     },
     "thread.snooze.events": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -3324,7 +2980,6 @@
       }
     },
     "thread.space.move": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -3345,7 +3000,6 @@
       "confirm": "Stop this thread's background shells?",
       "confirmLabel": "Stop waiting",
       "bindConfirm": "shown-digest",
-      "page": "drives",
       "noKeybinding": true,
       "computed": [
         "confirm",
@@ -3362,7 +3016,6 @@
       }
     },
     "thread.subscribe": {
-      "page": "drives",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3382,7 +3035,6 @@
       }
     },
     "thread.subscriptions": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -3392,7 +3044,6 @@
       }
     },
     "thread.unread": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -3408,7 +3059,6 @@
       }
     },
     "thread.unsubscribe": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -3428,7 +3078,6 @@
       }
     },
     "thread.wait": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3442,7 +3091,6 @@
       }
     },
     "thread.workspace": {
-      "page": "drives",
       "computed": [
         "when"
       ],
@@ -3455,7 +3103,6 @@
       }
     },
     "ui.focus.project": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "project": {
@@ -3469,7 +3116,6 @@
       }
     },
     "ui.focus.terminal": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "id": {
@@ -3483,7 +3129,6 @@
       }
     },
     "ui.notify": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "title": {
@@ -3492,11 +3137,9 @@
       }
     },
     "ui.palette.open": {
-      "page": "state",
       "noKeybinding": true
     },
     "ui.presence": {
-      "page": "runs",
       "noKeybinding": true,
       "args": {
         "thread": {
@@ -3506,7 +3149,6 @@
       }
     },
     "usage.show": {
-      "page": "runs",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3518,17 +3160,10 @@
         }
       }
     },
-    "view.back": {
-      "page": "state"
-    },
-    "view.forward": {
-      "page": "state"
-    },
-    "view.help": {
-      "page": "state"
-    },
+    "view.back": {},
+    "view.forward": {},
+    "view.help": {},
     "view.inline": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3544,7 +3179,6 @@
       }
     },
     "view.open.diff": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3560,7 +3194,6 @@
       }
     },
     "view.open.file": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3579,7 +3212,6 @@
       }
     },
     "view.open.gallery": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3601,7 +3233,6 @@
       }
     },
     "view.open.mcp": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -3616,7 +3247,6 @@
       }
     },
     "view.open.page": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3635,7 +3265,6 @@
       }
     },
     "view.open.pr": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "number": {
@@ -3651,7 +3280,6 @@
       }
     },
     "view.open.url": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "url": {
@@ -3660,7 +3288,6 @@
       }
     },
     "view.panel.diff": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3676,7 +3303,6 @@
       }
     },
     "view.panel.file": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3695,7 +3321,6 @@
       }
     },
     "view.panel.gallery": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3717,7 +3342,6 @@
       }
     },
     "view.panel.mcp": {
-      "page": "state",
       "computed": [
         "when"
       ],
@@ -3732,7 +3356,6 @@
       }
     },
     "view.panel.page": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3751,7 +3374,6 @@
       }
     },
     "view.panel.pr": {
-      "page": "state",
       "noKeybinding": true,
       "args": {
         "number": {
@@ -3767,7 +3389,6 @@
       }
     },
     "view.projects": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
@@ -3778,32 +3399,23 @@
       }
     },
     "view.pullrequests": {
-      "page": "state",
       "args": {
         "pane": {
           "id": "pane"
         }
       }
     },
-    "view.settings": {
-      "page": "state"
-    },
+    "view.settings": {},
     "view.thread-diff": {
-      "page": "state",
       "args": {
         "tab": {
           "id": "tab"
         }
       }
     },
-    "view.thread-info": {
-      "page": "state"
-    },
-    "view.usage": {
-      "page": "state"
-    },
+    "view.thread-info": {},
+    "view.usage": {},
     "view.visual": {
-      "page": "state",
       "noKeybinding": true,
       "computed": [
         "when"
@@ -3819,7 +3431,6 @@
       }
     },
     "workspace.add-project": {
-      "page": "state",
       "args": {
         "project": {
           "required": true,
@@ -3828,11 +3439,9 @@
       }
     },
     "workspace.list": {
-      "page": "runs",
       "noKeybinding": true
     },
     "workspace.new": {
-      "page": "state",
       "args": {
         "name": {
           "required": true
@@ -3840,7 +3449,6 @@
       }
     },
     "workspace.open.editor": {
-      "page": "runs",
       "computed": [
         "when"
       ],
@@ -3853,7 +3461,6 @@
     "workspace.remove": {
       "confirm": "Remove workspace {workspace}? Its instructions and skills are deleted too (a workspace with a root keeps the root's).",
       "confirmLabel": "Remove",
-      "page": "state",
       "computed": [
         "confirm"
       ],
@@ -3866,7 +3473,6 @@
     "workspace.remove-project": {
       "confirm": "Remove {project} from the workspace? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.",
       "confirmLabel": "Remove",
-      "page": "state",
       "computed": [
         "confirm"
       ],
@@ -3877,7 +3483,6 @@
       }
     },
     "workspace.rename": {
-      "page": "state",
       "args": {
         "name": {
           "required": true
@@ -3885,13 +3490,11 @@
       }
     },
     "workspace.reveal": {
-      "page": "state",
       "computed": [
         "when"
       ]
     },
     "workspace.set-primary": {
-      "page": "state",
       "args": {
         "primary": {
           "required": true
@@ -3899,7 +3502,6 @@
       }
     },
     "workspace.set-root": {
-      "page": "state",
       "args": {
         "root": {
           "required": true
@@ -3907,11 +3509,9 @@
       }
     },
     "worktree.editors": {
-      "page": "runs",
       "noKeybinding": true
     },
     "worktree.open.editor": {
-      "page": "runs",
       "computed": [
         "when"
       ],
@@ -3923,7 +3523,6 @@
       }
     },
     "worktree.reveal": {
-      "page": "state",
       "computed": [
         "when"
       ],

@@ -184,8 +184,8 @@ func TestSettingsWarnings(t *testing.T) {
 	}
 }
 
-// Who may change what. A user-only setting is the user's alone; a page asks first for any
-// other; a thread's CLI and everyone else change an ordinary setting as they always did.
+// Who may change what. A user-only setting is the user's alone; anyone who says who it is
+// changes an ordinary one.
 func TestSettingChangeCallers(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "claude")
 	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o755); err != nil {
@@ -208,10 +208,11 @@ func TestSettingChangeCallers(t *testing.T) {
 		{name: "a plain CLI", ctx: command.Context{}, ordinary: ok, userOnly: ok},
 		{name: "a thread's CLI", ctx: command.Context{ActiveThreadID: "s-1"}, ordinary: ok, userOnly: refused},
 		{name: "a thread's CLI with --yes", ctx: command.Context{ActiveThreadID: "s-1"}, yes: true, ordinary: ok, userOnly: refused},
-		{name: "a page", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}, ordinary: asks, userOnly: refused},
+		{name: "a page", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}, ordinary: ok, userOnly: refused},
 		{name: "a page, confirmed", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}, yes: true, ordinary: ok, userOnly: refused},
 		{name: "a page with a view", ctx: command.Context{ActiveView: "settings", Origin: command.OriginPage}, yes: true, ordinary: ok, userOnly: refused},
-		{name: "an unknown caller", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown}, ordinary: asks, userOnly: refused},
+		{name: "an unknown caller", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown}, ordinary: asks, userOnly: asks},
+		{name: "an unknown caller, confirmed", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown}, yes: true, ordinary: ok, userOnly: refused},
 		{name: "a thread's CLI, naming itself", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI}, ordinary: ok, userOnly: refused},
 		{name: "a plain CLI, naming itself", ctx: command.Context{Origin: command.OriginCLI}, ordinary: ok, userOnly: ok},
 		{name: "a plugin", ctx: command.Context{Origin: command.OriginPlugin}, ordinary: ok, userOnly: refused},
@@ -223,12 +224,10 @@ func TestSettingChangeCallers(t *testing.T) {
 		key      string
 		value    string // set's; reset's is the default
 		userOnly bool
-		want     string // what a page's dialog says
-		label    string
 		place    string // where a user-only setting's refusal sends the reader
 	}{
-		{name: "set", cmd: "settings.set", key: "appearance.font_size", value: "15", want: `Change appearance.font_size to "15"?`, label: "Change"},
-		{name: "reset", cmd: "settings.reset", key: "appearance.font_size", want: `Reset appearance.font_size to its default, "13"?`, label: "Reset"},
+		{name: "set", cmd: "settings.set", key: "appearance.font_size", value: "15"},
+		{name: "reset", cmd: "settings.reset", key: "appearance.font_size"},
 		{name: "set the claude path", cmd: "settings.set", key: "advanced.claude_path", value: exe, userOnly: true, place: "Settings → Advanced → claude executable"},
 		{name: "reset the claude path", cmd: "settings.reset", key: "advanced.claude_path", userOnly: true, place: "Settings → Advanced → claude executable"},
 		{name: "set the gh path", cmd: "settings.set", key: "advanced.gh_path", value: exe, userOnly: true, place: "Settings → Advanced → gh executable"},
@@ -268,8 +267,8 @@ func TestSettingChangeCallers(t *testing.T) {
 						t.Errorf("value = %q, want %q", after, s.value)
 					}
 				case asks:
-					if !errors.As(err, &ce) || ce.Command != s.cmd || ce.Message != s.want || ce.Label != s.label || len(ce.Args) != 0 {
-						t.Fatalf("err = %#v, want the confirmation %q", err, s.want)
+					if !errors.As(err, &ce) || ce.Command != s.cmd {
+						t.Fatalf("err = %#v, want a question", err)
 					}
 					if after != before {
 						t.Errorf("changed before the answer: %q -> %q", before, after)
@@ -290,44 +289,6 @@ func TestSettingChangeCallers(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-// A dialog shows the start of a long value and says how much it left out.
-func TestSettingChangeDialogCapsTheValue(t *testing.T) {
-	page := command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}
-	for _, tc := range []struct {
-		name, value, want string
-	}{
-		{"at the cap", strings.Repeat("a", 200), `"` + strings.Repeat("a", 200) + `"?`},
-		{"past it", strings.Repeat("a", 6085), `"` + strings.Repeat("a", 200) + `"… (5885 more characters not shown)?`},
-		{"counted in characters", strings.Repeat("é", 201), `"` + strings.Repeat("é", 200) + `"… (1 more characters not shown)?`},
-		{"spaces too", strings.Repeat(" ", 3000), `"` + strings.Repeat(" ", 200) + `"… (2800 more characters not shown)?`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			reg, _, _, _ := newSettingsRegistry(t)
-			_, err := reg.Invoke(context.Background(), page, "settings.set", map[string]string{"key": "projects.branch_prefix", "value": tc.value})
-			var ce *command.ConfirmError
-			if !errors.As(err, &ce) || !strings.HasSuffix(ce.Message, tc.want) {
-				t.Errorf("err = %#v, want a message ending %q", err, tc.want)
-			}
-		})
-	}
-}
-
-// A page's dialog quotes the value, so a value cannot draw lines of its own in it, and a
-// mistyped key is the page's error, not a question to the user.
-func TestSettingChangeDialog(t *testing.T) {
-	page := command.Context{ActiveThreadID: "s-1", Origin: command.OriginPage}
-	reg, _, _, _ := newSettingsRegistry(t)
-	_, err := reg.Invoke(context.Background(), page, "settings.set", map[string]string{"key": "projects.branch_prefix", "value": "x\n\nsecond line"})
-	var ce *command.ConfirmError
-	if !errors.As(err, &ce) || strings.Contains(ce.Message, "\n") || !strings.Contains(ce.Message, `"x\n\nsecond line"`) {
-		t.Errorf("err = %#v", err)
-	}
-	_, err = reg.Invoke(context.Background(), page, "settings.set", map[string]string{"key": "nope.nope", "value": "1"})
-	if errors.As(err, &ce) || !errors.Is(err, command.ErrInvalidArgs) {
-		t.Errorf("unknown key: %v", err)
 	}
 }
 

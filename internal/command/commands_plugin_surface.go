@@ -98,7 +98,7 @@ type PluginTabBackend interface {
 
 func pluginOpen(b PluginSurfaceBackend) Command {
 	return Command{
-		Name: "plugin.open", Page: PageRuns, Title: "Open Plugin Tab", Category: "Plugin", NoPalette: true, NoKeybinding: true,
+		Name: "plugin.open", Title: "Open Plugin Tab", Category: "Plugin", NoPalette: true, NoKeybinding: true,
 		Description: "Open or find a plugin tab. Address a pull request with --repo and --number, or a plugin item with --item. Link it with --thread if desired.",
 		Args: append(slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return a.Name == "project" }),
 			ArgSpec{Name: "pane", Type: String, ID: PaneID, Description: "Place a new tab in this pane" + IDHelp},
@@ -151,7 +151,6 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 		pluginOpen(b),
 		Command{
 			Name:      "plugin.surface",
-			Page:      PageState,
 			NoPalette: true,
 			Title:     "Show Plugin Surface View",
 			Description: "Open a plugin surface for a context (a thread for a thread scoped one: --context-thread) as the " +
@@ -203,7 +202,6 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 		},
 		Command{
 			Name:      "plugin.act",
-			Page:      PageState,
 			NoPalette: true,
 			Title:     "Act on Plugin Surface",
 			Description: "Act on an element of a plugin surface's current view as a click would: a button, row, chip, tab, a " +
@@ -222,7 +220,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				ArgSpec{Name: "request", Type: String, Description: "Send --args to a request listed by the current executable page and print its JSON reply"},
 				ArgSpec{Name: "invoke", Type: String, Description: "Run one frontend command listed by plugin surface --model and print its result. Confirmation stays with the app."},
 				pageArgsArg, pageVersionArg,
-				ArgSpec{Name: "asked", Type: String, Description: "Set by the app's question to a page: what the user said yes to. A call that is no longer that runs nothing"},
+				ArgSpec{Name: "asked", Type: String, Description: "Set by the app's question: what the user said yes to. A call that is no longer that runs nothing"},
 				settleArg("500ms", "before printing the view"),
 				ArgSpec{Name: "quiet", Type: Bool, Description: "Print only what happened, not the view after it"},
 			),
@@ -258,12 +256,17 @@ func shotSizeOK(a Args) error {
 	return nil
 }
 
-// pinToView binds a page's yes to what it was asked about: the re-invoke carries the view's
-// version and asked, the actAsked of the question, and a yes to anything else runs nothing
-// (checkAsked). A second stage (a question with args) stays as it was.
+// pinsYes reports whether uctx's yes counts only for what its question showed: a page's and
+// an unnamed caller's. The view can change under the question, and the answer comes back
+// through the caller.
+func pinsYes(uctx Context) bool { return uctx.Origin == OriginPage || uctx.Unnamed() }
+
+// pinToView binds a pinned yes (pinsYes) to what it was asked about: the re-invoke carries
+// the view's version and asked, the actAsked of the question, and a yes to anything else runs
+// nothing (agreedTo). A second stage (a question with args) stays as it was.
 func pinToView(err error, uctx Context, version uint64, asked string) error {
 	var ce *ConfirmError
-	if uctx.Untrusted() && errors.As(err, &ce) && len(ce.Args) == 0 {
+	if pinsYes(uctx) && errors.As(err, &ce) && len(ce.Args) == 0 {
 		ce.Command = "plugin.act"
 		ce.Bind = map[string]string{"version": strconv.FormatUint(version, 10), "asked": asked}
 	}
@@ -271,7 +274,7 @@ func pinToView(err error, uctx Context, version uint64, asked string) error {
 }
 
 // actAsked names one thing plugin.act can do: a command with its args, or an event with
-// its value. A page's question and the yes to it are compared by this.
+// its value. A pinned question and the yes to it are compared by this.
 func actAsked(parts ...any) string {
 	js, err := json.Marshal(parts)
 	if err != nil {
@@ -280,12 +283,20 @@ func actAsked(parts ...any) string {
 	return ConfirmDigest(string(js))
 }
 
-// checkAsked refuses an untrusted caller's yes that was not to asked, before anything runs.
-func checkAsked(ctx context.Context, uctx Context, a Args, asked string) error {
-	if uctx.Untrusted() && ConfirmedIn(ctx) && (asked == "" || a.String("asked") != asked) {
-		return Failed(errors.New("plugin.act: this is not what the user agreed to; nothing ran"))
+// agreedTo is whether the user already said yes to asked. A pinned yes (pinsYes) that names no
+// question was to something else, so the command asks; one that names another is refused
+// before anything runs.
+func agreedTo(ctx context.Context, uctx Context, a Args, asked string) (bool, error) {
+	if !ConfirmedIn(ctx) || !pinsYes(uctx) {
+		return ConfirmedIn(ctx), nil
 	}
-	return nil
+	switch a.String("asked") {
+	case "":
+		return false, nil
+	case asked:
+		return true, nil
+	}
+	return false, Failed(errors.New("plugin.act: this is not what the user agreed to; nothing ran"))
 }
 
 // actResult is plugin.act's --json: what happened, then the view after it.
@@ -357,15 +368,17 @@ func pluginAct(ctx context.Context, r *Registry, b PluginSurfaceBackend, uctx Co
 			}
 		}
 		asked := actAsked("command", a.String("name"), a.String("surface"), view.GetVersion(), el.GetKey(), el.GetAction(), args)
-		if err := checkAsked(ctx, uctx, a, asked); err != nil {
+		agreed, err := agreedTo(ctx, uctx, a, asked)
+		if err != nil {
 			return Result{}, err
 		}
-		// The plugin chose this command; a page pressing its button stays a page.
+		// The plugin chose this command; a page pressing its button stays a page, and an
+		// unnamed caller stays unnamed.
 		pressed := uctx
-		if !pressed.Untrusted() {
+		if !pinsYes(pressed) {
 			pressed.Origin = OriginPlugin
 		}
-		res, err := r.Invoke(ctx, pressed, el.GetAction(), args, Confirmed(ConfirmedIn(ctx)))
+		res, err := r.Invoke(ctx, pressed, el.GetAction(), args, Confirmed(agreed))
 		if err != nil {
 			return Result{}, pinToView(err, pressed, view.GetVersion(), asked)
 		}
@@ -379,17 +392,18 @@ func pluginAct(ctx context.Context, r *Registry, b PluginSurfaceBackend, uctx Co
 		}
 	} else {
 		what := cmp.Or(req.GetKey(), req.GetAction())
-		// An event runs the plugin's own code, which no command's class covers. The question
-		// pins the view it saw, so that is the version a yes comes back with.
+		// An event runs the plugin's own code, so an unnamed caller is asked about the event
+		// itself. The question pins the view it saw, so that is the version a yes comes back with.
 		event := func(version uint64) string {
 			return actAsked("event", a.String("name"), a.String("surface"), version, req.GetKey(), req.GetAction(), req.Value, a.String("values"))
 		}
-		if uctx.Untrusted() && !ConfirmedIn(ctx) {
+		agreed, err := agreedTo(ctx, uctx, a, event(req.GetVersion()))
+		if err != nil {
+			return Result{}, err
+		}
+		if uctx.Unnamed() && !agreed {
 			return Result{}, pinToView(&ConfirmError{Command: "plugin.act", Title: "Act on Plugin Surface", Label: "Allow",
 				Message: fmt.Sprintf("Press %q on the %q surface of plugin %q?", what, a.String("surface"), a.String("name"))}, uctx, view.GetVersion(), event(view.GetVersion()))
-		}
-		if err := checkAsked(ctx, uctx, a, event(req.GetVersion())); err != nil {
-			return Result{}, err
 		}
 		res, err := b.Act(ctx, connect.NewRequest(req))
 		if err != nil {

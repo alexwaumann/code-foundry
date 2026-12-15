@@ -11,7 +11,7 @@ func pageTrustCommand(b PageBackend, path ArgSpec) Command {
 	return Command{
 		Name: "page.trust.set", Title: "Change Page Trust", Category: pageCategory,
 		Description: "Trust an HTML file to use Code Foundry, or stop trusting it, which ends whatever it is doing at once. Trust belongs to the file's path and lasts through every edit until you stop it. Use the trust_revision from page.get --json. Only for the app or a CLI outside a thread.",
-		NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+		NoPalette:   true, NoKeybinding: true, NoIndex: true,
 		Args: []ArgSpec{
 			path,
 			{Name: "revision", Type: String, Required: true, Description: "Current trust_revision from page.get"},

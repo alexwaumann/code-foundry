@@ -313,7 +313,6 @@ func (d ViewDeps) pageWarnings(ctx context.Context, base, path string) []string 
 func (d ViewDeps) inlineCommand() Command {
 	return Command{
 		Name:         "view.inline",
-		Page:         PageState,
 		NoPalette:    true,
 		Title:        "Show Page Link",
 		Description:  "Add a Page card to the thread.",

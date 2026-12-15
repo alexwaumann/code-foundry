@@ -10,7 +10,7 @@ import (
 
 func (d ViewDeps) visualCommand() Command {
 	return Command{
-		Name: "view.visual", Page: PageState, NoPalette: true, NoKeybinding: true, Category: "Thread",
+		Name: "view.visual", NoPalette: true, NoKeybinding: true, Category: "Thread",
 		Title: "Show Reply Visual", Description: "Append an immutable HTML visual to a reply. See daemon.capabilities --group rendering.",
 		When: hasThreadOrCLI,
 		Args: []ArgSpec{

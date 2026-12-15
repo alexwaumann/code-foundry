@@ -128,7 +128,6 @@ func threadFlagClearCmd(b ThreadBackend, idArg ArgSpec) Command {
 	idArg.Positional = true
 	return Command{
 		Name:         "thread.flag.clear",
-		Page:         PageState,
 		NoPalette:    true,
 		Title:        "Clear Thread Flags",
 		Description:  "Dismiss the flags plugins raised on a thread (their notifications): one plugin's with --plugin, else every one.",

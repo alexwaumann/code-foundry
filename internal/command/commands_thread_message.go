@@ -30,7 +30,6 @@ var messageArg = ArgSpec{Name: "message", Type: String, Required: true, Position
 func threadMessageCancel(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:      "thread.message.cancel",
-		Page:      PageDrives,
 		NoPalette: true, // a message's own control: its bubble's Cancel
 		// The user's own messages only: an agent's are another thread's (SentBy), so no
 		// agent needs it (like thread.unread).
@@ -63,7 +62,6 @@ func threadMessageCancel(b ThreadBackend, idArg ArgSpec) Command {
 func threadMessageResend(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:      "thread.message.resend",
-		Page:      PageDrives,
 		NoPalette: true, // a message's own control: its bubble's Re-send
 		NoIndex:   true,
 		Title:     "Re-send Message",

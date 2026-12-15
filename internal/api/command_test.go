@@ -168,7 +168,7 @@ func TestCommandInvoke(t *testing.T) {
 			0, "killed t1", `{"id":"t1"}`},
 		{"explicit arg", &v1.InvokeCommandRequest{Name: "terminal.kill", Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, Args: map[string]string{"id": "t2"}},
 			0, "killed t2", `{"id":"t2"}`},
-		{"no json", &v1.InvokeCommandRequest{Name: "fake.register", Args: map[string]string{"path": "/r"}}, 0, "", ""},
+		{"no json", &v1.InvokeCommandRequest{Name: "fake.register", Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, Args: map[string]string{"path": "/r"}}, 0, "", ""},
 		{"unknown", &v1.InvokeCommandRequest{Name: "nope.nope"}, connect.CodeNotFound, "", ""},
 		{"unavailable", &v1.InvokeCommandRequest{Name: "terminal.kill", Context: &v1.UiContext{ActiveView: "pullrequests"}}, connect.CodeFailedPrecondition, "", ""},
 		{"missing context arg from the CLI", &v1.InvokeCommandRequest{Name: "terminal.kill"}, connect.CodeInvalidArgument, "", ""},
@@ -231,7 +231,8 @@ func TestCallerContext(t *testing.T) {
 		{"the app's controls", &v1.UiContext{ActiveView: "thread", ActiveThreadId: "s-1"}, v1.CallOrigin_CALL_ORIGIN_UNSPECIFIED},
 		{"the CLI", &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, command.OriginCLI},
 		{"a thread's CLI", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, command.OriginCLI},
-		{"a page", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}, command.OriginPage},
+		{"a page", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: "/p.html"}, command.OriginPage},
+		{"a page that names no file", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}, command.OriginUnknown},
 		{"a plugin", &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PLUGIN}, command.OriginPlugin},
 	}
 	for _, tt := range tests {
@@ -243,9 +244,10 @@ func TestCallerContext(t *testing.T) {
 	}
 }
 
-// The rule holds through the API: only a confirmed call from a page runs, and the question
-// reaches the client as ConfirmationRequired. An Invoke with no context is the strict path.
-func TestInvokeAsksAPageThroughTheAPI(t *testing.T) {
+// The rule holds through the API: a caller that does not say who it is, or a page that does
+// not say which file it is (so its trust was never looked up), runs a write only confirmed,
+// and the question reaches the client as ConfirmationRequired.
+func TestInvokeAsksAnUnnamedCallerThroughTheAPI(t *testing.T) {
 	reg := command.NewRegistry()
 	ran := 0
 	if err := reg.Register(command.Command{Name: "x.runs", Title: "Runs", Category: "X",
@@ -262,8 +264,9 @@ func TestInvokeAsksAPageThroughTheAPI(t *testing.T) {
 		confirmed bool
 		runs      bool
 	}{
-		{"a page", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}, false, false},
-		{"a page, confirmed", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}, true, true},
+		{"a page", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: "/p.html"}, false, true},
+		{"a page that names no file", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}, false, false},
+		{"a page that names no file, confirmed", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_PAGE}, true, true},
 		{"no context", nil, false, false},
 		{"no origin, a thread", &v1.UiContext{ActiveThreadId: "s-1"}, false, false},
 		{"the CLI", &v1.UiContext{ActiveThreadId: "s-1", Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, false, true},

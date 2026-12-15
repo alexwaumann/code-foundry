@@ -20,16 +20,16 @@ vi.mock("@/api/command", async (orig) => ({
 }));
 const { createBridgeHost } = await import("./bridgeHost");
 
-/** The daemon's answer to a page's call that runs a program (command/page_ask.go). */
-const question = 'Run this?\nterminal.new --argv "make test"';
-const ask = new NeedsConfirm({ command: "terminal.new", title: "New Terminal", message: question, confirmLabel: "Allow" });
-const args = { argv: "make test" };
+/** The daemon's answer to a page's call of a command that asks everybody (Command.Confirm). */
+const question = "Kill terminal t-9? Its process is terminated.";
+const ask = new NeedsConfirm({ command: "terminal.kill", title: "Kill Terminal", message: question, confirmLabel: "Kill" });
+const args = { id: "t-9" };
 const confirmedCalls = () => invokeCommand.mock.calls.filter((c) => (c[4] as { confirmed?: boolean } | undefined)?.confirmed);
 
 beforeEach(() => {
   invokeCommand.mockReset();
   invokeCommand.mockImplementation((_n: string, _c: unknown, _a: unknown, _conn: unknown, opts?: { confirmed?: boolean }) =>
-    opts?.confirmed ? Promise.resolve({ message: "created terminal t-9", resultJson: "" }) : Promise.reject(ask),
+    opts?.confirmed ? Promise.resolve({ message: "killed t-9", resultJson: "" }) : Promise.reject(ask),
   );
   useThreadsStore.setState({ byId: { "t-1": { id: "t-1", name: "Fix stale badge", projectId: "", worktreePath: "", workspaceId: "" } as ThreadView }, order: ["t-1"] });
 });
@@ -42,20 +42,20 @@ afterEach(() => {
 function page(callArgs: Record<string, string> = args) {
   const posts: Record<string, unknown>[] = [];
   const h = createBridgeHost({ page: { kind: "trusted", path: "/board.html", thread: "t-1" }, pageName: "board.html", userPresent: () => true, post: (m) => posts.push(m as unknown as Record<string, unknown>) });
-  h.receive({ cf: 1, type: "cf:run", id: "a", verb: "terminal.new", args: callArgs });
+  h.receive({ cf: 1, type: "cf:run", id: "a", verb: "terminal.kill", args: callArgs });
   return posts;
 }
 
-describe("a page's call that runs a program", () => {
-  it("shows the call, its button words and who asks; nothing runs before the yes", async () => {
+describe("a page's call of a command that asks", () => {
+  it("shows the command's own words and button, and who asks; nothing runs before the yes", async () => {
     render(<ConfirmDialog />);
     const posts = page();
     const dialog = await screen.findByTestId("confirm-dialog");
-    expect(dialog.textContent).toContain('terminal.new --argv "make test"');
+    expect(dialog.textContent).toContain(question);
     expect(screen.getByTestId("confirm-caller").textContent).toBe("Asked by a page");
     expect(screen.getByTestId("confirm-caller-detail").textContent).toBe('Page "board.html" in thread "Fix stale badge"');
     const ok = screen.getByTestId<HTMLButtonElement>("confirm-ok");
-    expect(ok.textContent).toBe("Allow");
+    expect(ok.textContent).toBe("Kill");
     expect(confirmedCalls()).toEqual([]);
     await vi.waitFor(
       () => {
@@ -65,15 +65,15 @@ describe("a page's call that runs a program", () => {
     );
     fireEvent.click(ok);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: true, result: { text: "created terminal t-9" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: true, result: { text: "killed t-9" } });
     });
     expect(confirmedCalls()).toHaveLength(1);
-    expect(confirmedCalls()[0]?.slice(0, 3)).toEqual(["terminal.new", expect.objectContaining({ origin: "page", activeView: "" }), args]);
+    expect(confirmedCalls()[0]?.slice(0, 3)).toEqual(["terminal.kill", expect.objectContaining({ origin: "page", activeView: "" }), args]);
   });
 
-  // The host's check is that the user is in the page, which a page's own timer also passes:
-  // what stands in the way of the call is this question, so it is the guarded one every time.
-  it("always reaches the guarded dialog: Cancel focused, Allow off, nothing run", async () => {
+  // The host's check is that the user is in the page, which a page's own timer also passes, so
+  // the question can come up under their hands: it is the guarded one every time.
+  it("always reaches the guarded dialog: Cancel focused, the yes off, nothing run", async () => {
     render(<ConfirmDialog />);
     page();
     await screen.findByTestId("confirm-dialog");
@@ -107,5 +107,16 @@ describe("a page's call that runs a program", () => {
     await screen.findByTestId("confirm-dialog");
     expect(invokeCommand.mock.calls[0]?.[2]).toEqual(sent);
     expect(confirmedCalls()).toEqual([]);
+  });
+
+  it("runs a command that asks nothing without a dialog", async () => {
+    invokeCommand.mockResolvedValue({ message: "pushed", resultJson: "" });
+    render(<ConfirmDialog />);
+    const posts = page();
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: true, result: { text: "pushed" } });
+    });
+    expect(screen.queryByTestId("confirm-dialog")).toBeNull();
+    expect(invokeCommand).toHaveBeenCalledTimes(1);
   });
 });

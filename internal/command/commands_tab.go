@@ -20,7 +20,7 @@ func tabIDArg(desc string) ArgSpec {
 func (l layout) tabCommands() []Command {
 	return []Command{
 		{
-			Name: "tab.focus", Title: "Focus Tab", Category: layoutCategory, Page: PageState,
+			Name: "tab.focus", Title: "Focus Tab", Category: layoutCategory,
 			Description: "Make a tab active in its pane and give it the focus (switching to its space). From inside a thread " +
 				"without --focus it only becomes active in its pane, unless that pane has the user's focus.",
 			Args:      []ArgSpec{func() ArgSpec { s := positional(tabIDArg("The tab")); s.Required = true; return s }(), focusArg},
@@ -34,7 +34,7 @@ func (l layout) tabCommands() []Command {
 			},
 		},
 		{
-			Name: "tab.move", Title: "Move Tab", Category: layoutCategory, Page: PageState,
+			Name: "tab.move", Title: "Move Tab", Category: layoutCategory,
 			Description: "Move a tab: into another pane's strip (--pane, at --index from 0), into a new pane on an edge of a " +
 				"pane (--split with --edge), onto an edge of the whole pane area (--outer), or to another space's focused pane " +
 				"(--space). A thread's own tab does not change space: move the thread (thread.space.move).",
@@ -52,7 +52,7 @@ func (l layout) tabCommands() []Command {
 			Run: l.tabMove,
 		},
 		{
-			Name: "tab.close", Title: "Close Tab", Category: layoutCategory, Page: PageState,
+			Name: "tab.close", Title: "Close Tab", Category: layoutCategory,
 			Description: "Close a tab (default: the focused tab); the focus returns to what had it before. A thread's tab closes " +
 				"the thread from its space as thread.close does (it is never archived). Closed by the user (the app, or the CLI " +
 				"outside a thread), it goes in its space's reopen history (tab.reopen).",
@@ -87,7 +87,7 @@ func (l layout) tabCommands() []Command {
 		l.reopenCommand(),
 		l.closeOthersCommand(),
 		{
-			Name: "tab.keep", Title: "Keep Tab Open", Category: layoutCategory, Page: PageState,
+			Name: "tab.keep", Title: "Keep Tab Open", Category: layoutCategory,
 			Description: "Keep a preview tab (default: the focused tab): it stays open as a normal tab, and the next preview " +
 				"no longer replaces it. A tab that is no preview is left as it is.",
 			Args:      []ArgSpec{positional(tabIDArg("The tab (default: the focused one; from inside a thread, required)"))},
@@ -113,7 +113,7 @@ func (l layout) tabCommands() []Command {
 			},
 		},
 		{
-			Name: "tab.rename", Title: "Rename Tab", Category: layoutCategory, Page: PageState,
+			Name: "tab.rename", Title: "Rename Tab", Category: layoutCategory,
 			Description: "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, " +
 				"inline in the sidebar); a terminal's tab takes a name of its own, kept until --auto (or tab.auto-name) gives it back " +
 				"its automatic name. Other tabs are named by what they show.",
@@ -132,7 +132,7 @@ func (l layout) tabCommands() []Command {
 			},
 		},
 		{
-			Name: "tab.auto-name", Title: "Name Tab Automatically", Category: layoutCategory, Page: PageState,
+			Name: "tab.auto-name", Title: "Name Tab Automatically", Category: layoutCategory,
 			Description: "Give a tab its automatic name again (default: the focused tab): a thread's name is generated again from " +
 				"its overall task (thread.regenerate-name), a terminal's tab drops its own name for what runs in it.",
 			Args:        []ArgSpec{positional(tabIDArg("The tab (default: the focused one; from inside a thread, required)"))},
@@ -152,7 +152,7 @@ func (l layout) tabCommands() []Command {
 // round the strip.
 func (l layout) tabStep(name, title, what string, step int, chord string) Command {
 	return Command{
-		Name: name, Title: title, Category: layoutCategory, Page: PageState,
+		Name: name, Title: title, Category: layoutCategory,
 		Description: "Focus " + what + " in the pane (default: the focused pane), going round the strip.",
 		Args:        []ArgSpec{paneIDArg("pane", "The pane (default: the focused one; from inside a thread, required)"), focusArg},
 		Keybindings: []string{chord},

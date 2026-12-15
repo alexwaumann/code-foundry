@@ -19,7 +19,7 @@ async function unsubscribe(ids: string): Promise<void> {
   const res = await fetch(`${mockUrl}/codefoundry.v1.CommandService/Invoke`, {
     method: "POST",
     headers: { Authorization: `Bearer ${MOCK_TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "thread.unsubscribe", args: { subscription: ids } }),
+    body: JSON.stringify({ name: "thread.unsubscribe", args: { subscription: ids }, context: { origin: "CALL_ORIGIN_CLI" } }),
   });
   expect(res.ok).toBe(true);
 }

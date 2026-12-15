@@ -63,7 +63,6 @@ type galleryImage struct {
 func (d ViewDeps) panelGalleryCommand() Command {
 	return Command{
 		Name:      "view.open.gallery",
-		Page:      PageState,
 		NoPalette: true,
 		Title:     "Open Images Tab",
 		Description: "Open a set of images in a Gallery tab " + openLead +

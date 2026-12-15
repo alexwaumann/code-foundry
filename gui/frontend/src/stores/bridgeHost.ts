@@ -55,9 +55,10 @@
  * of its own in the frame keeps it.
  *
  * A page check's copy (`check`; docs/notes/page-self-check.md) answers as any frame does, but
- * every refusal is reported (a `gesture` too: the page did that on load), its runs, fetches
- * and ready are counted in flight, its cf.storage writes are kept in the page's copy and
- * never saved, and it never asks the user.
+ * nobody is at it: a verb that is not read-only is refused `gesture` whatever the frame's
+ * focus says, since most such verbs run unasked. Every refusal is reported (a `gesture` too:
+ * the page did that on load), its runs, fetches and ready are counted in flight, its
+ * cf.storage writes are kept in the page's copy and never saved, and it never asks the user.
  *
  * The daemon has the last word on a page's access (docs/notes/page-access-live.md): a run
  * names its page (pageContext's pagePath), and Invoke refuses it unless the page is trusted
@@ -259,7 +260,7 @@ export interface BridgeFrame {
    * follows it. Once.
    */
   onStale?: () => void;
-  /** A page check's copy (lib/pageCheck.ts): what the page does is counted, nothing is saved or asked. */
+  /** A page check's copy (lib/pageCheck.ts): what the page does is counted, and only its reads run. */
   check?: BridgeCheck;
 }
 
@@ -641,7 +642,8 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     switch (m.kind) {
       case "run":
         // Now, not after the await for the verb's spec.
-        void run(forDoc, m.id, m.verb, m.args, frame.userPresent());
+        // Nobody is at a page check, whatever took the hidden window's focus.
+        void run(forDoc, m.id, m.verb, m.args, !frame.check && frame.userPresent());
         return;
       case "on":
         on(forDoc, m.id, m.source);

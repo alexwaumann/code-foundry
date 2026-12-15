@@ -66,8 +66,8 @@ export interface CmdDef {
    * its message, for a command whose declaration names a bind arg.
    */
   confirmBind?: (ctx: UiContext | undefined, args: Record<string, string>, message: string) => string;
-  /** Command.PageDetail: what a page's question adds to the call ("" adds nothing). */
-  pageDetail?: (ctx: UiContext | undefined, args: Record<string, string>) => string;
+  /** Command.CallDetail: what an unnamed caller's question adds to the call ("" adds nothing). */
+  callDetail?: (ctx: UiContext | undefined, args: Record<string, string>) => string;
   /** Like the daemon's Command.read_only: it changes nothing (a page's bridge runs it without a click). */
   readOnly?: boolean;
   /** Like the daemon's Command.no_palette: the palette does not list it. */
@@ -127,7 +127,7 @@ export interface CommandEntry {
   /**
    * What the registry declares beyond the listing, for a command no generated file has: a
    * plugin's, which the store registers while the plugin is enabled (its context-bound and
-   * id args, its confirm template, its page class). A daemon command's is mock/gen's.
+   * id args, its confirm template). A daemon command's is mock/gen's.
    */
   declared?: DeclaredCommand;
   when: (ctx: UiContext | undefined) => boolean;
@@ -135,7 +135,7 @@ export interface CommandEntry {
 }
 
 /** What an entry for a daemon command still has to say: the rest is the daemon's declaration. */
-export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm" | "confirmIf" | "confirmLabel" | "confirmBind" | "pageDetail"> {
+export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm" | "confirmIf" | "confirmLabel" | "confirmBind" | "callDetail"> {
   /** ArgSpec.EnumFunc and EnumMiss, by arg: the choices and the refusal the daemon computes when asked. */
   enums?: Record<string, { values?: () => string[]; miss?: (value: string) => string }>;
   /** Command.When: unset, always available. */

@@ -71,22 +71,17 @@ test("cf:run reads and mutates in the thread's context; the daemon's errors come
 // ("asks before a verb that wants it…") and src/components/confirm/ConfirmDialog.test.tsx (the caller line); the
 // real gesture through a frame is "the panel copy names the page…" below.
 
-// file.export's rules (paths, replacing, the cap, the page's question) are the daemon's: internal/command/commands_file_export_test.go.
-test("a page's Export button saves into its thread's checkout once the user allows it, and shows the path", async ({ page }) => {
+// file.export's rules (paths, replacing, the cap) are the daemon's: internal/command/commands_file_export_test.go.
+test("a page's Export button saves into its thread's checkout from the click, and shows the path", async ({ page }) => {
   await openBridgeThread(page);
   await doc(page).locator("#export").click();
-  const dialog = page.getByTestId("confirm-dialog");
-  await expect(dialog).toContainText(`Saves 32 bytes to ${CF}/rows.csv`);
-  await expect(dialog.getByTestId("confirm-caller-detail")).toContainText("Bridge check");
-  await expect(dialog.getByTestId("confirm-ok")).toBeEnabled();
-  await dialog.getByTestId("confirm-ok").click();
   await expect(doc(page).locator("#export-out")).toHaveText(`Saved to ${CF}/rows.csv`);
   // The app shows where it went too (its actions: src/stores/pageSaved.test.ts).
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Saved rows.csv" });
   await expect(toast).toBeVisible();
   const saved = (await (await fetch(`${mockUrl}/__mock/fs/text?path=${encodeURIComponent(`${CF}/rows.csv`)}`)).json()) as { text: string | null };
   expect(saved.text).toBe("id,name\ns-r1,Fix stale PR badge\n");
-  expect((await invocations()).filter((i) => i.name === "file.export").map((i) => i.confirmed)).toEqual([false, true]);
+  expect((await invocations()).filter((i) => i.name === "file.export").map((i) => i.confirmed)).toEqual([false]);
 });
 
 test("a subscription delivers the snapshot, then every change; closing the card lets go of everything", async ({ page }) => {

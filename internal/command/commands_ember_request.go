@@ -66,7 +66,7 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 		Command{
 			Name: "ember.request.add", Title: "Ember: Add Request", Category: emberCategory,
 			Description: "Start a private request at one delivered user message. Its item id becomes the request id.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{
 				{Name: "id", Type: String, Required: true, Positional: true, Description: "Exact user item id from ember request messages"},
 				{Name: "title", Type: String, Required: true, Positional: true, Description: "A short title, one line up to 200 bytes"},
@@ -75,7 +75,7 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 		Command{
 			Name: "ember.request.link", Title: "Ember: Link to Request", Category: emberCategory,
 			Description: "Attach an existing task group or a later delivered user message. A task group belongs to one request.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{id,
 				{Name: "task", Type: String, ID: EmberTaskID, Description: "Task id. A subtask links the whole parent group"},
 				{Name: "item", Type: String, Description: "Exact follow-up item id from ember request messages"},

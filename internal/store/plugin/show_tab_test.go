@@ -2,7 +2,6 @@ package plugin_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -52,12 +51,11 @@ func TestShowCommandOpensALinkedTab(t *testing.T) {
 		thread   string // the tab's thread
 		existing bool
 		focus    bool
-		asks     bool // the user is asked first, and nothing opens until they answer
 	}{
 		{name: "a thread's model: beside it, the user's focus stays", verb: "plugin.surf.show.panel", uctx: fromThread, thread: "s-1"},
 		{name: "again: the same tab", verb: "plugin.surf.show.panel", uctx: fromThread, thread: "s-1", existing: true},
 		{name: "a plugin, for another thread: its own tab", verb: "plugin.surf.show.panel", uctx: command.Context{Origin: command.OriginPlugin, ActiveThreadID: "s-2"}, thread: "s-2"},
-		{name: "a page: asked first (a plugin's verb)", verb: "plugin.surf.show.panel", uctx: command.Context{Origin: command.OriginPage, ActiveThreadID: "s-1"}, asks: true},
+		{name: "a page: the same tab, the user's focus stays", verb: "plugin.surf.show.panel", uctx: command.Context{Origin: command.OriginPage, ActiveThreadID: "s-1"}, thread: "s-1", existing: true},
 		{name: "the model with --focus", verb: "plugin.surf.show.panel", args: map[string]string{"focus": "true"}, uctx: fromThread, thread: "s-1", existing: true, focus: true},
 		{name: "the app: focused", verb: "plugin.surf.show.panel", uctx: command.Context{ActiveView: "thread", ActiveThreadID: "s-2"}, thread: "s-2", existing: true, focus: true},
 		{name: "a pull request surface is the thread's too", verb: "plugin.surf.show.checks", uctx: fromThread, thread: "s-1"},
@@ -72,15 +70,7 @@ func TestShowCommandOpensALinkedTab(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			before := len(e.emit.Intents())
 			focusBefore := focused()
-			rev := store.Snapshot().Rev
 			res, err := e.invoke(tc.verb, tc.args, tc.uctx)
-			if tc.asks {
-				var ce *command.ConfirmError
-				if !errors.As(err, &ce) || store.Snapshot().Rev != rev {
-					t.Fatalf("%v, rev %d -> %d: want a question and nothing opened", err, rev, store.Snapshot().Rev)
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}

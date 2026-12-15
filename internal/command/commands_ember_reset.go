@@ -34,7 +34,7 @@ func registerEmberReset(r *Registry, store EmberBackend) error {
 		Command{
 			Name: "ember.reset.apply", Title: "Ember: Reset Ember", Category: emberCategory,
 			Description: "Clear the reviewed private state and start a fresh Ember chat from Settings.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, Page: PageState,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{
 				{Name: "token", Type: String, Required: true, Description: "Current Settings review"},
 				{Name: "confirmation", Type: String, Required: true, Description: "Confirmation typed in Settings"},

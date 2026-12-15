@@ -14,9 +14,9 @@ import (
 )
 
 // Who reads a terminal's command lines (docs/notes/shell-24a-import-moves.md, item 7): the
-// app, the CLI, a thread's model through its CLI and a plugin get them from terminal.list,
-// plugin.terminals, layout.show and tab.list; a page, whose read-only verbs run without
-// asking, and a caller that does not say who it is, do not. Everything else is the same.
+// app, the CLI, a thread's model through its CLI, a plugin and a trusted page get them from
+// terminal.list, plugin.terminals, layout.show and tab.list; a caller that does not say who it
+// is does not. Everything else is the same.
 func TestCommandLinesByCaller(t *testing.T) {
 	const secret = "s3cr3t"
 	terms := []*v1.Terminal{
@@ -55,7 +55,7 @@ func TestCommandLinesByCaller(t *testing.T) {
 		{"the CLI", command.Context{Origin: command.OriginCLI}, true},
 		{"a thread's model", command.Context{Origin: command.OriginCLI, ActiveThreadID: "s-1"}, true},
 		{"a plugin", command.Context{Origin: command.OriginPlugin}, true},
-		{"a page", command.Context{Origin: command.OriginPage, ActiveThreadID: "s-1"}, false},
+		{"a page", command.Context{Origin: command.OriginPage, ActiveThreadID: "s-1"}, true},
 		{"a caller that does not say", command.Context{Origin: command.OriginUnknown}, false},
 	}
 	verbs := []struct {
