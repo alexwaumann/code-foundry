@@ -81,7 +81,7 @@ func (m *Manager) ResetResident(ctx context.Context, id string, expected ItemsSn
 	if len(log.held) != 0 || len(log.takingBack) != 0 {
 		return errResidentWorking
 	}
-	current := ItemsSnapshot{ThreadID: id, Seq: log.seq, Items: log.items, Agents: log.agents}
+	current := ItemsSnapshot{ThreadID: id, Seq: log.seq, ConversationSeq: log.seq - log.bookkeeping, Items: log.items, Agents: log.agents}
 	next, err := rec.s.AfterResidentReset(current, expected, o, m.opts.Now())
 	if err != nil {
 		return err
@@ -125,13 +125,14 @@ func (s Thread) canResetResident() error {
 }
 
 // AfterResidentReset computes the replacement row, shared with threadtest.Fake.
-// The sequence guards against edits even if undone, and the items guard against
-// an incomplete archive or a snapshot from a previous daemon's sequence.
+// The conversation's sequence guards against edits even if undone, and the items guard
+// against an incomplete archive or a snapshot from a previous daemon's sequence. Seq
+// itself also moves with bookkeeping, which is no reason to review a reset again.
 func (s Thread) AfterResidentReset(current, expected ItemsSnapshot, o ReseedOptions, now time.Time) (Thread, error) {
 	if err := s.canResetResident(); err != nil {
 		return Thread{}, err
 	}
-	if expected.ThreadID != s.ID || current.ThreadID != s.ID || current.Seq != expected.Seq || !reflect.DeepEqual(current.Items, expected.Items) {
+	if expected.ThreadID != s.ID || current.ThreadID != s.ID || current.ConversationSeq != expected.ConversationSeq || !reflect.DeepEqual(current.Items, expected.Items) {
 		return Thread{}, fmt.Errorf("%w: the resident conversation changed before reset", ErrFailedPrecondition)
 	}
 	if len(current.Pending) != 0 {

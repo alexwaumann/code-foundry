@@ -17,6 +17,7 @@ func (f *Fake) PutSlashCommands(id string, cs []thread.SlashCommand) {
 		f.items[id] = snap
 	}
 	snap.Seq++
+	f.bookkeeping[id]++
 	snap.Commands = cs
 	ev := thread.SlashCommandsChanged{ThreadID: id, Seq: snap.Seq, Commands: cs}
 	f.mu.Unlock()

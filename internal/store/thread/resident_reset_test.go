@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,8 +14,8 @@ import (
 
 func TestResetResidentWarm(t *testing.T) {
 	t.Parallel()
-	// The fake lists no MCP servers, so the turn's check is followed by polls. Each moves the
-	// log's sequence, and a reset is refused when one lands after its snapshot.
+	// The fake lists no MCP servers, so the turn's check is followed by polls. Each is an
+	// event of its own, and the reset's event is looked for below by its number.
 	e := newEnv(t, func(o *Options) { o.McpPollInterval = time.Hour })
 	ctx := e.ctx()
 	r, _, err := e.m.EnsureResident(ctx, "ember", ResidentOptions{
@@ -97,6 +98,106 @@ func TestResetResidentWarm(t *testing.T) {
 	}
 	if first := lastUser(e.items(r.ID).Items); first.Ordinal != 1 || first.SeedPrefix != seed.Prefix {
 		t.Fatalf("new message: %+v", first)
+	}
+}
+
+// A warm process answers an MCP check between the review of a reset and its confirmation.
+// The conversation is as it was, so the reset goes ahead; the answer is what moved Seq.
+func TestResetResidentAfterMcpAnswer(t *testing.T) {
+	t.Parallel()
+	// The only answers are the turn's check and the one asked for below.
+	e := newEnv(t, func(o *Options) { o.McpPollInterval = time.Hour })
+	ctx := e.ctx()
+	id := e.wakeResident()
+	if _, err := e.m.Send(ctx, id, Message{Text: "previous message"}); err != nil {
+		t.Fatal(err)
+	}
+	e.waitFor(id, "a warm resident", func(s Thread) bool { return s.State == StateConnected && turnOver(s) && s.ContextTokens > 0 })
+	e.waitMcp(id, "turn check", func(s *McpStatus) bool { return s != nil })
+	reviewed := e.items(id)
+	if _, err := e.m.McpStatus(ctx, id, true); err != nil {
+		t.Fatal(err)
+	}
+	if now := e.items(id); now.Seq == reviewed.Seq || !reflect.DeepEqual(now.Items, reviewed.Items) {
+		t.Fatalf("the answer moved no sequence, or changed the conversation: %d, then %d", reviewed.Seq, now.Seq)
+	}
+	if err := e.m.ResetResident(ctx, id, reviewed, ReseedOptions{}, func() error { return nil }); err != nil {
+		t.Fatalf("reset after an MCP answer: %v", err)
+	}
+	if now := e.items(id); len(now.Items) != 0 || now.Mcp != nil {
+		t.Fatalf("not reset: %+v", now)
+	}
+}
+
+// What lands between the review of a reset and its confirmation: only a change of the
+// conversation refuses it, also when bookkeeping arrives with it.
+func TestResetResidentSinceReview(t *testing.T) {
+	t.Parallel()
+	mcp := func(log *threadLog) { log.setMcp(log.mcpTicket(), &McpStatus{Trigger: McpTriggerRefresh}) }
+	commands := func(log *threadLog) { log.setSlashCommands([]SlashCommand{{Name: "compact"}}) }
+	message := func(log *threadLog) { log.append(Item{ID: "new", Kind: KindUserMessage, Text: "wait"}) }
+	run := AgentRun{ID: "agent", Status: AgentDone, Summary: "report", Open: true}
+	for _, tc := range []struct {
+		name   string
+		change func(*threadLog)
+		refuse bool
+	}{
+		{name: "nothing", change: func(*threadLog) {}},
+		{name: "MCP answers", change: func(log *threadLog) { mcp(log); mcp(log) }},
+		{name: "slash commands", change: commands},
+		{name: "a run's transcript read to its end", change: func(log *threadLog) {
+			r := run
+			r.Open, r.Model = false, "haiku"
+			log.setAgents([]AgentRun{r})
+		}},
+		{name: "a message", change: message, refuse: true},
+		{name: "a message, then an MCP answer", change: func(log *threadLog) { message(log); mcp(log) }, refuse: true},
+		{name: "an MCP answer, then a message", change: func(log *threadLog) { mcp(log); message(log) }, refuse: true},
+		{name: "a message at the moment of an MCP answer", change: func(log *threadLog) {
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			for _, land := range []func(*threadLog){mcp, message, commands} {
+				wg.Go(func() { <-start; land(log) })
+			}
+			close(start)
+			wg.Wait()
+		}, refuse: true},
+		{name: "a reply that grew", change: func(log *threadLog) { mcp(log); log.delta("reply", DeltaText, " and more") }, refuse: true},
+		{name: "a tool call's result", change: func(log *threadLog) {
+			mcp(log)
+			log.update("tool", func(it *Item) { it.Tool.Output = "late" })
+		}, refuse: true},
+		{name: "a message that came and went", change: func(log *threadLog) { message(log); mcp(log); log.dropItem("new") }, refuse: true},
+		{name: "a run's report", change: func(log *threadLog) {
+			r := run
+			r.Summary = "another report"
+			log.setAgents([]AgentRun{r})
+		}, refuse: true},
+		{name: "a run gone", change: func(log *threadLog) { log.setAgents(nil) }, refuse: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			id := e.wakeResident()
+			e.putItems(id, Item{ID: "old", Kind: KindUserMessage, Text: "previous chat"},
+				Item{ID: "tool", Kind: KindToolCall, Tool: &ToolCall{Status: ToolDone}},
+				Item{ID: "reply", Kind: KindAssistantText, Text: "previous reply"}, Item{ID: "end", Kind: KindTurnEnd, Turn: &TurnEnd{}})
+			log, err := e.m.thread(e.ctx(), id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			log.setAgents([]AgentRun{run})
+			reviewed := e.items(id)
+			tc.change(log)
+			prepared := false
+			err = e.m.ResetResident(e.ctx(), id, reviewed, ReseedOptions{}, func() error { prepared = true; return nil })
+			switch {
+			case tc.refuse && (!errors.Is(err, ErrFailedPrecondition) || prepared || len(e.items(id).Items) == 0):
+				t.Fatalf("reset = %v, prepared %v, %d items left", err, prepared, len(e.items(id).Items))
+			case !tc.refuse && (err != nil || len(e.items(id).Items) != 0):
+				t.Fatalf("reset = %v, %d items left", err, len(e.items(id).Items))
+			}
+		})
 	}
 }
 
@@ -247,7 +348,7 @@ func TestResetResidentRefusals(t *testing.T) {
 		edit func(*ItemsSnapshot)
 	}{
 		{"wrong log", func(s *ItemsSnapshot) { s.ThreadID = ordinary.ID }},
-		{"wrong sequence", func(s *ItemsSnapshot) { s.Seq++ }},
+		{"wrong sequence", func(s *ItemsSnapshot) { s.ConversationSeq++ }},
 		{"missing message", func(s *ItemsSnapshot) { s.Items = nil }},
 		{"same sequence, different text", func(s *ItemsSnapshot) { s.Items[0].Text = "other" }},
 	} {

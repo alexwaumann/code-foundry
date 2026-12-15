@@ -53,8 +53,14 @@ func (t *threadLog) setAgents(runs []AgentRun) {
 	if slices.EqualFunc(t.agents, runs, sameRunInfo) {
 		return
 	}
+	// A run that came, went on, ended or left is part of the conversation. The rest is read
+	// from its transcript file, at any time after (AgentRun).
+	same := slices.EqualFunc(t.agents, runs, func(a, b AgentRun) bool { return a.ID == b.ID && sameRunLife(a, b) })
 	t.agents = runs
 	t.seq++
+	if same {
+		t.bookkeeping++
+	}
 	bus.Publish[ThreadEvent](t.bus, AgentsChanged{ThreadID: t.id, Seq: t.seq, Agents: runs})
 }
 

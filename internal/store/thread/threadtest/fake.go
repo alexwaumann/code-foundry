@@ -45,6 +45,9 @@ type Fake struct {
 	calls         []string
 	retired       []thread.UsageBucket
 	items         map[string]*thread.ItemsSnapshot
+	// bookkeeping is, per thread, the events of items that are no change of its conversation
+	// (thread.ItemsSnapshot.ConversationSeq).
+	bookkeeping map[string]uint64
 	// Watchers counts WatchItems calls whose ctx has not ended, by thread.
 	watchers map[string]int
 	mcpErrs  map[string]string
@@ -78,7 +81,7 @@ func New(b *bus.Bus) *Fake {
 		b = bus.New()
 	}
 	return &Fake{bus: b, Now: time.Now, byID: map[string]thread.Thread{}, snap: &thread.Snapshot{},
-		items: map[string]*thread.ItemsSnapshot{}, watchers: map[string]int{}}
+		items: map[string]*thread.ItemsSnapshot{}, bookkeeping: map[string]uint64{}, watchers: map[string]int{}}
 }
 
 // Bus returns the bus the fake publishes on.
@@ -725,6 +728,7 @@ func (f *Fake) PutItems(id string, items ...thread.Item) {
 	f.mu.Lock()
 	snap := &thread.ItemsSnapshot{ThreadID: id}
 	f.items[id] = snap
+	delete(f.bookkeeping, id)
 	var evs []thread.ThreadEvent
 	for i, it := range items {
 		if it.Ordinal == 0 {
@@ -776,6 +780,7 @@ func (f *Fake) itemsLocked(id string) thread.ItemsSnapshot {
 	out := *snap
 	out.Items = slices.Clone(snap.Items)
 	out.Pending = slices.Clone(snap.Pending)
+	out.ConversationSeq = snap.Seq - f.bookkeeping[id]
 	return out
 }
 
@@ -1143,6 +1148,7 @@ func (f *Fake) PutMcp(id string, s *thread.McpStatus) {
 		f.items[id] = snap
 	}
 	snap.Seq++
+	f.bookkeeping[id]++
 	snap.Mcp = s
 	ev := thread.McpChanged{ThreadID: id, Seq: snap.Seq, Status: s}
 	f.mu.Unlock()
