@@ -13,7 +13,9 @@ import (
 
 func TestResetResidentWarm(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t)
+	// The fake lists no MCP servers, so the turn's check is followed by polls. Each moves the
+	// log's sequence, and a reset is refused when one lands after its snapshot.
+	e := newEnv(t, func(o *Options) { o.McpPollInterval = time.Hour })
 	ctx := e.ctx()
 	r, _, err := e.m.EnsureResident(ctx, "ember", ResidentOptions{
 		Cwd: e.wt, DisplayName: "Ember", Model: "haiku", Effort: "low", PermissionMode: PermissionSupervised,
