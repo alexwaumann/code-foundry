@@ -15,7 +15,7 @@ export { copyText } from "./copyText";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
 
-import type { CommandTypes, DiffSource, PageErrorCode, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "./operations";
+import type { CommandTypes, DiffSource, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, ThreadSummary, WatchName } from "./operations";
 export type * from "./operations";
 
 /** What a page shows. */
@@ -309,7 +309,15 @@ export interface ViewClient {
   /** Reads once. Behind another tab it waits, with no time limit, and runs once the tab is in view. */
   read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
   invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: AbortSignal | InvokeOptions]): Promise<HostResult<PageCommands[K][1]>>;
-  /** A hint for a row in a live dashboard. Pass null to cancel the dwell. */
+  /**
+   * A hint that the page may soon read or watch this: the pointer rests on a row, or a tab is
+   * one click away. Call what it returns when that is over, on leave or blur. If nothing ends
+   * it within 150 ms, the app may read the value ahead and keep the answer for 30 seconds for
+   * the next `read`, `watch` or `useResource` with the same arguments. It drops the hint when
+   * the tab is not in view or there were too many, so never wait for it.
+   */
+  prefetch<K extends PrefetchName>(name: K, ...args: Call<K>): () => void;
+  /** @deprecated Use `prefetch("pr.detail", target)`, and call what it returns in place of null. */
   prefetchPullRequest(target: PullRequestTarget | null): void;
   getSnapshot: <Model = ViewContext, Location = ViewLocation>() => Snapshot<Model, Location> | null;
   subscribe<Model = ViewContext, Location = ViewLocation>(listener: (snapshot: Snapshot<Model, Location>) => void): () => void;

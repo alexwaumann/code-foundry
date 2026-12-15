@@ -1,7 +1,6 @@
 interface Subscription {
   start: () => () => void;
   stop?: (() => void) | undefined;
-  hide?: (() => void) | undefined;
 }
 
 // The document keeps its subscription IDs. Pausing tears down only the
@@ -14,8 +13,8 @@ export class PageStreams {
   hidden = false;
   private active: boolean | undefined;
 
-  subscribe(start: Subscription["start"], hide?: () => void) {
-    const entry: Subscription = { start, hide };
+  subscribe(start: Subscription["start"]) {
+    const entry: Subscription = { start };
     this.entries.add(entry);
     if (!this.hidden || this.active) entry.stop = start();
     return () => {
@@ -25,11 +24,9 @@ export class PageStreams {
 
   setHidden(hidden: boolean, graceMs: number, active?: boolean) {
     if (this.hidden === hidden && this.active === active) return;
-    const hiding = hidden && !this.hidden;
     this.hidden = hidden;
     this.active = active;
     clearTimeout(this.timer);
-    if (hiding) for (const entry of this.entries) entry.hide?.();
     if (!hidden || active) {
       for (const entry of this.entries) entry.stop ??= entry.start();
       return;

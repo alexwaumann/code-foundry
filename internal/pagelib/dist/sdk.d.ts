@@ -900,6 +900,8 @@ declare module "@cf/internal/pagelib/operations" {
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "too-large" | "failed";
   /** The reads a page can also watch. */
   export type WatchName = "file.stat" | "git.changes" | "git.worktrees" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.viewer";
+  /** What a page may ask for ahead of the read or watch that needs it. */
+  export type PrefetchName = "file.stat" | "git.changes" | "git.commit" | "git.worktrees" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.reviewers" | "pr.viewer";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** Whether the task's companion terminal is open. */
@@ -2347,7 +2349,7 @@ declare module "@cf/view" {
   export { copyText } from "@cf/internal/pagelib/copyText";
   export { Markdown, type MarkdownProps } from "@cf/internal/pagelib/Markdown";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";
-  import type { CommandTypes, DiffSource, PageErrorCode, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "@cf/internal/pagelib/operations";
+  import type { CommandTypes, DiffSource, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, ThreadSummary, WatchName } from "@cf/internal/pagelib/operations";
   export type * from "@cf/internal/pagelib/operations";
   /** What a page shows. */
   export interface ViewContext {
@@ -2699,7 +2701,15 @@ declare module "@cf/view" {
       /** Reads once. Behind another tab it waits, with no time limit, and runs once the tab is in view. */
       read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
       invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: AbortSignal | InvokeOptions]): Promise<HostResult<PageCommands[K][1]>>;
-      /** A hint for a row in a live dashboard. Pass null to cancel the dwell. */
+      /**
+       * A hint that the page may soon read or watch this: the pointer rests on a row, or a tab is
+       * one click away. Call what it returns when that is over, on leave or blur. If nothing ends
+       * it within 150 ms, the app may read the value ahead and keep the answer for 30 seconds for
+       * the next `read`, `watch` or `useResource` with the same arguments. It drops the hint when
+       * the tab is not in view or there were too many, so never wait for it.
+       */
+      prefetch<K extends PrefetchName>(name: K, ...args: Call<K>): () => void;
+      /** @deprecated Use `prefetch("pr.detail", target)`, and call what it returns in place of null. */
       prefetchPullRequest(target: PullRequestTarget | null): void;
       getSnapshot: <Model = ViewContext, Location = ViewLocation>() => Snapshot<Model, Location> | null;
       subscribe<Model = ViewContext, Location = ViewLocation>(listener: (snapshot: Snapshot<Model, Location>) => void): () => void;

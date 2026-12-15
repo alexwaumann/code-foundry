@@ -15,7 +15,7 @@ var (
 	// GitLog is git.log.
 	GitLog = read[GitLogArgs, GitHistory]("git.log", AnyPage, "The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.")
 	// GitCommit is git.commit.
-	GitCommit = read[GitCommitArgs, CommitDetails]("git.commit", AnyPage, "One commit with its whole message, author, date and parents. A commit never changes, so ask once.")
+	GitCommit = readFixed[GitCommitArgs, CommitDetails]("git.commit", AnyPage, "One commit with its whole message, author, date and parents. A commit never changes, so ask once.")
 	// GitRefs is git.refs.
 	GitRefs = read[GitRefsArgs, ProjectRefs]("git.refs", AnyPage, "A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them.")
 	// DiffShow is diff.show.

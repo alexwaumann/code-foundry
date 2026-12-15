@@ -15,9 +15,9 @@ var (
 	// PRReviewers is pr.reviewers.
 	PRReviewers = watch[PRReviewersArgs, ListReviewerCandidatesResponse]("pr.reviewers", AnyPage, "Who can be asked to review a pull request, narrowed by a search.")
 	// PRDiff is pr.diff.
-	PRDiff = read[PRDiffArgs, DiffPart]("pr.diff", AnyPage, "One part of a pull request's patch at a given head commit.")
+	PRDiff = readFixed[PRDiffArgs, DiffPart]("pr.diff", AnyPage, "One part of a pull request's patch at a given head commit.")
 	// PRFile is pr.file.
-	PRFile = read[PRFileArgs, PullRequestFile]("pr.file", AnyPage, "One file of the head repository at a pull request's head commit.")
+	PRFile = readFixed[PRFileArgs, PullRequestFile]("pr.file", AnyPage, "One file of the head repository at a pull request's head commit.")
 	// PRImage is pr.image.
 	PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage, "A GitHub-hosted raster image from the current pull request.")
 	// PRChecks is pr.checks.

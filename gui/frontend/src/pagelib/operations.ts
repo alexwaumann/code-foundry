@@ -20,6 +20,20 @@ export type WatchName =
   | "pr.reviewers"
   | "pr.viewer";
 
+/** What a page may ask for ahead of the read or watch that needs it. */
+export type PrefetchName =
+  | "file.stat"
+  | "git.changes"
+  | "git.commit"
+  | "git.worktrees"
+  | "pr.branch"
+  | "pr.dashboard"
+  | "pr.detail"
+  | "pr.diff"
+  | "pr.file"
+  | "pr.reviewers"
+  | "pr.viewer";
+
 /** Every read: what it takes, and its result. */
 export interface ReadTypes {
   /** Whether the task's companion terminal is open. */

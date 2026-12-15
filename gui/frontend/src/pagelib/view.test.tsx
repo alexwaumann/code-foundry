@@ -29,18 +29,36 @@ describe("the plugin SDK and injected client", () => {
     expect(await pending).toMatchObject({ ok: true, data: "right" });
   });
 
-  it("sends cancellable dashboard hints only with both read grants", async () => {
+  it("prefetches for the target it is on, and ends that; the old call does the same", async () => {
     const { view, deliver, counts, post } = await loadSDK();
-    const snap = { instance: "demo", version: 1, reads: ["pr.dashboard"], commands: [], actions: [], events: [], theme: {} };
     const target = { repo: "a/b", number: 4 };
-    deliver("snapshot", snap);
-    view.prefetchPullRequest(target);
-    expect(counts("prefetchPullRequest")).toBe(0);
-    deliver("snapshot", { ...snap, version: 2, reads: [...snap.reads, "pr.detail"] });
-    view.prefetchPullRequest(target);
-    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:prefetchPullRequest", target, version: 2 });
-    view.prefetchPullRequest(null);
-    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:prefetchPullRequest", target: null, version: 2 });
+    view.prefetch("pr.detail", target)(); // too early, and only a hint
+    expect(counts("prefetch")).toBe(0);
+    deliver("snapshot", { instance: "demo", version: 2, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} });
+    const sent = (from: number) => post.mock.calls.slice(from).map(([msg]) => msg as Record<string, unknown>);
+    let from = post.mock.calls.length;
+    view.prefetch("pr.detail", target)();
+    const asked = { type: "cf:view:prefetch", version: 2, command: "pr.detail", args: target };
+    expect(sent(from)).toEqual([{ ...asked, id: expect.any(Number) as number }, { type: "cf:view:endPrefetch", id: sent(from)[0]?.id }]);
+    from = post.mock.calls.length;
+    const next = { ...target, number: 5 };
+    const old = view as unknown as Record<"prefetchPullRequest", (target: object | null) => void>; // deprecated
+    for (const of of [target, next, null]) old.prefetchPullRequest(of);
+    const messages = sent(from);
+    expect(messages).toMatchObject([asked, { type: "cf:view:endPrefetch", id: messages[0]?.id }, { ...asked, args: next }, { type: "cf:view:endPrefetch", id: messages[2]?.id }]);
+  });
+
+  it("says in the page's errors what it cannot prefetch, and goes on", async () => {
+    const { view, deliver, post } = await loadSDK();
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} });
+    const prefetch = (name: string, args?: object) => (view.prefetch as (name: string, args?: object) => () => void)(name, args);
+    const errors = () => post.mock.calls.map(([msg]) => msg as Record<string, unknown>).filter(m => m.type === "cf:view:error").map(m => m.message);
+    prefetch("pr.merge")();
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    prefetch("pr.detail", cyclic)();
+    deliver("prefetchRefused", { error: "git.compare cannot be prefetched" });
+    expect(errors()).toEqual(["prefetch: pr.merge is unavailable", "prefetch: invalid arguments", "prefetch: git.compare cannot be prefetched"]);
   });
 
   it("reassembles bytes across parts, pins the patch and reads file flags", async () => {

@@ -87,12 +87,15 @@ type resourcePool struct {
 	mu     sync.Mutex
 	active map[readKey]*resourceFeed
 	counts map[resourceOwner]int
+	kept   []*prefetched // oldest first
 }
 type resourceFeed struct {
 	revision  uint64
 	cancel    context.CancelFunc
 	latest    ResourceSnapshot
 	listeners map[chan ResourceSnapshot]struct{}
+	// reading: a read is under way. outdated: something changed since the last one started.
+	reading, outdated bool
 }
 
 // WatchFrontendResource validates each new consumer, including cache hits.
@@ -127,25 +130,16 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 		return nil, staleVersionError{}
 	default:
 	}
-	if p.active == nil {
-		p.active = make(map[readKey]*resourceFeed)
-		p.counts = make(map[resourceOwner]int)
-	}
 	if p.counts[owner] >= maxWatches {
 		return nil, fmt.Errorf("%w: too many subscriptions for this page", ErrFailedPrecondition)
 	}
-	f := p.active[r.key]
-	if f == nil {
-		shared, cancel := context.WithCancel(context.Background())
-		f = &resourceFeed{cancel: cancel, listeners: make(map[chan ResourceSnapshot]struct{})}
-		p.active[r.key] = f
-		go p.produce(shared, r, f)
+	if p.counts == nil {
+		p.counts = make(map[resourceOwner]int)
 	}
-	ch := make(chan ResourceSnapshot, 1)
-	f.listeners[ch] = struct{}{}
 	p.counts[owner]++
-	if f.latest.Data != nil || f.latest.Err != nil {
-		ch <- f.latest
+	f, ch := p.join(r)
+	if k := p.prefetched(r.key); k != nil {
+		p.drop(k)
 	}
 	go func() {
 		select {
@@ -155,22 +149,49 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 		}
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		delete(f.listeners, ch)
 		p.counts[owner]--
 		if p.counts[owner] == 0 {
 			delete(p.counts, owner)
 		}
-		if len(f.listeners) == 0 {
-			delete(p.active, r.key)
-			f.cancel()
-		}
-		select {
-		case <-ch:
-		default:
-		}
-		close(ch)
+		p.leave(r.key, f, ch)
 	}()
 	return ch, nil
+}
+
+// join is another listener of r's producer, which it starts if there is none. What is there
+// already is in the channel. Caller holds the pool lock.
+func (p *resourcePool) join(r pageRead) (*resourceFeed, chan ResourceSnapshot) {
+	f := p.active[r.key]
+	if f == nil {
+		shared, cancel := context.WithCancel(context.Background())
+		f = &resourceFeed{cancel: cancel, listeners: make(map[chan ResourceSnapshot]struct{})}
+		if p.active == nil {
+			p.active = make(map[readKey]*resourceFeed)
+		}
+		p.active[r.key] = f
+		go p.produce(shared, r, f)
+	}
+	ch := make(chan ResourceSnapshot, 1)
+	f.listeners[ch] = struct{}{}
+	if f.latest.Data != nil || f.latest.Err != nil {
+		ch <- f.latest
+	}
+	return f, ch
+}
+
+// leave closes a listener's channel, with nothing left in it, and ends the producer that has
+// no other. Caller holds the pool lock.
+func (p *resourcePool) leave(key readKey, f *resourceFeed, ch chan ResourceSnapshot) {
+	delete(f.listeners, ch)
+	if len(f.listeners) == 0 {
+		delete(p.active, key)
+		f.cancel()
+	}
+	select {
+	case <-ch:
+	default:
+	}
+	close(ch)
 }
 
 // Caller holds the pool lock. A completed refresh supersedes a read
@@ -196,6 +217,9 @@ func (f *resourceFeed) publish(next ResourceSnapshot) {
 func (p *resourcePool) produce(ctx context.Context, r pageRead, f *resourceFeed) {
 	stale := make(chan struct{}, 1)
 	changed := func() {
+		p.mu.Lock()
+		f.outdated = true
+		p.mu.Unlock()
 		select {
 		case stale <- struct{}{}:
 		default:
@@ -220,9 +244,11 @@ func (p *resourcePool) produce(ctx context.Context, r pageRead, f *resourceFeed)
 		}
 		p.mu.Lock()
 		revision := f.revision
+		f.reading, f.outdated = true, false
 		p.mu.Unlock()
 		next := r.run(ctx)
 		p.mu.Lock()
+		f.reading = false
 		superseded := revision != f.revision
 		if !superseded {
 			f.publish(next)

@@ -14,7 +14,8 @@ vi.mock("@/api/gh", async (orig) => ({
 }));
 
 const { pullRequestDetailResource, usePollStore } = await import("./gh");
-const { armPrefetch, disarmPrefetch, PREFETCH_BACKOFF_MS, PREFETCH_DWELL_MS, PREFETCH_MAX_CONCURRENT, PREFETCH_MAX_PER_WINDOW, PREFETCH_WINDOW_MS, resetPrefetch } = await import("./prPrefetch");
+const { armPrefetch, disarmPrefetch, resetPrefetch } = await import("./prPrefetch");
+const { PREFETCH_BACKOFF_MS, PREFETCH_DWELL_MS, PREFETCH_MAX_CONCURRENT, PREFETCH_MAX_PER_WINDOW, PREFETCH_WINDOW_MS } = await import("./prefetch");
 
 const key = (n: number) => `o/r#${String(n)}`;
 const asked = () => reads.list.map((r) => r.key);
@@ -188,32 +189,4 @@ describe("a prefetch and the abort on release", () => {
     pullRequestDetailResource.watch(key(1))();
     expect(reads.list[0]?.signal.aborted).toBe(true);
   });
-});
-
-it("shares the host dwell and budget only for current rows in an authorized dashboard", async () => {
-  const { DashboardPrefetch } = await import("@/components/plugin/dashboardPrefetch");
-  const dashboard = new DashboardPrefetch();
-  const target = { repo: "O/R", number: 1 };
-  const pr = { repoSlug: "o/r", number: 1 };
-  const data = { authenticated: true, projectMerged: { pullRequests: [pr] } };
-  dashboard.update(1, { ok: true, data });
-  dashboard.hint({ ...target, number: 2 });
-  await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);
-  dashboard.hint(target);
-  dashboard.hint(null);
-  await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);
-  dashboard.hint(target);
-  dashboard.update(1, { ok: true, data: { ...data, authenticated: false } });
-  await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);
-  expect(asked()).toEqual([]);
-  dashboard.update(1, { ok: true, data });
-  dashboard.hint(target);
-  dashboard.update(1);
-  await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);
-  expect(asked()).toEqual([]);
-  dashboard.update(2, { ok: true, data: { authenticated: true, reviewed: [pr] } });
-  dashboard.hint(target);
-  await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);
-  expect(asked()).toEqual([key(1)]);
-  dashboard.update(2);
 });

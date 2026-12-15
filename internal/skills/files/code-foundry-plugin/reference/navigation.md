@@ -78,12 +78,36 @@ use `"merged"` for projectMerged. The host opens the current project
 search in the browser. The page only chooses the list. Filtered counts
 can describe loaded rows only.
 
-With a live "pr.dashboard" subscription, call
-`cfView.prefetchPullRequest(pr)` when the pointer or keyboard rests on a
-dashboard row. Pass `null` on leave, blur or scroll. This optional hint
-returns no data. The host validates membership and applies the same
-delay, cache, budget and backoff as its own list. Open the tab normally
-regardless of whether the hint ran.
+### Prefetch what is one click away
+
+`cfView.prefetch(name, args)` is a hint that the page may soon need a value: the pointer rests
+on a row, or a tab of the page is closed. Call the function it returns when that is over.
+
+```js
+let end = () => {}
+row.onpointerenter = () => { end = cfView.prefetch("pr.detail", pr) }
+row.onpointerleave = () => end()
+```
+
+In React it is an effect: `useEffect(() => view.prefetch("pr.diff", { ...pr, headSha }), [headSha])`.
+For a list, end it on leave, blur and scroll.
+
+The app reads the value after 150 ms and keeps it for 30 seconds. The next `read`, `watch` or
+`useResource` with the same arguments takes it, in any page, also while it is still on its way.
+A value from before a change is never used, nor is a failure: that call reads for itself.
+
+| You can prefetch | |
+| --- | --- |
+| Every read that can be watched | "pr.detail", "pr.dashboard", "pr.branch", "pr.reviewers", "pr.viewer", "git.worktrees", "git.changes", "file.stat" |
+| Reads of one commit | "pr.diff", "pr.file", "git.commit" |
+
+Any other name, or wrong arguments, is an error in the page's error list. Nothing else is
+reported. The app drops a hint when the tab is not in view, when two prefetches already run,
+after eight of one operation in a minute, and for a minute after one failed. So never wait for
+it, and open the tab or make the call as usual.
+
+`cfView.prefetchPullRequest(pr)` is the older form of `cfView.prefetch("pr.detail", pr)`, with
+`null` to end it. It still works.
 
 ### Files and web addresses
 

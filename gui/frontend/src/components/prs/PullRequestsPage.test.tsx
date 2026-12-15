@@ -14,7 +14,8 @@ const { layoutSettled } = await import("@/test/fakeLayout");
 const { useSidebarDashboard } = await import("@/components/sidebar/useLinkedPrs");
 const { applyGhEvent, usePollStore } = await import("@/stores/gh");
 const { useUiStore } = await import("@/stores/ui");
-const { PREFETCH_DWELL_MS, resetPrefetch } = await import("@/stores/prPrefetch");
+const { resetPrefetch } = await import("@/stores/prPrefetch");
+const { PREFETCH_DWELL_MS } = await import("@/stores/prefetch");
 const { PullRequestsPage } = await import("./PullRequestsPage");
 
 /**

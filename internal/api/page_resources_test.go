@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -22,6 +23,12 @@ type artifactProvider struct {
 	reading chan context.Context
 	finish  chan struct{}
 	events  chan plugin.ResourceSnapshot
+	ahead   []string
+}
+
+func (p *artifactProvider) PrefetchArtifactResource(_ context.Context, name, args string) error {
+	p.ahead = append(p.ahead, name+args)
+	return nil
 }
 
 func (p *artifactProvider) ReadArtifactResource(ctx context.Context, name, args string) plugin.ResourceSnapshot {
@@ -93,6 +100,11 @@ func TestArtifactResourceDelivery(t *testing.T) {
 		t.Fatalf("read once trusted again: %v", err)
 	}
 	<-provider.reading
+	q.Prefetch = true
+	if res, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: q})); err != nil || res.Msg.DataJson != "" || !slices.Equal(provider.ahead, []string{"pr.viewer{}"}) {
+		t.Fatalf("prefetched %v: %v %v", provider.ahead, res, err)
+	}
+	q.Prefetch = false
 	for _, reason := range []string{"revocation", "external edit"} {
 		provider.events <- plugin.ResourceSnapshot{Data: json.RawMessage("1")}
 		stream, err := client.WatchArtifactResource(ctx, connect.NewRequest(&v1.WatchArtifactResourceRequest{Query: q}))

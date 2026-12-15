@@ -1011,6 +1011,8 @@ export interface FrontendCall {
   instance: string; binding: string; version: number; command: string; argsJson: string; readOnly: boolean;
   /** The page's yes to the question the command asks first. */
   yes?: boolean;
+  /** For a read that nobody needs yet: the daemon keeps the answer for the next of the same, and this one has no data. */
+  prefetch?: boolean;
 }
 
 /** What an action of a page did, the same for a plugin's page and a trusted HTML file. */

@@ -37,3 +37,24 @@ func TestArtifactOperations(t *testing.T) {
 		}
 	}
 }
+
+// What a page may prefetch is declared: a read that tells of its changes, or one whose
+// arguments name the value itself. The answer of any other could be outdated with nobody to
+// say so, and an address is for the page that asks.
+func TestPrefetchable(t *testing.T) {
+	var not []string
+	for _, op := range pageapi.Operations() {
+		if op.Kind == pageapi.Read && !op.Prefetch() {
+			not = append(not, op.Name)
+		} else if op.Kind != pageapi.Read && op.Prefetch() {
+			t.Errorf("%s is no read", op.Name)
+		}
+	}
+	want := []string{
+		"companion.status", "file.read", "file.url", "git.compare", "git.file", "git.log", "git.refs",
+		"pr.checks", "pr.image", "project.list", "thread.get", "thread.list", "workspace.list",
+	}
+	if !slices.Equal(not, want) {
+		t.Errorf("not prefetched: %v, want %v", not, want)
+	}
+}

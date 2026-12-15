@@ -509,6 +509,30 @@
     subscribe() { return () => {}; },
   });
 
+  // A prefetch is no call: it waits in no line, counts for nothing and has no answer. So a page
+  // that cannot make one now just does not.
+  /** @param {string} command @param {object} [args] */
+  function prefetch(command, args = {}) {
+    if (!snapshot || later || parked || capture) return () => {};
+    const id = ++seq;
+    if (!snapshot.reads.includes(command)) {
+      refusePrefetch(command + " is unavailable");
+      return () => {};
+    }
+    try {
+      JSON.stringify(args); // the host needs it as that
+      send("prefetch", { id, command, args, version: snapshot.version });
+    } catch {
+      refusePrefetch("invalid arguments");
+    }
+    return () => { if (snapshot) send("endPrefetch", { id }); };
+  }
+  /** @param {string} error */
+  function refusePrefetch(error) {
+    if (reports++ < 100) send("error", { kind: "error", message: "prefetch: " + error, where: "" });
+  }
+  let endPullRequest = () => {};
+
   /** @type {Map<string, import("../../pagelib/view").WindowDialog>} */
   const dialogs = new Map();
   window.cfView = Object.freeze({
@@ -632,11 +656,11 @@
       observers.add(listener);
       return () => observers.delete(listener);
     },
+    prefetch,
     /** @param {import("../../pagelib/view").PullRequestTarget | null} target */
     prefetchPullRequest(target) {
-      if (!capture && snapshot?.reads.includes("pr.detail") && snapshot.reads.includes("pr.dashboard")) {
-        send("prefetchPullRequest", { target, version: snapshot.version });
-      }
+      endPullRequest();
+      endPullRequest = target ? prefetch("pr.detail", target) : () => {};
     },
     getSnapshot() { return snapshot ?? null; },
     // Internal snapshots for @cf/view. A detail never needs a list copy.
@@ -771,7 +795,7 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply, selection?: string} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:resume"} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply, selection?: string} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (!item || item.disabled) return;
@@ -794,6 +818,8 @@
       calls.get(msg.id)?.finish(msg.result);
       if (msg.selection) queueMicrotask(() => { selection = ""; });
       reportPaint();
+    } else if (msg?.type === "cf:view:prefetchRefused") {
+      refusePrefetch(msg.error);
     } else if (msg?.type === "cf:view:held") {
       parked = true;
       calls.get(msg.id)?.hold();

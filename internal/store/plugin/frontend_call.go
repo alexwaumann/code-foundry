@@ -22,6 +22,8 @@ type FrontendCall struct {
 	Approved          bool
 	// Yes is the page's own to a command's question (command.Yes).
 	Yes bool
+	// Prefetch is for a read that nobody needs yet (resourcePool.prefetch).
+	Prefetch bool
 }
 
 // FrontendResult distinguishes an operation that ran from a pending confirmation. Both that and
@@ -72,7 +74,8 @@ func (m *Manager) authorizePage(req FrontendCall) (pageCaller, error) {
 	if !ok || (op.Kind == pageapi.Read) != req.ReadOnly || !slices.Contains(allowed, req.Command) || (op.Needs == pageapi.LinkedThread && uctx.ThreadID == "") {
 		return pageCaller{}, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, req.Command)
 	}
-	if !a.pageCalls.allow(m.opts.Now(), 32) {
+	// The window limits prefetches, and they take nothing from the calls the page needs.
+	if !req.Prefetch && !a.pageCalls.allow(m.opts.Now(), 32) {
 		return pageCaller{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "too many plugin page commands"))
 	}
 	return pageCaller{in: in, page: pg, actor: a, uctx: uctx, op: op}, nil
@@ -85,6 +88,9 @@ func (g pageCaller) call(req FrontendCall) pageCall {
 
 // CallFrontend runs one operation on a mounted page.
 func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error) {
+	if req.Prefetch && !req.ReadOnly {
+		return FrontendResult{}, notPrefetched(req.Command)
+	}
 	if req.Interactive && req.ReadOnly {
 		return FrontendResult{}, fmt.Errorf("%w: a read cannot ask for confirmation", ErrInvalidArgument)
 	}
@@ -123,15 +129,21 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		if !ok {
 			return FrontendResult{}, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, req.Command)
 		}
+		if req.Prefetch && !spec.Prefetch() {
+			return FrontendResult{}, notPrefetched(req.Command)
+		}
 		r, err := m.open(p, g.call(req))
 		if err != nil {
 			return FrontendResult{}, err
+		}
+		if req.Prefetch {
+			return FrontendResult{}, m.resources.prefetch(ctx, r)
 		}
 		asking := ctx
 		if spec.WhileOpen {
 			asking = WithOpenPage(ctx, pg.open())
 		}
-		result := r.run(asking)
+		result := m.resources.read(asking, r)
 		if result.Err != nil {
 			return FrontendResult{}, result.Err
 		}

@@ -99,3 +99,34 @@ func TestResourceLimits(t *testing.T) {
 		t.Fatalf("limit ignored: %v", err)
 	}
 }
+
+// A prefetch is for what a page may read and the host can keep. It is none of the calls that a
+// page may make in a second, and answers with nothing.
+func TestFrontendPrefetch(t *testing.T) {
+	var calls atomic.Int32
+	e := withBranches(t, numbered(&calls))
+	board, _, _, _ := e.frontendCalls()
+	board = following(board, "test.branch", branchArgs)
+	ahead := board
+	ahead.Prefetch = true
+	for name, edit := range map[string]func(*plugin.FrontendCall){
+		"an operation the page does not have": func(q *plugin.FrontendCall) { q.Command = "test.other" },
+		"an action":                           func(q *plugin.FrontendCall) { q.ReadOnly = false },
+		"wrong arguments":                     func(q *plugin.FrontendCall) { q.ArgsJSON = `{}` },
+		"another document":                    func(q *plugin.FrontendCall) { q.Binding = "other" },
+	} {
+		req := ahead
+		edit(&req)
+		if _, err := e.m.CallFrontend(t.Context(), req); err == nil {
+			t.Errorf("prefetched %s", name)
+		}
+	}
+	for range 100 {
+		if got, err := e.m.CallFrontend(t.Context(), ahead); err != nil || got.JSON != nil {
+			t.Fatal(got, err)
+		}
+	}
+	if got, err := e.m.CallFrontend(t.Context(), board); err != nil || string(got.JSON) != `{"n":1}` || calls.Load() != 1 {
+		t.Fatalf("%s %v after %d reads", got.JSON, err, calls.Load())
+	}
+}

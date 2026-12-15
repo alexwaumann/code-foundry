@@ -765,7 +765,9 @@ type ArtifactResourceQuery struct {
 	Resource   string `protobuf:"bytes,4,opt,name=resource,proto3" json:"resource,omitempty"`
 	ArgsJson   string `protobuf:"bytes,5,opt,name=args_json,json=argsJson,proto3" json:"args_json,omitempty"`
 	// The view that asks, if HoldArtifact holds it. Only for a read.
-	ViewId        string `protobuf:"bytes,6,opt,name=view_id,json=viewId,proto3" json:"view_id,omitempty"`
+	ViewId string `protobuf:"bytes,6,opt,name=view_id,json=viewId,proto3" json:"view_id,omitempty"`
+	// As CallFrontendRequest.prefetch. Only for a read.
+	Prefetch      bool `protobuf:"varint,7,opt,name=prefetch,proto3" json:"prefetch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -840,6 +842,13 @@ func (x *ArtifactResourceQuery) GetViewId() string {
 		return x.ViewId
 	}
 	return ""
+}
+
+func (x *ArtifactResourceQuery) GetPrefetch() bool {
+	if x != nil {
+		return x.Prefetch
+	}
+	return false
 }
 
 type HoldArtifactRequest struct {
@@ -2293,7 +2302,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\n" +
 	"event_json\x18\x01 \x01(\tR\teventJson\x12\x1a\n" +
 	"\bsnapshot\x18\x02 \x01(\bR\bsnapshot\x12=\n" +
-	"\theartbeat\x18\x03 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\"\xbf\x01\n" +
+	"\theartbeat\x18\x03 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\"\xdb\x01\n" +
 	"\x15ArtifactResourceQuery\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vartifact_id\x18\x02 \x01(\tR\n" +
@@ -2302,7 +2311,8 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"documentId\x12\x1a\n" +
 	"\bresource\x18\x04 \x01(\tR\bresource\x12\x1b\n" +
 	"\targs_json\x18\x05 \x01(\tR\bargsJson\x12\x17\n" +
-	"\aview_id\x18\x06 \x01(\tR\x06viewId\"\x84\x01\n" +
+	"\aview_id\x18\x06 \x01(\tR\x06viewId\x12\x1a\n" +
+	"\bprefetch\x18\a \x01(\bR\bprefetch\"\x84\x01\n" +
 	"\x13HoldArtifactRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vartifact_id\x18\x02 \x01(\tR\n" +
