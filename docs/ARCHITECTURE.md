@@ -211,7 +211,8 @@ pluginsdk/                 the plugin SDK, its own module (stdlib only, Go 1.24)
                            Serve, Host, ui (view model), pageapi (the page operations), plugintest (§10)
 plugins/                   example plugins, built by `make plugins`: hello (every protocol method),
                            minimal (the plugin skill's template, embedded by embed.go),
-                           reader (a page of code and Markdown files)
+                           reader (a page of code and Markdown files),
+                           changes (a thread's live diff)
 gui/
   main.go                  Wails v3 host (thin)
   frontend/                Vite + React 19 + TypeScript + Tailwind v4 + shadcn + Zustand
@@ -1757,10 +1758,11 @@ without giving its content to the shell.
   `/cf/jsx.js` and the Tailwind browser runtime with the app's theme, so a page needs no
   build step. `dist/` is built from the GUI's sources by `make pagelib` (which `make gen`
   runs) and committed; `make check` rebuilds it and fails on a diff. Plugin pages also get
-  `@cf/view`: their client, and `Code` and `Markdown`, which draw files as the app does.
-  `Code` runs the app's highlighter (`@pierre/diffs`) on the page's own thread a few
+  `@cf/view`: their client, `Code` and `Markdown`, which draw files as the app does, and `Diff` with the
+  hooks that keep a comparison live.
+  `Code` and `Diff` run the app's highlighter (`@pierre/diffs`) on the page's own thread a few
   milliseconds at a time, as a page has no worker, with colours that are the theme's custom
-  properties. It and each language are chunks that load with the first file that needs them.
+  properties. They and each language are chunks that load with the first file that needs them.
   A document in `cf-markdown` has the File tab's styles, taken from its stylesheets, and
   `lib/highlight`'s colours, in slices too. `ui.css` names the app's code font, without its
   icons (`scripts/page-fonts.sh`), so a page draws code alike on a Mac that lacks it.

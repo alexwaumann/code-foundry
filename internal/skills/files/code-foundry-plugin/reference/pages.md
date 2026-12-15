@@ -275,11 +275,11 @@ Only reads and watches have one. For an action use `reason`.
 
 Disk files: `files.md`.
 
-For navigation alone request "pr.diff.show". See `navigation.md`.
-For source request "pr.diff" for a PR patch or "pr.file" for any
-repository-relative file at a PR head. File access includes unchanged
-files. Use the full head SHA from the latest detail. These are one-shot
-reads. Cancel them on a target change and discard stale results.
+To open the app's diff request "pr.diff.show". See `navigation.md`. To draw
+one, use [`Diff`](git.md#draw-a-diff).
+For source request "pr.diff" for a PR patch or "pr.file" for any file at a PR
+head, changed or not. Use the full head SHA from the latest detail. Cancel
+these reads on a target change and discard stale results.
 
 ```js
 import { readPullRequestDiff, readPullRequestFile, parsePatch } from "@cf/view"
@@ -298,8 +298,8 @@ The helpers work without React. For the raw injected client
 use `cfView.read("pr.diff", target, signal)`, then pass the first
 `revision` and an incrementing `part` starting at 1 while `more` is true.
 Decode the base64 `contents` of each part with a streaming UTF-8 decoder.
-The host caps patches at 4 MiB and files at 1 MiB. Each part is at most
-1 MiB before encoding. The raw "pr.file" result also uses base64.
+The host caps patches at 4 MiB and files at 1 MiB. The raw "pr.file"
+result is base64 too.
 
 For UI 2 credentials use `cfView.credentials.status(key)` and open
 `cfView.credentials.configure(key)` from a click. See the Keychain example
@@ -346,6 +346,7 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `useThread(id)` | Shares the same list and index. Returns null while loading and undefined for a missing ID. A linked view can pass `useView()?.model.threadId`. |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
 | `useFile`, `useFileUrl`, `Code` | Read and draw a [file](files.md#a-file-in-react). |
+| `Diff`, `useComparison`, `usePullRequestDiff` | Read and draw a [diff](git.md#draw-a-diff). |
 | `Markdown` | Pass `text`. See [files](files.md) and [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. Map indices to booleans in `taskOverrides` while saving. Clear on source change. |
 | `copyText(text)` | Copies text on a click or key press. See [files](files.md). |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |

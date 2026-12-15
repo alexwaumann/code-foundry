@@ -1,0 +1,7 @@
+body { margin: 0; background: var(--cf-surface); color: var(--cf-text) }
+main { display: flex; flex-direction: column; height: 100dvh }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--cf-divider) }
+header .count { margin-right: auto; font-variant-numeric: tabular-nums }
+p { margin: 0; padding: 8px 12px; color: var(--cf-text-muted) }
+p[role=alert] { color: var(--cf-warning-text) }
+.diff { flex: 1; min-height: 0 }
