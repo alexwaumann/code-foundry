@@ -21,8 +21,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
+	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
+	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
@@ -89,7 +91,7 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 		Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events), Thread: NewThread(p.threads, events),
 		Project: NewProject(p.projects, events), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
 		Files: files, Links: p.links,
-		Checkout: tabFacts{}.Checkout,
+		Checkout: tabFacts{}.Checkout, Desktop: desktoptest.New(operationtest.NewJournal(events)),
 	})
 	if err != nil {
 		t.Fatal(err)

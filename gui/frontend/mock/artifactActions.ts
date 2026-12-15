@@ -7,6 +7,7 @@ import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_p
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import type { PageService } from "../src/gen/codefoundry/v1/page_pb";
 import type { CallFrontendResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { launches } from "./artifactApps";
 import { navigations, type Args, type Destination } from "./artifactNavigation";
 import { authorized } from "./artifactResources";
 import { isCommitSha, normalizeSlug } from "./ghRules";
@@ -20,6 +21,8 @@ const commandArg = (name: string) => (name === "repo" ? "repo-slug" : name.repla
 const isSha = (value: unknown) => typeof value === "string" && isCommitSha(value);
 const isRepoPath = (path: string) => Buffer.byteLength(path) <= 4096 && !/[\r\n\0]/.test(path) && path.split("/").every((v) => v && v !== "." && v !== "..");
 
+const NOT_WEB = "expected an http or https address without a user name or a password";
+
 /** pageop.webAddress. */
 function isWeb(url: string): boolean {
   if (/[\\\p{Cc}]/u.test(url)) return false;
@@ -32,6 +35,7 @@ function isWeb(url: string): boolean {
 // What an operation checks beyond its declaration (internal/pageop), as why it is refused.
 const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "file.open": (a) => !!a.endLine && Number(a.endLine) < Number(a.line ?? Infinity) && "endLine is the last line of a range, and line is its first",
+  "url.open": (a) => !isWeb(String(a.url)) && NOT_WEB,
   "pr.merge": (a) => !isSha(a.headSha) && "pr.merge needs the full headSha shown in the review",
   "pr.auto-merge": (a) => a.off
     ? (!!a.method || !!a.headSha) && "omit method and headSha when turning off auto-merge"
@@ -40,7 +44,7 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "pr.review": (a) => a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
   "pr.branch.copy": (a) => !isSha(a.headSha) && "expected the full pull request head SHA",
   "pr.diff.show": (a) => !!a.path && !isRepoPath(String(a.path)) && "expected a repository-relative file path",
-  "pr.link.open": (a) => !isWeb(String(a.url)) && "expected an http or https address without a user name or a password",
+  "pr.link.open": (a) => !isWeb(String(a.url)) && NOT_WEB,
 };
 
 // The arguments of the command that a page does not choose (thread_actions.go).
@@ -74,6 +78,13 @@ function navigation(world: World, name: string, args: Args): Run {
   return (yes) => {
     const { data, question, handover } = navigations[name]?.(world, args) ?? {};
     return Promise.resolve(question && !yes ? { question } : { result: { ...dataJson(name, data), ...(handover && { handover: { value: handover } }) } });
+  };
+}
+
+function launch(world: World, name: string, args: Args): Run {
+  return async () => {
+    await launches[name]?.(world, args);
+    return { result: {} };
   };
 }
 
@@ -119,7 +130,8 @@ export function artifactActionHandlers(world: World): Handlers {
       };
       check();
       const args = checkedArgs(command, req.argsJson);
-      const run = spec.kind === "navigation" ? navigation(world, command, args) : byCommand(world, command, args, req.path);
+      const run = spec.kind === "navigation" ? navigation(world, command, args)
+        : command in launches ? launch(world, command, args) : byCommand(world, command, args, req.path);
       const key = command + JSON.stringify(args, Object.keys(args).sort());
       const calls = active.get(documentId) ?? new Set<string>();
       if (calls.has(key) || calls.size >= 8) throw new ConnectError("action already pending or too many active actions", Code.FailedPrecondition);

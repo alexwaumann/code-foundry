@@ -81,9 +81,19 @@ returns no data. The host validates membership and applies the same
 delay, cache, budget and backoff as its own list. Open the tab normally
 regardless of whether the hint ran.
 
-### Files
+### Files and web addresses
 
-To open a file in a tab, see [files](files.md#opening-a-file-in-the-app).
+To open a file in a tab, in the user's editor or in Finder, see
+[files](files.md#opening-a-file-in-the-app-or-beside-it). For a web address call "url.open".
+
+```js
+docs.onclick = () => cfView.invoke("url.open", { url: "https://example.org/guide" })
+```
+
+It opens in the user's browser without a question and returns null data. It takes absolute
+http and https addresses without a user name or password, and refuses all others. A pull
+request opens there too: use "pr.show" for a tab of the app. For a link inside a pull
+request use "pr.link.open", which checks that the link is in it.
 
 ### Dictating text
 

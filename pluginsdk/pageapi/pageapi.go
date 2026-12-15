@@ -38,8 +38,8 @@ type Kind string
 const (
 	// Read returns data and changes nothing.
 	Read Kind = "read"
-	// Action changes something. The app's command of the same name answers it, or a provider
-	// of its own.
+	// Action changes something, or has another app do something. The app's command of the same
+	// name answers it, or a provider of its own.
 	Action Kind = "action"
 	// Navigation takes the user somewhere and changes nothing of theirs: to a tab of the app,
 	// or through the window to their browser, their clipboard or a thread they pick.

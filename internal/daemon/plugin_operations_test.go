@@ -10,7 +10,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
+	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
+	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
@@ -27,7 +29,7 @@ func TestPageProviders(t *testing.T) {
 	github := api.NewGh(ghtest.New(events))
 	files := preview.PageFiles(t.TempDir(), paths.New(t.TempDir()), nil)
 	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), files, preview.NewPageLinks(files, "", slog.Default()),
-		api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspacetest.New(events)), pluginFacts{})
+		api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspacetest.New(events)), desktoptest.New(operationtest.NewJournal(events)), pluginFacts{})
 	if err != nil {
 		t.Fatal(err)
 	}

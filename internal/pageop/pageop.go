@@ -24,6 +24,7 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -51,6 +52,8 @@ type Deps struct {
 	// Checkout is the registered checkout that holds the file at path, which need not be there,
 	// its project and the file's path in it. All are empty for a file outside every project.
 	Checkout func(path string) (projectID, worktreePath, file string)
+	// Desktop opens things in the user's other apps.
+	Desktop desktop.Launcher
 }
 
 var providers []func(Deps) plugin.Provider

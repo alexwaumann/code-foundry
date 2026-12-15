@@ -78,6 +78,10 @@ func TestArtifactActions(t *testing.T) {
 			t.Errorf("%s %s ran %s %v as %+v, want %v", tc.name, tc.raw, reg.name, reg.args, reg.uctx, tc.args)
 		}
 	}
+	// These are no commands. Their own tests are in internal/pageop.
+	for _, name := range []string{"editor.open", "file.reveal", "url.open"} {
+		tried[name] = true
+	}
 	for _, op := range pageapi.Operations() {
 		if op.Kind == pageapi.Action && plugin.ArtifactAction(op.Name) && !tried[op.Name] {
 			t.Errorf("%s is not among these tests", op.Name)

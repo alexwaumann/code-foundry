@@ -40,7 +40,7 @@ as a page, editing, and a tab in which a thread waits for the user.
 
 For an Edit button call "file.open" with the same `path` and `edit: true`. The tab shows the
 app's own editor, and your page comes back when the user is done. See
-[opening a file](files.md#opening-a-file-in-the-app).
+[opening a file](files.md#opening-a-file-in-the-app-or-beside-it).
 
 One file open from two threads is two instances, and neither is told of the other's thread. A
 file whose project or worktree is added or removed while it is open is another instance too.

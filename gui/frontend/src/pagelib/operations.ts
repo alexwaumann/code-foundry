@@ -193,6 +193,15 @@ export interface CommandTypes {
   "companion.open": [{
     task: string;
   }, null];
+  /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */
+  "editor.open": [{
+    /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
+    path: string;
+    /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
+    base?: string;
+    /** The line to go to, counted from 1, if the editor takes one. Nothing for a folder. */
+    line?: number;
+  }, null];
   /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. */
   "file.open": [{
     /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -206,6 +215,8 @@ export interface CommandTypes {
     /** Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told. */
     edit?: boolean;
   }, null];
+  /** Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. */
+  "file.reveal": [FileTarget, null];
   /** Merges the pull request once its requirements are met, or stops waiting with off. */
   "pr.auto-merge": [{
     /** owner/name */
@@ -339,6 +350,11 @@ export interface CommandTypes {
     name: string;
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     id?: string;
+  }, null];
+  /** Opens a web address in the user's browser, as a link in a thread does. */
+  "url.open": [{
+    /** An absolute http or https address without a user name or a password. Any other is invalid. */
+    url: string;
   }, null];
 }
 

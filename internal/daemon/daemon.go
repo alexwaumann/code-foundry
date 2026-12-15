@@ -266,7 +266,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
 	pageFiles := preview.PageFiles(st.home, p, tempRoots)
 	pageLinks := preview.NewPageLinks(pageFiles, "http://"+tcpLn.Addr().String(), log.With("component", "page-files"))
-	pageReads, err := pageProviders(events, ghAPI, st.project, pageFiles, pageLinks, threadAPI, projectAPI, workspaceAPI, facts)
+	pageReads, err := pageProviders(events, ghAPI, st.project, pageFiles, pageLinks, threadAPI, projectAPI, workspaceAPI, st.desktop, facts)
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}

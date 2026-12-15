@@ -385,7 +385,7 @@ function editorTemplate(world: World): string[] {
   return app ? ["/usr/bin/open", "-a", app.path] : [];
 }
 
-function revealOp(world: World, path: string, file: string): Promise<GitOp> {
+export function revealOp(world: World, path: string, file: string): Promise<GitOp> {
   const t = resolvePath(world, path);
   const p = resolveFile(t, file) || t.path;
   return world.gitops.submit(
@@ -398,7 +398,7 @@ function revealOp(world: World, path: string, file: string): Promise<GitOp> {
 }
 
 /** OpenURL: only an absolute http(s) URL. */
-function openUrlOp(world: World, raw: string): Promise<GitOp> {
+export function openUrlOp(world: World, raw: string): Promise<GitOp> {
   const s = raw.trim();
   let u: URL | undefined;
   try {

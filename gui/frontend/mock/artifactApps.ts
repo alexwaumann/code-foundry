@@ -1,5 +1,6 @@
-/** What a page has the app open (internal/pageop file_open.go). */
-import { worktreeAt } from "./areas/projectGitOps";
+/** What a page has the app open, or another app (internal/pageop file_open.go and apps.go). */
+import { GitOpState, type GitOp } from "../src/gen/codefoundry/v1/gitops_pb";
+import { openEditorOp, openUrlOp, revealOp, worktreeAt } from "./areas/projectGitOps";
 import type { Args } from "./artifactNavigation";
 import { CommandError } from "./errors";
 import type { MockFiles, PageFile } from "./files";
@@ -40,3 +41,22 @@ export function fileTabOf(world: World, a: Args): { title: string; params: Recor
     },
   };
 }
+
+/** pageop.openOptions: the folder that the app is given, and the file in it if it is one. */
+function target(world: World, a: Args): [folder: string, file: string] {
+  const { path, isDir } = somethingAt(disk(world), resolve(a));
+  return isDir ? [path, ""] : [worktreeAt(world, path)?.wt.path ?? folder(path), path];
+}
+
+/** pageop.launched. */
+async function launched(launch: Promise<GitOp>): Promise<void> {
+  const op = await launch;
+  if (op.state !== GitOpState.SUCCEEDED) throw pageReadFailed(`${op.title} failed: ${op.summary}`);
+}
+
+/** The actions that open another app. */
+export const launches: Readonly<Record<string, (world: World, args: Args) => Promise<void>>> = {
+  "editor.open": (world, a) => launched(openEditorOp(world, ...target(world, a), Number(a.line ?? 0), "")),
+  "file.reveal": (world, a) => launched(revealOp(world, ...target(world, a))),
+  "url.open": (world, a) => launched(openUrlOp(world, new URL(String(a.url)).href)),
+};
