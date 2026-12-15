@@ -132,6 +132,8 @@ func (e *env) doors(name string, surface pluginsdk.SurfaceSpec) (plugin.Frontend
 		ref.Context = command.Context{ActiveThreadID: "s-1"}
 	case pluginsdk.ScopePR:
 		ref.Target = "pr:acme/app#1"
+	case pluginsdk.ScopeFile:
+		ref.Target = "file:" + filepath.Join(e.t.TempDir(), "a.txt")
 	}
 	key, ch, err := e.m.WatchSurface(ctx, ref)
 	if err != nil {
@@ -168,7 +170,7 @@ var (
 	// dottedPattern is any string that has the form of an operation's name: pages also keep
 	// names in tables and variables. A file's name has the same form.
 	dottedPattern = regexp.MustCompile("[\"'`]([a-z][a-z-]*(?:\\.[a-z][A-Za-z-]*)+)[\"'`]")
-	fileSuffixes  = []string{".js", ".ts", ".tsx", ".css", ".html", ".json", ".md", ".svg", ".png"}
+	fileSuffixes  = []string{".js", ".mjs", ".ts", ".tsx", ".css", ".html", ".json", ".md", ".svg", ".png"}
 )
 
 // undeclared is what a file of a page uses that pageapi does not declare, and a read used as
@@ -239,18 +241,18 @@ func TestShippedPagesUseDeclaredOperations(t *testing.T) {
 // The test above finds what it looks for.
 func TestUndeclared(t *testing.T) {
 	for source, want := range map[string][]string{
-		`view.invoke("pr.merge", target)`:                    nil,
-		`import { merge } from "./merge.js"; "style.css"`:    nil,
-		`view.invoke("app.secret", {})`:                      {"invoke app.secret", "app.secret"},
-		"useResource<Detail>(\n  'pr.private', null)":        {"useResource pr.private", "pr.private"},
-		`const commands = { merge: "pr.merge.now" };`:        {"pr.merge.now"},
-		`view.read("pr.merge", target)`:                      {"read pr.merge"},
-		`view.invoke("pr.detail", target)`:                   {"invoke pr.detail"},
-		`view.watch("pr.image", target, show)`:               {"watch pr.image"},
-		`view.read("git.worktrees", { projectId })`:          nil,
-		"view.read(`terminal.read`, { id })":                 {"read terminal.read", "terminal.read"},
-		`view.request("set-count", { count: 42 }, signal)`:   nil,
-		`const label = "e.g. a word"; const version = "1.2"`: nil,
+		`view.invoke("pr.merge", target)`:                                nil,
+		`import { merge } from "./merge.js"; "style.css"; "pdf.min.mjs"`: nil,
+		`view.invoke("app.secret", {})`:                                  {"invoke app.secret", "app.secret"},
+		"useResource<Detail>(\n  'pr.private', null)":                    {"useResource pr.private", "pr.private"},
+		`const commands = { merge: "pr.merge.now" };`:                    {"pr.merge.now"},
+		`view.read("pr.merge", target)`:                                  {"read pr.merge"},
+		`view.invoke("pr.detail", target)`:                               {"invoke pr.detail"},
+		`view.watch("pr.image", target, show)`:                           {"watch pr.image"},
+		`view.read("git.worktrees", { projectId })`:                      nil,
+		"view.read(`terminal.read`, { id })":                             {"read terminal.read", "terminal.read"},
+		`view.request("set-count", { count: 42 }, signal)`:               nil,
+		`const label = "e.g. a word"; const version = "1.2"`:             nil,
 	} {
 		if got := undeclared("ui/app.js", source); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", source, got, want)

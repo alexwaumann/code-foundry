@@ -17,7 +17,7 @@ function Node({ name, value, open = false }) {
         return _jsxs("li", { children: [label, _jsx(Value, { value: value })] });
     const members = Object.entries(value);
     const size = Array.isArray(value) ? `[${members.length}]` : `{${members.length}}`;
-    return _jsxs("li", { children: [_jsxs("button", { className: "json-node", "aria-expanded": opened, onClick: () => setOpened(!opened), children: [_jsx(ChevronRight, {}), label, " ", _jsx("span", { className: "json-size", children: size })] }), opened && _jsxs("ul", { children: [members.slice(0, count).map(([key, member]) => _jsx(Node, { name: key, value: member }, key)), members.length > count && _jsx("li", { children: _jsxs(Button, { size: "xs", variant: "ghost", onClick: () => setCount(count + STEP), children: ["Show more (", members.length - count, ")"] }) })] })] });
+    return _jsxs("li", { children: [_jsxs("button", { className: "json-node", "aria-expanded": opened, onClick: () => setOpened(!opened), children: [_jsx(ChevronRight, {}), label, _jsx("span", { className: "json-size", children: size })] }), opened && _jsxs("ul", { children: [members.slice(0, count).map(([key, member]) => _jsx(Node, { name: key, value: member }, key)), members.length > count && _jsx("li", { children: _jsxs(Button, { size: "xs", variant: "ghost", onClick: () => setCount(count + STEP), children: ["Show more (", members.length - count, ")"] }) })] })] });
 }
 function Tree({ content, onSource }) {
     const parsed = useMemo(() => {

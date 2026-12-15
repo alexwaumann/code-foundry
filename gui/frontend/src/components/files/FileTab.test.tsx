@@ -933,7 +933,7 @@ describe("a file opened to be edited by no thread (a page's file.open)", () => {
     for (let i = 0; i < 2; i++) {
       await screen.findByTestId("draft");
       await waitFor(() => {
-        expect(shown()?.params).toMatchObject({ path: "/w/.env", line: "1" });
+        expect(shown()?.params).toMatchObject({ path: "/w/.env" });
         expect(shown()?.params.edit).toBeUndefined();
       });
       fireEvent.click(screen.getByTestId("file-edit"));
@@ -942,6 +942,15 @@ describe("a file opened to be edited by no thread (a page's file.open)", () => {
       });
       if (i === 0) await open({ line: 1 });
     }
+  });
+
+  it("the line is for the editor alone, so a viewer that comes back is not sent there", async () => {
+    await open({ line: 1, endLine: 2, seq: 7 });
+    render(<Tab focused />);
+    await screen.findByTestId("draft");
+    await waitFor(() => {
+      expect(shown()?.params).toEqual({ project: "", base: "/w", path: "/w/.env" });
+    });
   });
 
   it.each([

@@ -1,13 +1,16 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { File, FileAudio, FileCode, FileImage, FileQuestion, FileText, FileVideo, FileX, Folder, TriangleAlert } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { Code, useDraft, useResource, useSharedPreference } from "@cf/view";
+import { Comment } from "./comment.js";
 import { ago, countLines, formatSize } from "./format.js";
 import { Header } from "./header.js";
 import { kindOf } from "./kinds/index.js";
 import { fileName, shownFolder } from "./paths.js";
+import { MIB } from "./reading.js";
 import { Notice, State } from "./states.js";
+import { open, useAct } from "./useAct.js";
 import { useAddress, useText } from "./useFile.js";
 const icons = { image: FileImage, pdf: FileText, audio: FileAudio, video: FileVideo };
 /** The kinds whose source the reader chose, for every file. */
@@ -42,6 +45,12 @@ function Shown({ model, path, location, file, error }) {
         setLeft(location?.seq ?? null);
         setSources((all) => ({ ...all, [kind.id]: on }));
     }, [kind, location, setLeft, setSources]);
+    const { act, problem } = useAct();
+    const [selected, setSelected] = useState(null);
+    // Where an editor opens: at the selection, else where the reader is.
+    const top = useRef(1);
+    const onTop = useCallback((line) => { top.current = line; }, []);
+    const line = () => source ? selected?.start ?? top.current : undefined;
     const [refreshes, setRefreshes] = useState(0);
     const version = `${file.revision ?? ""} ${refreshes}`;
     const there = file.exists && !file.isDir;
@@ -67,8 +76,8 @@ function Shown({ model, path, location, file, error }) {
         if (read?.binary)
             return _jsx(State, { icon: FileX, title: `Binary file · ${formatSize(file.size)}`, detail: path });
         if (!source)
-            return _jsx(kind.Body, { file: file, content: { text: read?.text ?? "", whole, url: address.url }, wrap: wrap, onDetails: onDetails, onBroken: address.retry, onSource: onSource });
-        return _jsx(Code, { className: "code", name: path, text: read.text, wrap: wrap, ...(kind?.language && { language: kind.language }), marked: location && { start: location.line, end: location.endLine ?? location.line }, ...(location && { reveal: location.seq }) });
+            return _jsx(kind.Body, { file: file, content: { text: read?.text ?? "", whole, url: address.url }, wrap: wrap, onDetails: onDetails, onBroken: address.retry, onSource: onSource, act: act });
+        return _jsx(Code, { className: "code", onSelect: setSelected, onTop: onTop, name: path, text: read.text, wrap: wrap, ...(kind?.language && { language: kind.language }), marked: location && { start: location.line, end: location.endLine ?? location.line }, ...(location && { reveal: location.seq }) });
     }
-    return _jsxs("main", { className: source || kind.fills || !there || read?.binary ? "fills" : "scrolls", children: [_jsx(Header, { icon: file.media ? icons[file.media] : kind ? FileText : fileName(path).includes(".") ? FileCode : File, name: fileName(path), folder: shownFolder(path, model.pathInWorktree, file.outsideHome), path: path, text: whole && !read.binary ? read.text : null, look: there ? kind?.look : undefined, source: source, onSource: showSource, wrap: there && !read?.binary && (source || kind.wraps) ? wrap : null, onWrap: setWrap, onRefresh: () => setRefreshes((n) => n + 1), children: there && [needs === "address" ? details.of === shown && details.text : lines, formatSize(file.size), ago(file.modifiedAt, now)].filter(Boolean).join(" · ") }), there && (error || text.text && text.error) && _jsx(Notice, { children: error || text.error }), there && read && !read.binary && !whole && _jsxs(Notice, { children: [read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`, read.start === 0 && _jsx(Button, { size: "xs", variant: "ghost", onClick: text.more, children: "Show more" })] }), body()] });
+    return _jsxs("main", { className: source || kind.fills || !there || read?.binary ? "fills" : "scrolls", children: [_jsx(Header, { icon: file.media ? icons[file.media] : kind ? FileText : fileName(path).includes(".") ? FileCode : File, name: fileName(path), folder: shownFolder(path, model.pathInWorktree, file.outsideHome), path: path, text: whole && !read.binary ? read.text : null, look: there ? kind?.look : undefined, source: source, onSource: showSource, wrap: there && !read?.binary && (source || kind.wraps) ? wrap : null, onWrap: setWrap, onRefresh: () => setRefreshes((n) => n + 1), onEdit: there && !file.outsideHome && file.size <= MIB && (read ? whole && !read.binary : kind?.look) ? () => void act(open.edit(path, line())) : null, onEditor: () => void act(open.editor(path, line())), onFinder: () => void act(open.finder(path)), children: there && [needs === "address" ? details.of === shown && details.text : lines, formatSize(file.size), ago(file.modifiedAt, now)].filter(Boolean).join(" · ") }), problem && _jsx(Notice, { children: problem }), there && (error || text.text && text.error) && _jsx(Notice, { children: error || text.error }), there && read && !read.binary && !whole && _jsxs(Notice, { children: [read.start > 0 ? `The last ${formatSize(read.end - read.start)} of ${formatSize(read.size)}` : `The first ${formatSize(read.end)} of ${formatSize(read.size)}`, read.start === 0 && _jsx(Button, { size: "xs", variant: "ghost", onClick: text.more, children: "Show more" })] }), body(), source && selected && read && model.threadId && _jsx(Comment, { path: model.pathInWorktree ?? path, text: read.text, lines: selected })] });
 }

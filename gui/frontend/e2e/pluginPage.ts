@@ -17,17 +17,17 @@ const themes = JSON.parse(readFileSync(repo("gui/frontend/src/themes/catalog.jso
 const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".html": "text/html" };
 const MODULES: Record<string, string> = { react: "react", "react-dom": "react-dom", "react-dom/client": "react-dom-client", "react/jsx-runtime": "jsx-runtime", "@cf/ui": "ui", "@cf/icons": "icons", "@cf/view": "view" };
 
-/** What a page of the role "file" is given: the file, and the line it is opened at. */
-export interface FileTarget { path: string; line?: number }
+/** What a page of the role "file" is given: the file, and the lines it is opened at. */
+export interface FileTarget { path: string; line?: number; endLine?: number }
 
 interface HostWindow {
-  pluginHost: { show: (target: FileTarget) => void; write: (path: string, text: string | null) => void; draft: unknown; state: unknown; copied: string | null; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null) => void) | undefined; draft: unknown; state: unknown; copied: string | null; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { show: (_: FileTarget) => {}, write: (_: string, _text: string | null) => {}, draft: kept("draft"), state: kept("state"), sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null };
+  const self = { show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null };
   (window as unknown as HostWindow).pluginHost = self;
   // What a page copies stays here: a test must leave the clipboard of the machine alone.
   Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
@@ -38,24 +38,24 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     let seq = 0;
     let file: { model: object; location: object | null } | null = null;
     const snapshot = ({ scheme, slots }: typeof theme) => {
-      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.url"] : [], commands: [], actions: [], requests: [], events: [], scheme, theme: slots, ...file });
+      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.url"] : [], commands: file ? ["file.open", "editor.open", "file.reveal", "url.open", "composer.stage"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file });
     };
     const disk = new Map<string, { text: string; revision: string }>();
     const watches = new Map<number, string>();
-    const data = { ok: true, asked: false, exitCode: 0, message: "" };
+    const ok = { ok: true, asked: false, exitCode: 0, message: "" };
     const stat = (path: string) => {
       const at = disk.get(path);
       const media = /\.(?:svg|png)$/.test(path) ? "image" : undefined;
-      return { ...data, data: { path, exists: !!at, isDir: false, size: at ? new Blob([at.text]).size : 0, outsideHome: false, ...(at && { revision: at.revision, modifiedAt: new Date().toISOString(), media }) } };
+      return { ...ok, data: { path, exists: !!at, isDir: false, size: at ? new Blob([at.text]).size : 0, outsideHome: false, ...(at && { revision: at.revision, modifiedAt: new Date().toISOString(), media }) } };
     };
     const read = (command: string, args: { path: string; base?: string; offset?: number; length?: number; tail?: boolean }) => {
       const at = disk.get(args.base && !args.path.startsWith("/") ? `${args.base}/${args.path}` : args.path);
       if (!at) return { ok: false, error: "Nothing is there.", code: "not-found" };
       const bytes = new TextEncoder().encode(at.text);
-      if (command === "file.url") return { ...data, data: { url: `data:image/svg+xml,${encodeURIComponent(at.text)}#${at.revision}`, mime: "image/svg+xml", size: bytes.length, revision: at.revision } };
+      if (command === "file.url") return { ...ok, data: { url: `data:image/svg+xml,${encodeURIComponent(at.text)}#${at.revision}`, mime: "image/svg+xml", size: bytes.length, revision: at.revision } };
       const offset = args.tail ? Math.max(0, bytes.length - (args.length ?? 0)) : args.offset ?? 0;
       const end = Math.min(bytes.length, offset + 2 ** 20);
-      return { ...data, data: { revision: at.revision, size: bytes.length, offset, binary: false, text: new TextDecoder().decode(bytes.slice(offset, end)), ...(end < bytes.length && { next: end }) } };
+      return { ...ok, data: { revision: at.revision, size: bytes.length, offset, binary: false, text: new TextDecoder().decode(bytes.slice(offset, end)), ...(end < bytes.length && { next: end }) } };
     };
     self.write = (path, text) => {
       if (text === null) disk.delete(path);
@@ -64,11 +64,11 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     };
     // Each file keeps its draft, as the app keeps one for each target. The old target's calls end first.
     const drafts = new Map<string, unknown>();
-    self.show = ({ path, line }) => {
+    self.show = ({ path, line, endLine }) => {
       drafts.set(instance, self.draft);
       instance = `viewer/file/file:${path}`;
       Object.assign(self, { draft: drafts.get(instance) ?? null });
-      file = { model: { path }, location: line ? { line, seq: ++seq } : null };
+      file = { model: { path, threadId: "s-1" }, location: line ? { line, ...(endLine && { endLine }), seq: ++seq } : null };
       snapshot(theme);
     };
     self.theme = snapshot;
@@ -81,6 +81,10 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       self.sent.push(data);
       const { id = 0, command = "", args } = data;
       if (data.type === "cf:view:read" && args) setTimeout(() => { port.postMessage({ type: "cf:view:response", id, result: read(command, args) }); }, 5);
+      if (data.type === "cf:view:invoke") {
+        self.invoked.push([command, args]);
+        port.postMessage({ type: "cf:view:response", id, result: { ...ok, data: command === "composer.stage" ? { staged: true, thread: "s-1" } : null } });
+      }
       if (data.type === "cf:view:unwatchResource") watches.delete(id);
       if (data.type === "cf:view:watchResource" && args) {
         watches.set(id, args.path);
@@ -129,12 +133,17 @@ export async function setPluginTarget(page: Page, instance: string): Promise<voi
 
 /** Puts a file on the page's disk, or takes it away for null. A page that watches it hears. */
 export async function writeFile(page: Page, path: string, text: string | null): Promise<void> {
-  await page.evaluate(([path, text]) => { (window as unknown as HostWindow).pluginHost.write(path, text); }, [path, text] as const);
+  await page.evaluate(([path, text]) => { (window as unknown as HostWindow).pluginHost.write?.(path, text); }, [path, text] as const);
 }
 
 /** The page is given a file, in place of the one it has. */
 export async function showFile(page: Page, target: FileTarget): Promise<void> {
-  await page.evaluate((next) => { (window as unknown as HostWindow).pluginHost.show(next); }, target);
+  await page.evaluate((next) => { (window as unknown as HostWindow).pluginHost.show?.(next); }, target);
+}
+
+/** What the page asked the app to do, in order. All of it succeeds and none of it happens. */
+export function invoked(page: Page): Promise<[command: string, args: unknown][]> {
+  return page.evaluate(() => (window as unknown as HostWindow).pluginHost.invoked);
 }
 
 /** The app's theme changes while the page is up. */

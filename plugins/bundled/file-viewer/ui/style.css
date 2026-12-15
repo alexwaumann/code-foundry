@@ -22,7 +22,11 @@ header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: 
 .state h2, .state p { margin: 0; max-width: 100%; overflow-wrap: anywhere }
 
 .code { flex: 1; min-height: 0 }
+.comment { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 12px; border-top: 1px solid var(--cf-divider) }
+.comment input { flex: 1; min-width: 0 }
+.comment span { color: var(--cf-text-muted) }
 .document { box-sizing: border-box; width: 100%; max-width: 48rem; margin: 0 auto; padding: 16px 20px }
+.document :is(h1, h2, h3, h4, h5, h6) { scroll-margin-top: 84px }
 .document img { max-width: 100% }
 .missing-image { display: inline-flex; padding: 0 6px; border: 1px solid var(--cf-border); border-radius: 4px }
 
@@ -53,6 +57,7 @@ header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: 
 .json > li > .json-node { margin-left: 0 }
 .json-node svg { width: 12px; height: 12px; margin-right: 4px; color: var(--cf-text-muted) }
 .json-node[aria-expanded="true"] svg { transform: rotate(90deg) }
+.json-name { white-space: pre }
 .json-size, .json-null { color: var(--cf-text-muted) }
 .json-string { color: var(--syn-str) }
 .json-number, .json-boolean { color: var(--syn-num) }

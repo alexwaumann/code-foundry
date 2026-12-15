@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { FileInfo } from "@cf/view";
+import type { useAct } from "../useAct.js";
 
 /** What the viewer read of a file for a body, by the kind's `read`. */
 export interface Content {
@@ -20,6 +21,8 @@ export interface BodyProps {
   /** The address did not load. Asks for another, once for each version of the file. */
   onBroken: () => void;
   onSource: () => void;
+  /** For an action of Code Foundry's: act(view.invoke("url.open", { url })). The viewer says what went wrong. */
+  act: ReturnType<typeof useAct>["act"];
 }
 
 /** One way to show a file. Add a file beside this one and name it in index.ts. */

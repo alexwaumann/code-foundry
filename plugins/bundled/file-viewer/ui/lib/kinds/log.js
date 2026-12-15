@@ -14,16 +14,24 @@ function Log({ content, wrap }) {
     const lines = useMemo(() => content.text.replace(/\n$/, "").split("\n"), [content.text]);
     const keys = useMemo(() => lines.map((_, i) => String(i)), [lines]);
     const atEnd = useRef(true);
-    const end = () => { if (atEnd.current)
-        window.scrollTo(0, document.documentElement.scrollHeight); };
+    const put = useRef(0);
+    const look = () => { atEnd.current = innerHeight + scrollY >= document.documentElement.scrollHeight - NEAR; };
+    const end = () => {
+        // Further up than it was put: the reader scrolled, and the event for it is still to come.
+        if (scrollY < put.current)
+            look();
+        if (!atEnd.current)
+            return;
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        put.current = scrollY;
+    };
     useLayoutEffect(end, [lines, wrap]);
     useEffect(() => {
-        const moved = () => { atEnd.current = innerHeight + scrollY >= document.documentElement.scrollHeight - NEAR; };
         // Rows take their height once they are drawn, which moves the end.
         const sizes = new ResizeObserver(end);
         sizes.observe(document.body);
-        addEventListener("scroll", moved);
-        return () => { sizes.disconnect(); removeEventListener("scroll", moved); };
+        addEventListener("scroll", look);
+        return () => { sizes.disconnect(); removeEventListener("scroll", look); };
     }, []);
     return _jsx(VirtualList, { className: wrap ? "log wraps" : "log", label: "Log", items: keys, estimateSize: 20, renderItem: (_, i) => _jsxs("code", { children: [ansiLine(lines[i]).map((run, k) => run.style ? _jsx("span", { style: css(run.style), children: run.text }, k) : run.text), "\n"] }) });
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openPluginPage, showFile, writeFile } from "./pluginPage";
+import { invoked, openPluginPage, showFile, writeFile } from "./pluginPage";
 
 /**
  * The bundled file viewer (plugins/bundled/file-viewer) as one document that is given one file
@@ -66,13 +66,13 @@ test("wrap and the source of a kind are for every file, the same line twice is f
 test("a log opens at its end and follows it until the reader scrolls up", async ({ page }) => {
   await showFile(page, { path: "/r/run.log" });
   await expect(page.locator(".log code").last()).toHaveText("step 299");
-  expect(await atEnd(page)).toBe(true);
+  await expect.poll(() => atEnd(page)).toBe(true);
   const log = Array.from({ length: 320 }, (_, i) => `step ${String(i)}`).join("\n") + "\n";
   await writeFile(page, "/r/run.log", log);
   await expect(page.locator(".log code").last()).toHaveText("step 319");
   await expect.poll(() => atEnd(page)).toBe(true);
   await page.evaluate(() => { scrollTo(0, 500); });
-  await expect(page.locator(".log code").first()).not.toHaveText("step 0");
+  await expect(page.locator(".log code", { hasText: /^step 25\s*$/ })).toBeInViewport();
   await writeFile(page, "/r/run.log", `${log}step 320\n`);
   await expect(page.locator("header")).toContainText("321 lines");
   expect(await page.evaluate(() => scrollY)).toBe(500);
@@ -85,4 +85,44 @@ test("a file that goes away says so, and comes back where the reader was", async
   await expect(page.getByText("File not found")).toBeVisible();
   await writeFile(page, "/r/a.ts", code(900));
   await expect(row(page, 600)).toBeInViewport();
+});
+
+test("a range is marked whole, and an editor opens where the reader is or at the selection", async ({ page }) => {
+  await showFile(page, { path: "/r/a.ts", line: 600, endLine: 603 });
+  await expect(row(page, 600)).toBeInViewport();
+  await expect(page.locator("[data-content] [data-selected-line]")).toHaveCount(4);
+  await page.getByRole("region").evaluate((box) => { box.scrollTop = 19 * 299; });
+  // The place is kept once the scroll rests.
+  const kept = () => page.evaluate(() => JSON.stringify((window as unknown as { pluginHost: { draft: unknown } }).pluginHost.draft));
+  await expect.poll(kept).toContain('"line":299');
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator('[data-column-number="305"]').click();
+  await page.getByRole("button", { name: "Open in editor" }).click();
+  expect(await invoked(page)).toEqual([["file.open", { path: "/r/a.ts", edit: true, line: 299 }], ["editor.open", { path: "/r/a.ts", line: 305 }]]);
+});
+
+test("a comment on selected lines goes to the message with the place and the lines", async ({ page }) => {
+  await showFile(page, { path: "/r/b.ts" });
+  await page.locator('[data-column-number="3"]').click();
+  await page.locator('[data-column-number="4"]').click({ modifiers: ["Shift"] });
+  const comment = page.getByRole("textbox", { name: "Comment on lines 3–4" });
+  await comment.fill("Why both?");
+  await comment.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Added to the message");
+  await expect(comment).toHaveValue("");
+  expect(await invoked(page)).toEqual([["composer.stage", { text: "/r/b.ts:3-4\n> const other3 = 3\n> const other4 = 4\nWhy both?" }]]);
+});
+
+test("a document's links go to a heading, to a file's lines and to the browser", async ({ page }) => {
+  await writeFile(page, "/r/docs/links.md", `[down](#the-end) [lines](../a.ts#L28-L35) [site](https://example.org/x) [mail](mailto:a@example.org)\n\n${"Text.\n\n".repeat(200)}## The end`);
+  await showFile(page, { path: "/r/docs/links.md" });
+  await expect(page.getByRole("link")).toHaveText(["down", "lines", "site"]);
+  await page.getByRole("link", { name: "lines" }).click();
+  await page.getByRole("link", { name: "site" }).click();
+  await page.getByRole("link", { name: "down" }).click();
+  await expect(page.getByRole("heading", { name: "The end" })).toBeInViewport();
+  expect(await invoked(page)).toEqual([
+    ["file.open", { path: "../a.ts", base: "/r/docs", line: 28, endLine: 35 }],
+    ["url.open", { url: "https://example.org/x" }],
+  ]);
 });

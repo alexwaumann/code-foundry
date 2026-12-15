@@ -41,9 +41,16 @@ export class PlaceKeeper {
   #noting = 0;
   #saving: ReturnType<typeof setTimeout> | undefined;
   readonly #save: (place: SavedPlace) => void;
+  #top: ((line: number) => void) | undefined;
 
   constructor(save: (place: SavedPlace) => void) {
     this.#save = save;
+  }
+
+  /** Tells the line at the top each time the place is saved; returns how to stop. */
+  onTop(tell: (line: number) => void): () => void {
+    this.#top = tell;
+    return () => { this.#top = undefined; };
   }
 
   /** The library's onPostRender: after each time it drew rows. */
@@ -176,6 +183,7 @@ export class PlaceKeeper {
   #flush(): void {
     clearTimeout(this.#saving);
     this.#saving = undefined;
+    this.#top?.(this.#place.line);
     this.#save({ ...this.#place, ...(this.#seen !== undefined && { reveal: this.#seen }) });
   }
 }

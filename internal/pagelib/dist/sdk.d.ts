@@ -617,6 +617,8 @@ declare module "@cf/internal/pagelib/Code" {
       reveal?: string | number;
       /** Lets the reader select lines, by their numbers or by their text. Gets the selected lines, null once there are none. */
       onSelect?: (lines: LineRange | null) => void;
+      /** Gets the line at the top of the box each time the reader's place is kept, such as after a scroll. For an editor to open where the reader is. */
+      onTop?: (line: number) => void;
       /** Fills its parent, up to the height of the page, and scrolls inside. */
       className?: string;
   }

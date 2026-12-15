@@ -19,5 +19,18 @@ for dir in plugins/bundled/*; do
     echo "Run bash scripts/bundled-plugins.sh --write and remove obsolete modules in $dir/ui/lib" >&2
     exit 1
   }
+  # Libraries it ships as they are, each the one the app has installed: "<file in ui/vendor> <file in node_modules>".
+  if [[ -f "$dir/vendor.txt" ]]; then
+    while read -r file from; do
+      if [[ "${1:-}" == --write ]]; then
+        mkdir -p "$dir/ui/vendor"
+        cp "gui/frontend/node_modules/$from" "$dir/ui/vendor/$file"
+      fi
+      cmp "gui/frontend/node_modules/$from" "$dir/ui/vendor/$file" || {
+        echo "Run bash scripts/bundled-plugins.sh --write: $dir/ui/vendor/$file is another version" >&2
+        exit 1
+      }
+    done < "$dir/vendor.txt"
+  fi
   if [[ -d "$dir/test" ]]; then (cd "$dir" && bun test); fi
 done

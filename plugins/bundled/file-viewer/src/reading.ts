@@ -1,6 +1,6 @@
 import type { FilePart, HostResult, PageReads } from "@cf/view";
 
-/** `view.read` for "file.read". Passed in, so that tests need no page. */
+/** Reads a part of the file, with "file.read". Passed in, so that tests need no page. */
 export type ReadPart = (args: PageReads["file.read"][0][0], signal: AbortSignal) => Promise<HostResult<FilePart>>;
 
 export interface ReadText {

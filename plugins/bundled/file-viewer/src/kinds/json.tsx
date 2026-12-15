@@ -19,7 +19,7 @@ function Node({ name, value, open = false }: { name: string; value: unknown; ope
   const members = Object.entries(value);
   const size = Array.isArray(value) ? `[${members.length}]` : `{${members.length}}`;
   return <li>
-    <button className="json-node" aria-expanded={opened} onClick={() => setOpened(!opened)}><ChevronRight />{label}{" "}<span className="json-size">{size}</span></button>
+    <button className="json-node" aria-expanded={opened} onClick={() => setOpened(!opened)}><ChevronRight />{label}<span className="json-size">{size}</span></button>
     {opened && <ul>
       {members.slice(0, count).map(([key, member]) => <Node key={key} name={key} value={member} />)}
       {members.length > count && <li><Button size="xs" variant="ghost" onClick={() => setCount(count + STEP)}>Show more ({members.length - count})</Button></li>}

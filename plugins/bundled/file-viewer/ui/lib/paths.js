@@ -4,14 +4,24 @@ export const folder = (path) => path.slice(0, path.lastIndexOf("/")) || "/";
 export function localPath(href) {
     if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(href))
         return null;
-    const path = href.replace(/[?#].*$/, "");
+    return decoded(href.replace(/[?#].*$/, ""));
+}
+/** As typed when it is no valid percent-encoding: "100%.png". */
+export function decoded(text) {
     try {
-        return decodeURI(path);
+        return decodeURI(text);
     }
     catch {
-        return path;
+        return text;
     }
 }
+/** The lines a link names, as "#L28" or "#L28-L35". */
+export function linkLines(href) {
+    const [, line, endLine] = /#L(\d+)(?:-L?(\d+))?$/.exec(href) ?? [];
+    return line ? { line: Number(line), ...(endLine && { endLine: Number(endLine) }) } : {};
+}
+/** A heading's anchor as GitHub makes it: "Run it, twice" is "run-it-twice". */
+export const anchor = (heading) => heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
 /** The folder as the header has it: in its checkout, or with ~ for the home folder. */
 export function shownFolder(path, pathInWorktree, outsideHome) {
     if (pathInWorktree !== undefined)
