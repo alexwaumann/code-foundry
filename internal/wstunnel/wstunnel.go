@@ -295,7 +295,7 @@ func (t *Tunnel) serve(r *http.Request, c *websocket.Conn, conn net.Conn, proc, 
 		Host:          r.Host,
 		RemoteAddr:    r.RemoteAddr,
 	}).WithContext(ctx)
-	w := &response{conn: c, header: http.Header{}, ctx: ctx, abort: cancel, room: room, writeTimeout: t.opts.WriteTimeout, finalTimeout: t.opts.FinalTimeout}
+	w := &response{conn: c, header: http.Header{}, end: end, ctx: ctx, abort: cancel, room: room, writeTimeout: t.opts.WriteTimeout, finalTimeout: t.opts.FinalTimeout}
 	t.opts.Next.ServeHTTP(w, req)
 	cancel()
 	w.Flush()
@@ -305,8 +305,14 @@ func (t *Tunnel) serve(r *http.Request, c *websocket.Conn, conn net.Conn, proc, 
 	if w.err != nil && !errors.Is(w.err, context.DeadlineExceeded) && !errors.Is(w.err, context.Canceled) {
 		end.settle(t.opts.FinalTimeout)
 	}
-	// Before hangUp: the answer to the daemon's own close frame is a close frame too.
-	reason := closeReason(end.Load(), w.err)
+	// Before hangUp: the answer to the daemon's own close frame is a close frame too. A stream
+	// that went out whole is judged by the client as it was when its end was sent: the client can
+	// have taken the end and gone before this line runs, and that is not its leaving early.
+	left := w.left
+	if w.err != nil {
+		left = end.Load()
+	}
+	reason := closeReason(left, w.err)
 	// A 1000 says the end of stream is in the body, and after a failed write it is not.
 	code := websocket.StatusNormalClosure
 	if w.err != nil {
@@ -558,6 +564,9 @@ type response struct {
 	buf    bytes.Buffer
 	err    error
 
+	end  *clientEnd
+	left int32 // end as the last message was sent
+
 	ctx          context.Context // the handler's
 	abort        context.CancelFunc
 	room         *window
@@ -633,6 +642,7 @@ func (w *response) send(typ websocket.MessageType, b []byte) {
 			return
 		}
 	}
+	w.left = w.end.Load()
 	if err := w.conn.Write(ctx, typ, b); err != nil {
 		w.fail(err)
 	}

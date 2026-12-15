@@ -6,6 +6,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"net"
+	"net/http/httptest"
 	"runtime/pprof"
 	"strings"
 	"sync/atomic"
@@ -162,14 +164,14 @@ func readAllBody(ctx context.Context, t *testing.T, c *wstunneltest.Client) int6
 }
 
 // A stream that finished is served, whatever the client does while the daemon waits for its count:
-// its close frame there is not its leaving early. Each of these ends the wait at once, except the
-// count's silence, which costs the deadline.
+// its close frame there is not its leaving early. Each of these ends the wait at once, under a
+// deadline longer than the test's own, except the count's silence, which costs the deadline.
 func TestReasonWhileWaitingForTheLastCount(t *testing.T) {
-	const final = 2 * time.Second
+	const never = time.Hour
 	tests := []struct {
 		name  string
 		leave func(context.Context, *testing.T, *wstunneltest.Client, int64)
-		slow  bool
+		final time.Duration
 	}{
 		{"the count, then the close answered", func(ctx context.Context, t *testing.T, c *wstunneltest.Client, n int64) {
 			if err := c.Ack(ctx, n); err != nil {
@@ -178,43 +180,119 @@ func TestReasonWhileWaitingForTheLastCount(t *testing.T) {
 			if code := c.ReadClose(ctx); code != websocket.StatusNormalClosure {
 				t.Errorf("close = %v", code)
 			}
-		}, false},
+		}, never},
 		{"a close frame", func(_ context.Context, t *testing.T, c *wstunneltest.Client, _ int64) {
 			if err := c.Conn.Close(websocket.StatusNormalClosure, ""); err != nil {
 				t.Fatal(err)
 			}
-		}, false},
+		}, never},
 		{"data past the request", func(ctx context.Context, t *testing.T, c *wstunneltest.Client, _ int64) {
 			if err := c.Conn.Write(ctx, websocket.MessageBinary, []byte("more")); err != nil {
 				t.Fatal(err)
 			}
 			c.ReadClose(ctx)
-		}, false},
+		}, never},
 		{"a connection dropped", func(_ context.Context, t *testing.T, c *wstunneltest.Client, _ int64) {
 			if err := c.Conn.CloseNow(); err != nil {
 				t.Fatal(err)
 			}
-		}, false},
-		{"silence", func(context.Context, *testing.T, *wstunneltest.Client, int64) {}, true},
+		}, never},
+		{"silence", func(context.Context, *testing.T, *wstunneltest.Client, int64) {}, 200 * time.Millisecond},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := testContext(t)
-			r := newRig(t, wstunnel.Options{FinalTimeout: final}, sendBytes(countStep+countStep/4))
+			r := newRig(t, wstunnel.Options{FinalTimeout: tt.final}, sendBytes(countStep+countStep/4))
+			start := time.Now() // the wait starts before the client has read the end
 			c := r.call(ctx)
 			n := readAllBody(ctx, t, c)
-			start := time.Now()
 			tt.leave(ctx, t, c, n)
 			if err := r.tunnel.Drain(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if d := time.Since(start); tt.slow != (d >= final/2) {
-				t.Errorf("tunnel ended after %v (final timeout %v)", d, final)
+			if d := time.Since(start); tt.final != never && d < tt.final {
+				t.Errorf("tunnel ended after %v (final timeout %v)", d, tt.final)
 			}
 			if !strings.Contains(r.logs.String(), "reason=served") {
 				t.Errorf("logs: %s", r.logs.String())
 			}
 		})
+	}
+}
+
+// endHeld holds the tunnel's write of the end of stream: the bytes are out, the write has not
+// returned, until released is closed. reads counts the reads the tunnel has begun.
+type endHeld struct {
+	net.Listener
+	ending   atomic.Bool // the handler has returned: what is written now is the end
+	released chan struct{}
+	reads    atomic.Int64
+}
+
+func (h *endHeld) Accept() (net.Conn, error) {
+	c, err := h.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return &endHeldConn{Conn: c, h: h}, nil
+}
+
+type endHeldConn struct {
+	net.Conn
+	h *endHeld
+}
+
+func (c *endHeldConn) Read(b []byte) (int, error) {
+	c.h.reads.Add(1)
+	return c.Conn.Read(b)
+}
+
+func (c *endHeldConn) Write(b []byte) (int, error) {
+	n, err := c.Conn.Write(b)
+	if c.h.ending.Load() {
+		<-c.h.released
+	}
+	return n, err
+}
+
+// A client can take the end of stream and go on before the daemon's write of it has returned. It
+// was served all the same.
+func TestClientAheadOfTheEndOfStreamsWrite(t *testing.T) {
+	ctx := testContext(t)
+	h := &endHeld{released: make(chan struct{})}
+	r := newRig(t, wstunnel.Options{}, func(_ context.Context, s *connect.ServerStream[v1.AttachEvent]) error {
+		defer h.ending.Store(true)
+		return s.Send(wstunneltest.Output([]byte("bye")))
+	})
+	srv := httptest.NewUnstartedServer(r.srv.Config.Handler)
+	h.Listener = srv.Listener
+	srv.Listener = h
+	srv.Start()
+	t.Cleanup(srv.Close)
+	r.srv = srv
+
+	c := r.call(ctx)
+	readAllBody(ctx, t, c)
+	// The tunnel has taken this data once it begins the read after it.
+	before := h.reads.Load()
+	if err := c.Conn.Write(ctx, websocket.MessageBinary, []byte("more")); err != nil {
+		t.Fatal(err)
+	}
+	for h.reads.Load() == before {
+		if ctx.Err() != nil {
+			t.Fatal("the tunnel never read the client's data")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(h.released)
+	if code := c.ReadClose(ctx); code != websocket.StatusNormalClosure {
+		t.Errorf("close = %v", code)
+	}
+	if err := r.tunnel.Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(r.logs.String(), "reason=served") {
+		t.Errorf("logs: %s", r.logs.String())
 	}
 }
 
