@@ -262,7 +262,8 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 	if call.plugin {
 		declared = op.Args()
 	}
-	fields, err := argFields(op.Name, call.args, pageapi.Names(declared))
+	raw := presentNames(call.args, declared)
+	fields, err := argFields(op.Name, raw, pageapi.Names(declared))
 	if err != nil {
 		return args, err
 	}
@@ -278,7 +279,7 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 			return args, err
 		}
 	}
-	if err := json.Unmarshal([]byte(call.args), &args); err != nil {
+	if err := json.Unmarshal([]byte(raw), &args); err != nil {
 		return args, fmt.Errorf("%w: invalid %s arguments", ErrInvalidArgument, op.Name)
 	}
 	thread := pageapi.ThreadOf(&args)
@@ -289,6 +290,27 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 		return args, fmt.Errorf("%w: %s needs a thread", ErrInvalidArgument, op.Name)
 	}
 	return args, nil
+}
+
+// presentNames is raw with the names its arguments have today, for a page written when one
+// had another (pageapi.Field.Was). A page that gives both names gets the refusal of any
+// name that is not declared.
+func presentNames(raw string, declared []pageapi.Field) string {
+	for _, f := range declared {
+		if f.Was == "" || len(raw) > maxArgsBytes {
+			continue
+		}
+		var fields map[string]json.RawMessage
+		if json.Unmarshal([]byte(raw), &fields) != nil || fields[f.Was] == nil || fields[f.Name] != nil {
+			continue
+		}
+		fields[f.Name] = fields[f.Was]
+		delete(fields, f.Was)
+		if renamed, err := json.Marshal(fields); err == nil {
+			raw = string(renamed)
+		}
+	}
+	return raw
 }
 
 // argFields are the members of a page's argument object, none of them outside names.
