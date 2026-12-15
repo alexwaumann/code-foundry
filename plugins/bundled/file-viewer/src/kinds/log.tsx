@@ -1,0 +1,33 @@
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { VirtualList } from "@cf/view";
+import { ansiLine, type AnsiStyle } from "../ansi.js";
+import { endsIn, type BodyProps, type Kind } from "./kind.js";
+
+const css = ({ color, background, bold, dim, italic, underline }: AnsiStyle) => ({
+  color, background, fontWeight: bold ? 600 : undefined, opacity: dim ? 0.7 : undefined,
+  fontStyle: italic ? "italic" : undefined, textDecoration: underline ? "underline" : undefined,
+});
+
+/** How near the end still counts as being there, in CSS pixels. */
+const NEAR = 24;
+
+/** The last part of a file that something writes to. A reader at its end stays there. */
+function Log({ content, wrap }: BodyProps) {
+  const lines = useMemo(() => content.text.replace(/\n$/, "").split("\n"), [content.text]);
+  const keys = useMemo(() => lines.map((_, i) => String(i)), [lines]);
+  const atEnd = useRef(true);
+  const end = () => { if (atEnd.current) window.scrollTo(0, document.documentElement.scrollHeight); };
+  useLayoutEffect(end, [lines, wrap]);
+  useEffect(() => {
+    const moved = () => { atEnd.current = innerHeight + scrollY >= document.documentElement.scrollHeight - NEAR; };
+    // Rows take their height once they are drawn, which moves the end.
+    const sizes = new ResizeObserver(end);
+    sizes.observe(document.body);
+    addEventListener("scroll", moved);
+    return () => { sizes.disconnect(); removeEventListener("scroll", moved); };
+  }, []);
+  return <VirtualList className={wrap ? "log wraps" : "log"} label="Log" items={keys} estimateSize={20} renderItem={(_, i) =>
+    <code>{ansiLine(lines[i]!).map((run, k) => run.style ? <span key={k} style={css(run.style)}>{run.text}</span> : run.text)}{"\n"}</code>} />;
+}
+
+export const log: Kind = { id: "log", look: "Log", read: "end", shows: endsIn("log", "out", "ansi"), wraps: true, Body: Log };
