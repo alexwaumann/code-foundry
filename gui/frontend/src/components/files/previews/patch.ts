@@ -64,7 +64,7 @@ const GIT_LOG_START = /^commit ([0-9a-f]{7,64})\b/;
 const HUNK = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
 
 /** The text's lines without their line ends. */
-function linesOf(text: string): string[] {
+export function linesOf(text: string): string[] {
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i] ?? "";
@@ -248,7 +248,7 @@ function problemOf(err: unknown): string {
 }
 
 /** One file's section: the library parses it; we add what it leaves out (binary, status of a plain diff, copies). */
-function fileOf(section: string, git: boolean, id: string): PatchFile | null {
+export function fileOf(section: string, git: boolean, id: string): PatchFile | null {
   const cacheKey = diffKey();
   let problem: string | null = null;
   let fd: FileDiffMetadata | undefined;

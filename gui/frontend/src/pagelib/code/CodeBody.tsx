@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DEFAULT_VIRTUAL_FILE_METRICS, DIFFS_TAG_NAME, type File as Drawing, type FileContents, type SelectedLineRange } from "@pierre/diffs";
 import { File, Virtualizer, WorkerPoolContext, type FileOptions } from "@pierre/diffs/react";
 import { hasLongLine } from "@/components/code/longLines";
@@ -9,7 +9,7 @@ import { codeFile, coloursFrom, highlighted, pool, recolour, show, wanted } from
 import { movedLine, movedRange, sameLines, savedPlace, withPlace, type LineRange } from "./place";
 import { PlaceKeeper } from "./PlaceKeeper";
 import { SLOT_SHADOW_CSS, SLOT_THEME } from "./slotTheme";
-import { linesOfSelection } from "./textSelection";
+import { linesOfSelection, onLineNumber } from "./textSelection";
 import "@/components/code/code.css";
 import "./code.css";
 
@@ -33,7 +33,7 @@ const { cfView: view } = window as unknown as { cfView: Bridge };
  * reader with its own place. Each keeps it with the target it was drawn for, also when that is
  * gone by the time it saves. */
 export default function CodeBody(props: CodeProps) {
-  const instance = view.getSnapshot()?.instance;
+  const instance = useSyncExternalStore(view.observe, () => view.getSnapshot()?.instance);
   return <Reader key={[instance, props.language, props.name].join("\n")} instance={instance} {...props} />;
 }
 
@@ -128,6 +128,7 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
     if (!selectable) return;
     let had = false;
     let inside = false;
+    let byNumber = false;
     const read = () => {
       const shadow = box.current?.querySelector(DIFFS_TAG_NAME)?.shadowRoot;
       return shadow ? linesOfSelection(shadow) : null;
@@ -140,11 +141,12 @@ function Reader({ instance, name, text, language, wrap = false, marked = null, r
     const down = (e: PointerEvent) => {
       had = read() !== null;
       inside = !!box.current && e.composedPath().includes(box.current);
+      byNumber = onLineNumber(e);
     };
     // Read on release, not as the selection changes: rows scrolled out of view leave the
     // document, and the part of a selection on them with them. WebKit drops a selection that
     // is pressed on only after the release.
-    const up = () => { setTimeout(() => { take(inside || had); }); };
+    const up = () => { if (!byNumber) setTimeout(() => { take(inside || had); }); };
     const key = () => { take(false); };
     document.addEventListener("pointerdown", down, true);
     document.addEventListener("pointerup", up, true);

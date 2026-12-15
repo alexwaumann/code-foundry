@@ -30,3 +30,9 @@ export function splitPathTail(p: string): { head: string; tail: string } {
   if (i < 0 || i === trimmed.length - 1) return { head: "", tail: trimmed };
   return { head: trimmed.slice(0, i + 1), tail: trimmed.slice(i + 1) };
 }
+
+/** Splits "a/b/c.ts" into ["a/b/", "c.ts"]. An embedded repository, the one directory listed, keeps its slash: "a/lib/" is ["a/", "lib/"]. */
+export function splitPath(path: string): [dir: string, name: string] {
+  const i = path.lastIndexOf("/", path.length - 2);
+  return i < 0 ? ["", path] : [path.slice(0, i + 1), path.slice(i + 1)];
+}

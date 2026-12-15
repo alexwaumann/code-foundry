@@ -75,9 +75,73 @@ const here = threads.filter(t => t.checkouts?.some(c => c.path === w.path))
 A thread can work in several projects and has a checkout in each. Its `worktreePath` is only
 the folder it runs in: one of these, or its workspace's folder, which is no checkout at all.
 
-## Show a diff
+## Draw a diff
 
-Watch "git.changes", and at each value ask "git.compare" for the list and "git.file" for
+In React, `useComparison` lists the files that differ in a checkout, as they are now, and
+`Diff` draws them as the app does, in the current theme. Both are from `@cf/view`.
+
+```jsx
+const { data, error, loading, reload } = useComparison({ projectId, worktree })
+if (!data) return error ? <Failed why={error} retry={reload} /> : "Comparing…"
+return <>
+  {error && <Failed why={error} retry={reload} />}
+  {data.refusedFiles > 0 && <p>{data.refusedFiles} private files are not shown.</p>}
+  {data.files.length > 0 ? <Diff name="Changes" files={data.files} /> : !error && "No changes"}
+</>
+```
+
+- The hook takes the arguments of "git.compare": `base`, `head` and `paths` too, with the
+  [sides](#the-reads) below. Null compares nothing.
+- It watches the checkout and compares again after a change, less often in a slow
+  repository. The last files stay until the next are there. Do not add a watch or a timer.
+- **An `error` is never "no changes".** It can come with `data`, which is then the last that
+  was read. `code` is one of those below.
+- A file has what "git.compare" says of it. `Diff` has its two sides read when it comes into
+  view, and shows on its row why one could not be, with Retry.
+- `more` is true while a list of over 2000 files is still coming. `totals` has all of them.
+
+For a pull request, give its head commit, as "pr.detail" has it:
+
+```jsx
+const { data, error } = usePullRequestDiff(headSha ? { repo, number, headSha } : null)
+```
+
+`data` has `files` for `Diff`, `headSha`, `baseSha` and `truncated`. While another head is
+read the last one stays, so compare `data.headSha` before you act on a line.
+
+`Diff` fills its parent and scrolls inside it, so give the parent a height. It needs `ui.css`.
+
+| Prop | What it does |
+| --- | --- |
+| `name` | Says what is compared. The reader's place and folds are kept under it. Required. |
+| `files` or `patch` | The files in their order, or the text of a patch. |
+| `split`, `wrap` | Two columns. Long lines broken. |
+| `header={false}` | No row above the file, for one file whose name you show yourself. |
+| `actions(file)` | Something at the end of a file's row, such as a button. |
+| `folded`, `onFold` | Folds by path that you decide. The reader folds the others, and long ones start folded. |
+| `marked`, `reveal` | Lines to tint, `{ path, side, start, end }`, or only `{ path }`. `Diff` goes there each time `reveal` changes, also to lines that are folded or left out. |
+| `onSelect(lines)` | The reader can select lines by number or text. Gets `path`, `side`, `start`, `end`, `endSide` if it is the other one, and `text` with its `+` and `-`, or null. |
+| `onTop(at)` | The `path`, `side` and `line` at the top once the reader rests there. |
+| `inserts` | Things of yours under lines: `{ path, side, line, key?, content }`. |
+
+`side` is "base" for how a file was and "head" for how it is. Lines count from 1.
+
+Contents of your own need no hook. A file takes both sides, `{ path, base, head }`, with null
+for one that does not exist, or its part of a patch, `{ path, patch }`. Without either it
+is loading, and `load` is called when it comes into view: give the file with its contents then, or
+with an `error`. With `expand`, which resolves to the head side's whole text, the reader can open
+the lines that a patch leaves out.
+
+When a file changes, give `Diff` the new `files` and do not remount it: the line at the top, the
+folds and the selection stay, and only the new lines get their colors a moment later. What sits
+under a line can leave the page when it is scrolled away, so keep what is typed there in your own
+state. The place is in the draft key `cf.diff`, which `useDraft` leaves alone. If you call
+`cfView.rememberDraft` yourself, carry it over. `plugins/examples/changes` in the Code Foundry
+repository is a whole page of this.
+
+## The reads
+
+This is what `useComparison` does, for a page without React. Watch "git.changes", and at each value ask "git.compare" for the list and "git.file" for
 the two sides of the files on screen. `worktree` is the checkout's `path` from
 "git.worktrees".
 

@@ -1,18 +1,26 @@
 /*
- * A page's Code fills its parent, up to the page's height, and scrolls inside. In the
+ * A page's Code or Diff fills its parent, up to the page's height, and scrolls inside. In the
  * components layer, so that a utility class or the author's own rule changes it.
  */
 @layer components {
   .cf-page-code,
-  .cf-page-code > div {
+  .cf-page-code > div,
+  .cf-page-diff,
+  .cf-page-diff > div {
     height: 100%;
     max-height: 100dvh;
   }
-  .cf-page-code > div {
+  .cf-page-code > div,
+  .cf-page-diff > div {
     max-height: inherit;
     overflow: auto;
   }
-  .cf-page-code > div:focus {
+  .cf-page-code > div:focus,
+  .cf-page-diff > div:focus {
     outline: none;
+  }
+  /* Not Tailwind's font-mono, which would then be in ui.css for every page. */
+  .cf-diff-mono {
+    font-family: var(--font-mono);
   }
 }

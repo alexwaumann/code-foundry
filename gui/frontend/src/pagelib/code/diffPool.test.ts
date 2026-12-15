@@ -1,5 +1,5 @@
 import { getSharedHighlighter, hydratePartialDiff, parseDiffFromFile, parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { DiffPool, LARGE_DIFF } from "./diffPool";
 
 type Viewer = Parameters<DiffPool["highlightDiffAST"]>[0];
@@ -23,6 +23,13 @@ const highlighted = (diff: FileDiffMetadata) =>
   new Promise<void>((done, fail) => {
     pool.highlightDiffAST({ onHighlightSuccess: () => { done(); }, onHighlightError: fail } as unknown as Viewer, diff);
   });
+// The language was used before: a small diff waits for no expression to be compiled.
+beforeAll(async () => {
+  await getSharedHighlighter({ themes: [], langs: ["typescript"] });
+  pool = new DiffPool();
+  await pool.initialize();
+  await highlighted(compare(many, [...many, "let a = 1;", "let b;"]));
+});
 interface Node { value?: string; children?: Node[]; properties?: { style?: unknown } }
 const textOf = (node: Node): string => node.value ?? (node.children ?? []).map(textOf).join("");
 /** The lines that have no colour, from 0, of rows that are drawn. */

@@ -1,18 +1,21 @@
 /** @cf/view. One module instance per plugin document, with no app store. */
 import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
-import { bytes, client } from "./client";
+import { client } from "./client";
 import type { PatchFile } from "./patch";
 export { phraseAtCaret } from "@/lib/phraseAtCaret";
 export { parsePullRequestUrl, type PullRequestUrl } from "@/lib/prUrl";
 export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "./useFile";
 export { VirtualList, type VirtualListProps } from "./VirtualList";
 export { Code, type CodeProps, type LineRange } from "./Code";
+export { Diff, type DiffFile, type DiffInsert, type DiffLines, type DiffProps, type DiffSelection, type LineSide } from "./Diff";
+export { useComparison, type CheckoutComparison, type ComparisonFile, type ComparisonState, type ComparisonTarget } from "./useComparison";
+export { readPullRequestDiff, readPullRequestFile, usePullRequestDiff, type PullRequestDiff, type PullRequestDiffState } from "./pullRequestDiff";
 export { copyText } from "./copyText";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
 
-import type { CommandTypes, PageErrorCode, PullRequestRevision, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "./operations";
+import type { CommandTypes, PageErrorCode, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "./operations";
 export type * from "./operations";
 
 /** What a page shows. */
@@ -288,39 +291,9 @@ export interface ViewClient {
 
 export const view: ViewClient = client;
 
-/** One immutable patch, read in bounded parts. Reject on a changed base or content. */
-export async function readPullRequestDiff(target: PullRequestRevision, signal?: AbortSignal) {
-  const decoder = new TextDecoder();
-  let text = "";
-  let revision: string | undefined;
-  for (let part = 0; part < 4; part++) {
-    signal?.throwIfAborted();
-    const result = await view.read("pr.diff", { ...target, part, revision }, signal);
-    if (!result.ok) throw new Error(result.error);
-    if (result.asked || result.exitCode) throw new Error(result.message || "Could not read the diff");
-    const data = result.data;
-    if (!data.revision || (revision && revision !== data.revision) || data.headSha.toLowerCase() !== target.headSha.toLowerCase()) {
-      throw new Error("Diff changed while reading. Try again.");
-    }
-    revision = data.revision;
-    text += decoder.decode(bytes(data.contents), { stream: data.more });
-    if (!data.more) return { text, headSha: data.headSha, baseSha: data.baseSha, truncated: data.truncated };
-  }
-  throw new Error("Diff exceeds the host limit");
-}
-
 /** Load the parser on demand. Independent of permissions and the bridge. */
 export async function parsePatch(text: string): Promise<PatchFile[]> {
   return (await import("./patch")).parse(text);
-}
-
-/** A file from the head repository. Check all three flags before expanding context. */
-export async function readPullRequestFile(target: PullRequestRevision & { path: string }, signal?: AbortSignal) {
-  const result = await view.read("pr.file", target, signal);
-  if (!result.ok) throw new Error(result.error);
-  if (result.asked || result.exitCode) throw new Error(result.message || "Could not read the file");
-  const { contents, ...flags } = result.data;
-  return { ...flags, text: flags.binary ? "" : new TextDecoder().decode(bytes(contents)) };
 }
 
 /** Returns null until the host delivers the first snapshot. */

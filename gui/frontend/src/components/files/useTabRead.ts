@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { errorMessage, isAbort, onVisibilityChange } from "@/api/stream";
 import type { ThreadItemView } from "@/api/thread";
+import { REFRESH_DEBOUNCE_MS } from "@/lib/pace";
 import { parseObject } from "@/lib/toolSummary";
 import { fileWatcher, type WatchOptions } from "@/stores/fileStamps";
 import { useResource } from "@/stores/resource";
@@ -127,9 +128,6 @@ export interface UseTabReadOptions<T> {
    */
   mode?: "revalidate" | "fresh";
 }
-
-/** How long event-driven re-reads wait for more events. */
-export const REFRESH_DEBOUNCE_MS = 250;
 
 /**
  * Runs `read` for `key` on mount, whenever the key changes (the previous read is

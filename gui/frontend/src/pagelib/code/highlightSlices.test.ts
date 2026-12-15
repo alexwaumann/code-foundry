@@ -1,7 +1,7 @@
 import { getSharedHighlighter, registerCustomTheme, renderFileWithHighlighter } from "@pierre/diffs";
 import { describe, expect, it } from "vitest";
 import { shikiTheme } from "@/lib/codeScopes";
-import { highlightFile, SliceWorker, wanted } from "./highlightSlices";
+import { highlightFile, quickly, SliceWorker, wanted } from "./highlightSlices";
 
 const theme = shikiTheme("slices", "dark", (slot) => `var(${slot})`);
 registerCustomTheme("slices", () => Promise.resolve(theme));
@@ -42,6 +42,29 @@ describe("highlightFile", () => {
     let slices = 1;
     while (!steps.next().done) slices++;
     expect(slices).toBeGreaterThan(5);
+  });
+});
+
+describe("quickly", () => {
+  it("leaves a language that is new to slices, and highlights at once what they have prepared", async () => {
+    const highlighter = await getSharedHighlighter({ themes: ["slices"], langs: ["ruby"] });
+    const file = { name: "a.rb", contents: "def a\n  1\nend" };
+    const at = () => quickly([highlighter.getLanguage("ruby")], () => renderFileWithHighlighter(file, highlighter, options).code, 0);
+    expect(at()).toBeUndefined();
+    const steps = highlightFile(file, highlighter, options);
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    expect(at()).toEqual(step.value.code);
+  });
+
+  it("compiles the few that are missing itself", async () => {
+    const highlighter = await getSharedHighlighter({ themes: ["slices"], langs: ["lua"] });
+    const file = { name: "a.lua", contents: "local a = 1" };
+    expect(quickly([highlighter.getLanguage("lua")], () => renderFileWithHighlighter(file, highlighter, options).code, Infinity)).toHaveLength(1);
+  });
+
+  it("lets other errors through", () => {
+    expect(() => { quickly([], () => { throw new Error("no such theme"); }, 0); }).toThrow("no such theme");
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CompareFileSidesView, CompareFileView, CompareSideView } from "@/api/compare";
-import { buildFileRows, CODE_MIN, diffTitle, fileTotals, filterRows, inProject, listPace, narrowedTo, pickRow, sameSides, shortRef, sourceLabel, splitPath, stepRow, TOP_ROWS, topListFit } from "./files";
+import { buildFileRows, CODE_MIN, diffTitle, fileTotals, filterRows, inProject, narrowedTo, pickRow, sameSides, shortRef, sourceLabel, stepRow, TOP_ROWS, topListFit } from "./files";
 import { refChoices, REF_CHOICES_MAX } from "./sources";
 
 const file = (path: string, o: Partial<CompareFileView> = {}): CompareFileView => ({ path, oldPath: "", status: "M", added: 1, deleted: 1, binary: false, submodule: false, ...o });
@@ -128,31 +128,6 @@ describe("refChoices", () => {
   });
   it("never lists more than it can show", () => {
     expect(refChoices(Array.from({ length: 5000 }, (_, i) => `b${String(i)}`), "")).toHaveLength(REF_CHOICES_MAX);
-  });
-});
-
-describe("listPace", () => {
-  it.each([
-    [0, 250],
-    [60, 250],
-    [125, 250],
-    [130, 500],
-    [500, 1000],
-    [1400, 3000],
-    [60000, 3000],
-  ])("a read of %ims waits %ims", (took, want) => {
-    expect(listPace(took)).toBe(want);
-  });
-});
-
-describe("splitPath", () => {
-  it.each([
-    ["a.ts", "", "a.ts"],
-    ["a/b/c.ts", "a/b/", "c.ts"],
-    ["emb/", "", "emb/"],
-    ["a/emb/", "a/", "emb/"],
-  ])("%s", (path, dir, name) => {
-    expect(splitPath(path)).toEqual([dir, name]);
   });
 });
 

@@ -131,7 +131,7 @@ What the page does:
 Without the key, React keeps the old view for the new file: its `useState` and `useRef` values,
 open menus, what was typed or selected, the scroll of inner boxes, and effects that do not
 depend on the file. In plain JavaScript everything that you drew once stays. `useView`,
-`usePreference` and `useDraft` move to the new target by themselves, `useFile` and `useFileUrl`
+`usePreference` and `useDraft` move to the new target by themselves, the hooks that read
 start empty for it, and `useResource` drops the old data when its arguments change. To test a
 page, open three files in one pane and go from one to the next.
 

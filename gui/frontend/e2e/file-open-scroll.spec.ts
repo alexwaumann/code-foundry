@@ -80,11 +80,18 @@ test("a long file shows its text first, draws while its colours come, and keeps 
       await frame();
     }
     const plain = !coloured();
-    const texts = document.createTreeWalker(root()?.querySelector("[data-content]") as Node, NodeFilter.SHOW_TEXT);
-    let text = texts.nextNode() as Text;
-    while (text.data.trim().length < 6) text = texts.nextNode() as Text;
-    const from = text.data.search(/\S/);
-    getSelection()?.setBaseAndExtent(text, from + 1, text, from + 5);
+    let text: Text;
+    // Selected once the browser has said so. Until then the library may draw the first rows
+    // again, which takes the selection with it before anything can know of it.
+    do {
+      const texts = document.createTreeWalker(root()?.querySelector("[data-content]") as Node, NodeFilter.SHOW_TEXT);
+      text = texts.nextNode() as Text;
+      while (text.data.trim().length < 6) text = texts.nextNode() as Text;
+      const from = text.data.search(/\S/);
+      const told = new Promise((done) => { document.addEventListener("selectionchange", done, { once: true }); });
+      getSelection()?.setBaseAndExtent(text, from + 1, text, from + 5);
+      await told;
+    } while (!text.isConnected && !coloured());
     const selected = String(getSelection());
     let frames = 0;
     for (; !coloured(); frames++) await frame();

@@ -1,1 +1,0 @@
-var e=[],t=new MessageChannel,n=!1;t.port1.onmessage=()=>{let r=e.shift();if(r)try{r.step()&&e.push(r)}catch(e){r.fail(e)}e.length>0?t.port2.postMessage(0):n=!1};function r(r,i){return new Promise((a,o)=>{e.push({step:()=>{let e=i()?r.next():{done:!0,value:null};return e.done&&a(e.value),!e.done},fail:o}),!n&&(n=!0,t.port2.postMessage(0))})}export{r as t};

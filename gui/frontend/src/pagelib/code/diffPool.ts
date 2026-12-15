@@ -1,8 +1,8 @@
 /**
  * The library's highlighter for diffs: a pool whose workers are slices of the page's own
- * thread. A small diff is highlighted when it is first drawn, so it never shows plain; a
- * large one shows its text and its added and removed lines at once, and its colours follow.
- * It draws with the slot theme (slotTheme.ts).
+ * thread. A small diff is highlighted when it is first drawn, so it does not show plain. A
+ * large one, and the first in a language, shows its text and its added and removed lines at
+ * once, and its colours follow. It draws with the slot theme (slotTheme.ts).
  *
  * Every diff it draws needs a `cacheKey` of its own.
  */
@@ -11,7 +11,7 @@ import { WorkerPoolManager } from "@pierre/diffs/worker";
 import { keptLines } from "./carryRows";
 import { breakEmptyLines } from "./emptyLines";
 import { highlightDiff, paint, piecesOf, type Node, type Pieces } from "./highlightDiff";
-import { SliceWorker } from "./highlightSlices";
+import { quickly, SliceWorker } from "./highlightSlices";
 import { SLOT_THEME } from "./slotTheme";
 
 /**
@@ -20,6 +20,12 @@ import { SLOT_THEME } from "./slotTheme";
  * small diffs come to be drawn in it.
  */
 export const LARGE_DIFF = 30_000;
+/**
+ * How long a small diff may hold up the page for expressions of its language that no text was
+ * matched with yet. A language's first are more than a second for TypeScript, and the first
+ * diff in it gets its colours after its text as a large one does.
+ */
+const COMPILE_MS = 50;
 /** The library leaves a longer line plain (its `tokenizeMaxLineLength`). */
 const HIGHLIGHTED_LINE = 1000;
 /** Large diffs whose rows are kept for when they are shown again, and characters of small ones. */
@@ -45,6 +51,9 @@ function workOf(diff: FileDiffMetadata): number {
   }
   return work;
 }
+
+/** Whether a diff's colours come after its text. */
+export const isLarge = (diff: FileDiffMetadata): boolean => workOf(diff) > LARGE_DIFF;
 
 /** The colours that a side's lines had before it changed, for those that stayed. */
 function carried(colours: (line: number) => Pieces | undefined, before: readonly string[], after: readonly string[]): (Pieces | undefined)[] {
@@ -107,9 +116,12 @@ export class DiffPool extends WorkerPoolManager {
     const langs = [diff.name, diff.prevName ?? diff.name].map((name) => diff.lang ?? getFiletypeFromFileName(name)).filter((lang) => lang !== "text");
     if (langs.length === 0 || !areLanguagesAttached(langs)) return undefined;
     if (this.#spent === 0) setTimeout(() => (this.#spent = 0), 0);
-    this.#spent += work;
     const options = this.getDiffRenderOptions();
-    const result = { result: renderDiffWithHighlighter(diff, highlighter, options), options };
+    const rendered = quickly(langs.map((lang) => highlighter.getLanguage(lang)), () => renderDiffWithHighlighter(diff, highlighter, options), COMPILE_MS);
+    // Nor another one in this turn.
+    this.#spent = rendered ? this.#spent + work : Infinity;
+    if (!rendered) return undefined;
+    const result = { result: rendered, options };
     this.#small.set(key, { result, work });
     let kept = 0;
     for (const [other, one] of [...this.#small].reverse()) {

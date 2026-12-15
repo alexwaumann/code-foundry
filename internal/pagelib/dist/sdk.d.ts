@@ -619,6 +619,117 @@ declare module "@cf/internal/pagelib/Code" {
   /** A file as the app's viewer draws it. The highlighter loads with the first one, a language with its first file. */
   export function Code(props: CodeProps): import("react").JSX.Element;
 }
+declare module "@cf/internal/pagelib/Diff" {
+  import { type ReactNode } from "react";
+  import type { FileChange } from "@cf/internal/pagelib/operations";
+  /** "base" is how the file was and "head" how it is, as in "git.compare". */
+  export type LineSide = "base" | "head";
+  /** Lines of a file on one side, counted from 1, both ends included. */
+  export interface DiffLines {
+      path: string;
+      side: LineSide;
+      start: number;
+      end: number;
+      /** The side of `end`, when it is not that of `start`. */
+      endSide?: LineSide;
+  }
+  /** What the reader selected. */
+  export interface DiffSelection extends DiffLines {
+      /** The lines as a patch has them, each with its "+", "-" or space. */
+      text: string;
+  }
+  /** Something of the page's own under a line, such as a note. */
+  export interface DiffInsert {
+      path: string;
+      side: LineSide;
+      line: number;
+      /** Tells it from the others of its line. */
+      key?: string;
+      content: ReactNode;
+  }
+  /**
+   * One file of a diff. Its contents are the two sides or a patch. Without either it is drawn as
+   * loading, and `load` is called once it comes into view.
+   *
+   * A file that "git.compare" gives is one, with `base` and `head` still to come, and those that
+   * `useComparison` and `usePullRequestDiff` give are complete.
+   */
+  export interface DiffFile {
+      /** Where it is now. One that was deleted: where it was. */
+      path: string;
+      /** Where it was, if it was renamed or copied. */
+      oldPath?: string;
+      status?: FileChange;
+      /** Lines, shown until the diff itself is there to count. */
+      added?: number;
+      deleted?: number;
+      /** The whole text of a side, or null if the file was not there. */
+      base?: string | null;
+      head?: string | null;
+      /** The file's part of a patch, in place of the sides. */
+      patch?: string;
+      /** Not text, so there is nothing to draw. */
+      binary?: boolean;
+      /** A repository inside the checkout. */
+      submodule?: boolean;
+      /** The sides are only the beginning of the file. */
+      truncated?: boolean;
+      /** Why the contents could not be read. Shown with a Retry button if there is a `load`. */
+      error?: string;
+      /** Reads the contents, which then come as another `files`. Called once for each function when the file comes into view, and by Retry. Leave it out when there is nothing to read. */
+      load?: () => void;
+      /** Resolves to the whole text of the head side, for the lines that a patch leaves out. */
+      expand?: () => Promise<string>;
+  }
+  interface Shown {
+      /** What is compared, such as "Local changes" or a commit. The reader's place and folded files are kept under it, and a screen reader says it. Another one is another diff. */
+      name: string;
+      /** Old and new side by side, in place of one column. */
+      split?: boolean;
+      /** Break long lines instead of scrolling sideways. A diff with a line over 50,000 characters always scrolls. */
+      wrap?: boolean;
+      /** False leaves out the row with the path above each file: for one file whose name the page shows itself. */
+      header?: boolean;
+      /** Something at the right end of a file's row, such as a button. */
+      actions?: (file: DiffFile) => ReactNode;
+      /** Files that are folded, or open, whatever the reader did, by path. The reader folds and opens all others. */
+      folded?: Readonly<Record<string, boolean>>;
+      /** The reader folds or opens a file, also one that `folded` decides. */
+      onFold?: (path: string, folded: boolean) => void;
+      /** Lines to tint, or the path of a file. */
+      marked?: DiffLines | {
+          path: string;
+      } | null;
+      /** Scrolls to what is marked each time this value changes. The place that is kept knows the last one it followed, so a page that comes back does not jump. */
+      reveal?: string | number;
+      /** Lets the reader select lines, by their numbers or by their text. Gets the selected lines, null once there are none. */
+      onSelect?: (lines: DiffSelection | null) => void;
+      /** Gets what is at the top of the box each time the reader's place is kept, such as after a scroll. Without a line it is the file's own row. */
+      onTop?: (at: {
+          path: string;
+          side?: LineSide;
+          line?: number;
+      }) => void;
+      /** What to draw under lines. One whose line is not shown is not either. */
+      inserts?: readonly DiffInsert[];
+      /** Fills its parent, up to the height of the page, and scrolls inside. */
+      className?: string;
+  }
+  export type DiffProps = Shown & (
+  /** The files in their order. When they change, the line at the top of the box stays there. Undefined: loading. */
+  {
+      files: readonly DiffFile[] | undefined;
+      patch?: never;
+  }
+  /** Or the text of a patch, of one file or many. */
+   | {
+      patch: string | undefined;
+      files?: never;
+  });
+  /** A diff as the app draws it, of one file or many. The highlighter loads with the first one, a language with its first file. */
+  export function Diff(props: DiffProps): import("react").JSX.Element;
+  export {};
+}
 declare module "@cf/internal/pagelib/Markdown" {
   import type { ReactNode } from "react";
   import type { TaskItem } from "@cf/internal/lib/taskItems";
@@ -729,10 +840,19 @@ declare module "@cf/internal/pagelib/code/place" {
   export function sameLines(before: string, after: string, range: LineRange): boolean;
   /** The draft's key for the places of a page's files. */
   export const PLACES_KEY = "cf.code";
+  export function record(value: unknown): Record<string, unknown> | null;
+  /** What a draft keeps under one of the library's keys for a name. */
+  export function keptFor(draft: unknown, key: string, name: string): Record<string, unknown> | null;
+  /** The draft with that put in it; null when the page keeps something there that is no record. */
+  export function withKept(draft: unknown, key: string, name: string, value: object): Record<string, unknown> | null;
+  /** The last `reveal` that was followed, out of what was kept. */
+  export const keptReveal: ({ reveal }: Record<string, unknown>) => {
+      reveal?: string | number;
+  };
   /** The place kept for a file in a page's draft. */
   export function savedPlace(draft: unknown, name: string): SavedPlace | undefined;
   /** The draft with a file's place put in it; null when the page keeps something there that is no record. */
-  export function withPlace(draft: unknown, name: string, place: SavedPlace): Record<string, unknown> | null;
+  export const withPlace: (draft: unknown, name: string, place: SavedPlace) => Record<string, unknown> | null;
 }
 declare module "@cf/internal/pagelib/copyText" {
   /**
@@ -1974,6 +2094,86 @@ declare module "@cf/internal/pagelib/patch" {
   /** Use the host parser but keep mutable renderer state and dependencies out of the SDK types. */
   export function parse(text: string): PatchFile[];
 }
+declare module "@cf/internal/pagelib/pullRequestDiff" {
+  import type { DiffFile } from "@cf/internal/pagelib/Diff";
+  import type { PullRequestRevision } from "@cf/internal/pagelib/operations";
+  /** One immutable patch, read in bounded parts. Reject on a changed base or content. */
+  export function readPullRequestDiff(target: PullRequestRevision, signal?: AbortSignal): Promise<{
+      text: string;
+      headSha: string;
+      baseSha: string;
+      truncated: boolean;
+  }>;
+  /** A file from the head repository. Check all three flags before expanding context. */
+  export function readPullRequestFile(target: PullRequestRevision & {
+      path: string;
+  }, signal?: AbortSignal): Promise<{
+      text: string;
+      truncated: boolean;
+      binary: boolean;
+      notFound: boolean;
+  }>;
+  /** A pull request's diff at one head commit. */
+  export interface PullRequestDiff {
+      /** In the patch's order, each ready for `Diff`, which reads the lines that a patch leaves out when the reader asks for them. */
+      files: DiffFile[];
+      /** The commits that the patch is of. While a newer head is read, these are still the last one's. */
+      headSha: string;
+      baseSha: string;
+      /** The patch was too long to be sent whole, so files at its end are missing. */
+      truncated: boolean;
+  }
+  export interface PullRequestDiffState {
+      /** Until the first answer. */
+      loading: boolean;
+      /** The last one that was read stays while another head is read, and when that fails. */
+      data?: PullRequestDiff;
+      error?: string;
+      /** Reads it again now. */
+      reload: () => void;
+  }
+  /** A pull request's diff at a head commit, in files for `Diff`. Another `headSha` reads it again, so give the one that the page knows to be the latest. Null reads nothing. */
+  export function usePullRequestDiff(target: PullRequestRevision | null): PullRequestDiffState;
+}
+declare module "@cf/internal/pagelib/useComparison" {
+  import type { DiffFile } from "@cf/internal/pagelib/Diff";
+  import type { CheckoutTarget, ComparedFile, DiffSource, GitComparison, PageErrorCode } from "@cf/internal/pagelib/operations";
+  /** What to compare: the arguments of "git.compare". */
+  export interface ComparisonTarget extends CheckoutTarget {
+      /** The old side. {kind: "merge-base"} if left out. */
+      base?: DiffSource;
+      /** The new side. {kind: "working-tree"} if left out. */
+      head?: DiffSource;
+      /** Only these files and folders, relative to the checkout. */
+      paths?: readonly string[];
+  }
+  /** A file that differs, with its contents once `Diff` has shown it. */
+  export type ComparisonFile = ComparedFile & DiffFile;
+  export interface CheckoutComparison extends Omit<GitComparison, "files" | "next"> {
+      /** In the order of "git.compare", each ready for `Diff`. One that did not change is the same object as before. */
+      files: ComparisonFile[];
+      /** A long list comes in parts, and the files after these are still being read. */
+      more: boolean;
+  }
+  export interface ComparisonState {
+      /** Until the first answer. */
+      loading: boolean;
+      /** The last one that was read stays while the checkout is compared again, and when that fails. */
+      data?: CheckoutComparison;
+      /** Why it could not be compared. Show it: without `data` it is not known whether anything changed. */
+      error?: string;
+      code?: PageErrorCode;
+      /** Compares again now, and reads the files again that could not be read. No change needs it. */
+      reload: () => void;
+  }
+  /**
+   * The files that differ between two sides of a checkout, as they are now: compared again after
+   * each change, at the pace of the repository. Give `data.files` to `Diff`, which has the
+   * contents of a file read when it shows it. Null compares nothing. Holds one of the page's 16
+   * watches, and none between two commits or with an empty side.
+   */
+  export function useComparison(target: ComparisonTarget | null): ComparisonState;
+}
 declare module "@cf/internal/pagelib/useFile" {
   import type { FileAddress, FileTarget, PageErrorCode } from "@cf/internal/pagelib/operations";
   /** Which part of a file a page has. */
@@ -2091,10 +2291,13 @@ declare module "@cf/view" {
   export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "@cf/internal/pagelib/useFile";
   export { VirtualList, type VirtualListProps } from "@cf/internal/pagelib/VirtualList";
   export { Code, type CodeProps, type LineRange } from "@cf/internal/pagelib/Code";
+  export { Diff, type DiffFile, type DiffInsert, type DiffLines, type DiffProps, type DiffSelection, type LineSide } from "@cf/internal/pagelib/Diff";
+  export { useComparison, type CheckoutComparison, type ComparisonFile, type ComparisonState, type ComparisonTarget } from "@cf/internal/pagelib/useComparison";
+  export { readPullRequestDiff, readPullRequestFile, usePullRequestDiff, type PullRequestDiff, type PullRequestDiffState } from "@cf/internal/pagelib/pullRequestDiff";
   export { copyText } from "@cf/internal/pagelib/copyText";
   export { Markdown, type MarkdownProps } from "@cf/internal/pagelib/Markdown";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";
-  import type { CommandTypes, PageErrorCode, PullRequestRevision, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "@cf/internal/pagelib/operations";
+  import type { CommandTypes, PageErrorCode, PullRequestTarget, ReadTypes, ThreadSummary, WatchName } from "@cf/internal/pagelib/operations";
   export type * from "@cf/internal/pagelib/operations";
   /** What a page shows. */
   export interface ViewContext {
@@ -2432,24 +2635,8 @@ declare module "@cf/view" {
       open(kind: "thread" | "terminal"): Promise<boolean>;
   }
   export const view: ViewClient;
-  /** One immutable patch, read in bounded parts. Reject on a changed base or content. */
-  export function readPullRequestDiff(target: PullRequestRevision, signal?: AbortSignal): Promise<{
-      text: string;
-      headSha: string;
-      baseSha: string;
-      truncated: boolean;
-  }>;
   /** Load the parser on demand. Independent of permissions and the bridge. */
   export function parsePatch(text: string): Promise<PatchFile[]>;
-  /** A file from the head repository. Check all three flags before expanding context. */
-  export function readPullRequestFile(target: PullRequestRevision & {
-      path: string;
-  }, signal?: AbortSignal): Promise<{
-      text: string;
-      truncated: boolean;
-      binary: boolean;
-      notFound: boolean;
-  }>;
   /** Returns null until the host delivers the first snapshot. */
   export function useView<Model = ViewContext>(): Snapshot<Model> | null;
   /** A new key starts empty. A transient error preserves the last value for
