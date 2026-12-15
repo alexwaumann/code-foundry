@@ -13,9 +13,12 @@ function load(artifact: boolean) {
   // Exercise the shipped SDK in a fresh scope, outside the shell window.
   // oxlint-disable-next-line typescript/no-implied-eval
   const run = new Function("window", "MessageChannel", "document", "addEventListener", client) as (...args: unknown[]) => void;
-  // Fonts that never load keep a capture's paint report, which no test here reads, from starting.
-  const stub = { currentScript: script, documentElement: document.createElement("html"), fonts: { ready: new Promise(() => undefined) } };
-  run(bridge, channel.Channel, stub, page.addEventListener.bind(page));
+  // A real document, so that whatever the client asks of one is there. jsdom has no fonts: ones
+  // that never load keep a capture's paint report, which no test here reads, from starting.
+  const doc = Object.defineProperties(document.implementation.createHTMLDocument(), {
+    currentScript: { value: script }, fonts: { value: { ready: new Promise(() => undefined) } },
+  });
+  run(bridge, channel.Channel, doc, page.addEventListener.bind(page));
   return { ...channel, sdk: bridge.cfView };
 }
 
