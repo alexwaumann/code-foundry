@@ -1,10 +1,12 @@
-package gitops
+package desktop
 
 import (
 	"errors"
 	"os/exec"
 	"slices"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
 func fakeEditorEnv(env map[string]string, onPath []string, apps []EditorApp) editorEnv {
@@ -35,7 +37,7 @@ func TestResolveEditor(t *testing.T) {
 		{"configured with placeholder", "open -a 'Zed Preview' {path}", nil, nil, nil, []string{"open", "-a", "Zed Preview", wt}, nil},
 		{"configured absolute", "/opt/x/ed --flag", nil, []string{"ed"}, nil, []string{"/opt/x/ed", "--flag", wt}, nil},
 		{"configured not found stays a name", "subl", nil, nil, nil, []string{"subl", wt}, nil},
-		{"configured bad quoting", "code 'oops", nil, nil, nil, nil, ErrInvalidArgument},
+		{"configured bad quoting", "code 'oops", nil, nil, nil, nil, operation.ErrInvalidArgument},
 		{"VISUAL gui editor", "", map[string]string{"VISUAL": "zed --wait", "EDITOR": "vim"}, []string{"zed", "code"}, nil, []string{"/bin/zed", "--wait", wt}, nil},
 		{"EDITOR terminal editor ignored", "", map[string]string{"EDITOR": "vim"}, []string{"vim", "code"}, nil, []string{"/bin/code", wt}, nil},
 		{"cursor preferred over code", "", nil, []string{"code", "cursor"}, nil, []string{"/bin/cursor", wt}, nil},

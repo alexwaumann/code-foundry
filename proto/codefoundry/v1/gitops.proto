@@ -6,8 +6,8 @@ import "google/protobuf/timestamp.proto";
 
 // GitOpsService runs git and gh operations on worktrees: fetch, pull, push, pull
 // request create/open, and handing a worktree or URL to another app (editor, Finder,
-// browser). Operations on one worktree run one at a time in request order; different
-// worktrees run in parallel (bounded). Every RPC waits for its operation to finish and
+// browser). Git operations in one checkout run one at a time in request order; different
+// checkouts run in parallel (bounded). Opening an app waits for no Git operation. Every RPC waits for its operation to finish and
 // returns it. A failed operation is not an RPC error: the returned GitOp has state
 // FAILED with the tool's output. RPC errors mean the request itself was bad
 // (invalid_argument) or the call was cancelled.

@@ -1,0 +1,112 @@
+package operation
+
+import (
+	"slices"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
+)
+
+// KeepFinished is how many finished ops the snapshot keeps.
+const KeepFinished = 20
+
+// Journal records the operations of every store: it draws their IDs, keeps the running
+// and recent ones, and publishes each change. One lock covers all of it, so events are
+// in one order across the stores and each agrees with the snapshot at publish time.
+type Journal struct {
+	bus *bus.Bus
+	now func() time.Time
+
+	mu       sync.Mutex
+	seq      uint64
+	active   []*Op // queued and running, in queue order
+	finished []Op  // newest first, at most KeepFinished
+	snap     atomic.Pointer[Snapshot]
+}
+
+// NewJournal returns an empty journal that publishes Event on b. now is the clock; nil
+// means time.Now.
+func NewJournal(b *bus.Bus, now func() time.Time) *Journal {
+	if now == nil {
+		now = time.Now
+	}
+	j := &Journal{bus: b, now: now}
+	j.snap.Store(&Snapshot{})
+	return j
+}
+
+// Snapshot returns the current snapshot. It never returns nil.
+func (j *Journal) Snapshot() *Snapshot { return j.snap.Load() }
+
+// add records op as queued. enqueue hands its job to an executor and reports whether the
+// job waits behind another one; an error means it was refused, and nothing is recorded.
+// It runs under the journal's lock, which the job's start needs, so an op's Queued event
+// always precedes its Started.
+func (j *Journal) add(op Op, enqueue func(*Op) (waits bool, err error)) error {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	op.ID, op.State, op.QueuedAt = "op-"+strconv.FormatUint(j.seq+1, 10), StateQueued, j.now()
+	waits, err := enqueue(&op)
+	if err != nil {
+		return err
+	}
+	j.seq++
+	j.active = append(j.active, &op)
+	if waits {
+		j.publishLocked(Queued, op)
+	}
+	return nil
+}
+
+// start records that op runs.
+func (j *Journal) start(op *Op) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	op.State, op.StartedAt = StateRunning, j.now()
+	j.publishLocked(Started, *op)
+}
+
+// outcome is what finish records: how an op ended.
+type outcome struct {
+	ok                   bool
+	summary, output, url string
+	branch               string // replaces Op.Branch unless empty
+}
+
+// finish records op's outcome and returns the finished op.
+func (j *Journal) finish(op *Op, r outcome) Op {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	op.FinishedAt = j.now()
+	op.Duration = op.FinishedAt.Sub(op.StartedAt)
+	op.Summary, op.Output, op.URL = r.summary, r.output, r.url
+	if r.branch != "" {
+		op.Branch = r.branch
+	}
+	op.State = StateSucceeded
+	if !r.ok {
+		op.State = StateFailed
+	}
+	final := *op
+	j.active = slices.DeleteFunc(j.active, func(o *Op) bool { return o == op })
+	j.finished = append([]Op{final}, j.finished...)
+	if len(j.finished) > KeepFinished {
+		j.finished = j.finished[:KeepFinished]
+	}
+	j.publishLocked(Finished, final)
+	return final
+}
+
+// publishLocked rebuilds the snapshot and publishes the event.
+func (j *Journal) publishLocked(t EventType, op Op) {
+	s := &Snapshot{Ops: make([]Op, 0, len(j.active)+len(j.finished))}
+	for _, o := range j.active {
+		s.Ops = append(s.Ops, *o)
+	}
+	s.Ops = append(s.Ops, j.finished...)
+	j.snap.Store(s)
+	bus.Publish(j.bus, Event{Type: t, Op: op})
+}

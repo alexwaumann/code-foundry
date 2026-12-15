@@ -219,7 +219,7 @@ func (p Projects) BranchPrefixValue() string {
 	return strings.Trim(p.BranchPrefix, "/")
 }
 
-// GitOps configures the gitops store.
+// GitOps configures how worktrees are handed to other apps (the desktop store).
 type GitOps struct {
 	EditorCommand string // "" = auto-detect; {path} expands to the worktree path
 }

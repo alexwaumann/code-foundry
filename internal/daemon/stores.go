@@ -21,6 +21,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/backdrop"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
+	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -29,6 +30,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/memory"
 	"github.com/alexwaumann/code-foundry/internal/store/newproject"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
@@ -63,8 +65,12 @@ type stores struct {
 	newProjects *newproject.Store
 	// stopGh cancels the gh poller and the project→gh tracking glue, and waits for both.
 	stopGh func()
+	// operations records what gitops and desktop run, in one history and one event order.
+	operations *operation.Journal
 	// gitops runs git/gh operations and refreshes project afterwards; closed before project.
 	gitops *gitops.Manager
+	// desktop opens the editor, Finder and the browser, on workers of its own.
+	desktop *desktop.Manager
 	// terminal owns PTYs; closed after thread and action, before the db, so every child
 	// gets hung up before the db goes.
 	terminal *terminal.Manager
@@ -108,7 +114,7 @@ type stores struct {
 	// stopActions stops the glue that forgets an unregistered project's actions and
 	// kills a removed thread's or worktree's background runs (actions.go).
 	stopActions func()
-	// stopEditorApps stops the glue that makes gitops detect editor apps again after a
+	// stopEditorApps stops the glue that makes desktop detect editor apps again after a
 	// settings change (editor_apps.go).
 	stopEditorApps func()
 	// stopWake stops the glue that hands every action run's end to the threads' wake
@@ -268,8 +274,12 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 	}); err != nil {
 		return nil, err
 	}
+	s.operations = operation.NewJournal(s.bus, nil)
 	s.gitops = gitops.New(gitops.Options{
-		Bus: s.bus, Projects: s.project, GitHub: newGitOpsGitHubBridge(s.gh, log.With("store", "gitops")), Log: log.With("store", "gitops"),
+		Journal: s.operations, Projects: s.project, GitHub: newGitOpsGitHubBridge(s.gh, log.With("store", "gitops")), Log: log.With("store", "gitops"),
+	})
+	s.desktop = desktop.New(desktop.Options{
+		Journal: s.operations, Projects: s.project, Log: log.With("store", "desktop"),
 		// Read on every open, so gitops.editor_command applies live. CODE_FOUNDRY_EDITOR
 		// is the fallback when the setting is empty; both empty means auto-detect.
 		Editor: func() string {
@@ -429,7 +439,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 	}
 	s.stopThreadFocus = startThreadFocus(ctx, s.thread, s.layout, s.bus)
 	s.stopActions = startActionCleanup(ctx, log.With("store", "action"), s.action, s.bus)
-	s.stopEditorApps = startEditorAppsRefresh(ctx, s.gitops, s.bus)
+	s.stopEditorApps = startEditorAppsRefresh(ctx, s.desktop, s.bus)
 	s.stopWake = startWakeRuns(ctx, log.With("store", "thread"), s.thread, s.bus)
 	s.stopWakePRs = startWakePullRequests(ctx, log.With("store", "thread"), s.thread, s.bus)
 	s.stopProjectActivity = startProjectActivity(ctx, log.With("store", "project"), s.thread.Snapshot, s.project, s.bus)
@@ -596,6 +606,9 @@ func (s *stores) close() error {
 	}
 	if s.gitops != nil {
 		errs = append(errs, s.gitops.Close())
+	}
+	if s.desktop != nil {
+		errs = append(errs, s.desktop.Close())
 	}
 	if s.stopGh != nil {
 		s.stopGh()

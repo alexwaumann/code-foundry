@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
@@ -95,7 +96,7 @@ func TestOpenPRCacheHitAndMiss(t *testing.T) {
 	})
 
 	t.Run("cache miss falls back to gh pr view with zero git subprocesses", func(t *testing.T) {
-		fr := &fakeRunner{reply: map[string]Result{"gh pr view": {Stdout: fallbackURL + "\n"}}}
+		fr := &fakeRunner{reply: map[string]operation.Result{"gh pr view": {Stdout: fallbackURL + "\n"}}}
 		ghBridge := &fakeGitHub{prs: map[string]struct {
 			url string
 			num int
@@ -166,7 +167,7 @@ func TestPushAndCreatePRNotifyGitHub(t *testing.T) {
 
 	t.Run("successful CreatePR notifies GitHub bridge", func(t *testing.T) {
 		const prURL = "https://github.com/me/a/pull/7"
-		fr := &fakeRunner{reply: map[string]Result{"gh pr create": {Stdout: prURL + "\n"}}}
+		fr := &fakeRunner{reply: map[string]operation.Result{"gh pr create": {Stdout: prURL + "\n"}}}
 		ghBridge := &fakeGitHub{}
 		w := newWorld(t, Options{Runner: fr, Gh: "gh", GitHub: ghBridge})
 		git(t, w.a, "switch", "-q", "-c", "feat/pr")
@@ -180,7 +181,7 @@ func TestPushAndCreatePRNotifyGitHub(t *testing.T) {
 	})
 
 	t.Run("failed CreatePR does not notify GitHub bridge", func(t *testing.T) {
-		fr := &fakeRunner{reply: map[string]Result{"gh pr create": {Combined: "GraphQL: failure\n", Err: errExit}}}
+		fr := &fakeRunner{reply: map[string]operation.Result{"gh pr create": {Combined: "GraphQL: failure\n", Err: errExit}}}
 		ghBridge := &fakeGitHub{}
 		w := newWorld(t, Options{Runner: fr, Gh: "gh", GitHub: ghBridge})
 		git(t, w.a, "switch", "-q", "-c", "feat/fail-pr")
@@ -191,30 +192,6 @@ func TestPushAndCreatePRNotifyGitHub(t *testing.T) {
 			t.Errorf("notifications after failed CreatePR = %v, want none", got)
 		}
 	})
-}
-
-func TestOpenEditorAndRevealZeroGitExecsAndNoRefresh(t *testing.T) {
-	fr := &fakeRunner{}
-	w := newWorld(t, Options{Runner: fr, Editor: func() string { return "zed" }})
-	w.m.opts.editorEnv = &editorEnv{
-		getenv:   func(string) string { return "" },
-		lookPath: func(n string) (string, error) { return "/opt/bin/" + n, nil },
-	}
-	w.m.opts.Root = filepath.Dir(w.a)
-	ctx := context.Background()
-
-	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a})), "opened a in zed")
-	wantOK(t, mustOp(t)(w.m.OpenEditor(ctx, OpenOptions{WorktreePath: w.a, File: "README", Line: 1})), "opened README in zed")
-	wantOK(t, mustOp(t)(w.m.Reveal(ctx, OpenOptions{WorktreePath: w.a})), "opened "+w.a+" in Finder")
-	wantOK(t, mustOp(t)(w.m.Reveal(ctx, OpenOptions{WorktreePath: w.a, File: "README"})), "opened "+filepath.Join(w.a, "README")+" in Finder")
-
-	if got := fr.countByBase("git"); got != 0 {
-		t.Errorf("OpenEditor/Reveal spawned %d git subprocesses, want 0", got)
-	}
-	_ = w.m.Close()
-	if len(w.projects.Calls) != 0 {
-		t.Errorf("OpenEditor/Reveal triggered project refreshes: %v", w.projects.Calls)
-	}
 }
 
 func TestPushMinimalProjectRefresh(t *testing.T) {
@@ -369,7 +346,7 @@ type countingRunner struct {
 	open     atomic.Int64
 }
 
-func (r *countingRunner) Run(_ context.Context, c Cmd) Result {
+func (r *countingRunner) Run(_ context.Context, c operation.Cmd) operation.Result {
 	switch filepath.Base(c.Name) {
 	case "git":
 		r.gitCalls.Add(1)
@@ -378,7 +355,7 @@ func (r *countingRunner) Run(_ context.Context, c Cmd) Result {
 	case "open":
 		r.open.Add(1)
 	}
-	return Result{}
+	return operation.Result{}
 }
 
 func BenchmarkOpenPRCacheHit(b *testing.B) {
@@ -407,7 +384,7 @@ func BenchmarkOpenPRCacheHit(b *testing.B) {
 		ID: "ra", Path: realWT, Name: "a", GitHubSlug: "me/a", Remotes: []string{"origin"},
 		Worktrees: []project.Worktree{{ProjectID: "ra", Path: realWT, Branch: "feat", IsMain: true}},
 	}}}}
-	m := New(Options{Bus: bus.New(), Projects: projects, Runner: cr, GitHub: ghBridge})
+	m := New(Options{Journal: operation.NewJournal(bus.New(), nil), Projects: projects, Runner: cr, GitHub: ghBridge})
 	b.Cleanup(func() { _ = m.Close() })
 
 	ctx := context.Background()
@@ -424,38 +401,6 @@ func BenchmarkOpenPRCacheHit(b *testing.B) {
 	}
 	if got := cr.ghCalls.Load(); got != 0 {
 		b.Fatalf("gh subprocesses = %d, want 0", got)
-	}
-}
-
-func BenchmarkRevealZeroGitExecs(b *testing.B) {
-	root := b.TempDir()
-	wt := filepath.Join(root, "repo")
-	if err := os.MkdirAll(filepath.Join(wt, ".git"), 0o755); err != nil {
-		b.Fatal(err)
-	}
-	realWT, err := filepath.EvalSymlinks(wt)
-	if err != nil {
-		b.Fatal(err)
-	}
-	cr := &countingRunner{}
-	projects := &benchProjects{snap: &project.Snapshot{Projects: []project.Project{{
-		ID: "ra", Path: realWT, Name: "a",
-		Worktrees: []project.Worktree{{ProjectID: "ra", Path: realWT, Branch: "main", IsMain: true}},
-	}}}}
-	m := New(Options{Bus: bus.New(), Projects: projects, Runner: cr})
-	b.Cleanup(func() { _ = m.Close() })
-
-	ctx := context.Background()
-	b.ResetTimer()
-	for range b.N {
-		op, err := m.Reveal(ctx, OpenOptions{WorktreePath: realWT})
-		if err != nil || !op.OK() {
-			b.Fatalf("Reveal: %v %+v", err, op)
-		}
-	}
-	b.StopTimer()
-	if got := cr.gitCalls.Load(); got != 0 {
-		b.Fatalf("git subprocesses = %d, want 0", got)
 	}
 }
 

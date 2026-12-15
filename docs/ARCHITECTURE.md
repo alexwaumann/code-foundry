@@ -124,7 +124,11 @@ internal/
     thread/                threads: claude -p over stream-json, items, naming, status, resume
     project/               registered projects, worktrees, git status, FSEvents stream
     gh/                    GitHub GraphQL/REST polling over HTTP (token via gh), PR/CI cache
-    gitops/                git/gh operations, one at a time per checkout (fetch, pull, push, PR); editor, Finder, browser
+    operation/             what gitops and desktop share: one journal of operations (ids, history,
+                           events), an executor per store, the process runner
+    gitops/                git/gh operations, one at a time per checkout (fetch, pull, push, PR)
+    desktop/               opens folders, files and URLs in other apps (editor, Finder, browser),
+                           on workers of its own; installed editors and their icons
     clone/                 gh repo clone into the projects dir with streamed output, then register
     newproject/            new projects in the projects dir (git init, register); gh repo create to publish
     backdrop/              the user's backdrop images: copies named by content, selected through settings
@@ -413,7 +417,9 @@ Services (v1):
   `docs/notes/pr-review-submit-1-daemon.md`), and GetPullRequestDiff and GetPullRequestFile
   for its diff tab (§7).
 * `GitOpsService` — Fetch, Pull, Push, CreatePullRequest, OpenPullRequest, OpenEditor,
-  Reveal, OpenUrl. One operation at a time per worktree; a failed operation
+  Reveal, OpenUrl. Git operations (`gitops`) run one at a time per checkout; launches
+  (`desktop`) never wait for them. Both record in one `operation.Journal`, so clients see
+  one history and one event order. A failed operation
   is a result (state FAILED, output), not an RPC error. The GUI reaches it only through
   the git.*, pr.*, worktree.open.editor, worktree.reveal and view.open.url commands, plus
   two direct reads: ListEditorApps and ListAppIcons (Finder's and the editors' icons,
@@ -1362,7 +1368,7 @@ the new command goes without it, reported on its row.
   (`docs/notes/git-activity-tiers.md`). After a live project's fetch, checkouts on
   its default branch that are only behind their upstream and not busy are
   fast-forwarded through gitops (`projects.auto_pull`; busy is daemon glue over the
-  thread, action and gitops snapshots; `docs/notes/auto-pull.md`). A project may be a plain folder (`Project.Git`
+  thread and action snapshots and gitops; `docs/notes/auto-pull.md`). A project may be a plain folder (`Project.Git`
   false): one synthetic checkout, no git commands; the stream (or the poll) notices a
   later `git init` (`docs/notes/add-project-2-nogit.md`). It is one implementation
   (`*project.Git`: one snapshot, watcher and cache) behind interfaces by what a caller may

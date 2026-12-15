@@ -3,14 +3,13 @@ package gitops
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
-	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
 // label names a worktree in titles: its branch, else its directory name.
@@ -40,20 +39,20 @@ func (m *Manager) resolveRemote(worktreePath string, needBranch bool) (target, e
 
 // Fetch implements Store: `git fetch --prune`, or `git fetch --prune -- <remote>
 // [+refs/heads/<branch>:refs/remotes/<remote>/<branch>]`.
-func (m *Manager) Fetch(ctx context.Context, o FetchOptions) (Op, error) {
+func (m *Manager) Fetch(ctx context.Context, o FetchOptions) (operation.Op, error) {
 	args, err := fetchArgs(o)
 	if err != nil {
-		return Op{}, err
+		return operation.Op{}, err
 	}
 	t, err := m.resolveRemote(o.WorktreePath, o.Branch == "")
 	if err != nil {
-		return Op{}, err
+		return operation.Op{}, err
 	}
 	title := "Fetch " + t.label()
 	if o.Branch != "" {
 		title = "Fetch " + o.Remote + "/" + o.Branch
 	}
-	return m.submit(ctx, KindFetch, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *run) (string, string, error) {
+	return m.submit(ctx, operation.KindFetch, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *run) (string, string, error) {
 		res, err := x.git(ctx, args...)
 		if err != nil {
 			return "", "", err
@@ -63,22 +62,22 @@ func (m *Manager) Fetch(ctx context.Context, o FetchOptions) (Op, error) {
 }
 
 // fetchArgs builds Fetch's git arguments. A remote or branch that could be read as an
-// option, or a branch that is not a plain ref name, is ErrInvalidArgument.
+// option, or a branch that is not a plain ref name, is operation.ErrInvalidArgument.
 func fetchArgs(o FetchOptions) ([]string, error) {
 	args := []string{"fetch", "--prune"}
 	if o.Remote == "" {
 		if o.Branch != "" {
-			return nil, fmt.Errorf("%w: a branch to fetch needs a remote", ErrInvalidArgument)
+			return nil, fmt.Errorf("%w: a branch to fetch needs a remote", operation.ErrInvalidArgument)
 		}
 		return args, nil
 	}
 	if !validRefPart(o.Remote) || strings.Contains(o.Remote, "/") {
-		return nil, fmt.Errorf("%w: invalid remote name %q", ErrInvalidArgument, o.Remote)
+		return nil, fmt.Errorf("%w: invalid remote name %q", operation.ErrInvalidArgument, o.Remote)
 	}
 	args = append(args, "--", o.Remote)
 	if o.Branch != "" {
 		if !validRefPart(o.Branch) {
-			return nil, fmt.Errorf("%w: invalid branch name %q", ErrInvalidArgument, o.Branch)
+			return nil, fmt.Errorf("%w: invalid branch name %q", operation.ErrInvalidArgument, o.Branch)
 		}
 		args = append(args, "+refs/heads/"+o.Branch+":refs/remotes/"+o.Remote+"/"+o.Branch)
 	}
@@ -108,10 +107,10 @@ func validRefPart(s string) bool {
 
 // Pull implements Store: `git pull --ff-only`, or `--rebase`. A rebase that stops on
 // conflicts is aborted so the worktree is left as it was.
-func (m *Manager) Pull(ctx context.Context, o PullOptions) (Op, error) {
+func (m *Manager) Pull(ctx context.Context, o PullOptions) (operation.Op, error) {
 	t, err := m.resolveRemote(o.WorktreePath, o.Title == "")
 	if err != nil {
-		return Op{}, err
+		return operation.Op{}, err
 	}
 	title := "Pull " + t.label()
 	mode := "--ff-only"
@@ -119,7 +118,7 @@ func (m *Manager) Pull(ctx context.Context, o PullOptions) (Op, error) {
 		title, mode = "Pull --rebase "+t.label(), "--rebase"
 	}
 	title = cmp.Or(o.Title, title)
-	return m.submit(ctx, KindPull, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *run) (string, string, error) {
+	return m.submit(ctx, operation.KindPull, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *run) (string, string, error) {
 		res, err := x.git(ctx, "pull", mode)
 		if err == nil {
 			return pullSummary(res.Combined, o.Rebase), "", nil
@@ -145,10 +144,10 @@ func (x *run) rebaseInProgress(ctx context.Context) bool {
 }
 
 // Push implements Store.
-func (m *Manager) Push(ctx context.Context, o PushOptions) (Op, error) {
+func (m *Manager) Push(ctx context.Context, o PushOptions) (operation.Op, error) {
 	t, err := m.resolveRemote(o.WorktreePath, true)
 	if err != nil {
-		return Op{}, err
+		return operation.Op{}, err
 	}
 	title := "Push " + t.label()
 	if o.ForceWithLease {
@@ -161,12 +160,12 @@ func (m *Manager) Push(ctx context.Context, o PushOptions) (Op, error) {
 		defaultBranch: t.project.DefaultBranch,
 		worktreePath:  t.worktreePath,
 	}
-	return m.submit(ctx, KindPush, title, t, post, func(ctx context.Context, x *run) (string, string, error) {
+	return m.submit(ctx, operation.KindPush, title, t, post, func(ctx context.Context, x *run) (string, string, error) {
 		branch, err := x.branch(ctx)
 		if err != nil {
 			return "", "", err
 		}
-		x.resolvedBranch = branch
+		x.Branch = branch
 		return x.push(ctx, branch, o.ForceWithLease)
 	})
 }
@@ -178,7 +177,7 @@ func (x *run) branch(ctx context.Context) (string, error) {
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
-	if b, attached, ok := readHeadBranch(x.dir); ok {
+	if b, attached, ok := readHeadBranch(x.Dir); ok {
 		if !attached {
 			return "", &opError{summary: "HEAD is detached: check out a branch first"}
 		}
@@ -214,7 +213,7 @@ func (x *run) push(ctx context.Context, branch string, force bool) (string, stri
 			}
 			return "", "", &opError{summary: "no upstream and no remote named origin"}
 		}
-		x.note("# %s has no upstream: pushing to origin/%s and setting it as upstream", branch, branch)
+		x.Note("# %s has no upstream: pushing to origin/%s and setting it as upstream", branch, branch)
 		args = append(args, "-u", "origin", branch)
 		x.setUpstream = true
 	} else if r, _, ok := strings.Cut(up, "/"); ok {
@@ -230,10 +229,10 @@ func (x *run) push(ctx context.Context, branch string, force bool) (string, stri
 // CreatePR implements Store: push the branch (setting its upstream if needed), then
 // `gh pr create`. An existing pull request for the branch counts as success and
 // returns its URL.
-func (m *Manager) CreatePR(ctx context.Context, o CreatePROptions) (Op, error) {
+func (m *Manager) CreatePR(ctx context.Context, o CreatePROptions) (operation.Op, error) {
 	t, err := m.resolveRemote(o.WorktreePath, true)
 	if err != nil {
-		return Op{}, err
+		return operation.Op{}, err
 	}
 	slug := t.project.GitHubSlug
 	post := postOp{
@@ -243,7 +242,7 @@ func (m *Manager) CreatePR(ctx context.Context, o CreatePROptions) (Op, error) {
 		defaultBranch: t.project.DefaultBranch,
 		worktreePath:  t.worktreePath,
 	}
-	return m.submit(ctx, KindPRCreate, "Create PR for "+t.label(), t, post, func(ctx context.Context, x *run) (string, string, error) {
+	return m.submit(ctx, operation.KindPRCreate, "Create PR for "+t.label(), t, post, func(ctx context.Context, x *run) (string, string, error) {
 		ghBin, err := m.gh()
 		if err != nil {
 			return "", "", err
@@ -252,7 +251,7 @@ func (m *Manager) CreatePR(ctx context.Context, o CreatePROptions) (Op, error) {
 		if err != nil {
 			return "", "", err
 		}
-		x.resolvedBranch = branch
+		x.Branch = branch
 		title := strings.TrimSpace(o.Title)
 		if title == "" {
 			res, err := x.git(ctx, "log", "-1", "--format=%s")
@@ -276,7 +275,7 @@ func (m *Manager) CreatePR(ctx context.Context, o CreatePROptions) (Op, error) {
 		if slug != "" {
 			args = append(args, "--repo", slug)
 		}
-		res, err := x.exec(ctx, Cmd{Name: ghBin, Args: args})
+		res, err := x.Exec(ctx, operation.Cmd{Name: ghBin, Args: args})
 		if err != nil {
 			if u, n := findPRURL(res.Combined); u != "" && strings.Contains(res.Combined, "already exists") {
 				return "pull request #" + n + " already exists", u, nil
@@ -298,26 +297,26 @@ func (m *Manager) CreatePR(ctx context.Context, o CreatePROptions) (Op, error) {
 // OpenPR implements Store: find the branch's pull request in the GitHub cache (0ms
 // latency, no gh subprocess) when available, falling back to `gh pr view` on a cache
 // miss, and open it in the default browser.
-func (m *Manager) OpenPR(ctx context.Context, worktreePath string) (Op, error) {
+func (m *Manager) OpenPR(ctx context.Context, worktreePath string) (operation.Op, error) {
 	t, err := m.resolveRemote(worktreePath, true)
 	if err != nil {
-		return Op{}, err
+		return operation.Op{}, err
 	}
 	slug := t.project.GitHubSlug
-	return m.submit(ctx, KindPROpen, "Open PR for "+t.label(), t, postOp{}, func(ctx context.Context, x *run) (string, string, error) {
+	return m.submit(ctx, operation.KindPROpen, "Open PR for "+t.label(), t, postOp{}, func(ctx context.Context, x *run) (string, string, error) {
 		branch, err := x.branch(ctx)
 		if err != nil {
 			return "", "", err
 		}
-		x.resolvedBranch = branch
+		x.Branch = branch
 		if m.opts.GitHub != nil && slug != "" {
 			if u, num, ok := m.opts.GitHub.OpenBranchPR(slug, branch); ok && u != "" {
 				n := strconv.Itoa(num)
 				if num <= 0 {
 					_, n = findPRURL(u)
 				}
-				x.note("# cached open pull request #%s: %s", n, u)
-				if _, err := x.exec(ctx, Cmd{Name: m.opts.Open, Args: []string{u}}); err != nil {
+				x.Note("# cached open pull request #%s: %s", n, u)
+				if _, err := x.Exec(ctx, operation.Cmd{Name: m.opts.Open, Args: []string{u}}); err != nil {
 					return "", u, err
 				}
 				return "opened pull request #" + n, u, nil
@@ -331,7 +330,7 @@ func (m *Manager) OpenPR(ctx context.Context, worktreePath string) (Op, error) {
 		if slug != "" {
 			args = append(args, "--repo", slug)
 		}
-		res, err := x.exec(ctx, Cmd{Name: ghBin, Args: args})
+		res, err := x.Exec(ctx, operation.Cmd{Name: ghBin, Args: args})
 		if err != nil {
 			return "", "", err
 		}
@@ -339,108 +338,10 @@ func (m *Manager) OpenPR(ctx context.Context, worktreePath string) (Op, error) {
 		if u == "" {
 			return "", "", &opError{summary: "gh returned no pull request URL"}
 		}
-		if _, err := x.exec(ctx, Cmd{Name: m.opts.Open, Args: []string{u}}); err != nil {
+		if _, err := x.Exec(ctx, operation.Cmd{Name: m.opts.Open, Args: []string{u}}); err != nil {
 			return "", u, err
 		}
 		return "opened pull request #" + n, u, nil
-	})
-}
-
-// OpenEditor implements Store: the worktree, or o.File (at o.Line where the editor
-// takes one; editorArgs), in the configured editor, or with o.App in that app.
-func (m *Manager) OpenEditor(ctx context.Context, o OpenOptions) (Op, error) {
-	t, err := m.resolve(o.WorktreePath, false)
-	if err != nil {
-		return Op{}, err
-	}
-	file, err := m.resolveFile(t, o.File)
-	if err != nil {
-		return Op{}, err
-	}
-	if o.App != "" {
-		app, err := m.editorApp(ctx, o.App)
-		if err != nil {
-			return Op{}, err
-		}
-		p := cmp.Or(file, t.path)
-		return m.submit(ctx, KindOpenEditor, "Open "+filepath.Base(p)+" in "+app.Name, t, postOp{}, func(ctx context.Context, x *run) (string, string, error) {
-			if _, err := x.exec(ctx, Cmd{Name: m.opts.Open, Args: []string{"-b", app.BundleID, p}}); err != nil {
-				return "", "", err
-			}
-			return "opened " + filepath.Base(p) + " in " + app.Name, "", nil
-		})
-	}
-	env := systemEditorEnv()
-	if m.opts.editorEnv != nil {
-		env = *m.opts.editorEnv
-	} else {
-		env.apps = func() []EditorApp { return m.EditorApps(ctx, false) }
-	}
-	argv, err := resolveEditor(m.opts.Editor(), PathPlaceholder, env)
-	if errors.Is(err, ErrInvalidArgument) {
-		return Op{}, err
-	}
-	what := filepath.Base(t.path)
-	switch {
-	case err != nil: // no editor: the op fails with the reason
-	case file != "":
-		argv, what = editorArgs(argv, file, o.Line), filepath.Base(file)
-	default:
-		argv = withPath(argv, t.path)
-	}
-	return m.submit(ctx, KindOpenEditor, "Open "+what+" in editor", t, postOp{}, func(ctx context.Context, x *run) (string, string, error) {
-		if err != nil {
-			x.note("%v", err)
-			return "", "", &opError{summary: err.Error()}
-		}
-		if _, err := x.exec(ctx, Cmd{Name: argv[0], Args: argv[1:]}); err != nil {
-			return "", "", err
-		}
-		return "opened " + what + " in " + editorName(argv), "", nil
-	})
-}
-
-// editorName is a display name for argv: the app for `open -a App` (a name or a
-// bundle's path), else the binary.
-func editorName(argv []string) string {
-	if len(argv) >= 3 && filepath.Base(argv[0]) == "open" && argv[1] == "-a" {
-		return strings.TrimSuffix(filepath.Base(argv[2]), ".app")
-	}
-	return filepath.Base(argv[0])
-}
-
-// Reveal implements Store: `open -R <path>` selects the worktree, or o.File, in Finder.
-func (m *Manager) Reveal(ctx context.Context, o OpenOptions) (Op, error) {
-	t, err := m.resolve(o.WorktreePath, false)
-	if err != nil {
-		return Op{}, err
-	}
-	file, err := m.resolveFile(t, o.File)
-	if err != nil {
-		return Op{}, err
-	}
-	p := cmp.Or(file, t.path)
-	return m.submit(ctx, KindReveal, "Open "+filepath.Base(p)+" in Finder", t, postOp{}, func(ctx context.Context, x *run) (string, string, error) {
-		if _, err := x.exec(ctx, Cmd{Name: m.opts.Open, Args: []string{"-R", p}}); err != nil {
-			return "", "", err
-		}
-		return "opened " + p + " in Finder", "", nil
-	})
-}
-
-// OpenURL implements Store. Only absolute http(s) URLs are opened: `open` would
-// happily launch file:// paths or custom schemes.
-func (m *Manager) OpenURL(ctx context.Context, rawURL string) (Op, error) {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return Op{}, fmt.Errorf("%w: %q is not an http(s) URL", ErrInvalidArgument, rawURL)
-	}
-	s := u.String()
-	return m.submit(ctx, KindOpenURL, "Open "+s, target{}, postOp{}, func(ctx context.Context, x *run) (string, string, error) {
-		if _, err := x.exec(ctx, Cmd{Dir: "/", Name: m.opts.Open, Args: []string{s}}); err != nil {
-			return "", s, err
-		}
-		return "opened " + s, s, nil
 	})
 }
 

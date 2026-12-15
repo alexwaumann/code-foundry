@@ -16,6 +16,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops/gitopstest"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
+	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
@@ -32,12 +34,11 @@ func TestCheckoutBusy(t *testing.T) {
 	other := filepath.Join(dir, "other")
 	threads := func(ths ...thread.Thread) *thread.Snapshot { return &thread.Snapshot{Threads: ths} }
 	runs := func(rs ...action.Run) *action.Snapshot { return &action.Snapshot{Runs: rs} }
-	ops := func(xs ...gitops.Op) *gitops.Snapshot { return &gitops.Snapshot{Ops: xs} }
 	tests := []struct {
 		name    string
 		threads *thread.Snapshot
 		actions *action.Snapshot
-		ops     *gitops.Snapshot
+		git     bool
 		want    bool
 	}{
 		{name: "nothing there"},
@@ -49,54 +50,13 @@ func TestCheckoutBusy(t *testing.T) {
 		{name: "a running action", actions: runs(action.Run{Worktree: dir, State: action.RunRunning, Mode: action.ModeTerminal}), want: true},
 		{name: "an exited action", actions: runs(action.Run{Worktree: dir, State: action.RunExited})},
 		{name: "a running action elsewhere", actions: runs(action.Run{Worktree: other, State: action.RunRunning})},
-		{name: "a running git op", ops: ops(gitops.Op{WorktreePath: dir, State: gitops.StateRunning}), want: true},
-		{name: "a queued git op", ops: ops(gitops.Op{WorktreePath: dir, State: gitops.StateQueued}), want: true},
-		{name: "a finished git op", ops: ops(gitops.Op{WorktreePath: dir, State: gitops.StateFailed})},
+		{name: "a git op", git: true, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := checkoutBusy(dir, tt.threads, tt.actions, tt.ops); got != tt.want {
-				t.Fatalf("checkoutBusy = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-// A Git operation holds its whole checkout, whichever directory it was started from; a
-// repository inside it is another checkout, and launching an app holds nothing.
-func TestCheckoutBusyFromSubdirectory(t *testing.T) {
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	src, nested := filepath.Join(dir, "src"), filepath.Join(dir, "nested")
-	for _, d := range []string{src, filepath.Join(nested, "src")} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	gitIn(t, dir, "init", "-q")
-	gitIn(t, nested, "init", "-q")
-	link := filepath.Join(t.TempDir(), "link")
-	if err := os.Symlink(src, link); err != nil {
-		t.Fatal(err)
-	}
-	tests := []struct {
-		name string
-		op   gitops.Op
-		want bool
-	}{
-		{"running", gitops.Op{Kind: gitops.KindFetch, WorktreePath: src, State: gitops.StateRunning}, true},
-		{"queued", gitops.Op{Kind: gitops.KindPush, WorktreePath: src, State: gitops.StateQueued}, true},
-		{"through a symlink", gitops.Op{Kind: gitops.KindFetch, WorktreePath: link, State: gitops.StateRunning}, true},
-		{"finished", gitops.Op{Kind: gitops.KindFetch, WorktreePath: src, State: gitops.StateSucceeded}, false},
-		{"a nested repository's", gitops.Op{Kind: gitops.KindFetch, WorktreePath: filepath.Join(nested, "src"), State: gitops.StateRunning}, false},
-		{"reveal", gitops.Op{Kind: gitops.KindReveal, WorktreePath: dir, State: gitops.StateRunning}, false},
-		{"open url, which has no directory", gitops.Op{Kind: gitops.KindOpenURL, State: gitops.StateRunning}, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := checkoutBusy(dir, nil, nil, &gitops.Snapshot{Ops: []gitops.Op{tt.op}}); got != tt.want {
+			ops := gitopstest.New(operationtest.NewJournal(bus.New()))
+			ops.BusyDirs[dir] = tt.git
+			if got := checkoutBusy(dir, tt.threads, tt.actions, ops); got != tt.want {
 				t.Fatalf("checkoutBusy = %v, want %v", got, tt.want)
 			}
 		})
@@ -106,7 +66,7 @@ func TestCheckoutBusyFromSubdirectory(t *testing.T) {
 // TestAutoPullHooksPull: the pull goes through gitops (fast-forward only, an automatic
 // title) and a failed op is an error carrying its summary.
 func TestAutoPullHooksPull(t *testing.T) {
-	ops := gitopstest.New(nil)
+	ops := gitopstest.New(operationtest.NewJournal(bus.New()))
 	h := autoPullHooks(autoPullSources{
 		enabled: func() bool { return true },
 		threads: func() *thread.Snapshot { return nil },
@@ -190,7 +150,8 @@ func TestAutoPullEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ops := gitops.New(gitops.Options{Bus: b, Projects: projects, Root: base})
+	journal := operation.NewJournal(b, nil)
+	ops := gitops.New(gitops.Options{Journal: journal, Projects: projects})
 	t.Cleanup(func() { _ = ops.Close(); _ = projects.Close() })
 
 	var enabled, turn atomic.Bool
@@ -241,8 +202,8 @@ func TestAutoPullEndToEnd(t *testing.T) {
 	}
 	autoPulls := func(dir string) int {
 		n := 0
-		for _, o := range ops.Snapshot().Ops {
-			if o.Kind == gitops.KindPull && o.WorktreePath == dir {
+		for _, o := range journal.Snapshot().Ops {
+			if o.Kind == operation.KindPull && o.WorktreePath == dir {
 				if o.Title != "Auto pull origin/main" {
 					t.Errorf("pull title = %q", o.Title)
 				}

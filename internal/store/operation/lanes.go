@@ -1,10 +1,11 @@
-package gitops
+package operation
 
 import "sync"
 
-// lanes runs jobs one at a time per key (see lane), in submission order, with at
-// most `workers` jobs running across all keys. A lane exists while it has a running or
-// waiting job; its goroutine drains it and then removes it.
+// lanes runs jobs one at a time per key, in submission order, with at most `workers`
+// jobs running across all keys. A lane exists while it has a running or waiting job; its
+// goroutine drains it and then removes it. The empty key has no lane: its jobs wait only
+// for a worker.
 type lanes struct {
 	sem chan struct{}
 
@@ -23,6 +24,10 @@ func newLanes(workers int) *lanes {
 // submit queues job on key's lane. It reports whether the job has to wait behind an
 // earlier job on the same key.
 func (l *lanes) submit(key string, job func()) (waits bool) {
+	if key == "" {
+		l.wg.Go(func() { l.work(job) })
+		return false
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	q, busy := l.queue[key]
@@ -46,15 +51,20 @@ func (l *lanes) drain(key string) {
 		job := q[0]
 		l.mu.Unlock()
 
-		l.sem <- struct{}{}
-		job()
-		<-l.sem
+		l.work(job)
 
 		// Pop only after running, so the lane stays "busy" for submit while job runs.
 		l.mu.Lock()
 		l.queue[key] = l.queue[key][1:]
 		l.mu.Unlock()
 	}
+}
+
+// work runs job on one of the workers.
+func (l *lanes) work(job func()) {
+	l.sem <- struct{}{}
+	job()
+	<-l.sem
 }
 
 // wait blocks until every lane has drained.

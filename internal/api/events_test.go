@@ -20,6 +20,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops/gitopstest"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
+	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
@@ -37,6 +39,7 @@ type eventsFixture struct {
 	term    *terminaltest.Fake
 	th      *threadtest.Fake
 	gh      *ghtest.Store
+	journal *operation.Journal
 	gitops  *gitopstest.Fake
 	set     *settingstest.Fake
 	update  *update.Store
@@ -60,11 +63,12 @@ func newEventsFixture(t *testing.T) *eventsFixture {
 	// A disabled updater: its snapshot is the status and it never checks.
 	upd := update.Start(context.Background(), update.Options{Current: "dev", DisabledReason: "dev build", Bus: b, InitialDelay: time.Hour})
 	t.Cleanup(upd.Close)
-	f := &eventsFixture{bus: b, project: &projectList{bus: b}, term: terminaltest.New(b), th: threadtest.New(b), gh: ghtest.New(b), gitops: gitopstest.New(b), set: set, update: upd, ws: workspacetest.New(b), done: make(chan struct{})}
+	journal := operationtest.NewJournal(b)
+	f := &eventsFixture{bus: b, project: &projectList{bus: b}, term: terminaltest.New(b), th: threadtest.New(b), gh: ghtest.New(b), journal: journal, gitops: gitopstest.New(journal), set: set, update: upd, ws: workspacetest.New(b), done: make(chan struct{})}
 	f.presence = &changeLog{}
 	f.clients = NewClients(nil)
 	f.clients.Tracker().Subscribe(f.presence.record)
-	f.events = NewEvents(EventsDeps{Bus: b, Project: f.project, Terminal: f.term, Thread: f.th, Gh: f.gh, GitOps: f.gitops, Settings: f.set, Update: f.update, Workspace: f.ws, Done: f.done, Clients: f.clients})
+	f.events = NewEvents(EventsDeps{Bus: b, Project: f.project, Terminal: f.term, Thread: f.th, Gh: f.gh, Operations: f.journal, Settings: f.set, Update: f.update, Workspace: f.ws, Done: f.done, Clients: f.clients})
 	route := f.events.Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
@@ -257,7 +261,7 @@ func TestEventsSnapshotOrderThenLive(t *testing.T) {
 	f.th.PutItems("s2", thread.Item{ID: "perm-r1", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r1", ToolName: "Write", State: thread.RequestPending}})
 	f.gh.SetRepo(gh.RepoState{Slug: "o/b"})
 	f.gh.SetRepo(gh.RepoState{Slug: "o/a"})
-	f.gitops.Put(gitops.Op{ID: "op-0", Kind: gitops.KindFetch, State: gitops.StateRunning})
+	_, _ = f.gitops.Fetch(ctx, gitops.FetchOptions{WorktreePath: "/code/a"})
 	f.ws.Put(workspace.Workspace{ID: "w-1", Name: "login", Members: []string{"a"}})
 
 	s := f.watch(t, ctx)

@@ -1,4 +1,4 @@
-package gitops
+package desktop
 
 import (
 	"cmp"
@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
 // EditorApp is an editor installed as an app bundle: what "Open in <app>" offers and
@@ -174,5 +176,5 @@ func (m *Manager) editorApp(ctx context.Context, bundleID string) (EditorApp, er
 	for i, a := range apps {
 		names[i] = a.BundleID
 	}
-	return EditorApp{}, fmt.Errorf("%w: no installed editor has bundle id %q (installed: %s)", ErrInvalidArgument, bundleID, cmp.Or(strings.Join(names, ", "), "none"))
+	return EditorApp{}, fmt.Errorf("%w: no installed editor has bundle id %q (installed: %s)", operation.ErrInvalidArgument, bundleID, cmp.Or(strings.Join(names, ", "), "none"))
 }

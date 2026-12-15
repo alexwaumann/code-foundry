@@ -14,7 +14,7 @@ import (
 
 // Auto pull (docs/notes/auto-pull.md): the project store picks the checkouts after
 // each scheduled fetch; the daemon reads projects.auto_pull, decides what is busy from
-// the thread, action and gitops snapshots, and pulls through gitops so the op shows in
+// the thread and action snapshots and gitops, and pulls through gitops so the op shows in
 // the thread info card and gitops history.
 
 // autoPullSources is what the auto pull hooks read; each func returns the store's
@@ -31,7 +31,7 @@ func autoPullHooks(src autoPullSources) project.AutoPull {
 	return project.AutoPull{
 		Enabled: src.enabled,
 		Busy: func(path string) bool {
-			return checkoutBusy(path, src.threads(), src.actions(), src.ops.Snapshot())
+			return checkoutBusy(path, src.threads(), src.actions(), src.ops)
 		},
 		Pull: func(ctx context.Context, w project.Worktree) error {
 			op, err := src.ops.Pull(ctx, gitops.PullOptions{WorktreePath: w.Path, Title: "Auto pull " + w.Status.Upstream})
@@ -54,9 +54,8 @@ func autoPullEnabled(st *settings.Store) func() bool {
 
 // checkoutBusy reports whether something works in the checkout at path (symlinks
 // resolved): a thread on a turn (busy, not merely connected), a running action, or a
-// queued or running git operation started from any directory of it (which would put the
-// pull behind it, gitops.Checkout). Launching an app holds up no pull.
-func checkoutBusy(path string, threads *thread.Snapshot, actions *action.Snapshot, ops *gitops.Snapshot) bool {
+// queued or running git operation in it (which would put the pull behind it).
+func checkoutBusy(path string, threads *thread.Snapshot, actions *action.Snapshot, ops gitops.Store) bool {
 	if threads != nil {
 		for _, th := range threads.Threads {
 			if th.Status == thread.StatusBusy && samePath(th.WorktreePath, path) {
@@ -71,14 +70,7 @@ func checkoutBusy(path string, threads *thread.Snapshot, actions *action.Snapsho
 			}
 		}
 	}
-	if ops != nil {
-		for _, o := range ops.Ops {
-			if !o.State.Finished() && !o.Kind.Launch() && gitops.Checkout(o.WorktreePath) == gitops.Checkout(path) {
-				return true
-			}
-		}
-	}
-	return false
+	return ops.Busy(path)
 }
 
 // samePath reports whether p names the directory resolved (already symlink-resolved),

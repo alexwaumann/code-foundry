@@ -15,25 +15,33 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/store/desktop"
+	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops/gitopstest"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
+	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 )
 
-func newGitOpsFixture(t *testing.T) (*gitopstest.Fake, codefoundryv1connect.GitOpsServiceClient) {
+// newGitOpsFixture serves the two stores behind GitOpsService. They share the part of the
+// fakes that runs operations, so a test sets and reads either one's.
+func newGitOpsFixture(t *testing.T) (*gitopstest.Fake, *desktoptest.Fake, codefoundryv1connect.GitOpsServiceClient) {
 	t.Helper()
-	fake := gitopstest.New(bus.New())
-	route := NewGitOps(fake).Route()
+	j := operationtest.NewJournal(bus.New())
+	fake, desk := gitopstest.New(j), desktoptest.New(j)
+	desk.Fake = fake.Fake
+	route := NewGitOps(fake, desk).Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return fake, codefoundryv1connect.NewGitOpsServiceClient(srv.Client(), srv.URL)
+	return fake, desk, codefoundryv1connect.NewGitOpsServiceClient(srv.Client(), srv.URL)
 }
 
 type gitOpResponse interface{ GetOp() *v1.GitOp }
 
 func TestGitOpsRPCs(t *testing.T) {
-	fake, c := newGitOpsFixture(t)
+	fake, _, c := newGitOpsFixture(t)
 	fake.URL = "https://github.com/o/r/pull/1"
 	ctx := context.Background()
 	call := func(r gitOpResponse, err error) *v1.GitOp {
@@ -80,6 +88,12 @@ func TestGitOpsRPCs(t *testing.T) {
 		{"reveal", func() (gitOpResponse, error) {
 			return unwrap(c.Reveal(ctx, connect.NewRequest(&v1.RevealRequest{WorktreePath: "/w"})))
 		}, "Reveal /w", v1.GitOpKind_GIT_OP_KIND_REVEAL},
+		{"open a file in an editor", func() (gitOpResponse, error) {
+			return unwrap(c.OpenEditor(ctx, connect.NewRequest(&v1.OpenEditorRequest{WorktreePath: "/w", File: "a.go", Line: 3, App: "dev.zed.Zed"})))
+		}, "OpenEditor /w a.go:3 app=dev.zed.Zed", v1.GitOpKind_GIT_OP_KIND_OPEN_EDITOR},
+		{"reveal a file", func() (gitOpResponse, error) {
+			return unwrap(c.Reveal(ctx, connect.NewRequest(&v1.RevealRequest{WorktreePath: "/w", File: "a.go"})))
+		}, "Reveal /w a.go", v1.GitOpKind_GIT_OP_KIND_REVEAL},
 		{"open url", func() (gitOpResponse, error) {
 			return unwrap(c.OpenUrl(ctx, connect.NewRequest(&v1.OpenUrlRequest{Url: "https://x.test"})))
 		}, "OpenURL https://x.test", v1.GitOpKind_GIT_OP_KIND_OPEN_URL},
@@ -109,14 +123,14 @@ func TestGitOpsErrors(t *testing.T) {
 		err  error
 		code connect.Code
 	}{
-		{fmt.Errorf("%w: bad path", gitops.ErrInvalidArgument), connect.CodeInvalidArgument},
-		{gitops.ErrClosed, connect.CodeUnavailable},
+		{fmt.Errorf("%w: bad path", operation.ErrInvalidArgument), connect.CodeInvalidArgument},
+		{operation.ErrClosed, connect.CodeUnavailable},
 		{fmt.Errorf("momentum: %w", gitops.ErrNoRemote), connect.CodeFailedPrecondition},
 		{context.Canceled, connect.CodeCanceled},
 		{errors.New("boom"), connect.CodeInternal},
 	}
 	for _, tt := range tests {
-		fake, c := newGitOpsFixture(t)
+		fake, _, c := newGitOpsFixture(t)
 		fake.Err = tt.err
 		_, err := c.Fetch(context.Background(), connect.NewRequest(&v1.GitFetchRequest{WorktreePath: "/w"}))
 		if connect.CodeOf(err) != tt.code {
@@ -125,40 +139,101 @@ func TestGitOpsErrors(t *testing.T) {
 	}
 }
 
-func TestGitOpsEvents(t *testing.T) {
-	b := bus.New()
-	fake := gitopstest.New(b)
-	fake.Put(gitops.Op{ID: "op-old", Kind: gitops.KindFetch, State: gitops.StateSucceeded})
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	s := watchSource(t, ctx, EventsDeps{Bus: b, GitOps: fake}, v1.EventSource_EVENT_SOURCE_GITOPS, (*v1.Event).GetGitops)
-	recv := func() *v1.GitOpsEvent {
-		t.Helper()
-		if !s.Receive() {
-			t.Fatalf("stream ended: %v", s.Err())
-		}
-		return s.Msg()
-	}
-	if snap := recv().GetSnapshot(); len(snap.GetOps()) != 1 || snap.GetOps()[0].GetId() != "op-old" {
-		t.Fatalf("first event = %v, want the snapshot", snap)
-	}
-	fake.Publish(gitops.Event{Type: gitops.Queued, Op: gitops.Op{ID: "op-q", Kind: gitops.KindPull}})
-	if q := recv().GetQueued(); q.GetId() != "op-q" || q.GetKind() != v1.GitOpKind_GIT_OP_KIND_PULL {
-		t.Fatalf("queued = %v", q)
-	}
-	if _, err := fake.Reveal(ctx, gitops.OpenOptions{WorktreePath: "/w"}); err != nil {
-		t.Fatal(err)
-	}
-	if recv().GetStarted() == nil || recv().GetFinished().GetSummary() != "reveal ok" {
-		t.Fatal("want started then finished")
+// slowLaunch is a Launcher's runner whose commands end when the test says so.
+type slowLaunch chan struct{}
+
+func (r slowLaunch) Run(ctx context.Context, _ operation.Cmd) operation.Result {
+	select {
+	case <-r:
+		return operation.Result{}
+	case <-ctx.Done():
+		return operation.Result{ExitCode: -1, Err: ctx.Err()}
 	}
 }
 
-// gitops.Kind and gitops.State are converted to the proto enums by value.
+// The gitops source carries both stores' operations as one sequence. A client that
+// leaves while a launch runs finds it running in its next snapshot, then sees it end.
+func TestGitOpsEvents(t *testing.T) {
+	b := bus.New()
+	j := operationtest.NewJournal(b)
+	git := gitopstest.New(j)
+	ends := make(slowLaunch)
+	desk := desktop.New(desktop.Options{Journal: j, Runner: ends})
+	t.Cleanup(func() { _ = desk.Close() })
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	watch := func(ctx context.Context) func() string {
+		s := watchSource(t, ctx, EventsDeps{Bus: b, Operations: j}, v1.EventSource_EVENT_SOURCE_GITOPS, (*v1.Event).GetGitops)
+		return func() string {
+			t.Helper()
+			if !s.Receive() {
+				t.Fatalf("stream ended: %v", s.Err())
+			}
+			describe := func(op *v1.GitOp) string {
+				return strings.ToLower(op.GetId() + " " + strings.TrimPrefix(op.GetKind().String(), "GIT_OP_KIND_") + " " + strings.TrimPrefix(op.GetState().String(), "GIT_OP_STATE_"))
+			}
+			switch ev := s.Msg().GetEvent().(type) {
+			case *v1.GitOpsEvent_Snapshot:
+				var ops []string
+				for _, op := range ev.Snapshot.GetOps() {
+					ops = append(ops, describe(op))
+				}
+				return "snapshot: " + strings.Join(ops, ", ")
+			case *v1.GitOpsEvent_Queued:
+				return describe(ev.Queued)
+			case *v1.GitOpsEvent_Started:
+				return describe(ev.Started)
+			case *v1.GitOpsEvent_Finished:
+				return describe(ev.Finished)
+			default:
+				t.Fatalf("event %T", ev)
+				return ""
+			}
+		}
+	}
+	want := func(next func() string, evs ...string) {
+		t.Helper()
+		for _, w := range evs {
+			if got := next(); got != w {
+				t.Fatalf("got %q, want %q", got, w)
+			}
+		}
+	}
+	fetch := func() {
+		t.Helper()
+		if _, err := git.Fetch(ctx, gitops.FetchOptions{WorktreePath: "/w"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := t.TempDir()
+	reveal := func() { _, _ = desk.Reveal(context.Background(), desktop.OpenOptions{Dir: dir}) }
+
+	fetch()
+	firstCtx, leave := context.WithCancel(ctx)
+	defer leave()
+	first := watch(firstCtx)
+	want(first, "snapshot: op-1 fetch succeeded")
+	go reveal()
+	want(first, "op-2 reveal running")
+	go reveal()
+	want(first, "op-3 reveal queued")
+	fetch()
+	want(first, "op-4 fetch running", "op-4 fetch succeeded")
+	leave()
+
+	again := watch(ctx)
+	want(again, "snapshot: op-2 reveal running, op-3 reveal queued, op-4 fetch succeeded, op-1 fetch succeeded")
+	ends <- struct{}{}
+	want(again, "op-2 reveal succeeded", "op-3 reveal running")
+	ends <- struct{}{}
+	want(again, "op-3 reveal succeeded")
+}
+
+// operation.Kind and operation.State are converted to the proto enums by value.
 func TestGitOpEnumsMatchProto(t *testing.T) {
-	kinds := map[gitops.Kind]string{
-		gitops.KindFetch: "FETCH", gitops.KindPull: "PULL", gitops.KindPush: "PUSH", gitops.KindPRCreate: "PR_CREATE",
-		gitops.KindPROpen: "PR_OPEN", gitops.KindOpenEditor: "OPEN_EDITOR", gitops.KindReveal: "REVEAL", gitops.KindOpenURL: "OPEN_URL",
+	kinds := map[operation.Kind]string{
+		operation.KindFetch: "FETCH", operation.KindPull: "PULL", operation.KindPush: "PUSH", operation.KindPRCreate: "PR_CREATE",
+		operation.KindPROpen: "PR_OPEN", operation.KindOpenEditor: "OPEN_EDITOR", operation.KindReveal: "REVEAL", operation.KindOpenURL: "OPEN_URL",
 	}
 	if len(kinds) != len(v1.GitOpKind_name)-1 {
 		t.Errorf("proto has %d kinds, test covers %d", len(v1.GitOpKind_name)-1, len(kinds))
@@ -168,7 +243,7 @@ func TestGitOpEnumsMatchProto(t *testing.T) {
 			t.Errorf("kind %d (%s) = %s", k, k, got)
 		}
 	}
-	states := map[gitops.State]string{gitops.StateQueued: "QUEUED", gitops.StateRunning: "RUNNING", gitops.StateSucceeded: "SUCCEEDED", gitops.StateFailed: "FAILED"}
+	states := map[operation.State]string{operation.StateQueued: "QUEUED", operation.StateRunning: "RUNNING", operation.StateSucceeded: "SUCCEEDED", operation.StateFailed: "FAILED"}
 	for st, name := range states {
 		if got := v1.GitOpState(st).String(); !strings.HasSuffix(got, "_"+name) {
 			t.Errorf("state %d = %s, want *_%s", st, got, name)
@@ -190,7 +265,7 @@ func TestGitOpsListAppIcons(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fake, c := newGitOpsFixture(t)
+			_, fake, c := newGitOpsFixture(t)
 			fake.Icons = map[string][]byte{"com.apple.finder": finder, "com.microsoft.VSCode": code, "com.example.empty": {}}
 			res, err := c.ListAppIcons(context.Background(), connect.NewRequest(&v1.ListAppIconsRequest{BundleIds: tt.ids}))
 			if err != nil {

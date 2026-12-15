@@ -1,4 +1,4 @@
-package gitops
+package desktop
 
 import (
 	"bufio"
@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
 // fakePNG is what the fake rasteriser returns for icns: a PNG signature and the path.
@@ -141,7 +142,7 @@ func TestAppIcons(t *testing.T) {
 	makeBundle(t, zed, map[string]string{"CFBundleIconFile": "Zed"}, "Zed.icns")
 	makeBundle(t, cursor, map[string]string{"CFBundleIdentifier": "com.todesktop.230313mzl4w4u92"}) // no icon file
 	f := &fakeIconEnv{}
-	m := New(Options{Bus: bus.New()})
+	m := New(Options{Journal: operation.NewJournal(bus.New(), nil)})
 	t.Cleanup(func() { _ = m.Close() })
 	m.opts.appEnv = fakeApps(home, []string{zed, cursor}, nil)
 	m.opts.iconEnv = f.env(finder)
@@ -164,7 +165,7 @@ func TestAppIcons(t *testing.T) {
 		t.Errorf("second call: icons %q, rasterised %v", got, f.rasterised)
 	}
 	// Finder alone does not need the editors.
-	m2 := New(Options{Bus: bus.New()})
+	m2 := New(Options{Journal: operation.NewJournal(bus.New(), nil)})
 	t.Cleanup(func() { _ = m2.Close() })
 	m2.opts.appEnv = &appEnv{isApp: func(string) bool { t.Error("Finder alone detected editors"); return false }}
 	m2.opts.iconEnv = (&fakeIconEnv{}).env(finder)
