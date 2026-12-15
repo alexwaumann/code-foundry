@@ -6,6 +6,10 @@ and editable sources alongside them. Keep dependencies, credentials,
 private data and build caches out of this tree. The contents ship with
 the app and are available through the editable copy command.
 
+What two packages have in common is in both, so that a copy of either is
+complete. List such files in the second one's `shared.txt`, and
+`scripts/bundled-plugins.sh` keeps them as they are in `file-viewer`.
+
 Use the same public SDK as independently installed plugins.
 New packages start disabled. The user reviews access before enabling them.
 

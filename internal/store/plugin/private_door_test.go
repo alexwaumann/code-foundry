@@ -40,6 +40,10 @@ func TestBundledPluginsHaveNoPrivateDoor(t *testing.T) {
 	e := bundledEnv(t)
 	e.opts.Bundled = plugins.Bundled
 	e.opts.Now = func() time.Time { return time.Unix(0, now.Load()) }
+	e.opts.Facts = &fakeFacts{
+		threads:   map[string]plugin.ThreadFacts{"s-1": {ID: "s-1", ProjectID: "p-1"}},
+		checkouts: map[string]string{"/wt/one": "p-1"},
+	}
 	m := e.start()
 	for _, d := range dirs {
 		if !d.IsDir() {
@@ -134,6 +138,8 @@ func (e *env) doors(name string, surface pluginsdk.SurfaceSpec) (plugin.Frontend
 		ref.Target = "pr:acme/app#1"
 	case pluginsdk.ScopeFile:
 		ref.Target = "file:" + filepath.Join(e.t.TempDir(), "a.txt")
+	case pluginsdk.ScopeWorktree:
+		ref.Target = "worktree:/wt/one"
 	}
 	key, ch, err := e.m.WatchSurface(ctx, ref)
 	if err != nil {

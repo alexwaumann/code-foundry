@@ -36,6 +36,14 @@ describe("useCompared", () => {
     expect(renderHook(() => useCompared(null, side("b\n"))).result.current?.type).toBe("new");
   });
 
+  it("shows a long comparison that began with the first render", async () => {
+    slow = true;
+    const { result } = run(side("b\n"));
+    expect(result.current).toBeNull();
+    await end();
+    expect(result.current?.additionLines).toEqual(["b\n"]);
+  });
+
   it("shows the diff before while two texts take long, and nothing of another file", async () => {
     const { result, rerender } = run(side("b\n"));
     slow = true;

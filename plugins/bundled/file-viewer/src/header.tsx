@@ -1,22 +1,7 @@
 import type { ReactNode } from "react";
-import { Check, ClipboardCopy, Copy, FolderOpen, Pencil, RefreshCw, SquareArrowOutUpRight, WrapText, type LucideIcon } from "@cf/icons";
-import { useEffect, useState } from "react";
-import { Button, RadioGroup, RadioGroupChoice, Tip } from "@cf/ui";
-import { copyText } from "@cf/view";
-
-export function IconButton({ icon: Icon, label, pressed, onClick }: { icon: LucideIcon; label: string; pressed?: boolean; onClick: () => void }) {
-  return <Tip label={label}><Button variant="ghost" size="icon-xs" className="icon" aria-label={label} aria-pressed={pressed} onClick={onClick}><Icon /></Button></Tip>;
-}
-
-function CopyButton({ icon, label, text }: { icon: LucideIcon; label: string; text: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const back = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(back);
-  }, [copied]);
-  return <IconButton icon={copied ? Check : icon} label={copied ? "Copied" : label} onClick={() => void copyText(text).then(setCopied)} />;
-}
+import { ClipboardCopy, Copy, FolderOpen, Pencil, RefreshCw, SquareArrowOutUpRight, WrapText, type LucideIcon } from "@cf/icons";
+import { RadioGroup, RadioGroupChoice, Tip } from "@cf/ui";
+import { CopyButton, IconButton } from "./buttons.js";
 
 interface HeaderProps {
   icon: LucideIcon;

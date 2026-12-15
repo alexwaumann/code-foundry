@@ -1,0 +1,79 @@
+/* The app's look comes from ui.css and the --cf- colours. This is the layout. */
+body { margin: 0; background: var(--cf-surface); color: var(--cf-text) }
+#app, main { display: flex; flex-direction: column; height: 100dvh }
+main { min-width: 0; overflow: hidden }
+p { margin: 0 }
+.code, .letter, .sha, .counts { font-family: var(--font-mono) }
+.added { color: var(--cf-diff-addition) }
+.deleted { color: var(--cf-diff-deletion) }
+.modified { color: var(--cf-diff-modified) }
+.moved { color: var(--cf-info-text) }
+.conflict { color: var(--cf-error-text) }
+.name, .subject, .refs { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.loading { display: flex; flex: 1; align-items: center; justify-content: center; padding: 24px }
+.link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500 }
+.link:hover { text-decoration: underline }
+
+/* What is compared. */
+.bar { box-sizing: border-box; flex: none; gap: 6px; height: 44px; padding: 0 12px; border-bottom: 1px solid var(--cf-divider) }
+.bar .space { flex: 1 }
+.side { flex: 0 1 auto; min-width: 0; gap: 6px; font-weight: 400 }
+.side svg, .files-menu svg { flex: none; width: 14px; height: 14px; color: var(--cf-text-muted) }
+.sides { width: 288px; padding: 0 }
+.sides .note { flex: none; margin-left: auto }
+.sides .picked { flex: none }
+.sides .name + .picked { margin-left: auto }
+.layout-menu { width: auto; padding: 8px }
+.bar.pr { gap: 8px; height: 40px }
+.bar .refs { flex: 1 }
+.files-menu { min-width: 0; font-weight: 400 }
+.files-menu .counts { font-family: inherit }
+.menu { display: flex; width: 320px; overflow: hidden; padding: 0 }
+.review.approve { border-color: transparent; background: var(--cf-success-surface); color: var(--cf-success-text) }
+.review.request-changes { border-color: transparent; background: var(--cf-error-surface); color: var(--cf-error-text) }
+
+/* The files, beside the diff or above it. */
+.columns, .stack, .right, .shown { display: flex; flex: 1; min-width: 0; min-height: 0 }
+.stack, .right, .shown { flex-direction: column }
+.files { display: flex; flex-direction: column; min-height: 0 }
+.files.beside { flex: none; box-sizing: border-box; width: 260px; border-right: 1px solid var(--cf-divider) }
+.files.above { flex: none; border-bottom: 1px solid var(--cf-divider) }
+.menu .files { width: 100%; border: 0 }
+.totals { flex: none; gap: 6px; height: 36px; padding: 0 12px; font-variant-numeric: tabular-nums; white-space: nowrap }
+.totals .added, .totals .deleted, .files-menu .added { margin-left: 2px }
+.added + .deleted { margin-left: 6px }
+.place { flex: none; margin-left: auto; font-variant-numeric: tabular-nums }
+.buttons { display: flex; flex: none; align-items: center; gap: 2px }
+.filter { flex: none; box-sizing: border-box; width: auto; height: 28px; margin: 0 8px 4px }
+.list { padding: 0 6px 4px }
+.beside > .list { flex: 1; min-height: 0; padding-bottom: 0 }
+.letter { flex: none; width: 12px; text-align: center }
+.letter:not([class*=" "]), .letter[class$=" "] { color: var(--cf-text-muted) }
+.file { display: flex; flex: 1; align-items: baseline; gap: 6px; min-width: 0 }
+.file .name { flex: none; max-width: 100% }
+.folder { min-width: 0; overflow: hidden; direction: rtl; text-align: left; text-overflow: ellipsis; white-space: nowrap }
+.list .conflict { flex: none }
+.list .deleted { margin: 0 }
+.list .counts { display: flex; flex: none; gap: 6px; color: var(--cf-text-muted); font-variant-numeric: tabular-nums }
+.none, .foot { padding: 4px 12px }
+.foot { flex: none; border-top: 1px solid var(--cf-divider) }
+
+/* The commits under them, and the one that is shown. */
+.commits { flex: none; border-top: 1px solid var(--cf-divider) }
+.heading { display: flex; align-items: center; gap: 6px; width: 100%; height: 32px; padding: 0 12px; border: 0; background: none; color: inherit }
+.heading:hover { background: color-mix(in oklab, var(--cf-control-hover) 50%, transparent) }
+.heading svg { width: 14px; height: 14px; color: var(--cf-text-muted) }
+.heading[data-state="open"] svg { transform: rotate(90deg) }
+.list .subject { flex: 1 }
+.sha, .age { flex: none }
+.commit { display: flex; flex: none; flex-direction: column; gap: 4px; max-height: 40%; padding: 8px 12px; overflow-y: auto; box-sizing: border-box; border-bottom: 1px solid var(--cf-divider) }
+.commit .line { display: flex; align-items: flex-start; gap: 8px }
+.commit .subject { display: -webkit-box; flex: 1; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 500; white-space: normal; overflow-wrap: anywhere }
+.commit .body { flex: none; max-height: 96px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere }
+
+/* The file. */
+.shown > header { flex: none; height: auto; padding: 8px 12px 6px; border-bottom: 1px solid var(--cf-divider) }
+.shown > header > .file { gap: 8px; height: 28px; align-items: center }
+.diff { flex: 1; min-height: 0 }
+.quote { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 12px; border-top: 1px solid var(--cf-divider) }
+.quote .said { flex: 1; text-align: right }

@@ -1453,9 +1453,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   removal use the plugin store. `plugin copy` links an editable source tree
   under a new identity that starts off. The first package,
   [Pull Requests Preview](notes/pull-requests-preview.md), supplies a
-  dashboard and a review page using only the public SDK. It starts disabled, and so does
+  dashboard and a review page using only the public SDK. It starts disabled, and so do
   File Viewer (`plugins/bundled/file-viewer`), a viewer for File tabs with one module for
-  each kind of file.
+  each kind of file, and Diff Viewer (`plugins/bundled/diff-viewer`), one page for the Diff tabs
+  of a checkout and of a pull request. What the two have in common is in both packages.
   [PR thread actions](notes/preview-threads.md) open a guarded window dialog.
   The host chooses available destinations, collects user input and checks
   the live page again before dispatching a command.

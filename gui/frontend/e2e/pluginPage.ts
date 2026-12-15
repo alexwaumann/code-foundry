@@ -10,7 +10,8 @@ import { pagelibRoute } from "../mock/pagelib";
  * the page library from internal/pagelib/dist, and a host with nothing behind it that keeps the
  * draft and hands out the theme. For what only a browser shows of a page (layout, scrolling,
  * drawing); what a host does is tested on the host. `showFile` gives a page of the role "file" a
- * target, and `writeFile` puts one on the disk that its "file." reads and watches see.
+ * target, and `writeFile` puts one on the disk that its "file." reads and watches see. `serve` is
+ * for any other page of the app's tabs: its model and location, and what its reads and watches say.
  */
 const repo = (rel: string) => fileURLToPath(new URL(`../../../${rel}`, import.meta.url));
 const themes = JSON.parse(readFileSync(repo("gui/frontend/src/themes/catalog.json"), "utf8")) as ThemeFile[];
@@ -20,14 +21,22 @@ const MODULES: Record<string, string> = { react: "react", "react-dom": "react-do
 /** What a page of the role "file" is given: the file, and the lines it is opened at. */
 export interface FileTarget { path: string; line?: number; endLine?: number }
 
+/** What `serve` gives a page. */
+export interface Served {
+  model: object;
+  location: object;
+  /** The data of a read or a watch by its name, or by its name with the path and the revision it is asked for: "git.file a.ts 2". A name that is not here is refused. */
+  answers: Record<string, unknown>;
+}
+
 interface HostWindow {
-  pluginHost: { show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null) => void) | undefined; draft: unknown; state: unknown; copied: string | null; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
+  pluginHost: { serve?: ((next: Partial<Served>) => void) | undefined; show?: ((target: FileTarget) => void) | undefined; write?: ((path: string, text: string | null) => void) | undefined; draft: unknown; state: unknown; copied: string | null; invoked: [command: string, args: unknown][]; sent: { type: string; instance?: string; state?: unknown }[]; target?: ((instance: string) => void) | undefined; theme?: ((theme: { scheme: string; slots: Record<string, string> }) => void) | undefined };
 }
 
 // Runs in the page before the SDK, which hands its port to the window it is in.
 function host(theme: { scheme: string; slots: Record<string, string> }) {
   const kept = (key: string) => JSON.parse(sessionStorage.getItem(key) ?? "null") as unknown;
-  const self = { show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null };
+  const self = { serve: undefined as ((next: Partial<Served>) => void) | undefined, show: undefined as ((target: FileTarget) => void) | undefined, write: undefined as ((path: string, text: string | null) => void) | undefined, draft: kept("draft"), state: kept("state"), invoked: [] as [string, unknown][], sent: [] as { type: string; instance?: string; state?: unknown }[], theme: undefined as ((next: typeof theme) => void) | undefined, target: undefined as ((instance: string) => void) | undefined, copied: null as string | null };
   (window as unknown as HostWindow).pluginHost = self;
   // What a page copies stays here: a test must leave the clipboard of the machine alone.
   Object.defineProperty(navigator, "clipboard", { value: { writeText: (text: string) => { self.copied = text; return Promise.resolve(); } } });
@@ -37,8 +46,14 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     let instance = "page";
     let seq = 0;
     let file: { model: object; location: object | null } | null = null;
+    let served: Served | null = null;
     const snapshot = ({ scheme, slots }: typeof theme) => {
-      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.url"] : [], commands: file ? ["file.open", "editor.open", "file.reveal", "url.open", "composer.stage"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file });
+      port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.url"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "editor.open", "file.reveal", "url.open", "composer.stage"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
+    };
+    const answer = (command: string, args: { path?: string; revision?: string }) => {
+      const given = served?.answers ?? {};
+      const data = given[`${command} ${args.path ?? ""} ${args.revision ?? ""}`] ?? given[command];
+      return data === undefined ? { ok: false, reason: "failed", error: `No answer to ${command}`, code: "not-found" } : { ...ok, data };
     };
     const disk = new Map<string, { text: string; revision: string }>();
     const watches = new Map<number, string>();
@@ -74,22 +89,36 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       file = { model: { path, threadId: "s-1" }, location: line ? { line, ...(endLine && { endLine }), seq: ++seq } : null };
       snapshot(theme);
     };
+    self.serve = (next) => {
+      served = { model: {}, location: {}, answers: {}, ...served, ...next };
+      snapshot(theme);
+      for (const [id, watched] of watches) if (next.answers && watched in next.answers) port.postMessage({ type: "cf:view:resource", id, result: answer(watched, {}) });
+    };
     self.theme = snapshot;
     self.target = (other) => {
       instance = other;
       Object.assign(self, { draft: null, state: null });
       snapshot(theme);
     };
-    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; id?: number; command?: string; args?: { path: string; base?: string } }>) => {
+    port.onmessage = ({ data }: MessageEvent<{ type: string; instance?: string; state?: unknown; change?: Record<string, unknown>; id?: number; command?: string; args?: { path: string; base?: string } }>) => {
       self.sent.push(data);
       const { id = 0, command = "", args } = data;
-      if (data.type === "cf:view:read" && args) setTimeout(() => { port.postMessage({ type: "cf:view:response", id, result: read(command, args) }); }, 5);
+      if (data.type === "cf:view:read" && args) setTimeout(() => { port.postMessage({ type: "cf:view:response", id, result: served ? answer(command, args) : read(command, args) }); }, 5);
       if (data.type === "cf:view:invoke") {
         self.invoked.push([command, args]);
         port.postMessage({ type: "cf:view:response", id, result: { ...ok, data: command === "composer.stage" ? { staged: true, thread: "s-1" } : null } });
       }
       if (data.type === "cf:view:unwatchResource") watches.delete(id);
-      if (data.type === "cf:view:watchResource" && args) {
+      if (data.type === "cf:view:location" && data.change && served) {
+        // As the app's tab keeps it: null takes a member away, and a path without an oldPath drops the old one.
+        const now: Record<string, unknown> = { ...served.location, ...("path" in data.change && { oldPath: null }), ...data.change };
+        served.location = Object.fromEntries(Object.entries(now).filter(([, value]) => value !== null));
+        snapshot(theme);
+      }
+      if (data.type === "cf:view:watchResource" && args && served) {
+        watches.set(id, command);
+        port.postMessage({ type: "cf:view:resource", id, result: answer(command, args) });
+      } else if (data.type === "cf:view:watchResource" && args) {
         watches.set(id, full(args));
         port.postMessage({ type: "cf:view:resource", id, result: stat(full(args)) });
       }
@@ -142,6 +171,11 @@ export async function writeFile(page: Page, path: string, text: string | null): 
 /** The page is given a file, in place of the one it has. */
 export async function showFile(page: Page, target: FileTarget): Promise<void> {
   await page.evaluate((next) => { (window as unknown as HostWindow).pluginHost.show?.(next); }, target);
+}
+
+/** Gives the page a target, a location or answers. Those already there stay, but for `answers`, which are all of them, and a page that watches one hears. */
+export async function serve(page: Page, next: Partial<Served>): Promise<void> {
+  await page.evaluate((next) => { (window as unknown as HostWindow).pluginHost.serve?.(next); }, next);
 }
 
 /** What the page asked the app to do, in order. All of it succeeds and none of it happens. */

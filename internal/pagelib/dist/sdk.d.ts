@@ -228,6 +228,37 @@ declare module "@cf/internal/components/ui/label" {
   function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>): React.JSX.Element;
   export { Label };
 }
+declare module "@cf/internal/components/ui/list-box" {
+  import { type ReactNode } from "react";
+  export interface ListBoxProps {
+      /** What a screen reader calls the list. */
+      label: string;
+      /** Unique keys in display order. */
+      items: readonly string[];
+      renderItem: (key: string) => ReactNode;
+      /** A click on a row, or Enter or Space at the cursor. */
+      onPick: (key: string) => void;
+      /** The picked row: the cursor goes there, and the list scrolls to it, each time this is another one. */
+      current?: string | null | undefined;
+      /** The same for every row, in pixels. */
+      rowHeight?: number;
+      /** Pixels, or "100%" in a parent with a height. Past it the list scrolls in itself. */
+      maxHeight?: number | string;
+      /** What hovering a row shows: what the row hides, or with `whenTruncated` its own text while that is cut short. */
+      tip?: (key: string) => {
+          label: string;
+          whenTruncated?: boolean;
+      } | undefined;
+      /** Of each row. */
+      className?: string;
+  }
+  /**
+   * A list to pick one row from, of any length, as the app's file and commit lists are: it scrolls in
+   * its own box, draws only what shows, and stays on the same row when others come and go. With the
+   * focus in it the arrows, j and k, Home and End move a cursor.
+   */
+  export function ListBox({ label, items, renderItem, onPick, current, rowHeight, maxHeight, tip, className }: ListBoxProps): import("react").JSX.Element;
+}
 declare module "@cf/internal/components/ui/panel" {
   import type { ReactNode } from "react";
   /** Compact panel navigation. The parent owns the panel content and its lifetime. */
@@ -2284,6 +2315,7 @@ declare module "@cf/ui" {
   export * from "@cf/internal/components/ui/input";
   export * from "@cf/internal/components/ui/kbd";
   export * from "@cf/internal/components/ui/label";
+  export * from "@cf/internal/components/ui/list-box";
   export * from "@cf/internal/components/ui/panel";
   export * from "@cf/internal/components/ui/popover";
   export * from "@cf/internal/components/ui/progress";

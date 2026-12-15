@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { File, FileAudio, FileCode, FileImage, FileQuestion, FileText, FileVideo, FileX, Folder, TriangleAlert } from "@cf/icons";
 import { Button } from "@cf/ui";
 import { Code, useDraft, useFile, useFileUrl, useResource, useSharedPreference, type FileInfo, type LineRange, type ViewContext, type ViewLocation } from "@cf/view";
@@ -9,19 +9,11 @@ import { kindOf } from "./kinds/index.js";
 import { fileName, shownFolder } from "./paths.js";
 import { Notice, State } from "./states.js";
 import { open, useAct } from "./useAct.js";
+import { useNow } from "./useNow.js";
 
 const icons = { image: FileImage, pdf: FileText, audio: FileAudio, video: FileVideo };
 /** The kinds whose source the reader chose, for every file. */
 const none: Record<string, boolean> = {};
-
-function useNow() {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(tick);
-  }, []);
-  return now;
-}
 
 /** One file. It is drawn anew for another one. */
 export function Viewer({ model, path, location }: { model: ViewContext; path: string; location: ViewLocation | null }) {

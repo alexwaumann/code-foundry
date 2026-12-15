@@ -42,7 +42,8 @@ export function useCompared(oldFile: CodeSide | null, newFile: CodeSide | null):
     void inTurns(now.steps, () => live).then((diff) => {
       if (!diff) return;
       now.diff = diff;
-      setEnded(now);
+      // Another object: the first render's is the state already, and setting it again draws nothing.
+      setEnded({ ...now });
     });
     return () => {
       live = false;
