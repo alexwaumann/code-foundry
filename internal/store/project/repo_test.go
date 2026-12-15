@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -397,18 +396,11 @@ func TestProjectFetchGivesWay(t *testing.T) {
 	git(t, f.other, "add", ".")
 	git(t, f.other, "commit", "-q", "-m", "new")
 	git(t, f.other, "push", "-q")
-	dir := t.TempDir()
-	here, never := filepath.Join(dir, "here"), filepath.Join(dir, "never")
-	for _, p := range []string{here, never} {
-		if err := syscall.Mkfifo(p, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	hook := fmt.Sprintf("#!/bin/sh\nif [ \"$1\" = prepared ] && mkdir %q 2>/dev/null; then : > %q; cat %q; fi\n", filepath.Join(dir, "first"), here, never)
+	gate, locked, _ := repolocktest.Gate(t)
+	hook := fmt.Sprintf("#!/bin/sh\nif [ \"$1\" = prepared ]; then %s; fi\n", gate)
 	if err := os.WriteFile(filepath.Join(f.project, ".git", "hooks", "reference-transaction"), []byte(hook), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	locked := async(func() error { _, err := os.ReadFile(here); return err })
 
 	repos, waits := repolocktest.New()
 	h := startHarness(t, "", Options{Repos: repos})

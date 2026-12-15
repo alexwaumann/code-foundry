@@ -83,7 +83,14 @@ func newWorld(t *testing.T, opts Options) *world {
 	w.journal = operation.NewJournal(w.bus, nil)
 	opts.Journal, opts.Projects = w.journal, w.projects
 	w.m = New(opts)
-	t.Cleanup(func() { _ = w.m.Close() })
+	t.Cleanup(func() {
+		_ = w.m.Close()
+		if t.Failed() { // say what git said, also in an operation that Close had to end
+			for _, op := range w.journal.Snapshot().Ops {
+				t.Logf("%s in %s: %s\n%s", op.Title, op.WorktreePath, op.Summary, op.Output)
+			}
+		}
+	})
 	return w
 }
 
