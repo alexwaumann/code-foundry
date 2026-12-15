@@ -44,7 +44,7 @@ import type { InvokeOut } from "./gitops";
 import { verb, type CommandEntry } from "./command";
 import { goJSON } from "./goJson";
 import { table } from "./tabwriter";
-import { confirmedIn, goQuote } from "./invoke";
+import { answerIn, goQuote, type Answer } from "./invoke";
 import { formatSnoozeTime, parseSnoozeUntil, rfc3339 } from "./snoozeTime";
 
 /** The daemon's own source for plugins that stopped (internal/daemon/plugin_health.go). */
@@ -228,7 +228,7 @@ export class MockNotifications {
       publish: (ev: NotificationEventInit) => void;
       hasThread: (id: string) => boolean;
       /** Runs a registry verb as notification.act does: with the caller's view and origin and nothing else of its context. */
-      invoke?: (name: string, args: Record<string, string>, ctx: UiContext, confirmed: boolean) => string | Promise<InvokeOut>;
+      invoke?: (name: string, args: Record<string, string>, ctx: UiContext, answer: Answer) => string | Promise<InvokeOut>;
       /** Whether a thread's own tab is open in the space the window shows (thread.look skips it); false when unknown. */
       onScreen?: (threadId: string) => boolean;
       /** The plugin-health control's shortcut: sets a plugin's state, whose card the plugin store posts. */
@@ -823,7 +823,7 @@ export class MockNotifications {
             throw new CommandError("unavailable", message);
           }
           const [name, args] = this.call(n, act);
-          const res = (await this.deps.invoke?.(name, args, { activeView: c?.activeView ?? "", origin: c?.origin } as UiContext, confirmedIn(c))) ?? "";
+          const res = (await this.deps.invoke?.(name, args, { activeView: c?.activeView ?? "", origin: c?.origin } as UiContext, answerIn(c))) ?? "";
           const result = typeof res === "string" ? { message: res, resultJson: "" } : res;
           // Resolve what the action ran on, not new content the source posted meanwhile.
           if (act.resolves && content(n) === ran) this.closeAs(n, "resolved");

@@ -1336,6 +1336,10 @@ describe("custom plugin pages", () => {
     receive(doc, pin, true);
     expect(api).toHaveBeenCalledTimes(2);
     expect(api).toHaveBeenLastCalledWith({ instance: INSTANCE, binding: "key", version: 2, readOnly: false, command: "thread.pin", argsJson: '{"pinned":true}' }, expect.any(AbortSignal));
+    // The page's yes goes along with an action, never with a read.
+    receive(doc, { ...pin, id: 3, yes: true }, true);
+    receive(doc, { ...read, id: 4, yes: true });
+    expect(api.mock.calls.slice(2).map(([req]) => req.yes)).toEqual([true, undefined]);
     const signal = api.mock.calls[1]?.[1];
     expect(signal?.aborted).toBe(false);
     chooseTabItem(demoTab.id, "Plugin details");

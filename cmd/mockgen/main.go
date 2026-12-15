@@ -259,6 +259,8 @@ type DeclaredCommand struct {
 	ConfirmTone  string `json:"confirmTone,omitempty"`
 	// BindConfirm names the arg the confirmation fills in with a digest of its message.
 	BindConfirm string `json:"bindConfirm,omitempty"`
+	// Consent: no yes up front answers it (Command.Consent).
+	Consent bool `json:"consent,omitempty"`
 	// NoKeybinding and KeybindingsYield are the Command's fields of those names.
 	NoKeybinding     bool `json:"noKeybinding,omitempty"`
 	KeybindingsYield bool `json:"keybindingsYield,omitempty"`
@@ -309,7 +311,7 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 	for _, l := range listed {
 		c, _ := reg.Get(l.Name)
 		d := DeclaredCommand{
-			Confirm: c.Confirm, ConfirmLabel: c.ConfirmLabel, ConfirmTone: c.ConfirmTone, BindConfirm: c.BindConfirm,
+			Confirm: c.Confirm, ConfirmLabel: c.ConfirmLabel, ConfirmTone: c.ConfirmTone, BindConfirm: c.BindConfirm, Consent: c.Consent,
 			NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield,
 		}
 		for name, set := range map[string]bool{

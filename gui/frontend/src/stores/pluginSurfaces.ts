@@ -22,6 +22,7 @@ import {
   nodeKind,
   watchSurface,
   withChildLists,
+  type CommandRef,
   type FieldValue,
   type FormNodeData,
   type LogData,
@@ -677,11 +678,12 @@ export function useChoice(watchKey: string, chooser: string): string | undefined
 }
 
 /** Runs a command action with the panel's context (its confirm dialog included), pending meanwhile. */
-export async function runCommandElement(watchKey: string, key: string, name: string, args: Record<string, string>, ctx: UiContextView): Promise<boolean> {
+export async function runCommandElement(watchKey: string, key: string, command: CommandRef, ctx: UiContextView): Promise<boolean> {
   const pending = beginPending(watchKey, key);
   try {
-    // The plugin chose this command: the click is the user's, what it runs is not.
-    const result = await runCommandForResult(name, args, { ctx: { ...ctx, origin: "plugin" } });
+    // The plugin chose this command: the click is the user's, what it runs is not, nor is a
+    // yes to its question.
+    const result = await runCommandForResult(command.name, { ...command.args }, { ctx: { ...ctx, origin: "plugin" }, ...(command.yes === true && { yes: true }) });
     return pending.current() && result !== null;
   } finally {
     pending.finish();

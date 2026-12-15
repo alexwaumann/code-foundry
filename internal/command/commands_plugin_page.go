@@ -79,6 +79,7 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 	}
 	return p.RunPluginPage(ctx, PluginPageRequest{
 		Surface: &v1.GetSurfaceRequest{Ref: ref, SettleMs: int32(settle.Milliseconds())},
-		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Request: a.String("request"), Snapshot: a.String("snapshot"), ArgsJSON: raw, Yes: ConfirmedIn(ctx),
+		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Request: a.String("request"), Snapshot: a.String("snapshot"), ArgsJSON: raw,
+		Yes: ConfirmedIn(ctx), // the CLI's --yes: the backend takes nobody else
 	})
 }

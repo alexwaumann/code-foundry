@@ -35,6 +35,12 @@ const CONTEXT_PHRASE: Record<ContextField, string> = {
 };
 
 /**
+ * What a call says to its command's question before anybody asks it (command.invokeOptions):
+ * true, the user agreed (Confirmed); "yes", a page's or a plugin's own yes up front (Yes).
+ */
+export type Answer = boolean | "yes";
+
+/**
  * The context a command's `when` and `run` see: the caller's with the explicit
  * context-bound args laid over (command.Context after parseArgs and resolveIDs), the
  * thread the caller itself is in (Context.CallerThreadID), which `when` must not read, and
@@ -42,8 +48,8 @@ const CONTEXT_PHRASE: Record<ContextField, string> = {
  */
 export type CallContext = UiContext & {
   callerThreadId: string;
-  /** ConfirmedIn: the call is a confirmed re-invoke (a Run's own question is answered). */
-  confirmed?: boolean;
+  /** answerIn: how the call was answered before it ran. */
+  answer?: Answer;
   /** Context.Unnamed as the call came in (a caller that did not say who it is); false for the mock's own calls. */
   unnamed?: boolean;
   /** Context.FromUser as the call came in; true for the mock's own calls. */
@@ -75,10 +81,13 @@ export function callerThread(ctx: UiContext | undefined): string {
   return (ctx as Partial<CallContext> | undefined)?.callerThreadId ?? "";
 }
 
-/** ConfirmedIn of a Run's context. */
-export function confirmedIn(ctx: UiContext | undefined): boolean {
-  return (ctx as Partial<CallContext> | undefined)?.confirmed ?? false;
+/** answerIn of a Run's context, for another call that the command makes for the same caller. */
+export function answerIn(ctx: UiContext | undefined): Answer {
+  return (ctx as Partial<CallContext> | undefined)?.answer ?? false;
 }
+
+/** ConfirmedIn of a Run's context. */
+export const confirmedIn = (ctx: UiContext | undefined): boolean => answerIn(ctx) !== false;
 
 /** Context.Unnamed of a Run's context. */
 export function callerUnnamed(ctx: UiContext | undefined): boolean {

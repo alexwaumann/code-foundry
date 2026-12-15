@@ -438,7 +438,7 @@ export function FormNode({ node, data }: NodeProps<"form">) {
       // A form with a secret never submits through a command (the daemon refuses the view).
       const args: Record<string, string> = { ...submit.action.command.args };
       for (const [k, v] of Object.entries(formValues(form, now, false))) args[k] = valueString(v);
-      if (await runCommandElement(watchKey, submit.key, submit.action.command.name, args, uiContext)) clearDrafts(draftKey);
+      if (await runCommandElement(watchKey, submit.key, { ...submit.action.command, args }, uiContext)) clearDrafts(draftKey);
     }
   };
 

@@ -97,6 +97,8 @@ export interface Glyph {
 export interface CommandRef {
   name: string;
   args?: Record<string, string>;
+  /** The plugin's yes to the question the command asks first. */
+  yes?: boolean;
 }
 
 /** What an element does: an event to the plugin, a command, a URL to open or text to copy. */
@@ -1007,6 +1009,8 @@ export async function requestPageBackend(req: {
 
 export interface FrontendCall {
   instance: string; binding: string; version: number; command: string; argsJson: string; readOnly: boolean;
+  /** The page's yes to the question the command asks first. */
+  yes?: boolean;
 }
 
 /** What an action of a page did, the same for a plugin's page and a trusted HTML file. */

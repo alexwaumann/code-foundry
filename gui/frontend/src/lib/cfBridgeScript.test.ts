@@ -25,7 +25,7 @@ interface Cf {
   ready: Promise<unknown>;
   thread: { id: string; name: string } | null;
   theme: { id: string; scheme: string; vars: Record<string, string> } | null;
-  run(verb: unknown, args?: unknown, opts?: { timeout?: number }): Promise<{ text: string; json: unknown }>;
+  run(verb: unknown, args?: unknown, opts?: { timeout?: number; yes?: unknown }): Promise<{ text: string; json: unknown }>;
   on(source: string, fn: (event: unknown, source: string) => void, onError?: (e: CfError) => void): () => void;
   off(source: string, fn?: unknown): void;
   onTheme(fn: (t: unknown) => void): () => void;
@@ -159,6 +159,16 @@ describe("bridge.js", () => {
     expect(run).toEqual({ type: "cf:run", cf: 1, nonce: N, id: run?.id, verb: "thread.get", args: { id: "t-2", json: "true", last: "3" } });
     h.send({ type: "cf:result", id: run?.id, ok: true, result: { text: "ok", json: '{"a":1}' } });
     await expect(p).resolves.toEqual({ text: "ok", json: { a: 1 } });
+  });
+
+  it("sends yes beside the args only when the page says true, and it stands in for no click", async () => {
+    const h = load();
+    h.ready();
+    await expect(h.cf.run("pr.merge", {}, { yes: true })).rejects.toMatchObject({ code: "gesture" });
+    h.nav.userActivation = { isActive: true };
+    for (const opts of [{ yes: true }, { yes: "true" }, { timeout: 5 }, undefined]) void h.cf.run("pr.merge", { number: 7 }, opts).catch(() => undefined);
+    await flush();
+    expect(h.sent("cf:run").map((m) => [m.args, "yes" in m, m.yes])).toEqual([[{ number: "7" }, true, true], ...Array.from({ length: 3 }, () => [{ number: "7" }, false, undefined])]);
   });
 
   it("refuses a mutating verb outside a gesture, and runs it inside one", async () => {

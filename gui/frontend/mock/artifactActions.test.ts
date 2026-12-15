@@ -27,7 +27,7 @@ function fixture() {
   };
   const path = HOME + "/dashboard.html", artifactId = "board";
   let { documentId } = pages.script(path, { artifact: artifactId });
-  const invoke = vi.fn((name: string, _ctx: unknown, _args: unknown, yes: boolean) => {
+  const invoke = vi.fn((name: string, _ctx: unknown, _args: unknown, yes: boolean | "yes") => {
     if (name === "pr.revert" && !yes) throw new ConfirmNeeded(name, "Revert", "Revert?", "Revert", {}, "", { digest: "bound" });
     return { message: "private", resultJson: '{"number":8,"body":"private"}' };
   });
@@ -46,8 +46,8 @@ function fixture() {
     events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: { paths: [path] } } } });
   }
   const ctx = { signal: new AbortController().signal } as HandlerContext;
-  function run(command = "pr.revert", args: object = { repo: "org/repo", number: 7 }) {
-    const req = create(InvokeArtifactActionRequestSchema, { path, artifactId, documentId, command, argsJson: JSON.stringify(args) });
+  function run(command = "pr.revert", args: object = { repo: "org/repo", number: 7 }, yes = false) {
+    const req = create(InvokeArtifactActionRequestSchema, { path, artifactId, documentId, command, argsJson: JSON.stringify(args), yes });
     return api.invokeArtifactAction(req, ctx)[Symbol.asyncIterator]();
   }
   async function approve(confirmationId: string) {
@@ -87,6 +87,15 @@ it("requires a trusted page and accepts just the public arguments", async () => 
   expect((await pin.next()).value).toEqual({ result: { message: "private" } });
   expect(invoke).toHaveBeenCalledWith("thread.pin", expect.objectContaining({ origin: CallOrigin.PAGE }), { id: "s-1", pinned: "false" }, false, true, expect.anything());
   await pin.return?.();
+});
+
+it("takes the page's yes for a command's question, not for where a link leads", async () => {
+  const { run, invoke } = fixture();
+  expect((await run("pr.revert", undefined, true).next()).value).toEqual({ result: { message: "private", dataJson: '{"number":8}' } });
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("pr.revert", expect.anything(), { "repo-slug": "org/repo", number: "7" }, "yes", true, expect.anything());
+  const link = run("pr.link.open", { repo: "org/repo", number: 7, url: "https://example.org/guide" }, true);
+  asked((await link.next()).value);
+  await link.return?.();
 });
 
 it.each([true, false])("honors an answer only while the page is trusted (%s)", async allowed => {

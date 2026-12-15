@@ -11,9 +11,12 @@ export const artifactActions: readonly string[] = [...pageOperations]
 
 type End<R> = (reply: PageReply, signal: AbortSignal, answer: { agree: () => Promise<PageReply>; withdraw: () => void }) => Promise<R>;
 
+/** `yes`: the page's own to the question the command asks first. */
+interface ArtifactAction { command: string; argsJson: string; yes: boolean }
+
 /** One action of a trusted HTML file, which `end` ends in this window. Never use the
  * reconnecting subscription transport for writes. */
-export async function runArtifactAction<R>(doc: ArtifactDocument, command: string, argsJson: string, lifetime: AbortSignal, end: End<R>): Promise<R> {
+export async function runArtifactAction<R>(doc: ArtifactDocument, action: ArtifactAction, lifetime: AbortSignal, end: End<R>): Promise<R> {
   const client = await daemon.client(PageService);
   lifetime.throwIfAborted();
   const controller = new AbortController();
@@ -21,7 +24,7 @@ export async function runArtifactAction<R>(doc: ArtifactDocument, command: strin
   const cancel = () => { controller.abort(); };
   lifetime.addEventListener("abort", cancel, { once: true });
   try {
-    const messages = client.invokeArtifactAction({ ...doc, command, argsJson }, { signal, timeoutMs: 123000 })[Symbol.asyncIterator]();
+    const messages = client.invokeArtifactAction({ ...doc, ...action }, { signal, timeoutMs: 123000 })[Symbol.asyncIterator]();
     const next = async () => {
       const message = await messages.next();
       if (message.done || !message.value.result) throw new Error("Action ended without a result");

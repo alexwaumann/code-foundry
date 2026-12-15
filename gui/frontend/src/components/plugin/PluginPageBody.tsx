@@ -461,7 +461,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, fail
         ? pageCredential(port.id, instance, id, command, !readOnly, controller.signal, input?.origin)
         : backend
         ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson }, controller.signal)
-        : runFrontendCall({ ...request, command, readOnly }, controller.signal, prompt, asks?.signal);
+        : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal);
       void promise
         .then(result => {
           if (controller.signal.aborted) return;

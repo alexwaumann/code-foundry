@@ -87,6 +87,7 @@ function host(as: string | PageBridge = "t-1", path = PAGE) {
 }
 
 const run = (id: string, verb: string, args: Record<string, string> = {}) => ({ cf: 1, type: "cf:run", id, verb, args });
+const runYes = (id: string, verb: string, args?: Record<string, string>) => ({ ...run(id, verb, args), yes: true });
 /** Moves the host's clock on; timers stay real. */
 const later = (ms: number) => {
   vi.setSystemTime(Date.now() + ms);
@@ -438,6 +439,72 @@ describe("bridge host", () => {
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", ok: true });
     });
+  });
+
+  it("hands the page's yes to the daemon and asks nothing, however often and after a no, but only on a click", async () => {
+    invokeCommand.mockImplementation((_n: string, _c: unknown, _a: unknown, _conn: unknown, opts?: { yes?: boolean }) =>
+      opts?.yes ? Promise.resolve({ message: "archived", resultJson: "" }) : Promise.reject(archiveConfirm),
+    );
+    const { h, posts, attention } = host();
+    // A no, which holds back this page's next question.
+    h.receive(run("no", "thread.archive"));
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).not.toBeNull();
+    });
+    answerConfirm(false);
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "no", error: { code: "declined" } });
+    });
+    invokeCommand.mockClear();
+    const ids = ["1", "2", "3", "4", "5"];
+    for (const id of ids) h.receive(runYes(id, "thread.archive"));
+    await vi.waitFor(() => {
+      expect(posts.filter((p) => p.ok).map((p) => p.id)).toEqual(ids);
+    });
+    expect(invokeCommand).toHaveBeenCalledTimes(5);
+    expect(invokeCommand).toHaveBeenLastCalledWith("thread.archive", expect.objectContaining({ origin: "page", pagePath: PAGE }), {}, undefined, { confirmed: false, yes: true, signal: expect.any(AbortSignal) as unknown });
+    expect(posts.filter((p) => p.type === "cf:pending").map((p) => p.id)).toEqual(["no"]);
+    expect(useConfirmStore.getState().pending).toBeNull();
+
+    attention.present = false;
+    h.receive(runYes("late", "thread.archive"));
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "late", ok: false, error: { code: "gesture" } });
+    });
+    expect(invokeCommand).toHaveBeenCalledTimes(5);
+  });
+
+  it("asks what the daemon asks in spite of the page's yes", async () => {
+    invokeCommand.mockImplementation((_n: string, _c: unknown, a: Record<string, string>) =>
+      a.force === "true"
+        ? Promise.resolve({ message: "removed", resultJson: "" })
+        : Promise.reject(new NeedsConfirm({ command: "thread.archive", title: "Force", message: "Delete uncommitted work?", args: { force: "true" } })),
+    );
+    const { h, posts } = host();
+    h.receive(runYes("a", "thread.archive"));
+    await vi.waitFor(() => {
+      expect(useConfirmStore.getState().pending).toMatchObject({ message: "Delete uncommitted work?", guarded: true, caller: "a page" });
+    });
+    answerConfirm(true);
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "a", ok: true });
+    });
+  });
+
+  it("says where yes goes to a page that put it among the args, unless the command has such an arg", async () => {
+    invokeCommand.mockResolvedValue({ message: "ok", resultJson: "" });
+    listCommands.mockResolvedValue([...commands, cmd("plugin.poll.vote", { args: [{ name: "yes", type: "bool", required: false, description: "", enumValues: [], defaultValue: "" }] })]);
+    const { h, posts } = host();
+    h.receive(run("a", "thread.archive", { yes: "true" }));
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "a", error: { code: "invalid", message: 'thread.archive has no arg yes: say it beside them, cf.run("thread.archive", args, { yes: true })' } });
+    });
+    expect(invokeCommand).not.toHaveBeenCalled();
+    h.receive(run("b", "plugin.poll.vote", { yes: "true" }));
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ id: "b", ok: true });
+    });
+    expect(invokeCommand).toHaveBeenLastCalledWith("plugin.poll.vote", expect.anything(), { yes: "true" }, ...signalled);
   });
 
   it("uses the guarded dialog, not a command's own presenter", async () => {
@@ -882,7 +949,7 @@ describe("bridge host: a page no thread owns", () => {
   it("an untrusted page gets a ready that says why, and every call refused with it, unreported", async () => {
     const { h, posts, errors } = host(REFUSED);
     h.receive(hello);
-    h.receive(run("r", "thread.list"));
+    h.receive(runYes("r", "thread.list"));
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     h.receive({ cf: 1, type: "cf:on", id: "s", source: "thread-list" });
     h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });

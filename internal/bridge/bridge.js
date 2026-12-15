@@ -7,7 +7,8 @@
  *   cf.ready                      Promise, resolved once the app said hello (cf:ready)
  *   cf.thread {id, name} | null   the thread the page acts for; null: none (errors-and-limits.md)
  *   cf.theme {id, scheme, vars}   the app's theme; cf.onTheme(fn) on every change
- *   cf.run(verb, args?, opts?)    Promise of {text, json}; rejects with {code, message}
+ *   cf.run(verb, args?, opts?)    Promise of {text, json}; rejects with {code, message}.
+ *                                 opts.timeout, ms; opts.yes answers the verb's own question
  *   cf.on(source, fn) / cf.off    live data, fn(value, source): now, then on change; on returns an unsubscribe
  *   cf.resize(height?)            the card follows the page's height by itself
  *   cf.storage(prefix?)           the page file's storage, kept across restarts; .onChange(fn) hears other copies
@@ -193,6 +194,7 @@
     // Decided now: an await before the check would let the gesture expire.
     var gesture = inGesture();
     var timeout = opts && typeof opts.timeout === "number" ? opts.timeout : RUN_MS;
+    var yes = !!opts && opts.yes === true;
     var clean;
     try {
       if (typeof verb !== "string" || verb === "") throw cfError("invalid", "verb must be a command name");
@@ -211,7 +213,9 @@
       if (!readOnly[verb] && !gesture && known && !readyMsg.refusal) throw refused(verb, gestureError(verb));
       return new Promise(function (resolve, reject) {
         var id = nextId();
-        var p = { resolve: resolve, reject: reject, timer: 0, left: timeout, until: 0, verb: verb, total: timeout, msg: { type: "cf:run", id: id, verb: verb, args: clean }, sent: false };
+        var msg = { type: "cf:run", id: id, verb: verb, args: clean };
+        if (yes) msg.yes = true;
+        var p = { resolve: resolve, reject: reject, timer: 0, left: timeout, until: 0, verb: verb, total: timeout, msg: msg, sent: false };
         pending[id] = p;
         arm(id, p);
         queue.push(id);

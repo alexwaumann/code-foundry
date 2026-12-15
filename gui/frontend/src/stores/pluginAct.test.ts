@@ -26,7 +26,13 @@ describe("actOnElement", () => {
 describe("runCommandElement", () => {
   it("runs the button's command as the plugin's, with the panel's context", async () => {
     const context = { activeThreadId: "s-viewer", activeProjectId: "", activeWorktreePath: "", activeTerminalId: "", activeView: "thread", activeWorkspaceId: "" };
-    expect(await runCommandElement("w", "save", "settings.set", { key: "advanced.claude_path", value: "/x" }, context)).toBe(true);
+    expect(await runCommandElement("w", "save", { name: "settings.set", args: { key: "advanced.claude_path", value: "/x" } }, context)).toBe(true);
     expect(runCommandForResult).toHaveBeenCalledWith("settings.set", { key: "advanced.claude_path", value: "/x" }, { ctx: { ...context, origin: "plugin" } });
+    // A yes that the plugin's author wrote on the button.
+    for (const yes of [true, false]) await runCommandElement("w", "merge", { name: "pr.merge", yes }, context);
+    expect(runCommandForResult.mock.calls.slice(-2)).toEqual([
+      ["pr.merge", {}, { ctx: { ...context, origin: "plugin" }, yes: true }],
+      ["pr.merge", {}, { ctx: { ...context, origin: "plugin" } }],
+    ]);
   });
 });

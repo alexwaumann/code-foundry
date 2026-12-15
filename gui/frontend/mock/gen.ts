@@ -52,6 +52,8 @@ export interface DeclaredCommand {
   confirmTone?: string;
   /** Command.BindConfirm: the arg the confirmation fills in with a digest of its message. */
   bindConfirm?: string;
+  /** Command.Consent: a yes up front leaves it asked. */
+  consent?: boolean;
   noKeybinding?: boolean;
   keybindingsYield?: boolean;
   /** The funcs the Go Command sets, which follow state and so are the mock entry's to supply. */

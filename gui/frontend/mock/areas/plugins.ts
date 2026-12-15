@@ -36,7 +36,7 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
-import { callerUnnamed, confirmDigest, type CallContext } from "../invoke";
+import { answerIn, callerUnnamed, confirmDigest, type Answer } from "../invoke";
 import {
   enabledMessage,
   formatBrowse,
@@ -80,7 +80,6 @@ function uiContext(ctx: UiContext | undefined): UiContext | undefined {
 
 /** pinsYes: a page's and an unnamed caller's yes counts only for what its question showed. */
 const pinsYes = (ctx: UiContext | undefined) => ctx?.origin === CallOrigin.PAGE || callerUnnamed(ctx);
-const confirmedCall = (ctx: UiContext | undefined) => (ctx as Partial<CallContext> | undefined)?.confirmed ?? false;
 
 /** connect.Error.Error() as Go prints an in-process backend's error: "code: message". */
 function goError(err: unknown): string {
@@ -238,12 +237,12 @@ function actAsked(...parts: unknown[]): string {
   return confirmDigest(JSON.stringify(parts.map(sorted)));
 }
 
-/** agreedTo: whether the user already said yes to asked; a pinned yes to something else is refused. */
-function agreedTo(ctx: UiContext | undefined, a: Record<string, string>, asked: string): boolean {
-  if (!confirmedCall(ctx) || !pinsYes(ctx)) return confirmedCall(ctx);
-  if (!a.asked) return false;
-  if (a.asked !== asked) throw new CommandError("unavailable", "plugin.act: this is not what the user agreed to; nothing ran", true);
-  return true;
+/** agreedTo: the answer the call brings for asked; one that names another question is refused, and the user's counts only with its name. */
+function agreedTo(ctx: UiContext | undefined, a: Record<string, string>, asked: string): Answer {
+  const said = answerIn(ctx);
+  if (said === false || !pinsYes(ctx) || a.asked === asked) return said;
+  if (a.asked) throw new CommandError("unavailable", "plugin.act: this is not what the user agreed to; nothing ran", true);
+  return said === "yes" && said;
 }
 
 /** pinToView: a pinned question binds the yes to the view version and what it asked. */
@@ -325,7 +324,7 @@ async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<str
     const pressed = pins ? (ctx as UiContext) : ({ ...ctx, origin: CallOrigin.PLUGIN } as UiContext);
     let ran: string | InvokeOut;
     try {
-      ran = await world.invoke(el.action ?? "", pressed, args, agreed, pins);
+      ran = await world.invoke(el.action ?? "", pressed, args, agreed || (el.yes === true && "yes"), pins);
     } catch (err) {
       throw pinToView(err, pressed, viewVersion, asked);
     }

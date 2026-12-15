@@ -649,7 +649,7 @@ function routes(base: ConnectRouter): void {
       // Held until the caller aborts it (mock/bridge.ts holdWait).
       if (req.name === "thread.wait" && waitsHeld()) return holdWait(req.args, ctx.signal);
       try {
-        const out = await world.invoke(req.name, req.context, req.args, req.confirmed, true, ctx.signal);
+        const out = await world.invoke(req.name, req.context, req.args, req.confirmed || (req.yes && "yes"), true, ctx.signal);
         return typeof out === "string" ? { message: out, resultJson: "" } : out;
       } catch (err) {
         throw rpcError(err, req.name);

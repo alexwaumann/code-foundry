@@ -940,6 +940,7 @@
       "confirm": "Link {path} as a dev plugin and enable it?",
       "confirmLabel": "Enable",
       "bindConfirm": "consent-digest",
+      "consent": true,
       "computed": [
         "confirm",
         "confirmIf"
@@ -961,6 +962,7 @@
       "confirm": "Enable plugin {name}?",
       "confirmLabel": "Enable",
       "bindConfirm": "consent-digest",
+      "consent": true,
       "computed": [
         "confirm",
         "confirmIf"
@@ -977,6 +979,7 @@
     "plugin.install": {
       "confirm": "Install {ref} and enable it?",
       "confirmLabel": "Install",
+      "consent": true,
       "computed": [
         "confirm",
         "confirmIf"

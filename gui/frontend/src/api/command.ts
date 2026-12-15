@@ -194,9 +194,9 @@ export async function invokeCommand(
   ctx: UiContextView,
   args: Record<string, string>,
   conn: DaemonConnection = daemon,
-  opts: { confirmed?: boolean; signal?: AbortSignal } = {},
+  opts: { confirmed?: boolean; yes?: boolean; signal?: AbortSignal } = {},
 ): Promise<InvokeResultView> {
   const c = await conn.client(CommandService);
-  const res = await c.invoke({ name, context: toUiContext(ctx), args, confirmed: opts.confirmed ?? false }, { signal: opts.signal });
+  const res = await c.invoke({ name, context: toUiContext(ctx), args, confirmed: opts.confirmed ?? false, yes: opts.yes ?? false }, { signal: opts.signal });
   return { message: res.message, resultJson: res.resultJson, ...(res.exitCode !== 0 ? { exitCode: res.exitCode } : {}), ...(res.warnings.length > 0 ? { warnings: [...res.warnings] } : {}) };
 }
