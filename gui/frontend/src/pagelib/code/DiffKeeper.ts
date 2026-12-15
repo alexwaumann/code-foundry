@@ -150,8 +150,7 @@ export class DiffKeeper {
     const { hunk, fromStart, fromEnd } = hidden;
     const open = instance.hunksRenderer.getExpandedHunk(hunk);
     if (!diff.isPartial && (open.fromStart >= fromStart || open.fromEnd >= fromEnd)) return false;
-    // Not at the end of a patch, which does not say how much more there is.
-    if (diff.isPartial && (hunk === diff.hunks.length || !expand)) return false;
+    if (diff.isPartial && !expand) return false;
     const down = fromEnd < fromStart;
     instance.expandHunk(hunk, down ? "down" : "up", (down ? fromEnd - open.fromEnd : fromStart - open.fromStart) + AROUND);
     return diff.isPartial;

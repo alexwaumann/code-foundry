@@ -116,6 +116,7 @@ read the last one stays, so compare `data.headSha` before you act on a line.
 | `name` | Says what is compared. The reader's place and folds are kept under it. Required. |
 | `files` or `patch` | The files in their order, or the text of a patch. |
 | `split`, `wrap` | Two columns. Long lines broken. |
+| `whole` | The lines that did not change too, all of them. For a patch they are read with `expand`. |
 | `header={false}` | No row above the file, for one file whose name you show yourself. |
 | `actions(file)` | Something at the end of a file's row, such as a button. |
 | `folded`, `onFold` | Folds by path that you decide. The reader folds the others, and long ones start folded. |

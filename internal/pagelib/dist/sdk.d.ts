@@ -688,6 +688,8 @@ declare module "@cf/internal/pagelib/Diff" {
       split?: boolean;
       /** Break long lines instead of scrolling sideways. A diff with a line over 50,000 characters always scrolls. */
       wrap?: boolean;
+      /** Show the lines that did not change too, all of them. A patch's file is read for them with its `expand`, once it comes into view. */
+      whole?: boolean;
       /** False leaves out the row with the path above each file: for one file whose name the page shows itself. */
       header?: boolean;
       /** Something at the right end of a file's row, such as a button. */

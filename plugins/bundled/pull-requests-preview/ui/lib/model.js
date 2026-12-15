@@ -188,3 +188,7 @@ export function age(value, now) {
         return Math.floor(minutes / 1440) + "d";
     return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+export function matchingFiles(files, query) {
+    const term = query.trim().toLowerCase();
+    return term ? files.filter(f => f.path.toLowerCase().includes(term) || f.oldPath?.toLowerCase().includes(term)) : files;
+}

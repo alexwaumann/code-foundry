@@ -5,9 +5,8 @@ import { Markdown, parsePullRequestUrl, useDraft, useResource, useView, view, ty
 import { Changes, Empty, useActions, useClock } from "./common.js";
 import { attachment } from "./images.js";
 import { Discussion, type Links } from "./discussion.js";
-import type { Location } from "./patch.js";
 import { Files } from "./files.js";
-import { activity, age } from "./model.js";
+import { activity, age, type Location } from "./model.js";
 import { Lifecycle } from "./lifecycle.js";
 import { Metadata, type MetadataProps } from "./metadata.js";
 import { Requirements } from "./requirements.js";
@@ -91,7 +90,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
         diff(t.path);
         return;
       }
-      locate({ path: t.path, line: t.line, side: t.side === "DIFF_SIDE_LEFT" ? "old" : "next", head: pr.headSha });
+      locate({ path: t.path, line: t.line, side: t.side === "DIFF_SIDE_LEFT" ? "base" : "head", head: pr.headSha, at: Date.now() });
       selectFile(t.path);
       setTab("files");
     },
@@ -193,7 +192,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       </div>
       {!login && !viewer.loading && <p className="alert warning">{viewer.error || viewer.data?.lastError || "Sign in to GitHub to post feedback."}</p>}
       {section === "files" ? pr.headSha ?
-        <Files key={pr.headSha + ":" + pr.baseSha} target={{ ...prTarget, headSha: pr.headSha }} baseSha={pr.baseSha} diff={diff}
+        <Files key={pr.baseSha} target={{ ...prTarget, headSha: pr.headSha }} baseSha={pr.baseSha} diff={diff}
           location={location?.head === pr.headSha ? location : undefined} clearLocation={() => locate(undefined)} /> :
         <Empty title="Refresh to load the latest commit" /> :
         section === "activity" ? <Discussion detail={d} now={now} timeline={timeline} links={links} /> :

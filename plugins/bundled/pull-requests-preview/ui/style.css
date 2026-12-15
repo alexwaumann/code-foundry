@@ -253,9 +253,8 @@ button.commit { width: 100%; text-align: left }
   .spin { animation: turn 1s linear infinite }
   @keyframes turn { to { transform: rotate(360deg) } }
 }
-.file-tools, .patch-tools { gap: 6px; margin-block: 12px }
-.patch-pages { position: sticky; top: 45px; z-index: 1; background: var(--cf-surface); padding-block: 6px; font-size: 12px }
-.file-row, .file-name { display: flex; align-items: center; gap: 12px; padding: 12px 4px; width: 100%; text-align: left; overflow-wrap: anywhere }
+.file-tools { gap: 6px; margin-block: 12px }
+.file-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; width: 100%; text-align: left; overflow-wrap: anywhere }
 .file-row { border-bottom: 1px solid var(--cf-divider) }
 .file-row:hover { background: var(--cf-control-hover) }
 .file-row .changes { margin-left: auto }
@@ -265,18 +264,9 @@ button.commit { width: 100%; text-align: left }
 .file-status.added { color: var(--cf-success-text) }
 .file-status.deleted { color: var(--cf-error-text) }
 .file-status.renamed { color: var(--cf-link) }
-.file-name { flex-wrap: wrap; padding-bottom: 0 }
-.patch { font: 12px/21px ui-monospace, monospace; font-variant-numeric: tabular-nums }
-.patch code { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; flex: 1; min-width: 0; padding-right: 5px }
-.hunk { color: var(--cf-text-muted); background: var(--cf-control); overflow-wrap: anywhere; padding-inline: 8px }
-.split-line { display: grid; grid-template-columns: 1fr 1fr }
-.split-line .code-line + .code-line { border-left: 1px solid var(--cf-divider) }
-.code-line { display: flex; min-width: 0 }
-.code-line > span { width: 6ch; text-align: right; user-select: none; margin-right: 1ch; color: var(--cf-text-muted) }
-.code-line.addition { background: color-mix(in srgb, var(--cf-diff-addition-surface) 15%, transparent) }
-.code-line.addition > span { color: var(--cf-diff-addition) }
-.code-line.deletion { background: color-mix(in srgb, var(--cf-diff-deletion-surface) 15%, transparent) }
-.code-line.deletion > span { color: var(--cf-diff-deletion) }
+/* An open file's diff scrolls in its own box, which is as tall as the page below the bar with the tabs. */
+.one-file { --bar: 45px; display: flex; flex-direction: column; height: calc(100dvh - var(--bar)); scroll-margin-top: var(--bar) }
+.file-diff { flex: 1; min-height: 0; margin-inline: -16px; border-top: 1px solid var(--cf-divider); outline: none }
 @media (max-width: 679px) {
   .overview { display: flex; flex-direction: column }
   .metadata { flex-flow: row wrap; align-items: center; border: none; gap: 8px 20px; padding: 12px 16px 0 }
@@ -293,8 +283,6 @@ button.commit { width: 100%; text-align: left }
   .file-row { gap: 6px }
   .file-status { width: 54px }
   .file-tools .search { flex-basis: 100% }
-  .patch { font-size: 11px }
-  .code-line > span { width: 4ch; margin-right: .5ch }
 }
 @media (max-height: 480px) {
   .review-header { padding-block: 2px 6px }
@@ -335,6 +323,5 @@ button.commit { width: 100%; text-align: left }
 }
 @media (max-width: 440px) {
   .detail-nav { position: static }
-  .patch-pages { top: 0 }
+  .one-file { --bar: 0px }
 }
-.review-line { scroll-margin-top: 110px; outline: 2px solid var(--cf-focus); outline-offset: -2px; background: var(--cf-accent-surface) }

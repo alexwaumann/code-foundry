@@ -1,4 +1,4 @@
-import type { GetDashboardResponse, PullRequest, PullRequestDetail, PullRequestTarget } from "@cf/view";
+import type { DiffFile, GetDashboardResponse, LineSide, PullRequest, PullRequestDetail, PullRequestTarget } from "@cf/view";
 
 export function target(pr: PullRequest): PullRequestTarget {
   return { repo: pr.repoSlug, number: pr.number };
@@ -174,4 +174,12 @@ export function age(value: string | undefined, now: number) {
   if (minutes < 1440) return Math.floor(minutes / 60) + "h";
   if (minutes < 10080) return Math.floor(minutes / 1440) + "d";
   return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** A line that a comment is on, in the diff of the commit `head`. `at` tells one jump from the next. */
+export interface Location { path: string; line: number; side: LineSide; head: string; at: number }
+
+export function matchingFiles(files: DiffFile[], query: string) {
+  const term = query.trim().toLowerCase();
+  return term ? files.filter(f => f.path.toLowerCase().includes(term) || f.oldPath?.toLowerCase().includes(term)) : files;
 }

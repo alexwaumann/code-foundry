@@ -56,7 +56,7 @@ export interface PullRequestDiffState {
   reload: () => void;
 }
 
-/** A file whose other lines can be read: its whole head side, asked for once. */
+/** A file whose other lines can be read: its whole head side, asked for once. Not the last of a patch that was cut, whose own changes could pass for lines that did not change. */
 function expandable(file: DiffFile, at: PullRequestRevision): DiffFile {
   if (file.binary || file.status === "added" || file.status === "deleted") return file;
   let whole: Promise<string> | undefined;
@@ -85,7 +85,7 @@ function openDiff(key: string) {
     try {
       const [{ text, ...commits }, { cutPatch }] = await Promise.all([readPullRequestDiff(at, signal), import("./code/patchFiles")]);
       const files = await cutPatch(text, () => !signal.aborted);
-      if (files && !signal.aborted) set({ loading: false, data: { ...commits, files: files.map((file) => expandable(file, at)) } });
+      if (files && !signal.aborted) set({ loading: false, data: { ...commits, files: files.map((file, i) => (commits.truncated && i === files.length - 1 ? file : expandable(file, at))) } });
     } catch (e) {
       if (!signal.aborted) set({ ...state, loading: false, error: e instanceof Error ? e.message : String(e) });
     }
