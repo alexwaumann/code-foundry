@@ -226,6 +226,20 @@ run of Git, which is stopped when nobody waits for it any more, so drop an answe
 longer need instead of asking in a loop. "git.changes" can move without a change in your
 comparison, for example when another branch moves.
 
+## Open the app's diff
+
+"diff.show" opens a checkout's diff in a tab of the app, in the viewer that the user has chosen.
+Call it from a click or key press.
+
+```js
+row.onclick = () => cfView.invoke("diff.show", { projectId, worktree, path: "src/queue.ts" })
+staged.onclick = () => cfView.invoke("diff.show", { projectId, worktree, base: { kind: "ref", ref: "HEAD" }, head: { kind: "index" } })
+```
+
+The checkout has one such tab, which is the user's. If it is open it comes forward, and a side or
+a file that you leave out stays as it is there. The whole comparison stays listed, and a `path`
+that is not in it is no error. For a pull request use "pr.diff.show".
+
 ## List the commits
 
 "git.log" takes the same `base` and `head` as "git.compare" and gives the commits that

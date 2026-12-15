@@ -55,6 +55,10 @@ inApp.onclick = () => cfView.invoke("pr.show", pr)
 diff.onclick = () => cfView.invoke("pr.diff.show", { ...pr, path: "src/app.ts" })
 ```
 
+For the diff of a checkout use ["diff.show"](git.md#open-the-apps-diff), and for a file
+["file.open"](files.md#opening-a-file-in-the-app-or-beside-it). Each opens in the viewer that the
+user has chosen.
+
 When the user selects you as a default view, `snapshot.inHostTab` is true.
 Use `cfView.invoke("pr.show", pr)` for a row in a host dashboard to respect
 the user's detail preference. In a standalone tab, use the first call

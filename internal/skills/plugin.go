@@ -48,6 +48,7 @@ func placeholders(src Sources) map[string]string {
 		"reservedArgs":   codeList(pluginsdk.ReservedArgNames),
 		"eventSources":   codeList(pluginsdk.EventSources),
 		"pageOperations": pageOperations(),
+		"viewRoles":      viewRoles(),
 		"limits":         viewLimits(),
 		"eventVariants":  eventVariants(),
 		"iconNames":      strings.Join(ui.Icons, " "),
@@ -64,6 +65,16 @@ func pageOperations() string {
 	b.WriteString("| Operation | Arguments |\n|---|---|")
 	for _, op := range pageapi.Operations() {
 		fmt.Fprintf(&b, "\n| `%s` | %s |", op.Name, codeList(pageapi.Names(op.Args())))
+	}
+	return b.String()
+}
+
+// viewRoles are the app's views that a surface can draw (pluginsdk.ViewRoles).
+func viewRoles() string {
+	var b strings.Builder
+	b.WriteString("| `provides` | `scope` | In Settings | Setting | What the page can set |\n|---|---|---|---|---|")
+	for _, r := range pluginsdk.ViewRoles {
+		fmt.Fprintf(&b, "\n| `%s` | `%s` | %s | `%s` | %s |", r.Name, r.Scope, r.Title, r.Setting, cmp.Or(codeList(r.Keeps), "-"))
 	}
 	return b.String()
 }

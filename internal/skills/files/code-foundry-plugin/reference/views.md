@@ -4,11 +4,7 @@
 
 With `provides`, a surface offers to draw a view of the app in place of the built-in one.
 
-| `provides` | `scope` | What it draws | Setting |
-| --- | --- | --- | --- |
-| `pull-requests` | `global` | The Pull Requests page | `plugins.pull_requests_view` |
-| `pull-request` | `pr` | A pull request's tab | `plugins.pull_request_view` |
-| `file` | `file` | A File tab | `plugins.file_view` |
+{{cf.viewRoles}}
 
 The surface needs UI 2, the panel placement and no `when`. The user chooses a view in
 Settings → Plugins → Default views, and installing a plugin never does. The setting's value
@@ -65,6 +61,68 @@ return <Code name={model.path} text={text} marked={lines} reveal={location?.seq}
 Without `Code`, keep the `seq` you last followed in the page's draft, at first null, and scroll
 when the snapshot has another one.
 
+## A diff viewer
+
+```json
+{ "id": "diff", "title": "Diff", "icon": "git-compare", "entry": "ui/diff.html", "scope": "worktree", "provides": "diff" }
+```
+
+The target is a checkout. `snapshot.model` has its `projectId` and `worktreePath`, which is
+`worktree` for "git.changes", "git.compare" and "git.file" ([Git](git.md#show-a-diff)), and the
+tab's `threadId` if it has a thread. What the tab shows of the checkout is `snapshot.location`.
+It changes while the page and its `instance` stay:
+
+| `snapshot.location` | |
+| --- | --- |
+| `base`, `head` | The two sides, as "git.compare" takes them. |
+| `path`, `oldPath` | The file to show, and its path on the base side if it was renamed and the app knows. Not there while none is picked. The file can have left the comparison since. |
+| `paths` | List only these files and folders: pass them to "git.compare". Not there for all of them. |
+| `hide` | What to leave out: "compare", your controls for the two sides, and "files", the list. |
+| `seq` | Another number each time the tab is opened at a file, also at the same one, and 0 before that. Go to the file when it is not the `seq` you last followed. |
+
+```js
+const { base, head, paths } = location
+const list = await cfView.read("git.compare", { projectId: model.projectId, worktree: model.worktreePath, base, head, ...(paths && { paths }) })
+```
+
+The same object comes back until something in it changes, so an effect can depend on it.
+
+A thread can open a Diff tab of its own beside the user's, with a title, a note, chosen files or
+parts left out. Each is another instance. The app shows the thread, its title and its note in a
+band above your page, with the button that brings everything back, so draw none of that.
+`paths` and `hide` are yours to follow. The app also names the tab, after the two sides.
+
+A checkout that is gone stays with the built-in view. In a tab of the plugin's own, a
+`worktree` surface shows the selected checkout and has no `location`: start from
+`{ kind: "merge-base" }` and `{ kind: "working-tree" }`, and keep the rest yourself. Inspect a
+page with `plugin surface <name> <id> --worktree <absolute path> --thread <id> --model`.
+
+## A pull request's diff
+
+A `pr` surface with `provides: "pull-request-diff"` draws the Diff tab of a pull request, which
+"pr.diff.show" opens. `snapshot.model` has `repo` and `number`, and `snapshot.location` is
+`{ path?, seq }`, with the meaning above. A plugin can offer this view without `pull-request`.
+
+## Set what the tab shows
+
+When the user picks other sides or another file in your page, tell the tab. It keeps them across
+restarts, and the built-in view starts from them too.
+
+```js
+cfView.setLocation({ head: { kind: "ref", ref: "HEAD" } })
+cfView.setLocation({ path: file.path, oldPath: file.oldPath ?? null })
+```
+
+- Only the members that you name change. Null is what a new tab has. A `path` without `oldPath`
+  removes the old one. The table at the top says which members each view can set.
+- Draw from `snapshot.location`. Nothing changes at the call: the new location comes a moment
+  later, in the next snapshot, and `seq` stays.
+- A change with a member or a value that is not allowed changes nothing. The reason is in the
+  plugin's log.
+- It is for what the user picks, not for where they scroll. Keep the rest with `usePreference`.
+- A page behind another tab sets nothing. After an `await`, pass the instance that you started
+  with: `cfView.setLocation(change, instance)`.
+
 ## Keep a choice for all files
 
 `usePreference` and `useDraft` keep a value for one target. For line wrap or a split mode, use
@@ -79,9 +137,10 @@ when they are full, those of the files saved longest ago go. Shared values never
 
 ## When the page is given another target
 
-The tabs of a pane share the documents of a `file` surface. The file in view has one, and the
-file before it keeps its own for a while, so going back to that is instant. The next file gets
-the document of the one before those. Write the page for that: one document shows many files.
+In a pane, the tabs that one surface draws as `file`, `diff` or `pull-request-diff` share their
+documents. The one in view has one, and the one before it keeps its own for a while, so going
+back to that is instant. The next tab gets the document of the one before those. Write the page
+for that: one document shows many files, or many checkouts. This section says "file" for each.
 `snapshot.instance` names the plugin, the surface and the target. Another `instance` is another
 target, also when it is one that the page had before.
 

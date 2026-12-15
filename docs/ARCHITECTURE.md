@@ -1460,14 +1460,16 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   The host chooses available destinations, collects user input and checks
   the live page again before dispatching a command.
 * **[Default views](notes/plugin-view-defaults.md).** UI 2 panels can offer
-  the pull requests dashboard, a specific PR view or the file viewer. User settings select
+  the pull requests dashboard, a specific PR view, the file viewer, the Diff tab or a pull
+  request's Diff tab. User settings select
   the content independently. The host owns tab identity, links and fallback
   to the original pages. Every installation uses the same page bridge. A role is one entry
-  of `pluginsdk.ViewRoles`: its name, scope, setting and title. The manifest validation and
-  the settings schema read it, and `cmd/viewrolegen` (in `make mockgen`) writes it to
-  `src/api/viewRoles.ts`. The next role with a scope that exists is an entry and a
-  `DefaultView` where the view is drawn. A new scope also needs its target and context in the
-  plugin store, as `file_surface.go` has them for files.
+  of `pluginsdk.ViewRoles`: its name, scope, setting and title, whether one page is given
+  another target, and which members of its location a page may set. The manifest validation,
+  the settings schema and the plugin skill read it, and `cmd/viewrolegen` (in `make mockgen`)
+  writes it to `src/api/viewRoles.ts`. The next role with a scope that exists is an entry and a
+  `DefaultView` where the view is drawn. A scope that takes a target is an entry of
+  `targetScopes` (`internal/store/plugin/target.go`) and of the mock's (`mock/pluginPages.ts`).
 * **File surfaces** (`internal/store/plugin/file_surface.go`, `components/files/FileView.tsx`).
   The frontend sends `file:<absolute path>` and the daemon derives the project and checkout.
   These and the tab's thread are part of the instance, so a page's context never changes
@@ -1480,9 +1482,25 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   is made for it. Values that a surface's pages share (`cf:view:shared`) are in the plugin's
   preference file beside each target's own. When it is full, the values of the targets saved
   longest ago go.
+* **Diff pages** (`components/diff/DiffView.tsx`, `PrDiffTab.tsx`, `DiffFrame.tsx`). A Diff
+  tab's target is the checkout, `worktree:<path>`, and a tab that a thread framed puts its
+  thread and title before the path, since it is another tab and so another instance. The sides,
+  the file, the chosen paths and what to leave out are the page's `location`
+  (`surfaces/pageLocation.ts`), made in the window from the tab's params as a File tab's line
+  is, so no change of them reaches the plugin store or makes a document. `seq` is written by
+  every open at a file (`layout.SeqParam`). The app keeps the tab's name and the band with the
+  thread's note, above the page.
+* **What a page sets of its tab** (`cfView.setLocation`, `plugin/locationWrites.ts`). The window
+  takes the members that the role's `Keeps` names, checks each value, and puts them in the params
+  of the tab whose target the page names, never of another. The page hears of it as its next
+  `location`. One write of a tab is on its way at a time, and those made meanwhile are merged.
+  A refused one changes nothing and is an error of the page. `diff.show` changes the same params
+  from outside: `open_surface` with `merge` puts what a page names over the open tab's params in
+  the layout engine (`internal/layout/merge.go`), so a page never hears of what it left out.
 * **One document for several files** (`components/files/pageDocuments.ts`, `NativePage.tsx`,
   `plugin/PluginPageBody.tsx`). A new document costs a process and some hundred milliseconds,
-  so the File tabs of one pane, surface and package session are a group. The warm page cache
+  so the File tabs of one pane, surface and package session are a group, and so are the tabs of
+  each role with `Reuse`. The warm page cache
   (`shell/pageCache.ts`) keeps the last page left of a group, and the one before it goes: its
   tab leaves the document, hidden, and the tab that comes up takes it. If none does in two
   seconds it closes. React state is never passed on. Each target has a `PluginPageBody` of its
