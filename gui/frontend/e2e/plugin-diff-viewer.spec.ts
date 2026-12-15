@@ -1,16 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { devPlugin } from "./devPlugin";
-import { CF, invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
+import { CF, invokeAs, mockPost, openApp, resetMock, row, threadsOpenAsTabs } from "./fixtures";
 import { nativePages } from "./page-port";
-import { paneOf } from "./shell";
+import { openShellApp, paneNode, paneOf, seedLayout, threadTab } from "./shell";
 import { openPrBesidePage, PR_PANE } from "./shell-pages";
 
 /**
  * A plugin chosen for the Diff tabs, for what only the whole app shows: one document through every
  * change of the sides and the file, with the app's name for the tab; what the page set after a
- * reload of the window; a thread's band above the page, and the original with it while the plugin
- * fails. What a page is told and what it may set are src/components/diff/DiffPage.test.tsx's and
- * src/surfaces/pageLocation.test.ts's.
+ * reload of the window; back and forward between tabs; a thread's band above the page, and the
+ * original with it while the plugin fails. What a page is told and what it may set are
+ * src/components/diff/DiffPage.test.tsx's and src/surfaces/pageLocation.test.ts's.
  */
 
 const surface = (id: string, scope: string, provides: string) => ({ id, title: "Changes", scope, provides, entry: "ui/index.html" });
@@ -18,12 +18,44 @@ const MANIFEST = JSON.stringify({
   name: "side-viewer", displayName: "Side Viewer", version: "0.1.0", protocol: 1, uiVersion: 2,
   surfaces: [surface("diff", "worktree", "diff"), surface("pr-diff", "pr", "pull-request-diff")],
 });
-const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><button id="file">Next file</button><script>
+const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><button id="file">Next file</button>
+<p id="heard"></p><p id="files"></p><pre id="text"></pre><p id="failed"></p><script>
   const $ = (id) => document.getElementById(id);
   const side = (s) => s ? s.ref || s.kind : "none";
+  const read = async (...args) => {
+    const result = await cfView.read(...args);
+    if (!result.ok && result.reason !== "cancelled") $("failed").textContent += args[0] + ": " + result.error;
+    return result.ok ? result.data : null;
+  };
+  let last, stop = () => {};
+  // What the page operations say of it: the files that differ, and the one that the tab is at.
+  function compare({ projectId, worktreePath: worktree }, { base, head, path }) {
+    const now = JSON.stringify([worktree, base, head, path]);
+    if (now === last) return;
+    last = now;
+    stop();
+    stop = cfView.watch("git.changes", { projectId, worktree }, async (changes) => {
+      if (changes.ok) $("heard").textContent = changes.data.revision;
+      const list = await read("git.compare", { projectId, worktree, base, head });
+      if (!list || now !== last) return;
+      $("files").textContent = list.files.map((f) => f.status + " " + f.path).join(", ");
+      const file = list.files.find((f) => f.path === path);
+      const version = file && await read("git.file", { projectId, worktree, source: head, path, revision: file.headRevision });
+      if (now === last) $("text").textContent = version ? version.text : "";
+    });
+  }
+  async function patch({ repo, number }) {
+    if (last) return;
+    last = "read";
+    const pr = await read("pr.detail", { repo, number });
+    const diff = pr && await read("pr.diff", { repo, number, headSha: pr.detail.pullRequest.headSha });
+    if (diff) $("files").textContent = atob(diff.contents).match(/^diff --git .*$/gm).join(", ");
+  }
   cfView.subscribe(({ model, location }) => {
     $("of").textContent = model.worktreePath || model.repo + "#" + model.number;
     $("now").textContent = [side(location.base), side(location.head), location.path || "no file", location.seq ? "opened at it" : "", location.paths ? "only " + location.paths : "", location.hide ? "without " + location.hide : ""].filter(Boolean).join(", ");
+    if (model.worktreePath) compare(model, location);
+    else patch(model);
   });
   $("sides").onclick = () => cfView.setLocation({ base: { kind: "ref", ref: "HEAD" }, head: { kind: "index" } });
   $("file").onclick = () => cfView.setLocation({ path: "src/next.ts" });
@@ -52,6 +84,8 @@ test("one document shows every comparison of a checkout, and what it set is ther
   await run("view.panel.diff", { path: `${CF}/README.md` });
   await expect(viewer(page).locator("#now")).toHaveText("merge-base, working-tree, README.md, opened at it");
   await expect(page.getByTestId("diff-surface")).toHaveCount(0);
+  await expect(viewer(page).locator("#files")).toContainText("modified README.md, untracked");
+  await expect(viewer(page).locator("#text")).toContainText("from one window");
   const documents = await pages.documents();
   const name = await diffTab(page).textContent();
 
@@ -59,13 +93,46 @@ test("one document shows every comparison of a checkout, and what it set is ther
   await expect(viewer(page).locator("#now")).toHaveText("HEAD, index, README.md, opened at it");
   await expect(diffTab(page)).toHaveText("Staged vs HEAD");
   expect(name).not.toBe("Staged vs HEAD");
+  // What is staged is the file as it was committed.
+  await expect(viewer(page).locator("#text")).toHaveText(/across git worktrees\.\n/);
   await viewer(page).locator("#file").click();
   await expect(viewer(page).locator("#now")).toHaveText("HEAD, index, src/next.ts, opened at it");
+  await expect(viewer(page).locator("#text")).toBeEmpty();
   expect(await pages.documents()).toBe(documents);
+  await expect(viewer(page).locator("#failed")).toBeEmpty();
 
   await page.reload();
   await expect(viewer(page).locator("#now")).toHaveText("HEAD, index, src/next.ts, opened at it");
   await expect(diffTab(page)).toHaveText("Staged vs HEAD");
+});
+
+test("back and forward go from tab to tab, each where it was left", async ({ page }) => {
+  await threadsOpenAsTabs();
+  const pages = await nativePages(page);
+  const tab = (id: string, worktree: string) => ({ id, kind: "diff", thread: "s-1", params: { project: "repo-cf", worktree } });
+  await seedLayout(paneNode("p-1", [threadTab("s-1"), tab("t-a", CF), tab("t-b", `${CF}.worktrees/feat-sidebar`)]));
+  await openShellApp(page);
+  const at = (id: string) => page.locator(`[data-testid="shell-tab"][data-tab-id="${id}"]`);
+  await at("t-a").click();
+  await viewer(page).locator("#file").click();
+  await expect(viewer(page).locator("#now")).toContainText("src/next.ts");
+  await at("t-b").click();
+  await expect(viewer(page).locator("#of")).toHaveText(/feat-sidebar$/);
+  await expect(viewer(page).locator("#now")).toContainText("no file");
+  const documents = await pages.documents();
+
+  await page.getByTestId("top-bar-back").click();
+  await expect(viewer(page).locator("#now")).toContainText("src/next.ts");
+  // What the page sets is no step of its own: the one before is the tab before.
+  await viewer(page).locator("#sides").click();
+  await expect(viewer(page).locator("#now")).toContainText("HEAD, index");
+  await page.getByTestId("top-bar-back").click();
+  await expect(at("t-s-1")).toHaveAttribute("data-active");
+  await page.getByTestId("top-bar-forward").click();
+  await expect(viewer(page).locator("#now")).toHaveText("HEAD, index, src/next.ts");
+  await page.getByTestId("top-bar-forward").click();
+  await expect(viewer(page).locator("#of")).toHaveText(/feat-sidebar$/);
+  expect(await pages.documents()).toBe(documents);
 });
 
 test("a thread's words are in the app's band above the page, and stay while the original is drawn", async ({ page }) => {
@@ -96,12 +163,14 @@ test("a thread's words are in the app's band above the page, and stay while the 
 test("a pull request's Diff button opens the chosen viewer", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await nativePages(page);
-  await openPrBesidePage(page, 145, 760);
+  await openPrBesidePage(page, 142, 760);
   const pane = paneOf(page, PR_PANE);
   await pane.getByTestId("pr-diff-button").click();
-  await expect(viewer(page).locator("#of")).toHaveText(/#145$/);
+  await expect(viewer(page).locator("#of")).toHaveText(/#142$/);
   await expect(pane.getByTestId("pr-diff")).toHaveCount(0);
-  await expect(pane.locator('[data-testid="shell-tab"][data-kind="prdiff"]')).toContainText("Diff #145");
+  await expect(pane.locator('[data-testid="shell-tab"][data-kind="prdiff"]')).toContainText("Diff #142");
+  await expect(viewer(page).locator("#files")).toContainText("diff --git a/");
   await viewer(page).locator("#file").click();
   await expect(viewer(page).locator("#now")).toContainText("src/next.ts");
+  await expect(viewer(page).locator("#failed")).toBeEmpty();
 });
