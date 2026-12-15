@@ -28,10 +28,10 @@ func TestHandlerFrameScript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paint := func() (string, string) { return "dark", "#0d1117" }
+	paint := func() string { return "dark" }
 	srv := httptest.NewServer(Handler(g, paint, slog.New(slog.DiscardHandler)))
 	t.Cleanup(srv.Close)
-	script, painted := string(frameTag), string(paintTag("dark", "#0d1117"))
+	script, painted := string(frameTag), string(paintTag("dark"))
 	if strings.Contains(strings.ToLower(string(frameJS)), "</script") {
 		t.Fatal("frame.js would end its own inline script tag")
 	}

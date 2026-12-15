@@ -27,7 +27,7 @@ func TestVerifiedPreview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := Handler(g, func() (string, string) { return "dark", "#000000" }, slog.Default())
+	handler := Handler(g, func() string { return "dark" }, slog.Default())
 	request := func(url, id string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodGet, url, nil)
 		r.Header.Set("Sec-Fetch-Dest", "document")

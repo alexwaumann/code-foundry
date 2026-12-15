@@ -514,6 +514,30 @@ describe("the frame script", () => {
     expect(got).toEqual([{ type: "cf:here", seq: 3, files: ["/preview/g/page.html"], theme: false, height: 0, loader: "" }]);
   });
 
+  it("keeps the daemon's color-scheme the app's, never one the page wrote itself", () => {
+    const scheme = () => {
+      const m = document.createElement("meta");
+      m.name = "color-scheme";
+      m.content = "dark";
+      document.head.append(m);
+      return m;
+    };
+    const painted = scheme();
+    const f = load();
+    f.message({ type: "cf:theme", scheme: "light" }, {});
+    f.message({ type: "cf:theme", scheme: "sepia" });
+    expect(painted.content).toBe("dark");
+    f.message({ type: "cf:theme", scheme: "light" });
+    expect(painted.content).toBe("light");
+    painted.remove();
+    // Served as written: the page's own tag comes after the script.
+    const written = load();
+    const own = scheme();
+    written.message({ type: "cf:theme", scheme: "light" });
+    expect(own.content).toBe("dark");
+    own.remove();
+  });
+
   /** The script's answers to the app's ping, and its later file lists. */
   function answers(f: ReturnType<typeof load>) {
     const got: { type: string; files?: string[]; theme?: boolean }[] = [];

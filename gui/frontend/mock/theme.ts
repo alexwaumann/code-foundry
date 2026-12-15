@@ -76,10 +76,10 @@ const root = (f: MockFrame, indent = "") =>
     .join("") +
   `${indent}}\n`;
 
-/** The paint tag: the published theme's scheme and surface, else "light dark" and Canvas. */
+/** The paint tag (internal/preview paintTag): the published theme's scheme over the app's surface, else "light dark" and Canvas. */
 export function mockPaintTag(): string {
   return published
-    ? `<meta name="color-scheme" content="${published.scheme}"><style>:where(html){background-color:var(--cf-surface, ${published.vars["--cf-surface"] ?? "Canvas"})}</style>`
+    ? `<meta name="color-scheme" content="${published.scheme}"><style>:where(html){--cf-page-canvas:transparent}</style>`
     : `<meta name="color-scheme" content="light dark"><style>:where(html){background-color:var(--cf-surface, Canvas)}</style>`;
 }
 
@@ -105,7 +105,8 @@ export function themeRoute(pathname: string, scheme: string | null = null): { ty
       published?.scheme === scheme
         ? `/* Code Foundry theme: ${published.id} (${published.scheme}), published by the GUI, pinned to ${scheme}. */\n` + root(published)
         : `/* Code Foundry theme: ${defaults[scheme].id}, the ${scheme} default, pinned. */\n` + root(defaults[scheme]);
-    return { type: "text/css; charset=utf-8", body: head + frameCss };
+    const other = `@media not (prefers-color-scheme: ${scheme}) {\n  :where(html) {\n    --cf-page-canvas: initial;\n  }\n}\n`;
+    return { type: "text/css; charset=utf-8", body: head + frameCss + other };
   }
   if (pathname === "/cf/theme.css") {
     const head = published

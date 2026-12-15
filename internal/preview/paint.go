@@ -5,22 +5,22 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"regexp"
 )
 
 // A page a thread shows paints in the app's theme from its first byte
-// (docs/notes/inline-page-frame.md). Its frame (the GUI's HtmlFrame) is transparent over the
-// card's surface and shows the page once it has loaded, but a document that has not painted
-// yet, has no background of its own, or paints only once its /cf/theme.css arrives would
-// otherwise show the white canvas a document with no colour-scheme gets in a dark frame. So
-// the daemon writes, as the first thing in the document's <head>,
+// (docs/notes/inline-page-frame.md). The GUI draws the theme's surface behind the document:
+// HtmlFrame's box behind an iframe, the page view itself behind a trusted page
+// (pageview_darwin.m). A document that has not painted yet, or has no background of its own,
+// shows it through a transparent canvas, where one with no colour-scheme would get a white
+// one in a dark frame. So the daemon writes, as the first thing in the document's <head>,
 //
 //	<meta name="color-scheme" content="dark">
-//	<style>:where(html){background-color:var(--cf-surface, #0d1117)}</style>
+//	<style>:where(html){--cf-page-canvas:transparent}</style>
 //
-// with the live theme's scheme and surface. The scheme matching the frame's own makes WebKit
-// draw the document's canvas transparent; the background is the one /cf/theme.css gives
-// html anyway (frame.css), at zero specificity and first, so any rule of the page wins.
+// with the live theme's scheme. The scheme matching the frame's own makes WebKit draw the
+// canvas transparent (frame.js keeps it matching when the theme changes), and the property
+// has /cf/theme.css (frame.css) leave html without a background. Never paint html here: a
+// body's background fills the view, as in a browser, only while html has none.
 //
 // Only for the themed frames, which the GUI marks with ThemedParam in the page's URL (a
 // thread's pages; the File tab's preview of any other HTML file keeps the bytes as written
@@ -30,26 +30,20 @@ import (
 // with a thread (gui/frontend/src/components/files/HtmlFrame.tsx): its HTML is painted.
 const ThemedParam = "cf-page"
 
-// Paint returns the live theme's scheme ("dark" or "light") and its --cf-surface
-// (#rrggbb); empty strings while nothing is published.
-type Paint func() (scheme, surface string)
+// Paint returns the live theme's scheme ("dark" or "light"); empty while nothing is published.
+type Paint func() (scheme string)
 
 // maxPainted is the largest document painted; a bigger one is served as written.
 const maxPainted = 16 << 20
 
-var paintHexRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$`)
-
-// paintTag is what goes into the document: the scheme's meta and the surface as html's
-// background. Before a theme is published, "light dark" (the frame's own scheme decides)
-// and the system's Canvas colour.
-func paintTag(scheme, surface string) []byte {
+// paintTag is what goes into the document: the scheme's meta and the transparent canvas.
+// Before a theme is published, "light dark" (the frame's own scheme decides) and the
+// system's Canvas colour: WebKit's canvas for that pair is opaque, and may be white.
+func paintTag(scheme string) []byte {
 	if scheme != "dark" && scheme != "light" {
-		scheme = "light dark"
+		return []byte(`<meta name="color-scheme" content="light dark"><style>:where(html){background-color:var(--cf-surface, Canvas)}</style>`)
 	}
-	if !paintHexRe.MatchString(surface) {
-		surface = "Canvas"
-	}
-	return []byte(`<meta name="color-scheme" content="` + scheme + `"><style>:where(html){background-color:var(--cf-surface, ` + surface + `)}</style>`)
+	return []byte(`<meta name="color-scheme" content="` + scheme + `"><style>:where(html){--cf-page-canvas:transparent}</style>`)
 }
 
 // paintAt is where the tag goes in doc so that the parser reads it as the first thing in

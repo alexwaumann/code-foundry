@@ -34,6 +34,8 @@
   if ((window.parent === window && !window.__cfDirect) || window.__cfFrame) return;
   window.__cfFrame = true;
   var parent = window.parent;
+  // The scheme paint.go wrote: this script comes before anything of the page's.
+  var painted = document.querySelector('meta[name="color-scheme"]');
   // The lines this script adds to the document (see at()).
   var ADDED = document.currentScript && document.currentScript.text ? document.currentScript.text.split("\n").length - 1 : 0;
   var GESTURE_MS = 5000; // how long after a press or key a window.open counts as the user's
@@ -710,6 +712,12 @@
     if (e.source === parent) {
       if (m.type === "cf:reload") {
         location.reload();
+        return;
+      }
+      // The frame's scheme changed. While the document's is the other one, WebKit draws an
+      // opaque canvas and the app's surface does not show through it.
+      if (m.type === "cf:theme" && painted && (m.scheme === "dark" || m.scheme === "light")) {
+        painted.setAttribute("content", m.scheme);
         return;
       }
       if (m.type !== "cf:ping" || typeof m.seq !== "number") return;

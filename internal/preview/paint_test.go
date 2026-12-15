@@ -48,16 +48,17 @@ func TestPainted(t *testing.T) {
 
 func TestPaintTag(t *testing.T) {
 	tests := []struct {
-		name, scheme, surface, want string
+		name, scheme, want string
 	}{
-		{"dark", "dark", "#0d1117", `<meta name="color-scheme" content="dark"><style>:where(html){background-color:var(--cf-surface, #0d1117)}</style>`},
-		{"light with alpha", "light", "#ffffffee", `<meta name="color-scheme" content="light"><style>:where(html){background-color:var(--cf-surface, #ffffffee)}</style>`},
-		{"nothing published", "", "", `<meta name="color-scheme" content="light dark"><style>:where(html){background-color:var(--cf-surface, Canvas)}</style>`},
-		{"never markup", `dark"><script>`, `#000</style><script>`, `<meta name="color-scheme" content="light dark"><style>:where(html){background-color:var(--cf-surface, Canvas)}</style>`},
+		// No background on html: it would keep a body's own from filling the view.
+		{"dark", "dark", `<meta name="color-scheme" content="dark"><style>:where(html){--cf-page-canvas:transparent}</style>`},
+		{"light", "light", `<meta name="color-scheme" content="light"><style>:where(html){--cf-page-canvas:transparent}</style>`},
+		{"nothing published", "", `<meta name="color-scheme" content="light dark"><style>:where(html){background-color:var(--cf-surface, Canvas)}</style>`},
+		{"never markup", `dark"><script>`, `<meta name="color-scheme" content="light dark"><style>:where(html){background-color:var(--cf-surface, Canvas)}</style>`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := string(paintTag(tc.scheme, tc.surface)); got != tc.want {
+			if got := string(paintTag(tc.scheme)); got != tc.want {
 				t.Errorf("paintTag = %q, want %q", got, tc.want)
 			}
 		})
@@ -81,10 +82,10 @@ func TestHandlerPaints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paint := func() (string, string) { return "dark", "#0d1117" }
+	paint := func() string { return "dark" }
 	srv := httptest.NewServer(Handler(g, paint, slog.New(slog.DiscardHandler)))
 	t.Cleanup(srv.Close)
-	tag := string(paintTag("dark", "#0d1117")) + string(frameTag)
+	tag := string(paintTag("dark")) + string(frameTag)
 
 	tests := []struct {
 		name, method, path, want string

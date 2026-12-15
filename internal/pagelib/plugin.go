@@ -7,8 +7,12 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
+// The page view draws the theme's surface behind the document (pageview_darwin.m), so html
+// has no background and a body's own fills the view (internal/preview/paint.go).
+const pluginCanvas = ":where(html) {\n  --cf-page-canvas: transparent;\n}\n"
+
 var pluginCSS = sync.OnceValue(func() []byte {
-	return append([]byte(theme.FrameBaseCSS()), files[UICSSPath].body...)
+	return append([]byte(theme.FrameBaseCSS()+pluginCanvas), files[UICSSPath].body...)
 })
 
 // PluginAsset is the static subset of the page library available to plugin
