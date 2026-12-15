@@ -62,6 +62,47 @@ func TestCheckoutBusy(t *testing.T) {
 	}
 }
 
+// A Git operation holds its whole checkout, whichever directory it was started from; a
+// repository inside it is another checkout, and launching an app holds nothing.
+func TestCheckoutBusyFromSubdirectory(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, nested := filepath.Join(dir, "src"), filepath.Join(dir, "nested")
+	for _, d := range []string{src, filepath.Join(nested, "src")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitIn(t, dir, "init", "-q")
+	gitIn(t, nested, "init", "-q")
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(src, link); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		op   gitops.Op
+		want bool
+	}{
+		{"running", gitops.Op{Kind: gitops.KindFetch, WorktreePath: src, State: gitops.StateRunning}, true},
+		{"queued", gitops.Op{Kind: gitops.KindPush, WorktreePath: src, State: gitops.StateQueued}, true},
+		{"through a symlink", gitops.Op{Kind: gitops.KindFetch, WorktreePath: link, State: gitops.StateRunning}, true},
+		{"finished", gitops.Op{Kind: gitops.KindFetch, WorktreePath: src, State: gitops.StateSucceeded}, false},
+		{"a nested repository's", gitops.Op{Kind: gitops.KindFetch, WorktreePath: filepath.Join(nested, "src"), State: gitops.StateRunning}, false},
+		{"reveal", gitops.Op{Kind: gitops.KindReveal, WorktreePath: dir, State: gitops.StateRunning}, false},
+		{"open url, which has no directory", gitops.Op{Kind: gitops.KindOpenURL, State: gitops.StateRunning}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := checkoutBusy(dir, nil, nil, &gitops.Snapshot{Ops: []gitops.Op{tt.op}}); got != tt.want {
+				t.Fatalf("checkoutBusy = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestAutoPullHooksPull: the pull goes through gitops (fast-forward only, an automatic
 // title) and a failed op is an error carrying its summary.
 func TestAutoPullHooksPull(t *testing.T) {

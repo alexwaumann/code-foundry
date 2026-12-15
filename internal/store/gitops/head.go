@@ -17,8 +17,8 @@ import (
 //   - ("", false, false): .git/HEAD could not be resolved directly (e.g., not a git
 //     repository, reftable backend, or unexpected format); callers should fall back to git.
 func readHeadBranch(dir string) (branch string, attached bool, ok bool) {
-	gitDir, found := findGitDir(dir)
-	if !found {
+	_, gitDir, found := findRepository(dir)
+	if !found || gitDir == "" {
 		return "", false, false
 	}
 	b, err := os.ReadFile(filepath.Join(gitDir, "HEAD"))
@@ -26,45 +26,6 @@ func readHeadBranch(dir string) (branch string, attached bool, ok bool) {
 		return "", false, false
 	}
 	return parseHeadFile(string(b))
-}
-
-// findGitDir walks upward from dir to locate the git directory (either a .git
-// directory or the target of a .git file's "gitdir:" pointer).
-func findGitDir(dir string) (string, bool) {
-	cur := filepath.Clean(dir)
-	for {
-		dotGit := filepath.Join(cur, ".git")
-		fi, err := os.Stat(dotGit)
-		if err == nil {
-			if fi.IsDir() {
-				return dotGit, true
-			}
-			if fi.Mode().IsRegular() {
-				raw, err := os.ReadFile(dotGit)
-				if err != nil {
-					return "", false
-				}
-				line := strings.TrimSpace(string(raw))
-				target, ok := strings.CutPrefix(line, "gitdir:")
-				if !ok {
-					return "", false
-				}
-				target = strings.TrimSpace(target)
-				if target == "" {
-					return "", false
-				}
-				if !filepath.IsAbs(target) {
-					target = filepath.Join(cur, target)
-				}
-				return filepath.Clean(target), true
-			}
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return "", false
-		}
-		cur = parent
-	}
 }
 
 // parseHeadFile parses the content of a git HEAD file.
