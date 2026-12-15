@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
@@ -70,8 +71,13 @@ var _ Workflows = (*Coordinator)(nil)
 // New returns a Coordinator.
 func New(o Options) *Coordinator { return &Coordinator{opts: o} }
 
+// errNotOnGitHub refuses a checkout before anything is pushed. gh would otherwise look for a
+// repository among the checkout's other remotes.
+var errNotOnGitHub = errors.New("this repository is not on GitHub: its origin is no github.com repository")
+
 // Create implements Workflows: push the branch (setting its upstream if needed), then `gh
 // pr create`. An existing pull request for the branch counts as success and returns its URL.
+// When only the push worked, the failure's summary says both.
 func (c *Coordinator) Create(ctx context.Context, o CreateOptions) (operation.Op, error) {
 	return c.opts.Git.Do(ctx, gitops.Job{
 		Kind: operation.KindPRCreate, WorktreePath: o.WorktreePath, Title: "Create PR for", Pushes: true,
@@ -80,6 +86,9 @@ func (c *Coordinator) Create(ctx context.Context, o CreateOptions) (operation.Op
 }
 
 func (c *Coordinator) create(ctx context.Context, x *gitops.Run, o CreateOptions) (summary, url string, err error) {
+	if x.GitHubSlug == "" {
+		return "", "", errNotOnGitHub
+	}
 	ghBin, err := c.gh()
 	if err != nil {
 		return "", "", err
@@ -97,35 +106,94 @@ func (c *Coordinator) create(ctx context.Context, x *gitops.Run, o CreateOptions
 			return "", "", errors.New("no title given and HEAD has no commit subject")
 		}
 	}
-	if _, err := x.Push(ctx, branch, false); err != nil {
+	pushed, err := x.Push(ctx, branch, false)
+	if err != nil {
 		return "", "", err
 	}
+	if summary, url, err = c.createPushed(ctx, x, ghBin, branch, title, o); err != nil && pushed != gitops.UpToDate {
+		// The branch is on GitHub now, whatever became of the rest.
+		return "", "", fmt.Errorf("%s, but creating the pull request failed: %w", pushed, reason(err))
+	}
+	return summary, url, err
+}
+
+// lookTime is how much of the operation's time is kept from gh pr create, for what follows
+// when it does not answer.
+const lookTime = 15 * time.Second
+
+// createPushed creates the pull request of branch, which is on GitHub. It asks for it once:
+// when gh cannot say what came of that, it looks.
+func (c *Coordinator) createPushed(ctx context.Context, x *gitops.Run, ghBin, branch, title string, o CreateOptions) (summary, url string, err error) {
 	args := []string{"pr", "create", "--head", branch, "--title", title, "--body", o.Body}
 	if o.Draft {
 		args = append(args, "--draft")
 	}
+	where := []string{"--repo", x.GitHubSlug}
 	if o.Base != "" {
-		args = append(args, "--base", o.Base)
+		where = append([]string{"--base", o.Base}, where...)
 	}
-	if x.GitHubSlug != "" {
-		args = append(args, "--repo", x.GitHubSlug)
+	createCtx, cancel := ctx, context.CancelFunc(func() {})
+	if d, ok := ctx.Deadline(); ok {
+		createCtx, cancel = context.WithDeadline(ctx, d.Add(-lookTime))
 	}
-	res, err := x.Exec(ctx, operation.Cmd{Name: ghBin, Args: args})
-	if err != nil {
-		if u, n := findURL(res.Combined); u != "" && strings.Contains(res.Combined, "already exists") {
+	defer cancel()
+	res, err := x.Exec(createCtx, operation.Cmd{Name: ghBin, Args: append(args, where...)})
+	switch {
+	case err == nil:
+		u, n := findURL(res.Stdout)
+		if u == "" {
+			return "created pull request", "", nil
+		}
+		kind := "pull request"
+		if o.Draft {
+			kind = "draft pull request"
+		}
+		return fmt.Sprintf("created %s #%s", kind, n), u, nil
+	case strings.Contains(res.Combined, "already exists"):
+		if u, n := findURL(res.Combined); u != "" {
 			return "pull request #" + n + " already exists", u, nil
 		}
 		return "", "", err
+	case ctx.Err() != nil || refused(res.Combined):
+		return "", "", err
+	case createCtx.Err() != nil:
+		err = errors.New("no answer in time")
 	}
-	u, n := findURL(res.Stdout)
-	if u == "" {
-		return "created pull request", "", nil
+	u, n, lookErr := look(ctx, x, ghBin, branch, where)
+	switch {
+	case lookErr != nil:
+		return "", "", fmt.Errorf("%w; it may exist all the same: looking for it failed (%v)", err, lookErr)
+	case u == "":
+		return "", "", fmt.Errorf("%w; GitHub has no open pull request for %s", err, branch)
 	}
-	kind := "pull request"
-	if o.Draft {
-		kind = "draft pull request"
+	return fmt.Sprintf("pull request #%s is open, although gh pr create reported: %v", n, reason(err)), u, nil
+}
+
+// refused reports whether a failed gh pr create says why GitHub created nothing. Anything
+// else (a gateway's error, a lost connection) leaves open what GitHub did.
+func refused(out string) bool {
+	return refusal.MatchString(out) && !strings.Contains(out, "GraphQL: Something went wrong")
+}
+
+var refusal = regexp.MustCompile(`GraphQL: |HTTP 4\d\d|gh auth login`)
+
+// look returns the open pull request whose head is branch, if any. A fork's branch of the
+// same name is another branch.
+func look(ctx context.Context, x *gitops.Run, ghBin, branch string, where []string) (url, number string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, lookTime-5*time.Second)
+	defer cancel()
+	args := []string{"pr", "list", "--head", branch, "--json", "url,isCrossRepository", "--jq", "first(.[] | select(.isCrossRepository | not) | .url)"}
+	res, err := x.Exec(ctx, operation.Cmd{Name: ghBin, Args: append(args, where...)})
+	url, number = findURL(res.Stdout)
+	return url, number, err
+}
+
+// reason drops gh's own words for what the summary says already.
+func reason(err error) error {
+	if s, ok := strings.CutPrefix(err.Error(), "pull request create failed: "); ok {
+		return errors.New(s)
 	}
-	return fmt.Sprintf("created %s #%s", kind, n), u, nil
+	return err
 }
 
 // Open implements Workflows: find the branch's pull request among those the GitHub store
@@ -135,6 +203,9 @@ func (c *Coordinator) Open(ctx context.Context, worktreePath string) (operation.
 }
 
 func (c *Coordinator) open(ctx context.Context, x *gitops.Run) (summary, url string, err error) {
+	if x.GitHubSlug == "" {
+		return "", "", errNotOnGitHub
+	}
 	branch, err := x.CurrentBranch(ctx)
 	if err != nil {
 		return "", "", err
@@ -148,10 +219,7 @@ func (c *Coordinator) open(ctx context.Context, x *gitops.Run) (summary, url str
 		if err != nil {
 			return "", "", err
 		}
-		args := []string{"pr", "view", branch, "--json", "url,number", "--jq", ".url"}
-		if x.GitHubSlug != "" {
-			args = append(args, "--repo", x.GitHubSlug)
-		}
+		args := []string{"pr", "view", branch, "--json", "url,number", "--jq", ".url", "--repo", x.GitHubSlug}
 		res, err := x.Exec(ctx, operation.Cmd{Name: ghBin, Args: args})
 		if err != nil {
 			return "", "", err
@@ -169,9 +237,6 @@ func (c *Coordinator) open(ctx context.Context, x *gitops.Run) (summary, url str
 // openPullRequest returns the open pull request whose head is branch in slug, the most
 // recently updated one. A fork's branch of the same name is another branch.
 func openPullRequest(prs []gh.PullRequest, slug, branch string) (best gh.PullRequest, found bool) {
-	if slug == "" {
-		return gh.PullRequest{}, false
-	}
 	for _, p := range prs {
 		if p.State != gh.PullRequestOpen || p.IsCrossRepository || p.URL == "" || p.Number <= 0 ||
 			p.HeadRef != branch || !strings.EqualFold(p.Repo, slug) {

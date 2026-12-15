@@ -69,12 +69,15 @@ func pullSummary(out string, rebase bool) string {
 	return "pulled"
 }
 
+// UpToDate is the summary of a push that had nothing to push.
+const UpToDate = "already up to date"
+
 // pushSummary describes a successful `git push` of branch.
 func pushSummary(out, branch, remote string) string {
 	ls := operation.Lines(out)
 	for _, l := range ls {
 		if strings.HasPrefix(l, "Everything up-to-date") {
-			return "already up to date"
+			return UpToDate
 		}
 	}
 	for _, l := range ls {

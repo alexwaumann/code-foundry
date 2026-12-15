@@ -165,7 +165,8 @@ internal/
     skill/                 the Skills marketplace: Claude Code's marketplaces, installs (§10)
     usertheme/             the user's theme files in <home>/themes (§13)
   workflow/pr/             creating and opening a branch's pull request: one gitops job each, which
-                           also asks GitHub (gh, the gh store's cache) and desktop
+                           also asks GitHub (gh, the gh store's cache) and desktop. A push counts
+                           whatever follows; an unclear creation is looked up, never repeated
   capability/              scoped bearer tokens (Agent search's run): the RPCs and commands a
                            scope allows, issue/revoke/expiry; the loopback auth and the
                            command handler check them

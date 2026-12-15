@@ -107,6 +107,7 @@ type target struct {
 	path         string // symlinks resolved (may be a subdirectory inside worktreePath)
 	worktreePath string // matched registered worktree root from snapshot (empty if unregistered)
 	project      project.Project
+	own          bool   // path is in no registered repository: the project, if any, is only around it
 	branch       string // from the snapshot, or read from HEAD when resolved with needBranch
 }
 
@@ -117,11 +118,12 @@ func (m *Manager) resolvePath(worktreePath string) (target, project.Worktree, bo
 	if err != nil {
 		return target{}, project.Worktree{}, false, err
 	}
-	t := target{path: p}
+	t := target{path: p, own: true}
 	var wt project.Worktree
 	var found bool
 	if r, w, ok := m.lookup(p); ok {
 		t.project, t.worktreePath, t.branch, wt, found = r, w.Path, w.Branch, w, true
+		t.own = nested(p, w)
 	}
 	return t, wt, found, nil
 }
@@ -156,14 +158,52 @@ func (m *Manager) lookup(path string) (project.Project, project.Worktree, bool) 
 	return m.opts.Projects.Snapshot().Containing(path)
 }
 
+// nested reports whether path, which is inside w, is in a repository of its own there (a
+// clone, a submodule) that is not registered. The project store knows nothing of it.
+func nested(path string, w project.Worktree) bool {
+	return path != w.Path && !repolock.Same(path, w.Path)
+}
+
+// slug returns the GitHub "owner/name" of t's repository, or "".
+func (m *Manager) slug(t target) string {
+	if t.own {
+		return m.originSlug(t.path)
+	}
+	return t.project.GitHubSlug
+}
+
+// originSlug reads the GitHub "owner/name" from the origin of the repository dir is in.
+func (m *Manager) originSlug(dir string) string {
+	ctx, cancel := context.WithTimeout(m.ctx, 5*time.Second)
+	defer cancel()
+	url, _ := operation.NewRun(m.opts.Runner, dir).Probe(ctx, m.opts.Git, "remote", "get-url", "origin")
+	return project.ParseGitHubSlug(url)
+}
+
+// nestedAt returns worktreePath, its symlinks resolved, when it is in a nested repository.
+func (m *Manager) nestedAt(worktreePath string) (string, bool) {
+	p, err := filepath.EvalSymlinks(worktreePath)
+	if err != nil {
+		return "", false
+	}
+	_, w, ok := m.lookup(p)
+	return p, ok && nested(p, w)
+}
+
 // GitHubSlug implements Store.
 func (m *Manager) GitHubSlug(projectID, worktreePath string) string {
+	if dir, ok := m.nestedAt(worktreePath); ok {
+		return m.originSlug(dir)
+	}
 	r, _ := m.ProjectFor(projectID, worktreePath)
 	return r.GitHubSlug
 }
 
 // LocalOnly implements Store.
 func (m *Manager) LocalOnly(projectID, worktreePath string) bool {
+	if _, ok := m.nestedAt(worktreePath); ok {
+		return false
+	}
 	r, ok := m.ProjectFor(projectID, worktreePath)
 	return ok && IsLocalOnly(r)
 }
@@ -172,7 +212,8 @@ func (m *Manager) LocalOnly(projectID, worktreePath string) bool {
 // worktreePath (symlinks resolved), else project projectID. A path inside a worktree, as
 // the CLI sends for a command run from a subdirectory, resolves like the worktree itself.
 // GitHubSlug, LocalOnly and the daemon's not-git rule all resolve a path through it, so a
-// git or pull request command's reasons agree on which project a path is in.
+// git or pull request command's reasons agree on which project a path is in. A repository
+// nested in a worktree is in that project too, with a remote of its own (nested).
 func (m *Manager) ProjectFor(projectID, worktreePath string) (project.Project, bool) {
 	if m.opts.Projects == nil {
 		return project.Project{}, false
@@ -221,12 +262,12 @@ type postOp struct {
 	worktreePath  string
 }
 
-// afterPush is what follows an operation that pushes t's branch.
-func afterPush(t target) postOp {
+// afterPush is what follows an operation that pushes t's branch to slug.
+func afterPush(t target, slug string) postOp {
 	return postOp{
 		refresh:       refreshPush,
 		notifyGH:      true,
-		githubSlug:    t.project.GitHubSlug,
+		githubSlug:    slug,
 		defaultBranch: t.project.DefaultBranch,
 		worktreePath:  t.worktreePath,
 	}
@@ -234,7 +275,7 @@ func afterPush(t target) postOp {
 
 // submit runs b on its checkout's lane and waits for it (operation.Executor.Submit).
 func (m *Manager) submit(ctx context.Context, kind operation.Kind, title string, t target, post postOp, b body) (operation.Op, error) {
-	x := &Run{GitHubSlug: t.project.GitHubSlug, m: m}
+	x := &Run{m: m}
 	return m.exec.Submit(ctx, operation.Request{
 		Op:   operation.Op{Kind: kind, Title: title, WorktreePath: t.path, ProjectID: t.project.ID, Branch: t.branch},
 		Lane: Checkout(t.path),
@@ -242,13 +283,14 @@ func (m *Manager) submit(ctx context.Context, kind operation.Kind, title string,
 			x.Run = r
 			return b(ctx, x)
 		},
-		Finished: func(op operation.Op) { m.afterOp(op, post, x.setUpstream) },
+		Finished: func(op operation.Op) { m.afterOp(op, post, x.pushed) },
 	})
 }
 
-// afterOp schedules background project and GitHub refreshes after final finishes.
-func (m *Manager) afterOp(final operation.Op, post postOp, setUpstream bool) {
-	noopPush := final.Kind == operation.KindPush && final.OK() && final.Summary == "already up to date" && !setUpstream
+// afterOp schedules background project and GitHub refreshes after final finishes. pushed
+// (Run.pushed) holds whatever became of the operation afterwards.
+func (m *Manager) afterOp(final operation.Op, post postOp, pushed bool) {
+	noopPush := final.Kind == operation.KindPush && final.OK() && !pushed
 	if final.ProjectID != "" && m.opts.Projects != nil {
 		switch post.refresh {
 		case refreshProject:
@@ -270,7 +312,7 @@ func (m *Manager) afterOp(final operation.Op, post postOp, setUpstream bool) {
 			m.bg.Go(func() { m.refresh(final.ProjectID) })
 		}
 	}
-	if post.notifyGH && final.OK() && !noopPush && post.githubSlug != "" && final.Branch != "" && m.opts.GitHub != nil {
+	if post.notifyGH && (pushed || final.OK() && !noopPush) && post.githubSlug != "" && final.Branch != "" && m.opts.GitHub != nil {
 		slug, branch := post.githubSlug, final.Branch
 		m.bg.Go(func() { m.notifyGitHub(slug, branch) })
 	}
@@ -295,11 +337,12 @@ func (m *Manager) notifyGitHub(slug, branch string) {
 // Run is one operation's execution, with what the Git operations add to it.
 type Run struct {
 	*operation.Run
-	// GitHubSlug is the GitHub "owner/name" of the checkout's project, or empty.
+	// GitHubSlug is the GitHub "owner/name" the checkout's origin names, or empty. Set for a
+	// Job.
 	GitHubSlug string
 
-	m           *Manager
-	setUpstream bool // the push set the branch's upstream
+	m      *Manager
+	pushed bool // Push worked, and changed origin or the branch's upstream
 }
 
 func (x *Run) git(ctx context.Context, args ...string) (operation.Result, error) {

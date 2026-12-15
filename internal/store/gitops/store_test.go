@@ -417,6 +417,32 @@ func TestGitHubSlug(t *testing.T) {
 	}
 }
 
+// A repository inside a registered checkout answers for itself: its own origin, whatever
+// the project around it has. A folder of the checkout and a linked worktree are the
+// project's.
+func TestNestedRepositoryAnswersForItself(t *testing.T) {
+	c := newCheckouts(t)
+	pkg := filepath.Join(c.nested, "pkg")
+	want := func(dir, slug string, localOnly bool) {
+		t.Helper()
+		if got := c.m.GitHubSlug("ra", dir); got != slug {
+			t.Errorf("GitHubSlug(%s) = %q, want %q", dir, got, slug)
+		}
+		if got := c.m.LocalOnly("ra", dir); got != localOnly {
+			t.Errorf("LocalOnly(%s) = %v, want %v", dir, got, localOnly)
+		}
+	}
+	want(c.src, "me/a", false)
+	want(c.inner, "me/a", false)
+	want(c.submodule, "", false)
+	want(pkg, "", false)
+	git(t, c.nested, "remote", "add", "origin", "https://github.com/other/lib.git")
+	want(pkg, "other/lib", false)
+	c.projects.Put(project.Project{ID: "ra", Path: c.a, Name: "a", Worktrees: []project.Worktree{{ProjectID: "ra", Path: c.a, IsMain: true}}})
+	want(c.src, "", true)
+	want(pkg, "other/lib", false)
+}
+
 // ProjectFor resolves a path inside a worktree (the CLI's working directory) to the
 // worktree's project, so a non-git project's subdirectory still reads as not git.
 func TestProjectFor(t *testing.T) {
