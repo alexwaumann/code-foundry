@@ -158,7 +158,7 @@ describe("a Diff tab", () => {
     setLocation(I, { path: "../b.ts" });
     await settle();
     expect(tabNow()?.params).toEqual(before);
-    expect(vi.mocked(reportPageErrors).mock.calls.at(-1)?.[1].map((e) => e.message)).toEqual(["setLocation: paths is not for the page to set", "setLocation: path is not the path of a file in the comparison"]);
+    expect(vi.mocked(reportPageErrors).mock.calls.at(-1)?.[1].map((e) => e.message)).toEqual(["setLocation: paths is not for the page to set", "setLocation: path: file \"../b.ts\" must be a path inside the worktree"]);
   });
 
   it("takes nothing from a page behind another tab, and a late word for the tab it is of", async () => {

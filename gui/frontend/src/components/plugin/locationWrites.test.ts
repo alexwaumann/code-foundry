@@ -3,7 +3,8 @@ import type { LocationChange } from "@/pagelib/view";
 import { locationWrites } from "./locationWrites";
 
 const sent = vi.hoisted(() => ({ answers: [] as (() => void)[] }));
-vi.mock("@/shell/host", () => ({ tabParamsSent: () => new Promise<void>((resolve) => { sent.answers.push(resolve); }) }));
+const tab = { params: {} as Record<string, string> };
+vi.mock("@/shell/host", () => ({ findTab: () => tab, tabParamsSent: () => new Promise<void>((resolve) => { sent.answers.push(resolve); }) }));
 
 it("sends one at a time, and what came meanwhile after it as one", async () => {
   const kept: LocationChange[] = [];
@@ -13,7 +14,7 @@ it("sends one at a time, and what came meanwhile after it as one", async () => {
   expect(write({ base: { kind: "index" } })).toBeUndefined();
   expect(write({ path: "d.ts" })).toBeUndefined();
   // One that is refused changes nothing of the others.
-  expect(write({ path: "/d.ts" })).toMatch(/^path is not/);
+  expect(write({ path: "/d.ts" })).toMatch(/^path: /);
   expect(kept).toEqual([{ path: "b.ts", oldPath: "a.ts" }]);
   for (let i = 0; i < 2; i++) {
     sent.answers.at(-1)?.();
@@ -24,4 +25,13 @@ it("sends one at a time, and what came meanwhile after it as one", async () => {
   // Nothing waits any more.
   write({ path: "e.ts" });
   expect(kept).toHaveLength(3);
+});
+
+it("takes the source of a rename only with a file, the tab's or the one on its way", () => {
+  const write = locationWrites("diff", "t-1", () => undefined);
+  expect(write({ oldPath: "a.ts" })).toMatch(/^oldPath goes with a path/);
+  tab.params = { path: "b.ts" };
+  expect(write({ oldPath: "a.ts" })).toBeUndefined();
+  expect(write({ path: null })).toBeUndefined();
+  expect(write({ oldPath: "a.ts" })).toMatch(/^oldPath goes with a path/);
 });

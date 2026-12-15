@@ -3,6 +3,7 @@ import { basename } from "node:path";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { pageOperations } from "../src/api/pageOperations";
+import { isRepoPath } from "../src/lib/repoPath";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import type { PageService } from "../src/gen/codefoundry/v1/page_pb";
@@ -20,7 +21,6 @@ import { ConfirmNeeded, type World } from "./world";
 const commandArg = (name: string) => (name === "repo" ? "repo-slug" : name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()));
 
 const isSha = (value: unknown) => typeof value === "string" && isCommitSha(value);
-const isRepoPath = (path: string) => Buffer.byteLength(path) <= 4096 && !/[\r\n\0]/.test(path) && path.split("/").every((v) => v && v !== "." && v !== "..");
 
 const NOT_WEB = "expected an http or https address without a user name or a password";
 
@@ -36,7 +36,7 @@ function isWeb(url: string): boolean {
 // What an operation checks beyond its declaration (internal/pageop), as why it is refused.
 const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "file.open": (a) => !!a.endLine && Number(a.endLine) < Number(a.line ?? Infinity) && "endLine is the last line of a range, and line is its first",
-  "diff.show": (a) => diffRefused(a as never, isRepoPath),
+  "diff.show": (a) => diffRefused(a as never),
   "url.open": (a) => !isWeb(String(a.url)) && NOT_WEB,
   "pr.merge": (a) => !isSha(a.headSha) && "pr.merge needs the full headSha shown in the review",
   "pr.auto-merge": (a) => a.off

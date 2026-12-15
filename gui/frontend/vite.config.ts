@@ -19,7 +19,8 @@ export default defineConfig({
     // and the markdown text test the rendered text fixture agent search's daemon side checks
     // too (src/lib/markdownText.test.tsx), and the task items test the cases the daemon's
     // parser checks (src/lib/taskItems.test.tsx), and the shell geometry test the layout
-    // package's rectangles (src/shell/geometry/rects.test.ts).
+    // package's rectangles (src/shell/geometry/rects.test.ts), and the path rules the project
+    // store's (src/lib/repoPath.test.ts).
     fs: {
       allow: [
         searchForWorkspaceRoot(process.cwd()),
@@ -27,6 +28,7 @@ export default defineConfig({
         path.resolve(import.meta.dirname, "../../internal/store/plugin/testdata/hello-demo"),
         path.resolve(import.meta.dirname, "../../internal/store/thread/testdata"),
         path.resolve(import.meta.dirname, "../../internal/store/gh/testdata"),
+        path.resolve(import.meta.dirname, "../../internal/store/project/testdata"),
         path.resolve(import.meta.dirname, "../../internal/bridge"),
         path.resolve(import.meta.dirname, "../../internal/layout/testdata"),
         path.resolve(import.meta.dirname, "../../internal/preview"),

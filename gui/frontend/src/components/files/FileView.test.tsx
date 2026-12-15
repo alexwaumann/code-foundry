@@ -3,7 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lookAtPath } from "@/api/files";
-import { pagePreferences, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { pagePreferences, reportPageErrors, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { PanelKeyContext } from "@/shell/panelKeyContext";
 import { ShellPaneContext } from "@/shell/paneContext";
 import { fileEditKey, useFileEditStore, type FileEdit } from "@/stores/fileEdit";
@@ -16,7 +16,7 @@ import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { FileView } from "./FileView";
 import { findMissing } from "./findMissing";
 
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn() }));
 vi.mock("@/api/files", async (orig) => ({ ...(await orig<typeof import("@/api/files")>()), lookAtPath: vi.fn() }));
 vi.mock("./findMissing", () => ({ findMissing: vi.fn() }));
 const viewers = vi.hoisted(() => ({ mounted: 0, gone: 0 }));
@@ -296,6 +296,16 @@ describe("the plugin's page", () => {
     expect(snapshots().at(-1)?.location).toEqual({ line: 3, seq: 0 });
     expect(mounts()).toHaveLength(1);
     expect(lookAtPath).toHaveBeenCalledTimes(1);
+  });
+
+  it("is told why the tab goes nowhere when the page sets the location", async () => {
+    render(view({ ...file, line: 12 }));
+    await tick();
+    await send(state("live"), page);
+    receive({ type: "cf:view:ready" });
+    receive({ type: "cf:view:location", instance: INSTANCE, change: { line: 3 } });
+    await tick();
+    expect(vi.mocked(reportPageErrors).mock.calls.at(-1)?.[1]).toMatchObject([{ message: "setLocation: a page cannot set the location of this view" }]);
   });
 
   it.each(["thread:s-1", ""])("keeps its watch and its document whatever else is selected (tab of %j)", async (panelKey) => {

@@ -70,6 +70,7 @@ func TestDiffShow(t *testing.T) {
 		{"turned round", in("/w", pageapi.DiffShowArgs{Base: side("working-tree", ""), Head: side("merge-base", "")}), "Diff · Web", map[string]string{"base": "working", "head": "merge-base"}},
 		{"the first commit", in("/w", pageapi.DiffShowArgs{Base: side("empty", "")}), "Diff · Web", map[string]string{"base": "ref:" + project.EmptyTree}},
 		{"a file", in("/w", pageapi.DiffShowArgs{Path: "src/a b.go"}), "Diff · Web", map[string]string{"path": "src/a b.go", "oldPath": ""}},
+		{"a file, spelled another way", in("/w", pageapi.DiffShowArgs{Path: "./src//a.go"}), "Diff · Web", map[string]string{"path": "src/a.go", "oldPath": ""}},
 		{"a repository in the checkout", in("/w", pageapi.DiffShowArgs{Path: "vendor/lib/"}), "Diff · Web", map[string]string{"path": "vendor/lib/", "oldPath": ""}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -102,9 +103,8 @@ func TestDiffShow(t *testing.T) {
 		{"a kind without its ref", in("/w", pageapi.DiffShowArgs{Head: side("ref", "")}), "needs a ref"},
 		{"a range", in("/w", pageapi.DiffShowArgs{Head: side("ref", "main..HEAD")}), "cannot be a range"},
 		{"an option", in("/w", pageapi.DiffShowArgs{Base: side("ref", "--all")}), "cannot start with -"},
-		{"an absolute path", in("/w", pageapi.DiffShowArgs{Path: "/w/a.go"}), "relative to the checkout"},
-		{"a path out of the checkout", in("/w", pageapi.DiffShowArgs{Path: "../a.go"}), "relative to the checkout"},
-		{"only a slash", in("/w", pageapi.DiffShowArgs{Path: "/"}), "relative to the checkout"},
+		{"a path out of the checkout", in("/w", pageapi.DiffShowArgs{Path: "../a.go"}), "must be a path inside the worktree"},
+		{"one of Git's own files", in("/w", pageapi.DiffShowArgs{Path: ".git/config"}), "is inside .git"},
 	} {
 		if err := op.Normalize(&tc.args); err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "invalid argument") {
 			t.Errorf("%s: %v, want %q", tc.name, err, tc.want)

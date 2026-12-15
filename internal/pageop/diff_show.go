@@ -10,7 +10,6 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/layout"
-	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -37,14 +36,23 @@ func (diffShow) Normalize(a *pageapi.DiffShowArgs) error {
 			return err
 		}
 		if err := side.Check(); err != nil {
-			return errors.New(strings.TrimPrefix(err.Error(), project.ErrInvalidArgument.Error()+": "))
+			return bare(err)
 		}
 	}
-	// A repository inside the checkout that is not added ends in /.
-	if a.Path != "" && !gh.IsRepoPath(strings.TrimSuffix(a.Path, "/")) {
-		return errors.New("path is a file of the comparison, relative to the checkout")
+	if a.Path == "" {
+		return nil
 	}
+	path, err := project.ComparedPath(a.Path)
+	if err != nil {
+		return bare(err)
+	}
+	a.Path = path
 	return nil
+}
+
+// bare is the project store's refusal of an argument, without its kind.
+func bare(err error) error {
+	return errors.New(strings.TrimPrefix(err.Error(), project.ErrInvalidArgument.Error()+": "))
 }
 
 func (p diffShow) Find(ctx context.Context, a pageapi.DiffShowArgs) (*layout.Tab, error) {

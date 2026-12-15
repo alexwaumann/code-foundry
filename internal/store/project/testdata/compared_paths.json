@@ -1,0 +1,17 @@
+[
+  {"path": "src/a b.ts", "want": "src/a b.ts"},
+  {"path": "vendor/lib/", "want": "vendor/lib/"},
+  {"path": "./src//a.ts", "want": "src/a.ts"},
+  {"path": "src/../a.ts", "want": "a.ts"},
+  {"path": "two\nlines.ts", "want": "two\nlines.ts"},
+  {"path": ".github/a.yml", "want": ".github/a.yml"},
+  {"path": "", "refused": "file \"\" must be a path inside the worktree"},
+  {"path": "/", "refused": "file \"/\" must be a path inside the worktree"},
+  {"path": "/w/a.ts", "refused": "file \"/w/a.ts\" must be a path inside the worktree"},
+  {"path": "../a.ts", "refused": "file \"../a.ts\" must be a path inside the worktree"},
+  {"path": "src/../../a.ts", "refused": "file \"src/../../a.ts\" must be a path inside the worktree"},
+  {"path": ".git/config", "refused": "file \".git/config\" is inside .git"},
+  {"path": "lib/.GIT/config", "refused": "file \"lib/.GIT/config\" is inside .git"},
+  {"path": "é", "times": 512, "want": "é"},
+  {"path": "é", "times": 513, "refused": "path is 1026 bytes, at most 1024"}
+]

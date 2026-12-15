@@ -5,6 +5,7 @@
  */
 import type { CompareSource } from "@/api/compare";
 import { viewRoles } from "@/api/viewRoles";
+import { comparedPath, isRepoPath, type CheckedPath } from "@/lib/repoPath";
 import type { DiffSource } from "@/pagelib/operations";
 import type { DiffLocation, LocationChange, PullRequestDiffLocation } from "@/pagelib/view";
 import { DEFAULT_BASE, DEFAULT_HEAD, EMPTY_TREE, sameSource, type DiffTarget } from "./diffTarget";
@@ -72,31 +73,38 @@ function sideProblem(value: unknown): string {
   return "";
 }
 
-/** A file of a comparison: relative to the checkout, and one that is a repository of its own ends in "/". */
-function pathProblem(value: unknown): string {
-  const ok =
-    typeof value === "string" && bytes(value) <= 4096 && !/[\0\r\n]/.test(value) &&
-    value.replace(/\/$/, "").split("/").every((part) => part !== "" && part !== "." && part !== "..");
-  return ok ? "" : "is not the path of a file in the comparison";
-}
+type Role = keyof typeof viewRoles;
 
-const problems: Readonly<Record<keyof LocationChange, (value: unknown) => string>> = { base: sideProblem, head: sideProblem, path: pathProblem, oldPath: pathProblem };
+/** A file as the view's reads take it: "git.file" in a checkout, "pr.file" of a pull request. */
+function fileOf(view: Role, value: unknown): CheckedPath {
+  if (typeof value !== "string") return { refused: "expected a path" };
+  if (view === "pull-request-diff") return isRepoPath(value) ? { path: value } : { refused: "expected a repository-relative file path" };
+  return comparedPath(value);
+}
 
 /**
  * What a page asks for of its location, with the members that the role `view` lets a page set, or
- * the text of why not. It comes from the page's document, so nothing of it is trusted. A path
- * without an oldPath has none.
+ * the text of why not. It comes from the page's document, so nothing of it is trusted. `file` is
+ * the one that the tab shows by then. A path without an oldPath has none.
  */
-export function checkedChange(view: keyof typeof viewRoles, change: unknown): LocationChange | string {
-  if (typeof change !== "object" || change === null || Array.isArray(change)) return "expected an object with the members to change";
+export function checkedChange(view: Role, change: unknown, file = ""): LocationChange | string {
   const keeps: readonly string[] = viewRoles[view].keeps;
-  const out: Record<string, unknown> = {};
+  if (keeps.length === 0) return "a page cannot set the location of this view";
+  if (typeof change !== "object" || change === null || Array.isArray(change)) return "expected an object with the members to change";
+  const out: LocationChange = {};
   for (const [name, value] of Object.entries(change)) {
     if (!keeps.includes(name)) return `${name.slice(0, 40)} is not for the page to set`;
-    const problem = value === null ? "" : problems[name as keyof LocationChange](value);
-    if (problem) return `${name} ${problem}`;
-    out[name] = value;
+    if (name === "path" || name === "oldPath") {
+      const { path = null, refused } = value === null ? { path: null } : fileOf(view, value);
+      if (refused !== undefined) return `${name}: ${refused}`;
+      out[name] = path;
+    } else {
+      const problem = value === null ? "" : sideProblem(value);
+      if (problem) return `${name} ${problem}`;
+      out[name as "base" | "head"] = value as DiffSource | null;
+    }
   }
+  if (out.oldPath && !(out.path === undefined ? file : out.path)) return "oldPath goes with a path, and the tab is at no file";
   if (keeps.includes("oldPath") && "path" in out && !("oldPath" in out)) out.oldPath = null;
   return out;
 }

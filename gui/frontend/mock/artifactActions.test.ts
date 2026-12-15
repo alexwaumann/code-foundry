@@ -236,7 +236,7 @@ it("opens a checkout's diff, with nothing said of what the page left out", async
   for (const [args, more] of [
     [{}, {}],
     [{ base: { kind: "merge-base" }, head: { kind: "ref", ref: "HEAD" } }, { base: "", head: "ref:HEAD" }],
-    [{ base: { kind: "empty" }, head: { kind: "index" }, path: "src/a.go" }, { base: "ref:4b825dc642cb6eb9a060e54bf8d69288fbee4904", head: "staged", path: "src/a.go", oldPath: "", seq: expect.any(String) as string }],
+    [{ base: { kind: "empty" }, head: { kind: "index" }, path: "./src/a.go" }, { base: "ref:4b825dc642cb6eb9a060e54bf8d69288fbee4904", head: "staged", path: "src/a.go", oldPath: "", seq: expect.any(String) as string }],
   ] as const) {
     const open = run("diff.show", { ...at, ...args });
     expect((await open.next()).value).toEqual({ result: { dataJson: '{"existing":true,"focused":true}' } });
@@ -249,7 +249,7 @@ it("opens a checkout's diff, with nothing said of what the page left out", async
     [{ ...at, worktree: HOME }, `the project has no checkout at "${HOME}"`, Code.FailedPrecondition],
     [{ ...at, base: { kind: "ref" } }, 'a side of the kind "ref" needs a ref', Code.InvalidArgument],
     [{ ...at, head: { kind: "ref", ref: "a..b" } }, 'ref "a..b" cannot be a range', Code.InvalidArgument],
-    [{ ...at, path: "../a.go" }, "path is a file of the comparison, relative to the checkout", Code.InvalidArgument],
+    [{ ...at, path: "../a.go" }, 'file "../a.go" must be a path inside the worktree', Code.InvalidArgument],
   ] as const) await expect(run("diff.show", args).next(), rawMessage).rejects.toMatchObject({ rawMessage, code });
   expect(apply).not.toHaveBeenCalled();
 });

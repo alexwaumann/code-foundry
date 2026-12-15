@@ -68,7 +68,10 @@ describe("what a page sets", () => {
     // A path is another file, so the source of a rename goes unless it is named.
     expect(checkedChange("diff", { path: "src/a b.ts" })).toEqual({ path: "src/a b.ts", oldPath: null });
     expect(checkedChange("diff", { path: "b.ts", oldPath: "a.ts" })).toEqual({ path: "b.ts", oldPath: "a.ts" });
-    expect(checkedChange("diff", { path: "vendor/lib/" })).toMatchObject({ path: "vendor/lib/" });
+    expect(checkedChange("diff", { path: "./vendor/lib/" })).toMatchObject({ path: "vendor/lib/" });
+    // The source of a rename alone is of the file that the tab is at.
+    expect(checkedChange("diff", { oldPath: "a.ts" }, "b.ts")).toEqual({ oldPath: "a.ts" });
+    expect(checkedChange("diff", { oldPath: null })).toEqual({ oldPath: null });
     expect(checkedChange("pull-request-diff", { path: "a.ts" })).toEqual({ path: "a.ts" });
   });
 
@@ -80,19 +83,19 @@ describe("what a page sets", () => {
     ["what a thread narrowed it to", "diff", { paths: ["a.ts"] }, /^paths is not for the page/],
     ["what a thread hid", "diff", { hide: [] }, /^hide is not for the page/],
     ["a side of a pull request", "pull-request-diff", side({ kind: "index" }), /^base is not for the page/],
-    ["anything of a file", "file", { line: 3 }, /^line is not for the page/],
+    ["anything of a file", "file", { line: 3 }, /^a page cannot set the location of this view$/],
     ["a word for a side", "diff", { base: "staged" }, /^base is not a side/],
     ["the app's own word for a side", "diff", side({ kind: "staged" }), /^base is not a side/],
     ["a side with more to it", "diff", side({ kind: "index", path: "a" }), /^base is not a side/],
     ["no ref", "diff", side({ kind: "ref" }), /needs a ref/],
     ["a ref with no use for one", "diff", side({ kind: "index", ref: "main" }), /only with the kind/],
-    ["an absolute path", "diff", { path: "/w/a.ts" }, /^path is not the path/],
-    ["a path out of the checkout", "diff", { path: "src/../../a.ts" }, /^path is not the path/],
-    ["the checkout", "diff", { path: "" }, /^path is not the path/],
-    ["only a slash", "diff", { path: "/" }, /^path is not the path/],
-    ["two lines", "diff", { path: "a\nb" }, /^path is not the path/],
-    ["a path that is too long", "diff", { path: "é".repeat(2049) }, /^path is not the path/],
-    ["a number", "diff", { oldPath: 3 }, /^oldPath is not the path/],
+    ["a path out of the checkout", "diff", { path: "../a.ts" }, /^path: file "..\/a.ts" must be a path inside/],
+    ["one of Git's own files", "diff", { path: "a.ts", oldPath: ".git/config" }, /^oldPath: .* is inside \.git$/],
+    ["no file by its name", "diff", { path: "" }, /^path: /],
+    ["a number", "diff", { oldPath: 3 }, /^oldPath: expected a path/],
+    ["the source of a rename with no file", "diff", { oldPath: "a.ts" }, /^oldPath goes with a path/],
+    ["the source of a rename without its file", "diff", { path: null, oldPath: "a.ts" }, /^oldPath goes with a path/],
+    ["a path that a pull request cannot have", "pull-request-diff", { path: "./a.ts" }, /^path: expected a repository-relative/],
   ])("is refused: %s", (_name, view, change, why) => {
     expect(checkedChange(view, change)).toMatch(why);
   });

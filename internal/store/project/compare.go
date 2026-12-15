@@ -230,6 +230,17 @@ func comparePath(p string) (string, error) {
 	return c, nil
 }
 
+// ComparedPath is a file of a comparison as CompareWorktree lists it, from what a caller names:
+// cleaned, and refused where a read of the file would be. A repository inside the checkout that is
+// not added ends in / in the list.
+func ComparedPath(p string) (string, error) {
+	c, err := comparePath(p)
+	if err == nil && strings.HasSuffix(p, "/") {
+		c += "/"
+	}
+	return c, err
+}
+
 // comparison is two sources resolved in one worktree.
 type comparison struct {
 	g          *Git

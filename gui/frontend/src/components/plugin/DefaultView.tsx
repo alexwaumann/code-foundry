@@ -21,7 +21,8 @@ interface ViewProps {
   /** The part of the target that the tab shows (Snapshot.location), for a view that has parts.
    * Another object is sent to the page. */
   location?: PageLocation | undefined;
-  /** Puts what the page sets of its location in the tab's params, checked by then. */
+  /** Puts what the page sets of its location in the tab's params, checked by then. Only for a role
+   * that has `keeps`. */
   keep?: (change: LocationChange) => void;
   /** What the app says above a plugin's page, and not while its own view shows. */
   above?: ReactNode;
@@ -44,7 +45,7 @@ function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, location
   const { plugin, id: surface } = panel;
   const context = useMemo(() => (threadId ? { ...emptyContext, activeThreadId: threadId } : emptyContext), [threadId]);
   useEffect(() => startSurfaceWatch(watchKey, { plugin, surface, context, ...(target && { target }) }), [watchKey, plugin, surface, context, target]);
-  const setLocation = useMemo(() => keep && locationWrites(view, tabId, keep), [view, tabId, keep]);
+  const setLocation = useMemo(() => locationWrites(view, tabId, keep), [view, tabId, keep]);
   return (
     <PluginSurfaceBody
       watchKey={watchKey}
