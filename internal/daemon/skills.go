@@ -52,19 +52,21 @@ func installSkills(ctx context.Context, log *slog.Logger, dir, pagesDir string, 
 // placeWelcome writes the build's first-run welcome page to <home>/pages/welcome.html
 // (skills.PlaceWelcome), after the thread store's start-up cleanup of that root, which
 // leaves files alone. A failure is logged: a first run's thread then copies the page from
-// the pages skill instead (reference/welcome.md).
+// the pages skill instead (reference/welcome.md). The page is trusted at every start, not
+// only when written: a build from before page trust may have placed the same bytes. A user
+// who stopped trusting it is not overruled (RecordCreation keeps a path's decision).
 func placeWelcome(ctx context.Context, log *slog.Logger, pagesRoot string, pages *page.Store) {
 	wrote, err := skills.PlaceWelcome(pagesRoot)
 	if err != nil {
 		log.Error("no welcome page placed", "dir", pagesRoot, "err", err)
 		return
 	}
+	path := skills.WelcomePath(pagesRoot)
 	if wrote {
-		path := skills.WelcomePath(pagesRoot)
 		log.Info("welcome page placed", "path", path)
-		if err := pages.RecordCreation(ctx, path); err != nil {
-			log.Warn("welcome page could not be trusted", "err", err)
-		}
+	}
+	if err := pages.RecordCreation(ctx, path); err != nil {
+		log.Warn("welcome page could not be trusted", "err", err)
 	}
 }
 
