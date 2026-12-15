@@ -109,8 +109,14 @@ func TestCompareRevisionsMatchTheSides(t *testing.T) {
 			t.Fatal("the rebase did not stop")
 		}
 		check(t, sources)
-		if c := f.settled(t, DiffSource{}, sourceWorking); len(c.Files) < 2 || c.Files[0].Status != "U" || c.Files[len(c.Files)-1].Status != "?" {
-			t.Errorf("not conflicts first and untracked files last: %q", rows(c.Files))
+		// After the conflicts every file is in its place by path, also one that git does not track.
+		writeFile(t, filepath.Join(f.path, "a-first.txt"), "new\n")
+		writeFile(t, filepath.Join(f.path, "zz-last.txt"), "new\n")
+		c := f.settled(t, DiffSource{}, sourceWorking)
+		rest := slices.IndexFunc(c.Files, func(x CompareChange) bool { return x.Status != "U" })
+		if rest < 1 || c.Files[rest].Path != "a-first.txt" || c.Files[len(c.Files)-1].Path != "zz-last.txt" ||
+			!slices.IsSortedFunc(c.Files[rest:], func(a, b CompareChange) int { return strings.Compare(a.Path, b.Path) }) {
+			t.Errorf("not conflicts first and then all by path: %q", rows(c.Files))
 		}
 	})
 }
@@ -161,7 +167,7 @@ func TestCompareWhole(t *testing.T) {
 		writeFile(t, filepath.Join(f.path, fmt.Sprintf("a%02d", i)), "x\n")
 	}
 	c := f.settled(t, DiffSource{}, sourceWorking)
-	if c.TotalFiles != len(c.Files) || c.Truncated || len(c.Files) != 36 || c.Files[0].Path != "gone.txt" || c.Files[5].Path != "a00" {
+	if c.TotalFiles != len(c.Files) || c.Truncated || len(c.Files) != 36 || c.Files[0].Path != "a00" || c.Files[30].Path != "gone.txt" {
 		t.Errorf("%d of %d, %q", len(c.Files), c.TotalFiles, rows(c.Files))
 	}
 	for _, tc := range []struct {

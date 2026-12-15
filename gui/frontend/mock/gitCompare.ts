@@ -103,8 +103,7 @@ export function gitCompare(world: World, a: ReadTypes["git.compare"][0]): GitCom
   if (c.error) throw pageReadFailed(c.error, "not-found");
   const refused = c.files.filter((f) => pageRefused(at(f.path)) || (f.oldPath && pageRefused(at(f.oldPath))));
   const sum = (key: "added" | "deleted") => refused.reduce((n, f) => n + f[key], 0);
-  const rank = (status: string) => (status === "U" ? 0 : status === "?" ? 2 : 1);
-  const all = c.files.filter((f) => !refused.includes(f)).sort((x, y) => rank(x.status) - rank(y.status)).map((f) => ({
+  const all = c.files.filter((f) => !refused.includes(f)).sort((x, y) => Number(y.status === "U") - Number(x.status === "U") || (x.path < y.path ? -1 : 1)).map((f) => ({
     path: f.path, ...(f.oldPath && { oldPath: f.oldPath }), status: CHANGES[f.status] ?? "modified",
     added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule,
     baseRevision: revision(version(files, a, base, f.oldPath || f.path)), headRevision: revision(version(files, a, head, f.path)),

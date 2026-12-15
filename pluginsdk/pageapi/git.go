@@ -182,7 +182,7 @@ type DiffShowArgs struct {
 type GitComparison struct {
 	Base           ResolvedSource `json:"base"`
 	Head           ResolvedSource `json:"head"`
-	Files          []ComparedFile `json:"files" doc:"Files with conflicts first, then tracked ones, then untracked ones, each by path. Up to 2000 on a page."`
+	Files          []ComparedFile `json:"files" doc:"Files with conflicts first, then all the others, each by path, as the app lists them. Up to 2000 on a page."`
 	Next           string         `json:"next,omitempty" doc:"Give it to git.compare as after for the files that follow. Left out on the last page."`
 	Totals         CompareTotals  `json:"totals" doc:"Of all pages."`
 	SkippedNames   int            `json:"skippedNames" doc:"Files that differ and are in neither files nor totals, since their names are not valid UTF-8."`

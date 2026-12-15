@@ -245,7 +245,7 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   const failure = async (resource: string, args: object) => { const { code, text } = await fails(resource, of(args)); return `${code ?? ""}: ${text}`; };
 
   const all = await read<GitComparison>("git.compare");
-  expect(all.files.map(f => [f.path, f.status])).toEqual([["README.md", "modified"], ["src/app.ts", "renamed"], ["aaa.txt", "untracked"]]);
+  expect(all.files.map(f => [f.path, f.status])).toEqual([["README.md", "modified"], ["aaa.txt", "untracked"], ["src/app.ts", "renamed"]]);
   expect(all).toMatchObject({ base: { kind: "merge-base", ref: "origin/main" }, head: { kind: "working-tree" }, totals: { files: 3, added: 4, deleted: 1 }, unmatchedPaths: [] });
   expect(all.base.commit).toMatch(/^[0-9a-f]{40}$/);
   for (const f of all.files) {
