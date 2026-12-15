@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import type { SupportedLanguages } from "@pierre/diffs";
 import { EditProvider, File, type EditorFactory, type FileEditChangeHandler, type FileOptions, type SelectedLineRange } from "@pierre/diffs/react";
 import { createCodeEditor, editorHandle, type CodeEditor, type EditorHandle } from "@/lib/codeEditor";
@@ -6,6 +6,8 @@ import { useCodeTheme } from "@/lib/codeTheme";
 import { cn } from "@/lib/utils";
 import { useCodeViewStore } from "@/stores/codeView";
 import { CODE_SHADOW_CSS } from "./codeCss";
+import { LargeFile } from "./LargeFile";
+import { isLargeFile } from "./largeFiles";
 import { hasLongLine } from "./longLines";
 import { useCodeHost } from "./useCodeHost";
 import "./code.css";
@@ -67,6 +69,7 @@ export interface CodeFileProps {
  * A highlighted file on @pierre/diffs with the house options: the app theme (lib/codeTheme),
  * no file header (callers draw their own outside it), line numbers on, wrap from the
  * codeView store (never on a file with a line over WRAP_MAX_LINE). Read-only unless given `edit`.
+ * A large file shows its text first and its colours when they are ready (LargeFile.tsx).
  */
 export const CodeFile = memo(function CodeFile({ name, contents, lang, wrap, lineNumbers = true, selectedLines, edit, className }: CodeFileProps) {
   const { theme, themeType } = useCodeTheme();
@@ -79,22 +82,27 @@ export const CodeFile = memo(function CodeFile({ name, contents, lang, wrap, lin
     (): FileOptions<undefined, undefined> => ({ theme, themeType, disableFileHeader: true, disableLineNumbers: !lineNumbers, overflow, unsafeCSS: CODE_SHADOW_CSS }),
     [theme, themeType, lineNumbers, overflow],
   );
+  // Once large it stays so: the two draw their rows apart, and a change would start the view over.
+  const isLarge = useMemo(() => isLargeFile(contents), [contents]);
+  const [large, setLarge] = useState(isLarge);
+  if (isLarge && !large) setLarge(true);
+  const View = large ? LargeFile : File;
   const host = useCodeHost();
   return (
     <div ref={host} className={cn("cf-code-view", className)} data-code-editor={edit?.active ? edit.stateKey : undefined}>
       {edit ? (
-        <EditableFile file={file} options={options} selectedLines={selectedLines} edit={edit} />
+        <EditableFile View={View} file={file} options={options} selectedLines={selectedLines} edit={edit} />
       ) : selectedLines === undefined ? (
-        <File file={file} options={options} />
+        <View file={file} options={options} />
       ) : (
-        <File file={file} options={options} selectedLines={selectedLines} />
+        <View file={file} options={options} selectedLines={selectedLines} />
       )}
     </div>
   );
 });
 
 /** The File tab's view of a file: the library's File under its editor context. */
-function EditableFile({ file, options, selectedLines, edit }: { file: { name: string; contents: string; lang?: SupportedLanguages }; options: FileOptions<undefined, undefined>; selectedLines: SelectedLineRange | null | undefined; edit: CodeFileEdit }) {
+function EditableFile({ View, file, options, selectedLines, edit }: { View: typeof LargeFile; file: { name: string; contents: string; lang?: SupportedLanguages }; options: FileOptions<undefined, undefined>; selectedLines: SelectedLineRange | null | undefined; edit: CodeFileEdit }) {
   const { active, stateKey, revision, onChange, onOpening, onDetached, onReady, mark } = edit;
   const onEditChange = useMemo<FileEditChangeHandler<undefined, undefined>>(
     () => (event) => {
@@ -130,7 +138,7 @@ function EditableFile({ file, options, selectedLines, edit }: { file: { name: st
   }, [active, stateKey, onDetached]);
   return (
     <EditProvider createEditor={createEditor}>
-      <File key={revision} file={file} options={options} selectedLines={active && !mark ? null : selectedLines} edit={active} editStateKey={stateKey} editorOptions={editorOptions} onEditChange={onEditChange} />
+      <View key={revision} file={file} options={options} selectedLines={active && !mark ? null : selectedLines} edit={active} editStateKey={stateKey} editorOptions={editorOptions} onEditChange={onEditChange} />
     </EditProvider>
   );
 }
