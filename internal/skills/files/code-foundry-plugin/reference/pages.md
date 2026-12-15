@@ -59,7 +59,7 @@ const unsubscribe = cfView.on("threads", ({ event, snapshot }) => {
 })
 ```
 
-Supply the row functions for your UI. A subscription covers the **whole source**,
+A subscription covers the **whole source**,
 including other threads. See `events.md` for payloads. A feed starts with its
 snapshot where available and can repeat it after reconnecting. Call the returned
 function to stop listening. Leaving the page releases its subscriptions.
@@ -132,7 +132,7 @@ the linked thread ID, confirm a prompt itself or pass extra CLI flags.
 | Command | Arguments |
 | --- | --- |
 | `thread.rename` | `{ name: "New title" }` |
-| `thread.pin` | `{ pinned: true }` or `{ pinned: false }`. Changes the app's sidebar. Pulse's local pin order is independent. |
+| `thread.pin` | `{ pinned: true }` or `{ pinned: false }`. Changes the app's sidebar. |
 | `thread.archive` | None. Archives only the linked thread. |
 
 Both methods resolve to `{ ok: false, error }` on refusal or failure. A failed read also
@@ -150,9 +150,8 @@ calls. If true, confirmation is still pending. Otherwise inspect `message`,
 `exitCode` and `data`. Most mutations return null for `data`. A successful
 "pr.merge" can return `{ merged, branchDeleted }`. An accepted merge may
 still be pending. A successful "pr.revert" can return `{ number }` for
-the new PR in the same repository. Handle null on earlier hosts. Read
-the updated record when needed. Never retry a write
-because a result field is missing.
+the new PR in the same repository. Handle null on earlier hosts. A missing
+result field is no reason to retry a write.
 
 The host runs eight calls per page at once and takes 32 per second across the
 plugin. Reads past six wait in the SDK, up to 64 of them. A read's 16 seconds
@@ -266,7 +265,7 @@ app may have more: treat one you do not know as `failed`.
 | `not-found` | Nothing is there, or the account may not see it. | Show that. |
 | `changed` | A pinned value, such as a head commit, is no longer current. | Read it again and start over. |
 | `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Keep the last good value. A watch tries again by itself, within about a minute. Make a single read again later. |
-| `too-large` | The result is over the host's limit. | Ask for less. |
+| `too-large` | The result is over the host's limit, or GitHub does not write a patch this large ("pr.diff"). | Ask for less if the read can. For the patch, link to the pull request on GitHub. |
 | `failed` | Anything else. | Show `error`. |
 
 `code` can be missing: an older app sends none, and neither does a read you cancelled.
@@ -295,7 +294,7 @@ if (!file.binary && !file.truncated && !file.notFound) showSource(file.text)
 
 Handle rejected reads, including a changed head or base. Compare the
 head file against the hunks before expanding surrounding context.
-The helpers work in vanilla JavaScript. For the raw injected client
+The helpers work without React. For the raw injected client
 use `cfView.read("pr.diff", target, signal)`, then pass the first
 `revision` and an incrementing `part` starting at 1 while `more` is true.
 Decode the base64 `contents` of each part with a streaming UTF-8 decoder.
