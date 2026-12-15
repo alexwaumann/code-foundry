@@ -17,7 +17,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 // pageEnv is a home with pages in every state, and a page store over it with the
@@ -125,7 +124,7 @@ func TestGetPageVerifiedDocument(t *testing.T) {
 // without a page store it leaves page unset, as an older daemon.
 func TestFilesystemPreviewFilePage(t *testing.T) {
 	e := newPageEnv(t)
-	h := NewFilesystem(e.root, projecttest.New(nil), testGrants(e.root)).WithPages(e.store)
+	h := NewFilesystem(e.root, &projectList{}, testGrants(e.root)).WithPages(e.store)
 	ctx := context.Background()
 	for _, tc := range []struct {
 		path    string
@@ -182,7 +181,7 @@ func TestFilesystemPreviewFilePage(t *testing.T) {
 			}
 		}
 	}
-	res, err := NewFilesystem(e.root, projecttest.New(nil), testGrants(e.root)).PreviewFile(ctx,
+	res, err := NewFilesystem(e.root, &projectList{}, testGrants(e.root)).PreviewFile(ctx,
 		connect.NewRequest(&v1.PreviewFileRequest{Path: filepath.Join(e.root, "owned.html")}))
 	if err != nil || res.Msg.Page != nil {
 		t.Errorf("no page store: %v, %v; want page unset", res.Msg.GetPage(), err)

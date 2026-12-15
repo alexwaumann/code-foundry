@@ -37,7 +37,7 @@ const terminalWatchBuffer = 256
 // source out of the stream.
 type EventsDeps struct {
 	Bus      *bus.Bus
-	Project  project.Store
+	Project  ProjectSnapshots
 	Terminal terminal.Store
 	Thread   thread.Store
 	Gh       gh.Service
@@ -518,8 +518,14 @@ func subscribeTopics(ctx context.Context, topics []topic) <-chan *v1.Event {
 
 // ---- project ----------------------------------------------------------------------
 
+// ProjectSnapshots reads the registered projects and their worktrees as they are now: all
+// the event feed and the filesystem handler need of the project store.
+type ProjectSnapshots interface {
+	Snapshot() *project.Snapshot
+}
+
 type projectSource struct {
-	store project.Store
+	store ProjectSnapshots
 	bus   *bus.Bus
 }
 

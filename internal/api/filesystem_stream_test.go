@@ -17,7 +17,6 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/preview"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 // streamServer is the FilesystemService and the media route on one server, as the daemon's
@@ -54,7 +53,7 @@ func streamServer(t *testing.T) (c codefoundryv1connect.FilesystemServiceClient,
 		}
 	}
 	grants := testGrants(root)
-	route := NewFilesystem(root, projecttest.New(nil), grants).Route()
+	route := NewFilesystem(root, &projectList{}, grants).Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	mux.Handle(preview.MediaPrefix, preview.MediaHandler(grants, slog.Default()))

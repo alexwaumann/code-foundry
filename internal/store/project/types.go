@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// Errors returned by Store methods. They are wrapped with detail; test with errors.Is.
+// Errors returned by the store's methods. They are wrapped with detail; test with errors.Is.
 var (
 	ErrNotFound           = errors.New("not found")
 	ErrInvalidArgument    = errors.New("invalid argument")
@@ -218,7 +218,7 @@ func (ProjectRemoved) isProjectEvent()  {}
 func (WorktreeUpdated) isProjectEvent() {}
 func (WorktreeRemoved) isProjectEvent() {}
 
-// CreateWorktreeOptions configures Store.CreateWorktree. The path is always the app's:
+// CreateWorktreeOptions configures GitChanges.CreateWorktree. The path is always the app's:
 // <Options.WorktreeRoot>/<owner>/<repo>/<branch, "/" -> "-">, with _local/<repo name>
 // in place of owner/repo when origin is not on GitHub, and "-<id prefix>" after it when
 // a project registered earlier has the same directory (worktree_path.go).
@@ -306,7 +306,7 @@ type WorktreeEvent struct {
 	Path, Branch, Head string
 }
 
-// Refs lists the refs a new branch can start from (Store.ListRefs).
+// Refs lists the refs a new branch can start from (GitReader.ListRefs).
 type Refs struct {
 	// Local holds local branch names, sorted.
 	Local []string
@@ -327,7 +327,7 @@ type Refs struct {
 	DefaultBranch string
 }
 
-// RemoveWorktreeOptions configures Store.RemoveWorktree.
+// RemoveWorktreeOptions configures GitChanges.RemoveWorktree.
 type RemoveWorktreeOptions struct {
 	ProjectID string
 	Path      string
@@ -338,19 +338,15 @@ type RemoveWorktreeOptions struct {
 	// Force passes --force to `git worktree remove` (discarding local changes) and
 	// deletes the branch (DeleteBranch) whatever it holds. Without it, a worktree git
 	// refuses for its uncommitted changes fails with *UncommittedError (its status
-	// read again). It also overrides Hold.
+	// read again).
 	Force bool
-	// Hold returns why something outside git keeps w (CleanupOptions.Hold), or "";
-	// without Force a held worktree is refused before git runs (fuzz finding git 6).
-	// Nil: nothing holds it.
-	Hold func(w Worktree) string
 	// DeleteMadeBranch names a branch to delete once the worktree is gone, only while
 	// its tip is where the worktree was made (Worktree.CreatedHead): a branch made for it
 	// that nobody has committed to. Otherwise it stays, and that is no error.
 	DeleteMadeBranch string
 }
 
-// AbandonWorktreeOptions is Store.AbandonWorktree's: what a WorktreeAdding event said.
+// AbandonWorktreeOptions is Git.AbandonWorktree's: what a WorktreeAdding event said.
 type AbandonWorktreeOptions struct {
 	ProjectID string
 	Path      string
@@ -358,9 +354,14 @@ type AbandonWorktreeOptions struct {
 	Branch, Head string
 }
 
-// Store is the project store. The daemon's implementation is *Git; a fake lives in
-// project/projecttest.
-type Store interface {
+// Registry is the registered projects: which folders the user added and what the app keeps
+// about each. The current state is in Snapshot, worktrees and their status included, so a
+// caller that only reads it declares the one method it needs.
+//
+// The project store has no interface for all of it. *Git implements Registry, GitReader,
+// GitChanges, CleanupStore and GitStatusReader over one snapshot; a fake of the first four is
+// in project/projecttest. A caller that needs another mix declares it where it uses it.
+type Registry interface {
 	// Snapshot returns the current immutable snapshot. It never returns nil.
 	Snapshot() *Snapshot
 	// Register adds the repository containing path, or, when path is a directory
@@ -375,29 +376,31 @@ type Store interface {
 	// Unregister forgets a project. Nothing on disk is touched (the daemon cleans up the
 	// clean worktrees the app made for it that nothing uses before it calls this).
 	Unregister(ctx context.Context, id string) error
-	// CreateWorktree, RemoveWorktree, ListRefs and WorktreeDetail fail with
-	// ErrFailedPrecondition for a project without git.
-	CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (Worktree, error)
-	RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) error
-	// AbandonWorktree removes what a `git worktree add` that never finished left behind
-	// (worktree_abandon.go). Only for a path a WorktreeAdding event named: it was free
-	// when the add began. An error means something may have stayed: whatever cannot be
-	// shown to be half made is left alone.
-	AbandonWorktree(ctx context.Context, opts AbandonWorktreeOptions) error
-	// DeleteBranch deletes a branch no worktree has checked out (branch_delete.go).
-	DeleteBranch(ctx context.Context, opts DeleteBranchOptions) (DeleteBranchResult, error)
+	// Rename sets a project's display name (CheckName's rules) and publishes it. Nothing
+	// on disk changes. Renaming to the current name is a no-op.
+	Rename(ctx context.Context, id, name string) (Project, error)
+	// SetIncludeIgnored replaces a project's include patterns (include.go): trimmed,
+	// repeats dropped, ErrInvalidArgument for an invalid one (fsx.CleanIncludePatterns);
+	// none clears them. Publishes ProjectUpdated when they change.
+	SetIncludeIgnored(ctx context.Context, id string, patterns []string) (Project, error)
+	// Refresh reconciles one project (or all when id is empty) and waits for its status.
+	Refresh(ctx context.Context, id string) error
+}
+
+// GitReader reads a project's refs and the contents of its worktrees from git. Nothing in
+// it changes a repository. ErrFailedPrecondition for a project without git. Counts and
+// branches need no read: GitStatusReader and the Snapshot have them.
+type GitReader interface {
 	// ListRefs lists the project's local branches and remote-tracking refs, read from git
 	// on each call (not from the snapshot).
 	ListRefs(ctx context.Context, projectID string) (Refs, error)
-	// Refresh reconciles one project (or all when id is empty) and waits for its status.
-	Refresh(ctx context.Context, id string) error
 	// WorktreeDetail returns the files changed on a worktree against its base
 	// (detail.go), computing them if needed.
 	WorktreeDetail(ctx context.Context, projectID, path string) (WorktreeDetail, error)
 	// CompareWorktree lists what differs between two sources of a worktree (compare.go):
 	// the list and its counts, no contents. ErrInvalidArgument for a ref that cannot be
-	// one or a path that leaves the worktree or enters .git, ErrFailedPrecondition for a
-	// project without git; a ref that names no commit is WorktreeCompare.Error.
+	// one or a path that leaves the worktree or enters .git; a ref that names no commit is
+	// WorktreeCompare.Error.
 	CompareWorktree(ctx context.Context, req CompareRequest) (WorktreeCompare, error)
 	// CompareFile returns both sides of one file of a comparison, read now, with
 	// CompareWorktree's refusals.
@@ -409,29 +412,20 @@ type Store interface {
 	// leaves out. ErrInvalidArgument for anything but a full sha; a sha that names no commit
 	// here is CompareCommitMessage.Error.
 	CompareCommitBody(ctx context.Context, req CompareCommitRequest) (CompareCommitMessage, error)
+}
+
+// GitChanges changes a project's repository at a user's request. It knows what git refuses,
+// not what the app uses a worktree for: CheckHold and Cleanup decide that first. All but
+// InitGit fail with ErrFailedPrecondition for a project without git.
+type GitChanges interface {
+	CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (Worktree, error)
+	RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) error
+	// DeleteBranch deletes a branch no worktree has checked out (branch_delete.go).
+	DeleteBranch(ctx context.Context, opts DeleteBranchOptions) (DeleteBranchResult, error)
 	// InitGit makes a project without git a git repository (`git init -b <default>`
 	// and an empty "chore: initial commit") and refreshes it, returning the git project.
 	// ErrFailedPrecondition when it already is one.
 	InitGit(ctx context.Context, id string) (Project, error)
-	// Rename sets a project's display name (CheckName's rules) and publishes it. Nothing
-	// on disk changes. Renaming to the current name is a no-op.
-	Rename(ctx context.Context, id, name string) (Project, error)
-	// SetIncludeIgnored replaces a project's include patterns (include.go): trimmed,
-	// repeats dropped, ErrInvalidArgument for an invalid one (fsx.CleanIncludePatterns);
-	// none clears them. Publishes ProjectUpdated when they change.
-	SetIncludeIgnored(ctx context.Context, id string, patterns []string) (Project, error)
-	// SetLiveWorktrees replaces the set of worktree paths that have a live thread (not
-	// archived, not snoozed). A project with one of them is polled and fetched on the
-	// live tier (activity.go); one that turns live is fetched now if its last fetch is
-	// older than the live interval. Paths are symlink-resolved; unknown ones are kept
-	// and match once the worktree appears.
-	SetLiveWorktrees(paths []string)
-	// Touch asks for a status refresh of the worktree at path after a short trailing
-	// debounce (a thread's tool edited files there). Unknown paths are ignored.
-	Touch(path string)
-	// TouchNow asks for a status refresh of the worktree at path at once (a thread's
-	// turn ended there), replacing a pending Touch. Unknown paths are ignored.
-	TouchNow(path string)
 }
 
 // ErrNotGit is wrapped (with ErrFailedPrecondition) by operations that need git on a

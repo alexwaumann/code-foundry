@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/project"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
@@ -56,7 +55,7 @@ func TestArchiveCleanup(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			pf := projecttest.New(nil)
+			pf := &cleanupProjects{}
 			apiStatus := clean
 			if tt.dirty {
 				apiStatus.Untracked = 1
@@ -83,7 +82,7 @@ func TestArchiveCleanup(t *testing.T) {
 			c.ctx, c.cancel = context.WithCancel(context.Background())
 			c.archived(archived)
 			c.stop()
-			removed := removedPaths(pf)
+			removed := pf.removed()
 			if !slices.Equal(removed, tt.wantRemoved) {
 				t.Errorf("removed %q, want %q", removed, tt.wantRemoved)
 			}

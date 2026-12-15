@@ -23,7 +23,7 @@ func whyNoWorktree(notGit NotGitFunc) func(Context) string {
 // worktreeProject is the project a worktree command acts in: project when given, else
 // the registered project the worktree at path belongs to. A path no project has is an
 // argument error naming --project.
-func worktreeProject(ctx context.Context, b ProjectBackend, project, path string) (string, error) {
+func worktreeProject(ctx context.Context, b ProjectLister, project, path string) (string, error) {
 	if project != "" {
 		return project, nil
 	}

@@ -15,7 +15,6 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 // completionHome is a home directory with a git project "proj" (skills, a command, an
@@ -63,7 +62,7 @@ func completionHome(t *testing.T) (root, outside string, c codefoundryv1connect.
 		}
 	}
 
-	fake := projecttest.New(nil)
+	fake := &projectList{}
 	fake.Put(project.Project{ID: "p", Name: "proj", Path: proj, Git: true, Worktrees: []project.Worktree{{ProjectID: "p", Path: proj, IsMain: true}}})
 	plain := filepath.Join(root, "plain")
 	fake.Put(project.Project{ID: "n", Name: "plain", Path: plain, Worktrees: []project.Worktree{{ProjectID: "n", Path: plain, IsMain: true}}})

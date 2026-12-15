@@ -757,7 +757,7 @@ func matchesPath(file, path string) bool {
 	return path == "." || file == path || strings.HasPrefix(file, path+"/")
 }
 
-// CompareWorktree implements Store.
+// CompareWorktree implements GitReader.
 func (g *Git) CompareWorktree(ctx context.Context, req CompareRequest) (WorktreeCompare, error) {
 	ctx = guarded(ctx)
 	if len(req.Paths) > comparePathsMax {
@@ -861,7 +861,7 @@ func capRank(f CompareChange) int {
 	return 1
 }
 
-// CompareFile implements Store.
+// CompareFile implements GitReader.
 func (g *Git) CompareFile(ctx context.Context, req CompareFileRequest) (CompareSides, error) {
 	ctx = guarded(ctx)
 	file, err := comparePath(req.File)

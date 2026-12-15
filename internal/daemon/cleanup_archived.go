@@ -32,7 +32,7 @@ const archiveCleanupTimeout = 2 * time.Minute
 // archiveCleaner removes archived and removed threads' worktree-mode worktrees.
 type archiveCleaner struct {
 	log       *slog.Logger
-	projects  project.Store
+	projects  project.CleanupStore
 	checkouts func(thread.Thread) []thread.Checkout
 	threads   func() *thread.Snapshot
 	terminals func() []terminal.Terminal

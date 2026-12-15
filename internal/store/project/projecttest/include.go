@@ -9,7 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// SetIncludeIgnored implements project.Store with the real store's rules
+// SetIncludeIgnored implements project.Registry with the real store's rules
 // (project.CleanIncludes).
 func (f *Fake) SetIncludeIgnored(_ context.Context, id string, patterns []string) (project.Project, error) {
 	f.mu.Lock()

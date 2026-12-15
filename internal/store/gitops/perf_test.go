@@ -465,3 +465,4 @@ type benchProjects struct {
 
 func (b *benchProjects) Snapshot() *project.Snapshot           { return b.snap }
 func (b *benchProjects) Refresh(context.Context, string) error { return nil }
+func (b *benchProjects) TouchNow(string)                       {}

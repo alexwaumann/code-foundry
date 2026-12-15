@@ -21,7 +21,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops/gitopstest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
@@ -34,7 +33,7 @@ import (
 
 type eventsFixture struct {
 	bus     *bus.Bus
-	project *projecttest.Fake
+	project *projectList
 	term    *terminaltest.Fake
 	th      *threadtest.Fake
 	gh      *ghtest.Store
@@ -61,7 +60,7 @@ func newEventsFixture(t *testing.T) *eventsFixture {
 	// A disabled updater: its snapshot is the status and it never checks.
 	upd := update.Start(context.Background(), update.Options{Current: "dev", DisabledReason: "dev build", Bus: b, InitialDelay: time.Hour})
 	t.Cleanup(upd.Close)
-	f := &eventsFixture{bus: b, project: projecttest.New(b), term: terminaltest.New(b), th: threadtest.New(b), gh: ghtest.New(b), gitops: gitopstest.New(b), set: set, update: upd, ws: workspacetest.New(b), done: make(chan struct{})}
+	f := &eventsFixture{bus: b, project: &projectList{bus: b}, term: terminaltest.New(b), th: threadtest.New(b), gh: ghtest.New(b), gitops: gitopstest.New(b), set: set, update: upd, ws: workspacetest.New(b), done: make(chan struct{})}
 	f.presence = &changeLog{}
 	f.clients = NewClients(nil)
 	f.clients.Tracker().Subscribe(f.presence.record)
@@ -250,7 +249,7 @@ func TestEventsSnapshotOrderThenLive(t *testing.T) {
 	f := newEventsFixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_, _ = f.project.Register(ctx, "/code/a")
+	f.project.Put(projectNamed("a"))
 	t1, _ := f.term.Create(ctx, terminal.Spec{Argv: []string{"zsh"}})
 	t2, _ := f.term.Create(ctx, terminal.Spec{Argv: []string{"zsh"}, Labels: map[string]string{"kind": "shell", "thread": "s1"}})
 	f.th.Put(thread.Thread{ID: "s1", State: thread.StateConnected, Status: thread.StatusIdle})
@@ -285,7 +284,7 @@ func TestEventsSnapshotOrderThenLive(t *testing.T) {
 	}
 
 	// Live events from every source, each in its own source's order.
-	_, _ = f.project.Register(ctx, "/code/b")
+	f.project.Put(projectNamed("b"))
 	if got := describe(s.next()); got != "project.updated b" {
 		t.Fatalf("got %q, want project.updated b", got)
 	}
@@ -343,11 +342,11 @@ func TestEventsSnapshotOrderThenLive(t *testing.T) {
 	if want := []string{"gh.activity o/a", "gh.branch o/a feat", "gh.dashboard"}; !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	f.project.SetDetail(project.WorktreeDetail{ProjectID: "r", Path: "/code/a"})
+	f.project.publish(project.WorktreeDetailUpdated{ProjectID: "r", Path: "/code/a"})
 	if got := describe(s.next()); got != "project.detail /code/a" {
 		t.Fatalf("got %q, want project.detail", got)
 	}
-	f.project.FilesChanged(project.WorktreeFilesChanged{ProjectID: "r", Path: "/code/a", Files: []project.ChangedFile{{Path: "a.go", Op: project.FileModified}}})
+	f.project.publish(project.WorktreeFilesChanged{ProjectID: "r", Path: "/code/a", Files: []project.ChangedFile{{Path: "a.go", Op: project.FileModified}}})
 	if got := describe(s.next()); got != "project.files /code/a 1" {
 		t.Fatalf("got %q, want project.files", got)
 	}

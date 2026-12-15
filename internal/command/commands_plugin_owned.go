@@ -22,7 +22,7 @@ import (
 // PluginOwnedDeps are plugin.threads' and plugin.terminals' dependencies.
 type PluginOwnedDeps struct {
 	Thread   ThreadBackend
-	Project  ProjectBackend
+	Project  ProjectLister
 	Terminal TerminalBackend
 }
 

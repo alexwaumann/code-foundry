@@ -10,7 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// Inspect implements project.Store. Folders, when it has path, answers; else the path is
+// Inspect implements project.Registry. Folders, when it has path, answers; else the path is
 // read from disk without git: a repository when it has .git (no walk up), its child
 // repositories from project.ChildRepos otherwise. AllowedRoot applies as in Register.
 func (f *Fake) Inspect(_ context.Context, path string) (project.Folder, error) {

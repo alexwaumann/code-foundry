@@ -10,8 +10,8 @@ import (
 )
 
 // GetWorktreeDetail returns a worktree's files against its base.
-func (h *Project) GetWorktreeDetail(ctx context.Context, req *connect.Request[v1.GetWorktreeDetailRequest]) (*connect.Response[v1.GetWorktreeDetailResponse], error) {
-	d, err := h.store.WorktreeDetail(ctx, req.Msg.GetProjectId(), req.Msg.GetPath())
+func (h gitReads) GetWorktreeDetail(ctx context.Context, req *connect.Request[v1.GetWorktreeDetailRequest]) (*connect.Response[v1.GetWorktreeDetailResponse], error) {
+	d, err := h.git.WorktreeDetail(ctx, req.Msg.GetProjectId(), req.Msg.GetPath())
 	if err != nil {
 		return nil, projectError(err)
 	}

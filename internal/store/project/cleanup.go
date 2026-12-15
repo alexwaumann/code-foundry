@@ -189,6 +189,37 @@ type CleanupResult struct {
 	Skipped   []CleanupItem
 }
 
+// CleanupStore is what Cleanup needs of the project store.
+type CleanupStore interface {
+	Snapshot() *Snapshot
+	Refresh(ctx context.Context, id string) error
+	RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) error
+}
+
+// CheckHold refuses (ErrFailedPrecondition) to remove the worktree at path while something
+// outside git keeps it: hold as CleanupOptions.Hold. Whoever removes one worktree without
+// force asks it right before GitChanges.RemoveWorktree, which does not know (fuzz finding git
+// 6). Nil for a worktree that cannot be removed at all: RemoveWorktree says why.
+func CheckHold(s *Snapshot, projectID, path string, hold func(w Worktree) string) error {
+	if hold == nil {
+		return nil
+	}
+	path = resolved(filepath.Clean(path))
+	w, ok := s.Worktree(projectID, path)
+	if !ok || w.IsMain {
+		return nil
+	}
+	held := hold(w)
+	if held == "" {
+		return nil
+	}
+	also := ""
+	if w.Status.HasUncommitted() {
+		also = ", deleting its uncommitted changes"
+	}
+	return fmt.Errorf("%w: worktree %s is in use: %s; --force removes it anyway%s", ErrFailedPrecondition, path, held, also)
+}
+
 // Cleanup removes the worktrees of a project whose work is already in its default branch
 // (CleanupVerdict removable and no Hold): it refreshes the project's status (reconcile, base,
 // every worktree; callers that want fresh remote refs fetch first), re-evaluates each
@@ -197,7 +228,7 @@ type CleanupResult struct {
 // kept: removing it is an explicit RemoveWorktree. Branches are never deleted. A failed
 // removal is a skip with git's error as the reason, not an error. Without a Path the
 // main worktree is left out of Skipped.
-func Cleanup(ctx context.Context, s Store, opts CleanupOptions) (CleanupResult, error) {
+func Cleanup(ctx context.Context, s CleanupStore, opts CleanupOptions) (CleanupResult, error) {
 	r, ok := s.Snapshot().Project(opts.ProjectID)
 	if !ok {
 		return CleanupResult{}, errNoProject(opts.ProjectID)

@@ -41,7 +41,7 @@ const threadListDefaultLimit = "50"
 // their names and branches.
 type ThreadListDeps struct {
 	Thread  ThreadBackend
-	Project ProjectBackend
+	Project ProjectLister
 	// Workspace names the workspace a thread runs in the folder of; nil (or a failing
 	// list): the folder's name.
 	Workspace WorkspaceBackend

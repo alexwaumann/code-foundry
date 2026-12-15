@@ -23,13 +23,18 @@ const watchBuffer = 256
 
 // Project implements codefoundryv1connect.ProjectServiceHandler.
 type Project struct {
-	store project.Store
-	bus   *bus.Bus
+	// The project store by what each RPC does with it: registered projects, reads from git
+	// (gitReads' RPCs, which can reach nothing else), changes to a repository, and cleanup.
+	projects project.Registry
+	gitReads
+	changes project.GitChanges
+	cleanup project.CleanupStore
+	bus     *bus.Bus
 	// github and cloner back SearchGitHub, LookupGitHub and Clone (project_github.go);
 	// nil answers Unimplemented.
 	github gh.Finder
 	cloner clone.Service
-	// projects and owners back Create, Publish and ListPublishOwners
+	// newProjects and owners back Create, Publish and ListPublishOwners
 	// (project_create.go); nil answers Unimplemented.
 	newProjects newproject.Service
 	owners      gh.Owners
@@ -51,9 +56,17 @@ type Project struct {
 
 var _ codefoundryv1connect.ProjectServiceHandler = (*Project)(nil)
 
+// ProjectStore is all of the project store a user can act on, which only ProjectService
+// serves. *project.Git implements it.
+type ProjectStore interface {
+	project.Registry
+	project.GitReader
+	project.GitChanges
+}
+
 // NewProject returns a ProjectService handler over store, streaming project.Event values from b.
-func NewProject(store project.Store, b *bus.Bus) *Project {
-	return &Project{store: store, bus: b}
+func NewProject(store ProjectStore, b *bus.Bus) *Project {
+	return &Project{projects: store, gitReads: gitReads{git: store}, changes: store, cleanup: store, bus: b}
 }
 
 // WithBaseFromOrigin sets how CreateWorktree resolves a base
@@ -83,7 +96,7 @@ func (h *Project) Register(ctx context.Context, req *connect.Request[v1.Register
 		}
 		path = p
 	}
-	r, err := h.store.Register(ctx, path)
+	r, err := h.projects.Register(ctx, path)
 	if err != nil {
 		return nil, projectError(err)
 	}
@@ -103,7 +116,7 @@ func (h *Project) Unregister(ctx context.Context, req *connect.Request[v1.Unregi
 	if h.beforeUnregister != nil {
 		h.beforeUnregister(ctx, req.Msg.GetId())
 	}
-	if err := h.store.Unregister(ctx, req.Msg.GetId()); err != nil {
+	if err := h.projects.Unregister(ctx, req.Msg.GetId()); err != nil {
 		return nil, projectError(err)
 	}
 	return connect.NewResponse(&v1.UnregisterProjectResponse{}), nil
@@ -111,12 +124,12 @@ func (h *Project) Unregister(ctx context.Context, req *connect.Request[v1.Unregi
 
 // List returns every registered project from the current snapshot.
 func (h *Project) List(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error) {
-	return connect.NewResponse(&v1.ListProjectsResponse{Projects: projectsToProto(h.store.Snapshot().Projects)}), nil
+	return connect.NewResponse(&v1.ListProjectsResponse{Projects: projectsToProto(h.projects.Snapshot().Projects)}), nil
 }
 
 // Get returns one project from the current snapshot.
 func (h *Project) Get(_ context.Context, req *connect.Request[v1.GetProjectRequest]) (*connect.Response[v1.GetProjectResponse], error) {
-	r, ok := h.store.Snapshot().Project(req.Msg.GetId())
+	r, ok := h.projects.Snapshot().Project(req.Msg.GetId())
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("project not found"))
 	}
@@ -134,7 +147,7 @@ func (h *Project) CreateWorktree(ctx context.Context, req *connect.Request[v1.Cr
 	if m.BaseFromOrigin != nil { // project worktree new --base-from-origin
 		opts.BaseFromOrigin = m.GetBaseFromOrigin()
 	}
-	w, err := h.store.CreateWorktree(ctx, opts)
+	w, err := h.changes.CreateWorktree(ctx, opts)
 	if err != nil {
 		return nil, projectError(err)
 	}
@@ -145,8 +158,8 @@ func (h *Project) CreateWorktree(ctx context.Context, req *connect.Request[v1.Cr
 // remote-tracking refs, plus the branch names by recency and the default branch.
 // The default ref names the branch; CreateWorktree decides which copy per repository
 // (project.Refs.DefaultRef).
-func (h *Project) ListRefs(ctx context.Context, req *connect.Request[v1.ListRefsRequest]) (*connect.Response[v1.ListRefsResponse], error) {
-	refs, err := h.store.ListRefs(ctx, req.Msg.GetProjectId())
+func (h gitReads) ListRefs(ctx context.Context, req *connect.Request[v1.ListRefsRequest]) (*connect.Response[v1.ListRefsResponse], error) {
+	refs, err := h.git.ListRefs(ctx, req.Msg.GetProjectId())
 	if err != nil {
 		return nil, projectError(err)
 	}
@@ -161,9 +174,13 @@ func (h *Project) ListRefs(ctx context.Context, req *connect.Request[v1.ListRefs
 // thread on it, a running terminal, a workspace) is refused.
 func (h *Project) RemoveWorktree(ctx context.Context, req *connect.Request[v1.RemoveWorktreeRequest]) (*connect.Response[v1.RemoveWorktreeResponse], error) {
 	m := req.Msg
-	if err := h.store.RemoveWorktree(ctx, project.RemoveWorktreeOptions{
+	if !m.GetForce() {
+		if err := project.CheckHold(h.projects.Snapshot(), m.GetProjectId(), m.GetPath(), h.cleanupHold); err != nil {
+			return nil, projectError(err)
+		}
+	}
+	if err := h.changes.RemoveWorktree(ctx, project.RemoveWorktreeOptions{
 		ProjectID: m.GetProjectId(), Path: m.GetPath(), DeleteBranch: m.GetDeleteBranch(), Force: m.GetForce(),
-		Hold: h.cleanupHold,
 	}); err != nil {
 		return nil, projectError(err)
 	}
@@ -172,7 +189,7 @@ func (h *Project) RemoveWorktree(ctx context.Context, req *connect.Request[v1.Re
 
 // InitGit makes a project without git a git repository.
 func (h *Project) InitGit(ctx context.Context, req *connect.Request[v1.InitGitRequest]) (*connect.Response[v1.InitGitResponse], error) {
-	r, err := h.store.InitGit(ctx, req.Msg.GetId())
+	r, err := h.changes.InitGit(ctx, req.Msg.GetId())
 	if err != nil {
 		return nil, projectError(err)
 	}
@@ -181,7 +198,7 @@ func (h *Project) InitGit(ctx context.Context, req *connect.Request[v1.InitGitRe
 
 // Refresh reconciles one project (or all) and waits for fresh status.
 func (h *Project) Refresh(ctx context.Context, req *connect.Request[v1.RefreshProjectRequest]) (*connect.Response[v1.RefreshProjectResponse], error) {
-	if err := h.store.Refresh(ctx, req.Msg.GetId()); err != nil {
+	if err := h.projects.Refresh(ctx, req.Msg.GetId()); err != nil {
 		return nil, projectError(err)
 	}
 	return connect.NewResponse(&v1.RefreshProjectResponse{}), nil
@@ -197,7 +214,7 @@ func (h *Project) Watch(ctx context.Context, _ *connect.Request[v1.WatchProjects
 	defer sub.Close()
 	sendSnapshot := func() error {
 		return stream.Send(&v1.ProjectEvent{Event: &v1.ProjectEvent_Snapshot{
-			Snapshot: &v1.ProjectSnapshot{Projects: projectsToProto(h.store.Snapshot().Projects)},
+			Snapshot: &v1.ProjectSnapshot{Projects: projectsToProto(h.projects.Snapshot().Projects)},
 		}})
 	}
 	if err := sendSnapshot(); err != nil {

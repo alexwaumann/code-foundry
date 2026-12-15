@@ -131,7 +131,7 @@ func (c *comparison) markShallow(commits []CompareCommit) error {
 	return nil
 }
 
-// CompareCommits implements Store.
+// CompareCommits implements GitReader.
 func (g *Git) CompareCommits(ctx context.Context, req CompareCommitsRequest) (CompareLog, error) {
 	ctx = guarded(ctx)
 	needBase := req.Base.Kind != SourceRef || req.Head.Kind != SourceRef
@@ -184,7 +184,7 @@ func (g *Git) CompareCommits(ctx context.Context, req CompareCommitsRequest) (Co
 	return res, nil
 }
 
-// CompareCommitBody implements Store.
+// CompareCommitBody implements GitReader.
 func (g *Git) CompareCommitBody(ctx context.Context, req CompareCommitRequest) (CompareCommitMessage, error) {
 	if !isSHA(req.SHA) {
 		return CompareCommitMessage{}, fmt.Errorf("%w: %q is not a full sha", ErrInvalidArgument, req.SHA)

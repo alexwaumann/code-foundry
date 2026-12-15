@@ -48,7 +48,7 @@ var _ SkillBackend = (*skill.Store)(nil)
 type SkillDeps struct {
 	Skills   SkillBackend
 	Terminal TerminalBackend
-	Project  ProjectBackend
+	Project  ProjectLister
 	Thread   ThreadBackend
 }
 

@@ -40,7 +40,7 @@ var (
 // project and the owner of a run the way terminal.new finds a shell's.
 type ActionDeps struct {
 	Action  ActionBackend
-	Project ProjectBackend
+	Project ProjectLister
 	Thread  ThreadBackend
 	// Layout is the window shell's layout: a terminal run gets a tab in it (openTerminalTab).
 	// Nil: no tab.
@@ -473,14 +473,14 @@ func actionProject(ctx context.Context, d ActionDeps, c Context, a Args) (string
 
 // resolveProjectRef finds a registered project by id, else by name (when unique), else as
 // the deepest worktree containing an absolute path.
-func resolveProjectRef(ctx context.Context, projects ProjectBackend, ref string) (string, error) {
+func resolveProjectRef(ctx context.Context, projects ProjectLister, ref string) (string, error) {
 	return projectRef(ctx, projects, ref, true)
 }
 
 // projectRef is resolveProjectRef; unless strict, a ref that is neither an id, a name
 // nor a path is returned as it is, for the command's backend to report (a ProjectID
 // arg's RefResolver).
-func projectRef(ctx context.Context, projects ProjectBackend, ref string, strict bool) (string, error) {
+func projectRef(ctx context.Context, projects ProjectLister, ref string, strict bool) (string, error) {
 	res, err := projects.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
 	if err != nil {
 		return "", err

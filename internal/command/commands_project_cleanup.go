@@ -13,11 +13,18 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 )
 
+// WorktreeCleaner lists the projects and removes one's landed worktrees. It cannot remove a
+// worktree the cleanup rule keeps.
+type WorktreeCleaner interface {
+	ProjectLister
+	CleanupWorktrees(context.Context, *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error)
+}
+
 // ProjectCleanupDeps are project.worktree.cleanup's dependencies.
 type ProjectCleanupDeps struct {
 	// Project resolves the project and removes worktrees (ProjectService.CleanupWorktrees).
 	// Nil works like UnimplementedProjectServiceHandler.
-	Project ProjectBackend
+	Project WorktreeCleaner
 	// GitOps fetches first, the same operation git.fetch runs (so the GUI shows its
 	// toast). Nil works like UnimplementedGitOpsServiceHandler.
 	GitOps GitOpsBackend
@@ -116,7 +123,7 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 
 // fetchTarget returns the main worktree of the repository with id and whether it has
 // an origin remote (the base the cleanup rule compares with is origin/<default>).
-func fetchTarget(ctx context.Context, b ProjectBackend, id string) (main string, hasOrigin bool, err error) {
+func fetchTarget(ctx context.Context, b ProjectLister, id string) (main string, hasOrigin bool, err error) {
 	res, err := b.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
 	if err != nil {
 		return "", false, err

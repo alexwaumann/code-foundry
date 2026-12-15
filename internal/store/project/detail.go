@@ -142,7 +142,7 @@ type cleanFiles struct {
 	truncated bool
 }
 
-// WorktreeDetail implements Store.
+// WorktreeDetail implements GitReader.
 func (g *Git) WorktreeDetail(ctx context.Context, projectID, path string) (WorktreeDetail, error) {
 	path = filepath.Clean(path)
 	if real, err := filepath.EvalSymlinks(path); err == nil {

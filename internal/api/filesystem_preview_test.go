@@ -26,7 +26,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
-	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
 // testGrants is a grant table for home root with the config home at root/.code-foundry.
@@ -65,7 +64,7 @@ func TestFilesystemPreviewFile(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fake := projecttest.New(nil)
+	fake := &projectList{}
 	fake.Put(project.Project{ID: "p", Path: proj, Worktrees: []project.Worktree{
 		{ProjectID: "p", Path: proj, IsMain: true},
 		{ProjectID: "p", Path: wt},
@@ -184,7 +183,7 @@ func TestFilesystemPreviewFilePagesOrigin(t *testing.T) {
 	pages := httptest.NewServer(preview.Handler(grants, nil, slog.Default()))
 	t.Cleanup(pages.Close)
 	port := pages.Listener.Addr().(*net.TCPAddr).Port
-	route := NewFilesystem(root, projecttest.New(nil), grants).WithPagesPort(port).Route()
+	route := NewFilesystem(root, &projectList{}, grants).WithPagesPort(port).Route()
 	api := httptest.NewServer(route.Handler)
 	t.Cleanup(api.Close)
 	c := codefoundryv1connect.NewFilesystemServiceClient(api.Client(), api.URL)
@@ -228,7 +227,7 @@ func TestFilesystemPreviewFilePagesOrigin(t *testing.T) {
 
 func TestPreviewReadError(t *testing.T) {
 	root := t.TempDir()
-	h := NewFilesystem(root, projecttest.New(nil), testGrants(root))
+	h := NewFilesystem(root, &projectList{}, testGrants(root))
 	refused := fmt.Errorf("wrapped: %w", fsx.ErrNotPermitted)
 	tests := []struct {
 		name, path string
@@ -282,7 +281,7 @@ func TestFilesystemPreviewFilePageThread(t *testing.T) {
 		}
 	}
 	for _, withRoot := range []bool{true, false} {
-		h := NewFilesystem(root, projecttest.New(nil), testGrants(root))
+		h := NewFilesystem(root, &projectList{}, testGrants(root))
 		if withRoot {
 			h.WithPagesRoot(pages)
 		}

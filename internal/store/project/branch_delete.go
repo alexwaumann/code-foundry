@@ -13,7 +13,7 @@ import (
 // orchestrator told to discard a child's work deleted the branch (and origin's) with raw
 // git behind the daemon's back.
 
-// DeleteBranchOptions configures Store.DeleteBranch.
+// DeleteBranchOptions configures GitChanges.DeleteBranch.
 type DeleteBranchOptions struct {
 	ProjectID string
 	Branch    string
@@ -32,7 +32,7 @@ type DeleteBranchResult struct {
 	Local, Remote bool
 }
 
-// DeleteBranch implements Store. The default branch is refused, and so (by git) is a
+// DeleteBranch implements GitChanges. The default branch is refused, and so (by git) is a
 // branch a worktree has checked out. Neither a local nor (with Remote) an origin branch
 // of that name is ErrNotFound. Without Force both tips are checked before anything is
 // deleted (fuzz finding git 1: `git branch -d` alone passed a pushed branch, which is

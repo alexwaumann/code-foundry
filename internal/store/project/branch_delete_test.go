@@ -159,18 +159,4 @@ func TestRemoveWorktreeDeleteBranch(t *testing.T) {
 			t.Errorf("%s: branch kept = %v; want %v", c.branch, got, c.kept)
 		}
 	}
-
-	// A held worktree is refused before git runs, unless Force.
-	w := mk("held", false)
-	hold := func(Worktree) string { return "a terminal is open in it" }
-	err = h.store.RemoveWorktree(ctx, RemoveWorktreeOptions{ProjectID: r.ID, Path: w.Path, Hold: hold})
-	if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "a terminal is open in it; --force removes it anyway") {
-		t.Fatalf("held: RemoveWorktree = %v", err)
-	}
-	if _, ok := h.store.Snapshot().Worktree(r.ID, w.Path); !ok {
-		t.Fatal("held worktree removed")
-	}
-	if err := h.store.RemoveWorktree(ctx, RemoveWorktreeOptions{ProjectID: r.ID, Path: w.Path, Hold: hold, Force: true}); err != nil {
-		t.Fatalf("held, forced: %v", err)
-	}
 }

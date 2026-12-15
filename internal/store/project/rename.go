@@ -54,7 +54,7 @@ func CheckName(snap *Snapshot, id, name string) (string, error) {
 	return name, nil
 }
 
-// Rename implements Store.
+// Rename implements Registry.
 func (g *Git) Rename(ctx context.Context, id, name string) (Project, error) {
 	// One rename at a time, so two cannot both pass CheckName with the same name.
 	g.renameMu.Lock()

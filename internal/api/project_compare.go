@@ -12,6 +12,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
+// gitReads is the part of ProjectService that reads refs, diffs and commits. It holds only
+// the reader, so none of these RPCs can change a repository.
+type gitReads struct{ git project.GitReader }
+
 // diffSourceKinds maps the sources a request can name; UNSPECIFIED is each side's default.
 var diffSourceKinds = map[v1.DiffSourceKind]project.DiffSourceKind{
 	v1.DiffSourceKind_DIFF_SOURCE_KIND_MERGE_BASE:   project.SourceMergeBase,
@@ -69,7 +73,7 @@ func readError(ctx context.Context, err error) error {
 }
 
 // CompareWorktree lists what differs between two sources of a worktree.
-func (h *Project) CompareWorktree(ctx context.Context, req *connect.Request[v1.CompareWorktreeRequest]) (*connect.Response[v1.CompareWorktreeResponse], error) {
+func (h gitReads) CompareWorktree(ctx context.Context, req *connect.Request[v1.CompareWorktreeRequest]) (*connect.Response[v1.CompareWorktreeResponse], error) {
 	m := req.Msg
 	if m.GetProjectId() == "" || m.GetPath() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("project_id and path are required"))
@@ -78,7 +82,7 @@ func (h *Project) CompareWorktree(ctx context.Context, req *connect.Request[v1.C
 	if err != nil {
 		return nil, err
 	}
-	c, err := h.store.CompareWorktree(ctx, project.CompareRequest{ProjectID: m.GetProjectId(), Path: m.GetPath(), Base: base, Head: head, Paths: m.GetPaths()})
+	c, err := h.git.CompareWorktree(ctx, project.CompareRequest{ProjectID: m.GetProjectId(), Path: m.GetPath(), Base: base, Head: head, Paths: m.GetPaths()})
 	if err != nil {
 		return nil, readError(ctx, err)
 	}
@@ -99,7 +103,7 @@ func compareToProto(c project.WorktreeCompare) *v1.CompareWorktreeResponse {
 }
 
 // GetWorktreeCompareFile returns both sides of one file of a comparison.
-func (h *Project) GetWorktreeCompareFile(ctx context.Context, req *connect.Request[v1.GetWorktreeCompareFileRequest]) (*connect.Response[v1.GetWorktreeCompareFileResponse], error) {
+func (h gitReads) GetWorktreeCompareFile(ctx context.Context, req *connect.Request[v1.GetWorktreeCompareFileRequest]) (*connect.Response[v1.GetWorktreeCompareFileResponse], error) {
 	m := req.Msg
 	if m.GetProjectId() == "" || m.GetPath() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("project_id and path are required"))
@@ -108,7 +112,7 @@ func (h *Project) GetWorktreeCompareFile(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	d, err := h.store.CompareFile(ctx, project.CompareFileRequest{ProjectID: m.GetProjectId(), Path: m.GetPath(), Base: base, Head: head, File: m.GetFile(), OldPath: m.GetOldPath()})
+	d, err := h.git.CompareFile(ctx, project.CompareFileRequest{ProjectID: m.GetProjectId(), Path: m.GetPath(), Base: base, Head: head, File: m.GetFile(), OldPath: m.GetOldPath()})
 	if err != nil {
 		return nil, readError(ctx, err)
 	}
@@ -120,7 +124,7 @@ func compareSidesToProto(d project.CompareSides) *v1.GetWorktreeCompareFileRespo
 }
 
 // ListCompareCommits lists the commits of a comparison.
-func (h *Project) ListCompareCommits(ctx context.Context, req *connect.Request[v1.ListCompareCommitsRequest]) (*connect.Response[v1.ListCompareCommitsResponse], error) {
+func (h gitReads) ListCompareCommits(ctx context.Context, req *connect.Request[v1.ListCompareCommitsRequest]) (*connect.Response[v1.ListCompareCommitsResponse], error) {
 	m := req.Msg
 	if m.GetProjectId() == "" || m.GetPath() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("project_id and path are required"))
@@ -129,7 +133,7 @@ func (h *Project) ListCompareCommits(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
-	l, err := h.store.CompareCommits(ctx, project.CompareCommitsRequest{ProjectID: m.GetProjectId(), Path: m.GetPath(), Base: base, Head: head})
+	l, err := h.git.CompareCommits(ctx, project.CompareCommitsRequest{ProjectID: m.GetProjectId(), Path: m.GetPath(), Base: base, Head: head})
 	if err != nil {
 		return nil, readError(ctx, err)
 	}
@@ -142,12 +146,12 @@ func (h *Project) ListCompareCommits(ctx context.Context, req *connect.Request[v
 }
 
 // GetCompareCommit returns the message of the one commit on screen.
-func (h *Project) GetCompareCommit(ctx context.Context, req *connect.Request[v1.GetCompareCommitRequest]) (*connect.Response[v1.GetCompareCommitResponse], error) {
+func (h gitReads) GetCompareCommit(ctx context.Context, req *connect.Request[v1.GetCompareCommitRequest]) (*connect.Response[v1.GetCompareCommitResponse], error) {
 	m := req.Msg
 	if m.GetProjectId() == "" || m.GetPath() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("project_id and path are required"))
 	}
-	c, err := h.store.CompareCommitBody(ctx, project.CompareCommitRequest{ProjectID: m.GetProjectId(), Path: m.GetPath(), SHA: m.GetSha()})
+	c, err := h.git.CompareCommitBody(ctx, project.CompareCommitRequest{ProjectID: m.GetProjectId(), Path: m.GetPath(), SHA: m.GetSha()})
 	if err != nil {
 		return nil, readError(ctx, err)
 	}
