@@ -152,8 +152,13 @@ the new PR in the same repository. Handle null on earlier hosts. Read
 the updated record when needed. Never retry a write
 because a result field is missing.
 
-Allow up to eight pending calls per page and 32 calls per second across
-the plugin. Keep arguments within 8 KiB of UTF-8 JSON and responses within
+The host runs eight calls per page at once and takes 32 per second across the
+plugin. Reads past six wait their turn in the SDK, up to 64 of them, so a page can
+ask for many at once. A read that waits starts its 16 seconds when it is sent, and
+an aborted signal takes it out of the line. An action (`invoke`, `request`, a
+dialog) never waits behind reads, as the host accepts it only just after the click or key
+press it came from. Call it directly in the event handler. With eight calls
+running it fails at once with "Too many actions are running". Keep arguments within 8 KiB of UTF-8 JSON and responses within
 2 MiB. For "pr.review" and "pr.comment" the Markdown body has a separate
 allowance of 65,536 Unicode characters after trimming (up to 384 KiB of
 escaped JSON). Pass JSON booleans and numbers directly. Use the result of

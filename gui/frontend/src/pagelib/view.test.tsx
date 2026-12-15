@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testPageChannel } from "../components/plugin/testPageChannel";
 import clientScript from "../components/plugin/pageClient.js?raw";
 import { Sortable } from "./Sortable";
@@ -151,6 +151,69 @@ describe("the plugin SDK and injected client", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("with more calls than the host runs at once", () => {
+    const snap = { instance: "demo", version: 1, reads: ["thread.list"], commands: ["thread.pin"], actions: [], events: [], theme: {} };
+    const ok = { ok: true, data: { threads: [] } };
+
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("sends six reads, then each waiting one as another ends", async () => {
+      const { view, deliver, post, counts } = await loadSDK();
+      deliver("snapshot", snap);
+      const reads = Array.from({ length: 8 }, (_, limit) => view.read("thread.list", { limit }));
+      expect(counts("read")).toBe(6);
+      deliver("snapshot", { ...snap, version: 2 });
+      deliver("response", { id: 3, result: ok });
+      expect(await reads[2]).toEqual(ok);
+      expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:read", id: 7, version: 2, command: "thread.list", args: { limit: 6 } });
+      // One the host never answers makes room too.
+      vi.advanceTimersByTime(16000);
+      expect(await reads[0]).toMatchObject({ ok: false, code: "unavailable", error: "Command timed out" });
+      expect(counts("read")).toBe(8);
+    });
+
+    it("sends an action within the click that made it, however many reads wait", async () => {
+      const { view, deliver, post } = await loadSDK();
+      deliver("snapshot", snap);
+      for (let i = 0; i < 70; i++) void view.read("thread.list");
+      const pin = () => view.invoke("thread.pin", { pinned: true });
+      const first = pin();
+      expect(post.mock.calls.at(-1)?.[0]).toMatchObject({ type: "cf:view:invoke", id: 7 });
+      void pin();
+      expect(await pin()).toMatchObject({ ok: false, reason: "failed", error: "Too many actions are running" });
+      deliver("response", { id: 7, result: { ok: true } });
+      expect((await first).ok).toBe(true);
+      void pin();
+      expect(post.mock.calls.at(-1)?.[0]).toMatchObject({ type: "cf:view:invoke", id: 9 });
+    });
+
+    it("refuses a read past the 64 that wait, and drops one that is cancelled while it waits", async () => {
+      const { view, deliver, counts } = await loadSDK();
+      deliver("snapshot", snap);
+      const controller = new AbortController();
+      for (let i = 0; i < 6; i++) void view.read("thread.list");
+      const waiting = view.read("thread.list", {}, controller.signal);
+      for (let i = 0; i < 63; i++) void view.read("thread.list");
+      expect(await view.read("thread.list")).toEqual({ ok: false, error: "Too many calls are waiting", reason: "failed", code: "unavailable" });
+      controller.abort();
+      expect(await waiting).toEqual({ ok: false, error: "Read cancelled", reason: "cancelled" });
+      expect(counts("cancelRead")).toBe(0);
+      void view.read("thread.list");
+      expect(counts("read")).toBe(6);
+    });
+
+    it("starts no more than 24 reads a second", async () => {
+      const { view, deliver, counts } = await loadSDK();
+      deliver("snapshot", snap);
+      for (let i = 0; i < 30; i++) void view.read("thread.list");
+      for (let id = 1; id <= 24; id++) deliver("response", { id, result: ok });
+      expect(counts("read")).toBe(24);
+      vi.advanceTimersByTime(1000);
+      expect(counts("read")).toBe(30);
+    });
   });
 
   it("uses request names from the latest model and correlates out-of-order replies", async () => {

@@ -64,16 +64,35 @@
   /** @typedef {{ok: boolean, error?: string, code?: import("../../pagelib/view").PageErrorCode, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
   /** @type {Map<number, (result: Reply) => void>} */
   const calls = new Map();
-  // Calls the page has made and the host has not been sent. A page can call before it is
-  // connected, in its first script.
+  // The host runs eight calls of a page at once and refuses a ninth, so the rest wait here.
+  // An action never waits for one that is running: the host takes it only just after the
+  // click it came from. So reads leave it two places. The daemon takes 32 calls a second from
+  // a plugin, and reads start at a pace that leaves room in that too.
+  const maxCalls = 8;
+  const maxReads = 6;
+  const maxReadsPerSecond = 24;
   const maxWaiting = 64;
+  // A page can call before it is connected, in its first script.
   const connectWait = 16000;
-  /** @type {Set<() => void>} */
+  /** @typedef {{start: () => void, read: boolean, connected: () => boolean}} Waiting */
+  /** @type {Set<Waiting>} */
   const line = new Set();
+  let reading = 0;
+  /** When the last reads started, a second's worth. @type {number[]} */
+  const readTimes = [];
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let pace;
+  function readRoom() {
+    if (reading >= maxReads || calls.size >= maxCalls) return false;
+    const wait = readTimes.length < maxReadsPerSecond ? 0 : 1000 - (performance.now() - readTimes[0]);
+    if (wait > 0) pace ??= setTimeout(() => { pace = undefined; pumpCalls(); }, wait);
+    return wait <= 0;
+  }
   function pumpCalls() {
-    for (const start of line) {
-      line.delete(start);
-      start();
+    for (const call of line) {
+      if (!call.connected() || !(call.read ? readRoom() : calls.size < maxCalls)) continue;
+      line.delete(call);
+      call.start();
     }
   }
   /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @returns {Promise<Reply>} */
@@ -94,10 +113,11 @@
         : credential ? !capture && typeof command === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(command)
         : !snapshot || allowed?.includes(command);
     };
-    const unavailable = "Command unavailable or too many pending calls";
-    if (connected() ? !available() || calls.size >= 8 : line.size >= maxWaiting) {
-      return Promise.resolve(failure(unavailable, "failed"));
-    }
+    const unavailable = "Command unavailable: " + command;
+    if (connected() && !available()) return Promise.resolve(failure(unavailable, "failed"));
+    const waits = read || !connected();
+    if (!waits && calls.size >= maxCalls) return Promise.resolve(failure("Too many actions are running", "unavailable"));
+    if (waits && line.size >= maxWaiting) return Promise.resolve(failure("Too many calls are waiting", "unavailable"));
     // Fail locally before an oversized request can be dropped by the
     // native relay. The host independently checks each field and body.
     if (type === "dialog" || type === "invoke" || (artifact && type === "read")) {
@@ -119,9 +139,10 @@
       const finish = (result) => {
         signal?.removeEventListener("abort", abort);
         clearTimeout(timer);
-        line.delete(start);
-        calls.delete(id);
+        line.delete(waiting);
+        if (calls.delete(id) && read) reading--;
         resolve(type !== "read" && !result.ok && !result.reason ? { ...result, reason: "failed" } : result);
+        pumpCalls();
       };
       /** @param {string} error @param {string} reason */
       const stop = (error, reason) => {
@@ -132,11 +153,16 @@
       const abort = () => { stop(cancelled, "cancelled"); };
       const start = () => {
         clearTimeout(timer);
-        if (!available() || calls.size >= 8) {
+        if (!available()) {
           finish(failure(unavailable, "failed"));
           return;
         }
         id = ++seq;
+        if (read) {
+          reading++;
+          readTimes.push(performance.now());
+          if (readTimes.length > maxReadsPerSecond) readTimes.shift();
+        }
         // The host bounds the prompt separately from each RPC.
         timer = type === "dialog" ? undefined : setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : 16000);
         calls.set(id, finish);
@@ -146,12 +172,11 @@
           finish({ ok: false, error: "Invalid arguments", ...(type === "read" && { code: "invalid" }) });
         }
       };
+      const waiting = { start, read, connected };
       signal?.addEventListener("abort", abort, { once: true });
-      if (connected()) start();
-      else {
-        line.add(start);
-        timer = setTimeout(() => { stop("The page did not connect to Code Foundry", "timeout"); }, connectWait);
-      }
+      if (!connected()) timer = setTimeout(() => { if (!connected()) stop("The page did not connect to Code Foundry", "timeout"); }, connectWait);
+      line.add(waiting);
+      pumpCalls();
     });
   }
 
