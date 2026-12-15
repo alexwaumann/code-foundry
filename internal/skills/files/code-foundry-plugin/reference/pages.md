@@ -89,7 +89,8 @@ focusing or detaching a companion terminal for a task.
 `reads` and `commands`, and **Details**, name the ones that apply to this view. Thread-specific operations only appear in a thread
 view. A global view can read lists without a selected thread.
 
-For example, import `view` from `@cf/view` or use `window.cfView`. Wait for the first snapshot.
+For example, import `view` from `@cf/view` or use `window.cfView`. A call made
+before the page is connected, such as a read in its first script, is sent once it is.
 
 ```js
 async function recent() {

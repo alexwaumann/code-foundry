@@ -114,6 +114,45 @@ describe("the plugin SDK and injected client", () => {
     expect(counts("unwatchResource")).toBe(2);
   });
 
+  it("holds calls made before the page is connected, then sends them in order", async () => {
+    const { view, deliver, counts, post } = await loadSDK();
+    const read = view.read("thread.list", { limit: 1 });
+    const action = view.invoke("thread.pin", { pinned: true });
+    const refused = view.read("project.list");
+    expect(counts("read") + counts("invoke")).toBe(0);
+    deliver("snapshot", { instance: "demo", version: 3, reads: ["thread.list"], commands: ["thread.pin"], actions: [], events: [], theme: {} });
+    expect(post.mock.calls.map(([msg]) => msg)).toEqual(expect.arrayContaining([
+      { type: "cf:view:read", id: 1, version: 3, command: "thread.list", args: { limit: 1 } },
+      { type: "cf:view:invoke", id: 2, version: 3, command: "thread.pin", args: { pinned: true } },
+    ]));
+    // The host's word decides once it is there.
+    expect(await refused).toMatchObject({ ok: false, code: "failed" });
+    deliver("response", { id: 1, result: { ok: true, data: { threads: [] } } });
+    deliver("response", { id: 2, result: { ok: true } });
+    expect(await read).toMatchObject({ ok: true, data: { threads: [] } });
+    expect((await action).ok).toBe(true);
+  });
+
+  it("lets go of a call waiting for the connection when it is cancelled or the page never connects", async () => {
+    vi.useFakeTimers();
+    try {
+      const { view, deliver, counts } = await loadSDK();
+      const controller = new AbortController();
+      const cancelled = view.read("thread.list", {}, controller.signal);
+      controller.abort();
+      expect(await cancelled).toEqual({ ok: false, error: "Read cancelled", reason: "cancelled" });
+      const read = view.read("thread.list");
+      const action = view.invoke("thread.pin", { pinned: true });
+      vi.advanceTimersByTime(16000);
+      expect(await read).toMatchObject({ ok: false, code: "unavailable", error: "The page did not connect to Code Foundry" });
+      expect(await action).toMatchObject({ ok: false, reason: "timeout", error: "The page did not connect to Code Foundry" });
+      deliver("snapshot", { instance: "demo", version: 1, reads: ["thread.list"], commands: ["thread.pin"], actions: [], events: [], theme: {} });
+      expect(counts("read") + counts("invoke") + counts("cancelRead") + counts("cancelInvoke")).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("uses request names from the latest model and correlates out-of-order replies", async () => {
     const { view, deliver, counts, post } = await loadSDK();
     const snapshot = { instance: "counter", version: 2, reads: [], actions: ["count"], commands: [], requests: ["set-count"], events: [], theme: {} };

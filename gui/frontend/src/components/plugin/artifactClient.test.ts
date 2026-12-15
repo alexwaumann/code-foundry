@@ -55,7 +55,6 @@ it("keeps credential values and plugin identity out of the SDK calls", async () 
   const { sdk, post, receive } = load(false);
   const credentials = sdk.credentials;
   if (!credentials) throw new Error("Missing credential SDK");
-  await expect(credentials.status("tracker")).resolves.toMatchObject({ ok: false });
   receive("snapshot", { instance: "demo", version: 2, theme: {}, events: [], scheme: "light" });
   await expect(credentials.configure("other/key")).resolves.toMatchObject({ ok: false });
   expect(post).not.toHaveBeenCalled();
@@ -73,14 +72,20 @@ it("keeps credential values and plugin identity out of the SDK calls", async () 
   await expect(credentials.configure("tracker")).resolves.toMatchObject({ ok: false });
 });
 
-it("allows early artifact reads and leaves startup checks in place for plugins", async () => {
+it("sends an artifact's early reads at once and holds a plugin's until it is connected", async () => {
   const { sdk, post, receive } = load(true);
   const read = sdk.read("pr.viewer");
   expect(post).toHaveBeenCalledWith({ type: "cf:view:read", id: 1, command: "pr.viewer", args: {}, version: 1 });
   const result = { ok: true, asked: false, data: { authenticated: false }, exitCode: 0, message: "" };
   receive("response", { id: 1, result });
   await expect(read).resolves.toEqual(result);
-  await expect(load(false).sdk.read("pr.viewer")).resolves.toMatchObject({ ok: false });
+  const plugin = load(false);
+  const early = plugin.sdk.read("pr.viewer");
+  expect(plugin.post).not.toHaveBeenCalled();
+  plugin.receive("snapshot", { instance: "demo", version: 4, theme: {}, events: [], reads: ["pr.viewer"], scheme: "light" });
+  expect(plugin.post).toHaveBeenCalledExactlyOnceWith({ type: "cf:view:read", id: 1, command: "pr.viewer", args: {}, version: 4 });
+  plugin.receive("response", { id: 1, result });
+  await expect(early).resolves.toEqual(result);
   await expect(sdk.read("pr.branch", { repo: "a/b", branch: "b".repeat(8192) })).resolves.toMatchObject({ ok: false, code: "invalid" });
   expect(post).toHaveBeenCalledTimes(1);
 });
