@@ -17,7 +17,7 @@ import type { World } from "./world";
 /** project.EmptyTree. */
 export const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const PAGE_FILES = 2000;
-const CHANGES: Record<string, FileChange> = {
+export const CHANGES: Record<string, FileChange> = {
   A: "added", M: "modified", D: "deleted", R: "renamed", C: "copied", T: "type-changed", U: "conflicted", "?": "untracked",
 };
 const KINDS = { "merge-base": Kind.MERGE_BASE, "working-tree": Kind.WORKING_TREE, index: Kind.STAGED, ref: Kind.REF, empty: Kind.REF };
@@ -125,11 +125,17 @@ export function gitFile(world: World, a: ReadTypes["git.file"][0]): GitFileVersi
   const files = checkout(world, a);
   checkPageRead(cleanAbs(`${a.worktree}/${a.path}`));
   const v = asked(() => version(files, a, a.source, a.path));
-  const bytes = v.contents ?? new Uint8Array();
-  const out = { exists: !!v.present, revision: revision(v), size: v.present ? bytes.length : 0, binary: !!v.binary, submodule: false, truncated: bytes.length > 1 << 20 };
+  const out = sideOf(v);
   if (a.revision && a.revision !== out.revision) throw pageReadFailed(`${a.path} has changed since the comparison`, "changed");
+  return out;
+}
+
+/** One side of a file as a page gets it, with at most so many bytes of it. */
+export function sideOf(v: Version, most = 1 << 20): GitFileVersion {
+  const bytes = v.contents ?? new Uint8Array();
+  const out = { exists: !!v.present, revision: revision(v), size: v.present ? bytes.length : 0, binary: !!v.binary, submodule: false, truncated: bytes.length > most };
   if (!v.present) return out;
-  const part = bytes.subarray(0, 1 << 20);
+  const part = bytes.subarray(0, most);
   if (!v.binary) {
     try {
       return { ...out, text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(part, { stream: out.truncated }) };

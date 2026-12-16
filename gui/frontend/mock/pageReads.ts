@@ -25,6 +25,8 @@ import { gitCommit, gitLog, gitRefs } from "./gitLog";
 import { gitWorktrees } from "./gitWorktrees";
 import { resolveId } from "./invoke";
 import { fileRead, fileStat } from "./pageFiles";
+import { fileSearchReads } from "./pageFileSearch";
+import { ownReads } from "./pageOwnReads";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { fixturePng } from "./png";
 import type { World } from "./world";
@@ -39,7 +41,7 @@ export interface PageRead {
   thread?: string;
   signal: AbortSignal;
 }
-type Answer = (read: PageRead) => unknown;
+export type Answer = (read: PageRead) => unknown;
 
 /** A message as a page gets it: every field, also one with its zero value. */
 const message = <D extends DescMessage>(schema: D, init: MessageInitShape<D>) => toJson(schema, create(schema, init), { alwaysEmitImplicit: true });
@@ -202,6 +204,8 @@ const reads: Record<string, Answer> = {
     if (!id) throw pageReadRefused("name a thread with id");
     return threadSummary(message(ThreadSchema, getThread(world, resolveId("thread", id, [...world.threads.keys()]), false)));
   },
+  ...fileSearchReads,
+  ...ownReads,
   "project.list": (read) => command(read, "project.list", {}),
   "workspace.list": (read) => command(read, "workspace.list", {}),
 };

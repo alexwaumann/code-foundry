@@ -27,8 +27,10 @@ import { verb, type CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
 import { Hub } from "./hub";
+import type { DictationTranscript } from "../src/pagelib/operations";
 
 type SnapshotInit = MessageInitShape<typeof DictationSnapshotSchema>;
+type TranscriptInit = Omit<DictationTranscript, "endReason"> & { endReason?: string };
 type SessionEventInit = MessageInitShape<typeof DictationSessionEventSchema>;
 
 export const MODEL_NAME = "ggml-large-v3-turbo-q8_0.bin";
@@ -139,7 +141,12 @@ interface MockSession {
   ended: DictationEndReason | null;
   /** Set between Stop with flush and the session's end (DictationSession.stopping). */
   stopping: boolean;
+  /** What it heard so far (Store.Transcript). */
+  phrases: string[];
 }
+
+const newSession = (clientId: string): MockSession => ({ id: `dict-${randomBytes(8).toString("hex")}`, clientId, startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false, phrases: [] });
+const MAX_PHRASES = 500;
 
 export class MockDictation {
   private downloaded = false;
@@ -156,8 +163,12 @@ export class MockDictation {
   private hardware = M4;
   private session: MockSession | null = null;
   private readonly ended = new Map<string, MockSession>();
+  /** The session that began last, open or not. */
+  private latest: MockSession | null = null;
   private script = { phrases: DEFAULT_PHRASES, gapMs: 1000, flush: "", loadMs: 800, silence: false };
   private readonly hub = new Hub<SnapshotInit>();
+  /** A phrase was heard. */
+  private readonly heard = new Hub<true>();
   /** "start <client>", "stop <session> <flush>", "download", "cancel", "remove", "denied <bool>", "composer <bool>", "allow". */
   calls: string[] = [];
 
@@ -175,6 +186,7 @@ export class MockDictation {
   reset(): void {
     this.endSession(DictationEndReason.DISABLED);
     this.ended.clear();
+    this.latest = null;
     this.stopDownload();
     this.downloaded = false;
     this.unloaded = false;
@@ -257,6 +269,28 @@ export class MockDictation {
     return this.hub.subscribe(signal, [this.snapshot()]);
   }
 
+  private say(s: MockSession, text: string): void {
+    s.phrases.push(text);
+    s.hub.publish({ event: { case: "phrase", value: { text } } });
+    this.heard.publish(true);
+  }
+
+  /** Store.Transcript: the session that began last, open or not. */
+  transcript(): TranscriptInit {
+    const s = this.latest;
+    if (!s) return { open: false, phrases: [], dropped: 0 };
+    return {
+      id: s.id, clientId: s.clientId, open: s.ended === null, startedAt: s.startedAt.toISOString(),
+      ...(s.ended === null ? {} : { endReason: `DICTATION_END_REASON_${DictationEndReason[s.ended]}` }),
+      phrases: s.phrases.slice(-MAX_PHRASES), dropped: Math.max(0, s.phrases.length - MAX_PHRASES),
+    };
+  }
+
+  /** What to look at the snapshot and the transcript again for. */
+  changes(signal: AbortSignal): AsyncIterable<unknown>[] {
+    return [this.hub.subscribe(signal), this.heard.subscribe(signal)];
+  }
+
   // ---- downloads ----
 
   startDownload(): SnapshotInit {
@@ -316,7 +350,7 @@ export class MockDictation {
       if (this.session.clientId === clientId && !this.session.stopping) return this.session.id;
       throw new ConnectError("another composer is dictating; stop it first", Code.Aborted);
     }
-    const s: MockSession = { id: `dict-${randomBytes(8).toString("hex")}`, clientId, startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false };
+    const s = newSession(clientId);
     this.session = s;
     if (this.unloaded) {
       this.loading = true;
@@ -337,6 +371,7 @@ export class MockDictation {
       }
       s.startedAt = new Date();
     }
+    this.latest = s;
     this.play(s);
     this.publish();
     return s.id;
@@ -355,7 +390,7 @@ export class MockDictation {
     this.script.phrases.forEach((text, i) => {
       s.timers.push(
         setTimeout(() => {
-          s.hub.publish({ event: { case: "phrase", value: { text } } });
+          this.say(s, text);
         }, this.script.gapMs * (i + 1)),
       );
     });
@@ -377,7 +412,7 @@ export class MockDictation {
       s.stopping = true;
       this.publish();
     }
-    if (flush && this.script.flush) s.hub.publish({ event: { case: "phrase", value: { text: this.script.flush } } });
+    if (flush && this.script.flush) this.say(s, this.script.flush);
     this.endSession(flush ? DictationEndReason.STOPPED : DictationEndReason.DISCARDED);
   }
 
@@ -467,8 +502,7 @@ export class MockDictation {
       // After the setting: turning it off clears the error.
       if (state === "download-failed") this.error = DOWNLOAD_FAILED;
       if (state === "listening") {
-        const s: MockSession = { id: `dict-${randomBytes(8).toString("hex")}`, clientId: "cli", startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false };
-        this.session = s;
+        this.session = this.latest = newSession("cli");
       }
     }
     this.publish();

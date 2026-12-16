@@ -821,6 +821,17 @@ export interface BoardThread {
 /** A task with its worker, as a snapshot's task. */
 export type BoardTask = MockTask & { thread: BoardThread | null };
 
+/** ember.Unclosed: "report" or "pieces" when t waits on Ember alone, else "". */
+export function unclosed(t: BoardTask, all: BoardTask[]): "" | "report" | "pieces" {
+  if (!open(t.state)) return "";
+  const pieces = all.filter((c) => c.parentId === t.id);
+  if (pieces.length > 0) return pieces.some((c) => open(c.state)) ? "" : "pieces";
+  const w = t.thread;
+  if (t.state !== EmberTaskState.DOING || !w || w.removed || !w.report) return "";
+  if (![ThreadReportStatus.DONE, ThreadReportStatus.FINISHED, ThreadReportStatus.FAILED, ThreadReportStatus.BLOCKED].includes(w.report.status)) return "";
+  return w.working || w.waitsOnUser ? "" : "report";
+}
+
 /** NewTask. */
 export interface NewTask {
   requestId?: string;

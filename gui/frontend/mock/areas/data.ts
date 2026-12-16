@@ -8,8 +8,10 @@ import { verb } from "../command";
 import { CommandError } from "../errors";
 import { DATA, type DataResource } from "../gen";
 import { goQuote } from "../invoke";
-import { pageReadRefused } from "../pageReadFailed";
+import { threadRefusal } from "../pageOwnReads";
+import { pageReadFailed, pageReadRefused } from "../pageReadFailed";
 import { pageResource, watchPageResource, type PageCaller } from "../pageResources";
+import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 
 /** Operation.CheckCaller: why this is no resource to read, or to watch, if it is none. */
@@ -21,9 +23,11 @@ function refusal(resource: string, watch: boolean): string | undefined {
 interface Asked { resource: string; argsJson: string; select: string[]; threadId: string }
 
 /** A query as a page could ask it, and who asks: a thread that a resource takes is the caller's when the arguments name none. */
-function asked({ resource, argsJson, select, threadId }: Asked, watch: boolean) {
+function asked(world: World, { resource, argsJson, select, threadId }: Asked, watch: boolean) {
   const why = refusal(resource, watch);
   if (why) throw pageReadRefused(why);
+  const kept = threadRefusal(world, resource, threadId);
+  if (kept) throw pageReadFailed(kept, "invalid");
   const caller: PageCaller = { path: "", view: "", check: () => {}, thread: threadId };
   let args: unknown;
   try { args = JSON.parse(argsJson || "{}"); } catch { /* refused as it is */ }
@@ -68,7 +72,7 @@ export const commands: AreaCommands = (world) => [
   }),
   verb("data.read", {
     run: async (ctx, a) => {
-      const { caller, query } = asked({ resource: a.resource ?? "", argsJson: a.args ?? "", select: selectPaths(a.select), threadId: ctx?.activeThreadId ?? "" }, false);
+      const { caller, query } = asked(world, { resource: a.resource ?? "", argsJson: a.args ?? "", select: selectPaths(a.select), threadId: ctx?.activeThreadId ?? "" }, false);
       const resultJson = await pageResource(world, caller, query, new AbortController().signal);
       return { message: JSON.stringify(JSON.parse(resultJson), null, 2), resultJson };
     },
@@ -80,7 +84,7 @@ export const commands: AreaCommands = (world) => [
 
 export const dataService: AreaService<typeof DataService> = (world) => ({
   watch: async function* (req, ctx) {
-    const { caller, query } = asked(req, true);
+    const { caller, query } = asked(world, req, true);
     yield { heartbeat: {} };
     yield* watchPageResource(world, caller, query, ctx.signal);
   },

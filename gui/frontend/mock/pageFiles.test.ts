@@ -33,9 +33,9 @@ it("cuts a file into parts that are its bytes, as the daemon does", () => {
 it("says what is at a path, and refuses what no page reads", () => {
   const disk = files();
   const path = `${HOME}/notes/shot.png`;
-  expect(fileStat(disk, { path })).toEqual({ path, exists: false, isDir: false, size: 0, outsideHome: false, editable: false });
+  expect(fileStat(disk, { path })).toEqual({ path, exists: false, isDir: false, size: 0, outsideHome: false, editable: false, viewable: false });
   write(disk, path, new Uint8Array([1, 2]));
-  expect(fileStat(disk, { base: "~/notes", path: "shot.png" })).toMatchObject({ path, exists: true, size: 2, mime: "image/png", media: "image" });
+  expect(fileStat(disk, { base: "~/notes", path: "shot.png" })).toMatchObject({ path, exists: true, size: 2, mime: "image/png", media: "image", viewable: true });
   expect(fileStat(disk, { path: "~/notes" })).toMatchObject({ exists: true, isDir: true });
   expect(() => fileRead(disk, { path: "~/notes" })).toThrow("is a folder");
   expect(code(() => fileRead(disk, { path: "~/notes/none" }))).toBe("not-found");

@@ -358,6 +358,7 @@ export function suggestIncludeIgnored(
   effective: readonly string[],
   text: string,
   limit: number,
+  hidden: (rel: string) => boolean = () => false,
 ) {
   if (limit < 0) throw invalid(`limit ${String(limit)} is negative`);
   if (!git)
@@ -366,7 +367,7 @@ export function suggestIncludeIgnored(
       Code.FailedPrecondition,
     );
   const n = Math.min(limit === 0 ? DEFAULT_SUGGEST : limit, MAX_SUGGEST);
-  const entries = ignoredOf(projectId);
+  const entries = ignoredOf(projectId).filter((e) => !hidden(e.path));
   const t = text.trim();
   const textError = t === "" ? "" : includePatternError(t);
   const textPats = t === "" || textError ? [] : compile([t]);

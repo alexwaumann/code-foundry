@@ -1,0 +1,125 @@
+// @vitest-environment node
+import { create } from "@bufbuild/protobuf";
+import { ConnectError } from "@connectrpc/connect";
+import { expect, it } from "vitest";
+import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
+import { DictationEndReason } from "../src/gen/codefoundry/v1/dictation_pb";
+import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import type { ReadTypes } from "../src/pagelib/operations";
+import { EMBER_THREAD } from "./ember";
+import { MockFiles } from "./files";
+import { HOME, setMockFiles } from "./filesystem";
+import { pageResource, watchPageResource, type PageCaller } from "./pageResources";
+import { World } from "./world";
+
+const page: PageCaller = { path: "", view: "", check: () => {} };
+const root = `${HOME}/src/code-foundry`;
+
+function fixture() {
+  const world = new World();
+  world.files = new MockFiles(() => undefined);
+  world.ember.reset();
+  const read = async <N extends keyof ReadTypes>(resource: N, args: object = {}, signal = new AbortController().signal) =>
+    JSON.parse(await pageResource(world, page, { resource, argsJson: JSON.stringify(args) }, signal)) as ReadTypes[N][1];
+  const failure = (resource: keyof ReadTypes, args: object = {}) => read(resource, args).then(
+    () => { throw new Error("it was read"); },
+    (err: unknown) => {
+      const e = ConnectError.from(err);
+      return [e.findDetails(PageReadFailureSchema)[0]?.code, e.rawMessage];
+    });
+  return { world, read, failure };
+}
+
+/** The values of a watch from its first on, one for each call. */
+function watch<N extends keyof ReadTypes>(world: World, resource: N, args: object = {}) {
+  const stop = new AbortController();
+  const it = watchPageResource(world, page, { resource, argsJson: JSON.stringify(args) }, stop.signal);
+  const next = async () => {
+    const { value } = await it.next();
+    return value && "dataJson" in value ? JSON.parse(value.dataJson ?? "null") as ReadTypes[N][1] : value as unknown as { code: string };
+  };
+  return { next, stop: () => { stop.abort(); } };
+}
+
+it("reads Ember's board with why a task is open", async () => {
+  const { world, read, failure } = fixture();
+  const { tasks } = await read("ember.board");
+  expect(tasks.map((t) => t.id)).toEqual(world.ember.list().map((t) => t.id));
+  for (const t of tasks) expect(await read("ember.task", { id: t.id })).toEqual(t);
+  expect(await failure("ember.task", { id: "t-none" })).toEqual(["not-found", 'Ember has no task with the id "t-none"']);
+  const { memories } = await read("ember.reset.review");
+  expect((await read("ember.memory.list")).entries).toHaveLength(memories);
+  expect(await failure("ember.request.messages", { from: "soon" })).toEqual(["invalid", "from: use a local date (YYYY-MM-DD)"]);
+  expect(await failure("ember.recall", { around: "i", query: "x" })).toEqual(["invalid", "around is in place of a search: give nothing else with it"]);
+  expect((await read("ember.recall", { limit: 1 })).entries).toHaveLength(1);
+});
+
+it("gives Ember's thread and the user what another thread does not get", async () => {
+  const { world } = fixture();
+  world.settings.update({ "ember.enabled": "true" });
+  const other = [...world.threads.keys()].find((id) => id !== EMBER_THREAD) ?? "";
+  const read = (resource: string, thread: string) => Promise.resolve(world.invoke("data.read", create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: thread }), { resource }))
+    .then(() => "read", (err: unknown) => ConnectError.from(err).rawMessage);
+  const asked = ["ember.board", "ember.memory.list", "ember.archive.list"];
+  const who = async (thread: string) => Promise.all(asked.map((r) => read(r, thread)));
+  expect(await who("")).toEqual(["read", "read", "read"]);
+  expect(await who(EMBER_THREAD)).toEqual(["read", "read", "only the user can read this at the command line, not a thread"]);
+  expect((await who(other))[1]).toBe("only the user and Ember can read this at the command line, not another thread");
+});
+
+it("watches the board, the searches and what is dictated", async () => {
+  const { world } = fixture();
+  const board = watch(world, "ember.board");
+  expect(await board.next()).toHaveProperty("tasks");
+  const id = world.ember.addTask({ title: "Try the board", detail: "", state: 1, parentId: "", threadId: "" });
+  expect((await board.next() as ReadTypes["ember.board"][1]).tasks.map((t) => t.id)).toContain(id);
+  board.stop();
+
+  const entry = world.searches.recordFind("resize", 3);
+  const search = watch(world, "search.get", { id: entry.id });
+  expect(await search.next()).toMatchObject({ mode: "SEARCH_MODE_FIND", findHits: 3, hits: [] });
+  world.searches.forget(entry.id ?? "");
+  expect(await search.next()).toMatchObject({ code: "not-found" });
+  search.stop();
+
+  const said = watch(world, "dictation.session");
+  expect(await said.next()).toEqual({ open: false, phrases: [], dropped: 0 });
+  world.dictation.control(new URLSearchParams({ state: "listening" }));
+  expect(await said.next()).toMatchObject({ open: true, clientId: "cli" });
+  world.dictation.endSession(DictationEndReason.SILENCE);
+  expect(await said.next()).toMatchObject({ open: false, endReason: "DICTATION_END_REASON_SILENCE" });
+  said.stop();
+});
+
+it("finds files but those that a page may not read", async () => {
+  const { world, read, failure } = fixture();
+  setMockFiles("repo-cf", ["src/resize.ts", "docs/resize.md"]);
+  const checkouts = [root];
+  const contents = new TextEncoder().encode("// resize\n");
+  world.files?.writeFile({ baseDir: root, path: "src/resize.ts", contents, modifiedAt: 0n, size: 0n, force: false, create: true });
+  expect((await read("file.search", { checkouts, query: "resize", filesOnly: true })).matches.map((m) => m.path).sort()).toEqual(["docs/resize.md", "src/resize.ts"]);
+  const one = await read("file.search.text", { checkouts, query: "resize", limit: 1 });
+  expect(one).toMatchObject({ truncated: true, caseSensitive: false, files: [{ path: "docs/resize.md", lines: [{ line: 1 }] }] });
+  expect(await read("file.infer", { checkouts, path: "resize.ts" })).toEqual({ matches: [{ projectId: "repo-cf", checkout: root, path: "src/resize.ts", ignored: false }], more: false });
+  expect((await read("checkout.skills", { checkouts, user: true })).skills.map((s) => s.checkout)).toContain(root);
+  expect(await read("file.ignored", { projectId: "repo-cf", text: "*.local" })).toHaveProperty("entries");
+
+  // The home folder is a project of its own here, with a key in it.
+  const cf = world.projects.get("repo-cf");
+  if (!cf) throw new Error("no project");
+  world.projects.set("home", { ...cf, id: "home", path: HOME, worktrees: cf.worktrees.slice(0, 1).map((w) => ({ ...w, path: HOME })) });
+  setMockFiles("home", [".ssh/id_resize", "notes/resize.md"]);
+  const home = { checkouts: [HOME], query: "resize" };
+  expect((await read("file.search", { ...home, filesOnly: true })).matches.map((m) => m.path)).toEqual(["notes/resize.md"]);
+  expect((await read("file.search.text", home)).files.map((f) => f.path)).toEqual(["notes/resize.md"]);
+  expect((await failure("file.directories", { prefix: "~/.ssh/" }))[0]).toBe("invalid");
+  expect((await read("file.directories", { prefix: "~/" })).entries.length).toBeGreaterThan(0);
+  expect(await failure("file.search", { checkouts: ["/nowhere"] })).toEqual(["not-found", "no project has a checkout at /nowhere"]);
+  expect((await failure("file.infer", { checkouts, path: "../x" }))[1]).toBe("path is not the plain relative path of a file");
+});
+
+it("reads the user's preferences", async () => {
+  const { read } = fixture();
+  const { entries, injected } = await read("memory.get");
+  expect(entries.filter((e) => e.injected)).toHaveLength(injected);
+});
