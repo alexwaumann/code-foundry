@@ -232,6 +232,31 @@ The limit is a quarter of a second: a watch that needs longer, as one that has t
 comes after the others. So where you join two lists, keep one row for each `id`: for that moment an
 item can be in both, or in neither. A backend and `data watch` have a stream for each watch, and no such promise.
 
+## After an action
+
+When an action of the page has succeeded, the page's watches already show what it changed by the
+time the code after the `await` runs, and React has drawn it. This goes for the methods `invoke`,
+`request` and `act` of a plugin's page, and for `cf.run` in an HTML file. So do not read again, keep
+a copy of the new value, or wait for the watch:
+
+```js
+save.onclick = async () => {
+  const result = await cfView.invoke("thread.rename", { name: field.value })
+  if (!result.ok) return showError(result.error)
+  field.hidden = true // the heading, drawn from a watch of "thread.get", has the new name
+}
+```
+
+- The result waits for this, for one second at most. Most actions take a few milliseconds longer.
+  What takes longer than that, as what GitHub has to be asked for again, comes to its watch later.
+- It is the state when the action replied. Something that goes on after that is not over: the checks
+  of a merge, the setup of a new thread, a push or a run of an action that gave you its id. Watch that.
+- A failed action replies at once. If it did change something, the watches show it soon after.
+- Only the watches of the page that asked. Other pages, a backend (`pluginsdk.Watch`) and `data watch`
+  hear of it as soon as it is read, which can be after `Invoke` has returned.
+- In React, a function made in one render keeps the `data` of that render, also after an `await`. Use
+  the new value in the next render, or keep it in a ref.
+
 ## Why a read failed
 
 A failed `read`, `watch` update or `useResource` value has a `code` beside `error`. Show

@@ -1,0 +1,102 @@
+package plugin
+
+import (
+	"context"
+	"fmt"
+	"time"
+)
+
+// settleWait is the longest that a page waits for the result of its action because of what it
+// watches. It is more than pageWait, since a reply that comes too early is what the page cannot
+// make up for: its code goes on with what it was shown before. It is no longer than people take
+// an action for one that is still under way. Reads of the disk and of the daemon's own stores
+// take a few milliseconds, and git in a very large repository some hundred.
+const settleWait = time.Second
+
+// settling waits until a page shows what had changed by some moment. The pool's lock guards it.
+type settling struct {
+	// need is the change that each feed still has to show. One that is read ever again is done
+	// with the first read that has this change, so a stream does not hold it up.
+	need map[*pageFeed]uint64
+	done chan struct{} // closed when need is empty, which is so once the page has ended
+}
+
+// SettlePageWatches returns when the open page called session was told everything that had
+// changed before the call, as far as it watches it: every watch that was out of date is read
+// again, and its group has let it go. The window calls it when an action of the page has
+// succeeded, and hands the page the result after the message of the returned number (Taken), so
+// that the page's code goes on with watches that show what the action did.
+//
+// Nobody waits for a read that waits for the network, nor for longer than settleWait, and what
+// changes during the wait does not prolong it.
+func (m *Manager) SettlePageWatches(ctx context.Context, session string) (number uint64, err error) {
+	p := &m.resources
+	p.hear()
+	p.mu.Lock()
+	w := p.pages[session]
+	if w == nil {
+		p.mu.Unlock()
+		return 0, fmt.Errorf("%w: the page's watches are over", ErrNotFound)
+	}
+	s := w.settle(time.Now())
+	p.mu.Unlock()
+	if s != nil {
+		ctx, cancel := context.WithTimeout(ctx, settleWait)
+		defer cancel()
+		select {
+		case <-s.done:
+		case <-ctx.Done():
+		}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(w.settling, s)
+	if len(w.told) > 0 {
+		w.owed = true
+		return w.taken + 1, nil
+	}
+	return w.taken, nil
+}
+
+// settle begins to wait for the feeds that the page shows as they were before the last change,
+// nil if there is none. They are read now, whatever their pace. Caller holds the pool lock.
+func (w *PageWatches) settle(now time.Time) *settling {
+	s := &settling{need: make(map[*pageFeed]uint64), done: make(chan struct{})}
+	for _, watch := range w.watches {
+		f := watch.of
+		// One that shows nothing yet is as good as read again if its first read began later.
+		if n := f.feed.changed; f.given < n && (f.shown || f.feed.outdated()) {
+			s.need[f] = n
+		}
+	}
+	if len(s.need) == 0 {
+		return nil
+	}
+	if w.settling == nil {
+		w.settling = make(map[*settling]struct{})
+	}
+	w.settling[s] = struct{}{}
+	for f := range s.need {
+		if f.feed.outdated() {
+			f.feed.want(now)
+		}
+	}
+	w.settled()
+	return s
+}
+
+// settled ends the waits for which nothing is left. It is called when that may have come true.
+// Caller holds the pool lock.
+func (w *PageWatches) settled() {
+	for s := range w.settling {
+		for f, n := range s.need {
+			if f.given >= n || f.watches == 0 || f.feed.reading && f.feed.waits {
+				delete(s.need, f)
+			}
+		}
+		if len(s.need) == 0 {
+			close(s.done)
+			delete(w.settling, s)
+		}
+	}
+}

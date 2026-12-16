@@ -77,6 +77,9 @@ const (
 	// PluginServiceChangePageWatchesProcedure is the fully-qualified name of the PluginService's
 	// ChangePageWatches RPC.
 	PluginServiceChangePageWatchesProcedure = "/codefoundry.v1.PluginService/ChangePageWatches"
+	// PluginServiceSettlePageWatchesProcedure is the fully-qualified name of the PluginService's
+	// SettlePageWatches RPC.
+	PluginServiceSettlePageWatchesProcedure = "/codefoundry.v1.PluginService/SettlePageWatches"
 	// PluginServicePagePreferencesProcedure is the fully-qualified name of the PluginService's
 	// PagePreferences RPC.
 	PluginServicePagePreferencesProcedure = "/codefoundry.v1.PluginService/PagePreferences"
@@ -159,6 +162,12 @@ type PluginServiceClient interface {
 	// Ends watches and then starts others on an open stream of WatchFrontendResources or
 	// PageService.WatchArtifactResources. NotFound once the stream is over.
 	ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error)
+	// Called by the window when an action of the page has succeeded, before the page hears of it.
+	// Answers once the stream has, or is about to send, what the watches of the page are after
+	// everything that had changed by then: those that were out of date are read again. It waits
+	// for nothing that comes from the network, and for a second at most. NotFound once the stream
+	// is over.
+	SettlePageWatches(context.Context, *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error)
 	// Read or replace the preferences of a page delivered by WatchSurface.
 	PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error)
 	// The app tells what went wrong in a page that it shows, for the plugin's log and
@@ -324,6 +333,12 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("ChangePageWatches")),
 			connect.WithClientOptions(opts...),
 		),
+		settlePageWatches: connect.NewClient[v1.SettlePageWatchesRequest, v1.SettlePageWatchesResponse](
+			httpClient,
+			baseURL+PluginServiceSettlePageWatchesProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("SettlePageWatches")),
+			connect.WithClientOptions(opts...),
+		),
 		pagePreferences: connect.NewClient[v1.PagePreferencesRequest, v1.PagePreferencesResponse](
 			httpClient,
 			baseURL+PluginServicePagePreferencesProcedure,
@@ -418,6 +433,7 @@ type pluginServiceClient struct {
 	callFrontend           *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
 	watchFrontendResources *connect.Client[v1.WatchFrontendResourcesRequest, v1.WatchFrontendResourcesResponse]
 	changePageWatches      *connect.Client[v1.ChangePageWatchesRequest, v1.ChangePageWatchesResponse]
+	settlePageWatches      *connect.Client[v1.SettlePageWatchesRequest, v1.SettlePageWatchesResponse]
 	pagePreferences        *connect.Client[v1.PagePreferencesRequest, v1.PagePreferencesResponse]
 	reportPageErrors       *connect.Client[v1.ReportPageErrorsRequest, v1.ReportPageErrorsResponse]
 	getSurface             *connect.Client[v1.GetSurfaceRequest, v1.GetSurfaceResponse]
@@ -515,6 +531,11 @@ func (c *pluginServiceClient) WatchFrontendResources(ctx context.Context, req *c
 // ChangePageWatches calls codefoundry.v1.PluginService.ChangePageWatches.
 func (c *pluginServiceClient) ChangePageWatches(ctx context.Context, req *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error) {
 	return c.changePageWatches.CallUnary(ctx, req)
+}
+
+// SettlePageWatches calls codefoundry.v1.PluginService.SettlePageWatches.
+func (c *pluginServiceClient) SettlePageWatches(ctx context.Context, req *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error) {
+	return c.settlePageWatches.CallUnary(ctx, req)
 }
 
 // PagePreferences calls codefoundry.v1.PluginService.PagePreferences.
@@ -626,6 +647,12 @@ type PluginServiceHandler interface {
 	// Ends watches and then starts others on an open stream of WatchFrontendResources or
 	// PageService.WatchArtifactResources. NotFound once the stream is over.
 	ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error)
+	// Called by the window when an action of the page has succeeded, before the page hears of it.
+	// Answers once the stream has, or is about to send, what the watches of the page are after
+	// everything that had changed by then: those that were out of date are read again. It waits
+	// for nothing that comes from the network, and for a second at most. NotFound once the stream
+	// is over.
+	SettlePageWatches(context.Context, *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error)
 	// Read or replace the preferences of a page delivered by WatchSurface.
 	PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error)
 	// The app tells what went wrong in a page that it shows, for the plugin's log and
@@ -787,6 +814,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("ChangePageWatches")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginServiceSettlePageWatchesHandler := connect.NewUnaryHandler(
+		PluginServiceSettlePageWatchesProcedure,
+		svc.SettlePageWatches,
+		connect.WithSchema(pluginServiceMethods.ByName("SettlePageWatches")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pluginServicePagePreferencesHandler := connect.NewUnaryHandler(
 		PluginServicePagePreferencesProcedure,
 		svc.PagePreferences,
@@ -895,6 +928,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceWatchFrontendResourcesHandler.ServeHTTP(w, r)
 		case PluginServiceChangePageWatchesProcedure:
 			pluginServiceChangePageWatchesHandler.ServeHTTP(w, r)
+		case PluginServiceSettlePageWatchesProcedure:
+			pluginServiceSettlePageWatchesHandler.ServeHTTP(w, r)
 		case PluginServicePagePreferencesProcedure:
 			pluginServicePagePreferencesHandler.ServeHTTP(w, r)
 		case PluginServiceReportPageErrorsProcedure:
@@ -994,6 +1029,10 @@ func (UnimplementedPluginServiceHandler) WatchFrontendResources(context.Context,
 
 func (UnimplementedPluginServiceHandler) ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ChangePageWatches is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) SettlePageWatches(context.Context, *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.SettlePageWatches is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error) {

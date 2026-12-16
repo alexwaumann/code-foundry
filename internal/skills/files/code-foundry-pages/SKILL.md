@@ -85,7 +85,7 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
   `submit`) handler, never on load, from a timer or a callback. The press counts for 5 seconds:
   start the call before any slow await. For several, start them all in the handler: `await Promise.all(items.map((x) => cf.run(…)))`; a slider on `change`, not `input`.
 - **The app asks the user** before a merge, delete, restart or replaced file: add no `confirm()`. A third arg `{yes: true}` skips it, for a button like "Merge now" (`verbs.md`). Others (push, comment) run on the click. One question at a time, 5 s apart, 3 a minute (more reject `invalid`): no loop.
-- **On success** update that row at once, in your words: never print `text`.
+- **On success** your watches have the change: never refetch, never print `text`.
 - **This thread**: pass `id` (`id: cf.thread?.id` for the page's own: without one, archive, remove and snooze
   refuse it). Leave `cf.thread?.id` out of lists of threads to act on: archiving it closes the page.
 - **Threads a page starts** (`thread.new`) are this thread's hidden children (`"created-by": ""` and a `project` id: the user's own);

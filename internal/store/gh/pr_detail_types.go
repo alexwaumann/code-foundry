@@ -251,8 +251,8 @@ type MergeResult struct {
 
 // PullRequestDetailUpdated is published when a cached FullPullRequest changed or went
 // stale (a poll saw the pull request change, a review request was set, it was
-// reverted or merged), or when a fetch a read was promised ended. Clients re-read with
-// GetPullRequestDetail.
+// reverted or merged), or when a fetch ended that a read was promised or that somebody asked
+// for. Clients re-read with GetPullRequestDetail.
 type PullRequestDetailUpdated struct {
 	Slug   string
 	Number int

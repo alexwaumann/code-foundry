@@ -1,16 +1,24 @@
 import type { Page } from "@playwright/test";
+import { pagelibRoute } from "../mock/pagelib";
 
 /**
  * The Wails window's native page views, for a browser: the port the shell posts to
  * (src/components/files/pagePort.ts) with an iframe where the window has a WKWebView, so a
  * plugin's page runs in the app as it does there. The relay inside each document does what
- * src/components/plugin/pageHost.js does. The app's SDK modules (cf-sdk:) do not load here: a
- * page uses window.cfView.
+ * src/components/plugin/pageHost.js does. The app's SDK modules (cf-sdk:) come as files of
+ * internal/pagelib/dist from an address that only this has.
  */
+const SDK = "http://cf-sdk.localhost";
+
 export async function nativePages(page: Page): Promise<{ /** How many documents the shell has asked for. */ documents: () => Promise<number> }> {
-  await page.addInitScript(() => {
+  await page.route(`${SDK}/**`, (route) => {
+    const file = pagelibRoute(new URL(route.request().url()).pathname);
+    return route.fulfill(file ? { contentType: file.type, headers: { "Access-Control-Allow-Origin": "*" }, body: file.body } : { status: 404 });
+  });
+  await page.addInitScript((modules) => {
     if (window.top !== window) return;
     const frames = new Map<string, HTMLIFrameElement>();
+    const input = new Map<string, number>();
     const shown = window as unknown as { __pages: number; webkit?: { messageHandlers?: Record<string, unknown> } };
     shown.__pages = 0;
     const relay = `<script>addEventListener("message", function connect(e) {
@@ -21,12 +29,20 @@ export async function nativePages(page: Page): Promise<{ /** How many documents 
       port.onmessage = (m) => up("message", JSON.stringify(m.data));
       addEventListener("message", (m) => { if (m.source === parent) port.postMessage(m.data); });
       addEventListener("load", () => up("load"));
+      for (const input of ["pointerdown", "keydown"]) addEventListener(input, () => up("input"), true);
       up("ready");
     }, true)</script>`;
     window.addEventListener("message", (e: MessageEvent<{ page?: string; json?: string } | null>) => {
       const id = [...frames].find(([, f]) => f.contentWindow === e.source)?.[0];
       if (!id || !e.data?.page) return;
-      window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type: e.data.page, json: e.data.json, origin: "null" }, present: false } }));
+      if (e.data.page === "input") {
+        input.set(id, performance.now());
+        return;
+      }
+      // Each input is good for one action within two seconds (pageview_darwin.m).
+      const present = /^{"type":"cf:view:(?:invoke|request|act|dialog)"/.test(e.data.json ?? "") && performance.now() - (input.get(id) ?? -Infinity) < 2000;
+      if (present) input.delete(id);
+      window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id, packet: { type: e.data.page, json: e.data.json, origin: "null" }, present } }));
     });
     const postMessage = (p: { type: string; id: string; srcDoc?: string; data?: unknown; x: number; y: number; w: number; h: number }) => {
       const frame = frames.get(p.id);
@@ -36,7 +52,7 @@ export async function nativePages(page: Page): Promise<{ /** How many documents 
         f.sandbox.add("allow-scripts");
         f.dataset.testid = "native-page";
         f.style.cssText = "position:fixed;border:0";
-        f.srcdoc = relay + p.srcDoc;
+        f.srcdoc = relay + p.srcDoc.replaceAll("cf-sdk://v1/", modules);
         frames.set(p.id, f);
         document.documentElement.append(f);
       } else if (p.type === "layout" && frame) {
@@ -49,6 +65,6 @@ export async function nativePages(page: Page): Promise<{ /** How many documents 
       }
     };
     shown.webkit = { ...shown.webkit, messageHandlers: { ...shown.webkit?.messageHandlers, pageViews: { postMessage } } };
-  });
+  }, `${SDK}/cf/`);
   return { documents: () => page.evaluate(() => (window as unknown as { __pages: number }).__pages) };
 }

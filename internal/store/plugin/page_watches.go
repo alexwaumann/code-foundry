@@ -24,9 +24,13 @@ type PageWatches struct {
 	changed chan struct{}
 	over    <-chan struct{}
 
-	// The pool's lock guards the rest.
-	watches map[uint64]pageWatch
-	told    map[uint64]PageWatchValue
+	// The pool's lock guards the rest. taken counts the messages that Take made, and owed is
+	// that there is to be another one, though nothing may be left to tell (SettlePageWatches).
+	watches  map[uint64]pageWatch
+	told     map[uint64]PageWatchValue
+	taken    uint64
+	owed     bool
+	settling map[*settling]struct{}
 }
 
 // PageWatch is a watch that a page starts. ID is the window's number for it, another one for
@@ -164,6 +168,8 @@ func (w *PageWatches) start(id uint64, r pageRead, err error) {
 	w.watches[id] = pageWatch{listener: w.pool.subscribe(r, pageMail{of, id}), of: of}
 	if of.group != nil {
 		of.group.check() // its first value may be one that nobody waits for
+	} else {
+		of.given = f.has
 	}
 }
 
@@ -178,6 +184,7 @@ func (w *PageWatches) end(id uint64) {
 				watch.of.leave()
 				g.check()
 			}
+			w.settled()
 		}
 	}
 	delete(w.told, id) // of one that was refused
@@ -228,5 +235,17 @@ func (w *PageWatches) Take() []PageWatchValue {
 	defer w.pool.mu.Unlock()
 	out := slices.SortedFunc(maps.Values(w.told), func(a, b PageWatchValue) int { return cmp.Compare(a.ID, b.ID) })
 	clear(w.told)
+	if len(out) > 0 || w.owed {
+		w.taken++
+		w.owed = false
+	}
 	return out
+}
+
+// Taken is the number of the last message that the page gets, the first being 1. After a Take
+// of nothing it may still be a new one, which somebody waits for.
+func (w *PageWatches) Taken() uint64 {
+	w.pool.mu.Lock()
+	defer w.pool.mu.Unlock()
+	return w.taken
 }

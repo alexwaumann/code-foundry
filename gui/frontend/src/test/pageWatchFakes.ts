@@ -6,6 +6,8 @@ export interface WatchStream {
   page: object;
   signal: AbortSignal;
   watches: Map<number, PageWatch>;
+  /** How many messages it has said. */
+  number: number;
   /** One message. Nothing takes it once the stream has ended. */
   say: (values: PageWatchValue[]) => void;
   end: (err: unknown) => void;
@@ -17,12 +19,15 @@ export const watchDaemon = {
   /** What each change started and ended. */
   changes: [] as { start: number[]; end: number[] }[],
   answer: undefined as ((watch: PageWatch) => Omit<PageWatchValue, "id"> | undefined) | undefined,
+  /** The message that has what an action did, of the stream that the page has then. Without it, the last one that was said. */
+  settle: undefined as ((stream: WatchStream) => number | Promise<number>) | undefined,
   /** Every watch that was started, also those that have ended. */
   started: () => started,
   reset() {
     this.streams = [];
     this.changes = [];
     this.answer = undefined;
+    this.settle = undefined;
     started = [];
     sessions.clear();
   },
@@ -35,8 +40,12 @@ async function* open(page: object, session: string, signal: AbortSignal): AsyncG
   let wake: () => void = () => {};
   const put = (next: () => PageWatchUpdate) => { queue.push(next); wake(); };
   const stream: WatchStream = {
-    page, signal, watches: new Map(),
-    say: values => { put(() => values); },
+    page, signal, watches: new Map(), number: 0,
+    say: values => {
+      const number = ++stream.number;
+      put(() => values);
+      put(() => ({ number }));
+    },
     end: err => { put(() => { throw err as Error; }); },
   };
   signal.addEventListener("abort", () => { wake(); });
@@ -72,5 +81,10 @@ export const watchFakes = {
     }
     if (values.length) stream.say(values);
     return Promise.resolve();
+  }),
+  settlePageWatches: vi.fn(async (session: string): Promise<number> => {
+    const stream = sessions.get(session);
+    if (!stream) throw new Error("the page's watches are over");
+    return await (watchDaemon.settle?.(stream) ?? stream.number);
   }),
 };

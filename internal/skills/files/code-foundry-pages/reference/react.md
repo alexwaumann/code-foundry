@@ -101,8 +101,8 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
     const archive = () => {
       setState({ busy: true });
       // In the click, before any await: archiving changes something; the app asks when busy.
+      // Once it is archived, the watch below leaves it out, and this row goes.
       cf.run("thread.archive", { id: t.id })
-        .then(() => setState({ note: "archived" }))
         .catch((e) => setState({ note: e.code === "declined" ? "kept" : e.message, tone: e.code === "declined" ? "" : "text-cf-error-text" }));
     };
     return (

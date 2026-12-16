@@ -1,6 +1,6 @@
 /** Everything that one page watches, on one stream (internal/store/plugin page_watches.go). */
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { ChangePageWatchesRequest, PageWatch } from "../src/gen/codefoundry/v1/plugin_pb";
+import type { ChangePageWatchesRequest, PageWatch, SettlePageWatchesRequest } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageReadFailed } from "./pageReadFailed";
 import { pageFailureOf, selectedOf, watchWhole, type Marks, type PageCaller, type Whole } from "./pageResources";
 import { declaredArgs, declaredSelection } from "./pageResults";
@@ -10,11 +10,13 @@ import type { World } from "./world";
 const maxWatches = 1000;
 /** page_group.go pageWait. */
 const pageWait = 250;
+/** page_settle.go settleWait. */
+const settleWait = 1000;
 
 interface Value { id: bigint; dataJson?: string; error?: string; code?: string; cleared?: boolean; refused?: boolean }
 interface Watch { id: bigint; feed: Feed; selected: (value: unknown) => unknown; said?: string }
 /** One resource with its arguments, read once for all of the page's watches of it. */
-interface Feed extends Marks { key: string; area: string; stop: AbortController; watches: Set<Watch>; latest?: Whole; shown?: boolean; group?: Group | undefined }
+interface Feed extends Marks { key: string; area: string; stop: AbortController; watches: Set<Watch>; latest?: Whole; shown?: boolean; group?: Group | undefined; /** The changes that the page has of it. */ given: number }
 /** Feeds that changed together. The page hears of none before all that it shows were read again, or pageWait has passed (page_group.go). */
 interface Group { feeds: Set<Feed>; timer: ReturnType<typeof setTimeout> }
 
@@ -29,6 +31,10 @@ class Session {
   private readonly watches = new Map<bigint, Watch>();
   private readonly feeds = new Map<string, Feed>();
   private readonly told = new Map<bigint, Value>();
+  /** How many messages the page has, and whether another one was promised (Taken). */
+  private taken = 0;
+  private owed = false;
+  private readonly settling = new Set<() => void>();
   /** The group of what changes in the task that runs now: the mock has one task for all that the daemon does as one change or one action. */
   private gathering: Group | undefined;
   private wake: (() => void) | undefined;
@@ -41,6 +47,27 @@ class Session {
     for (const watch of start) this.start(watch);
   }
 
+  /** The number of the message that has all that has changed by now (SettlePageWatches). */
+  async settled() {
+    // A change is heard of in the task that it is made in (outdate), so in the next one all are.
+    await new Promise(resolve => { setImmediate(resolve); });
+    const need = [...this.feeds.values()].map(feed => ({ feed, number: feed.changed }));
+    return await new Promise<bigint>(resolve => {
+      const done = () => {
+        clearTimeout(late);
+        this.settling.delete(check);
+        this.owed ||= this.told.size > 0;
+        resolve(BigInt(this.taken + (this.owed ? 1 : 0)));
+      };
+      const check = () => {
+        if (need.every(({ feed, number }) => feed.given >= number || feed.stop.signal.aborted)) done();
+      };
+      const late = setTimeout(done, settleWait);
+      this.settling.add(check);
+      check();
+    });
+  }
+
   private start({ id, resource, argsJson, select }: PageWatch) {
     if (this.watches.has(id)) return;
     try {
@@ -49,7 +76,7 @@ class Session {
       const key = JSON.stringify([resource, declaredArgs(resource, argsJson, caller.thread)]);
       if (this.watches.size >= maxWatches) throw pageReadFailed(`this page already has ${String(maxWatches)} watches, the most it may have; end some, or watch only what is in view`, "too-many");
       const there = this.feeds.get(key);
-      const feed: Feed = there ?? { key, area: resource.slice(0, resource.indexOf(".")), stop: new AbortController(), watches: new Set(), changed: 0, has: 0 };
+      const feed: Feed = there ?? { key, area: resource.slice(0, resource.indexOf(".")), stop: new AbortController(), watches: new Set(), changed: 0, has: 0, given: 0 };
       const watch: Watch = { id, feed, selected };
       this.watches.set(id, watch);
       feed.watches.add(watch);
@@ -130,6 +157,8 @@ class Session {
     if (!feed.latest) return;
     feed.shown = true;
     for (const watch of feed.watches) this.tell(watch, feed.latest);
+    feed.given = feed.has;
+    for (const check of [...this.settling]) check();
   }
 
   private tell(watch: Watch, whole: Whole) {
@@ -162,6 +191,7 @@ class Session {
     const { feed } = watch, { group } = feed;
     this.feeds.delete(feed.key);
     feed.stop.abort();
+    for (const check of [...this.settling]) check();
     if (!group) return;
     feed.group = undefined;
     group.feeds.delete(feed);
@@ -177,14 +207,16 @@ class Session {
   async *values() {
     yield { values: [] };
     for (;;) {
-      if (!this.told.size && !this.over) await new Promise<void>(resolve => { this.wake = resolve; });
+      if (!this.told.size && !this.owed && !this.over) await new Promise<void>(resolve => { this.wake = resolve; });
       if (this.over) {
         if (this.over.err) throw this.over.err as Error;
         return;
       }
       const values = [...this.told.values()].sort((a, b) => Number(a.id - b.id));
       this.told.clear();
-      if (values.length) yield { values };
+      if (!values.length && !this.owed) continue;
+      this.owed = false;
+      yield { values, number: BigInt(++this.taken) };
     }
   }
 }
@@ -212,4 +244,11 @@ export function changePageWatches(world: World, q: ChangePageWatchesRequest) {
   if (!session) throw new ConnectError("the page's watches are over", Code.NotFound);
   session.change(q);
   return {};
+}
+
+/** PluginService.SettlePageWatches */
+export async function settlePageWatches(world: World, q: SettlePageWatchesRequest) {
+  const session = sessionsOf(world).get(q.session);
+  if (!session) throw new ConnectError("the page's watches are over", Code.NotFound);
+  return { number: await session.settled() };
 }

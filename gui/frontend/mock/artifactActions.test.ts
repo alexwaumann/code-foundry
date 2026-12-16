@@ -7,7 +7,7 @@ import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { ApproveArtifactActionRequestSchema, InvokeArtifactActionRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { GitOpState } from "../src/gen/codefoundry/v1/gitops_pb";
 import { pageOperations } from "../src/api/pageOperations";
-import { artifactActionHandlers } from "./artifactActions";
+import { artifactActionHandlers, pluginPageActions } from "./artifactActions";
 import { launches } from "./artifactApps";
 import { navigations } from "./artifactNavigation";
 import { CommandError } from "./errors";
@@ -39,7 +39,8 @@ function fixture() {
   const projects = new Map([["p-1", { id: "p-1", name: "notes", path: HOME + "/notes", worktrees: [{ path: HOME + "/notes", branch: "main" }] }]]);
   const submit = vi.fn((_kind: number, title: string) => Promise.resolve({ state: GitOpState.SUCCEEDED, title, summary: "" }));
   const settings = { value: () => "code" };
-  const api = artifactActionHandlers({ pages, events, invoke, layout: { apply }, gh, files, projects, projectMsg: (p: object) => p, gitops: { submit, failNext: new Set() }, settings } as unknown as World);
+  const world = { pages, events, invoke, layout: { apply }, gh, files, projects, projectMsg: (p: object) => p, gitops: { submit, failNext: new Set() }, settings } as unknown as World;
+  const api = artifactActionHandlers(world);
   function decide(trusted: boolean) {
     // Trusting again is another document: the one refused does not come back.
     ({ documentId } = pages.script(path, { trusted: String(trusted) }));
@@ -53,7 +54,11 @@ function fixture() {
   async function approve(confirmationId: string) {
     return await api.approveArtifactAction(create(ApproveArtifactActionRequestSchema, { documentId, confirmationId }), ctx);
   }
-  return { run, invoke, decide, approve, events, apply, detail, submit };
+  /** The same action from a plugin's page in the thread s-2. */
+  const act = pluginPageActions(world);
+  const plugin = (confirmationId = "", approved = false) => act({ path: "", view: "prs/board", check: () => undefined, thread: "s-2" },
+    { command: "pr.revert", argsJson: '{"repo":"org/repo","number":7}', yes: false, confirmationId, approved }, ctx.signal);
+  return { run, invoke, decide, approve, events, apply, detail, submit, plugin };
 }
 
 /** The question of a reply that asks one. */
@@ -117,6 +122,17 @@ it.each([true, false])("honors an answer only while the page is trusted (%s)", a
   await expect(approve(id)).rejects.toMatchObject({ code: Code.FailedPrecondition });
   await action.return?.();
   expect(events.size).toBe(0);
+});
+
+it("asks for a plugin's page with one call, and takes the answer with the next", async () => {
+  const { plugin, invoke } = fixture();
+  const asks = await plugin();
+  expect(asks).toEqual({ asked: true, confirmation: expect.objectContaining({ title: "Revert", caller: "prs" }) as object });
+  expect(await plugin(asks.confirmation?.id)).toEqual({});
+  await expect(plugin(asks.confirmation?.id, true)).rejects.toMatchObject({ code: Code.FailedPrecondition });
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(await plugin((await plugin()).confirmation?.id, true)).toEqual({ message: "private", dataJson: '{"number":8}' });
+  expect(invoke).toHaveBeenLastCalledWith("pr.revert", expect.objectContaining({ origin: CallOrigin.PLUGIN, activeThreadId: "s-2" }), { "repo-slug": "org/repo", number: "7", digest: "bound" }, true, true, expect.anything());
 });
 
 it.each([true, false])("withdraws the thread chooser with the page's trust (%s)", async allowed => {

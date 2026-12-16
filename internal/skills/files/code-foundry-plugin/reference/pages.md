@@ -106,7 +106,8 @@ pinButton.onclick = async () => {
 }
 ```
 
-Call `view.read(name, args)` on mount or to refresh. Each read is a single point in time.
+Call `view.read(name, args)` on mount. Each read is a single point in time: to keep a value current
+watch it, and after an action of the page [its watches already have the change](reads.md#after-an-action).
 A result has the fields that `@cf/view`'s TypeScript declarations list and describe, the
 same for every plugin page and trusted HTML file. An empty optional field is left out.
 
@@ -173,7 +174,7 @@ with the additional fields in the same object.
 
 | Operation | Additional fields |
 | --- | --- |
-| "pr.refresh" | None. Fetches the detail from GitHub. |
+| "pr.refresh" | None. Fetches the detail from GitHub, and a watch of "pr.detail" has it. |
 | "pr.ready", "pr.draft" | None. |
 | "pr.close", "pr.reopen", "pr.revert" | None. Close and revert ask to confirm. Revert opens a new PR. |
 | "pr.checkbox" | `index` from zero, the exact source `text` after the box, even if empty, and the desired boolean `checked`. |

@@ -1,6 +1,7 @@
-import { changePageWatches, type PageWatch, type PageWatchUpdate, type PageWatchValue } from "@/api/pageWatches";
+import { isOutdatedDaemon } from "@/api/errors";
+import { changePageWatches, settlePageWatches, type PageWatch, type PageWatchUpdate, type PageWatchValue } from "@/api/pageWatches";
 import { pageFailure, type PageFailure } from "@/api/pageFailure";
-import { backoffDelay, isPermanent, runStream } from "@/api/stream";
+import { backoffDelay, HEARTBEAT, isPermanent, runStream, type Heartbeat } from "@/api/stream";
 import { frameNonce } from "@/lib/bridge";
 import type { PageStreams } from "./pageStreams";
 
@@ -8,6 +9,12 @@ import type { PageStreams } from "./pageStreams";
 const maxWatches = 1000;
 /** How long a value of a new stream waits for the others at most, as a change does in the daemon (pageWait in internal/store/plugin page_group.go). */
 const restartWait = 250;
+/**
+ * How long the result of an action waits for the page's watches at most. The daemon waits for a
+ * second (settleWait in internal/store/plugin page_settle.go). The rest is for a stream that was
+ * lost meanwhile: the page has to hear of its action all the same.
+ */
+const settleLimit = 1500;
 const tooMany = { ok: false, code: "too-many", error: `This page already has ${String(maxWatches)} watches, the most it may have. End some, or watch only what is in view.` } as const;
 
 type Result = PageWatchValue["result"] | { ok: false; revoked: true; error: string };
@@ -42,8 +49,8 @@ export class PageWatches {
   private readonly start = new Set<number>();
   private readonly end = new Set<number>();
   private close: (() => void) | undefined;
-  /** The open stream, once the daemon takes changes of it. */
-  private live: { session: string; signal: AbortSignal; fail: () => void } | undefined;
+  /** The open stream, once the daemon takes changes of it. `number` is of the last message that the page has (PageWatchUpdate). */
+  private live: { session: string; signal: AbortSignal; fail: () => void; number: number } | undefined;
   private changing = false;
   /** Watches that are refused for now, with how often they were. */
   private readonly retries = new Map<number, { attempt: number; timer: ReturnType<typeof setTimeout> }>();
@@ -55,6 +62,8 @@ export class PageWatches {
    * old value. So it gets all of them together.
    */
   private restart: { missing: Set<number>; held: Map<number, WatchTold>; timer: ReturnType<typeof setTimeout> } | undefined;
+  /** Who waits for any of the above to be another (settled). */
+  private readonly waiting = new Set<() => void>();
 
   constructor(private readonly feeds: PageStreams, private readonly source: Source) {}
 
@@ -89,6 +98,50 @@ export class PageWatches {
     else this.clear();
   }
 
+  /**
+   * Resolves once the page was told all that had changed before the call, so that the result of its
+   * action can follow. Whoever calls it posts that result next: both go through one port, which
+   * keeps their order. It never fails, and takes settleLimit at most.
+   */
+  async settled(): Promise<void> {
+    if (!this.watches.size) return;
+    const late = new AbortController();
+    const timer = setTimeout(() => {
+      late.abort();
+      this.wake();
+    }, settleLimit);
+    await Promise.race([this.upToDate(late.signal), new Promise(resolve => { late.signal.addEventListener("abort", resolve); })]);
+    clearTimeout(timer);
+  }
+
+  private async upToDate(late: AbortSignal) {
+    const inTime = () => !late.aborted;
+    while (this.watches.size && inTime()) {
+      const { live } = this;
+      // The next stream begins with what is true then, so only a page that shows something
+      // already has to wait for it.
+      if (!live && !this.shown.size) return;
+      // A daemon from before this call has no number to wait for.
+      const number = live && !this.changing
+        ? await settlePageWatches(live.session, live.signal).catch((err: unknown) => isOutdatedDaemon(err) ? 0 : undefined)
+        : undefined;
+      if (live && number !== undefined) {
+        while (this.live === live && inTime() && (live.number < number || this.restart)) await this.another();
+        if (this.live === live) return;
+      } else if (this.live === live && inTime()) await this.another();
+    }
+  }
+
+  private another() {
+    return new Promise<void>(resolve => { this.waiting.add(resolve); });
+  }
+
+  private wake() {
+    const waiting = [...this.waiting];
+    this.waiting.clear();
+    for (const go of waiting) go();
+  }
+
   clear() {
     this.close?.();
     this.close = undefined;
@@ -98,21 +151,28 @@ export class PageWatches {
     this.shown.clear();
     this.dropRestart();
     for (const id of [...this.retries.keys()]) this.settle(id);
+    this.wake();
   }
 
-  private async *attempt(outer: AbortSignal): AsyncGenerator<PageWatchUpdate> {
+  private async *attempt(outer: AbortSignal): AsyncGenerator<PageWatchValue[] | Heartbeat> {
     const session = frameNonce();
     const own = new AbortController();
     const signal = AbortSignal.any([outer, own.signal]);
-    const live = { session, signal, fail: () => { own.abort(new ChangeFailed()); } };
+    const live = { session, signal, fail: () => { own.abort(new ChangeFailed()); }, number: 0 };
     try {
       for await (const update of this.source.open(session, signal)) {
+        if (update !== HEARTBEAT && "number" in update) {
+          live.number = update.number;
+          this.wake();
+          continue;
+        }
         if (Array.isArray(update) && !update.length) {
           this.live = live;
           this.end.clear();
           for (const id of this.watches.keys()) this.start.add(id);
           this.restarted();
           this.change();
+          this.wake();
         }
         yield update;
       }
@@ -120,6 +180,7 @@ export class PageWatches {
       throw own.signal.aborted ? own.signal.reason : err;
     } finally {
       if (this.live === live) this.live = undefined;
+      this.wake();
     }
   }
 
@@ -134,6 +195,7 @@ export class PageWatches {
     void changePageWatches(live.session, start, end, live.signal).catch(() => { live.fail(); }).finally(() => {
       this.changing = false;
       this.change();
+      this.wake();
     });
   }
 
@@ -180,6 +242,7 @@ export class PageWatches {
     const held = [...this.restart?.held.values() ?? []];
     clearTimeout(this.restart?.timer);
     this.restart = undefined;
+    this.wake(); // in a microtask, so after the values were told
     return held;
   }
 

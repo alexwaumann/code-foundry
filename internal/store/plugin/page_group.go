@@ -18,7 +18,9 @@ type pageFeed struct {
 	feed    *resourceFeed
 	watches int
 	// shown: the page was given a value. What it has none of cannot be older than the rest.
+	// Every change up to given is in what the page has of the feed (resourceFeed.has).
 	shown bool
+	given uint64
 	// need is the last change that the feed is in a group for: the number that its value must
 	// have reached.
 	need  uint64
@@ -60,7 +62,8 @@ func (f *pageFeed) leave() {
 	for _, v := range f.held {
 		f.put(v)
 	}
-	f.held = nil
+	f.held, f.given = nil, f.feed.has
+	f.page.settled()
 }
 
 // pageGroup is feeds of one page that a change concerns, or several changes that have feeds

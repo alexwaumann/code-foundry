@@ -172,7 +172,8 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     });
     return () => { controller.abort(); };
   }, [instance, id, onFail]);
-  const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean; asks?: AbortController | undefined }>());
+  // `done`: an action that has succeeded. The page hears of it once its watches show what it did.
+  const calls = useRef(new Map<number, { controller: AbortController; readOnly: boolean; asks?: AbortController | undefined; done?: true }>());
   const [prefetches] = useState(() => new PagePrefetches());
   const [feeds] = useState(() => new PageStreams());
   const [fetches] = useState(() => new PageFetches());
@@ -193,7 +194,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     // A prompt belongs to the document that was visible at the gesture.
     // Settle its promise as well as dismissing any native confirmation.
     for (const [seq, call] of calls.current) {
-      if (call.readOnly && background !== false) continue;
+      if ((call.readOnly && background !== false) || call.done) continue;
       if (call.asks) {
         call.asks.abort();
         continue;
@@ -515,7 +516,8 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       }
       const controller = new AbortController();
       const asks = msg.type === "cf:view:invoke" ? navigationAsks(command) : undefined;
-      calls.current.set(seq, { controller, readOnly, asks });
+      const call: { controller: AbortController; readOnly: boolean; asks: typeof asks; done?: true } = { controller, readOnly, asks };
+      calls.current.set(seq, call);
       const promise = windowPrompt ? windowDialog.open(command, args, controller.signal)
         : dictate ? dictation.start(controller.signal) : input?.url
         ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
@@ -525,7 +527,11 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         ? requestPageBackend({ instance, binding: id, version, name: command, inputJson: argsJson }, controller.signal)
         : runFrontendCall({ ...request, command, readOnly, ...(!readOnly && msg.yes === true && { yes: true }) }, controller.signal, prompt, asks?.signal);
       void promise
-        .then(result => {
+        .then(async result => {
+          if ((backend || msg.type === "cf:view:invoke") && "ok" in result && result.ok && !controller.signal.aborted) {
+            call.done = true;
+            await resources.current?.settled();
+          }
           if (controller.signal.aborted) return;
           if (windowPrompt && result.ok && handle.current === port) {
             const token = frameNonce();
@@ -587,7 +593,10 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       reply(false);
       return;
     }
-    void actOnElement(watchKey, msg.key).then(reply);
+    void actOnElement(watchKey, msg.key).then(async ok => {
+      if (ok) await resources.current?.settled();
+      reply(ok);
+    });
   }
 
   return (

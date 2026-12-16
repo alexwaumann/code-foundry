@@ -29,6 +29,62 @@ describe("the plugin SDK and injected client", () => {
     expect(await pending).toMatchObject({ ok: true, data: "right" });
   });
 
+  describe("after an action", () => {
+    const snap = { instance: "demo", version: 1, reads: ["pr.viewer"], commands: ["thread.pin"], requests: ["save"], actions: ["click"], theme: {} };
+    const task = (run: () => void) => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => { port1.close(); run(); };
+      port2.postMessage(null);
+    };
+    const value = (login: string) => ({ ok: true, data: { authenticated: true, viewer: { login } } });
+
+    it("goes on once what its listeners draw with a setState is there, for every kind of action", async () => {
+      const { view, deliver, sent } = await loadSDK();
+      deliver("snapshot", snap);
+      const log: string[] = [];
+      // React asks for a task to draw in, and that one for another to run the effects in.
+      view.watch("pr.viewer", {}, ({ data }) => { task(() => { log.push("drawn " + String(data?.viewer?.login)); task(() => { log.push("effects"); }); }); });
+      const id = sent("watchResource")[0]?.id;
+      for (const [type, act] of Object.entries({
+        invoke: () => view.invoke("thread.pin", { id: "s-1", pinned: true }), request: () => view.request("save", {}), act: () => view.act("click"),
+      })) {
+        log.length = 0;
+        const done = act().then(() => { log.push("done"); });
+        const call = sent(type).at(-1)?.id;
+        // Both messages are there before the page has run anything.
+        deliver("resource", { values: [{ id, result: value(type) }] });
+        if (type === "act") deliver("result", { id: call, ok: true });
+        else deliver("response", { id: call, result: { ok: true, data: null } });
+        await done;
+        expect(log).toEqual(["drawn " + type, "effects", "done"]);
+      }
+    });
+
+    it("says that it is done, also when the page gets another target right then", async () => {
+      const { view, deliver, sent } = await loadSDK();
+      deliver("snapshot", snap);
+      view.watch("pr.viewer", {}, () => {});
+      const done = view.invoke("thread.pin", { id: "s-1", pinned: true });
+      deliver("response", { id: sent("invoke")[0]?.id, result: { ok: true, data: "done" } });
+      deliver("snapshot", { ...snap, instance: "another" });
+      await expect(done).resolves.toMatchObject({ ok: true, data: "done" });
+    });
+
+    it("has what useResource reads in the component already", async () => {
+      const { view, useResource, deliver, sent } = await loadSDK();
+      deliver("snapshot", snap);
+      const live = renderHook(() => useResource("pr.viewer", {}));
+      const id = sent("watchResource")[0]?.id;
+      deliver("resource", { values: [{ id, result: value("old") }] });
+      let seen;
+      const done = view.invoke("thread.pin", { id: "s-1", pinned: true }).then(() => { seen = live.result.current.data?.viewer?.login; });
+      deliver("resource", { values: [{ id, result: value("new") }] });
+      deliver("response", { id: sent("invoke")[0]?.id, result: { ok: true, data: null } });
+      await done;
+      expect(seen).toBe("new");
+    });
+  });
+
   it("prefetches for the target it is on, and ends that; the old call does the same", async () => {
     const { view, deliver, counts, post } = await loadSDK();
     const target = { repo: "a/b", number: 4 };

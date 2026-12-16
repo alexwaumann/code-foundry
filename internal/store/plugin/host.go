@@ -210,7 +210,6 @@ func (a *actor) caller(in pluginsdk.UiContext) actionCaller {
 // command's question in the app's window. by.yes is the caller's own, which answers less
 // (command.Yes).
 func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args map[string]string, agreed bool) (command.Result, error) {
-	refreshed := m.refreshing(name, args)
 	opts := []command.InvokeOption{command.Confirmed(agreed)}
 	if by.yes {
 		opts = append(opts, command.Yes(by.logged()))
@@ -227,9 +226,6 @@ func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args
 		by.actor.hostLog("host/invoke %s, with yes to its question", name)
 	default:
 		by.actor.hostDebug("host/invoke %s", name)
-	}
-	if refreshed != nil && res.ExitCode == 0 {
-		refreshed(ctx)
 	}
 	return res, nil
 }

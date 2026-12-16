@@ -486,6 +486,11 @@ func (s *Store) FullPullRequest(ctx context.Context, slug string, number int, re
 		if err != nil {
 			return d, err
 		}
+		if refresh && !d.FetchFailed && (!ok || e.failure == nil && sameFull(e.d, d)) {
+			// GitHub had nothing new, so the fetch has told nobody, but this copy is of now,
+			// or the first one for who could not read any.
+			s.publish(detailUpdated(k, true))
+		}
 		// GitHub may have answered before what a poll has told since. Nobody has heard of
 		// that copy yet, so it says itself that a newer one is on its way.
 		if cur, ok := s.full.entry(k); ok && !d.FetchFailed && !cur.written && (cur.stale || cur.checksStale) {

@@ -37,8 +37,8 @@ func (h *Plugin) WatchFrontendResources(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return pageReadError(err)
 	}
-	return sendPageWatches(w, h.beat, func() error { return nil }, func(values []*v1.PageWatchValue, beat *v1.StreamHeartbeat) error {
-		return stream.Send(&v1.WatchFrontendResourcesResponse{Values: values, Heartbeat: beat})
+	return sendPageWatches(w, h.beat, func() error { return nil }, func(m pageWatchMessage) error {
+		return stream.Send(&v1.WatchFrontendResourcesResponse{Values: m.values, Heartbeat: m.beat, Number: m.number})
 	})
 }
 
@@ -58,39 +58,60 @@ func (h *Plugin) ChangePageWatches(_ context.Context, req *connect.Request[v1.Ch
 	return connect.NewResponse(&v1.ChangePageWatchesResponse{}), nil
 }
 
+// SettlePageWatches serves both kinds of page, as ChangePageWatches does.
+func (h *Plugin) SettlePageWatches(ctx context.Context, req *connect.Request[v1.SettlePageWatchesRequest]) (*connect.Response[v1.SettlePageWatchesResponse], error) {
+	if err := h.needSurfaces(); err != nil {
+		return nil, err
+	}
+	number, err := h.surfaces.SettlePageWatches(ctx, req.Msg.Session)
+	if err != nil {
+		return nil, pluginError(err)
+	}
+	return connect.NewResponse(&v1.SettlePageWatchesResponse{Number: number}), nil
+}
+
+// pageWatchMessage is one on the stream of either kind of page. Each with values has a number,
+// and so has one that was promised, whose values may be gone.
+type pageWatchMessage struct {
+	values []*v1.PageWatchValue
+	beat   *v1.StreamHeartbeat
+	number uint64
+}
+
 // sendPageWatches sends what w has to tell until it is over, after an empty message. allowed is
 // asked before each one with values, and its error ends the stream.
-func sendPageWatches(w *plugin.PageWatches, every time.Duration, allowed func() error, send func([]*v1.PageWatchValue, *v1.StreamHeartbeat) error) error {
-	if err := send(nil, nil); err != nil {
+func sendPageWatches(w *plugin.PageWatches, every time.Duration, allowed func() error, send func(pageWatchMessage) error) error {
+	if err := send(pageWatchMessage{}); err != nil {
 		return err
 	}
 	beat := newHeartbeat(every)
 	defer beat.Stop()
+	sent := uint64(0)
 	for {
-		var values []*v1.PageWatchValue
-		var alive *v1.StreamHeartbeat
+		var m pageWatchMessage
 		select {
 		case <-w.Over():
 			return allowed()
 		case <-beat.C():
-			alive = &v1.StreamHeartbeat{}
+			m.beat = &v1.StreamHeartbeat{}
 		case <-w.Changed():
 			for _, v := range w.Take() {
 				value := &v1.PageWatchValue{Id: v.ID, Refused: v.Refused, DataJson: string(v.Data), Cleared: v.Cleared}
 				if v.Err != nil {
 					value.Error, value.Code = plugin.PageErrorText(v.Err), string(plugin.ReadErrorCode(v.Err))
 				}
-				values = append(values, value)
+				m.values = append(m.values, value)
 			}
-			if len(values) == 0 {
+			if m.number = w.Taken(); m.number == sent {
 				continue
 			}
+			sent = m.number
 			if err := allowed(); err != nil {
 				return err
 			}
 		}
 		beat.Reset()
-		if err := send(values, alive); err != nil {
+		if err := send(m); err != nil {
 			return err
 		}
 	}

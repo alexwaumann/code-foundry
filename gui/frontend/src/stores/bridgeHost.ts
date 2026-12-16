@@ -528,7 +528,8 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       }
       const cwd = tid ? (useThreadsStore.getState().byId[tid]?.worktreePath ?? "") : "";
       const callArgs = spec ? fillPageArgs(args, spec.args, { threadId: tid, cwd }) : args;
-      if (abort.signal.aborted) return;
+      const gaveUp = () => abort.signal.aborted;
+      if (gaveUp()) return;
       const res = await invokeConfirmed(verb, callArgs, pageContext(tid, path), undefined, {
         signal: abort.signal,
         ...(yes && { yes }),
@@ -549,8 +550,11 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       if (asked.refused) fail(forDoc, id, verb, asked.refused);
       else if (asked.declined) fail(forDoc, id, verb, { code: "declined", message: "the user declined" }, res);
       else {
-        post(forDoc, okResult(id, res ?? { message: "", resultJson: "" }));
+        // What the page watches shows it what the verb did before it hears that it is done.
+        if (!spec?.readOnly) await resources?.settled();
+        if (!gaveUp()) post(forDoc, okResult(id, res ?? { message: "", resultJson: "" }));
         // The saved file's notice opens it in the thread's panel: a page with no thread has none.
+        // It comes last, since the window draws it before it gets to anything else.
         if (tid) noticePageResult(tid, verb, res);
       }
     } catch (err) {

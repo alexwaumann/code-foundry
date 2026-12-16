@@ -70,8 +70,8 @@
   /** @typedef {{ok: boolean, error?: string, code?: import("../../pagelib/view").PageErrorCode, reason?: string, message?: string, data?: unknown, asked?: boolean, exitCode?: number}} Reply */
   /**
    * A call in the line or with the host. finish: own says that it ended by itself, so there is no
-   * answer for those that wait with it.
-   * @typedef {{start: () => void, hold: () => void, finish: (result: Reply, own?: boolean) => void, done: boolean, read: boolean, connected: () => boolean, asks: unknown, same: Waiting[]}} Waiting
+   * answer for those that wait with it. answer: what an action ended with, until the page hears it.
+   * @typedef {{start: () => void, hold: () => void, finish: (result: Reply, own?: boolean) => void, answer?: Reply, done: boolean, read: boolean, acts: boolean, connected: () => boolean, asks: unknown, same: Waiting[]}} Waiting
    */
   /** @type {Map<number, Waiting>} */
   const calls = new Map();
@@ -200,8 +200,9 @@
           readTimes.push(performance.now());
           if (readTimes.length > maxReadsPerSecond) readTimes.shift();
         }
-        // The host bounds the prompt separately from each RPC.
-        timer = type === "dialog" ? undefined : setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : 16000);
+        // The host bounds the prompt separately from each RPC. It gives up a call after 15 s, and
+        // has the result of a request wait for the watches after that (PageWatches.settled).
+        timer = type === "dialog" ? undefined : setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : type === "request" ? 17500 : 16000);
         calls.set(id, waiting);
         try {
           send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }), ...(select !== undefined && { select }) });
@@ -210,7 +211,7 @@
         }
       };
       /** @type {Waiting} */
-      const waiting = { start, hold, finish, done: false, read, connected, asks, same: [] };
+      const waiting = { start, hold, finish, done: false, read, acts: type === "invoke" || type === "request", connected, asks, same: [] };
       signal?.addEventListener("abort", abort, { once: true });
       if (!connected()) timer = setTimeout(() => { if (!connected()) stop("The page did not connect to Code Foundry", "timeout"); }, connectWait);
       if (like) like.same.push(waiting);
@@ -534,6 +535,15 @@
     port2.postMessage(null);
   }
 
+  // What an action did is in the values that came just before its result (PageWatches.settled of
+  // the shell). useResource has drawn them by then. A component that keeps them with setState
+  // draws in a task that React asks for when it hears them, and its effects run in another.
+  /** @param {unknown} ok @param {() => void} goOn */
+  function afterValues(ok, goOn) {
+    if (ok && resources.size) nextTask(() => { nextTask(goOn); });
+    else goOn();
+  }
+
   // Another target for the same document. A call belongs to the target it was made for: it ends
   // as cancelled, and an answer still under way finds nobody. The page hears that while it
   // still has the old target, so what it shows for a failed call never lands on the new one.
@@ -557,7 +567,7 @@
   }
   /** Ends every call there is, and says whether there was one. */
   function endCalls() {
-    const open = [...[...line, ...calls.values()].map(call => call.finish), ...fetches.values()];
+    const open = [...[...line, ...calls.values()].map(call => (/** @type {Reply} */ result) => { call.finish(call.answer ?? result); }), ...fetches.values()];
     const acts = [...pending.values()];
     line.clear();
     waiting.clear();
@@ -842,7 +852,7 @@
         const timer = setTimeout(() => {
           pending.delete(id);
           resolve(false);
-        }, 15000);
+        }, 16500); // the shell's 15 s, and then its wait for the watches
         pending.set(id, (ok) => {
           clearTimeout(timer);
           resolve(ok);
@@ -931,8 +941,9 @@
     } else if (msg?.type === "cf:view:ping") {
       send("pong", { id: msg.id });
     } else if (msg?.type === "cf:view:result") {
-      pending.get(msg.id)?.(msg.ok);
+      const act = pending.get(msg.id);
       pending.delete(msg.id);
+      if (act) afterValues(msg.ok, () => { act(msg.ok); });
       reportPaint();
     } else if (msg?.type === "cf:view:resource") {
       // Without values it is the answer to one that the host does not start.
@@ -941,7 +952,11 @@
       fetches.get(msg.id)?.(msg.result);
       // Only the first continuation of a confirmed dialog inherits its gesture.
       if (msg.selection && calls.has(msg.id)) selection = msg.selection;
-      calls.get(msg.id)?.finish(msg.result);
+      const call = calls.get(msg.id);
+      if (call) {
+        call.answer = msg.result;
+        afterValues(msg.result.ok && call.acts, () => { call.finish(msg.result); });
+      }
       if (msg.selection) queueMicrotask(() => { selection = ""; });
       reportPaint();
     } else if (msg?.type === "cf:view:prefetchRefused") {

@@ -421,6 +421,7 @@ var private = map[reason]map[string]string{
 		"rpc Plugin.GetSurface":             "what a plugin itself draws",
 		"rpc Plugin.PagePreferences":        "what a plugin's page keeps for itself: its preferences",
 		"rpc Plugin.ProxyFetch":             "a plugin page's own request",
+		"rpc Plugin.SettlePageWatches":      "has those watches show what an action did before its page goes on",
 		"rpc Plugin.ShotSurface":            "a picture of what a plugin draws",
 		"rpc Plugin.WatchFrontendResources": "how a plugin's page watches resources",
 		"rpc Plugin.WatchSurface":           "as Plugin.GetSurface",
