@@ -3,6 +3,7 @@ package gh
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -173,8 +174,8 @@ type branchKey struct{ slug, head string }
 // branchWatches are the branches clients asked about recently, guarded by Store.mu.
 type branchWatches map[branchKey]time.Time // last BranchPullRequests call
 
-// branchStates holds the per-branch results, read by BranchPullRequests (API
-// goroutines) and written by the worker.
+// branchStates holds the per-branch results as the poll left them (pr_lists.go), read by
+// BranchPullRequests (API goroutines) and written by the worker.
 type branchStates struct {
 	mu sync.Mutex
 	m  map[branchKey]BranchPullRequests
@@ -191,6 +192,20 @@ func (b *branchStates) set(k branchKey, st BranchPullRequests) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.m[k] = st
+}
+
+// holding returns the lists that hold one of the pull requests ids.
+func (b *branchStates) holding(ids map[string]bool) []BranchPullRequests {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []BranchPullRequests
+	for k, st := range b.m {
+		if slices.ContainsFunc(st.PullRequests, func(p PullRequest) bool { return ids[p.ID] }) {
+			st.Slug, st.HeadRef = k.slug, k.head
+			out = append(out, st)
+		}
+	}
+	return out
 }
 
 // setIfAbsent stores st unless the worker already did (a cache load racing a poll).
@@ -281,7 +296,7 @@ func (s *Store) branchesPullRequests(ctx context.Context, queries []BranchQuery,
 			}
 			if ok {
 				s.branches.setIfAbsent(k, st)
-				s.summaries.putBranch(s.Snapshot(), k.slug, st.PullRequests)
+				s.announce(s.recordRows(k.slug, st.PullRequests, st.FetchedAt), fullKey{})
 			}
 		}
 		results[k] = st
@@ -313,7 +328,8 @@ func (s *Store) branchesPullRequests(ctx context.Context, queries []BranchQuery,
 
 	out := make([]BranchPullRequests, len(queries))
 	for i, k := range keys {
-		st := s.localShown.applyBranch(results[k], now)
+		st := results[k]
+		s.records.fill(&st.PullRequests)
 		st.Slug, st.HeadRef = k.slug, k.head
 		out[i] = st
 	}

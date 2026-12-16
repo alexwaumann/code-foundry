@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -12,6 +13,31 @@ import (
 func (c *fullCache) get(k fullKey) (d FullPullRequest, stale, ok bool) {
 	e, ok := c.entry(k)
 	return e.d, e.stale, ok
+}
+
+// put lands d as the answer to a later request than the last.
+func (c *fullCache) put(k fullKey, d FullPullRequest) {
+	if c.records == nil {
+		c.records = &records{reqSeq: &atomic.Uint64{}}
+	}
+	c.land(k, d, c.records.reqSeq.Add(1))
+}
+
+func (s *Store) putFull(k fullKey, d FullPullRequest) { s.full.put(k, d) }
+
+// idleStore is a store that sends nothing.
+func idleStore(t *testing.T) *Store {
+	t.Helper()
+	s, err := New(context.Background(), testOptions(openTestDB(t), &fakeRunner{}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// learnPoll is what a poll sent at now does with fps.
+func (s *Store) learnPoll(now time.Time, fps ...prFingerprint) {
+	s.learn(fingerprintAnswers(fps, s.reqSeq.Add(1), now))
 }
 
 // markStale marks k stale, as a poll that saw the pull request move does.
@@ -53,19 +79,19 @@ func TestFullCacheAdopt(t *testing.T) {
 	fresh := FullPullRequest{Body: "fetched"}
 	row := FullPullRequest{Body: "from sqlite"}
 
-	var c fullCache
-	if e := c.adopt(k, row); e.d.Body != "from sqlite" || !e.stale || !e.confirmed.IsZero() {
+	c := fullCache{records: &records{reqSeq: &atomic.Uint64{}}}
+	if e, _ := c.adopt(k, row); e.d.Body != "from sqlite" || !e.stale || !e.confirmed.IsZero() {
 		t.Errorf("adopt into empty = %q stale %v confirmed %v, want the row, stale, unconfirmed", e.d.Body, e.stale, e.confirmed)
 	}
 	c.put(k, fresh)
-	if e := c.adopt(k, row); e.d.Body != "fetched" || e.stale {
+	if e, _ := c.adopt(k, row); e.d.Body != "fetched" || e.stale {
 		t.Errorf("adopt over a fetched entry = %q stale %v, want it kept", e.d.Body, e.stale)
 	}
 
 	// Check and insert are one step: a fetch storing its result concurrently is never
 	// overwritten by the older SQLite row.
 	for i := range 500 {
-		var c fullCache
+		c := fullCache{records: &records{reqSeq: &atomic.Uint64{}}}
 		var wg sync.WaitGroup
 		wg.Add(2)
 		go func() { defer wg.Done(); c.adopt(k, row) }()
@@ -161,7 +187,7 @@ func TestFullEntryServes(t *testing.T) {
 	now := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	const interval = time.Minute
 	entry := func(state PullRequestState, age time.Duration, confirmedAgo time.Duration, stale bool) fullEntry {
-		e := fullEntry{d: FullPullRequest{PullRequest: PullRequest{State: state}, FetchedAt: now.Add(-age)}, stale: stale}
+		e := fullEntry{d: FullPullRequest{PullRequest: PullRequest{State: state}, FetchedAt: now.Add(-age)}, copyState: copyState{stale: stale}}
 		if confirmedAgo >= 0 {
 			e.confirmed = now.Add(-confirmedAgo)
 		}
@@ -210,7 +236,7 @@ func TestFullEntryServes(t *testing.T) {
 	}
 }
 
-func TestFullCacheApplyPoll(t *testing.T) {
+func TestFullCacheFollowsPoll(t *testing.T) {
 	t0 := time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 	now := t0.Add(5 * time.Minute)
 	pr := func(id string, mutate func(*PullRequest)) PullRequest {
@@ -233,15 +259,14 @@ func TestFullCacheApplyPoll(t *testing.T) {
 		seen          []prFingerprint
 		wantStale     bool
 		wantConfirmed bool
-		wantKeys      int
 	}{
 		{name: "unchanged: confirmed", cached: unchanged, seen: []prFingerprint{fp(unchanged)}, wantConfirmed: true},
 		{name: "updatedAt moved: stale", cached: unchanged,
 			seen:      []prFingerprint{fp(pr("PR_x", func(p *PullRequest) { p.UpdatedAt = t0.Add(time.Minute) }))},
-			wantStale: true, wantKeys: 1},
+			wantStale: true},
 		{name: "check counts moved: stale", cached: unchanged,
 			seen:      []prFingerprint{fp(pr("PR_x", func(p *PullRequest) { p.Checks.Total, p.Checks.Passed = 3, 3 }))},
-			wantStale: true, wantKeys: 1},
+			wantStale: true},
 		{name: "not in the poll (uncovered): untouched", cached: unchanged, seen: []prFingerprint{fp(pr("PR_other", nil))}},
 		{name: "already stale: stays stale, not confirmed, not announced again", cached: unchanged, stale: true,
 			seen: []prFingerprint{fp(unchanged)}, wantStale: true},
@@ -259,28 +284,28 @@ func TestFullCacheApplyPoll(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var c fullCache
+			s := idleStore(t)
+			s.opts.Now = func() time.Time { return now }
 			k := fullKey{"o/r", 1}
-			c.put(k, FullPullRequest{PullRequest: tt.cached, FetchedAt: t0})
+			s.putFull(k, FullPullRequest{PullRequest: tt.cached, FetchedAt: t0})
 			if tt.stale {
-				c.markStale(k)
+				s.full.markStale(k)
 			}
-			keys := c.applyPoll(tt.seen, now)
-			e, _ := c.entry(k)
-			if len(keys) != tt.wantKeys || e.stale != tt.wantStale || e.confirmed.Equal(now) != tt.wantConfirmed {
-				t.Errorf("keys %v, stale %v, confirmed %v; want %d keys, stale %v, confirmed %v",
-					keys, e.stale, e.confirmed, tt.wantKeys, tt.wantStale, tt.wantConfirmed)
+			s.learnPoll(now, tt.seen...)
+			e, _ := s.full.entry(k)
+			if e.stale != tt.wantStale || e.confirmed.Equal(now) != tt.wantConfirmed {
+				t.Errorf("stale %v, confirmed %v; want stale %v, confirmed %v", e.stale, e.confirmed, tt.wantStale, tt.wantConfirmed)
 			}
 		})
 	}
 
 	// A fetch replaces the entry unconfirmed: until the next poll, the age rule applies.
-	var c fullCache
+	s := idleStore(t)
 	k := fullKey{"o/r", 1}
-	c.put(k, FullPullRequest{PullRequest: unchanged, FetchedAt: t0})
-	c.applyPoll([]prFingerprint{fp(unchanged)}, now)
-	c.put(k, FullPullRequest{PullRequest: unchanged, FetchedAt: now})
-	if e, _ := c.entry(k); !e.confirmed.IsZero() {
+	s.putFull(k, FullPullRequest{PullRequest: unchanged, FetchedAt: t0})
+	s.learnPoll(now, fp(unchanged))
+	s.putFull(k, FullPullRequest{PullRequest: unchanged, FetchedAt: now})
+	if e, _ := s.full.entry(k); !e.confirmed.IsZero() {
 		t.Errorf("a new fetch kept the old confirmation %v", e.confirmed)
 	}
 }

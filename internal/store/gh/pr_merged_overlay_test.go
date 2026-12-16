@@ -10,14 +10,34 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
-func TestOverlayMerges(t *testing.T) {
+// The lists are laid out again for every change they show, so marks in another order each
+// time would look like one.
+func TestMarkedRowsKeepTheirOrder(t *testing.T) {
+	t0 := time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)
+	marks := listMarks{}
+	for n := 1; n <= 5; n++ {
+		marks[fullKey{"o/r", n}] = listMark{id: fmt.Sprint("PR_", n), state: PullRequestMerged, at: t0.Add(time.Duration(n) * time.Second), inDashboard: true}
+	}
+	for range 20 {
+		got := ""
+		for _, p := range marks.dashboard(Dashboard{FetchedAt: t0}, t0.Add(time.Minute)).RecentlyMerged {
+			got += fmt.Sprint(p.Number)
+		}
+		if got != "54321" {
+			t.Fatalf("recently merged = %s, want the last one first", got)
+		}
+	}
+}
+
+func TestMarksMoveMerges(t *testing.T) {
 	t0 := time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)
 	open := fakePR("PR_1", "o/r", 1, t0)
 	other := fakePR("PR_2", "o/r", 2, t0)
 	merged := open
 	merged.State, merged.MergedAt = PullRequestMerged, t0
 	k := fullKey{"o/r", 1}
-	marks := map[fullKey]localMark{k: {state: PullRequestMerged, stateAt: t0, pr: merged, wasInDashboard: true}}
+	var rs records
+	rs.observe(k, rowAnswer(merged, t0))
 	numbers := func(prs []PullRequest) string {
 		var out []string
 		for _, p := range prs {
@@ -58,7 +78,12 @@ func TestOverlayMerges(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			before := numbers(tt.d.Authored)
-			got, _, done := overlayDashboard(tt.d, marks, tt.now)
+			marks := listMarks{k: {id: "PR_1", state: PullRequestMerged, at: t0, inDashboard: true}}
+			marks.settle(tt.d, tt.now)
+			got := marks.dashboard(tt.d, tt.now)
+			if len(marks) > 0 {
+				rs.fill(&got.RecentlyMerged)
+			}
 			if a := numbers(got.Authored); a != tt.authored {
 				t.Errorf("authored = %s, want %s", a, tt.authored)
 			}
@@ -71,8 +96,8 @@ func TestOverlayMerges(t *testing.T) {
 			if got.AuthoredTotal != tt.totals[0] || got.RecentlyMergedTotal != tt.totals[1] {
 				t.Errorf("totals = %d, %d, want %v", got.AuthoredTotal, got.RecentlyMergedTotal, tt.totals)
 			}
-			if (len(done) == 1) != tt.done {
-				t.Errorf("done = %v, want %t", done, tt.done)
+			if (len(marks) == 0) != tt.done {
+				t.Errorf("marks left = %v, want done %t", marks, tt.done)
 			}
 			if numbers(tt.d.Authored) != before {
 				t.Error("the input dashboard was changed")
@@ -146,11 +171,11 @@ func TestMergeShownBeforeTheSearches(t *testing.T) {
 	g.mu.Unlock()
 	pollOnce(t, s, w.fakeRunner)
 	shownMerged("after the searches agree")
-	s.localShown.mu.Lock()
-	marks, polled := len(s.localShown.marks), s.localShown.polled
-	s.localShown.mu.Unlock()
-	if marks != 0 || polled != nil {
-		t.Errorf("marks = %d, polled = %v, want none once the searches agree", marks, polled != nil)
+	s.snapMu.Lock()
+	marks := len(s.marks)
+	s.snapMu.Unlock()
+	if marks != 0 {
+		t.Errorf("marks = %d, want none once the searches agree", marks)
 	}
 	if !slices.ContainsFunc(s.Snapshot().Dashboard.RecentlyMerged, func(p PullRequest) bool { return p.ID == "PR_1" }) {
 		t.Error("the searches' #1 is not in recently merged")

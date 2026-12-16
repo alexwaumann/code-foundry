@@ -76,10 +76,11 @@ type prFilesCache struct {
 
 type fileKey struct{ slug, ref, path string }
 
-// PullRequestDiff implements Service. The diff for the pull request's cached head and
-// base commits (from FullPullRequest or polled summary) is served from memory unless
-// refresh is set; on a memory miss (with !refresh), local git is tried first, then the
-// bounded SQLite cache (gh_pr_diffs), and finally GitHub REST (which persists to SQLite).
+// PullRequestDiff implements Service. The diff for the cached detail's head and base commits
+// (the record's when there is no detail) is served from memory unless refresh is set; those
+// are the commits the detail shows, also while a newer head is known and it is read again.
+// On a memory miss (with !refresh), local git is tried first, then the bounded SQLite cache
+// (gh_pr_diffs), and finally GitHub REST (which persists to SQLite).
 // GitHub is asked to compare those two commits, whose patch cannot move: the pull request's
 // own is of whatever its head and base are when GitHub answers, which nothing in the answer
 // says. A refresh therefore fetches the pull request first. Only a pull request without both
@@ -97,16 +98,10 @@ func (s *Store) PullRequestDiff(ctx context.Context, slug string, number int, re
 	}
 	var head, base string
 	if e, ok := s.cachedFull(ctx, k); ok {
-		head, base = e.d.PullRequest.HeadSHA, e.d.PullRequest.BaseSHA
+		head, base = e.d.PullRequest.HeadSHA, e.d.PullRequest.BaseSHA // the head the detail is of
 	}
-	if head == "" || base == "" {
-		if p, ok := s.summaries.get(k); ok && p.HeadSHA != "" {
-			if head == "" {
-				head, base = p.HeadSHA, p.BaseSHA
-			} else if p.HeadSHA == head && base == "" {
-				base = p.BaseSHA
-			}
-		}
+	if recorded, its := s.records.commits(k); head == "" || base == "" && recorded == head {
+		head, base = recorded, its
 	}
 	if !refresh && head != "" {
 		if d, ok := s.prFiles.diff(k); ok && d.HeadSHA == head && d.BaseSHA == base {

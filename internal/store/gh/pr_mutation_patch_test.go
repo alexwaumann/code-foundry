@@ -248,7 +248,7 @@ func TestMutationsPatchFullInPlaceZeroRefetch(t *testing.T) {
 	})
 }
 
-// Mutations on a PR known from a poll (in s.summaries, cold s.full) skip the pre-flight
+// Mutations on a PR known from a poll (it has a record, and s.full is cold) skip the pre-flight
 // PullRequestFull query when the cached summary has the needed node ID / state.
 func TestMutationsSkipPreFlightFetchFromPolledSummary(t *testing.T) {
 	ctx := context.Background()
@@ -403,9 +403,9 @@ func TestLocalOverlayCloseReopenDraftReviewAndBranches(t *testing.T) {
 	// Once TTL expires without search catching up, the mark drops cleanly.
 	clk.advance(mergeMarkTTL + time.Second)
 	pollOnce(t, s, w.fakeRunner)
-	s.localShown.mu.Lock()
-	remaining := len(s.localShown.marks)
-	s.localShown.mu.Unlock()
+	s.snapMu.Lock()
+	remaining := len(s.marks)
+	s.snapMu.Unlock()
 	if remaining != 0 {
 		t.Errorf("remaining marks after TTL = %d, want 0", remaining)
 	}
@@ -492,18 +492,20 @@ func TestPatchFullPreservesStalenessAndReconcilesExternalEdits(t *testing.T) {
 		}
 	})
 
-	t.Run("patchFull marks moved so Store.PullRequest invalidates its separate detail cache", func(t *testing.T) {
+	t.Run("PullRequest reads again after a mutation", func(t *testing.T) {
 		_, _, s, _, _ := mergeWorld(t)
 		if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
 			t.Fatal(err)
 		}
 		k := fullKey{slug: "o/r", number: 1}
-		before := s.opts.Now()
+		if _, err := s.PullRequest(ctx, "o/r", 1); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := s.SetPullRequestDraft(ctx, "o/r", 1, true); err != nil {
 			t.Fatal(err)
 		}
-		if !s.moved.movedSince(k, before.Add(-time.Second)) {
-			t.Fatalf("expected s.moved.markWrite after patched mutation")
+		if _, st, ok := s.prDetails.get(k); ok && !st.stale {
+			t.Fatal("its cached detail from before the mutation is still current")
 		}
 	})
 

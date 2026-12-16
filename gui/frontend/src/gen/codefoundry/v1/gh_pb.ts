@@ -1441,7 +1441,10 @@ export const GetPullRequestDetailResponseSchema: GenMessage<GetPullRequestDetail
 export type PullRequestDetail = Message<"codefoundry.v1.PullRequestDetail"> & {
   /**
    * The summary fields, as GetPullRequest returns them. checks is the head commit's
-   * rollup.
+   * rollup. head_sha is the commit that this detail is of, with its commits and checks: send
+   * it as expected_head_sha of a merge or a review. When a poll has seen a later push, the
+   * lists have that head already, and this copy keeps its own, with the base, rollup, sizes,
+   * mergeability and updated_at that belong to it, and comes with refreshing set.
    *
    * @generated from field: codefoundry.v1.PullRequest pull_request = 1;
    */

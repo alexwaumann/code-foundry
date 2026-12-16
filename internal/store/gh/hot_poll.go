@@ -38,7 +38,7 @@ import (
 //   - Primary-worker scheduled job: s.scheduled = true so yield.go lets user-waited clicks
 //     ahead of it and read_lane.go lets user-waited reads overlap with it; never runs on the
 //     read lane and never spends gapAllowance tokens.
-//   - Lock order: hotPRs.mu, fullCache.mu, and Store.mu are strictly leaf locks (never nested).
+//   - Lock order: hotPRs.mu, fullCache.mu, and Store.mu are never nested in each other.
 
 const (
 	// maxHotPRs caps how many pull request node IDs one PullRequestHot batch carries.
@@ -205,10 +205,11 @@ func (c *fullCache) eligibleHot(leases []hotLeasedKey, now time.Time) (candidate
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, item := range leases {
-		e, ok := c.m[item.key]
+		held, ok := c.m[item.key]
 		if !ok {
 			continue
 		}
+		e := c.shown(item.key, held)
 		p := e.d.PullRequest
 		if p.State != PullRequestOpen {
 			closed = append(closed, item.key)
@@ -218,7 +219,7 @@ func (c *fullCache) eligibleHot(leases []hotLeasedKey, now time.Time) (candidate
 			continue
 		}
 		pendingChecks := p.Checks.State == RollupPending
-		unknownMerge := p.Mergeable == MergeableUnknown || p.MergeStateStatus == "UNKNOWN"
+		unknownMerge := unresolved(p)
 		recentlyMutated := !item.lease.mutatedAt.IsZero() && now.Sub(item.lease.mutatedAt) < DefaultHotMutateWindow
 		if !pendingChecks && !unknownMerge && !recentlyMutated {
 			continue
@@ -419,118 +420,6 @@ func decodeHotNodes(data []byte) ([]hotNode, error) {
 	return out, nil
 }
 
-func hotMetaEqual(p PullRequest, h hotNode) bool {
-	return p.Draft == h.Draft && p.Mergeable == h.Mergeable && p.MergeStateStatus == h.MergeStateStatus
-}
-
-func hotMatches(p PullRequest, h hotNode) bool {
-	return prMatchesFingerprint(p, h.fp) && hotMetaEqual(p, h)
-}
-
-func hotPendingCheckCountsOnly(p PullRequest, h hotNode) bool {
-	return pendingCheckCountsOnly(p, h.fp) && hotMetaEqual(p, h)
-}
-
-func hotMoved(p PullRequest, h hotNode) bool {
-	return fingerprintMoved(p, h.fp) || !hotMetaEqual(p, h)
-}
-
-// hotMergeabilityResolved reports whether h observed resolved mergeability/merge state
-// for an entry p that still had UNKNOWN.
-func hotMergeabilityResolved(p PullRequest, h hotNode) bool {
-	return (p.Mergeable == MergeableUnknown && h.Mergeable != "" && h.Mergeable != MergeableUnknown) ||
-		(p.MergeStateStatus == "UNKNOWN" && h.MergeStateStatus != "" && h.MergeStateStatus != "UNKNOWN")
-}
-
-// hotMetaOnlyRegressedToUnknown reports whether h differs from p solely by GitHub
-// temporarily dropping resolved mergeability/mergeStateStatus back to UNKNOWN (e.g.
-// after a base-branch push without bumping updatedAt). Keep the resolved copy intact
-// rather than triggering a PullRequestFull that flickers the panel to UNKNOWN.
-func hotMetaOnlyRegressedToUnknown(p PullRequest, h hotNode) bool {
-	if fingerprintMoved(p, h.fp) || p.Draft != h.Draft {
-		return false
-	}
-	mergeRegressed := p.Mergeable != h.Mergeable && h.Mergeable == MergeableUnknown
-	stateRegressed := p.MergeStateStatus != h.MergeStateStatus && h.MergeStateStatus == "UNKNOWN"
-	mergeOK := p.Mergeable == h.Mergeable || mergeRegressed
-	stateOK := p.MergeStateStatus == h.MergeStateStatus || stateRegressed
-	return (mergeRegressed || stateRegressed) && mergeOK && stateOK
-}
-
-type hotChange struct {
-	key         fullKey
-	stale       bool
-	checksStale bool
-	pr          PullRequest
-	fp          prFingerprint
-}
-
-// applyHotAt applies a PullRequestHot response against cached full entries under c.mu,
-// following the same fpSeq causality rules as applyPollAt plus draft/mergeability checks.
-func (c *fullCache) applyHotAt(nodes []hotNode, fpSeq uint64, now time.Time) (changes []hotChange, closed []fullKey) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if len(c.m) == 0 || len(nodes) == 0 {
-		return nil, nil
-	}
-	byID := make(map[string]hotNode, len(nodes))
-	for _, n := range nodes {
-		byID[n.fp.ID] = n
-	}
-	for k, e := range c.m {
-		h, ok := byID[e.d.PullRequest.ID]
-		if !ok {
-			continue
-		}
-		if h.fp.State != PullRequestOpen {
-			closed = append(closed, k)
-		}
-		if e.stale {
-			if fpSeq > 0 && hotMoved(e.d.PullRequest, h) {
-				c.seen.note(k, h, fpSeq, true)
-			}
-			continue
-		}
-		switch {
-		case fpSeq > 0 && e.fetchSeq > fpSeq && e.d.PullRequest.UpdatedAt.After(h.fp.UpdatedAt):
-			// Strictly newer read-lane fetch: leave untouched.
-		case fpSeq > 0 && e.fetchSeq > fpSeq && e.d.PullRequest.UpdatedAt.Equal(h.fp.UpdatedAt):
-			switch {
-			case hotMatches(e.d.PullRequest, h):
-				if confirmable(e.d) && !e.checksStale {
-					e.confirmed = now
-				}
-			case hotMergeabilityResolved(e.d.PullRequest, h):
-				e.stale, e.checksStale = true, false
-				c.seen.note(k, h, fpSeq, true)
-				changes = append(changes, hotChange{key: k, stale: true, fp: h.fp})
-			case e.d.PullRequest.Checks != h.fp.Checks:
-				e.checksStale = true
-				changes = append(changes, hotChange{key: k, checksStale: true, pr: e.d.PullRequest, fp: h.fp})
-			}
-		case hotPendingCheckCountsOnly(e.d.PullRequest, h):
-			e.d.PullRequest.Checks = h.fp.Checks
-			e.checksStale = true
-			if confirmable(e.d) { // as applyPollAt: only pending counts moved
-				e.confirmed = now
-			}
-			c.seen.note(k, h, fpSeq, false)
-			changes = append(changes, hotChange{key: k, checksStale: true, pr: e.d.PullRequest, fp: h.fp})
-		case hotMetaOnlyRegressedToUnknown(e.d.PullRequest, h):
-			// Avoid flickering a resolved entry back to UNKNOWN while GitHub recomputes.
-		case hotMoved(e.d.PullRequest, h):
-			e.stale, e.checksStale = true, false
-			if fpSeq > 0 {
-				c.seen.note(k, h, fpSeq, true)
-			}
-			changes = append(changes, hotChange{key: k, stale: true, fp: h.fp})
-		case confirmable(e.d) && !e.checksStale:
-			e.confirmed = now
-		}
-	}
-	return changes, closed
-}
-
 // hotPoll runs one foreground PullRequestHot request on the primary worker.
 func (s *Store) hotPoll(ctx context.Context) {
 	if s.opts.HotPollInterval <= 0 || s.presence() != PresenceForeground {
@@ -591,66 +480,30 @@ func (s *Store) hotPollFailed(err error) {
 	}
 }
 
+// applyHotPoll puts the answer into the records (learn), which is all that shows it, and
+// schedules the next fast poll. The regular poll keeps its own baseline, so the changes
+// that a fast poll shows early are still the next regular one's to announce
+// (PullRequestChanged, pr_changes.go).
 func (s *Store) applyHotPoll(targets []hotCandidate, nodes []hotNode, complete bool, fpSeq uint64, hotStart, start time.Time) {
 	now := s.opts.Now()
-	snap := s.Snapshot()
-	fps := make([]prFingerprint, 0, len(nodes))
 	byID := make(map[string]hotNode, len(nodes))
+	answers := make([]answer, 0, len(nodes))
 	for _, n := range nodes {
 		byID[n.fp.ID] = n
+		answers = append(answers, hotAnswer(n, fpSeq, hotStart))
 	}
 	for _, t := range targets {
-		if n, ok := byID[t.id]; ok {
+		n, ok := byID[t.id]
+		if ok {
 			s.hot.observe(t.key, hotStateOfNode(n), now)
 		}
-	}
-	for _, n := range nodes {
-		fps = append(fps, n.fp)
-		if n.fp.State != PullRequestOpen && n.fp.Repo != "" && n.fp.Number > 0 {
-			s.hot.drop(fullKey{n.fp.Repo, n.fp.Number})
-			if localSlug := snap.LocalRepo(n.fp.Repo); localSlug != n.fp.Repo {
-				s.hot.drop(fullKey{localSlug, n.fp.Number})
-			}
+		// One that is closed, deleted or transferred (a null node) is not asked for again.
+		if ok && n.fp.State != PullRequestOpen || !ok && complete {
+			s.hot.drop(t.key)
 		}
 	}
-	if complete {
-		// Drop deleted or transferred PRs (null nodes) so we do not re-poll them until lease expiry.
-		for _, t := range targets {
-			if _, ok := byID[t.id]; !ok {
-				s.hot.drop(t.key)
-			}
-		}
-	}
-	s.summaries.putFingerprints(snap, fps, hotStart)
-	for _, n := range nodes {
-		s.prDetails.note(fullKey{n.fp.Repo, n.fp.Number}, n, fpSeq)
-		if local := snap.LocalRepo(n.fp.Repo); local != n.fp.Repo {
-			s.prDetails.note(fullKey{local, n.fp.Number}, n, fpSeq)
-		}
-	}
-
-	changes, closed := s.full.applyHotAt(nodes, fpSeq, now)
-	for _, k := range closed {
-		s.hot.drop(k)
-	}
-	for _, ch := range changes {
-		if ch.checksStale {
-			s.summaries.put(ch.key, ch.pr)
-		}
-		if ch.stale {
-			s.reviewers.invalidatePR(ch.key)
-		}
-		if !s.prDetails.newerThan(ch.key, fpSeq, ch.fp) {
-			s.moved.markSeq(ch.key, now, fpSeq, s.opts.DetailTTL)
-		}
-		if localSlug := snap.LocalRepo(ch.key.slug); localSlug != ch.key.slug {
-			lk := fullKey{localSlug, ch.key.number}
-			if !s.prDetails.newerThan(lk, fpSeq, ch.fp) {
-				s.moved.markSeq(lk, now, fpSeq, s.opts.DetailTTL)
-			}
-		}
-		publish(s, PullRequestDetailUpdated{Slug: ch.key.slug, Number: ch.key.number})
-	}
+	changed, _ := s.learn(answers)
+	s.announceLists(changed)
 
 	end := s.opts.Now()
 	hotInt := s.hotInterval()
@@ -663,7 +516,7 @@ func (s *Store) applyHotPoll(targets []hotCandidate, nodes []hotNode, complete b
 	}
 	next := s.hotNext.Sub(end)
 	s.mu.Unlock()
-	s.log.Debug("gh hot poll", "asked", len(targets), "returned", len(nodes), "changed", len(changes),
+	s.log.Debug("gh hot poll", "asked", len(targets), "returned", len(nodes), "changed", len(changed),
 		"dur", end.Sub(start).Round(time.Millisecond).String(),
 		"next_in", max(0, next).Round(time.Second).String())
 }

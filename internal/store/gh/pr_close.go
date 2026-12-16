@@ -54,7 +54,7 @@ func (s *Store) SetPullRequestClosed(ctx context.Context, slug string, number in
 	if e, ok := s.full.entry(k); ok && e.d.PullRequest.ID != "" && !look(&e.d) {
 		id = e.d.PullRequest.ID
 	} else if !ok {
-		if p, has := s.summaries.get(k); has && !p.Partial && p.ID != "" && p.State != "" && refusal(&FullPullRequest{PullRequest: p}) == "" {
+		if p, has := s.records.get(k); has && !p.Partial && p.ID != "" && p.State != "" && refusal(&FullPullRequest{PullRequest: p}) == "" {
 			id = p.ID
 		}
 	}
@@ -79,8 +79,8 @@ func (s *Store) SetPullRequestClosed(ctx context.Context, slug string, number in
 			s.invalidateFull(k)
 			return
 		}
+		s.wrote(k, ownWrite{state: det.State, updatedAt: det.UpdatedAt})
 		s.patchFull(ctx, k, func(d *FullPullRequest) {
-			d.PullRequest.State = det.State
 			d.ClosedAt = det.ClosedAt
 			if det.ViewerCanClose != nil {
 				d.ViewerCanClose = *det.ViewerCanClose
@@ -96,7 +96,6 @@ func (s *Store) SetPullRequestClosed(ctx context.Context, slug string, number in
 				d.AutoMerge, d.AutoMergeMethod = false, ""
 			}
 		})
-		s.markClosed(k, det.State, det.UpdatedAt)
 	})
 	if err != nil {
 		return ClosedResult{}, err

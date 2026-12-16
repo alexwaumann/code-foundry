@@ -279,7 +279,7 @@ type PullRequest struct {
 	LatestReviews []Review `json:"latestReviews,omitempty"`
 	// ReviewCommits: LatestReviews were fetched with each review's commit. False in a
 	// cache written before they were, so the poll refetches such an open pull request
-	// once (needsDetail).
+	// once (records.needsRead).
 	ReviewCommits bool `json:"reviewCommits,omitempty"`
 	// ReviewRequests are the pending review requests: user logins and "org/team" slugs.
 	ReviewRequests []string `json:"reviewRequests,omitempty"`
@@ -364,7 +364,8 @@ type Snapshot struct {
 	// normalized slug.
 	Repos map[string]RepoState
 	// Dashboard is the viewer's pull request dashboards and global monthly stats
-	// (activity.go), unfiltered: readers keep the tracked repositories they want.
+	// (activity.go), unfiltered: readers keep the tracked repositories they want. The pull
+	// requests in its lists and those of Projects are their records' (pr_record.go).
 	Dashboard Dashboard
 	// Projects are the project-wide lists of the Pull Requests page (poll_projects.go),
 	// apart from Dashboard so that none of its readers sees them.

@@ -109,7 +109,7 @@ func TestFullPullRequestChecksPaging(t *testing.T) {
 	if got := names(d); got != "check" || !d.ChecksTruncated || !strings.Contains(d.LastError, otherHead) {
 		t.Errorf("checks %s truncated %v lastError %q", got, d.ChecksTruncated, d.LastError)
 	}
-	if _, _, ok, _ := s.cachedPullRequestDetail(fullKey{"o/r", 1}); ok {
+	if _, _, ok := s.cachedPullRequestDetail(fullKey{"o/r", 1}); ok {
 		t.Error("the incomplete detail was available as a complete checks list")
 	}
 }

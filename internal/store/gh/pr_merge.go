@@ -58,13 +58,12 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 	}
 	var d FullPullRequest
 	if _, hasFull := s.full.entry(k); !hasFull {
-		if p, ok := s.summaries.get(k); ok && !p.Partial && p.ID != "" && p.HeadSHA != "" {
+		if p, ok := s.records.get(k); ok && !p.Partial && p.ID != "" && p.HeadSHA != "" {
 			cand := FullPullRequest{
 				PullRequest:   p,
 				DefaultBranch: s.Snapshot().Repos[k.slug].Activity.DefaultBranch.Branch,
 			}
-			_, polledAt, hasPoll := s.summaries.polledFingerprint(k)
-			freshPoll := hasPoll && s.opts.Now().Sub(polledAt) < s.config().PollInterval
+			freshPoll := s.records.polledSince(k, s.opts.Now().Add(-s.config().PollInterval))
 			if (r.ExpectedHeadSHA != "" || freshPoll) && mergeRefusal(&cand, r.Method) == "" && !headDiffers(&cand, r) && (!r.DeleteBranch || cand.DefaultBranch != "") {
 				d = cand
 			}
@@ -151,9 +150,9 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 			if mergedAt.IsZero() {
 				mergedAt = s.opts.Now()
 			}
+			// The searches trail the merge: show it now (pr_merged_overlay.go).
+			s.wrote(k, ownWrite{state: PullRequestMerged, mergedAt: mergedAt, updatedAt: o.UpdatedAt})
 			s.patchFull(ctx, k, func(d *FullPullRequest) {
-				d.PullRequest.State = PullRequestMerged
-				d.PullRequest.MergedAt = mergedAt
 				d.ClosedAt = mergedAt
 				if o.SHA != "" {
 					d.MergeCommitSHA = o.SHA
@@ -165,8 +164,6 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 				d.ViewerCanReopen = false
 			})
 			s.statsDueNow("merged", "pr", k.String())
-			// The searches trail the merge: show it now (pr_merged_overlay.go).
-			s.markMergedAt(k, mergedAt, o.UpdatedAt)
 		} else {
 			s.invalidateFull(k)
 		}

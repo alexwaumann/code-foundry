@@ -45,8 +45,8 @@ func TestPullRequestUsesInMemoryCacheBeforeSQLite(t *testing.T) {
 	if err != nil || d.PullRequest.Number != 1 {
 		t.Fatalf("first PullRequest = %+v, %v", d, err)
 	}
-	if p, ok := s.summaries.get(fullKey{"o/r", 1}); !ok || p.Number != 1 {
-		t.Errorf("summary index missing #1: %+v, %v", p, ok)
+	if p, ok := s.records.get(fullKey{"o/r", 1}); !ok || p.Number != 1 {
+		t.Errorf("no record of #1: %+v, %v", p, ok)
 	}
 
 	// Second call: served from in-memory prDetails with 0 SQLite queries and 0 GraphQL calls.
@@ -128,39 +128,6 @@ func TestPullRequestUsesFullCacheBeforeSQLite(t *testing.T) {
 			}
 			if q, n := db.queries.Load(), f.count("PullRequest"); q != 0 || n != 0 {
 				t.Errorf("PullRequest after FullPullRequest ran %d SQLite queries, %d GraphQL calls; want 0", q, n)
-			}
-		})
-	}
-}
-
-// What makes PullRequest read again although the full cache holds a current entry.
-func TestMovedSinceFull(t *testing.T) {
-	k := fullKey{"o/r", 1}
-	t0 := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
-	const fetchSeq = 5
-	tests := []struct {
-		name     string
-		fetchSeq uint64
-		mark     func(d *movedDetails)
-		want     bool
-	}{
-		{"nothing", fetchSeq, func(*movedDetails) {}, false},
-		{"a poll sent before the fetch, landed after it", fetchSeq, func(d *movedDetails) { d.markSeq(k, t0.Add(time.Second), fetchSeq-1, time.Hour) }, false},
-		{"a poll sent after the fetch", fetchSeq, func(d *movedDetails) { d.markSeq(k, t0.Add(time.Second), fetchSeq+1, time.Hour) }, true},
-		{"a local write since", fetchSeq, func(d *movedDetails) { d.markWrite(k, t0.Add(time.Second), time.Hour) }, true},
-		{"a local write before the fetch", fetchSeq, func(d *movedDetails) { d.markWrite(k, t0.Add(-time.Second), time.Hour) }, false},
-		{"a write, then an older poll landing", fetchSeq, func(d *movedDetails) {
-			d.markWrite(k, t0.Add(time.Second), time.Hour)
-			d.markSeq(k, t0.Add(2*time.Second), fetchSeq-1, time.Hour)
-		}, true},
-		{"loaded from SQLite: any later poll", 0, func(d *movedDetails) { d.markSeq(k, t0.Add(time.Second), 1, time.Hour) }, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var d movedDetails
-			tt.mark(&d)
-			if got := d.movedSinceFull(k, t0, tt.fetchSeq); got != tt.want {
-				t.Errorf("movedSinceFull = %t, want %t", got, tt.want)
 			}
 		})
 	}
@@ -250,53 +217,6 @@ func TestSQLiteHydrationFingerprintValidation(t *testing.T) {
 		}
 	})
 
-	t.Run("prMatchesFingerprint checks every fingerprint field", func(t *testing.T) {
-		t0 := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
-		base := PullRequest{
-			ID: "PR_1", Number: 1, Repo: "o/r", State: PullRequestOpen, UpdatedAt: t0, HeadSHA: "h1",
-			Checks: CheckRollup{State: RollupSuccess, Total: 3, Passed: 3},
-		}
-		fp := prFingerprint{
-			ID: "PR_1", Number: 1, Repo: "o/r", State: PullRequestOpen, UpdatedAt: t0, HeadSHA: "h1",
-			HasChecks: true, Checks: base.Checks,
-		}
-		if !prMatchesFingerprint(base, fp) {
-			t.Fatal("identical open PR did not match")
-		}
-		mutations := []struct {
-			name string
-			fn   func(*prFingerprint)
-		}{
-			{"ID", func(f *prFingerprint) { f.ID = "PR_other" }},
-			{"UpdatedAt", func(f *prFingerprint) { f.UpdatedAt = t0.Add(time.Second) }},
-			{"HeadSHA", func(f *prFingerprint) { f.HeadSHA = "h2" }},
-			{"State", func(f *prFingerprint) { f.State = PullRequestClosed }},
-			{"Checks", func(f *prFingerprint) { f.Checks.Passed = 2 }},
-		}
-		for _, tc := range mutations {
-			t.Run(tc.name, func(t *testing.T) {
-				m := fp
-				tc.fn(&m)
-				if prMatchesFingerprint(base, m) {
-					t.Errorf("%s change still matched", tc.name)
-				}
-			})
-		}
-		// Open PR without checks in fingerprint cannot be validated.
-		noChecks := fp
-		noChecks.HasChecks = false
-		if prMatchesFingerprint(base, noChecks) {
-			t.Error("open PR matched without checks")
-		}
-		// Merged PR without checks in fingerprint still matches.
-		cachedMerged := base
-		cachedMerged.State = PullRequestMerged
-		fpMerged := prFingerprint{ID: "PR_1", Number: 1, Repo: "o/r", State: PullRequestMerged, UpdatedAt: t0, HeadSHA: "h1"}
-		if !prMatchesFingerprint(cachedMerged, fpMerged) {
-			t.Error("merged PR did not match summary-only fingerprint")
-		}
-	})
-
 	t.Run("failed detail fetch after updatedAt move does not validate stale SQLite row", func(t *testing.T) {
 		g, _ := changeDrivenWorld()
 		g.setBody("PR_a", "v1")
@@ -314,8 +234,8 @@ func TestSQLiteHydrationFingerprintValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Evict from memory, move UpdatedAt on GitHub, and make PullRequestDetails fail
-		// so resolveFingerprints carries the old Dashboard copy forward while the live
-		// fingerprint carries the new UpdatedAt.
+		// so the dashboard's row carries the old copy forward while the live fingerprint
+		// carries the new UpdatedAt.
 		s.full.mu.Lock()
 		delete(s.full.m, fullKey{"o/r", 1})
 		s.full.mu.Unlock()
@@ -323,10 +243,6 @@ func TestSQLiteHydrationFingerprintValidation(t *testing.T) {
 		g.edit("PR_a", func(p *PullRequest) { p.UpdatedAt = p.UpdatedAt.Add(time.Minute) })
 		g.failNext("PullRequestDetails", fmt.Errorf("transient detail failure"))
 		pollOnce(t, s, f)
-		// Clear moved mark to prove fingerprint validation itself rejects the stale row.
-		s.moved.mu.Lock()
-		s.moved.m = nil
-		s.moved.mu.Unlock()
 
 		before := f.count("PullRequestFull")
 		d, err := s.FullPullRequest(ctx, "o/r", 1, false)
@@ -356,29 +272,28 @@ func TestPendingCheckCountsPatchedInPlace(t *testing.T) {
 		name      string
 		mutate    func(*PullRequest)
 		wantStale bool
-		wantKeys  int
 	}{
 		{
 			name:      "pending count ticks forward: patched in place, not stale",
 			mutate:    func(p *PullRequest) { p.Checks = CheckRollup{State: RollupPending, Total: 12, Passed: 6, Pending: 6} },
-			wantStale: false, wantKeys: 1,
+			wantStale: false,
 		},
 		{
 			name: "new failure while still pending: goes stale",
 			mutate: func(p *PullRequest) {
 				p.Checks = CheckRollup{State: RollupPending, Total: 12, Passed: 5, Failed: 1, Pending: 6}
 			},
-			wantStale: true, wantKeys: 1,
+			wantStale: true,
 		},
 		{
 			name:      "CI finishes passing: goes stale",
 			mutate:    func(p *PullRequest) { p.Checks = CheckRollup{State: RollupSuccess, Total: 12, Passed: 12} },
-			wantStale: true, wantKeys: 1,
+			wantStale: true,
 		},
 		{
 			name:      "CI finishes failing: goes stale",
 			mutate:    func(p *PullRequest) { p.Checks = CheckRollup{State: RollupFailure, Total: 12, Passed: 11, Failed: 1} },
-			wantStale: true, wantKeys: 1,
+			wantStale: true,
 		},
 		{
 			name: "updatedAt also moved while pending: goes stale",
@@ -386,7 +301,7 @@ func TestPendingCheckCountsPatchedInPlace(t *testing.T) {
 				p.UpdatedAt = t0.Add(time.Second)
 				p.Checks = CheckRollup{State: RollupPending, Total: 12, Passed: 6, Pending: 6}
 			},
-			wantStale: true, wantKeys: 1,
+			wantStale: true,
 		},
 		{
 			name: "head SHA moved while pending: goes stale",
@@ -394,20 +309,20 @@ func TestPendingCheckCountsPatchedInPlace(t *testing.T) {
 				p.HeadSHA = "h2"
 				p.Checks = CheckRollup{State: RollupPending, Total: 12, Passed: 6, Pending: 6}
 			},
-			wantStale: true, wantKeys: 1,
+			wantStale: true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var c fullCache
+			s := idleStore(t)
 			k := fullKey{"o/r", 1}
-			c.put(k, FullPullRequest{PullRequest: base, FetchedAt: t0})
+			s.putFull(k, FullPullRequest{PullRequest: base, FetchedAt: t0})
 			next := base
 			tt.mutate(&next)
-			keys := c.applyPoll([]prFingerprint{fpOf(next)}, now)
-			e, _ := c.entry(k)
-			if len(keys) != tt.wantKeys || e.stale != tt.wantStale {
-				t.Errorf("keys=%v stale=%v; want %d keys stale=%v", keys, e.stale, tt.wantKeys, tt.wantStale)
+			s.learnPoll(now, fpOf(next))
+			e, _ := s.full.entry(k)
+			if e.stale != tt.wantStale {
+				t.Errorf("stale=%v; want %v", e.stale, tt.wantStale)
 			}
 			if !tt.wantStale {
 				if e.d.PullRequest.Checks != next.Checks || !e.checksStale {

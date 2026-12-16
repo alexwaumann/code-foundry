@@ -67,6 +67,7 @@ func TestPullRequestChangedShowsLocalOverlay(t *testing.T) {
 			pollOnce(t, s, w.fakeRunner)
 			drain(changes)
 
+			g.edit("PR_1", func(p *PullRequest) { p.UpdatedAt = p.UpdatedAt.Add(2 * time.Minute) }) // the mutation's
 			if err := tt.act(s); err != nil {
 				t.Fatal(err)
 			}
@@ -74,7 +75,7 @@ func TestPullRequestChangedShowsLocalOverlay(t *testing.T) {
 			g.edit("PR_1", func(p *PullRequest) {
 				tt.lag(p)
 				p.Title = "Renamed"
-				p.UpdatedAt = p.UpdatedAt.Add(time.Minute)
+				p.UpdatedAt = p.UpdatedAt.Add(-time.Minute)
 			})
 			pollOnce(t, s, w.fakeRunner)
 

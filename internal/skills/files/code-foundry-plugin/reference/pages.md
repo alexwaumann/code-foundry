@@ -186,8 +186,9 @@ with the additional fields in the same object.
 | "pr.merge" | `method` ("merge", "squash" or "rebase"), full `headSha` and optional boolean `deleteBranch`. |
 | "pr.auto-merge" | `method` and full `headSha` to enable, only `off: true` to disable. |
 
-Send the head the user saw when they started. "pr.review" without one takes
-any head. If the head changed, the call fails: keep what the user typed, show
+Send the head the user saw when they started: the `headSha` of "pr.detail" is the
+commit its commits and checks are of. After a push "pr.dashboard" can have the new
+head first, while the detail is `refreshing`. "pr.review" without one takes any head. If the head changed, the call fails: keep what the user typed, show
 fresh detail and let them decide again. Disable the button during its call.
 
 ```js

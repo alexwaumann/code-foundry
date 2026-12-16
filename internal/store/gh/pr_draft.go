@@ -73,7 +73,7 @@ func (s *Store) SetPullRequestDraft(ctx context.Context, slug string, number int
 	if e, ok := s.full.entry(k); ok && e.d.PullRequest.ID != "" && refusal(&e.d) == "" {
 		id = e.d.PullRequest.ID
 	} else if !ok {
-		if p, has := s.summaries.get(k); has && !p.Partial && p.ID != "" && p.State != "" && refusal(&FullPullRequest{PullRequest: p}) == "" {
+		if p, has := s.records.get(k); has && !p.Partial && p.ID != "" && p.State != "" && refusal(&FullPullRequest{PullRequest: p}) == "" {
 			id = p.ID
 		}
 	}
@@ -94,16 +94,12 @@ func (s *Store) SetPullRequestDraft(ctx context.Context, slug string, number int
 			s.invalidateFull(k)
 			return
 		}
+		s.wrote(k, ownWrite{draft: &det.Draft, mergeState: det.MergeStateStatus, updatedAt: det.UpdatedAt})
 		s.patchFull(ctx, k, func(d *FullPullRequest) {
-			d.PullRequest.Draft = det.Draft
-			if det.MergeStateStatus != "" {
-				d.PullRequest.MergeStateStatus = det.MergeStateStatus
-			}
 			if det.Draft {
 				d.AutoMerge, d.AutoMergeMethod = false, ""
 			}
 		})
-		s.markDraft(k, det.Draft, det.MergeStateStatus, det.UpdatedAt)
 	})
 	if err != nil {
 		return DraftResult{}, err
@@ -155,7 +151,7 @@ func (s *Store) SetPullRequestAutoMerge(ctx context.Context, slug string, number
 	if e, ok := s.full.entry(k); ok && e.d.PullRequest.ID != "" && refusal(&e.d) == "" && !headDiffers(&e.d, mr) && (!r.Enabled || e.d.PullRequest.HeadSHA != "") {
 		d = e.d
 	} else if !ok && r.Enabled {
-		if p, has := s.summaries.get(k); has && !p.Partial && p.ID != "" && p.HeadSHA != "" && p.State == PullRequestOpen && !p.Draft && !headDiffers(&FullPullRequest{PullRequest: p}, mr) {
+		if p, has := s.records.get(k); has && !p.Partial && p.ID != "" && p.HeadSHA != "" && p.State == PullRequestOpen && !p.Draft && !headDiffers(&FullPullRequest{PullRequest: p}, mr) {
 			d = FullPullRequest{PullRequest: p}
 		}
 	}

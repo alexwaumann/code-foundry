@@ -72,7 +72,7 @@ func waitForDetailEvent(t *testing.T, ch <-chan PullRequestDetailUpdated, slug s
 // TestHotPollPendingCITransitions verifies both stages of pending CI fast-polling:
 //   - pending check count ticks patch Checks in place, set checksStale, publish
 //     PullRequestDetailUpdated, and trigger only checks.graphql (0 PullRequestFull);
-//   - settling PENDING -> SUCCESS marks the entry stale, marks s.moved, publishes
+//   - settling PENDING -> SUCCESS marks the entry stale, publishes
 //     PullRequestDetailUpdated, and stops hot-polling once settled.
 func TestHotPollPendingCITransitions(t *testing.T) {
 	ctx := context.Background()
@@ -93,7 +93,7 @@ func TestHotPollPendingCITransitions(t *testing.T) {
 	if d.PullRequest.Checks.Passed != 1 || d.PullRequest.Checks.Pending != 11 {
 		t.Fatalf("initial checks = %+v", d.PullRequest.Checks)
 	}
-	// Populate Store.PullRequest cache so we can verify hot poll invalidates it via s.moved.
+	// Fill PullRequest's cache, which the fast poll must mark as old too.
 	if _, err := s.PullRequest(ctx, "o/r", 1); err != nil {
 		t.Fatal(err)
 	}
@@ -145,8 +145,8 @@ func TestHotPollPendingCITransitions(t *testing.T) {
 	if !ok || !e.stale || e.checksStale {
 		t.Fatalf("entry after settle = {stale:%v checksStale:%v}, want {true false}", e.stale, e.checksStale)
 	}
-	if !s.moved.movedSince(fullKey{"o/r", 1}, d.FetchedAt) {
-		t.Error("s.moved did not record settled check transition")
+	if _, current, ok := s.cachedPullRequestDetail(fullKey{"o/r", 1}); ok && current {
+		t.Error("PullRequest's copy after settle is still current, want it read again")
 	}
 
 	// Panel re-reads and fetches settled FullPullRequest.
@@ -200,21 +200,16 @@ func TestHotPollMergeableResolution(t *testing.T) {
 	})
 	waitForDetailEvent(t, detailSub.C(), "o/r", 1)
 
-	e, ok := s.full.entry(fullKey{"o/r", 1})
-	if !ok || !e.stale {
-		t.Fatalf("entry after mergeable resolution = {stale:%v ok:%v}, want stale=true", e.stale, ok)
-	}
-	// Panel re-reads and receives resolved mergeability.
-	if _, err := s.FullPullRequest(ctx, "o/r", 1, false); err != nil {
-		t.Fatal(err)
-	}
-	waitForDetailEvent(t, detailSub.C(), "o/r", 1)
+	// The panel re-reads and has it, without another request: nothing else moved.
 	d2, err := s.FullPullRequest(ctx, "o/r", 1, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d2.PullRequest.Mergeable != MergeableMergeable || d2.PullRequest.MergeStateStatus != "CLEAN" {
-		t.Fatalf("resolved detail = {%s %s}, want {MERGEABLE CLEAN}", d2.PullRequest.Mergeable, d2.PullRequest.MergeStateStatus)
+	if d2.PullRequest.Mergeable != MergeableMergeable || d2.PullRequest.MergeStateStatus != "CLEAN" || d2.Refreshing {
+		t.Fatalf("resolved detail = {%s %s refreshing:%v}, want {MERGEABLE CLEAN false}", d2.PullRequest.Mergeable, d2.PullRequest.MergeStateStatus, d2.Refreshing)
+	}
+	if n := f.count("PullRequestFull"); n != 1 {
+		t.Errorf("PullRequestFull calls = %d, want 1", n)
 	}
 
 	// Settled now: 0 further hot polls.
@@ -289,7 +284,7 @@ func TestHotPollPostMutationWindow(t *testing.T) {
 			t.Fatal(err)
 		}
 		k := fullKey{"o/r", 1}
-		s2.full.put(k, FullPullRequest{PullRequest: *g2.prs["PR_a"], FetchedAt: clk.now()})
+		s2.putFull(k, FullPullRequest{PullRequest: *g2.prs["PR_a"], FetchedAt: clk.now()})
 		s2.touchHot(k, *g2.prs["PR_a"], true)
 		if !s2.hasEligibleHot(clk.now()) {
 			t.Fatal("expected PR to be eligible immediately after mutation")
@@ -394,7 +389,7 @@ func TestHotPollZeroWastedPolls(t *testing.T) {
 			t.Fatal(err)
 		}
 		k := fullKey{"o/r", 1}
-		s.full.put(k, FullPullRequest{PullRequest: *g.prs["PR_a"], FetchedAt: clk.now()})
+		s.putFull(k, FullPullRequest{PullRequest: *g.prs["PR_a"], FetchedAt: clk.now()})
 		s.touchHot(k, *g.prs["PR_a"], false)
 		if !s.hasEligibleHot(clk.now()) {
 			t.Fatal("expected PR to be eligible before lease expiry")
@@ -663,7 +658,7 @@ func TestHotPollAntiDuplication(t *testing.T) {
 	})
 
 	t.Run("resolved to UNKNOWN mergeability regression does not stale entry", func(t *testing.T) {
-		var c fullCache
+		s := idleStore(t)
 		now := time.Now()
 		k := fullKey{"o/r", 1}
 		d := FullPullRequest{
@@ -680,7 +675,7 @@ func TestHotPollAntiDuplication(t *testing.T) {
 			},
 			FetchedAt: now,
 		}
-		c.putWithSeq(k, d, 5)
+		s.putFull(k, d)
 		regressed := hotNode{
 			fp: prFingerprint{
 				ID:        "PR_a",
@@ -689,17 +684,17 @@ func TestHotPollAntiDuplication(t *testing.T) {
 				State:     PullRequestOpen,
 				HeadSHA:   "sha1",
 				UpdatedAt: now,
+				HasChecks: true,
 				Checks:    CheckRollup{State: RollupSuccess, Total: 1, Passed: 1},
 			},
 			Mergeable:        MergeableUnknown,
 			MergeStateStatus: "UNKNOWN",
 		}
-		changes, closed := c.applyHotAt([]hotNode{regressed}, 10, now.Add(time.Second))
-		if len(changes) != 0 || len(closed) != 0 {
-			t.Fatalf("resolved->UNKNOWN regression produced changes=%v closed=%v, want none", changes, closed)
+		if changed, _ := s.learn([]answer{hotAnswer(regressed, s.reqSeq.Add(1), now.Add(time.Second))}); len(changed) != 0 {
+			t.Fatalf("resolved->UNKNOWN regression changed %v, want none", changed)
 		}
-		e, ok := c.entry(k)
-		if !ok || e.stale || e.checksStale {
+		e, ok := s.full.entry(k)
+		if !ok || e.stale || e.checksStale || e.d.PullRequest.Mergeable != MergeableMergeable {
 			t.Fatalf("entry = %+v (ok=%v), want fresh and not stale", e, ok)
 		}
 	})
