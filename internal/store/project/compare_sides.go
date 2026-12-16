@@ -52,6 +52,9 @@ type CheckoutReader interface {
 	// CheckoutChanged, which comes with every status too, and lists them again only for
 	// another answer. "" for a project without git.
 	RefsRevision(projectID string) string
+	// FollowCheckout keeps the checkout at path as current as one that the app shows, until
+	// release. With a great many it is done less often, down to what every checkout gets.
+	FollowCheckout(projectID, path string) (release func())
 }
 
 var _ CheckoutReader = (*Git)(nil)

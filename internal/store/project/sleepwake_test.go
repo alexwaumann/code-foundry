@@ -129,10 +129,10 @@ func TestTierSchedBackwardClockJump(t *testing.T) {
 	// Wall clock stepped back 2 hours (wall-only clock, no monotonic reading): must NOT
 	// stall waiting 2 hours for the wall clock to catch up.
 	steppedBack := t0.Add(-2 * time.Hour)
-	if !s.due("p1", true, steppedBack) {
+	if !s.due("p1", s.tier.live, steppedBack) {
 		t.Fatalf("due = false after backward wall clock jump, want true")
 	}
-	if w := s.wait([]string{"p1"}, func(string) bool { return true }, steppedBack); w != 0 {
+	if w := s.wait([]string{"p1"}, func(string) time.Duration { return s.tier.live }, steppedBack); w != 0 {
 		t.Fatalf("wait = %v after backward wall clock jump, want 0", w)
 	}
 
@@ -141,7 +141,7 @@ func TestTierSchedBackwardClockJump(t *testing.T) {
 	s2 := newTierSched(tier{live: 5 * time.Minute, idle: 15 * time.Minute}, realStart)
 	s2.ran("p1", realStart)
 	// Still works across normal sleep when wall advances ahead of monotonic (stripped).
-	if !s2.due("p1", true, realStart.Round(0).Add(6*time.Minute)) {
+	if !s2.due("p1", s2.tier.live, realStart.Round(0).Add(6*time.Minute)) {
 		t.Fatalf("due = false after 6m wall jump, want true")
 	}
 }

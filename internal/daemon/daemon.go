@@ -258,7 +258,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return html, nil
 	})
 	filesystemAPI := api.NewFilesystem(st.home, st.project, grants).WithFileIndex(st.files).WithTemp(tempRoots).WithPagesPort(pagesPort).
-		WithIncludeIgnored(includeIgnored(st.settings)).WithRipgrep(st.ripgrep).WithPages(pages)
+		WithIncludeIgnored(includeIgnored(st.settings)).WithRipgrep(st.ripgrep).WithPages(pages).WithWritten(st.project.FileWritten)
 	commands := command.NewRegistry()
 	commands.SetLogger(log)
 	facts := pluginFacts{thread: st.thread, project: st.project, gh: st.gh}

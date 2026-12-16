@@ -105,6 +105,13 @@ function resolveRemote(world: World, raw: string): OpTarget & { project?: MockPr
 /** target.label: the branch, else the directory's name. */
 const label = (t: OpTarget) => t.branch || base(t.path);
 
+/** Project.AfterOperation: by the time an operation has finished, the checkout shows what it did. */
+function showing(world: World, t: OpTarget, change: Parameters<World["setCheckoutStatus"]>[1], out: Outcome): Outcome {
+  const at = worktreeAt(world, t.path);
+  if (at) world.setCheckoutStatus(at.wt.path, change);
+  return out;
+}
+
 /** A failed git run, as the store's opError summary (a GitError) and output. */
 function gitFailure(args: string, t: OpTarget, stderr: string): Outcome {
   return { summary: `git ${args} (in ${t.path}): exit 1: ${stderr}`, output: `$ git ${args}\n${stderr}\n` };
@@ -155,7 +162,7 @@ function pullOp(world: World, path: string, rebase: boolean): Promise<GitOp> {
     GitOpKind.PULL,
     `Pull ${rebase ? "--rebase " : ""}${label(t)}`,
     t,
-    () => ({ summary: "fast-forwarded: 3 files changed, 12 insertions(+)", output: "$ git pull --ff-only\nUpdating 3c3c465..8d9e0f1\nFast-forward\n 3 files changed, 12 insertions(+)\n" }),
+    () => showing(world, t, () => ({ behind: 0 }), { summary: "fast-forwarded: 3 files changed, 12 insertions(+)", output: "$ git pull --ff-only\nUpdating 3c3c465..8d9e0f1\nFast-forward\n 3 files changed, 12 insertions(+)\n" }),
     () => gitFailure("pull --ff-only", t, "fatal: Not possible to fast-forward, aborting."),
   );
 }
@@ -166,7 +173,7 @@ function pushOp(world: World, path: string, force: boolean): Promise<GitOp> {
     GitOpKind.PUSH,
     `${force ? "Force-push" : "Push"} ${label(t)}`,
     t,
-    () => ({ summary: `pushed ${t.branch} to origin`, output: `$ git push\nTo github.com:alexwaumann/code-foundry.git\n   3c3c465..8d9e0f1  ${t.branch} -> ${t.branch}\n` }),
+    () => showing(world, t, (was) => ({ ahead: 0, upstream: was.upstream || `origin/${t.branch}` }), { summary: `pushed ${t.branch} to origin`, output: `$ git push\nTo github.com:alexwaumann/code-foundry.git\n   3c3c465..8d9e0f1  ${t.branch} -> ${t.branch}\n` }),
     () => gitFailure("push", t, `! [rejected]        ${t.branch} -> ${t.branch} (fetch first)\nerror: failed to push some refs to 'github.com:alexwaumann/code-foundry.git'`),
   );
 }

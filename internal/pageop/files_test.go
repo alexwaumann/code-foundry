@@ -459,6 +459,10 @@ func TestFileStatWatch(t *testing.T) {
 		p.write("app/a.txt", "two")
 		time.Sleep(time.Second)
 		fresh("written", next("written"), 3)
+		p.write("app/a.txt", "by the app")
+		bus.Publish(p.d.Bus, project.FileWritten{Path: p.at("app/a.txt")})
+		time.Sleep(250 * time.Millisecond) // sooner than it is asked for
+		fresh("written by the app", next("written by the app"), 10)
 		p.write("app/a.txt~", "by rename")
 		if err := os.Rename(p.at("app/a.txt~"), p.at("app/a.txt")); err != nil {
 			t.Fatal(err)

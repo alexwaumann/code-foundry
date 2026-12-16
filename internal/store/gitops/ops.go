@@ -51,7 +51,7 @@ func (m *Manager) Fetch(ctx context.Context, o FetchOptions) (operation.Op, erro
 	if o.Branch != "" {
 		title, part = "Fetch "+o.Remote+"/"+o.Branch, repolock.RemoteRef(o.Remote, o.Branch)
 	}
-	return m.submit(ctx, operation.KindFetch, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *Run) (string, string, error) {
+	return m.submit(ctx, operation.KindFetch, title, t, postOp{moves: movesRemoteRefs}, func(ctx context.Context, x *Run) (string, string, error) {
 		res, err := x.gitHolding(ctx, part, args...)
 		if err != nil {
 			return "", "", err
@@ -122,7 +122,7 @@ func (m *Manager) Pull(ctx context.Context, o PullOptions) (operation.Op, error)
 		title, mode = "Pull --rebase "+t.label(), "--rebase"
 	}
 	title = cmp.Or(o.Title, title)
-	return m.submit(ctx, operation.KindPull, title, t, postOp{refresh: refreshProject}, func(ctx context.Context, x *Run) (string, string, error) {
+	return m.submit(ctx, operation.KindPull, title, t, postOp{moves: movesRemoteRefs}, func(ctx context.Context, x *Run) (string, string, error) {
 		if o.Fetched {
 			return x.fastForward(ctx)
 		}
@@ -179,7 +179,7 @@ func (m *Manager) Push(ctx context.Context, o PushOptions) (operation.Op, error)
 	if o.ForceWithLease {
 		title = "Force-push " + t.label()
 	}
-	return m.submit(ctx, operation.KindPush, title, t, afterPush(t, m.slug(t)), func(ctx context.Context, x *Run) (string, string, error) {
+	return m.submit(ctx, operation.KindPush, title, t, afterPush(m.slug(t)), func(ctx context.Context, x *Run) (string, string, error) {
 		branch, err := x.CurrentBranch(ctx)
 		if err != nil {
 			return "", "", err
@@ -323,7 +323,7 @@ func (m *Manager) Do(ctx context.Context, j Job) (operation.Op, error) {
 	slug := m.slug(t)
 	var post postOp
 	if j.Pushes {
-		post = afterPush(t, slug)
+		post = afterPush(slug)
 	}
 	return m.submit(ctx, j.Kind, j.Title+" "+t.label(), t, post, func(ctx context.Context, x *Run) (string, string, error) {
 		x.GitHubSlug = slug

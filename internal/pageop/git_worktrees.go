@@ -16,8 +16,8 @@ func init() {
 }
 
 // gitWorktrees is a project's checkouts, from the project store's snapshot. The store follows
-// every registered checkout by itself, so a read starts nothing and a watch keeps nothing
-// alive.
+// every registered checkout by itself, so a read starts nothing. Nor does a watch have any of
+// them followed more closely: that is for who watches one (followCheckout).
 type gitWorktrees struct{ Deps }
 
 func (gitWorktrees) Normalize(a *pageapi.GitWorktreesArgs) error {

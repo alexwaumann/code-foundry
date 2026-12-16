@@ -70,6 +70,14 @@ type Request struct {
 	// Body does the work. It returns the summary and URL on success; on error the op
 	// fails with the error's message as its summary.
 	Body func(ctx context.Context, r *Run) (summary, url string, err error)
+	// Settle, if set, is called once Body has returned, whether it worked or not, for what
+	// has to be true before anybody is told that the operation finished: until it returns,
+	// the operation is shown as running and keeps its lane. It changes nothing about the
+	// outcome, so it has to return in a time that somebody waits for; it gives its worker
+	// back first, so only its own lane waits. Its ctx ends with the executor, not at the
+	// operation's deadline: one that ran out of time changed things too. It is not called
+	// once the executor is closing.
+	Settle func(ctx context.Context)
 	// Finished, if set, is called with the finished op, before Submit returns it and
 	// before the lane's next operation starts.
 	Finished func(Op)
@@ -141,6 +149,10 @@ func (e *Executor) run(op *Op, slot *repolock.Slot, r Request) Op {
 		default:
 			summary = err.Error()
 		}
+	}
+	if r.Settle != nil && e.ctx.Err() == nil {
+		slot.Release()
+		r.Settle(e.ctx)
 	}
 	// Whoever sees the op finished sees its lane free.
 	e.release(r.Lane)

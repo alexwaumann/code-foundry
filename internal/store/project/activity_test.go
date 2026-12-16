@@ -58,7 +58,7 @@ func TestTierSchedDue(t *testing.T) {
 			if tt.last > 0 {
 				s.ran("p", t0.Add(-tt.last))
 			}
-			if got := s.due("p", tt.live, t0); got != tt.want {
+			if got := s.due("p", fetch.every(tt.live), t0); got != tt.want {
 				t.Fatalf("due = %v, want %v", got, tt.want)
 			}
 		})
@@ -91,7 +91,7 @@ func TestTierSchedWait(t *testing.T) {
 					s.ran(id, t0.Add(-ago))
 				}
 			}
-			if got := s.wait(ids, func(id string) bool { return tt.live[id] }, t0); got != tt.want {
+			if got := s.wait(ids, func(id string) time.Duration { return poll.every(tt.live[id]) }, t0); got != tt.want {
 				t.Fatalf("wait = %v, want %v", got, tt.want)
 			}
 		})
@@ -348,7 +348,7 @@ func TestWtPollSchedRemaining(t *testing.T) {
 			if !tt.polled.IsZero() {
 				s.last[k] = tt.polled
 			}
-			if got := s.remaining(k, tt.active, tt.refreshed, tt.now); got != tt.want {
+			if got := s.remaining(k, s.tier.every(tt.active), tt.refreshed, tt.now); got != tt.want {
 				t.Fatalf("remaining = %v, want %v", got, tt.want)
 			}
 		})

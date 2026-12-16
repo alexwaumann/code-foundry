@@ -370,7 +370,7 @@ import type { SourcedEvent } from "./eventHub";
 import { watchArtifactResources } from "./artifactResources";
 import { areaService } from "./areas";
 import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setGone, setMockFiles, setWrittenUnder, treeChildren } from "./filesystem";
-import { TreeWindows } from "./treeWindow";
+import { TreeWindows, type TreeWindow } from "./treeWindow";
 import { listedAt, listedChildren, resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { renameProjectIn } from "./projectRename";
@@ -383,7 +383,7 @@ import { listPrompts } from "./prompts";
 import { listItems, searchThreads } from "./search";
 import { mockFetches, mockProxyFetch, resetFetches } from "./proxyFetch";
 import { MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, THREAD_STATES, type ThreadState as ScriptedThreadState } from "./thread";
-import { CommandError, ConfirmNeeded, snoozeUntil, World, type EventInit } from "./world";
+import { CommandError, ConfirmNeeded, snoozeUntil, World, type EventInit, type MockWorktree } from "./world";
 import { WORKER_CARD_STATES, type WorkerCardState } from "./workerCard";
 import { PEER_LINES_STATES, type PeerLinesState } from "./peerLines";
 import { builtinSlashCommandsFixture } from "./slashCommands";
@@ -443,6 +443,22 @@ mockFiles.onWorktreeChange = (path, rel, before, after) => {
 mockFiles.onFileTouched = (worktree, rel, existed) => {
   treeWindows.touch(worktree, rel, existed);
 };
+// What the app writes has its worktree's status read at once; the paths wait for the window.
+mockFiles.onFileWritten = (worktree) => {
+  const project = [...world.projects.values()].find((r) => r.worktrees.some((x) => x.path === worktree));
+  const w = project?.worktrees.find((x) => x.path === worktree);
+  if (project && w) {
+    const tw = treeWindows.at(worktree);
+    publishStatus(project.id, w, tw);
+    tw.status = tw.detail = false;
+  }
+  world.checkoutReads.publish(worktree);
+};
+/** A worktree's status as read again, when it is another one, then its detail while watched. */
+function publishStatus(projectId: string, w: MockWorktree, tw: TreeWindow): void {
+  if (tw.status) world.projectEvents.publish({ event: { case: "worktreeUpdated", value: world.worktreeMsg(projectId, w) } });
+  if (tw.detail) world.gh.detailChanged(projectId, w.path, world.gh.details.get(w.path)?.computedAt ?? timestampFromDate(new Date()));
+}
 /** The worktrees with a live thread (daemon liveWorktrees): in a project, not archived, saved or snoozed. */
 function liveWorktree(path: string): boolean {
   const now = Date.now();
@@ -467,8 +483,7 @@ const treeWindows = new TreeWindows((path, tw) => {
       world.projectEvents.publish({ event: { case: "worktreeFilesChanged", value: { projectId: project.id, path, files: files.slice(0, 500), truncated: files.length > 500 } } });
     }
   }
-  if (tw.status) world.projectEvents.publish({ event: { case: "worktreeUpdated", value: world.worktreeMsg(project.id, w) } });
-  if (tw.detail) world.gh.detailChanged(project.id, path, world.gh.details.get(path)?.computedAt ?? timestampFromDate(new Date()));
+  publishStatus(project.id, w, tw);
 });
 /** strings.Compare: by UTF-8 bytes. */
 const byteOrder = (a: string, b: string) => Buffer.compare(Buffer.from(a), Buffer.from(b));

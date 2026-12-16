@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from "node:fs";
 import { create } from "@bufbuild/protobuf";
+import { UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, it, vi } from "vitest";
@@ -317,6 +318,39 @@ it("gives one project, workspace and checkout as their lists do, and tells each 
   expect(await read<PublishOwners>("project.publish-owners")).toMatchObject({ owners: [{ login: "dev", kind: "user", allowed: ["public", "private"] }, {}, {}], stale: false });
   stop.abort();
 });
+
+it("shows a page what an operation did by the time it has finished, and that a branch is gone", async () => {
+  const { world, query, read } = trustedPage();
+  const project = [...world.projects.values()].find((p) => p.worktrees.some((w) => !w.isMain && w.branch !== "" && world.listRefs(p.id).refs.includes(`origin/${w.branch}`)));
+  const at = project?.worktrees.find((w) => !w.isMain && w.branch !== "" && world.listRefs(project.id).refs.includes(`origin/${w.branch}`));
+  if (!project || !at) throw new Error("no pushed worktree");
+  const upstream = `origin/${at.branch}`;
+  world.setCheckoutStatus(at.path, () => ({ upstream, ahead: 2, behind: 1 }));
+  const stop = new AbortController();
+  const watch = <T>(resource: string, args: object) => {
+    const updates = follow(world, query(resource, { projectId: project.id, ...args }), stop.signal);
+    return async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as T;
+  };
+  const row = watch<Worktree>("git.worktree", { worktree: at.path });
+  const refs = watch<ProjectRefs>("git.refs", {});
+  const shown = async () => (await read<Worktree>("git.worktree", { projectId: project.id, worktree: at.path })).status?.upstream;
+  await row();
+  expect((await refs()).refs.map((r) => r.name)).toContain(upstream);
+
+  const ctx = create(UiContextSchema, { activeWorktreePath: at.path });
+  for (const [command, want] of [["git.push", { ahead: 0, behind: 1 }], ["git.pull", { ahead: 0, behind: 0 }]] as const) {
+    await world.invoke(command, ctx, {}, true);
+    expect(await shown()).toMatchObject(want);
+    expect((await row()).status?.upstream).toMatchObject(want);
+  }
+
+  world.setCheckoutStatus(at.path, () => ({ upstream: "origin/release/v0.3" }));
+  expect((await row()).status?.upstream).toMatchObject({ name: "origin/release/v0.3", gone: false });
+  await world.invoke("project.branch.delete", ctx, { project: project.id, branch: "release/v0.3", remote: "true" }, true);
+  expect((await refs()).refs.map((r) => r.name).filter((name) => name.endsWith("release/v0.3"))).toEqual([]);
+  expect((await row()).status?.upstream).toMatchObject({ name: "origin/release/v0.3", gone: true });
+  stop.abort();
+}, 10_000);
 
 it("compares a checkout for a page and refuses what changed since", async () => {
   const { world, query: ask, read: askOnce, failure: fails } = trustedPage();

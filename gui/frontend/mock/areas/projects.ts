@@ -154,6 +154,9 @@ function deleteBranch(world: World, o: { projectId: string; branch: string; forc
     project.branches = (project.branches ?? []).filter((x) => x !== b);
   }
   if (remote) project.goneRemote = [...(project.goneRemote ?? []), `origin/${b}`];
+  // Who watches the branches looks again, and a checkout that follows this one shows that it is gone.
+  world.checkoutReads.publish("");
+  if (remote) for (const w of project.worktrees) if (w.status.upstream === `origin/${b}`) world.setCheckoutStatus(w.path, () => ({ ahead: 0, behind: 0 }));
   if (!local && !remote) throw new CommandError("notfound", `not found: no branch ${b} in ${project.name} ${o.remote ? "locally or on origin" : "locally"}`);
   return { localDeleted: local, remoteDeleted: remote };
 }

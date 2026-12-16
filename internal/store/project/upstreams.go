@@ -75,12 +75,7 @@ func (g *Git) upstreamsCheck(ctx context.Context, projectID string) {
 	if len(todo) == 0 {
 		return
 	}
-	args := append([]string{"for-each-ref", "--format=" + upstreamFormat}, names...)
-	out, err := g.runner.Run(ctx, st.meta.Load().Path, args...)
-	var refs map[string]upstreamInfo
-	if err == nil {
-		refs, err = parseUpstreams(out)
-	}
+	refs, err := g.readUpstreams(ctx, st.meta.Load().Path, names)
 	if err != nil {
 		if ctx.Err() != nil {
 			return
@@ -127,6 +122,16 @@ func (g *Git) upstreamsCheck(ctx context.Context, projectID string) {
 		it.slot.mu.Lock()
 		compare(it)
 	}
+}
+
+// readUpstreams reads where the branches called names (full ref names) are, and their
+// upstreams, by full ref name.
+func (g *Git) readUpstreams(ctx context.Context, dir string, names []string) (map[string]upstreamInfo, error) {
+	out, err := g.runner.Run(ctx, dir, append([]string{"for-each-ref", "--format=" + upstreamFormat}, names...)...)
+	if err != nil {
+		return nil, err
+	}
+	return parseUpstreams(out)
 }
 
 // upstreamFormat is one line per branch: ref, sha, upstream as `git status` names it

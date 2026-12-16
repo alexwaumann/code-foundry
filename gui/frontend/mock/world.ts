@@ -6021,10 +6021,15 @@ export class World {
 
   /** Test control: the worktree at `path` has `modified` modified files (0: clean). POST /__mock/worktree/dirty. */
   setDirty(path: string, modified: number): boolean {
+    return this.setCheckoutStatus(path, (was) => ({ modified, dirty: modified > 0 || was.staged > 0 || was.untracked > 0 }));
+  }
+
+  /** The store read a checkout's status and found another one. */
+  setCheckoutStatus(path: string, change: (was: MockWorktree["status"]) => Partial<MockWorktree["status"]>): boolean {
     for (const project of this.projects.values()) {
       const w = project.worktrees.find((x) => x.path === path);
       if (!w) continue;
-      w.status = { ...w.status, modified, dirty: modified > 0 || w.status.staged > 0 || w.status.untracked > 0 };
+      w.status = { ...w.status, ...change(w.status) };
       this.projectEvents.publish({ event: { case: "worktreeUpdated", value: this.worktreeMsg(project.id, w) } });
       return true;
     }

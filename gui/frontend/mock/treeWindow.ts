@@ -3,7 +3,8 @@
  * worktree's disk is gathered for 1 s from the first change, then published at once, in the
  * daemon's order: the paths that changed (WorktreeFilesChanged, only for a worktree with a
  * live thread), the worktree's status (worktree_updated, when it changed) and its detail
- * (worktree_detail_updated, only while someone read the detail in the last 10 minutes).
+ * (worktree_detail_updated, only while someone read the detail in the last 10 minutes). The
+ * last two do not wait when the app itself wrote the file.
  */
 
 /** What one worktree gathered in its open window. */
