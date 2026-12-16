@@ -188,6 +188,11 @@ func TestProjectServiceEndToEnd(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(wt, "dirty.txt"), []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// Asked for, not left to FSEvents: fseventsd can take over ten seconds on a busy machine.
+	// That a real stream reaches the store is TestStreamSeesNestedEdits'.
+	if _, err := c.Refresh(cctx, connect.NewRequest(&v1.RefreshProjectRequest{Id: id})); err != nil {
+		t.Fatal(err)
+	}
 	waitFor("worktree_updated dirty", func(ev *v1.ProjectEvent) bool {
 		w := ev.GetWorktreeUpdated()
 		return w.GetPath() == wt && w.GetStatus().GetUntracked() == 1 && w.GetStatus().GetDirty()
