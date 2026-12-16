@@ -238,6 +238,7 @@ type Git struct {
 	// fetchNudge wake the tier loops when a project may have turned live (activity.go).
 	// fetchWake wakes the fetch loop immediately on system wake (sleepwake.go).
 	live       liveSet
+	followed   followers // the worktrees that pages show (followed.go)
 	pollNudge  chan struct{}
 	fetchNudge chan struct{}
 	fetchWake  chan struct{}

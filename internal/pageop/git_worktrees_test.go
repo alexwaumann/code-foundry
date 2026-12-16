@@ -289,3 +289,41 @@ func TestGitWorktreesFollowsARepository(t *testing.T) {
 		return v.State == pageapi.WorktreesNotGit && v.Worktrees != nil && len(v.Worktrees) == 0
 	})
 }
+
+// A checkout is kept current for as long as somebody watches it, and its project's list
+// keeps none.
+func TestWatchedCheckoutIsFollowed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := deps()
+		git := projecttest.NewGitStatuses(d.Bus)
+		d.Git = git
+		git.Set("p", project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{{Path: "/p", Branch: "main", State: project.GitCurrent}}})
+		m := manager(t, d)
+		watch := func(resource, args string) context.CancelFunc {
+			ctx, leave := context.WithCancel(t.Context())
+			if _, err := m.WatchData(ctx, plugin.DataCall{Resource: resource, Args: args}); err != nil {
+				t.Fatal(err)
+			}
+			return leave
+		}
+		want := func(when string, n int) {
+			t.Helper()
+			time.Sleep(time.Minute)
+			synctest.Wait()
+			if got := git.Followed("p", "/p"); got != n {
+				t.Errorf("%s: followed by %d, want %d", when, got, n)
+			}
+		}
+		const checkout = `{"projectId":"p","worktree":"/p"}`
+		list := watch("git.worktrees", `{"projectId":"p"}`)
+		defer list()
+		want("the list", 0)
+		one, other, files := watch("git.worktree", checkout), watch("git.worktree", checkout), watch("git.changes", checkout)
+		want("all", 2)
+		one()
+		files()
+		want("one left", 1)
+		other()
+		want("nobody", 0)
+	})
+}

@@ -27,5 +27,18 @@ func (p gitWorktree) Read(_ context.Context, a pageapi.CheckoutTarget) (pageapi.
 }
 
 func (p gitWorktree) Changes(a pageapi.CheckoutTarget) []plugin.Change {
-	return []plugin.Change{p.statusChange(a.ProjectID, a.Worktree), p.setupChange(func(r action.Run) bool { return r.ProjectID == a.ProjectID && r.Worktree == a.Worktree })}
+	return []plugin.Change{
+		p.statusChange(a.ProjectID, a.Worktree),
+		p.setupChange(func(r action.Run) bool { return r.ProjectID == a.ProjectID && r.Worktree == a.Worktree }),
+		p.followCheckout(a),
+	}
+}
+
+// followCheckout is no change: while somebody watches, it has the project store keep the
+// checkout as current as one that the app shows.
+func (d Deps) followCheckout(a pageapi.CheckoutTarget) plugin.Change {
+	return func(ctx context.Context, _ func()) error {
+		context.AfterFunc(ctx, d.Git.FollowCheckout(a.ProjectID, a.Worktree))
+		return nil
+	}
 }

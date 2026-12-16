@@ -70,6 +70,7 @@ func (p gitChanges) Changes(a pageapi.CheckoutTarget) []plugin.Change {
 			return e.ProjectID == a.ProjectID && (e.Path == "" || e.Path == a.Worktree)
 		}),
 		p.statusChange(a.ProjectID, a.Worktree), // it came or went, or cannot be read
+		p.followCheckout(a),
 	}
 }
 

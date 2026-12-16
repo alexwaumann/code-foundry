@@ -27,6 +27,7 @@ type GitStatuses struct {
 	revisions map[project.CheckoutChanged]string
 	files     map[project.CheckoutChanged][]project.FileChange
 	refs      map[string]string
+	followed  map[project.CheckoutChanged]int
 }
 
 var _ project.CheckoutReader = (*GitStatuses)(nil)
@@ -34,7 +35,7 @@ var _ project.CheckoutReader = (*GitStatuses)(nil)
 // NewGitStatuses has no projects. Set and Remove are published on b.
 func NewGitStatuses(b *bus.Bus) *GitStatuses {
 	return &GitStatuses{bus: b, byID: map[string]project.GitStatus{}, revisions: map[project.CheckoutChanged]string{},
-		files: map[project.CheckoutChanged][]project.FileChange{}, refs: map[string]string{}}
+		files: map[project.CheckoutChanged][]project.FileChange{}, refs: map[string]string{}, followed: map[project.CheckoutChanged]int{}}
 }
 
 // GitStatus implements project.GitStatusReader.
@@ -155,4 +156,22 @@ func (g *GitStatuses) ListRefs(ctx context.Context, req string) (project.Refs, e
 		return project.Refs{}, project.ErrNotFound
 	}
 	return g.OnListRefs(ctx, req)
+}
+
+// FollowCheckout implements project.CheckoutReader.
+func (g *GitStatuses) FollowCheckout(id, path string) (release func()) {
+	add := func(n int) {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		g.followed[project.CheckoutChanged{ProjectID: id, Path: path}] += n
+	}
+	add(1)
+	return sync.OnceFunc(func() { add(-1) })
+}
+
+// Followed is how many follow the checkout at path.
+func (g *GitStatuses) Followed(id, path string) int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.followed[project.CheckoutChanged{ProjectID: id, Path: path}]
 }

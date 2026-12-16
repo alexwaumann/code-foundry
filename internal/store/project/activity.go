@@ -17,6 +17,9 @@ import (
 //   - idle: everything else. Reconciled every IdlePollInterval, fetched every
 //     IdleFetchInterval.
 //
+// A project with a checkout that a page shows is on the live cadence or, if there are many,
+// between the two (followed.go), and so is the checkout.
+//
 // The poll's status refreshes are tiered per worktree (wtPollSched): an active worktree
 // is refreshed when its status is older than PollInterval, any other one when it is
 // older than IdlePollInterval, even when a sibling is live
@@ -96,14 +99,14 @@ func elapsedSince(last, now time.Time) (time.Duration, bool) {
 	return elapsed, true
 }
 
-// due reports whether project id, live or not, is due at now.
-func (s *tierSched) due(id string, live bool, now time.Time) bool {
+// due reports whether project id, whose job runs every so often, is due at now.
+func (s *tierSched) due(id string, every time.Duration, now time.Time) bool {
 	last := s.lastRun(id)
 	if last.IsZero() {
 		return true
 	}
 	elapsed, ok := elapsedSince(last, now)
-	return !ok || elapsed >= s.tier.every(live)
+	return !ok || elapsed >= every
 }
 
 // ran records a run (or an attempt) of id at at.
@@ -125,7 +128,7 @@ func (s *tierSched) forget(ids []string) {
 // wait is how long until the next project is due, at most the live interval (so a new
 // project, or one whose detail watch lapsed, is looked at again soon) and never
 // negative.
-func (s *tierSched) wait(ids []string, live func(string) bool, now time.Time) time.Duration {
+func (s *tierSched) wait(ids []string, every func(string) time.Duration, now time.Time) time.Duration {
 	w := s.tier.live
 	for _, id := range ids {
 		last := s.lastRun(id)
@@ -136,7 +139,7 @@ func (s *tierSched) wait(ids []string, live func(string) bool, now time.Time) ti
 		if !ok {
 			return 0
 		}
-		w = min(w, s.tier.every(live(id))-elapsed)
+		w = min(w, every(id)-elapsed)
 	}
 	return max(w, 0)
 }
@@ -167,17 +170,18 @@ func (g *Git) tierLoop(ctx context.Context, name string, s *tierSched, first tim
 		}
 		ids := g.projectIDs()
 		s.forget(ids)
+		pace := g.projectPace(s.tier, g.now())
 		for _, id := range ids {
 			if ctx.Err() != nil {
 				return
 			}
 			now := g.now()
-			live := g.projectLive(id, now)
-			due := (!forceLive || firstDone) && s.due(id, live, now)
+			live, every := g.projectLive(id, now), pace(id)
+			due := (!forceLive || firstDone) && s.due(id, every, now)
 			if !((forceLive && live) || due) {
 				continue
 			}
-			g.log.Debug(name, "project", id, "tier", tierName(live))
+			g.log.Debug(name, "project", id, "tier", tierName(live), "every", every)
 			s.ran(id, now)
 			run(ctx, id)
 		}
@@ -186,7 +190,7 @@ func (g *Git) tierLoop(ctx context.Context, name string, s *tierSched, first tim
 			t.Reset(first)
 			continue
 		}
-		w := s.wait(ids, func(id string) bool { return g.projectLive(id, now) }, now)
+		w := s.wait(ids, g.projectPace(s.tier, now), now)
 		if extra != nil {
 			w = min(w, extra(now))
 		}
@@ -246,12 +250,12 @@ func newWtPollSched(t tier, seed time.Time) *wtPollSched {
 	return &wtPollSched{tier: t, seed: seed, last: map[jobKey]time.Time{}}
 }
 
-// remaining is how long until a worktree is due: its interval (live when active)
-// less the time since it was last refreshed, by this poll or by anything else
-// (refreshed: its status's RefreshedAt, zero when it has none). Zero means due now.
+// remaining is how long until a worktree is due: its interval (every) less the time since
+// it was last refreshed, by this poll or by anything else (refreshed: its status's
+// RefreshedAt, zero when it has none). Zero means due now.
 // A refresh time that lies in the future (a wall-clock jump back, on a time with no
 // monotonic reading) is ignored; a last poll in the future makes it due.
-func (s *wtPollSched) remaining(k jobKey, active bool, refreshed, now time.Time) time.Duration {
+func (s *wtPollSched) remaining(k jobKey, every time.Duration, refreshed, now time.Time) time.Duration {
 	last, ok := s.last[k]
 	if !ok {
 		last = s.seed
@@ -265,14 +269,14 @@ func (s *wtPollSched) remaining(k jobKey, active bool, refreshed, now time.Time)
 			elapsed = min(elapsed, e)
 		}
 	}
-	return max(s.tier.every(active)-elapsed, 0)
+	return max(every-elapsed, 0)
 }
 
 // pollWorktrees is the worktree half of the backstop poll, run by the poll loop after
 // every round: a low-priority status refresh of every worktree of a git project whose
-// status is older than its tier's interval (live for an active worktree, idle for the
-// rest, whatever its siblings are), so nothing the stream missed stays stale longer
-// than that. It returns how long until the next worktree is due (at most the live
+// status is older than its interval (live for an active worktree, followed.go's for one a
+// page shows, idle for the rest, whatever its siblings are), so nothing the stream missed
+// stays stale longer than that. It returns how long until the next worktree is due (at most the live
 // interval, so a worktree that turned active is looked at again soon).
 func (g *Git) pollWorktrees(s *wtPollSched, now time.Time) time.Duration {
 	type wt struct {
@@ -293,17 +297,18 @@ func (g *Git) pollWorktrees(s *wtPollSched, now time.Time) time.Duration {
 		}
 	}
 	g.mu.RUnlock()
-	wait := s.tier.live
+	wait, followed := s.tier.live, g.followed.checkouts()
 	seen := make(map[jobKey]bool, len(wts))
 	for _, w := range wts {
 		seen[w.key] = true
 		active := g.worktreeActive(w.key.projectID, w.key.path)
-		r := s.remaining(w.key, active, w.refreshed, now)
+		every := s.tier.pace(active, followed[w.key], len(followed), followedCheckouts)
+		r := s.remaining(w.key, every, w.refreshed, now)
 		if r == 0 {
-			g.log.Debug("poll", "project", w.key.projectID, "worktree", w.key.path, "tier", tierName(active))
+			g.log.Debug("poll", "project", w.key.projectID, "worktree", w.key.path, "tier", tierName(active), "every", every)
 			s.last[w.key] = now
 			g.sched.requestPrio(w.key, prioLow)
-			r = s.tier.every(active)
+			r = every
 		}
 		wait = min(wait, r)
 	}
@@ -321,20 +326,25 @@ func (g *Git) worktreeActive(projectID, path string) bool {
 	return g.isLive(path) || g.detailWatched(projectID, path, g.now())
 }
 
-// treeWindow returns the tree debounce window for k: activeTreeWindow for an active
-// worktree (live thread or watched detail), else the default treeDeb window.
+// worktreeShown reports whether the worktree at path is active, or shown by a page.
+func (g *Git) worktreeShown(projectID, path string) bool {
+	return g.worktreeActive(projectID, path) || g.followed.has(jobKey{kind: jobStatus, projectID: projectID, path: path})
+}
+
+// treeWindow returns the tree debounce window for k: activeTreeWindow for a worktree that
+// somebody works in or looks at, else the default treeDeb window.
 func (g *Git) treeWindow(k jobKey) time.Duration {
-	if k.path != "" && g.worktreeActive(k.projectID, k.path) {
+	if k.path != "" && g.worktreeShown(k.projectID, k.path) {
 		return g.activeTreeWindow
 	}
 	return g.treeDeb.window
 }
 
-// eventPrio returns prioHigh for jobs targeting an active worktree (or a live project
-// for project-wide jobs) and prioLow for idle worktrees and projects.
+// eventPrio returns prioHigh for jobs targeting a worktree that somebody works in or looks
+// at (or a live project for project-wide jobs) and prioLow for idle worktrees and projects.
 func (g *Git) eventPrio(k jobKey) priority {
 	if k.path != "" {
-		if g.worktreeActive(k.projectID, k.path) {
+		if g.worktreeShown(k.projectID, k.path) {
 			return prioHigh
 		}
 		return prioLow
