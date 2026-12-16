@@ -502,7 +502,7 @@ func (s *Store) applyHotPoll(targets []hotCandidate, nodes []hotNode, complete b
 			s.hot.drop(t.key)
 		}
 	}
-	changed := s.learn(answers)
+	changed, _ := s.learn(answers)
 	s.announceLists(changed)
 
 	end := s.opts.Now()

@@ -363,7 +363,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 			}
 		}
 	}
-	changed := s.learn(fingerprintAnswers(fps, fpSeq, pollStart)) // the pull requests, by node id
+	changed, refused := s.learn(fingerprintAnswers(fps, fpSeq, pollStart)) // the pull requests, by node id
 	var need []prFingerprint
 	for _, f := range fps {
 		if s.records.needsRead(f, true) {
@@ -375,7 +375,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 		return
 	}
 	resolveAll := func(list []prFingerprint) []PullRequest {
-		return s.polledRows(list, fetched, known)
+		return s.polledRows(list, refused, fetched, known)
 	}
 
 	// 2. Default branches, with failing checks where they changed.
@@ -480,13 +480,9 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 		}
 	}
 
-	type branchUpdate struct {
-		k  branchKey
-		st BranchPullRequests
-		// save: its rows changed since the last poll; shown: what clients see of it did.
-		save, shown bool
-	}
-	var branchUpdates []branchUpdate
+	// The branch lists whose rows changed since the last poll, and those that clients see
+	// change.
+	branchSaves, branchShown := map[branchKey]BranchPullRequests{}, map[branchKey]BranchPullRequests{}
 	for _, rp := range plan.repos {
 		rr := res.Repos[rp.slug]
 		for _, head := range rp.branches {
@@ -501,13 +497,20 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 				branchLists = append(branchLists, prList{prev: prev.PullRequests, next: st.PullRequests, slug: rp.slug, head: head,
 					checks: true, baseline: had && !prev.FetchedAt.IsZero()})
 			}
-			shown := !had || prev.FetchedAt.IsZero() || prev.LastError != st.LastError || !slices.EqualFunc(prev.PullRequests, st.PullRequests, sameID) ||
-				slices.ContainsFunc(st.PullRequests, func(p PullRequest) bool { return changed[p.ID] })
+			shown := !had || prev.FetchedAt.IsZero() || prev.LastError != st.LastError || !slices.EqualFunc(prev.PullRequests, st.PullRequests, sameID)
 			s.branches.set(k, st)
-			if save := shown || !samePullRequestsStrictNil(prev.PullRequests, st.PullRequests); save {
-				branchUpdates = append(branchUpdates, branchUpdate{k, st, save && st.LastError == "", shown})
+			if shown {
+				branchShown[k] = st
+			}
+			if st.LastError == "" && (shown || !samePullRequestsStrictNil(prev.PullRequests, st.PullRequests)) {
+				branchSaves[k] = st
 			}
 		}
+	}
+	// Also the lists that this poll did not ask for: somebody may have opened one since it
+	// was sent, and the next poll finds nothing new in it.
+	for _, st := range s.branches.holding(changed) {
+		branchShown[branchKey{st.Slug, st.HeadRef}] = st
 	}
 
 	var repoChanged []string
@@ -575,15 +578,13 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 		}
 		publish(s, RepoActivityUpdated{Slug: slug, FetchedAt: now})
 	}
-	for _, u := range branchUpdates {
-		if u.save {
-			if err := s.cache.saveActivity(ctx, activityBranchKey(u.k), now, u.st); err != nil {
-				s.log.Warn("gh cache write failed", "err", err)
-			}
+	for k, st := range branchSaves {
+		if err := s.cache.saveActivity(ctx, activityBranchKey(k), now, st); err != nil {
+			s.log.Warn("gh cache write failed", "err", err)
 		}
-		if u.shown {
-			publish(s, BranchPullRequestsUpdated{Slug: u.k.slug, HeadRef: u.k.head, FetchedAt: u.st.FetchedAt})
-		}
+	}
+	for k, st := range branchShown {
+		publish(s, BranchPullRequestsUpdated{Slug: k.slug, HeadRef: k.head, FetchedAt: st.FetchedAt})
 	}
 	for _, e := range prChanges(slices.Concat(openLists, branchLists, mergedLists), known, s.appearing, login) {
 		e.Shown = s.records.shown(e.PullRequest)

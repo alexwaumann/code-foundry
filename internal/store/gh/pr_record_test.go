@@ -102,6 +102,18 @@ func TestRecordOrdersAnswers(t *testing.T) {
 			{read(base), 4, 4, with(later), copyOld}, // on its way when the first landed
 			{read(base), 5, 5, base, copyCurrent},
 		}},
+		{"an old answer long after GitHub confirmed the later one", []step{
+			{poll(with(later, merged)), 1, 1, PullRequest{}, copyCurrent},
+			{read(with(later, merged)), 2, 2, with(later, merged), copyCurrent},
+			{poll(base), 3, 3, with(later, merged), copyOld},
+			{poll(with(later, merged)), 4, 4, with(later, merged), copyCurrent},
+			{poll(base), 5, 5, with(later, merged), copyOld},
+			{poll(base), 6, 6, base, copyCurrent}, // it insists
+			{poll(with(later, merged)), 7, 7, with(later, merged), copyCurrent},
+			{poll(with(later, merged)), 8, 8, with(later, merged), copyCurrent},
+			{poll(with(later, merged)), 9, 9, with(later, merged), copyCurrent},
+			{poll(base), 10, 10, with(later, merged), copyOld},
+		}},
 		{"a late answer after GitHub caught up", []step{
 			{poll(with(later)), 3, 5, PullRequest{}, copyCurrent},
 			{read(with(earlier)), 2, 5, with(later), copyOld},

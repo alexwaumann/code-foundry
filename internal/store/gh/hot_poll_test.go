@@ -690,7 +690,7 @@ func TestHotPollAntiDuplication(t *testing.T) {
 			Mergeable:        MergeableUnknown,
 			MergeStateStatus: "UNKNOWN",
 		}
-		if changed := s.learn([]answer{hotAnswer(regressed, s.reqSeq.Add(1), now.Add(time.Second))}); len(changed) != 0 {
+		if changed, _ := s.learn([]answer{hotAnswer(regressed, s.reqSeq.Add(1), now.Add(time.Second))}); len(changed) != 0 {
 			t.Fatalf("resolved->UNKNOWN regression changed %v, want none", changed)
 		}
 		e, ok := s.full.entry(k)

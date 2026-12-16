@@ -723,18 +723,22 @@ func (s *Store) fetchFull(ctx context.Context, k fullKey, announce bool) (FullPu
 }
 
 // learn puts what a poll told into the records and returns the node ids of the pull requests
-// that changed, for announceLists: a poll tells the lists once, when it is done. Cached
-// details of what moved go stale, or only their checks do; the others are confirmed. Clients
-// hear at once of those that are older now or show something else.
-func (s *Store) learn(answers []answer) (changed map[string]bool) {
+// that changed, for announceLists: a poll tells the lists once, when it is done. refused are
+// those of which it told something older than the record has (polledRows). Cached details of
+// what moved go stale, or only their checks do; the others are confirmed. Clients hear at
+// once of those that are older now or show something else.
+func (s *Store) learn(answers []answer) (changed, refused map[string]bool) {
 	now := s.opts.Now()
 	told := make(map[string]observed, len(answers))
-	changed = map[string]bool{}
+	changed, refused = map[string]bool{}, map[string]bool{}
 	for _, a := range answers {
 		o := s.records.observe(fullKey{}, a)
 		told[a.pr.ID] = o
 		if o.changed {
 			changed[a.pr.ID] = true
+		}
+		if o.refused {
+			refused[a.pr.ID] = true
 		}
 	}
 	s.prDetails.follow(told, now)
@@ -750,7 +754,7 @@ func (s *Store) learn(answers []answer) (changed map[string]bool) {
 	for k := range moved {
 		publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
 	}
-	return changed
+	return changed, refused
 }
 
 // invalidateFull marks a cached detail wrong after a change the store made and tells

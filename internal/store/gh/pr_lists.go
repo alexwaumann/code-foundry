@@ -46,8 +46,10 @@ func (s *Store) updateLists(fn func(n *Snapshot)) (changed bool) {
 // it fetched, else what is known of that updatedAt with the state, head and checks that the
 // poll saw. known are the rows of the last poll by node id. They keep what this store wrote
 // since out of the poll's diffs, so a row is the record's only when a read saw more than
-// they have.
-func (s *Store) polledRows(fps []prFingerprint, fetched, known map[string]PullRequest) []PullRequest {
+// they have. refused are the node ids whose fingerprints the records did not take, being
+// older than what GitHub said before: such a row stays as it was, or the poll would announce
+// the way back and the next one the change again.
+func (s *Store) polledRows(fps []prFingerprint, refused map[string]bool, fetched, known map[string]PullRequest) []PullRequest {
 	out := make([]PullRequest, 0, len(fps))
 	for _, f := range fps {
 		p, ok := fetched[f.ID]
@@ -57,7 +59,7 @@ func (s *Store) polledRows(fps []prFingerprint, fetched, known map[string]PullRe
 		}
 		p, ok = known[f.ID]
 		if read, was := s.records.lastRead(f.ID); was {
-			if !ok || p.Partial || !p.UpdatedAt.Equal(f.UpdatedAt) && !read.UpdatedAt.Before(f.UpdatedAt) {
+			if !ok || p.Partial || !refused[f.ID] && !p.UpdatedAt.Equal(f.UpdatedAt) && !read.UpdatedAt.Before(f.UpdatedAt) {
 				p = read
 			}
 			// Nothing is made of a change of these, and SQLite gets them.
@@ -67,11 +69,14 @@ func (s *Store) polledRows(fps []prFingerprint, fetched, known map[string]PullRe
 			out = append(out, f.placeholder())
 			continue
 		}
-		// A failed detail fetch must not report an old state as current: wake subscriptions
-		// act on this row, so a reopened pull request would read as still closed.
-		p.State, p.HeadSHA = f.State, f.HeadSHA
-		if f.HasChecks {
-			p.Checks = f.Checks
+		if !refused[f.ID] {
+			// A failed detail fetch must not report an old state as current: wake
+			// subscriptions act on this row, so a reopened pull request would read as still
+			// closed.
+			p.State, p.HeadSHA = f.State, f.HeadSHA
+			if f.HasChecks {
+				p.Checks = f.Checks
+			}
 		}
 		out = append(out, p)
 	}

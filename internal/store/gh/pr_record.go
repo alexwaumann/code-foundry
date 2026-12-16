@@ -137,6 +137,10 @@ const (
 	copyOld
 )
 
+// pollsToTrust is how many polls in a row have to say what GitHub went back on before an
+// older answer is doubted again. Two, as it takes two older ones to be believed.
+const pollsToTrust = 2
+
 // record is what is known about one pull request.
 type record struct {
 	// pr has every field from the newest answer that told it, this store's writes on top.
@@ -148,11 +152,14 @@ type record struct {
 	state, checks, merge, rest told
 
 	// refused is the last request sent when an answer with an earlier updatedAt than behind
-	// was first refused. One that was sent later, also than the last read of all of it, and
-	// says so again is taken as it is: GitHub may never catch up with what it once said, and
-	// this ends the asking.
+	// was first refused; 0 when none was, or GitHub confirmed the later one since. One that
+	// was sent later, also than the last read of all of it, and says so again is taken as it
+	// is: GitHub may never catch up with what it once said, and this ends the asking. gaveIn
+	// then counts down the polls that have to say the later one, with no older answer between
+	// them, before an old answer is refused again.
 	refused uint64
 	behind  time.Time
+	gaveIn  int
 	// doubt is the last request sent when an answer that overlapped with the record was found
 	// to differ from it. Which is the newer is unknown, so a detail of any answer up to there
 	// is worth no more than doubted, also one that agrees.
@@ -261,9 +268,14 @@ func (r *record) take(a answer, sent uint64, now time.Time) (worth verdict, doub
 			r.refused, r.behind = sent, r.state.updatedAt
 		}
 		insists = a.seq > max(r.refused, r.rest.seq)
+		if insists {
+			r.gaveIn = pollsToTrust
+		}
 		refused = !insists
-	case a.pr.UpdatedAt.After(r.behind):
-		r.refused = 0
+	case a.pr.UpdatedAt.After(r.behind), a.seq > r.refused && r.gaveIn == 0:
+		r.refused, r.gaveIn = 0, 0
+	case a.seq > r.refused && a.has&hasRest == 0:
+		r.gaveIn--
 	}
 	from := told{updatedAt: a.pr.UpdatedAt, at: a.at, seq: a.seq, sent: sent}
 	order := func(t told) order {
@@ -283,6 +295,7 @@ func (r *record) take(a answer, sent uint64, now time.Time) (worth verdict, doub
 			r.doubt, r.doubted = 0, copyCurrent
 			if a.pr.HeadSHA != r.pr.HeadSHA {
 				r.pr.Checks, r.checks = CheckRollup{}, told{} // they were the old commit's
+				r.rechecks = 0
 			}
 			r.pr.UpdatedAt, r.pr.State, r.pr.HeadSHA = a.pr.UpdatedAt, a.pr.State, a.pr.HeadSHA
 			if !a.pr.MergedAt.IsZero() {
@@ -322,7 +335,7 @@ func (r *record) take(a answer, sent uint64, now time.Time) (worth verdict, doub
 	switch {
 	case r.pr.State != PullRequestOpen || !unresolved(r.pr):
 		r.rechecks = 0
-	case a.poll && a.has&hasRest != 0 && r.rechecks == 0:
+	case a.has&hasRest != 0 && r.rechecks == 0: // also when it was not a poll that read it
 		r.rechecks = mergeableRechecks + 1
 	}
 	if refused {

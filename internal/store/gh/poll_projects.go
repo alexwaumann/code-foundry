@@ -294,7 +294,7 @@ func (s *Store) pollProjects(ctx context.Context, cfg Config) {
 			}
 		}
 	}
-	changed := s.learn(fingerprintAnswers(fps, fpSeq, pollStart))
+	changed, refused := s.learn(fingerprintAnswers(fps, fpSeq, pollStart))
 	defer func() { s.announceLists(changed) }() // the branch lists, and if it ends without setProjects
 	for _, f := range fps {
 		if _, ok := rechecked[f.ID]; s.records.needsRead(f, !ok) {
@@ -322,7 +322,7 @@ func (s *Store) pollProjects(ctx context.Context, cfg Config) {
 			continue // keep the last good list
 		}
 		sec := plan.section(x.name)
-		*x.list = ProjectList{PullRequests: s.polledRows(r.PRs, fetched, known), Total: r.Total, Query: sec.query, WebQuery: sec.webQuery}
+		*x.list = ProjectList{PullRequests: s.polledRows(r.PRs, refused, fetched, known), Total: r.Total, Query: sec.query, WebQuery: sec.webQuery}
 	}
 	if detailErr != nil {
 		errs = append(errs, "pull request details: "+detailErr.Error())

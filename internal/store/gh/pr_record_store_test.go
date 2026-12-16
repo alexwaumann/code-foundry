@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // Somebody undoes on GitHub what was done here, before any answer told of it: GitHub's
@@ -133,5 +135,135 @@ func TestADetailNamesTheHeadOfItsContents(t *testing.T) {
 				t.Errorf("after the read: %s on %s, %v", d.PullRequest.HeadSHA, d.PullRequest.BaseSHA, err)
 			}
 		})
+	}
+}
+
+// GitHub computes the mergeability after a push, which moves no updatedAt. The polls ask
+// again for it, whoever was told first that it is not known yet.
+func TestMergeabilityThatAReadFoundUnknown(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name string
+		read func(*Store) error
+	}{
+		{"a detail", func(s *Store) error { _, err := s.FullPullRequest(ctx, "o/r", 1, true); return err }},
+		{"a lookup", func(s *Store) error { _, err := s.LookupPullRequest(ctx, "o/r", 1); return err }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newFastPollWorld(t)
+			w.g.edit("PR_a", func(p *PullRequest) {
+				p.HeadSHA, p.UpdatedAt = strings.Repeat("e", 40), p.UpdatedAt.Add(time.Minute)
+				p.Mergeable, p.MergeStateStatus = MergeableUnknown, "UNKNOWN"
+			})
+			if err := tc.read(w.s); err != nil {
+				t.Fatal(err)
+			}
+			pollOnce(t, w.s, w.f)
+			w.g.edit("PR_a", func(p *PullRequest) { p.Mergeable, p.MergeStateStatus = MergeableConflicting, "DIRTY" })
+			pollOnce(t, w.s, w.f)
+			if p := w.s.Snapshot().Dashboard.Authored[0]; p.Mergeable != MergeableConflicting {
+				t.Errorf("the list says %s, GitHub CONFLICTING", p.Mergeable)
+			}
+			from := w.f.ncalls()
+			pollOnce(t, w.s, w.f)
+			if ops := w.f.opsSince(from); slices.Contains(ops, "PullRequestDetails") {
+				t.Errorf("still asks: %v", ops)
+			}
+		})
+	}
+}
+
+// Somebody opens a thread on a branch while a poll is under way that did not ask for this
+// branch. The poll finds a change of its pull request, and the next one finds nothing new:
+// the first one tells.
+func TestABranchOpenedDuringAPoll(t *testing.T) {
+	ctx := context.Background()
+	const title = "Another title"
+	check := func(t *testing.T, s *Store, polled *bus.Subscription[Polled], events *bus.Subscription[BranchPullRequestsUpdated], head string, finish func()) {
+		t.Helper()
+		got, err := s.BranchPullRequests(ctx, "o/r", head)
+		if err != nil || len(got.PullRequests) != 1 || got.PullRequests[0].Title == title {
+			t.Fatalf("during the poll: %+v, %v", got, err)
+		}
+		drain(events)
+		finish()
+		awaitPoll(t, polled)
+		if got, _ := s.BranchPullRequests(ctx, "o/r", head); got.PullRequests[0].Title != title {
+			t.Fatalf("after the poll: %+v", got)
+		}
+		if drain(events) == 0 {
+			t.Error("the list changed, and no event says so")
+		}
+	}
+	rename := func(g *fakeGitHub) {
+		g.edit("PR_a", func(p *PullRequest) { p.Title, p.UpdatedAt = title, p.UpdatedAt.Add(time.Minute) })
+	}
+	details := gateKey{"PullRequestDetails", false, 1}
+
+	t.Run("a list that was not watched any more", func(t *testing.T) {
+		var b *bus.Bus
+		g, r, s, polled := newReadLaneStore(t, func(o *Options) { b, o.BranchWatch = o.Bus, time.Hour })
+		events := bus.Subscribe[BranchPullRequestsUpdated](b, 64)
+		head := onGitHub(g).HeadRef
+		g.setBranch("o/r", head, "PR_a")
+		if _, err := s.BranchPullRequests(ctx, "o/r", head); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "the branch's poll", func() bool {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			return !s.pollAgain && s.pollNext.After(s.opts.Now())
+		})
+		settleWorker(t, s)
+		drain(polled)
+		s.mu.Lock()
+		clear(s.watches)
+		s.mu.Unlock()
+		rename(g)
+		q := gateRequests(t, r, details)
+		if err := s.Refresh(ctx, ""); err != nil {
+			t.Fatal(err)
+		}
+		q.wait(details)
+		check(t, s, polled, events, head, func() { q.open(details) })
+	})
+	t.Run("the first poll after a restart", func(t *testing.T) {
+		db := openTestDB(t)
+		w := newFastPollWorld(t, func(o *Options) { o.DB = db })
+		rename(w.g)
+		r, b := &readLaneRunner{g: w.g}, bus.New()
+		q := gateRequests(t, r, gateKey{"Poll", false, 1})
+		polled, events := bus.Subscribe[Polled](b, 64), bus.Subscribe[BranchPullRequestsUpdated](b, 64)
+		s := startStore(t, testOptions(db, r, b))
+		if err := s.Track("o/r"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Refresh(ctx, ""); err != nil {
+			t.Fatal(err)
+		}
+		q.wait(gateKey{"Poll", false, 1})
+		check(t, s, polled, events, w.head, func() { q.open(gateKey{"Poll", false, 1}) })
+	})
+}
+
+// One of GitHub's servers answers a poll with what was before the last one. Nothing is
+// announced for it, nor for the next poll that has the new state again, unless GitHub stays
+// with it.
+func TestAnOldPollAnswerIsNotAnnounced(t *testing.T) {
+	w := newFastPollWorld(t)
+	changes := bus.Subscribe[PullRequestChanged](w.b, 64)
+	was := onGitHub(w.g)
+	failed := was
+	failed.UpdatedAt = was.UpdatedAt.Add(time.Minute)
+	failed.Checks = CheckRollup{State: RollupFailure, Total: 12, Passed: 11, Failed: 1}
+	for i, st := range []struct {
+		has       PullRequest
+		announced int
+	}{{failed, 1}, {was, 0}, {failed, 0}, {failed, 0}, {was, 0}, {was, 1}, {was, 0}} {
+		w.g.edit("PR_a", func(p *PullRequest) { p.UpdatedAt, p.Checks = st.has.UpdatedAt, st.has.Checks })
+		pollOnce(t, w.s, w.f)
+		if evs := changedEvents(changes); len(evs) != st.announced {
+			t.Errorf("poll %d announced %s, want %d events", i+1, kinds(evs), st.announced)
+		}
 	}
 }
