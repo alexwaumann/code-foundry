@@ -10,14 +10,14 @@ import (
 
 // Local mutations in the lists (docs/notes/perf-gh-mutation-patch-overlay.md). The
 // dashboards and project lists are GitHub search results, and GitHub's search index trails
-// a mutation by a minute or so: a poll right after MergePullRequest or
-// SetPullRequestClosed still finds the pull request in the list of its old state.
+// a mutation by a minute or so: a poll right after a merge, a close or a review still finds
+// the pull request in the lists that it was in before.
 //
 // What such a write changed of the pull request itself is in its record at once and holds
-// there against answers from before it (ownWrite, pr_record.go). A mark adds what the
-// record cannot know: that the pull request belongs in another list. It stands until the
-// searches agree, the record has another state (someone reopened it, updateLists), or
-// mergeMarkTTL passes.
+// there against answers from before it (ownWrite, pr_record.go). A mark adds that the record
+// now says which lists the pull request is in, for those that the write bears on and as far
+// as the record can tell (membership). It stands until the searches agree, or for
+// mergeMarkTTL.
 //
 // Both are for what clients see only. The poll's diffs (PullRequestChanged, the
 // merged-this-month check) and the SQLite rows use the lists as the poll left them
@@ -29,63 +29,189 @@ import (
 // mergeMarkTTL bounds how long a local mutation overrides what GitHub says.
 const mergeMarkTTL = 10 * time.Minute
 
-// listMark is the state that this store gave a pull request, for the lists.
+// The lists that a write bears on, by the search that finds them.
+var (
+	dashboardSearches = []string{sectionAuthored, sectionReview, sectionReviewed, sectionMerged}
+	projectSearches   = []string{sectionProjectOpen, sectionProjectMerged}
+
+	// A new state may move it anywhere.
+	stateLists = slices.Concat(dashboardSearches, projectSearches)
+	// A review makes the pull request one that the viewer reviewed, and answers the request
+	// for it.
+	reviewLists = []string{sectionReview, sectionReviewed, sectionMerged, sectionProjectOpen}
+	// The project list has none that the viewer is asked to review.
+	requestLists = []string{sectionReview, sectionProjectOpen}
+)
+
+// listMark is a write of this store to a pull request, for the lists.
 type listMark struct {
-	id    string
-	state PullRequestState // merged, closed or open (reopened)
-	at    time.Time
-	// origin is the open dashboard list that it was in before a local close, or
-	// sectionAuthored when the viewer reopens their own that is in none.
-	origin string
-	// inDashboard: the dashboard had it when it was marked.
-	inDashboard bool
+	id string
+	at time.Time
+	// about are the lists that the write bears on.
+	about map[string]bool
+	// was are the lists that had it before the write; before are those that it was in by its
+	// record, also where a search had more than it lists.
+	was, before map[string]bool
+	// in says for the lists of about whether the pull request is in them now. One that the
+	// record cannot tell is missing: it has what its search found.
+	in map[string]bool
+	// dashboard and projects are how the searches of each request stand to that.
+	dashboard, projects agreement
+}
+
+// agreement is how the searches of one request stand to a mark.
+type agreement struct {
+	// differed: they had it otherwise since the mark was set, so that they are known to have
+	// the write once they agree. Searches that agree from the start may be behind by more than
+	// one write (closed and reopened), and then have the one in between still to come.
+	differed bool
+	// done: they have it, and what they find counts again.
+	done bool
 }
 
 // listMarks are the marks by pull request, guarded by Store.snapMu.
-type listMarks map[fullKey]listMark
+type listMarks map[fullKey]*listMark
 
-// set marks p (k), which a write of viewer gave its state, given the dashboard as the last
-// poll left it.
-func (ms listMarks) set(k fullKey, p PullRequest, polled Dashboard, viewer string, now time.Time) {
-	m := ms[k]
-	m.id, m.state, m.at = p.ID, p.State, now
-	for i, l := range dashboardLists(polled) {
-		if slices.ContainsFunc(l, m.is(k)) {
-			m.inDashboard = true
-			if open := []string{sectionAuthored, sectionReview, sectionReviewed}; i < len(open) && m.origin == "" {
-				m.origin = open[i]
-			}
+// set marks the pull request k (its node id is id) for a write that bears on the lists about.
+// before is what membership said of it before the write.
+func (ms listMarks) set(k fullKey, id string, about []string, before map[string]bool, polled polledLists, now time.Time) {
+	m, again := ms[k]
+	if !again {
+		m = &listMark{about: map[string]bool{}, was: map[string]bool{}, before: before}
+		ms[k] = m
+	}
+	m.id, m.at = id, now
+	for section, has := range polled.holding(m.is(k)) {
+		if has {
+			m.was[section] = true
 		}
 	}
-	if m.state == PullRequestOpen && m.origin == "" && viewer != "" && strings.EqualFold(p.Author, viewer) {
-		m.origin = sectionAuthored
+	for _, section := range about {
+		m.about[section] = true
 	}
-	ms[k] = m
+	if !slices.Contains(about, sectionAuthored) {
+		// The requests are others now: where it was says nothing of where it goes.
+		delete(m.was, sectionReview)
+		delete(m.was, sectionProjectOpen)
+	}
+	m.dashboard, m.projects = agreement{}, agreement{}
 }
 
 // is matches the pull request m is of.
-func (m listMark) is(k fullKey) func(PullRequest) bool {
+func (m *listMark) is(k fullKey) func(PullRequest) bool {
 	return func(p PullRequest) bool { return samePullRequest(p, k, m.id) }
 }
 
-func (m listMark) expired(now time.Time) bool { return now.Sub(m.at) >= mergeMarkTTL }
+// viewpoint is what the searches depend on besides the pull requests.
+type viewpoint struct {
+	login   string          // whose lists they are; "" while unknown
+	tracked map[string]bool // the repositories of the project lists
+	now     time.Time
+}
 
-// settle drops the marks that a poll of the dashboards ends: their searches agree.
-func (ms listMarks) settle(d Dashboard, now time.Time) {
-	for k, m := range ms {
-		open, merged := inLists(m.is(k), d.Authored, d.ReviewRequested, d.Reviewed), inLists(m.is(k), d.RecentlyMerged)
-		if d.Disabled || m.expired(now) || m.agrees(open, merged) && (m.state != PullRequestClosed || m.inDashboard) {
-			delete(ms, k)
+// place says where the pull request, p by now, belongs.
+func (m *listMark) place(p PullRequest, v viewpoint) {
+	m.in = map[string]bool{}
+	known := v.membership(p, m.was[sectionReviewed])
+	for section := range m.about {
+		if in, ok := known[section]; ok {
+			m.in[section] = in
+		} else if p.State == PullRequestOpen && m.was[section] && m.about[sectionAuthored] {
+			m.in[section] = true // open again, and back where it was
 		}
 	}
 }
 
-// settleProjects is settle for a poll of the project lists, which counts for what the
-// dashboard does not have.
-func (ms listMarks) settleProjects(p ProjectPullRequests, now time.Time) {
+// membership says which lists the search of each finds p in, and leaves out those that p does
+// not tell. A request for a review by a team may be one for the viewer, who may be in it, and
+// who is assigned is nowhere in p. reviewed: the viewer is known to have reviewed it.
+func (v viewpoint) membership(p PullRequest, reviewed bool) map[string]bool {
+	login, tracked, now := v.login, v.tracked[p.Repo], v.now
+	in := map[string]bool{}
+	if !tracked {
+		in[sectionProjectOpen], in[sectionProjectMerged] = false, false
+	}
+	if p.State != PullRequestOpen {
+		for _, section := range []string{sectionAuthored, sectionReview, sectionReviewed, sectionProjectOpen} {
+			in[section] = false
+		}
+	}
+	if p.State == PullRequestClosed {
+		in[sectionMerged], in[sectionProjectMerged] = false, false
+	}
+	if login == "" || p.Author == "" || p.State == "" {
+		return in
+	}
+	mine := strings.EqualFold(p.Author, login)
+	reviewed = reviewed || p.reviewedBy(login)
+	if p.State == PullRequestMerged {
+		recent := p.MergedAt.After(now.Add(-recentlyMergedWindow))
+		if tracked {
+			in[sectionProjectMerged] = recent
+		}
+		if mine || reviewed || !recent {
+			in[sectionMerged] = recent
+		}
+		return in
+	}
+	if p.State != PullRequestOpen {
+		return in
+	}
+	// The reviews and the requests are the first detailNodes of each, and those of a closed
+	// pull request are not read.
+	whole := !p.Partial && !summaryOnly(p)
+	requested := slices.ContainsFunc(p.ReviewRequests, func(r string) bool { return strings.EqualFold(r, login) })
+	team := slices.ContainsFunc(p.ReviewRequests, func(r string) bool { return strings.Contains(r, "/") })
+	notRequested := !requested && !team && whole && len(p.ReviewRequests) < detailNodes
+	// GitHub leaves out the review of one who is asked for another.
+	notReviewed := !reviewed && !requested && whole && len(p.LatestReviews) < detailNodes
+
+	in[sectionAuthored], in[sectionMerged], in[sectionProjectMerged] = mine, false, false
+	if requested || notRequested {
+		in[sectionReview] = requested
+	}
+	if mine || reviewed || notReviewed {
+		in[sectionReviewed] = reviewed && !mine
+	}
+	switch {
+	case !tracked:
+	case mine || reviewed || requested:
+		in[sectionProjectOpen] = false
+	case notReviewed && notRequested:
+		in[sectionProjectOpen] = true
+	}
+	return in
+}
+
+// reviewedBy reports whether p has a review by login.
+func (p PullRequest) reviewedBy(login string) bool {
+	return login != "" && slices.ContainsFunc(p.LatestReviews, func(r Review) bool {
+		return r.State != "PENDING" && strings.EqualFold(r.Author, login)
+	})
+}
+
+// detailNodes is how many latest reviews and review requests a read of a pull request has
+// (PullRequestDetail in queries/fragments.graphql).
+const detailNodes = 10
+
+// settle ends the marks that the request by just made good: its searches have the write, or
+// enough time has passed. It comes after place. polled are the lists with what that found.
+func (ms listMarks) settle(polled polledLists, by searched, now time.Time) {
 	for k, m := range ms {
-		open, merged := inLists(m.is(k), p.Open.PullRequests), inLists(m.is(k), p.Merged.PullRequests)
-		if m.expired(now) || !m.inDashboard && m.agrees(open, merged) {
+		has := polled.holding(m.is(k))
+		expired := now.Sub(m.at) >= mergeMarkTTL
+		check := func(a *agreement, searches []string, asked, off bool) {
+			agree := !slices.ContainsFunc(searches, func(section string) bool {
+				in, ok := m.in[section]
+				return ok && in != has[section]
+			})
+			// off: there is no such list.
+			a.done = a.done || off || asked && (expired || agree && a.differed)
+			a.differed = a.differed || !agree
+		}
+		check(&m.dashboard, dashboardSearches, by == searchedDashboard, polled.dashboard.Disabled)
+		check(&m.projects, projectSearches, by == searchedProjects, polled.projects.FetchedAt.IsZero())
+		if m.dashboard.done && m.projects.done {
 			delete(ms, k)
 		}
 	}
@@ -99,85 +225,92 @@ func (ms listMarks) ordered() []fullKey {
 	})
 }
 
-// agrees reports whether lists that have the pull request or not are right about its state.
-func (m listMark) agrees(inOpen, inMerged bool) bool {
-	switch m.state {
-	case PullRequestMerged:
-		return inMerged && !inOpen
-	case PullRequestClosed:
-		return !inOpen
-	}
-	return inOpen
-}
-
 // row stands for the pull request in a list until its record fills it (records.fill).
-func (m listMark) row(k fullKey) PullRequest {
+func (m *listMark) row(k fullKey) PullRequest {
 	return PullRequest{ID: m.id, Repo: k.slug, Number: k.number}
 }
 
-// dashboard returns d with the marked pull requests in the lists of their state. d's slices
-// are not changed.
-func (ms listMarks) dashboard(d Dashboard, now time.Time) Dashboard {
+// shownDashboard returns the dashboard with the marked pull requests in the lists they belong
+// in. The slices of l are not changed.
+func (ms listMarks) shownDashboard(l polledLists) Dashboard {
+	d := l.dashboard
+	if d.Disabled || d.FetchedAt.IsZero() {
+		return d
+	}
 	for _, k := range ms.ordered() {
 		m := ms[k]
-		if m.expired(now) || d.Disabled {
+		if m.dashboard.done {
 			continue
 		}
-		inOpen := inLists(m.is(k), d.Authored, d.ReviewRequested, d.Reviewed)
-		if m.state != PullRequestOpen {
-			dropRow(&d.Authored, &d.AuthoredTotal, m.is(k))
-			dropRow(&d.ReviewRequested, &d.ReviewRequestedTotal, m.is(k))
-			dropRow(&d.Reviewed, &d.ReviewedTotal, m.is(k))
-			if m.state == PullRequestMerged && (m.inDashboard || inOpen) {
-				addRow(&d.RecentlyMerged, &d.RecentlyMergedTotal, m, k)
-			}
-			continue
-		}
-		if inOpen || d.FetchedAt.IsZero() {
-			continue
-		}
-		switch m.origin {
-		case sectionAuthored:
-			addRow(&d.Authored, &d.AuthoredTotal, m, k)
-		case sectionReview:
-			addRow(&d.ReviewRequested, &d.ReviewRequestedTotal, m, k)
-		case sectionReviewed:
-			addRow(&d.Reviewed, &d.ReviewedTotal, m, k)
-		}
+		m.put(&d.Authored, &d.AuthoredTotal, sectionAuthored, k)
+		m.put(&d.ReviewRequested, &d.ReviewRequestedTotal, sectionReview, k)
+		m.put(&d.RecentlyMerged, &d.RecentlyMergedTotal, sectionMerged, k)
+		m.putReviewed(&d, k, l.elsewhere[m.id])
 	}
 	return d
 }
 
-// projects is dashboard for the project lists.
-func (ms listMarks) projects(p ProjectPullRequests, now time.Time) ProjectPullRequests {
+// shownProjects is shownDashboard for the project lists.
+func (ms listMarks) shownProjects(l polledLists) ProjectPullRequests {
+	p := l.projects
+	if p.FetchedAt.IsZero() {
+		return p
+	}
 	for _, k := range ms.ordered() {
-		m := ms[k]
-		if m.expired(now) || m.state == PullRequestOpen || !inLists(m.is(k), p.Open.PullRequests) {
-			continue
-		}
-		dropRow(&p.Open.PullRequests, &p.Open.Total, m.is(k))
-		if m.state == PullRequestMerged {
-			addRow(&p.Merged.PullRequests, &p.Merged.Total, m, k)
+		if m := ms[k]; !m.projects.done {
+			m.put(&p.Open.PullRequests, &p.Open.Total, sectionProjectOpen, k)
+			m.put(&p.Merged.PullRequests, &p.Merged.Total, sectionProjectMerged, k)
 		}
 	}
 	return p
 }
 
-func inLists(is func(PullRequest) bool, lists ...[]PullRequest) bool {
-	return slices.ContainsFunc(lists, func(l []PullRequest) bool { return slices.ContainsFunc(l, is) })
-}
-
-func dropRow(list *[]PullRequest, total *int, is func(PullRequest) bool) {
-	if i := slices.IndexFunc(*list, is); i >= 0 {
-		*list = slices.Concat((*list)[:i:i], (*list)[i+1:])
-		*total = max(0, *total-1)
+// put has the pull request in the list of section, or not, and in its total.
+func (m *listMark) put(list *[]PullRequest, total *int, section string, k fullKey) {
+	in, ok := m.in[section]
+	if !ok {
+		return
 	}
+	listed := slices.ContainsFunc(*list, m.is(k))
+	*total = max(0, *total+step(listed, in, *total > len(*list) && m.before[section]))
+	m.setRow(list, in, k)
 }
 
-func addRow(list *[]PullRequest, total *int, m listMark, k fullKey) {
-	if !slices.ContainsFunc(*list, m.is(k)) {
+// putReviewed is put for the pull requests that the viewer reviewed: the list leaves out those
+// in ReviewRequested, and the counts have them. elsewhere: the last poll left it out for that.
+func (m *listMark) putReviewed(d *Dashboard, k fullKey, elsewhere bool) {
+	found := elsewhere || slices.ContainsFunc(d.Reviewed, m.is(k))
+	in, ok := m.in[sectionReviewed]
+	if !ok {
+		in = found
+	}
+	requested := slices.ContainsFunc(d.ReviewRequested, m.is(k))
+	m.setRow(&d.Reviewed, in && !requested, k)
+	d.ReviewedTotal = max(0, d.ReviewedTotal+step(found, in, d.ReviewedTotal > d.ReviewedListed && m.before[sectionReviewed]))
+	d.ReviewedListed = max(0, d.ReviewedListed+step(found, in, false))
+	d.ReviewedElsewhere = max(0, d.ReviewedElsewhere+step(elsewhere, in && requested, false))
+}
+
+// step is what a count changes by for one that was listed or not, and is to be or not. below:
+// the count has it although the search lists fewer. Such a one leaves the count with the next
+// poll, as nothing in the list would tell that the search no longer has it.
+func step(was, is, below bool) int {
+	switch {
+	case is && !was && !below:
+		return 1
+	case was && !is:
+		return -1
+	}
+	return 0
+}
+
+func (m *listMark) setRow(list *[]PullRequest, in bool, k fullKey) {
+	i := slices.IndexFunc(*list, m.is(k))
+	switch {
+	case in && i < 0:
 		*list = append([]PullRequest{m.row(k)}, *list...)
-		*total++
+	case !in && i >= 0:
+		*list = slices.Concat((*list)[:i:i], (*list)[i+1:])
 	}
 }
 
@@ -191,14 +324,17 @@ func samePullRequest(p PullRequest, k fullKey, id string) bool {
 	return err == nil && slug == k.slug && p.Number == k.number
 }
 
-// wrote shows a change that this store made to k everywhere at once. The caller announces
-// k's detail, which it patches next.
-func (s *Store) wrote(k fullKey, w ownWrite) {
-	o := s.records.write(k, w)
-	if w.state != "" && o.pr.State == w.state {
-		viewer, now := s.viewerLogin(), s.opts.Now()
-		s.updateSnapshot(func(*Snapshot) { s.marks.set(k, o.pr, s.polledLists.dashboard, viewer, now) })
+// markedIDs are the pull requests with a recent mark, the last ones written to if there are
+// very many. The poll asks for them by themselves: the mark may be all that has one of them in
+// a list, and the poll has to hear when somebody moves it on GitHub. Worker goroutine only.
+func (s *Store) markedIDs(now time.Time) []string {
+	s.snapMu.Lock()
+	defer s.snapMu.Unlock()
+	var ids []string
+	for _, k := range s.marks.ordered() {
+		if m := s.marks[k]; m.id != "" && now.Sub(m.at) < mergeMarkTTL && !slices.Contains(ids, m.id) {
+			ids = append(ids, m.id)
+		}
 	}
-	s.announce(map[string]bool{o.pr.ID: true}, k)
-	s.log.Debug("gh write shown before GitHub's lists have it", "pr", k.String())
+	return ids[max(0, len(ids)-followMax/2):]
 }

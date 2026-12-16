@@ -166,7 +166,9 @@ type record struct {
 	doubt   uint64
 	doubted verdict
 
-	wrote ownWrite
+	// wrote are this store's writes that an answer may still be from before, the first one
+	// first.
+	wrote []ownWrite
 	// rechecks counts down the polls that read the pull request again because GitHub was
 	// computing its mergeability: one more than are left, 0 when it is known.
 	rechecks int
@@ -184,14 +186,19 @@ type record struct {
 }
 
 // ownWrite is a change that this store made. GitHub may answer with what was before it for a
-// while, so these fields are kept over the answers until one is from after the write: that
-// one has it, or what somebody made of it since. mergeMarkTTL ends it at the latest.
+// while, so these fields are kept over the answers until one that has them is from after the
+// write: that one has it, or what somebody made of it since. mergeMarkTTL ends it at the
+// latest.
 type ownWrite struct {
 	state      PullRequestState
 	mergedAt   time.Time
 	draft      *bool
 	mergeState MergeStateStatus // with draft
 	decision   ReviewDecision
+	// rest are the changes of what only a read of the whole pull request has: counts, reviews,
+	// review requests. Each is made again on every answer from before the write, so it sets
+	// what the write left and never adds to what is there.
+	rest []func(*PullRequest)
 	// updatedAt is the pull request's after the write: an answer with a later one is from
 	// after it. When GitHub did not say (zero in what records.write is given), it is the last
 	// one known before the write. Somebody else's edit may have come between the two, so an
@@ -201,17 +208,23 @@ type ownWrite struct {
 	at        time.Time
 }
 
-func (w *ownWrite) none() bool { return w.state == "" && w.draft == nil && w.decision == "" }
-
-// keep puts the write over a's fields.
-func (w *ownWrite) keep(a *answer, now time.Time) {
-	if w.none() || a.seq == 0 {
-		return
+// keep puts the write over a's fields, also over a row of SQLite, which nothing says is from
+// after the write. It reports whether an answer may still come that needs it. Each write goes
+// by its own updatedAt: what somebody did between two of them is later than the first.
+func (w *ownWrite) keep(a *answer, now time.Time) bool {
+	if now.Sub(w.at) >= mergeMarkTTL {
+		return false
 	}
-	after := a.has&hasState != 0 && a.seq > w.sent && a.pr.UpdatedAt.After(w.updatedAt)
-	if after || now.Sub(w.at) >= mergeMarkTTL {
-		*w = ownWrite{}
-		return
+	if a.has&hasState != 0 && a.seq > w.sent && a.pr.UpdatedAt.After(w.updatedAt) {
+		// The other groups stay: an older read of those may still be on its way.
+		w.state = ""
+		if a.has&hasMerge != 0 {
+			w.draft = nil
+		}
+		if a.has&hasRest != 0 {
+			w.decision, w.rest = "", nil
+		}
+		return w.draft != nil || w.decision != "" || w.rest != nil
 	}
 	if w.state != "" && a.has&hasState != 0 && a.pr.State != w.state {
 		a.pr.State, a.pr.MergedAt = w.state, w.mergedAt
@@ -222,9 +235,15 @@ func (w *ownWrite) keep(a *answer, now time.Time) {
 			a.pr.MergeStateStatus = w.mergeState
 		}
 	}
-	if w.decision != "" && a.has&hasRest != 0 && a.pr.State == PullRequestOpen {
-		a.pr.ReviewDecision = w.decision
+	if a.has&hasRest != 0 {
+		if w.decision != "" && a.pr.State == PullRequestOpen {
+			a.pr.ReviewDecision = w.decision
+		}
+		for _, change := range w.rest {
+			change(&a.pr)
+		}
 	}
+	return true
 }
 
 func latest(a, b time.Time) time.Time {
@@ -238,8 +257,10 @@ func latest(a, b time.Time) time.Time {
 func (r *record) shown() PullRequest {
 	p := r.pr
 	p.Partial, p.Revision = r.rest == told{}, r.revision
-	if !r.wrote.none() && r.wrote.updatedAt.After(p.UpdatedAt) {
-		p.UpdatedAt = r.wrote.updatedAt
+	for _, w := range r.wrote {
+		if w.updatedAt.After(p.UpdatedAt) {
+			p.UpdatedAt = w.updatedAt
+		}
 	}
 	return p
 }
@@ -258,7 +279,13 @@ func summaryOnly(p PullRequest) bool { return p.Mergeable == "" && p.MergeStateS
 func (r *record) take(a answer, sent uint64, now time.Time) (worth verdict, doubtful, refused bool) {
 	was := r.pr
 	raw := fingerprintOf(a.pr)
-	r.wrote.keep(&a, now)
+	var kept []ownWrite
+	for _, w := range r.wrote {
+		if w.keep(&a, now) {
+			kept = append(kept, w)
+		}
+	}
+	r.wrote = kept
 	if a.seq > r.doubt {
 		r.doubt, r.doubted = 0, copyCurrent // settled by an answer from after it
 	}
@@ -469,8 +496,8 @@ func (rs *records) observe(k fullKey, a answer) observed {
 	if a.poll {
 		out.said = fingerprintOf(a.pr)
 		out.said.HasChecks = a.has&hasChecks != 0
-		if w := r.wrote; w.state != "" {
-			out.said.State = w.state
+		for _, w := range r.wrote {
+			out.said.State = cmp.Or(w.state, out.said.State)
 		}
 	}
 	return out
@@ -491,30 +518,38 @@ func (rs *records) write(k fullKey, w ownWrite) observed {
 		w.draft = nil
 	}
 	if overtaken(r.rest) {
-		w.decision = ""
+		w.decision, w.rest = "", nil
 	}
 	if w.state != "" {
-		r.wrote.state, r.wrote.mergedAt = w.state, w.mergedAt
 		r.pr.State, r.pr.MergedAt = w.state, w.mergedAt
-		if w.state != PullRequestOpen {
-			r.wrote.draft, r.wrote.decision = nil, ""
+		for i := range r.wrote {
+			r.wrote[i].state = ""
+			if w.state != PullRequestOpen {
+				r.wrote[i].draft, r.wrote[i].decision = nil, ""
+			}
 		}
 	}
 	if w.draft != nil {
-		r.wrote.draft, r.wrote.mergeState = w.draft, w.mergeState
 		r.pr.Draft = *w.draft
 		if w.mergeState != "" {
 			r.pr.MergeStateStatus = w.mergeState
 		}
 	}
 	if w.decision != "" {
-		r.wrote.decision, r.pr.ReviewDecision = w.decision, w.decision
+		r.pr.ReviewDecision = w.decision
 	}
-	r.wrote.at, r.wrote.updatedAt, r.wrote.sent = rs.clock(), latest(was.UpdatedAt, w.updatedAt), 0
-	if w.updatedAt.IsZero() && rs.reqSeq != nil {
-		r.wrote.sent = rs.reqSeq.Load()
+	for _, change := range w.rest {
+		change(&r.pr)
 	}
-	r.movedAt = r.wrote.at
+	w.at, w.sent = rs.clock(), 0
+	if w.updatedAt.IsZero() {
+		w.updatedAt = was.UpdatedAt
+		if rs.reqSeq != nil {
+			w.sent = rs.reqSeq.Load()
+		}
+	}
+	r.wrote = append(r.wrote, w)
+	r.movedAt = w.at
 	p, changed := rs.changed(r, was)
 	return observed{pr: p, changed: changed}
 }
@@ -532,21 +567,6 @@ func (rs *records) changed(r *record, was PullRequest) (PullRequest, bool) {
 	rs.revision++
 	r.revision, p.Revision = rs.revision, rs.revision
 	return p, true
-}
-
-// edit changes k's record in place: what a write changed besides (a count, a review).
-func (rs *records) edit(k fullKey, fn func(*PullRequest)) observed {
-	rs.mu.Lock()
-	defer rs.mu.Unlock()
-	r := rs.of(k, PullRequest{Repo: k.slug, Number: k.number})
-	was := r.shown()
-	p := was
-	fn(&p)
-	p.UpdatedAt, p.Partial = r.pr.UpdatedAt, r.pr.Partial
-	r.pr = p
-	r.movedAt = rs.clock()
-	p, changed := rs.changed(r, was)
-	return observed{pr: p, changed: changed}
 }
 
 // wroteTo says that this store changed k in a way that only a read can show.
@@ -574,12 +594,6 @@ func (rs *records) shown(p PullRequest) PullRequest {
 	rows := []PullRequest{p}
 	rs.fill(&rows)
 	return rows[0]
-}
-
-// state is k's state, "" when nothing is known of it.
-func (rs *records) state(k fullKey) PullRequestState {
-	p, _ := rs.get(k)
-	return p.State
 }
 
 // polledSince reports whether a poll that was sent after at has seen k.

@@ -15,7 +15,7 @@ import (
 // (docs/notes/perf-gh-hot-pr-fast-poll.md).
 //
 // While the GUI is in PresenceForeground, a pull request opened in the detail panel
-// (FullPullRequest) or mutated locally (patchFull / invalidateFull) holds a bounded hot
+// (FullPullRequest) or written to (confirm, invalidateFull) holds a bounded hot
 // lease (DefaultHotLease). If its cached detail is open and actively changing or waiting
 // on GitHub computation (pending check rollup, UNKNOWN mergeability/merge state, or
 // within DefaultHotMutateWindow of a local mutation), the primary worker sends one cheap

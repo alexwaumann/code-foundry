@@ -23,7 +23,7 @@ import type { ProjectEventSchema, WorktreeDetailSchema } from "../src/gen/codefo
 import { PrDetailWorld } from "./prDetail";
 import { PrDiffWorld } from "./prDiff";
 import { cleanPath, PrDetailError, normalizeSlug } from "./ghRules";
-import { applyMark, changedEvent, diffSeen, seenOf, type MarkedLists, type Seen } from "./ghMarks";
+import { applyMark, changedEvent, diffSeen, seenOf, type MarkedLists, type Section, type Seen } from "./ghMarks";
 import { PrRecords } from "./ghRecords";
 import { goQuote } from "./invoke";
 import { PullRequestChangeKind } from "../src/gen/codefoundry/v1/gh_pb";
@@ -175,8 +175,8 @@ export class GhWorld {
   /** What the last poll saw of each listed pull request (pr_changes.go's previous summaries), by "slug#n". */
   private seen = new Map<string, Seen>();
   private records = new PrRecords();
-  /** The open list a closed pull request left, for its reopen (localMark.originSection). */
-  private closedFrom = new Map<string, "authored" | "reviewRequested" | "reviewed">();
+  /** The lists that a closed pull request left, for its reopen (pr_merged_overlay.go listMark.was). */
+  private closedFrom = new Map<string, readonly Section[]>();
   /** Branches polled since the reset that no fixture lists: when ("slug\0head" → ms). */
   private polledBranches = new Map<string, number>();
   /** The tracked slugs and github.dashboards_enabled as last announced. */
@@ -435,8 +435,8 @@ export class GhWorld {
         this.seen.set(`${pr.repoSlug.toLowerCase()}#${String(pr.number)}`, seenOf(pr));
         this.publishGh(changedEvent(this.records.told(pr), [{ kind: PullRequestChangeKind.APPEARED }]));
       },
-      mark: (slug, number, patch) => {
-        this.mark(slug, number, patch);
+      mark: (slug, number, patch, write) => {
+        this.mark(slug, number, patch, write);
       },
       count: (rpc) => {
         this.count(rpc);
@@ -459,24 +459,25 @@ export class GhWorld {
   }
 
   /**
-   * The local mark of a write (mock/ghMarks.ts): the listed rows take patch and move lists,
-   * dashboard_updated goes out when a dashboard list held it, branch_pull_requests_updated
-   * for each branch that lists it, then the poll's pull_request_changed with what changed.
+   * The local mark of a write (mock/ghMarks.ts): the listed rows take patch and the pull
+   * request moves between the lists, then the events go out: dashboard_updated when a dashboard
+   * list has or had it, branch_pull_requests_updated for each branch that lists it,
+   * pull_request_detail_updated after a write, and the poll's pull_request_changed with what
+   * changed.
    */
-  mark(slug: string, number: number, patch: Partial<PrInit>): void {
-    const lists: MarkedLists = { ...this.dashboard, projectOpen: { ...this.dashboard.projectOpen }, projectMerged: { ...this.dashboard.projectMerged } };
+  mark(slug: string, number: number, patch: Partial<PrInit>, write = false): void {
+    const { authored, reviewRequested, reviewed, recentlyMerged, projectOpen, projectMerged } = this.dashboard;
+    const lists: MarkedLists = { authored, reviewRequested, reviewed, recentlyMerged, projectOpen, projectMerged };
     const key = `${slug.toLowerCase()}#${String(number)}`;
     const before = this.seen.get(key);
-    const { changed, row } = applyMark(lists, this.branches.values(), slug, number, patch, this.closedFrom, VIEWER);
-    if (!row) return;
+    const listed = this.findPr(slug, number);
+    const row = listed ?? this.prDetails.known(slug, number);
+    const changed = row !== undefined && applyMark(lists, this.branches.values(), row, patch, this.closedFrom, { viewer: VIEWER, tracked: this.trackedSlugs() });
     if (changed) {
       const d = this.dashboard;
       this.dashboard = {
         ...d,
-        authored: lists.authored,
-        reviewRequested: lists.reviewRequested,
-        reviewed: lists.reviewed,
-        recentlyMerged: lists.recentlyMerged,
+        ...lists,
         projectOpen: { ...d.projectOpen, ...lists.projectOpen },
         projectMerged: { ...d.projectMerged, ...lists.projectMerged },
       };
@@ -487,6 +488,9 @@ export class GhWorld {
       const [repoSlug = "", headRef = ""] = k.split("\u0000");
       this.publishGh({ event: { case: "branchPullRequestsUpdated", value: { repoSlug, headRef, fetchedAt: this.branchFetchedAt(k) } } });
     }
+    if (write) this.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+    // A poll tells the changes of what it lists.
+    if (!row || (!listed && !this.findPr(slug, number))) return;
     const after = seenOf(row);
     this.seen.set(key, after);
     const changes = before ? diffSeen(before, after, VIEWER) : [];

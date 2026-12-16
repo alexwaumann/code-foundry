@@ -96,8 +96,9 @@ func (s *Store) followWindow() time.Duration {
 
 // followedIDs are the node ids the poll asks for by themselves: of the pull requests followed
 // that no list of plan had in the last poll, the followMax whose turn it is. One that leaves
-// its list, or whose list failed, is asked for by the next poll. Worker goroutine only.
-func (s *Store) followedIDs(plan *pollPlan, now time.Time) []string {
+// its list, or whose list failed, is asked for by the next poll. marked are in the request
+// already, and take places of the followMax. Worker goroutine only.
+func (s *Store) followedIDs(plan *pollPlan, marked []string, now time.Time) []string {
 	s.mu.Lock()
 	maps.DeleteFunc(s.followed, func(_ fullKey, at time.Time) bool { return now.Sub(at) > followLease })
 	all := maps.Clone(s.followed)
@@ -126,6 +127,10 @@ func (s *Store) followedIDs(plan *pollPlan, now time.Time) []string {
 			}
 		}
 	}
+	for _, id := range marked {
+		listed[id] = true
+	}
+	places := followMax - len(marked)
 	var waiting []followTurn
 	for k := range all {
 		if t, ok := s.records.followTurn(k); ok && !listed[t.id] {
@@ -135,10 +140,10 @@ func (s *Store) followedIDs(plan *pollPlan, now time.Time) []string {
 	}
 	slices.SortFunc(waiting, followTurn.compare)
 	s.mu.Lock()
-	s.followRounds = (len(waiting) + followMax - 1) / followMax
+	s.followRounds = (len(waiting) + places - 1) / places
 	s.mu.Unlock()
 	var ids []string
-	for _, t := range waiting[:min(len(waiting), followMax)] {
+	for _, t := range waiting[:min(len(waiting), places)] {
 		ids = append(ids, t.id)
 	}
 	return ids

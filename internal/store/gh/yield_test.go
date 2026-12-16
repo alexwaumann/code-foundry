@@ -844,9 +844,8 @@ func TestWriteInAYieldSurvivesThePublish(t *testing.T) {
 	k := fullKey{"o/r", 1}
 	write := make(chan error, 1)
 	go func() {
-		_, err := submitFunc(context.Background(), w.s, "write", func(context.Context) (int, error) {
-			w.s.wrote(k, ownWrite{state: PullRequestMerged})
-			w.s.pollSoon()
+		_, err := submitFunc(context.Background(), w.s, "write", func(ctx context.Context) (int, error) {
+			w.s.confirm(ctx, k, confirmed{own: ownWrite{state: PullRequestMerged, mergedAt: w.s.opts.Now()}, lists: stateLists})
 			return 0, nil
 		})
 		write <- err

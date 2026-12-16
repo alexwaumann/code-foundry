@@ -121,6 +121,12 @@ func (g *fakeGitHub) edit(id string, fn func(*PullRequest)) {
 	fn(g.prs[id])
 }
 
+// moved is p's updatedAt after a write to it, which GitHub always moves. Called with g.mu held.
+func (g *fakeGitHub) moved(p *PullRequest) string {
+	p.UpdatedAt = p.UpdatedAt.Add(time.Second).UTC()
+	return p.UpdatedAt.Format(time.RFC3339)
+}
+
 func (g *fakeGitHub) setRepo(slug string, r *fakeRepo) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

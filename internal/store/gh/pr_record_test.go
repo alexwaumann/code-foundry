@@ -303,8 +303,10 @@ func TestRevisionOrdersWhatIsShown(t *testing.T) {
 		{"a write of the app", func() observed {
 			return rs.write(k, ownWrite{state: PullRequestClosed, updatedAt: t0.Add(time.Second)})
 		}, true},
-		{"a comment of the user", func() observed { return rs.edit(k, func(p *PullRequest) { p.Comments++ }) }, true},
-		{"an edit of nothing", func() observed { return rs.edit(k, func(*PullRequest) {}) }, false},
+		{"a comment of the user", func() observed {
+			return rs.write(k, ownWrite{rest: []func(*PullRequest){func(p *PullRequest) { p.Comments = 9 }}})
+		}, true},
+		{"a write of nothing", func() observed { return rs.write(k, ownWrite{}) }, false},
 		{"another pull request with the name", func() observed {
 			return rs.observe(fullKey{}, readAnswer(fakePR("PR_2", "o/r", 1, t0), sent.Add(1), now))
 		}, true},
@@ -394,12 +396,11 @@ func TestPruneRecordsKeepsWhatIsHeld(t *testing.T) {
 	for n := 1; n <= 6; n++ {
 		rows = append(rows, pr(n))
 	}
-	rows[2].State = PullRequestClosed // as its mark says
 	s.recordRows("", rows, t0)
-	s.updateLists(func(*Snapshot) {
+	s.updateLists(noSearch, func(*Snapshot, viewpoint) {
 		s.polledLists.dashboard.Reviewed = rows[:1]
 		s.polledLists.projects.Merged.PullRequests = rows[1:2]
-		s.marks[fullKey{"o/r", 3}] = listMark{id: "PR_3", state: PullRequestClosed, at: t0}
+		s.marks[fullKey{"o/r", 3}] = &listMark{id: "PR_3", at: t0}
 	})
 	s.branches.set(branchKey{"o/r", "branch-4"}, BranchPullRequests{PullRequests: rows[3:4]})
 	s.putFull(fullKey{"o/r", 5}, FullPullRequest{PullRequest: pr(5), FetchedAt: t0})

@@ -2,7 +2,6 @@ package gh
 
 import (
 	"strings"
-	"time"
 )
 
 // fakeState is the fake GitHub's draft and auto-merge state beyond the pull requests:
@@ -107,11 +106,18 @@ func (g *fakeGitHub) stateOp(op string, vars map[string]any, data map[string]any
 		refuse("UNPROCESSABLE", "Pull request is "+strings.ToLower(string(p.State)))
 		return
 	}
-	updatedAt := p.UpdatedAt
-	if updatedAt.IsZero() {
-		updatedAt = time.Now().UTC()
+	if op == "EnableAutoMerge" && (st.autoMergeOff || p.HeadSHA != head || st.clean[id]) {
+		switch {
+		case st.autoMergeOff:
+			refuse("UNPROCESSABLE", "Pull request Auto merge is not allowed for this repository")
+		case p.HeadSHA != head:
+			refuse("UNPROCESSABLE", "Head branch was modified. Review and try the merge again.")
+		default:
+			refuse("UNPROCESSABLE", "Pull request Pull request is in clean status")
+		}
+		return
 	}
-	ts := updatedAt.UTC().Format(time.RFC3339)
+	ts := g.moved(p)
 	switch op {
 	case "MarkReadyForReview":
 		p.Draft = false
@@ -132,17 +138,8 @@ func (g *fakeGitHub) stateOp(op string, vars map[string]any, data map[string]any
 			"mergeStateStatus": "DRAFT",
 		}}
 	case "EnableAutoMerge":
-		switch {
-		case st.autoMergeOff:
-			refuse("UNPROCESSABLE", "Pull request Auto merge is not allowed for this repository")
-		case p.HeadSHA != head:
-			refuse("UNPROCESSABLE", "Head branch was modified. Review and try the merge again.")
-		case st.clean[id]:
-			refuse("UNPROCESSABLE", "Pull request Pull request is in clean status")
-		default:
-			g.setAutoMergeLocked(id, method)
-			data[field] = map[string]any{"pullRequest": map[string]any{"autoMergeRequest": g.autoMergeJSON(id), "updatedAt": ts}}
-		}
+		g.setAutoMergeLocked(id, method)
+		data[field] = map[string]any{"pullRequest": map[string]any{"autoMergeRequest": g.autoMergeJSON(id), "updatedAt": ts}}
 	case "DisableAutoMerge":
 		g.setAutoMergeLocked(id, "")
 		data[field] = map[string]any{"pullRequest": map[string]any{"autoMergeRequest": nil, "updatedAt": ts}}

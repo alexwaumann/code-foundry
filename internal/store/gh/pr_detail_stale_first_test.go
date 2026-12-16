@@ -430,13 +430,13 @@ func TestReadAfterWriteWaits(t *testing.T) {
 	w := newStaleWorld(t, nil)
 	ctx := context.Background()
 	w.g.setBody("PR_a", "after the write")
-	w.s.invalidateFull(fullKey{"o/r", 1})
+	w.s.invalidateFull(context.Background(), fullKey{"o/r", 1})
 	d := w.read(t)
 	if d.Body != "after the write" || d.Refreshing {
 		t.Errorf("read after the write: body %q refreshing %v", d.Body, d.Refreshing)
 	}
 
-	w.s.invalidateFull(fullKey{"o/r", 1})
+	w.s.invalidateFull(context.Background(), fullKey{"o/r", 1})
 	w.g.failNext("PullRequestFull", errors.New("github graphql: boom"))
 	if d := w.read(t); !d.FetchFailed || d.Body != "after the write" {
 		t.Errorf("failed fetch after a write: %+v", d)
@@ -585,7 +585,7 @@ func TestStaleFirstConcurrent(t *testing.T) {
 			}
 			w.g.setBody("PR_a", fmt.Sprintf("v%d", i))
 			if i%3 == 0 {
-				w.s.invalidateFull(fullKey{"o/r", 1})
+				w.s.invalidateFull(context.Background(), fullKey{"o/r", 1})
 			} else {
 				w.s.full.markStale(fullKey{"o/r", 1})
 			}

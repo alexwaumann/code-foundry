@@ -2,7 +2,6 @@ package gh
 
 import (
 	"fmt"
-	"time"
 )
 
 // fakeBody is the fake GitHub's description reads and writes for
@@ -81,6 +80,6 @@ func (g *fakeGitHub) bodyOp(op string, vars map[string]any, data map[string]any,
 	data["updatePullRequest"] = map[string]any{"pullRequest": map[string]any{
 		"id":        id,
 		"body":      body,
-		"updatedAt": time.Now().UTC().Format(time.RFC3339),
+		"updatedAt": g.moved(g.prs[id]),
 	}}
 }

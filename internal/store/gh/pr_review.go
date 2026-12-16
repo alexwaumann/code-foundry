@@ -117,18 +117,20 @@ func (s *Store) SubmitPullRequestReview(ctx context.Context, slug string, number
 			by, of := cmp.Or(res.Author, viewer), cmp.Or(res.CommitSHA, head)
 			return []string{reviewOp(r.Event, by, of), reviewOp(r.Event, by, head), reviewOp(r.Event, viewer, of)}
 		},
-		onSuccess: func(ctx context.Context, _ SubmittedReview, data []byte) {
+		confirmed: func(ctx context.Context, _ SubmittedReview, data []byte) {
 			det, err := decodeReviewDetail(data, r.Body)
 			if err != nil {
-				s.invalidateFull(k)
+				s.unsure(ctx, k)
 				return
 			}
+			det.Submitted.Author = cmp.Or(det.Submitted.Author, viewer)
 			s.reviewers.invalidatePR(k)
-			if det.ReviewDecision != "" {
-				s.wrote(k, ownWrite{decision: det.ReviewDecision, updatedAt: det.UpdatedAt})
-			}
-			s.patchFull(ctx, k, func(d *FullPullRequest) {
-				patchPullRequestReview(d, det)
+			was, _ := s.records.get(k)
+			s.confirm(ctx, k, confirmed{
+				own: ownWrite{decision: det.ReviewDecision, updatedAt: det.UpdatedAt,
+					rest: []func(*PullRequest){det.summary(was)}},
+				detail: func(d *FullPullRequest) { patchPullRequestReview(d, det) },
+				lists:  reviewLists,
 			})
 		},
 	})
@@ -136,8 +138,6 @@ func (s *Store) SubmitPullRequestReview(ctx context.Context, slug string, number
 		return SubmittedReview{}, err
 	}
 	s.log.Info("gh pull request review submitted", "pr", k.String(), "event", r.Event, "review", res.ID, "commit", res.CommitSHA)
-	// The viewer's dashboards (awaiting review, reviewed) move: poll soon.
-	s.pollSoon()
 	return res, nil
 }
 
@@ -195,17 +195,21 @@ func (s *Store) AddPullRequestComment(ctx context.Context, slug string, number i
 	res, err := writeOnPullRequest(ctx, s, k, prWrite[PostedComment]{
 		memo: &s.full.comments, ops: []string{"comment"}, body: body,
 		what: "comment", doc: queryAddComment, vars: map[string]any{"body": body}, decode: decodeComment,
-		onSuccess: func(ctx context.Context, _ PostedComment, data []byte) {
+		confirmed: func(ctx context.Context, _ PostedComment, data []byte) {
 			det, err := decodeCommentDetail(data, body)
 			if err != nil {
-				s.invalidateFull(k)
+				s.unsure(ctx, k)
 				return
 			}
-			s.patchFull(ctx, k, func(d *FullPullRequest) {
-				if !slices.ContainsFunc(d.Comments, func(c Comment) bool { return c.ID == det.Comment.ID }) {
-					d.Comments = append(slices.Clone(d.Comments), det.Comment)
-					d.PullRequest.Comments++
-				}
+			was, _ := s.records.get(k)
+			total := countAfter(det.Total, was, was.Comments)
+			s.confirm(ctx, k, confirmed{
+				own: ownWrite{updatedAt: det.UpdatedAt, rest: []func(*PullRequest){func(p *PullRequest) { total(&p.Comments) }}},
+				detail: func(d *FullPullRequest) {
+					if !slices.ContainsFunc(d.Comments, func(c Comment) bool { return c.ID == det.Comment.ID }) {
+						d.Comments = append(slices.Clone(d.Comments), det.Comment)
+					}
+				},
 			})
 		},
 	})
@@ -213,9 +217,20 @@ func (s *Store) AddPullRequestComment(ctx context.Context, slug string, number i
 		return PostedComment{}, err
 	}
 	s.log.Info("gh pull request comment added", "pr", k.String(), "comment", res.ID)
-	// Its updatedAt moved: the poll refetches it for the lists soon.
-	s.pollSoon()
 	return res, nil
+}
+
+// countAfter sets a count to what it is after a write that adds one: what GitHub answered, or
+// one more than known, the count of was. It leaves one that nobody knows.
+func countAfter(answered *int, was PullRequest, known int) func(*int) {
+	return func(n *int) {
+		switch {
+		case answered != nil:
+			*n = *answered
+		case !was.Partial && was.ID != "":
+			*n = known + 1
+		}
+	}
 }
 
 // writeKey identifies one write for its memo: the pull request, and op (reviewOp,
@@ -249,8 +264,9 @@ type prWrite[T any] struct {
 	// landed, when set, are the ops that the result turned out to be too, each remembered:
 	// GitHub may know a newer head than the store did, or the viewer before the store does,
 	// and a repeat sent once the store has caught up on either is still the same write.
-	landed    func(T) []string
-	onSuccess func(context.Context, T, []byte)
+	landed func(T) []string
+	// confirmed shows what the answer says (Store.confirm).
+	confirmed func(context.Context, T, []byte)
 }
 
 // writeOnPullRequest sends w, one of the review mutations, for k: its vars plus the pull
@@ -301,16 +317,16 @@ func writeOnPullRequest[T any](ctx context.Context, s *Store, k fullKey, w prWri
 			// GitHub refused the write: nothing was posted, but the pull request may not
 			// be what the client showed (closed, locked, or gone since).
 			if err = writeRefused(pe); errors.Is(err, ErrFailedPrecondition) || errors.Is(err, ErrNotFound) {
-				s.invalidateFull(k)
+				s.invalidateFull(ctx, k)
 			}
 			return zero, err
 		case outcomeUnknown(err):
 			now := s.opts.Now()
 			err = fmt.Errorf("pull request #%d: GitHub did not confirm the %s, and it may have been posted; "+
 				"check GitHub before trying again (until %s the same %s returns this error): %w",
-				k.number, w.what, now.Add(writeMemoTTL).Local().Format(time.TimeOnly), w.what, err)
+				k.number, w.what, tryAgainAt(now), w.what, err)
 			w.memo.remember(wk, writeMemo[T]{err: err, at: now})
-			s.invalidateFull(k)
+			s.unsure(ctx, k)
 			return zero, err
 		case err != nil:
 			return zero, err
@@ -318,12 +334,10 @@ func writeOnPullRequest[T any](ctx context.Context, s *Store, k fullKey, w prWri
 		res, err := w.decode(data)
 		if err != nil {
 			// Posted, but unreadable: invalidate so clients re-read, and still never post again.
-			s.invalidateFull(k)
+			s.unsure(ctx, k)
 			err = fmt.Errorf("pull request #%d: GitHub posted the %s but its answer could not be read: %w", k.number, w.what, err)
-		} else if w.onSuccess != nil {
-			w.onSuccess(ctx, res, data)
 		} else {
-			s.invalidateFull(k)
+			w.confirmed(ctx, res, data)
 		}
 		done := writeMemo[T]{res: res, err: err, at: s.opts.Now()}
 		w.memo.remember(wk, done)
@@ -426,6 +440,8 @@ type reviewDetail struct {
 	AuthorAvatar   string
 	ReviewDecision ReviewDecision
 	UpdatedAt      time.Time
+	// What the pull request has after the review; nil when GitHub did not say.
+	Comments, Reviews, Requests *int
 }
 
 // decodeReview maps an AddPullRequestReview mutation response.
@@ -451,6 +467,9 @@ func decodeReviewDetail(data []byte, fallbackBody string) (reviewDetail, error) 
 				PullRequest *struct {
 					ReviewDecision ReviewDecision `json:"reviewDecision"`
 					UpdatedAt      time.Time      `json:"updatedAt"`
+					Comments       *int           `json:"totalCommentsCount"`
+					Reviews        *totalJSON     `json:"reviews"`
+					ReviewRequests *totalJSON     `json:"reviewRequests"`
 				} `json:"pullRequest"`
 			} `json:"pullRequestReview"`
 		} `json:"addPullRequestReview"`
@@ -477,11 +496,52 @@ func decodeReviewDetail(data []byte, fallbackBody string) (reviewDetail, error) 
 	if r.PullRequest != nil {
 		out.ReviewDecision = r.PullRequest.ReviewDecision
 		out.UpdatedAt = r.PullRequest.UpdatedAt
+		out.Comments = r.PullRequest.Comments
+		if n := r.PullRequest.Reviews; n != nil {
+			out.Reviews = &n.TotalCount
+		}
+		if n := r.PullRequest.ReviewRequests; n != nil {
+			out.Requests = &n.TotalCount
+		}
 	}
 	return out, nil
 }
 
-// patchPullRequestReview applies a submitted review onto a FullPullRequest copy.
+// summary is what the review made of the fields that every list shows. was is the pull
+// request before it.
+func (det reviewDetail) summary(was PullRequest) func(*PullRequest) {
+	sub, reviews := det.Submitted, countAfter(det.Reviews, was, was.Reviews)
+	return func(p *PullRequest) {
+		reviews(&p.Reviews)
+		if det.Comments != nil {
+			p.Comments = *det.Comments
+		}
+		if det.Requests != nil && *det.Requests == 0 {
+			p.ReviewRequests = nil
+		}
+		if sub.Author == "" || sub.State == "PENDING" {
+			return
+		}
+		latest := slices.Clone(p.LatestReviews)
+		rev := Review{Author: sub.Author, State: sub.State, SubmittedAt: sub.SubmittedAt, CommitSHA: cmp.Or(sub.CommitSHA, p.HeadSHA)}
+		if i := slices.IndexFunc(latest, func(r Review) bool { return strings.EqualFold(r.Author, sub.Author) }); i < 0 {
+			latest = append(latest, rev)
+		} else if sub.State != "COMMENTED" || !opinionated(latest[i].State) {
+			latest[i] = rev
+		}
+		p.LatestReviews = latest
+		// The request for it is answered. One for a team stays, unless GitHub counted none.
+		p.ReviewRequests = slices.DeleteFunc(slices.Clone(p.ReviewRequests), func(login string) bool {
+			return !strings.Contains(login, "/") && strings.EqualFold(login, sub.Author)
+		})
+	}
+}
+
+// opinionated reports whether a review of that state is a verdict. A comment after one does not
+// replace it.
+func opinionated(state string) bool { return state == "APPROVED" || state == "CHANGES_REQUESTED" }
+
+// patchPullRequestReview applies a submitted review onto what only a detail has.
 func patchPullRequestReview(d *FullPullRequest, det reviewDetail) {
 	sub := det.Submitted
 	if !(sub.State == "PENDING" || (sub.State == "COMMENTED" && strings.TrimSpace(det.Body) == "")) {
@@ -503,7 +563,6 @@ func patchPullRequestReview(d *FullPullRequest, det reviewDetail) {
 	if sub.Author != "" && sub.State != "PENDING" {
 		commitSHA := cmp.Or(sub.CommitSHA, d.PullRequest.HeadSHA)
 		stale := d.PullRequest.HeadSHA != "" && commitSHA != "" && commitSHA != d.PullRequest.HeadSHA
-		opinionated := func(st string) bool { return st == "APPROVED" || st == "CHANGES_REQUESTED" }
 		revs := slices.Clone(d.Reviewers)
 		if idx := slices.IndexFunc(revs, func(r Reviewer) bool { return !r.Team && strings.EqualFold(r.Login, sub.Author) }); idx >= 0 {
 			// A follow-up COMMENTED review never replaces an existing opinionated review
@@ -529,33 +588,14 @@ func patchPullRequestReview(d *FullPullRequest, det reviewDetail) {
 		}
 		sortReviewers(revs)
 		d.Reviewers = revs
-
-		latest := slices.Clone(d.PullRequest.LatestReviews)
-		rev := Review{Author: sub.Author, State: sub.State, SubmittedAt: sub.SubmittedAt, CommitSHA: commitSHA}
-		if idx := slices.IndexFunc(latest, func(r Review) bool { return strings.EqualFold(r.Author, sub.Author) }); idx >= 0 {
-			if !(sub.State == "COMMENTED" && opinionated(latest[idx].State)) {
-				latest[idx] = rev
-			}
-		} else {
-			latest = append(latest, rev)
-		}
-		d.PullRequest.LatestReviews = latest
-		if len(d.PullRequest.ReviewRequests) > 0 {
-			d.PullRequest.ReviewRequests = slices.DeleteFunc(slices.Clone(d.PullRequest.ReviewRequests), func(login string) bool {
-				return !strings.Contains(login, "/") && strings.EqualFold(login, sub.Author)
-			})
-		}
-	}
-	d.PullRequest.Reviews++
-	if det.ReviewDecision != "" {
-		d.PullRequest.ReviewDecision = det.ReviewDecision
 	}
 }
 
 type commentDetail struct {
 	Posted    PostedComment
 	Comment   Comment
-	UpdatedAt time.Time
+	UpdatedAt time.Time // the pull request's, zero when GitHub did not say
+	Total     *int      // its comments now; nil when GitHub did not say
 }
 
 // decodeComment maps an AddComment mutation response.
@@ -572,12 +612,15 @@ func decodeCommentDetail(data []byte, fallbackBody string) (commentDetail, error
 		AddComment *struct {
 			CommentEdge *struct {
 				Node *struct {
-					ID        string     `json:"id"`
-					Author    *actorJSON `json:"author"`
-					Body      string     `json:"body"`
-					URL       string     `json:"url"`
-					CreatedAt time.Time  `json:"createdAt"`
-					UpdatedAt time.Time  `json:"updatedAt"`
+					ID          string     `json:"id"`
+					Author      *actorJSON `json:"author"`
+					Body        string     `json:"body"`
+					URL         string     `json:"url"`
+					CreatedAt   time.Time  `json:"createdAt"`
+					PullRequest *struct {
+						UpdatedAt time.Time `json:"updatedAt"`
+						Total     *int      `json:"totalCommentsCount"`
+					} `json:"pullRequest"`
 				} `json:"node"`
 			} `json:"commentEdge"`
 		} `json:"addComment"`
@@ -599,9 +642,9 @@ func decodeCommentDetail(data []byte, fallbackBody string) (commentDetail, error
 	if n.Author != nil {
 		c.Author, c.AuthorBot, c.AuthorAvatar = n.Author.Login, n.Author.Typename == "Bot", n.Author.AvatarURL
 	}
-	return commentDetail{
-		Posted:    PostedComment{ID: n.ID, URL: n.URL, CreatedAt: n.CreatedAt},
-		Comment:   c,
-		UpdatedAt: n.UpdatedAt,
-	}, nil
+	out := commentDetail{Posted: PostedComment{ID: n.ID, URL: n.URL, CreatedAt: n.CreatedAt}, Comment: c}
+	if n.PullRequest != nil {
+		out.UpdatedAt, out.Total = n.PullRequest.UpdatedAt, n.PullRequest.Total
+	}
+	return out, nil
 }

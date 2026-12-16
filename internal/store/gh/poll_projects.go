@@ -361,9 +361,12 @@ func queriesOnly(l ProjectList) ProjectList { return ProjectList{Query: l.Query,
 // lists and publishes DashboardUpdated.
 func (s *Store) setProjects(ctx context.Context, next ProjectPullRequests) {
 	prev := s.polledLists.projects
-	changed := s.updateLists(func(n *Snapshot) {
+	by := searchedProjects
+	if next.LastError != "" && next.FetchedAt.Equal(prev.FetchedAt) {
+		by = noSearch // it failed, and these are the old ones
+	}
+	changed := s.updateLists(by, func(n *Snapshot, _ viewpoint) {
 		s.polledLists.projects = next
-		s.marks.settleProjects(next, s.opts.Now())
 		n.Projects.FetchedAt, n.Projects.LastError = next.FetchedAt, next.LastError
 	})
 	if !sameProjects(prev, next) {

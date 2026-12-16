@@ -9,7 +9,7 @@ import (
 )
 
 // SetPullRequestClosed closes or reopens a pull request. Thin: the gh store checks the
-// state and the viewer's permission, sends the mutation, and invalidates the detail
+// state and the viewer's permission, sends the mutation, and shows the change
 // (docs/notes/pr-close-reopen.md).
 func (h *Gh) SetPullRequestClosed(ctx context.Context, req *connect.Request[v1.SetPullRequestClosedRequest]) (*connect.Response[v1.SetPullRequestClosedResponse], error) {
 	r, err := h.store.SetPullRequestClosed(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()), req.Msg.GetClosed())

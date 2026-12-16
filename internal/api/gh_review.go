@@ -11,7 +11,7 @@ import (
 )
 
 // GhService's review writes: SubmitPullRequestReview and AddPullRequestComment. Thin:
-// the gh store validates the body, sends the mutation, and invalidates the detail
+// the gh store validates the body, sends the mutation, and shows the change
 // (docs/notes/pr-review-submit-1-daemon.md).
 
 var reviewEvents = map[v1.PullRequestReviewEvent]gh.ReviewEvent{

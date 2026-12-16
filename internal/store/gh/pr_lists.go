@@ -13,8 +13,8 @@ import (
 //
 // Each list is kept twice. As the last poll left it, rows and all (polledLists, branchStates):
 // the next poll compares with that to say what changed (PullRequestChanged), and SQLite
-// holds it. And as it is shown: with the rows of the records, and what this store closed,
-// reopened or merged in the list of its new state (listMarks). Only the second one moves
+// holds it. And as it is shown: with the rows of the records, and the pull requests that this
+// store wrote to in the lists where that put them (listMarks). Only the second one moves
 // between two regular polls, so a change that something else saw first is still announced
 // by the next poll, once.
 
@@ -26,19 +26,52 @@ type polledLists struct {
 	// failed are the sections of dashboard that the last poll got no answer for: their rows are
 	// from an earlier one.
 	failed map[string]bool
+	// elsewhere are the node ids of the pull requests that the viewer reviewed and that
+	// dashboard.Reviewed leaves out, being in ReviewRequested too.
+	elsewhere map[string]bool
 }
+
+// holding says which of the searches found the pull request that is matches.
+func (l polledLists) holding(is func(PullRequest) bool) map[string]bool {
+	in := func(rows []PullRequest) bool { return slices.ContainsFunc(rows, is) }
+	d, p := l.dashboard, l.projects
+	return map[string]bool{
+		sectionAuthored: in(d.Authored),
+		sectionReview:   in(d.ReviewRequested),
+		sectionReviewed: in(d.Reviewed) ||
+			slices.ContainsFunc(d.ReviewRequested, func(p PullRequest) bool { return l.elsewhere[p.ID] && is(p) }),
+		sectionMerged:        in(d.RecentlyMerged),
+		sectionProjectOpen:   in(p.Open.PullRequests),
+		sectionProjectMerged: in(p.Merged.PullRequests),
+	}
+}
+
+// searched is which request, if any, just brought the polled lists.
+type searched int
+
+const (
+	noSearch searched = iota
+	searchedDashboard
+	searchedProjects
+)
 
 // updateLists lets fn change the polled lists, the marks and the fetch state in n's lists,
 // and publishes the lists as they are shown then. It reports whether that differs from
 // before in more than the fetch time.
-func (s *Store) updateLists(fn func(n *Snapshot)) (changed bool) {
+func (s *Store) updateLists(by searched, fn func(n *Snapshot, v viewpoint)) (changed bool) {
+	v := viewpoint{login: s.viewerLogin(), tracked: map[string]bool{}, now: s.opts.Now()}
+	for _, slug := range s.projectSlugs() {
+		v.tracked[slug] = true
+	}
 	s.updateSnapshot(func(n *Snapshot) {
 		dashboard, projects := n.Dashboard, n.Projects
-		fn(n)
-		// One that was reopened on GitHub, say, is where its searches have it.
-		maps.DeleteFunc(s.marks, func(k fullKey, m listMark) bool { return s.records.state(k) != m.state })
-		now := s.opts.Now()
-		d, p := s.marks.dashboard(s.polledLists.dashboard, now), s.marks.projects(s.polledLists.projects, now)
+		fn(n, v)
+		for k, m := range s.marks {
+			p, _ := s.records.get(k)
+			m.place(p, v)
+		}
+		s.marks.settle(s.polledLists, by, v.now)
+		d, p := s.marks.shownDashboard(s.polledLists), s.marks.shownProjects(s.polledLists)
 		d.FetchedAt, d.LastError, d.Stats = n.Dashboard.FetchedAt, n.Dashboard.LastError, n.Dashboard.Stats
 		p.FetchedAt, p.LastError = n.Projects.FetchedAt, n.Projects.LastError
 		s.records.fill(&d.Authored, &d.ReviewRequested, &d.Reviewed, &d.RecentlyMerged, &p.Open.PullRequests, &p.Merged.PullRequests)
@@ -101,9 +134,13 @@ func (s *Store) announceLists(changed map[string]bool) {
 	if len(changed) == 0 {
 		return
 	}
-	if s.updateLists(func(*Snapshot) {}) {
+	if s.updateLists(noSearch, func(*Snapshot, viewpoint) {}) {
 		publish(s, DashboardUpdated{FetchedAt: s.Snapshot().Dashboard.FetchedAt})
 	}
+	s.announceBranches(changed)
+}
+
+func (s *Store) announceBranches(changed map[string]bool) {
 	for _, st := range s.branches.holding(changed) {
 		publish(s, BranchPullRequestsUpdated{Slug: st.Slug, HeadRef: st.HeadRef, FetchedAt: st.FetchedAt})
 	}

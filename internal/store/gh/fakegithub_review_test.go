@@ -2,8 +2,40 @@ package gh
 
 import (
 	"fmt"
+	"net/http"
+	"slices"
 	"strings"
+	"time"
 )
+
+// requestOp answers a REST write to requested_reviewers: it is a fakeWriter's body.
+func (g *fakeGitHub) requestOp(method, path string, body any) any {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	var owner, name string
+	var number int
+	if _, err := fmt.Sscanf(strings.ReplaceAll(path, "/", " "), "repos %s %s pulls %d requested_reviewers", &owner, &name, &number); err != nil {
+		return nil
+	}
+	p := g.findPR(owner, name, number)
+	asked := slices.Clone(body.(map[string][]string)["reviewers"])
+	for _, team := range body.(map[string][]string)["team_reviewers"] {
+		asked = append(asked, owner+"/"+team)
+	}
+	p.ReviewRequests = slices.DeleteFunc(slices.Clone(p.ReviewRequests), func(r string) bool { return slices.Contains(asked, r) })
+	if method == http.MethodPost {
+		p.ReviewRequests = append(p.ReviewRequests, asked...)
+	}
+	users, teams := []any{}, []any{}
+	for _, r := range p.ReviewRequests {
+		if _, team, ok := strings.Cut(r, "/"); ok {
+			teams = append(teams, map[string]any{"slug": team})
+		} else {
+			users = append(users, map[string]any{"login": r, "type": "User"})
+		}
+	}
+	return map[string]any{"updated_at": g.moved(p), "requested_reviewers": users, "requested_teams": teams}
+}
 
 // fakeReview is the fake GitHub's review and comment state: the mutations received and
 // a refusal every one of them gets.
@@ -64,6 +96,7 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 			g.detail.comments = map[string][]string{}
 		}
 		g.detail.comments[id] = append(g.detail.comments[id], body)
+		p.Comments++
 		data[field] = map[string]any{"commentEdge": map[string]any{"node": map[string]any{
 			"id":              fmt.Sprintf("IC_%d", n),
 			"author":          map[string]any{"__typename": "User", "login": strings.ToLower(g.viewer.Login), "avatarUrl": g.viewer.AvatarURL},
@@ -72,6 +105,7 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 			"createdAt":       "2026-10-15T12:00:00Z",
 			"updatedAt":       "2026-10-15T12:00:00Z",
 			"viewerDidAuthor": true,
+			"pullRequest":     map[string]any{"updatedAt": g.moved(p), "totalCommentsCount": p.Comments},
 		}}}
 	case event != "COMMENT" && p.Author == g.viewer.Login:
 		verb := map[string]string{"APPROVE": "approve", "REQUEST_CHANGES": "request changes on"}[event]
@@ -89,6 +123,11 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 		if !ok {
 			commit = p.HeadSHA
 		}
+		by := strings.ToLower(g.viewer.Login)
+		p.Reviews++
+		p.LatestReviews = append(slices.DeleteFunc(slices.Clone(p.LatestReviews), func(r Review) bool { return r.Author == by }),
+			Review{Author: by, State: state, SubmittedAt: time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC), CommitSHA: commit})
+		p.ReviewRequests = slices.DeleteFunc(slices.Clone(p.ReviewRequests), func(r string) bool { return r == by })
 		var dec any
 		if p.ReviewDecision != "" {
 			dec = string(p.ReviewDecision)
@@ -101,7 +140,8 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 			"submittedAt": "2026-10-15T12:00:00Z",
 			"author":      map[string]any{"__typename": "User", "login": strings.ToLower(g.viewer.Login), "avatarUrl": g.viewer.AvatarURL},
 			"commit":      map[string]any{"oid": commit},
-			"pullRequest": map[string]any{"reviewDecision": dec, "updatedAt": "2026-10-15T12:00:00Z"},
+			"pullRequest": map[string]any{"reviewDecision": dec, "updatedAt": g.moved(p), "totalCommentsCount": p.Comments,
+				"reviews": map[string]any{"totalCount": p.Reviews}, "reviewRequests": map[string]any{"totalCount": len(p.ReviewRequests)}},
 		}}
 	}
 }

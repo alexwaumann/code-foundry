@@ -137,7 +137,7 @@ type GhServiceClient interface {
 	// login; the pull request's author is left out. Fetched on every call (not cached).
 	ListReviewerCandidates(context.Context, *connect.Request[v1.ListReviewerCandidatesRequest]) (*connect.Response[v1.ListReviewerCandidatesResponse], error)
 	// SetReviewRequest requests (or withdraws a request for) a review from a user or
-	// team. The pull request's cached detail is invalidated and
+	// team. Every read has the change before this returns, and
 	// pull_request_detail_updated is sent.
 	SetReviewRequest(context.Context, *connect.Request[v1.SetReviewRequestRequest]) (*connect.Response[v1.SetReviewRequestResponse], error)
 	// RevertPullRequest opens a pull request that reverts a merged one (GitHub's revert
@@ -149,18 +149,18 @@ type GhServiceClient interface {
 	// open, is a draft, its head is not that commit, or GitHub refuses (conflicts, branch
 	// protection). With delete_branch the head branch is deleted on GitHub after a
 	// successful merge, unless it lives in a fork or is the default or base branch; local
-	// branches and worktrees are never touched. The detail is invalidated and
-	// pull_request_detail_updated is sent.
+	// branches and worktrees are never touched. Every read has the change before this
+	// returns, and pull_request_detail_updated is sent.
 	MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error)
 	// SubmitPullRequestReview submits a review (approve, request changes, or comment)
 	// as the viewer. The body is trimmed; it is required for REQUEST_CHANGES and COMMENT,
 	// optional for APPROVE, and at most 65536 bytes (INVALID_ARGUMENT otherwise, as is
 	// an UNSPECIFIED event). GitHub's refusals (approving one's own pull request, a closed
-	// or locked pull request) are FAILED_PRECONDITION with GitHub's message. The detail
-	// is invalidated and pull_request_detail_updated is sent. With expected_head_sha the
-	// review is of that commit, and FAILED_PRECONDITION when the pull request has another
-	// head by now. The same review (event, body, commit, viewer) again within two minutes
-	// answers with the first.
+	// or locked pull request) are FAILED_PRECONDITION with GitHub's message. Every read
+	// has the change before this returns, and pull_request_detail_updated is sent. With
+	// expected_head_sha the review is of that commit, and FAILED_PRECONDITION when the
+	// pull request has another head by now. The same review (event, body, commit, viewer)
+	// again within two minutes answers with the first.
 	SubmitPullRequestReview(context.Context, *connect.Request[v1.SubmitPullRequestReviewRequest]) (*connect.Response[v1.SubmitPullRequestReviewResponse], error)
 	// AddPullRequestComment posts a comment on a pull request's conversation as the
 	// viewer (an issue comment, not a review). The body is trimmed, required, and at most
@@ -170,8 +170,8 @@ type GhServiceClient interface {
 	// GitHub's markPullRequestReadyForReview) or converts an open one to a draft (draft
 	// true, convertPullRequestToDraft). FAILED_PRECONDITION when it is not open or already
 	// in that state (after a fresh look); GitHub's refusals keep their kind (no permission
-	// is PERMISSION_DENIED) or are FAILED_PRECONDITION with its message. The detail is
-	// invalidated and pull_request_detail_updated is sent.
+	// is PERMISSION_DENIED) or are FAILED_PRECONDITION with its message. Every read has
+	// the change before this returns, and pull_request_detail_updated is sent.
 	SetPullRequestDraft(context.Context, *connect.Request[v1.SetPullRequestDraftRequest]) (*connect.Response[v1.SetPullRequestDraftResponse], error)
 	// SetPullRequestAutoMerge enables GitHub's auto-merge on an open pull request with a
 	// merge method (enablePullRequestAutoMerge: GitHub merges once the branch protection
@@ -180,7 +180,8 @@ type GhServiceClient interface {
 	// FAILED_PRECONDITION when the pull request is not open, auto-merge is already in the
 	// requested state, the repository does not allow auto-merge or the method, or GitHub
 	// refuses (a pull request it could merge now is in "clean status": merge it instead).
-	// The detail is invalidated and pull_request_detail_updated is sent.
+	// Every read has the change before this returns, and pull_request_detail_updated is
+	// sent.
 	SetPullRequestAutoMerge(context.Context, *connect.Request[v1.SetPullRequestAutoMergeRequest]) (*connect.Response[v1.SetPullRequestAutoMergeResponse], error)
 	// SetPullRequestClosed closes an open pull request without merging it (closed true,
 	// GitHub's closePullRequest; a draft is open) or reopens a closed, unmerged one
@@ -188,8 +189,8 @@ type GhServiceClient interface {
 	// that allows it (closing one that is closed or merged; reopening one that is open or
 	// merged), after a fresh look; PERMISSION_DENIED when GitHub says the viewer may not
 	// (viewer_can_close / viewer_can_reopen); GitHub's other refusals are
-	// FAILED_PRECONDITION with its message. The detail is invalidated and
-	// pull_request_detail_updated is sent.
+	// FAILED_PRECONDITION with its message. Every read has the change before this
+	// returns, and pull_request_detail_updated is sent.
 	SetPullRequestClosed(context.Context, *connect.Request[v1.SetPullRequestClosedRequest]) (*connect.Response[v1.SetPullRequestClosedResponse], error)
 	// SetPullRequestCheckbox ticks or unticks one task-list item of a pull request's
 	// description, any state the viewer may edit it in, merged and closed included
@@ -199,7 +200,8 @@ type GhServiceClient interface {
 	// shows the new text). Calls for one pull request run one at a time. A box already in
 	// the requested state sends no mutation (changed false). GitHub's refusals keep their
 	// kind (no permission is PERMISSION_DENIED) or are FAILED_PRECONDITION with its
-	// message. The detail is invalidated and pull_request_detail_updated is sent.
+	// message. Every read has the change before this returns, and
+	// pull_request_detail_updated is sent.
 	SetPullRequestCheckbox(context.Context, *connect.Request[v1.SetPullRequestCheckboxRequest]) (*connect.Response[v1.SetPullRequestCheckboxResponse], error)
 	// GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
 	// (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,
@@ -511,7 +513,7 @@ type GhServiceHandler interface {
 	// login; the pull request's author is left out. Fetched on every call (not cached).
 	ListReviewerCandidates(context.Context, *connect.Request[v1.ListReviewerCandidatesRequest]) (*connect.Response[v1.ListReviewerCandidatesResponse], error)
 	// SetReviewRequest requests (or withdraws a request for) a review from a user or
-	// team. The pull request's cached detail is invalidated and
+	// team. Every read has the change before this returns, and
 	// pull_request_detail_updated is sent.
 	SetReviewRequest(context.Context, *connect.Request[v1.SetReviewRequestRequest]) (*connect.Response[v1.SetReviewRequestResponse], error)
 	// RevertPullRequest opens a pull request that reverts a merged one (GitHub's revert
@@ -523,18 +525,18 @@ type GhServiceHandler interface {
 	// open, is a draft, its head is not that commit, or GitHub refuses (conflicts, branch
 	// protection). With delete_branch the head branch is deleted on GitHub after a
 	// successful merge, unless it lives in a fork or is the default or base branch; local
-	// branches and worktrees are never touched. The detail is invalidated and
-	// pull_request_detail_updated is sent.
+	// branches and worktrees are never touched. Every read has the change before this
+	// returns, and pull_request_detail_updated is sent.
 	MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error)
 	// SubmitPullRequestReview submits a review (approve, request changes, or comment)
 	// as the viewer. The body is trimmed; it is required for REQUEST_CHANGES and COMMENT,
 	// optional for APPROVE, and at most 65536 bytes (INVALID_ARGUMENT otherwise, as is
 	// an UNSPECIFIED event). GitHub's refusals (approving one's own pull request, a closed
-	// or locked pull request) are FAILED_PRECONDITION with GitHub's message. The detail
-	// is invalidated and pull_request_detail_updated is sent. With expected_head_sha the
-	// review is of that commit, and FAILED_PRECONDITION when the pull request has another
-	// head by now. The same review (event, body, commit, viewer) again within two minutes
-	// answers with the first.
+	// or locked pull request) are FAILED_PRECONDITION with GitHub's message. Every read
+	// has the change before this returns, and pull_request_detail_updated is sent. With
+	// expected_head_sha the review is of that commit, and FAILED_PRECONDITION when the
+	// pull request has another head by now. The same review (event, body, commit, viewer)
+	// again within two minutes answers with the first.
 	SubmitPullRequestReview(context.Context, *connect.Request[v1.SubmitPullRequestReviewRequest]) (*connect.Response[v1.SubmitPullRequestReviewResponse], error)
 	// AddPullRequestComment posts a comment on a pull request's conversation as the
 	// viewer (an issue comment, not a review). The body is trimmed, required, and at most
@@ -544,8 +546,8 @@ type GhServiceHandler interface {
 	// GitHub's markPullRequestReadyForReview) or converts an open one to a draft (draft
 	// true, convertPullRequestToDraft). FAILED_PRECONDITION when it is not open or already
 	// in that state (after a fresh look); GitHub's refusals keep their kind (no permission
-	// is PERMISSION_DENIED) or are FAILED_PRECONDITION with its message. The detail is
-	// invalidated and pull_request_detail_updated is sent.
+	// is PERMISSION_DENIED) or are FAILED_PRECONDITION with its message. Every read has
+	// the change before this returns, and pull_request_detail_updated is sent.
 	SetPullRequestDraft(context.Context, *connect.Request[v1.SetPullRequestDraftRequest]) (*connect.Response[v1.SetPullRequestDraftResponse], error)
 	// SetPullRequestAutoMerge enables GitHub's auto-merge on an open pull request with a
 	// merge method (enablePullRequestAutoMerge: GitHub merges once the branch protection
@@ -554,7 +556,8 @@ type GhServiceHandler interface {
 	// FAILED_PRECONDITION when the pull request is not open, auto-merge is already in the
 	// requested state, the repository does not allow auto-merge or the method, or GitHub
 	// refuses (a pull request it could merge now is in "clean status": merge it instead).
-	// The detail is invalidated and pull_request_detail_updated is sent.
+	// Every read has the change before this returns, and pull_request_detail_updated is
+	// sent.
 	SetPullRequestAutoMerge(context.Context, *connect.Request[v1.SetPullRequestAutoMergeRequest]) (*connect.Response[v1.SetPullRequestAutoMergeResponse], error)
 	// SetPullRequestClosed closes an open pull request without merging it (closed true,
 	// GitHub's closePullRequest; a draft is open) or reopens a closed, unmerged one
@@ -562,8 +565,8 @@ type GhServiceHandler interface {
 	// that allows it (closing one that is closed or merged; reopening one that is open or
 	// merged), after a fresh look; PERMISSION_DENIED when GitHub says the viewer may not
 	// (viewer_can_close / viewer_can_reopen); GitHub's other refusals are
-	// FAILED_PRECONDITION with its message. The detail is invalidated and
-	// pull_request_detail_updated is sent.
+	// FAILED_PRECONDITION with its message. Every read has the change before this
+	// returns, and pull_request_detail_updated is sent.
 	SetPullRequestClosed(context.Context, *connect.Request[v1.SetPullRequestClosedRequest]) (*connect.Response[v1.SetPullRequestClosedResponse], error)
 	// SetPullRequestCheckbox ticks or unticks one task-list item of a pull request's
 	// description, any state the viewer may edit it in, merged and closed included
@@ -573,7 +576,8 @@ type GhServiceHandler interface {
 	// shows the new text). Calls for one pull request run one at a time. A box already in
 	// the requested state sends no mutation (changed false). GitHub's refusals keep their
 	// kind (no permission is PERMISSION_DENIED) or are FAILED_PRECONDITION with its
-	// message. The detail is invalidated and pull_request_detail_updated is sent.
+	// message. Every read has the change before this returns, and
+	// pull_request_detail_updated is sent.
 	SetPullRequestCheckbox(context.Context, *connect.Request[v1.SetPullRequestCheckboxRequest]) (*connect.Response[v1.SetPullRequestCheckboxResponse], error)
 	// GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
 	// (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,

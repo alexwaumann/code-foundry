@@ -32,6 +32,7 @@ func TestRandomSequences(t *testing.T) {
 type randomWorld struct {
 	fastPollWorld
 	t     *testing.T
+	clk   *stepClock
 	rnd   *rand.Rand
 	steps []string
 
@@ -42,6 +43,9 @@ type randomWorld struct {
 	// What clients have been told of so far, and the values that the changes ended in.
 	dashSaw, branchSaw, detailSaw string
 	announced                     map[ChangeKind]string
+
+	// What is made here only grows, so nothing may ever show less of it.
+	comments, reviews int
 
 	mu    sync.Mutex
 	holds map[string]*heldAnswer // by operation
@@ -54,17 +58,17 @@ type heldAnswer struct {
 }
 
 func newRandomWorld(t *testing.T, seed int64) *randomWorld {
-	w := &randomWorld{t: t, rnd: rand.New(rand.NewSource(seed)), holds: map[string]*heldAnswer{}}
-	w.fastPollWorld = newFastPollWorld(t, func(o *Options) { o.DetailTTL, o.MinGap = time.Nanosecond, time.Millisecond })
+	w := &randomWorld{t: t, clk: &stepClock{}, rnd: rand.New(rand.NewSource(seed)), holds: map[string]*heldAnswer{}}
+	w.fastPollWorld = newFastPollWorld(t, func(o *Options) {
+		o.DetailTTL, o.MinGap, o.UserGap = time.Nanosecond, time.Microsecond, time.Microsecond
+		o.Now = w.clk.now // a write asks for a poll soon, and only the steps poll here
+	})
 	w.dash = bus.Subscribe[DashboardUpdated](w.b, 1024)
 	w.branches = bus.Subscribe[BranchPullRequestsUpdated](w.b, 1024)
 	w.details = bus.Subscribe[PullRequestDetailUpdated](w.b, 1024)
 	w.changes = bus.Subscribe[PullRequestChanged](w.b, 1024)
 	answer := answerPullRequest(w.g)
 	w.f.setDoc(func(op, doc string, vars map[string]any) (json.RawMessage, error) {
-		if id, ok := vars["id"].(string); ok && isMutation(doc) {
-			w.g.edit(id, func(p *PullRequest) { p.UpdatedAt = p.UpdatedAt.Add(time.Second) })
-		}
 		w.stop(op, false)
 		if op == "Poll" { // the searches are for open ones
 			open := []string{}
@@ -114,7 +118,7 @@ func (w *randomWorld) fail(f string, a ...any) {
 
 // seen is what a client sees of p.
 func seen(p PullRequest) string {
-	s := fmt.Sprintf("%s %s %q %s %+v", p.UpdatedAt.Format("04:05"), p.State, p.Title, p.HeadSHA[34:], p.Checks)
+	s := fmt.Sprintf("%s %s %q %s %+v comments %d reviews %d", p.UpdatedAt.Format("04:05"), p.State, p.Title, p.HeadSHA[34:], p.Checks, p.Comments, p.Reviews)
 	if p.State == PullRequestOpen {
 		s += fmt.Sprintf(" draft %v %s %s %s", p.Draft, p.ReviewDecision, p.Mergeable, p.MergeStateStatus)
 	}
@@ -165,6 +169,13 @@ func ends(p PullRequest) map[ChangeKind]string {
 func (w *randomWorld) check() {
 	w.t.Helper()
 	settleWorker(w.t, w.s)
+	w.clk.advance(time.Millisecond)
+	if p, _ := w.s.records.get(fullKey{"o/r", 1}); p.Comments < w.comments || p.Reviews < w.reviews {
+		w.fail("%d comments and %d reviews, after %d and %d", p.Comments, p.Reviews, w.comments, w.reviews)
+	}
+	if e, ok := w.s.full.entry(fullKey{"o/r", 1}); ok && len(e.d.Comments) < w.comments {
+		w.fail("the detail has %d comments of %d", len(e.d.Comments), w.comments)
+	}
 	for _, v := range []struct {
 		what   string
 		saw    *string
@@ -274,17 +285,49 @@ func (w *randomWorld) read() {
 	}
 }
 
-// write is a change made here, after which the panel reads the detail.
+// write is a change made here.
 func (w *randomWorld) write() {
 	ctx, p := context.Background(), onGitHub(w.g)
 	var err error
-	if w.rnd.Intn(2) == 0 {
+	switch text := fmt.Sprint("text ", len(w.steps)); w.rnd.Intn(4) {
+	case 0:
 		_, err = w.s.SetPullRequestDraft(ctx, "o/r", 1, !p.Draft)
-	} else {
+	case 1:
 		_, err = w.s.SetPullRequestClosed(ctx, "o/r", 1, p.State == PullRequestOpen)
+	case 2:
+		_, err = w.s.AddPullRequestComment(ctx, "o/r", 1, text)
+	case 3:
+		_, err = w.s.SubmitPullRequestReview(ctx, "o/r", 1, ReviewSubmission{Event: ReviewEventComment, Body: text})
 	}
-	w.say("made here (%v): %s", err, seen(onGitHub(w.g)))
-	_, _ = w.s.FullPullRequest(ctx, "o/r", 1, false)
+	now := onGitHub(w.g)
+	w.comments, w.reviews = now.Comments, now.Reviews
+	w.say("made here (%v): %s", err, seen(now))
+}
+
+// writeInPoll has a change made here run between two requests of a poll: what the poll asked
+// before is applied after it.
+func (w *randomWorld) writeInPoll() {
+	w.edit()
+	h := w.hold("Poll")
+	polled, wrote := make(chan struct{}), make(chan struct{})
+	go func() { defer close(polled); _ = w.s.Refresh(context.Background(), "o/any") }()
+	await(w.t, "the poll", h.reached)
+	w.say("poll under way, answered %v", h.after)
+	go func() { defer close(wrote); w.write() }()
+	waitFor(w.t, "the write in the queue", func() bool {
+		select {
+		case <-wrote:
+			return true
+		default:
+		}
+		w.s.mu.Lock()
+		defer w.s.mu.Unlock()
+		return len(w.s.queue) > 0
+	})
+	close(h.release)
+	await(w.t, "the write", wrote)
+	await(w.t, "the poll", polled)
+	w.resolve()
 }
 
 // overlap has a read and a poll under way together, with edits between their answers.
@@ -350,6 +393,9 @@ func (w *randomWorld) run() {
 			w.read()
 		case 9:
 			w.write()
+			_, _ = w.s.FullPullRequest(context.Background(), "o/r", 1, false) // as the panel does
+		case 10:
+			w.writeInPoll()
 		default:
 			w.overlap()
 		}

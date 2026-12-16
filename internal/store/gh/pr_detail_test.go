@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,6 +33,19 @@ func (c *testClock) advance(d time.Duration) {
 	c.offset += d
 	c.mu.Unlock()
 }
+
+// stepClock moves by a microsecond whenever it is asked, and otherwise only when a test moves
+// it: however slow the machine, no poll comes due that no test asked for. The gaps between
+// requests have to be as short (Options.MinGap).
+type stepClock struct{ ahead atomic.Int64 }
+
+var stepClockStart = time.Now()
+
+func (c *stepClock) now() time.Time {
+	return stepClockStart.Add(time.Duration(c.ahead.Add(int64(time.Microsecond))))
+}
+
+func (c *stepClock) advance(d time.Duration) { c.ahead.Add(int64(d)) }
 
 func TestFullPullRequestCache(t *testing.T) {
 	b := bus.New()

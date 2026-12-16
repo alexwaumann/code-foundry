@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -172,6 +173,9 @@ type fullCache struct {
 	mu      sync.Mutex
 	m       map[fullKey]*fullEntry
 	records *records
+	// writes are what this store changed of a detail that only the detail has, the first write
+	// first: a fetch from before one lands after it all the same (land).
+	writes map[fullKey][]detailWrite
 	// reverts and merges answer repeats of a recent revert or merge (pr_actions.go,
 	// pr_merge.go); mergeLocks runs one merge, state change or description edit of a pull
 	// request at a time. reviews and comments answer an identical review or comment sent
@@ -227,10 +231,12 @@ func (c *fullCache) land(k fullKey, d FullPullRequest, seq uint64) landing {
 		l.prev = c.shown(k, old)
 	}
 	l.observed = c.records.observe(k, readAnswer(d.PullRequest, seq, d.FetchedAt))
+	overlapped := c.rewrite(k, &d, seq)
 	next := old
 	if !had || old.seq <= seq &&
 		(l.observed.worth != copyOld || !old.d.PullRequest.UpdatedAt.After(d.PullRequest.UpdatedAt)) {
 		next = &fullEntry{d: d, copyState: landed(seq, l.observed)}
+		next.stale = next.stale || overlapped
 		c.putLocked(k, next)
 	}
 	l.cur, l.row = c.shown(k, next), next.d
@@ -305,6 +311,7 @@ func (c *fullCache) adopt(k fullKey, d FullPullRequest) (fullEntry, observed) {
 	o := c.records.observe(k, rowAnswer(d.PullRequest, d.FetchedAt))
 	e, ok := c.m[k]
 	if !ok {
+		c.rewrite(k, &d, 0)
 		polledAt, ok := c.records.vouches(k, d.PullRequest, d.FetchedAt)
 		e = &fullEntry{d: d, copyState: copyState{stale: !ok || !confirmable(o.pr), confirmed: polledAt}}
 		c.putLocked(k, e)
@@ -321,34 +328,74 @@ func (c *fullCache) markWritten(k fullKey) {
 	}
 }
 
-// patch changes a copy of k's cached detail in place, and the record with it, while
-// preserving its existing staleness, confirmation, failure, and FetchedAt (only clearing
-// written so clients get the patched copy immediately without blocking). An aged or
-// poll-stale entry still surfaces Refreshing=true and reconciles in the background, and
-// leaving the entry's own updatedAt, head and checks at their fetch-time values lets the
-// next poll catch any external edits that landed before the mutation. It returns the row
-// for SQLite, and false when k is not cached.
-func (c *fullCache) patch(k fullKey, mutate func(*FullPullRequest)) (row FullPullRequest, o observed, ok bool) {
+// detailWrite is a write as it changed a detail (confirmed.detail).
+type detailWrite struct {
+	change func(*FullPullRequest)
+	// updatedAt is the pull request's after the write, zero when GitHub did not say; sent is
+	// the last request sent by then.
+	updatedAt time.Time
+	sent      uint64
+	at        time.Time
+}
+
+// patch makes the change of a write in k's cached detail, p being the pull request after it,
+// and keeps it for fetches from before it that land later. The entry keeps its staleness,
+// confirmation, failure and FetchedAt, only written is cleared, so that clients get this copy
+// at once and one that is old still surfaces Refreshing and is fetched again. Its own
+// updatedAt, head and checks stay those of its fetch: the next poll then catches an edit from
+// before the write. It returns the row for SQLite, and false when k is not cached.
+func (c *fullCache) patch(k fullKey, p PullRequest, w detailWrite) (row FullPullRequest, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.writes == nil {
+		c.writes = map[fullKey][]detailWrite{}
+	}
+	for key, ws := range c.writes {
+		if w.at.Sub(ws[len(ws)-1].at) >= mergeMarkTTL {
+			delete(c.writes, key)
+		}
+	}
+	c.writes[k] = append(slices.Clone(c.writes[k]), w)
 	e, ok := c.m[k]
 	if !ok {
-		return FullPullRequest{}, observed{}, false
+		return FullPullRequest{}, false
 	}
 	next := *e
-	o = c.records.edit(k, func(p *PullRequest) {
-		next.d.PullRequest = *p
-		mutate(&next.d)
-		*p = next.d.PullRequest
-	})
-	own := e.d.PullRequest
-	if next.d.PullRequest.HeadSHA != own.HeadSHA {
-		next.d.PullRequest.keepCommit(own)
-	}
-	next.d.PullRequest.UpdatedAt, next.d.PullRequest.Checks = own.UpdatedAt, own.Checks
+	next.d.wrote(p, w.change)
 	next.written = false
 	c.m[k] = &next
-	return next.d, o, true
+	return next.d, true
+}
+
+// wrote puts a write into d: p is the pull request after it.
+func (d *FullPullRequest) wrote(p PullRequest, change func(*FullPullRequest)) {
+	own := d.PullRequest
+	d.PullRequest = p
+	if p.HeadSHA != own.HeadSHA {
+		d.PullRequest.keepCommit(own)
+	}
+	d.PullRequest.UpdatedAt, d.PullRequest.Checks = own.UpdatedAt, own.Checks
+	if change != nil {
+		change(d)
+	}
+}
+
+// rewrite makes the changes again of the writes that d, the answer to the request seq, is
+// from before. overlapped: GitHub may have answered either side of one, so d is not to be
+// trusted for what else changed then. c.mu is held.
+func (c *fullCache) rewrite(k fullKey, d *FullPullRequest, seq uint64) (overlapped bool) {
+	u := d.PullRequest.UpdatedAt
+	for _, w := range c.writes[k] {
+		since := seq > w.sent
+		after := since && w.updatedAt.IsZero() || u.After(w.updatedAt) && !w.updatedAt.IsZero() || since && u.Equal(w.updatedAt)
+		if after || d.FetchedAt.Sub(w.at) >= mergeMarkTTL {
+			continue
+		}
+		p, _ := c.records.get(k)
+		d.wrote(p, w.change)
+		overlapped = overlapped || !since
+	}
+	return overlapped
 }
 
 // fail records that a fetch of k failed at now; it reports whether that is news: the
@@ -515,16 +562,26 @@ func (s *Store) cachedFull(ctx context.Context, k fullKey) (fullEntry, bool) {
 	if e, ok := s.full.entry(k); ok {
 		return e, true
 	}
-	row, found, err := loadActivityRow[FullPullRequest](ctx, s.cache, activityFull+k.String())
+	e, ok, o := s.loadFull(ctx, k)
+	s.show(k, o)
+	return e, ok
+}
+
+// loadFull has k's detail in memory if SQLite has it, whether or not the caller is still
+// there. It tells nobody: what the row added to the record is in what it returns.
+func (s *Store) loadFull(ctx context.Context, k fullKey) (e fullEntry, ok bool, o observed) {
+	if e, ok := s.full.entry(k); ok {
+		return e, true, observed{}
+	}
+	row, found, err := loadActivityRow[FullPullRequest](context.WithoutCancel(ctx), s.cache, activityFull+k.String())
 	if err != nil {
 		s.log.Warn("gh cache read failed", "err", err)
 	}
 	if !found {
-		return fullEntry{}, false
+		return fullEntry{}, false, observed{}
 	}
-	e, o := s.full.adopt(k, row)
-	s.show(k, o)
-	return e, true
+	e, o = s.full.adopt(k, row)
+	return e, true, o
 }
 
 // fullJobID identifies k's fetch: a read that waits and a background refresh coalesce.
@@ -759,33 +816,15 @@ func (s *Store) learn(answers []answer) (changed, refused map[string]bool) {
 }
 
 // invalidateFull marks a cached detail wrong after a change the store made and tells
-// clients to re-read; that read waits for the fetch, so it shows the change.
-func (s *Store) invalidateFull(k fullKey) {
+// clients to re-read; that read waits for the fetch, so it shows the change. It does so too
+// when the detail is in SQLite only.
+func (s *Store) invalidateFull(ctx context.Context, k fullKey) {
+	_, _, o := s.loadFull(ctx, k)
 	s.records.wroteTo(k)
 	s.full.markWritten(k)
 	s.prDetails.markStale(k)
 	s.touchHotMutated(k)
 	s.reviewers.invalidatePR(k)
-	publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
-}
-
-// patchFull updates k's cached detail in place from a mutation response while preserving
-// its existing staleness/age (so current entries serve the patched copy in 0 ms with 0
-// blocking round-trips, while aged or poll-stale entries still surface Refreshing=true
-// and reconcile in the background). What it changes of the summary goes into the record. It
-// has the separate PullRequest() cache read again, persists to SQLite, and publishes
-// PullRequestDetailUpdated. When k is not cached in memory it falls back to invalidateFull.
-func (s *Store) patchFull(ctx context.Context, k fullKey, mutate func(*FullPullRequest)) {
-	row, o, ok := s.full.patch(k, mutate)
-	if !ok {
-		s.invalidateFull(k)
-		return
-	}
-	s.touchHot(k, o.pr, true)
-	s.prDetails.markStale(k)
-	if err := s.cache.saveActivity(ctx, activityFull+k.String(), row.FetchedAt, row); err != nil {
-		s.log.Warn("gh cache write failed", "err", err)
-	}
 	s.show(k, o)
 	publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
 }
