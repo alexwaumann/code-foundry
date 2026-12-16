@@ -23,6 +23,9 @@ import (
 type polledLists struct {
 	dashboard Dashboard
 	projects  ProjectPullRequests
+	// failed are the sections of dashboard that the last poll got no answer for: their rows are
+	// from an earlier one.
+	failed map[string]bool
 }
 
 // updateLists lets fn change the polled lists, the marks and the fetch state in n's lists,

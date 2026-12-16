@@ -175,8 +175,12 @@ type record struct {
 	// when a poll last saw a change, or this store made one. Between them they say whether a
 	// row of SQLite is still what GitHub has (vouches).
 	polledAt, movedAt time.Time
-	used              uint64 // for pruning
-	revision          int64  // PullRequest.Revision
+	// asked is the last request of a regular poll that asked for the pull request by itself
+	// (followedIDs), fastAsked that of a fast poll. Only those count that GitHub answered, with
+	// the pull request or without. Who waits longest by them is asked for next.
+	asked, fastAsked uint64
+	used             uint64 // for pruning
+	revision         int64  // PullRequest.Revision
 }
 
 // ownWrite is a change that this store made. GitHub may answer with what was before it for a
@@ -593,6 +597,44 @@ func (rs *records) toldSince(k fullKey, at time.Time) bool {
 	defer rs.mu.Unlock()
 	r := rs.find(k, "")
 	return r != nil && (r.polledAt.After(at) || r.state.at.After(at))
+}
+
+// followTurn is k's place among the pull requests followed; ok is false when its node id is
+// not known.
+func (rs *records) followTurn(k fullKey) (t followTurn, ok bool) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.find(k, "")
+	if r == nil || r.pr.ID == "" {
+		return followTurn{}, false
+	}
+	return followTurn{id: r.pr.ID, asked: r.asked, told: latest(r.rest.at, r.state.at)}, true
+}
+
+// fastAsked is the request of the last fast poll that asked for the pull request id.
+func (rs *records) fastAsked(id string) uint64 {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	if r := rs.byID[id]; r != nil {
+		return r.fastAsked
+	}
+	return 0
+}
+
+// tookTurn says that GitHub answered the request seq, of the regular or the fast poll, which
+// asked for the pull requests ids.
+func (rs *records) tookTurn(ids []string, seq uint64, fast bool) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	for _, id := range ids {
+		switch r := rs.byID[id]; {
+		case r == nil:
+		case fast:
+			r.fastAsked = seq
+		default:
+			r.asked = seq
+		}
+	}
 }
 
 // show puts k's fields as they are now into p, which a cached detail has from when it was

@@ -30,6 +30,10 @@ import (
 // does not restart the quiet window, so a check that never reports stops costing hot
 // polls after DefaultHotQuiet and is left to the regular poll.
 //
+// When more than maxHotPRs are eligible they take turns, those first that a fast poll asked
+// for longest ago: the ones with an open detail among themselves, and the ones that somebody
+// only follows in what those leave, at least hotFollowedPlaces.
+//
 // Invariants:
 //   - Zero wasted polls: when no pull request is eligible, or presence != PresenceForeground,
 //     no hot poll is scheduled or sent.
@@ -43,8 +47,13 @@ import (
 const (
 	// maxHotPRs caps how many pull request node IDs one PullRequestHot batch carries.
 	maxHotPRs = 8
-	// hotLeaseMax bounds the in-memory hot lease map alongside fullCacheMax.
-	hotLeaseMax = fullCacheMax
+	// hotFollowedPlaces are those of maxHotPRs that open details do not take from the pull
+	// requests that are only followed.
+	hotFollowedPlaces = 2
+	// hotLeaseMax bounds the hot lease map: by the records, not by the fewer details. A pull
+	// request that is only followed may have no detail, and one whose lease is dropped for
+	// another's each time never has its turn.
+	hotLeaseMax = recordsMax
 	// hotSkipMax caps the anti-duplication window before an imminent full poll.
 	hotSkipMax = 3 * time.Second
 )
@@ -104,7 +113,8 @@ type hotLeasedKey struct {
 type hotCandidate struct {
 	key       fullKey
 	id        string
-	detail    bool // somebody reads its detail
+	detail    bool   // somebody reads its detail
+	asked     uint64 // record.fastAsked
 	touchedAt time.Time
 }
 
@@ -272,6 +282,7 @@ func (c *fullCache) eligibleHot(leases []hotLeasedKey, now time.Time) (candidate
 			key:       item.key,
 			id:        p.ID,
 			detail:    now.Before(item.lease.detailUntil),
+			asked:     c.records.fastAsked(p.ID),
 			touchedAt: item.lease.touchedAt,
 		})
 	}
@@ -300,8 +311,9 @@ func (s *Store) hasEligibleHot(now time.Time) bool {
 	return len(candidates) > 0
 }
 
-// eligibleHotTargets returns up to maxHotPRs unique eligible hot PR candidates,
-// ordered those with an open detail first, then most recently touched first.
+// eligibleHotTargets returns up to maxHotPRs unique eligible hot PR candidates: those with an
+// open detail first, and of each kind those that a fast poll asked for longest ago. Of those
+// asked for together, or never, the most recently touched goes first.
 func (s *Store) eligibleHotTargets(now time.Time) []hotCandidate {
 	leases := s.hot.active(now)
 	if len(leases) == 0 {
@@ -321,34 +333,26 @@ func (s *Store) eligibleHotTargets(now time.Time) []hotCandidate {
 			}
 			return 1
 		}
-		if a.touchedAt.After(b.touchedAt) {
-			return -1
-		}
-		if a.touchedAt.Before(b.touchedAt) {
-			return 1
-		}
-		if c := cmp.Compare(a.key.slug, b.key.slug); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.key.number, b.key.number)
+		return cmp.Or(cmp.Compare(a.asked, b.asked), b.touchedAt.Compare(a.touchedAt),
+			cmp.Compare(a.key.slug, b.key.slug), cmp.Compare(a.key.number, b.key.number))
 	})
-	out := make([]hotCandidate, 0, min(len(candidates), maxHotPRs))
-	seen := make(map[string]bool, min(len(candidates), maxHotPRs))
+	var details, followed []hotCandidate
+	seen := make(map[string]bool, len(candidates))
 	for _, cand := range candidates {
-		if seen[cand.id] {
-			continue
+		switch {
+		case seen[cand.id]:
+		case cand.detail:
+			details = append(details, cand)
+		default:
+			followed = append(followed, cand)
 		}
 		seen[cand.id] = true
-		out = append(out, cand)
-		if len(out) >= maxHotPRs {
-			break
-		}
 	}
-	return out
+	details = details[:min(len(details), maxHotPRs-min(len(followed), hotFollowedPlaces))]
+	return append(details, followed[:min(len(followed), maxHotPRs-len(details))]...)
 }
 
-// eligibleHotIDs returns up to maxHotPRs unique GraphQL node IDs of eligible hot PRs,
-// ordered most recently touched first.
+// eligibleHotIDs returns the node ids of eligibleHotTargets.
 func (s *Store) eligibleHotIDs(now time.Time) []string {
 	targets := s.eligibleHotTargets(now)
 	if len(targets) == 0 {
@@ -452,6 +456,9 @@ func decodeHotNodes(data []byte) ([]hotNode, error) {
 	if err := json.Unmarshal(data, &env); err != nil {
 		return nil, fmt.Errorf("decode pull request hot: %w", err)
 	}
+	if env.Nodes == nil {
+		return nil, errors.New("decode pull request hot: no answer for any of them")
+	}
 	out := make([]hotNode, 0, len(env.Nodes))
 	for _, n := range env.Nodes {
 		if n == nil || n.ID == "" || (n.Typename != "" && n.Typename != "PullRequest") {
@@ -537,6 +544,11 @@ func (s *Store) hotPollFailed(err error) {
 // (PullRequestChanged, pr_changes.go).
 func (s *Store) applyHotPoll(targets []hotCandidate, nodes []hotNode, complete bool, fpSeq uint64, hotStart, start time.Time) {
 	now := s.opts.Now()
+	ids := make([]string, len(targets))
+	for i, t := range targets {
+		ids[i] = t.id
+	}
+	s.records.tookTurn(ids, fpSeq, true)
 	byID := make(map[string]hotNode, len(nodes))
 	answers := make([]answer, 0, len(nodes))
 	for _, n := range nodes {
