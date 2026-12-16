@@ -104,7 +104,7 @@ func RegisterData(r *Registry, b DataBackend) error {
 			Name: "data.watch", Title: "Watch Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true,
 			Description: "Follow one of the app's resources: print its value as a line of JSON now, and again whenever something in it (or in what --select names) is different, until interrupted. " +
 				"Always the whole value, never a difference. It goes on when the daemon restarts. A failure goes to stderr with its code and the watch goes on; " +
-				`with --json every line is {"data":…} or {"error":…,"code":…}.`,
+				`with --json every line is {"data":…} or {"error":…,"code":…}, and the last value is beside the error as data unless it is gone.`,
 			Args: dataArgs(),
 			Run: func(context.Context, Context, Args) (Result, error) {
 				// The CLI streams DataService.Watch itself.

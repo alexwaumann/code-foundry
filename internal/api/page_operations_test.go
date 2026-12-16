@@ -208,9 +208,17 @@ func told(m interface {
 	GetDataJson() string
 	GetError() string
 	GetCode() string
+	GetCleared() bool
 }) string {
 	if m.GetError() != "" || m.GetCode() != "" {
-		return m.GetCode() + ": " + m.GetError()
+		out := m.GetCode() + ": " + m.GetError()
+		if m.GetDataJson() != "" {
+			out += " " + m.GetDataJson()
+		}
+		if m.GetCleared() {
+			out += " cleared"
+		}
+		return out
 	}
 	return m.GetDataJson()
 }
@@ -410,9 +418,14 @@ func TestBranchOperationErrors(t *testing.T) {
 				t.Errorf("read: %v (%q), want %s (%s)", got, failureCode(t, got), want, code)
 			}
 		}
-		// A watch goes on, and each message about a failure has both.
-		if got := p.watch(t.Context(), featureOne)(); got != [2]string{code + ": " + want, code + ": " + want} {
-			t.Errorf("watch: %q, want %s (%s)", got, want, code)
+		// A watch goes on, and each message about a failure has both. Only the one that there is
+		// nothing there clears what a page still has.
+		told := code + ": " + want
+		if code == "not-found" {
+			told += " cleared"
+		}
+		if got := p.watch(t.Context(), featureOne)(); got != [2]string{told, told} {
+			t.Errorf("watch: %q, want %s", got, told)
 		}
 	}
 }

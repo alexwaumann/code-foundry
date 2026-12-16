@@ -8,14 +8,14 @@ the rest of the page works. Use `cf.watch` (`cfView.watch`, `useResource`):
 
 ```js
 // Before: cf.on("thread-list", (threads) => draw(threads), (e) => warn(e.message));
-cf.watch("thread.list", {sidebar: true, limit: 200}, (r) => r.ok ? draw(r.data.threads) : warn(r.error),
+cf.watch("thread.list", {sidebar: true, limit: 200}, (r) => { warn(r.ok ? "" : r.error); draw(r.data?.threads ?? []); },
   {select: ["threads.id", "threads.name", "threads.status", "threads.lastActivityAt"]});
 ```
 
 What is different everywhere:
 
 - The value is in `r.data`, and a list in a field of it. An error comes to the same function, with
-  `ok: false`, not to a third one.
+  `ok: false`, not to a third one. It has the last `data` too while that may still be right.
 - A time is an ISO string without `Ms` in its name: `createdAtMs` is `createdAt`, and
   `Date.parse(t.createdAt)` gives the old number.
 - An enum has its full name: `idle` is `THREAD_STATUS_IDLE`, `attention`

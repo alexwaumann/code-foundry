@@ -9,7 +9,8 @@
  *   cf.theme {id, scheme, vars}   the app's theme; cf.onTheme(fn) on every change
  *   cf.run(verb, args?, opts?)    Promise of {text, json}; rejects with {code, message}; opts {timeout, yes}
  *   cf.read(name, args?, opts?)   Promise of {ok: true, data} or {ok: false, code, error}; opts {signal, select}
- *   cf.watch(name, args, fn, opts?)  live data: fn(result) now, then on change; returns what stops it
+ *   cf.watch(name, args, fn, opts?)  live data: fn(result) now, then on change; returns what stops it.
+ *                                 A failure that says nothing against the last value has it as data too
  *   cf.resize(height?)            the card follows the page's height by itself
  *   cf.storage(prefix?)           the page file's storage, kept across restarts; .onChange(fn) hears other copies
  *   cf.fetch(url, init?)          Promise of {status, ok, headers, text(), json()}; the app makes it: no CORS
@@ -598,14 +599,19 @@
   }
 
   // Every value is in place before anybody hears of one, so a listener that looks at what
-  // another one has finds the same.
+  // another one has finds the same. A failure comes with the last value if that still stands. One
+  // without it says nothing of the value that is here, unless the watch is over or the value was
+  // cleared (WatchTold of the app's pageWatches.ts): the daemon was away, say, so it stays.
   function tellFeeds(told) {
     var hearing = [];
     told.forEach(function (t) {
       var result = t.result;
+      var data = result.data;
+      if (!result.ok && data === undefined && !t.ended && !t.cleared && !result.revoked) data = t.feed.data;
       // The app gives a value again after its daemon was away. An equal one is the same object.
-      if (result.ok && same(t.feed.data, result.data)) result.data = t.feed.data;
-      if (result.ok) t.feed.data = result.data;
+      if (same(t.feed.data, data)) data = t.feed.data;
+      if (data !== undefined) result.data = data;
+      t.feed.data = data;
       t.feed.result = result;
       t.feed.ended = t.ended;
       t.feed.listeners.forEach(function (l) { hearing.push([l, result]); });
@@ -640,7 +646,7 @@
     (Array.isArray(m.values) ? m.values : [{ id: m.id, result: m.result, ended: !!m.result && !m.result.ok }]).forEach(function (v) {
       if (!v || !v.result || typeof v.result !== "object") return;
       if (reads[v.id]) reads[v.id].finish(v.result);
-      else if (feedIds[v.id]) told.push({ feed: feedIds[v.id], result: v.result, ended: !!v.ended });
+      else if (feedIds[v.id]) told.push({ feed: feedIds[v.id], result: v.result, ended: !!v.ended, cleared: !!v.cleared });
     });
     tellFeeds(told);
   }

@@ -268,10 +268,10 @@ it("gives a page a project's checkouts and follows them as the daemon does", asy
   expect(changed.worktrees[1]).not.toHaveProperty("branch");
   expect(changed.worktrees[1]?.status).toMatchObject({ modified: 7 });
   expect(changed.worktrees[1]?.status).not.toHaveProperty("upstream");
-  // A project that cannot be read is an update with its code, and the watch goes on.
+  // A project that cannot be read is an update with its code and what was read last, and the watch goes on.
   project.error = "project directory: gone";
   world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } });
-  expect(await next()).toEqual({ error: "cannot read the project's checkouts: project directory: gone", code: "unavailable" });
+  expect(await next()).toEqual({ error: "cannot read the project's checkouts: project directory: gone", code: "unavailable", dataJson: JSON.stringify(changed) });
   project.error = "";
   project.git = false;
   world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } });

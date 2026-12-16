@@ -108,7 +108,7 @@ describe("the plugin SDK and injected client", () => {
     expect(live.result.current).toEqual({ loading: false, data });
     live.rerender(4);
     expect(counts("watchResource")).toBe(1);
-    deliver("resource", { id: 1, result: { ok: false, error: "Offline", code: "unavailable" } });
+    deliver("resource", { values: [{ id: 1, result: { ok: false, error: "Offline", code: "unavailable", data } }] });
     expect(live.result.current).toEqual({ loading: false, data, error: "Offline", code: "unavailable" });
     deliver("resource", { id: 1, result: { ok: false, error: "Denied", revoked: true } });
     expect(live.result.current).toEqual({ loading: false, error: "Denied" });

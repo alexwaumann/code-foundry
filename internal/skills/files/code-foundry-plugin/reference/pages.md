@@ -52,7 +52,7 @@ button.onclick = async () => {
   if (!await cfView.open("terminal")) button.title = "Could not open terminal"
 }
 const stop = cfView.watch("thread.list", { sidebar: true }, (result) => {
-  if (result.ok) replaceRows(result.data.threads)
+  replaceRows(result.data?.threads ?? []) // after a failure the last ones, while they may be right
 }, { select: ["threads.id", "threads.name", "threads.status"] })
 ```
 

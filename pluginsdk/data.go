@@ -25,7 +25,8 @@ const (
 	MethodDataWatch = "data/watch"
 	// MethodDataNext (plugin → host, DataWatchRef) waits until the watch has a value that it
 	// has not answered with yet, and answers with the newest (DataValue): values in between
-	// are skipped. An error is a value too, and the watch goes on after it. The plugin asks
+	// are skipped. An error is an answer too, with the last value if that still stands, and the
+	// watch goes on after it. The plugin asks
 	// again when it has taken the answer, so a slow one never has values waiting for it.
 	MethodDataNext = "data/next"
 	// MethodDataUnwatch (plugin → host, DataWatchRef) ends a watch, and its data/next. Once it
@@ -46,8 +47,9 @@ type DataWatchRef struct {
 	Watch string `json:"watch"`
 }
 
-// DataValue is one whole value of a resource, or why there is none now: Error, and Code
-// beside it.
+// DataValue is one whole value of a resource, or why it cannot be read now: Error, and Code
+// beside it. A watch then has the last value as Data, unless the failure is that there is none
+// any more (pageapi.ErrorCode.KeepsValue).
 type DataValue struct {
 	Data  json.RawMessage   `json:"data,omitempty"`
 	Error string            `json:"error,omitempty"`
@@ -85,13 +87,18 @@ func Read[A, R any](ctx context.Context, h *Host, resource pageapi.Readable[A, R
 	return dataValue[R](op, res)
 }
 
-// Update is what a watch has to say: the whole value as it is now, or why there is none now.
+// Update is what a watch has to say: the whole value as it is now, or why it cannot be read now.
 type Update[R any] struct {
 	Value R
-	// Err has a code (pageapi.CodeOf). The watch goes on, and the next update may have a
-	// value again: one that is unavailable is tried again by itself, and any other error stays
-	// until something changes. What was there before is the caller's to keep or to drop.
+	// Err has a code (pageapi.CodeOf). The watch goes on, and the next update may have a new
+	// value: one that is unavailable is tried again by itself, and any other error stays until
+	// something changes.
 	Err error
+	// Kept, beside an Err: Value is the last one that was read, and nothing says that it is wrong,
+	// as while the user is offline. Show it. Without it there is nothing to show, also not what an
+	// earlier update had: it is gone, or not for this user any more. A Code Foundry from before
+	// this never sets it, and gives no Value with an Err.
+	Kept bool
 }
 
 // Watch follows one of the app's resources. The channel gets its value now and each later one
@@ -138,6 +145,10 @@ func Watch[A, R any](ctx context.Context, h *Host, resource pageapi.WatchOp[A, R
 			}
 			var u Update[R]
 			u.Value, u.Err = dataValue[R](op, next)
+			if next.Error != "" && len(next.Data) > 0 {
+				last, err := dataValue[R](op, DataValue{Data: next.Data})
+				u.Value, u.Kept = last, err == nil
+			}
 			// Only this goroutine sends, so there is room once the last one is out.
 			select {
 			case <-out:

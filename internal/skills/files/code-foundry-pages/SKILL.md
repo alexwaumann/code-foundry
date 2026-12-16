@@ -96,13 +96,13 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 ## Live data: cf.watch, never polling
 
 ```js
-const stop = cf.watch("pr.dashboard", {}, (r) => r.ok ? draw(r.data.authored) : warn(r.error),
+const stop = cf.watch("pr.dashboard", {}, (r) => { warn(r.ok ? "" : r.error); draw(r.data?.authored); },
   {select: ["authored.url", "authored.title", "authored.checks.state"]});
 ```
 
 `select` what you draw: you hear only changes to that. Watch in the part that draws it: equal
-watches are one, and all change together. On `ok: false` show `r.error`
-and keep the last data. PRs, projects, threads, files, git, terminals, app, Ember: the
+watches are one, and all change together. On `ok: false` show `r.error`, and `r.data` if it is
+there: the last data, still right as far as known. Without it show none. PRs, projects, threads, files, git, terminals, app, Ember: the
 code-foundry-plugin skill's `reads.md`, `threads.md`, `files.md`, `git.md`, `app.md`, `own-data.md`.
 
 `cf.on` was removed and gives no data: move a page that calls it (`reference/cf-on.md`).

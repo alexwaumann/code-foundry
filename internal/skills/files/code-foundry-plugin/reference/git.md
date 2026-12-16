@@ -24,8 +24,9 @@ trusted HTML file has it.
 
 ```js
 const stop = cfView.watch("git.worktrees", { projectId }, result => {
-  if (!result.ok) return showError(result.error, result.code) // keep the last rows
-  const { state, worktrees } = result.data
+  showError(result.ok ? "" : result.error)
+  if (!result.data) return clearRows() // the project is gone, or nothing was read yet
+  const { state, worktrees } = result.data // the last ones if it cannot be read now
   if (state === "not-git") return showPlainFolder()
   for (const w of worktrees) {
     const s = w.status // missing while loading, or if it was never read

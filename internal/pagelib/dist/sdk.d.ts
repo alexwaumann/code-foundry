@@ -5720,7 +5720,7 @@ declare module "@cf/internal/pagelib/useFile" {
   export interface FileState<T> {
       /** Until the first answer. */
       loading: boolean;
-      /** The last one that was read stays while the file is read again, and when that fails. */
+      /** The last one that was read stays while the file is read again, when that fails, and when nothing is at the path any more. It goes if the path is none to read any more. */
       data?: T;
       error?: string;
       /** "not-found": nothing is at the path. The file is read once it is there. */
@@ -6002,6 +6002,11 @@ declare module "@cf/view" {
       signal?: AbortSignal | undefined;
   }
   export type PageResources = Pick<ReadTypes, WatchName>;
+  /**
+   * What a watch calls back with. A failure has the last value as `data` too, for as long as nothing
+   * says that it is wrong, as while the user is offline: show both. Without it there is nothing to
+   * show, also not what an earlier call had.
+   */
   export type ResourceResult<T> = {
       ok: true;
       data: T;
@@ -6010,6 +6015,7 @@ declare module "@cf/view" {
       error: string;
       code?: PageErrorCode;
       revoked?: boolean;
+      data?: T;
   };
   /** Each entry pairs the accepted arguments with the command's JSON result. */
   export type PageReads = {
@@ -6244,8 +6250,11 @@ declare module "@cf/view" {
   /** Returns null until the host delivers the first snapshot. */
   export function useView<Model = ViewContext, Location = ViewLocation>(): Snapshot<Model, Location> | null;
   /**
-   * A new key starts empty. A transient error preserves the last value for
-   * the same key. Pass null to suspend a subscription.
+   * A new key starts empty. Pass null to suspend a subscription.
+   *
+   * `data` beside an `error` is the last value, which is there for as long as nothing says that it is
+   * wrong, as while the user is offline. It goes once the thing is gone or not for the user to see,
+   * and stays away until something is read again.
    *
    * Components that ask for the same resource, arguments and fields share one watch and the same
    * `data`, so never change it in place. Whatever fields each of them selects, all show a change of
@@ -6277,7 +6286,7 @@ declare module "@cf/view" {
    * of "thread.list" takes filters and only the fields you draw.
    */
   export function useThreads(): readonly ThreadSummary[] | null;
-  /** One thread with all its fields. Null while loading, undefined if absent. */
+  /** One thread with all its fields. Null while it is not known, undefined if absent. */
   export function useThread(id: string | undefined): ThreadSummary | null | undefined;
 }
 interface Window { readonly cfView: import("@cf/view").ViewClient }

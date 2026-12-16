@@ -9,8 +9,15 @@ const maxWatches = 1000;
 const tooMany = { ok: false, code: "too-many", error: `This page already has ${String(maxWatches)} watches, the most it may have. End some, or watch only what is in view.` } as const;
 
 type Result = PageWatchValue["result"] | { ok: false; revoked: true; error: string };
-/** What the page hears of one of its watches. `ended`: nothing more comes, unless it asks again. */
-export interface WatchTold { id: number; result: Result; ended?: true }
+/**
+ * What the page hears of one of its watches. `ended`: nothing more comes, unless it asks again.
+ *
+ * A failure can have the last value with it, which the page then shows. Without one the page drops
+ * what it has if the watch has ended, since nobody follows the value any more, or if it was
+ * `cleared`. Otherwise it keeps that: whoever says so has no value of its own to go by, as this
+ * window while the daemon is away, or a daemon that has only just started.
+ */
+export interface WatchTold { id: number; result: Result; ended?: true; cleared?: true }
 
 interface Source {
   open: (session: string, signal: AbortSignal) => AsyncIterable<PageWatchUpdate>;
@@ -116,13 +123,13 @@ export class PageWatches {
 
   private hear(values: PageWatchValue[]) {
     const told: WatchTold[] = [];
-    for (const { id, result, refused } of values) {
+    for (const { id, result, refused, cleared } of values) {
       if (!this.watches.has(id)) continue;
       const again = refused && !result.ok && result.code === "unavailable";
       if (again) this.retry(id);
       else this.settle(id);
       if (refused && !again) this.watches.delete(id);
-      told.push({ id, result, ...(refused && !again && { ended: true }) });
+      told.push({ id, result, ...(refused && !again && { ended: true }), ...(cleared && { cleared }) });
     }
     if (told.length) this.source.tell(told);
   }

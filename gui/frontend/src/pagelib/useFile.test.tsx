@@ -90,6 +90,18 @@ describe("useFile", () => {
     expect(result.current.error).toBeUndefined();
     page.remove("/a");
     expect(result.current).toMatchObject({ code: "not-found", data: { text: "here" } });
+    // That the path cannot be looked at now does not bring the file back.
+    const say = (code: string, more: object, data?: object) => {
+      act(() => { page.deliver("resource", { values: [...page.watches.keys()].map((id) => ({ id, result: { ok: false, error: code, code, ...data }, ...more })) }); });
+      return result.current;
+    };
+    expect(say("unavailable", {}, { data: { path: "/a", exists: false, isDir: false } })).toMatchObject({ code: "not-found", data: { text: "here" } });
+    page.write("/a", "again");
+    await soon(() => { expect(result.current.data?.text).toBe("again"); });
+    expect(say("unavailable", {})).toMatchObject({ code: "unavailable", data: { text: "again" } });
+    // A path that is none to read any more leaves nothing.
+    expect(say("invalid", { cleared: true })).toMatchObject({ loading: false, code: "invalid" });
+    expect(result.current.data).toBeUndefined();
   });
 
   it("reads more on request, and on to a line", async () => {

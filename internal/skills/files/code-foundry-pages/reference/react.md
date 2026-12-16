@@ -49,7 +49,7 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
 
 - Watch in the component that draws it, in an effect that returns what `cf.watch` returns:
   `useEffect(() => cf.watch("pr.checks", {repo, number}, setChecks, {select: ["checks.name",
-  "checks.conclusion"]}), [repo, number])`. Show `error` where `ok` is false. Await `cf.ready` at the
+  "checks.conclusion"]}), [repo, number])`. Where `ok` is false show `error`, with `data` if it is there. Await `cf.ready` at the
   top of the script, before `createRoot`.
 - Stored state the same way, so a card and a tab of the page stay in step: `const s =
   cf.storage("board")`, `useState(() => s.get("cards") ?? [])`, `useEffect(() => s.onChange(() =>
@@ -123,7 +123,7 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
     // The sidebar's threads, without archived and snoozed ones. Only the fields that are drawn.
     useEffect(() => cf.watch("thread.list", { sidebar: true, snoozed: false, limit: 200 }, (r) => {
       setError(r.ok ? "" : r.error);
-      if (r.ok) setThreads(r.data.threads);
+      setThreads(r.data?.threads ?? []); // after a failure the last ones, while they may be right
     }, { select: ["threads.id", "threads.name", "threads.status"] }), []);
     // Stable order (by id), never this page's own thread.
     const live = threads.filter((t) => t.id !== cf.thread?.id).sort((a, b) => a.id.localeCompare(b.id));

@@ -27,10 +27,14 @@ message WatchDataRequest {
 }
 
 message WatchDataResponse {
+  // The value. With error it is the last one that was read, if that still stands.
   string data_json = 1;
-  // Why there is no value now, and beside it one of pageapi.ErrorCodes.
+  // Why the value cannot be read now, and beside it one of pageapi.ErrorCodes.
   string error = 2;
   string code = 3;
   // Nothing but that the stream is alive. The first message is one: the watch is there.
   StreamHeartbeat heartbeat = 4;
+  // Set with error, and then without data_json: there is no value to have, also not one from
+  // before this watch. Without both, this daemon has not read one yet.
+  bool cleared = 5;
 }

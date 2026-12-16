@@ -12,7 +12,7 @@ import { Hub } from "./hub";
 import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { ownSources } from "./pageOwnReads";
 import { pageReads } from "./pageReads";
-import { declaredArgs, declaredResult, declaredSelection } from "./pageResults";
+import { declaredArgs, declaredResult, declaredSelection, keepsValue } from "./pageResults";
 import { paced } from "./threadReads";
 import type { World } from "./world";
 
@@ -56,26 +56,44 @@ export async function* watchPageResource(world: World, caller: PageCaller, query
   caller.check();
   const selected = declaredSelection(query.resource, query.select);
   let previous: string | undefined;
-  for await (const read of watchWhole(world, caller, query, signal)) {
-    const update = "error" in read ? read : { dataJson: JSON.stringify(selected(read.value)) };
+  for await (const whole of watchWhole(world, caller, query, signal)) {
+    const update = selectedOf(whole, selected);
     const said = JSON.stringify(update);
     if (said !== previous) yield update;
     previous = said;
   }
 }
 
+/** The value of a watch and how it is now (resources.go ResourceSnapshot). With an error it is the last one that was read, if that still stands. */
+export interface Whole { value?: unknown; error?: string; code?: string; cleared?: true }
+
 /** The whole value of a watch each time that it may be another one. One that cannot be read is an update too, unless the arguments are refused. */
-export async function* watchWhole(world: World, caller: PageCaller, query: Query, signal: AbortSignal): AsyncGenerator<{ value: unknown } | { error: string; code: string }> {
+export async function* watchWhole(world: World, caller: PageCaller, query: Query, signal: AbortSignal): AsyncGenerator<Whole> {
+  let last: Whole = {};
   for await (const reason of changes(world, query.resource, signal)) {
     void reason;
     try {
-      yield { value: await wholeValue(world, caller, query, signal) };
+      last = { value: await wholeValue(world, caller, query, signal) };
     } catch (err) {
       const failure = pageFailureOf(err);
       if (!failure || failure.refused) throw err;
-      yield { error: failure.error, code: failure.code };
+      const { value, cleared } = last;
+      last = { error: failure.error, code: failure.code,
+        ...(!keepsValue(failure.code) || cleared ? { cleared: true } : value !== undefined && { value }) };
     }
+    yield last;
   }
+}
+
+/** resources.go MaxReadBytes. */
+const maxReadBytes = 2 << 20;
+
+/** What a watch that selects these fields is told of the whole (selection.go of). */
+export function selectedOf({ value, ...status }: Whole, selected: (value: unknown) => unknown): { dataJson?: string; error?: string; code?: string; cleared?: true } {
+  if (value === undefined) return status;
+  const dataJson = JSON.stringify(selected(value));
+  if (Buffer.byteLength(dataJson) <= maxReadBytes) return { dataJson, ...status };
+  return { error: "resource exceeds 2 MiB", code: "too-large", ...status, cleared: true };
 }
 
 /** What a page hears of an error, if it is one for pages. */

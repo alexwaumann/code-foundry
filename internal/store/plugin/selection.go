@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -103,25 +104,31 @@ func (s selected) paths(above string, out []string) []string {
 	return out
 }
 
-// of is what the caller gets of whole: its fields, and the error if there is none to have.
+// of is what the caller gets of whole: its fields, and the error if there is one.
 // MaxReadBytes is about this and not about whole. It limits what goes through the window into
-// a page, and a page whose pull request is too long for that can still have its title.
+// a page, and a page whose pull request is too long for that can still have its title. The one
+// that selected too much has nothing then: what it had is of an older value than the others'.
 func (s selection) of(whole ResourceSnapshot) ResourceSnapshot {
-	if whole.Err != nil {
+	if whole.Data == nil {
 		return whole
+	}
+	// why is the error of fields that cannot be had: that of the whole if it has one, since
+	// everybody is told the same of what is wrong with the resource.
+	none := func(why error) ResourceSnapshot {
+		return ResourceSnapshot{Err: cmp.Or(whole.Err, why), Cleared: true}
 	}
 	out := whole.Data
 	if s.fields != nil {
 		p := projector{in: whole.Data}
 		if !p.value(s.fields) || p.pos != len(p.in) {
-			return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Failed, "the host wrote a result it cannot read"))}
+			return none(fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Failed, "the host wrote a result it cannot read")))
 		}
 		out = p.out
 	}
 	if len(out) > MaxReadBytes {
-		return ResourceSnapshot{Err: tooLarge(MaxReadBytes)}
+		return none(tooLarge(MaxReadBytes))
 	}
-	return ResourceSnapshot{Data: out}
+	return ResourceSnapshot{Data: out, Err: whole.Err}
 }
 
 // projector copies the selected members of a JSON text, byte for byte, so that equal fields

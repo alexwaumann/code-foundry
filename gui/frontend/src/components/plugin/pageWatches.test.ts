@@ -67,6 +67,15 @@ it("starts every watch again on another stream", async () => {
   expect(told.at(-1)).toEqual([{ id: 2, result: { ok: true, data: 2 } }]);
 });
 
+it("hands on the last value beside a failure, and that a value was cleared", async () => {
+  add(1, 2);
+  await settled();
+  const offline = { ok: false, error: "offline", code: "unavailable" } as const;
+  watchDaemon.streams[0]?.say([{ id: 1, refused: false, result: { ...offline, data: "a" } }, { id: 2, refused: false, result: offline, cleared: true }]);
+  await settled();
+  expect(told).toEqual([[{ id: 1, result: { ...offline, data: "a" } }, { id: 2, result: offline, cleared: true }]]);
+});
+
 it("opens another stream when a change fails, and says nothing of it", async () => {
   watchFakes.changePageWatches.mockRejectedValueOnce(new Error("gone"));
   watchDaemon.answer = ({ id }) => ok(id);

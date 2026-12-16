@@ -31,7 +31,8 @@ func (e *dataError) line() string {
 	return string(b)
 }
 
-// dataLine is what data watch --json prints of a value or a failure.
+// dataLine is what data watch --json prints of a value or a failure, which has the last value too
+// if that still stands.
 type dataLine struct {
 	Data  json.RawMessage `json:"data,omitempty"`
 	Error string          `json:"error,omitempty"`
@@ -127,6 +128,8 @@ type dataWatch struct {
 	req    *v1.WatchDataRequest
 	asJSON bool
 	last   string // what was printed last
+	value  string // the last value, "" once there is none to have
+	shown  string // the last value that was printed without --json
 }
 
 // follow prints what one daemon sends until it ends. there is called once the watch is.
@@ -143,10 +146,12 @@ func (w *dataWatch) follow(ctx context.Context, c *client.Client, there func()) 
 		if m.GetHeartbeat() != nil {
 			continue
 		}
-		v := dataLine{Error: m.GetError(), Code: m.GetCode()}
-		if v.Error == "" {
-			v.Data = json.RawMessage(m.GetDataJson())
+		// A daemon that has only just started may have read nothing yet, which says nothing of
+		// the value that the one before it gave.
+		if m.GetDataJson() != "" || m.GetCleared() {
+			w.value = m.GetDataJson()
 		}
+		v := dataLine{Data: json.RawMessage(w.value), Error: m.GetError(), Code: m.GetCode()}
 		// The first value of another daemon may be the last one of the one before.
 		if err := w.print(v, first); err != nil {
 			return err
@@ -175,8 +180,15 @@ func (w *dataWatch) print(v dataLine, first bool) error {
 	w.last = line
 	out := w.cl.stdout
 	if failed {
+		// Who starts during an outage has not had the value yet.
+		if len(v.Data) > 0 && string(v.Data) != w.shown {
+			if _, err := fmt.Fprintln(out, string(v.Data)); err != nil {
+				return errNobodyReads
+			}
+		}
 		out = w.cl.stderr
 	}
+	w.shown = string(v.Data)
 	if _, err := fmt.Fprintln(out, line); err != nil {
 		return errNobodyReads
 	}

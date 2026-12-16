@@ -48,8 +48,10 @@ type Reader[A, V any] interface {
 	// Read returns the value. An error with a code (pageapi.Errorf) gives the page that
 	// code. The manager limits the time and the size.
 	//
-	// An error here does not end a watch: the page is told, keeps the value it has, and gets
-	// the next one that is read.
+	// An error here does not end a watch: the page is told, and gets the next value that is
+	// read. Its code decides whether the page keeps the last one until then
+	// (pageapi.ErrorCode.KeepsValue), so what is gone, or not for the user to see any more,
+	// must be not-found and never failed.
 	Read(context.Context, A) (V, error)
 }
 

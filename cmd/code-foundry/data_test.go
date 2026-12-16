@@ -83,11 +83,18 @@ func TestDataWatch(t *testing.T) {
 	// Over a restart: the next daemon is not ready at first, and begins with a value that has
 	// been printed.
 	restart := []dataScript{
-		{[]*v1.WatchDataResponse{beat, dataValue(`{"n":1}`), {Error: "offline", Code: "unavailable"}, dataValue(`{"n":2}`)}, gone},
+		{[]*v1.WatchDataResponse{beat, dataValue(`{"n":1}`), {DataJson: `{"n":1}`, Error: "offline", Code: "unavailable"}, dataValue(`{"n":2}`)}, gone},
 		{nil, readFailed(connect.CodeFailedPrecondition, "unavailable", "starting")},
 		{[]*v1.WatchDataResponse{beat, dataValue(`{"n":2}`), dataValue(`{"n":3}`), dataValue(`{"n":2}`)}, nil},
 	}
 	killed := []dataScript{{[]*v1.WatchDataResponse{beat, dataValue(`{"n":1}`)}, errKilled}, {[]*v1.WatchDataResponse{beat, dataValue(`{"n":2}`)}, nil}}
+	// The first value comes with a failure, which the next daemon has without a value. Then it is
+	// gone, and no later failure brings it back.
+	outage := []dataScript{
+		{[]*v1.WatchDataResponse{beat, {DataJson: `{"n":1}`, Error: "offline", Code: "unavailable"}}, gone},
+		{[]*v1.WatchDataResponse{beat, {Error: "offline", Code: "unavailable"}, {Error: "starting", Code: "failed"},
+			{Error: "no such thing", Code: "not-found", Cleared: true}, {Error: "offline", Code: "unavailable", Cleared: true}, dataValue(`{"n":1}`)}, nil},
+	}
 	refused := []dataScript{{nil, readFailed(connect.CodeInvalidArgument, "invalid", `there is no resource "x"`)}}
 	tests := []struct {
 		name      string
@@ -101,7 +108,11 @@ func TestDataWatch(t *testing.T) {
 		{"values over a restart", restart, false, time.Minute,
 			"{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n{\"n\":2}\n", "code-foundry data.watch: unavailable: offline\n" + again, nil},
 		{"json", restart, true, time.Minute,
-			`{"data":{"n":1}}` + "\n" + `{"error":"offline","code":"unavailable"}` + "\n" + `{"data":{"n":2}}` + "\n" + `{"data":{"n":3}}` + "\n" + `{"data":{"n":2}}` + "\n", again, nil},
+			`{"data":{"n":1}}` + "\n" + `{"data":{"n":1},"error":"offline","code":"unavailable"}` + "\n" + `{"data":{"n":2}}` + "\n" + `{"data":{"n":3}}` + "\n" + `{"data":{"n":2}}` + "\n", again, nil},
+		{"an outage", outage, false, time.Minute, "{\"n\":1}\n{\"n\":1}\n", "code-foundry data.watch: unavailable: offline\n" + again +
+			"code-foundry data.watch: failed: starting\ncode-foundry data.watch: not-found: no such thing\ncode-foundry data.watch: unavailable: offline\n", nil},
+		{"an outage, json", outage, true, time.Minute, `{"data":{"n":1},"error":"offline","code":"unavailable"}` + "\n" + `{"data":{"n":1},"error":"starting","code":"failed"}` + "\n" +
+			`{"error":"no such thing","code":"not-found"}` + "\n" + `{"error":"offline","code":"unavailable"}` + "\n" + `{"data":{"n":1}}` + "\n", again, nil},
 		{"a daemon that is killed", killed, false, time.Minute, "{\"n\":1}\n{\"n\":2}\n", again, nil},
 		{"refused", refused, false, time.Minute, "", "code-foundry data.watch: invalid: there is no resource \"x\"\n" +
 			"Run `code-foundry data list <resource> --paths` for its arguments and fields.\n", errUsage},

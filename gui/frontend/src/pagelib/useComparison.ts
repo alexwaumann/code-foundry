@@ -203,14 +203,25 @@ function openComparison(key: string) {
       open = new AbortController();
       let seen: string | undefined;
       let first = true;
+      /** The watch has an answer, if only the last one. */
+      let known = false;
       const { projectId, worktree } = target;
       // What the watch says first is from before the list is read, so no change is between them.
       const unwatch = isFixed(target.base) && isFixed(target.head) ? void read() : client.watch("git.changes", { projectId, worktree }, (changes) => {
         unwatched = changes.ok ? {} : { error: changes.error, code: changes.code };
         const last = seen;
         if (changes.ok) seen = changes.data.revision;
+        // The checkout is gone, or not for the page to read any more.
+        const lost = changes.data === undefined && (known || (!changes.ok && changes.revoked));
+        known = changes.data !== undefined;
         if (first) void read();
-        else if (!changes.ok) set({ ...(!changes.revoked && state), loading: false, ...unwatched });
+        else if (lost) {
+          reading?.abort();
+          reading = undefined;
+          clearTimeout(timer);
+          timer = undefined;
+          set({ loading: false, ...unwatched });
+        } else if (!changes.ok) set({ ...state, loading: false, ...unwatched });
         else if (seen !== last || state.error !== undefined) later();
         first = false;
       });

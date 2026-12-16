@@ -76,11 +76,9 @@ func sendPageWatches(w *plugin.PageWatches, every time.Duration, allowed func() 
 			alive = &v1.StreamHeartbeat{}
 		case <-w.Changed():
 			for _, v := range w.Take() {
-				value := &v1.PageWatchValue{Id: v.ID, Refused: v.Refused}
+				value := &v1.PageWatchValue{Id: v.ID, Refused: v.Refused, DataJson: string(v.Data), Cleared: v.Cleared}
 				if v.Err != nil {
 					value.Error, value.Code = plugin.PageErrorText(v.Err), string(plugin.ReadErrorCode(v.Err))
-				} else {
-					value.DataJson = string(v.Data)
 				}
 				values = append(values, value)
 			}

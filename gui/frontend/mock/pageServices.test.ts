@@ -20,7 +20,7 @@ function page() {
     let told: (ReadTypes[K][1] | string)[] = [];
     void (async () => {
       for await (const u of watchPageResource(world, caller, { resource, argsJson: JSON.stringify(args) }, signal)) {
-        told.push("code" in u ? u.code : (JSON.parse(u.dataJson) as ReadTypes[K][1]));
+        told.push(u.code ?? (JSON.parse(u.dataJson ?? "") as ReadTypes[K][1]));
       }
     })();
     const since = async (ms = 200) => {

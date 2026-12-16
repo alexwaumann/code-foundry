@@ -14,7 +14,8 @@ export interface ArtifactQuery extends ArtifactDocument {
   viewId?: string;
 }
 
-export type ArtifactResult = { ok: true; data: unknown } | ({ ok: false; revoked?: boolean } & PageFailure);
+/** The data of a failure is that of a watch: the last that was read. */
+export type ArtifactResult = { ok: true; data: unknown } | ({ ok: false; revoked?: boolean; data?: unknown } & PageFailure);
 
 export function artifactAccessLost(error: unknown): boolean {
   return error instanceof ConnectError && error.code === Code.PermissionDenied;

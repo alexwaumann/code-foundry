@@ -36,7 +36,7 @@ function watch<N extends keyof ReadTypes>(world: World, resource: N, args: objec
   const it = watchPageResource(world, page, { resource, argsJson: JSON.stringify(args) }, stop.signal);
   const next = async () => {
     const { value } = await it.next();
-    return value && "dataJson" in value ? JSON.parse(value.dataJson) as ReadTypes[N][1] : value as unknown as { code: string };
+    return value?.dataJson && !value.error ? JSON.parse(value.dataJson) as ReadTypes[N][1] : value as unknown as { code: string };
   };
   return { next, stop: () => { stop.abort(); } };
 }

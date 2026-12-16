@@ -25,7 +25,7 @@ export interface FileBytes extends FileRange { bytes: Uint8Array<ArrayBuffer> }
 export interface FileState<T> {
   /** Until the first answer. */
   loading: boolean;
-  /** The last one that was read stays while the file is read again, and when that fails. */
+  /** The last one that was read stays while the file is read again, when that fails, and when nothing is at the path any more. It goes if the path is none to read any more. */
   data?: T;
   error?: string;
   /** "not-found": nothing is at the path. The file is read once it is there. */
@@ -91,13 +91,19 @@ function follow<T extends { revision: string }>(target: FileTarget | null, watch
       if (!target) return () => {};
       tell = notify;
       void read();
+      /** The watch has an answer, if only the last one. */
+      let known = false;
       const unwatch = watched ? client.watch("file.stat", target, (stat) => {
         unwatched = stat.ok ? {} : { error: stat.error, code: stat.code };
-        if (!stat.ok) {
-          set({ ...(!stat.revoked && state), loading: false, ...unwatched });
-        } else if (!stat.data.exists) {
+        const lost = stat.data === undefined && (known || (!stat.ok && stat.revoked));
+        known = stat.data !== undefined;
+        if (stat.data?.exists === false) {
+          // Also while the watch fails: that does not bring the file back.
           stop();
           set({ ...state, loading: false, error: `Nothing is at ${stat.data.path}`, code: "not-found" });
+        } else if (!stat.ok) {
+          if (lost) stop();
+          set({ ...(!lost && state), loading: false, ...unwatched });
         } else if (reading) {
           waiting = stat.data.revision;
         } else if (state.error !== undefined || stat.data.revision !== state.data?.revision) {

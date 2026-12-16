@@ -115,3 +115,19 @@ func TestCodeOf(t *testing.T) {
 		}
 	}
 }
+
+func TestKeepsValue(t *testing.T) {
+	want := map[ErrorCode]bool{
+		Invalid: false, NotFound: false, Changed: false, TooLarge: false, TooMany: false,
+		Unavailable: true, Failed: true,
+	}
+	for _, c := range ErrorCodes {
+		keeps, decided := want[c]
+		if !decided || c.KeepsValue() != keeps {
+			t.Errorf("%s: KeepsValue() = %v, want %v (decided: %v)", c, c.KeepsValue(), keeps, decided)
+		}
+	}
+	if !ErrorCode("of-a-later-app").KeepsValue() {
+		t.Error("a code from later is not treated as failed")
+	}
+}

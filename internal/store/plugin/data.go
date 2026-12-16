@@ -279,7 +279,7 @@ func (a *actor) dataNext(ctx context.Context, params json.RawMessage) (any, erro
 		return nil, pluginsdk.DataError(pageapi.NotFound, fmt.Sprintf("there is no watch %q, or it has ended", ref.Watch))
 	}
 	if s.Err != nil {
-		return pluginsdk.DataValue{Error: PageErrorText(s.Err), Code: ReadErrorCode(s.Err)}, nil
+		return pluginsdk.DataValue{Data: s.Data, Error: PageErrorText(s.Err), Code: ReadErrorCode(s.Err)}, nil
 	}
 	return pluginsdk.DataValue{Data: s.Data}, nil
 }

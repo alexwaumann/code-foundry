@@ -107,8 +107,9 @@ func TestSelectedWatch(t *testing.T) {
 	next(`{"n":4,"text":"second"}`, `{"n":4}`, `{"text":"second"}`)
 
 	c.poll("second", errors.New("offline"))
-	for _, ch := range []<-chan plugin.ResourceSnapshot{whole, number, text, inPlugin} {
-		wantFailure(t, snapshot(t, ch), pageapi.Failed, "offline")
+	for i, ch := range []<-chan plugin.ResourceSnapshot{whole, number, text, inPlugin} {
+		kept := []string{`{"n":4,"text":"second"}`, `{"n":4}`, `{"text":"second"}`, `{"text":"second"}`}[i]
+		wantKept(t, snapshot(t, ch), kept, pageapi.Failed, "offline")
 	}
 	// The same failure again is no news, and the end of it is, also with the text of before.
 	c.poll("second", errors.New("offline"))

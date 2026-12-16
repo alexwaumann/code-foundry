@@ -4325,15 +4325,21 @@ func (x *WatchFrontendResourcesResponse) GetHeartbeat() *StreamHeartbeat {
 }
 
 type PageWatchValue struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Id       uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	DataJson string                 `protobuf:"bytes,2,opt,name=data_json,json=dataJson,proto3" json:"data_json,omitempty"`
-	// A failed refresh preserves the last successful snapshot in the client.
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The value. With error it is the last one that was read, if that still stands
+	// (pageapi.ErrorCode.KeepsValue): the page shows both, as everybody does who watches this.
+	DataJson string `protobuf:"bytes,2,opt,name=data_json,json=dataJson,proto3" json:"data_json,omitempty"`
+	// Why the value cannot be read now.
 	Error string `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
 	// Set with error: one of pageapi.ErrorCodes (pluginsdk/pageapi).
 	Code string `protobuf:"bytes,4,opt,name=code,proto3" json:"code,omitempty"`
 	// Set with error: the watch did not start, and has no other value.
-	Refused       bool `protobuf:"varint,5,opt,name=refused,proto3" json:"refused,omitempty"`
+	Refused bool `protobuf:"varint,5,opt,name=refused,proto3" json:"refused,omitempty"`
+	// Set with error, and then without data_json: there is no value to have, so the page drops the
+	// one it still has. Without both, this daemon has not read one yet, and the page keeps what it
+	// has from the last stream.
+	Cleared       bool `protobuf:"varint,6,opt,name=cleared,proto3" json:"cleared,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4399,6 +4405,13 @@ func (x *PageWatchValue) GetCode() string {
 func (x *PageWatchValue) GetRefused() bool {
 	if x != nil {
 		return x.Refused
+	}
+	return false
+}
+
+func (x *PageWatchValue) GetCleared() bool {
+	if x != nil {
+		return x.Cleared
 	}
 	return false
 }
@@ -7652,13 +7665,14 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\x06select\x18\x04 \x03(\tR\x06select\"\x97\x01\n" +
 	"\x1eWatchFrontendResourcesResponse\x126\n" +
 	"\x06values\x18\x01 \x03(\v2\x1e.codefoundry.v1.PageWatchValueR\x06values\x12=\n" +
-	"\theartbeat\x18\x02 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\"\x81\x01\n" +
+	"\theartbeat\x18\x02 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\"\x9b\x01\n" +
 	"\x0ePageWatchValue\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1b\n" +
 	"\tdata_json\x18\x02 \x01(\tR\bdataJson\x12\x14\n" +
 	"\x05error\x18\x03 \x01(\tR\x05error\x12\x12\n" +
 	"\x04code\x18\x04 \x01(\tR\x04code\x12\x18\n" +
-	"\arefused\x18\x05 \x01(\bR\arefused\"%\n" +
+	"\arefused\x18\x05 \x01(\bR\arefused\x12\x18\n" +
+	"\acleared\x18\x06 \x01(\bR\acleared\"%\n" +
 	"\x0fPageReadFailure\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\"7\n" +
 	"\rFrontendAsset\x12\x12\n" +

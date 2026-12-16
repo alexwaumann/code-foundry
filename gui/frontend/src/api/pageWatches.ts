@@ -15,9 +15,12 @@ export interface PageWatch {
 
 export interface PageWatchValue {
   id: number;
-  result: { ok: true; data: unknown } | ({ ok: false } & PageFailure);
+  /** With a failure the data is the last that was read, if that still stands. */
+  result: { ok: true; data: unknown } | ({ ok: false; data?: unknown } & PageFailure);
   /** The watch did not start, and has no other value. */
   refused: boolean;
+  /** There is no value to have, so the page drops the one it still has. A failure with neither this nor data leaves it that one. */
+  cleared?: true;
 }
 
 /** The watches of one page that have another value, all of one revision together. The first message has none: from then on changePageWatches knows the session. */
@@ -25,7 +28,10 @@ export type PageWatchUpdate = PageWatchValue[] | Heartbeat;
 
 function toUpdate({ values, heartbeat }: { values: WireValue[]; heartbeat?: unknown }): PageWatchUpdate {
   if (heartbeat) return HEARTBEAT;
-  return values.map((v) => ({ id: Number(v.id), refused: v.refused, result: v.error ? streamedFailure(v) : { ok: true, data: JSON.parse(v.dataJson) as unknown } }));
+  return values.map((v) => {
+    const data = v.dataJson ? { data: JSON.parse(v.dataJson) as unknown } : undefined;
+    return { id: Number(v.id), refused: v.refused, result: v.error ? { ...streamedFailure(v), ...data } : { ok: true, data: data?.data }, ...(v.cleared && { cleared: true }) };
+  });
 }
 
 export async function* watchFrontendResources(page: { instance: string; binding: string; version: number }, session: string, signal: AbortSignal): AsyncGenerator<PageWatchUpdate> {

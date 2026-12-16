@@ -170,6 +170,16 @@ func wantFailure(t *testing.T, got plugin.ResourceSnapshot, code pageapi.ErrorCo
 	}
 }
 
+// wantKept is wantFailure for a watch that still has the value of before.
+func wantKept(t *testing.T, got plugin.ResourceSnapshot, data string, code pageapi.ErrorCode, text string) {
+	t.Helper()
+	if string(got.Data) != data {
+		t.Fatalf("kept %s, want %s", got.Data, data)
+	}
+	got.Data = nil
+	wantFailure(t, got, code, text)
+}
+
 // following is the mounted page's request to follow an operation.
 func following(q plugin.FrontendCall, name, args string) plugin.FrontendCall {
 	q.Command, q.ReadOnly, q.ArgsJSON = name, true, args
@@ -776,7 +786,7 @@ func TestProviderPanics(t *testing.T) {
 		at.Store("read")
 		e.touch("topic")
 		synctest.Wait()
-		wantFailure(t, <-ch, pageapi.Failed, text)
+		wantKept(t, <-ch, fmt.Sprintf(`{"n":%d}`, next), pageapi.Failed, text)
 		logged("read")
 		at.Store("event")
 		e.touch("topic")
