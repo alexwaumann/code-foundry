@@ -102,7 +102,7 @@ func (s settingsFile) Read(ctx context.Context, _ pageapi.None) (out pageapi.Set
 		Path: snap.GetPath(), Revision: int64(snap.GetRevision()), LoadError: snap.GetLoadError(), RestartPending: snap.GetRestartPending(),
 	}
 	for _, i := range snap.GetIssues() {
-		message := i.GetMessage()
+		message := withoutLogin(i.GetMessage()) // it quotes a registry's address as it was typed
 		if hidden[i.GetKey()] {
 			message = "this value is not allowed" // the message can quote it
 		}

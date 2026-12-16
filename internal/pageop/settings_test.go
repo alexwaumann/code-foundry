@@ -36,7 +36,8 @@ func (s secretSettings) GetSchema(context.Context, *connect.Request[v1.GetSettin
 func (s secretSettings) Get(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
 	return connect.NewResponse(&v1.GetSettingsResponse{Settings: &v1.SettingsSnapshot{
 		Values: map[string]string{"key": s.value, "theme": "dark"},
-		Issues: []*v1.SettingIssue{{Key: "key", Message: `"` + s.value + `" is too short`}, {Key: "theme", Message: "odd"}},
+		Issues: []*v1.SettingIssue{{Key: "key", Message: `"` + s.value + `" is too short`}, {Key: "theme", Message: "odd"},
+			{Key: "plugins.registries", Message: `registry "https://me:pass@example.com/i.json?token=tok": no credentials`}},
 	}}), nil
 }
 
@@ -57,7 +58,7 @@ func TestASecretSettingStaysHidden(t *testing.T) {
 		if set != "" {
 			want += "," + set
 		}
-		for _, w := range []string{want + "}", `{"key":"theme","value":"dark"}`, `"message":"this value is not allowed"`, `"message":"odd"`} {
+		for _, w := range []string{want + "}", `{"key":"theme","value":"dark"}`, `"message":"this value is not allowed"`, `"message":"odd"`, `"message":"registry \"https://example.com/i.json\": no credentials"`} {
 			if !strings.Contains(got, w) {
 				t.Errorf("%q: no %s in %s", value, w, got)
 			}

@@ -38,8 +38,8 @@ function named(v: unknown, what: string): string {
 
 const missing = (what: string, name: string) => pageReadFailed(`no ${what} ${goQuote(name)}`, "not-found");
 
-/** withoutLogin (convert.go): a text without the user names and passwords of the addresses in it. */
-const withoutLogin = (text: unknown) => (typeof text === "string" ? text.replace(/:\/\/[^/@\s"']+@/g, "://") : "");
+/** withoutLogin (convert.go): a text whose addresses have no user, query or fragment. */
+const withoutLogin = (text: unknown) => (typeof text === "string" ? text.replace(/:\/\/[^\s"'<>]+/g, (address) => address.replace(/^:\/\/[^/]*@/, "://").replace(/[?#].*/, "")) : "");
 
 // ---- Settings -----------------------------------------------------------------------
 
@@ -72,7 +72,7 @@ function settingsFile(world: World) {
   const { snapshot, hidden } = settings(world);
   return {
     ...snapshot, path: snapshot.path || SETTINGS_PATH,
-    issues: list(snapshot.issues).map((i) => (hidden.has(i.key as string) ? { ...i, message: "this value is not allowed" } : i)),
+    issues: list(snapshot.issues).map((i) => ({ ...i, message: hidden.has(i.key as string) ? "this value is not allowed" : withoutLogin(i.message) })),
   };
 }
 

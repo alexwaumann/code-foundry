@@ -24,7 +24,7 @@ function reader() {
     const updates = watchPageResource(world, caller, query(resource, args, select), stop.signal);
     return async <T>() => {
       const { value } = await updates.next();
-      return (value?.dataJson ? JSON.parse(value.dataJson) : value) as T;
+      return (value && "dataJson" in value ? JSON.parse(value.dataJson) : value) as T;
     };
   };
   return { world, read, failure, watch, stop };
