@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { PullRequestView } from "@/api/gh";
-import { findLinkedPr, fresher, linkedPrCardRows, linkedPrState, linkedPrTag, linkedPrTagText, type LinkedPrFact, type LinkedPrState } from "./linkedPrTag";
+import { linkedPrCardRows, linkedPrState, linkedPrTag, linkedPrTagText, type LinkedPrFact, type LinkedPrState } from "./linkedPrTag";
 
 const fact = (number: number, state: LinkedPrState, title = ""): LinkedPrFact => ({ number, state, title });
-const pr = (o: Partial<PullRequestView>) => ({ repoSlug: "o/r", number: 1, state: "open", draft: false, title: "", updatedAtMs: null, partial: false, ...o }) as PullRequestView;
 
 describe("linkedPrTag", () => {
   it.each<[string, LinkedPrFact[], ReturnType<typeof linkedPrTag>, string]>([
@@ -36,29 +34,6 @@ describe("linkedPrState", () => {
     ["GitHub did not say", { state: "unknown", draft: false }, "unknown"],
   ])("%s", (_name, p, want) => {
     expect(linkedPrState(p)).toBe(want);
-  });
-});
-
-describe("fresher and findLinkedPr", () => {
-  it("the newer read wins; a tie or unknown time keeps the first", () => {
-    const old = pr({ updatedAtMs: 1, title: "old" });
-    const now = pr({ updatedAtMs: 2, title: "now" });
-    expect(fresher(old, now)).toBe(now);
-    expect(fresher(now, old)).toBe(now);
-    expect(fresher(old, pr({ updatedAtMs: 1 }))).toBe(old);
-    expect(fresher(old, pr({ updatedAtMs: null }))).toBe(old);
-    expect(fresher(null, old)).toBe(old);
-    expect(fresher(old, null)).toBe(old);
-    expect(fresher(null, null)).toBeNull();
-  });
-
-  it("matches slug in any case and number, first list first, skipping partial entries", () => {
-    const partial = pr({ repoSlug: "O/R", number: 7, partial: true, title: "partial" });
-    const first = pr({ repoSlug: "O/R", number: 7, title: "first" });
-    const second = pr({ repoSlug: "o/r", number: 7, title: "second" });
-    expect(findLinkedPr([[partial], [first], [second]], "o/r#7")).toBe(first);
-    expect(findLinkedPr([[first]], "o/r#8")).toBeNull();
-    expect(findLinkedPr([], "o/r#7")).toBeNull();
   });
 });
 

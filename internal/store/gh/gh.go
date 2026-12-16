@@ -288,7 +288,8 @@ type PullRequest struct {
 	Partial bool `json:"partial,omitempty"`
 	// Revision orders what the store said about this pull request: it grows with every change
 	// of the fields above (records.changed), and the same one has the same fields. Not in
-	// SQLite; zero in a row that no record has filled.
+	// SQLite; zero in a row that no record has filled, and in a detail that keeps an older head
+	// than its record has (keepCommit).
 	Revision int64 `json:"-"`
 }
 

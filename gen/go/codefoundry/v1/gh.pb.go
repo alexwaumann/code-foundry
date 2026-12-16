@@ -1073,7 +1073,8 @@ type PullRequest struct {
 	// Which of two answers about this pull request is the newer: the one with the higher
 	// revision, whichever message it came in and whenever it arrived. With the same one, every
 	// field of this message is the same. It goes on growing when the daemon restarts. A whole
-	// number, as a double so that JSON has it as a number. 0: the daemon knows of no order.
+	// number, as a double so that JSON has it as a number. 0 is older than any other: a detail
+	// that keeps the head before a push (PullRequestDetail.pull_request).
 	Revision      float64 `protobuf:"fixed64,30,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

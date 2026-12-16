@@ -10,14 +10,15 @@ const KEY = pullRequestKey(REF.slug, REF.number);
 
 function detail(over: { state?: string; write?: boolean; requested?: string } = {}): PullRequestDetailView {
   return {
-    pullRequest: { state: over.state ?? "open", author: "kim", number: REF.number, title: "A change" },
+    pullRequest: { state: over.state ?? "open", author: "kim", repoSlug: REF.slug, number: REF.number, title: "A change", revision: 0 },
     reviewers: over.requested ? [{ login: over.requested, isTeam: false, state: "", requested: true }] : [],
     viewerCanUpdate: over.write ?? true,
   } as unknown as PullRequestDetailView;
 }
 
 function setDetail(d: PullRequestDetailView | null): void {
-  pullRequestDetailResource.store.setState({ entries: d ? { [KEY]: { data: d, error: null, loading: false } } : {} });
+  if (d) pullRequestDetailResource.set(KEY, { data: d });
+  else pullRequestDetailResource.store.setState({ entries: {} });
 }
 
 function setViewer(login: string): void {

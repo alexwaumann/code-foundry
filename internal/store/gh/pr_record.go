@@ -605,11 +605,13 @@ func (rs *records) show(k fullKey, p *PullRequest) (ofHead bool) {
 	return false
 }
 
-// keepCommit gives p the fields that was has of its head commit.
+// keepCommit gives p the fields that was has of its head commit. No record was ever like that,
+// so p has no revision: whoever orders answers by it takes p for older than the record.
 func (p *PullRequest) keepCommit(was PullRequest) {
 	p.UpdatedAt, p.HeadSHA, p.BaseSHA, p.Checks = was.UpdatedAt, was.HeadSHA, was.BaseSHA, was.Checks
 	p.Mergeable, p.MergeStateStatus = was.Mergeable, was.MergeStateStatus
 	p.Additions, p.Deletions, p.ChangedFiles = was.Additions, was.Deletions, was.ChangedFiles
+	p.Revision = 0
 }
 
 // commits are k's head commit, and its base when that was read with this head: a base may

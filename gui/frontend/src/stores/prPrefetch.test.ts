@@ -7,7 +7,7 @@ vi.mock("@/api/gh", async (orig) => ({
     new Promise((resolve, reject) => {
       const finish = (fail?: boolean) => {
         if (fail) reject(new Error("paused until 12:00: rate limit"));
-        else resolve({ pullRequest: { number } });
+        else resolve({ pullRequest: { repoSlug: "", revision: 0 } });
       };
       reads.list.push({ key: `${slug}#${String(number)}`, signal, finish });
     }),

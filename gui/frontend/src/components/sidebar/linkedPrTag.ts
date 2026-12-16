@@ -1,11 +1,10 @@
 /**
  * The sidebar's linked-PRs tag (docs/notes/sidebar-pr-tag.md, docs/notes/sidebar-pr-tag-plus.md):
  * which of a thread's linked pull requests it counts, what it shows (one PR's state and
- * number; several as "+N" in the worst one's state) and in which tone. Pure: LinkedPrsBadge feeds it what the GitHub resources already hold.
+ * number; several as "+N" in the worst one's state) and in which tone. Pure: LinkedPrsBadge feeds it what the window already has.
  */
 import type { PullRequestView } from "@/api/gh";
 import { stateBadge, type Tone } from "@/components/pr/model";
-import { pullRequestKey } from "@/stores/gh";
 
 /** A linked pull request's state; "unknown" while the GUI has not read it (no poll yet, no gh). */
 export type LinkedPrState = "open" | "draft" | "merged" | "closed" | "unknown";
@@ -38,27 +37,6 @@ export function linkedPrState(pr: Pick<PullRequestView, "state" | "draft"> | nul
 export function linkedPrTone(state: LinkedPrState): Tone {
   if (state === "draft") return stateBadge({ state: "open", draft: true }).tone;
   return stateBadge({ state, draft: false }).tone;
-}
-
-/** The fresher of two reads of one pull request by updatedAtMs; a tie or an unknown time keeps `a`. */
-export function fresher<T extends Pick<PullRequestView, "updatedAtMs">>(a: T | null, b: T | null): T | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return (b.updatedAtMs ?? -Infinity) > (a.updatedAtMs ?? -Infinity) ? b : a;
-}
-
-/**
- * The pull request with `key` (pullRequestKey) in the lists, the first list that has it
- * winning; null when none does. A poll's partial entry (only its fingerprint known) does
- * not count: the tag reads complete rows (a picker keeps one when nothing else has it, lib/knownPrs).
- */
-export function findLinkedPr(lists: readonly (readonly PullRequestView[])[], key: string): PullRequestView | null {
-  for (const list of lists) {
-    for (const pr of list) {
-      if (!pr.partial && pullRequestKey(pr.repoSlug, pr.number) === key) return pr;
-    }
-  }
-  return null;
 }
 
 export type Counted = LinkedPrFact & { state: Exclude<LinkedPrState, "closed"> };

@@ -1,5 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { notify } from "@/lib/notify";
+import { useMemo } from "react";
 import { create } from "zustand";
 import { invokeCommand } from "@/api/command";
 import {
@@ -11,14 +12,17 @@ import {
   getViewer,
   type BranchPullRequestsBatchEntry,
   type BranchPullRequestsView,
+  type CheckRollupView,
+  type DashboardView,
   type GhEventView,
   type ProjectPullRequestsView,
-  type PrChangeKindView,
+  type PullRequestDetailView,
   type PullRequestView,
 } from "@/api/gh";
 import { errorMessage, isPageVisible, onBecameVisible } from "@/api/stream";
 import { getUiContext } from "./context";
-import { createResource, useResource } from "./resource";
+import { isProjectOnly, pullRequestAt, pullRequestKey, pullRequestsAt, sweepPullRequests, takePullRequests, usePullRequest, usePullRequestsOf, usePullRequestsStore } from "./pullRequests";
+import { createResource, useResource, type Resource } from "./resource";
 
 /**
  * GitHub views fed by GhService unary reads. The daemon polls GitHub and announces a
@@ -118,8 +122,32 @@ export const isProjectsWatched = (): boolean => projectsWatchers > 0;
  */
 const renewsProjectsLease = (): boolean => projectsWatchers > 0 && isPageVisible();
 
+/** A project-wide list as it is held: the keys of its pull requests. */
+type ProjectList = Omit<ProjectPullRequestsView, "pullRequests"> & { pullRequests: readonly string[] };
+
+const MINE = ["authored", "reviewRequested", "reviewed", "recentlyMerged"] as const;
+
+/**
+ * The dashboard as it is held: each list is the keys of its pull requests, in its order, and
+ * stores/pullRequests.ts has them. useDashboard joins the two.
+ */
+export type DashboardLists = Omit<DashboardView, (typeof MINE)[number] | "projectOpen" | "projectMerged"> &
+  Record<(typeof MINE)[number], readonly string[]> & { projectOpen: ProjectList; projectMerged: ProjectList };
+
+const keepProjectList = (l: ProjectPullRequestsView): ProjectList => ({ ...l, pullRequests: takePullRequests(l.pullRequests) });
+
 /** Key: DASHBOARD_KEY. The viewer's pull request lists in every repository (GhService.GetDashboard). */
-export const dashboardResource = createResource((_key, signal) => getDashboard(undefined, signal, { watchProjects: renewsProjectsLease() }));
+export const dashboardResource = createResource((_key, signal) => getDashboard(undefined, signal, { watchProjects: renewsProjectsLease() }), {
+  keep: (_key, d): DashboardLists => ({
+    ...d,
+    authored: takePullRequests(d.authored),
+    reviewRequested: takePullRequests(d.reviewRequested),
+    reviewed: takePullRequests(d.reviewed),
+    recentlyMerged: takePullRequests(d.recentlyMerged),
+    projectOpen: keepProjectList(d.projectOpen),
+    projectMerged: keepProjectList(d.projectMerged),
+  }),
+});
 
 /** Renews the lease now (one dashboard read), or notes the renewal missed while the window is hidden. */
 function renewProjectsLease(): void {
@@ -182,6 +210,17 @@ export function watchProjects(): () => void {
  * a project page's title) while shown.
  */
 export const repoActivityResource = createResource((slug, signal) => getRepoActivity(slug, undefined, signal));
+
+export { pullRequestKey };
+
+/**
+ * One pull request as the window has it, while mounted; null when nothing has read it, or when
+ * only the project-wide lists name it and nobody holds their lease: those may be from an
+ * earlier visit, and could call a merged pull request open.
+ */
+export function useKnownPullRequest(key: string | null): PullRequestView | null {
+  return usePullRequestsStore((s) => (key === null || (isProjectOnly(s, key) && !isProjectsWatched()) ? null : pullRequestAt(s, key)));
+}
 
 const SEP = "\u0000";
 export const branchKey = (slug: string, head: string): string => `${slug}${SEP}${head}`;
@@ -320,14 +359,24 @@ export function loadBranchPullRequests(key: string, signal: AbortSignal): Promis
   });
 }
 
+/** A branch's pull requests as they are held: their keys, in the daemon's order. */
+export type BranchPullRequests = Omit<BranchPullRequestsView, "pullRequests"> & { pullRequests: readonly string[] };
+
+/** How many branches' lists and how many details stay that nobody shows. */
+const MAX_IDLE = 200;
+
 /**
  * Key: branchKey(slug, head). Re-read every 5 minutes while shown: the daemon keeps a
  * branch polled for 10 minutes after the last GetBranchPullRequests / GetBranchesPullRequests.
  */
-export const branchPullRequestsResource = createResource(loadBranchPullRequests, { keepAliveMs: 5 * 60_000 });
-
-/** Key of pullRequestDetailResource: "owner/name#number" (slug lower case, like the daemon's). */
-export const pullRequestKey = (slug: string, number: number): string => `${slug.toLowerCase()}#${String(number)}`;
+export const branchPullRequestsResource = createResource(loadBranchPullRequests, {
+  keepAliveMs: 5 * 60_000,
+  maxIdle: MAX_IDLE,
+  keep: (key, b): BranchPullRequests => {
+    const slug = key.split(SEP)[0] ?? "";
+    return { ...b, pullRequests: takePullRequests(b.pullRequests.map((p) => (p.repoSlug === "" ? { ...p, repoSlug: slug } : p))) };
+  },
+});
 
 function parsePullRequestKey(key: string): [string, number] {
   const i = key.lastIndexOf("#");
@@ -343,6 +392,27 @@ function parsePullRequestKey(key: string): [string, number] {
  */
 export const PULL_REQUEST_DETAIL_KEEPALIVE_MS = 60_000;
 
+/** What a pull request has of its head commit: as the daemon splits it (pr_record.go keepCommit). */
+type OfCommit = Pick<PullRequestView, "updatedAtMs" | "headSha" | "baseSha" | "checks" | "mergeable" | "mergeState" | "additions" | "deletions" | "changedFiles">;
+const ofCommit = ({ updatedAtMs, headSha, baseSha, checks, mergeable, mergeState, additions, deletions, changedFiles }: PullRequestView): OfCommit => ({
+  updatedAtMs, headSha, baseSha, checks, mergeable, mergeState, additions, deletions, changedFiles,
+});
+
+/**
+ * A detail as it is held: what only a detail has. `key` is its pull request in
+ * stores/pullRequests.ts, `own` what that had of its head commit when the rest was read. A view
+ * of them all goes through usePullRequestDetail.
+ */
+export type PullRequestRest = Omit<PullRequestDetailView, "pullRequest" | "checksBehind"> & {
+  key: string;
+  own: OfCommit;
+  /** The rollup that `checks` lists the runs of; null until the daemon gave a copy that was current. */
+  listed: CheckRollupView | null;
+};
+
+/** Whether two rollups are equal (always the same fields, in the same order). */
+const sameRollup = (a: CheckRollupView, b: CheckRollupView): boolean => JSON.stringify(a) === JSON.stringify(b);
+
 /**
  * Key: pullRequestKey(slug, number). The daemon answers with any copy it has, marked
  * refreshing when it is not current, and announces (pull_request_detail_updated) when a poll
@@ -352,139 +422,124 @@ export const PULL_REQUEST_DETAIL_KEEPALIVE_MS = 60_000;
  * it has not started: the pull request someone flew past must not hold up the one they
  * stopped on. So a read with nobody showing it goes through readOnce, never `watch(key)()`.
  */
-export const pullRequestDetailResource = createResource(
+export const pullRequestDetailResource: Resource<PullRequestRest, PullRequestDetailView> = createResource(
   (key, signal) => {
     const [slug, number] = parsePullRequestKey(key);
     return getPullRequestDetail(slug, number, false, undefined, signal);
   },
-  { keepAliveMs: PULL_REQUEST_DETAIL_KEEPALIVE_MS, abortOnRelease: true },
+  {
+    keepAliveMs: PULL_REQUEST_DETAIL_KEEPALIVE_MS,
+    abortOnRelease: true,
+    maxIdle: MAX_IDLE,
+    keep: (key, { pullRequest, checksBehind: _behind, ...rest }): PullRequestRest => {
+      const [repoSlug, number] = parsePullRequestKey(key);
+      const pr = pullRequest.repoSlug === "" ? { ...pullRequest, repoSlug, number } : pullRequest;
+      // A copy that is being refreshed has the pull request as it is now, and may have the list from before.
+      const listed = rest.refreshing ? (pullRequestDetailResource.store.getState().entries[key]?.data?.listed ?? null) : pr.checks;
+      return { ...rest, key: takePullRequests([pr], key)[0] ?? key, own: ofCommit(pr), listed };
+    },
+  },
 );
 
 /**
- * The fields of a summary row each change kind of pull_request_changed speaks for. The event's
- * row is the daemon's shown row (the user's own close, reopen, draft or review laid over the
- * poll's, as GetDashboard has it), but only these fields are news: the rest may be older than
- * the cached row (a re-read after a write) or absent from a closed or merged summary.
+ * Drops the pull requests that nothing here names any more. A detail names its own from the
+ * moment it is asked for, so a row that leaves its list meanwhile still seeds its page.
  */
-const CHANGED_FIELDS: Readonly<Record<PrChangeKindView, readonly (keyof PullRequestView)[]>> = {
-  appeared: [],
-  merged: ["state", "mergedAtMs"],
-  closed: ["state"],
-  reopened: ["state"],
-  headPushed: ["headSha"],
-  checks: ["checks"],
-  reviewDecision: ["review"],
-  reviews: ["reviews", "latestReviews"],
-  comments: ["comments"],
-  reviewRequested: ["reviewRequests"],
-  draft: ["draft", "mergeState"],
-  title: ["title"],
-};
-
-/** Whether two plain view values are equal (rows are JSON-shaped data). */
-function sameValue(a: unknown, b: unknown): boolean {
-  return Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
-}
-
-/** `cur` with `fields` taken from `next`; `cur` itself when none of them differs. */
-function mergeChangedFields(cur: PullRequestView, next: PullRequestView, fields: readonly (keyof PullRequestView)[]): PullRequestView {
-  const changed = fields.filter((f) => !sameValue(cur[f], next[f]));
-  if (changed.length === 0) return cur;
-  const out: Record<string, unknown> = { ...cur };
-  for (const f of changed) out[f] = next[f];
-  if (next.updatedAtMs !== null && (cur.updatedAtMs === null || next.updatedAtMs > cur.updatedAtMs)) out.updatedAtMs = next.updatedAtMs;
-  return out as unknown as PullRequestView;
-}
-
-/** `list` with the row matching `targetKey` merged with `next`'s changed fields; `list` itself when nothing moved. */
-function patchPrList(list: PullRequestView[], targetKey: string, next: PullRequestView, fields: readonly (keyof PullRequestView)[]): PullRequestView[] {
-  let out: PullRequestView[] | null = null;
-  for (const [i, p] of list.entries()) {
-    if (pullRequestKey(p.repoSlug, p.number) !== targetKey) continue;
-    const merged = mergeChangedFields(p, next, fields);
-    if (merged === p) continue;
-    out ??= list.slice();
-    out[i] = merged;
+function sweep(): void {
+  const held: string[] = [];
+  const projects: string[] = [];
+  const asked: string[] = [];
+  for (const { data } of Object.values(dashboardResource.store.getState().entries)) {
+    if (!data) continue;
+    for (const l of MINE) held.push(...data[l]);
+    projects.push(...data.projectOpen.pullRequests, ...data.projectMerged.pullRequests);
   }
-  return out ?? list;
+  for (const { data } of Object.values(branchPullRequestsResource.store.getState().entries)) if (data) held.push(...data.pullRequests);
+  for (const [key, { data }] of Object.entries(pullRequestDetailResource.store.getState().entries)) {
+    if (data) held.push(data.key);
+    else asked.push(key);
+  }
+  sweepPullRequests({ held, projects, asked });
 }
+// Before any view subscribes, so a view never renders between a change and its sweep.
+dashboardResource.store.subscribe(sweep);
+branchPullRequestsResource.store.subscribe(sweep);
+pullRequestDetailResource.store.subscribe(sweep);
 
-function patchProjectList(list: ProjectPullRequestsView | undefined, targetKey: string, next: PullRequestView, fields: readonly (keyof PullRequestView)[]): ProjectPullRequestsView | undefined {
-  if (!list) return list;
-  const pullRequests = patchPrList(list.pullRequests, targetKey, next, fields);
-  return pullRequests === list.pullRequests ? list : { ...list, pullRequests };
-}
+const details = new WeakMap<PullRequestRest, { pr: PullRequestView; d: PullRequestDetailView }>();
 
 /**
- * Patches the PR's rows in the dashboard and branch caches when `pull_request_changed`
- * arrives, with the fields its changes name only (CHANGED_FIELDS), without an RPC. The
- * daemon published DashboardUpdated and BranchPullRequestsUpdated before it, so their
- * re-reads land one round trip later and write the same overlaid rows. The detail cache is
- * not patched: only the daemon knows whether its copy is older than the poll, and it says so
- * with pull_request_detail_updated (docs/notes/gh-pr-changed-overlay.md).
+ * A detail with its pull request. When that has another head than the rest is of, a push that
+ * the lists have first, the detail keeps its own with what belongs to it: a merge or a review
+ * names the commit whose checks and commits are on screen. It is refreshing then, until the
+ * read that the daemon announces. When only the checks moved, their counts are the rollup's
+ * until then (checksBehind). The same object until either half changes.
  */
-function patchPullRequestInCaches(repoSlug: string, number: number, headRef: string, pr: PullRequestView, changes: readonly PrChangeKindView[]): void {
-  if (pr.partial) return;
-  const slug = pr.repoSlug || repoSlug;
-  const num = pr.number || number;
-  if (!slug || !num) return;
-  const fields = [...new Set(changes.flatMap((c) => CHANGED_FIELDS[c]))];
-  if (fields.length === 0) return;
-  const patched: PullRequestView = pr.repoSlug && pr.number && (pr.headRef || !headRef) ? pr : { ...pr, repoSlug: slug, number: num, headRef: pr.headRef || headRef };
-  const targetKey = pullRequestKey(slug, num);
+function joinDetail(rest: PullRequestRest | null | undefined, pr: PullRequestView | null): PullRequestDetailView | null {
+  if (!rest || !pr) return null;
+  const was = details.get(rest);
+  if (was?.pr === pr) return was.d;
+  const { key: _key, own, listed, ...contents } = rest;
+  const behind = own.headSha !== "" && pr.headSha !== own.headSha;
+  const pullRequest = behind ? { ...pr, ...own } : pr;
+  const d = { ...contents, pullRequest, checksBehind: listed !== null && !sameRollup(listed, pullRequest.checks), refreshing: rest.refreshing || behind };
+  details.set(rest, { pr, d });
+  return d;
+}
 
-  // 1. Dashboard lists (authored, reviewRequested, reviewed, recentlyMerged, projectOpen, projectMerged).
-  const dashEntries = dashboardResource.store.getState().entries;
-  let dashChanged = false;
-  const nextDashEntries = { ...dashEntries };
-  for (const [key, entry] of Object.entries(dashEntries)) {
-    const d = entry.data;
-    if (!d) continue;
-    const authored = patchPrList(d.authored, targetKey, patched, fields);
-    const reviewRequested = patchPrList(d.reviewRequested, targetKey, patched, fields);
-    const reviewed = patchPrList(d.reviewed, targetKey, patched, fields);
-    const recentlyMerged = patchPrList(d.recentlyMerged, targetKey, patched, fields);
-    const projectOpen = patchProjectList(d.projectOpen, targetKey, patched, fields);
-    const projectMerged = patchProjectList(d.projectMerged, targetKey, patched, fields);
-    if (
-      authored !== d.authored ||
-      reviewRequested !== d.reviewRequested ||
-      reviewed !== d.reviewed ||
-      recentlyMerged !== d.recentlyMerged ||
-      projectOpen !== d.projectOpen ||
-      projectMerged !== d.projectMerged
-    ) {
-      nextDashEntries[key] = {
-        ...entry,
-        data: {
-          ...d,
-          authored,
-          reviewRequested,
-          reviewed,
-          recentlyMerged,
-          ...(projectOpen ? { projectOpen } : {}),
-          ...(projectMerged ? { projectMerged } : {}),
-        },
-      };
-      dashChanged = true;
-    }
-  }
-  if (dashChanged) dashboardResource.store.setState({ entries: nextDashEntries });
+/** key's detail as it is now, if it was read (pullRequestDetailResource); null otherwise. */
+export function pullRequestDetail(key: string): PullRequestDetailView | null {
+  const rest = pullRequestDetailResource.store.getState().entries[key]?.data;
+  return joinDetail(rest, rest ? pullRequestAt(usePullRequestsStore.getState(), rest.key) : null);
+}
 
-  // 2. Branch pull request lists holding this PR.
-  const branchEntries = branchPullRequestsResource.store.getState().entries;
-  let branchChanged = false;
-  const nextBranchEntries = { ...branchEntries };
-  for (const [key, entry] of Object.entries(branchEntries)) {
-    const b = entry.data;
-    if (!b) continue;
-    const pullRequests = patchPrList(b.pullRequests, targetKey, patched, fields);
-    if (pullRequests !== b.pullRequests) {
-      nextBranchEntries[key] = { ...entry, data: { ...b, pullRequests } };
-      branchChanged = true;
-    }
-  }
-  if (branchChanged) branchPullRequestsResource.store.setState({ entries: nextBranchEntries });
+/** pullRequestDetail while mounted. It does not watch the key: the view that shows the detail does. */
+export function usePullRequestDetail(key: string | null): PullRequestDetailView | null {
+  const rest = pullRequestDetailResource.store((s) => (key === null ? null : (s.entries[key]?.data ?? null)));
+  return joinDetail(rest, usePullRequest(rest?.key ?? null));
+}
+
+/** Calls cb after every change that pullRequestDetail may show. */
+export function onPullRequestDetails(cb: () => void): () => void {
+  const stops = [pullRequestDetailResource.store.subscribe(cb), usePullRequestsStore.subscribe(cb)];
+  return () => {
+    for (const stop of stops) stop();
+  };
+}
+
+/** Every pull request of the dashboard's lists, each list's in its order. */
+const dashboardKeys = (d: DashboardLists): string[] => [...MINE.flatMap((l) => d[l]), ...d.projectOpen.pullRequests, ...d.projectMerged.pullRequests];
+
+/**
+ * A list of open pull requests without those that were merged or closed since it was read:
+ * the pull request's own change arrives before the list without it.
+ */
+export const stillOpen = (rows: PullRequestView[]): PullRequestView[] => rows.filter((pr) => pr.state !== "merged" && pr.state !== "closed");
+
+function joinDashboard(d: DashboardLists, at: (keys: readonly string[]) => PullRequestView[]): DashboardView {
+  return {
+    ...d,
+    authored: stillOpen(at(d.authored)),
+    reviewRequested: stillOpen(at(d.reviewRequested)),
+    reviewed: stillOpen(at(d.reviewed)),
+    recentlyMerged: at(d.recentlyMerged),
+    projectOpen: { ...d.projectOpen, pullRequests: stillOpen(at(d.projectOpen.pullRequests)) },
+    projectMerged: { ...d.projectMerged, pullRequests: at(d.projectMerged.pullRequests) },
+  };
+}
+
+/** The dashboard with its pull requests, as it is now; null before its first read. */
+export function dashboard(): DashboardView | null {
+  const d = dashboardResource.store.getState().entries[DASHBOARD_KEY]?.data;
+  const s = usePullRequestsStore.getState();
+  return d ? joinDashboard(d, (keys) => pullRequestsAt(s, keys)) : null;
+}
+
+/** dashboard while mounted: the same object until a list or one of its pull requests changes. It does not watch the key. */
+export function useDashboard(): DashboardView | null {
+  const d = dashboardResource.store((s) => s.entries[DASHBOARD_KEY]?.data ?? null);
+  const at = usePullRequestsOf(useMemo(() => (d ? dashboardKeys(d) : null), [d]));
+  return useMemo(() => (d ? joinDashboard(d, at) : null), [d, at]);
 }
 
 /**
@@ -518,7 +573,8 @@ export function applyGhEvent(ev: GhEventView): void {
       pullRequestDetailResource.invalidate(pullRequestKey(ev.repoSlug, ev.number));
       break;
     case "pullRequestChanged":
-      patchPullRequestInCaches(ev.repoSlug, ev.number, ev.headRef, ev.pullRequest, ev.changes);
+      // The whole pull request, as every answer has it. Nothing here names another: no copy of it.
+      if (pullRequestAt(usePullRequestsStore.getState(), pullRequestKey(ev.repoSlug, ev.number))) takePullRequests([ev.pullRequest]);
       break;
   }
 }

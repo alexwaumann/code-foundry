@@ -1263,6 +1263,15 @@ the new command goes without it, reported on its row.
   `docs/notes/no-sidebar-override-1-gui.md`; nothing in the GUI shows whether a thread's
   Claude runs: its composer always sends, starting looks like working, a stopped thread
   reads as its status: `docs/notes/hide-connection-state.md`.
+* A pull request is held once in the window (`stores/pullRequests.ts`), under its repository
+  and number, and an answer replaces it only with a higher `revision`. The dashboard's and the
+  branches' lists (`stores/gh.ts`) are keys in their order; a detail is what only a detail
+  has. The Pull Requests page, the pull request tab, the sidebar's and the thread info card's
+  rows, Go to Pull Request and the composer's `#` join them while they render, so a change
+  shows in all of them in one commit, and only in the rows it is about. A copy that no list
+  and no detail names is dropped. A detail also keeps what the pull request had of its head
+  commit when it was read: after a push the lists have the new commit first, and until the
+  detail is read again its view shows its own, which a merge or a review names.
 * Pages are tabs, one of each per space (`view.pullrequests`, `view.projects`: the sidebar's
   rows and rail icons, a pane's "+", the palette; `docs/notes/sidebar-page-rows.md`):
   the Pull Requests page, and the Projects tab, whose location is in its params: an index of
@@ -1426,10 +1435,12 @@ the new command goes without it, reported on its row.
   it, so they agree whichever request brought the news. Only a detail whose commits and checks
   are of an older head than the record's keeps that head, with what belongs to it, and counts
   as old until it is read again: a merge or a review is guarded by the commits somebody was
-  shown. A list owns which pull requests it holds, and is kept a second time as the last poll
-  left it (`pr_lists.go`): that is what the next poll compares with for `PullRequestChanged`,
-  and what SQLite has. Results cached in SQLite so startup is instant and offline is
-  tolerable.
+  shown. A record's `revision` grows with each change to these fields and goes out with them,
+  so a client can tell which of two answers is the newer whatever order they arrive in; a
+  detail that is behind has none (0), which is older than any. A list owns which pull requests
+  it holds, and is kept a second time as the last poll left it (`pr_lists.go`): that is what
+  the next poll compares with for `PullRequestChanged`, and what SQLite has. Results cached in
+  SQLite so startup is instant and offline is tolerable.
 
 ## 10. Plugins
 

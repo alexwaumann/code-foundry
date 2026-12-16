@@ -4,11 +4,10 @@
  * worktree) → its branch → the branch's pull requests (branchPullRequestsResource).
  * Pure: the surface spec feeds it the stores' current state.
  */
-import type { BranchPullRequestsView, PullRequestView } from "@/api/gh";
+import type { PullRequestView } from "@/api/gh";
 import { deriveContext } from "@/stores/context";
 import { makeTab, pullRequestTabId, type Tab } from "@/shell/host";
 import { findWorktree, type ProjectsData } from "@/stores/projects";
-import type { ResourceEntry } from "@/stores/resource";
 import type { ThreadsData } from "@/stores/threads";
 import type { Selection } from "@/stores/ui";
 
@@ -55,15 +54,15 @@ export function pickPullRequest(prs: readonly PullRequestView[]): PullRequestVie
 
 /**
  * The pull request of the selection's branch, if its branch pull requests are loaded.
- * `entryOf` reads branchPullRequestsResource's entry for (slug, branch).
+ * `prsOf` are those of (slug, branch) as they are now; none while not loaded.
  */
 export function selectionPullRequest(
   sel: Selection,
   s: SelectionStores,
-  entryOf: (slug: string, branch: string) => ResourceEntry<BranchPullRequestsView> | undefined,
+  prsOf: (slug: string, branch: string) => readonly PullRequestView[],
 ): PrRef | null {
   const at = selectionBranch(sel, s);
   if (!at) return null;
-  const pr = pickPullRequest(entryOf(at.slug, at.branch)?.data?.pullRequests ?? []);
+  const pr = pickPullRequest(prsOf(at.slug, at.branch));
   return pr ? { slug: pr.repoSlug || at.slug, number: pr.number } : null;
 }

@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { startCommandNamed } from "@/keys/bindings";
 import { openAddProject, type AddProjectTab } from "@/stores/addProject";
 import { branchKey, branchPullRequestsResource } from "@/stores/gh";
+import { pullRequestsAt, usePullRequestsStore } from "@/stores/pullRequests";
 import { addProject, initGitIn, publishProject } from "@/stores/projectActions";
 import { useProjectsStore } from "@/stores/projects";
 import { endProjectRename, useProjectRenameStore } from "@/stores/projectRename";
@@ -83,7 +84,8 @@ function useOpenPullRequests(projectId: string): number {
       for (const r of releases) r();
     };
   }, [joined]);
-  return branchPullRequestsResource.store((s) => keys.filter((k) => s.entries[k]?.data?.pullRequests.some((p) => p.state === "open") === true).length);
+  const lists = branchPullRequestsResource.store(useShallow((s) => keys.map((k) => s.entries[k]?.data?.pullRequests ?? null)));
+  return usePullRequestsStore((s) => lists.filter((l) => l !== null && pullRequestsAt(s, l).some((p) => p.state === "open")).length);
 }
 
 function AgeCell({ ms }: { ms: number | null }) {

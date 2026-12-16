@@ -14,8 +14,8 @@ vi.mock("@/stores/prThreads", () => ({ startPrThread: services.start }));
 vi.mock("@/stores/prPanel", () => ({ linkPullRequestToThread: services.link }));
 vi.mock("@/stores/prTasks", () => ({ runPrTask: services.task }));
 vi.mock("@/stores/openThread", () => ({ openThread: services.open }));
-vi.mock("@/stores/gh", () => ({ pullRequestDetailResource: {}, pullRequestKey: () => "org/repo#2", useViewerLogin: () => "aria" }));
-vi.mock("@/stores/resource", () => ({ useResource: () => ({ data: { pullRequest: { headSha: "abc", state: "open", author: "kai" } } }) }));
+vi.mock("@/stores/gh", () => ({ pullRequestDetailResource: {}, pullRequestKey: () => "org/repo#2", usePullRequestDetail: () => ({ pullRequest: { headSha: "abc", state: "open", author: "kai" } }), useViewerLogin: () => "aria" }));
+vi.mock("@/stores/resource", () => ({ useResource: () => ({ data: {} }) }));
 vi.mock("@/components/pr/useTaskRouting", () => ({ useTaskRouting: () => ({ review: services.review }) }));
 vi.mock("@/components/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: "review-request" }] }) }));
 vi.mock("@/components/pr/useSpaceThreads", () => ({

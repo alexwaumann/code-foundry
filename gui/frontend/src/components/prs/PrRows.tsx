@@ -15,7 +15,7 @@ import {
   UserX,
   type LucideIcon,
 } from "lucide-react";
-import { createContext, Fragment, useContext, useMemo, type ReactNode } from "react";
+import { createContext, Fragment, memo, useContext, useMemo, type ReactNode } from "react";
 import type { PullRequestView } from "@/api/gh";
 import { YOUR_REVIEW_SPECS } from "@/components/pr/review";
 import { statusPill, toneText } from "@/components/pr/tones";
@@ -151,8 +151,14 @@ function Row({ section, pr, className, cells }: { section: Section; pr: PullRequ
   );
 }
 
+/**
+ * Whether a row's props are the same to it. The page model makes new rows whenever any pull
+ * request changes; a pull request that did not change is the same object, and the rest of a
+ * row (a status) follows from it. So one change renders one row of a hundred.
+ */
+const sameRow = (a: { row: { pr: PullRequestView }; viewer?: string }, b: { row: { pr: PullRequestView }; viewer?: string }): boolean => a.row.pr === b.row.pr && a.viewer === b.viewer;
 
-export function NeedsReviewRow({ row, viewer }: { row: NeedsRow; viewer: string }) {
+export const NeedsReviewRow = memo(function NeedsReviewRow({ row, viewer }: { row: NeedsRow; viewer: string }) {
   const { pr, why } = row;
   const look = WHY_LOOK[why];
   return (
@@ -171,9 +177,9 @@ export function NeedsReviewRow({ row, viewer }: { row: NeedsRow; viewer: string 
       }}
     />
   );
-}
+}, (a, b) => sameRow(a, b) && a.row.why === b.row.why);
 
-export function ReviewedByYouRow({ row, viewer }: { row: ReviewedRow; viewer: string }) {
+export const ReviewedByYouRow = memo(function ReviewedByYouRow({ row, viewer }: { row: ReviewedRow; viewer: string }) {
   const { pr, verdict } = row;
   const look = VERDICT_LOOK[verdict];
   return (
@@ -194,9 +200,9 @@ export function ReviewedByYouRow({ row, viewer }: { row: ReviewedRow; viewer: st
       }}
     />
   );
-}
+}, (a, b) => sameRow(a, b) && a.row.verdict === b.row.verdict);
 
-export function AuthoredPrRow({ row }: { row: AuthoredRow }) {
+export const AuthoredPrRow = memo(function AuthoredPrRow({ row }: { row: AuthoredRow }) {
   const { pr, status } = row;
   const comments = pr.comments + pr.reviews;
   return (
@@ -220,10 +226,10 @@ export function AuthoredPrRow({ row }: { row: AuthoredRow }) {
       }}
     />
   );
-}
+}, sameRow);
 
 /** Someone else's open pull request in a tracked repository (its repository is the group label above it). */
-export function OtherPrRow({ row, viewer }: { row: OtherRow; viewer: string }) {
+export const OtherPrRow = memo(function OtherPrRow({ row, viewer }: { row: OtherRow; viewer: string }) {
   const { pr, status } = row;
   return (
     <Row
@@ -240,10 +246,10 @@ export function OtherPrRow({ row, viewer }: { row: OtherRow; viewer: string }) {
       }}
     />
   );
-}
+}, sameRow);
 
 /** A merge this week (its repository is the group label above it); one not involving the viewer (the project-wide list only) is dimmed. */
-export function MergedRow({ row, viewer }: { row: MergedRowModel; viewer: string }) {
+export const MergedRow = memo(function MergedRow({ row, viewer }: { row: MergedRowModel; viewer: string }) {
   const { pr, involved } = row;
   return (
     <Row
@@ -259,7 +265,7 @@ export function MergedRow({ row, viewer }: { row: MergedRowModel; viewer: string
       }}
     />
   );
-}
+}, (a, b) => sameRow(a, b) && a.row.involved === b.row.involved);
 
 /**
  * A capped project-wide list's last line: how many of GitHub's matches show, and the

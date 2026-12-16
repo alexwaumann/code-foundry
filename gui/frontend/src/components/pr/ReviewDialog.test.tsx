@@ -11,6 +11,7 @@ vi.mock("@/api/dictation", async (orig) => ({ ...(await orig<typeof import("@/ap
 const { usePrPanelStore } = await import("@/stores/prPanel");
 const { pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh");
 const { openReviewDialog, useReviewDialogStore } = await import("@/stores/reviewDialog");
+const { takePullRequests } = await import("@/stores/pullRequests");
 const { requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 const { ReviewDialog } = await import("./ReviewDialog");
 const { fakeDictation, dictationSnap } = await import("@/test/dictation");
@@ -22,14 +23,15 @@ const KEY = pullRequestKey(REF.slug, REF.number);
 
 function detail(author = "kim", state = "open", headSha = "c0ffee"): PullRequestDetailView {
   return {
-    pullRequest: { state, author, headSha, number: 7, title: "feat(gui): virtualized sidebar tree with thread rows" },
+    pullRequest: { repoSlug: REF.slug, number: 7, revision: 0, state, author, headSha, title: "feat(gui): virtualized sidebar tree with thread rows" },
     reviewers: [],
     viewerCanUpdate: true,
   } as unknown as PullRequestDetailView;
 }
 
 function setDetail(d: PullRequestDetailView | null): void {
-  pullRequestDetailResource.store.setState({ entries: d ? { [KEY]: { data: d, error: null, loading: false } } : {} });
+  if (d) pullRequestDetailResource.set(KEY, { data: d });
+  else pullRequestDetailResource.store.setState({ entries: {} });
 }
 
 beforeEach(() => {
@@ -160,6 +162,16 @@ describe("ReviewDialog", () => {
         openReviewDialog(REF, "comment");
       });
     }
+  });
+
+  it("the lists have a push that the page does not show yet: the review is of the commit on the page", async () => {
+    submitReview.mockResolvedValue(false);
+    takePullRequests([detail("kim", "open", "badcafe").pullRequest]);
+    show("approve");
+    fireEvent.click(confirm());
+    await vi.waitFor(() => {
+      expect(submitReview).toHaveBeenLastCalledWith(REF, "approve", "", "c0ffee");
+    });
   });
 
   it("Escape and Cancel shut it without sending, keeping the text", () => {

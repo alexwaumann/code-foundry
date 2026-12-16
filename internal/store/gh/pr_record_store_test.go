@@ -117,6 +117,9 @@ func TestADetailNamesTheHeadOfItsContents(t *testing.T) {
 			if shown := d.Commits[len(d.Commits)-1].SHA; d.PullRequest.HeadSHA != shown || d.PullRequest.BaseSHA != b1 {
 				t.Errorf("the detail says %s on %s, and shows the commits up to %s", d.PullRequest.HeadSHA, d.PullRequest.BaseSHA, shown)
 			}
+			if p, _ := w.s.CachedPullRequest("o/r", 1); d.PullRequest.Revision != 0 || p.Revision == 0 {
+				t.Errorf("the detail has revision %d and the lists %d, want the detail to be the older", d.PullRequest.Revision, p.Revision)
+			}
 			settleWorker(t, w.s)
 			if diff, err := w.s.PullRequestDiff(ctx, "o/r", 1, false); err != nil || diff.HeadSHA != h1 || diff.BaseSHA != b1 || len(raw.calls()) != 1 {
 				t.Errorf("the diff is of %s...%s (%v) after %d requests, want the one shown before", diff.BaseSHA, diff.HeadSHA, err, len(raw.calls()))

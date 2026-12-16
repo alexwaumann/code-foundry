@@ -72,6 +72,7 @@ type PullRequest struct {
 	NodeID string `json:"nodeId"`
 	// Revision is a whole number that grows when a field above changes. Of two answers about
 	// one pull request, from any operations, the one with the higher revision is the newer.
+	// It is 0, older than any, in a detail that still shows the commit before a push.
 	Revision float64 `json:"revision"`
 }
 

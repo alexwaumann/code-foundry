@@ -182,13 +182,14 @@ interface CheckCounts {
 
 /**
  * The checks' counts: from the list (approval runs left out), else from the rollup (a
- * detail built from a summary lists none). A truncated list counts the larger of the
+ * detail built from a summary lists none, and a list read before the rollup moved has the old
+ * ones). A truncated list counts the larger of the
  * rollup's and the list's per state: neither alone sees every check.
  */
 function checkCounts(d: PullRequestDetailView, checks: CheckView[]): CheckCounts {
   const r = d.pullRequest.checks;
   const rollupFailing = r.state === "failure" || r.state === "error";
-  if (d.checks.length === 0) return { failed: r.failed, running: r.pending, passed: r.passed, skipped: r.skipped, failing: r.failed === 0 && rollupFailing };
+  if (d.checks.length === 0 || d.checksBehind) return { failed: r.failed, running: r.pending, passed: r.passed, skipped: r.skipped, failing: r.failed === 0 && rollupFailing };
   const n = { failed: 0, running: 0, passed: 0, skipped: 0, failing: false };
   for (const c of checks) {
     const t = checkTone(c);

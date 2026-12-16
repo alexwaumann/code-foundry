@@ -70,7 +70,7 @@ function detail(s: Shape = {}): PullRequestDetailView {
     reviewRequests: [],
     isCrossRepository: false,
     headRepoSlug: "o/r",
-    partial: false,
+    partial: false, nodeId: "", revision: 0,
     ...s.pr,
   };
   return {
@@ -88,6 +88,7 @@ function detail(s: Shape = {}): PullRequestDetailView {
     reviewThreadsTruncated: false,
     checks: [check("build"), check("lint")],
     checksTruncated: false,
+    checksBehind: false,
     mergeCommitSha: "",
     mergedBy: "",
     closedAtMs: null,
@@ -262,6 +263,13 @@ describe("readiness: headline, rows and footer", () => {
       headline: "Ready to merge",
       rows: ["checks neutral: No checks", "review success: Approved", "mergeable success: No conflicts with trunk"],
       footer: { review: true, main: "merge" },
+    },
+    {
+      name: "a check list from before the rollup moved gives way to the rollup's counts",
+      s: { d: { checksBehind: true }, pr: { mergeState: "blocked", checks: { state: "failure", total: 5, passed: 3, failed: 1, pending: 1, skipped: 0 } } },
+      headline: "Not ready to merge",
+      rows: ["checks failure: 1 check failing · 1 pending · 3 passed", "review success: Approved", "mergeable success: No conflicts with trunk"],
+      footer: { review: true, main: "auto-merge" },
     },
     {
       name: "a detail without a check list counts from the rollup",

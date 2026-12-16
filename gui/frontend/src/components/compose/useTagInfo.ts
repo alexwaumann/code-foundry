@@ -1,12 +1,14 @@
+import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { prStateLook } from "@/components/prs/prState";
 import { useNow } from "@/lib/clock";
+import { prKey } from "@/lib/knownPrs";
 import { threadLabel } from "@/lib/prompt";
 import { statusLine, statusText } from "@/lib/statusLine";
 import { NO_PROJECT } from "@/lib/threadRow";
+import { DASHBOARD_KEY, dashboardResource, useKnownPullRequest } from "@/stores/gh";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
-import { useKnownPullRequest } from "@/stores/knownPrs";
 import { PR_ACCENT } from "./tagStyle";
 
 /** What a thread tag shows (the composer's and the sent bubble's): its current name, project and status. */
@@ -47,8 +49,9 @@ interface PrTagInfo {
 }
 
 export function usePrTagInfo(slug: string, number: number): PrTagInfo {
-  // The shared list's read of it (stores/knownPrs.ts), so the tooltip says what the `#` card said.
-  const pr = useKnownPullRequest(slug, number);
+  // The copy that the `#` card lists, so the tooltip says what the card said.
+  useEffect(() => dashboardResource.watch(DASHBOARD_KEY), []);
+  const pr = useKnownPullRequest(prKey(slug, number));
   const look = prStateLook(pr?.state ?? null, pr?.draft ?? false);
   return { title: pr?.title ?? "", accent: PR_ACCENT[look.tone], state: look.label };
 }

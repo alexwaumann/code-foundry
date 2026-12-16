@@ -83,6 +83,8 @@ export function prSummary(t0: number, repoSlug: string, number: number, title: s
     isCrossRepository: false,
     headRepoSlug: "",
     partial: false,
+    nodeId: `PR_${repoSlug}_${String(number)}`,
+    revision: 0,
     ...rest,
   };
 }
@@ -103,6 +105,7 @@ function detailBase(pr: PullRequestView, t0: number): PullRequestDetailView {
     reviewThreadsTruncated: false,
     checks: [],
     checksTruncated: false,
+    checksBehind: false,
     mergeCommitSha: "",
     mergedBy: "",
     closedAtMs: null,
@@ -671,6 +674,8 @@ class PrWorld {
       await this.gate("pr.merge");
       if (pr.state !== "open") throw this.refuse(`pull request #${String(n)} is ${pr.state}, not open`);
       if (this.failNext.delete("pr.merge")) throw this.refuse(`pull request #${String(n)} changed on GitHub since it was loaded (${pr.headRef} has new commits); refresh and review it before merging`);
+      const shown = inv.args["head-sha"] ?? "";
+      if (shown !== "" && shown !== pr.headSha) throw this.refuse(`pull request #${String(n)} changed on GitHub since it was loaded (${pr.headRef} has new commits); refresh and review it before merging`);
       const sha = `e2e${String(n).padStart(4, "0")}${"0".repeat(33)}`;
       const merged: PullRequestView = { ...pr, state: "merged", mergedAtMs: Date.now(), updatedAtMs: Date.now(), mergeable: null, mergeState: "" };
       this.details.set(key(slug, n), { ...d, pullRequest: merged, mergeCommitSha: sha, mergedBy: VIEWER, closedAtMs: Date.now() });
@@ -794,6 +799,35 @@ class PrWorld {
 /** The world the fakes read; seedPrWorld replaces it. */
 let prWorld = new PrWorld();
 
+let revision = 0;
+const revisions = new Map<string, { of: string; revision: number }>();
+
+/**
+ * A pull request as every answer of the daemon has it: the world's one record of it (the
+ * detail's when it has one), with the next revision when that changed since it was last told.
+ */
+function told(row: PullRequestView): PullRequestView {
+  const pr = prWorld.detail(row.number, row.repoSlug)?.pullRequest ?? row;
+  const k = key(pr.repoSlug, pr.number);
+  const of = JSON.stringify(pr);
+  if (revisions.get(k)?.of !== of) revisions.set(k, { of, revision: ++revision });
+  return { ...structuredClone(pr), revision: revisions.get(k)?.revision ?? 0 };
+}
+
+/** A read of the dashboard as it is told (told). */
+function toldDashboard(d: DashboardView): DashboardView {
+  const list = (l: PullRequestView[]) => l.map(told);
+  return {
+    ...structuredClone(d),
+    authored: list(d.authored),
+    reviewRequested: list(d.reviewRequested),
+    reviewed: list(d.reviewed),
+    recentlyMerged: list(d.recentlyMerged),
+    projectOpen: { ...d.projectOpen, pullRequests: list(d.projectOpen.pullRequests) },
+    projectMerged: { ...d.projectMerged, pullRequests: list(d.projectMerged.pullRequests) },
+  };
+}
+
 /** A fresh world with its command handlers installed (call after resetDaemon, in beforeEach). */
 export function seedPrWorld(): PrWorld {
   prWorld = new PrWorld();
@@ -805,7 +839,8 @@ export function seedPrWorld(): PrWorld {
 export const prGhFakes = {
   getPullRequestDetail: (slug: string, number: number): Promise<PullRequestDetailView> => {
     try {
-      return Promise.resolve(structuredClone(prWorld.readDetail(slug, number)));
+      const d = prWorld.readDetail(slug, number);
+      return Promise.resolve({ ...structuredClone(d), pullRequest: told(d.pullRequest) });
     } catch (err) {
       return Promise.reject(err instanceof Error ? err : new Error(String(err)));
     }
@@ -814,7 +849,7 @@ export const prGhFakes = {
   getDashboard: (_conn?: unknown, _signal?: AbortSignal, opts?: { watchProjects?: boolean }): Promise<DashboardView> => {
     prWorld.reads.dashboard++;
     prWorld.reads.dashboardWatch.push(opts?.watchProjects === true);
-    return Promise.resolve(structuredClone(prWorld.dashboard));
+    return Promise.resolve(toldDashboard(prWorld.dashboard));
   },
   getViewer: () => Promise.resolve({ login: VIEWER, name: "Alex", url: `https://github.com/${VIEWER}` }),
 };

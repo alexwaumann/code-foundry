@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { useNow } from "@/lib/clock";
 import { SegmentedTabs } from "@/components/ui/panel";
-import { pullRequestDetailResource, pullRequestKey } from "@/stores/gh";
+import { pullRequestDetailResource, pullRequestKey, useKnownPullRequest, usePullRequestDetail } from "@/stores/gh";
 import { useCurrentTarget } from "@/shell/host";
 import { pullRequestDiffResource, warmPullRequestDiff } from "@/stores/prDiff";
 import { innerTabOf, refreshPullRequest, setInnerTab, usePrPanelStore, type PrInnerTab } from "@/stores/prPanel";
@@ -23,7 +23,6 @@ import { HeaderStatus, SeededHeaderStatus, SeededReadinessCards } from "./Readin
 import { useReadiness, useSeedReadiness } from "./useReadiness";
 import { detailFresh, statusTone } from "./readiness";
 import { seedDetail } from "./seed";
-import { useSeedRow } from "./useSeedRow";
 
 const innerTabs: { id: PrInnerTab; label: string; testId: string }[] = [
   { id: "overview", label: "Overview", testId: "pr-tab-overview" },
@@ -251,12 +250,13 @@ export function PullRequestSurface({ tabId, slug, number }: { tabId: string; slu
   const prRef = useMemo<PrRef>(() => ({ slug, number }), [slug, number]);
   const key = pullRequestKey(slug, number);
   useEffect(() => pullRequestDetailResource.watch(key), [key]);
-  const d = pullRequestDetailResource.store((s) => s.entries[key]?.data ?? null);
+  const d = usePullRequestDetail(key);
   const error = pullRequestDetailResource.store((s) => s.entries[key]?.error ?? null);
   const inner = usePrPanelStore((s) => innerTabOf(s.byTab[tabKey]));
   const [shortRef, short] = useShortPane();
-  const seedRow = useSeedRow(key, d === null);
-  const seed = useMemo(() => (seedRow ? seedDetail(seedRow) : null), [seedRow]);
+  // A poll's partial row (no title) and a state this GUI cannot name have nothing to show yet.
+  const known = useKnownPullRequest(d === null ? key : null);
+  const seed = useMemo(() => (known && !known.partial && known.state !== "unknown" ? seedDetail(known) : null), [known]);
   useDiffWarm(key, d);
   // The composer under the header: Ask a question (a review is the review dialog, ReviewDialog).
   const [composer, setComposer] = useState<"ask" | null>(null);

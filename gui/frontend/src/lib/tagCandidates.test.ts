@@ -15,10 +15,10 @@ const thread = (id: string, name: string, o: Partial<ThreadCandidate> = {}): Thr
 });
 
 const pr = (slug: string, number: number, title: string, o: Partial<PullRequestView> = {}): PullRequestView =>
-  ({ repoSlug: slug, number, title, state: "open", draft: false, updatedAtMs: 0, partial: false, url: "", ...o }) as PullRequestView;
+  ({ repoSlug: slug, number, title, state: "open", draft: false, updatedAtMs: 0, partial: false, nodeId: "", revision: 0, url: "", ...o }) as PullRequestView;
 
 /** The known list of these reads and links (lib/knownPrs.ts). */
-const known = (prs: readonly PullRequestView[], linked: readonly LinkedPrRef[] = []): KnownPr[] => knownPullRequests([prs], linked);
+const known = (prs: readonly PullRequestView[], linked: readonly LinkedPrRef[] = []): KnownPr[] => knownPullRequests(prs, linked);
 const link = (slug: string, number: number): LinkedPrRef => ({ slug, number, url: `https://github.com/${slug}/pull/${String(number)}` });
 
 describe("threadScore", () => {

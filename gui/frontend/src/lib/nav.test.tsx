@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNav } from "./nav";
 import { NavProvider, NavRow } from "./NavRow";
@@ -79,4 +79,16 @@ describe("useNav's follow", () => {
       ["c", "c"],
     ]);
   });
+});
+
+it("new items under the same cursor leave the rows' context as it was, and a click runs the new item's action", () => {
+  const { result, rerender } = renderHook(({ items }) => useNav(items), { initialProps: { items: [{ key: "a", activate: vi.fn() }] } });
+  const before = result.current.ctx;
+  const items = [{ key: "a", activate: vi.fn() }];
+  rerender({ items });
+  expect(result.current.ctx).toBe(before);
+  act(() => {
+    before.activate("a");
+  });
+  expect(items[0]?.activate).toHaveBeenCalledOnce();
 });

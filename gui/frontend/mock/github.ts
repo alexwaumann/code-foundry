@@ -24,6 +24,7 @@ import { PrDetailWorld } from "./prDetail";
 import { PrDiffWorld } from "./prDiff";
 import { cleanPath, PrDetailError, normalizeSlug } from "./ghRules";
 import { applyMark, changedEvent, diffSeen, seenOf, type MarkedLists, type Seen } from "./ghMarks";
+import { PrRecords } from "./ghRecords";
 import { goQuote } from "./invoke";
 import { PullRequestChangeKind } from "../src/gen/codefoundry/v1/gh_pb";
 
@@ -39,6 +40,7 @@ export interface PrInit {
   headRef: string;
   /** The head commit; the merge button sends it as pr.merge's head-sha. */
   headSha?: string;
+  baseSha?: string;
   isCrossRepository?: boolean;
   baseRef: string;
   createdAt?: Timestamp;
@@ -64,6 +66,9 @@ export interface PrInit {
   reviewCommits?: boolean;
   /** gh.PullRequest.Partial (not on the wire): known only by its fingerprint, its detail not fetched yet. */
   partial?: boolean;
+  /** Set when it is told (mock/ghRecords.ts). */
+  nodeId?: string;
+  revision?: number;
 }
 /** One project-wide search (GetDashboardResponse.project_open / project_merged). */
 interface ProjectListInit {
@@ -164,6 +169,7 @@ export class GhWorld {
   authenticated = true;
   /** What the last poll saw of each listed pull request (pr_changes.go's previous summaries), by "slug#n". */
   private seen = new Map<string, Seen>();
+  private records = new PrRecords();
   /** The open list a closed pull request left, for its reopen (localMark.originSection). */
   private closedFrom = new Map<string, "authored" | "reviewRequested" | "reviewed">();
   /** Branches polled since the reset that no fixture lists: when ("slug\0head" → ms). */
@@ -222,6 +228,7 @@ export class GhWorld {
     this.cold = false;
     this.authenticated = true;
     this.seen = new Map();
+    this.records = new PrRecords();
     this.closedFrom = new Map();
     this.polledBranches = new Map();
     this.detailRequested = new Map();
@@ -414,13 +421,14 @@ export class GhWorld {
       publishGh: this.publishGh,
       findPr: (slug, number) => this.findPr(slug, number),
       hasRepo: (slug) => this.hasRepo(slug),
+      told: (pr) => this.records.told(pr),
       makePr: (slug, number, title, o) => this.pr(slug, number, title, o),
       addAuthored: (pr) => {
         // A poll finds it: the dashboard, then the pull request new in the viewer's scope.
         this.dashboard = { ...this.dashboard, authored: [pr, ...this.dashboard.authored], fetchedAt: timestampFromDate(new Date()) };
         this.publishGh({ event: { case: "dashboardUpdated", value: { fetchedAt: this.dashboard.fetchedAt } } });
         this.seen.set(`${pr.repoSlug.toLowerCase()}#${String(pr.number)}`, seenOf(pr));
-        this.publishGh(changedEvent(pr, [{ kind: PullRequestChangeKind.APPEARED }]));
+        this.publishGh(changedEvent(this.records.told(pr), [{ kind: PullRequestChangeKind.APPEARED }]));
       },
       mark: (slug, number, patch) => {
         this.mark(slug, number, patch);
@@ -477,7 +485,7 @@ export class GhWorld {
     const after = seenOf(row);
     this.seen.set(key, after);
     const changes = before ? diffSeen(before, after, VIEWER) : [];
-    if (changes.length > 0) this.publishGh(changedEvent(row, changes));
+    if (changes.length > 0) this.publishGh(changedEvent(this.records.told(row), changes));
   }
 
   /** The slugs of the registered projects' GitHub repositories, sorted (the store's tracked set). */
@@ -618,7 +626,19 @@ export class GhWorld {
       const none = { pullRequests: [], totalCount: 0, searchUrl: "" };
       return { ...this.dashboard, authored: [], reviewRequested: [], reviewed: [], recentlyMerged: [], projectOpen: none, projectMerged: none, dashboardsDisabled: true, authenticated: this.authenticated, trackedSlugs };
     }
-    return { ...this.dashboard, authenticated: this.authenticated, trackedSlugs };
+    const d = this.dashboard;
+    const told = (l: PrInit[]) => l.map((p) => this.records.told(p));
+    return {
+      ...d,
+      authored: told(d.authored),
+      reviewRequested: told(d.reviewRequested),
+      reviewed: told(d.reviewed),
+      recentlyMerged: told(d.recentlyMerged),
+      projectOpen: { ...d.projectOpen, pullRequests: told(d.projectOpen.pullRequests) },
+      projectMerged: { ...d.projectMerged, pullRequests: told(d.projectMerged.pullRequests) },
+      authenticated: this.authenticated,
+      trackedSlugs,
+    };
   }
 
   /** What a daemon holds before its first poll: empty lists and no fetch time. */
@@ -646,7 +666,7 @@ export class GhWorld {
     const slug = normalizeSlug(repoSlug);
     const a = this.activity.get(slug) ?? { repoSlug: slug, stats: {}, recentlyMerged: [] };
     const merged = this.dashboardsEnabled() ? this.dashboard.recentlyMerged.filter((p) => p.repoSlug === slug) : [];
-    return { ...a, tracked: this.trackedSlugs().includes(slug), recentlyMerged: merged };
+    return { ...a, tracked: this.trackedSlugs().includes(slug), recentlyMerged: merged.map((p) => this.records.told(p)) };
   }
 
   getBranchPullRequests(slug: string, head: string) {
@@ -684,7 +704,7 @@ export class GhWorld {
     return keys.map(({ slug, head, k }) => {
       const polled = this.polledBranches.get(k);
       const fetchedAt = polled === -1 ? undefined : this.branchFetchedAt(k);
-      return { repoSlug: slug, headRef: head, pullRequests: this.branches.get(k) ?? [], fetchedAt, lastError: "" };
+      return { repoSlug: slug, headRef: head, pullRequests: (this.branches.get(k) ?? []).map((p) => this.records.told(p)), fetchedAt, lastError: "" };
     });
   }
 

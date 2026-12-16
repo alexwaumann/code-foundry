@@ -1,40 +1,22 @@
 import { useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { DashboardView, PullRequestView } from "@/api/gh";
-import { bestRead, knownPullRequests, prKey, type KnownPr, type LinkedPrRef } from "@/lib/knownPrs";
-import { branchPullRequestsResource, DASHBOARD_KEY, dashboardResource, isProjectsWatched, pullRequestDetailResource, watchProjects } from "./gh";
+import { knownPullRequests, prKey, type KnownPr, type LinkedPrRef } from "@/lib/knownPrs";
+import { DASHBOARD_KEY, dashboardResource, watchProjects } from "./gh";
 import { prefetchPullRequest } from "./prPrefetch";
+import { pullRequestAt, usePullRequestsStore } from "./pullRequests";
 import { useThreadsStore } from "./threads";
 
 /**
- * The one list of pull requests the GUI knows (lib/knownPrs.ts,
- * docs/notes/known-pull-requests.md): what every picker reads (the composer's `#`, a pull
- * request tag's tooltip, the Go to Pull Request page), so none of them can disagree with
- * the Pull Requests page or a thread's linked PR tag.
+ * The one list of pull requests the GUI knows (lib/knownPrs.ts): what every picker reads (the
+ * composer's `#`, the Go to Pull Request page). A pull request tag's tooltip reads one of them
+ * (stores/gh useKnownPullRequest).
  */
 
 const SEP = "\u0001";
-const NO_LISTS: readonly (readonly PullRequestView[])[] = [];
-const NO_ROWS: readonly PullRequestView[] = [];
 const NO_LINKS: readonly string[] = [];
 
-/** The dashboard's lists: the viewer's four, then the project-wide two when `projects`. */
-function dashboardLists(d: DashboardView | null | undefined, projects: boolean): readonly (readonly PullRequestView[])[] {
-  if (!d) return NO_LISTS;
-  const mine = [d.authored, d.reviewRequested, d.reviewed, d.recentlyMerged];
-  return projects ? [...mine, d.projectOpen.pullRequests, d.projectMerged.pullRequests] : mine;
-}
-
-/** Every cached branch list's pull requests (stable arrays: the store's own). */
-const branchLists = (s: ReturnType<typeof branchPullRequestsResource.store.getState>): (readonly PullRequestView[])[] =>
-  Object.values(s.entries).flatMap((e) => (e.data ? [e.data.pullRequests] : []));
-
-/** Every cached detail's pull request, as one-row lists (the store's own objects). */
-const detailRows = (s: ReturnType<typeof pullRequestDetailResource.store.getState>): PullRequestView[] =>
-  Object.values(s.entries).flatMap((e) => (e.data ? [e.data.pullRequest] : []));
-
 export interface KnownPullRequests {
-  /** Each pull request once, with its freshest read (lib/knownPrs KnownPr); empty while not watching. */
+  /** Each pull request once (lib/knownPrs KnownPr); empty while not watching. */
   list: readonly KnownPr[];
   /** The dashboard's first read has settled (data or an error): until then a picker shows no card. */
   loaded: boolean;
@@ -43,11 +25,10 @@ export interface KnownPullRequests {
 const NOT_WATCHING: KnownPullRequests = { list: [], loaded: false };
 
 /**
- * Every pull request the GUI knows, while `watch`: the viewer's four dashboard lists, the
- * project-wide lists (open and merged this week in every tracked repository), every cached
- * branch list, every cached detail, and every thread's linked pull requests; each once,
- * the freshest read winning (lib/knownPrs betterRead), a linked one nothing has read
- * kept without a read. Every repository: a picker ranks the draft's own first.
+ * Every pull request the GUI knows, while `watch`: those the window has a copy of (the
+ * dashboard's lists, the project-wide ones with them, the branches' and the details on hand)
+ * and every thread's linked ones, one nothing has read kept without a copy. Every
+ * repository: a picker ranks the draft's own first.
  *
  * Watching holds the dashboard's watch and the project-wide lists' lease
  * (stores/gh watchProjects, as the Pull Requests page does while mounted), so those lists
@@ -65,41 +46,25 @@ export function useKnownPullRequests(watch: boolean): KnownPullRequests {
       releaseProjects();
     };
   }, [watch]);
-  const entry = dashboardResource.store((s) => (watch ? (s.entries[DASHBOARD_KEY] ?? null) : null));
-  const branches = branchPullRequestsResource.store(useShallow((s) => (watch ? branchLists(s) : NO_LISTS)));
-  const details = pullRequestDetailResource.store(useShallow((s) => (watch ? detailRows(s) : NO_ROWS)));
+  const loaded = dashboardResource.store((s) => {
+    const entry = watch ? s.entries[DASHBOARD_KEY] : undefined;
+    return entry !== undefined && (entry.data !== null || entry.error !== null);
+  });
+  const read = usePullRequestsStore((s) => (watch ? s : null));
   // Primitive strings: a thread update that leaves its links alone re-renders nothing.
   const links = useThreadsStore(
     useShallow((s) => (watch ? Object.values(s.byId).flatMap((t) => t.linkedPullRequests.map((l) => [l.slug, String(l.number), l.url].join(SEP))) : NO_LINKS)),
   );
-  const data = entry?.data ?? null;
-  const loaded = entry !== null && (entry.data !== null || entry.error !== null);
   return useMemo(() => {
-    if (!watch) return NOT_WATCHING;
+    if (read === null) return NOT_WATCHING;
     const linked = links.map((l): LinkedPrRef => {
       const [slug = "", n = "0", url = ""] = l.split(SEP);
-      return { slug, number: Number(n), url };
+      // By the name the pull request has now: a link keeps the one its repository had.
+      const pr = pullRequestAt(read, prKey(slug, Number(n)));
+      return pr ? { slug: pr.repoSlug, number: pr.number, url } : { slug, number: Number(n), url };
     });
-    // The project lists are read only while the lease is held (here, always): otherwise
-    // they may be frozen at an earlier visit's (docs/notes/perf-gh-gate-poll-projects.md).
-    return { list: knownPullRequests([details, ...dashboardLists(data, true), ...branches], linked), loaded };
-  }, [watch, data, branches, details, links, loaded]);
-}
-
-/**
- * The freshest read of one pull request in the same caches (a tag's tooltip), without
- * building the whole list: its cached detail, the dashboard's lists and every cached branch
- * list; null when none has it. Watches the dashboard (the key every reader shares) but not
- * the project-wide lease: their lists count only while some view holds it, since a list
- * frozen at an earlier visit could name a merged pull request open.
- */
-export function useKnownPullRequest(slug: string, number: number): PullRequestView | null {
-  const key = prKey(slug, number);
-  useEffect(() => dashboardResource.watch(DASHBOARD_KEY), []);
-  const detail = pullRequestDetailResource.store((s) => s.entries[key]?.data?.pullRequest ?? null);
-  const dashboard = dashboardResource.store((s) => bestRead(dashboardLists(s.entries[DASHBOARD_KEY]?.data, isProjectsWatched()), key));
-  const branch = branchPullRequestsResource.store((s) => bestRead(branchLists(s), key));
-  return bestRead([[detail, dashboard, branch].filter((p): p is PullRequestView => p !== null)], key);
+    return { list: knownPullRequests(Object.values(read.byKey), linked), loaded };
+  }, [read, links, loaded]);
 }
 
 /**

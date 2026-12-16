@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
 import type { DashboardView, PullRequestView } from "@/api/gh";
+import { dashboardView } from "@/test/pullRequests";
 
 const m = vi.hoisted(() => ({ startCommandNamed: vi.fn<(name: string) => boolean>(() => true) }));
 vi.mock("@/keys/bindings", async (orig) => ({ ...(await orig<typeof import("@/keys/bindings")>()), startCommandNamed: m.startCommandNamed }));
@@ -21,13 +22,14 @@ const { HOME, PROJECTS_INDEX, projectPage, useUiStore, workspacePage } = await i
 
 const cmd = (name: string, title: string, keybindings: string[] = []): CommandView => ({ name, title, description: "", category: "View", args: [], keybindings, available: true });
 const pr = (number: number, o: Partial<PullRequestView> = {}) =>
-  ({ repoSlug: "o/r", number, state: "open", draft: false, title: `PR ${String(number)}`, headSha: "h", reviewRequests: [], latestReviews: [], updatedAtMs: 1, partial: false, ...o }) as unknown as PullRequestView;
+  ({ repoSlug: "o/r", number, state: "open", draft: false, title: `PR ${String(number)}`, headSha: "h", reviewRequests: [], latestReviews: [], updatedAtMs: 1, partial: false, nodeId: "", revision: 0, ...o }) as unknown as PullRequestView;
 const dashboard = (reviewRequested: PullRequestView[], reviewed: PullRequestView[] = []) =>
-  ({ viewer: { login: "me" }, authored: [], reviewRequested, reviewed, recentlyMerged: [] }) as unknown as DashboardView;
+  dashboardView({ viewer: { login: "me", name: "", url: "" }, reviewRequested, reviewed });
 
 function setDashboard(d: DashboardView | null): void {
   act(() => {
-    dashboardResource.store.setState({ entries: d ? { [DASHBOARD_KEY]: { data: d, error: null, loading: false } } : {} });
+    if (d) dashboardResource.set(DASHBOARD_KEY, { data: d });
+    else dashboardResource.store.setState({ entries: {} });
   });
 }
 

@@ -11,9 +11,10 @@ import type { BridgeSource } from "@/lib/bridge";
 import { useActionsStore } from "./actions";
 import { emberBoardHeld, useEmberStore } from "./ember";
 import { onDaemonEvent } from "./events";
-import { DASHBOARD_KEY, dashboardResource, watchProjects } from "./gh";
+import { dashboard, DASHBOARD_KEY, dashboardResource, watchProjects } from "./gh";
 import { usePluginsStore } from "./plugins";
 import { useProjectsStore } from "./projects";
+import { usePullRequestsStore } from "./pullRequests";
 import { useSettingsStore } from "./settings";
 import { useTerminalsStore } from "./terminals";
 import { useThreadStore } from "./thread";
@@ -73,11 +74,11 @@ export const bridgeSources: Record<BridgeSource, SourceSpec> = {
   },
   // The PR dashboard (every repository): held while subscribed, as the PRs page holds it.
   gh: {
-    snapshot: () => dashboardResource.store.getState().entries[DASHBOARD_KEY]?.data ?? undefined,
-    subscribe: (_threadId, cb) => {
+    snapshot: () => dashboard() ?? undefined,
+    subscribe: (threadId, cb) => {
       const release = dashboardResource.watch(DASHBOARD_KEY);
       const releaseProjects = watchProjects();
-      const stop = dashboardResource.store.subscribe(cb);
+      const stop = onStores(dashboardResource.store, usePullRequestsStore)(threadId, cb);
       return () => {
         stop();
         releaseProjects();

@@ -22,8 +22,7 @@ import { CopyIcon } from "@/components/copy/CopyButton";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Tip } from "@/components/ui/tooltip";
 import { fileTotals } from "@/components/diff/files";
-import { fresher } from "@/components/sidebar/linkedPrTag";
-import { useSummaryPrViews } from "@/components/sidebar/useLinkedPrs";
+import { useLinkedPrViews, usePolledPullRequests } from "@/components/sidebar/useLinkedPrs";
 import {
   commits,
   conflictsLabel,
@@ -247,10 +246,9 @@ function PrRowView({ row, sub = false }: { row: PrRow; sub?: boolean }) {
 }
 
 /**
- * The thread's linked pull requests as rows (lib/threadInfo prRows): resolved from
- * dashboard and branch summary caches first so open thread info cards do not watch full
- * PullRequestDetail (GraphQL + 60s keep-alive) for PRs already in memory; falls back to
- * watching pullRequestDetailResource only for linked PRs absent from those caches.
+ * The thread's linked pull requests as rows (lib/threadInfo prRows). The card watches the
+ * detail (its own read of GitHub, kept alive every minute) only of those that the daemon does
+ * not poll anyway.
  */
 function usePrRows(threadId: string): PrRow[] {
   const { cwdProjectId, members } = useMembers(threadId);
@@ -263,15 +261,10 @@ function usePrRows(threadId: string): PrRow[] {
       }),
     [links],
   );
-  // Only suppress detail watching for PRs backed by actively polled summary caches
-  // (core dashboard lists or currently watched branch lists) so stale unwatched branch
-  // entries cannot leave a merged/closed PR stuck as open.
-  const freshSummary = useSummaryPrViews(keys, { watchedOnly: true });
-  const missingKeys = useMemo(() => keys.filter((_k, i) => freshSummary[i] === null), [keys, freshSummary]);
+  const polled = usePolledPullRequests(keys);
+  const missingKeys = useMemo(() => keys.filter((_k, i) => polled[i] !== true), [keys, polled]);
   useWatchKeys(pullRequestDetailResource.watch, missingKeys);
-  const summary = useSummaryPrViews(keys);
-  const detail = pullRequestDetailResource.store(useShallow((s) => keys.map((k) => s.entries[k]?.data?.pullRequest ?? null)));
-  const views = useMemo(() => keys.map((_, i) => fresher(detail[i] ?? null, summary[i] ?? null)), [keys, detail, summary]);
+  const views = useLinkedPrViews(keys);
   const projectKey = useProjectsStore(useShallow((s) => members.map((id) => [id, s.byId[id]?.name ?? id, s.byId[id]?.githubSlug ?? ""].join(SEP))));
   return useMemo(() => {
     const projects = new Map<string, { id: string; name: string }>();

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { DashboardView, PullRequestDetailView, PullRequestView } from "@/api/gh";
+import type { PullRequestDetailView, PullRequestView } from "@/api/gh";
 import type { ThreadView } from "@/api/threads";
 
 const renameThread = vi.hoisted(() => vi.fn<(id: string, name: string) => Promise<boolean>>(() => Promise.resolve(true)));
@@ -17,6 +17,7 @@ import { DASHBOARD_KEY, dashboardResource, pullRequestDetailResource, pullReques
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
+import { dashboardView } from "@/test/pullRequests";
 import { useWorkspacesStore } from "@/stores/workspaces";
 import { SidebarRow } from "./SidebarRow";
 
@@ -567,9 +568,9 @@ describe("SidebarRow linked PRs tag", () => {
   const SLUG = "o/r";
   const link = (number: number) => ({ slug: SLUG, number, url: `https://github.com/${SLUG}/pull/${String(number)}`, linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null });
   const pr = (number: number, state: PullRequestView["state"], o: Partial<PullRequestView> = {}) =>
-    ({ repoSlug: SLUG, number, state, draft: false, title: `PR ${String(number)}`, updatedAtMs: 1, partial: false, ...o }) as PullRequestView;
+    ({ repoSlug: SLUG, number, state, draft: false, title: `PR ${String(number)}`, updatedAtMs: 1, partial: false, nodeId: "", revision: 0, ...o }) as PullRequestView;
   const dashboard = (authored: PullRequestView[], recentlyMerged: PullRequestView[] = []) =>
-    ({ authored, reviewRequested: [], reviewed: [], recentlyMerged }) as unknown as DashboardView;
+    dashboardView({ authored, recentlyMerged });
 
   beforeEach(() => {
     pullRequestDetailResource.store.setState({ entries: {} });
@@ -609,7 +610,7 @@ describe("SidebarRow linked PRs tag", () => {
     expect(cardOpen()).toBe(1);
   });
 
-  it("the fresher read wins: a cached detail newer than the dashboard", () => {
+  it("one copy: a detail read after the dashboard shows", () => {
     dashboardResource.set(DASHBOARD_KEY, { data: dashboard([pr(142, "open", { updatedAtMs: 1 })]) });
     pullRequestDetailResource.set(pullRequestKey(SLUG, 142), { data: { pullRequest: pr(142, "merged", { updatedAtMs: 2 }) } as PullRequestDetailView });
     renderRow({ linkedPullRequests: [link(142)] });
@@ -672,8 +673,8 @@ describe("SidebarRow linked PR tag click", () => {
   });
 
   it("several: every counted one in the panel, the shown one last (active), closed ones left out", () => {
-    pullRequestDetailResource.set(pullRequestKey("o/r", 3), { data: { pullRequest: { repoSlug: "o/r", number: 3, state: "closed", draft: false, title: "", updatedAtMs: 1, partial: false } } as PullRequestDetailView });
-    pullRequestDetailResource.set(pullRequestKey("o/r", 1), { data: { pullRequest: { repoSlug: "o/r", number: 1, state: "open", draft: true, title: "", updatedAtMs: 1, partial: false } } as PullRequestDetailView });
+    pullRequestDetailResource.set(pullRequestKey("o/r", 3), { data: { pullRequest: { repoSlug: "o/r", number: 3, state: "closed", draft: false, title: "", updatedAtMs: 1, partial: false, nodeId: "", revision: 0 } } as PullRequestDetailView });
+    pullRequestDetailResource.set(pullRequestKey("o/r", 1), { data: { pullRequest: { repoSlug: "o/r", number: 1, state: "open", draft: true, title: "", updatedAtMs: 1, partial: false, nodeId: "", revision: 0 } } as PullRequestDetailView });
     const onActivate = renderWith({ linkedPullRequests: [link("o/r", 1), link("o/r", 2), link("o/r", 3)] });
     expect(screen.getByTestId("row-linked-prs").textContent).toBe("+2");
     fireEvent.click(screen.getByTestId("row-linked-prs"));
@@ -723,9 +724,9 @@ describe("SidebarRow card (docs/notes/sidebar-thread-card.md)", () => {
   const SLUG = "o/r";
   const link = (number: number, at: number) => ({ slug: SLUG, number, url: `https://github.com/${SLUG}/pull/${String(number)}`, linkedAt: at, role: "none" as const, reviewHeadSha: "", reviewedAt: null });
   const pr = (number: number, state: PullRequestView["state"], o: Partial<PullRequestView> = {}) =>
-    ({ repoSlug: SLUG, number, state, draft: false, title: `PR ${String(number)}`, updatedAtMs: 1, partial: false, ...o }) as PullRequestView;
+    ({ repoSlug: SLUG, number, state, draft: false, title: `PR ${String(number)}`, updatedAtMs: 1, partial: false, nodeId: "", revision: 0, ...o }) as PullRequestView;
   const dashboard = (authored: PullRequestView[], recentlyMerged: PullRequestView[] = []) =>
-    ({ authored, reviewRequested: [], reviewed: [], recentlyMerged }) as unknown as DashboardView;
+    dashboardView({ authored, recentlyMerged });
 
   beforeEach(() => {
     pullRequestDetailResource.store.setState({ entries: {} });
