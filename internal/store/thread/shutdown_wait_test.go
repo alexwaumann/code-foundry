@@ -55,13 +55,16 @@ func fakeConn(t *testing.T, answer func(req map[string]any) (any, bool)) *claude
 	return c
 }
 
-// stoppedEnv is an env with one stopped thread, s-1, and its log.
+// stoppedEnv is an env with one stopped thread, s-1, and its log. The thread's checkouts are
+// recorded, so that its store fills in nothing as it starts (startBackfill): that writes under
+// the store's lock, and SQLite would have it sleep while another write goes on. The clock here
+// does not move while Shutdown waits for a lock, so the sleep would never end.
 func stoppedEnv(t *testing.T, mutate ...func(*Options)) (*env, *threadLog) {
 	t.Helper()
 	e := newEnv(t, mutate...)
 	now := time.Now()
 	if err := saveThread(e.ctx(), e.m.opts.DB, Thread{ID: "s-1", Name: "one", ProjectID: "r1", WorktreePath: e.wt,
-		State: StateDisconnected, Status: StatusIdle, BudgetUSD: 1, CreatedAt: now, LastActivityAt: now}); err != nil {
+		CheckoutPaths: map[string]string{"r1": e.wt}, State: StateDisconnected, Status: StatusIdle, BudgetUSD: 1, CreatedAt: now, LastActivityAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	e.restart(mutate...)
