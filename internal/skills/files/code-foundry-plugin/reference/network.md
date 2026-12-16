@@ -30,7 +30,7 @@ render(r.data.json())
   `text()` and `json()`. Answers are text. `json()` throws on other content.
 - `body` is a string, a `URLSearchParams` or JSON. 1 MiB out, 8 MiB back, 30 s
   by default and 120 s at most. Eight run at once and the rest wait.
-- A call behind another tab fails at once. Reads wait there (`pages.md`).
+- A call behind another tab fails at once. Reads wait there (`reads.md`).
 - No cookies or `Origin` header. This Mac (`localhost`, 127.0.0.1), link-local
   addresses and Code Foundry's own ports are refused. Call a local server that
   allows any origin with plain `fetch`.

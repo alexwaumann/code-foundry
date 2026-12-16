@@ -1009,6 +1009,8 @@ export async function requestPageBackend(req: {
 
 export interface FrontendCall {
   instance: string; binding: string; version: number; command: string; argsJson: string; readOnly: boolean;
+  /** For a read: the fields of the result that are wanted. Without any it is all of it. */
+  select?: string[];
   /** The page's yes to the question the command asks first. */
   yes?: boolean;
   /** For a read that nobody needs yet: the daemon keeps the answer for the next of the same, and this one has no data. */
@@ -1064,7 +1066,7 @@ export async function reportPageErrors(page: { instance: string; preferencesId: 
 export type ResourceResultView = { ok: true; data: unknown } | ({ ok: false } & PageFailure);
 
 export async function* watchFrontendResource(req: {
-  instance: string; binding: string; version: number; resource: string; argsJson: string;
+  instance: string; binding: string; version: number; resource: string; argsJson: string; select?: string[];
 }, signal: AbortSignal): AsyncGenerator<ResourceResultView | Heartbeat> {
   const c = await daemon.client(PluginService);
   for await (const msg of c.watchFrontendResource({ ...req, version: BigInt(req.version) }, { signal })) {

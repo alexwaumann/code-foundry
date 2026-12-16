@@ -6,6 +6,7 @@ import { PageStreams } from "./pageStreams";
 import { PagePrefetches } from "./pagePrefetches";
 import { PageFetches } from "./pageFetch";
 import { credentialArgs } from "./credentialArgs";
+import { notSelected, selectedFields } from "./selectedFields";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
 import { followRevert, runFrontendCall } from "./frontendAction";
 import { useWindowDialog } from "./windowDialog";
@@ -519,8 +520,13 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         respond({ ok: false, error: "Command unavailable for this page or gesture", ...(hostRead && { code: "failed" }) });
         return;
       }
+      const fields = hostRead ? selectedFields(msg.select) : {};
+      if (!fields) {
+        respond(notSelected);
+        return;
+      }
       const argsJson = JSON.stringify(args);
-      const request = { instance, binding: id, version, argsJson };
+      const request = { instance, binding: id, version, argsJson, ...fields };
       // Captures settle on a single snapshot. Live subscriptions reconnect
       // only as long as this exact document is mounted.
       if (watch && !capture) {

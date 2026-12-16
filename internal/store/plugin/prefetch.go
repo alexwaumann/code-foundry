@@ -21,9 +21,8 @@ func notPrefetched(op string) error {
 // prefetched is a listener of a read's producer on behalf of the next page that asks for the
 // value. While it is there the producer reads again after each change, as for a watch.
 type prefetched struct {
+	listener
 	key   readKey
-	feed  *resourceFeed
-	ch    chan ResourceSnapshot
 	timer *time.Timer
 }
 
@@ -38,8 +37,7 @@ func (p *resourcePool) prefetch(ctx context.Context, r pageRead) error {
 		return r.run(ctx).Err
 	}
 	p.mu.Lock()
-	k := &prefetched{key: r.key}
-	k.feed, k.ch = p.join(r)
+	k := &prefetched{key: r.key, listener: p.join(r, selection{})}
 	k.timer = time.AfterFunc(maxReadTime+prefetchKept, func() { p.expire(k) })
 	if old := p.prefetched(r.key); old != nil {
 		p.drop(old)
@@ -74,7 +72,7 @@ func (p *resourcePool) read(ctx context.Context, r pageRead) ResourceSnapshot {
 	if s, ok := p.take(ctx, r); ok {
 		return s
 	}
-	return r.run(ctx)
+	return r.selection.of(r.run(ctx))
 }
 
 func (p *resourcePool) take(ctx context.Context, r pageRead) (ResourceSnapshot, bool) {
@@ -84,20 +82,20 @@ func (p *resourcePool) take(ctx context.Context, r pageRead) (ResourceSnapshot, 
 		p.mu.Unlock()
 		return ResourceSnapshot{}, false
 	}
-	f, ch := p.join(r)
-	current := !f.outdated && (f.latest.Data == nil || !f.reading)
+	l := p.join(r, r.selection)
+	current := !l.feed.outdated && (l.feed.latest.Data == nil || !l.feed.reading)
 	p.drop(k)
 	p.mu.Unlock()
 	defer func() {
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		p.leave(r.key, f, ch)
+		p.leave(r.key, l)
 	}()
 	if !current {
 		return ResourceSnapshot{}, false
 	}
 	select {
-	case s := <-ch:
+	case s := <-l.ch:
 		return s, s.Err == nil
 	case <-ctx.Done():
 		return ResourceSnapshot{}, false
@@ -118,7 +116,7 @@ func (p *resourcePool) prefetched(key readKey) *prefetched {
 func (p *resourcePool) drop(k *prefetched) {
 	k.timer.Stop()
 	p.kept = slices.DeleteFunc(p.kept, func(o *prefetched) bool { return o == k })
-	p.leave(k.key, k.feed, k.ch)
+	p.leave(k.key, k.listener)
 }
 
 func (p *resourcePool) expire(k *prefetched) {

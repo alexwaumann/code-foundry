@@ -21,6 +21,11 @@
 // are generated from it (make gen), and the host checks a page's arguments against it before
 // the operation's provider sees them.
 //
+// A page that reads or watches can select fields of the result, such as "title" and
+// "authored.checks.state". The host answers with those alone and tells a watch only when one of
+// them changed, so a declaration needs nothing for it: every field is in the result, and its
+// name and place are what pages write down. Renaming or moving one breaks them.
+//
 // An operation grants nothing and asks nothing. A page is trusted or it is not, and a
 // trusted one may call them all. An action runs from a click and asks the user only if what
 // answers it has a question of its own, which the host shows in its dialog.

@@ -31,7 +31,7 @@ func (p *artifactProvider) PrefetchArtifactResource(_ context.Context, name, arg
 	return nil
 }
 
-func (p *artifactProvider) ReadArtifactResource(ctx context.Context, name, args string) plugin.ResourceSnapshot {
+func (p *artifactProvider) ReadArtifactResource(ctx context.Context, name, args string, _ ...string) plugin.ResourceSnapshot {
 	p.reading <- ctx
 	// Even a provider that ignores cancellation cannot deliver data late.
 	select {
@@ -41,7 +41,7 @@ func (p *artifactProvider) ReadArtifactResource(ctx context.Context, name, args 
 	return plugin.ResourceSnapshot{Data: json.RawMessage(`{"viewer":"me"}`)}
 }
 
-func (p *artifactProvider) WatchArtifactResource(ctx context.Context, documentID, name, args string) (<-chan plugin.ResourceSnapshot, error) {
+func (p *artifactProvider) WatchArtifactResource(ctx context.Context, documentID, name, args string, _ ...string) (<-chan plugin.ResourceSnapshot, error) {
 	p.reading <- ctx
 	return p.events, nil
 }

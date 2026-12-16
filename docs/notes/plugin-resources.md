@@ -1,7 +1,7 @@
 # Live data for plugin pages
 
 A frontend-only plugin can build a pull request queue without a background
-process. See the [author guide](../../internal/skills/files/code-foundry-plugin/reference/pages.md#watching-pull-request-data)
+process. See the [author guide](../../internal/skills/files/code-foundry-plugin/reference/reads.md#watching-pull-request-data)
 for JavaScript, React and CLI examples. The built-in PR views are unchanged.
 
 ## Public contract

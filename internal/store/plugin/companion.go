@@ -80,6 +80,10 @@ func (a *actor) pageCompanion(ctx context.Context, in *instance, req FrontendCal
 	if len(req.ArgsJSON) > 8<<10 || json.Unmarshal([]byte(req.ArgsJSON), &args) != nil || len(args) != 1 || args["task"] == "" {
 		return FrontendResult{}, fmt.Errorf("%w: expected only a task key", ErrInvalidArgument)
 	}
+	fields, err := selectionOf(a.m.operations[req.Command], req.Select)
+	if err != nil {
+		return FrontendResult{}, err
+	}
 	state, err := a.companion(ctx, in, op, args["task"])
 	if err != nil {
 		if pluginsdk.ErrorCode(err) == pluginsdk.CodeInvalidParams {
@@ -89,7 +93,10 @@ func (a *actor) pageCompanion(ctx context.Context, in *instance, req FrontendCal
 	}
 	var result FrontendResult
 	if req.ReadOnly {
-		result.JSON, _ = json.Marshal(state)
+		raw, err := json.Marshal(state)
+		got := fields.of(resourceResult(raw, err))
+		result.JSON, err = got.Data, got.Err
+		return result, err
 	}
 	return result, nil
 }

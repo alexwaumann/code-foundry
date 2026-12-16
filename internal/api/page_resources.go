@@ -13,9 +13,9 @@ import (
 
 // ArtifactResources is the read-only portion of the shared SDK provider.
 type ArtifactResources interface {
-	ReadArtifactResource(ctx context.Context, name, args string) plugin.ResourceSnapshot
+	ReadArtifactResource(ctx context.Context, name, args string, fields ...string) plugin.ResourceSnapshot
 	PrefetchArtifactResource(ctx context.Context, name, args string) error
-	WatchArtifactResource(ctx context.Context, documentID, name, args string) (<-chan plugin.ResourceSnapshot, error)
+	WatchArtifactResource(ctx context.Context, documentID, name, args string, fields ...string) (<-chan plugin.ResourceSnapshot, error)
 }
 
 func (h *Page) WithResources(provider ArtifactResources) *Page {
@@ -55,7 +55,7 @@ func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1
 	if open, ok := h.store.HeldArtifact(doc, q.ViewId); ok {
 		read = plugin.WithOpenPage(active, open)
 	}
-	result := h.resources.ReadArtifactResource(read, q.Resource, q.ArgsJson)
+	result := h.resources.ReadArtifactResource(read, q.Resource, q.ArgsJson, q.Select...)
 	if err := h.store.CheckArtifactUse(active, doc); err != nil {
 		return nil, pageError(err)
 	}
@@ -99,7 +99,7 @@ func (h *Page) WatchArtifactResource(ctx context.Context, req *connect.Request[v
 		return err
 	}
 	defer release()
-	ch, err := h.resources.WatchArtifactResource(active, doc.DocumentID, q.Resource, q.ArgsJson)
+	ch, err := h.resources.WatchArtifactResource(active, doc.DocumentID, q.Resource, q.ArgsJson, q.Select...)
 	if err != nil {
 		return pageReadError(err)
 	}

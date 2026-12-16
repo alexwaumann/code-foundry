@@ -8,6 +8,8 @@ import { HEARTBEAT, type Heartbeat } from "./stream";
 export interface ArtifactQuery extends ArtifactDocument {
   resource: string;
   argsJson: string;
+  /** The fields of the result that are wanted. Without any it is all of it. */
+  select?: string[];
   /** The view holdArtifact holds, for a read whose value works only while the page is open. */
   viewId?: string;
 }

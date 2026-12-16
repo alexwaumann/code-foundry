@@ -1138,8 +1138,8 @@ describe("custom plugin pages", () => {
       throw changed;
     });
     const answers = () => messages.filter(m => m.id === doc && m.type === "post").map(m => m.data as { id?: number; result?: object });
-    const call = async (type: "read" | "watchResource" | "invoke", id: number, name: string) => {
-      receive(doc, { type: `cf:view:${type}`, id, command: name, version: 2, args: {} }, type === "invoke");
+    const call = async (type: "read" | "watchResource" | "invoke", id: number, name: string, select?: unknown) => {
+      receive(doc, { type: `cf:view:${type}`, id, command: name, version: 2, args: {}, ...(select !== undefined && { select }) }, type === "invoke");
       await tick();
       return answers().filter(m => m.id === id).map(m => m.result);
     };
@@ -1149,6 +1149,16 @@ describe("custom plugin pages", () => {
       { ok: false, error: "head changed", code: "changed" },
     ]);
     expect(await call("invoke", 3, "thread.pin")).toEqual([{ ok: false, reason: "failed", error: "head changed" }]);
+    const select = ["headSha"];
+    await call("read", 7, "pr.branch", select);
+    await call("watchResource", 8, "pr.branch", select);
+    await call("invoke", 9, "thread.pin", select);
+    const fields = (calls: readonly unknown[][]) => calls.map(([request]) => (request as { select?: string[] }).select);
+    expect(fields(vi.mocked(callFrontend).mock.calls)).toEqual([undefined, undefined, select, undefined]);
+    expect(fields(vi.mocked(watchFrontendResource).mock.calls)).toEqual([undefined, select]);
+    const unread = { ok: false, code: "invalid", error: "select is a list of paths to fields" };
+    expect(await call("read", 10, "pr.branch", "headSha")).toEqual([unread]);
+    expect(await call("watchResource", 11, "pr.branch", [1])).toEqual([unread]);
     const refused = { ok: false, error: "Command unavailable for this page or gesture" };
     expect(await call("read", 4, "pr.viewer")).toEqual([{ ...refused, code: "failed" }]);
     expect(await call("watchResource", 5, "pr.viewer")).toEqual([{ ...refused, code: "failed" }]);

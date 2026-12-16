@@ -4,14 +4,14 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "v
 import { pageOperations } from "../api/pageOperations";
 import { Sortable } from "./Sortable";
 import { loadSDK } from "./testSDK";
-import type { PageReads } from "./view";
+import type { PageReads, ReadOptions } from "./view";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("the plugin SDK and injected client", () => {
-  it("takes an abort signal after the arguments of every read", () => {
+  it("takes an abort signal or options after the arguments of every read", () => {
     type Last<T extends unknown[]> = Required<T> extends [...unknown[], infer L] ? L : never;
-    expectTypeOf<{ [K in keyof PageReads]: Last<PageReads[K][0]> }[keyof PageReads]>().toEqualTypeOf<AbortSignal>();
+    expectTypeOf<{ [K in keyof PageReads]: Last<PageReads[K][0]> }[keyof PageReads]>().toEqualTypeOf<AbortSignal | ReadOptions>();
   });
 
   it("ignores snapshots and replies sent through window.postMessage", async () => {
@@ -122,6 +122,45 @@ describe("the plugin SDK and injected client", () => {
     expect(counts("unwatchResource")).toBe(2);
   });
 
+  it("subscribes again for other fields, and not for the same ones written anew or in another order", async () => {
+    const { useResource, deliver, sent } = await loadSDK();
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} });
+    type Fields = Parameters<typeof useResource<"pr.detail", "detail.body" | "detail.fetchedAt">>[2];
+    const live = renderHook((select: Fields) => useResource("pr.detail", { repo: "org/repo", number: 4 }, select && [...select]), { initialProps: ["detail.fetchedAt", "detail.body"] as Fields });
+    const selected = () => sent("watchResource").map(({ select }) => select);
+    expect(selected()).toEqual([["detail.body", "detail.fetchedAt"]]);
+    const data = { detail: { body: "First" } };
+    deliver("resource", { id: 1, result: { ok: true, data } });
+    live.rerender(["detail.body", "detail.fetchedAt", "detail.body"]);
+    expect(selected()).toHaveLength(1);
+    expect(live.result.current).toEqual({ loading: false, data });
+    live.rerender(["detail.body"]);
+    expect(live.result.current).toEqual({ loading: true });
+    live.rerender(undefined);
+    expect(selected()).toEqual([["detail.body", "detail.fetchedAt"], ["detail.body"], undefined]);
+    expect(sent("unwatchResource")).toHaveLength(2);
+  });
+
+  it("sends the fields of a read and of a watch beside their arguments", async () => {
+    const { view, deliver, post } = await loadSDK();
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} });
+    const args = { repo: "a/b", number: 4 };
+    const { signal } = new AbortController();
+    const select = ["detail.body"] as const;
+    const from = post.mock.calls.length;
+    void view.read("pr.detail", args, { select });
+    void view.read("pr.detail", args, { signal, select });
+    void view.read("pr.detail", args, { signal });
+    void view.read("pr.detail", args, signal);
+    view.watch("pr.detail", args, () => {}, { select });
+    view.watch("pr.detail", args, () => {});
+    const read = { type: "cf:view:read", version: 1, command: "pr.detail", args };
+    const watch = { ...read, type: "cf:view:watchResource" };
+    expect(post.mock.calls.slice(from).map(([msg]) => ({ ...msg as object, id: 0 }))).toStrictEqual([
+      { ...read, select }, { ...read, select }, read, read, { ...watch, select }, watch,
+    ].map(msg => ({ ...msg, id: 0 })));
+  });
+
   it("holds calls made before the page is connected, then sends them in order", async () => {
     const { view, deliver, counts, post } = await loadSDK();
     const read = view.read("thread.list", { limit: 1 });
@@ -216,6 +255,18 @@ describe("the plugin SDK and injected client", () => {
       void view.read("thread.list", { limit: 1 });
       void view.read("thread.list", { limit: 1 });
       expect(sent("read")).toHaveLength(5);
+    });
+
+    it("asks apart for other fields of the same read", async () => {
+      const { view, deliver, sent } = await loadSDK();
+      deliver("snapshot", snap);
+      deliver("held", { id: 0 });
+      void view.read("thread.list", { limit: 1 });
+      void view.read("thread.list", { limit: 1 }, { select: ["threads.id"] });
+      void view.read("thread.list", { limit: 1 }, { select: ["threads.id"] });
+      void view.read("thread.list", { limit: 1 });
+      deliver("resume", {});
+      expect(sent("read").map(({ select }) => select)).toEqual([undefined, ["threads.id"]]);
     });
 
     it("does not let what waits stand in the way of an action, and drops it with its target", async () => {

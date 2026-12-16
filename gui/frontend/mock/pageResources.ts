@@ -10,7 +10,7 @@ import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { Hub } from "./hub";
 import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { pageReads } from "./pageReads";
-import { declaredArgs, declaredResult } from "./pageResults";
+import { declaredArgs, declaredResult, declaredSelection } from "./pageResults";
 import type { World } from "./world";
 
 export interface PageCaller {
@@ -20,11 +20,12 @@ export interface PageCaller {
   /** Throws when the page may not read, or not any more. */
   check: () => void;
 }
-interface Query { resource: string; argsJson: string; prefetch?: boolean }
+interface Query { resource: string; argsJson: string; prefetch?: boolean; select?: string[] }
 
-export async function pageResource(world: World, { path, view, check }: PageCaller, { resource, argsJson, prefetch }: Query, signal: AbortSignal): Promise<string> {
+export async function pageResource(world: World, { path, view, check }: PageCaller, { resource, argsJson, prefetch, select }: Query, signal: AbortSignal): Promise<string> {
   check();
   if (prefetch && !pageOperations.get(resource)?.prefetch) throw pageReadRefused(`${resource} cannot be prefetched`);
+  const selected = declaredSelection(resource, select);
   const args = declaredArgs(resource, argsJson);
   const answer = pageReads.get(resource);
   if (!answer) throw pageReadFailed(`${resource} is unavailable`);
@@ -37,9 +38,10 @@ export async function pageResource(world: World, { path, view, check }: PageCall
   // oxlint-disable-next-line typescript/only-throw-error
   if (failure) throw failure;
   // A prefetch has no data, and the mock keeps none: its reads take no time.
-  return prefetch ? "" : JSON.stringify(declaredResult(resource, value));
+  return prefetch ? "" : JSON.stringify(selected(declaredResult(resource, value)));
 }
 
+/** Gives a value only when what the watch selects of it, or the error, is another than before. */
 export async function* watchPageResource(world: World, caller: PageCaller, query: Query, signal: AbortSignal) {
   let previous: string | undefined;
   for await (const reason of changes(world, query.resource, signal)) {

@@ -13,19 +13,27 @@ import (
 
 const (
 	maxReadTime = 15 * time.Second
-	// MaxReadBytes is the most a read may answer with, as JSON.
+	// MaxReadBytes is the most that a page gets of a read, as JSON: the value, or the fields it
+	// selected (selection.of).
 	MaxReadBytes = 2 << 20
+	// maxHeldBytes is the most that a whole value may have, from which pages select. The host
+	// holds it for as long as one of them watches.
+	maxHeldBytes = 16 << 20
 	// maxWatches is how many watches one page may have at a time.
 	maxWatches = 16
 	// watchRetry is when a watch that is unavailable tries again without a change.
 	watchRetry = time.Minute
 )
 
-// ResourceSnapshot holds one complete value or an error, never a delta.
+// ResourceSnapshot holds one complete value or an error, never a delta. The value is all that
+// its listener asked for: the declared result, or the fields it selected.
 type ResourceSnapshot struct {
 	Data json.RawMessage
 	Err  error
 }
+
+// there: something was read, or failed to be.
+func (s ResourceSnapshot) there() bool { return s.Data != nil || s.Err != nil }
 
 // same: a page that has the one learns nothing from the other.
 func (s ResourceSnapshot) same(as ResourceSnapshot) bool {
@@ -68,21 +76,35 @@ func resourceResult(data json.RawMessage, err error) ResourceSnapshot {
 	if err != nil {
 		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, err)}
 	}
-	if len(data) > MaxReadBytes {
-		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.TooLarge, "resource exceeds 2 MiB"))}
+	if len(data) > maxHeldBytes {
+		return ResourceSnapshot{Err: tooLarge(maxHeldBytes)}
 	}
 	return ResourceSnapshot{Data: data}
 }
 
-// An installation page or an artifact edition owns a subscription budget.
+func tooLarge(limit int) error {
+	return fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.TooLarge, "resource exceeds %d MiB", limit>>20))
+}
+
+// resourceOwner has a budget of watches: an installation page, or an artifact edition in all of
+// its views.
 type resourceOwner struct {
 	page             *FrontendPage
 	artifactDocument string
 }
 
-// Each read that is watched has one producer and a latest-value mailbox per subscriber.
-// Slow documents skip superseded revisions. Dropping the final subscription
-// cancels any outstanding request and drops the snapshot immediately.
+// ends are closed when the owner is over, and with it all that it watches. An artifact's watch
+// ends with the context of its call.
+func (o resourceOwner) ends() (done, stop <-chan struct{}) {
+	if o.page == nil {
+		return nil, nil
+	}
+	return o.page.done, o.page.owner.stop
+}
+
+// Each read that is watched has one producer, whatever its listeners select, and a latest-value
+// mailbox per subscriber. Slow documents skip superseded revisions. Dropping the final
+// subscription cancels any outstanding request and drops the snapshot immediately.
 type resourcePool struct {
 	mu     sync.Mutex
 	active map[readKey]*resourceFeed
@@ -90,12 +112,28 @@ type resourcePool struct {
 	kept   []*prefetched // oldest first
 }
 type resourceFeed struct {
-	revision  uint64
-	cancel    context.CancelFunc
-	latest    ResourceSnapshot
-	listeners map[chan ResourceSnapshot]struct{}
+	revision uint64
+	cancel   context.CancelFunc
+	latest   ResourceSnapshot // the whole value
+	views    map[string]*resourceView
 	// reading: a read is under way. outdated: something changed since the last one started.
 	reading, outdated bool
+}
+
+// resourceView is the part of a feed's value that some of its listeners selected. Those with
+// the same selection share it, so that it is made once for each value, and hear only when it
+// is another one.
+type resourceView struct {
+	selection selection
+	latest    ResourceSnapshot
+	listeners map[chan ResourceSnapshot]struct{}
+}
+
+// listener is one that gets the values of a view, through ch.
+type listener struct {
+	feed *resourceFeed
+	view *resourceView
+	ch   chan ResourceSnapshot
 }
 
 // WatchFrontendResource validates each new consumer, including cache hits.
@@ -104,21 +142,59 @@ func (m *Manager) WatchFrontendResource(ctx context.Context, req FrontendCall) (
 	if err != nil {
 		return nil, err
 	}
-	p, ok := m.providers[req.Command]
-	if !ok || !g.op.Watch {
-		return nil, fmt.Errorf("%w: %q is not a readable resource", ErrFailedPrecondition, req.Command)
+	return m.watchResource(ctx, req.Command, g.call(req), resourceOwner{page: g.page})
+}
+
+// readResource answers the read op once. It, watchResource and prefetchResource are the one way
+// to a page operation's data, for a caller that has checked who asks and that they may: the
+// call has the arguments, whose they are and which fields are wanted.
+func (m *Manager) readResource(ctx context.Context, op string, call pageCall) ResourceSnapshot {
+	r, err := m.resource(op, call)
+	if err != nil {
+		return ResourceSnapshot{Err: err}
 	}
-	r, err := m.open(p, g.call(req))
+	return m.resources.read(ctx, r)
+}
+
+// watchResource gives the value of the read op, and each later one in which something that the
+// call selects is different, until ctx ends or the owner does. The channel then closes.
+func (m *Manager) watchResource(ctx context.Context, op string, call pageCall, owner resourceOwner) (<-chan ResourceSnapshot, error) {
+	if !m.operations[op].Watch {
+		return nil, fmt.Errorf("%w: %q is not a readable resource", ErrFailedPrecondition, op)
+	}
+	r, err := m.resource(op, call)
 	if err != nil {
 		return nil, err
 	}
-	return m.resources.watch(ctx, r, resourceOwner{page: g.page}, g.page.done, g.page.owner.stop)
+	return m.resources.watch(ctx, r, owner)
+}
+
+// prefetchResource reads the value of op for a later read or watch of the same arguments, and
+// keeps all of it, since what those will select is not known.
+func (m *Manager) prefetchResource(ctx context.Context, op string, call pageCall) error {
+	if !m.operations[op].Prefetch() {
+		return notPrefetched(op)
+	}
+	r, err := m.resource(op, call)
+	if err != nil {
+		return err
+	}
+	return m.resources.prefetch(ctx, r)
+}
+
+func (m *Manager) resource(op string, call pageCall) (pageRead, error) {
+	p, ok := m.providers[op]
+	if !ok || p.op.Kind != pageapi.Read {
+		return pageRead{}, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, op)
+	}
+	return m.open(p, call)
 }
 
 // watch joins the producer of r, or starts it. The caller has just authorized this one
-// consumer; the value may be there already from another. done and stop also end the watch,
-// and a consumer whose page is already over gets nothing.
-func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwner, done, stop <-chan struct{}) (<-chan ResourceSnapshot, error) {
+// consumer; the value may be there already from another. The end of its owner also ends the
+// watch, and a consumer whose page is already over gets nothing.
+func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwner) (<-chan ResourceSnapshot, error) {
+	done, stop := owner.ends()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	select {
@@ -137,7 +213,7 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 		p.counts = make(map[resourceOwner]int)
 	}
 	p.counts[owner]++
-	f, ch := p.join(r)
+	l := p.join(r, r.selection)
 	if k := p.prefetched(r.key); k != nil {
 		p.drop(k)
 	}
@@ -153,45 +229,56 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 		if p.counts[owner] == 0 {
 			delete(p.counts, owner)
 		}
-		p.leave(r.key, f, ch)
+		p.leave(r.key, l)
 	}()
-	return ch, nil
+	return l.ch, nil
 }
 
 // join is another listener of r's producer, which it starts if there is none. What is there
-// already is in the channel. Caller holds the pool lock.
-func (p *resourcePool) join(r pageRead) (*resourceFeed, chan ResourceSnapshot) {
+// already of the selection is in the channel. Caller holds the pool lock.
+func (p *resourcePool) join(r pageRead, s selection) listener {
 	f := p.active[r.key]
 	if f == nil {
 		shared, cancel := context.WithCancel(context.Background())
-		f = &resourceFeed{cancel: cancel, listeners: make(map[chan ResourceSnapshot]struct{})}
+		f = &resourceFeed{cancel: cancel, views: make(map[string]*resourceView)}
 		if p.active == nil {
 			p.active = make(map[readKey]*resourceFeed)
 		}
 		p.active[r.key] = f
 		go p.produce(shared, r, f)
 	}
-	ch := make(chan ResourceSnapshot, 1)
-	f.listeners[ch] = struct{}{}
-	if f.latest.Data != nil || f.latest.Err != nil {
-		ch <- f.latest
+	v := f.views[s.key]
+	if v == nil {
+		v = &resourceView{selection: s, listeners: make(map[chan ResourceSnapshot]struct{})}
+		f.views[s.key] = v
+		if f.latest.there() {
+			v.latest = s.of(f.latest)
+		}
 	}
-	return f, ch
+	ch := make(chan ResourceSnapshot, 1)
+	v.listeners[ch] = struct{}{}
+	if v.latest.there() {
+		ch <- v.latest
+	}
+	return listener{feed: f, view: v, ch: ch}
 }
 
-// leave closes a listener's channel, with nothing left in it, and ends the producer that has
-// no other. Caller holds the pool lock.
-func (p *resourcePool) leave(key readKey, f *resourceFeed, ch chan ResourceSnapshot) {
-	delete(f.listeners, ch)
-	if len(f.listeners) == 0 {
+// leave closes a listener's channel, with nothing left in it, and ends the view and then the
+// producer that has no other. Caller holds the pool lock.
+func (p *resourcePool) leave(key readKey, l listener) {
+	delete(l.view.listeners, l.ch)
+	if len(l.view.listeners) == 0 {
+		delete(l.feed.views, l.view.selection.key)
+	}
+	if len(l.feed.views) == 0 {
 		delete(p.active, key)
-		f.cancel()
+		l.feed.cancel()
 	}
 	select {
-	case <-ch:
+	case <-l.ch:
 	default:
 	}
-	close(ch)
+	close(l.ch)
 }
 
 // Caller holds the pool lock. A completed refresh supersedes a read
@@ -202,7 +289,17 @@ func (f *resourceFeed) publish(next ResourceSnapshot) {
 		return
 	}
 	f.latest = next
-	for ch := range f.listeners {
+	for _, v := range f.views {
+		v.publish(v.selection.of(next))
+	}
+}
+
+func (v *resourceView) publish(next ResourceSnapshot) {
+	if next.same(v.latest) {
+		return
+	}
+	v.latest = next
+	for ch := range v.listeners {
 		select {
 		case <-ch:
 		default:

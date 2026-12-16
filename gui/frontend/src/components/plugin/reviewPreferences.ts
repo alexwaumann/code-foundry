@@ -29,7 +29,8 @@ export function useReviewPreferences(page: PluginPage, capture: boolean) {
     if (!scope?.reviewers || !("repo" in args) || typeof args.repo !== "string" ||
       args.repo.toLowerCase() !== scope.repo.toLowerCase() || !("number" in args) || args.number !== scope.number) return;
     if (data && typeof data === "object" && "candidates" in data && Array.isArray(data.candidates)) {
-      candidates.current = data.candidates as ReviewerCandidate[];
+      // A page that selected other fields has nobody here that could be found again.
+      candidates.current = (data.candidates as Partial<ReviewerCandidate>[]).filter((r) => r.login && r.kind) as ReviewerCandidate[];
     }
   }
   function change(msg: Record<string, unknown>) {

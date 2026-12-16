@@ -3,6 +3,8 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore }
 import type { SetStateAction } from "react";
 import { client } from "./client";
 import type { PatchFile } from "./patch";
+import { sameSelection, type FieldPath, type Selected } from "./select";
+export type { FieldPath, Selected } from "./select";
 export { phraseAtCaret } from "@/lib/phraseAtCaret";
 export { parsePullRequestUrl, type PullRequestUrl } from "@/lib/prUrl";
 export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "./useFile";
@@ -177,11 +179,23 @@ type Call<K extends keyof Declared, Rest extends unknown[] = []> = Omissible<Dec
   ? [args?: ArgsOf<K>, ...Rest]
   : [args: ArgsOf<K>, ...Rest];
 
+export interface SelectOptions<P extends string = never> {
+  /**
+   * Only these fields of the result, such as `["title", "checks.state"]` (FieldPath). The data
+   * then has nothing else. A path that the result does not have is refused with the code
+   * "invalid". Left out or empty, it is the whole result.
+   */
+  select?: readonly P[] | undefined;
+}
+export interface ReadOptions<P extends string = never> extends SelectOptions<P> {
+  signal?: AbortSignal | undefined;
+}
+
 export type PageResources = Pick<ReadTypes, WatchName>;
 export type ResourceResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: PageErrorCode; revoked?: boolean };
 
 /** Each entry pairs the accepted arguments with the command's JSON result. */
-export type PageReads = { [K in keyof ReadTypes]: [Call<K, [signal?: AbortSignal]>, ReadTypes[K][1]] };
+export type PageReads = { [K in keyof ReadTypes]: [Call<K, [options?: AbortSignal | ReadOptions]>, ReadTypes[K][1]] };
 export type PageCommands = { [K in keyof CommandTypes]: [Call<K>, CommandTypes[K][1]] };
 
 export type HostResult<T> =
@@ -319,11 +333,16 @@ export interface ViewClient {
   /**
    * Calls back with the current value and again when it changes. Returns what stops it. Behind
    * another tab it stops after some seconds, and gives its value again once the tab is back, also
-   * one that has the same `revision` as before.
+   * one that has the same `revision` as before. With `select` the value has only those fields, and
+   * it is called only when one of them changed.
    */
-  watch<K extends keyof PageResources>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<PageResources[K][1]>) => void): () => void;
+  watch<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(
+    name: K, args: PageResources[K][0], listener: (result: ResourceResult<Selected<PageResources[K][1], P>>) => void, options?: SelectOptions<P>,
+  ): () => void;
   /** Reads once. Behind another tab it waits, with no time limit, and runs once the tab is in view. */
-  read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
+  read<K extends keyof PageReads, P extends FieldPath<PageReads[K][1]> = never>(
+    command: K, ...args: Call<K, [options?: AbortSignal | ReadOptions<P>]>
+  ): Promise<HostResult<Selected<PageReads[K][1], P>>>;
   invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: AbortSignal | InvokeOptions]): Promise<HostResult<PageCommands[K][1]>>;
   /**
    * A hint that the page may soon read or watch this: the pointer rests on a row, or a tab is
@@ -381,23 +400,32 @@ export function useView<Model = ViewContext, Location = ViewLocation>(): Snapsho
   return useSyncExternalStore(client.observe, view.getSnapshot<Model, Location>);
 }
 
-/** A new key starts empty. A transient error preserves the last value for
- * the same key. Pass null to suspend a subscription. */
-export function useResource<K extends keyof PageResources>(name: K, args: PageResources[K][0] | null) {
-  type Data = PageResources[K][1];
+/**
+ * A new key starts empty. A transient error preserves the last value for
+ * the same key. Pass null to suspend a subscription.
+ *
+ * With `select` the data has only those fields, and the component renders again only when one of
+ * them changed. The list may be written in the call: the same fields are the same key.
+ */
+export function useResource<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(
+  name: K, args: PageResources[K][0] | null, select?: readonly P[],
+) {
+  type Data = Selected<PageResources[K][1], P>;
   type State = { loading: boolean; data?: Data; error?: string; code?: PageErrorCode };
   const key = JSON.stringify(args);
+  const fields = sameSelection(select);
   const store = useMemo(() => {
     const query = JSON.parse(key) as PageResources[K][0] | null;
+    const options = fields ? { select: JSON.parse(fields) as P[] } : undefined;
     let state: State = { loading: query !== null };
     return {
       get: () => state,
       subscribe: (notify: () => void) => query === null ? () => {} : client.watch(name, query, result => {
         state = result.ok ? { loading: false, data: result.data } : { ...(result.revoked ? {} : state), loading: false, error: result.error, code: result.code };
         notify();
-      }),
+      }, options),
     };
-  }, [name, key]);
+  }, [name, key, fields]);
   return useSyncExternalStore(store.subscribe, store.get);
 }
 
