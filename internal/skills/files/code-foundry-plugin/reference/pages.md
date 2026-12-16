@@ -275,8 +275,8 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | `view` | The same client as `window.cfView`. Read `view.getSnapshot()` for the current snapshot or null before mounting. |
 | `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
 | `useEvent<T>(source, callback)` | Listen while mounted. The callback gets `{source, event, snapshot}`, with `event` of type T. |
-| `useThreads()` | Shares one list across components, null until the first snapshot. Check `archivedAt` if you want active threads only. |
-| `useThread(id)` | Shares the same list and index. Returns null while loading and undefined for a missing ID. A linked view can pass `useView()?.model.threadId`. |
+| `useResource(name, args, select)` | A value of the app that stays current: threads, PRs, files, Git. Select the fields you draw, in the component that draws them (`reads.md`). |
+| `useThreads()`, `useThread(id)` | Threads with all their fields, the archived ones too (`archivedAt`). Null while loading; `useThread` is undefined for a missing ID. To draw a few fields, use `useResource("thread.list", …)`. |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
 | `useFile`, `useFileUrl`, `Code` | Read and draw a [file](files.md#a-file-in-react). |
 | `Diff`, `useComparison`, `usePullRequestDiff` | Read and draw a [diff](git.md#draw-a-diff). |
@@ -293,9 +293,6 @@ Use normal document scrolling and put padding inside the rows. Keep a separate
 short `Sortable` list for pins, as Pulse does. Only mounted text is available
 to the browser's find command. Offer a filter or search for the entire dataset.
 
-The thread hooks publish snapshots immediately and group incremental changes
-for the next animation frame. A detail view skips renders for unrelated deltas.
-Use `useEvent` or `view.on("threads", callback)` for every event in order.
 A live page fills the tab. Right-click its tab for **Plugin details** or
 **Switch to Original** in a provider tab. Code Foundry owns those actions
 and Close.
