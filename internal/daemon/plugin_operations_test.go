@@ -33,7 +33,7 @@ func TestPageProviders(t *testing.T) {
 	github := api.NewGh(ghtest.New(events))
 	files := preview.PageFiles(t.TempDir(), paths.New(t.TempDir()), nil)
 	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), files, preview.NewPageLinks(files, "", slog.Default()),
-		api.NewFilesystem(t.TempDir(), projects, preview.NewGrants(preview.NewFloor(t.TempDir(), paths.New(t.TempDir())))), api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspacetest.New(events)), desktoptest.New(operationtest.NewJournal(events)), pluginFacts{},
+		api.NewFilesystem(t.TempDir(), projects, preview.NewGrants(preview.NewFloor(t.TempDir(), paths.New(t.TempDir())))), threads, api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspacetest.New(events)), desktoptest.New(operationtest.NewJournal(events)), pluginFacts{},
 		ownData{ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}})
 	if err != nil {
 		t.Fatal(err)

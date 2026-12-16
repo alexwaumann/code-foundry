@@ -45,6 +45,7 @@ type operationPages struct {
 	gh         *ghtest.Store
 	threads    *threadtest.Fake
 	projects   *projecttest.Fake
+	git        *projecttest.GitStatuses
 	workspaces *workspacetest.Fake
 	pages      pageEnv
 	manager    *plugin.Manager
@@ -89,12 +90,12 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 		t.Fatal(err)
 	}
 	p := &operationPages{t: t, gh: ghtest.New(events), pages: newPageEnv(t), root: root,
-		threads: threadtest.New(events), projects: projecttest.New(events), workspaces: workspacetest.New(events)}
+		threads: threadtest.New(events), projects: projecttest.New(events), git: projecttest.NewGitStatuses(events), workspaces: workspacetest.New(events)}
 	files := preview.PageFiles(root, paths.New(filepath.Join(root, ".code-foundry")), nil)
 	p.links = preview.NewPageLinks(files, "", slog.Default())
 	app := NewFilesystem(root, p.projects, testGrants(root))
 	providers, err := pageop.Providers(pageop.Deps{
-		Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events), Thread: NewThread(p.threads, events),
+		Bus: events, Gh: service(NewGh(p.gh)), Git: p.git, Thread: NewThread(p.threads, events), Threads: pageop.NewThreads(p.threads, ThreadMessages()),
 		Project: NewProject(p.projects, events), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
 		Files: files, Links: p.links,
 		CheckEdit: app.CheckEdit, Finder: app,

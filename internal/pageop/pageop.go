@@ -53,6 +53,8 @@ type Deps struct {
 	Thread    codefoundryv1connect.ThreadServiceHandler
 	Project   codefoundryv1connect.ProjectServiceHandler
 	Workspace codefoundryv1connect.WorkspaceServiceHandler
+	// Threads are the threads for what is read often: lists and watches.
+	Threads *Threads
 	// ThreadPullRequest is the pull request a thread is about, as the command pr.checks
 	// finds it.
 	ThreadPullRequest func(ctx context.Context, threadID string) (slug string, number int, ok bool)

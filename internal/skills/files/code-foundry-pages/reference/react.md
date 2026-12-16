@@ -92,7 +92,9 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
 
   await cf.ready;
 
-  type Thread = { id: string; name: string; status: string; archivedAtMs: number | null; lastActivityAtMs: number };
+  type Thread = { id: string; name?: string; status: string };
+  const words: Record<string, string> = { BUSY: "working", IDLE: "idle", NEEDS_ATTENTION: "needs you", ERROR: "error" };
+  const statusOf = (t: Thread) => t.status.replace("THREAD_STATUS_", "");
 
   function Row({ t }: { t: Thread }) {
     const [state, setState] = useState<{ busy?: boolean; note?: string; tone?: string }>({});
@@ -106,7 +108,7 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
     return (
       <TableRow>
         <TableCell className="max-w-64 truncate">{t.name}</TableCell>
-        <TableCell><Badge variant={t.status === "error" ? "destructive" : "secondary"}>{t.status}</Badge></TableCell>
+        <TableCell><Badge variant={statusOf(t) === "ERROR" ? "destructive" : "secondary"}>{words[statusOf(t)]}</Badge></TableCell>
         <TableCell className="text-right">
           {state.note ? <span className={state.tone || "text-cf-text-muted"}>{state.note}</span>
             : <Button size="sm" variant="outline" disabled={state.busy} onClick={archive}><Archive /> Archive</Button>}
@@ -118,10 +120,14 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
   function App() {
     const [threads, setThreads] = useState<Thread[]>([]);
     const [error, setError] = useState("");
-    useEffect(() => cf.on("thread-list", (list: Thread[]) => { setThreads(list); setError(""); }, (e) => setError(e.message)), []);
-    // Stable order (by id), live ones only, never this page's own thread.
-    const live = threads.filter((t) => !t.archivedAtMs && t.id !== cf.thread?.id).sort((a, b) => a.id.localeCompare(b.id));
-    const groups = { all: live, attention: live.filter((t) => t.status === "attention" || t.status === "error") };
+    // The sidebar's threads, without archived and snoozed ones. Only the fields that are drawn.
+    useEffect(() => cf.watch("thread.list", { sidebar: true, snoozed: false, limit: 200 }, (r) => {
+      setError(r.ok ? "" : r.error);
+      if (r.ok) setThreads(r.data.threads);
+    }, { select: ["threads.id", "threads.name", "threads.status"] }), []);
+    // Stable order (by id), never this page's own thread.
+    const live = threads.filter((t) => t.id !== cf.thread?.id).sort((a, b) => a.id.localeCompare(b.id));
+    const groups = { all: live, attention: live.filter((t) => ["NEEDS_ATTENTION", "ERROR"].includes(statusOf(t))) };
     return (
       <Card className="m-3">
         <CardHeader><CardTitle>Threads</CardTitle><CardDescription>{live.length} open</CardDescription></CardHeader>

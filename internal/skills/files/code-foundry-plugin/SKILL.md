@@ -23,14 +23,14 @@ coexist. Read `reference/pages.md` before building a page.
 
 | To | Read (in `reference/`) |
 |---|---|
-| Declare commands, surfaces, `when` | `manifest.md` |
+| Commands, surfaces, `when` | `manifest.md` |
 | Find an icon name (search, do not read) | `icons.md` |
 | Build a page, migrate an old one | `pages.md`, data, Go too: `reads.md` |
 | Read, find, show or open files | `files.md` |
-| Draw File, Diff, PR tabs | `views.md` |
+| File, Diff, PR tabs | `views.md` |
 | Open tabs, PRs, links, terminals, stage text | `navigation.md` |
 | Use the network | `network.md` |
-| Show Git, diffs | `git.md` |
+| Git, threads | `git.md`, `threads.md` |
 | Maintain UI 1 | `legacy-pages.md`, `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |
 | React to daemon events | `events.md` |

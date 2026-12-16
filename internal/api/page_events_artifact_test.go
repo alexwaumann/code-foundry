@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,8 +49,8 @@ func TestArtifactEventFields(t *testing.T) {
 		check((&v1.Event{}).ProtoReflect().Descriptor(), eventFields{src.Field: src.Fields})
 	}
 	for _, tc := range []struct{ name, raw, want string }{
-		{"threads", `{"threadList":{"snapshot":{"threads":[{"id":"s","claudeSessionId":"private","lastError":"private"}]}}}`, `"id":"s"`},
-		{"threads", `{"threadList":{"updated":{"id":"s","brief":"private","labels":["api"],"linkedPullRequests":[{"slug":"o/r","number":7,"reviewHeadSha":"private"}]}}}`, `"linkedPullRequests":[{"repo":"o/r","number":7,"url":""}],"labels":["api"]`},
+		{"threads", `{"threadList":{"snapshot":{"threads":[{"id":"s","flags":[{"plugin":"private"}]}]}}}`, `"id":"s"`},
+		{"threads", `{"threadList":{"updated":{"id":"s","flags":[{"reason":"private"}],"labels":["api"],"linkedPullRequests":[{"slug":"o/r","number":7}]}}}`, `"linkedPullRequests":[{"repo":"o/r","number":7,"url":""}],"labels":["api"]`},
 		{"thread", `{"thread":{"pending":{"threadId":"s","pending":[{"requestId":"r","summary":"private"}]}}}`, `"requestId":"r"`},
 		{"workspace", `{"workspace":{"updated":{"id":"w","managedDir":"private","members":["p"]}}}`, `"members":["p"]`},
 		{"project", `{"project":{"projectUpdated":{"id":"p","remotes":["private"]}}}`, `"id":"p"`},
@@ -59,7 +60,7 @@ func TestArtifactEventFields(t *testing.T) {
 		{"settings", `{"settings":{"snapshot":{"revision":"42","values":{"private":"private"}}}}`, `"revision":"42"`},
 		{"gh", `{"gh":{"polled":{"lastError":"private","fetchedAt":"2026-01-01T00:00:00Z"}}}`, `"fetchedAt"`},
 		{"update", `{"update":{"status":{"currentVersion":"dev","lastCheckError":"private"}}}`, `"currentVersion":"dev"`},
-		{"threads", `{"threadList":{"snapshot":{}}}`, `"snapshot":{"threads":[]}`},
+		{"threads", `{"threadList":{"snapshot":{}}}`, `"snapshot":{"threads":[],"total":0}`},
 		{"threads", `{"settings":{"snapshot":{"revision":"1"}}}`, ""},
 		{"update", `{"update":{"restartRequested":{}}}`, ""},
 		{"thread", `{"thread":{"snapshot":{}}}`, ""},
@@ -93,7 +94,7 @@ func TestThreadEventsMatchTheReads(t *testing.T) {
 		ev := &v1.Event{Seq: 1 << 60, Event: &v1.Event_ThreadList{ThreadList: ev}}
 		value := raw
 		if name == "snapshot" {
-			value = `{"threads":[` + raw + `]}`
+			value = `{"threads":[` + raw + `],"total":1}`
 		}
 		want := `{"threadList":{"` + name + `":` + value + `}}`
 		if got, err := artifactEventSources["threads"].encode(ev); err != nil || string(got) != want {
@@ -104,7 +105,10 @@ func TestThreadEventsMatchTheReads(t *testing.T) {
 		if err := errors.Join(json.Unmarshal(got.Event, &event), json.Unmarshal([]byte(want), &read)); !ok || err != nil {
 			t.Fatal(ok, err)
 		}
-		if missing := without(event, read, name); len(missing) > 0 {
+		missing := slices.DeleteFunc(without(event, read, name), func(at string) bool {
+			return strings.Contains(at, ".snoozeEvent.args") // an object in the app's message, and a list in the read
+		})
+		if len(missing) > 0 {
 			t.Errorf("a plugin's page gets %s\nwithout %q", got.Event, missing)
 		}
 		for _, old := range []string{`"slug":"o/r"`, `"claudeSessionId":"claude-session"`, `"seq":"1152921504606846976"`} {

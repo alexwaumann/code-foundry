@@ -5,9 +5,9 @@ import "time"
 // Threads, projects and workspaces.
 var (
 	// ThreadList is thread.list.
-	ThreadList = read[ThreadFilter, ThreadListResult]("thread.list", AnyPage, "The user's threads, all or those a filter matches.")
+	ThreadList = watch[ThreadFilter, ThreadListResult]("thread.list", AnyPage, "The user's threads, all or those a filter matches, the most recently active first. A watch hears of those threads alone, at most 10 times a second.")
 	// ThreadGet is thread.get.
-	ThreadGet = read[OnThread, ThreadSummary]("thread.get", LinkedThread, "One thread.")
+	ThreadGet = watch[OnThread, ThreadSummary]("thread.get", LinkedThread, "One thread, with the same fields as in thread.list.")
 	// ProjectList is project.list.
 	ProjectList = read[None, ProjectListResult]("project.list", AnyPage, "The user's projects.")
 	// WorkspaceList is workspace.list.
@@ -24,20 +24,31 @@ var (
 	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, "Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error.")
 )
 
-// ThreadFilter narrows thread.list.
+// ThreadFilter narrows thread.list. A thread has to match all that is given.
 type ThreadFilter struct {
-	Archived  bool               `json:"archived,omitempty" doc:"Also the archived ones."`
-	Status    ThreadStatusFilter `json:"status,omitempty"`
-	State     ThreadStateFilter  `json:"state,omitempty"`
-	Project   string             `json:"project,omitempty" doc:"An id, a name or an absolute path inside it."`
-	Workspace string             `json:"workspace,omitempty" doc:"An id or a name."`
-	Label     string             `json:"label,omitempty" doc:"Labels separated by commas: the threads that have them all."`
-	Limit     *int32             `json:"limit,omitempty" doc:"At most this many, the most recently active. 50 if left out."`
+	IDs           []string           `json:"ids,omitempty" doc:"Only the threads with these ids. Archived ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise."`
+	Archived      bool               `json:"archived,omitempty" doc:"Also the archived ones."`
+	OnlyArchived  bool               `json:"onlyArchived,omitempty" doc:"Only the archived ones."`
+	Snoozed       *bool              `json:"snoozed,omitempty" doc:"true: only those that are snoozed or saved for later. false: only the others."`
+	Pinned        *bool              `json:"pinned,omitempty" doc:"true: only the pinned ones. false: only the others."`
+	Status        ThreadStatusFilter `json:"status,omitempty"`
+	State         ThreadStateFilter  `json:"state,omitempty"`
+	Project       string             `json:"project,omitempty" doc:"An id, a name or an absolute path inside it."`
+	Workspace     string             `json:"workspace,omitempty" doc:"An id or a name."`
+	Label         string             `json:"label,omitempty" doc:"Labels separated by commas: the threads that have them all."`
+	Sidebar       bool               `json:"sidebar,omitempty" doc:"Only those the app's sidebar can list: not one that another thread made, for as long as that other thread is there."`
+	CreatedBy     string             `json:"createdBy,omitempty" doc:"Only those that the thread with this id made. user: only those that no thread made."`
+	DescendantsOf string             `json:"descendantsOf,omitempty" doc:"Only the thread with this id and those below it: the ones it made, the ones these made, and so on. They then come as a tree, each before those it made, with depths beside them."`
+	Plugin        string             `json:"plugin,omitempty" doc:"Only the threads that the plugin of this name keeps for itself, or those of every plugin for *."`
+	Resident      bool               `json:"resident,omitempty" doc:"Also the app's own agents, such as Ember."`
+	Limit         *int32             `json:"limit,omitempty" doc:"At most this many, the most recently active. 50 if left out."`
 }
 
 // ThreadListResult is thread.list's result.
 type ThreadListResult struct {
 	Threads []ThreadSummary `json:"threads"`
+	Total   int32           `json:"total" doc:"How many there are without the limit."`
+	Depths  []int32         `json:"depths,omitempty" doc:"With descendantsOf: how far below that thread each of threads is, in the same order. 0 is the thread itself."`
 }
 
 // ProjectListResult is project.list's result.
@@ -102,8 +113,17 @@ func (ThreadState) Values() []string {
 	return prefixed("THREAD_STATE_", "STARTING", "CONNECTED", "CLOSING", "DISCONNECTED")
 }
 
-// ThreadSummary is a thread: where it works and how it is, and nothing it was told or said.
-// The app's thread events have the same fields, so that a page can follow a list it read.
+// PermissionMode is what a thread may do without asking.
+type PermissionMode string
+
+func (PermissionMode) Values() []string {
+	return prefixed("PERMISSION_MODE_", "SUPERVISED", "ACCEPT_EDITS", "AUTO")
+}
+
+// ThreadSummary is everything the app knows about a thread but for what was said in it, which
+// is thread.transcript, and lists that grow with its work: thread.agents and thread.usage. A
+// field without a value is left out. The app's thread events have the same fields, so that a
+// page can follow a list it read.
 type ThreadSummary struct {
 	ID                 string              `json:"id"`
 	ProjectID          string              `json:"projectId,omitempty" doc:"The project whose checkout it runs in. Left out for one that runs in its workspace's folder, and for one without a project."`
@@ -111,26 +131,65 @@ type ThreadSummary struct {
 	WorktreePath       string              `json:"worktreePath,omitempty" doc:"The folder it runs in: its checkout of projectId, or without one its workspace's folder or the home folder. Left out while a new worktree is being made for it."`
 	Checkouts          []ThreadCheckout    `json:"checkouts,omitempty" doc:"The checkout it works in of each of its projects, that of projectId among them. One that is not known yet is left out. Threads can share a checkout."`
 	Name               string              `json:"name,omitempty"`
+	AutoNamed          bool                `json:"autoNamed,omitempty" doc:"The app chose the name."`
+	NameProvisional    bool                `json:"nameProvisional,omitempty" doc:"The name is the start of the first message until the app has a better one."`
+	Naming             bool                `json:"naming,omitempty" doc:"The app is looking for a name now."`
 	Model              string              `json:"model,omitempty"`
 	Effort             string              `json:"effort,omitempty"`
+	EffortPending      bool                `json:"effortPending,omitempty" doc:"effort was changed, and applies once the running turn ends."`
+	PermissionMode     PermissionMode      `json:"permissionMode,omitempty" doc:"What it may do without asking."`
 	State              ThreadState         `json:"state,omitempty"`
 	Status             ThreadStatus        `json:"status,omitempty"`
 	CreatedAt          time.Time           `json:"createdAt,omitzero"`
 	LastActivityAt     time.Time           `json:"lastActivityAt,omitzero"`
 	StatusReason       string              `json:"statusReason,omitempty"`
+	BusyTool           string              `json:"busyTool,omitempty" doc:"The tool that runs now and what it works on, such as Edit src/main.go. Moves with every tool call."`
+	BusyUnderPassUp    bool                `json:"busyUnderPassUp,omitempty" doc:"It works on although its status is a question: that of a thread it made, which it passed on to the user."`
+	TurnStartedAt      time.Time           `json:"turnStartedAt,omitzero" doc:"When its last turn began."`
+	Retry              *ThreadRetry        `json:"retry,omitempty" doc:"Claude waits to repeat a request that failed."`
 	Branch             string              `json:"branch,omitempty" doc:"The branch its worktree was made for."`
+	BaseRef            string              `json:"baseRef,omitempty" doc:"What that branch was made from."`
+	CreatedWorktree    bool                `json:"createdWorktree,omitempty" doc:"It works in worktrees that were made for it, not in the projects' own checkouts."`
 	WorkspaceID        string              `json:"workspaceId,omitempty"`
+	PendingWorktree    string              `json:"pendingWorktreePath,omitempty" doc:"The checkout it moves to once it is idle."`
+	PendingMove        *ThreadMove         `json:"pendingMove,omitempty" doc:"It is being moved into a project or a workspace now."`
+	Setup              *ThreadSetup        `json:"setup,omitempty" doc:"How it was set up, from its first message until Claude started. It stays when that is done."`
 	Pinned             bool                `json:"pinned,omitempty"`
 	LinkedPullRequests []LinkedPullRequest `json:"linkedPullRequests,omitempty"`
 	StatusChangedAt    time.Time           `json:"statusChangedAt,omitzero"`
 	ArchivedAt         time.Time           `json:"archivedAt,omitzero"`
 	SnoozedUntil       time.Time           `json:"snoozedUntil,omitzero"`
 	CreatedBy          string              `json:"createdBy,omitempty" doc:"The thread that made it."`
+	CreatedByName      string              `json:"createdByName,omitempty" doc:"What that thread was called then."`
+	Brief              string              `json:"brief,omitempty" doc:"What that thread made it for."`
+	ParentID           string              `json:"parentId,omitempty" doc:"The thread whose conversation it continues a copy of."`
 	Labels             []string            `json:"labels,omitempty"`
+	Report             *ThreadReport       `json:"report,omitempty" doc:"What it last reported about its task."`
 	SavedAt            time.Time           `json:"savedAt,omitzero" doc:"When it was saved for later."`
+	AutoSavedAfter     int                 `json:"autoSavedAfterSeconds,omitempty" doc:"The app saved it for later by itself, after this many seconds without activity."`
+	SnoozeEvent        *ThreadSnoozeEvent  `json:"snoozeEvent,omitempty" doc:"It is snoozed until this happens, and savedAt is there too."`
+	SnoozeEndedBy      string              `json:"snoozeEndedBy,omitempty" doc:"What ended its last snooze until an event, in words."`
+	Background         *ThreadBackground   `json:"background,omitempty" doc:"What it started that goes on after its turn. Left out when there is nothing."`
+	AgentsRunning      int32               `json:"agentsRunning,omitempty" doc:"How many of its subagents run, those in the background and those that a subagent started too. thread.agents has them."`
 	CostUSD            float64             `json:"costUsd,omitempty" doc:"What it has used so far, its subagents included, in US dollars at the prices of the Claude API. Usage of a model whose price the app does not know is not in it. Left out when there is nothing it could price."`
+	Unpriced           bool                `json:"unpriced,omitempty" doc:"It also used a model whose price the app does not know, so costUsd is too low."`
+	BudgetUSD          float64             `json:"budgetUsd,omitempty" doc:"The app stops its turn when costUsd reaches this."`
+	UsageTotal         *ThreadTokens       `json:"usageTotal,omitempty" doc:"The tokens it has used so far, its subagents included. thread.usage has them by model and day."`
 	ContextTokens      int                 `json:"contextTokens,omitempty" doc:"How many tokens its conversation had after its last turn. Left out before the first one has ended, also of a conversation that was cleared or started over."`
 	ContextWindow      int                 `json:"contextWindow,omitempty" doc:"How many tokens fit in its model's context, so that contextTokens / contextWindow is how full it is. Left out for a model the app does not know."`
+	CacheExpiresAt     time.Time           `json:"cacheExpiresAt,omitzero" doc:"When Claude's cache of the conversation ends. The next message then costs contextRereadUsd more."`
+	ContextRereadUSD   float64             `json:"contextRereadUsd,omitempty" doc:"What it costs to read the conversation again without the cache."`
+	ClaudeSessionID    string              `json:"claudeSessionId,omitempty" doc:"Claude Code's own id of the conversation."`
+	Epoch              int32               `json:"epoch,omitempty" doc:"1, and one more each time it was started over with an empty conversation."`
+	ReseedPending      bool                `json:"reseedPending,omitempty" doc:"It is started over once the running turn ends."`
+	TranscriptMissing  bool                `json:"transcriptMissing,omitempty" doc:"Claude Code deleted the conversation, so it cannot go on with it."`
+	ExitCode           int32               `json:"exitCode,omitempty" doc:"What its last process exited with, if that is not 0."`
+	DisconnectReason   string              `json:"disconnectReason,omitempty" doc:"Why it has no process now, such as idle, closed, exited or crashed. The next message starts one."`
+	LastError          string              `json:"lastError,omitempty"`
+	PluginEnvStale     bool                `json:"pluginEnvStale,omitempty" doc:"What plugins add to its environment changed since it started. A restart applies it."`
+	PluginEnvChange    string              `json:"pluginEnvChange,omitempty" doc:"What changed, with the names of variables and never their values."`
+	Owner              string              `json:"owner,omitempty" doc:"plugin: and the name of the plugin that keeps the thread for itself. The app does not list such a thread."`
+	ResidentName       string              `json:"residentName,omitempty" doc:"The name of one of the app's own agents, such as ember. Left out for any other thread."`
 }
 
 // ThreadCheckout is a checkout that a thread works in.
@@ -142,7 +201,143 @@ type ThreadCheckout struct {
 // LinkedPullRequest is a pull request of a thread.
 type LinkedPullRequest struct {
 	PullRequestTarget
-	URL string `json:"url"`
+	URL           string                `json:"url"`
+	LinkedAt      time.Time             `json:"linkedAt,omitzero"`
+	Role          LinkedPullRequestRole `json:"role,omitempty" doc:"The thread was given the pull request to review. Left out for one it works on or mentioned."`
+	ReviewHeadSHA string                `json:"reviewHeadSha,omitempty" doc:"The commit it was last given to review."`
+	ReviewedAt    time.Time             `json:"reviewedAt,omitzero" doc:"When it was last given it."`
+}
+
+// LinkedPullRequestRole is what a pull request is to a thread.
+type LinkedPullRequestRole string
+
+func (LinkedPullRequestRole) Values() []string {
+	return prefixed("LINKED_PULL_REQUEST_ROLE_", "REVIEW")
+}
+
+// ThreadRetry is a failed request that Claude is about to repeat.
+type ThreadRetry struct {
+	Attempt     int32     `json:"attempt" doc:"From 1 to maxRetries."`
+	MaxRetries  int32     `json:"maxRetries"`
+	RetryAt     time.Time `json:"retryAt,omitzero"`
+	ErrorStatus int32     `json:"errorStatus,omitempty" doc:"The HTTP status. Left out when there was no answer."`
+	Error       string    `json:"error,omitempty" doc:"What sort of error, such as rate_limit or overloaded."`
+}
+
+// ThreadMove is where a thread is being moved.
+type ThreadMove struct {
+	ProjectID    string `json:"projectId,omitempty"`
+	WorkspaceID  string `json:"workspaceId,omitempty"`
+	WorktreePath string `json:"worktreePath,omitempty" doc:"Left out until the checkout is there, and so is branch."`
+	Branch       string `json:"branch,omitempty"`
+}
+
+// ThreadSetup is what was done between a thread's first message and the start of Claude.
+type ThreadSetup struct {
+	Phase      ThreadSetupPhase  `json:"phase"`
+	StartedAt  time.Time         `json:"startedAt,omitzero"`
+	EndedAt    time.Time         `json:"endedAt,omitzero"`
+	Steps      []ThreadSetupStep `json:"steps" doc:"All of them from the start, in order."`
+	Error      string            `json:"error,omitempty" doc:"Why it failed."`
+	Background bool              `json:"background,omitempty" doc:"Nobody waits for it, so it takes messages meanwhile and can be cancelled."`
+}
+
+// ThreadSetupStep is one step of a thread's setup.
+type ThreadSetupStep struct {
+	Kind        ThreadSetupStepKind   `json:"kind" doc:"NAME names the branch, FETCH gets what it starts from, WORKTREE makes a checkout and START starts Claude."`
+	Status      ThreadSetupStepStatus `json:"status" doc:"WARNING: it failed, and the setup went on without it."`
+	ProjectID   string                `json:"projectId,omitempty"`
+	ProjectName string                `json:"projectName,omitempty"`
+	Ref         string                `json:"ref,omitempty" doc:"What is fetched, or what the worktree starts from."`
+	RefAt       time.Time             `json:"refAt,omitzero" doc:"How old the local copy of ref is that was used because fetching failed."`
+	Branch      string                `json:"branch,omitempty"`
+	Existing    bool                  `json:"existing,omitempty" doc:"The branch was there already."`
+	StartedAt   time.Time             `json:"startedAt,omitzero"`
+	EndedAt     time.Time             `json:"endedAt,omitzero"`
+	Warning     string                `json:"warning,omitempty"`
+	Error       string                `json:"error,omitempty"`
+}
+
+// ThreadSetupPhase is how far a thread's setup is.
+type ThreadSetupPhase string
+
+func (ThreadSetupPhase) Values() []string {
+	return prefixed("THREAD_SETUP_PHASE_", "RUNNING", "DONE", "FAILED", "CANCELLED")
+}
+
+// ThreadSetupStepKind is what a step of a thread's setup does.
+type ThreadSetupStepKind string
+
+func (ThreadSetupStepKind) Values() []string {
+	return prefixed("THREAD_SETUP_STEP_KIND_", "NAME", "FETCH", "WORKTREE", "START")
+}
+
+// ThreadSetupStepStatus is how a step of a thread's setup went.
+type ThreadSetupStepStatus string
+
+func (ThreadSetupStepStatus) Values() []string {
+	return prefixed("THREAD_SETUP_STEP_STATUS_", "PENDING", "RUNNING", "DONE", "WARNING", "FAILED")
+}
+
+// ThreadReport is what a thread says about its task, for the one that made it.
+type ThreadReport struct {
+	Status  ThreadReportStatus `json:"status" doc:"FINISHED is the app's own: its turn ended without a report, and summary is the start of its last message."`
+	Summary string             `json:"summary,omitempty"`
+	Data    string             `json:"data,omitempty" doc:"A JSON object as text, of up to 16 KiB. Select the other fields when you do not read it."`
+	At      time.Time          `json:"at,omitzero"`
+	Stale   bool               `json:"stale,omitempty" doc:"It is about an earlier turn."`
+}
+
+// ThreadReportStatus is how a thread's task went, in its own words.
+type ThreadReportStatus string
+
+func (ThreadReportStatus) Values() []string {
+	return prefixed("THREAD_REPORT_STATUS_", "DONE", "BLOCKED", "FAILED", "PROGRESS", "FINISHED")
+}
+
+// ThreadSnoozeEvent is what a thread is snoozed until.
+type ThreadSnoozeEvent struct {
+	Kind       string      `json:"kind" doc:"pull_request or plugin."`
+	Target     string      `json:"target" doc:"owner/name#123, or the plugin and the name of its event with a slash between them."`
+	Condition  string      `json:"condition,omitempty" doc:"What happens to the pull request, such as checks_done or merged. fired for a plugin's event."`
+	Args       []NameValue `json:"args,omitempty" doc:"What the plugin's event was asked for with."`
+	Title      string      `json:"title,omitempty"`
+	PluginName string      `json:"pluginName,omitempty"`
+	Label      string      `json:"label,omitempty" doc:"A few words, such as #812 checks."`
+	WaitingFor string      `json:"waitingFor,omitempty" doc:"The end of a sentence that starts with Snoozed until."`
+	Since      time.Time   `json:"since,omitzero"`
+}
+
+// NameValue is one entry of a list of names with their values.
+type NameValue struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// ThreadBackground is what a thread started that its turns do not wait for.
+type ThreadBackground struct {
+	AgentCount  int32             `json:"agentCount" doc:"How many subagents run in the background."`
+	ShellCount  int32             `json:"shellCount" doc:"How many shells run in the background."`
+	Shells      []BackgroundShell `json:"shells,omitempty" doc:"The shells, oldest first."`
+	WakePending bool              `json:"wakePending,omitempty" doc:"One of them ended, and Claude is about to say so."`
+}
+
+// BackgroundShell is a command that a thread runs in the background.
+type BackgroundShell struct {
+	TaskID      string    `json:"taskId"`
+	Description string    `json:"description,omitempty"`
+	Command     string    `json:"command,omitempty" doc:"As Claude wrote it in its tool call."`
+	StartedAt   time.Time `json:"startedAt,omitzero"`
+	Ports       []int32   `json:"ports,omitempty" doc:"The local TCP ports it listens on."`
+}
+
+// ThreadTokens is how many tokens were used.
+type ThreadTokens struct {
+	Requests   int `json:"requests,omitempty" doc:"How many requests to the model. Left out where they are not counted."`
+	Input      int `json:"input" doc:"Tokens that were neither read from the cache nor written to it."`
+	Output     int `json:"output" doc:"Thinking is among them."`
+	CacheRead  int `json:"cacheRead"`
+	CacheWrite int `json:"cacheWrite"`
 }
 
 // ProjectSummary is a project of project.list, and of the app's project events.

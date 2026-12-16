@@ -2,7 +2,8 @@
 
 {{cf.provenance}}
 
-Subscribe and OnEvent: the daemon's events.
+Subscribe and OnEvent: the daemon's events. For threads and pull requests prefer
+[`pluginsdk.Watch`](reads.md#in-the-backend-go): it gives the latest value, only of what you select.
 
 ```go
 pluginsdk.Plugin{

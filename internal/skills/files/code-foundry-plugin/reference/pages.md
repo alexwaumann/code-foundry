@@ -114,8 +114,8 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 
 | Read | Arguments |
 | --- | --- |
-| `thread.list` | Optional `archived`, `status`, `state`, `project`, `workspace`, `label` and `limit`. Filters use the CLI values. |
-| `thread.get` | None. Returns the linked thread. |
+| `thread.list`, `thread.get` | Threads, also to watch. See `threads.md`. `thread.get` without arguments returns the linked thread. |
+| The other `thread.*` reads | What was said in a thread, what it waits for, its subagents, usage and so on. See `threads.md`. |
 | `project.list`, `workspace.list` | None. All of the app's. |
 | `git.worktrees` | `{ projectId }`. A project's checkouts and their Git status, also to watch. See `git.md`. |
 | The other `git.*` reads | A checkout's diff, files, commits, branches. See `git.md`. |
@@ -124,9 +124,8 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 `reads.md` has the pull request reads, how to watch a value, how to get only the fields you
 show (`select`), and what a failed read means.
 
-A thread says where it works and how it is, but nothing that was asked or answered in it.
-It can have several `checkouts` (see `git.md`). `worktreePath` is the folder it runs in. To
-keep a list current follow the `threads` events: a thread has the same fields there.
+A thread can have several `checkouts` (see `git.md`). `worktreePath` is the folder it runs in. To
+keep a list current, watch it: [`select`](reads.md#select-the-fields-you-show) what you show.
 
 Call `view.invoke(name, args)` directly from a click or key press. The app allows one
 action per gesture. The host supplies the linked thread. A page cannot set

@@ -20,7 +20,7 @@ function fixture() {
   const path = HOME + "/dashboard.html", artifactId = "dashboard";
   let { documentId } = pages.script(path, { artifact: artifactId });
   const world = { pages, events, threadListSnapshot: () => ({ event: { case: "snapshot", value: {
-    threads: [{ id: "1", name: "Initial", claudeSessionId: "private" }],
+    threads: [{ id: "1", name: "Initial", flags: [{ reason: "private" }] }],
   } } }) } as unknown as World;
   function decide(trusted: boolean) {
     // Trusting again is another document: the one refused does not come back.
@@ -47,7 +47,7 @@ it("joins before the first snapshot, filters updates and closes when the trust e
   expect(JSON.stringify(first)).not.toContain("private");
   expect(events.size).toBe(1);
   events.publish({ source: EventSource.THREAD_LIST, event: { event: { case: "threadList", value: { event: {
-    case: "updated", value: { id: "1", name: "Changed", claudeSessionId: "private" },
+    case: "updated", value: { id: "1", name: "Changed", flags: [{ reason: "private" }] },
   } } } } });
   const next = await stream.next();
   expect(next.value).toMatchObject({ snapshot: false });

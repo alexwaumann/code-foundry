@@ -59,6 +59,16 @@ type ListOptions struct {
 	// IncludeResident keeps resident threads (resident.go); without it (and without All)
 	// they are left out.
 	IncludeResident bool
+	// IDs: only these threads, archived, owned and resident ones too (as with All).
+	IDs []string
+	// OnlyArchived: only archived threads.
+	OnlyArchived bool
+	// Snoozed: only threads snoozed or saved for later, or with false only the others.
+	Snoozed *bool
+	// Pinned: only pinned threads, or with false only the others.
+	Pinned *bool
+	// Sidebar: only threads the sidebar can list (Thread.InSidebar).
+	Sidebar bool
 }
 
 // FilterThreads returns the threads o selects, the most recently active first (last
@@ -74,6 +84,12 @@ func FilterThreads(threads []Thread, o ListOptions) []Thread {
 // recently active o.Limit of them, in tree order (Subtree), each with its Depth. With
 // o.ArchiveCascadeOf, the same for the threads of ArchiveCascade (live ones only).
 func FilterLineage(threads []Thread, removed []RemovedThread, o ListOptions) []Thread {
+	out, _ := countLineage(threads, removed, o)
+	return out
+}
+
+// countLineage is FilterLineage, and how many threads there are without o.Limit.
+func countLineage(threads []Thread, removed []RemovedThread, o ListOptions) ([]Thread, int) {
 	var pos map[string]int // a subtree thread's place in tree order
 	var depth map[string]int
 	switch {
@@ -90,34 +106,63 @@ func FilterLineage(threads []Thread, removed []RemovedThread, o ListOptions) []T
 			pos[t.ID], depth[t.ID] = i, t.Depth
 		}
 	}
-	var out []Thread
-	for _, t := range threads {
-		if !o.matches(t) {
+	// The threads stay where they are until it is known which ones: they are large, and
+	// sorting would move them about.
+	var found []*Thread
+	exists := func(string) bool { return false }
+	if o.Sidebar {
+		exists = Known(threads)
+	}
+	for i := range threads {
+		t := &threads[i]
+		if !o.Matches(*t) || o.Sidebar && !t.InSidebar(exists) {
 			continue
 		}
 		if pos != nil {
 			if _, ok := pos[t.ID]; !ok {
 				continue
 			}
-			t.Depth = depth[t.ID]
 		}
-		out = append(out, t)
+		found = append(found, t)
 	}
-	slices.SortStableFunc(out, func(a, b Thread) int {
+	slices.SortStableFunc(found, func(a, b *Thread) int {
 		return cmp.Or(lastActive(b).Compare(lastActive(a)), b.CreatedAt.Compare(a.CreatedAt), cmp.Compare(a.ID, b.ID))
 	})
-	if o.Limit > 0 && len(out) > o.Limit {
-		out = out[:o.Limit]
+	total := len(found)
+	if o.Limit > 0 && len(found) > o.Limit {
+		found = found[:o.Limit]
 	}
 	if pos != nil {
-		slices.SortFunc(out, func(a, b Thread) int { return cmp.Compare(pos[a.ID], pos[b.ID]) })
+		slices.SortFunc(found, func(a, b *Thread) int { return cmp.Compare(pos[a.ID], pos[b.ID]) })
 	}
-	return out
+	var out []Thread
+	for _, t := range found {
+		one := *t
+		if pos != nil {
+			one.Depth = depth[t.ID]
+		}
+		out = append(out, one)
+	}
+	return out, total
 }
 
-func (o ListOptions) matches(t Thread) bool {
+// Matches reports that t by itself is one that o selects. It says nothing of o.Limit and of
+// what depends on other threads: o.DescendantsOf, o.ArchiveCascadeOf and o.Sidebar.
+func (o ListOptions) Matches(t Thread) bool {
+	if len(o.IDs) > 0 {
+		if !slices.Contains(o.IDs, t.ID) {
+			return false
+		}
+		o.All = true
+	}
 	switch {
-	case !o.All && !o.IncludeArchived && !t.ArchivedAt.IsZero():
+	case o.OnlyArchived && t.ArchivedAt.IsZero():
+		return false
+	case o.Snoozed != nil && *o.Snoozed != t.Snoozed():
+		return false
+	case o.Pinned != nil && *o.Pinned != t.Pinned:
+		return false
+	case !o.All && !o.IncludeArchived && !o.OnlyArchived && !t.ArchivedAt.IsZero():
 		return false
 	case !o.ownerMatches(t.Owner), !o.residentMatches(t.Kind):
 		return false
@@ -143,7 +188,7 @@ func (o ListOptions) matches(t Thread) bool {
 }
 
 // lastActive is when t last did something: its last activity, else its creation.
-func lastActive(t Thread) time.Time {
+func lastActive(t *Thread) time.Time {
 	if !t.LastActivityAt.IsZero() {
 		return t.LastActivityAt
 	}
@@ -153,19 +198,41 @@ func lastActive(t Thread) time.Time {
 // List returns the threads o selects (FilterThreads), resolving its Project (an id, a
 // name, or a path inside a worktree) and Workspace (an id or a name) first. A ref that
 // names nothing is ErrInvalidArgument.
-func (m *Manager) List(_ context.Context, o ListOptions) ([]Thread, error) {
+func (m *Manager) List(ctx context.Context, o ListOptions) ([]Thread, error) {
+	s, err := m.Select(ctx, o)
+	return s.Threads, err
+}
+
+// Selection is what ListOptions select.
+type Selection struct {
+	Threads []Thread
+	// Total is how many there are without ListOptions.Limit.
+	Total int
+	// Options are those that selected them, with Project and Workspace as ids, so that
+	// Options.Matches can tell whether a thread that changed is one of them.
+	Options ListOptions
+}
+
+// Select is List with more about it.
+func (m *Manager) Select(_ context.Context, o ListOptions) (Selection, error) {
 	o, err := m.resolveListRefs(o)
 	if err != nil {
-		return nil, err
-	}
-	if o.ArchiveCascadeOf != "" && o.DescendantsOf != "" {
-		return nil, fmt.Errorf("%w: descendants_of and archive_cascade_of are exclusive", ErrInvalidArgument)
+		return Selection{}, err
 	}
 	var removed []RemovedThread
 	if o.DescendantsOf != "" {
 		removed = m.removed.list(m.opts.Now())
 	}
-	return FilterLineage(m.Snapshot().Threads, removed, o), nil
+	return SelectThreads(m.Snapshot().Threads, removed, o)
+}
+
+// SelectThreads is Select over threads, for options whose Project and Workspace are ids.
+func SelectThreads(threads []Thread, removed []RemovedThread, o ListOptions) (Selection, error) {
+	if o.ArchiveCascadeOf != "" && o.DescendantsOf != "" {
+		return Selection{}, fmt.Errorf("%w: descendants_of and archive_cascade_of are exclusive", ErrInvalidArgument)
+	}
+	list, total := countLineage(threads, removed, o)
+	return Selection{Threads: list, Total: total, Options: o}, nil
 }
 
 // resolveListRefs resolves o's Project (an id, a name, or a path inside a worktree)

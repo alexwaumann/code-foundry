@@ -16,8 +16,11 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -231,48 +234,45 @@ func TestDiffOfAMovedBase(t *testing.T) {
 	}
 }
 
-// threads answers with those it is given and keeps the filter.
-type threads struct {
-	codefoundryv1connect.UnimplementedThreadServiceHandler
-	list   []*v1.Thread
-	filter *v1.ThreadFilter
-}
-
-func (s *threads) List(_ context.Context, q *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
-	s.filter = q.Msg.GetFilter()
-	return connect.NewResponse(&v1.ListThreadsResponse{Threads: s.list}), nil
-}
-
-func (s *threads) Get(_ context.Context, q *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
-	for _, t := range s.list {
-		if t.GetId() == q.Msg.GetId() {
-			return connect.NewResponse(&v1.GetThreadResponse{Thread: t}), nil
-		}
-	}
-	return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no thread %s", q.Msg.GetId()))
-}
-
 // thread.list asks for what the command of its name asks for, with the same default.
 func TestThreadListFilter(t *testing.T) {
-	d, service := deps(), &threads{}
-	d.Thread = service
-	m := manager(t, d)
-	for raw, want := range map[string]*v1.ThreadFilter{
+	d, asked := threadDeps(), &selections{}
+	asked.ThreadStore = d.store
+	d.Threads = pageop.NewThreads(asked, api.ThreadMessages())
+	m := manager(t, d.Deps)
+	yes, no := true, false
+	for raw, want := range map[string]thread.ListOptions{
 		`{}`: {Limit: 50},
 		// A page's "All".
-		`{"status":"","state":"","project":"","workspace":"","label":""}`: {Limit: 50},
+		`{"status":"","state":"","project":"","workspace":"","label":"","ids":[],"createdBy":""}`: {Limit: 50, IDs: []string{}},
 		`{"archived":true,"status":"attention","state":"closing","project":" p-1 ","workspace":" w-1 ","label":"a, ,b ","limit":3}`: {
-			IncludeArchived: true, Status: v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, State: v1.ThreadState_THREAD_STATE_CLOSING,
+			IncludeArchived: true, Status: thread.StatusNeedsAttention, State: thread.StateClosing,
 			Project: "p-1", Workspace: "w-1", Labels: []string{"a", "b"}, Limit: 3,
 		},
+		`{"ids":["s-1","s-2"],"onlyArchived":true,"snoozed":false,"pinned":true,"sidebar":true,"createdBy":" user ","descendantsOf":" s-3 ","plugin":"*","resident":true}`: {
+			IDs: []string{"s-1", "s-2"}, OnlyArchived: true, Snoozed: &no, Pinned: &yes, Sidebar: true, CreatedBy: thread.CreatedByUser, DescendantsOf: "s-3",
+			Owner: "plugin:", IncludeResident: true, Limit: 50,
+		},
+		`{"plugin":"ci"}`: {Owner: "plugin:ci", Limit: 50},
 	} {
-		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != `{"threads":[]}` {
+		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != `{"threads":[],"total":0}` {
 			t.Errorf("%s: %s %v", raw, got.Data, got.Err)
 		}
-		if !proto.Equal(service.filter, want) {
-			t.Errorf("%s asked for %v, want %v", raw, service.filter, want)
+		if !reflect.DeepEqual(asked.last, want) {
+			t.Errorf("%s asked for %+v, want %+v", raw, asked.last, want)
 		}
 	}
+}
+
+// selections keeps the last options it was asked with.
+type selections struct {
+	pageop.ThreadStore
+	last thread.ListOptions
+}
+
+func (s *selections) Select(ctx context.Context, o thread.ListOptions) (thread.Selection, error) {
+	s.last = o
+	return s.ThreadStore.Select(ctx, o)
 }
 
 // The words a page filters by and those it gets are the app's, none left out.
@@ -306,30 +306,33 @@ func TestThreadStates(t *testing.T) {
 
 // thread.get also takes the end of an id, if it is that of one thread.
 func TestThreadGetID(t *testing.T) {
-	d := deps()
-	d.Thread = &threads{list: []*v1.Thread{{Id: "s-00000001abcd"}, {Id: "s-00000002abcd"}, {Id: "s-000000003def"}}}
-	m := manager(t, d)
+	d := threadDeps()
+	for _, id := range []string{"s-00000001abcd", "s-00000002abcd", "s-000000003def"} {
+		d.store.Put(thread.Thread{ID: id})
+	}
+	m := manager(t, d.Deps)
 	for id, want := range map[string]struct {
-		data string
+		id   string
 		code pageapi.ErrorCode
 	}{
-		"s-000000003def":   {`{"id":"s-000000003def"}`, ""},
-		" s-000000003def ": {`{"id":"s-000000003def"}`, ""},
-		"3def":             {`{"id":"s-000000003def"}`, ""},
+		"s-000000003def":   {"s-000000003def", ""},
+		" s-000000003def ": {"s-000000003def", ""},
+		"3def":             {"s-000000003def", ""},
 		"abcd":             {"", pageapi.Invalid},
 		"s-000000009999":   {"", pageapi.NotFound},
 	} {
 		raw, _ := json.Marshal(map[string]string{"id": id})
 		got := m.ReadArtifactResource(t.Context(), "thread.get", string(raw))
-		if string(got.Data) != want.data || got.Err != nil && plugin.ReadErrorCode(got.Err) != want.code || (got.Err == nil) != (want.code == "") {
+		var given struct{ ID string }
+		_ = json.Unmarshal(got.Data, &given)
+		if given.ID != want.id || got.Err != nil && plugin.ReadErrorCode(got.Err) != want.code || (got.Err == nil) != (want.code == "") {
 			t.Errorf("%q: %s %v, want %+v", id, got.Data, got.Err, want)
 		}
 	}
 }
 
-// A thread has far more than a page gets. What it was asked, what it said and Claude's id of
-// its session never come along, nor does a field that somebody adds to a thread later.
-func TestThreadSummaryHasOnlyWhatIsDeclared(t *testing.T) {
+// Every declared field of a thread is filled from the app's message of it.
+func TestThreadSummaryHasAllThatIsDeclared(t *testing.T) {
 	full := &v1.Thread{}
 	fields := full.ProtoReflect().Descriptor().Fields()
 	for i := range fields.Len() {
@@ -340,25 +343,17 @@ func TestThreadSummaryHasOnlyWhatIsDeclared(t *testing.T) {
 			full.ProtoReflect().Set(f, something(f, full.ProtoReflect().NewField(f)))
 		}
 	}
-	full.Id = "s-000000003def"
-	d := deps()
-	d.Thread = &threads{list: []*v1.Thread{full}}
-	got := manager(t, d).ReadArtifactResource(t.Context(), "thread.get", `{"id":"s-000000003def"}`)
+	raw, err := plugin.EncodeResult(pageop.ThreadSummary(full), "a thread")
+	if err != nil {
+		t.Fatal(err)
+	}
 	var given map[string]json.RawMessage
-	if err := json.Unmarshal(got.Data, &given); err != nil {
-		t.Fatal(err, got.Err)
+	if err := json.Unmarshal(raw, &given); err != nil {
+		t.Fatal(err)
 	}
-	declared := map[string]bool{}
 	for f := range reflect.TypeFor[pageapi.ThreadSummary]().Fields() {
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		declared[name] = true
-		if given[name] == nil {
+		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); given[name] == nil {
 			t.Errorf("%s is declared and never given", name)
-		}
-	}
-	for name := range given {
-		if !declared[name] {
-			t.Errorf("%s is given and not declared", name)
 		}
 	}
 }
@@ -394,22 +389,20 @@ func TestThreadCheckouts(t *testing.T) {
 	at := func(project, path string) *v1.ThreadCheckoutPath {
 		return &v1.ThreadCheckoutPath{ProjectId: project, Path: path}
 	}
-	d := deps()
-	d.Thread = &threads{list: []*v1.Thread{
+	got, err := plugin.EncodeResult(pageop.ThreadListResult([]*v1.Thread{
 		{Id: "one", ProjectId: "p", ProjectIds: []string{"p"}, WorktreePath: "/p", CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", "/p")}},
 		{Id: "workspace", ProjectIds: []string{"p", "q"}, WorktreePath: "/ws", CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", "/p"), at("q", "/q")}},
 		{Id: "unknown", ProjectId: "q", ProjectIds: []string{"p", "q"}, WorktreePath: "/q", CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", ""), at("q", "/q")}},
 		{Id: "new", ProjectId: "p", ProjectIds: []string{"p"}, CheckoutPaths: []*v1.ThreadCheckoutPath{at("p", "")}},
 		{Id: "home", WorktreePath: "/home"},
-	}}
-	got := manager(t, d).ReadArtifactResource(t.Context(), "thread.list", `{}`)
+	}), "threads")
 	want := `{"threads":[` +
 		`{"id":"one","projectId":"p","projectIds":["p"],"worktreePath":"/p","checkouts":[{"projectId":"p","path":"/p"}]},` +
 		`{"id":"workspace","projectIds":["p","q"],"worktreePath":"/ws","checkouts":[{"projectId":"p","path":"/p"},{"projectId":"q","path":"/q"}]},` +
 		`{"id":"unknown","projectId":"q","projectIds":["p","q"],"worktreePath":"/q","checkouts":[{"projectId":"q","path":"/q"}]},` +
 		`{"id":"new","projectId":"p","projectIds":["p"]},` +
-		`{"id":"home","worktreePath":"/home"}]}`
-	if string(got.Data) != want || got.Err != nil {
-		t.Errorf("got  %s %v\nwant %s", got.Data, got.Err, want)
+		`{"id":"home","worktreePath":"/home"}],"total":5}`
+	if string(got) != want || err != nil {
+		t.Errorf("got  %s %v\nwant %s", got, err, want)
 	}
 }

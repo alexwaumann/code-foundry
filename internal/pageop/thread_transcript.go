@@ -1,0 +1,123 @@
+package pageop
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+func init() {
+	provide(func(d Deps) plugin.Provider {
+		return plugin.WatchedJSON(pageapi.ThreadTranscript, threadTranscript{d})
+	})
+}
+
+// The sizes of a page of a conversation. Everything else in an item is short, but for what
+// the tools were given and returned, which can be whole files.
+const (
+	maxItemText       = 32 << 10
+	maxToolText       = 4 << 10
+	maxTranscriptPage = 1 << 20 // of JSON
+)
+
+// itemKinds are the store's kinds of items by those of a page.
+var itemKinds = map[pageapi.TranscriptItemKind]thread.ItemKind{
+	pageapi.ItemUserMessage: thread.KindUserMessage, pageapi.ItemAssistantText: thread.KindAssistantText, pageapi.ItemThinking: thread.KindThinking,
+	pageapi.ItemToolCall: thread.KindToolCall, pageapi.ItemPermission: thread.KindPermission, pageapi.ItemQuestion: thread.KindQuestion,
+	pageapi.ItemTurnEnd: thread.KindTurnEnd, pageapi.ItemError: thread.KindError, pageapi.ItemCompaction: thread.KindCompaction,
+	pageapi.ItemCommandOutput: thread.KindCommandOutput, pageapi.ItemNote: thread.KindNote, pageapi.ItemHTML: thread.KindHTML, pageapi.ItemTheme: thread.KindTheme,
+}
+
+// threadTranscript is a page of a thread's log. Unlike a window of the app that shows the
+// thread it is no viewer, so nothing counts as seen because a page reads it.
+type threadTranscript struct{ Deps }
+
+func (threadTranscript) Normalize(a *pageapi.TranscriptArgs) error {
+	if err := needID(&a.ID); err != nil {
+		return err
+	}
+	if a.Before != "" && a.After != "" {
+		return errors.New("give before or after, not both")
+	}
+	slices.Sort(a.Kinds)
+	a.Kinds = slices.Compact(a.Kinds)
+	for _, k := range a.Kinds {
+		if itemKinds[pageapi.TranscriptItemKind(k)] == "" {
+			return fmt.Errorf("kinds has %q, not one of %s", k, strings.Join(pageapi.TranscriptItemKind("").Values(), ", "))
+		}
+	}
+	return limited(&a.Limit, 50, 200)
+}
+
+// Read writes the page from its items' JSON, whose size decides how many there are.
+func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (json.RawMessage, error) {
+	q := thread.TranscriptQuery{Agent: a.Agent, Limit: int(*a.Limit), Before: a.Before, After: a.After}
+	for _, k := range a.Kinds {
+		q.Kinds = append(q.Kinds, itemKinds[pageapi.TranscriptItemKind(k)])
+	}
+	if len(a.Kinds) == 0 { // not one that a later version of the app stored
+		q.Kinds = slices.Collect(maps.Values(itemKinds))
+	}
+	page, err := p.Threads.Transcript(ctx, a.ID, q)
+	if errors.Is(err, thread.ErrItemGone) {
+		return nil, pageapi.Errorf(pageapi.Changed, "the item is no longer in the conversation: read its last page again")
+	}
+	if err != nil {
+		return nil, storeError(err)
+	}
+	// The items next to where the page is asked for come first: the last ones, or after an
+	// item the first ones.
+	fromStart := a.After != ""
+	items := make([]json.RawMessage, 0, len(page.Items))
+	size := 0
+	for i := range page.Items {
+		if !fromStart {
+			i = len(page.Items) - 1 - i
+		}
+		raw, err := plugin.EncodeResult(transcriptItem(p.Threads.messages.Item(page.Items[i]), page.Items[i].Kind, false), "item")
+		if err != nil {
+			return nil, err
+		}
+		if size += len(raw) + 1; size > maxTranscriptPage && len(items) > 0 {
+			if fromStart {
+				page.Later = true
+			} else {
+				page.Earlier = true
+			}
+			break
+		}
+		items = append(items, raw)
+	}
+	if !fromStart {
+		slices.Reverse(items)
+	}
+	out := bytes.NewBufferString(`{"items":[`)
+	for i, raw := range items {
+		if i > 0 {
+			out.WriteByte(',')
+		}
+		out.Write(raw)
+	}
+	fmt.Fprintf(out, `],"earlier":%t,"later":%t`, page.Earlier, page.Later)
+	revision := sha256.Sum256(out.Bytes())
+	fmt.Fprintf(out, `,"revision":"%s"}`, hex.EncodeToString(revision[:8]))
+	return out.Bytes(), nil
+}
+
+func (p threadTranscript) Changes(a pageapi.TranscriptArgs) []plugin.Change {
+	return []plugin.Change{plugin.Paced(often,
+		p.onThreadLog(a.ID, thread.ItemAppended{}, thread.ItemUpdated{}, thread.ItemDelta{}, thread.ItemsReset{}),
+		plugin.On(p.Bus, func(e thread.Event) bool { return e == thread.Event(thread.Removed{ID: a.ID}) }),
+	)}
+}

@@ -64,11 +64,11 @@ it.each(readdirSync(results).flatMap(op => readdirSync(new URL(op + "/", results
   });
 
 it("gives what is declared and nothing else, with the zero values the daemon writes", () => {
-  expect(declaredResult("thread.get", { id: "s", claudeSessionId: "private", brief: "private", pinned: false, labels: [], createdAt: "2026-01-01T00:00:00.12Z" }))
+  expect(declaredResult("thread.get", { id: "s", flags: [{ reason: "private" }], seedPending: true, pinned: false, labels: [], createdAt: "2026-01-01T00:00:00.12Z" }))
     .toEqual({ id: "s", createdAt: "2026-01-01T00:00:00.120Z" });
   expect(declaredResult("pr.checks", { repo: "o/r", number: 7, checks: [{ name: "ci", status: "queued" }] }))
     .toEqual({ repo: "o/r", number: 7, checks: [{ name: "ci", status: "queued", provider: "" }] });
-  expect(declaredResult("thread.list", {})).toEqual({ threads: [] });
+  expect(declaredResult("thread.list", {})).toEqual({ threads: [], total: 0 });
   // An empty file is not a file that is not there.
   const file = { exists: true, revision: "r", size: 0, binary: false, submodule: false, truncated: false };
   expect(declaredResult("git.file", { ...file, text: "" })).toEqual({ ...file, text: "" });
@@ -193,7 +193,6 @@ it("reads threads, checks and patches of the mock's world", async () => {
   expect(threads).toHaveLength(3);
   const [first] = threads;
   expect(await read<ThreadSummary>("thread.get", { id: first?.id.slice(-6) })).toEqual(first);
-  expect(first).not.toHaveProperty("claudeSessionId");
   // What a thread has used is there once it has used something.
   const row = Object.assign(world.threads.get(first?.id ?? "") ?? {}, { usage: [] as MockUsage[], contextTokens: 0 });
   const unused = await read<ThreadSummary>("thread.get", { id: first?.id });
@@ -220,7 +219,7 @@ it("says in an event about a thread what a read of it says", async () => {
   const linked = [...world.threads.values()].find(t => t.linkedPullRequests.length > 0 && !t.archivedAt);
   if (!linked) throw new Error("no thread with a pull request");
   const thread = await read<ThreadSummary>("thread.get", { id: linked.id });
-  expect(thread.linkedPullRequests?.[0]).toEqual({ repo: expect.stringContaining("/") as string, number: expect.any(Number) as number, url: expect.any(String) as string });
+  expect(thread.linkedPullRequests?.[0]).toMatchObject({ repo: expect.stringContaining("/") as string, number: expect.any(Number) as number, url: expect.any(String) as string });
   expect(thread.checkouts).toContainEqual({ projectId: linked.projectId, path: linked.worktreePath });
   const { path, artifactId, documentId } = query("thread.list", {});
   const stop = new AbortController();

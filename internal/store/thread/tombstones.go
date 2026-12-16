@@ -166,7 +166,7 @@ func FilterRemoved(removed []RemovedThread, o ListOptions) []RemovedThread {
 	o.IncludeArchived = true
 	var out []RemovedThread
 	for _, r := range removed {
-		if o.matches(Thread{ID: r.ID, ProjectID: r.ProjectID, WorkspaceID: r.WorkspaceID, CreatedBy: r.CreatedBy, Owner: r.Owner, Labels: r.Labels}) {
+		if o.Matches(Thread{ID: r.ID, ProjectID: r.ProjectID, WorkspaceID: r.WorkspaceID, CreatedBy: r.CreatedBy, Owner: r.Owner, Labels: r.Labels}) {
 			out = append(out, r)
 		}
 	}

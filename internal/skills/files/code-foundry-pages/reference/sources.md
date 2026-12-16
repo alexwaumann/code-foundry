@@ -8,9 +8,9 @@ page that was hidden); External APIs: cf.fetch and tokens; then each source: `th
 (statuses as the sidebar groups them), `thread`, `gh` (PRs, checks, `headSha`), `action`,
 `plugin`, `terminal`, `project`, `workspace`, `settings`, `update`, `ember`, `ui`.
 
-**New pages use `cf.watch`** (the skill's "Live data") for pull requests, files and git: it
-gives only the fields you select and calls back only when one changed. Its values have the names
-of the code-foundry-plugin skill's `reference/reads.md`, not the ones here. `cf.on` is for the
+**New pages use `cf.watch`** (the skill's "Live data") for threads, pull requests, files and git:
+it gives only the fields you select and calls back only when one changed. Its values have the
+names of the code-foundry-plugin skill's `reference/threads.md` and `reads.md`, not the ones here. `cf.on` is for the
 sources that have no such resource, and stays for pages that use it.
 
 The value `cf.on(source, fn)` passes to `fn` is the app's own view model, the one its windows
@@ -124,6 +124,8 @@ does not allow the page's origin fails whatever the token, and most internal API
 
 ## thread-list
 
+For a new page: `cf.watch("thread.list", {sidebar: true, limit: 200}, fn, {select})`.
+
 An array of the user's threads in sidebar order (threads a plugin owns left out). Each:
 
 - `id`, `name`, `projectId`, `worktreePath`, `workspaceId`, `model`, `effort`: strings.
@@ -156,6 +158,9 @@ An array of the user's threads in sidebar order (threads a plugin owns left out)
 - `linkedPullRequests`: `slug`, `number`, `url`.
 
 ## thread
+
+For a new page: `cf.watch("thread.get", {id}, fn, {select})`, and `"thread.pending"` for the requests.
+"thread.transcript" has the conversation.
 
 `{thread, pending}`: `thread` is the page's own thread as in thread-list (null before the
 app knows it); `pending` the requests it waits on: `requestId`, `question` (true for a

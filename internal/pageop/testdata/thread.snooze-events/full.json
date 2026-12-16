@@ -1,0 +1,1 @@
+{"pullRequests":[{"target":"o/r#7","number":7,"title":"Fix <it>","conditions":["merged"]}],"plugins":[{"target":"ci/deploy","title":"Deploy","pluginName":"CI","args":[{"name":"env","value":"prod"}]}],"recentPlugins":["ci/deploy"]}

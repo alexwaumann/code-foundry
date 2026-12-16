@@ -814,6 +814,11 @@ export class MockThreadLogs {
     }
   }
 
+  /** Every thread's log events, for the watches of pages. Unlike watch this is no viewer: nothing counts as seen. */
+  follow(signal: AbortSignal): AsyncGenerator {
+    return this.hub.subscribe(signal);
+  }
+
   /** The daemon stops (World.restartDaemon): every open watch ends, before the stop cuts a turn, as the daemon's do when it exits. */
   endWatches(): void {
     this.hub.publish({ threadId: "", ended: true });

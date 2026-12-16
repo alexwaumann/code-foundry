@@ -15,20 +15,18 @@ import {
   GetBranchPullRequestsResponseSchema, GetDashboardResponseSchema, GetPullRequestDetailResponseSchema,
   GetPullRequestFileResponseSchema, GetViewerResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema,
 } from "../src/gen/codefoundry/v1/gh_pb";
-import { ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
 import type { CheckoutTarget, ReadTypes } from "../src/pagelib/operations";
-import { getThread } from "./areas/lifecycleBackend";
 import { isCommitSha, normalizeSlug, prDetailCall } from "./ghRules";
 import { gitChanges, gitCompare, gitFile } from "./gitCompare";
 import { gitCommit, gitLog, gitRefs } from "./gitLog";
 import { gitWorktrees } from "./gitWorktrees";
-import { resolveId } from "./invoke";
 import { fileRead, fileStat } from "./pageFiles";
 import { fileSearchReads } from "./pageFileSearch";
 import { ownReads } from "./pageOwnReads";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { fixturePng } from "./png";
+import { threadReads } from "./threadReads";
 import type { World } from "./world";
 
 export interface PageRead {
@@ -86,21 +84,6 @@ function files({ files }: World) {
   if (!files) throw pageReadFailed("this world has no files");
   return files;
 }
-
-type Json = Record<string, unknown>;
-
-/** The app's thread with the names it has for a page (internal/pageop ThreadSummary). */
-export function threadSummary(thread: unknown): Json {
-  const { linkedPullRequests = [], checkoutPaths = [], contextTokens, contextWindow, ...rest } = thread as Json & { linkedPullRequests?: Json[]; checkoutPaths?: Json[] };
-  return {
-    // An int64 is a string in a message.
-    ...rest, contextTokens: Number(contextTokens ?? 0), contextWindow: Number(contextWindow ?? 0), checkouts: checkoutPaths.filter((c) => c.path),
-    linkedPullRequests: linkedPullRequests.map(({ slug, ...l }) => ({ ...l, repo: slug })),
-  };
-}
-
-/** The same for a list of them. */
-export const threadList = (list: unknown) => ({ threads: ((list as { threads?: unknown[] }).threads ?? []).map(threadSummary) });
 
 const reads: Record<string, Answer> = {
   "file.stat": ({ world, args }) => fileStat(files(world), args),
@@ -195,15 +178,7 @@ const reads: Record<string, Answer> = {
     return command(read, "pr.checks", { "repo-slug": repo, number });
   },
 
-  "thread.list": async (read) => {
-    if (Number(read.args.limit ?? 50) < 1) throw pageReadRefused("limit must be a positive integer");
-    return threadList(await command(read, "thread.list", read.args));
-  },
-  "thread.get": ({ world, args }) => {
-    const id = text(args.id).trim();
-    if (!id) throw pageReadRefused("name a thread with id");
-    return threadSummary(message(ThreadSchema, getThread(world, resolveId("thread", id, [...world.threads.keys()]), false)));
-  },
+  ...threadReads,
   ...fileSearchReads,
   ...ownReads,
   "project.list": (read) => command(read, "project.list", {}),

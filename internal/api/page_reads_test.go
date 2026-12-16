@@ -65,11 +65,32 @@ func readThread() thread.Thread {
 		CreatedAt: readAt, LastActivityAt: readAt.Add(1500 * time.Microsecond), PermissionMode: thread.PermissionMode(2), BaseRef: "main", CreatedWorktree: true,
 		Branch: "Feature/One", WorkspaceID: "w-1", Pinned: true, ArchivedAt: readAt.Truncate(time.Second),
 		SnoozedUntil: readAt.Add(time.Hour), SavedAt: readAt.Add(time.Minute),
-		LinkedPullRequests: []thread.LinkedPullRequest{{Slug: "o/r", Number: 7, URL: "https://github.com/o/r/pull/7", LinkedAt: readAt, Role: thread.LinkReview}},
-		Usage:              []thread.UsageBucket{{Model: "claude-opus-5-5", Output: 12_345}, {Model: "somebody-elses", Output: 1}},
-		CreatedBy:          "s-00000000b002", CreatedByName: "Lead", Brief: "a brief with the prompt", Labels: []string{"api", "ui"},
-		Report:    thread.Report{Summary: "a summary", Data: `{"a":1}`, At: readAt},
-		BudgetUSD: 5, BusyTool: "Bash(ls)", BackgroundShellsRunning: 1, ContextTokens: 1000, LastError: "an error",
+		LinkedPullRequests: []thread.LinkedPullRequest{{Slug: "o/r", Number: 7, URL: "https://github.com/o/r/pull/7", LinkedAt: readAt, Role: thread.LinkReview, ReviewHeadSHA: readHead, ReviewedAt: readAt}},
+		Usage: []thread.UsageBucket{
+			{Model: "claude-opus-5-5", Day: "2026-12-13", Requests: 2, Input: 10, Output: 12_345, CacheRead: 1000, CacheWrite5m: 5, CacheWrite1h: 7},
+			{Model: "somebody-elses", Day: "2026-12-14", Output: 1},
+		},
+		CreatedBy: "s-00000000b002", CreatedByName: "Lead", Brief: "a brief with the prompt", Labels: []string{"api", "ui"},
+		Report:    thread.Report{Status: thread.ReportBlocked, Summary: "a summary", Data: `{"a":1}`, At: readAt},
+		BudgetUSD: 5, BusyTool: "Bash ls", BackgroundShellsRunning: 1, ContextTokens: 1000, LastError: "an error",
+		NameProvisional: true, Naming: true, EffortPending: true, BusyUnderPassUp: true, TurnStartedAt: readAt.Add(time.Minute), PendingWorktreePath: "/w/three",
+		Retry:       &thread.APIRetry{Attempt: 1, MaxRetries: 10, RetryAt: readAt, Status: 529, Error: "overloaded"},
+		PendingMove: &thread.MoveTarget{ProjectID: "p-2", WorkspaceID: "w-1", Path: "/w/moved", Branch: "topic"},
+		Setup: &thread.Setup{Phase: thread.SetupDone, StartedAt: readAt, EndedAt: readAt, Background: true, Steps: []thread.SetupStep{
+			{Kind: thread.SetupStepFetch, Status: thread.SetupStepWarning, ProjectID: "p-1", ProjectName: "One", Ref: "origin/main", RefAt: readAt, Branch: "Feature/One", Existing: true, StartedAt: readAt, EndedAt: readAt, Warning: "offline"},
+		}},
+		ParentID: "s-00000000c003", AutoSavedAfter: 72 * time.Hour, SnoozeEndedBy: "#7 is merged",
+		SnoozeEvent:      &thread.SnoozeEvent{Kind: thread.TargetPlugin, Target: "ci/deploy", Condition: thread.CondFired, Args: map[string]string{"env": "prod", "app": "web"}, Title: "Deploy finished", PluginName: "CI", Since: readAt},
+		BackgroundShells: []thread.BackgroundShell{{TaskID: "b1", ToolUseID: "toolu_1", Description: "Dev server", Command: "make dev", StartedAt: readAt, Ports: []int{5173}}}, WakePending: true,
+		AgentRuns: []thread.AgentRun{
+			{ID: "a1", ToolUseID: "toolu_2", Description: "Look <around>", AgentType: "Explore", Model: "haiku", Effort: "low", SpawnDepth: 1, Background: true, StartedAt: readAt, ResumedAt: readAt, EndedAt: readAt,
+				Status: thread.AgentDone, Activity: "Reading", LastTool: "Read", TotalTokens: 900, ToolUses: 3, DurationMS: 4000, Summary: "found it", NoteItemID: "note-1",
+				Usage: []thread.UsageBucket{{Model: "claude-opus-5-5", Day: "2026-12-13", Requests: 1, Output: 100}}},
+			{ID: "a2", ToolUseID: "toolu_3", ParentID: "a1", SpawnDepth: 2, Status: thread.AgentRunning, Error: "none yet"},
+			{ID: "a3", SpawnDepth: 1}, // known only from its transcript
+		},
+		CacheExpiresAt: readAt.Add(time.Hour), Epoch: 2, ReseedPending: true, TranscriptMissing: true, ExitCode: 1, DisconnectReason: "idle",
+		PluginEnvStale: true, PluginEnvChange: "CI_REGION", Owner: "plugin:demo", Kind: thread.KindResident, ResidentName: "ember",
 	}
 }
 
@@ -96,11 +117,7 @@ func pageReads() []pageReadCase {
 			Checks:      []gh.CheckRun{{Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionSuccess}}, ChecksTruncated: true, FetchedAt: readAt,
 		})
 	}
-	threads := func(p *operationPages) {
-		p.threads.Put(readThread())
-		p.threads.Put(thread.Thread{ID: "s-00000000b002", Name: "Lead", State: thread.StateDisconnected, Status: thread.StatusIdle, CreatedAt: readAt.Add(-time.Hour)})
-	}
-	return []pageReadCase{
+	return append(threadReads(), []pageReadCase{
 		{op: "pr.viewer", name: "signed-out", args: `{}`, watch: true, set: func(p *operationPages) {
 			p.gh.SetViewer(gh.ViewerState{LastError: "not signed in: run `gh auth login`"})
 		}},
@@ -141,9 +158,6 @@ func pageReads() []pageReadCase {
 		{op: "pr.checks", name: "named", args: `{"repo-slug":"O/R","number":7}`, set: checks}, // as pages spelled it once
 		{op: "pr.checks", name: "thread", args: `{"repo":"o/r","number":7}`, plugin: `{}`, inThread: true, set: checks},
 		{op: "pr.checks", name: "truncated", args: `{"repo":"o/r","number":7}`, set: truncatedChecks},
-		{op: "thread.list", name: "full", args: `{"archived":true}`, set: threads},
-		{op: "thread.list", name: "none", args: `{"status":"busy"}`, set: threads},
-		{op: "thread.get", name: "full", args: `{"id":"` + tabThread + `"}`, plugin: `{}`, inThread: true, set: threads},
 		{op: "project.list", name: "full", args: `{}`, set: func(p *operationPages) {
 			p.projects.Put(project.Project{ID: "p-1", Path: "/src/one", Name: "One & <two>", RegisteredAt: readAt, DefaultBranch: "main", GitHubSlug: "o/r",
 				OriginPath: "o/r", Remotes: []string{"origin"}, Git: true, IncludeIgnored: []string{".env"}, Error: "an error",
@@ -156,7 +170,7 @@ func pageReads() []pageReadCase {
 				CreatedAt: readAt, Instructions: "the instructions", Skills: []string{"deploy"}})
 		}},
 		{op: "workspace.list", name: "none", args: `{}`},
-	}
+	}...)
 }
 
 func compact(raw string) string {

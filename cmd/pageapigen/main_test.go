@@ -33,7 +33,7 @@ func TestWrite(t *testing.T) {
 	// A type's comment comes along, in one line and in several.
 	for _, want := range []string{
 		"/** LinkedPullRequest is a pull request of a thread. */\nexport interface LinkedPullRequest {",
-		"/**\n * ThreadSummary is a thread: where it works",
+		"/**\n * ThreadSummary is everything the app knows about a thread",
 		"/** ThreadStatus is what a thread is doing. */\nexport type ThreadStatus = ",
 	} {
 		if !strings.Contains(types, want) {

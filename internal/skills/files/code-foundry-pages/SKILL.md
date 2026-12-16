@@ -100,12 +100,12 @@ const stop = cf.watch("pr.dashboard", {}, (r) => r.ok ? draw(r.data.authored) : 
 ```
 
 `select` what you draw: you hear only of changes to that. On `ok: false` show `r.error` and keep
-the last data. Pull requests, files, git: the code-foundry-plugin skill's `reference/reads.md`,
-`files.md`, `git.md`.
+the last data. Pull requests, threads, files, git: the code-foundry-plugin skill's `reads.md`,
+`threads.md`, `files.md`, `git.md`.
 
-`cf.on(source, fn, onError)` is older, for what `cf.watch` lacks (show `onError(e)`'s `e.message`;
-`cf.off(source)` stops it): `thread-list`, `thread` (this one), `action`, `plugin`, `terminal`, `project`,
-`workspace`, `settings`, `update`, `ui`, `ember`; `gh`: use `"pr.dashboard"`.
+`cf.on(source, fn, onError)` is older: what `cf.watch` lacks (show `onError(e)`'s `e.message`;
+`cf.off(source)` stops it): `action`, `plugin`, `terminal`, `project`, `workspace`, `settings`,
+`update`, `ui`, `ember`. For `thread-list`, `thread`, `gh`: `"thread.list"`, `"pr.dashboard"`.
 
 Never poll the app: re-run a `cf.run` read in a callback. A timer may redraw ("5m ago") or refetch
 an external API (a minute or more apart). Group threads as the sidebar does (`sources.md`).

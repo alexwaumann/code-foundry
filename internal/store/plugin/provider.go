@@ -137,6 +137,42 @@ func Every(d time.Duration) Change {
 	}
 }
 
+// Paced is changes that call at most once in each d: the first time at once, and what changes
+// in the d after that together at its end. It is for a source that changes more often than
+// anybody can look, such as a text that is being written.
+func Paced(d time.Duration, changes ...Change) Change {
+	return func(ctx context.Context, changed func()) error {
+		due := make(chan struct{}, 1)
+		for _, start := range changes {
+			err := start(ctx, func() {
+				select {
+				case due <- struct{}{}:
+				default:
+				}
+			})
+			if err != nil {
+				return err
+			}
+		}
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-due:
+				}
+				changed()
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(d):
+				}
+			}
+		}()
+		return nil
+	}
+}
+
 // logKey is where a Change's context has the operation's logger.
 type logKey struct{}
 
@@ -203,6 +239,13 @@ func OneShot[A, R any](op pageapi.ReadOp[A, R], r Reader[A, R]) Provider {
 // Watched provides a read that can be watched.
 func Watched[A, R any](op pageapi.WatchOp[A, R], w Watcher[A, R]) Provider {
 	return provide(op.Operation, w, w.Changes, encodeResult[R](op.Operation))
+}
+
+// WatchedJSON is Watched for a large value of which little changes at a time: the Watcher
+// writes it itself, from parts it has kept, each written with EncodeResult. The compiler
+// cannot hold it to the declared result, so a test of the provider does.
+func WatchedJSON[A, R any](op pageapi.WatchOp[A, R], w Watcher[A, json.RawMessage]) Provider {
+	return provide(op.Operation, w, w.Changes, func(raw json.RawMessage) (json.RawMessage, error) { return raw, nil })
 }
 
 // OneShotMessage provides a read that cannot be watched with one of the app's own protobuf

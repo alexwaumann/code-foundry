@@ -85,7 +85,7 @@ type TextLineMatch struct {
 	CutEnd   bool        `json:"cutEnd" doc:"It goes on after it."`
 }
 
-// TextRange is a match in a line.
+// TextRange is a match in a text.
 type TextRange struct {
 	Start int `json:"start" doc:"An index of Array.from(text), as end."`
 	End   int `json:"end" doc:"The first character after it. A regular expression can match nothing at all, and then it is start."`
