@@ -2202,6 +2202,32 @@ declare module "@cf/internal/pagelib/pullRequestDiff" {
   /** A pull request's diff, in files for `Diff`. Another `headSha` or `baseSha` reads it again, so give both as "pr.detail" has them now. Without `baseSha` a base that moves goes unseen. Null reads nothing. */
   export function usePullRequestDiff(target: PullRequestDiffTarget | null): PullRequestDiffState;
 }
+declare module "@cf/internal/pagelib/select" {
+  /** The types of `select`: which fields of a result a read or a watch asks for. */
+  /** The object in a member that may be missing, null or a list of them. */
+  type ObjectIn<T> = T extends readonly (infer E)[] ? ObjectIn<E> : T extends object ? T : never;
+  /**
+   * A dotted path to a field of a result, such as "title" or "checks.state". It goes through a list
+   * to each element, so "authored.number" is the number of every row. One that ends at an object or
+   * a list is all of it. Below the sixth name a path is not spelled out: no result is that deep,
+   * but a type may contain itself.
+   */
+  export type FieldPath<T, Depth extends 0[] = []> = Depth["length"] extends 6 ? never : PathIn<ObjectIn<T>, Depth>;
+  type PathIn<O, Depth extends 0[]> = O extends object ? {
+      [K in keyof O & string]-?: K | `${K}.${FieldPath<O[K], [...Depth, 0]>}`;
+  }[keyof O & string] : never;
+  type First<P> = P extends `${infer K}.${string}` ? K : P;
+  type Below<P, K extends string> = P extends `${K}.${infer Rest}` ? Rest : never;
+  type Pruned<T, P extends string> = T extends readonly (infer E)[] ? Pruned<E, P>[] : T extends object ? {
+      [K in keyof T as K extends First<P> ? K : never]: K extends P ? T[K] : Pruned<T[K], Below<P, K & string>>;
+  } : T;
+  /** A result with only the fields at these paths: Selected<PullRequest, "title" | "checks.state">.
+   * Without a path it is all of it. */
+  export type Selected<T, P extends string> = [P] extends [never] ? T : Pruned<T, P>;
+  /** Selections of the same fields are one, in whichever order and however often a page names them. */
+  export const sameSelection: (select: readonly string[] | undefined) => string;
+  export {};
+}
 declare module "@cf/internal/pagelib/useComparison" {
   import type { DiffFile } from "@cf/internal/pagelib/Diff";
   import type { CheckoutTarget, ComparedFile, DiffSource, GitComparison, PageErrorCode } from "@cf/internal/pagelib/operations";
@@ -2354,6 +2380,8 @@ declare module "@cf/ui" {
 declare module "@cf/view" {
   import type { SetStateAction } from "react";
   import type { PatchFile } from "@cf/internal/pagelib/patch";
+  import { type FieldPath, type Selected } from "@cf/internal/pagelib/select";
+  export type { FieldPath, Selected } from "@cf/internal/pagelib/select";
   export { phraseAtCaret } from "@cf/internal/lib/phraseAtCaret";
   export { parsePullRequestUrl, type PullRequestUrl } from "@cf/internal/lib/prUrl";
   export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "@cf/internal/pagelib/useFile";
@@ -2544,6 +2572,17 @@ declare module "@cf/view" {
   /** Arguments without a required member can be left out altogether. */
   type Omissible<A> = A extends Record<string, never> ? true : Partial<A> extends A ? true : false;
   type Call<K extends keyof Declared, Rest extends unknown[] = []> = Omissible<Declared[K][0]> extends true ? [args?: ArgsOf<K>, ...Rest] : [args: ArgsOf<K>, ...Rest];
+  export interface SelectOptions<P extends string = never> {
+      /**
+       * Only these fields of the result, such as `["title", "checks.state"]` (FieldPath). The data
+       * then has nothing else. A path that the result does not have is refused with the code
+       * "invalid". Left out or empty, it is the whole result.
+       */
+      select?: readonly P[] | undefined;
+  }
+  export interface ReadOptions<P extends string = never> extends SelectOptions<P> {
+      signal?: AbortSignal | undefined;
+  }
   export type PageResources = Pick<ReadTypes, WatchName>;
   export type ResourceResult<T> = {
       ok: true;
@@ -2556,7 +2595,7 @@ declare module "@cf/view" {
   };
   /** Each entry pairs the accepted arguments with the command's JSON result. */
   export type PageReads = {
-      [K in keyof ReadTypes]: [Call<K, [signal?: AbortSignal]>, ReadTypes[K][1]];
+      [K in keyof ReadTypes]: [Call<K, [options?: AbortSignal | ReadOptions]>, ReadTypes[K][1]];
   };
   export type PageCommands = {
       [K in keyof CommandTypes]: [Call<K>, CommandTypes[K][1]];
@@ -2728,11 +2767,12 @@ declare module "@cf/view" {
       /**
        * Calls back with the current value and again when it changes. Returns what stops it. Behind
        * another tab it stops after some seconds, and gives its value again once the tab is back, also
-       * one that has the same `revision` as before.
+       * one that has the same `revision` as before. With `select` the value has only those fields, and
+       * it is called only when one of them changed.
        */
-      watch<K extends keyof PageResources>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<PageResources[K][1]>) => void): () => void;
+      watch<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<Selected<PageResources[K][1], P>>) => void, options?: SelectOptions<P>): () => void;
       /** Reads once. Behind another tab it waits, with no time limit, and runs once the tab is in view. */
-      read<K extends keyof PageReads>(command: K, ...args: PageReads[K][0]): Promise<HostResult<PageReads[K][1]>>;
+      read<K extends keyof PageReads, P extends FieldPath<PageReads[K][1]> = never>(command: K, ...args: Call<K, [options?: AbortSignal | ReadOptions<P>]>): Promise<HostResult<Selected<PageReads[K][1], P>>>;
       invoke<K extends keyof PageCommands>(command: K, ...args: [...PageCommands[K][0], options?: AbortSignal | InvokeOptions]): Promise<HostResult<PageCommands[K][1]>>;
       /**
        * A hint that the page may soon read or watch this: the pointer rests on a row, or a tab is
@@ -2785,11 +2825,16 @@ declare module "@cf/view" {
   export function parsePatch(text: string): Promise<PatchFile[]>;
   /** Returns null until the host delivers the first snapshot. */
   export function useView<Model = ViewContext, Location = ViewLocation>(): Snapshot<Model, Location> | null;
-  /** A new key starts empty. A transient error preserves the last value for
-   * the same key. Pass null to suspend a subscription. */
-  export function useResource<K extends keyof PageResources>(name: K, args: PageResources[K][0] | null): {
+  /**
+   * A new key starts empty. A transient error preserves the last value for
+   * the same key. Pass null to suspend a subscription.
+   *
+   * With `select` the data has only those fields, and the component renders again only when one of
+   * them changed. The list may be written in the call: the same fields are the same key.
+   */
+  export function useResource<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(name: K, args: PageResources[K][0] | null, select?: readonly P[]): {
       loading: boolean;
-      data?: PageResources[K][1];
+      data?: Selected<PageResources[K][1], P>;
       error?: string;
       code?: PageErrorCode;
   };

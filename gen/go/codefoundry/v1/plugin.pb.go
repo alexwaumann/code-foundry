@@ -3583,7 +3583,12 @@ type CallFrontendRequest struct {
 	Yes bool `protobuf:"varint,10,opt,name=yes,proto3" json:"yes,omitempty"`
 	// For a read: nobody needs the answer yet. The daemon keeps it for a while for the next read
 	// or watch of the same, and this call, which ends with the read, has no data.
-	Prefetch      bool `protobuf:"varint,11,opt,name=prefetch,proto3" json:"prefetch,omitempty"`
+	Prefetch bool `protobuf:"varint,11,opt,name=prefetch,proto3" json:"prefetch,omitempty"`
+	// For a read: the fields that are wanted, as dotted paths in the declared names of the
+	// result ("checks.state"). A path goes through a list to each element, and one to an object
+	// takes it whole. None is the whole value, and a path that is not declared is refused. A
+	// prefetch needs none: the daemon keeps the whole value, whatever the next read selects.
+	Select        []string `protobuf:"bytes,12,rep,name=select,proto3" json:"select,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3693,6 +3698,13 @@ func (x *CallFrontendRequest) GetPrefetch() bool {
 		return x.Prefetch
 	}
 	return false
+}
+
+func (x *CallFrontendRequest) GetSelect() []string {
+	if x != nil {
+		return x.Select
+	}
+	return nil
 }
 
 type FrontendConfirmation struct {
@@ -4031,12 +4043,14 @@ func (x *CallFrontendResponse) GetHandover() *Handover {
 }
 
 type WatchFrontendResourceRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Instance      string                 `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
-	Version       uint64                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
-	Binding       string                 `protobuf:"bytes,3,opt,name=binding,proto3" json:"binding,omitempty"`
-	Resource      string                 `protobuf:"bytes,4,opt,name=resource,proto3" json:"resource,omitempty"`
-	ArgsJson      string                 `protobuf:"bytes,5,opt,name=args_json,json=argsJson,proto3" json:"args_json,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Instance string                 `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
+	Version  uint64                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	Binding  string                 `protobuf:"bytes,3,opt,name=binding,proto3" json:"binding,omitempty"`
+	Resource string                 `protobuf:"bytes,4,opt,name=resource,proto3" json:"resource,omitempty"`
+	ArgsJson string                 `protobuf:"bytes,5,opt,name=args_json,json=argsJson,proto3" json:"args_json,omitempty"`
+	// As CallFrontendRequest.select. Only a change of one of these fields is sent.
+	Select        []string `protobuf:"bytes,6,rep,name=select,proto3" json:"select,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4104,6 +4118,13 @@ func (x *WatchFrontendResourceRequest) GetArgsJson() string {
 		return x.ArgsJson
 	}
 	return ""
+}
+
+func (x *WatchFrontendResourceRequest) GetSelect() []string {
+	if x != nil {
+		return x.Select
+	}
+	return nil
 }
 
 type FrontendResource struct {
@@ -7602,7 +7623,7 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\n" +
 	"input_json\x18\x05 \x01(\tR\tinputJson\"9\n" +
 	"\x1aRequestPageBackendResponse\x12\x1b\n" +
-	"\tdata_json\x18\x01 \x01(\tR\bdataJson\"\xce\x02\n" +
+	"\tdata_json\x18\x01 \x01(\tR\bdataJson\"\xe6\x02\n" +
 	"\x13CallFrontendRequest\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x04R\aversion\x12\x18\n" +
@@ -7615,7 +7636,8 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\bapproved\x18\t \x01(\bR\bapproved\x12\x10\n" +
 	"\x03yes\x18\n" +
 	" \x01(\bR\x03yes\x12\x1a\n" +
-	"\bprefetch\x18\v \x01(\bR\bprefetch\"\xcc\x01\n" +
+	"\bprefetch\x18\v \x01(\bR\bprefetch\x12\x16\n" +
+	"\x06select\x18\f \x03(\tR\x06select\"\xcc\x01\n" +
 	"\x14FrontendConfirmation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06caller\x18\x02 \x01(\tR\x06caller\x12\x14\n" +
@@ -7640,13 +7662,14 @@ const file_codefoundry_v1_plugin_proto_rawDesc = "" +
 	"\texit_code\x18\x03 \x01(\x05R\bexitCode\x12\x14\n" +
 	"\x05asked\x18\x04 \x01(\bR\x05asked\x12H\n" +
 	"\fconfirmation\x18\x05 \x01(\v2$.codefoundry.v1.FrontendConfirmationR\fconfirmation\x124\n" +
-	"\bhandover\x18\x06 \x01(\v2\x18.codefoundry.v1.HandoverR\bhandover\"\xa7\x01\n" +
+	"\bhandover\x18\x06 \x01(\v2\x18.codefoundry.v1.HandoverR\bhandover\"\xbf\x01\n" +
 	"\x1cWatchFrontendResourceRequest\x12\x1a\n" +
 	"\binstance\x18\x01 \x01(\tR\binstance\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x04R\aversion\x12\x18\n" +
 	"\abinding\x18\x03 \x01(\tR\abinding\x12\x1a\n" +
 	"\bresource\x18\x04 \x01(\tR\bresource\x12\x1b\n" +
-	"\targs_json\x18\x05 \x01(\tR\bargsJson\"\x98\x01\n" +
+	"\targs_json\x18\x05 \x01(\tR\bargsJson\x12\x16\n" +
+	"\x06select\x18\x06 \x03(\tR\x06select\"\x98\x01\n" +
 	"\x10FrontendResource\x12\x1b\n" +
 	"\tdata_json\x18\x01 \x01(\tR\bdataJson\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12=\n" +

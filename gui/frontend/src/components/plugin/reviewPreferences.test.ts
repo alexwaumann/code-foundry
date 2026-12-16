@@ -45,3 +45,12 @@ it("does not project preferences into unscoped, executable, read-only or capture
     expect(mergeMethodDefault(model.repo)).toBeUndefined();
   }
 });
+
+it("finds nobody in a search whose page selected other fields", () => {
+  const { result } = renderHook(() => useReviewPreferences(page, false));
+  act(() => {
+    result.current.searched(model, { candidates: [{ name: "Kai Chen" }, { login: "kai", name: "Kai Chen" }] });
+    result.current.requested({ ...model, login: "kai", kind: "user", requested: true });
+  });
+  expect(result.current.controls.recentReviewers).toEqual([{ login: "kai", kind: "user", name: "", avatarUrl: "" }]);
+});

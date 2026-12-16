@@ -141,8 +141,8 @@
       call.start();
     }
   }
-  /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {boolean} [yes] @returns {Promise<Reply>} */
-  function call(type, command, args, signal, yes) {
+  /** @param {"read"|"invoke"|"dictate"|"request"|"credential"|"credentialStatus"|"credentialFetch"|"dialog"} type @param {string} command @param {object} args @param {AbortSignal} [signal] @param {{yes?: boolean, select?: unknown}} [more] @returns {Promise<Reply>} */
+  function call(type, command, args, signal, { yes, select } = {}) {
     const read = type === "read" || type === "credentialStatus" || type === "credentialFetch";
     const credential = type === "credential" || type === "credentialStatus" || type === "credentialFetch";
     const cancelled = read ? "Read cancelled" : "Action cancelled";
@@ -162,7 +162,7 @@
     const unavailable = "Command unavailable: " + command;
     if (connected() && !available()) return Promise.resolve(failure(unavailable, "failed"));
     const waits = read || !connected();
-    const asks = { type, command, args };
+    const asks = { type, command, args, select };
     const like = read && parked ? [...line].find(call => sameJson(call.asks, asks)) : undefined;
     if (!waits && calls.size >= maxCalls) return Promise.resolve(failure("Too many actions are running", "unavailable"));
     if (waits && !like && line.size >= maxWaiting) return Promise.resolve(failure("Too many calls are waiting", "unavailable"));
@@ -233,7 +233,7 @@
         timer = type === "dialog" ? undefined : setTimeout(() => { stop("Command timed out", "timeout"); }, type === "invoke" || type === "credential" || type === "dictate" ? 125000 : 16000);
         calls.set(id, waiting);
         try {
-          send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }) });
+          send(type, { id, version: snapshot?.version ?? 1, command, args, ...(yes && { yes }), ...(select !== undefined && { select }) });
         } catch {
           finish({ ok: false, error: "Invalid arguments", ...(type === "read" && { code: "invalid" }) });
         }
@@ -393,7 +393,7 @@
     })();
   }
 
-  /** @typedef {{id: number, name: string, args: object, listener: (value: Reply) => void}} Watch */
+  /** @typedef {{id: number, name: string, args: object, select: unknown, listener: (value: Reply) => void}} Watch */
   /** @type {Map<number, Watch>} */
   const resources = new Map();
   /** @param {Watch} sub */
@@ -410,7 +410,7 @@
         return;
       }
       if (capture) loading.add("resource:" + String(id));
-      send("watchResource", { id, command: sub.name, args: sub.args, version: snapshot.version });
+      send("watchResource", { id, command: sub.name, args: sub.args, version: snapshot.version, ...(sub.select !== undefined && { select: sub.select }) });
     } catch {
       loading.delete("resource:" + String(id));
       sub.listener({ ok: false, code: "invalid", error: "Invalid resource arguments" });
@@ -508,6 +508,9 @@
     },
     subscribe() { return () => {}; },
   });
+
+  /** A signal alone is the older form of the options. @template {object} T @param {AbortSignal | (T & {signal?: AbortSignal | undefined}) | undefined} options @returns {Partial<T> & {signal?: AbortSignal | undefined}} */
+  const withSignal = options => options && "aborted" in options ? /** @type {Partial<T> & {signal?: AbortSignal}} */ ({ signal: options }) : options ?? {};
 
   // A prefetch is no call: it waits in no line, counts for nothing and has no answer. So a page
   // that cannot make one now just does not.
@@ -614,13 +617,13 @@
       /** @param {string} key @param {string} url @param {AbortSignal} [signal] */
       fetch(key, url, signal) { return call("credentialFetch", key, { url }, signal); },
     }),
-    /** @param {string} name @param {object} args @param {Watch["listener"]} listener */
-    watch(name, args, listener) {
+    /** @param {string} name @param {object} args @param {Watch["listener"]} listener @param {import("../../pagelib/view").SelectOptions<string>} [options] */
+    watch(name, args, listener, options) {
       if (resources.size >= 16) {
         listener({ ok: false, error: "Too many active resource subscriptions" });
         return () => {};
       }
-      const sub = { id: ++seq, name, args, listener };
+      const sub = { id: ++seq, name, args, select: options?.select, listener };
       resources.set(sub.id, sub);
       startResource(sub);
       return () => {
@@ -630,12 +633,15 @@
         if (snapshot) send("unwatchResource", { id });
       };
     },
-    /** @param {string} command @param {object} [args] @param {AbortSignal} [signal] */
-    read(command, args = {}, signal) { return call("read", command, args, signal); },
+    /** @param {string} command @param {object} [args] @param {AbortSignal | import("../../pagelib/view").ReadOptions<string>} [options] */
+    read(command, args = {}, options) {
+      const { signal, select } = withSignal(options);
+      return call("read", command, args, signal, { select });
+    },
     /** @param {string} command @param {object} [args] @param {AbortSignal | import("../../pagelib/view").InvokeOptions} [options] */
     invoke(command, args = {}, options) {
-      const { signal, yes } = options && "aborted" in options ? { signal: options } : options ?? {};
-      return call("invoke", command, args, signal, yes === true);
+      const { signal, yes } = withSignal(options);
+      return call("invoke", command, args, signal, { yes: yes === true });
     },
     /** @param {string} name @param {object} input @param {AbortSignal} [signal] */
     request(name, input, signal) {

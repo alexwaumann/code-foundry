@@ -154,7 +154,7 @@ func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallF
 	msg := req.Msg
 	res, err := h.surfaces.CallFrontend(ctx, plugin.FrontendCall{
 		Instance: msg.Instance, Version: msg.Version, Binding: msg.Binding, Command: msg.Command,
-		ArgsJSON: msg.ArgsJson, ReadOnly: msg.ReadOnly, Interactive: msg.Interactive,
+		ArgsJSON: msg.ArgsJson, Select: msg.Select, ReadOnly: msg.ReadOnly, Interactive: msg.Interactive,
 		ConfirmationID: msg.ConfirmationId, Approved: msg.Approved, Yes: msg.Yes, Prefetch: msg.Prefetch,
 	})
 	if err != nil && msg.ReadOnly {

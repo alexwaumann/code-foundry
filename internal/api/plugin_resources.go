@@ -33,7 +33,7 @@ func (h *Plugin) WatchFrontendResource(ctx context.Context, req *connect.Request
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	q := req.Msg
-	ch, err := h.surfaces.WatchFrontendResource(ctx, plugin.FrontendCall{Instance: q.Instance, Version: q.Version, Binding: q.Binding, Command: q.Resource, ArgsJSON: q.ArgsJson, ReadOnly: true})
+	ch, err := h.surfaces.WatchFrontendResource(ctx, plugin.FrontendCall{Instance: q.Instance, Version: q.Version, Binding: q.Binding, Command: q.Resource, ArgsJSON: q.ArgsJson, Select: q.Select, ReadOnly: true})
 	if err != nil {
 		return pageReadError(err)
 	}

@@ -13,8 +13,8 @@ coexist. Read `reference/pages.md` before building a page.
 - **Frontend only.** Start with `code-foundry plugin new <name> <dir> --template checklist`
   for HTML, CSS and plain JavaScript or use `--frontend` for React. Use the
   public SDK for host data and operations. React and TypeScript
-  are optional. Prefer `@cf/ui` controls when using React.
-- **Frontend with a backend.** Add an executable for external integrations,
+  are optional. Prefer `@cf/ui` controls in React.
+- **Frontend with a backend.** Add an executable for integrations,
   credentials, commands and long-running work. The default starter uses
   Go ({{cf.version}}) and a packaged frontend. Publish data and available
   operations with `Host.UpdatePage`. Backend-only plugins omit surfaces.
@@ -25,7 +25,7 @@ coexist. Read `reference/pages.md` before building a page.
 |---|---|
 | Declare commands, surfaces, `when` | `manifest.md` |
 | Find an icon name (search, do not read) | `icons.md` |
-| Build a page, migrate an older layout | `pages.md` |
+| Build a page, migrate an old one | `pages.md`, its data: `reads.md` |
 | Read, show or open files | `files.md` |
 | Draw File, Diff, PR tabs | `views.md` |
 | Open tabs, PRs, links, terminals, stage text | `navigation.md` |

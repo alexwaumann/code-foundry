@@ -1,6 +1,7 @@
 import { artifactActions, runArtifactAction } from "@/api/artifactActions";
 import type { ArtifactDocument } from "@/api/page";
 import { credentialArgs } from "@/components/plugin/credentialArgs";
+import { notSelected, selectedFields } from "@/components/plugin/selectedFields";
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
 import { isArtifactRead, needsOpenPage } from "@/api/artifactReads";
 import {
@@ -140,7 +141,12 @@ export class ArtifactResources {
         : { ok: false, code: "failed", error: "Invalid or unavailable artifact resource" });
       return;
     }
-    const query = { ...this.identity, resource: command, argsJson: JSON.stringify(args) };
+    const fields = invoke ? {} : selectedFields(msg.select);
+    if (!fields) {
+      this.respond(id, watch, notSelected);
+      return;
+    }
+    const query = { ...this.identity, resource: command, argsJson: JSON.stringify(args), ...fields };
     if (watch) {
       this.listen<ArtifactResult>(id,
         signal => watchArtifactResource(query, signal),

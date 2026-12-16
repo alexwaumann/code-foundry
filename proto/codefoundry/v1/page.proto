@@ -199,6 +199,8 @@ message ArtifactResourceQuery {
   string view_id = 6;
   // As CallFrontendRequest.prefetch. Only for a read.
   bool prefetch = 7;
+  // As CallFrontendRequest.select, for a read and a watch.
+  repeated string select = 8;
 }
 
 message HoldArtifactRequest {

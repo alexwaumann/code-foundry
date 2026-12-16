@@ -16,10 +16,12 @@ type FrontendCall struct {
 	Instance, Binding string
 	Version           uint64
 	Command, ArgsJSON string
-	ReadOnly          bool
-	Interactive       bool
-	ConfirmationID    string
-	Approved          bool
+	// Select is the fields that a read wants (selection), none for the whole value.
+	Select         []string
+	ReadOnly       bool
+	Interactive    bool
+	ConfirmationID string
+	Approved       bool
 	// Yes is the page's own to a command's question (command.Yes).
 	Yes bool
 	// Prefetch is for a read that nobody needs yet (resourcePool.prefetch).
@@ -83,7 +85,7 @@ func (m *Manager) authorizePage(req FrontendCall) (pageCaller, error) {
 
 // call is req as its provider gets it.
 func (g pageCaller) call(req FrontendCall) pageCall {
-	return pageCall{args: req.ArgsJSON, plugin: g.in.plugin, thread: g.uctx.ThreadID}
+	return pageCall{args: req.ArgsJSON, fields: req.Select, plugin: g.in.plugin, thread: g.uctx.ThreadID}
 }
 
 // CallFrontend runs one operation on a mounted page.
@@ -93,6 +95,9 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	}
 	if req.Interactive && req.ReadOnly {
 		return FrontendResult{}, fmt.Errorf("%w: a read cannot ask for confirmation", ErrInvalidArgument)
+	}
+	if len(req.Select) > 0 && !req.ReadOnly {
+		return FrontendResult{}, fmt.Errorf("%w: only a read takes select", ErrInvalidArgument)
 	}
 	if req.ConfirmationID != "" && (!req.Interactive || pluginsdk.CompanionOp(req.Command).Valid()) ||
 		req.Approved && req.ConfirmationID == "" {
@@ -124,26 +129,15 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	if op := pluginsdk.CompanionOp(req.Command); op.Valid() {
 		return a.pageCompanion(ctx, in, req, op)
 	}
+	if req.Prefetch {
+		return FrontendResult{}, m.prefetchResource(ctx, req.Command, g.call(req))
+	}
 	if req.ReadOnly {
-		p, ok := m.providers[req.Command]
-		if !ok {
-			return FrontendResult{}, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, req.Command)
-		}
-		if req.Prefetch && !spec.Prefetch() {
-			return FrontendResult{}, notPrefetched(req.Command)
-		}
-		r, err := m.open(p, g.call(req))
-		if err != nil {
-			return FrontendResult{}, err
-		}
-		if req.Prefetch {
-			return FrontendResult{}, m.resources.prefetch(ctx, r)
-		}
 		asking := ctx
 		if spec.WhileOpen {
 			asking = WithOpenPage(ctx, pg.open())
 		}
-		result := m.resources.read(asking, r)
+		result := m.readResource(asking, req.Command, g.call(req))
 		if result.Err != nil {
 			return FrontendResult{}, result.Err
 		}

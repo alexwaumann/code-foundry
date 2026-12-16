@@ -1,13 +1,14 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from "node:fs";
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, it, vi } from "vitest";
 import { pageOperations } from "../src/api/pageOperations";
 import { ArtifactResourceQuerySchema, WatchArtifactEventsRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
-  CheckoutChanges, CommitDetails, DiffPart, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary,
+  CheckoutChanges, CommitDetails, DiffPart, GetDashboardResponse, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary,
 } from "../src/pagelib/operations";
 import { watchArtifactEvents } from "./artifactEvents";
 import { artifactResource, watchArtifactResource } from "./artifactResources";
@@ -33,10 +34,10 @@ function trustedPage() {
   // Trusting again is another document: the one refused does not come back.
   const decide = (trusted: boolean) => { ({ documentId } = pages.script(path, { trusted: String(trusted) })); };
   const signal = new AbortController().signal;
-  const query = (resource: string, args: object | string) => create(ArtifactResourceQuerySchema, {
-    resource, argsJson: typeof args === "string" ? args : JSON.stringify(args), path, artifactId, documentId });
-  const read = async <T>(resource: string, args: object | string = {}) => JSON.parse(await artifactResource(world, query(resource, args), signal)) as T;
-  const failure = (resource: string, args: object | string = {}) => read(resource, args).then(
+  const query = (resource: string, args: object | string, select: readonly string[] = []) => create(ArtifactResourceQuerySchema, {
+    resource, argsJson: typeof args === "string" ? args : JSON.stringify(args), path, artifactId, documentId, select: [...select] });
+  const read = async <T>(resource: string, args: object | string = {}, select?: readonly string[]) => JSON.parse(await artifactResource(world, query(resource, args, select), signal)) as T;
+  const failure = (resource: string, args: object | string = {}, select?: readonly string[]) => read(resource, args, select).then(
     value => { throw new Error("read " + JSON.stringify(value)); },
     (err: unknown) => {
       const e = ConnectError.from(err);
@@ -114,6 +115,51 @@ it("refuses arguments as the daemon does", async () => {
   ] as const) {
     expect(await failure(op, args), `${op} ${JSON.stringify(args)}`).toEqual({ text, code: "invalid", refused: true });
   }
+});
+
+it("gives a page the fields it selects, in the declared shape", async () => {
+  const { read, failure } = trustedPage();
+  const { authored, viewer } = await read<GetDashboardResponse>("pr.dashboard");
+  expect(await read("pr.dashboard", {}, ["viewer.login", "authored.checks.state", "authored.number"])).toEqual({
+    viewer: { login: viewer?.login }, authored: authored.map(({ number, checks }) => ({ number, ...(checks && { checks: { state: checks.state } }) })),
+  });
+  expect(await read("pr.dashboard", {}, ["authored.number", "authored"])).toEqual({ authored });
+  expect(await read("pr.dashboard", {}, [])).toHaveProperty("fetchedAt");
+  for (const [paths, text] of [
+    [["authored.nope"], 'pr.dashboard has no field "authored.nope" to select'],
+    [["authored.number.x"], 'pr.dashboard has no field "authored.number.x" to select'],
+    [["viewer", ""], 'pr.dashboard has no field "" to select'],
+    [["x".repeat(257)], "a path of select is at most 256 characters"],
+    [Array.from({ length: 513 }, () => "viewer"), "select takes at most 512 fields"],
+  ] as const) {
+    expect(await failure("pr.dashboard", {}, paths), paths[0]).toEqual({ text, code: "invalid", refused: true });
+  }
+});
+
+it("tells a watch only of the fields it selects", async () => {
+  const { world, query } = trustedPage();
+  const { gh } = world;
+  const stop = new AbortController();
+  const watch = (select?: string[]) => {
+    const updates = watchArtifactResource(world, query("pr.dashboard", {}, select), stop.signal);
+    return async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as GetDashboardResponse;
+  };
+  const whole = watch(), titles = watch(["authored.title"]);
+  const before = await whole();
+  const { authored } = await titles();
+  expect(authored.length).toBeGreaterThan(1);
+  const next = titles(); // asked before the polls: it hears of each as it comes
+  // A poll that found nothing new moves the clock alone, which only the whole value has.
+  const poll = async (second: number) => {
+    gh.dashboard = { ...gh.dashboard, fetchedAt: timestampFromDate(new Date(Date.UTC(2030, 0, 1, 0, 0, second))) };
+    gh.dashboardChanged();
+    return whole();
+  };
+  for (const second of [1, 2, 3]) expect(await poll(second)).toEqual({ ...before, fetchedAt: `2030-01-01T00:00:0${String(second)}Z` });
+  gh.dashboard = { ...gh.dashboard, authored: gh.dashboard.authored.map((pr, i) => i ? pr : { ...pr, title: "Renamed" }) };
+  await poll(4);
+  expect(await next).toEqual({ authored: [{ title: "Renamed" }, ...authored.slice(1)] });
+  stop.abort();
 });
 
 it("takes an empty choice of a filter as none", async () => {

@@ -608,6 +608,11 @@ message CallFrontendRequest {
   // For a read: nobody needs the answer yet. The daemon keeps it for a while for the next read
   // or watch of the same, and this call, which ends with the read, has no data.
   bool prefetch = 11;
+  // For a read: the fields that are wanted, as dotted paths in the declared names of the
+  // result ("checks.state"). A path goes through a list to each element, and one to an object
+  // takes it whole. None is the whole value, and a path that is not declared is refused. A
+  // prefetch needs none: the daemon keeps the whole value, whatever the next read selects.
+  repeated string select = 12;
 }
 
 message FrontendConfirmation {
@@ -658,6 +663,8 @@ message WatchFrontendResourceRequest {
   string binding = 3;
   string resource = 4;
   string args_json = 5;
+  // As CallFrontendRequest.select. Only a change of one of these fields is sent.
+  repeated string select = 6;
 }
 
 message FrontendResource {

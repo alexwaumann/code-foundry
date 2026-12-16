@@ -110,7 +110,7 @@ const { data, error } = usePullRequestDiff(headSha ? { repo, number, headSha, ba
 it again. Without `baseSha` you do not see that the base moved. The previous patch is hidden on a base
 change. While a new head loads on the same base, compare `data.headSha` with the latest
 head before you act on a line. An `error` can have a
-[`code`](pages.md#why-a-read-failed): "too-large" when GitHub writes no patch of it, which a retry
+[`code`](reads.md#why-a-read-failed): "too-large" when GitHub writes no patch of it, which a retry
 does not help.
 
 `Diff` fills its parent and scrolls inside it, so give the parent a height. It needs `ui.css`.

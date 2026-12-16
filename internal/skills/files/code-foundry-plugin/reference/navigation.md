@@ -93,7 +93,7 @@ In React it is an effect: `useEffect(() => view.prefetch("pr.diff", { ...pr, hea
 For a list, end it on leave, blur and scroll.
 
 The app reads the value after 150 ms and keeps it for 30 seconds. The next `read`, `watch` or
-`useResource` with the same arguments takes it, in any page, also while it is still on its way.
+`useResource` with the same arguments takes it, whatever it selects, in any page, also while it is still on its way.
 A value from before a change is never used, nor is a failure: that call reads for itself.
 
 | You can prefetch | |
@@ -289,7 +289,7 @@ The `terminals.open` group covers these operations. All take the same task argum
 | "companion.open" | `view.invoke(name, args)` | Focus the existing tab where the user placed it, or open a new shell. |
 | "companion.focus" | `view.invoke(name, args)` | Focus an existing tab. Fail if it is missing. |
 | "companion.detach" | `view.invoke(name, args)` | Remove this task's link and keep the user's shell running. |
-| "companion.status" | `view.read(name, args, signal?)` | Read `data.state` and `data.retained` without changing focus. |
+| "companion.status" | `view.read(name, args, options?)` | Read `data.state` and `data.retained` without changing focus. |
 
 The state describes the **tab**. It can be `open`, `hidden` (put away with
 the thread) or `missing`. Open and focus can bring a hidden tab back. Wake

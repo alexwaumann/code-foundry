@@ -121,6 +121,9 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 | The other `git.*` reads | A checkout's diff, files, commits, branches. See `git.md`. |
 | `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. |
 
+`reads.md` has the pull request reads, how to watch a value, how to get only the fields you
+show (`select`), and what a failed read means.
+
 A thread says where it works and how it is, but nothing that was asked or answered in it.
 It can have several `checkouts` (see `git.md`). `worktreePath` is the folder it runs in. To
 keep a list current follow the `threads` events: a thread has the same fields there.
@@ -136,7 +139,7 @@ the linked thread ID or pass extra CLI flags.
 | `thread.archive` | None. Archives only the linked thread. |
 
 Both methods resolve to `{ ok: false, error }` on refusal or failure. A failed read also
-has a `code` (see "Why a read failed").
+has a [`code`](reads.md#why-a-read-failed).
 On a mounted page, `view.invoke(name, args)` waits for the user to answer a confirmation
 in that window and for the command to finish. On failure, handle `reason`
 when present. It can be `declined`, `cancelled`, `timeout` or `failed`.
@@ -160,7 +163,7 @@ start when it is sent, and an aborted signal takes it out of the line. An action
 (`invoke`, `request`, a dialog) never waits behind reads. Call it directly in the
 click or key handler. With eight calls running it fails at once with
 "Too many actions are running". Arguments take up to
-8 KiB of UTF-8 JSON and responses 2 MiB. A Markdown `body` has 65,536
+8 KiB of UTF-8 JSON and responses 2 MiB, counted after `select`. A Markdown `body` has 65,536
 characters of its own, and staged text 16,384. Pass JSON booleans and numbers directly. Check
 the capabilities in `view.getSnapshot()` before calling a newer host API.
 
@@ -200,81 +203,6 @@ button.onclick = async () => {
   }
 }
 ```
-
-## Watching pull request data
-
-| Read | Arguments | Data |
-| --- | --- | --- |
-| "pr.viewer" | `{}` | Authentication state, optional viewer, fetch time and last error. |
-| "pr.dashboard" | `{}` or `{ projects: true }` | Viewer, authored and review queues, merged and reviewed PRs, activity, tracked repositories and optional project queues. |
-| "pr.branch" | `{ repo, branch }` | PRs for the head branch. |
-| "pr.detail" | `{ repo, number }` | Optional `detail` with PR, body, labels, checks, reviews, commits, comments and refresh state. |
-| "pr.reviewers" | `{ repo, number, query? }` | Reviewer candidates. Limit the search text to 256 UTF-8 bytes. |
-
-The dashboard includes viewer data. Detail and branch reads take any
-target available to the signed-in account, even without a linked thread.
-These reads share the host's
-GitHub cache. Handle missing data, `lastError`, disabled dashboards and
-truncated lists. A successful read can return stale data during a refresh.
-
-```js
-const stop = cfView.watch("pr.dashboard", {}, result => {
-  if (!result.ok) return showError(result.error)
-  renderQueue(result.data.reviewRequested)
-})
-// Call stop() when leaving the queue.
-```
-
-Each successful update is a complete value. Keep the last good value across
-transient errors. Stop watching targets you no longer display. Each page can
-watch up to 16 resources. For React, import `useResource` from `@cf/view`.
-
-```tsx
-function Title({ target }) {
-  const { data, error, loading } = useResource("pr.detail", target)
-  return <h2>{data?.detail?.pullRequest?.title ?? error ?? (loading ? "Loading…" : "No pull request")}</h2>
-}
-```
-
-Pass `null` as the target to suspend the hook. Switching targets clears
-the previous value. For a single lookup after mounting, use
-`await view.read("pr.reviewers", { repo, number, query }, controller.signal)`.
-The optional third argument is an `AbortSignal`. Abort the previous
-search when the input changes. Check `result.ok && !result.asked`
-before reading `result.data`.
-
-Inspect what a view may call with `code-foundry plugin surface <name> <surface> --model --json`.
-To inspect a single result, run
-
-```sh
-code-foundry plugin surface my-board board --read pr.detail \
-  --args '{"repo":"owner/name","number":42}' --json
-```
-
-### Why a read failed
-
-A failed `read`, `watch` update or `useResource` value has a `code` beside `error`. Show
-`error` to people and decide on `code`. Its text may change. The codes do not, but a later
-app may have more: treat one you do not know as `failed`.
-
-| `code` | Meaning | What to do |
-| --- | --- | --- |
-| `invalid` | The arguments cannot be right. | Fix the call. It fails again as it is. |
-| `not-found` | Nothing is there, or the account may not see it. | Show that. |
-| `changed` | A pinned value, such as a head commit, is no longer current. | Read it again and start over. |
-| `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Keep the last good value. A watch tries again by itself, within about a minute. Make a single read again later. |
-| `too-large` | The result is over the host's limit, or GitHub does not write a patch this large ("pr.diff"). | Ask for less if the read can. For the patch, link to the pull request on GitHub. |
-| `failed` | Anything else. | Show `error`. |
-
-`code` can be missing: an older app sends none, and neither does a read you cancelled.
-Only reads and watches have one. For an action use `reason`.
-
-### Behind another tab
-
-A read waits there until the tab is in view, with no time limit, and then runs. That is no
-error. An action fails. A watch stops after some seconds and gives its value again once the tab
-is back. A value given again can have the same `revision`, so in React depend on the result
-object (`data`), not on its `revision`.
 
 ## Reading patches and files
 

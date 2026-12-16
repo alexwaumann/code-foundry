@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -436,5 +437,110 @@ func TestBranchOperationNeedsTrust(t *testing.T) {
 	p.file.DocumentId = doc.DocumentID
 	if data, errs := p.read(featureOne); data[1] != branchFixture(t, "full") || !json.Valid([]byte(data[1])) {
 		t.Errorf("trusted again: %q %v", data[1], errs[1])
+	}
+}
+
+// followed are the updates of one watch of a trusted file.
+func (p *operationPages) followed(op string, fields ...string) (next func() string) {
+	p.t.Helper()
+	q := proto.CloneOf(p.file)
+	q.Resource, q.ArgsJson, q.Select = op, "{}", fields
+	stream, err := p.client.page.WatchArtifactResource(p.t.Context(), connect.NewRequest(&v1.WatchArtifactResourceRequest{Query: q}))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return func() string {
+		return nextTold(p.t, stream.Receive, func() string { return told(stream.Msg()) }, stream.Err)
+	}
+}
+
+// mountedFollowed is followed for the plugin's page.
+func (p *operationPages) mountedFollowed(op string, fields ...string) (next func() string) {
+	p.t.Helper()
+	stream, err := p.client.plugin.WatchFrontendResource(p.t.Context(), connect.NewRequest(&v1.WatchFrontendResourceRequest{
+		Instance: p.mounted.Instance, Version: p.mounted.Version, Binding: p.mounted.Binding, Resource: op, ArgsJson: "{}", Select: fields}))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return func() string {
+		return nextTold(p.t, stream.Receive, func() string { return told(stream.Msg()) }, stream.Err)
+	}
+}
+
+func nextTold(t *testing.T, receive func() bool, said func() string, failed func() error) string {
+	t.Helper()
+	for receive() {
+		if s := said(); s != "" {
+			return s
+		}
+	}
+	t.Fatal(failed())
+	return ""
+}
+
+// A poll that finds nothing new still moves the dashboard's fetchedAt. A page that follows
+// all of it hears that, as it always did, and one that selected only its rows' fields does
+// not: the next it hears of is a row that changed.
+func TestDashboardSelection(t *testing.T) {
+	p := newOperationPages(t)
+	at := time.Date(2026, 12, 14, 9, 30, 0, 0, time.UTC)
+	poll := func(minute int, title string) {
+		p.gh.SetDashboard(gh.Dashboard{
+			FetchedAt: at.Add(time.Duration(minute) * time.Minute),
+			Authored:  []gh.PullRequest{{Repo: "o/r", Number: 7, Title: title, State: gh.PullRequestOpen, Checks: gh.CheckRollup{State: gh.RollupSuccess, Total: 2, Passed: 2}}},
+		})
+	}
+	rows := func(title string) string {
+		return `{"authored":[{"number":7,"title":"` + title + `","checks":{"state":"CHECK_ROLLUP_STATE_SUCCESS"}}]}`
+	}
+	fields := []string{"authored.title", "authored.number", "authored.checks.state"}
+	poll(0, "First")
+	all := []func() string{p.mountedFollowed("pr.dashboard"), p.followed("pr.dashboard")}
+	some := []func() string{p.mountedFollowed("pr.dashboard", fields...), p.followed("pr.dashboard", fields...)}
+	wantAll := func() {
+		t.Helper()
+		res, err := NewGh(p.gh).GetDashboard(t.Context(), connect.NewRequest(&v1.GetDashboardRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := plugin.ProtoJSON(res.Msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, next := range all {
+			if got := next(); got != string(want) {
+				t.Fatalf("without a selection: %s\nwant %s", got, want)
+			}
+		}
+	}
+	wantSome := func(title string) {
+		t.Helper()
+		for _, next := range some {
+			if got := next(); got != rows(title) {
+				t.Fatalf("with one: %s\nwant %s", got, rows(title))
+			}
+		}
+	}
+	wantAll()
+	wantSome("First")
+	for minute := range 3 {
+		poll(minute+1, "First")
+		wantAll()
+	}
+	poll(4, "Second")
+	wantAll()
+	wantSome("Second")
+
+	p.mounted.Command, p.mounted.Select = "pr.dashboard", fields
+	p.file.Resource, p.file.Select = "pr.dashboard", fields
+	if data, errs := p.read("{}"); data != [2]string{rows("Second"), rows("Second")} {
+		t.Errorf("read %q %v", data, errs)
+	}
+	p.mounted.Select, p.file.Select = []string{"authored.nmber"}, []string{"authored.nmber"}
+	_, errs := p.read("{}")
+	for _, err := range errs {
+		if err == nil || err.Error() != `invalid_argument: pr.dashboard has no field "authored.nmber" to select` || failureCode(t, err) != "invalid" {
+			t.Errorf("a path that is not declared: %v", err)
+		}
 	}
 }

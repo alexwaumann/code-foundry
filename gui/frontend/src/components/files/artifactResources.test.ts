@@ -145,6 +145,27 @@ it("rejects malformed messages and crossing the read and action channels", () =>
   expect(readArtifactResource).not.toHaveBeenCalled();
 });
 
+it("hands the fields of a read and of a watch on, and refuses what is no list of them", () => {
+  const { post, client } = open();
+  vi.mocked(readArtifactResource).mockReturnValue(new Promise(() => {}));
+  vi.mocked(watchArtifactResource).mockImplementation(async function* () { /* ends at once */ });
+  const select = ["viewer.login"];
+  client.receive({ ...read, select });
+  client.receive({ ...watch, select });
+  const query = { ...doc, resource: "pr.viewer", argsJson: "{}", select };
+  expect(readArtifactResource).toHaveBeenCalledExactlyOnceWith(query, expect.any(AbortSignal));
+  expect(watchArtifactResource).toHaveBeenCalledExactlyOnceWith(query, expect.any(AbortSignal));
+  for (const wrong of ["viewer.login", null, [1], { 0: "viewer" }]) {
+    for (const [msg, type] of [[read, "response"], [watch, "resource"]] as const) {
+      client.receive({ ...msg, id: 9, select: wrong });
+      expect(post).toHaveBeenLastCalledWith({ type: `cf:view:${type}`, id: 9, result: { ok: false, code: "invalid", error: "select is a list of paths to fields" } }, "*");
+    }
+  }
+  expect(readArtifactResource).toHaveBeenCalledOnce();
+  expect(watchArtifactResource).toHaveBeenCalledOnce();
+  client.close();
+});
+
 it("rejects one-shot watches before opening a stream", () => {
   const { post, client } = open();
   for (const command of ["thread.list", "project.list", "pr.checks", "pr.diff", "constructor"]) {

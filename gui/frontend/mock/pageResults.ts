@@ -111,6 +111,41 @@ function shaped(type: string, value: unknown, at: string): unknown {
   return value ?? zero;
 }
 
+/** What to keep of an object's members: true is all of one, anything else what to keep of it in turn. */
+interface Selected { [name: string]: true | Selected }
+
+/**
+ * What the `select` of a read or a watch leaves of its declared result, the paths checked as the
+ * manager does (internal/store/plugin selection.go). No path is the whole result.
+ */
+export function declaredSelection(name: string, paths: readonly string[] = []): (result: unknown) => unknown {
+  if (!paths.length) return (result) => result;
+  if (paths.length > 512) throw pageReadRefused("select takes at most 512 fields");
+  const fields: Selected = {};
+  for (const path of paths) {
+    if (Buffer.byteLength(path) > 256) throw pageReadRefused("a path of select is at most 256 characters");
+    const names = path.split(".");
+    if (!declares(declared.operations[name]?.result ?? "", names)) throw pageReadRefused(`${name} has no field ${goQuote(path)} to select`);
+    let at: Selected | true = fields;
+    for (const [i, key] of names.entries()) {
+      if (at === true) break; // something above it is kept whole
+      at = i === names.length - 1 ? at[key] = true : at[key] ??= {};
+    }
+  }
+  return (result) => only(fields, result);
+}
+
+function declares(type: string, [name, ...below]: string[]): boolean {
+  const field = declared.types[type.replace(/(\[\])+$/, "")]?.fields?.find((f) => f.name === name);
+  return !!field && (!below.length || declares(field.type, below));
+}
+
+function only(fields: Selected | true | undefined, value: unknown): unknown {
+  if (fields === true || !value || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map((v) => only(fields, v));
+  return Object.fromEntries(Object.entries(value).filter(([key]) => fields && Object.hasOwn(fields, key)).map(([key, v]) => [key, only(fields?.[key], v)]));
+}
+
 const empty = (v: unknown) => v === undefined || v === null || v === "" || v === 0 || v === false || (Array.isArray(v) && !v.length);
 
 /** A time as protobuf's JSON spells it: no fraction, or 3, 6 or 9 digits. */

@@ -230,6 +230,9 @@ func keyOf[A any](op pageapi.Operation, normalized A) readKey {
 // pageCall is the arguments of one call, and whose they are.
 type pageCall struct {
 	args string
+	// fields are the paths that a read selects (selection), none for the whole value. An action
+	// and a navigation have none.
+	fields []string
 	// plugin is whose page calls, from a tab with this thread or none. Any other page has no
 	// plugin, and names the thread it means among args.
 	plugin, thread string
@@ -237,10 +240,13 @@ type pageCall struct {
 
 // pageRead is a read with its arguments, ready to run.
 type pageRead struct {
-	key     readKey
-	log     *slog.Logger
-	read    func(context.Context) (json.RawMessage, error)
-	changes func() []Change // nil for a one-shot read
+	key readKey
+	// selection is the caller's own. It is not part of key: who selects something else shares
+	// the read.
+	selection selection
+	log       *slog.Logger
+	read      func(context.Context) (json.RawMessage, error)
+	changes   func() []Change // nil for a one-shot read
 	// unnamed: these arguments do not name the value itself, though those of another call of
 	// the operation do, so an answer from before is none (Namer).
 	unnamed bool
@@ -298,12 +304,16 @@ func argumentError(err error) error {
 
 // open is a call of the operation p answers, ready to run.
 func (m *Manager) open(p Provider, call pageCall) (r pageRead, err error) {
+	s, err := selectionOf(p.op, call.fields)
+	if err != nil {
+		return pageRead{}, err
+	}
 	log := m.log.With("operation", p.op.Name)
 	err = guard(log, func() (err error) {
 		r, err = p.open(call)
 		return err
 	})
-	r.log = log
+	r.log, r.selection = log, s
 	return r, err
 }
 

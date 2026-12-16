@@ -1539,7 +1539,12 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   fields a test holds to the declared ones. The plugin store knows no operation. It decodes
   the arguments, puts the thread of the page's tab among them, checks the listener, shares
   one read among equal watches, keeps only the newest value for a slow one, and cancels the
-  read when the last one leaves (`provider.go`, `resources.go`). A watch that is
+  read when the last one leaves (`provider.go`, `resources.go`). A read or a watch may select
+  fields (`select`). That is no part of what is read: the feed holds the whole value, and
+  `selection.go` copies each selection out of it, once for all watches with the same one, which
+  hear of it only when it changed. The 2 MiB limit of a page's read is about what is selected; the
+  feed itself holds up to 16 MiB. `readResource`, `watchResource` and
+  `prefetchResource` are the one way in, whoever asks. A watch that is
   `unavailable`, or whose changes cannot be followed, tries again each minute while somebody
   watches, and a provider that panics fails that call alone. An action has a provider too:
   the app's command of the same name (`plugin.ByCommand`) or code of its own
