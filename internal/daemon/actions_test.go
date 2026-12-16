@@ -22,6 +22,8 @@ type recordingRuns struct {
 	killed          []string
 }
 
+func (r *recordingRuns) Snapshot() *action.Snapshot { return &action.Snapshot{Runs: r.runs} }
+
 func (r *recordingRuns) ProjectRemoved(_ context.Context, id string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -46,6 +48,10 @@ func (r *recordingRuns) state() ([]string, []string) {
 	defer r.mu.Unlock()
 	return slices.Clone(r.projectsRemoved), slices.Clone(r.killed)
 }
+
+// What the events say is enough where none is dropped.
+func noProjects() *project.Snapshot { panic("the projects were asked") }
+func noThreads() *thread.Snapshot   { panic("the threads were asked") }
 
 func TestActionCleanup(t *testing.T) {
 	runs := []action.Run{
@@ -78,7 +84,7 @@ func TestActionCleanup(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			b := bus.New()
 			rec := &recordingRuns{runs: runs}
-			stop := startActionCleanupWith(t.Context(), discard, rec, b, func(p string) bool { return slices.Contains(tt.gone, p) })
+			stop := startActionCleanupWith(t.Context(), discard, rec, noProjects, noThreads, b, func(p string) bool { return slices.Contains(tt.gone, p) })
 			defer stop()
 			switch e := tt.event.(type) {
 			case project.Event:
@@ -110,7 +116,7 @@ func TestActionCleanupNeverKillsAtASnooze(t *testing.T) {
 	runs := []action.Run{{ID: "r1", ThreadID: "s1"}, {ID: "r3", ThreadID: "s2"}}
 	b := bus.New()
 	rec := &recordingRuns{runs: runs}
-	stop := startActionCleanupWith(t.Context(), discard, rec, b, func(string) bool { return false })
+	stop := startActionCleanupWith(t.Context(), discard, rec, noProjects, noThreads, b, func(string) bool { return false })
 	defer stop()
 	until := time.Unix(1, 0)
 	for _, e := range []thread.Event{

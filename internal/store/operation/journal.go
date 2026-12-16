@@ -105,6 +105,7 @@ func (j *Journal) finish(op *Op, r outcome) Op {
 	}
 	final := *op
 	j.active = slices.DeleteFunc(j.active, func(o *Op) bool { return o == op })
+	finished, last := j.finished, j.last
 	j.finished = append([]Op{final}, j.finished...)
 	if len(j.finished) > KeepFinished {
 		j.finished = j.finished[:KeepFinished]
@@ -114,7 +115,17 @@ func (j *Journal) finish(op *Op, r outcome) Op {
 		j.last = append([]Op{final}, others[:min(len(others), KeepLast-1)]...)
 	}
 	j.publishLocked(Finished, final)
+	if gone := append(without(finished, j.finished), without(last, j.last)...); len(gone) > 0 {
+		bus.Publish(j.bus, Forgotten{Ops: gone})
+	}
 	return final
+}
+
+// without are those of ops that left does not have.
+func without(ops, left []Op) []Op {
+	return slices.DeleteFunc(slices.Clone(ops), func(o Op) bool {
+		return slices.ContainsFunc(left, func(l Op) bool { return l.ID == o.ID })
+	})
 }
 
 // publishLocked rebuilds the snapshot and publishes the event.

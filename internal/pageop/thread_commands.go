@@ -27,7 +27,7 @@ func (p threadCommands) Read(ctx context.Context, a pageapi.ThreadIDArgs) (pagea
 }
 
 func (p threadCommands) Changes(a pageapi.ThreadIDArgs) []plugin.Change {
-	return []plugin.Change{p.onThreadLog(a.ID, thread.SlashCommandsChanged{})}
+	return []plugin.Change{p.onThreadLog(a.ID, thread.SlashCommandsChanged{}), p.onAnswering(a.ID)}
 }
 
 // builtinCommands is Claude Code's own slash commands.

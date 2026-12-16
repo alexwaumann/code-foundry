@@ -554,12 +554,18 @@ func (s *Store) prepareHome() error {
 			return fmt.Errorf("ember: make %s: %w", d, err)
 		}
 	}
-	for name, content := range map[string]string{soulFile: defaultSoul, memoryFile: defaultMemory} {
-		p := filepath.Join(s.opts.Dir, name)
-		if _, err := os.Stat(p); errors.Is(err, os.ErrNotExist) {
-			if err := writeAtomic(p, []byte(content)); err != nil {
-				return err
-			}
+	missing := func(name string) bool {
+		_, err := os.Stat(filepath.Join(s.opts.Dir, name))
+		return errors.Is(err, os.ErrNotExist)
+	}
+	if missing(soulFile) {
+		if err := writeAtomic(filepath.Join(s.opts.Dir, soulFile), []byte(defaultSoul)); err != nil {
+			return err
+		}
+	}
+	if missing(memoryFile) {
+		if err := s.writeMemory(defaultMemory, false); err != nil {
+			return err
 		}
 	}
 	if s.opts.InstallSkill != nil {

@@ -305,7 +305,7 @@ func (s *Store) changeMemoryLocked(doc memoryDoc, id string, next *MemoryEntry) 
 			return MemoryEntry{}, err
 		}
 	}
-	if err := writeAtomic(filepath.Join(s.opts.Dir, memoryFile), []byte(doc.corrections.encode(body))); err != nil {
+	if err := s.writeMemory(doc.corrections.encode(body), false); err != nil {
 		return MemoryEntry{}, err
 	}
 	if id != "" {

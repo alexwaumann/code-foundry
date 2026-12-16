@@ -92,7 +92,8 @@ func (m *Manager) replaceCommands(reg CommandHost, name string, cmds []command.C
 	return reg.ReplacePrefix(Prefix(name), cmds)
 }
 
-// unregister removes a plugin's commands. opMu held.
+// unregister removes a plugin's commands. It comes before stopActor, whose last Changed has
+// whoever lists the commands read them again. opMu held.
 func (m *Manager) unregister(name string) {
 	if err := m.replaceCommands(m.opts.Commands, name, nil); err != nil {
 		m.log.Warn("plugin commands not removed", "plugin", name, "err", err)

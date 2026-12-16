@@ -3,10 +3,11 @@ package ember
 import (
 	"crypto/rand"
 	"fmt"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // MEMORY.md's Notes: `code-foundry ember remember "<fact>"` appends a dated line under
@@ -21,6 +22,19 @@ const maxFact = 1000
 // datedFact matches a date the caller already put in front of a fact ("2026-10-20: ",
 // "- 2026-10-20 · "): Remember adds its own.
 var datedFact = regexp.MustCompile(`^(?:- )?\d{4}-\d{2}-\d{2}\s*[:·]\s*`)
+
+// MemoryChanged is published on the bus after each of the store's own writes to MEMORY.md.
+// Nothing tells of an edit that the user makes to the file.
+type MemoryChanged struct{}
+
+// writeMemory replaces MEMORY.md. Every write of the store goes through it.
+func (s *Store) writeMemory(body string, sync bool) error {
+	if err := writeAtomicFile(s.MemoryPath(), []byte(body), sync); err != nil {
+		return err
+	}
+	bus.Publish(s.opts.Bus, MemoryChanged{})
+	return nil
+}
 
 // Remember appends "- <date>: <fact>" under MEMORY.md's Notes (made when missing) and
 // returns the line. A date already in front of the fact is dropped.
@@ -53,7 +67,7 @@ func (s *Store) Remember(fact string) (string, error) {
 		return line, nil
 	}
 	mem := doc.corrections.encode(AddNote(doc.raw, line))
-	if err := writeAtomic(filepath.Join(s.opts.Dir, memoryFile), []byte(mem)); err != nil {
+	if err := s.writeMemory(mem, false); err != nil {
 		return "", err
 	}
 	s.log.Info("ember: remembered a note")

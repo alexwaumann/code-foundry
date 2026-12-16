@@ -1687,6 +1687,13 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   "thread.pending", of one or of all. These watches are paced (`plugin.Paced`): the first change
   is told at once, and those that follow within 100 ms as one, so that a reply that streams
   costs at most 10 values a second.
+* **A watch hears of all that its value shows**, also of what it joins from another store: a
+  thread's name in a search's hit, a pull request's state in a subscription. A store publishes
+  once it has the change, and also when it drops something by itself (an old notification, an
+  old operation). What is shown of a thread that works changes seldom while its record changes
+  all the time, so such a watch listens for the fact and not for the record (`onThreadFact`),
+  and a busy thread costs it no read. A look at a set interval is only for what has no event,
+  such as a file that the user edits.
 * **Prefetch** (`cfView.prefetch`). A page may ask ahead for a read that the host can keep
   right (`pageapi.Operation.Prefetch`): one that can be watched, whose changes make the daemon
   read again, or one declared `Fixed`, whose arguments name the value itself. The window has the

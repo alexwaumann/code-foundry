@@ -70,8 +70,8 @@ func (SearchSpeaker) Values() []string {
 type SearchHit struct {
 	N             int           `json:"n"`
 	ThreadID      string        `json:"threadId"`
-	ThreadName    string        `json:"threadName,omitempty" doc:"As it was when the search was read. A new name alone does not move a watch."`
-	Archived      bool          `json:"archived" doc:"The thread's, in the same way."`
+	ThreadName    string        `json:"threadName,omitempty" doc:"The thread's name now."`
+	Archived      bool          `json:"archived" doc:"The thread is archived now."`
 	ItemID        string        `json:"itemId"`
 	Ordinal       int           `json:"ordinal" doc:"The message's number in its thread."`
 	Speaker       SearchSpeaker `json:"speaker,omitempty"`

@@ -318,6 +318,11 @@ func TestEmberWatches(t *testing.T) {
 			t.Errorf("%d reads for one saved result", f.reads.Load()-before)
 		}
 
+		if err := os.WriteFile(f.memory, []byte("likes milk"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		bus.Publish(d.Bus, ember.MemoryChanged{})
+		memories.want("Ember wrote the file", "likes milk") // at once: the clock stands still
 		if err := os.WriteFile(f.memory, []byte("likes coffee now"), 0o600); err != nil {
 			t.Fatal(err)
 		}

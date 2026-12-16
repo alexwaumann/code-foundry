@@ -450,7 +450,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 		return nil, err
 	}
 	s.stopThreadFocus = startThreadFocus(ctx, s.thread, s.layout, s.bus)
-	s.stopActions = startActionCleanup(ctx, log.With("store", "action"), s.action, s.bus)
+	s.stopActions = startActionCleanup(ctx, log.With("store", "action"), s.action, s.project.Snapshot, s.thread.Snapshot, s.bus)
 	s.stopEditorApps = startEditorAppsRefresh(ctx, s.desktop, s.bus)
 	s.stopWake = startWakeRuns(ctx, log.With("store", "thread"), s.thread, s.bus)
 	s.stopWakePRs = startWakePullRequests(ctx, log.With("store", "thread"), s.thread, s.bus)

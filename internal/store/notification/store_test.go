@@ -687,7 +687,19 @@ func TestPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Clock.Advance(notification.ClosedRetention + time.Hour)
+	version := s.Snapshot().Version
+	events := bus.Subscribe[notification.Event](s.Bus, 8)
+	defer events.Close()
 	s.Tick()
+	// Whoever lists the closed ones hears of it once they are gone.
+	select {
+	case e := <-events.C():
+		if c, ok := e.(notification.Changed); !ok || c.Snapshot.Version <= version {
+			t.Errorf("after the prune: %+v, want a snapshot later than %d", e, version)
+		}
+	default:
+		t.Error("the prune told nobody")
+	}
 	if _, err := s.Get(old.Notification.ID); !errors.Is(err, notification.ErrNotFound) {
 		t.Errorf("a closed one past retention: %v, want pruned", err)
 	}

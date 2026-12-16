@@ -56,13 +56,19 @@ func TestResetResidentWarm(t *testing.T) {
 	if err != nil || calls != 1 {
 		t.Fatalf("reset: %v, prepared %d times", err, calls)
 	}
-	select {
-	case ev := <-evs.C():
-		if ev != (ItemsReset{ThreadID: r.ID, Seq: snap.Seq + 1}) {
-			t.Fatalf("event = %+v", ev)
+	// Whoever has the commands and the MCP servers of the process that ended hears that they
+	// are gone.
+	for _, want := range []ThreadEvent{
+		SlashCommandsChanged{ThreadID: r.ID, Seq: snap.Seq + 1}, McpChanged{ThreadID: r.ID, Seq: snap.Seq + 2}, ItemsReset{ThreadID: r.ID, Seq: snap.Seq + 3},
+	} {
+		select {
+		case ev := <-evs.C():
+			if !reflect.DeepEqual(ev, want) {
+				t.Fatalf("event = %#v, want %#v", ev, want)
+			}
+		default:
+			t.Fatalf("no event, want %#v", want)
 		}
-	default:
-		t.Fatal("no live reset")
 	}
 	check := func() {
 		t.Helper()

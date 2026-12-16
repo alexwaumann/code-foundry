@@ -18,7 +18,7 @@ var (
 	// ThreadUsage is thread.usage.
 	ThreadUsage = watch[ThreadUsageArgs, UsageReport]("thread.usage", AnyPage, "The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second.")
 	// ThreadSubscriptions is thread.subscriptions.
-	ThreadSubscriptions = watch[ThreadSubscriptionsArgs, ThreadSubscriptionList]("thread.subscriptions", AnyPage, "What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers. How a target is doing can be 15 seconds old.")
+	ThreadSubscriptions = watch[ThreadSubscriptionsArgs, ThreadSubscriptionList]("thread.subscriptions", AnyPage, "What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers.")
 	// ThreadSnoozeEvents is thread.snooze-events.
 	ThreadSnoozeEvents = read[ThreadIDArgs, SnoozeChoices]("thread.snooze-events", AnyPage, "What a thread can be snoozed until, as the app's menu lists it. It may ask GitHub about the thread's pull requests.")
 	// ThreadCommands is thread.commands.

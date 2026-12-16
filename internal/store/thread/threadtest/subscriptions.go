@@ -176,6 +176,13 @@ func (f *Fake) Subscriptions(_ context.Context, subscriber string) ([]thread.Sub
 	return out, nil
 }
 
+// Subscribed is thread.Manager's.
+func (f *Fake) Subscribed(match func(thread.Subscription) bool) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.ContainsFunc(f.subs, match)
+}
+
 // PutSubscription adds a subscription as it is (tests of listings and loop guards).
 func (f *Fake) PutSubscription(s thread.Subscription) {
 	f.mu.Lock()

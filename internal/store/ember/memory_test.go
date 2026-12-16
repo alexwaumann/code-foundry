@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
 func TestAddNote(t *testing.T) {
@@ -39,6 +42,53 @@ func TestKeepNewNotes(t *testing.T) {
 	// A note the consolidation dropped on purpose stays dropped.
 	if got := keepNewNotes("# Memory\n", before, before); strings.Contains(got, "old") {
 		t.Errorf("a superseded note came back: %q", got)
+	}
+}
+
+// Each of the store's writes to MEMORY.md is told once the file has it.
+func TestMemoryChanged(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.set(on)
+	r := e.resident()
+	sub := bus.Subscribe[MemoryChanged](e.bus, 16)
+	defer sub.Close()
+	var entry MemoryEntry
+	for _, tt := range []struct {
+		what string
+		do   func() error
+		want string // in the file, "" for none of the facts
+	}{
+		{"a note", func() error { _, err := e.s.Remember("likes tea"); return err }, "likes tea"},
+		{"an entry", func() (err error) {
+			entry, err = e.s.AddMemory(MemoryEntry{Kind: "personal", Text: "likes milk"})
+			return err
+		}, "likes milk"},
+		{"an edit", func() error {
+			_, err := e.s.EditMemory(MemoryEntry{ID: entry.ID, Kind: "personal", Text: "likes coffee"})
+			return err
+		}, "likes coffee"},
+		{"one that is forgotten", func() error { _, err := e.s.ForgetMemory(entry.ID); return err }, "likes tea"},
+		{"a consolidation", func() error {
+			e.threads.PutItems(r.ID, thread.Item{ID: "u1", Kind: thread.KindUserMessage, Text: "hi", CreatedAt: e.clock()})
+			_, err := e.s.Reseed(t.Context())
+			return err
+		}, "- consolidated"},
+		{"a reset", func() error { e.resetEmber(e.reviewReset()); return nil }, ""},
+	} {
+		for len(sub.C()) > 0 {
+			<-sub.C()
+		}
+		if err := tt.do(); err != nil {
+			t.Fatalf("%s: %v", tt.what, err)
+		}
+		if len(sub.C()) == 0 {
+			t.Errorf("%s told nobody", tt.what)
+		}
+		body := e.s.readFile(memoryFile)
+		if tt.want == "" && strings.TrimSpace(body) != strings.TrimSpace(defaultMemory) || !strings.Contains(body, tt.want) {
+			t.Errorf("after %s: %q, want %q", tt.what, body, tt.want)
+		}
 	}
 }
 

@@ -290,7 +290,7 @@ func (s *Store) consolidate(ctx context.Context, id string) error {
 	if len(saved) != 0 {
 		mem = AddNote(mem, strings.Join(saved, "\n"))
 	}
-	if err := writeAtomic(filepath.Join(s.opts.Dir, memoryFile), []byte(latest.corrections.encode(mem))); err != nil {
+	if err := s.writeMemory(latest.corrections.encode(mem), false); err != nil {
 		return err
 	}
 	s.log.Info("ember: memory consolidated", "input_bytes", len(input), "memory_bytes", len(mem), "messages", len(msgs),

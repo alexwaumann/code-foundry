@@ -75,6 +75,12 @@ it("watches the board, the searches and what is dictated", async () => {
   expect((await board.next() as ReadTypes["ember.board"][1]).tasks.map((t) => t.id)).toContain(id);
   board.stop();
 
+  const memory = watch(world, "ember.memory.list");
+  expect(await memory.next()).toHaveProperty("entries");
+  world.ember.remember("Likes tea");
+  expect(((await memory.next()) as ReadTypes["ember.memory.list"][1]).entries.map((e) => e.text)).toContain("Likes tea");
+  memory.stop();
+
   const entry = world.searches.recordFind("resize", 3);
   const search = watch(world, "search.get", { id: entry.id });
   expect(await search.next()).toMatchObject({ mode: "SEARCH_MODE_FIND", findHits: 3, hits: [] });

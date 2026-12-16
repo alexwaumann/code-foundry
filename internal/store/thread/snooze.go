@@ -227,11 +227,7 @@ func (r *runner) onSnoozeEnded(mark bool) {
 		return // it works, or is on its way out: its own status says so
 	}
 	d.snoozeEnded = mark
-	if r.debounce != nil {
-		r.debounce.Stop()
-		r.debounce = nil
-	}
-	r.publishStatus()
+	r.publishStatusNow()
 }
 
 // wakeSnoozed wakes every thread whose SnoozedUntil is not after Options.Now: it

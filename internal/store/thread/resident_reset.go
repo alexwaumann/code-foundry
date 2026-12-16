@@ -86,6 +86,7 @@ func (m *Manager) ResetResident(ctx context.Context, id string, expected ItemsSn
 	if err != nil {
 		return err
 	}
+	commands, checked := log.commands != nil, log.mcp.status != nil
 	if err := m.replaceResident(ctx, rec.s, next, log, prepare); err != nil {
 		return err
 	}
@@ -103,6 +104,15 @@ func (m *Manager) ResetResident(ctx context.Context, id string, expected ItemsSn
 	m.commitLocked(rec, false)
 	if retire {
 		bus.Publish[Event](m.opts.Bus, RetiredUsage{Buckets: m.retired})
+	}
+	// What the last process reported went with it.
+	if commands {
+		log.seq, log.bookkeeping = log.seq+1, log.bookkeeping+1
+		bus.Publish[ThreadEvent](log.bus, SlashCommandsChanged{ThreadID: id, Seq: log.seq})
+	}
+	if checked {
+		log.seq, log.bookkeeping = log.seq+1, log.bookkeeping+1
+		bus.Publish[ThreadEvent](log.bus, McpChanged{ThreadID: id, Seq: log.seq})
 	}
 	log.seq++
 	bus.Publish[ThreadEvent](log.bus, ItemsReset{ThreadID: id, Seq: log.seq})
