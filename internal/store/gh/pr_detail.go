@@ -815,6 +815,11 @@ func (s *Store) learn(answers []answer) (changed, refused map[string]bool) {
 		publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
 	}
 	s.announceFollowed(changed)
+	for _, o := range told {
+		if o.merged {
+			s.announceMerged(o.pr, false)
+		}
+	}
 	return changed, refused
 }
 

@@ -17,7 +17,8 @@ import (
 // While the GUI is in PresenceForeground, a pull request opened in the detail panel
 // (FullPullRequest) or written to (confirm, invalidateFull) holds a bounded hot
 // lease (DefaultHotLease). If its cached detail is open and actively changing or waiting
-// on GitHub computation (pending check rollup, UNKNOWN mergeability/merge state, or
+// on GitHub computation (pending check rollup, UNKNOWN mergeability/merge state, another
+// pull request merged into its base (pr_base_moved.go), or
 // within DefaultHotMutateWindow of a local mutation), the primary worker sends one cheap
 // PullRequestHot (nodes(ids:), cost 1) query every HotPollInterval (default 15 s) for up
 // to maxHotPRs pull requests.
@@ -275,7 +276,7 @@ func (c *fullCache) eligibleHot(leases []hotLeasedKey, now time.Time) (candidate
 		pendingChecks := p.Checks.State == RollupPending
 		unknownMerge := unresolved(p)
 		recentlyMutated := !item.lease.mutatedAt.IsZero() && now.Sub(item.lease.mutatedAt) < DefaultHotMutateWindow
-		if !pendingChecks && !unknownMerge && !recentlyMutated {
+		if !pendingChecks && !unknownMerge && !recentlyMutated && !c.records.mergeInDoubt(p.ID) {
 			continue
 		}
 		candidates = append(candidates, hotCandidate{

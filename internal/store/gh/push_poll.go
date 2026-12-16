@@ -2,6 +2,7 @@ package gh
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -57,6 +58,24 @@ func (s *Store) pollAfterPushLocked(now time.Time) {
 	if at := laterOf(now, s.lastPoll.Add(pushPollGap)); s.pollNext.After(at) {
 		s.pollNext = at
 	}
+}
+
+// HeadPushed tells the store that the commit sha is what branch head of slug is at on GitHub,
+// by what somebody's checkout says after a push that this app did not make. Nearly always
+// that is no news, or no pull request is open from the branch. Only when one is known with
+// another head is the poll asked for, as after a push of the app's own (BranchPushed), so
+// branches pushed together share one. It reports whether it did.
+func (s *Store) HeadPushed(ctx context.Context, slug, head, sha string) (asked bool) {
+	key, err := NormalizeSlug(slug)
+	if err != nil || head == "" || sha == "" {
+		return false
+	}
+	snap := s.Snapshot()
+	behind := s.records.any(func(p PullRequest) bool {
+		return p.State == PullRequestOpen && !p.IsCrossRepository && p.HeadRef == head && p.HeadSHA != sha &&
+			strings.EqualFold(snap.LocalRepo(p.Repo), key)
+	})
+	return behind && s.BranchPushed(ctx, key, head) == nil
 }
 
 func earlierOf(a, b time.Time) time.Time {

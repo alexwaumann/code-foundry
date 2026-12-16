@@ -119,6 +119,7 @@ var covered = map[string][]string{
 	"topic gh.PullRequestChanged":       {"pr.summary", "pr.dashboard", "pr.branch"},
 	"topic gh.PullRequestDetailUpdated": {"pr.detail"},
 	"topic gh.PullRequestUpdated":       {"pr.summary", "pr.checks"},
+	"topic gh.PullRequestLanded":        {"pr.summary"},
 	"topic gh.RepoActivityUpdated":      {"repo.activity"},
 	"topic gh.ViewerUpdated":            {"pr.viewer"},
 	"topic project.CheckoutChanged":     {"git.changes", "git.refs"},

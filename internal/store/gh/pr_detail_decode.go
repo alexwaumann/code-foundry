@@ -463,24 +463,41 @@ func decodeReviewerCandidatesFull(data []byte, tokens []string) (decodedReviewer
 	return out, nil
 }
 
-// decodeRevert maps a RevertPullRequest mutation response.
-func decodeRevert(data []byte) (RevertResult, error) {
+// decodeRevert maps a RevertPullRequest mutation response. opened is the new pull request as a
+// read of it would give it, zero when the answer does not have all that takes.
+func decodeRevert(data []byte) (r RevertResult, opened PullRequest, err error) {
 	var d struct {
 		RevertPullRequest *struct {
-			RevertPullRequest *struct {
-				Number int    `json:"number"`
-				URL    string `json:"url"`
-			} `json:"revertPullRequest"`
+			RevertPullRequest *pullRequestJSON `json:"revertPullRequest"`
 		} `json:"revertPullRequest"`
 	}
 	if err := json.Unmarshal(data, &d); err != nil {
-		return RevertResult{}, fmt.Errorf("decode revert: %w", err)
+		return RevertResult{}, PullRequest{}, fmt.Errorf("decode revert: %w", err)
 	}
 	if d.RevertPullRequest == nil || d.RevertPullRequest.RevertPullRequest == nil || d.RevertPullRequest.RevertPullRequest.Number == 0 {
-		return RevertResult{}, fmt.Errorf("decode revert: no pull request in the response")
+		return RevertResult{}, PullRequest{}, fmt.Errorf("decode revert: no pull request in the response")
 	}
-	r := d.RevertPullRequest.RevertPullRequest
-	return RevertResult{Number: r.Number, URL: r.URL}, nil
+	p := mapPullRequest(d.RevertPullRequest.RevertPullRequest)
+	r = RevertResult{Number: p.Number, URL: p.URL}
+	if p.ID == "" || p.State == "" || p.Repo == "" || p.Author == "" || p.HeadRef == "" || p.HeadSHA == "" || p.CreatedAt.IsZero() || p.UpdatedAt.IsZero() {
+		return r, PullRequest{}, nil
+	}
+	return r, p, nil
+}
+
+// revertOpened reports whether a revert that came back with errors was made: GitHub refuses
+// the mutation as a whole, with nothing in its place. An error further down is of a field of
+// the new pull request, also when nothing is left of that.
+func revertOpened(data []byte, pe *PartialError) bool {
+	var d struct {
+		RevertPullRequest *struct {
+			RevertPullRequest *struct{} `json:"revertPullRequest"`
+		} `json:"revertPullRequest"`
+	}
+	if json.Unmarshal(data, &d) == nil && d.RevertPullRequest != nil && d.RevertPullRequest.RevertPullRequest != nil {
+		return true
+	}
+	return slices.ContainsFunc(pe.Errors, func(e graphQLError) bool { return len(e.Path) > 1 })
 }
 
 // mergeOutcome is a MergePullRequest mutation's pull request afterwards.

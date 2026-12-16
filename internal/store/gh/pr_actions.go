@@ -274,9 +274,11 @@ func (s *Store) RevertPullRequest(ctx context.Context, slug string, number int) 
 		if m, ok := s.full.reverts.recent(k, s.opts.Now()); ok {
 			return m.res, m.err
 		}
-		data, err := s.call(ctx, queryRevertPullRequest, map[string]any{"id": nodeID})
+		data, seq, at, err := s.callMeta(ctx, queryRevertPullRequest, map[string]any{"id": nodeID})
 		var pe *PartialError
 		switch {
+		case errors.As(err, &pe) && revertOpened(data, pe):
+			// It failed at a field of the new pull request, so there is one.
 		case errors.As(err, &pe):
 			// GitHub refused the mutation (FORBIDDEN, UNPROCESSABLE): nothing was opened.
 			return RevertResult{}, pe.Unwrap()
@@ -291,9 +293,7 @@ func (s *Store) RevertPullRequest(ctx context.Context, slug string, number int) 
 		case err != nil:
 			return RevertResult{}, err
 		}
-		// The revert is the viewer's new pull request, and only a read of k can show that it
-		// has one: both come with the next poll and the next read.
-		r, err := decodeRevert(data)
+		r, opened, err := decodeRevert(data)
 		now := s.opts.Now()
 		if err != nil {
 			// GitHub took it, so it is not sent again: that would open a second one.
@@ -301,6 +301,12 @@ func (s *Store) RevertPullRequest(ctx context.Context, slug string, number int) 
 				"check GitHub before trying again (until %s a retry returns this error): %w", k.number, tryAgainAt(now), err)
 		}
 		s.full.reverts.remember(k, writeMemo[RevertResult]{res: r, err: err, at: now})
+		if opened.ID != "" {
+			// It is in the lists from here on (pr_opened.go).
+			s.show(fullKey{}, s.records.observe(fullKey{k.slug, opened.Number}, readAnswer(opened, seq, at)))
+		}
+		// Only a read of k can show that it has a revert. The poll brings the new one too, if
+		// the answer did not have it.
 		s.unsure(ctx, k)
 		return r, err
 	})

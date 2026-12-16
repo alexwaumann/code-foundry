@@ -388,11 +388,11 @@ func TestDecodeReviewerCandidatesShapes(t *testing.T) {
 }
 
 func TestDecodeRevertAndRequestedReviewers(t *testing.T) {
-	r, err := decodeRevert([]byte(`{"revertPullRequest":{"revertPullRequest":{"number":42,"url":"https://github.com/o/r/pull/42"}}}`))
-	if err != nil || r.Number != 42 || r.URL != "https://github.com/o/r/pull/42" {
-		t.Errorf("revert = %+v, %v", r, err)
+	r, opened, err := decodeRevert([]byte(`{"revertPullRequest":{"revertPullRequest":{"number":42,"url":"https://github.com/o/r/pull/42"}}}`))
+	if err != nil || r.Number != 42 || r.URL != "https://github.com/o/r/pull/42" || opened.ID != "" {
+		t.Errorf("revert = %+v, opened %+v, %v", r, opened, err)
 	}
-	if _, err := decodeRevert([]byte(`{"revertPullRequest":null}`)); err == nil {
+	if _, _, err := decodeRevert([]byte(`{"revertPullRequest":null}`)); err == nil {
 		t.Error("empty revert: want error")
 	}
 	got, err := decodeRequestedReviewers([]byte(`{"number":7,"requested_reviewers":[{"login":"kim"}],

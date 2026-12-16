@@ -172,6 +172,11 @@ type record struct {
 	// rechecks counts down the polls that read the pull request again because GitHub was
 	// computing its mergeability: one more than are left, 0 when it is known.
 	rechecks int
+	// baseMoved is the last request sent when a pull request was merged into the same base, with
+	// somebody looking at this one: the mergeability is in doubt until baseLooks answers to
+	// later ones have it (baseMovedLooks). 0 when it is not.
+	baseMoved uint64
+	baseLooks int
 
 	// polledAt is when the last poll was sent that covered the whole fingerprint; movedAt is
 	// when a poll last saw a change, or this store made one. Between them they say whether a
@@ -364,6 +369,13 @@ func (r *record) take(a answer, sent uint64, now time.Time) (worth verdict, doub
 		}
 	}
 
+	if r.baseMoved != 0 && a.seq > r.baseMoved && a.has&hasMerge != 0 && !summaryOnly(a.pr) && !unresolved(a.pr) {
+		r.baseLooks--
+	}
+	if r.pr.State != PullRequestOpen || r.baseLooks <= 0 {
+		r.baseMoved, r.baseLooks = 0, 0
+	}
+
 	switch {
 	case r.pr.State != PullRequestOpen || !unresolved(r.pr):
 		r.rechecks = 0
@@ -471,6 +483,9 @@ type observed struct {
 	changed bool
 	// first: nothing was known of it, so nobody shows it yet.
 	first bool
+	// merged: it was open, and GitHub says now that it was merged (announceMerged). It is not
+	// set for a merge of this store's own.
+	merged bool
 	// worth is what a detail is worth that came with the answer.
 	worth verdict
 	// said is the answer's fingerprint with this store's own writes over it, sent the last
@@ -495,6 +510,7 @@ func (rs *records) observe(k fullKey, a answer) observed {
 	out := observed{sent: sent, first: was.ID == ""}
 	out.worth, out.doubtful, out.refused = r.take(a, sent, now)
 	out.pr, out.changed = rs.changed(r, was)
+	out.merged = a.seq > 0 && was.State == PullRequestOpen && out.pr.State == PullRequestMerged
 	if a.poll {
 		out.said = fingerprintOf(a.pr)
 		out.said.HasChecks = a.has&hasChecks != 0
@@ -589,6 +605,18 @@ func (rs *records) get(k fullKey) (p PullRequest, ok bool) {
 		return PullRequest{}, false
 	}
 	return r.shown(), true
+}
+
+// any reports whether is holds for one of the pull requests known.
+func (rs *records) any(is func(PullRequest) bool) bool {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	for _, r := range rs.byID {
+		if is(r.shown()) {
+			return true
+		}
+	}
+	return false
 }
 
 // shown is the pull request p as everything shows it.

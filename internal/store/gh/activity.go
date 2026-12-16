@@ -181,6 +181,9 @@ type branchWatches map[branchKey]time.Time // last BranchPullRequests call
 type branchStates struct {
 	mu sync.Mutex
 	m  map[branchKey]BranchPullRequests
+	// opened are pull requests that were opened since a poll may have seen the branch, the
+	// last one first (pr_opened.go). They are in none of the lists of m.
+	opened map[branchKey][]openedRow
 }
 
 func (b *branchStates) get(k branchKey) (BranchPullRequests, bool) {
@@ -196,15 +199,24 @@ func (b *branchStates) set(k branchKey, st BranchPullRequests) {
 	b.m[k] = st
 }
 
-// holding returns the lists that hold one of the pull requests ids.
+// holding returns the lists that show one of the pull requests ids.
 func (b *branchStates) holding(ids map[string]bool) []BranchPullRequests {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	var out []BranchPullRequests
-	for k, st := range b.m {
-		if slices.ContainsFunc(st.PullRequests, func(p PullRequest) bool { return ids[p.ID] }) {
+	add := func(k branchKey) {
+		st := b.m[k]
+		if st.PullRequests = b.shownLocked(k, st.PullRequests); slices.ContainsFunc(st.PullRequests, func(p PullRequest) bool { return ids[p.ID] }) {
 			st.Slug, st.HeadRef = k.slug, k.head
 			out = append(out, st)
+		}
+	}
+	for k := range b.m {
+		add(k)
+	}
+	for k := range b.opened {
+		if _, polled := b.m[k]; !polled {
+			add(k)
 		}
 	}
 	return out
@@ -331,6 +343,7 @@ func (s *Store) branchesPullRequests(ctx context.Context, queries []BranchQuery,
 	out := make([]BranchPullRequests, len(queries))
 	for i, k := range keys {
 		st := results[k]
+		st.PullRequests = s.branches.shown(k, st.PullRequests)
 		s.records.fill(&st.PullRequests)
 		st.Slug, st.HeadRef = k.slug, k.head
 		out[i] = st
