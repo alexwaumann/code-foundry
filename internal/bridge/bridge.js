@@ -82,6 +82,7 @@
   var readLine = []; // reads waiting for a place, oldest first
   var feeds = {}; // feedKey -> a watch at the app: {id, key, msg, listeners, result, data, ended}
   var feedIds = {}; // the id of a watch at the app -> its feed
+  var movedSaid = {}; // the old places of parts of a result that the app knows the page reads
   var left = []; // the feeds that lost their last listener in this task
   var watchers = []; // cf.storage(prefix).onChange: {base, fn}, in the order added
   var themeFns = [];
@@ -465,6 +466,7 @@
         if (over) return;
         over = true;
         clearTimeout(timer);
+        markMoved(msg.name, result.data);
         if (signal) signal.removeEventListener("abort", abort);
         readLine = readLine.filter(function (x) { return x !== call; });
         delete reads[msg.id];
@@ -611,12 +613,32 @@
       // The app gives a value again after its daemon was away. An equal one is the same object.
       if (same(t.feed.data, data)) data = t.feed.data;
       if (data !== undefined) result.data = data;
+      markMoved(t.feed.msg.name, data);
       t.feed.data = data;
       t.feed.result = result;
       t.feed.ended = t.ended;
       t.feed.listeners.forEach(function (l) { hearing.push([l, result]); });
     });
     hearing.forEach(function (h) { hear(h[0], h[1]); });
+  }
+
+  // A page from before may look for a part of a result where it was. It finds nothing there, as
+  // in any version without the part, and the app says where it is now (lib/removedFeeds.ts). It
+  // is no member of the value, so whatever goes through those does not come across it.
+  function markMoved(name, data) {
+    ((readyMsg && readyMsg.moved && readyMsg.moved[name]) || []).forEach(function (path) {
+      var names = path.split(".");
+      var field = names.pop();
+      var at = names.reduce(function (value, key) { return value ? value[key] : undefined; }, data);
+      if (!at || typeof at !== "object" || Object.prototype.hasOwnProperty.call(at, field)) return;
+      Object.defineProperty(at, field, {
+        get: function () {
+          if (movedSaid[name + " " + path]) return;
+          movedSaid[name + " " + path] = true;
+          post({ type: "cf:removed", source: name, field: path });
+        },
+      });
+    });
   }
 
   // Whether two values of JSON are equal.

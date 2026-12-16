@@ -14,17 +14,17 @@ import (
 // asksAlways asks before every call.
 var asksAlways = []string{
 	"app.restart", "daemon.restart", "dictation.remove", "memory.clear", "plugin.secrets.delete",
-	"plugin.uninstall", "pr.merge", "pr.revert", "project.branch.delete", "project.delete",
+	"plugin.uninstall", "pr.revert", "project.branch.delete", "project.delete",
 	"project.unregister", "project.worktree.cleanup", "project.worktree.remove", "search.clear",
 	"skill.disable", "skill.remove", "skill.uninstall", "terminal.kill", "workspace.remove",
 	"workspace.remove-project",
 }
 
 // asksWhen asks when ConfirmIf says this call loses something (a file replaced, work that
-// runs, a draft with text).
+// runs, a draft with text), or that it would be carried out (a merge of a commit it names).
 var asksWhen = []string{
 	"file.export", "plugin.act", "plugin.dev", "plugin.enable", "plugin.install", "pr.auto-merge",
-	"pr.close", "space.remove", "tab.close-others", "theme.delete", "thread.archive",
+	"pr.close", "pr.merge", "space.remove", "tab.close-others", "theme.delete", "thread.archive",
 	"thread.project.remove", "thread.remove", "thread.restart", "thread.stop-waiting",
 }
 

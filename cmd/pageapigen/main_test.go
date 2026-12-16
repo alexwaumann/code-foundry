@@ -45,6 +45,9 @@ func TestWrite(t *testing.T) {
 	if strings.Contains(types+table, "repo-slug") {
 		t.Error("the types or the table have an argument's old name")
 	}
+	if want := "    \"detail.checks\": [\"detail.commit.checkRuns\"],\n"; !strings.Contains(table, want) {
+		t.Errorf("the table does not say where the checks of pr.detail went: no %q", want)
+	}
 	var mock mockFileContent
 	if err := json.Unmarshal([]byte(out(mockFile)), &mock); err != nil {
 		t.Fatal(err)

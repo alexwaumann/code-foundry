@@ -50,6 +50,7 @@ func sameProjects(a, b ProjectPullRequests) bool {
 
 func sameFull(a, b FullPullRequest) bool {
 	return samePullRequestValue(a.PullRequest, b.PullRequest) &&
+		samePullRequestValue(a.Now, b.Now) &&
 		a.Body == b.Body &&
 		a.LabelsTruncated == b.LabelsTruncated &&
 		a.ReviewersTruncated == b.ReviewersTruncated &&

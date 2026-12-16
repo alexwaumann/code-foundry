@@ -8,8 +8,9 @@ Args by name, values after them in plain text; `code-foundry help <verb>` has th
 
 | Verb | Args |
 |---|---|
-| `pr.merge` (asks first) | `repo-slug`, `number`, `method` merge, squash or rebase, `head-sha` the PR's `headSha` |
-| `pr.auto-merge` (asks first) | `repo-slug`, `number`, `method` merge, squash or rebase, or `off` true |
+| `pr.merge` (asks first) | `repo-slug`, `number`, `method` merge, squash or rebase, `head-sha` (needed) the commit whose checks the user sees: in a detail the `headSha` of its commit part, never of its summary; in a list that of the row |
+| `pr.auto-merge` (asks first) | `repo-slug`, `number`, `method` merge, squash or rebase, `head-sha` as for a merge; or `off` true |
+| `pr.review` (no dialog) | `repo-slug`, `number`, `verdict` approve, comment or request-changes, `body`, `head-sha` as for a merge |
 | `pr.ready`, `pr.draft` (no dialog) | `repo-slug`, `number` |
 | `pr.close` (asks first) | `repo-slug`, `number` |
 | `pr.reopen` (no dialog) | `repo-slug`, `number` |

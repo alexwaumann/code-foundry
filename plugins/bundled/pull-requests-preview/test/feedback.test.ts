@@ -5,7 +5,7 @@ import { bodyStatus, rememberReviewer, reviewAccess, reviewerKey, reviewers, tea
 function detail(reviewer: Partial<PullRequestReviewer>, writer = false, closed = false) {
   return {
     viewerCanUpdate: writer,
-    pullRequest: { author: "Aria", draft: true, state: closed ? "PULL_REQUEST_STATE_CLOSED" : "PULL_REQUEST_STATE_OPEN" },
+    summary: { author: "Aria", draft: true, state: closed ? "PULL_REQUEST_STATE_CLOSED" : "PULL_REQUEST_STATE_OPEN" },
     reviewers: [{ login: "Morgan", requested: true, ...reviewer }],
   } as PullRequestDetail;
 }

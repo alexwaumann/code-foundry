@@ -37,6 +37,7 @@ import {
 import { LinkThreadPullRequestResponseSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
+import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { verb } from "../command";
 import { CommandError } from "../errors";
 import { isCommitSha, prDetailCall } from "../ghRules";
@@ -64,6 +65,18 @@ function argsOk(a: Args): boolean {
   } catch {
     return false;
   }
+}
+
+/** checkHeadSHA (commands_pr_state.go): why --head-sha is refused, "" when it is not. A page has to give one. */
+function headRefused(ctx: UiContext | undefined, a: Args): string {
+  const sha = a["head-sha"] ?? "";
+  if (!sha && ctx?.origin === CallOrigin.PAGE) return "a page has to say which commit the user saw: head-sha is the commit.headSha of pr.detail, whose checks the page shows";
+  return sha && !isCommitSha(sha) ? "head-sha must be a full commit SHA" : "";
+}
+
+function checkHeadSha(ctx: UiContext | undefined, a: Args): void {
+  const why = headRefused(ctx, a);
+  if (why) throw new CommandError("invalid", why);
 }
 
 /** A result with protojson of msg, as Result{JSON: proto.Message} encodes. */
@@ -192,9 +205,11 @@ export const commands: AreaCommands = (world) => {
   const d = world.gh.prDetails;
   return [
     verb("pr.merge", {
+      confirmIf: (ctx, a) => !headRefused(ctx, a),
       confirm: (_ctx, a) => (argsOk(a) ? d.mergeConfirm(a["repo-slug"] ?? "", Number(a.number), a.method ?? "", a["delete-branch"] === "true", a["head-sha"] ?? "") : ""),
-      run: async (_ctx, a) => {
+      run: async (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
+        checkHeadSha(ctx, a);
         const method = methodNames[a.method ?? ""];
         if (method === undefined) throw new CommandError("invalid", "method must be merge, squash, or rebase");
         await wait(d.threadDelayMs);
@@ -244,11 +259,11 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("pr.review", {
-      run: async (_ctx, a) => {
+      run: async (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
         const v = reviewVerdicts[a.verdict ?? ""];
         if (!v) throw new CommandError("invalid", "verdict must be approve, request-changes, or comment");
-        if (a["head-sha"] && !isCommitSha(a["head-sha"])) throw new CommandError("invalid", "head-sha must be a full commit SHA");
+        checkHeadSha(ctx, a);
         await wait(d.threadDelayMs);
         // Like the daemon's command: the body as typed; the write checks it.
         const r = prDetailCall(() => d.submitReview(slug, n, v.event, a.body ?? "", a["head-sha"] ?? "", d.failNext.delete("pr.review")));
@@ -298,13 +313,13 @@ export const commands: AreaCommands = (world) => {
     }),
     verb("pr.auto-merge", {
       // Only a request it would send asks: on with a method, valid args and head-sha.
-      confirmIf: (_ctx, a) => methodNames[a.method ?? ""] !== undefined && a.off !== "true" && argsOk(a) && (!a["head-sha"] || isCommitSha(a["head-sha"])),
+      confirmIf: (ctx, a) => methodNames[a.method ?? ""] !== undefined && a.off !== "true" && argsOk(a) && !headRefused(ctx, a),
       confirm: (_ctx, a) => {
         const words = methodWords[a.method ?? ""];
         if (!words || !argsOk(a)) return "";
         return `Turn on auto-merge for #${a.number ?? ""} in ${a["repo-slug"] ?? ""}? GitHub merges it with ${words} once its required checks and reviews pass.`;
       },
-      run: (_ctx, a) => {
+      run: (ctx, a) => {
         const [slug, n] = checkPullRequestArgs(a);
         const off = a.off === "true";
         const m = a.method ?? "";
@@ -316,7 +331,7 @@ export const commands: AreaCommands = (world) => {
           if (m === "") throw new CommandError("invalid", "method is required to turn auto-merge on (merge, squash, or rebase), or --off to turn it off");
           const mm = methodNames[m];
           if (mm === undefined) throw new CommandError("invalid", "method must be merge, squash, or rebase");
-          if (a["head-sha"] && !isCommitSha(a["head-sha"])) throw new CommandError("invalid", "head-sha must be a full commit SHA");
+          checkHeadSha(ctx, a);
           [enabled, method, head] = [true, mm, a["head-sha"] ?? ""];
         }
         const r = prDetailCall(() => d.setAutoMerge(slug, n, enabled, method, head));

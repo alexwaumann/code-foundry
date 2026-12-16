@@ -41,7 +41,7 @@ func SelectPaths(v string) []string {
 	return out
 }
 
-const selectDescription = `Only these fields of the result, as dotted paths separated by commas: pullRequest.title,commits.oid. A path goes through a list, and one to an object takes it whole`
+const selectDescription = `Only these fields of the result, as dotted paths separated by commas: detail.summary.title,detail.commit.commits.oid. A path goes through a list, and one to an object takes it whole`
 
 func dataArgs() []ArgSpec {
 	return []ArgSpec{

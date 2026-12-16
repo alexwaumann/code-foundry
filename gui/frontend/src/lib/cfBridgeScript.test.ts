@@ -844,6 +844,25 @@ describe("bridge.js: cf.read and cf.watch", () => {
   };
   const ok = (data: unknown) => ({ ok: true, data });
 
+  it("tells the app once that the page looks for a part of a result where it was", async () => {
+    const h = load();
+    h.ready({ can: { read: true }, moved: { "pr.detail": ["detail.pullRequest", "detail.checks"] } });
+    const seen: { data: { detail: Record<string, unknown> } }[] = [];
+    h.cf.watch("pr.detail", {}, (r: typeof seen[number]) => { seen.push(r); });
+    const read = h.cf.read("pr.detail") as Promise<typeof seen[number]>;
+    const values = h.cf.read("thread.get") as Promise<typeof seen[number]>;
+    await flush();
+    const value = () => ok({ detail: { summary: { title: "Fix" }, body: "" } });
+    for (const m of [...h.sent("cf:watch"), ...h.sent("cf:read")]) h.send({ type: "cf:resource", cf: 1, nonce: N, id: m.id, result: value() });
+    const [watched, answer, other] = [seen[0], await read, await values].map((r) => r?.data.detail ?? {});
+    // Nothing that goes through what is there comes across it.
+    for (const detail of [watched, answer]) expect(JSON.stringify([detail, { ...detail }, Object.keys(detail ?? {})])).not.toContain("pullRequest");
+    expect(other?.pullRequest).toBeUndefined();
+    expect(h.sent("cf:removed")).toEqual([]);
+    for (const detail of [watched, answer, watched]) expect(detail?.pullRequest).toBeUndefined();
+    expect(h.sent("cf:removed")).toEqual([{ type: "cf:removed", cf: 1, nonce: N, source: "pr.detail", field: "detail.pullRequest" }]);
+  });
+
   it("reads through the app once it said hello, and gives its answer, a failure too", async () => {
     const h = load();
     const read = h.cf.read("pr.detail", { repo: "o/r", number: 7, gone: undefined }, { select: ["number", "title"] });

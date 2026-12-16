@@ -29,7 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf } from "@/keys/frameKeys";
 import { notify } from "@/lib/notify";
 import { addPageError, documentErrorOf, documentFailureOf, type PageError } from "@/lib/pageErrors";
-import { removedCallOf } from "@/lib/removedFeeds";
+import { MOVED_FIELDS, removedCallOf } from "@/lib/removedFeeds";
 import { useActiveTheme } from "@/lib/theme";
 import type { PageDocument } from "@/components/files/pageDocuments";
 import { useShellPane } from "@/shell/paneContext";
@@ -301,6 +301,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       model: page.model ?? null,
       actions: page.actions ?? [],
       requests: page.details?.requests ?? [],
+      moved: MOVED_FIELDS,
       reads: page.bundle?.reads ?? [],
       commands: page.bundle?.commands ?? [],
       version,
@@ -696,7 +697,9 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
   const plugin = usePluginSurfacesStore(s => s.watches[watchKey]?.plugin);
   const dev = usePluginsStore(s => !!plugin && !!s.byName[plugin]?.dev);
   const failed = mode === "custom" && !!failure;
-  const reason = failed ? failure.reason : "";
+  // What a page got nothing from is mostly why it failed, and its own words for that say little.
+  const gone = errors.filter(({ code }) => code === "removed");
+  const reason = failed ? [failure.reason, ...gone.map(({ message }) => message)].filter(Boolean).join(" ") : "";
   useEffect(() => {
     if (!available) capture?.publish({ error: "WebKit is unavailable for the custom page" });
     else if (failed) capture?.publish({ error: "the custom page failed to load or render" + (reason && ": " + reason) });
@@ -704,7 +707,6 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
   const fallback = !provider && page.details ? <PageDetails page={page} version={version} /> : children;
 
   const custom = mode === "custom" && !failure;
-  const outdated = errors.some(({ code }) => code === "removed");
   const fullPage = !!(provider || frontendOnly || page.details);
   const other = provider ? "Original" : "Details";
   useLayoutEffect(() => {
@@ -718,7 +720,7 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
   if (!available) return fallback;
   return (
     <>
-      {(!fullPage || failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom || outdated))) && <div className="shrink-0 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
+      {(!fullPage || failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom || gone.length > 0))) && <div className="shrink-0 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
         <div className="flex items-center gap-1">
           <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
             <span className="truncate">{failed ? "Retry " : ""}{provider ?? page.title}</span>

@@ -65,7 +65,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const now = useClock();
   const actions = useActions();
   const { run, busy, message } = actions;
-  const pr = d?.pullRequest;
+  const pr = d?.summary, commit = d?.commit;
   const [oldest, order] = useDraft("oldest", false);
   const timeline = useMemo(() => d && section === "activity" ? activity(d, oldest) : undefined, [d, section, oldest]);
   function switchTab(next: typeof tab) {
@@ -86,11 +86,11 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   }
   const links: Links = {
     thread: t => {
-      if (!hasFiles || !pr?.headSha || t.isOutdated || t.line < 1 || t.side === "DIFF_SIDE_UNSPECIFIED") {
+      if (!hasFiles || !commit?.headSha || t.isOutdated || t.line < 1 || t.side === "DIFF_SIDE_UNSPECIFIED") {
         diff(t.path);
         return;
       }
-      locate({ path: t.path, line: t.line, side: t.side === "DIFF_SIDE_LEFT" ? "base" : "head", head: pr.headSha, at: Date.now() });
+      locate({ path: t.path, line: t.line, side: t.side === "DIFF_SIDE_LEFT" ? "base" : "head", head: commit.headSha, at: Date.now() });
       selectFile(t.path);
       setTab("files");
     },
@@ -112,7 +112,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const access = d && pr && reviewAccess(d, login);
   const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
   // The patch is one click away, for the Files tab and the app's own diff tab.
-  const headSha = fresh && hasFiles ? pr.headSha : "", baseSha = pr?.baseSha;
+  const headSha = fresh && hasFiles ? d.commit.headSha : "", baseSha = commit?.baseSha;
   useEffect(() => headSha && baseSha ? view.prefetch("pr.diff", { ...prTarget, headSha, baseSha }) : undefined, [prTarget.repo, prTarget.number, headSha, baseSha]);
   const granted = {
     comment: snapshot?.commands.includes("pr.comment"),
@@ -154,9 +154,9 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     <Separator />
     <Item disabled={!!busy} onSelect={links.github}><Content title="Open on GitHub" /></Item>
     <Item aria-keyshortcuts="Meta+Shift+C" disabled={!!busy} onSelect={copy}><Content title="Copy link"><DropdownMenuShortcut>⇧⌘C</DropdownMenuShortcut></Content></Item>
-    {pr?.headRef && pr.headSha && snapshot?.commands.includes("pr.branch.copy") &&
+    {pr?.headRef && commit?.headSha && snapshot?.commands.includes("pr.branch.copy") &&
       <Item disabled={!!busy} onSelect={() => void run("branch", () =>
-        view.invoke("pr.branch.copy", { ...prTarget, headSha: pr.headSha }), "Branch copied")}><Content title="Copy branch name" /></Item>}
+        view.invoke("pr.branch.copy", { ...prTarget, headSha: commit.headSha }), "Branch copied")}><Content title="Copy branch name" /></Item>}
     <Item disabled={!!busy || refreshing} onSelect={(e: Event) => { e.preventDefault(); refresh(); }}>
       <Content title="Refresh" busy={refreshing} hint={hint} />
     </Item>
@@ -168,7 +168,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   return <div className="review">
     {stale && <p className="alert warning" role="alert">{pr && "Last known version. "}{error || d?.lastError || "Refresh failed."}</p>}
     {message}
-    {!pr || !d ? <>
+    {!pr || !commit ? <>
       <header className="headline queue-title"><span className="repo">{prTarget.repo} #{prTarget.number}</span>
         <Button className="push" variant="outline" size="sm" disabled={!!busy || refreshing} onClick={refresh}>{refreshLabel}</Button></header>
       <Empty title={loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request"}
@@ -183,20 +183,20 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
         ]} />
         {timeline && <>
           <span className="activity-count muted text-caption">
-            <History />{timeline.length} {timeline.length === 1 ? "entry" : "entries"} · <GitCommitHorizontal />{d.commitCount}
+            <History />{timeline.length} {timeline.length === 1 ? "entry" : "entries"} · <GitCommitHorizontal />{commit.commitCount}
           </span>
           <button className="sort" onClick={() => order(!oldest)} aria-label={oldest ? "Show newest first" : "Show oldest first"}>
             <ArrowDownUp /><span>{oldest ? "Oldest first" : "Newest first"}</span>
           </button>
         </>}
-        <Button variant="outline" size="xs" className="push diff" title={pr.changedFiles + " files, +" + pr.additions + " −" + pr.deletions} disabled={!!busy} onClick={() => diff()}>
-          <FileDiff />Diff <span className="muted file-count">{pr.changedFiles} {pr.changedFiles === 1 ? "file" : "files"}</span><Changes pr={pr} />
+        <Button variant="outline" size="xs" className="push diff" title={commit.changedFiles + " files, +" + commit.additions + " −" + commit.deletions} disabled={!!busy} onClick={() => diff()}>
+          <FileDiff />Diff <span className="muted file-count">{commit.changedFiles} {commit.changedFiles === 1 ? "file" : "files"}</span><Changes pr={commit} />
         </Button>
       </div>
       {!login && !viewer.loading && <p className="alert warning">{viewer.error || viewer.data?.lastError || "Sign in to GitHub to post feedback."}</p>}
-      {section === "files" ? pr.headSha ?
-        <Files target={{ ...prTarget, headSha: pr.headSha, baseSha: pr.baseSha }} diff={diff}
-          location={location?.head === pr.headSha ? location : undefined} clearLocation={() => locate(undefined)} /> :
+      {section === "files" ? commit.headSha ?
+        <Files target={{ ...prTarget, headSha: commit.headSha, baseSha: commit.baseSha }} diff={diff}
+          location={location?.head === commit.headSha ? location : undefined} clearLocation={() => locate(undefined)} /> :
         <Empty title="Refresh to load the latest commit" /> :
         section === "activity" ? <Discussion detail={d} now={now} timeline={timeline} links={links} /> :
         <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={fresh} login={login} writable={writable} links={links} now={now}

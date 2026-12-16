@@ -40,11 +40,16 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		ConfirmLabel: "Merge",
 		// A merge is the step the pull request was made for: asked calmly, not as a warning.
 		ConfirmTone: ConfirmToneSuccess,
+		// A commit that Run refuses, or none from a page, is refused without a question.
+		ConfirmIf: func(_ context.Context, uctx Context, a Args) bool { return checkHeadSHA(uctx, a) == nil },
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
 			return mergeConfirm(ctx, b, a)
 		},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {
+				return Result{}, err
+			}
+			if err := checkHeadSHA(uctx, a); err != nil {
 				return Result{}, err
 			}
 			method, ok := mergeMethods[a.String("method")]

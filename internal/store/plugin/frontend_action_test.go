@@ -61,9 +61,10 @@ func TestFrontendPRActions(t *testing.T) {
 		{"pr.merge", target + `,"method":"squash"}`},
 		{"pr.merge", target + `,"method":"rebase","headSha":"short"}`},
 		{"pr.review", target + `,"verdict":"approve","headSha":"short"}`},
+		{"pr.review", target + `,"verdict":"approve","headSha":""}`},
 		{"pr.auto-merge", target + `,"method":"squash","off":true}`},
 		{"pr.auto-merge", target + `,"off":false}`},
-		{"pr.review", target + `,"verdict":"request-changes"}`},
+		{"pr.review", target + `,"verdict":"request-changes","headSha":"` + strings.Repeat("a", 40) + `"}`},
 		{"pr.review.request", target + `,"kind":"bot","login":"ada"}`},
 		{"pr.comment", target + `,"body":"  "}`},
 	} {
@@ -110,16 +111,17 @@ func TestPageReviewBodyBudget(t *testing.T) {
 	req, _, _, call := e.frontendCalls()
 	req.Interactive = true
 	const target = `{"repo":"o/r","number":7,`
+	review := target + `"headSha":"` + strings.Repeat("a", 40) + `",`
 	emoji := strings.Repeat("🧪", 65536)
 	escaped := strings.Repeat("<", 65536)
 	body, err := json.Marshal(escaped)
 	if err != nil {
 		t.Fatal(err)
 	}
-	call(req, false, "pr.review", target+`"verdict":"request-changes","body":"`+emoji+`"}`, nil)
+	call(req, false, "pr.review", review+`"verdict":"request-changes","body":"`+emoji+`"}`, nil)
 	call(req, false, "pr.comment", target+`"body":`+string(body)+"}", nil)
 	for _, tc := range []struct{ command, args string }{
-		{"pr.review", target + `"verdict":"approve","body":"` + emoji + `x"}`},
+		{"pr.review", review + `"verdict":"approve","body":"` + emoji + `x"}`},
 		{"pr.comment", target + `"body":"` + emoji + `x"}`},
 		{"pr.comment", target + strings.Repeat(" ", 8192) + `"body":"ok"}`},
 		{"pr.comment", target + `"body":"` + strings.Repeat(" ", 400<<10) + `ok"}`},

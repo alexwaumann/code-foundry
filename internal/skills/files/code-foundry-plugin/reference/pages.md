@@ -179,14 +179,15 @@ with the additional fields in the same object.
 | "pr.checkbox" | `index` from zero, the exact source `text` after the box, even if empty, and the desired boolean `checked`. |
 | "pr.review.request" | `login`, optional `kind` ("user" or "team") and optional `requested` (false withdraws). |
 | "pr.comment" | Nonempty Markdown `body`. |
-| "pr.review" | `verdict` ("approve", "comment" or "request-changes"), `body` (optional for approval) and full `headSha`. |
+| "pr.review" | `verdict` ("approve", "comment" or "request-changes"), full `headSha` and `body` (optional for approval). |
 | "pr.merge" | `method` ("merge", "squash" or "rebase"), full `headSha` and optional boolean `deleteBranch`. |
 | "pr.auto-merge" | `method` and full `headSha` to enable, only `off: true` to disable. |
 
-Send the head the user saw when they started: the `headSha` of "pr.detail" is the
-commit its commits and checks are of. After a push "pr.dashboard" can have the new
-head first, while the detail is `refreshing`. "pr.review" without one takes any head. If the head changed, the call fails: keep what the user typed, show
-fresh detail and let them decide again. Disable the button during its call.
+These three need the commit the user saw when they started: `detail.commit.headSha` of
+"pr.detail", whose checks and commits are of it. Not `detail.summary.headSha`: after a push
+that is the new commit already ([the two parts](reads.md#the-two-parts-of-prdetail)). A review
+of a diff sends the `headSha` of the diff. If the head changed, the call fails: keep what the
+user typed, show fresh detail and let them decide again. Disable the button during its call.
 
 ```js
 button.onclick = async () => {
@@ -209,7 +210,7 @@ Disk files: `files.md`.
 Open the app's diff with "pr.diff.show" (`navigation.md`), or draw it with
 [`Diff`](git.md#draw-a-diff).
 For source read "pr.diff" for a PR patch or "pr.file" for any file at its
-head, changed or not. Use the full SHAs from the latest detail: both for the
+head, changed or not. Use the full SHAs of `detail.commit`: both for the
 patch, the head for a file. On a new target cancel them and discard stale
 results.
 

@@ -50,7 +50,7 @@ export function Discussion({ detail, now, links, timeline }) {
         setJump(false);
     }, [jump]);
     const name = timeline ? "Activity" : "Comments";
-    const truncated = detail.commentsTruncated || (timeline ? detail.commitCount > detail.commits.length : detail.reviewThreadsTruncated);
+    const truncated = detail.commentsTruncated || (timeline ? detail.commit.commitCount > detail.commit.commits.length : detail.reviewThreadsTruncated);
     return _jsxs("section", { className: timeline ? "discussion timeline" : "discussion", children: [!timeline && _jsxs("div", { className: "headline", children: [_jsx("h2", { className: "text-heading", children: _jsxs("button", { className: "disclosure", "aria-expanded": !collapsed, onClick: () => setCollapsed(!collapsed), children: ["Comments (", count, ")", _jsx(ChevronDown, { className: "muted" })] }) }), !collapsed && rows.length > 1 && _jsxs("button", { className: "sort push", onClick: () => setOldest(!oldest), title: "Show " + (oldest ? "newest" : "oldest") + " first", children: [_jsx(ArrowDownUp, {}), oldest ? "Oldest first" : "Newest first"] })] }), (timeline || !collapsed) && _jsxs(_Fragment, { children: [truncated && _jsxs("p", { className: "alert warning", children: ["Showing part of the history. ", _jsx("button", { className: "text-link", onClick: links.github, children: "See all on GitHub" })] }), items.length === 0 && (timeline ? _jsx(Empty, { title: "No activity yet" }) : _jsx("p", { className: "muted", children: "No comments yet." })), _jsx(VirtualList, { label: name, items: items, activeItem: jump ? end : undefined, estimateSize: 106, renderItem: (_, i) => {
                             const row = rows[i];
                             if (!row)
@@ -62,7 +62,7 @@ export function Discussion({ detail, now, links, timeline }) {
                             }
                             if (row.kind === "commit") {
                                 const { commit } = row;
-                                return _jsxs("button", { className: "commit", ref: atEnd, title: commit.sha, onClick: () => links.external("https://github.com/" + detail.pullRequest.repoSlug + "/commit/" + commit.sha), children: [_jsx(Avatar, { login: commit.authorLogin || commit.authorName }), _jsxs("span", { children: [_jsx("strong", { children: commit.headline }), _jsx("code", { children: commit.sha.slice(0, 7) }), " ", _jsx(Time, { value: row.at, now: now, relative: true })] })] });
+                                return _jsxs("button", { className: "commit", ref: atEnd, title: commit.sha, onClick: () => links.external("https://github.com/" + detail.summary.repoSlug + "/commit/" + commit.sha), children: [_jsx(Avatar, { login: commit.authorLogin || commit.authorName }), _jsxs("span", { children: [_jsx("strong", { children: commit.headline }), _jsx("code", { children: commit.sha.slice(0, 7) }), " ", _jsx(Time, { value: row.at, now: now, relative: true })] })] });
                             }
                             if (row.kind === "comment")
                                 return _jsx("article", { ref: atEnd, tabIndex: -1, children: _jsx(Comment, { comment: row.comment, timeline: !!timeline, now: now, links: links }) });

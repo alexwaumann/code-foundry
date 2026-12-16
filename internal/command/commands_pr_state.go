@@ -77,9 +77,9 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		// A merge to come, asked like pr.merge: calmly.
 		ConfirmTone: ConfirmToneSuccess,
 		// Only a request Run would send asks: a bad one is refused without a question.
-		ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
+		ConfirmIf: func(_ context.Context, uctx Context, a Args) bool {
 			_, ok := mergeMethods[a.String("method")]
-			return ok && !a.Bool("off") && checkPullRequestArgs(a) == nil && checkHeadSHA(a) == nil
+			return ok && !a.Bool("off") && checkPullRequestArgs(a) == nil && checkHeadSHA(uctx, a) == nil
 		},
 		DynamicConfirm: func(_ context.Context, _ Context, a Args) string {
 			words, ok := mergeMethodWords[a.String("method")]
@@ -89,7 +89,7 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 			return fmt.Sprintf("Turn on auto-merge for #%d in %s? GitHub merges it with %s once its required checks and reviews pass.",
 				a.Int("number"), a.String("repo-slug"), words)
 		},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {
 				return Result{}, err
 			}
@@ -105,7 +105,7 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 				if !ok {
 					return Result{}, InvalidArg("method", "method must be merge, squash, or rebase")
 				}
-				if err := checkHeadSHA(a); err != nil {
+				if err := checkHeadSHA(uctx, a); err != nil {
 					return Result{}, err
 				}
 				req.Enabled, req.Method, req.ExpectedHeadSha = true, method, a.String("head-sha")
@@ -120,9 +120,14 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 }
 
 // checkHeadSHA refuses a --head-sha that is not a full commit SHA, as the daemon does
-// (gh.IsCommitSHA), so a request it would refuse is neither confirmed nor sent.
-func checkHeadSHA(a Args) error {
-	if sha := a.String("head-sha"); sha != "" && !gh.IsCommitSHA(sha) {
+// (gh.IsCommitSHA), so a request it would refuse is neither confirmed nor sent. A page has to
+// give one. Its user saw one commit, and the head may be another by now. A page that looks for
+// the commit where it no longer is would otherwise merge or approve one that nobody saw.
+func checkHeadSHA(uctx Context, a Args) error {
+	switch sha := a.String("head-sha"); {
+	case sha == "" && uctx.Origin == OriginPage:
+		return InvalidArg("head-sha", "a page has to say which commit the user saw: head-sha is the commit.headSha of pr.detail, whose checks the page shows")
+	case sha != "" && !gh.IsCommitSHA(sha):
 		return InvalidArg("head-sha", "head-sha must be a full commit SHA")
 	}
 	return nil

@@ -1,17 +1,20 @@
 import { expect, it } from "bun:test";
 import type { CheckRun, PullRequest, PullRequestDetail, PullRequestMergeMethod, PullRequestReviewer } from "@cf/view";
-import { allowedMethods, checkTone, keepBranchReason, mergeGuard, preferredMethod, readiness } from "../src/readiness";
+import { allowedMethods, checkSummary, checkTone, keepBranchReason, mergeGuard, preferredMethod, readiness } from "../src/readiness";
 
 const sha = "1".repeat(40);
 const methods: PullRequestMergeMethod[] = ["PULL_REQUEST_MERGE_METHOD_REBASE", "PULL_REQUEST_MERGE_METHOD_SQUASH"];
-function detail(pr: Partial<PullRequest> = {}, extra: Partial<PullRequestDetail> = {}): PullRequestDetail {
+/** One whose commit is the head: what the summary and the commit both have is equal. */
+function detail(pr: Partial<PullRequest> = {}, extra: Partial<PullRequestDetail> = {}, checkRuns: CheckRun[] = []): PullRequestDetail {
+  const summary = {
+    author: "aria", repoSlug: "org/repo", state: "PULL_REQUEST_STATE_OPEN", headSha: sha,
+    baseRef: "main", headRef: "topic", baseSha: "2".repeat(40),
+    mergeable: "MERGEABLE_MERGEABLE", mergeStateStatus: "MERGE_STATE_STATUS_CLEAN", ...pr,
+  };
+  const { headSha, baseSha, mergeable, mergeStateStatus, checks } = summary;
   return {
-    pullRequest: {
-      author: "aria", repoSlug: "org/repo", state: "PULL_REQUEST_STATE_OPEN", headSha: sha,
-      baseRef: "main", headRef: "topic", baseSha: "2".repeat(40),
-      mergeable: "MERGEABLE_MERGEABLE", mergeStateStatus: "MERGE_STATE_STATUS_CLEAN", ...pr,
-    },
-    reviewers: [], checks: [], reviewThreads: [], mergeMethodsAllowed: methods, defaultBranch: "main",
+    summary, commit: { headSha, isHead: true, baseSha, mergeable, mergeStateStatus, checks, checkRuns, commits: [] },
+    reviewers: [], reviewThreads: [], mergeMethodsAllowed: methods, defaultBranch: "main",
     viewerCanUpdate: true, viewerCanClose: true, ...extra,
   } as PullRequestDetail;
 }
@@ -57,7 +60,7 @@ it("keeps optional failures informative and surfaces workflow approvals and conv
     { name: "Deploy", status: "CHECK_STATUS_WAITING", conclusion: "CHECK_CONCLUSION_UNSPECIFIED" }] as CheckRun[];
   const reviewers = [{ login: "me", requested: true, stale: true }] as PullRequestReviewer[];
   const d = detail({ mergeStateStatus: "MERGE_STATE_STATUS_UNSTABLE", reviewDecision: "REVIEW_DECISION_REVIEW_REQUIRED" },
-    { checks, reviewers, reviewThreads: [{ path: "src/main.ts", line: 8, isResolved: false }] as PullRequestDetail["reviewThreads"] });
+    { reviewers, reviewThreads: [{ path: "src/main.ts", line: 8, isResolved: false }] as PullRequestDetail["reviewThreads"] }, checks);
   const status = readiness(d, "Me");
   expect(status).toMatchObject({ title: "Waiting on your review", main: "merge" });
   expect(status.rows.map(row => row.detail)).toEqual(expect.arrayContaining(["Unit", "Deploy", "@me", "src/main.ts:8"]));
@@ -95,11 +98,22 @@ it("guards stale dialogs and rechecks permission, action, method and remote bran
   }
 });
 
+it("judges the commit that it shows after a push, and lets nobody merge it", () => {
+  const before = detail({ checks: { state: "CHECK_ROLLUP_STATE_SUCCESS", total: 1, passed: 1, failed: 0, pending: 0, skipped: 0 } });
+  const pushed = { ...before, commit: { ...before.commit, isHead: false }, summary: { ...before.summary, headSha: "3".repeat(40),
+    mergeable: "MERGEABLE_UNKNOWN", mergeStateStatus: "MERGE_STATE_STATUS_UNKNOWN", checks: undefined } } satisfies PullRequestDetail;
+  expect(readiness(pushed, "me")).toEqual(readiness(before, "me"));
+  expect(checkSummary(pushed).text).toBe("1 check passed");
+  for (const shown of [before, pushed]) expect(mergeGuard(shown, pushed, "merge", "squash", false, true, "me")).toContain("changed");
+  // What the summary alone has is the pull request's own, whatever the commit.
+  expect(readiness({ ...pushed, summary: { ...pushed.summary, state: "PULL_REQUEST_STATE_CLOSED" } }, "me").title).toBe("Closed without merging");
+});
+
 it("offers a single personal review and restricts tasks that push to the author and writers", () => {
   const reviewers = [{ login: "me", requested: true, stale: true }] as PullRequestReviewer[];
   const checks = [{ name: "Unit", conclusion: "CHECK_CONCLUSION_FAILURE" }] as CheckRun[];
   const d = detail({ mergeStateStatus: "MERGE_STATE_STATUS_BEHIND", reviewDecision: "REVIEW_DECISION_CHANGES_REQUESTED" },
-    { viewerCanUpdate: false, checks, reviewers, reviewThreads: [{ isResolved: false }] as PullRequestDetail["reviewThreads"] });
+    { viewerCanUpdate: false, reviewers, reviewThreads: [{ isResolved: false }] as PullRequestDetail["reviewThreads"] }, checks);
   const tasks = (login: string) => readiness(d, login).rows.flatMap(r => r.task ?? []);
   expect(tasks("me")).toEqual(["review-request"]);
   expect(tasks("other")).toEqual([]);
@@ -107,9 +121,9 @@ it("offers a single personal review and restricts tasks that push to the author 
   reviewers[0]!.isTeam = true;
   expect(tasks("me")).toEqual([]);
   d.viewerCanUpdate = true;
-  d.pullRequest!.mergeStateStatus = "MERGE_STATE_STATUS_DIRTY";
+  d.commit.mergeStateStatus = "MERGE_STATE_STATUS_DIRTY";
   expect(tasks("me")).toEqual(["conflicts", "checks", "review", "conversations"]);
-  d.pullRequest!.state = "PULL_REQUEST_STATE_CLOSED";
+  d.summary.state = "PULL_REQUEST_STATE_CLOSED";
   expect(tasks("me")).toEqual([]);
 });
 

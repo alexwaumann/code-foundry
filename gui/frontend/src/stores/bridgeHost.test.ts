@@ -182,6 +182,13 @@ describe("bridge host", () => {
     expect(invokeCommand).toHaveBeenCalledWith("workspace.members", expect.anything(), { cwd: "/wt/app" }, ...signalled);
   });
 
+  it("reports where a part of a result is that the page looks for at its old place", () => {
+    const { h, errors } = host();
+    h.receive({ cf: 1, type: "cf:removed", source: "pr.detail", field: "detail.checks" });
+    h.receive({ cf: 1, type: "cf:removed", source: "pr.detail", field: "made up" });
+    expect(errors).toEqual([expect.objectContaining({ call: "pr.detail", code: "removed", message: expect.stringContaining("Use detail.commit.checkRuns instead") as string })]);
+  });
+
   it("reports the errors the strip counts, not a decline", async () => {
     invokeCommand.mockRejectedValueOnce(new ConnectError('unknown argument "headSha"', Code.InvalidArgument));
     const { h, posts, errors } = host();

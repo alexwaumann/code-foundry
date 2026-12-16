@@ -156,6 +156,14 @@ func pageReads() []pageReadCase {
 		{op: "repo.search", name: "found", args: `{"query":" o/ "}`, set: repositories},
 		{op: "repo.search", name: "none", args: `{"query":"nothing"}`, set: repositories},
 		{op: "pr.detail", name: "full", args: target, watch: true, set: detail},
+		{op: "pr.detail", name: "pushed", args: target, watch: true, set: func(p *operationPages) {
+			d := readDetail()
+			d.Now = d.PullRequest
+			d.Now.Repo, d.Now.HeadSHA, d.Now.BaseSHA, d.Now.Title, d.Now.UpdatedAt = "o/r", strings.Repeat("c", 40), strings.Repeat("d", 40), "Retitled since", readAt.Add(time.Minute)
+			d.Now.Checks, d.Now.Additions, d.Now.Revision = gh.CheckRollup{State: gh.RollupPending, Total: 2, Pending: 2}, 99, 12
+			d.PullRequest.Revision, d.Refreshing = 0, true
+			p.gh.SetFullPullRequest("o/r", d)
+		}},
 		{op: "pr.reviewers", name: "found", args: `{"repo":"O/R","number":7,"query":"T"}`, watch: true, set: func(p *operationPages) {
 			detail(p)
 			p.gh.SetReviewerCandidates("o/r", 7, gh.ReviewerCandidates{Candidates: []gh.ReviewerCandidate{

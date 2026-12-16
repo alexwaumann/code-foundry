@@ -8,7 +8,7 @@ import type { Links } from "./discussion.js";
 export interface MetadataProps { detail: Detail; manage?: ReactNode; links: Links; now: number }
 
 export function Metadata({ detail, manage, links, now }: MetadataProps) {
-  const pr = detail.pullRequest!;
+  const { summary: pr, commit } = detail;
   const avatar = detail.comments.find(c => c.author === pr.author && c.authorAvatarUrl)?.authorAvatarUrl;
   return <aside className="metadata">
     <MetadataField label="Author">
@@ -37,11 +37,11 @@ export function Metadata({ detail, manage, links, now }: MetadataProps) {
       <div className="labels">{detail.labels.map(label => <span key={label.name}>{label.name}</span>)}</div>
       {detail.labelsTruncated && <button className="text-link" onClick={links.github}>More labels on GitHub</button>}
     </MetadataField>}
-    {!!detail.commitCount && <MetadataField className="commits" label="Commits">{detail.commitCount}
-      {detail.commits.slice(0, 5).map(c => <button key={c.sha} className="muted" title={c.headline}
+    {!!commit.commitCount && <MetadataField className="commits" label="Commits">{commit.commitCount}
+      {commit.commits.slice(0, 5).map(c => <button key={c.sha} className="muted" title={c.headline}
         onClick={() => links.external("https://github.com/" + pr.repoSlug + "/commit/" + c.sha)}>
         <code>{c.sha.slice(0, 7)}</code> {c.headline}</button>)}
-      {detail.commitCount > 5 && <button className="text-link" onClick={links.github}>More on GitHub</button>}
+      {commit.commitCount > 5 && <button className="text-link" onClick={links.github}>More on GitHub</button>}
     </MetadataField>}
   </aside>;
 }

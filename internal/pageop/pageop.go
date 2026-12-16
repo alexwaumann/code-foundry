@@ -109,6 +109,9 @@ type Deps struct {
 type PullRequests interface {
 	// PullRequestSummary is the pull request as the lists have it.
 	PullRequestSummary(ctx context.Context, slug string, number int) (*v1.PullRequest, error)
+	// PullRequestDetail is the detail, whose fields may be of the commit before a push, with the
+	// pull request as PullRequestSummary gives it at the same moment. It keeps nothing polled.
+	PullRequestDetail(ctx context.Context, slug string, number int) (d *v1.PullRequestDetail, now *v1.PullRequest, err error)
 	// PullRequestChecks is Gh.GetPullRequest, which asks GitHub only for what moved.
 	PullRequestChecks(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error)
 }

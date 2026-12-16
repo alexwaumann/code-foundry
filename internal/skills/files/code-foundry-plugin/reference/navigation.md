@@ -101,7 +101,7 @@ A value from before a change is never used, nor is a failure: that call reads fo
 | Every read that can be watched | "pr.detail", "pr.dashboard", "pr.branch", "pr.summary", "pr.checks", "pr.reviewers", "pr.viewer", "repo.activity", "project.list", "project.get", "workspace.list", "workspace.get", "git.worktrees", "git.worktree", "git.changes", "git.refs", "file.stat" |
 | Reads of one commit | "pr.diff", "pr.file", "git.commit" |
 
-For "pr.diff" give the `baseSha` of "pr.detail" with its `headSha`, here and in the read. The
+For "pr.diff" give both the `headSha` and the `baseSha` of `detail.commit` of "pr.detail", here and in the read. The
 same head has another patch when its base moves, so with `headSha` alone the app keeps no patch
 and the read asks again.
 
@@ -172,6 +172,7 @@ can follow the new PR with a separate "pr.show" check. Keep a manual link.
 An interactive page can use destinations in the current PR.
 
 ```js
+const { headSha } = detail.commit
 copyBranch.onclick = () => cfView.invoke("pr.branch.copy", { ...pr, headSha })
 checkButton.onclick = () => cfView.invoke("pr.link.open", { ...pr, url: check.url })
 ```
@@ -250,6 +251,7 @@ The app asks in its own dialog before a merge, a close, a revert or an archive t
 would lose something. A page can answer that itself, beside the arguments:
 
 ```js
+const { headSha } = detail.commit // the one whose checks are shown
 mergeNow.onclick = () => cfView.invoke("pr.merge", { ...pr, headSha, method }, { yes: true })
 ```
 

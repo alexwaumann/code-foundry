@@ -9,7 +9,7 @@ const given = {
     PULL_REQUEST_REVIEW_STATE_COMMENTED: { verdict: "comment", label: "You commented", icon: MessageSquare },
 };
 const fields = [
-    "detail.viewerCanUpdate", "detail.pullRequest.state", "detail.pullRequest.title", "detail.pullRequest.author",
+    "detail.viewerCanUpdate", "detail.summary.state", "detail.summary.title", "detail.summary.author",
     "detail.reviewers.login", "detail.reviewers.isTeam", "detail.reviewers.requested", "detail.reviewers.state",
 ];
 /** The reader's review of the pull request, written in the app's dialog. Shown to those that GitHub takes one from. It is of `head`, the commit whose diff they see, whatever was pushed since. */
@@ -20,7 +20,7 @@ export function Review({ target, head, onProblem }) {
     const [busy, setBusy] = useState(false);
     const asking = useRef(null);
     useEffect(() => () => asking.current?.abort(), []);
-    const pr = detail?.pullRequest;
+    const pr = detail?.summary;
     const me = login ? detail?.reviewers.find((one) => !one.isTeam && one.login.toLowerCase() === login) : undefined;
     if (head === undefined || !pr || pr.state !== "PULL_REQUEST_STATE_OPEN" || !view.dialogs || !(detail.viewerCanUpdate || me?.requested))
         return null;

@@ -1354,7 +1354,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           GetDashboardResponse
       ];
-      /** One pull request with its reviews, conversations, commits and checks. After a push it may be of the commit before, as its headSha says, until GitHub has been asked again: pr.summary and the lists have the new one at once. */
+      /** One pull request with its reviews, conversations, commits and checks. summary is the pull request now, as pr.summary gives it. commit has the checks, the commits, the diff's size and the mergeability, all of the one commit that it names: after a push that is the one before, until GitHub has been asked again. */
       "pr.detail": [PullRequestTarget, GetPullRequestDetailResponse];
       /** One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits. */
       "pr.diff": [
@@ -1364,7 +1364,7 @@ declare module "@cf/internal/pagelib/operations" {
               number: number;
               /** The full commit. */
               headSha: string;
-              /** The full base commit, as pr.detail has it. The same head has another patch when its base moves, so without it the host keeps no prefetched patch. */
+              /** The full base commit, commit.baseSha of pr.detail. The same head has another patch when its base moves, so without it the host keeps no prefetched patch. */
               baseSha?: string;
               /** Counted from 0. A later part needs the first one's revision. */
               part?: number;
@@ -1820,6 +1820,7 @@ declare module "@cf/internal/pagelib/operations" {
               number: number;
               off?: boolean;
               method?: MergeMethod;
+              /** Needed unless off: as pr.merge's. */
               headSha?: string;
           },
           null
@@ -1886,7 +1887,7 @@ declare module "@cf/internal/pagelib/operations" {
               repo: string;
               number: number;
               method: MergeMethod;
-              /** The full commit the user was shown. */
+              /** The full commit whose checks and diff the user was shown: commit.headSha of pr.detail. */
               headSha: string;
               deleteBranch?: boolean;
           },
@@ -1909,8 +1910,8 @@ declare module "@cf/internal/pagelib/operations" {
               verdict: ReviewVerdict;
               /** Markdown. At most 65536 characters. */
               body?: string;
-              /** The full commit the user was shown. The review is of that commit, and refused when the pull request has new ones. */
-              headSha?: string;
+              /** The full commit that the user reviewed: that of the diff, or commit.headSha of pr.detail. The review is of that commit, and refused when the pull request has new ones. */
+              headSha: string;
           },
           ReviewOutcome | null
       ];
@@ -3661,6 +3662,7 @@ declare module "@cf/internal/pagelib/operations" {
       title: string;
       author: string;
       headRef: string;
+      /** The head now. Where pr.detail's checks or commits are shown too, a merge and a review take its commit.headSha. */
       headSha: string;
       baseRef: string;
       draft: boolean;
@@ -3796,18 +3798,23 @@ declare module "@cf/internal/pagelib/operations" {
   export interface GetPullRequestDetailResponse {
       detail?: PullRequestDetail;
   }
+  /**
+   * PullRequestDetail is everything about a pull request: the pull request as it is now
+   * (summary), what was read of one commit of it (commit), and what belongs to neither.
+   */
   export interface PullRequestDetail {
-      pullRequest?: PullRequest;
+      /** The pull request now: what pr.summary gives of it. */
+      summary: PullRequest;
+      /** What was read of one commit. After a push that is the commit before, until GitHub has been asked again. */
+      commit: PullRequestAtCommit;
       body: string;
       labels: PullRequestLabel[];
       reviewers: PullRequestReviewer[];
-      commits: PullRequestCommit[];
-      commitCount: number;
       comments: PullRequestComment[];
       commentsTruncated: boolean;
+      /** Their lines, and what is outdated, are of the diff of commit. */
       reviewThreads: PullRequestReviewThread[];
       reviewThreadsTruncated: boolean;
-      checks: CheckRun[];
       mergeCommitSha: string;
       mergedBy: string;
       closedAt?: string;
@@ -3818,7 +3825,6 @@ declare module "@cf/internal/pagelib/operations" {
       viewerPermission: string;
       labelsTruncated: boolean;
       reviewersTruncated: boolean;
-      checksTruncated: boolean;
       mergeMethodsAllowed: PullRequestMergeMethod[];
       autoMergeEnabled: boolean;
       defaultBranch: string;
@@ -3828,6 +3834,51 @@ declare module "@cf/internal/pagelib/operations" {
       refreshing: boolean;
       viewerCanClose: boolean;
       viewerCanReopen: boolean;
+  }
+  /**
+   * PullRequestAtCommit is what was read of one commit of a pull request, all of it of that
+   * commit. The fields that a PullRequest has too have the same names. They are equal to the
+   * summary's while the commit is the pull request's head.
+   */
+  export interface PullRequestAtCommit {
+      /** The commit. A merge, auto-merge or review of what is shown here takes it as its headSha. */
+      headSha: string;
+      /** Whether it is still the pull request's head. If not, what belongs to the new one is on its way. */
+      isHead: boolean;
+      baseSha: string;
+      /** The check runs, counted. */
+      checks?: CheckRollup;
+      checkRuns: CheckRun[];
+      checkRunsTruncated: boolean;
+      mergeable: Mergeable;
+      mergeStateStatus: MergeStateStatus;
+      additions: number;
+      deletions: number;
+      changedFiles: number;
+      /** The last 100 of the branch up to it, oldest first. */
+      commits: PullRequestCommit[];
+      /** All of them. */
+      commitCount: number;
+  }
+  export interface CheckRun {
+      name: string;
+      workflow: string;
+      status: CheckStatus;
+      conclusion: CheckConclusion;
+      url: string;
+      description: string;
+      startedAt?: string;
+      completedAt?: string;
+      app: string;
+  }
+  export type CheckStatus = "CHECK_STATUS_UNSPECIFIED" | "CHECK_STATUS_QUEUED" | "CHECK_STATUS_IN_PROGRESS" | "CHECK_STATUS_COMPLETED" | "CHECK_STATUS_WAITING" | "CHECK_STATUS_PENDING" | "CHECK_STATUS_REQUESTED";
+  export type CheckConclusion = "CHECK_CONCLUSION_UNSPECIFIED" | "CHECK_CONCLUSION_SUCCESS" | "CHECK_CONCLUSION_FAILURE" | "CHECK_CONCLUSION_NEUTRAL" | "CHECK_CONCLUSION_CANCELLED" | "CHECK_CONCLUSION_SKIPPED" | "CHECK_CONCLUSION_TIMED_OUT" | "CHECK_CONCLUSION_ACTION_REQUIRED" | "CHECK_CONCLUSION_STALE" | "CHECK_CONCLUSION_STARTUP_FAILURE";
+  export interface PullRequestCommit {
+      sha: string;
+      headline: string;
+      authorLogin: string;
+      authorName: string;
+      committedAt?: string;
   }
   export interface PullRequestLabel {
       name: string;
@@ -3839,16 +3890,10 @@ declare module "@cf/internal/pagelib/operations" {
       state: PullRequestReviewState;
       submittedAt?: string;
       requested: boolean;
+      /** The review is of another commit than commit.headSha. */
       stale: boolean;
       avatarUrl: string;
       isBot: boolean;
-  }
-  export interface PullRequestCommit {
-      sha: string;
-      headline: string;
-      authorLogin: string;
-      authorName: string;
-      committedAt?: string;
   }
   export interface PullRequestComment {
       id: string;
@@ -3875,19 +3920,6 @@ declare module "@cf/internal/pagelib/operations" {
       commentsTruncated: boolean;
   }
   export type DiffSide = "DIFF_SIDE_UNSPECIFIED" | "DIFF_SIDE_LEFT" | "DIFF_SIDE_RIGHT";
-  export interface CheckRun {
-      name: string;
-      workflow: string;
-      status: CheckStatus;
-      conclusion: CheckConclusion;
-      url: string;
-      description: string;
-      startedAt?: string;
-      completedAt?: string;
-      app: string;
-  }
-  export type CheckStatus = "CHECK_STATUS_UNSPECIFIED" | "CHECK_STATUS_QUEUED" | "CHECK_STATUS_IN_PROGRESS" | "CHECK_STATUS_COMPLETED" | "CHECK_STATUS_WAITING" | "CHECK_STATUS_PENDING" | "CHECK_STATUS_REQUESTED";
-  export type CheckConclusion = "CHECK_CONCLUSION_UNSPECIFIED" | "CHECK_CONCLUSION_SUCCESS" | "CHECK_CONCLUSION_FAILURE" | "CHECK_CONCLUSION_NEUTRAL" | "CHECK_CONCLUSION_CANCELLED" | "CHECK_CONCLUSION_SKIPPED" | "CHECK_CONCLUSION_TIMED_OUT" | "CHECK_CONCLUSION_ACTION_REQUIRED" | "CHECK_CONCLUSION_STALE" | "CHECK_CONCLUSION_STARTUP_FAILURE";
   export type PullRequestMergeMethod = "PULL_REQUEST_MERGE_METHOD_UNSPECIFIED" | "PULL_REQUEST_MERGE_METHOD_MERGE" | "PULL_REQUEST_MERGE_METHOD_SQUASH" | "PULL_REQUEST_MERGE_METHOD_REBASE";
   /** DiffPart is pr.diff's result. */
   export interface DiffPart {
@@ -5587,7 +5619,7 @@ declare module "@cf/internal/pagelib/patch" {
 declare module "@cf/internal/pagelib/pullRequestDiff" {
   import type { DiffFile } from "@cf/internal/pagelib/Diff";
   import type { PageErrorCode, PullRequestRevision } from "@cf/internal/pagelib/operations";
-  /** A pull request's patch. Give the `baseSha` of "pr.detail" with its `headSha`: the same head has another patch when its base moves. */
+  /** A pull request's patch. Give both commits of the `commit` of "pr.detail": the same head has another patch when its base moves. */
   export interface PullRequestDiffTarget extends PullRequestRevision {
       baseSha?: string;
   }
@@ -5941,7 +5973,7 @@ declare module "@cf/view" {
   export type { PatchFile, PatchHunk, PatchBlock } from "@cf/internal/pagelib/patch";
   type MergeMethod = "merge" | "squash" | "rebase";
   type ReviewArgs = {
-      headSha?: string;
+      headSha: string;
   } & ({
       verdict: "approve";
       body?: string;

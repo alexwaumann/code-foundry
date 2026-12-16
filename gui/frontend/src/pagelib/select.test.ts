@@ -48,17 +48,17 @@ describe("the types of select", () => {
 
   it("checks the list of a read against its operation and narrows the data", () => {
     compiled((view, _, signal) => {
-      type Title = HostResult<{ detail?: { pullRequest?: { title: string } } }>;
+      type Title = HostResult<{ detail?: { summary: { title: string } } }>;
       const target = { repo: "a/b", number: 1 };
-      expectTypeOf(view.read("pr.detail", target, { select: ["detail.pullRequest.title"] })).resolves.toEqualTypeOf<Title>();
-      expectTypeOf(view.read("pr.detail", target, { signal, select: ["detail.pullRequest.title"] })).resolves.toEqualTypeOf<Title>();
+      expectTypeOf(view.read("pr.detail", target, { select: ["detail.summary.title"] })).resolves.toEqualTypeOf<Title>();
+      expectTypeOf(view.read("pr.detail", target, { signal, select: ["detail.summary.title"] })).resolves.toEqualTypeOf<Title>();
       for (const whole of [view.read("pr.detail", target), view.read("pr.detail", target, signal), view.read("pr.detail", target, { signal })]) {
         expectTypeOf(whole).resolves.toEqualTypeOf<HostResult<PageReads["pr.detail"][1]>>();
       }
       // @ts-expect-error: the result has no such field
       void view.read("pr.detail", target, { select: ["detail.pullRequest.titel"] });
       // @ts-expect-error: this is a field of another read
-      void view.read("pr.viewer", {}, { select: ["detail.pullRequest.title"] });
+      void view.read("pr.viewer", {}, { select: ["detail.summary.title"] });
     });
   });
 

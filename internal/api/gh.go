@@ -70,7 +70,24 @@ func (h *Gh) PullRequestSummary(ctx context.Context, slug string, number int) (*
 	if err != nil {
 		return nil, ghError(err)
 	}
-	return searchPullRequestsToProto(localRepos(h.store.Snapshot(), []gh.PullRequest{p}), nil)[0], nil
+	return h.summary(p), nil
+}
+
+// PullRequestDetail is GetPullRequestDetail with the pull request as PullRequestSummary has it
+// at the same moment. The two differ after a push, until what the detail has of the new commit
+// is fetched.
+func (h *Gh) PullRequestDetail(ctx context.Context, slug string, number int) (d *v1.PullRequestDetail, now *v1.PullRequest, err error) {
+	full, err := h.store.FullPullRequest(ctx, slug, number, false)
+	if err != nil {
+		return nil, nil, ghError(err)
+	}
+	slug, _ = gh.NormalizeSlug(slug)
+	return fullPullRequestToProto(slug, &full), h.summary(full.Now), nil
+}
+
+// summary is p as the lists have it, named as the local repository is.
+func (h *Gh) summary(p gh.PullRequest) *v1.PullRequest {
+	return searchPullRequestsToProto(localRepos(h.store.Snapshot(), []gh.PullRequest{p}), nil)[0]
 }
 
 func pullRequestResponse(req *connect.Request[v1.GetPullRequestRequest], d gh.PullRequestDetail, err error) (*connect.Response[v1.GetPullRequestResponse], error) {

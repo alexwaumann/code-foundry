@@ -374,7 +374,7 @@ describe("the plugin SDK and injected client", () => {
     const { view, deliver, counts } = await loadSDK();
     const largest = Math.max(...[...pageOperations.values()].filter(op => op.kind !== "read").map(op => op.argsLimit));
     deliver("snapshot", { instance: "detail", version: 1, reads: [], commands: ["pr.review"], actions: [], theme: {} });
-    const args = { repo: "org/repo", number: 7, verdict: "comment", body: "" } as const;
+    const args = { repo: "org/repo", number: 7, headSha: "a".repeat(40), verdict: "comment", body: "" } as const;
     const body = "x".repeat(largest - JSON.stringify(args).length);
     const submit = view.invoke("pr.review", { ...args, body });
     expect(counts("invoke")).toBe(1);
@@ -499,6 +499,32 @@ describe("the plugin SDK and injected client", () => {
     off();
     expect(heard).not.toHaveBeenCalled();
     logged.mockRestore();
+  });
+});
+
+describe("a part of a result that moved", () => {
+  it("is not at its old place, and the shell hears from each target that the page looks there", async () => {
+    const { named, deliver, view } = await loadSDK();
+    const snap = { instance: "demo/a", model: {}, version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {}, moved: { "pr.detail": ["detail.pullRequest"] } };
+    const said = () => named.filter((m) => m.type === "cf:view:removed").map(({ instance, source, field }) => [instance, source, field]);
+    deliver("snapshot", snap);
+    const heard: unknown[] = [];
+    const args = { repo: "o/r", number: 1 };
+    view.watch("pr.detail", args, (r) => heard.push(r));
+    const read = view.read("pr.detail", args);
+    const result = () => ({ ok: true, data: { detail: { summary: { title: "Fix" } } } });
+    deliver("resource", { id: 1, result: result() });
+    deliver("response", { id: 2, result: result() });
+    for (const value of [heard[0], await read]) {
+      expect(value).toEqual(result());
+      const { detail } = (value as { data: { detail: Record<string, unknown> } }).data;
+      expect(Object.keys({ ...detail })).toEqual(["summary"]);
+      expect(said().length).toBe(value === heard[0] ? 0 : 1);
+      expect([detail.pullRequest, detail.pullRequest]).toEqual([undefined, undefined]);
+    }
+    expect(said()).toEqual([["demo/a", "pr.detail", "detail.pullRequest"]]);
+    deliver("snapshot", { ...snap, instance: "demo/b" });
+    expect(said().slice(1)).toEqual([["demo/b", "pr.detail", "detail.pullRequest"]]);
   });
 });
 

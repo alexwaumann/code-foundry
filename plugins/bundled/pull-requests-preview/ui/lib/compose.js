@@ -34,7 +34,9 @@ export function usePrompt(actions, identity) {
 }
 export function useFeedback(mode, detail, target, login, writable, actions) {
     const review = mode === "review";
-    const pr = detail?.pullRequest;
+    const pr = detail?.summary;
+    // What the reader has in front of them is of this commit, so the review is too.
+    const head = detail?.commit.headSha ?? "";
     const access = pr && detail && reviewAccess(detail, login);
     const [saved, save] = useDraft(mode, null);
     const [pending, resume] = useDraft(mode + "-pending", false);
@@ -43,7 +45,7 @@ export function useFeedback(mode, detail, target, login, writable, actions) {
     // target invalidates the draft. Recheck authority at the moment of posting.
     const canPost = useRef(enabled);
     useLayoutEffect(() => { canPost.current = enabled; }, [enabled]);
-    const prompt = usePrompt(actions, JSON.stringify([target.repo, target.number, pr?.headSha, login]));
+    const prompt = usePrompt(actions, JSON.stringify([target.repo, target.number, head, login]));
     function open() {
         if (!enabled || !pr || !access)
             return;
@@ -52,7 +54,7 @@ export function useFeedback(mode, detail, target, login, writable, actions) {
         prompt(mode, {
             kind: "compose", title: review ? "Review" : "Comment", subject: target.repo + " #" + target.number,
             description: clean(pr.title) || "Pull request", confirm: review ? "Submit review" : "Post comment",
-            draftContext: context(login, pr.headSha), markdown: true, placeholder: "Leave a comment…",
+            draftContext: context(login, head), markdown: true, placeholder: "Leave a comment…",
             ...(saved && { initialContext: context(saved.login, saved.head) }),
             ...(review && {
                 choices: [
@@ -65,7 +67,7 @@ export function useFeedback(mode, detail, target, login, writable, actions) {
         }, { text: saved?.body ?? "", choice: review ? access.choose(saved?.verdict) : "" }, answer => {
             const verdict = review && (answer.choice === "approve" || answer.choice === "request-changes") ? answer.choice : "comment";
             const { body, problem } = bodyStatus(answer.text, verdict);
-            save({ body: answer.text, head: pr.headSha, login, verdict });
+            save({ body: answer.text, head, login, verdict });
             resume(false);
             if (!canPost.current) {
                 actions.fail("Posting unavailable. Refresh and resume your draft.");
@@ -76,7 +78,7 @@ export function useFeedback(mode, detail, target, login, writable, actions) {
                 return;
             }
             void actions.run(mode, () => review
-                ? view.invoke("pr.review", { ...target, verdict, body, headSha: pr.headSha })
+                ? view.invoke("pr.review", { ...target, verdict, body, headSha: head })
                 : view.invoke("pr.comment", { ...target, body }), review ? verdicts[verdict].done : "Comment posted")
                 .then(ok => { if (ok)
                 save(null); });

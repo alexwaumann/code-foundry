@@ -176,6 +176,8 @@ it("says why an action failed, as the daemon does", async () => {
     ["thread.pin", { id: "short", pinned: true }, "supply an explicit thread id", Code.InvalidArgument],
     ["pr.close", { repo: "org", number: 7 }, "repo must be owner/name", Code.InvalidArgument],
     ["pr.merge", { ...at, method: "squash", headSha: "a" }, "pr.merge needs the full headSha shown in the review", Code.InvalidArgument],
+    ["pr.merge", { ...at, method: "squash" }, 'pr.merge needs "headSha"', Code.InvalidArgument],
+    ["pr.review", { ...at, verdict: "approve" }, 'pr.review needs "headSha"', Code.InvalidArgument],
     ["pr.link.open", { ...at, url: "file:///x" }, "expected an http or https address without a user name or a password", Code.InvalidArgument],
     ["pr.link.open", { ...at, url: "https://example.org/other" }, "link unavailable, refresh the pull request", Code.FailedPrecondition],
   ] as const) await expect(run(command, args).next(), command).rejects.toMatchObject({ code, rawMessage });

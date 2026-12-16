@@ -25,7 +25,7 @@ export function methodHint(key, count, base) {
     return "Add " + commits + " and a merge commit to " + base + ".";
 }
 export function keepBranchReason(d) {
-    const { headRef, baseRef, isCrossRepository, repoSlug, headRepoSlug } = d.pullRequest;
+    const { headRef, baseRef, isCrossRepository, repoSlug, headRepoSlug } = d.summary;
     if (isCrossRepository || (headRepoSlug && headRepoSlug.toLowerCase() !== repoSlug.toLowerCase()))
         return "The branch belongs to a fork.";
     if (!headRef || !baseRef || !d.defaultBranch)
@@ -49,24 +49,24 @@ export function checkTone(c) {
     }
 }
 function requirements(d, login) {
-    const pr = d.pullRequest;
+    const pr = d.summary;
     const rows = [];
-    const checks = pr.checks;
-    const waiting = d.checks.filter(c => checkTone(c) === "approval");
+    const { checks, checkRuns } = d.commit;
+    const waiting = checkRuns.filter(c => checkTone(c) === "approval");
     if (waiting.length)
         rows.push({ check: "approval", tone: "warning", text: "Workflow approval needed", link: waiting.find(c => c.url)?.url, detail: waiting.map(c => c.name).join(", ") });
-    const failed = d.checks.filter(c => checkTone(c) === "error");
+    const failed = checkRuns.filter(c => checkTone(c) === "error");
     if (failed.length || checks?.failed || checks?.state === "CHECK_ROLLUP_STATE_ERROR" || checks?.state === "CHECK_ROLLUP_STATE_FAILURE") {
         rows.push({ check: "rollup", tone: "error", text: "Checks failing", task: "checks", detail: failed.slice(0, 3).map(c => c.name).join(", ") });
     }
     if (checks?.pending || checks?.state === "CHECK_ROLLUP_STATE_PENDING" || checks?.state === "CHECK_ROLLUP_STATE_EXPECTED" ||
-        d.checks.some(c => checkTone(c) === "pending"))
+        checkRuns.some(c => checkTone(c) === "pending"))
         rows.push({ check: "rollup", tone: "warning", text: "Waiting on checks" });
     if (checks?.total && !rows.length && checks.passed + checks.skipped === checks.total) {
         const passed = checks.passed === 1 ? "1 check passed" : checks.passed + " checks passed";
         rows.push({ check: "rollup", tone: checks.passed ? "success" : "muted", text: passed + (checks.skipped ? " · " + checks.skipped + " skipped" : "") });
     }
-    if (d.checksTruncated)
+    if (d.commit.checkRunsTruncated)
         rows.push({ check: "rollup", tone: "muted", text: "Some checks are only available on GitHub" });
     const pending = d.reviewers.filter(r => r.requested).map(r => "@" + r.login).join(", ");
     const required = pr.reviewDecision === "REVIEW_DECISION_REVIEW_REQUIRED";
@@ -93,7 +93,7 @@ function requirements(d, login) {
     return rows;
 }
 export function readiness(d, login) {
-    const pr = d.pullRequest;
+    const pr = d.summary;
     const base = pr.baseRef || "the base branch";
     const writer = d.viewerCanUpdate;
     if (pr.state === "PULL_REQUEST_STATE_MERGED")
@@ -115,15 +115,15 @@ export function readiness(d, login) {
     if (d.viewerCanClose)
         secondary.push("close");
     const result = (title, tone, main) => ({ title, tone, main, rows, secondary });
-    const state = pr.mergeStateStatus;
-    const conflict = pr.mergeable === "MERGEABLE_CONFLICTING" || state === "MERGE_STATE_STATUS_DIRTY";
+    const { headSha, mergeable, mergeStateStatus: state } = d.commit;
+    const conflict = mergeable === "MERGEABLE_CONFLICTING" || state === "MERGE_STATE_STATUS_DIRTY";
     const behind = state === "MERGE_STATE_STATUS_BEHIND";
     const blocked = behind || state === "MERGE_STATE_STATUS_BLOCKED";
     if (conflict)
         rows.unshift({ tone: "error", task: "conflicts", text: "Resolve conflicts with " + base });
     else if (behind)
         rows.unshift({ tone: "warning", task: "behind", text: "Update this branch from " + base });
-    else if (pr.mergeable === "MERGEABLE_MERGEABLE")
+    else if (mergeable === "MERGEABLE_MERGEABLE")
         rows.push({ tone: "success", text: "No conflicts with " + base });
     if (!writer && !own) {
         for (const row of rows)
@@ -143,7 +143,7 @@ export function readiness(d, login) {
         return result("Merge conflicts", "error");
     if (!writer)
         return result(requested ? "Waiting on your review" : "Write access required to merge", "muted");
-    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(pr.headSha) || !pr.baseRef)
+    if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(headSha) || !pr.baseRef)
         return result("Refresh to verify the merge target", "warning");
     if (!allowedMethods(d.mergeMethodsAllowed).length)
         return result("No supported merge methods", "warning");
@@ -166,15 +166,15 @@ export function readiness(d, login) {
             result("Ready to merge", "success", "merge");
 }
 export function mergeGuard(previous, current, operation, method, deleteBranch, enabled, login) {
-    const before = previous.pullRequest;
-    const pr = current.pullRequest;
-    if (before.headSha !== pr.headSha || before.headRef !== pr.headRef || before.baseRef !== pr.baseRef || before.baseSha !== pr.baseSha) {
+    const before = previous.summary, pr = current.summary;
+    const { headSha, baseSha, isHead, mergeStateStatus } = current.commit;
+    if (!isHead || previous.commit.headSha !== headSha || before.headRef !== pr.headRef || before.baseRef !== pr.baseRef || previous.commit.baseSha !== baseSha) {
         return "The head or base changed. Close this dialog and review the latest diff.";
     }
     if (!enabled || readiness(current, login).main !== operation)
         return "Merge availability changed. Check the latest status.";
-    if (operation === "merge" && (pr.mergeStateStatus === "MERGE_STATE_STATUS_UNKNOWN" ||
-        pr.mergeStateStatus === "MERGE_STATE_STATUS_UNSPECIFIED"))
+    if (operation === "merge" && (mergeStateStatus === "MERGE_STATE_STATUS_UNKNOWN" ||
+        mergeStateStatus === "MERGE_STATE_STATUS_UNSPECIFIED"))
         return "Waiting for GitHub to check mergeability.";
     if (!method || !allowedMethods(current.mergeMethodsAllowed).includes(method))
         return "Choose an available method.";
@@ -185,8 +185,7 @@ export function mergeGuard(previous, current, operation, method, deleteBranch, e
 // The aggregate and the list of runs can be from different instants.
 // Never hide an aggregate failure just because its run isn't listed.
 export function checkSummary(d) {
-    const rollup = d.pullRequest?.checks;
-    const runs = d.checks;
+    const { checks: rollup, checkRuns: runs } = d.commit;
     const count = (tone) => runs.filter(c => checkTone(c) === tone).length;
     const approvals = count("approval");
     const total = Math.max(rollup?.total ?? 0, runs.length);

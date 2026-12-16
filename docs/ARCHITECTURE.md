@@ -1467,7 +1467,9 @@ the new command goes without it, reported on its row.
   as old until it is read again: a merge or a review is guarded by the commits somebody was
   shown. A record's `revision` grows with each change to these fields and goes out with them,
   so a client can tell which of two answers is the newer whatever order they arrive in; a
-  detail that is behind has none (0), which is older than any. A list owns which pull requests
+  detail that is behind has none (0), which is older than any. Beside its own commit a detail has
+  the record as it is (`FullPullRequest.Now`), both taken under one lock: pages get the two
+  apart, as the `summary` and the `commit` of `pr.detail` (`pageop/pr_detail.go`). A list owns which pull requests
   it holds, and is kept a second time as the last poll left it (`pr_lists.go`): that is what
   the next poll compares with for `PullRequestChanged`, and what SQLite has. What GitHub
   confirmed of a write goes one way (`pr_confirm.go`), whether or not its caller still waits:
@@ -1634,10 +1636,18 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   without a provider and a provider without one. What the host itself
   checks before it opens or copies a link for a page it asks the app's GitHub service
   (`Options.GitHub`), and a manual refresh gives what it fetched to the pages that watch
-  `pr.detail` (`refresh.go`). A plugin's page and a trusted HTML file get the same result,
+  `pr.detail` (`refresh.go`). A merge, an auto-merge or a review from a page names the commit its
+  user saw: the action declares `headSha` as required, and the commands refuse a page's
+  `cf.run` without one (`checkHeadSHA`). A plugin's page and a trusted HTML file get the same result,
   and a bundled plugin has no operation of its own (`private_door_test.go`). A trusted HTML
   file's events about threads, projects and workspaces carry what the reads answer. A page
   is told a failure's sentence and its code (`PageErrorText`); the log has the whole error.
+* **A field that moves.** A page is written once and keeps running against newer apps. When a part of a
+  result gets another place, nothing stays at the old one, and `pluginsdk/pageapi/moved.go` says where it went.
+  From that table the daemon refuses a `select` of the old path with the new one, and
+  `cmd/pageapigen` writes it out for the window and the mock. The page's script puts a getter at
+  the old place that gives nothing and tells the window, which names the new place in the
+  page's errors (`lib/removedFeeds.ts`), as it does for a call that was removed.
 * **What a watch shows when a read fails.** The feed has the last good value and the error apart
   (`ResourceSnapshot`), and every watch is sent the two as one pair, whenever it joined and
   whatever it selects, so no client has to remember or to judge. `ErrorCode.KeepsValue`

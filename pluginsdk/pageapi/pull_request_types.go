@@ -50,7 +50,7 @@ type PullRequest struct {
 	Title             string              `json:"title"`
 	Author            string              `json:"author"`
 	HeadRef           string              `json:"headRef"`
-	HeadSHA           string              `json:"headSha"`
+	HeadSHA           string              `json:"headSha" doc:"The head now. Where pr.detail's checks or commits are shown too, a merge and a review take its commit.headSha."`
 	BaseRef           string              `json:"baseRef"`
 	Draft             bool                `json:"draft"`
 	ReviewDecision    ReviewDecision      `json:"reviewDecision"`
@@ -77,7 +77,6 @@ type PullRequest struct {
 	NodeID string `json:"nodeId"`
 	// Revision is a whole number that grows when a field above changes. Of two answers about
 	// one pull request, from any operations, the one with the higher revision is the newer.
-	// It is 0, older than any, in a detail that still shows the commit before a push.
 	Revision float64 `json:"revision"`
 }
 
@@ -156,18 +155,18 @@ type GetPullRequestDetailResponse struct {
 	Detail *PullRequestDetail `json:"detail,omitempty"`
 }
 
+// PullRequestDetail is everything about a pull request: the pull request as it is now
+// (summary), what was read of one commit of it (commit), and what belongs to neither.
 type PullRequestDetail struct {
-	PullRequest            *PullRequest              `json:"pullRequest,omitempty"`
+	Summary                PullRequest               `json:"summary" doc:"The pull request now: what pr.summary gives of it."`
+	Commit                 PullRequestAtCommit       `json:"commit" doc:"What was read of one commit. After a push that is the commit before, until GitHub has been asked again."`
 	Body                   string                    `json:"body"`
 	Labels                 []PullRequestLabel        `json:"labels"`
 	Reviewers              []PullRequestReviewer     `json:"reviewers"`
-	Commits                []PullRequestCommit       `json:"commits"`
-	CommitCount            int32                     `json:"commitCount"`
 	Comments               []PullRequestComment      `json:"comments"`
 	CommentsTruncated      bool                      `json:"commentsTruncated"`
-	ReviewThreads          []PullRequestReviewThread `json:"reviewThreads"`
+	ReviewThreads          []PullRequestReviewThread `json:"reviewThreads" doc:"Their lines, and what is outdated, are of the diff of commit."`
 	ReviewThreadsTruncated bool                      `json:"reviewThreadsTruncated"`
-	Checks                 []CheckRun                `json:"checks"`
 	MergeCommitSHA         string                    `json:"mergeCommitSha"`
 	MergedBy               string                    `json:"mergedBy"`
 	ClosedAt               time.Time                 `json:"closedAt,omitzero"`
@@ -178,7 +177,6 @@ type PullRequestDetail struct {
 	ViewerPermission       string                    `json:"viewerPermission"`
 	LabelsTruncated        bool                      `json:"labelsTruncated"`
 	ReviewersTruncated     bool                      `json:"reviewersTruncated"`
-	ChecksTruncated        bool                      `json:"checksTruncated"`
 	MergeMethodsAllowed    []PullRequestMergeMethod  `json:"mergeMethodsAllowed"`
 	AutoMergeEnabled       bool                      `json:"autoMergeEnabled"`
 	DefaultBranch          string                    `json:"defaultBranch"`
@@ -188,6 +186,25 @@ type PullRequestDetail struct {
 	Refreshing             bool                      `json:"refreshing"`
 	ViewerCanClose         bool                      `json:"viewerCanClose"`
 	ViewerCanReopen        bool                      `json:"viewerCanReopen"`
+}
+
+// PullRequestAtCommit is what was read of one commit of a pull request, all of it of that
+// commit. The fields that a PullRequest has too have the same names. They are equal to the
+// summary's while the commit is the pull request's head.
+type PullRequestAtCommit struct {
+	HeadSHA            string              `json:"headSha" doc:"The commit. A merge, auto-merge or review of what is shown here takes it as its headSha."`
+	IsHead             bool                `json:"isHead" doc:"Whether it is still the pull request's head. If not, what belongs to the new one is on its way."`
+	BaseSHA            string              `json:"baseSha"`
+	Checks             *CheckRollup        `json:"checks,omitempty" doc:"The check runs, counted."`
+	CheckRuns          []CheckRun          `json:"checkRuns"`
+	CheckRunsTruncated bool                `json:"checkRunsTruncated"`
+	Mergeable          Mergeable           `json:"mergeable"`
+	MergeStateStatus   MergeStateStatus    `json:"mergeStateStatus"`
+	Additions          int32               `json:"additions"`
+	Deletions          int32               `json:"deletions"`
+	ChangedFiles       int32               `json:"changedFiles"`
+	Commits            []PullRequestCommit `json:"commits" doc:"The last 100 of the branch up to it, oldest first."`
+	CommitCount        int32               `json:"commitCount" doc:"All of them."`
 }
 
 type PullRequestLabel struct {
@@ -201,7 +218,7 @@ type PullRequestReviewer struct {
 	State       PullRequestReviewState `json:"state"`
 	SubmittedAt time.Time              `json:"submittedAt,omitzero"`
 	Requested   bool                   `json:"requested"`
-	Stale       bool                   `json:"stale"`
+	Stale       bool                   `json:"stale" doc:"The review is of another commit than commit.headSha."`
 	AvatarURL   string                 `json:"avatarUrl"`
 	IsBot       bool                   `json:"isBot"`
 }

@@ -10,12 +10,13 @@ type Props = Omit<EditorProps, "close"> & { links: Links };
 
 function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: () => void }) {
   const [all, expand] = useState(false);
+  const { checkRuns, checkRunsTruncated } = detail.commit;
   const summary = checkSummary(detail);
   const { total, text, failure, waiting, passed } = summary;
-  if (!failure && !waiting && !total && !detail.checksTruncated) return null;
+  if (!failure && !waiting && !total && !checkRunsTruncated) return null;
   const Icon = failure ? CircleX : waiting ? CircleDashed : passed ? CircleCheck : CircleDashed;
   const tone = failure ? "error" : waiting ? "warning" : passed ? "success" : "muted";
-  const visible = detail.checks.filter(c => all || checkTone(c) === "pending" || checkTone(c) === "error");
+  const visible = checkRuns.filter(c => all || checkTone(c) === "pending" || checkTone(c) === "error");
   return <section className="requirement">
     <Icon className={tone} />
     <div className="condition">
@@ -33,8 +34,8 @@ function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: () =
           <span className="push muted">{outcome === "approval" ? "Needs approval" : result.toLowerCase().replaceAll("_", " ")}</span>
         </div>;
       })}
-      {all && detail.checks.length === 0 && <div className="muted">Check details unavailable</div>}
-      {detail.checksTruncated && <button className="text-link" onClick={links.github}>More checks on GitHub</button>}
+      {all && checkRuns.length === 0 && <div className="muted">Check details unavailable</div>}
+      {checkRunsTruncated && <button className="text-link" onClick={links.github}>More checks on GitHub</button>}
     </div>
     <div className="check-actions">
       {fix && <button className="control" onClick={fix}>Fix in new thread</button>}
@@ -48,7 +49,7 @@ function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: () =
 export function Requirements({ target, detail, login, actions, writable, links }: Props) {
   const grants = useView()?.commands;
   const rows = readiness(detail, login).rows;
-  const approvals = detail.checks.filter(c => checkTone(c) === "approval");
+  const approvals = detail.commit.checkRuns.filter(c => checkTone(c) === "approval");
   const fix = rows.some(r => r.task === "checks") && grants?.includes("pr.thread.task") && writable && !actions.busy;
   return <div className="requirements">
     <Runs detail={detail} links={links} fix={fix ? () => void actions.run("checks", () => view.invoke("pr.thread.task", { ...target, kind: "checks" })) : undefined} />
@@ -61,7 +62,7 @@ export function Requirements({ target, detail, login, actions, writable, links }
       const text = approval ? approvals.length + (approvals.length === 1 ? " workflow" : " workflows") + " waiting for approval" :
         request ? "Your review is requested" : row.text;
       const note = approval ? "A maintainer has to approve the run before it starts." : request ?
-        (detail.pullRequest?.author || "The author") + " asked for your review" : row.detail;
+        (detail.summary.author || "The author") + " asked for your review" : row.detail;
       return <section key={row.text} className="requirement">
         <Mark className={row.tone} />
         <div className="condition"><strong>{text}</strong>{note && <p className="muted">{note}</p>}</div>

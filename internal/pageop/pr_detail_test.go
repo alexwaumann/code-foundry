@@ -1,0 +1,91 @@
+package pageop_test
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// onePullRequest is pageop.PullRequests for one of which the store has this.
+type onePullRequest struct {
+	pageop.PullRequests
+	detail *v1.PullRequestDetail
+	now    *v1.PullRequest
+}
+
+func (o onePullRequest) PullRequestSummary(context.Context, string, int) (*v1.PullRequest, error) {
+	return o.now, nil
+}
+
+func (o onePullRequest) PullRequestDetail(context.Context, string, int) (*v1.PullRequestDetail, *v1.PullRequest, error) {
+	return o.detail, o.now, nil
+}
+
+// detailAndSummary are pr.detail and pr.summary of it.
+func detailAndSummary(t *testing.T, o onePullRequest) (pageapi.PullRequestDetail, pageapi.PullRequest) {
+	t.Helper()
+	d := deps()
+	d.PullRequests = o
+	m := manager(t, d)
+	const target = `{"repo":"o/r","number":7}`
+	res := m.ReadArtifactResource(t.Context(), "pr.detail", target)
+	// With every field: a name that is not the message's would leave one empty.
+	if err := plugintest.CheckResult(pageapi.PRDetail.Operation, res.Data, true); err != nil || res.Err != nil {
+		t.Errorf("%v %v", err, res.Err)
+	}
+	return *value[pageapi.GetPullRequestDetailResponse](t, res).Detail, value[pageapi.PullRequest](t, m.ReadArtifactResource(t.Context(), "pr.summary", target))
+}
+
+// The summary is pr.summary's value, also after a push. What was read of the commit before it
+// then stays under that commit's name.
+func TestPullRequestDetail(t *testing.T) {
+	was, is := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	for n := range 12 { // of each enum each value
+		stored := plugintest.Fill(&v1.PullRequestDetail{}, n)
+		stored.PullRequest.HeadSha = was
+		now := proto.CloneOf(stored.PullRequest)
+
+		detail, summary := detailAndSummary(t, onePullRequest{detail: stored, now: now})
+		if !reflect.DeepEqual(detail.Summary, summary) || !detail.Commit.IsHead {
+			t.Errorf("the summary is %+v, want %+v", detail.Summary, summary)
+		}
+		// All that the two have under one name is the same.
+		a, b := reflect.ValueOf(detail.Commit), reflect.ValueOf(summary)
+		same := 0
+		for f := range a.Type().Fields() {
+			if of := b.FieldByName(f.Name); of.IsValid() {
+				same++
+				if x, y := a.FieldByIndex(f.Index).Interface(), of.Interface(); !reflect.DeepEqual(x, y) {
+					t.Errorf("the commit has %s %v and the summary %v", f.Name, x, y)
+				}
+			}
+		}
+		if same != 8 {
+			t.Errorf("%d fields are in both", same)
+		}
+
+		now.HeadSha, now.BaseSha, now.Title, now.Additions, now.Revision = is, is, "Retitled", now.Additions+1, now.Revision+1
+		now.Checks.Passed++
+		pushed, summary := detailAndSummary(t, onePullRequest{detail: stored, now: now})
+		if !reflect.DeepEqual(pushed.Summary, summary) || pushed.Summary.HeadSHA != is || pushed.Summary.Title != "Retitled" {
+			t.Errorf("after a push the summary is %+v, want %+v", pushed.Summary, summary)
+		}
+		want := detail.Commit
+		want.IsHead = false
+		if !reflect.DeepEqual(pushed.Commit, want) || want.HeadSHA != was || len(want.CheckRuns) == 0 || len(want.Commits) == 0 {
+			t.Errorf("after a push the commit has %+v, want %+v", pushed.Commit, want)
+		}
+		pushed.Summary, pushed.Commit = detail.Summary, detail.Commit
+		if !reflect.DeepEqual(pushed, detail) {
+			t.Errorf("the push moved something else: %+v", pushed)
+		}
+	}
+}

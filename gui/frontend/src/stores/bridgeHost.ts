@@ -50,7 +50,8 @@
  * not what is only away for now.
  *
  * A page may still call `cf.on`, which was removed. Its script gives it no data and says so
- * (`cf:removed`), and the strip and a page check say what to use in its place.
+ * (`cf:removed`), and the strip and a page check say what to use in its place. So they do when
+ * it reads a part of a result where it was before it moved.
  *
  * A run that saved a file (file.export) is shown to the user too, with a way to the file
  * (stores/pageSaved.ts); every other answer goes to the page only.
@@ -112,7 +113,7 @@ import {
 } from "@/lib/bridge";
 import { REPORTED_CODES, type PageError } from "@/lib/pageErrors";
 import { tildify } from "@/lib/path";
-import { removedCallError } from "@/lib/removedFeeds";
+import { movedFieldError, removedCallError } from "@/lib/removedFeeds";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { publishedTheme } from "@/lib/theme";
 import { invokeConfirmed } from "./commands";
@@ -658,7 +659,10 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       case "removed":
         frame.check?.call();
         // A page that may do nothing has that to say for itself, not this.
-        if (page.kind === "trusted" || frame.check) frame.onError?.(removedCallError("cf.on", m.source));
+        if (page.kind === "trusted" || frame.check) {
+          const error = m.field === undefined ? removedCallError("cf.on", m.source) : movedFieldError(m.source, m.field);
+          if (error) frame.onError?.(error);
+        }
         return;
       case "store":
         store(forDoc, m.id, m.key, m.value);

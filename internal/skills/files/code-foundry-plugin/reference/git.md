@@ -132,7 +132,7 @@ return <>
   view, and shows on its row why one could not be, with Retry.
 - `more` is true while a list of over 2000 files is still coming. `totals` has all of them.
 
-For a pull request, give its head and base commits, as "pr.detail" has them:
+For a pull request, give the head and base commits that `detail.commit` of "pr.detail" has:
 
 ```jsx
 const { data, error } = usePullRequestDiff(headSha ? { repo, number, headSha, baseSha } : null)
@@ -140,7 +140,7 @@ const { data, error } = usePullRequestDiff(headSha ? { repo, number, headSha, ba
 
 `data` has `files` for `Diff`, `headSha`, `baseSha` and `truncated`. Another head or base reads
 it again. Without `baseSha` you do not see that the base moved. The previous patch is hidden on a base
-change. While a new head loads on the same base, compare `data.headSha` with the latest
+change. While a new head loads on the same base, compare `data.headSha` with that
 head before you act on a line. An `error` can have a
 [`code`](reads.md#why-a-read-failed): "too-large" when GitHub writes no patch of it, which a retry
 does not help.

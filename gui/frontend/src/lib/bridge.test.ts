@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ArgSpecView } from "@/api/command";
 import { BRIDGE_LIMITS, errorResult, fillPageArgs, frameNonce, nonceMatches, okResult, parsePageMessage, readyMessage, resultJson, withNonce, type PageMessage } from "./bridge";
+import { MOVED_FIELDS } from "./removedFeeds";
 
 describe("parsePageMessage", () => {
   const cases: { name: string; data: unknown; want: PageMessage | null }[] = [
@@ -128,6 +129,7 @@ describe("replies", () => {
       verbs: ["action.list", "thread.list"],
       storage: { n: "3" },
       can: { storage: true, fetch: true, read: true },
+      moved: MOVED_FIELDS,
       refusal: "",
     });
   });

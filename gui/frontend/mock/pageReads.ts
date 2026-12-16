@@ -12,8 +12,8 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import {
-  GetBranchPullRequestsResponseSchema, GetDashboardResponseSchema, GetPullRequestDetailResponseSchema,
-  GetPullRequestFileResponseSchema, GetRepoActivityResponseSchema, GetViewerResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema, PullRequestSchema,
+  GetBranchPullRequestsResponseSchema, GetDashboardResponseSchema, GetPullRequestFileResponseSchema,
+  GetRepoActivityResponseSchema, GetViewerResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema, PullRequestSchema,
 } from "../src/gen/codefoundry/v1/gh_pb";
 import { GitHubRepositorySchema, ProjectSchema, PublishOwnerKind, RepositoryVisibility, SearchGitHubResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import { WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
@@ -49,6 +49,8 @@ export interface PageRead {
   thread?: string;
   signal: AbortSignal;
 }
+/** A detail as the GitHub store has it: the pull request and what was read of it as one thing. */
+interface JsonDetail { pullRequest: { headSha: string }; checks: unknown; checksTruncated: unknown; commits: unknown; commitCount: unknown }
 export type Answer = (read: PageRead) => unknown;
 
 /** A message as a page gets it: every field, also one with its zero value. */
@@ -126,7 +128,11 @@ const reads: Record<string, Answer> = {
   },
   "pr.detail": ({ world, args }) => {
     const { repo, number } = target(args);
-    return message(GetPullRequestDetailResponseSchema, { detail: prDetailCall(() => world.gh.prDetails.get(repo, number, false)) });
+    const { checks, checksTruncated, commits, commitCount, pullRequest, ...rest } =
+      message(PullRequestDetailSchema, prDetailCall(() => world.gh.prDetails.get(repo, number, false))) as unknown as JsonDetail;
+    const summary = message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))) as typeof pullRequest;
+    const commit = { ...pullRequest, isHead: pullRequest.headSha === summary.headSha, checkRuns: checks, checkRunsTruncated: checksTruncated, commits, commitCount };
+    return { detail: { ...rest, summary, commit } };
   },
   "pr.reviewers": ({ world, args }) => {
     const query = text(args.query);

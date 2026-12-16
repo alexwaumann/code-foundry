@@ -7,46 +7,49 @@ import (
 	"testing/synctest"
 	"time"
 
-	"google.golang.org/protobuf/proto"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// details answers pr.detail with whatever it is given next.
-type details struct {
-	next  chan *v1.PullRequestDetail
-	reads *int
-}
+// details answers each read of pr.detail, in the order they start, with the title that it is
+// given, "" for a failure.
+type details struct{ reads chan chan string }
 
 func (details) Normalize(*pageapi.PullRequestTarget) error { return nil }
-func (d details) Read(ctx context.Context, _ pageapi.PullRequestTarget) (*v1.GetPullRequestDetailResponse, error) {
-	*d.reads++
+func (d details) Read(ctx context.Context, _ pageapi.PullRequestTarget) (pageapi.GetPullRequestDetailResponse, error) {
+	answer := make(chan string)
+	d.reads <- answer
 	select {
-	case v := <-d.next:
-		return &v1.GetPullRequestDetailResponse{Detail: v}, nil
+	case title := <-answer:
+		if title == "" {
+			return pageapi.GetPullRequestDetailResponse{}, pageapi.Errorf(pageapi.Unavailable, "offline")
+		}
+		return titled(title), nil
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return pageapi.GetPullRequestDetailResponse{}, ctx.Err()
 	}
 }
 func (details) Changes(pageapi.PullRequestTarget) []Change { return nil }
 
-func titled(title string) *v1.PullRequestDetail {
-	return &v1.PullRequestDetail{PullRequest: &v1.PullRequest{RepoSlug: "org/repo", Number: 12, Title: title}}
+func titled(title string) pageapi.GetPullRequestDetailResponse {
+	const open, clean = "MERGEABLE_MERGEABLE", "MERGE_STATE_STATUS_CLEAN"
+	return pageapi.GetPullRequestDetailResponse{Detail: &pageapi.PullRequestDetail{
+		Summary: pageapi.PullRequest{Title: title, ReviewDecision: "REVIEW_DECISION_APPROVED", State: "PULL_REQUEST_STATE_OPEN", Mergeable: open, MergeStateStatus: clean},
+		Commit:  pageapi.PullRequestAtCommit{Mergeable: open, MergeStateStatus: clean}, AutoMergeMethod: "PULL_REQUEST_MERGE_METHOD_UNSPECIFIED",
+	}}
 }
 
-// refreshTest has a page that watches org/repo#12, whose first read waits. refresh starts a
-// manual refresh, and what it returns ends it.
-func refreshTest(t *testing.T, f func(d details, refresh func() func(any), next func(want *v1.PullRequestDetail))) {
+// refreshTest has a page that watches org/repo#12. read is the read that started next, to give
+// its answer to. refresh is the end of a manual refresh, and what it returns is closed once the
+// refresh is done. page checks what the page got last, "" for nothing.
+func refreshTest(t *testing.T, f func(read func() chan<- string, refresh func() <-chan struct{}, page func(title string))) {
 	synctest.Test(t, func(t *testing.T) {
-		d := details{next: make(chan *v1.PullRequestDetail), reads: new(int)}
-		m := &Manager{log: slog.Default(), providers: map[string]Provider{"pr.detail": WatchedMessage(pageapi.PRDetail, d)}}
-		refresh := func() func(any) {
-			return m.refreshing("pr.refresh", map[string]string{"repo-slug": "org/repo", "number": "12"})
+		d := details{reads: make(chan chan string, 10)}
+		m := &Manager{log: slog.Default(), providers: map[string]Provider{"pr.detail": Watched(pageapi.PRDetail, d)}}
+		args := map[string]string{"repo-slug": "org/repo", "number": "12"}
+		if m.refreshing("pr.merge", args) != nil {
+			t.Fatal("a merge is taken for a refresh")
 		}
-		if refresh() != nil {
-			t.Fatal("a refresh that nobody watches has somebody to tell")
-		}
+		m.refreshing("pr.refresh", args)(t.Context()) // nobody watches: it reads nothing
 		r, err := m.open(m.providers["pr.detail"], pageCall{args: `{"repo":"org/repo","number":12}`})
 		if err != nil {
 			t.Fatal(err)
@@ -55,94 +58,83 @@ func refreshTest(t *testing.T, f func(d details, refresh func() func(any), next 
 		if err != nil {
 			t.Fatal(err)
 		}
-		f(d, refresh, func(want *v1.PullRequestDetail) {
+		read := func() chan<- string { return <-d.reads }
+		f(read, func() <-chan struct{} {
+			done := make(chan struct{})
+			go func() { defer close(done); m.refreshing("pr.refresh", args)(t.Context()) }()
+			return done
+		}, func(title string) {
 			t.Helper()
 			synctest.Wait()
+			want := ""
+			if title != "" {
+				raw, err := EncodeResult(titled(title), "pr.detail")
+				if err != nil {
+					t.Fatal(err)
+				}
+				want = string(raw)
+			}
 			var got ResourceSnapshot
 			select {
 			case got = <-ch:
 			default:
 			}
-			if want == nil {
-				if got.Data != nil || got.Err != nil {
-					t.Fatalf("the page got %s %v, want nothing", got.Data, got.Err)
-				}
-				return
-			}
-			raw, err := ProtoJSON(&v1.GetPullRequestDetailResponse{Detail: want})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got.Err != nil || string(got.Data) != string(raw) {
-				t.Fatalf("the page got %s %v, want %s", got.Data, got.Err, raw)
+			if got.Err != nil || string(got.Data) != want {
+				t.Fatalf("the page got %s %v, want %s", got.Data, got.Err, want)
 			}
 		})
+		time.Sleep(time.Hour)
+		if len(d.reads) > 0 {
+			t.Errorf("%d reads more than were needed", len(d.reads))
+		}
 	})
 }
 
-// A refresh by hand reaches those who watch that pull request at once, as a read would
-// write it, if it worked and they have nothing newer.
+// What a refresh by hand found reaches those who watch that pull request before the refresh is
+// done, if it is something new.
 func TestRefreshReachesTheWatch(t *testing.T) {
-	refreshTest(t, func(d details, refresh func() func(any), next func(*v1.PullRequestDetail)) {
-		d.next <- titled("first")
-		next(titled("first"))
-		other := titled("another repository")
-		other.PullRequest.RepoSlug = "org/other"
-		number := titled("another number")
-		number.PullRequest.Number = 11
-		failed := proto.CloneOf(titled("from before"))
-		failed.LastError = "offline"
-		for _, result := range []any{nil, titled("first").PullRequest, (*v1.PullRequestDetail)(nil), other, number, failed} {
-			refresh()(result)
-			next(nil)
-		}
-		refresh()(titled("latest"))
-		next(titled("latest"))
-		refresh()(titled("latest"))
-		next(nil)
-
-		// Two that overlap: the first to end may have the newer value.
-		one, two := refresh(), refresh()
-		one(titled("one"))
-		next(titled("one"))
-		two(titled("two"))
-		next(nil)
-		if *d.reads != 1 {
-			t.Errorf("%d reads", *d.reads)
+	refreshTest(t, func(read func() chan<- string, refresh func() <-chan struct{}, page func(string)) {
+		read() <- "first"
+		page("first")
+		for _, found := range []struct{ title, shown string }{{"latest", "latest"}, {"latest", ""}, {"", ""}, {"newer", "newer"}} {
+			done := refresh()
+			read() <- found.title
+			<-done
+			page(found.shown)
 		}
 	})
 }
 
-// A refresh that ends while an older read is on its way reaches the pages, and the older
+// A refresh that is done while an older read is on its way reaches the pages, and the older
 // answer does not replace it. Nor is it the last word: what that read may have been about is
 // read again.
 func TestRefreshDuringARead(t *testing.T) {
-	refreshTest(t, func(d details, refresh func() func(any), next func(*v1.PullRequestDetail)) {
-		synctest.Wait()
-		refresh()(titled("refreshed"))
-		next(titled("refreshed"))
-		d.next <- titled("from before the refresh")
-		next(nil)
-		if *d.reads != 2 {
-			t.Fatalf("%d reads, want another after the refresh", *d.reads)
-		}
-		d.next <- titled("newer than the refresh")
-		next(titled("newer than the refresh"))
-		time.Sleep(time.Hour)
-		if *d.reads != 2 {
-			t.Errorf("%d reads, want no more", *d.reads)
-		}
+	refreshTest(t, func(read func() chan<- string, refresh func() <-chan struct{}, page func(string)) {
+		older := read()
+		done := refresh()
+		read() <- "refreshed"
+		<-done
+		page("refreshed")
+		older <- "from before the refresh"
+		page("")
+		read() <- "newer than the refresh"
+		page("newer than the refresh")
 	})
 }
 
-// A refresh that starts before a read and ends after it does not replace what was read.
+// A read that ends before that of the refresh may be the older or the newer of the two, so the
+// refresh is not done before it has read again.
 func TestRefreshEndsAfterARead(t *testing.T) {
-	refreshTest(t, func(d details, refresh func() func(any), next func(*v1.PullRequestDetail)) {
-		synctest.Wait()
-		late := refresh()
-		d.next <- titled("read meanwhile")
-		next(titled("read meanwhile"))
-		late(titled("from before the read"))
-		next(nil)
+	refreshTest(t, func(read func() chan<- string, refresh func() <-chan struct{}, page func(string)) {
+		older := read()
+		done := refresh()
+		late := read()
+		older <- "read meanwhile"
+		page("read meanwhile")
+		late <- "of the refresh"
+		page("")
+		read() <- "latest"
+		<-done
+		page("latest")
 	})
 }

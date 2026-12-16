@@ -6,7 +6,7 @@ import type { DiffFile } from "./Diff";
 import { Failure } from "./fileParts";
 import type { PageErrorCode, PullRequestRevision, PullRequestTarget } from "./operations";
 
-/** A pull request's patch. Give the `baseSha` of "pr.detail" with its `headSha`: the same head has another patch when its base moves. */
+/** A pull request's patch. Give both commits of the `commit` of "pr.detail": the same head has another patch when its base moves. */
 export interface PullRequestDiffTarget extends PullRequestRevision {
   baseSha?: string;
 }

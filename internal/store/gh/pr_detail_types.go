@@ -17,9 +17,14 @@ var ErrFailedPrecondition = errors.New("failed precondition")
 // on demand with one GraphQL request (pull_request_full.graphql) and cached per pull
 // request.
 type FullPullRequest struct {
-	// PullRequest is the summary, as GetPullRequest returns it (ID is the node id).
+	// PullRequest is the summary, as GetPullRequest returns it (ID is the node id). After a
+	// push it has the commit before until that one's checks, commits and diff are here
+	// (records.show).
 	PullRequest PullRequest `json:"pullRequest"`
-	Body        string      `json:"body,omitempty"`
+	// Now is the pull request as every list has it at the same moment: PullRequest, unless
+	// that is still of the commit before a push. Never stored.
+	Now  PullRequest `json:"-"`
+	Body string      `json:"body,omitempty"`
 	// Labels are the first 20; LabelsTruncated says there are more.
 	Labels          []Label `json:"labels,omitempty"`
 	LabelsTruncated bool    `json:"labelsTruncated,omitempty"`
