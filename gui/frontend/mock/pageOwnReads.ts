@@ -25,7 +25,7 @@ import type { World } from "./world";
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 
-/** Deps of a read that has times as dates. */
+/** v with its dates as a page gets a time. */
 const dated = (v: unknown) => JSON.parse(JSON.stringify(v)) as JsonValue;
 
 // ---- Ember ----
@@ -69,7 +69,7 @@ function savedVersion(world: World, id: string, version: number) {
   return { ...saved, refused, hidden: saved.comparison.files.filter((f) => refused(f.path) || refused(f.oldPath)) };
 }
 
-const own: Record<string, Answer> = {
+export const ownReads: Readonly<Record<string, Answer>> = {
   "ember.status": ({ world }) => ({ ...wire(EmberStatusSchema, world.ember.status()), dir: EMBER_DIR, resetId: world.ember.resetId }),
   "ember.board": ({ world }) => board(world),
   "ember.task": ({ world, args }) => {
@@ -149,8 +149,6 @@ const own: Record<string, Answer> = {
   "dictation.status": ({ world }) => wire(DictationSnapshotSchema, world.dictation.snapshot()),
   "dictation.session": ({ world }) => world.dictation.transcript(),
 };
-
-export const ownReads: Readonly<Record<string, Answer>> = own;
 
 /** pageop's emberPrivate and emberForUser: why the agent of a thread may not have this at the command line. */
 export function threadRefusal(world: World, resource: string, thread: string): string | undefined {

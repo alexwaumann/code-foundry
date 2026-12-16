@@ -3,7 +3,8 @@
 {{cf.provenance}}
 
 How a page calls the app at all, and the other reads, is in `pages.md`. The `git.*` reads are in
-`git.md`, files in `files.md`. All of them are there for [a Go backend](#in-the-backend-go) and
+`git.md`, files and how to find them in `files.md`, Ember, the user's searches, preferences and
+dictation in `own-data.md`. All of them are there for [a Go backend](#in-the-backend-go) and
 [in a terminal](#in-a-terminal) too, with the same arguments, fields and codes.
 
 Every page has these two calls, with the same names, arguments and results: `cfView.read` and

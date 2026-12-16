@@ -45,7 +45,7 @@ function sourceAt(world: World, path: string): SearchSource {
   return { projectId: project.id, path: at };
 }
 
-const find: Record<string, Answer> = {
+export const fileSearchReads: Readonly<Record<string, Answer>> = {
   "file.search": ({ world, args }) => {
     const { checkouts, query = "", filesOnly = false, limit } = args as unknown as ReadTypes["file.search"][0];
     const n = fuzzyWords(query).length;
@@ -142,5 +142,3 @@ const find: Record<string, Answer> = {
     return { skills: [...of, ...users].filter((s) => !hidden(s.path ?? "")) };
   },
 };
-
-export const fileSearchReads: Readonly<Record<string, Answer>> = find;
