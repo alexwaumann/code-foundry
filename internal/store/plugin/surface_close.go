@@ -68,11 +68,11 @@ func (h *surfaceHub) recheck() {
 		if !open && !reopen {
 			continue
 		}
-		reason, why := h.verdict(in, uctx)
+		reason, why, unknown := h.verdict(in, uctx)
 		switch {
 		case open && reason != "":
 			h.closeNow(in, reason, why)
-		case reopen && reason == "":
+		case reopen && reason == "" && !unknown:
 			h.activate(in)
 		}
 	}
@@ -90,31 +90,32 @@ func (in *instance) leave() {
 	}
 }
 
-// verdict is why in should close now ("" when it should not), and why in words.
-func (h *surfaceHub) verdict(in *instance, uctx command.Context) (pluginsdk.CloseReason, string) {
+// verdict is why in should close now ("" when it should not), and why in words. unknown:
+// its when clause cannot say, so it stays as it is, open or closed.
+func (h *surfaceHub) verdict(in *instance, uctx command.Context) (reason pluginsdk.CloseReason, why string, unknown bool) {
 	m := h.m
 	p, ok := m.Snapshot().Plugin(in.plugin)
 	if !ok {
-		return "", "" // a removed plugin's instances go with its process
+		return "", "", false // a removed plugin's instances go with its process
 	}
 	spec, ok := surfaceSpec(p, in.surfaceID)
 	if !ok {
-		return "", ""
+		return "", "", false
 	}
 	if m.opts.Facts == nil {
-		return "", "" // no facts to tell (tests)
+		return "", "", false // no facts to tell (tests)
 	}
 	kind, id, _ := strings.Cut(in.scope, ":")
 	switch kind {
 	case "thread":
 		if t, ok := m.opts.Facts.Thread(id); !ok {
-			return pluginsdk.CloseContextGone, "the thread was removed"
+			return pluginsdk.CloseContextGone, "the thread was removed", false
 		} else if t.Archived {
-			return pluginsdk.CloseContextGone, "the thread was archived"
+			return pluginsdk.CloseContextGone, "the thread was archived", false
 		}
 	case "project":
 		if _, ok := m.opts.Facts.Project(id); !ok {
-			return pluginsdk.CloseContextGone, "the project was removed"
+			return pluginsdk.CloseContextGone, "the project was removed", false
 		}
 	}
 	in.mu.Lock()
@@ -122,24 +123,27 @@ func (h *surfaceHub) verdict(in *instance, uctx command.Context) (pluginsdk.Clos
 	in.mu.Unlock()
 	if pid != "" && kind != "project" {
 		if _, ok := m.opts.Facts.Project(pid); !ok {
-			return pluginsdk.CloseContextGone, "the project was removed"
+			return pluginsdk.CloseContextGone, "the project was removed", false
 		}
 	}
 	// The when clause, in the context the instance was opened in. When that context's
 	// thread is gone (a pr instance opened from a thread since archived), it cannot say.
 	if id := uctx.ActiveThreadID; id != "" {
 		if t, ok := m.opts.Facts.Thread(id); !ok || t.Archived {
-			return "", ""
+			return "", "", false
 		}
 	}
 	pred, err := m.predicate(spec.When)
 	if err != nil || pred == nil {
-		return "", ""
+		return "", "", false
 	}
-	if a := m.evalPredicate(pred, uctx); !a.ok && !a.unknown {
-		return pluginsdk.CloseUnavailable, a.reason
+	switch a := m.evalPredicate(pred, uctx); {
+	case a.unknown:
+		return "", "", true
+	case !a.ok:
+		return pluginsdk.CloseUnavailable, a.reason, false
 	}
-	return "", ""
+	return "", "", false
 }
 
 // closeNow closes an open instance for reason: surface/close to the plugin, a notice for

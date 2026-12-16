@@ -464,10 +464,12 @@ type ToastParams struct {
 
 // SurfaceOpen is surface/open's params.
 type SurfaceOpen struct {
-	Instance string                     `json:"instance"`
-	Surface  string                     `json:"surface"`
-	Context  UiContext                  `json:"context"`
-	Facts    map[string]json.RawMessage `json:"facts,omitempty"`
+	Instance string    `json:"instance"`
+	Surface  string    `json:"surface"`
+	Context  UiContext `json:"context"`
+	// Facts are those the when clause read, as they were then. A pr.checks list may lack some
+	// of the checks: read the pr.checks operation, which says so, to tell that one is absent.
+	Facts map[string]json.RawMessage `json:"facts,omitempty"`
 }
 
 // SurfaceVisibility is surface/visibility's params.

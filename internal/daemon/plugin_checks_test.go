@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -17,10 +18,10 @@ type recordChecks struct {
 	got []string
 }
 
-func (r *recordChecks) InvalidatePullRequestChecks(slug string, number int) {
+func (r *recordChecks) InvalidatePullRequestChecks(slug string, number int, head string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.got = append(r.got, fmt.Sprintf("%s#%d", slug, number))
+	r.got = append(r.got, strings.TrimSuffix(fmt.Sprintf("%s#%d@%s", slug, number, head), "@"))
 }
 
 func (r *recordChecks) InvalidateAllPullRequestChecks() {
@@ -42,7 +43,7 @@ func TestPluginChecksFollowGhEvents(t *testing.T) {
 	defer stop()
 	changed := func(slug string, number int, kinds ...gh.ChangeKind) func() {
 		return func() {
-			e := gh.PullRequestChanged{Slug: slug, Number: number}
+			e := gh.PullRequestChanged{Slug: slug, Number: number, PullRequest: gh.PullRequest{HeadSHA: "sha"}}
 			for _, k := range kinds {
 				e.Changes = append(e.Changes, gh.Change{Kind: k})
 			}
@@ -82,9 +83,14 @@ func TestPluginChecksFollowGhEvents(t *testing.T) {
 				time.Sleep(5 * time.Millisecond)
 			}
 			got := r.calls()[before:]
-			wantCalls := []string{"marker#9"}
+			// The event of a poll says which commit the pull request has now.
+			at := "@sha"
+			if strings.HasPrefix(tt.name, "detail") {
+				at = ""
+			}
+			wantCalls := []string{"marker#9" + at}
 			if tt.invalidates {
-				wantCalls = []string{"o/r#1", "marker#9"}
+				wantCalls = []string{"o/r#1" + at, "marker#9" + at}
 			}
 			if !slices.Equal(got, wantCalls) {
 				t.Errorf("calls %v, want %v", got, wantCalls)

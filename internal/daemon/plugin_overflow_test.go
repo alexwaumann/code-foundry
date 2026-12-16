@@ -25,11 +25,11 @@ func (g *gatedPlugins) call(name string) {
 	<-g.gate
 }
 
-func (g *gatedPlugins) InvalidatePullRequestChecks(string, int) { g.call("one") }
-func (g *gatedPlugins) InvalidateAllPullRequestChecks()         { g.call("all") }
-func (g *gatedPlugins) ContextsChanged()                        { g.call("all") }
-func (g *gatedPlugins) CheckSpawnExtras(context.Context)        { g.call("all") }
-func (g *gatedPlugins) Snapshot() *plugin.Snapshot              { g.call("all"); return &plugin.Snapshot{} }
+func (g *gatedPlugins) InvalidatePullRequestChecks(string, int, string) { g.call("one") }
+func (g *gatedPlugins) InvalidateAllPullRequestChecks()                 { g.call("all") }
+func (g *gatedPlugins) ContextsChanged()                                { g.call("all") }
+func (g *gatedPlugins) CheckSpawnExtras(context.Context)                { g.call("all") }
+func (g *gatedPlugins) Snapshot() *plugin.Snapshot                      { g.call("all"); return &plugin.Snapshot{} }
 
 // A plugin glue whose queue dropped events acts once for all of them, even when every
 // event left in the queue is one it ignores.

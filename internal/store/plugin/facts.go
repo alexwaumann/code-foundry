@@ -29,7 +29,18 @@ type FactSource interface {
 	Checkout(path string) (projectID, worktreePath, file string)
 	// PullRequestChecks returns the checks on a pull request's head commit. It may
 	// wait on GitHub (the gh store caches); the plugin store calls it off the hot path.
-	PullRequestChecks(ctx context.Context, slug string, number int) ([]CheckRun, error)
+	PullRequestChecks(ctx context.Context, slug string, number int) (CheckList, error)
+}
+
+// CheckList is a pull request's checks as far as they are known.
+type CheckList struct {
+	Runs []CheckRun
+	// Head is the commit they are of.
+	Head string
+	// Truncated: the commit has more checks than Runs.
+	Truncated bool
+	// Failure says why they could not be read again; Runs are an older copy then.
+	Failure string
 }
 
 // ThreadFacts are a thread's facts.
@@ -128,13 +139,11 @@ var hostFacts = map[string]hostFact{
 
 // truthyList turns a checks list into "has any": unknown stays unknown, null false.
 func (v value) truthyList() value {
-	switch v.k {
-	case vUnknown:
-		return v
-	case vList:
-		return boolValue(len(v.list) > 0)
+	t := v.truthy()
+	if t == triUnknown {
+		return unknownValue
 	}
-	return boolValue(false)
+	return boolValue(t == triTrue)
 }
 
 // HostFactNames lists the host facts, sorted.
@@ -144,16 +153,17 @@ func HostFactNames() []string {
 
 // factEnv resolves the facts of one context, each looked up at most once.
 type factEnv struct {
-	m      *Manager
-	uctx   command.Context
-	cache  map[string]value
-	th     *ThreadFacts
-	thOK   bool
-	pr     *PullRequestRef
-	prOK   bool
-	pj     *ProjectFacts
-	pjOK   bool
-	asyncs bool // a fact was unknown
+	m     *Manager
+	uctx  command.Context
+	cache map[string]value
+	th    *ThreadFacts
+	thOK  bool
+	pr    *PullRequestRef
+	prOK  bool
+	pj    *ProjectFacts
+	pjOK  bool
+	// ck are the checks that every pr.checks fact of this context is of.
+	ck *knownChecks
 }
 
 func (m *Manager) factEnv(uctx command.Context) *factEnv {
@@ -171,9 +181,6 @@ func (e *factEnv) lookup(name string) value {
 	} else {
 		plugin, key, _ := strings.Cut(name, ".")
 		v = e.m.ctxFacts.get(e.m, plugin, key, e.uctx.ActiveThreadID, e.projectID())
-	}
-	if v.k == vUnknown {
-		e.asyncs = true
 	}
 	e.cache[name] = v
 	return v
@@ -245,27 +252,33 @@ func (e *factEnv) project() (ProjectFacts, bool) {
 }
 
 // checks is one string per check of the thread's pull request (empty strings
-// dropped, distinct): null without a pull request, unknown until they are fetched.
+// dropped, distinct): null without a pull request, unknown until they are fetched, partial
+// while some may be missing.
 func (e *factEnv) checks(field func(CheckRun) string) value {
 	pr, ok := e.pullRequest()
 	if !ok || e.m.opts.Facts == nil {
 		return nullValue
 	}
-	runs, known := e.m.checks.get(e.m, pr)
-	if !known {
+	if e.ck == nil {
+		ck := e.m.checks.get(e.m, pr)
+		e.ck = &ck
+	}
+	if !e.ck.known {
 		return unknownValue
 	}
 	var out []string
-	for _, r := range runs {
+	for _, r := range e.ck.runs {
 		if s := field(r); s != "" && !slices.Contains(out, s) {
 			out = append(out, s)
 		}
 	}
-	return stringsValue(out)
+	v := stringsValue(out)
+	v.partial = e.ck.lacks != ""
+	return v
 }
 
 // availability is a predicate's verdict for a context, with the reason when it is not
-// available; unknown when it reads a fact that is not known yet (unavailable for now).
+// available; unknown when it depends on checks that are not known (unavailable for now).
 type availability struct {
 	ok      bool
 	unknown bool
@@ -283,7 +296,12 @@ func (m *Manager) evalPredicate(p *Predicate, uctx command.Context) availability
 	case triTrue:
 		return availability{ok: true}
 	case triUnknown:
-		return availability{unknown: true, reason: "not known yet (" + p.src + " waits on a pull request's checks)"}
+		// Only the checks are ever unknown or partial.
+		known := "not known yet"
+		if env.ck.final {
+			known = "not known"
+		}
+		return availability{unknown: true, reason: known + " (" + p.src + " " + env.ck.lacks + ")"}
 	}
 	return availability{reason: "its condition does not hold here: " + p.src}
 }
@@ -304,8 +322,8 @@ func (m *Manager) factsJSON(p *Predicate, uctx command.Context) map[string]json.
 }
 
 // AvailabilityChanged is published when availability may have changed without a plugin
-// changing: a pull request's checks arrived, or a plugin set a context fact. Clients
-// re-list commands.
+// changing: a pull request's checks arrived, are no longer all known, or are due to be
+// tried again after a failure, or a plugin set a context fact. Clients re-list commands.
 type AvailabilityChanged struct{ Epoch uint64 }
 
 func (AvailabilityChanged) isPluginEvent() {}
@@ -355,20 +373,74 @@ const (
 	checksFresh = 10 * time.Minute
 	// checksFetchTimeout bounds one fetch.
 	checksFetchTimeout = 30 * time.Second
+	// checksRetry is when checks that could not be read are tried again, doubling with each
+	// failure in a row up to checksFresh.
+	checksRetry = 15 * time.Second
 	// checksKeep bounds the cache: entries unused this long go first.
 	checksKeep = 10 * time.Minute
 	checksMax  = 256
 )
 
 type checksEntry struct {
-	runs      []CheckRun
-	known     bool
-	fetchedAt time.Time
-	usedAt    time.Time
-	fetching  bool
+	list CheckList
+	// known: there is a list, if an older one.
+	known bool
+	// failure says why the last fetch failed; "" when it did not.
+	failure string
+	// head is the commit the pull request was last said to have; "" when that is not known
+	// or the list was read after it.
+	head string
+	// due is when a get fetches again.
+	due      time.Time
+	usedAt   time.Time
+	fetching bool
 	// again refetches once the running fetch ends: the entry was invalidated while it
 	// ran, so its answer may predate the change.
 	again bool
+	// fails are the failed fetches in a row; retry announces that the next one is due.
+	fails int
+	retry *time.Timer
+}
+
+// checksState is what predicates see of an entry beside its runs.
+type checksState struct{ known, failed, outdated, truncated bool }
+
+func (e *checksEntry) state() checksState {
+	return checksState{
+		known: e.known, failed: e.failure != "", truncated: e.known && e.list.Truncated,
+		outdated: e.known && e.head != "" && e.list.Head != "" && e.head != e.list.Head,
+	}
+}
+
+// knownChecks is what is known of a pull request's checks. A check among runs is on the pull
+// request. One that is not is absent only when lacks is empty.
+type knownChecks struct {
+	runs  []CheckRun
+	known bool
+	// lacks says why checks may be missing from runs, or why there are none yet, as the end
+	// of a sentence about the predicate; "" when all are there. final: reading them again
+	// will not change that.
+	lacks string
+	final bool
+}
+
+// answer is the entry as predicates read it. After a failed fetch, and until those of a new
+// head are read, the older list serves: what it has still counts, so what depends on a
+// check that is there does not come and go with each push or failure.
+func (e *checksEntry) answer() knownChecks {
+	k := knownChecks{runs: e.list.Runs, known: e.known}
+	switch s := e.state(); {
+	case s.failed:
+		k.lacks = "waits on a pull request's checks, which could not be read: " + e.failure
+	case !s.known:
+		k.lacks = "waits on a pull request's checks"
+	case s.outdated:
+		k.lacks = "waits on the checks of a pull request's new commit"
+	case s.truncated:
+		k.lacks = fmt.Sprintf("needs all of a pull request's checks, and only %d could be listed", len(e.list.Runs))
+		k.final = true
+	}
+	return k
 }
 
 // checksCache holds the pull requests' checks the predicates asked for. A miss
@@ -382,11 +454,10 @@ func prKey(pr PullRequestRef) string {
 	return fmt.Sprintf("%s#%d", strings.ToLower(pr.Slug), pr.Number)
 }
 
-// get returns the checks of pr and whether they are known, scheduling a fetch when
-// they are not, or are stale.
-func (c *checksCache) get(m *Manager, pr PullRequestRef) ([]CheckRun, bool) {
+// get returns what is known of the checks of pr, scheduling a fetch when that is due.
+func (c *checksCache) get(m *Manager, pr PullRequestRef) knownChecks {
 	if pr.Slug == "" || pr.Number <= 0 {
-		return nil, true
+		return knownChecks{known: true}
 	}
 	k := prKey(pr)
 	now := m.opts.Now()
@@ -402,17 +473,17 @@ func (c *checksCache) get(m *Manager, pr PullRequestRef) ([]CheckRun, bool) {
 		c.entries[k] = e
 	}
 	e.usedAt = now
-	if !e.fetching && (!e.known || now.Sub(e.fetchedAt) >= checksFresh) {
+	if !e.fetching && !now.Before(e.due) {
 		e.fetching = true
 		go c.fetch(m, pr, k)
 	}
-	return e.runs, e.known
+	return e.answer()
 }
 
 func (c *checksCache) evictLocked(now time.Time) {
 	for k, e := range c.entries {
 		if !e.fetching && now.Sub(e.usedAt) > checksKeep {
-			delete(c.entries, k)
+			c.dropLocked(k)
 		}
 	}
 	for len(c.entries) >= checksMax {
@@ -426,72 +497,122 @@ func (c *checksCache) evictLocked(now time.Time) {
 		if oldest == "" {
 			return
 		}
-		delete(c.entries, oldest)
+		c.dropLocked(oldest)
 	}
+}
+
+func (c *checksCache) dropLocked(k string) {
+	if t := c.entries[k].retry; t != nil {
+		t.Stop()
+	}
+	delete(c.entries, k)
 }
 
 func (c *checksCache) fetch(m *Manager, pr PullRequestRef, k string) {
 	ctx, cancel := context.WithTimeout(context.Background(), checksFetchTimeout)
-	runs, err := m.opts.Facts.PullRequestChecks(ctx, pr.Slug, pr.Number)
+	list, err := m.opts.Facts.PullRequestChecks(ctx, pr.Slug, pr.Number)
 	cancel()
+	failure := list.Failure
+	if err != nil {
+		failure = err.Error()
+		m.log.Debug("plugin facts: pull request checks", "pr", k, "err", err)
+	}
 	c.mu.Lock()
 	e := c.entries[k]
 	if e == nil {
 		c.mu.Unlock()
 		return
 	}
-	first := !e.known
-	changed := first || !sameChecks(e.runs, runs)
-	e.fetching, e.known, e.fetchedAt = false, true, m.opts.Now()
-	if e.again {
-		e.again, e.fetching = false, true
+	was, runs := e.state(), e.list.Runs
+	if err == nil {
+		e.list, e.known = list, true
+	}
+	e.failure = shortFailure(failure)
+	if e.failure == "" && !e.again {
+		e.head = "" // GitHub just said which it is
+	}
+	changed := was != e.state() || !sameChecks(runs, e.list.Runs)
+	c.scheduleLocked(m, e)
+	if e.fetching = e.again; e.again {
+		e.again = false
 		go c.fetch(m, pr, k)
 	}
-	if err != nil {
-		// Known and empty (unavailable), not unknown forever: tried again once stale.
-		changed = first
-		if first {
-			e.runs = nil
-		}
-	} else {
-		e.runs = runs
-	}
 	c.mu.Unlock()
-	if err != nil {
-		m.log.Debug("plugin facts: pull request checks", "pr", k, "err", err)
-	}
 	if changed {
 		m.avail.changed(m)
 	}
 }
 
+// scheduleLocked says when the checks of e, just fetched, are read again. Failed ones keep
+// conditions unknown, so when their time comes it is announced, for nothing else may have the
+// clients ask then. Those that still show such a condition ask, which fetches; with nobody
+// asking it ends there.
+func (c *checksCache) scheduleLocked(m *Manager, e *checksEntry) {
+	if e.retry != nil {
+		e.retry.Stop()
+		e.retry = nil
+	}
+	if e.failure == "" {
+		e.fails, e.due = 0, m.opts.Now().Add(checksFresh)
+		return
+	}
+	wait := checksFresh
+	if e.fails < 6 { // 15 s doubled six times is more than checksFresh
+		wait = min(checksRetry<<e.fails, checksFresh)
+	}
+	e.fails++
+	e.due = m.opts.Now().Add(wait)
+	e.retry = time.AfterFunc(wait, func() { m.avail.changed(m) })
+}
+
+// shortFailure is an error as one line of a reason.
+func shortFailure(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 200 {
+		s = string(r[:200]) + "…"
+	}
+	return s
+}
+
 // invalidate marks pr's checks stale and refetches them now (the next get would): an
 // entry exists only while predicates use it (checksKeep). The fetch publishes
 // AvailabilityChanged when the result differs. A pull request nobody asked about is
-// left alone.
-func (c *checksCache) invalidate(m *Manager, pr PullRequestRef) {
+// left alone. With another head than the list is of, the list is partial from now on, and
+// that is announced too.
+func (c *checksCache) invalidate(m *Manager, pr PullRequestRef, head string) {
 	k := prKey(pr)
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	e := c.entries[k]
-	switch {
-	case e == nil:
-	case e.fetching:
+	if e == nil {
+		c.mu.Unlock()
+		return
+	}
+	was := e.state()
+	if head != "" {
+		e.head = head
+	}
+	changed := was != e.state()
+	if e.fetching {
 		e.again = true
-	default:
+	} else {
 		e.fetching = true
 		go c.fetch(m, pr, k)
+	}
+	c.mu.Unlock()
+	if changed {
+		m.avail.changed(m)
 	}
 }
 
 // InvalidatePullRequestChecks tells the store a pull request's checks changed (the
 // daemon calls it on the gh store's events): the pr.checks fact refetches them if a
-// predicate uses them, and availability is re-announced when they differ.
-func (m *Manager) InvalidatePullRequestChecks(slug string, number int) {
+// predicate uses them, and availability is re-announced when they differ. head is the
+// commit the pull request has now, "" when the event does not say.
+func (m *Manager) InvalidatePullRequestChecks(slug string, number int, head string) {
 	if slug == "" || number <= 0 {
 		return
 	}
-	m.checks.invalidate(m, PullRequestRef{Slug: slug, Number: number})
+	m.checks.invalidate(m, PullRequestRef{Slug: slug, Number: number}, head)
 }
 
 // InvalidateAllPullRequestChecks tells the store any pull request's checks may have changed
@@ -500,7 +621,7 @@ func (m *Manager) InvalidatePullRequestChecks(slug string, number int) {
 func (m *Manager) InvalidateAllPullRequestChecks() {
 	m.checks.mu.Lock()
 	for _, e := range m.checks.entries {
-		e.fetchedAt, e.again = time.Time{}, e.fetching
+		e.due, e.again = time.Time{}, e.fetching
 	}
 	m.checks.mu.Unlock()
 	m.avail.changed(m)

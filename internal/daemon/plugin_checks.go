@@ -10,7 +10,7 @@ import (
 
 // pluginChecks is the plugin store's pull request checks (plugin.Manager).
 type pluginChecks interface {
-	InvalidatePullRequestChecks(slug string, number int)
+	InvalidatePullRequestChecks(slug string, number int, head string)
 	InvalidateAllPullRequestChecks()
 }
 
@@ -36,13 +36,13 @@ func startPluginChecks(ctx context.Context, b *bus.Bus, plugins pluginChecks) (s
 				if changed.Missed() {
 					plugins.InvalidateAllPullRequestChecks()
 				} else if e.Has(gh.ChangeHeadPushed, gh.ChangeChecks) {
-					plugins.InvalidatePullRequestChecks(e.Slug, e.Number)
+					plugins.InvalidatePullRequestChecks(e.Slug, e.Number, e.PullRequest.HeadSHA)
 				}
 			case e := <-detail.C():
 				if detail.Missed() {
 					plugins.InvalidateAllPullRequestChecks()
 				} else if !e.Unchanged {
-					plugins.InvalidatePullRequestChecks(e.Slug, e.Number)
+					plugins.InvalidatePullRequestChecks(e.Slug, e.Number, "")
 				}
 			}
 		}

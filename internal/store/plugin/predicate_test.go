@@ -114,6 +114,77 @@ func TestPredicateEval(t *testing.T) {
 	}
 }
 
+// What is in a partial list decides a comparison, and what is not in it may be missing.
+func TestPredicatePartialList(t *testing.T) {
+	partial := func(ss ...string) value {
+		v := stringsValue(ss)
+		v.partial = true
+		return v
+	}
+	facts := map[string]value{
+		"all.name":  stringsValue([]string{"build", "test"}),
+		"all.none":  stringsValue(nil),
+		"some.name": partial("build", "test"),
+		"some.none": partial(),
+		"ci.job":    stringValue("deploy"),
+	}
+	for _, tt := range []struct {
+		src  string // of the list $
+		all  tri    // $ is complete
+		some tri    // $ is partial
+	}{
+		{`$.name`, triTrue, triTrue},
+		{`$.none`, triFalse, triUnknown},
+		{`!$.none`, triTrue, triUnknown},
+		{`"test" in $.name`, triTrue, triTrue},
+		{`"deploy" in $.name`, triFalse, triUnknown},
+		{`!("test" in $.name)`, triFalse, triFalse},
+		{`!("deploy" in $.name)`, triTrue, triUnknown},
+		{`$.name in ["deploy", "test"]`, triTrue, triTrue},
+		{`$.name in ["deploy"]`, triFalse, triUnknown},
+		{`ci.job in $.name`, triFalse, triUnknown},
+		{`$.name == "test"`, triTrue, triTrue},
+		{`$.name == "deploy"`, triFalse, triUnknown},
+		{`$.name != "test"`, triFalse, triFalse},
+		{`$.name != "deploy"`, triTrue, triUnknown},
+		{`"deploy" != $.name`, triTrue, triUnknown},
+		{`$.name == all.name`, triTrue, triTrue},
+		{`$.name =~ /^te/`, triTrue, triTrue},
+		{`$.name =~ /^de/`, triFalse, triUnknown},
+		{`!($.name =~ /^de/)`, triTrue, triUnknown},
+		// Every one, and none but these.
+		{`"build" in $.name && "test" in $.name`, triTrue, triTrue},
+		{`"build" in $.name && "deploy" in $.name`, triFalse, triUnknown},
+		{`"deploy" in $.name || "test" in $.name`, triTrue, triTrue},
+		{`!($.name =~ /^[^bt]/)`, triTrue, triUnknown},
+		// What the missing ones are does not matter.
+		{`$.name == null`, triFalse, triFalse},
+		{`$.name != null`, triTrue, triTrue},
+		{`$.name in []`, triFalse, triFalse},
+		{`ci.unset in $.name`, triFalse, triFalse},
+		{`$.name == all.none`, triFalse, triFalse},
+	} {
+		for list, want := range map[string]tri{"all": tt.all, "some": tt.some} {
+			src := strings.ReplaceAll(tt.src, "$", list)
+			t.Run(src, func(t *testing.T) {
+				p, err := CompilePredicate(src)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := p.eval(func(n string) value {
+					if v, ok := facts[n]; ok {
+						return v
+					}
+					return nullValue
+				})
+				if got != want {
+					t.Errorf("%s, want %s", got, want)
+				}
+			})
+		}
+	}
+}
+
 func TestPredicateFacts(t *testing.T) {
 	p, err := CompilePredicate(`thread && ("github-actions" in pr.checks.provider || jenkins.hasPipeline) && thread`)
 	if err != nil {

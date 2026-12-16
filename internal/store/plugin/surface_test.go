@@ -285,8 +285,10 @@ type fakeFacts struct {
 	mu      sync.Mutex
 	threads map[string]plugin.ThreadFacts
 	checks  []plugin.CheckRun
-	release chan struct{}
-	fetches int
+	// truncated: checks are not all of them.
+	truncated bool
+	release   chan struct{}
+	fetches   int
 	// checkouts are the registered checkouts by path, with their project.
 	checkouts map[string]string
 }
@@ -317,7 +319,7 @@ func (f *fakeFacts) Project(id string) (plugin.ProjectFacts, bool) {
 	return plugin.ProjectFacts{ID: id, Name: id}, id != ""
 }
 
-func (f *fakeFacts) PullRequestChecks(ctx context.Context, _ string, _ int) ([]plugin.CheckRun, error) {
+func (f *fakeFacts) PullRequestChecks(ctx context.Context, _ string, _ int) (plugin.CheckList, error) {
 	f.mu.Lock()
 	f.fetches++
 	rel := f.release
@@ -325,11 +327,11 @@ func (f *fakeFacts) PullRequestChecks(ctx context.Context, _ string, _ int) ([]p
 	select {
 	case <-rel:
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return plugin.CheckList{}, ctx.Err()
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.checks, nil
+	return plugin.CheckList{Runs: f.checks, Truncated: f.truncated}, nil
 }
 
 type surfEnv struct {
