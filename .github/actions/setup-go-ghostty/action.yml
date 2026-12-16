@@ -6,6 +6,16 @@ inputs:
       Name of a Go build and module cache that this job saves again on every commit
       (ci's go-test and go-lint). Empty: setup-go's own cache, saved once per go.sum.
     default: ""
+outputs:
+  # For a job to save its named cache itself when it fails (actions/cache saves only on success).
+  go-cache-path:
+    description: The paths of the named Go cache, one on each line.
+    value: |-
+      ${{ steps.go-paths.outputs.build }}
+      ${{ steps.go-paths.outputs.mod }}
+  go-cache-key:
+    description: The key that the named Go cache is saved under.
+    value: ${{ steps.go-paths.outputs.key }}
 runs:
   using: composite
   steps:
@@ -34,9 +44,13 @@ runs:
       if: inputs.go-cache != ''
       id: go-paths
       shell: bash
+      env:
+        PREFIX: go-${{ inputs.go-cache }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('scripts/ghostty-vt.sh', 'scripts/whisper-cpp.sh') }}-
       run: |
         echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
         echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+        echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
+        echo "key=$PREFIX$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
     - uses: actions/cache@v6
       if: inputs.go-cache != ''
@@ -44,9 +58,8 @@ runs:
         path: |
           ${{ steps.go-paths.outputs.build }}
           ${{ steps.go-paths.outputs.mod }}
-        key: go-${{ inputs.go-cache }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('scripts/ghostty-vt.sh', 'scripts/whisper-cpp.sh') }}-${{ github.sha }}
-        restore-keys: |
-          go-${{ inputs.go-cache }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('scripts/ghostty-vt.sh', 'scripts/whisper-cpp.sh') }}-
+        key: ${{ steps.go-paths.outputs.key }}
+        restore-keys: ${{ steps.go-paths.outputs.prefix }}
 
     # libghostty-vt (static), the official prebuilt release, cached on its version and
     # sha256 (the key). The script installs into a per-user cache dir outside the

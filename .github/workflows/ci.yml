@@ -63,30 +63,46 @@ jobs:
     if: github.event_name != 'pull_request'
     # macOS only: the gui package links Wails (cgo + WebKit), and the product is macOS-only.
     runs-on: macos-latest
-    # The suite takes about 19 minutes on the 3-core runner with a cold build cache
-    # (docs/notes/ci-go-test-timeout.md); the limit is there to stop a hang, not to cut a
-    # full run short.
-    timeout-minutes: 30
+    # The suite takes 8 to 29 minutes on the 3-core runner, by how fast that one is and how
+    # much has to be compiled. The limit is there to stop a hang, not to cut a full run short.
+    # It is the step's, below the job's, so that the job can still save what was compiled.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-ghostty
+        id: setup
         with:
           go-cache: test
       - run: make go-test
+        timeout-minutes: 45
+      # Without this a sweep that runs out of time leaves the next one as much to compile, or
+      # more, and that one runs out of time too.
+      - if: failure() && steps.setup.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.setup.outputs.go-cache-path }}
+          key: ${{ steps.setup.outputs.go-cache-key }}
 
   go-lint:
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
-    # With a cold build cache the lint takes 14 minutes and saving the cache for the next
-    # sweep two more. A limit that cuts the save leaves the next sweep cold as well, so like
-    # go-test's this one is only there to stop a hang.
-    timeout-minutes: 30
+    # It has taken 2 to 29 minutes. The limits are as go-test's.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-go-ghostty
+        id: setup
         with:
           go-cache: lint
       - run: make go-lint
+        timeout-minutes: 45
+      # Without this a sweep that runs out of time leaves the next one as much to compile, or
+      # more, and that one runs out of time too.
+      - if: failure() && steps.setup.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.setup.outputs.go-cache-path }}
+          key: ${{ steps.setup.outputs.go-cache-key }}
 
   frontend:
     if: github.event_name != 'pull_request'
