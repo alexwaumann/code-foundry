@@ -45,7 +45,16 @@ func concerns(o operation.Op, a pageapi.GitOperationsArgs) bool {
 }
 
 func (p gitOperations) Changes(a pageapi.GitOperationsArgs) []plugin.Change {
-	return append(p.projectGone(a.ProjectID), plugin.On(p.Bus, func(e operation.Event) bool { return concerns(e.Op, a) }))
+	return append(p.projectGone(a.ProjectID),
+		plugin.On(p.Bus, func(e operation.Event) bool { return concerns(e.Op, a) }),
+		p.operationForgotten(func(o operation.Op) bool { return concerns(o, a) }),
+	)
+}
+
+// operationForgotten is a change when an operation that is of them made room for a later one,
+// which can be of another project.
+func (d Deps) operationForgotten(of func(operation.Op) bool) plugin.Change {
+	return plugin.On(d.Bus, func(e operation.Forgotten) bool { return slices.ContainsFunc(e.Ops, of) })
 }
 
 // gitOperationGet is one operation.
@@ -64,7 +73,10 @@ func (p gitOperationGet) Read(_ context.Context, a pageapi.GitOperationTarget) (
 }
 
 func (p gitOperationGet) Changes(a pageapi.GitOperationTarget) []plugin.Change {
-	return []plugin.Change{plugin.On(p.Bus, func(e operation.Event) bool { return e.Op.ID == a.ID })}
+	return []plugin.Change{
+		plugin.On(p.Bus, func(e operation.Event) bool { return e.Op.ID == a.ID }),
+		p.operationForgotten(func(o operation.Op) bool { return o.ID == a.ID }),
+	}
 }
 
 // gitOperationOutput is the transcript of one.
@@ -83,6 +95,7 @@ func (p gitOperationOutput) Changes(a pageapi.GitOperationTarget) []plugin.Chang
 	return []plugin.Change{
 		plugin.On(p.Bus, func(e operation.OutputChanged) bool { return e.ID == a.ID }),
 		plugin.On(p.Bus, func(e operation.Event) bool { return e.Op.ID == a.ID }),
+		p.operationForgotten(func(o operation.Op) bool { return o.ID == a.ID }),
 	}
 }
 

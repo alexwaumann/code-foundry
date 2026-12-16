@@ -1682,7 +1682,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           SnoozeChoices
       ];
-      /** What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers. How a target is doing can be 15 seconds old. */
+      /** What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers. */
       "thread.subscriptions": [
           {
               /** Only what wakes this thread. */
@@ -4097,9 +4097,9 @@ declare module "@cf/internal/pagelib/operations" {
   export interface SearchHit {
       n: number;
       threadId: string;
-      /** As it was when the search was read. A new name alone does not move a watch. */
+      /** The thread's name now. */
       threadName?: string;
-      /** The thread's, in the same way. */
+      /** The thread is archived now. */
       archived: boolean;
       itemId: string;
       /** The message's number in its thread. */

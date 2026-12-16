@@ -220,8 +220,8 @@ func (m *Manager) purgeIdentity(ctx context.Context, name string) ([]string, err
 	var logs *logBuffer
 	if e, ok := m.entry(name); ok {
 		logs = e.logs
-		m.stopActor(e, StateDisabled)
 		m.unregister(name)
+		m.stopActor(e, StateDisabled)
 	}
 	removed := m.discard(ctx, name, logs, "the plugin was replaced by another source")
 	if _, err := m.purgeSecretsAndData(ctx, name); err != nil {

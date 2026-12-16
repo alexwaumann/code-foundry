@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -53,7 +54,11 @@ type fakeSearches struct {
 func (f *fakeSearches) List() []search.Entry {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]search.Entry{}, f.list...)
+	out := slices.Clone(f.list)
+	for i := range out {
+		out[i].Hits = slices.Clone(out[i].Hits)
+	}
+	return out
 }
 
 func (f *fakeSearches) Get(id string) (search.Entry, error) {
@@ -79,14 +84,15 @@ func (f *fakeSearches) change(of func(*search.Entry)) {
 // follow that one or all.
 func TestSearchWatches(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		d := deps()
-		d.Bus = bus.New()
+		d := threadDeps()
+		threads := d.store
+		threads.Put(thread.Thread{ID: "s-1", Name: "One"})
 		f := &fakeSearches{list: []search.Entry{
 			{ID: "a-1", Mode: search.ModeAgent, Query: "where", CreatedAt: at(1), Status: search.StatusRunning, Unseen: true},
 			{ID: "f-1", Mode: search.ModeFind, Query: "what", CreatedAt: at(0), FindHits: 3},
 		}}
 		d.Searches = f
-		m := manager(t, d)
+		m := manager(t, d.Deps)
 		running, find := watches(t, m, "search.get", `{"id":"a-1"}`), watches(t, m, "search.get", `{"id":"f-1"}`)
 		recent, activity := watches(t, m, "search.recent", `{}`), watches(t, m, "search.activity", `{}`)
 		running.want("at first", `"mode":"SEARCH_MODE_AGENT","query":"where","createdAt":"1970-01-01T00:00:01Z","status":"SEARCH_STATUS_RUNNING"`)
@@ -121,9 +127,31 @@ func TestSearchWatches(t *testing.T) {
 				t.Errorf("done: %s, want %s", got, want)
 			}
 		}
-		// The store leaves out the hits of a thread that is gone, and says nothing.
+		recent.want("done", `"threadName":"One"`)
+
+		// What a hit says of its thread is the thread's, and the store tells of neither its new
+		// name nor that it is archived. That the thread works is in no hit.
+		rename := func(name string, archived time.Time) {
+			f.change(func(e *search.Entry) { e.Hits[0].ThreadName, e.Hits[0].Archived = name, !archived.IsZero() })
+			threads.Put(thread.Thread{ID: "s-1", Name: name, ArchivedAt: archived})
+			time.Sleep(time.Second)
+		}
+		rename("Two", time.Time{})
+		running.want("the thread was renamed", `"threadName":"Two"`)
+		rename("Two", at(9))
+		running.want("the thread was archived", `"archived":true`)
+		recent.want("a thread", `"threadName":"Two","archived":true`)
+		f.change(func(e *search.Entry) { e.Hits[0].Why = "a read would show this" })
+		threads.Put(thread.Thread{ID: "s-1", Name: "Two", ArchivedAt: at(9), Status: thread.StatusBusy})
+		threads.Put(thread.Thread{ID: "s-2", Name: "In no hit"})
+		time.Sleep(time.Second)
+		running.want("what is in no hit", "")
+		recent.want("what is in no hit", "")
+		// The store leaves out the hits of a thread that is gone.
 		f.change(func(e *search.Entry) { e.Hits = nil })
-		bus.Publish[thread.Event](d.Bus, thread.Removed{ID: "s-1"})
+		if err := threads.Remove(t.Context(), "s-1"); err != nil {
+			t.Fatal(err)
+		}
 		time.Sleep(time.Second)
 		running.want("a thread was removed", `"hits":[]`)
 		if got := told(m.ReadArtifactResource(t.Context(), "search.get", `{"id":"none"}`)); got != `not-found: there is no search with the id "none"` {

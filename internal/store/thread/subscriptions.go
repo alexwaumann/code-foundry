@@ -1016,7 +1016,14 @@ func (m *Manager) forgetLocked(id, why string) {
 	if q, ok := s.queues[id]; ok {
 		q.items = nil
 	}
+	held := s.heldOnlyLocked("")
 	s.forgetHeldLocked(id, nil)
+	left := s.heldOnlyLocked("")
+	for sid, sub := range held {
+		if _, ok := left[sid]; !ok {
+			s.changedLocked(sub.SubscriberID) // a one-shot's held wake was all that was listed of it
+		}
+	}
 	s.forgetEndedLocked(id)
 	if why == "removed" {
 		delete(s.sent, id)
@@ -1171,6 +1178,26 @@ func (m *Manager) Subscriptions(ctx context.Context, subscriber string) ([]Subsc
 	}
 	sortSubscriptions(out)
 	return out, nil
+}
+
+// Subscribed reports whether one of the subscriptions that Subscriptions lists, for every
+// subscriber, is a match. It gets them as they are stored, without the names and the status, so
+// asking costs no look at the targets. match runs under the store's lock.
+func (m *Manager) Subscribed(match func(Subscription) bool) bool {
+	s := m.subs
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.byID {
+		if r.snooze == nil && match(r.s) {
+			return true
+		}
+	}
+	for _, sub := range s.heldOnlyLocked("") {
+		if match(sub) {
+			return true
+		}
+	}
+	return false
 }
 
 // sortSubscriptions orders by subscriber, then creation, then id.

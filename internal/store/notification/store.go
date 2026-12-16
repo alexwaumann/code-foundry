@@ -622,6 +622,8 @@ func (m *Manager) prune(now time.Time) {
 		delete(m.byKey, keyOf(n.Source, n.Key))
 		delete(m.byID, id)
 	}
+	m.version++
+	bus.Publish[Event](m.opts.Bus, Changed{Snapshot: m.rebuild()})
 	m.log.Info("pruned closed notifications", "count", len(ids))
 }
 

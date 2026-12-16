@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -25,6 +26,7 @@ type ThreadStore interface {
 	Transcript(ctx context.Context, id string, q thread.TranscriptQuery) (thread.TranscriptPage, error)
 	Item(ctx context.Context, id, itemID string) (thread.Item, error)
 	PendingItems(ctx context.Context, id string) ([]thread.Item, error)
+	Subscribed(match func(thread.Subscription) bool) bool
 }
 
 // ThreadMessages are how the app's own windows get what the store has (api.ThreadMessages).
@@ -143,6 +145,70 @@ func threadOf(e thread.Event) string {
 		return e.ID
 	}
 	return ""
+}
+
+// onThreadFact is a change when what fact says of a thread is no longer what it was, or the
+// thread comes or goes: of the one with this id, or of every one that concerns takes for "". A
+// thread that works is updated all the time, so a read that shows little of it listens with
+// this and not with onThread. concerns is asked only about a thread whose fact changed.
+func onThreadFact[T comparable](d Deps, id string, fact func(thread.Thread) T, concerns func(id string) bool) plugin.Change {
+	return func(ctx context.Context, changed func()) error {
+		sub := bus.Subscribe[thread.Event](d.Bus, bus.DefaultBuffer)
+		var known map[string]T
+		look := func() {
+			known = map[string]T{}
+			for _, t := range d.Threads.Snapshot().Threads {
+				if id == "" || t.ID == id {
+					known[t.ID] = fact(t)
+				}
+			}
+		}
+		// differs reports that e changed the fact, which is then known.
+		differs := func(e thread.Event) bool {
+			switch e := e.(type) {
+			case thread.Updated:
+				if id != "" && e.Thread.ID != id {
+					return false
+				}
+				was, there := known[e.Thread.ID]
+				is := fact(e.Thread)
+				known[e.Thread.ID] = is
+				return !there || is != was
+			case thread.Removed:
+				_, there := known[e.ID]
+				delete(known, e.ID)
+				return there
+			}
+			return false
+		}
+		look()
+		go func() {
+			defer sub.Close()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case e := <-sub.C():
+					ours := true
+					if sub.Missed() {
+						look()
+					} else {
+						plugin.Guard(ctx, func() { ours = differs(e) && (concerns == nil || concerns(threadOf(e))) })
+					}
+					if ours {
+						changed()
+					}
+				}
+			}
+		}()
+		return nil
+	}
+}
+
+// onAnswering is a change when a thread comes or goes, or can no longer be asked what its
+// Claude reported since Claude Code deleted its transcript, or can again.
+func (d Deps) onAnswering(id string) plugin.Change {
+	return onThreadFact(d, id, func(t thread.Thread) bool { return t.TranscriptMissing && t.State == thread.StateDisconnected }, nil)
 }
 
 // onThreadLog is a change at the events of a thread's log that are of one of the kinds, such

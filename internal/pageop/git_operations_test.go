@@ -3,6 +3,7 @@ package pageop_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -87,5 +88,12 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 		if got := told(f.m.ReadArtifactResource(t.Context(), "git.operation.get", `{"id":"op-4"}`)); !strings.HasPrefix(got, "not-found: ") {
 			t.Errorf("something that was opened: %s", got)
 		}
+		for i := range operation.KeepLast {
+			start(operation.KindFetch, "q", fmt.Sprint("/many/", i), nil)
+			step <- struct{}{}
+		}
+		f.want("others took its place", map[string][]string{
+			"git.operations": {`{"operations":[]}`}, "git.operation.get": {"not-found: "}, "git.operation.output": {"not-found: "},
+		})
 	})
 }

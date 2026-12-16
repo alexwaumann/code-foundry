@@ -95,6 +95,8 @@ const SOURCES: Record<string, readonly EventSource[]> = {
   repo: [EventSource.GH],
   terminal: [EventSource.TERMINAL],
   thread: [EventSource.THREAD_LIST, EventSource.PROJECT, EventSource.WORKSPACE, EventSource.ACTION],
+  // How the target of a subscription is doing: a thread, a run, a pull request or a plugin.
+  "thread.subscriptions": [EventSource.THREAD_LIST, EventSource.ACTION, EventSource.GH, EventSource.PLUGIN],
   workspace: [EventSource.WORKSPACE],
 };
 
@@ -113,13 +115,13 @@ async function* changes(world: World, resource: string, signal: AbortSignal) {
   if (resource === "git.changes" || resource === "git.refs" || resource === "file.stat") void pass(world.checkoutReads.subscribe(signal));
   for (const other of own?.others ?? []) void pass(other).catch(() => {});
   if (ofThreads) void pass(world.logs.follow(signal));
-  // How the target of a subscription is doing comes from everywhere.
-  if (resource === "thread.subscriptions") void pass(setInterval(15_000, undefined, { signal })).catch(() => {});
+  // Nothing tells of a timer that is due.
+  if (resource === "thread.subscriptions") void pass(setInterval(600_000, undefined, { signal })).catch(() => {});
   if (resource === "terminal.text" || resource === "action.run.output") void pass(world.printed.subscribe(signal));
   const others = appChanges(world, resource, signal);
   if (others) void pass(others);
   // As the daemon, a file is asked for every second, and only another answer is news.
-  if (resource === "file.stat" || resource === "ember.memory.list") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
+  if (resource === "file.stat") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
   const all = reasons.subscribe(signal, [null]);
   // A thread changes all the time while it works, so its watches have at most 10 values a second.
   yield* ofThreads ? paced(all, 100) : all;

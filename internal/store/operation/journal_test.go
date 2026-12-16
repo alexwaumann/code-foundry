@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
@@ -40,6 +41,47 @@ func TestLastPerDirectory(t *testing.T) {
 	if l := j.Snapshot().Last; len(l) != KeepLast || l[KeepLast-1].WorktreePath != "/many/0" {
 		t.Errorf("%d directories, the oldest %s", len(l), l[len(l)-1].WorktreePath)
 	}
+}
+
+// Whoever lists what one project did hears that an operation left the snapshot, which is the
+// doing of another project's.
+func TestForgotten(t *testing.T) {
+	b := bus.New()
+	j := NewJournal(b, nil)
+	e := newExecutor(t, j, 1)
+	run := func(kind Kind, dir string) Op {
+		t.Helper()
+		op, err := e.Submit(t.Context(), Request{Op: Op{Kind: kind, WorktreePath: dir}, Body: func(context.Context, *Run) (string, string, error) { return "", "", nil }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return op
+	}
+	sub := bus.Subscribe[Forgotten](b, 8)
+	defer sub.Close()
+	forgotten := func(when string, want ...Op) {
+		t.Helper()
+		var got []Op
+		for len(sub.C()) > 0 {
+			got = append(got, (<-sub.C()).Ops...)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: forgot %+v, want %+v", when, got, want)
+		}
+	}
+	opened := run(KindReveal, "/a")
+	first := run(KindFetch, "/a")
+	third := run(KindReveal, "/b")
+	for range KeepFinished - 3 {
+		run(KindReveal, "/b")
+	}
+	forgotten("while there is room")
+	run(KindReveal, "/b")
+	forgotten("one too many", opened)
+	run(KindReveal, "/b")
+	forgotten("one that is still the last of its directory", first)
+	run(KindFetch, "/a")
+	forgotten("a later one of its directory", third, first)
 }
 
 type runnerFunc func(context.Context, Cmd) Result

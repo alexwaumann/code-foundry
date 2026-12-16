@@ -60,6 +60,15 @@ func (p threadCheckouts) Changes(a pageapi.ThreadIDArgs) []plugin.Change {
 		plugin.On(p.Bus, func(e project.GitStatusChanged) bool {
 			return works(e.ProjectID)
 		}),
+		plugin.On(p.Bus, func(e project.Event) bool { // its name, and whether it is registered
+			switch e := e.(type) {
+			case project.ProjectUpdated:
+				return works(e.Project.ID)
+			case project.ProjectRemoved:
+				return works(e.ID)
+			}
+			return false
+		}),
 		p.setupChange(func(r action.Run) bool { return works(r.ProjectID) }),
 		plugin.On[workspace.Event](p.Bus, nil), // there are few, and they change seldom
 	)}

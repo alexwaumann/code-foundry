@@ -167,7 +167,7 @@ func (s *Store) finishReset(ctx context.Context, p resetIntent) error {
 			return err
 		}
 	}
-	if err := writeAtomicFile(filepath.Join(dir, memoryFile), []byte(defaultMemory), true); err != nil {
+	if err := s.writeMemory(defaultMemory, true); err != nil {
 		return err
 	}
 	if err := s.writeSeed(s.emptySeed()); err != nil {

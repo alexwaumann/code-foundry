@@ -160,7 +160,7 @@ export function threadRefusal(world: World, resource: string, thread: string): s
 /** What a watch of one of these looks again for: the events, and whatever else. */
 export function ownSources(world: World, resource: string, signal: AbortSignal): { events: EventSource[]; others: AsyncIterable<unknown>[] } | undefined {
   switch (resource.split(".")[0]) {
-    case "ember": return { events: [], others: [world.ember.watch(signal)] };
+    case "ember": return { events: [], others: [world.ember.watch(signal), world.ember.wroteMemory.subscribe(signal)] };
     case "memory": return { events: [EventSource.MEMORY], others: [] };
     // A thread that is gone takes its messages out of every search.
     case "search": return { events: [EventSource.THREAD_LIST], others: [world.searches.watchRecent(signal)] };

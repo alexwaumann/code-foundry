@@ -299,6 +299,50 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 	e.waitState("hello", plugin.StateRunning)
 }
 
+// lastCommands is the registry of a plugin store, which calls gone once a plugin's commands
+// went.
+type lastCommands struct {
+	*command.Registry
+	gone func()
+}
+
+func (r lastCommands) ReplacePrefix(prefix string, cmds []command.Command) error {
+	err := r.Registry.ReplacePrefix(prefix, cmds)
+	if len(cmds) == 0 {
+		r.gone()
+	}
+	return err
+}
+
+// Whoever lists the commands reads them again when a plugin changed, so a plugin that is
+// disabled tells of a change after its commands went.
+func TestChangedFollowsTheCommands(t *testing.T) {
+	var sub *bus.Subscription[plugin.Event]
+	e := newEnv(t, nil)
+	e.opts.Commands = lastCommands{e.reg, func() {
+		for sub != nil && len(sub.C()) > 0 {
+			<-sub.C()
+		}
+	}}
+	e.install(e.opts.Dir, "hello", "ok", testManifest("hello"))
+	m := e.start()
+	if _, err := m.Enable(context.Background(), "hello", true); err != nil {
+		t.Fatal(err)
+	}
+	e.waitState("hello", plugin.StateRunning)
+	sub = bus.Subscribe[plugin.Event](e.opts.Bus, 256)
+	defer sub.Close()
+	if _, err := m.Disable(context.Background(), "hello"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := e.reg.Get("plugin.hello.greet"); ok {
+		t.Error("its command is still there")
+	}
+	if len(sub.C()) == 0 {
+		t.Error("nothing was told after its commands went")
+	}
+}
+
 func TestDeclaredAPIGetsTheEndpoint(t *testing.T) {
 	e := newEnv(t, nil)
 	mf := testManifest("hello")

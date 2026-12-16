@@ -874,8 +874,10 @@ func (r *runner) onThreadCmd(cmd threadCmd) {
 		return
 	case cmd.send != nil && !r.st.initialized:
 		rep.item, rep.err = r.queue(cmd.send)
+		r.publishStatusNow()
 	case cmd.send != nil:
 		rep.item, rep.err = r.sendMessage(cmd.send)
+		r.publishStatusNow()
 	case cmd.effort != nil:
 		rep.thread = r.setEffort(*cmd.effort)
 	case cmd.restart:
@@ -896,6 +898,7 @@ func (r *runner) onThreadCmd(cmd threadCmd) {
 		r.onSnoozeEnded(*cmd.snoozeEnded)
 	default:
 		rep.item, rep.err = r.respond(cmd.requestID, cmd.decision)
+		r.publishStatusNow()
 	}
 	cmd.reply <- rep
 	r.maybeRestart()

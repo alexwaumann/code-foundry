@@ -516,9 +516,9 @@ func (m *Manager) reloadLocked(ctx context.Context) error {
 	}
 	m.mu.Unlock()
 	for _, e := range gone {
+		m.unregister(e.name)
 		m.stopActor(e, StateDisabled)
 		m.syncDevWatchGone(e.name)
-		m.unregister(e.name)
 		m.forget(ctx, e.name, nil, "the plugin was removed")
 		m.surf.dropIssues(e.name)
 		m.mu.Lock()
@@ -557,12 +557,12 @@ func (m *Manager) apply(ctx context.Context, name string, f found, r row, restar
 
 	switch {
 	case f.err != nil:
-		m.stopActor(e, StateFailed)
 		m.unregister(name)
+		m.stopActor(e, StateFailed)
 		m.update(name, nil, func(e *entry) { e.state = StateFailed })
 	case !r.Enabled:
-		m.stopActor(e, StateDisabled)
 		m.unregister(name)
+		m.stopActor(e, StateDisabled)
 	default:
 		m.register(e)
 		m.dropUndeclaredWakes(name, f.manifest, e.logs)
@@ -715,9 +715,9 @@ func (m *Manager) Disable(ctx context.Context, name string) (Plugin, error) {
 		return Plugin{}, err
 	}
 	m.update(name, nil, func(e *entry) { e.row = r })
+	m.unregister(name)
 	m.stopActor(e, StateDisabled)
 	m.syncDevWatch(name)
-	m.unregister(name)
 	m.forget(ctx, name, e.logs, "the plugin was disabled")
 	e.logs.add("host", "", "disabled")
 	return m.public(name), nil

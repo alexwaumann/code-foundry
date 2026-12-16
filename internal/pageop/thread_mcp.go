@@ -48,7 +48,7 @@ func (p threadMCP) Read(ctx context.Context, a pageapi.ThreadIDArgs) (out pageap
 }
 
 func (p threadMCP) Changes(a pageapi.ThreadIDArgs) []plugin.Change {
-	return []plugin.Change{p.onThreadLog(a.ID, thread.McpChanged{})}
+	return []plugin.Change{p.onThreadLog(a.ID, thread.McpChanged{}), p.onAnswering(a.ID)}
 }
 
 var (

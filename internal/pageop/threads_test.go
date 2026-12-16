@@ -130,7 +130,7 @@ var threadWatches = []struct {
 	every    time.Duration // it also reads at this interval
 }{
 	{"thread.list", `{}`, []string{"the thread", "another thread"}, 0},
-	{"thread.list", `{"project":"p-1"}`, []string{"the thread", "a project"}, 0},
+	{"thread.list", `{"project":"p-1"}`, []string{"the thread", "a project", "its project"}, 0},
 	{"thread.list", `{"workspace":"w-1"}`, []string{"the thread", "a workspace"}, 0},
 	{"thread.get", `{"id":"00a1"}`, []string{"the thread"}, 0},
 	{"thread.agents", `{"id":"s-0000000000a1"}`, []string{"the thread"}, 0},
@@ -141,9 +141,9 @@ var threadWatches = []struct {
 	{"thread.transcript", `{"id":"s-0000000000a1"}`, []string{"an item", "an item's change", "an item's text", "a new conversation"}, 0},
 	{"thread.mcp", `{"id":"s-0000000000a1"}`, []string{"its MCP servers"}, 0},
 	{"thread.commands", `{"id":"s-0000000000a1"}`, []string{"its slash commands"}, 0},
-	{"thread.subscriptions", `{"id":"s-0000000000a1"}`, []string{"its subscriptions"}, 15 * time.Second},
-	{"thread.subscriptions", `{}`, []string{"its subscriptions", "another's subscriptions"}, 15 * time.Second},
-	{"thread.checkouts", `{"id":"s-0000000000a1"}`, []string{"the thread", "a workspace", "its project's checkouts", "its project's setup"}, 0},
+	{"thread.subscriptions", `{"id":"s-0000000000a1"}`, []string{"its subscriptions"}, 10 * time.Minute},
+	{"thread.subscriptions", `{}`, []string{"its subscriptions", "another's subscriptions"}, 10 * time.Minute},
+	{"thread.checkouts", `{"id":"s-0000000000a1"}`, []string{"the thread", "a workspace", "its project", "its project's checkouts", "its project's setup"}, 0},
 	{"thread.removed", `{}`, []string{"a removed thread"}, 10 * time.Minute},
 }
 
@@ -176,6 +176,7 @@ func TestThreadWatches(t *testing.T) {
 		"its project's setup":         publish[action.Event](action.RunUpdated{Run: action.Run{ProjectID: "p-1", Trigger: action.TriggerWorktreeCreate}}),
 		"another project's setup":     publish[action.Event](action.RunUpdated{Run: action.Run{ProjectID: "p-2", Trigger: action.TriggerWorktreeCreate}}),
 		"an action the user ran":      publish[action.Event](action.RunUpdated{Run: action.Run{ProjectID: "p-1", Trigger: action.TriggerUser}}),
+		"its project":                 publish[project.Event](project.ProjectUpdated{Project: project.Project{ID: "p-1", Name: "new"}}),
 		"a project":                   publish[project.Event](project.ProjectRemoved{ID: "p-9"}),
 		"a workspace":                 publish[workspace.Event](workspace.Removed{ID: "w-9"}),
 	}

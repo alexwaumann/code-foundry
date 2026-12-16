@@ -380,6 +380,17 @@ func (r *runner) checkStatus() {
 	}
 }
 
+// publishStatusNow is publishStatus without waiting for the debounce, which is there for
+// what streams from Claude: for a change that somebody made, whose effect the next read has
+// to show.
+func (r *runner) publishStatusNow() {
+	if r.debounce != nil {
+		r.debounce.Stop()
+		r.debounce = nil
+	}
+	r.publishStatus()
+}
+
 // publishStatus publishes and persists the status. Persisting every change
 // (debounced, a handful per turn) is what lets a thread that is waiting on the user
 // still say so after the daemon dies without a clean shutdown. A new request that

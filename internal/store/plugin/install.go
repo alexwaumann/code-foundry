@@ -841,8 +841,8 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 	if ok {
 		logs = e.logs
 		m.update(name, nil, func(e *entry) { e.row = r })
-		m.stopActor(e, StateDisabled)
 		m.unregister(name)
+		m.stopActor(e, StateDisabled)
 	}
 	// Even when private data is retained, reinstalling requires a new
 	// user decision for cross-plugin access in either direction.

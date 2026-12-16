@@ -61,9 +61,10 @@ func (p emberMemoryList) Read(context.Context, pageapi.None) (pageapi.EmberMemor
 	return out, nil
 }
 
-// Changes looks at the file itself: the user may edit it, and the store tells nobody of a write.
+// Changes are the store's writes, and those of the user, who may edit the file: a look at it
+// each second finds them.
 func (p emberMemoryList) Changes(pageapi.None) []plugin.Change {
-	return []plugin.Change{p.statChange(p.Ember.MemoryPath())}
+	return []plugin.Change{plugin.On[ember.MemoryChanged](p.Bus, nil), p.statChange(p.Ember.MemoryPath())}
 }
 
 // emberVersions is the saved results of a task.

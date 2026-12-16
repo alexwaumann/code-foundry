@@ -127,10 +127,12 @@ var covered = map[string][]string{
 	"topic project.Event":               {"project.list", "project.get", "git.worktrees", "git.worktree", "git.changes"},
 	"topic workspace.Event":             {"workspace.list", "workspace.get"},
 	"topic operation.Event":             {"git.operations"}, // it also says what the app opened in an editor, Finder or the browser, of which nothing is left to tell
+	"topic operation.Forgotten":         {"git.operations", "git.operation.get", "git.operation.output"},
 	"topic operation.OutputChanged":     {"git.operation.output"},
 	"topic dictation.Changed":           {"dictation.status"},
 	"topic dictation.SessionEvent":      {"dictation.session"},
 	"topic ember.Changed":               {"ember.board", "ember.request.list", "ember.followup.list", "ember.status"},
+	"topic ember.MemoryChanged":         {"ember.memory.list"},
 	"topic memory.Event":                {"memory.get"},
 	"topic search.Activity":             {"search.activity"},
 	"topic search.Changed":              {"search.get", "search.recent"},

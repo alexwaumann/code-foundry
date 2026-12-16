@@ -669,10 +669,13 @@ export class MockEmber {
     const date = memoryDate();
     if (this.reTaught(f)) this.saveMemory({ kind: "historical", text: f }, "MEMORY.md · Notes");
     else this.memory.push({ id: `md-${crypto.randomUUID()}`, kind: "historical", text: f, source: "MEMORY.md · Notes", date });
+    this.wroteMemory.publish(null);
     return `- ${date}: ${f}`;
   }
 
   memory: EmberMemoryEntry[] = [];
+  /** Each write of it but a reset's, which the board tells of (ember.MemoryChanged). */
+  readonly wroteMemory = new Hub<null>();
   // No model in the mock. Keep only the fingerprints needed to recognize
   // a deliberate re-teaching through the legacy remember command.
   private readonly salt = crypto.randomUUID();
@@ -718,6 +721,7 @@ export class MockEmber {
     if (bytes(prompt) > 32 * 1024) throw new EmberError("precondition", "saved Ember memory is full (32 KiB)");
     if (old && old.text !== text) this.exclude(old.text);
     this.memory = next;
+    this.wroteMemory.publish(null);
     return e;
   }
 
@@ -731,6 +735,7 @@ export class MockEmber {
     const entry = this.entry(id);
     this.exclude(entry.text);
     this.memory = this.memory.filter((v) => v !== entry);
+    this.wroteMemory.publish(null);
     return entry;
   }
 

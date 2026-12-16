@@ -3,9 +3,12 @@ package thread
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // newGroupEnv is n children of one parent in wake group g, all working.
@@ -330,5 +333,48 @@ func (e *env) leftByStop(id string, s step) {
 	th.StatusChangedAt = time.Now()
 	if err := saveThread(context.Background(), e.m.opts.DB, th); err != nil {
 		e.t.Fatal(err)
+	}
+}
+
+// A one-shot that fired is listed as long as its wake is held, Subscribed knows it as the list
+// does, and whoever has the list hears that its thread took it along.
+func TestHeldWakeGoesWithItsThread(t *testing.T) {
+	t.Parallel()
+	b := newGroupEnv(t, 2)
+	once := b.kids[0].ID
+	if _, err := b.m.Unsubscribe(b.ctx(), UnsubscribeOptions{ID: b.subs[0]}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.m.Subscribe(b.ctx(), SubscribeOptions{SubscriberID: b.parent.ID, TargetThreadID: once, Group: "g"}); err != nil {
+		t.Fatal(err)
+	}
+	listed := func(when string, want bool) {
+		t.Helper()
+		subs, err := b.m.Subscriptions(b.ctx(), b.parent.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		of := func(s Subscription) bool { return s.TargetID == once }
+		if in, known := slices.ContainsFunc(subs, of), b.m.Subscribed(of); in != want || known != want {
+			t.Errorf("%s: listed %t, Subscribed %t, want %t", when, in, known, want)
+		}
+	}
+	listed("at first", true)
+	b.setStep(once, finished)
+	b.waitFor(b.parent.ID, "the wake held", func(Thread) bool {
+		b.m.subs.mu.Lock()
+		defer b.m.subs.mu.Unlock()
+		return len(b.m.subs.heldOnlyLocked(b.parent.ID)) == 1
+	})
+	listed("once it fired", true)
+	b.setStep(once, step{st: StateDisconnected, status: StatusIdle})
+	changed := bus.Subscribe[SubscriptionsChanged](b.bus, 16)
+	defer changed.Close()
+	if _, err := b.m.Archive(b.ctx(), once, true); err != nil {
+		t.Fatal(err)
+	}
+	listed("once the thread was archived", false)
+	if len(changed.C()) == 0 {
+		t.Error("the subscriber's list changed and nobody was told")
 	}
 }

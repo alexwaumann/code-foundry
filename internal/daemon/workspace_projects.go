@@ -31,7 +31,8 @@ type workspaceMembers interface {
 }
 
 // startWorkspaceProjects drops unregistered projects from workspaces: the ones gone
-// already now, then each one the project store removes. The returned func stops it.
+// already now, then each one the project store removes, and after dropped events the ones gone by
+// then. The returned func stops it.
 func startWorkspaceProjects(ctx context.Context, log *slog.Logger, ws workspaceMembers, projects func() *project.Snapshot, b *bus.Bus) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	events := bus.Subscribe[project.Event](b, 256)
@@ -40,9 +41,12 @@ func startWorkspaceProjects(ctx context.Context, log *slog.Logger, ws workspaceM
 			log.Warn("drop an unregistered project from workspaces", "project", id, "err", err)
 		}
 	}
-	for _, id := range unregisteredMembers(ws.Snapshot(), projects()) {
-		drop(id)
+	dropUnregistered := func() {
+		for _, id := range unregisteredMembers(ws.Snapshot(), projects()) {
+			drop(id)
+		}
 	}
+	dropUnregistered()
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		defer events.Close()
@@ -53,6 +57,10 @@ func startWorkspaceProjects(ctx context.Context, log *slog.Logger, ws workspaceM
 			case ev, open := <-events.C():
 				if !open {
 					return
+				}
+				if events.Missed() {
+					dropUnregistered()
+					continue
 				}
 				if e, ok := ev.(project.ProjectRemoved); ok {
 					drop(e.ID)

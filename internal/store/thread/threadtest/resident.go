@@ -106,6 +106,12 @@ func (f *Fake) ResetResident(ctx context.Context, id string, expected thread.Ite
 		bus.Publish[thread.Event](f.bus, thread.RetiredUsage{Buckets: f.retired})
 	}
 	bus.Publish(f.bus, thread.SubscriptionsChanged{SubscriberID: id})
+	if current.Commands != nil {
+		bus.Publish[thread.ThreadEvent](f.bus, thread.SlashCommandsChanged{ThreadID: id, Seq: current.Seq + 1})
+	}
+	if current.Mcp != nil {
+		bus.Publish[thread.ThreadEvent](f.bus, thread.McpChanged{ThreadID: id, Seq: current.Seq + 1})
+	}
 	bus.Publish[thread.ThreadEvent](f.bus, thread.ItemsReset{ThreadID: id, Seq: current.Seq + 1})
 	return nil
 }

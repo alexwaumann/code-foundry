@@ -3,6 +3,7 @@ package pageop
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -48,7 +49,31 @@ func (p searchGet) Read(_ context.Context, a pageapi.SearchArgs) (pageapi.Search
 }
 
 func (p searchGet) Changes(a pageapi.SearchArgs) []plugin.Change {
-	return []plugin.Change{calm(plugin.On(p.Bus, func(e search.Changed) bool { return e.ID == a.ID })), p.threadGone()}
+	return []plugin.Change{calm(
+		plugin.On(p.Bus, func(e search.Changed) bool { return e.ID == a.ID }),
+		p.hitChanged(func() []search.Entry {
+			e, _ := p.Searches.Get(a.ID)
+			return []search.Entry{e}
+		}),
+	)}
+}
+
+// hitChanged is a change when a hit of entries says another thing of its thread: its name, or
+// whether it is archived. A thread that is removed takes its hits with it, and entries no
+// longer says that it had any.
+func (d Deps) hitChanged(entries func() []search.Entry) plugin.Change {
+	type shown struct {
+		name     string
+		archived bool
+	}
+	return onThreadFact(d, "", func(t thread.Thread) shown { return shown{t.Name, !t.ArchivedAt.IsZero()} }, func(id string) bool {
+		if _, there := d.Threads.Snapshot().Thread(id); !there {
+			return true
+		}
+		return slices.ContainsFunc(entries(), func(e search.Entry) bool {
+			return slices.ContainsFunc(e.Hits, func(h search.Hit) bool { return h.ThreadID == id })
+		})
+	})
 }
 
 // threadGone is a thread that was removed, which takes its messages out of every search.
@@ -71,7 +96,7 @@ func (p searchRecent) Read(context.Context, pageapi.None) (pageapi.SearchHistory
 }
 
 func (p searchRecent) Changes(pageapi.None) []plugin.Change {
-	return []plugin.Change{calm(plugin.On[search.Changed](p.Bus, nil)), p.threadGone()}
+	return []plugin.Change{calm(plugin.On[search.Changed](p.Bus, nil), p.hitChanged(p.Searches.List))}
 }
 
 // searchEntry is what a page gets of a search.
