@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { ChevronDown, CircleAlert, CircleCheck, CircleDashed, CircleDot, CircleX, ExternalLink, Eye, ShieldAlert } from "@cf/icons";
-import { view, useView, type PullRequestDetail } from "@cf/view";
+import { view, useView } from "@cf/view";
+import type { Detail } from "./data.js";
 import type { Links } from "./discussion.js";
 import type { EditorProps } from "./compose.js";
 import { checkSummary, checkTone, readiness, taskLabels } from "./readiness.js";
 
 type Props = Omit<EditorProps, "close"> & { links: Links };
 
-function Runs({ detail, links, fix }: { detail: PullRequestDetail; links: Links; fix?: () => void }) {
+function Runs({ detail, links, fix }: { detail: Detail; links: Links; fix?: () => void }) {
   const [all, expand] = useState(false);
   const summary = checkSummary(detail);
   const { total, text, failure, waiting, passed } = summary;

@@ -16,6 +16,7 @@ import { useWidthOver } from "./useWindow.js";
 /** From this width the files have a column of their own. Narrower they are in the menu alone. */
 const BESIDE = 680;
 const MENU = 360;
+const fields = ["detail.lastError", "detail.pullRequest.headSha", "detail.pullRequest.baseSha", "detail.pullRequest.headRef", "detail.pullRequest.baseRef", "detail.pullRequest.url"] as const;
 
 /** The keys go through the files as soon as the menu is open. */
 function toList(e: Event) {
@@ -31,7 +32,8 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   const { act, problem, setProblem } = useAct();
   const [query, setQuery] = useDraft("filter", "");
   const [menu, setMenu] = useState(false);
-  const { data: answer, error: unread } = useResource("pr.detail", target);
+  // From "pr.detail", since "pr.diff" is of the head commit that this one has. "pr.summary" can have a newer one already.
+  const { data: answer, error: unread } = useResource("pr.detail", target, fields);
   const detail = answer?.detail;
   const pr = detail?.pullRequest;
   const { data, error: failed, code, reload } = usePullRequestDiff(pr ? { ...target, headSha: pr.headSha, baseSha: pr.baseSha } : null);
@@ -77,7 +79,7 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
         <PopoverContent align="end" className="menu" style={{ height: Math.min(MENU, 44 + files.length * ROW) }} onOpenAutoFocus={toList}>{list}</PopoverContent>
       </Popover>}
       <Layout look={look} />
-      {detail && pr && <Review target={target} detail={detail} head={data?.headSha || pr.headSha} onProblem={setProblem} />}
+      <Review target={target} head={data?.headSha || pr?.headSha} onProblem={setProblem} />
     </div>
     {problem && <Notice>{problem}</Notice>}
     {data?.truncated && <Notice>The diff is over 4 MiB: showing its first {count(totals.files, "file")}. <button type="button" className="link" onClick={onGitHub}>Open on GitHub</button></Notice>}

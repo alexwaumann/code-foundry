@@ -1,30 +1,51 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@cf/ui";
 import { ExternalLink, GitPullRequest, Search, X } from "@cf/icons";
-import { VirtualList, useDraft, useResource, view, type GetDashboardResponse, type PullRequestTarget } from "@cf/view";
+import { VirtualList, useDraft, view, type PullRequestTarget } from "@cf/view";
 import { columns } from "./columns.js";
 import { Cells, TableHeading } from "./queueTable.js";
 import { useWidth } from "./width.js";
 import { Charts } from "./charts.js";
 import { Empty, Time, useActions, useClock } from "./common.js";
 import { queueItems, summaries, updated } from "./dashboard.js";
+import { useBoard, useStatus, type Board as Lists } from "./data.js";
 import { filtered, groups, key, queues, sections, target, type Section } from "./model.js";
 
 export function Queue({ hosted }: { hosted: boolean }) {
-  const { data, error } = useResource("pr.dashboard", { projects: true });
-  if (data?.dashboardsDisabled) return <Empty title="Pull request dashboards are off" detail="Enable dashboards in Source control settings to see your queues." />;
-  if (!data) return <Empty title={error ? "Couldn’t load pull requests" : "Loading pull requests…"} detail={error} />;
-  const cached = data.fetchedAt || data.projectsFetchedAt || data.reviewRequested.length || data.authored.length ||
+  const { data, error } = useBoard();
+  const status = useStatus().data;
+  if (status?.dashboardsDisabled) return <Empty title="Pull request dashboards are off" detail="Enable dashboards in Source control settings to see your queues." />;
+  if (!data || !status) return <Empty title={error ? "Couldn’t load pull requests" : "Loading pull requests…"} detail={error} />;
+  const cached = status.fetchedAt || status.projectsFetchedAt || data.reviewRequested.length || data.authored.length ||
     data.reviewed.length || data.recentlyMerged.length || data.projectOpen?.pullRequests.length || data.projectMerged?.pullRequests.length;
   if (!cached) {
-    if (!data.authenticated) return <Empty title="Connect GitHub" detail={data.lastError || "Sign in with gh auth login to see your pull requests."} />;
-    const issue = error || data.lastError || data.projectsLastError;
+    if (!status.authenticated) return <Empty title="Connect GitHub" detail={status.lastError || "Sign in with gh auth login to see your pull requests."} />;
+    const issue = error || status.lastError || status.projectsLastError;
     return <Empty title={issue ? "Couldn’t load pull requests" : "Loading pull requests…"} detail={issue} />;
   }
-  return <Board data={data} error={error} hosted={hosted} />;
+  return <Board data={data} hosted={hosted} />;
 }
 
-function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: string; hosted: boolean }) {
+function Freshness({ now }: { now: number }) {
+  const { data } = useStatus();
+  const fetchedAt = data && updated(data);
+  const stale = fetchedAt && now - Date.parse(fetchedAt) > 300000;
+  return <span className={stale ? "warning" : ""}>
+    {fetchedAt ? <>updated <Time value={fetchedAt} now={now} relative />{stale && " · stale"}</> : "Waiting for GitHub…"}
+  </span>;
+}
+
+function Problems() {
+  const { data, error } = useStatus();
+  const issues = [...new Set([error, data?.lastError, data?.projectsLastError, data?.stats?.lastError].filter(Boolean))];
+  if (!data || data.authenticated && !issues.length) return null;
+  return <div className="alert warning" role="status">
+    {!data.authenticated && <p>GitHub is disconnected. Showing cached results. Run <code>gh auth login</code> to reconnect.</p>}
+    {issues.map(issue => <p key={issue}>{issue}</p>)}
+  </div>;
+}
+
+function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
   const now = useClock();
   const { run, message } = useActions();
   const [query, setQuery] = useDraft("query", "");
@@ -133,9 +154,6 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
     hint.current = view.prefetch("pr.detail", pr);
   }
 
-  const issues = [...new Set([error, data.lastError, data.projectsLastError, data.stats?.lastError].filter(Boolean))];
-  const fetchedAt = updated(data);
-  const stale = fetchedAt && now - Date.parse(fetchedAt) > 300000;
   const partial = summary.projects.capped || summary.merged.capped;
   return <>
     <header className="headline queue-title">
@@ -147,16 +165,11 @@ function Board({ data, error, hosted }: { data: GetDashboardResponse; error?: st
         }}><Search /></Button>
       <span className="text-caption muted freshness">
         {data.viewer?.login && <><code>@{data.viewer.login}</code> · </>}
-        <span className={stale ? "warning" : ""}>
-          {fetchedAt ? <>updated <Time value={fetchedAt} now={now} relative />{stale && " · stale"}</> : "Waiting for GitHub…"}
-        </span>
+        <Freshness now={now} />
       </span>
     </header>
     <div className="board" ref={board}>
-    {(!data.authenticated || !!issues.length) && <div className="alert warning" role="status">
-      {!data.authenticated && <p>GitHub is disconnected. Showing cached results. Run <code>gh auth login</code> to reconnect.</p>}
-      {issues.map(issue => <p key={issue}>{issue}</p>)}
-    </div>}
+    <Problems />
     <Charts data={data} now={now} />
     {(showFilters || filters) && <div className="filters">
       <label className="search"><Search /><input type="search" ref={search} placeholder="Filter pull requests…" aria-label="Filter pull requests" maxLength={180}

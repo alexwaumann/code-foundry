@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownUp, ChevronDown, ExternalLink, FileCode2, GitMerge, GitPullRequest, GitPullRequestClosed } from "@cf/icons";
-import { Markdown, VirtualList, useDraft, type MarkdownProps, type PullRequestReviewThread, type PullRequestComment, type PullRequestDetail } from "@cf/view";
+import { Markdown, VirtualList, useDraft, type MarkdownProps, type PullRequestReviewThread, type PullRequestComment } from "@cf/view";
+import type { Detail } from "./data.js";
 import { Avatar } from "./images.js";
 import { Empty, Time } from "./common.js";
 import { type activity, conversation } from "./model.js";
@@ -31,7 +32,7 @@ function Comment({ comment, now, links, timeline }: { timeline?: boolean; commen
 }
 
 export function Discussion({ detail, now, links, timeline }: {
-  detail: PullRequestDetail; now: number; links: Links; timeline?: ReturnType<typeof activity>;
+  detail: Detail; now: number; links: Links; timeline?: ReturnType<typeof activity>;
 }) {
   const [oldest, setOldest] = useDraft("oldestComments", false);
   const [collapsed, setCollapsed] = useDraft("hideComments", false);

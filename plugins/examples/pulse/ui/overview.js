@@ -1,15 +1,15 @@
 import { createElement as h, useEffect, useMemo } from 'react'
 import { Pin, PinOff } from '@cf/icons'
 import { Button } from '@cf/ui'
-import { Sortable, VirtualList, useDraft, usePreference, useThreads, view } from '@cf/view'
+import { Sortable, VirtualList, useDraft, usePreference, useResource, view } from '@cf/view'
 import { lastActive, mount, Status, status, time } from './app.js'
 
 /**
- * @param {readonly import('@cf/view').ThreadSummary[]} threads
+ * @param {readonly import('./app.js').Thread[]} threads
  * @param {string[]} pins
  */
 function groupThreads(threads, pins) {
-  const byId = new Map(threads.filter(t => !t.archivedAt).map(t => [t.id, t]))
+  const byId = new Map(threads.map(t => [t.id, t]))
   const pinned = pins.filter(id => byId.has(id))
   const saved = new Set(pinned)
   const recent = Array.from(byId.values()).filter(t => !saved.has(t.id))
@@ -30,10 +30,14 @@ function groupThreads(threads, pins) {
   return { byId, pinned, saved, groups, all }
 }
 
+// Only what a row shows. What else moves in a thread, such as its cost, sends this page nothing.
+const shown = /** @type {const} */ (['threads.id', 'threads.name', 'threads.status', 'threads.lastActivityAt', 'threads.createdAt'])
 const emptyPins = /** @type {string[]} */ ([])
 
 function Overview() {
-  const threads = useThreads()
+  // Those that are not archived, the last active first.
+  const { data: list, error } = useResource('thread.list', { limit: 1000 }, shown)
+  const threads = list?.threads
   const [filter, setFilter] = useDraft('filter', 'All')
   const [pins, setPins] = usePreference('pins', emptyPins)
   const data = useMemo(() => threads && groupThreads(threads, pins), [threads, pins])
@@ -43,7 +47,7 @@ function Overview() {
     { id: 'waiting', label: 'Show threads needing attention', onSelect: () => setFilter('Needs attention') },
     { id: 'all', label: 'Show all threads', disabled: filter === 'All', onSelect: () => setFilter('All') },
   ]), [filter, setFilter])
-  if (!data) return h('p', { role: 'status' }, 'Loading threads…')
+  if (!data) return h('p', { role: 'status' }, error ?? 'Loading threads…')
 
   const { byId, pinned, saved: pinSet, groups, all } = data
   /** @param {string} id */

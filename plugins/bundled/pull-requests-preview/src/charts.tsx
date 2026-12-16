@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { GetDashboardResponse } from "@cf/view";
+import type { Board } from "./data.js";
 import { chartMonths, countScale } from "./dashboard.js";
 import { useWidth } from "./width.js";
 
@@ -64,7 +64,7 @@ function ActivityChart({ metric, months, active, point }: {
   </div>;
 }
 
-export function Charts({ data, now }: { data: GetDashboardResponse; now: number }) {
+export function Charts({ data, now }: { data: Board; now: number }) {
   const months = chartMonths(data, now);
   const [active, point] = useState("");
   return months.length ? <section className="charts" aria-label="GitHub activity">

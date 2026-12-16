@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { MetadataField } from "@cf/ui";
-import type { PullRequestDetail } from "@cf/view";
+import type { Detail } from "./data.js";
 import { Avatar } from "./images.js";
 import { Time } from "./common.js";
 import type { Links } from "./discussion.js";
 
-export interface MetadataProps { detail: PullRequestDetail; manage?: ReactNode; links: Links; now: number }
+export interface MetadataProps { detail: Detail; manage?: ReactNode; links: Links; now: number }
 
 export function Metadata({ detail, manage, links, now }: MetadataProps) {
   const pr = detail.pullRequest!;
