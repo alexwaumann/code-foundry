@@ -137,3 +137,57 @@ func formatScrollbackPlain(t *ghostty.Terminal) (string, error) {
 	}
 	return b.String(), nil
 }
+
+// maxTextCells bounds one read of rows: 5,000 rows at 100 columns. It keeps the actor's
+// work for a read in the low milliseconds, and the text under what a reader is given at once.
+const maxTextCells = 1 << 19
+
+// textWindow is the rows [start, end) that a read gives, of total: the newest ones, or those
+// before row before. rows 0 asks for as many as the screen has.
+func textWindow(total, cols, screen int, o TextOptions) (start, end int) {
+	end = total
+	if o.Before > 0 {
+		end = min(o.Before, total)
+	}
+	rows := o.Rows
+	if rows <= 0 {
+		rows = screen
+	}
+	rows = min(rows, max(maxTextCells/max(cols, 1), 1))
+	return max(end-rows, 0), end
+}
+
+// formatRows returns rows of t, its scrollback among them, as plain text. Call only on t's
+// owning goroutine.
+func formatRows(t *ghostty.Terminal, cols, screen uint16, o TextOptions) (Text, error) {
+	total, err := t.TotalRows()
+	if err != nil {
+		return Text{}, fmt.Errorf("total rows: %w", err)
+	}
+	out := Text{Total: int(total)}
+	out.Start, out.End = textWindow(out.Total, int(cols), int(screen), o)
+	if out.Start >= out.End || cols == 0 {
+		return out, nil
+	}
+	start, err := t.GridRef(ghostty.Point{Tag: ghostty.PointTagScreen, Y: uint32(out.Start)})
+	if err != nil {
+		return Text{}, fmt.Errorf("text start: %w", err)
+	}
+	end, err := t.GridRef(ghostty.Point{Tag: ghostty.PointTagScreen, X: cols - 1, Y: uint32(out.End - 1)})
+	if err != nil {
+		return Text{}, fmt.Errorf("text end: %w", err)
+	}
+	sel := ghostty.Selection{Start: *start, End: *end}
+	var b strings.Builder
+	err = formatTo(&b, t,
+		ghostty.WithFormatterSelection(&sel),
+		ghostty.WithFormatterFormat(ghostty.FormatterFormatPlain),
+		ghostty.WithFormatterUnwrap(o.Unwrap),
+		ghostty.WithFormatterTrim(true),
+	)
+	if err != nil {
+		return Text{}, fmt.Errorf("text: %w", err)
+	}
+	out.Text = strings.TrimRight(b.String(), "\n")
+	return out, nil
+}

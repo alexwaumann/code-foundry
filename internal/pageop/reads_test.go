@@ -64,6 +64,16 @@ func TestWrongArguments(t *testing.T) {
 		"workspace.get":   {`{}`, `{"id":""}`},
 		"git.worktree":    {`{"projectId":"p"}`, `{"projectId":"p","worktree":""}`},
 		"project.inspect": {`{}`, `{"path":""}`},
+
+		"action.get":           {`{}`, `{"id":""}`},
+		"action.last":          {`{}`, `{"threadId":"t"}`, `{"projectId":""}`},
+		"action.run.get":       {`{"id":""}`},
+		"action.run.output":    {`{"id":""}`, `{"id":"r","limit":0}`, `{"id":"r","before":0}`},
+		"terminal.get":         {`{"id":""}`},
+		"terminal.text":        {`{"id":""}`, `{"id":"t","rows":0}`, `{"id":"t","before":0}`},
+		"git.operation.get":    {`{"id":""}`},
+		"git.operation.output": {`{"id":""}`},
+		"editor.icon":          {`{}`, `{"bundleId":""}`},
 	} {
 		for _, raw := range args {
 			got := m.ReadArtifactResource(t.Context(), op, raw)

@@ -887,6 +887,9 @@ export class World {
   readonly termEvents = new Hub<TerminalEventInit>((v) => this.events.publish({ source: EventSource.TERMINAL, event: { event: { case: "terminal", value: v } } }));
   /** A checkout's files were read again (project.CheckoutChanged): its path. No client hears of it. */
   readonly checkoutReads = new Hub<string>();
+  /** A terminal or a background run printed, at most ten times a second: the daemon's TextChanged and RunOutput. */
+  readonly printed = new Hub<null>();
+  private printing = false;
   readonly projectEvents = new Hub<ProjectEventInit>((v) => {
     this.events.publish({ source: EventSource.PROJECT, event: { event: { case: "project", value: v } } });
     // A repository that became tracked or untracked is announced (mock/github.ts).
@@ -1149,6 +1152,7 @@ export class World {
   readonly backdrops = new MockBackdrops(this.settings);
   /** Actions and their runs (mock/actions.ts); terminal runs are kind=action terminals here. */
   readonly actions = new MockActions({
+    printed: () => { this.textChanged(); },
     publish: (v) => {
       this.events.publish({ source: EventSource.ACTION, event: { event: { case: "action", value: v } } });
       // The daemon hands every run_finished to the thread store (ActionRunFinished).
@@ -4956,6 +4960,16 @@ export class World {
       }
     }
     t.attach.publish({ event: { case: "output", value: { data: enc.encode(s) } } });
+    this.textChanged();
+  }
+
+  private textChanged(): void {
+    if (this.printing || this.printed.size === 0) return;
+    this.printing = true;
+    setTimeout(() => {
+      this.printing = false;
+      this.printed.publish(null);
+    }, 100);
   }
 
   /** Program output on a terminal, as if its process printed it (mock-only). */
@@ -5020,6 +5034,11 @@ export class World {
   /** TerminalService.List: every terminal by start time, then id. */
   terminalList(): TerminalInit[] {
     return [...this.terms.values()].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((t) => this.terminalMsg(t));
+  }
+
+  /** The raw output that makes what a terminal shows. */
+  terminalOutput(t: MockTerm): string {
+    return t.altScreen ? topFrame(t.tick, t.cols, t.rows) : t.history;
   }
 
   snapshot(t: MockTerm): AttachEventInit {
@@ -5123,6 +5142,7 @@ export class World {
     t.cols = cols;
     t.rows = rows;
     t.attach.publish({ event: { case: "resized", value: { cols, rows } } });
+    this.textChanged();
     if (t.altScreen && t.state === TerminalState.RUNNING) this.output(t, "\x1b[2J" + topFrame(t.tick, cols, rows));
     this.publishTerm(t);
   }

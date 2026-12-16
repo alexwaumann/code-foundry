@@ -5,10 +5,12 @@ package terminaltest
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -250,6 +252,24 @@ func (f *Fake) ScrollbackText(_ context.Context, id string) (string, error) {
 	return string(t.output), nil
 }
 
+// Text returns lines of all output so far, each as one row.
+func (f *Fake) Text(_ context.Context, id string, o terminal.TextOptions) (terminal.Text, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t, err := f.get(id)
+	if err != nil {
+		return terminal.Text{}, err
+	}
+	rows := strings.Split(strings.ReplaceAll(string(t.output), "\r\n", "\n"), "\n")
+	out := terminal.Text{End: len(rows), Total: len(rows)}
+	if o.Before > 0 {
+		out.End = min(o.Before, len(rows))
+	}
+	out.Start = max(out.End-cmp.Or(o.Rows, int(t.info.Rows)), 0)
+	out.Text = strings.TrimRight(strings.Join(rows[out.Start:out.End], "\n"), "\n")
+	return out, nil
+}
+
 // BracketedPaste reports mode 2004 as the last ESC[?2004h or ESC[?2004l Emit sent left it.
 func (f *Fake) BracketedPaste(_ context.Context, id string) (bool, error) {
 	f.mu.Lock()
@@ -280,7 +300,7 @@ func (f *Fake) Watch(ctx context.Context) (<-chan terminal.Event, error) {
 // ---- test controls ----
 
 // Emit appends program output, forwards it to attached subscribers, and then calls
-// the terminal's Observer (if any) with the chunk.
+// the terminal's Observer (if any) with the chunk. TextChanged is published at once.
 func (f *Fake) Emit(id string, data []byte) error {
 	data = slices.Clone(data)
 	if err := f.apply(id, false, func(t *fakeTerm) []terminal.AttachEvent {
@@ -293,6 +313,7 @@ func (f *Fake) Emit(id string, data []byte) error {
 	}); err != nil {
 		return err
 	}
+	bus.Publish(f.bus, terminal.TextChanged{ID: id})
 	f.observe(id, terminal.ObserveEvent{Output: data})
 	return nil
 }

@@ -38,6 +38,9 @@ type Options struct {
 	// MetadataInterval throttles title/alt-screen updates per terminal. Default 50ms
 	// (at most 20 updates per second).
 	MetadataInterval time.Duration
+	// TextInterval is how long after a change of what a terminal shows TextChanged is
+	// published, and so the least time between two of them. Default 100ms.
+	TextInterval time.Duration
 	// FactsDelay is how long after output a terminal's facts (facts.go) are read: at
 	// most one sample per FactsDelay while output keeps coming. Default 200ms.
 	FactsDelay time.Duration
@@ -71,6 +74,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.MetadataInterval <= 0 {
 		o.MetadataInterval = 50 * time.Millisecond
+	}
+	if o.TextInterval <= 0 {
+		o.TextInterval = 100 * time.Millisecond
 	}
 	if o.FactsDelay <= 0 {
 		o.FactsDelay = 200 * time.Millisecond
@@ -380,6 +386,20 @@ func (m *Manager) ScrollbackText(ctx context.Context, id string) (string, error)
 	var terr error
 	if err := a.call(ctx, func() { text, terr = a.scrollbackText() }); err != nil {
 		return "", err
+	}
+	return text, terr
+}
+
+// Text returns rows as plain text. See Store.Text.
+func (m *Manager) Text(ctx context.Context, id string, o TextOptions) (Text, error) {
+	a, err := m.actor(id)
+	if err != nil {
+		return Text{}, err
+	}
+	var text Text
+	var terr error
+	if err := a.call(ctx, func() { text, terr = a.text(o) }); err != nil {
+		return Text{}, err
 	}
 	return text, terr
 }

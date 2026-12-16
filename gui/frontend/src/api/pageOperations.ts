@@ -31,6 +31,45 @@ export const sharedArgs = 8192;
 
 /** Every operation a page can call. The daemon checks a call against the same declarations. */
 export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string, PageOperation>([
+  ["action.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["action.last", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      projectId: { type: "string", required: true },
+      threadId: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["action.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      projectId: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["action.run.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["action.run.output", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+      limit: { type: "number", required: false, min: 1 },
+      before: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["action.runs", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      projectId: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
   ["checkout.skills", {
     kind: "read", watch: false, needs: "", args: {
       checkouts: { type: "strings", required: false },
@@ -84,6 +123,18 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       base: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       head: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       path: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["editor.icon", {
+    kind: "read", watch: false, needs: "", args: {
+      bundleId: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["editor.list", {
+    kind: "read", watch: false, needs: "", args: {
+      refresh: { type: "boolean", required: false },
     },
     argsLimit: 8192,
   }],
@@ -304,6 +355,25 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       base: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       head: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       after: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["git.operation.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["git.operation.output", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["git.operations", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      projectId: { type: "string", required: false },
+      worktree: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -627,6 +697,25 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       repo: { type: "string", required: false },
       number: { type: "number", required: false },
       item: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["terminal.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["terminal.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["terminal.text", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+      rows: { type: "number", required: false, min: 1 },
+      before: { type: "number", required: false, min: 1 },
+      unwrap: { type: "boolean", required: false },
     },
     argsLimit: 8192,
   }],

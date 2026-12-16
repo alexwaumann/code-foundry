@@ -34,8 +34,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -56,8 +58,6 @@ type Deps struct {
 	Workspace codefoundryv1connect.WorkspaceServiceHandler
 	// Threads are the threads for what is read often: lists and watches.
 	Threads *Threads
-	// ActionRuns are the runs of the projects' actions, the newest first.
-	ActionRuns func() []action.Run
 	// ReadWorkspaceFolders looks at the instructions and skills in a workspace's folder again,
 	// or in all of them for "". The store tells what changed.
 	ReadWorkspaceFolders func(ctx context.Context, id string) error
@@ -76,8 +76,13 @@ type Deps struct {
 	Memory    Memory
 	Searches  Searches
 	Dictation Dictation
-	// Desktop opens things in the user's other apps.
-	Desktop desktop.Launcher
+	// Desktop opens things in the user's other apps, and knows the editors there are.
+	Desktop desktop.Store
+	// Actions are the projects' actions and their runs, Terminals the terminals, and Operations
+	// what the app does or did with Git.
+	Actions    action.Store
+	Terminals  terminal.Store
+	Operations *operation.Journal
 }
 
 var providers []func(Deps) plugin.Provider

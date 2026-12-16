@@ -127,6 +127,7 @@ func (e *Executor) run(op *Op, slot *repolock.Slot, r Request) Op {
 	ctx, cancel := context.WithTimeout(repolock.WithSlot(e.ctx, slot), timeout)
 	defer cancel()
 	x := NewRun(e.opts.Runner, op.WorktreePath)
+	x.progress = func() { e.opts.Journal.progress(op, x.output()) }
 	summary, url, err := r.Body(ctx, x)
 	if err != nil {
 		switch {
@@ -171,6 +172,9 @@ type Run struct {
 
 	runner Runner
 	out    strings.Builder
+	// progress is called when out has grown by a command or by what one printed. Nil for a
+	// query outside any operation.
+	progress func()
 }
 
 // NewRun returns a Run in dir outside any operation, for a query a store makes before it
@@ -184,6 +188,10 @@ func (x *Run) Exec(ctx context.Context, c Cmd) (Result, error) {
 		c.Dir = x.Dir
 	}
 	fmt.Fprintf(&x.out, "$ %s\n", c)
+	if x.progress != nil {
+		x.progress()
+		defer x.progress()
+	}
 	res := x.runner.Run(ctx, c)
 	// Progress lines ("Rebasing (1/1)\r") would render as one run-on line in the GUI.
 	out := strings.ReplaceAll(strings.ReplaceAll(res.Combined, "\r\n", "\n"), "\r", "\n")

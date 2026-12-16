@@ -29,6 +29,10 @@ import { fileRead, fileStat } from "./pageFiles";
 import { fileSearchReads } from "./pageFileSearch";
 import { ownReads } from "./pageOwnReads";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import {
+  actionGet, actionLast, actionList, actionRunGet, actionRunOutput, actionRuns, editorIcon, editorList, gitOperationGet, gitOperationOutput, gitOperations,
+  terminalGet, terminalList, terminalText,
+} from "./pageServices";
 import { fixturePng } from "./png";
 import { threadReads } from "./threadReads";
 import type { World } from "./world";
@@ -186,6 +190,22 @@ const reads: Record<string, Answer> = {
   ...threadReads,
   ...fileSearchReads,
   ...ownReads,
+
+  "action.list": ({ world, args }) => actionList(world, args),
+  "action.get": ({ world, args }) => actionGet(world, args as unknown as ReadTypes["action.get"][0]),
+  "action.last": ({ world, args }) => actionLast(world, args as unknown as ReadTypes["action.last"][0]),
+  "action.runs": ({ world, args }) => actionRuns(world, args),
+  "action.run.get": ({ world, args }) => actionRunGet(world, args as unknown as ReadTypes["action.run.get"][0]),
+  "action.run.output": ({ world, args }) => actionRunOutput(world, args as unknown as ReadTypes["action.run.output"][0]),
+  "terminal.list": ({ world }) => terminalList(world),
+  "terminal.get": ({ world, args }) => terminalGet(world, args as unknown as ReadTypes["terminal.get"][0]),
+  "terminal.text": ({ world, args }) => terminalText(world, args as unknown as ReadTypes["terminal.text"][0]),
+  "git.operations": ({ world, args }) => gitOperations(world, args),
+  "git.operation.get": ({ world, args }) => gitOperationGet(world, args as unknown as ReadTypes["git.operation.get"][0]),
+  "git.operation.output": ({ world, args }) => gitOperationOutput(world, args as unknown as ReadTypes["git.operation.output"][0]),
+  "editor.list": () => editorList(),
+  "editor.icon": ({ args }) => editorIcon(args as unknown as ReadTypes["editor.icon"][0]),
+
   "project.list": (read) => command(read, "project.list", {}),
   "project.get": ({ world, args }) => {
     const id = text(args.id), project = world.projects.get(id);

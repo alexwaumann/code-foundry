@@ -188,7 +188,11 @@ func gitOpsToProto(ops []operation.Op) []*v1.GitOp {
 }
 
 // gitOpToProto maps an op. operation.Kind and operation.State share the proto enums' values.
+// The app gets the output of a finished op: the events say nothing of it growing before.
 func gitOpToProto(o operation.Op) *v1.GitOp {
+	if o.FinishedAt.IsZero() {
+		o.Output = ""
+	}
 	return &v1.GitOp{
 		Id:           o.ID,
 		Kind:         v1.GitOpKind(o.Kind),

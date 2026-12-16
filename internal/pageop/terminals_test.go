@@ -1,0 +1,106 @@
+package pageop_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
+	"github.com/alexwaumann/code-foundry/internal/termlabel"
+)
+
+// A page follows the terminals, one of them and what it shows, and leaves them as they are.
+func TestTerminalsAreFollowed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := deps()
+		terms := terminaltest.New(d.Bus)
+		d.Terminals = terms
+		create := func(labels map[string]string) terminal.Terminal {
+			term, err := terms.Create(t.Context(), terminal.Spec{Argv: []string{"/bin/zsh", "-l"}, Cwd: "/w", Cols: 80, Rows: 2, Labels: labels})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return term
+		}
+		one, other := create(termlabel.QuickShell("t-1", "p", "/w")), create(map[string]string{"mine": "x"})
+		f := follow(t, d, map[string]string{
+			"terminal.list": `{}`, "terminal.get": `{"id":"` + one.ID + `"}`, "terminal.text": `{"id":"` + one.ID + `"}`,
+		})
+		f.want("at first", map[string][]string{
+			"terminal.list": {`"id":"` + one.ID + `"`, `"kind":"other"`, `"labels":[{"name":"mine","value":"x"}]`},
+			"terminal.get":  {`"kind":"shell","threadId":"t-1","projectId":"p","worktreePath":"/w","quick":true`, `"state":"running"`, `"argv":["/bin/zsh","-l"]`},
+			"terminal.text": {`{"text":"","start":0,"end":1,"total":1}`},
+		})
+
+		_ = terms.Emit(one.ID, []byte("a\r\nb\r\nc"))
+		f.want("output", map[string][]string{"terminal.text": {`{"text":"b\nc","start":1,"end":3,"total":3}`}})
+		_ = terms.Emit(other.ID, []byte("x"))
+		f.want("another one's output", nil)
+		_ = terms.SetFacts(one.ID, "/w/sub", "curl -H token=s3cret", "login --password s3cret")
+		got := f.want("a command runs", map[string][]string{"terminal.list": {`"busy":true`}, "terminal.get": {`"liveCwd":"/w/sub"`, `"busy":true`}})
+		if all := fmt.Sprint(got); strings.Contains(all, "s3cret") || strings.Contains(all, "curl") {
+			t.Errorf("a command line got out: %s", all)
+		}
+		_ = terms.SetFacts(one.ID, "/w/sub", "other", "curl -H token=s3cret")
+		f.want("another command runs", nil)
+		if n := terms.Attached(one.ID); n != 0 {
+			t.Errorf("%d attached for a page", n)
+		}
+
+		// A program that changes its title all the time is not a value each time.
+		for i := range 50 {
+			_ = terms.SetTitle(one.ID, fmt.Sprint("step ", i))
+			time.Sleep(time.Millisecond)
+		}
+		f.want("titles", map[string][]string{"terminal.list": {`"title":"step 49"`}, "terminal.get": {`"title":"step 49"`}})
+
+		_ = terms.Exit(one.ID, 3)
+		f.want("it exited", map[string][]string{"terminal.list": {`"exitCode":3`}, "terminal.get": {`"state":"exited","exitCode":3`, `"exitedAt":"`}})
+		late, err := terms.Get(t.Context(), one.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = terms.Remove(t.Context(), one.ID)
+		gone := f.want("it is removed", map[string][]string{
+			"terminal.list": {other.ID}, "terminal.get": {"not-found: "}, "terminal.text": {"not-found: "},
+		})
+		if strings.Contains(gone["terminal.list"], one.ID) {
+			t.Errorf("still listed: %s", gone["terminal.list"])
+		}
+		// Updates and removals are two topics, so one from before the removal can come now.
+		bus.Publish(d.Bus, terminal.TerminalUpdated{Terminal: late})
+		bus.Publish(d.Bus, terminal.TextChanged{ID: one.ID})
+		f.want("an older update after the removal", nil)
+		if got := told(f.m.ReadArtifactResource(t.Context(), "terminal.list", `{}`)); strings.Contains(got, one.ID) {
+			t.Errorf("it came back: %s", got)
+		}
+	})
+}
+
+// A read further back ends where the last one began, and no read is of more than 5000 rows.
+func TestTerminalTextWindow(t *testing.T) {
+	d := deps()
+	terms := terminaltest.New(d.Bus)
+	d.Terminals = terms
+	term, err := terms.Create(t.Context(), terminal.Spec{Argv: []string{"sh"}, Cols: 80, Rows: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = terms.Emit(term.ID, []byte(strings.Repeat("x\n", 6000)+"end"))
+	m := manager(t, d)
+	for args, want := range map[string]string{
+		`"rows":3`:                  `{"text":"x\nx\nend","start":5998,"end":6001,"total":6001}`,
+		`"rows":2,"before":5998`:    `{"text":"x\nx","start":5996,"end":5998,"total":6001}`,
+		`"rows":100000`:             `"start":1001,"end":6001,`,
+		`"rows":1,"unwrap":true`:    `"text":"end"`,
+		`"rows":100000,"before":10`: `"start":0,"end":10,`,
+	} {
+		if got := told(m.ReadArtifactResource(t.Context(), "terminal.text", `{"id":"`+term.ID+`",`+args+`}`)); !strings.Contains(got, want) {
+			t.Errorf("%s: %.200s, want %s", args, got, want)
+		}
+	}
+}

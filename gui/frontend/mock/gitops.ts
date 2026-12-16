@@ -67,6 +67,8 @@ export class MockGitOps {
   /** Finished ops newest first, after active ones (like the real snapshot). */
   private active: GitOp[] = [];
   private finished: GitOp[] = [];
+  /** The last finished Git op of each worktree, newest first (the snapshot's Last). */
+  private last: GitOp[] = [];
   private lanes = new Map<string, Promise<unknown>>();
   private seq = 0;
   /** Kinds whose next op fails (the fail control). */
@@ -77,12 +79,19 @@ export class MockGitOps {
   reset(): void {
     this.active = [];
     this.finished = [];
+    this.last = [];
     this.lanes.clear();
     this.failNext.clear();
   }
 
   snapshot(): GitOpsEventInit {
     return { event: { case: "snapshot", value: { ops: [...this.active, ...this.finished] } } };
+  }
+
+  /** The Git ops without the launches: those that run or wait, the last of each worktree, and the recent ones. */
+  git(): { active: GitOp[]; last: GitOp[]; recent: GitOp[] } {
+    const git = (ops: GitOp[]) => ops.filter((o) => !LAUNCHES.has(o.kind));
+    return { active: git(this.active), last: this.last, recent: git(this.finished) };
   }
 
   /**
@@ -128,6 +137,7 @@ export class MockGitOps {
         });
         this.active = this.active.filter((o) => o !== op);
         this.finished = [op, ...this.finished].slice(0, 20);
+        if (!LAUNCHES.has(kind)) this.last = [op, ...this.last.filter((o) => o.worktreePath !== op.worktreePath)].slice(0, 100);
         this.publish({ event: { case: "finished", value: clone(GitOpSchema, op) } });
         return clone(GitOpSchema, op);
       });
