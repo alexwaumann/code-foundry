@@ -46,6 +46,14 @@ func (p *fetchPool) claim(id string) bool {
 	return true
 }
 
+// busy reports whether a fetch of id is queued or running.
+func (p *fetchPool) busy(id string) bool {
+	p.init()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.running[id]
+}
+
 func (p *fetchPool) release(id string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -84,19 +92,26 @@ func (p *fetchPool) suppressing(id string, now time.Time, window time.Duration) 
 
 // fetchAsync is the fetch loop's run: it starts fetch(id) in the background and
 // returns, so the loop goes on to the next project. A project whose previous fetch
-// has not finished is skipped this round.
+// has not finished is skipped this round, and fetched again after it if somebody asked for
+// that meanwhile (FetchSoon).
 func (g *Git) fetchAsync(ctx context.Context, id string) {
 	if !g.fetches.claim(id) {
 		g.log.Debug("fetch still running; skipped this round", "project", id)
+		g.asked.wait(id)
+		if !g.fetches.busy(id) { // it ended in between
+			g.askedMeanwhile(id)
+		}
 		return
 	}
+	asked := g.asked.take(id)
 	g.wg.Go(func() {
+		defer g.askedMeanwhile(id)
 		defer g.fetches.release(id)
 		slot, err := repolock.TakeSlot(ctx, g.fetches.sem)
 		if err != nil {
 			return
 		}
 		defer slot.Release()
-		g.fetch(repolock.WithSlot(ctx, slot), id)
+		g.fetchAsked(repolock.WithSlot(ctx, slot), id, asked)
 	})
 }
