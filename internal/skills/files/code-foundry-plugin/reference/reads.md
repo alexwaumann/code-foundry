@@ -37,8 +37,8 @@ user only so many requests an hour:
 - **When something moved**: a watch of "pr.checks" asks for the checks when their counts or the
   head changed. While checks run and the app is in front, the app looks about every 15
   seconds (at eight PRs at most). `fetchedAt` moves with each request, so select `checks`.
-- **Each PR by itself**: "pr.detail" asks for everything, again and again while it is watched. It
-  is for the one PR that is open, not for rows.
+- **Each PR by itself**: "pr.detail" asks for everything, once a minute while it is watched, however
+  many watch it. It is for the one PR that is open, not for rows.
 - **Every call**: "repo.get", "repo.search" and a search with "pr.reviewers".
 
 Lists hold the first rows only. `authoredTotal`, `reviewRequestedTotal`, `reviewedTotal` and
@@ -62,7 +62,7 @@ it is, and send its own `headSha` with a merge or a review. Tell pull requests a
 const stop = cfView.watch("pr.dashboard", {}, result => {
   if (!result.ok) return showError(result.error)
   renderQueue(result.data.reviewRequested)
-})
+}, { select: ["reviewRequested.url", "reviewRequested.title"] })
 // Call stop() when leaving the queue.
 ```
 
@@ -72,8 +72,8 @@ from `@cf/view`.
 
 ```tsx
 function Title({ target }) {
-  const { data, error, loading } = useResource("pr.detail", target)
-  return <h2>{data?.detail?.pullRequest?.title ?? error ?? (loading ? "Loading…" : "No pull request")}</h2>
+  const { data, error } = useResource("pr.summary", target, ["title"])
+  return <h2>{data?.title ?? error ?? "Loading…"}</h2>
 }
 ```
 

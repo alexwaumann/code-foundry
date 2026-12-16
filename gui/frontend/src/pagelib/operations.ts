@@ -506,7 +506,7 @@ export interface ReadTypes {
     repo?: string;
     number?: number;
   }, PullRequestChecks];
-  /** The user's pull requests, the reviews asked of them and their recent activity. */
+  /** The user's pull requests, the reviews asked of them and their recent activity. Each poll moves fetchedAt and projectsFetchedAt, so a watch of all of it gets every row again about once a minute. One that selects the lists without the times hears only when a row changed. */
   "pr.dashboard": [{
     /** Also the pull requests of the user's projects, by anyone. */
     projects?: boolean;

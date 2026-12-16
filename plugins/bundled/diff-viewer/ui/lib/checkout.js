@@ -55,11 +55,10 @@ export function Checkout({ model, given }) {
     // The first file shown is the tab's from here on, or the next one to sort above it takes over.
     useEffect(() => { if (!location.path && found)
         go(at(found)); }, [location.path, found, go]);
-    const checkouts = useResource("git.worktrees", { projectId });
-    const checkout = checkouts.data?.worktrees.find((one) => one.path === worktree);
-    const branch = checkout?.status?.base;
+    const checkout = useResource("git.worktree", { projectId, worktree }, ["head", "status.base"]);
+    const branch = checkout.data?.status?.base;
     const named = [data?.base, data?.head].find((side) => side?.kind === "merge-base")?.ref ?? branch?.name;
-    const mergeBase = named ?? (checkouts.data || error ? "HEAD" : "…");
+    const mergeBase = named ?? (checkout.data || checkout.error || error ? "HEAD" : "…");
     const names = { base: sideName(base, mergeBase), head: sideName(head, mergeBase), mergeBase };
     const compared = `${names.head} against ${names.base}`;
     const same = `${names.head} and ${names.base} are the same here.`;
@@ -67,7 +66,7 @@ export function Checkout({ model, given }) {
     const hasCommits = !hide.length && !paths;
     const of = visit?.back ?? location;
     // What moves the list: the commit that is checked out, the base branch, and a branch or a tag that is a side.
-    const stamp = checkouts.data || checkouts.error ? JSON.stringify([checkout?.head, branch, !visit && [data?.base, data?.head].map((side) => side?.kind === "ref" && side.commit)]) : null;
+    const stamp = checkout.data || checkout.error ? JSON.stringify([checkout.data?.head, branch, !visit && [data?.base, data?.head].map((side) => side?.kind === "ref" && side.commit)]) : null;
     const { log, reload: readLog } = useCommits(hasCommits ? { projectId, worktree, base: of.base, head: of.head } : null, stamp);
     const commits = log?.commits ?? [];
     const pickCommit = useCallback((commit) => {

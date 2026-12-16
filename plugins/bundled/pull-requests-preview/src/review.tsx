@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw } from "@cf/icons";
 import { Markdown, parsePullRequestUrl, useDraft, useResource, useView, view, type PullRequestTarget } from "@cf/view";
 import { Changes, Empty, useActions, useClock } from "./common.js";
+import { useDetail } from "./data.js";
 import { attachment } from "./images.js";
 import { Discussion, type Links } from "./discussion.js";
 import { Files } from "./files.js";
@@ -51,9 +52,9 @@ const threadActions = [
 ] as const;
 
 export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; hosted: boolean }) {
-  const { data, error, loading } = useResource("pr.detail", prTarget);
+  const { detail: d, error, loading } = useDetail(prTarget);
   const snapshot = useView();
-  const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null);
+  const viewer = useResource("pr.viewer", snapshot?.reads.includes("pr.viewer") ? {} : null, ["authenticated", "lastError", "viewer.login"]);
   const login = viewer.data?.authenticated && !viewer.error && !viewer.data.lastError ? viewer.data.viewer?.login ?? "" : "";
   const available = threadActions.filter(([name]) => snapshot?.commands.includes(name));
   const [tab, setTab] = useDraft<"overview" | "activity" | "files">("tab", "overview");
@@ -64,7 +65,6 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const now = useClock();
   const actions = useActions();
   const { run, busy, message } = actions;
-  const d = data?.detail;
   const pr = d?.pullRequest;
   const [oldest, order] = useDraft("oldest", false);
   const timeline = useMemo(() => d && section === "activity" ? activity(d, oldest) : undefined, [d, section, oldest]);

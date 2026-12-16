@@ -1,4 +1,5 @@
-import type { PullRequestDetail, PullRequestReviewer, ReviewerCandidate } from "@cf/view";
+import type { PullRequestReviewer, ReviewerCandidate } from "@cf/view";
+import type { Detail } from "./data.js";
 
 export const verdicts = {
   comment: { label: "Comment", done: "Review posted", mine: "You commented" },
@@ -17,7 +18,7 @@ function same(a: string, b: string) {
   return !!a && a.toLowerCase() === b.toLowerCase();
 }
 
-export function reviewAccess(d: PullRequestDetail, login: string) {
+export function reviewAccess(d: Detail, login: string) {
   const pr = d.pullRequest!;
   const own = same(login, pr.author);
   const me = d.reviewers.find(r => !r.isTeam && same(login, r.login));

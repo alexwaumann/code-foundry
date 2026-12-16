@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -27,6 +28,9 @@ func (p prDetail) Changes(a pageapi.PullRequestTarget) []plugin.Change {
 		// One that found nothing new still ends the refresh that the value shows, and
 		// moves its time.
 		p.detailFetched(a, true),
-		lease(),
+		// As often as the app's own view of it reads (gui/frontend/src/stores/gh.ts). No poll
+		// covers a pull request that is in no list, so only a read finds its copy too old. The
+		// store decides: it asks GitHub at most once an interval, however many read.
+		plugin.Every(gh.DefaultPollInterval),
 	}
 }

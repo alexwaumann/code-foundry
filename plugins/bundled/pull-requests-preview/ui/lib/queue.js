@@ -1,32 +1,47 @@
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@cf/ui";
 import { ExternalLink, GitPullRequest, Search, X } from "@cf/icons";
-import { VirtualList, useDraft, useResource, view } from "@cf/view";
+import { VirtualList, useDraft, view } from "@cf/view";
 import { columns } from "./columns.js";
 import { Cells, TableHeading } from "./queueTable.js";
 import { useWidth } from "./width.js";
 import { Charts } from "./charts.js";
 import { Empty, Time, useActions, useClock } from "./common.js";
 import { queueItems, summaries, updated } from "./dashboard.js";
+import { useBoard, useStatus } from "./data.js";
 import { filtered, groups, key, queues, sections, target } from "./model.js";
 export function Queue({ hosted }) {
-    const { data, error } = useResource("pr.dashboard", { projects: true });
-    if (data?.dashboardsDisabled)
+    const { data, error } = useBoard();
+    const status = useStatus().data;
+    if (status?.dashboardsDisabled)
         return _jsx(Empty, { title: "Pull request dashboards are off", detail: "Enable dashboards in Source control settings to see your queues." });
-    if (!data)
+    if (!data || !status)
         return _jsx(Empty, { title: error ? "Couldn’t load pull requests" : "Loading pull requests…", detail: error });
-    const cached = data.fetchedAt || data.projectsFetchedAt || data.reviewRequested.length || data.authored.length ||
+    const cached = status.fetchedAt || status.projectsFetchedAt || data.reviewRequested.length || data.authored.length ||
         data.reviewed.length || data.recentlyMerged.length || data.projectOpen?.pullRequests.length || data.projectMerged?.pullRequests.length;
     if (!cached) {
-        if (!data.authenticated)
-            return _jsx(Empty, { title: "Connect GitHub", detail: data.lastError || "Sign in with gh auth login to see your pull requests." });
-        const issue = error || data.lastError || data.projectsLastError;
+        if (!status.authenticated)
+            return _jsx(Empty, { title: "Connect GitHub", detail: status.lastError || "Sign in with gh auth login to see your pull requests." });
+        const issue = error || status.lastError || status.projectsLastError;
         return _jsx(Empty, { title: issue ? "Couldn’t load pull requests" : "Loading pull requests…", detail: issue });
     }
-    return _jsx(Board, { data: data, error: error, hosted: hosted });
+    return _jsx(Board, { data: data, hosted: hosted });
 }
-function Board({ data, error, hosted }) {
+function Freshness({ now }) {
+    const { data } = useStatus();
+    const fetchedAt = data && updated(data);
+    const stale = fetchedAt && now - Date.parse(fetchedAt) > 300000;
+    return _jsx("span", { className: stale ? "warning" : "", children: fetchedAt ? _jsxs(_Fragment, { children: ["updated ", _jsx(Time, { value: fetchedAt, now: now, relative: true }), stale && " · stale"] }) : "Waiting for GitHub…" });
+}
+function Problems() {
+    const { data, error } = useStatus();
+    const issues = [...new Set([error, data?.lastError, data?.projectsLastError, data?.stats?.lastError].filter(Boolean))];
+    if (!data || data.authenticated && !issues.length)
+        return null;
+    return _jsxs("div", { className: "alert warning", role: "status", children: [!data.authenticated && _jsxs("p", { children: ["GitHub is disconnected. Showing cached results. Run ", _jsx("code", { children: "gh auth login" }), " to reconnect."] }), issues.map(issue => _jsx("p", { children: issue }, issue))] });
+}
+function Board({ data, hosted }) {
     const now = useClock();
     const { run, message } = useActions();
     const [query, setQuery] = useDraft("query", "");
@@ -156,16 +171,13 @@ function Board({ data, error, hosted }) {
         hint.current();
         hint.current = view.prefetch("pr.detail", pr);
     }
-    const issues = [...new Set([error, data.lastError, data.projectsLastError, data.stats?.lastError].filter(Boolean))];
-    const fetchedAt = updated(data);
-    const stale = fetchedAt && now - Date.parse(fetchedAt) > 300000;
     const partial = summary.projects.capped || summary.merged.capped;
     return _jsxs(_Fragment, { children: [_jsxs("header", { className: "headline queue-title", children: [_jsx(GitPullRequest, { className: "muted" }), _jsx("h1", { className: "text-heading", children: "Pull Requests" }), _jsx(Button, { size: "icon-xs", variant: "ghost", className: "push", "aria-label": "Filter pull requests", "aria-keyshortcuts": "/", title: "Filter pull requests (/)", "aria-expanded": showFilters || filters, onClick: () => {
                             if (filters)
                                 search.current?.focus();
                             else
                                 toggleFilters(!showFilters);
-                        }, children: _jsx(Search, {}) }), _jsxs("span", { className: "text-caption muted freshness", children: [data.viewer?.login && _jsxs(_Fragment, { children: [_jsxs("code", { children: ["@", data.viewer.login] }), " \u00B7 "] }), _jsx("span", { className: stale ? "warning" : "", children: fetchedAt ? _jsxs(_Fragment, { children: ["updated ", _jsx(Time, { value: fetchedAt, now: now, relative: true }), stale && " · stale"] }) : "Waiting for GitHub…" })] })] }), _jsxs("div", { className: "board", ref: board, children: [(!data.authenticated || !!issues.length) && _jsxs("div", { className: "alert warning", role: "status", children: [!data.authenticated && _jsxs("p", { children: ["GitHub is disconnected. Showing cached results. Run ", _jsx("code", { children: "gh auth login" }), " to reconnect."] }), issues.map(issue => _jsx("p", { children: issue }, issue))] }), _jsx(Charts, { data: data, now: now }), (showFilters || filters) && _jsxs("div", { className: "filters", children: [_jsxs("label", { className: "search", children: [_jsx(Search, {}), _jsx("input", { type: "search", ref: search, placeholder: "Filter pull requests\u2026", "aria-label": "Filter pull requests", maxLength: 180, value: query, onChange: e => setQuery(e.target.value), onKeyDown: e => {
+                        }, children: _jsx(Search, {}) }), _jsxs("span", { className: "text-caption muted freshness", children: [data.viewer?.login && _jsxs(_Fragment, { children: [_jsxs("code", { children: ["@", data.viewer.login] }), " \u00B7 "] }), _jsx(Freshness, { now: now })] })] }), _jsxs("div", { className: "board", ref: board, children: [_jsx(Problems, {}), _jsx(Charts, { data: data, now: now }), (showFilters || filters) && _jsxs("div", { className: "filters", children: [_jsxs("label", { className: "search", children: [_jsx(Search, {}), _jsx("input", { type: "search", ref: search, placeholder: "Filter pull requests\u2026", "aria-label": "Filter pull requests", maxLength: 180, value: query, onChange: e => setQuery(e.target.value), onKeyDown: e => {
                                             if (e.nativeEvent.isComposing)
                                                 return;
                                             if (e.key === "Escape") {

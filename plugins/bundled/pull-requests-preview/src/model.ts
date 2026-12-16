@@ -1,10 +1,11 @@
-import type { DiffFile, GetDashboardResponse, LineSide, PullRequest, PullRequestDetail, PullRequestTarget } from "@cf/view";
+import type { DiffFile, LineSide, PullRequestTarget } from "@cf/view";
+import type { Board, BoardPullRequest, Detail } from "./data.js";
 
-export function target(pr: PullRequest): PullRequestTarget {
+export function target(pr: BoardPullRequest): PullRequestTarget {
   return { repo: pr.repoSlug, number: pr.number };
 }
 
-export function key(pr: PullRequest) {
+export function key(pr: BoardPullRequest) {
   return pr.repoSlug.toLowerCase() + "#" + pr.number;
 }
 
@@ -20,7 +21,7 @@ export const groups = Object.keys(sections) as Section[];
 export type Tone = "error" | "warning" | "success" | "muted" | "accent" | "merged";
 export type Status = { label: string; tone: Tone; rank: number };
 export interface Row {
-  pr: PullRequest;
+  pr: BoardPullRequest;
   status: Status;
   reason?: string;
   involved?: boolean;
@@ -30,7 +31,7 @@ export function statusLabel(label: string) {
   return label.replace(/^Checks /, "CI ");
 }
 
-export function state(pr: PullRequest): Status {
+export function state(pr: BoardPullRequest): Status {
   function status(label: string, tone: Tone = "muted", rank = 6) {
     return { label, tone, rank };
   }
@@ -58,12 +59,12 @@ function time(value?: string) {
   return value ? Date.parse(value) || 0 : 0;
 }
 
-export function queues(d: GetDashboardResponse) {
+export function queues(d: Board) {
   const viewer = d.viewer?.login.toLowerCase();
   const rows: Record<Section, Row[]> = { needs: [], authored: [], reviewed: [], projects: [], merged: [] };
-  const row = (pr: PullRequest, reason?: string) => ({ pr, reason, status: state(pr) });
+  const row = (pr: BoardPullRequest, reason?: string) => ({ pr, reason, status: state(pr) });
   const seen = new Set<string>();
-  function include(pr: PullRequest) {
+  function include(pr: BoardPullRequest) {
     if (seen.has(key(pr))) return false;
     seen.add(key(pr));
     return true;
@@ -123,7 +124,7 @@ export function filtered(rows: ReturnType<typeof queues>, query: string, repo: s
   return matches;
 }
 
-function comments(d: PullRequestDetail) {
+function comments(d: Detail) {
   const ids = new Set(d.reviewThreads.flatMap(thread => thread.comments.map(c => c.id)));
   return d.comments.filter(c => !c.id || !ids.has(c.id))
     .map((comment, index) => ({
@@ -142,14 +143,14 @@ function ordered<T extends { at?: string; rank: number }>(rows: T[], oldest: boo
   });
 }
 
-export function conversation(d: PullRequestDetail, oldest = false) {
+export function conversation(d: Detail, oldest = false) {
   const threads = d.reviewThreads.map(thread => ({
     kind: "thread" as const, id: "thread-" + thread.id, at: thread.comments[0]?.createdAt, thread, rank: 3,
   }));
   return ordered([...comments(d).map(c => ({ ...c, rank: 3 })), ...threads], oldest);
 }
 
-export function activity(d: PullRequestDetail, oldest = false) {
+export function activity(d: Detail, oldest = false) {
   const pr = d.pullRequest;
   const events: { kind: "event"; id: string; label: string; actor?: string; at?: string; rank: number }[] = [];
   if (pr) {

@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
-import { useDraft, view, type DialogValue, type PullRequestDetail, type PullRequestTarget, type WindowDialog } from "@cf/view";
+import { useDraft, view, type DialogValue, type PullRequestTarget, type WindowDialog } from "@cf/view";
 import type { useActions } from "./common.js";
+import type { Detail } from "./data.js";
 import { bodyStatus, reviewAccess, verdicts, type ReviewDraft, type Verdict } from "./feedback.js";
 
 export interface EditorProps {
   target: PullRequestTarget;
-  detail: PullRequestDetail;
+  detail: Detail;
   login: string;
   writable: boolean;
   actions: ReturnType<typeof useActions>;
@@ -39,7 +40,7 @@ export function usePrompt(actions: EditorProps["actions"], identity: string) {
   };
 }
 
-export function useFeedback(mode: "comment" | "review", detail: PullRequestDetail | undefined, target: PullRequestTarget,
+export function useFeedback(mode: "comment" | "review", detail: Detail | undefined, target: PullRequestTarget,
   login: string, writable: boolean, actions: EditorProps["actions"]) {
   const review = mode === "review";
   const pr = detail?.pullRequest;

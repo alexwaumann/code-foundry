@@ -2,7 +2,7 @@ import { createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Badge } from '@cf/ui'
 
-/** @typedef {import('@cf/view').ThreadSummary} Thread */
+/** What every view of a thread here reads of it. @typedef {Pick<import('@cf/view').ThreadSummary, 'id' | 'name' | 'status' | 'lastActivityAt' | 'createdAt'>} Thread */
 
 /** @param {import('react').ComponentType} Page */
 export function mount(Page) {

@@ -477,44 +477,26 @@ export interface ThreadListEvent {
   };
 }
 
-const readers = new Set<() => void>();
-let frame: number | undefined;
-let stop: (() => void) | undefined;
+const active = { limit: 1000 }, archived = { onlyArchived: true, limit: 1000 };
 
-function publish() {
-  frame = undefined;
-  for (const reader of readers) reader();
-}
-
-// The bridge applies deltas in wire order. Notify React once per frame,
-// except for a snapshot, which replaces pending changes immediately.
-function resetThreads() {
-  if (frame !== undefined) cancelAnimationFrame(frame);
-  publish();
-}
-
-function readThreads(notify: () => void) {
-  readers.add(notify);
-  stop ??= view.on("threads", ({ snapshot }) => {
-    if (snapshot) resetThreads();
-    else frame ??= requestAnimationFrame(publish);
-  }, resetThreads);
-  return () => {
-    readers.delete(notify);
-    if (readers.size) return;
-    stop?.();
-    stop = undefined;
-    if (frame !== undefined) cancelAnimationFrame(frame);
-    frame = undefined;
-  };
-}
-
-/** Requires the source-wide threads grant. Null until the snapshot arrives. */
+/**
+ * The user's threads with all their fields, the last active first and the archived ones after the
+ * others: up to 1000 of each. Null until they are there. For a list of your own, `useResource`
+ * of "thread.list" takes filters and only the fields you draw.
+ */
 export function useThreads(): readonly ThreadSummary[] | null {
-  return useSyncExternalStore(readThreads, client.getThreads);
+  // The archived ones apart, so that they are not sent again at each change of the others.
+  const open = useResource("thread.list", active).data?.threads;
+  const closed = useResource("thread.list", archived).data?.threads;
+  // One that is archived or brought back can be in both for a moment.
+  return useMemo(() => open && closed ? [...new Map([...open, ...closed].map(thread => [thread.id, thread])).values()] : null, [open, closed]);
 }
 
-/** Shares the threads grant and stream. Null while loading, undefined if absent. */
+/** One thread with all its fields. Null while loading, undefined if absent. */
 export function useThread(id: string | undefined): ThreadSummary | null | undefined {
-  return useSyncExternalStore(readThreads, () => client.getThread(id));
+  // Not "thread.get", which only a page of a thread has.
+  const { data } = useResource("thread.list", id ? { ids: [id], limit: 1 } : null);
+  const connected = useSyncExternalStore(client.observe, () => view.getSnapshot() !== null);
+  if (!id) return connected ? undefined : null;
+  return data ? data.threads[0] : null;
 }

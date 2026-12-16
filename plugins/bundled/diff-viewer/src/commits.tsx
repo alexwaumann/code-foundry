@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight, ExternalLink } from "@cf/icons";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger, ListBox, Tip } from "@cf/ui";
-import { view, type Commit, type CommitDetails, type DiffSource, type GitHistory } from "@cf/view";
+import { useResource, view, type Commit, type CommitDetails, type DiffSource, type GitHistory } from "@cf/view";
 import { IconButton } from "./buttons.js";
 import { age, commitRows, count, ROW } from "./rows.js";
 import { useNow } from "./useNow.js";
@@ -67,11 +67,10 @@ export function CommitList({ log: { commits, total }, current, open, onOpen, onP
 /** Above the diff of one commit: its message, and the way to it on GitHub. */
 export function CommitBand({ projectId, worktree, sha, commit, onUrl }: { projectId: string; worktree: string; sha: string; commit: Commit | undefined; onUrl: (url: string) => void }) {
   const [details, setDetails] = useState<CommitDetails | null>(null);
-  const [slug, setSlug] = useState("");
+  const slug = useResource("project.get", { id: projectId }, ["githubSlug"]).data?.githubSlug;
   useEffect(() => {
     const stop = new AbortController();
     void view.read("git.commit", { projectId, worktree, commit: sha }, stop.signal).then((result) => { if (!stop.signal.aborted && result.ok && !result.asked) setDetails(result.data); });
-    void view.read("project.list", {}, stop.signal).then((result) => { if (!stop.signal.aborted && result.ok && !result.asked) setSlug(result.data.projects.find(({ id }) => id === projectId)?.githubSlug ?? ""); });
     return () => stop.abort();
   }, [projectId, worktree, sha]);
   const shown = details ?? commit;

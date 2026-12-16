@@ -1,4 +1,4 @@
-import type { GetDashboardResponse, ProjectPullRequests } from "@cf/view";
+import type { Board, Status } from "./data.js";
 import { groups, key, statusLabel, type Row, type Section } from "./model.js";
 
 type Rows = Record<Section, Row[]>;
@@ -10,12 +10,12 @@ type Entry =
   | { kind: "row"; section: Section; row: Row }
   | { kind: "cap"; section: Section; search?: Search };
 
-export function updated(d: GetDashboardResponse) {
+export function updated(d: Pick<Status, "fetchedAt" | "projectsFetchedAt">) {
   return d.fetchedAt && d.projectsFetchedAt && Date.parse(d.projectsFetchedAt) < Date.parse(d.fetchedAt)
     ? d.projectsFetchedAt : d.fetchedAt;
 }
 
-export function chartMonths(d: GetDashboardResponse, now: number) {
+export function chartMonths(d: Board, now: number) {
   const date = new Date(now);
   const current = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
   return (d.stats?.months ?? []).filter(m => /^\d{4}-(0[1-9]|1[0-2])$/.test(m.month)).slice(0, 6).reverse().map(m => {
@@ -26,13 +26,13 @@ export function chartMonths(d: GetDashboardResponse, now: number) {
   });
 }
 
-function hidden(list?: ProjectPullRequests) {
+function hidden(list?: Board["projectOpen"]) {
   return list ? Math.max(0, list.totalCount - list.pullRequests.length) : 0;
 }
 
 const join = (...parts: (string | number)[]) => parts.filter(Boolean).join(" · ");
 
-export function summaries(d: GetDashboardResponse, rows: Rows, filtered: boolean): Record<Section, Summary> {
+export function summaries(d: Board, rows: Rows, filtered: boolean): Record<Section, Summary> {
   const requested = rows.needs.filter(r => r.reason === "Requested" || r.reason === "Team request").length;
   const again = rows.needs.length - requested;
   const counts = new Map<string, number>();

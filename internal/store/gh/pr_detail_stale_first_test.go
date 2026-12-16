@@ -295,6 +295,22 @@ func TestStaleReadsCoalesce(t *testing.T) {
 	}
 }
 
+// The app's view of a pull request and a page that watches it each read once an interval, at
+// different times. Together they still fetch it at most once an interval.
+func TestTwoReadersFetchOnceAnInterval(t *testing.T) {
+	w := newStaleWorld(t, func(o *Options) { o.PollInterval = DefaultPollInterval })
+	const intervals = 10
+	before := w.f.count("PullRequestFull")
+	for range 2 * intervals {
+		w.clk.advance(DefaultPollInterval / 2)
+		w.read(t)
+		settleWorker(t, w.s)
+	}
+	if n := w.f.count("PullRequestFull") - before; n < intervals/2 || n > intervals {
+		t.Errorf("fetches = %d in %d intervals, want one in each at most", n, intervals)
+	}
+}
+
 // A job someone waits for never queues behind a background refresh, and joining one
 // makes it a job someone waits for.
 func TestBackgroundJobsYield(t *testing.T) {

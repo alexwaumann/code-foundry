@@ -1,4 +1,5 @@
-import type { CheckRun, PullRequestDetail, PullRequestMergeMethod, PullRequestTaskKind } from "@cf/view";
+import type { CheckRun, PullRequestMergeMethod, PullRequestTaskKind } from "@cf/view";
+import type { Detail } from "./data.js";
 import { reviewAccess } from "./feedback.js";
 import type { Tone } from "./model.js";
 
@@ -40,7 +41,7 @@ export function methodHint(key: Method, count: number, base: string) {
   return "Add " + commits + " and a merge commit to " + base + ".";
 }
 
-export function keepBranchReason(d: PullRequestDetail) {
+export function keepBranchReason(d: Detail) {
   const { headRef, baseRef, isCrossRepository, repoSlug, headRepoSlug } = d.pullRequest!;
   if (isCrossRepository || (headRepoSlug && headRepoSlug.toLowerCase() !== repoSlug.toLowerCase())) return "The branch belongs to a fork.";
   if (!headRef || !baseRef || !d.defaultBranch) return "Branch information is incomplete.";
@@ -62,7 +63,7 @@ export function checkTone(c: CheckRun) {
   }
 }
 
-function requirements(d: PullRequestDetail, login: string) {
+function requirements(d: Detail, login: string) {
   const pr = d.pullRequest!;
   const rows: Requirement[] = [];
   const checks = pr.checks;
@@ -104,7 +105,7 @@ function requirements(d: PullRequestDetail, login: string) {
   return rows;
 }
 
-export function readiness(d: PullRequestDetail, login: string): Readiness {
+export function readiness(d: Detail, login: string): Readiness {
   const pr = d.pullRequest!;
   const base = pr.baseRef || "the base branch";
   const writer = d.viewerCanUpdate;
@@ -161,7 +162,7 @@ export function readiness(d: PullRequestDetail, login: string): Readiness {
     result("Ready to merge", "success", "merge");
 }
 
-export function mergeGuard(previous: PullRequestDetail, current: PullRequestDetail, operation: Operation, method: Method | undefined,
+export function mergeGuard(previous: Detail, current: Detail, operation: Operation, method: Method | undefined,
   deleteBranch: boolean, enabled: boolean, login: string) {
   const before = previous.pullRequest!;
   const pr = current.pullRequest!;
@@ -178,7 +179,7 @@ export function mergeGuard(previous: PullRequestDetail, current: PullRequestDeta
 
 // The aggregate and the list of runs can be from different instants.
 // Never hide an aggregate failure just because its run isn't listed.
-export function checkSummary(d: PullRequestDetail) {
+export function checkSummary(d: Detail) {
   const rollup = d.pullRequest?.checks;
   const runs = d.checks;
   const count = (tone: ReturnType<typeof checkTone>) => runs.filter(c => checkTone(c) === tone).length;

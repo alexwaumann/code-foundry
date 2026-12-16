@@ -174,7 +174,7 @@ var (
 	// pageCallPattern is a call of an operation by its name, as pages write it.
 	pageCallPattern = regexp.MustCompile("\\b(?:view\\.(read|watch|invoke)|(useResource))\\s*(?:<[^()]*>)?\\(\\s*[\"'`]([^\"'`]+)[\"'`]")
 	// dottedPattern is any string that has the form of an operation's name: pages also keep
-	// names in tables and variables. A file's name has the same form.
+	// names in tables and variables. A file's name has the same form, and the path of a field.
 	dottedPattern = regexp.MustCompile("[\"'`]([a-z][a-z-]*(?:\\.[a-z][A-Za-z-]*)+)[\"'`]")
 	fileSuffixes  = []string{".js", ".mjs", ".ts", ".tsx", ".css", ".html", ".json", ".md", ".svg", ".png"}
 )
@@ -182,9 +182,14 @@ var (
 // undeclared is what a file of a page uses that pageapi does not declare, and a read used as
 // an action or the reverse.
 func undeclared(file, source string) []string {
-	kinds := map[string]pageapi.Operation{}
+	kinds, fields := map[string]pageapi.Operation{}, map[string]bool{}
 	for _, op := range pageapi.Operations() {
 		kinds[op.Name] = op
+		if op.Kind == pageapi.Read {
+			for _, path := range op.Paths() {
+				fields[path] = true
+			}
+		}
 	}
 	var out []string
 	for _, call := range pageCallPattern.FindAllStringSubmatch(source, -1) {
@@ -203,7 +208,7 @@ func undeclared(file, source string) []string {
 	for _, literal := range dottedPattern.FindAllStringSubmatch(source, -1) {
 		name := literal[1]
 		isFile := slices.ContainsFunc(fileSuffixes, func(suffix string) bool { return strings.HasSuffix(name, suffix) })
-		if _, ok := kinds[name]; !ok && !isFile {
+		if _, ok := kinds[name]; !ok && !isFile && !fields[name] {
 			out = append(out, name)
 		}
 	}
@@ -253,6 +258,9 @@ func TestUndeclared(t *testing.T) {
 		"useResource<Detail>(\n  'pr.private', null)":                    {"useResource pr.private", "pr.private"},
 		`const commands = { merge: "pr.merge.now" };`:                    {"pr.merge.now"},
 		`view.read("pr.merge", target)`:                                  {"read pr.merge"},
+		`useResource("pr.viewer", {}, ["viewer.login"])`:                 nil,
+		`useResource("pr.viewer", {}, ["viewer.token"])`:                 {"viewer.token"},
+		`view.read("viewer.login", {})`:                                  {"read viewer.login"},
 		`view.invoke("pr.detail", target)`:                               {"invoke pr.detail"},
 		`view.watch("pr.image", target, show)`:                           {"watch pr.image"},
 		`view.read("git.worktrees", { projectId })`:                      nil,

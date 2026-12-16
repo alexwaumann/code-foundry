@@ -1459,7 +1459,8 @@ the new command goes without it, reported on its row.
   it while its checks run, and `PullRequestUpdated` tells when its record changed.
   `PullRequestChecks` follows it too, and asks GitHub for the checks only when the record's
   counts or head are others than those of the checks it holds. Pages watch them as
-  `pr.summary` and `pr.checks`.
+  `pr.summary` and `pr.checks`. A watch of `pr.detail` reads it again each minute, as the app's
+  own pull request tab does, and one request to GitHub serves all who read it in that minute.
 
 ## 10. Plugins
 

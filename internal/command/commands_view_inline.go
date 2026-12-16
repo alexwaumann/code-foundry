@@ -60,8 +60,7 @@ const (
 	WarnNoBridge = "page uses cf.* but does not load /cf/bridge.js, so window.cf is undefined; add " +
 		`<script src="/cf/bridge.js"></script> before your own scripts`
 	// The bridge's misuses a test round found (docs/notes/bridge-fix-c-daemon.md).
-	WarnPolling = "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data, " +
-		"or cf.on(source, fn) for what it does not have yet (thread-list, thread, settings, …), and re-run a read only inside its callback; a timer that only redraws " +
+	WarnPolling = "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data; a timer that only redraws " +
 		"(a clock, relative times) or refreshes a cf.fetch is fine"
 	WarnConfirm = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " +
 		"(merging a PR, archiving a busy thread); remove it"

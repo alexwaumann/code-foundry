@@ -99,18 +99,19 @@ const stop = cf.watch("pr.dashboard", {}, (r) => r.ok ? draw(r.data.authored) : 
   {select: ["authored.url", "authored.title", "authored.checks.state"]});
 ```
 
-`select` what you draw: you hear only changes to that. On `ok: false` show `r.error` and keep
-the last data. PRs, threads, files, git, actions, terminals, app: the code-foundry-plugin
-skill's `reads.md`, `threads.md`, `files.md`, `git.md`, `app.md`.
+`select` what you draw: you hear only changes to that. Watch in the part that draws it: equal
+watches are one, and all change together. On `ok: false` show `r.error`
+and keep the last data. PRs, projects, threads, files, git, terminals, app, Ember: the
+code-foundry-plugin skill's `reads.md`, `threads.md`, `files.md`, `git.md`, `app.md`, `own-data.md`.
 
-`cf.on(source, fn, onError)` is older: what `cf.watch` lacks (show `onError(e)`'s `e.message`;
-`cf.off(source)` stops it): `plugin`, `project`, `workspace`, `settings`, `update`, `ui`,
-`ember`. Not for `thread-list`, `thread`, `gh`, `action`, `terminal`.
+`cf.on(source, fn, onError)` is older: for `ui` (show `onError(e)`'s `e.message`), not for
+`thread-list`, `thread`, `gh`, `action`, `terminal`, `plugin`, `project`, `workspace`, `settings`,
+`update`, `ember`.
 
-Never poll the app: re-run a `cf.run` read in a callback. A timer may redraw ("5m ago") or refetch
-external APIs (a minute or more apart). Group threads as the sidebar does (`sources.md`).
+Never poll the app. A timer may redraw ("5m ago") or refetch external APIs (a minute or more
+apart). Group threads as the sidebar does (`sources.md`).
 
-**Rows stay put** between updates: sort by id or the user's order, re-sort only on a Refresh
+**Rows stay put**: sort by id or the user's order, re-sort only on a Refresh
 click or while nothing is hovered; a button acts on the id its row was drawn with.
 
 ## State

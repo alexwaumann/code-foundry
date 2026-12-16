@@ -23,8 +23,7 @@ export const WARN_NO_RESIZE =
   "; the code-foundry-pages skill says how pages are made";
 export const WARN_NO_BRIDGE = "page uses cf.* but does not load /cf/bridge.js, so window.cf is undefined; add " + `<script src="/cf/bridge.js"></script> before your own scripts`;
 const WARN_POLLING =
-  "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data, " +
-  "or cf.on(source, fn) for what it does not have yet (thread-list, thread, settings, …), and re-run a read only inside its callback; a timer that only redraws " +
+  "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data; a timer that only redraws " +
   "(a clock, relative times) or refreshes a cf.fetch is fine";
 const WARN_CONFIRM = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " + "(merging a PR, archiving a busy thread); remove it";
 const WARN_RESERVED_ARG = "page passes yes or force to cf.run: leave them out; the app's dialog asks the user when a " + "verb needs it (yes is refused)";

@@ -57,14 +57,14 @@ export function useActions() {
   return { run, busy, message, fail: (message: string) => setNotice({ error: true, message }), clear: () => setNotice(undefined) };
 }
 
-export function PullIcon({ pr }: { pr: PullRequest }) {
+export function PullIcon({ pr }: { pr: Pick<PullRequest, "state" | "draft"> }) {
   if (pr.state === "PULL_REQUEST_STATE_MERGED") return <GitMerge className="merged" aria-label="Merged" />;
   if (pr.state === "PULL_REQUEST_STATE_CLOSED") return <GitPullRequestClosed className="error" aria-label="Closed" />;
   if (pr.draft) return <GitPullRequestDraft className="muted" aria-label="Draft" />;
   return <GitPullRequest className="success" aria-label="Open" />;
 }
 
-export function Changes({ pr }: { pr: PullRequest }) {
+export function Changes({ pr }: { pr: Pick<PullRequest, "additions" | "deletions"> }) {
   return <span className="changes text-code"><span className="success">+{pr.additions.toLocaleString()}</span> <span className="error">−{pr.deletions.toLocaleString()}</span></span>;
 }
 
