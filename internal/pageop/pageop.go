@@ -31,6 +31,7 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -55,6 +56,11 @@ type Deps struct {
 	Workspace codefoundryv1connect.WorkspaceServiceHandler
 	// Threads are the threads for what is read often: lists and watches.
 	Threads *Threads
+	// ActionRuns are the runs of the projects' actions, the newest first.
+	ActionRuns func() []action.Run
+	// ReadWorkspaceFolders looks at the instructions and skills in a workspace's folder again,
+	// or in all of them for "". The store tells what changed.
+	ReadWorkspaceFolders func(ctx context.Context, id string) error
 	// ThreadPullRequest is the pull request a thread is about, as the command pr.checks
 	// finds it.
 	ThreadPullRequest func(ctx context.Context, threadID string) (slug string, number int, ok bool)

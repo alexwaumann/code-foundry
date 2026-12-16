@@ -65,7 +65,19 @@ func (g *Git) recordMade(ctx context.Context, projectID, path string) string {
 	g.mu.Lock()
 	g.made[path] = w
 	g.mu.Unlock()
+	k := jobKey{projectID: projectID, path: path}
+	g.fresh.cancel(k) // of one that was at this path before
+	g.fresh.trigger(k)
 	return head
+}
+
+// staysFresh arms fresh for the worktrees made shortly before this start.
+func (g *Git) staysFresh() {
+	for path, w := range g.made {
+		if left := FreshFor - g.now().Sub(w.at); left > 0 {
+			g.fresh.triggerWindow(jobKey{projectID: w.projectID, path: path}, min(left, FreshFor))
+		}
+	}
 }
 
 // forgetMade drops the records of paths (removed worktrees) made at or before t, so a

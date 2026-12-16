@@ -18,7 +18,7 @@ type gitCommit struct{ Deps }
 func (gitCommit) Normalize(a *pageapi.GitCommitArgs) error { return checkTarget(a.CheckoutTarget) }
 
 func (p gitCommit) Read(ctx context.Context, a pageapi.GitCommitArgs) (pageapi.CommitDetails, error) {
-	if err := p.findCheckout(a.CheckoutTarget); err != nil {
+	if _, err := p.findCheckout(a.CheckoutTarget); err != nil {
 		return pageapi.CommitDetails{}, err
 	}
 	c, err := p.Git.Commit(ctx, project.CompareCommitRequest{ProjectID: a.ProjectID, Path: a.Worktree, SHA: a.Commit})

@@ -193,7 +193,7 @@ func (g *Git) applyBaseCount(st *projectState, projectID, path string, slot *wtS
 	}
 	g.log.Debug("worktree base counts changed", "project", projectID, "path", path, "head", shortSHA(c.head),
 		"base", shortSHA(c.sha), "ahead", c.ahead, "behind", c.behind, "merged", c.merged)
-	g.commitGitStatus(projectID, func(s *Snapshot) []Event {
+	g.commitGitStatus(projectID, path, func(s *Snapshot) []Event {
 		if w, ok := s.Worktree(projectID, path); ok {
 			return []Event{WorktreeUpdated{Worktree: w}}
 		}

@@ -71,6 +71,13 @@ func TestGitStatusStates(t *testing.T) {
 	failed.Error = "boom"
 	row := func(c Checkout) Checkout {
 		c.Path, c.Branch, c.Head = "/p", "a", "sha"
+		c.Cleanup.Reason = "rebase in progress"
+		switch {
+		case c.Error != "":
+			c.Cleanup.Reason = "git status failed: boom"
+		case c.State == GitLoading:
+			c.Cleanup.Reason = "git status not read yet"
+		}
 		return c
 	}
 	full := Checkout{Upstream: "origin/a", Ahead: 1, Behind: 2, Staged: 3, Modified: 4, Untracked: 5, Conflicted: 6,
@@ -105,11 +112,11 @@ func TestGitStatusStates(t *testing.T) {
 		{"a failed status over a live one", Project{Git: true, Worktrees: wt(statusLive, failed)}, GitCurrent, new(in(GitStale))},
 		{"a failed status over a cached one", Project{Git: true, Worktrees: wt(statusCached, failed)}, GitCurrent, new(in(GitStale))},
 		{"a failed first status", Project{Git: true, Worktrees: wt(statusUnread, failed)}, GitCurrent, new(row(Checkout{State: GitUnavailable, Managed: true, Error: "boom"}))},
-		{"no status yet", Project{Git: true, Worktrees: wt(statusUnread, counts)}, GitCurrent, new(row(Checkout{State: GitLoading, Managed: true}))},
+		{"no status yet", Project{Git: true, Worktrees: wt(statusUnread, Status{})}, GitCurrent, new(row(Checkout{State: GitLoading, Managed: true}))},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := gitStatusOf(tt.p)
+			got := gitStatusOf(tt.p, read)
 			if got.State != tt.want {
 				t.Errorf("State = %q, want %q", got.State, tt.want)
 			}

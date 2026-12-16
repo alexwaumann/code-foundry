@@ -9,9 +9,9 @@ var (
 	// ThreadGet is thread.get.
 	ThreadGet = watch[OnThread, ThreadSummary]("thread.get", LinkedThread, "One thread, with the same fields as in thread.list.")
 	// ProjectList is project.list.
-	ProjectList = read[None, ProjectListResult]("project.list", AnyPage, "The user's projects.")
+	ProjectList = watch[None, ProjectListResult]("project.list", AnyPage, "The user's projects. Their checkouts come from git.worktrees.")
 	// WorkspaceList is workspace.list.
-	WorkspaceList = read[None, WorkspaceListResult]("workspace.list", AnyPage, "The user's workspaces.")
+	WorkspaceList = watch[None, WorkspaceListResult]("workspace.list", AnyPage, "The user's workspaces: projects that threads work in together.")
 
 	// ThreadRename is thread.rename.
 	ThreadRename = action[ThreadRenameArgs, None]("thread.rename", LinkedThread, "Renames the thread.")
@@ -340,20 +340,31 @@ type ThreadTokens struct {
 	CacheWrite int `json:"cacheWrite"`
 }
 
-// ProjectSummary is a project of project.list, and of the app's project events.
+// ProjectSummary is a project, as project.list, project.get and the app's project events have it.
 type ProjectSummary struct {
-	ID            string `json:"id"`
-	Path          string `json:"path"`
-	Name          string `json:"name"`
-	DefaultBranch string `json:"defaultBranch,omitempty"`
-	GithubSlug    string `json:"githubSlug,omitempty" doc:"owner/name, if its origin is on GitHub."`
-	Git           bool   `json:"git,omitempty"`
+	ID             string    `json:"id"`
+	Path           string    `json:"path" doc:"Its folder: of a Git repository the main checkout."`
+	Name           string    `json:"name"`
+	DefaultBranch  string    `json:"defaultBranch,omitempty"`
+	GithubSlug     string    `json:"githubSlug,omitempty" doc:"owner/name, if its origin is on GitHub."`
+	Git            bool      `json:"git,omitempty"`
+	RegisteredAt   time.Time `json:"registeredAt,omitzero" doc:"When it was added to the app."`
+	Error          string    `json:"error,omitempty" doc:"Why its folder cannot be read, such as that it was moved. The project stays, and git.worktrees is unavailable until the folder is back."`
+	OriginPath     string    `json:"originPath,omitempty" doc:"The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path."`
+	IncludeIgnored []string  `json:"includeIgnored,omitempty" doc:"Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top."`
 }
 
-// WorkspaceSummary is a workspace of workspace.list, and of the app's workspace events.
+// WorkspaceSummary is a workspace, as workspace.list, workspace.get and the app's workspace
+// events have it.
 type WorkspaceSummary struct {
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
-	Members  []string `json:"members,omitempty" doc:"Project ids."`
-	RootPath string   `json:"rootPath,omitempty"`
+	ID             string    `json:"id"`
+	Name           string    `json:"name"`
+	Members        []string  `json:"members,omitempty" doc:"Project ids."`
+	RootPath       string    `json:"rootPath,omitempty" doc:"The user's own folder that it was made from, if it was."`
+	RootMissing    bool      `json:"rootMissing,omitempty" doc:"That folder is not there now: it was moved or renamed."`
+	CreatedAt      time.Time `json:"createdAt,omitzero"`
+	DefaultPrimary string    `json:"defaultPrimary,omitempty" doc:"Where its new threads start: a project's id, or workspace for its own folder, which is rootPath, or managedDir without one."`
+	ManagedDir     string    `json:"managedDir,omitempty" doc:"The folder that the app keeps for it."`
+	Instructions   string    `json:"instructions,omitempty" doc:"The path of its CLAUDE.md or AGENTS.md, if it has one."`
+	Skills         []string  `json:"skills,omitempty" doc:"The names of the skills in its folder."`
 }

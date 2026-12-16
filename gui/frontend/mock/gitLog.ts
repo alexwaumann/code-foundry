@@ -59,9 +59,9 @@ export function gitRefs(world: World, a: ReadTypes["git.refs"][0]): ProjectRefs 
   if (!project) throw pageReadFailed(`no project with the id ${goQuote(a.projectId)}`, "not-found");
   if (project.error) throw pageReadFailed(`cannot read the project's checkouts: ${project.error}`, "unavailable");
   if (project.git === false) throw pageReadFailed("the project's folder is not a Git repository", "not-found");
-  const { local, remote, defaultBranch, defaultRef } = world.refsOf(a.projectId);
-  const all = [...local.map((name) => ({ name, remote: false })), ...remote.map((name) => ({ name, remote: true }))];
-  const id = digest(JSON.stringify([a.projectId, defaultBranch, defaultRef, all])).slice(0, 24);
+  const { local, remote, defaultBranch, defaultRef, committedAt } = world.refsOf(a.projectId);
+  const all = [...local.map((name) => ({ name, remote: false, committedAt: committedAt(name) })), ...remote.map((name) => ({ name, remote: true, committedAt: committedAt(name.slice(name.indexOf("/") + 1)) }))];
+  const id = digest(JSON.stringify([a.projectId, defaultBranch, defaultRef, local, remote])).slice(0, 24);
   if (wanted && wanted !== id) throw pageReadFailed("the project's branches have changed since the first page", "changed");
   const end = start + PAGE_REFS;
   return { ...(defaultBranch && { defaultBranch }), ...(defaultRef && { defaultRef }), refs: all.slice(start, end), ...(end < all.length && { next: `${String(end)}.${id}` }), total: all.length };

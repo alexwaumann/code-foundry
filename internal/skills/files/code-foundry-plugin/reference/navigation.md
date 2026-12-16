@@ -98,7 +98,7 @@ A value from before a change is never used, nor is a failure: that call reads fo
 
 | You can prefetch | |
 | --- | --- |
-| Every read that can be watched | "pr.detail", "pr.dashboard", "pr.branch", "pr.reviewers", "pr.viewer", "git.worktrees", "git.changes", "file.stat" |
+| Every read that can be watched | "pr.detail", "pr.dashboard", "pr.branch", "pr.reviewers", "pr.viewer", "project.list", "project.get", "workspace.list", "workspace.get", "git.worktrees", "git.worktree", "git.changes", "git.refs", "file.stat" |
 | Reads of one commit | "pr.diff", "pr.file", "git.commit" |
 
 For "pr.diff" give the `baseSha` of "pr.detail" with its `headSha`, here and in the read. The

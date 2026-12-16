@@ -6,11 +6,13 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"net/url"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // idLen is how many hex characters of sha1(main worktree path) form a project id.
@@ -324,6 +326,11 @@ func originPath(remote string) string {
 	if u, err := url.Parse(remote); err == nil && u.Scheme != "" && (u.Host != "" || u.Scheme == "file") {
 		return u.Path
 	}
+	// Git takes addresses that Parse does not, such as one with a "%" in the password.
+	if _, rest, ok := strings.Cut(remote, "://"); ok {
+		_, p, _ := strings.Cut(rest[strings.LastIndex(rest, "@")+1:], "/")
+		return "/" + p
+	}
 	// scp-like: [user@]host:path. A "/" before the ":" (or no ":") means a local path.
 	if colon := strings.Index(remote, ":"); colon >= 0 && !strings.Contains(remote[:colon], "/") {
 		return remote[colon+1:]
@@ -347,6 +354,18 @@ func defaultWorktreePath(root, key, branch string) string {
 	return filepath.Join(root, filepath.FromSlash(key), worktreeDirName(branch))
 }
 
+// byName is refs, with the unix second of each one's commit, as sorted names and times.
+func byName(refs map[string]int64) (names []string, at []time.Time) {
+	names = slices.Sorted(maps.Keys(refs))
+	at = make([]time.Time, len(names))
+	for i, name := range names {
+		if refs[name] != 0 {
+			at[i] = time.Unix(refs[name], 0)
+		}
+	}
+	return names, at
+}
+
 // refsFormat is the for-each-ref format parseRefs reads: the full ref name, its
 // symbolic-ref target and its commit date (unix seconds), tab separated (ref names
 // cannot contain tabs).
@@ -359,6 +378,7 @@ const refsFormat = "--format=%(refname)%09%(symref)%09%(committerdate:unix)"
 // dropped.
 func parseRefs(out []byte) Refs {
 	var r Refs
+	local, remote := map[string]int64{}, map[string]int64{}
 	newest := map[string]int64{}
 	branch := func(name string, date int64) {
 		if d, ok := newest[name]; !ok || date > d {
@@ -373,17 +393,17 @@ func parseRefs(out []byte) Refs {
 		}
 		date, _ := strconv.ParseInt(strings.TrimSpace(dateField), 10, 64)
 		if b, ok := strings.CutPrefix(name, "refs/heads/"); ok && b != "" {
-			r.Local = append(r.Local, b)
+			local[b] = date
 			branch(b, date)
 		} else if rr, ok := strings.CutPrefix(name, "refs/remotes/"); ok && rr != "" {
-			r.Remote = append(r.Remote, rr)
+			remote[rr] = date
 			if b, ok := strings.CutPrefix(rr, "origin/"); ok && b != "" && b != "HEAD" {
 				branch(b, date)
 			}
 		}
 	}
-	slices.Sort(r.Local)
-	slices.Sort(r.Remote)
+	r.Local, r.LocalAt = byName(local)
+	r.Remote, r.RemoteAt = byName(remote)
 	if len(newest) > 0 {
 		r.Branches = make([]string, 0, len(newest))
 		for name := range newest {

@@ -1398,18 +1398,21 @@ the new command goes without it, reported on its row.
   (`gitstatus.go`): a project's checkouts from the same
   snapshot, each by path with a state (loading, cached, current, stale, unavailable),
   whether its upstream is gone and when a cached or stale status was read, plus
-  `GitStatusChanged` on its own bus topic when to read again. Pages get it as the page
-  operation `git.worktrees`. `CheckoutReader` (`compare_sides.go`) is for who draws a
+  `GitStatusChanged` on its own bus topic when to read again, with the path if only one
+  checkout may differ. Pages get it as the page operations `git.worktrees` and, for one
+  checkout, `git.worktree`. `CheckoutReader` (`compare_sides.go`) is for who draws a
   comparison and asks for the list and each side of a file apart: every side has a revision,
   its blob or the stat of the file on disk, so a reader finds out that the two are not of one
   comparison. `CheckoutRevision` (`checkout_revision.go`) moves when a comparison may have
   another result, from the last `git status` output, the stat of the files it names and the
-  refs, without a git process; `CheckoutChanged` says when to ask. Both share the Diff tab's
-  commands, checks and caches (`compare.go`). Pages get them as `git.changes`, `git.compare`
+  refs, without a git process; `CheckoutChanged` says when to ask. `Uncommitted` is the files
+  of that same output. The list and the sides share the Diff tab's commands,
+  checks and caches (`compare.go`). Pages get them as `git.changes`, `git.compare`
   and `git.file`, whose provider shares one running comparison between equal requests
   (`internal/pageop/flight.go`). `Log` and `Commit` (`commit_log.go`) are the commits between
   the same two sides in pages, and one whole, from the Commits section's reads; pages get them
-  as `git.log` and `git.commit`, and the pickers' `ListRefs` as `git.refs`. A caller that needs a
+  as `git.log` and `git.commit`, and the pickers' `ListRefs` as `git.refs`. Listing the refs is a git
+  process, so a watch of them asks `RefsRevision` first, which looks at them on disk. A caller that needs a
   method or two declares them itself; only ProjectService has all of them
   (`api.ProjectStore`). Git does not know what uses a worktree: `CheckHold` and `Cleanup`
   (`cleanup.go`) ask that before they or their caller remove one.

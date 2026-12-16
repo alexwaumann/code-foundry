@@ -237,6 +237,8 @@ func TestOriginPath(t *testing.T) {
 		{"github.com:owner/name", "owner/name"},
 		{"ssh://git@ssh.github.com:443/owner/name.git", "/owner/name.git"},
 		{"https://x-access-token:abc@github.com/owner/name.git", "/owner/name.git"}, // no credentials
+		{"https://me:50%off@github.com/owner/name.git", "/owner/name.git"},          // nor in one that is no valid URL
+		{"https://me:a/b@github.com/owner/name.git", "/owner/name.git"},
 		{"https://gitlab.example/group/sub/name.git/\n", "/group/sub/name.git/"},
 		{"file:///srv/git/owner/name.git", "/srv/git/owner/name.git"},
 		{"/private/tmp/bare", "/private/tmp/bare"},

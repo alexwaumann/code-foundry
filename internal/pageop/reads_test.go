@@ -56,10 +56,14 @@ func TestWrongArguments(t *testing.T) {
 			`{}`, `{"thread":"s-1"}`, `{"repo":"o/r"}`, `{"number":7}`, `{"repo":"a/..","number":1}`, `{"repo":"o/r","number":0}`,
 			`{"repo-slug":"o/r","number":0}`, `{"repo":"o/r","repo-slug":"o/r","number":7}`,
 		},
-		"thread.list":    {`{"all":true}`, `{"archived":"false"}`, `{"limit":1.2}`, `{"limit":0}`, `{"limit":-1}`, `{"status":"asleep"}`, `{"state":"busy"}`},
-		"thread.get":     {`{}`, `{"id":""}`, `{"id":"  "}`, `{"id":123}`},
-		"project.list":   {`{"group":"all"}`},
-		"workspace.list": {`{"id":"w-1"}`},
+		"thread.list":     {`{"all":true}`, `{"archived":"false"}`, `{"limit":1.2}`, `{"limit":0}`, `{"limit":-1}`, `{"status":"asleep"}`, `{"state":"busy"}`},
+		"thread.get":      {`{}`, `{"id":""}`, `{"id":"  "}`, `{"id":123}`},
+		"project.list":    {`{"group":"all"}`},
+		"workspace.list":  {`{"id":"w-1"}`},
+		"project.get":     {`{}`, `{"id":""}`},
+		"workspace.get":   {`{}`, `{"id":""}`},
+		"git.worktree":    {`{"projectId":"p"}`, `{"projectId":"p","worktree":""}`},
+		"project.inspect": {`{}`, `{"path":""}`},
 	} {
 		for _, raw := range args {
 			got := m.ReadArtifactResource(t.Context(), op, raw)

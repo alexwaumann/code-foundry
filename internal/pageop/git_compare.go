@@ -107,7 +107,7 @@ func (p *gitCompare) Read(ctx context.Context, a pageapi.GitCompareArgs) (pageap
 			return p.page(c, from)
 		}
 	}
-	if err := p.findCheckout(a.CheckoutTarget); err != nil {
+	if _, err := p.findCheckout(a.CheckoutTarget); err != nil {
 		return pageapi.GitComparison{}, err
 	}
 	// Not an empty result: that would say whether the private file it names differs.

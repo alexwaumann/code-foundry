@@ -28,6 +28,11 @@ type CheckoutReader interface {
 	// branch changed. It runs no git, except the checkout's first status. CheckoutChanged
 	// and GitStatusChanged say when to read again.
 	CheckoutRevision(ctx context.Context, projectID, path string) (string, error)
+	// Uncommitted is the files of the checkout at path that its last status found with
+	// changes that are not committed, by path, at most DetailFilesMax: truncated says that
+	// there are more. They are those that WorktreeDetail marks, without their line counts. It
+	// runs no git. Nothing for a checkout without a status: CheckoutRevision reads the first.
+	Uncommitted(projectID, path string) (files []FileChange, truncated bool)
 	// Compare is CompareWorktree with every file, however many, and with the revisions of
 	// their sides. Conflicts come first, then tracked changes, then untracked files, each
 	// by path. A source that names no commit is ErrNotFound, and Error is not set.
@@ -41,6 +46,12 @@ type CheckoutReader interface {
 	Commit(ctx context.Context, req CompareCommitRequest) (CommitDetail, error)
 	// ListRefs is GitReader's.
 	ListRefs(ctx context.Context, projectID string) (Refs, error)
+	// RefsRevision is another string whenever a ref of the project's repository moved, came
+	// or went. It looks at the refs on disk and runs no git, and looks at most once in
+	// refsCacheTTL without a sign of a change. So whoever has a list of refs asks it at
+	// CheckoutChanged, which comes with every status too, and lists them again only for
+	// another answer. "" for a project without git.
+	RefsRevision(projectID string) string
 }
 
 var _ CheckoutReader = (*Git)(nil)

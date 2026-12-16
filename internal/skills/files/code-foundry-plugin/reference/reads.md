@@ -86,6 +86,22 @@ function Row({ pr }) {
 A page can have 1000 different watches, so a list of some hundred rows may have one for each. In
 a longer list watch only the rows in view. One watch more is refused with the code `too-many`.
 
+## Projects and workspaces
+
+| Read | Arguments | Data |
+| --- | --- | --- |
+| "project.list" | `{}` | `projects`: each with its folder, default branch, GitHub repository, and `error` if the folder cannot be read. To watch. |
+| "project.get" | `{ id }` | One of them. To watch. |
+| "workspace.list" | `{}` | `workspaces`: each with its `members`, folders, `instructions` file and `skills`. To watch. |
+| "workspace.get" | `{ id }` | One of them. To watch. |
+| "project.inspect" | `{ path }` | What adding a folder would add: `isRepo`, and the `childRepos` in a folder that is none. |
+| "project.publish-owners" | `{ allowStale? }` | The GitHub accounts a project can be published to, with who may see a repository there. |
+
+A project's checkouts, changed files and branches are in `git.md`. For a page about one project
+watch "project.get": the others do not wake it. A watch of a
+workspace does not follow the files in its folder: what somebody edits there by hand shows when
+a thread in it next ends a turn. A read always looks.
+
 ## Select the fields you show
 
 Every read and every watch takes `select`, a list of paths to fields. The data then has those

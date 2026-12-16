@@ -22,6 +22,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
+	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
@@ -98,6 +99,7 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 		Bus: events, Gh: service(NewGh(p.gh)), Git: p.git, Thread: NewThread(p.threads, events), Threads: pageop.NewThreads(p.threads, ThreadMessages()),
 		Project: NewProject(p.projects, events), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
 		Files: files, Links: p.links,
+		ActionRuns: func() []action.Run { return nil }, ReadWorkspaceFolders: p.workspaces.EnsureDirs,
 		CheckEdit: app.CheckEdit, Finder: app,
 		Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
 		Checkout: tabFacts{}.Checkout, Desktop: desktoptest.New(operationtest.NewJournal(events)),

@@ -227,6 +227,9 @@ type Git struct {
 	deb              *debouncer    // git's directories, rescans, a known directory going away
 	treeDeb          *debouncer    // edits in a worktree's tree
 	activeTreeWindow time.Duration // snappier tree debounce window for active worktrees
+	// fresh tells GitStatus's readers once a worktree was made FreshFor ago: its cleanup
+	// verdict is then another one, though nothing in it changed.
+	fresh *debouncer
 	// touch debounces Touch, apart from deb and treeDeb so fs events keep their
 	// shorter windows.
 	touch *debouncer
@@ -342,6 +345,10 @@ func Start(ctx context.Context, opts Options) (*Git, error) {
 	ctx, g.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	g.sched = newScheduler(ctx, cmp.Or(opts.Workers, DefaultWorkers), g.runJob)
 	g.deb = newDebouncer(cmp.Or(opts.Debounce, DefaultDebounce), func(k jobKey) { g.sched.requestPrio(k, g.eventPrio(k)) })
+	g.fresh = newDebouncer(FreshFor, func(k jobKey) {
+		bus.Publish(g.bus, GitStatusChanged{ProjectID: k.projectID, Path: k.path})
+	})
+	g.staysFresh()
 	treeWindow := cmp.Or(opts.TreeDebounce, DefaultTreeDebounce)
 	g.treeDeb = newDebouncer(treeWindow, func(k jobKey) { g.sched.requestPrio(k, g.eventPrio(k)) })
 	switch {
@@ -415,6 +422,7 @@ func (g *Git) Close() error {
 	g.deb.close()
 	g.treeDeb.close()
 	g.touch.close()
+	g.fresh.close()
 	g.sched.close()
 	g.wg.Wait()
 	if g.snapCache != nil {
@@ -770,7 +778,7 @@ func (g *Git) Unregister(ctx context.Context, id string) error {
 	g.forgetDetails(id)
 	g.fetches.forget(id)
 	g.log.Info("project unregistered", "id", id)
-	g.commitGitStatus(id, func(*Snapshot) []Event { return []Event{ProjectRemoved{ID: id}} })
+	g.commitGitStatus(id, "", func(*Snapshot) []Event { return []Event{ProjectRemoved{ID: id}} })
 	return nil
 }
 
@@ -1009,7 +1017,7 @@ func (g *Git) registerCreatedWorktree(ctx context.Context, st *projectState, m *
 	// CreateWorktree's undo, which removes the worktree from disk and then tells
 	// subscribers (dropUndoneWorktree).
 	g.fs.sync(ctx)
-	g.commitGitStatus(m.ID, projectUpdated(m.ID))
+	g.commitGitStatus(m.ID, "", projectUpdated(m.ID))
 	g.snapCache.markDirty(m.ID)
 	if st.base.Load() == nil || fetched {
 		if err := g.sched.wait(ctx, jobKey{kind: jobBase, projectID: m.ID}); err != nil {
@@ -1040,7 +1048,7 @@ func (g *Git) dropUndoneWorktree(ctx context.Context, st *projectState, id, path
 	g.mu.Unlock()
 	g.forgetDetails(id, path)
 	g.fs.sync(ctx)
-	g.commitGitStatus(id, func(s *Snapshot) []Event {
+	g.commitGitStatus(id, "", func(s *Snapshot) []Event {
 		return append([]Event{WorktreeRemoved{ProjectID: id, Path: path}}, projectUpdated(id)(s)...)
 	})
 	g.snapCache.markDirty(id)
@@ -1516,7 +1524,7 @@ func (g *Git) reconcile(ctx context.Context, id string) {
 	g.fs.sync(ctx)
 
 	if metaChanged || setChanged || firstPublish || wasCached != st.cached {
-		g.commitGitStatus(id, func(s *Snapshot) []Event {
+		g.commitGitStatus(id, "", func(s *Snapshot) []Event {
 			var evs []Event
 			for _, p := range removed {
 				evs = append(evs, WorktreeRemoved{ProjectID: id, Path: p})
@@ -1745,12 +1753,12 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 		// RefreshedAt), once the published RefreshedAt is older than republishAfter.
 		// Linked worktrees never emit periodic unchanged WorktreeUpdated wakeups.
 		if prev.Status.RefreshedAt.IsZero() {
-			g.commitGitStatus(projectID, nil) // no Event: only the counts' source changed
+			g.commitGitStatus(projectID, path, nil) // no Event: only the counts' source changed
 			if err == nil {
 				g.snapCache.markDirty(projectID)
 			}
 		} else if next.IsMain && g.publishedBefore(projectID, path, now.Add(-republishAfter)) {
-			g.commitGitStatus(projectID, func(s *Snapshot) []Event {
+			g.commitGitStatus(projectID, path, func(s *Snapshot) []Event {
 				if w, ok := s.Worktree(projectID, path); ok {
 					return []Event{WorktreeUpdated{Worktree: w}}
 				}
@@ -1760,14 +1768,14 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 				g.snapCache.markDirty(projectID)
 			}
 		} else if next.Status.upstreamGone != prev.Status.upstreamGone {
-			g.commitGitStatus(projectID, nil) // no Event: its readers are not sent upstreamGone
+			g.commitGitStatus(projectID, path, nil) // no Event: its readers are not sent upstreamGone
 			g.snapCache.markDirty(projectID)
 		}
 		return
 	}
 	g.log.Debug("worktree status changed", "project", projectID, "path", path, "head", shortSHA(next.Head),
 		"staged", next.Status.Staged, "modified", next.Status.Modified, "untracked", next.Status.Untracked)
-	g.commitGitStatus(projectID, func(s *Snapshot) []Event {
+	g.commitGitStatus(projectID, path, func(s *Snapshot) []Event {
 		if w, ok := s.Worktree(projectID, path); ok {
 			return []Event{WorktreeUpdated{Worktree: w}}
 		}

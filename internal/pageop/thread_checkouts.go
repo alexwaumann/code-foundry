@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
@@ -32,6 +33,7 @@ func (p threadCheckouts) Read(ctx context.Context, a pageapi.ThreadIDArgs) (out 
 		WorkspaceID: res.GetWorkspaceId(), WorkspaceName: res.GetWorkspaceName(), WorkspaceDir: res.GetWorkspaceDir(),
 		DirMissing: res.GetWorkspaceDirMissing(), Strays: res.GetWorkspaceStrays(),
 	}
+	runs := p.ActionRuns()
 	for _, c := range res.GetCheckouts() {
 		checkout := pageapi.ThreadCheckoutDetails{
 			ProjectID: c.GetProjectId(), ProjectName: c.GetProjectName(), Path: c.GetPath(), Primary: c.GetPrimary(), Git: c.GetGit(), Missing: c.GetMissing(),
@@ -39,7 +41,7 @@ func (p threadCheckouts) Read(ctx context.Context, a pageapi.ThreadIDArgs) (out 
 		}
 		if git, ok := p.Git.GitStatus(c.GetProjectId()); ok && c.GetGit() {
 			if i := slices.IndexFunc(git.Checkouts, func(g project.Checkout) bool { return g.Path == c.GetPath() }); i >= 0 {
-				w := worktree(git.Checkouts[i])
+				w := worktree(git.Checkouts[i], runs)
 				checkout.Worktree = &w
 			}
 		}
@@ -49,12 +51,16 @@ func (p threadCheckouts) Read(ctx context.Context, a pageapi.ThreadIDArgs) (out 
 }
 
 func (p threadCheckouts) Changes(a pageapi.ThreadIDArgs) []plugin.Change {
+	works := func(projectID string) bool {
+		t, _ := p.Threads.Snapshot().Thread(a.ID)
+		return slices.Contains(t.Projects(), projectID)
+	}
 	return []plugin.Change{plugin.Paced(often,
 		p.onThread(a.ID),
 		plugin.On(p.Bus, func(e project.GitStatusChanged) bool {
-			t, _ := p.Threads.Snapshot().Thread(a.ID)
-			return slices.Contains(t.Projects(), e.ProjectID)
+			return works(e.ProjectID)
 		}),
+		p.setupChange(func(r action.Run) bool { return works(r.ProjectID) }),
 		plugin.On[workspace.Event](p.Bus, nil), // there are few, and they change seldom
 	)}
 }

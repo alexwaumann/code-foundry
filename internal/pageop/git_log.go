@@ -28,7 +28,7 @@ func (gitLog) Normalize(a *pageapi.GitLogArgs) error {
 }
 
 func (p gitLog) Read(ctx context.Context, a pageapi.GitLogArgs) (pageapi.GitHistory, error) {
-	if err := p.findCheckout(a.CheckoutTarget); err != nil {
+	if _, err := p.findCheckout(a.CheckoutTarget); err != nil {
 		return pageapi.GitHistory{}, err
 	}
 	base, err := source(*a.Base)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -128,17 +129,18 @@ func TestGitCommitResult(t *testing.T) {
 func TestGitRefs(t *testing.T) {
 	d, git := oneCheckout(t)
 	m := manager(t, d)
-	refs := project.Refs{Local: []string{"a", "b"}, Remote: []string{"fork/a", "origin/main"}, DefaultBranch: "main", DefaultRef: "origin/main"}
+	refs := project.Refs{Local: []string{"a", "b"}, LocalAt: []time.Time{time.Unix(60, 0), {}}, Remote: []string{"fork/a", "origin/main"}, RemoteAt: make([]time.Time, 2),
+		DefaultBranch: "main", DefaultRef: "origin/main"}
 	git.OnListRefs = func(context.Context, string) (project.Refs, error) { return refs, nil }
 	res := m.ReadArtifactResource(t.Context(), "git.refs", `{"projectId":"p"}`)
-	if got, want := told(res), `{"defaultBranch":"main","defaultRef":"origin/main","refs":[{"name":"a","remote":false},{"name":"b","remote":false},{"name":"fork/a","remote":true},{"name":"origin/main","remote":true}],"total":4}`; got != want {
+	if got, want := told(res), `{"defaultBranch":"main","defaultRef":"origin/main","refs":[{"name":"a","remote":false,"committedAt":"1970-01-01T00:01:00Z"},{"name":"b","remote":false},{"name":"fork/a","remote":true},{"name":"origin/main","remote":true}],"total":4}`; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 	if err := plugintest.CheckResult(pageapi.GitRefs.Operation, res.Data, false); err != nil {
 		t.Error(err)
 	}
 
-	refs = project.Refs{}
+	refs = project.Refs{LocalAt: make([]time.Time, 2500), RemoteAt: make([]time.Time, 2500)}
 	for i := range 2500 {
 		refs.Local = append(refs.Local, fmt.Sprintf("l%04d", i))
 		refs.Remote = append(refs.Remote, fmt.Sprintf("origin/r%04d", i))
@@ -197,7 +199,8 @@ func TestGitHistoryOfARepository(t *testing.T) {
 		t.Errorf("a commit that is not there: %s", got)
 	}
 	refs := told(r.m.ReadArtifactResource(t.Context(), "git.refs", `{"projectId":"`+r.id+`"}`))
-	if want := `{"defaultBranch":"main","defaultRef":"main","refs":[{"name":"index","remote":false},{"name":"main","remote":false},{"name":"origin/main","remote":true}],"total":3}`; refs != want {
+	refs = regexp.MustCompile(`"committedAt":"20[^"]*Z"`).ReplaceAllString(refs, `"committedAt":"then"`)
+	if want := `{"defaultBranch":"main","defaultRef":"main","refs":[{"name":"index","remote":false,"committedAt":"then"},{"name":"main","remote":false,"committedAt":"then"},{"name":"origin/main","remote":true,"committedAt":"then"}],"total":3}`; refs != want {
 		t.Errorf("git.refs: %s", refs)
 	}
 }

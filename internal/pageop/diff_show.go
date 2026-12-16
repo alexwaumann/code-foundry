@@ -56,7 +56,7 @@ func bare(err error) error {
 }
 
 func (p diffShow) Find(ctx context.Context, a pageapi.DiffShowArgs) (*layout.Tab, error) {
-	if err := p.findCheckout(a.CheckoutTarget); err != nil {
+	if _, err := p.findCheckout(a.CheckoutTarget); err != nil {
 		return nil, err
 	}
 	tb := &layout.Tab{Kind: "diff", Title: "Diff", Params: map[string]string{"project": a.ProjectID, "worktree": a.Worktree}}

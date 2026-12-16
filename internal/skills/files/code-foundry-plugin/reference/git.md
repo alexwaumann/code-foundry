@@ -5,12 +5,13 @@
 | Read | Gives |
 | --- | --- |
 | `git.worktrees` | A project's checkouts with their branch, counts and sync state. Also to watch. |
-| `git.changes` | A revision of one checkout that moves when a comparison in it may have another result. Also to watch. |
+| `git.worktree` | One of these checkouts. Also to watch. |
+| `git.changes` | The uncommitted files of one checkout, and a revision that moves when a comparison in it may have another result. Also to watch. |
 | `git.compare` | The files that differ between two sides of a checkout. |
 | `git.file` | One side of one file. |
 | `git.log` | The commits between two sides. |
 | `git.commit` | One commit with its whole message. |
-| `git.refs` | A project's default branch and all its branches. |
+| `git.refs` | A project's default branch and all its branches. Also to watch. |
 
 None of them writes to the repository or fetches.
 
@@ -35,6 +36,11 @@ const stop = cfView.watch("git.worktrees", { projectId }, result => {
 })
 ```
 
+**For one checkout watch "git.worktree"**, with its `projectId` and its path as `worktree`: a
+thread's row, a badge, a page about one branch. It gives the same row, and the other checkouts of
+the project do not wake it. One that is removed is the error `not-found`, and the watch goes on
+if it comes back.
+
 Use `path` as the row's key. Two checkouts never share one. The optional parts are left
 out when there is nothing to say:
 
@@ -46,6 +52,11 @@ out when there is nothing to say:
 | `status.upstream` | The branch was never pushed. With `gone: true` it has an upstream that no longer exists, and its counts mean nothing. |
 | `status.base` | The remote's default branch is not known, as in a project without a remote. |
 | `status.operation` | No rebase, merge, cherry-pick, revert, am or bisect is in progress. A `cached` status never has it. |
+| `setup` | No project action ran because the worktree was made, or the app has forgotten it, as it does at a restart. |
+
+`cleanup.removable` is true if removing the worktree would lose no work, and `cleanup.reason`
+says why or why not, such as "3 commits not in origin/main". It is about Git alone: whether a
+thread works there is in "thread.list".
 
 What each answer about the whole project means:
 
@@ -74,6 +85,21 @@ const here = threads.filter(t => t.checkouts?.some(c => c.path === w.path))
 
 A thread can work in several projects and has a checkout in each. Its `worktreePath` is only
 the folder it runs in: one of these, or its workspace's folder, which is no checkout at all.
+
+## Uncommitted files
+
+"git.changes" has the files of a checkout that differ from HEAD, as the app's panel marks them.
+No Git command runs for it, also in a watch.
+
+```js
+cfView.watch("git.changes", { projectId, worktree }, result => {
+  if (result.ok) renderFiles(result.data.files) // [{ path, status: "modified" }, …]
+}, { select: ["files", "filesTruncated"] })
+```
+
+Select `files` if you do not compare: `revision` moves at each save. With an `error` the last
+read failed, and the files are those of `readAt`. Lines added and deleted, and everything that
+the branch changed, come from "git.compare".
 
 ## Draw a diff
 
@@ -291,4 +317,7 @@ const side = { kind: "ref", ref: refs.data.defaultRef }
 ```
 
 Tags and commits are not in it. Let the person type one: any name is a valid `ref`, and one
-that names nothing is the error `not-found`. Read the list each time the picker opens.
+that names nothing is the error `not-found`. `committedAt` is when a branch last got a commit:
+sort by it to show the most recent first. Read the list each time the picker opens, or watch it
+while it is open, with `select: ["refs.name"]` if you need no dates. A watch lists the branches
+again only after one moved.

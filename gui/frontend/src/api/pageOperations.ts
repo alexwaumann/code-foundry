@@ -308,9 +308,16 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["git.refs", {
-    kind: "read", watch: false, needs: "", args: {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
       projectId: { type: "string", required: true },
       after: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["git.worktree", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      projectId: { type: "string", required: true },
+      worktree: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],
@@ -578,8 +585,26 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
+  ["project.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["project.inspect", {
+    kind: "read", watch: false, needs: "", args: {
+      path: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
   ["project.list", {
-    kind: "read", watch: false, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["project.publish-owners", {
+    kind: "read", watch: false, needs: "", args: {
+      allowStale: { type: "boolean", required: false },
+    },
     argsLimit: 8192,
   }],
   ["search.activity", {
@@ -778,8 +803,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["workspace.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
   ["workspace.list", {
-    kind: "read", watch: false, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
 ]);

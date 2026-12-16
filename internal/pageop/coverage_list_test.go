@@ -36,6 +36,14 @@ var covered = map[string][]string{
 	"rpc Project.GetCompareCommit":         {"git.commit"},
 	"rpc Project.GetWorktreeCompareFile":   {"git.file"},
 	"rpc Project.ListCompareCommits":       {"git.log"},
+	"rpc Project.Get":                      {"project.get"},
+	"rpc Project.GetWorktreeDetail":        {"git.changes", "git.compare"}, // the branch's files with their lines are a comparison
+	"rpc Project.InspectFolder":            {"project.inspect"},
+	"rpc Project.List":                     {"project.list", "git.worktrees"},
+	"rpc Project.ListPublishOwners":        {"project.publish-owners"},
+	"rpc Project.ListRefs":                 {"git.refs"},
+	"rpc Project.Watch":                    {"project.list", "project.get", "git.worktrees", "git.worktree", "git.changes"},
+	"rpc Workspace.List":                   {"workspace.list", "workspace.get"},
 	"rpc Dictation.Session":                {"dictation.session"},
 	"rpc Dictation.Watch":                  {"dictation.status"},
 	"rpc Ember.GetVersion":                 {"ember.task.version"},
@@ -76,8 +84,10 @@ var covered = map[string][]string{
 	"topic gh.Polled":                    {"pr.dashboard"},
 	"topic gh.PullRequestDetailUpdated":  {"pr.detail"},
 	"topic gh.ViewerUpdated":             {"pr.viewer"},
-	"topic project.CheckoutChanged":      {"git.changes"},
-	"topic project.GitStatusChanged":     {"git.worktrees"},
+	"topic project.CheckoutChanged":      {"git.changes", "git.refs"},
+	"topic project.GitStatusChanged":     {"git.worktrees", "git.worktree"},
+	"topic project.Event":                {"project.list", "project.get", "git.worktrees", "git.worktree", "git.changes"},
+	"topic workspace.Event":              {"workspace.list", "workspace.get"},
 	"topic dictation.Changed":            {"dictation.status"},
 	"topic dictation.SessionEvent":       {"dictation.session"},
 	"topic ember.Changed":                {"ember.board", "ember.request.list", "ember.followup.list", "ember.status"},
@@ -111,19 +121,6 @@ var pending = map[int]map[string]string{
 		"rpc Project.SearchGitHub":     "a search of GitHub's repositories",
 		"topic gh.PullRequestChanged":  "pr.checks cannot be watched",
 		"topic gh.RepoActivityUpdated": "as Gh.GetRepoActivity",
-	},
-	// Projects, workspaces, worktrees, refs and git.
-	12: {
-		"rpc Project.Get":               "one project by id",
-		"rpc Project.GetWorktreeDetail": "git.changes leaves out which files are not committed, when it was computed and why it failed",
-		"rpc Project.InspectFolder":     "what a folder would be as a project",
-		"rpc Project.List":              "project.list cannot be watched, and lacks the fields that records says",
-		"rpc Project.ListPublishOwners": "where the user can publish a repository",
-		"rpc Project.ListRefs":          "git.refs cannot be watched",
-		"rpc Project.Watch":             "as Project.List",
-		"rpc Workspace.List":            "workspace.list cannot be watched, and lacks the fields that records says",
-		"topic project.Event":           "as Project.List, and which worktrees can be cleaned up",
-		"topic workspace.Event":         "as Workspace.List",
 	},
 	// Project actions, terminals, git operations and background processes.
 	14: {
@@ -183,13 +180,11 @@ var records = map[string]record{
 	"PullRequest": {resource: "pr.dashboard", at: "authored"},
 	"Project": {
 		resource: "project.list", at: "projects",
-		as:    map[string]string{"remotes": "git.worktrees remotes", "worktrees": "git.worktrees worktrees"},
-		lacks: map[int][]string{12: {"registeredAt", "error", "originPath", "includeIgnored"}},
+		as: map[string]string{"remotes": "git.worktrees remotes", "worktrees": "git.worktrees worktrees"},
 	},
 	"Worktree": {
 		resource: "git.worktrees", at: "worktrees",
-		as:      map[string]string{"isMain": "main", "landed": "status.base.landed"},
-		lacks:   map[int][]string{12: {"mergedClean", "cleanupReason"}},
+		as:      map[string]string{"isMain": "main", "landed": "status.base.landed", "mergedClean": "cleanup.removable", "cleanupReason": "cleanup.reason"},
 		without: map[string]string{"projectId": "the project that was asked for", "detached": "it has no branch"},
 	},
 	"GitStatus": {
@@ -203,10 +198,7 @@ var records = map[string]record{
 		},
 		without: map[string]string{"dirty": "one of the four counts is not 0"},
 	},
-	"Workspace": {
-		resource: "workspace.list", at: "workspaces",
-		lacks: map[int][]string{12: {"createdAt", "defaultPrimary", "managedDir", "instructions", "skills", "rootMissing"}},
-	},
+	"Workspace": {resource: "workspace.list", at: "workspaces"},
 	// thread.list has the same record.
 	"Thread": {
 		resource: "thread.get",

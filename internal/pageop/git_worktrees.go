@@ -3,7 +3,9 @@ package pageop
 import (
 	"context"
 	"errors"
+	"slices"
 
+	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -38,8 +40,9 @@ func (p gitWorktrees) Read(_ context.Context, a pageapi.GitWorktreesArgs) (pagea
 		out.State = pageapi.WorktreesNotGit
 	}
 	out.Worktrees = make([]pageapi.Worktree, len(st.Checkouts))
+	runs := p.ActionRuns()
 	for i, c := range st.Checkouts {
-		out.Worktrees[i] = worktree(c)
+		out.Worktrees[i] = worktree(c, runs)
 	}
 	return out, nil
 }
@@ -59,10 +62,13 @@ func (d Deps) gitStatus(projectID string) (project.GitStatus, error) {
 	return st, pageapi.Errorf(pageapi.Unavailable, "cannot read the project's checkouts: %s", st.Error)
 }
 
-func worktree(c project.Checkout) pageapi.Worktree {
+// worktree is a checkout as git.worktrees and git.worktree give it. runs are the app's, the
+// newest first.
+func worktree(c project.Checkout, runs []action.Run) pageapi.Worktree {
 	out := pageapi.Worktree{
 		Path: c.Path, Main: c.Main, Managed: c.Managed, Branch: c.Branch, Head: c.Head,
-		State: pageapi.WorktreeState(c.State), Error: c.Error, ReadAt: c.ReadAt.UTC(),
+		State: pageapi.WorktreeState(c.State), Error: c.Error, ReadAt: utc(c.ReadAt),
+		Cleanup: pageapi.WorktreeCleanup{Removable: c.Cleanup.Removable, Reason: c.Cleanup.Reason}, Setup: setup(c.Path, runs),
 	}
 	if c.State == project.GitLoading || c.State == project.GitUnavailable {
 		return out
@@ -85,8 +91,49 @@ func worktree(c project.Checkout) pageapi.Worktree {
 	return out
 }
 
-func (p gitWorktrees) Changes(a pageapi.GitWorktreesArgs) []plugin.Change {
-	return []plugin.Change{
-		plugin.On(p.Bus, func(e project.GitStatusChanged) bool { return e.ProjectID == a.ProjectID }),
+// setup is the runs that the worktree at path was set up with: of the last thread it was made
+// for, if one was at this path before, and of an action the newest.
+func setup(path string, runs []action.Run) (out []pageapi.WorktreeSetup) {
+	thread, seen := "", map[string]bool{}
+	for _, r := range runs {
+		if r.Trigger != action.TriggerWorktreeCreate || r.Worktree != path || thread != "" && r.ThreadID != thread || seen[r.ActionID] {
+			continue
+		}
+		thread, seen[r.ActionID] = r.ThreadID, true
+		s := pageapi.WorktreeSetup{Action: r.ActionName, State: pageapi.SetupRunning}
+		switch {
+		case r.Finished() && r.ExitCode == 0:
+			s.State = pageapi.SetupDone
+		case r.Finished():
+			s.State, s.ExitCode = pageapi.SetupFailed, int32(r.ExitCode)
+		}
+		out = append(out, s)
 	}
+	slices.Reverse(out)
+	return out
+}
+
+func (p gitWorktrees) Changes(a pageapi.GitWorktreesArgs) []plugin.Change {
+	return []plugin.Change{p.statusChange(a.ProjectID, ""), p.setupChange(func(r action.Run) bool { return r.ProjectID == a.ProjectID })}
+}
+
+// statusChange is a change of the checkout at path, or of any of the project's for "". Either
+// way one that came or went is a change.
+func (d Deps) statusChange(projectID, path string) plugin.Change {
+	return plugin.On(d.Bus, func(e project.GitStatusChanged) bool {
+		return e.ProjectID == projectID && (path == "" || e.Path == "" || e.Path == path)
+	})
+}
+
+// setupChange is a change of what setup gives for the worktrees whose runs are of them.
+func (d Deps) setupChange(of func(action.Run) bool) plugin.Change {
+	return plugin.On(d.Bus, func(e action.Event) bool {
+		switch e := e.(type) {
+		case action.RunUpdated:
+			return e.Run.Trigger == action.TriggerWorktreeCreate && of(e.Run)
+		case action.RunRemoved: // it does not say whose, and a look costs nothing
+			return true
+		}
+		return false
+	})
 }

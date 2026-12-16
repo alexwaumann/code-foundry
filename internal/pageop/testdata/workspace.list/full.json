@@ -1,1 +1,1 @@
-{"workspaces":[{"id":"w-1","name":"Both","members":["p-1","p-2"],"rootPath":"/src"}]}
+{"workspaces":[{"id":"w-1","name":"Both","members":["p-1","p-2"],"rootPath":"/src","createdAt":"2026-12-14T09:30:15.120Z","defaultPrimary":"p-1","managedDir":"/managed/w-1","instructions":"/managed/w-1/CLAUDE.md","skills":["deploy"]}]}

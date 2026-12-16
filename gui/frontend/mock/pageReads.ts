@@ -15,12 +15,16 @@ import {
   GetBranchPullRequestsResponseSchema, GetDashboardResponseSchema, GetPullRequestDetailResponseSchema,
   GetPullRequestFileResponseSchema, GetViewerResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema,
 } from "../src/gen/codefoundry/v1/gh_pb";
+import { ProjectSchema, PublishOwnerKind, RepositoryVisibility } from "../src/gen/codefoundry/v1/project_pb";
+import { WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
 import type { CheckoutTarget, ReadTypes } from "../src/pagelib/operations";
 import { isCommitSha, normalizeSlug, prDetailCall } from "./ghRules";
-import { gitChanges, gitCompare, gitFile } from "./gitCompare";
+import { listPublishOwners } from "./create";
+import { asked, gitChanges, gitCompare, gitFile } from "./gitCompare";
 import { gitCommit, gitLog, gitRefs } from "./gitLog";
-import { gitWorktrees } from "./gitWorktrees";
+import { gitWorktree, gitWorktrees } from "./gitWorktrees";
+import { goQuote } from "./invoke";
 import { fileRead, fileStat } from "./pageFiles";
 import { fileSearchReads } from "./pageFileSearch";
 import { ownReads } from "./pageOwnReads";
@@ -93,6 +97,7 @@ const reads: Record<string, Answer> = {
     return world.pageLinks.url(view, args);
   },
   "git.worktrees": ({ world, args }) => gitWorktrees(world, text(args.projectId)),
+  "git.worktree": ({ world, args }) => gitWorktree(world, args as unknown as CheckoutTarget),
   "git.changes": ({ world, args }) => gitChanges(world, args as unknown as CheckoutTarget),
   "git.compare": ({ world, args }) => gitCompare(world, args as unknown as ReadTypes["git.compare"][0]),
   "git.file": ({ world, args }) => gitFile(world, args as unknown as ReadTypes["git.file"][0]),
@@ -182,7 +187,28 @@ const reads: Record<string, Answer> = {
   ...fileSearchReads,
   ...ownReads,
   "project.list": (read) => command(read, "project.list", {}),
+  "project.get": ({ world, args }) => {
+    const id = text(args.id), project = world.projects.get(id);
+    if (!id) throw pageReadRefused("expected a project's id");
+    if (!project) throw pageReadFailed(`project not found: ${goQuote(id)}`, "not-found");
+    return message(ProjectSchema, world.projectMsg(project));
+  },
+  "project.inspect": ({ world, args }) => {
+    if (!args.path) throw pageReadRefused("expected a folder's path");
+    return asked(() => world.inspectFolder(text(args.path)));
+  },
+  "project.publish-owners": () => {
+    const { owners, stale } = listPublishOwners();
+    const word = (name: string | undefined) => name?.toLowerCase();
+    return { owners: owners.map((o) => ({ ...o, kind: word(PublishOwnerKind[o.kind ?? 0]), allowed: o.allowed?.map((v) => word(RepositoryVisibility[v])) })), stale };
+  },
   "workspace.list": (read) => command(read, "workspace.list", {}),
+  "workspace.get": ({ world, args }) => {
+    const id = text(args.id), workspace = world.workspaces.get(id);
+    if (!id) throw pageReadRefused("expected a workspace's id");
+    if (!workspace) throw pageReadFailed(`no workspace with the id ${goQuote(id)}`, "not-found");
+    return message(WorkspaceSchema, world.workspaceMsg(workspace));
+  },
 };
 
 export const pageReads: ReadonlyMap<string, Answer> = new Map(Object.entries(reads));

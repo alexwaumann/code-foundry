@@ -87,7 +87,16 @@ export function gitChanges(world: World, a: CheckoutTarget): CheckoutChanges {
   const w = [...world.projects.values()].flatMap((p) => p.worktrees).find((x) => x.path === a.worktree);
   const c = asked(() => files.compare(a.projectId, a.worktree, undefined, undefined));
   const versions = (c.files ?? []).map((f) => [f, revision(version(files, a, { kind: "working-tree" }, f.path ?? ""))]);
-  return { revision: digest(JSON.stringify([w?.branch, w?.head, w?.status, c.baseRef, versions])).slice(0, 32) };
+  // The mock has nothing staged, so what is not committed differs from the index.
+  const at = (path: string) => cleanAbs(`${a.worktree}/${path}`);
+  const all = (asked(() => files.compare(a.projectId, a.worktree, source({ kind: "index" }), undefined)).files ?? [])
+    .map(({ path = "", oldPath, status = "" }) => ({ path, ...(oldPath && { oldPath }), status: CHANGES[status] ?? "modified" }))
+    .filter((f) => !pageRefused(at(f.path)) && !(f.oldPath && pageRefused(at(f.oldPath)))).sort((x, y) => (x.path < y.path ? -1 : 1));
+  const error = w?.status.error;
+  return {
+    files: all.slice(0, PAGE_FILES), filesTruncated: all.length > PAGE_FILES, ...(error && { error, readAt: new Date(world.startedAt).toISOString() }),
+    revision: digest(JSON.stringify([w?.branch, w?.head, w?.status, c.baseRef, versions])).slice(0, 32),
+  };
 }
 
 export function gitCompare(world: World, a: ReadTypes["git.compare"][0]): GitComparison {

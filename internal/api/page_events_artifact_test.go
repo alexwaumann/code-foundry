@@ -52,7 +52,7 @@ func TestArtifactEventFields(t *testing.T) {
 		{"threads", `{"threadList":{"snapshot":{"threads":[{"id":"s","flags":[{"plugin":"private"}]}]}}}`, `"id":"s"`},
 		{"threads", `{"threadList":{"updated":{"id":"s","flags":[{"reason":"private"}],"labels":["api"],"linkedPullRequests":[{"slug":"o/r","number":7}]}}}`, `"linkedPullRequests":[{"repo":"o/r","number":7,"url":""}],"labels":["api"]`},
 		{"thread", `{"thread":{"pending":{"threadId":"s","pending":[{"requestId":"r","summary":"private"}]}}}`, `"requestId":"r"`},
-		{"workspace", `{"workspace":{"updated":{"id":"w","managedDir":"private","members":["p"]}}}`, `"members":["p"]`},
+		{"workspace", `{"workspace":{"updated":{"id":"w","managedDir":"/m","members":["p"]}}}`, `"members":["p"],"managedDir":"/m"`},
 		{"project", `{"project":{"projectUpdated":{"id":"p","remotes":["private"]}}}`, `"id":"p"`},
 		{"action", `{"action":{"updated":{"command":"private","name":"test"}}}`, `"name":"test"`},
 		{"gitops", `{"gitops":{"finished":{"id":"op","output":"private","summary":"private"}}}`, `"id":"op"`},

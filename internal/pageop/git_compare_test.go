@@ -652,7 +652,7 @@ func TestGitChangesIsReadAgain(t *testing.T) {
 				t.Errorf("%s: the page got %q, want %q", when, got, value)
 			}
 		}
-		want("at first", `{"revision":"0"}`)
+		want("at first", `{"files":[],"filesTruncated":false,"revision":"0"}`)
 		reads := git.Reads()
 		git.SetRevision("p", "/other", "9")
 		git.SetRevision("q", "/p", "9")
@@ -661,9 +661,11 @@ func TestGitChangesIsReadAgain(t *testing.T) {
 			t.Errorf("changes elsewhere cost %d reads", n)
 		}
 		git.SetRevision("p", "/p", "1")
-		want("a change", `{"revision":"1"}`)
+		want("a change", `{"files":[],"filesTruncated":false,"revision":"1"}`)
 		bus.Publish(d.Bus, project.CheckoutChanged{ProjectID: "p"})
 		want("a ref moved and nothing else", "")
+		git.SetUncommitted("p", "/p", project.FileChange{Path: "b", OldPath: "a", Status: "R"}, project.FileChange{Path: "c", Status: "?"})
+		want("files changed", `{"files":[{"path":"b","oldPath":"a","status":"renamed"},{"path":"c","status":"untracked"}],"filesTruncated":false,"revision":"1"}`)
 		git.Set("p", project.GitStatus{State: project.GitCurrent})
 		want("the checkout went", `not-found: the project has no checkout at "/p"`)
 		git.Set("p", project.GitStatus{State: project.GitLoading})
