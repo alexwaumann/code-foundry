@@ -25,7 +25,7 @@ func emberRecall(store EmberBackend, search []ArgSpec) Command {
 				return Result{}, err
 			}
 			around := a.String("around")
-			if around != "" && (f.query != "" || f.from != "" || f.to != "" || a.Given("limit")) {
+			if around != "" && (f.Query != "" || f.From != "" || f.To != "" || a.Given("limit")) {
 				return Result{}, InvalidArg("around", "use --around alone with an exact chat item id")
 			}
 			h, err := store.Recall(ctx, around)
@@ -42,53 +42,15 @@ type recallView struct {
 	More bool `json:"more"`
 }
 
-func recallResult(h ember.RecallHistory, f requestSearch) Result {
-	out := recallView{RecallHistory: ember.RecallHistory{Entries: []ember.Evidence{}, Warning: h.Warning}}
-	terms := strings.Fields(f.query)
+func recallResult(h ember.RecallHistory, f ember.Search) Result {
+	found, more := f.Evidence(h.Entries)
+	out := recallView{RecallHistory: ember.RecallHistory{Entries: found, Warning: h.Warning}, More: more}
 	var lines []string
-	for _, e := range h.Entries {
-		if !f.includes(e.At) {
-			continue
-		}
-		label := e.Kind
-		if e.ItemID != "" {
-			label += " " + e.ItemID
-		}
-		if e.RequestID != "" {
-			label += fmt.Sprintf(" · request %s %q", e.RequestID, e.RequestTitle)
-		}
-		if e.TaskID != "" {
-			label += " · cf-task://" + e.TaskID
-			if e.Version != 0 {
-				label += fmt.Sprintf(" v%d", e.Version)
-			}
-			if e.TaskTitle != "" {
-				label += fmt.Sprintf(" %q", e.TaskTitle)
-			}
-			if e.State != "" {
-				label += " [" + e.State + "]"
-			}
-			if e.Branch != "" {
-				label += " · " + e.Branch
-			}
-		}
-		text := e.Text
-		if e.Detail != "" {
-			text = e.Detail + " · " + text
-		}
-		if len(terms) > 0 {
-			fields := strings.ToLower(label + "\n" + text)
-			if slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(fields, term) }) {
-				continue
-			}
-		}
-		if f.limit > 0 && len(out.Entries) == f.limit {
-			out.More = true
-			lines = append(lines, "More matches. Narrow the search or increase --limit.")
-			break
-		}
-		out.Entries = append(out.Entries, e)
-		lines = append(lines, fmt.Sprintf("%s %s · %s", e.At.Local().Format("2006-01-02 15:04"), label, truncateRunes(oneLineText(text), 300)))
+	for _, e := range found {
+		lines = append(lines, fmt.Sprintf("%s %s · %s", e.At.Local().Format("2006-01-02 15:04"), e.Label(), truncateRunes(oneLineText(e.FullText()), 300)))
+	}
+	if more {
+		lines = append(lines, "More matches. Narrow the search or increase --limit.")
 	}
 	if h.Warning != "" {
 		lines = append(lines, h.Warning)

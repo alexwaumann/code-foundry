@@ -10,7 +10,7 @@ is no default `base`.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `isDir`, `size`, `modifiedAt`, `revision`, `mime`, `media` ("image", "pdf", "audio" or "video"), `outsideHome`, `editable`. |
+| "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `isDir`, `size`, `modifiedAt`, `revision`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `outsideHome`, `editable`. |
 | "file.read" | `{ path, base?, offset?, length?, tail?, revision?, after? }` | `revision`, `size`, `offset`, `next`, `mark`, `binary`, and `text` or `contents` (base64). |
 | "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `revision`. |
 
@@ -57,11 +57,45 @@ const stop = cfView.watch("file.stat", { path }, (stat) => {
   was cut or written anew, the code is `changed`: read the tail again. A revision cannot tell
   growth from that. The mark can, by the last 1 MiB you were given. An edit further back goes
   unnoticed.
-- A folder, a pipe or a device is `invalid`. Nothing lists a folder.
+- A folder, a pipe or a device is `invalid`. To list files, [search](#finding-files).
 - A page reads what the app's File tab reads: the home folder and the temp folders. Refused
   as `invalid`, also through a symlink: Code Foundry's own data, except its checkouts and
   pages; `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.azure`, `~/.kube`; and the files where tools keep
   tokens, such as `~/.netrc`, `~/.npmrc`, `~/.claude.json` and `~/.config/gh/hosts.yml`.
+
+## Finding files
+
+Reads only. `checkouts` are the paths of the projects' checkouts to look in, 1 to 16 of any
+projects ("git.worktrees" lists them). They find what the app's own searches find: what Git
+tracks or would track, and the ignored files that the user includes. What "file.stat" refuses
+is left out, and nothing says that it was.
+
+| Read | Arguments | Data |
+| --- | --- | --- |
+| "file.search" | `{ checkouts, query?, filesOnly?, limit? }` | `matches`, best first: `projectId`, `checkout`, `path`, `isDir`, `ignored`, and `pathPositions` to mark; `truncated`. |
+| "file.search.text" | `{ checkouts, query, matchCase?, wholeWord?, regex?, limit? }` | `files` with `path`, `lineCount` and `lines` (`line`, `text`, `ranges`); `truncated`, `timedOut`, `caseSensitive`. |
+| "file.infer" | `{ checkouts, path, offset? }` | The files that a path in a text may mean: `matches`, `more`. Open the only one, or ask. |
+| "file.directories" | `{ prefix }` | Folders that complete a path as it is typed: `entries`, `completion`, `truncated`. |
+| "file.ignored" | `{ projectId, text?, limit? }` | What Git ignores in a project, and what `text` as a pattern would include in searches. |
+| "checkout.skills" | `{ checkouts?, user? }` | `skills` of the checkouts' and the user's `.claude` folders: `name`, `description`, `path`. |
+
+A path in a result is relative to its `checkout`, so `{ base: checkout, path }` reads or opens
+it. Positions and ranges count characters as `Array.from(text)` has them.
+
+"file.search" is quick enough for each key press. "file.search.text" comes in one answer, after
+up to 12 seconds in a large checkout. Abort the one before when the user types on: that stops
+the work too.
+
+```js
+let searching
+async function search(query) {
+  searching?.abort()
+  searching = new AbortController()
+  const { signal } = searching
+  const found = await cfView.read("file.search.text", { checkouts, query }, { signal })
+  if (!signal.aborted) found.ok ? render(found.data.files) : showError(found.error)
+}
+```
 
 ## A file in React
 

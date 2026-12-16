@@ -31,6 +31,13 @@ export const sharedArgs = 8192;
 
 /** Every operation a page can call. The daemon checks a call against the same declarations. */
 export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string, PageOperation>([
+  ["checkout.skills", {
+    kind: "read", watch: false, needs: "", args: {
+      checkouts: { type: "strings", required: false },
+      user: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+  }],
   ["companion.detach", {
     kind: "action", watch: false, needs: "plugin", args: {
       task: { type: "string", required: true },
@@ -62,6 +69,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 106496,
   }],
+  ["dictation.session", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["dictation.status", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
   ["diff.show", {
     kind: "navigation", watch: false, needs: "", args: {
       projectId: { type: "string", required: true },
@@ -77,6 +92,109 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       path: { type: "string", required: true },
       base: { type: "string", required: false },
       line: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["ember.archive.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["ember.archive.read", {
+    kind: "read", watch: false, needs: "", args: {
+      id: { type: "string", required: true },
+      offset: { type: "number", required: false, min: 0 },
+    },
+    argsLimit: 8192,
+  }],
+  ["ember.board", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["ember.followup.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["ember.memory.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["ember.recall", {
+    kind: "read", watch: false, needs: "", args: {
+      query: { type: "string", required: false },
+      from: { type: "string", required: false },
+      to: { type: "string", required: false },
+      limit: { type: "number", required: false, min: 1 },
+      around: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["ember.request.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["ember.request.messages", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      query: { type: "string", required: false },
+      from: { type: "string", required: false },
+      to: { type: "string", required: false },
+      limit: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["ember.reset.review", {
+    kind: "read", watch: false, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["ember.status", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["ember.task", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["ember.task.version", {
+    kind: "read", watch: false, needs: "", args: {
+      id: { type: "string", required: true },
+      version: { type: "number", required: true, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["ember.task.version.file", {
+    kind: "read", watch: false, needs: "", args: {
+      id: { type: "string", required: true },
+      version: { type: "number", required: true, min: 1 },
+      path: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["ember.task.versions", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.directories", {
+    kind: "read", watch: false, needs: "", args: {
+      prefix: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.ignored", {
+    kind: "read", watch: false, needs: "", args: {
+      projectId: { type: "string", required: true },
+      text: { type: "string", required: false },
+      limit: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.infer", {
+    kind: "read", watch: false, needs: "", args: {
+      checkouts: { type: "strings", required: true },
+      path: { type: "string", required: true },
+      offset: { type: "number", required: false },
     },
     argsLimit: 8192,
   }],
@@ -106,6 +224,26 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "action", watch: false, needs: "", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.search", {
+    kind: "read", watch: false, needs: "", args: {
+      checkouts: { type: "strings", required: true },
+      query: { type: "string", required: false },
+      filesOnly: { type: "boolean", required: false },
+      limit: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.search.text", {
+    kind: "read", watch: false, needs: "", args: {
+      checkouts: { type: "strings", required: true },
+      query: { type: "string", required: true },
+      matchCase: { type: "boolean", required: false },
+      wholeWord: { type: "boolean", required: false },
+      regex: { type: "boolean", required: false },
+      limit: { type: "number", required: false, min: 1 },
     },
     argsLimit: 8192,
   }],
@@ -180,6 +318,10 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       projectId: { type: "string", required: true },
     },
+    argsLimit: 8192,
+  }],
+  ["memory.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
   ["pr.auto-merge", {
@@ -438,6 +580,20 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["project.list", {
     kind: "read", watch: false, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["search.activity", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
+  ["search.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["search.recent", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
   ["surface.open", {

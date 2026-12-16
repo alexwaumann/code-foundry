@@ -9,7 +9,7 @@ import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command
 import { EmberTaskState } from "../../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { type CommandEntry, verb } from "../command";
-import { type BoardTask, type BoardThread, type MockRequest, type RequestMessage, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate } from "../ember";
+import { type BoardTask, type BoardThread, type MockRequest, type RequestMessage, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate, unclosed } from "../ember";
 import { resetCommands } from "../emberReset";
 import { recalledChat, type Evidence } from "../emberRecall";
 import { CommandError, wrapError } from "../errors";
@@ -121,17 +121,6 @@ function threadProgress(t: BoardThread, now: Date): string {
   }
   if (t.lastActivityAt) out += `, ${age(now.getTime() - t.lastActivityAt.getTime())}`;
   return out;
-}
-
-/** ember.Unclosed: "report" or "pieces" when t waits on Ember alone, else "". */
-function unclosed(t: BoardTask, all: BoardTask[]): "" | "report" | "pieces" {
-  if (!open(t.state)) return "";
-  const pieces = all.filter((c) => c.parentId === t.id);
-  if (pieces.length > 0) return pieces.some((c) => open(c.state)) ? "" : "pieces";
-  const w = t.thread;
-  if (t.state !== EmberTaskState.DOING || !w || w.removed || !w.report) return "";
-  if (![ThreadReportStatus.DONE, ThreadReportStatus.FINISHED, ThreadReportStatus.FAILED, ThreadReportStatus.BLOCKED].includes(w.report.status)) return "";
-  return w.working || w.waitsOnUser ? "" : "report";
 }
 
 /** ember.UnclosedWords. */
@@ -333,6 +322,82 @@ function messageLine(m: RequestMessage, brief: boolean): string {
   return `${goTime(m.at).slice(0, 16).replace("T", " ")} ${m.itemId}${label ? ` [${label}]` : ""} ${brief ? oneLine(text, 200) : text}`;
 }
 
+/** A search of Ember's records (internal/store/ember search.go): by local day and by text in any case, at most limit, 0 for all. */
+export interface RecordSearch { query: string; from?: string | undefined; to?: string | undefined; limit: number }
+
+/** Search.Check: which field is wrong, and how. */
+export function recordSearchError({ from, to, limit }: RecordSearch): { field: string; text: string } | undefined {
+  for (const [field, day] of [["from", from], ["to", to]] as const) {
+    if (day && (Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) return { field, text: "use a local date (YYYY-MM-DD)" };
+  }
+  if (from && to && from > to) return { field: "to", text: "end date precedes start date" };
+  return limit < 0 ? { field: "limit", text: "limit must be nonnegative" } : undefined;
+}
+
+const onDays = ({ from, to }: Pick<RecordSearch, "from" | "to">) => (at: Date) => {
+  const day = goTime(at).slice(0, 10);
+  return (!from || from <= day) && (!to || day <= to);
+};
+const hasText = (query: string) => (...fields: (string | undefined)[]) => fields.some((s) => s?.toLowerCase().includes(query));
+
+/** Search.Messages: what the user said to Ember, newest first. */
+export function searchMessages(world: World, { query, limit, ...days }: RecordSearch) {
+  const inRange = onDays(days), matches = hasText(query.trim().toLowerCase());
+  const all = world.ember.requestHistory().messages.reverse().filter((m) => inRange(m.at) && matches(m.text, m.itemId, m.taskId, m.requestId, m.attachments?.join(" ")));
+  return { rows: all.slice(0, limit || undefined), more: limit > 0 && all.length > limit };
+}
+
+/** Store.Recall and Search.Evidence: everything on record, newest first, or with around a record of the chat with its neighbours. */
+export function searchRecords(world: World, { query, limit, around, ...days }: RecordSearch & { around?: string | undefined }) {
+  const inRange = onDays(days);
+  const { messages, requests } = world.ember.requestHistory();
+  const titles = new Map(requests.map((r) => [r.id, r.title]));
+  const records = recalledChat(world, messages, titles, around);
+  if (!around) {
+    records.reverse();
+    const owners = new Map(requests.flatMap((r) => r.taskIds.map((id) => [id, r] as const)));
+    for (const t of world.ember.derived()) {
+      const r = owners.get(t.parentId || t.id);
+      const ref = { taskId: t.id, taskTitle: t.title, ...(r ? { requestId: r.id, requestTitle: r.title } : {}) };
+      records.push({ ...ref, at: t.updatedAt, kind: "task", text: t.outcome, state: stateName(t.state),
+        ...(t.detail ? { detail: t.detail } : {}), ...(t.branch ? { branch: t.branch } : {}) });
+      const w = t.thread;
+      if (w?.report) records.push({ ...ref, at: w.report.at, kind: "report", text: `${w.id} ${w.name} [${reportName(w.report.status)}] ${w.report.summary}` });
+      for (const v of world.emberVersions.list(t.id)) {
+        if (t.state === EmberTaskState.DONE && v.updatedAtMs === +t.updatedAt && t.outcome === v.outcome && t.branch === v.branch) continue;
+        records.push({ ...ref, at: new Date(v.updatedAtMs), kind: "version", taskTitle: v.title, version: v.version, text: v.outcome, ...(v.branch ? { branch: v.branch } : {}) });
+      }
+    }
+    records.sort((x, y) => +y.at - +x.at);
+  }
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const entries: Evidence[] = [];
+  const lines: string[] = [];
+  let more = false;
+  for (const e of records) {
+    if (!inRange(e.at)) continue;
+    let label = e.kind + (e.itemId ? " " + e.itemId : "");
+    if (e.requestId) label += ` · request ${e.requestId} ${goQuote(e.requestTitle ?? "")}`;
+    if (e.taskId) label += " · cf-task://" + e.taskId;
+    if (e.version) label += " v" + String(e.version);
+    if (e.taskTitle) label += " " + goQuote(e.taskTitle);
+    if (e.state) label += ` [${e.state}]`;
+    if (e.branch) label += " · " + e.branch;
+    const text = (e.detail ? e.detail + " · " : "") + e.text;
+    const fields = (label + "\n" + text).toLowerCase();
+    if (!terms.every((term) => fields.includes(term))) continue;
+    if (limit && entries.length === limit) {
+      more = true;
+      lines.push("More matches. Narrow the search or increase --limit.");
+      break;
+    }
+    entries.push(e);
+    const runes = Array.from(text.trim().replace(/\s+/g, " "));
+    lines.push(`${goTime(e.at).slice(0, 16).replace("T", " ")} ${label} · ${runes.length > 300 ? runes.slice(0, 299).join("").trim() + "…" : runes.join("")}`);
+  }
+  return { entries, lines, more };
+}
+
 function requestCommands(world: World): CommandEntry[] {
   const ember = world.ember;
   const change = (ctx: UiContext | undefined, a: Record<string, string>) => {
@@ -345,69 +410,19 @@ function requestCommands(world: World): CommandEntry[] {
     const { from, to } = a;
     const query = (a.query ?? "").trim().toLowerCase();
     const limit = Number(a.limit ?? 20);
-    for (const day of [from, to]) {
-      if (day && (Number.isNaN(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day)) throw new CommandError("invalid", "use a local date (YYYY-MM-DD)");
-    }
-    if (from && to && from > to) throw new CommandError("invalid", "end date precedes start date");
-    if (limit < 0) throw new CommandError("invalid", "limit must be nonnegative");
-    const inRange = (at: Date) => {
-      const day = goTime(at).slice(0, 10);
-      return (!from || from <= day) && (!to || day <= to);
-    };
-    const matches = (...fields: (string | undefined)[]) => fields.some((s) => s?.toLowerCase().includes(query));
-    const { messages, requests } = ember.requestHistory();
+    const bad = recordSearchError({ query, from, to, limit });
+    if (bad) throw new CommandError("invalid", bad.text);
     if (kind === "recall") {
       if (a.around && (query || from || to || givenArg(ctx, "limit"))) throw new CommandError("invalid", "use --around alone with an exact chat item id");
-      const titles = new Map(requests.map((r) => [r.id, r.title]));
-      const records = recalledChat(world, messages, titles, a.around);
-      if (!a.around) {
-        records.reverse();
-        const owners = new Map(requests.flatMap((r) => r.taskIds.map((id) => [id, r] as const)));
-        for (const t of ember.derived()) {
-          const r = owners.get(t.parentId || t.id);
-          const ref = { taskId: t.id, taskTitle: t.title, ...(r ? { requestId: r.id, requestTitle: r.title } : {}) };
-          records.push({ ...ref, at: t.updatedAt, kind: "task", text: t.outcome, state: stateName(t.state),
-            ...(t.detail ? { detail: t.detail } : {}), ...(t.branch ? { branch: t.branch } : {}) });
-          const w = t.thread;
-          if (w?.report) records.push({ ...ref, at: w.report.at, kind: "report", text: `${w.id} ${w.name} [${reportName(w.report.status)}] ${w.report.summary}` });
-          for (const v of world.emberVersions.list(t.id)) {
-            if (t.state === EmberTaskState.DONE && v.updatedAtMs === +t.updatedAt && t.outcome === v.outcome && t.branch === v.branch) continue;
-            records.push({ ...ref, at: new Date(v.updatedAtMs), kind: "version", taskTitle: v.title, version: v.version, text: v.outcome, ...(v.branch ? { branch: v.branch } : {}) });
-          }
-        }
-        records.sort((x, y) => +y.at - +x.at);
-      }
-      const terms = query.split(/\s+/);
-      const entries: Evidence[] = [];
-      const lines: string[] = [];
-      let more = false;
-      for (const e of records) {
-        if (!inRange(e.at)) continue;
-        let label = e.kind + (e.itemId ? " " + e.itemId : "");
-        if (e.requestId) label += ` · request ${e.requestId} ${goQuote(e.requestTitle ?? "")}`;
-        if (e.taskId) label += " · cf-task://" + e.taskId;
-        if (e.version) label += " v" + String(e.version);
-        if (e.taskTitle) label += " " + goQuote(e.taskTitle);
-        if (e.state) label += ` [${e.state}]`;
-        if (e.branch) label += " · " + e.branch;
-        const text = (e.detail ? e.detail + " · " : "") + e.text;
-        const fields = (label + "\n" + text).toLowerCase();
-        if (!terms.every((term) => fields.includes(term))) continue;
-        if (limit && entries.length === limit) {
-          more = true;
-          lines.push("More matches. Narrow the search or increase --limit.");
-          break;
-        }
-        entries.push(e);
-        const runes = Array.from(text.trim().replace(/\s+/g, " "));
-        lines.push(`${goTime(e.at).slice(0, 16).replace("T", " ")} ${label} · ${runes.length > 300 ? runes.slice(0, 299).join("").trim() + "…" : runes.join("")}`);
-      }
+      const { entries, lines, more } = searchRecords(world, { query, from, to, limit, around: a.around });
       return Promise.resolve({ message: lines.join("\n") || "no matching Ember history", resultJson: goJSON({ entries, more }) });
     }
     if (kind === "messages") {
-      const rows = messages.reverse().filter((m) => inRange(m.at) && matches(m.text, m.itemId, m.taskId, m.requestId, m.attachments?.join(" "))).slice(0, limit || undefined);
+      const { rows } = searchMessages(world, { query, from, to, limit });
       return Promise.resolve({ message: rows.map((m) => messageLine(m, true)).join("\n") || "no matching user messages", resultJson: goJSON(rows) });
     }
+    const { messages, requests } = ember.requestHistory();
+    const inRange = onDays({ from, to }), matches = hasText(query);
     const all = ember.derived();
     const rows = requests.filter((r) => inRange(r.createdAt) && (
       matches(r.id, r.title) || messages.some((m) => m.requestId === r.id && matches(m.itemId, m.text, m.attachments?.join(" "))) ||

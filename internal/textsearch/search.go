@@ -111,7 +111,8 @@ func New(files *fsx.FileIndex, engine *ripgrep.Engine, log *slog.Logger) *Search
 
 // Search looks for q in every file of sources, calling emit with each batch of files
 // with matches as it is ready: files in search order (sources in the order given, a
-// source's files by path), each file whole in one batch. It returns the summary when every
+// source's files by path), each file whole in one batch. What a source hides is neither
+// sent nor counted. It returns the summary when every
 // file was searched or a limit stopped it; a timeout is not an error. Errors:
 // ErrInvalidQuery, ripgrep.ErrMissing or ErrBroken, ctx's error when ctx ends, emit's
 // error, or a checkout that cannot be listed. Every ripgrep it started has exited when it
@@ -258,7 +259,7 @@ func plan(sources []fsx.Source, lists [][]fsx.FileEntry) []chunk {
 				nb += len(files[n].Path) + 1
 				n++
 			}
-			out = append(out, chunk{source: si, dir: sources[si].Dir, files: files[:n], first: order})
+			out = append(out, chunk{source: si, dir: sources[si].Dir, hides: sources[si].Hides, files: files[:n], first: order})
 			order += n
 			files = files[n:]
 			size = min(size*chunkGrowth, maxChunk)

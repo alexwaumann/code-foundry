@@ -284,11 +284,32 @@ func (h *Filesystem) searchSources(named []*v1.FileSource) ([]fsx.Source, []chec
 			continue
 		}
 		seen[c.dir] = true
-		srcs = append(srcs, fsx.Source{Dir: c.dir, Git: c.git, Name: c.project.Name, Include: h.includes(c.project)})
+		srcs = append(srcs, h.source(c))
 		meta = append(meta, checkoutSource{projectID: c.project.ID, checkout: c.named})
 	}
 	return srcs, meta, nil
 }
+
+// source is a checkout as a search takes it.
+func (h *Filesystem) source(c resolvedCheckout) fsx.Source {
+	return fsx.Source{Dir: c.dir, Git: c.git, Name: c.project.Name, Include: h.includes(c.project)}
+}
+
+// Source is a registered project's checkout as the app's own searches take it, for the page
+// operations that search too.
+func (h *Filesystem) Source(projectID, checkout string) (fsx.Source, error) {
+	c, err := h.resolve(projectID, checkout)
+	if err != nil {
+		return fsx.Source{}, err
+	}
+	return h.source(c), nil
+}
+
+// Index is the index that the app's own searches use.
+func (h *Filesystem) Index() *fsx.FileIndex { return h.files }
+
+// Text is the app's own text search.
+func (h *Filesystem) Text() *textsearch.Searcher { return h.text }
 
 func int32s(xs []int) []int32 {
 	if len(xs) == 0 {

@@ -1,10 +1,12 @@
 package pageop
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -58,4 +60,13 @@ func pageSize[T any](rest []T, limit int) (int, error) {
 		}
 	}
 	return min(limit, len(rest)), nil
+}
+
+// checkLimit checks a list's limit, and makes one that was left out usual.
+func checkLimit(limit *int, usual, most int) error {
+	*limit = cmp.Or(*limit, usual)
+	if *limit > most {
+		return fmt.Errorf("limit is at most %d", most)
+	}
+	return nil
 }

@@ -118,7 +118,8 @@ function commonFoldPrefix(names: string[]): string {
   return first.slice(0, n);
 }
 
-export function listDirectories(rawPrefix: string, registered: ReadonlySet<string>): ListingInit {
+/** hidden leaves out folders by their absolute path (fsx.Lister.Reader). */
+export function listDirectories(rawPrefix: string, registered: ReadonlySet<string>, hidden: (abs: string) => boolean = () => false): ListingInit {
   const prefix = rawPrefix === "" || rawPrefix === "~" ? "~/" : rawPrefix;
   let abs: string;
   if (prefix.startsWith("~/")) abs = HOME + prefix.slice(1);
@@ -135,7 +136,7 @@ export function listDirectories(rawPrefix: string, registered: ReadonlySet<strin
 
   const showDot = base.startsWith(".");
   const names = Object.keys(node.children)
-    .filter((n) => (showDot || !n.startsWith(".")) && n.toLowerCase().startsWith(base.toLowerCase()) && !gone(dir === "/" ? `/${n}` : `${dir}/${n}`))
+    .filter((n) => (showDot || !n.startsWith(".")) && n.toLowerCase().startsWith(base.toLowerCase()) && [gone, hidden].every((out) => !out(dir === "/" ? `/${n}` : `${dir}/${n}`)))
     .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()) || a.localeCompare(b));
   if (names.length === 0) return empty;
   const completion = names.length === 1 ? `${typedDir}${names[0] ?? ""}/` : typedDir + commonFoldPrefix(names);
@@ -391,9 +392,10 @@ export interface SearchRequest {
 const MAX_SOURCES = 16;
 /**
  * settingIncludes is files.include_ignored's patterns; each git project adds its own and the
- * ignored files they include are listed too, marked (mock/includeIgnored.ts).
+ * ignored files they include are listed too, marked (mock/includeIgnored.ts). hidden leaves out
+ * files by their absolute path (fsx.Source.Hidden).
  */
-export function searchFiles(projects: ReadonlyMap<string, CompletionProject>, req: SearchRequest, settingIncludes: readonly string[] = []): SearchInit {
+export function searchFiles(projects: ReadonlyMap<string, CompletionProject>, req: SearchRequest, settingIncludes: readonly string[] = [], hidden: (abs: string) => boolean = () => false): SearchInit {
   const { query, limit } = req;
   // The daemon's own refusals here carry no "invalid argument: " prefix (internal/api SearchFiles).
   const refuse = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
@@ -406,7 +408,7 @@ export function searchFiles(projects: ReadonlyMap<string, CompletionProject>, re
   if (n > MAX_WORDS) throw refuse(`query has ${String(n)} words, at most ${String(MAX_WORDS)}`);
   const sources = resolveSources(projects, named);
   completionCalls.push(`search ${sources.map((s) => s.project.id).join(",")} ${query}`);
-  const lists = sources.map((src) => sourceEntries(src, settingIncludes).filter((e) => !req.filesOnly || !e.isDir));
+  const lists = sources.map((src) => sourceEntries(src, settingIncludes).filter((e) => (!req.filesOnly || !e.isDir) && !hidden(`${src.checkout}/${e.path}`)));
   const { hits, truncated } = rankSources(
     sources.map((src, i) => ({ name: src.project.name, paths: (lists[i] ?? []).map((e) => e.path) })),
     query,

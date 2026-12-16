@@ -18,30 +18,34 @@ function result(data: unknown) {
   return Promise.resolve({ message: "", resultJson: goJSON(data) });
 }
 
+/** Store.CountReset: what a reset would clear, and what is in its way. */
+export function inspectReset(world: World) {
+  const ember = world.ember;
+  const threadId = ember.status().threadId ?? "";
+  const rows = recalledChat(world, ember.requestHistory().messages, new Map()).map((e) => ({
+    atMs: e.at.getTime(), user: e.kind !== "reply", text: e.text,
+  }));
+  const blockers = [];
+  for (const id of new Set([threadId, ...ember.list().map((t) => t.threadId ?? "")])) {
+    const t = world.threads.get(id);
+    if (t && (t.status === ThreadStatus.BUSY || t.state === ThreadState.STARTING || world.logs.pendingOf(id).length)) {
+      blockers.push({ threadId: id, title: t.name, detail: "Finish or stop this work before resetting Ember." });
+    }
+  }
+  const review = {
+    threadId, enabled: ember.status().enabled, messages: rows.length, memories: ember.memory.length,
+    requests: ember.requestHistory().requests.length, tasks: ember.list().length, timers: ember.timerList().length,
+    followUps: ember.agenda.followUps.filter((f) => f.state === "scheduled").length,
+    questions: ember.agenda.followUps.filter((f) => f.state === "needs").length,
+    proposals: ember.agenda.proposals.length, blockers,
+  };
+  const snapshot = goJSON([review, rows, ember.memory, ember.resetId, ember.agenda, ember.derived(), ember.timerList()]);
+  return { review, snapshot, rows };
+}
+
 export function resetCommands(world: World) {
   const ember = world.ember;
-  const inspect = () => {
-    const threadId = ember.status().threadId ?? "";
-    const rows = recalledChat(world, ember.requestHistory().messages, new Map()).map((e) => ({
-      atMs: e.at.getTime(), user: e.kind !== "reply", text: e.text,
-    }));
-    const blockers = [];
-    for (const id of new Set([threadId, ...ember.list().map((t) => t.threadId ?? "")])) {
-      const t = world.threads.get(id);
-      if (t && (t.status === ThreadStatus.BUSY || t.state === ThreadState.STARTING || world.logs.pendingOf(id).length)) {
-        blockers.push({ threadId: id, title: t.name, detail: "Finish or stop this work before resetting Ember." });
-      }
-    }
-    const review = {
-      threadId, enabled: ember.status().enabled, messages: rows.length, memories: ember.memory.length,
-      requests: ember.requestHistory().requests.length, tasks: ember.list().length, timers: ember.timerList().length,
-      followUps: ember.agenda.followUps.filter((f) => f.state === "scheduled").length,
-      questions: ember.agenda.followUps.filter((f) => f.state === "needs").length,
-      proposals: ember.agenda.proposals.length, blockers,
-    };
-    const snapshot = goJSON([review, rows, ember.memory, ember.resetId, ember.agenda, ember.derived(), ember.timerList()]);
-    return { review, snapshot, rows };
-  };
+  const inspect = () => inspectReset(world);
   return [
     verb("ember.reset.review", {
       run(ctx) {

@@ -26,6 +26,7 @@ import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { splitIncludeSetting, suggestIncludeIgnored } from "../includeIgnored";
 import { blankArg, byteSize, callerThread, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed } from "../invoke";
+import { probe } from "../pageFiles";
 import { formatPageCheck, nextCheckLine, pageCheckFailed, pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
@@ -366,24 +367,12 @@ export const commands: AreaCommands = (world) => [
 
 // ---- RPCs ----
 
-function probe(world: World, path: string) {
-  try {
-    const f = disk(world).readFile("", path, 1n);
-    if (f.notFound) return "missing";
-    const picture = f.mimeType === "application/pdf" || f.mimeType?.startsWith("image/");
-    if (!f.isDir && (f.media || !f.binary || (picture && (f.size ?? 0n) <= 32n << 20n))) return "viewable";
-  } catch {
-    // Unreadable paths are never eligible for inference.
-  }
-  return "blocked";
-}
-
 export const filesystemService: AreaService<typeof FilesystemService> = (world) => ({
   viewableFiles: (req) => {
     const paths: string[] = [];
     const missing: string[] = [];
     for (const path of req.paths) {
-      const result = probe(world, path);
+      const result = probe(disk(world), path);
       if (result === "viewable") paths.push(path);
       if (result === "missing") missing.push(path);
     }
@@ -400,7 +389,7 @@ export const filesystemService: AreaService<typeof FilesystemService> = (world) 
         if (i === 1 && matches.length) break;
         for (const file of lists[i] ?? []) {
           if (file.path !== path && !file.path.endsWith("/" + path)) continue;
-          if (probe(world, src.checkout + "/" + file.path) !== "viewable") continue;
+          if (probe(disk(world), src.checkout + "/" + file.path) !== "viewable") continue;
           matches.push({ ...file, checkout: src.checkout, projectId: src.project.id });
         }
       }

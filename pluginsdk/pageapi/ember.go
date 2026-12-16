@@ -1,0 +1,470 @@
+package pageapi
+
+import "time"
+
+// Ember, the user's resident agent: the board it works from, the requests and the follow-ups
+// behind it, and what it remembers. The daemon keeps the board up to date whether or not the app
+// shows it, so a watch is right with no window open too. A read turns nothing on: with Ember off
+// the board is what it was.
+//
+// Who may call a resource may read all of them, with one exception: the agent of a thread at the
+// command line gets the status and the tasks alone, unless the thread is Ember's own. What the
+// user says to Ember is not for the user's other agents.
+var (
+	// EmberStatus is ember.status.
+	EmberStatus = watch[None, EmberState]("ember.status", AnyPage, "Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn.")
+	// EmberBoard is ember.board.
+	EmberBoard = watch[None, EmberBoardResult]("ember.board", AnyPage, "Ember's tasks, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show.")
+	// EmberTask is ember.task.
+	EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task", AnyPage, "One of Ember's tasks, as ember.board has it.")
+	// EmberRequestList is ember.request.list.
+	EmberRequestList = watch[None, EmberRequestListResult]("ember.request.list", AnyPage, "What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first.")
+	// EmberRequestMessages is ember.request.messages.
+	EmberRequestMessages = watch[EmberSearchArgs, EmberMessagePage]("ember.request.messages", AnyPage, "The messages that the user sent to Ember, newest first, each with the request it belongs to.")
+	// EmberFollowUpList is ember.followup.list.
+	EmberFollowUpList = watch[None, EmberFollowUpListResult]("ember.followup.list", AnyPage, "What Ember is to come back to at a certain time, and the changes to that which wait for the user's yes.")
+	// EmberRecall is ember.recall.
+	EmberRecall = read[EmberRecallArgs, EmberRecallResult]("ember.recall", AnyPage, "A search of everything on record with Ember, newest first: what the user said, what Ember replied, tasks, reports and saved results, also from before its session was renewed.")
+	// EmberMemoryList is ember.memory.list.
+	EmberMemoryList = watch[None, EmberMemoryListResult]("ember.memory.list", AnyPage, "What Ember remembers about the user and their work.")
+	// EmberTaskVersions is ember.task.versions.
+	EmberTaskVersions = watch[EmberTaskArgs, EmberVersionListResult]("ember.task.versions", AnyPage, "The results that were saved when a task was completed, newest first. Ember keeps the last 20 of a task.")
+	// EmberTaskVersion is ember.task.version.
+	EmberTaskVersion = read[EmberVersionArgs, EmberVersionFiles]("ember.task.version", AnyPage, "The files that differ in a saved result, as they were then, also when the checkout is gone.")
+	// EmberTaskVersionFile is ember.task.version.file.
+	EmberTaskVersionFile = read[EmberVersionFileArgs, EmberVersionFile]("ember.task.version.file", AnyPage, "Both sides of one file of a saved result. A file of the list whose contents were not saved is not-found.")
+	// EmberArchiveList is ember.archive.list.
+	EmberArchiveList = watch[None, EmberArchiveListResult]("ember.archive.list", AnyPage, "Ember's chats from before it was reset, newest first.")
+	// EmberArchiveRead is ember.archive.read.
+	EmberArchiveRead = read[EmberArchiveArgs, EmberArchivePage]("ember.archive.read", AnyPage, "One of those chats, 50 messages at a time, the oldest first.")
+	// EmberResetReview is ember.reset.review.
+	EmberResetReview = read[None, EmberResetSummary]("ember.reset.review", AnyPage, "What resetting Ember would clear, and what has to end before it can. Only the user resets it, in Settings.")
+)
+
+// EmberState is ember.status's result.
+type EmberState struct {
+	Enabled                bool                   `json:"enabled" doc:"The setting ember.enabled."`
+	ThreadID               string                 `json:"threadId,omitempty" doc:"The thread that is Ember's chat. Left out until Ember was first on."`
+	Dir                    string                 `json:"dir" doc:"Ember's own folder, with its memory. No page reads its files: ember.memory.list has what is in them."`
+	ResetID                string                 `json:"resetId,omitempty" doc:"Another one after every reset of Ember, so that what you kept from before can be dropped. Left out if there was none."`
+	Epoch                  int                    `json:"epoch" doc:"How many sessions the chat has had. Ember starts a new one when its context is full, and the chat goes on."`
+	EpochStartedAt         time.Time              `json:"epochStartedAt,omitzero"`
+	ContextTokens          int                    `json:"contextTokens" doc:"How many tokens the session has. 0 until its first turn has ended."`
+	EpochContextTokens     int                    `json:"epochContextTokens" doc:"At how many a new session starts, the setting ember.epoch_context_tokens."`
+	Consolidating          bool                   `json:"consolidating" doc:"Ember's memory is being rewritten. A new session follows."`
+	LastConsolidatedAt     time.Time              `json:"lastConsolidatedAt,omitzero"`
+	LastConsolidationError string                 `json:"lastConsolidationError,omitempty" doc:"Why the last one failed. The memory is then as it was."`
+	Consolidation          *EmberConsolidationUse `json:"consolidation,omitempty" doc:"What rewriting the memory has used. Left out before the first time."`
+	Counts                 EmberTaskCounts        `json:"counts"`
+}
+
+// EmberConsolidationUse is what Ember's consolidations used.
+type EmberConsolidationUse struct {
+	Last  EmberUse `json:"last"`
+	Total EmberUse `json:"total"`
+}
+
+// EmberUse is the tokens and the cost of one or more calls.
+type EmberUse struct {
+	At           time.Time `json:"at,omitzero" doc:"When the last of them was."`
+	Calls        int       `json:"calls"`
+	InputTokens  int       `json:"inputTokens" doc:"With those that were cached."`
+	OutputTokens int       `json:"outputTokens"`
+	CostUSD      float64   `json:"costUsd"`
+}
+
+// EmberTaskCounts counts the tasks in each state.
+type EmberTaskCounts struct {
+	Todo      int `json:"todo"`
+	Doing     int `json:"doing"`
+	Blocked   int `json:"blocked"`
+	Done      int `json:"done"`
+	Cancelled int `json:"cancelled"`
+}
+
+// EmberBoardResult is ember.board's result.
+type EmberBoardResult struct {
+	Tasks  []EmberTaskSummary `json:"tasks" doc:"All of them, also those that are done, in the board's order."`
+	Timers []EmberTimer       `json:"timers" doc:"What wakes Ember at a certain time, the next one first."`
+}
+
+// EmberTaskArgs name one task.
+type EmberTaskArgs struct {
+	ID string `json:"id" doc:"The task's id, as ember.board gives it: t- and 8 hex digits."`
+}
+
+// EmberTaskState is how a task stands.
+type EmberTaskState string
+
+func (EmberTaskState) Values() []string {
+	return prefixed("EMBER_TASK_STATE_", "TODO", "DOING", "BLOCKED", "DONE", "CANCELLED")
+}
+
+// EmberUnclosed is why an open task waits for Ember alone.
+type EmberUnclosed string
+
+// The values of EmberUnclosed.
+const (
+	EmberUnclosedReport EmberUnclosed = "report"
+	EmberUnclosedPieces EmberUnclosed = "pieces"
+)
+
+func (EmberUnclosed) Values() []string {
+	return []string{string(EmberUnclosedReport), string(EmberUnclosedPieces)}
+}
+
+// EmberTaskSummary is a task of ember.board, and ember.task's result.
+type EmberTaskSummary struct {
+	ID        string         `json:"id"`
+	Title     string         `json:"title"`
+	Detail    string         `json:"detail,omitempty"`
+	State     EmberTaskState `json:"state"`
+	ParentID  string         `json:"parentId,omitempty" doc:"The task that it is a piece of. Such a one has no parent itself."`
+	ThreadID  string         `json:"threadId,omitempty" doc:"The thread that works on it."`
+	Outcome   string         `json:"outcome,omitempty" doc:"What came of it, or why it stopped."`
+	Branch    string         `json:"branch,omitempty" doc:"The branch that was pushed for it."`
+	Position  int            `json:"position"`
+	CreatedAt time.Time      `json:"createdAt,omitzero"`
+	UpdatedAt time.Time      `json:"updatedAt,omitzero"`
+	DoneAt    time.Time      `json:"doneAt,omitzero"`
+	Unclosed  EmberUnclosed  `json:"unclosed,omitempty" doc:"The task is open and waits for nothing but Ember to check and close it. report: its thread has reported and is idle. pieces: all its pieces are closed."`
+	Thread    *EmberWorker   `json:"thread,omitempty" doc:"That thread as it is now. Left out without a threadId."`
+}
+
+// EmberReportStatus is what a thread says of its work.
+type EmberReportStatus string
+
+func (EmberReportStatus) Values() []string {
+	return prefixed("THREAD_REPORT_STATUS_", "DONE", "BLOCKED", "FAILED", "PROGRESS", "FINISHED")
+}
+
+// EmberWorker is the thread that works on a task.
+type EmberWorker struct {
+	ID                 string            `json:"id"`
+	Name               string            `json:"name,omitempty"`
+	State              ThreadState       `json:"state,omitempty"`
+	Status             ThreadStatus      `json:"status,omitempty"`
+	StatusReason       string            `json:"statusReason,omitempty"`
+	ReportStatus       EmberReportStatus `json:"reportStatus,omitempty" doc:"Of its last report. FINISHED: its turn ended without one, and reportSummary is how its last message begins. Left out if there is none since the task was last changed."`
+	ReportSummary      string            `json:"reportSummary,omitempty"`
+	ReportAt           time.Time         `json:"reportAt,omitzero"`
+	CreatedAt          time.Time         `json:"createdAt,omitzero"`
+	LastActivityAt     time.Time         `json:"lastActivityAt,omitzero"`
+	Archived           bool              `json:"archived"`
+	Saved              bool              `json:"saved" doc:"Saved for later."`
+	Removed            bool              `json:"removed" doc:"The thread is gone. The task still has its id."`
+	Setup              *EmberWorkerSetup `json:"setup,omitempty" doc:"How making its worktree and starting it went."`
+	DescendantsWorking int               `json:"descendantsWorking" doc:"How many of the threads below it work: those it made, those they made, and so on. 0 for a task that is closed, as the other two."`
+	DescendantsWaiting int               `json:"descendantsWaiting" doc:"How many of them wait for the user."`
+	DescendantsTotal   int               `json:"descendantsTotal"`
+	Descendants        []EmberTeamMember `json:"descendants,omitempty" doc:"The first 10 of them, each before those it made."`
+}
+
+// EmberSetupPhase is how far a thread's setup is.
+type EmberSetupPhase string
+
+func (EmberSetupPhase) Values() []string {
+	return prefixed("THREAD_SETUP_PHASE_", "RUNNING", "DONE", "FAILED", "CANCELLED")
+}
+
+// EmberWorkerSetup is a thread's setup in short.
+type EmberWorkerSetup struct {
+	Phase EmberSetupPhase `json:"phase"`
+	Error string          `json:"error,omitempty"`
+}
+
+// EmberTeamMember is a thread below one that works on a task.
+type EmberTeamMember struct {
+	ID             string            `json:"id"`
+	Name           string            `json:"name,omitempty"`
+	State          ThreadState       `json:"state,omitempty"`
+	Status         ThreadStatus      `json:"status,omitempty"`
+	StatusReason   string            `json:"statusReason,omitempty"`
+	ReportStatus   EmberReportStatus `json:"reportStatus,omitempty"`
+	ReportSummary  string            `json:"reportSummary,omitempty"`
+	LastActivityAt time.Time         `json:"lastActivityAt,omitzero"`
+	Depth          int               `json:"depth" doc:"1 for a thread that the task's own thread made."`
+}
+
+// EmberTimer is one of Ember's timers.
+type EmberTimer struct {
+	ID        string    `json:"id"`
+	NextAt    time.Time `json:"nextAt,omitzero"`
+	Every     string    `json:"every,omitempty" doc:"How often it repeats, such as 1h30m. Left out for one that fires once."`
+	Note      string    `json:"note,omitempty" doc:"Why Ember set it."`
+	CreatedAt time.Time `json:"createdAt,omitzero"`
+}
+
+// EmberRequestListResult is ember.request.list's result.
+type EmberRequestListResult struct {
+	Requests []EmberRequest `json:"requests"`
+}
+
+// EmberRequest is one thing the user asked for.
+type EmberRequest struct {
+	ID          string    `json:"id"`
+	Title       string    `json:"title"`
+	ItemID      string    `json:"itemId" doc:"The message in Ember's chat that it began with."`
+	TaskIDs     []string  `json:"taskIds" doc:"Without their pieces, which belong to it too."`
+	FollowupIDs []string  `json:"followupIds" doc:"The later messages about it."`
+	DecisionIDs []string  `json:"decisionIds" doc:"Those that decided something."`
+	CreatedAt   time.Time `json:"createdAt,omitzero"`
+	UpdatedAt   time.Time `json:"updatedAt,omitzero" doc:"When something last happened in it, also in a thread that works for it."`
+}
+
+// EmberSearchArgs are ember.request.messages's.
+type EmberSearchArgs struct {
+	Query string `json:"query,omitempty" doc:"Only those with this text, in any case: in what was said, or as an id of a request, a task or a message."`
+	From  string `json:"from,omitempty" doc:"The first day, as YYYY-MM-DD in the user's time zone."`
+	To    string `json:"to,omitempty" doc:"The last day, in the same way."`
+	Limit int    `json:"limit,omitempty" min:"1" doc:"At most this many, up to 200. 20 if left out."`
+}
+
+// EmberMessagePage is ember.request.messages's result.
+type EmberMessagePage struct {
+	Messages []EmberMessage `json:"messages"`
+	More     bool           `json:"more" doc:"There are older ones that match: ask for more, or for a time before the last of these."`
+}
+
+// EmberMessageKind is what a message is to its request.
+type EmberMessageKind string
+
+func (EmberMessageKind) Values() []string { return []string{"origin", "followup", "decision"} }
+
+// EmberMessage is a message of the user's to Ember.
+type EmberMessage struct {
+	ItemID      string           `json:"itemId"`
+	At          time.Time        `json:"at,omitzero"`
+	Text        string           `json:"text"`
+	Attachments []string         `json:"attachments,omitempty" doc:"The paths of the files that came with it."`
+	RequestID   string           `json:"requestId,omitempty"`
+	TaskID      string           `json:"taskId,omitempty" doc:"The task that the message is a review of."`
+	Kind        EmberMessageKind `json:"kind,omitempty" doc:"origin: the request began with it. Left out for a message of no request."`
+}
+
+// EmberFollowUpListResult is ember.followup.list's result.
+type EmberFollowUpListResult struct {
+	FollowUps []EmberFollowUp         `json:"followUps"`
+	Proposals []EmberFollowUpProposal `json:"proposals" doc:"Changes that Ember has put to the user. They take effect when the user agrees."`
+	Error     string                  `json:"error,omitempty" doc:"Why the follow-ups cannot be read or written now."`
+}
+
+// EmberFollowUpState is how a follow-up stands.
+type EmberFollowUpState string
+
+func (EmberFollowUpState) Values() []string {
+	return []string{"scheduled", "running", "needs", "missed", "delivered", "canceled"}
+}
+
+// EmberFollowUp is something Ember does once, at a certain time.
+type EmberFollowUp struct {
+	ID          string               `json:"id"`
+	RequestID   string               `json:"requestId"`
+	Title       string               `json:"title"`
+	Project     string               `json:"project,omitempty" doc:"The name of the project that it is about."`
+	Instruction string               `json:"instruction"`
+	At          time.Time            `json:"at,omitzero"`
+	State       EmberFollowUpState   `json:"state" doc:"needs: it waits for the user to answer question."`
+	Revision    int                  `json:"revision" doc:"Goes up with every change of state."`
+	Outcome     string               `json:"outcome,omitempty"`
+	Question    string               `json:"question,omitempty"`
+	Choices     []string             `json:"choices,omitempty"`
+	CreatedAt   time.Time            `json:"createdAt,omitzero"`
+	UpdatedAt   time.Time            `json:"updatedAt,omitzero"`
+	Events      []EmberFollowUpEvent `json:"events" doc:"What happened to it, the oldest first."`
+}
+
+// EmberFollowUpEvent is something that happened to a follow-up.
+type EmberFollowUpEvent struct {
+	At     time.Time `json:"at,omitzero"`
+	Kind   string    `json:"kind" doc:"A state that it came to, or moved, run, asked or answered."`
+	Text   string    `json:"text,omitempty"`
+	ItemID string    `json:"itemId,omitempty" doc:"The message in Ember's chat that it came from."`
+}
+
+// EmberFollowUpProposal is changes that the user decides on together.
+type EmberFollowUpProposal struct {
+	ID        string                `json:"id"`
+	ItemID    string                `json:"itemId" doc:"The message of the user's that it answers."`
+	CreatedAt time.Time             `json:"createdAt,omitzero"`
+	Changes   []EmberFollowUpChange `json:"changes"`
+}
+
+// EmberFollowUpAction is what a change does.
+type EmberFollowUpAction string
+
+func (EmberFollowUpAction) Values() []string { return []string{"create", "move", "cancel"} }
+
+// EmberFollowUpChange is a follow-up to be made, moved or cancelled.
+type EmberFollowUpChange struct {
+	Action      EmberFollowUpAction `json:"action"`
+	ID          string              `json:"id,omitempty" doc:"The follow-up's, if there is one yet."`
+	Revision    int                 `json:"revision,omitempty"`
+	RequestID   string              `json:"requestId,omitempty"`
+	Title       string              `json:"title,omitempty"`
+	Project     string              `json:"project,omitempty"`
+	Instruction string              `json:"instruction,omitempty"`
+	At          time.Time           `json:"at,omitzero"`
+	PreviousAt  time.Time           `json:"previousAt,omitzero"`
+}
+
+// EmberRecallArgs are ember.recall's.
+type EmberRecallArgs struct {
+	Query  string `json:"query,omitempty" doc:"Words, in any case. A record matches if it has all of them, in its text or in the titles of its request and task."`
+	From   string `json:"from,omitempty" doc:"The first day, as YYYY-MM-DD in the user's time zone."`
+	To     string `json:"to,omitempty" doc:"The last day, in the same way."`
+	Limit  int    `json:"limit,omitempty" min:"1" doc:"At most this many, up to 200. 20 if left out."`
+	Around string `json:"around,omitempty" doc:"In place of a search: the itemId of one record of the chat, for that one with up to two before and two after it, the oldest first."`
+}
+
+// EmberRecallResult is ember.recall's result.
+type EmberRecallResult struct {
+	Entries []EmberRecord `json:"entries"`
+	More    bool          `json:"more" doc:"There are older ones that match."`
+	Warning string        `json:"warning,omitempty" doc:"Some records could not be read, and which."`
+}
+
+// EmberRecordKind is where a record comes from.
+type EmberRecordKind string
+
+func (EmberRecordKind) Values() []string {
+	return []string{"user", "origin", "followup", "decision", "reply", "answer", "task", "report", "version"}
+}
+
+// EmberRecord is one thing on record with Ember.
+type EmberRecord struct {
+	At           time.Time       `json:"at,omitzero"`
+	Kind         EmberRecordKind `json:"kind" doc:"user, origin, followup and decision are messages of the user's, reply is Ember's, and answer is what the user chose when asked. report is a thread's about its task, and version is an earlier result of a task."`
+	Text         string          `json:"text"`
+	ItemID       string          `json:"itemId,omitempty" doc:"The item in Ember's chat."`
+	RequestID    string          `json:"requestId,omitempty"`
+	RequestTitle string          `json:"requestTitle,omitempty"`
+	TaskID       string          `json:"taskId,omitempty"`
+	TaskTitle    string          `json:"taskTitle,omitempty"`
+	State        EmberTaskState  `json:"state,omitempty" doc:"The task's, for a task."`
+	Detail       string          `json:"detail,omitempty" doc:"The task's, for a task."`
+	Branch       string          `json:"branch,omitempty"`
+	Version      int             `json:"version,omitempty" doc:"For ember.task.version."`
+}
+
+// EmberMemoryListResult is ember.memory.list's result.
+type EmberMemoryListResult struct {
+	Entries []EmberMemory `json:"entries"`
+}
+
+// EmberMemoryKind is what a memory is about.
+type EmberMemoryKind string
+
+func (EmberMemoryKind) Values() []string {
+	return []string{"personal", "project", "working", "historical"}
+}
+
+// EmberMemory is one thing that Ember remembers.
+type EmberMemory struct {
+	ID      string          `json:"id"`
+	Kind    EmberMemoryKind `json:"kind"`
+	Text    string          `json:"text"`
+	Project string          `json:"project,omitempty"`
+	Source  string          `json:"source,omitempty" doc:"Where Ember has it from, in words."`
+	Date    string          `json:"date,omitempty" doc:"The day it was saved, as YYYY-MM-DD."`
+}
+
+// EmberVersionListResult is ember.task.versions's result.
+type EmberVersionListResult struct {
+	Versions []EmberVersion `json:"versions"`
+}
+
+// EmberVersion is a saved result of a task.
+type EmberVersion struct {
+	TaskID    string    `json:"taskId"`
+	Version   int       `json:"version" doc:"1 for the first. A number is never used again."`
+	UpdatedAt time.Time `json:"updatedAt,omitzero" doc:"The task's when the result was saved."`
+	Title     string    `json:"title"`
+	Outcome   string    `json:"outcome,omitempty"`
+	Branch    string    `json:"branch,omitempty"`
+	Warning   string    `json:"warning,omitempty" doc:"Why there are no files, or not all of them."`
+}
+
+// EmberVersionArgs are ember.task.version's.
+type EmberVersionArgs struct {
+	ID      string `json:"id" doc:"The task's id."`
+	Version int    `json:"version" min:"1" doc:"As ember.task.versions gives it."`
+}
+
+// EmberVersionFiles is ember.task.version's result.
+type EmberVersionFiles struct {
+	Base         ResolvedSource `json:"base"`
+	Head         ResolvedSource `json:"head"`
+	Files        []ComparedFile `json:"files" doc:"As git.compare lists them, without revisions to give to git.file: ember.task.version.file has the contents."`
+	Totals       CompareTotals  `json:"totals"`
+	Truncated    bool           `json:"truncated" doc:"More files differed than were saved. totals counts them too."`
+	SkippedNames int            `json:"skippedNames" doc:"Files whose names are not valid UTF-8."`
+	RefusedFiles int            `json:"refusedFiles" doc:"Files that file.read refuses. They are in neither files nor totals."`
+	Error        string         `json:"error,omitempty" doc:"Why the files could not be compared when the result was saved."`
+}
+
+// EmberVersionFileArgs are ember.task.version.file's.
+type EmberVersionFileArgs struct {
+	EmberVersionArgs
+	Path string `json:"path" doc:"As files has it."`
+}
+
+// EmberVersionFile is ember.task.version.file's result.
+type EmberVersionFile struct {
+	Base  GitFileVersion `json:"base"`
+	Head  GitFileVersion `json:"head"`
+	Error string         `json:"error,omitempty" doc:"Why the file could not be read when the result was saved."`
+}
+
+// EmberArchiveListResult is ember.archive.list's result.
+type EmberArchiveListResult struct {
+	Archives []EmberArchive `json:"archives"`
+}
+
+// EmberArchive is a chat from before a reset.
+type EmberArchive struct {
+	ID       string    `json:"id"`
+	At       time.Time `json:"at,omitzero" doc:"When Ember was reset."`
+	Messages int       `json:"messages"`
+}
+
+// EmberArchiveArgs are ember.archive.read's.
+type EmberArchiveArgs struct {
+	ID     string `json:"id" doc:"As ember.archive.list gives it."`
+	Offset int    `json:"offset,omitempty" min:"0" doc:"nextOffset of the page before."`
+}
+
+// EmberArchivePage is ember.archive.read's result.
+type EmberArchivePage struct {
+	Messages   []EmberArchivedMessage `json:"messages"`
+	NextOffset int                    `json:"nextOffset,omitempty" doc:"Left out on the last page."`
+}
+
+// EmberArchivedMessage is a message of such a chat.
+type EmberArchivedMessage struct {
+	At   time.Time `json:"at,omitzero"`
+	User bool      `json:"user" doc:"The user's. Any other is Ember's."`
+	Text string    `json:"text"`
+}
+
+// EmberResetSummary is ember.reset.review's result.
+type EmberResetSummary struct {
+	Enabled   bool                `json:"enabled"`
+	ThreadID  string              `json:"threadId,omitempty"`
+	Messages  int                 `json:"messages" doc:"These go to an archive. The rest is cleared."`
+	Memories  int                 `json:"memories"`
+	Requests  int                 `json:"requests"`
+	Tasks     int                 `json:"tasks"`
+	FollowUps int                 `json:"followUps" doc:"Those that are scheduled."`
+	Questions int                 `json:"questions" doc:"Follow-ups that wait for an answer."`
+	Timers    int                 `json:"timers"`
+	Proposals int                 `json:"proposals"`
+	Blockers  []EmberResetBlocker `json:"blockers" doc:"What works for Ember now. With any of these it cannot be reset."`
+}
+
+// EmberResetBlocker is something that has to end before a reset.
+type EmberResetBlocker struct {
+	Title    string `json:"title"`
+	Detail   string `json:"detail"`
+	ThreadID string `json:"threadId,omitempty"`
+}

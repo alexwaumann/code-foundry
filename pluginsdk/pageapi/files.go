@@ -39,6 +39,7 @@ type FileInfo struct {
 	Revision    string    `json:"revision,omitempty" doc:"Another one after every change of the file. Compare it and give it to file.read, nothing else: what is in it may change."`
 	MIME        string    `json:"mime,omitempty" doc:"By the name, else by the first bytes. Left out for a folder and for a file that cannot be opened."`
 	Media       MediaKind `json:"media,omitempty" doc:"What shows it, if it is not text alone."`
+	Viewable    bool      `json:"viewable" doc:"The app's viewer shows what is in it: text, also when it is cut, media, and a picture or a PDF of up to 32 MiB. False for a folder."`
 	OutsideHome bool      `json:"outsideHome" doc:"It is in a temp folder or was reached through one, where other programs may replace it."`
 	Editable    bool      `json:"editable" doc:"The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder."`
 }

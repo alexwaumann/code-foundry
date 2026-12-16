@@ -1,0 +1,170 @@
+/**
+ * The page reads of the user's own data: Ember, the app's memory, the agent searches and
+ * dictation (internal/pageop ember*.go, memory_get.go, searches.go, dictation.go), and what a
+ * watch of one looks again for.
+ */
+import type { JsonValue } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { DictationSnapshotSchema } from "../src/gen/codefoundry/v1/dictation_pb";
+import { EmberBoardSchema, EmberStatusSchema } from "../src/gen/codefoundry/v1/ember_pb";
+import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
+import { MemorySnapshotSchema } from "../src/gen/codefoundry/v1/memory_pb";
+import { SearchActivitySchema, SearchEntrySchema } from "../src/gen/codefoundry/v1/search_pb";
+import { recordSearchError, searchMessages, searchRecords } from "./areas/ember";
+import { EMBER_DIR, unclosed } from "./ember";
+import { inspectReset } from "./emberReset";
+import { CommandError } from "./errors";
+import { pageRefused, cleanAbs } from "./fsRules";
+import { HOME } from "./filesystem";
+import { CHANGES, resolved, sideOf } from "./gitCompare";
+import { goQuote } from "./invoke";
+import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import type { Answer } from "./pageReads";
+import { wire } from "./pageWire";
+import type { World } from "./world";
+
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+
+/** v with its dates as a page gets a time. */
+const dated = (v: unknown) => JSON.parse(JSON.stringify(v)) as JsonValue;
+
+// ---- Ember ----
+
+type Task = Record<string, unknown> & { id: string };
+
+function board(world: World) {
+  const b = wire(EmberBoardSchema, world.ember.board()) as { tasks: Task[]; timers: unknown[]; requests: unknown[]; followUps: unknown[]; followUpProposals: unknown[]; followUpError?: string };
+  const all = world.ember.derived();
+  return { ...b, tasks: b.tasks.map((t): Task => {
+    const now = all.find((x) => x.id === t.id);
+    return { ...t, unclosed: now ? unclosed(now, all) : "" };
+  }) };
+}
+
+function taskId(v: unknown): string {
+  if (!text(v)) throw pageReadRefused("expected a task's id");
+  return text(v);
+}
+
+/** ember.Search as a page gives it. */
+function recordSearch(args: Record<string, unknown>) {
+  const search = { query: text(args.query), from: text(args.from), to: text(args.to), limit: limited(args.limit, 20, 200) };
+  const bad = recordSearchError(search);
+  if (bad) throw pageReadRefused(`${bad.field}: ${bad.text}`);
+  return search;
+}
+
+/** pageop.checkLimit. */
+export function limited(limit: unknown, usual: number, most: number): number {
+  const n = Number(limit ?? 0) || usual;
+  if (n > most) throw pageReadRefused(`limit is at most ${String(most)}`);
+  return n;
+}
+
+/** A saved result's files, but those that file.read refuses (Deps.versionRoot, leaveOutRefused). */
+function savedVersion(world: World, id: string, version: number) {
+  const saved = world.emberVersions.get(id, version);
+  const root = world.threads.get(world.ember.task(id)?.threadId ?? "")?.worktreePath || HOME;
+  const refused = (path: string) => path !== "" && pageRefused(cleanAbs(`${root}/${path}`));
+  return { ...saved, refused, hidden: saved.comparison.files.filter((f) => refused(f.path) || refused(f.oldPath)) };
+}
+
+export const ownReads: Readonly<Record<string, Answer>> = {
+  "ember.status": ({ world }) => ({ ...wire(EmberStatusSchema, world.ember.status()), dir: EMBER_DIR, resetId: world.ember.resetId }),
+  "ember.board": ({ world }) => board(world),
+  "ember.task": ({ world, args }) => {
+    const id = taskId(args.id);
+    const task = board(world).tasks.find((t) => t.id === id);
+    if (!task) throw pageReadFailed(`Ember has no task with the id ${goQuote(id)}`, "not-found");
+    return task;
+  },
+  "ember.request.list": ({ world }) => board(world),
+  "ember.request.messages": ({ world, args }) => {
+    const { rows, more } = searchMessages(world, recordSearch(args));
+    return dated({ messages: rows, more });
+  },
+  "ember.followup.list": ({ world }) => {
+    const { followUps, followUpProposals, followUpError = "" } = board(world);
+    return { followUps, proposals: followUpProposals, error: followUpError };
+  },
+  "ember.recall": ({ world, args }) => {
+    const around = text(args.around);
+    if (around && (text(args.query).trim() || args.from || args.to || args.limit)) throw pageReadRefused("around is in place of a search: give nothing else with it");
+    const { entries, more } = searchRecords(world, { ...recordSearch(args), around });
+    return dated({ entries: entries.map((e) => ({ ...e, state: e.state ? `EMBER_TASK_STATE_${e.state.toUpperCase()}` : "" })), more });
+  },
+  "ember.memory.list": ({ world }) => ({ entries: world.ember.memory }),
+  "ember.task.versions": ({ world, args }) => ({
+    versions: world.emberVersions.list(taskId(args.id)).map((v) => ({ ...v, updatedAt: new Date(v.updatedAtMs).toISOString() })),
+  }),
+  "ember.task.version": ({ world, args }) => {
+    const { comparison: c, hidden } = savedVersion(world, taskId(args.id), Number(args.version));
+    const sum = (key: "added" | "deleted") => hidden.reduce((n, f) => n + f[key], 0);
+    return {
+      base: resolved({ kind: "merge-base" }, c.base?.sha, c.baseRef), head: resolved({ kind: "working-tree" }, c.head?.sha, c.baseRef),
+      files: c.files.filter((f) => !hidden.includes(f)).map(({ path, oldPath, status, added, deleted, binary, submodule }) => ({
+        path, oldPath, status: CHANGES[status] ?? "modified", added, deleted, binary, submodule,
+      })),
+      totals: { files: c.totalFiles - hidden.length, added: c.totalAdded - sum("added"), deleted: c.totalDeleted - sum("deleted") },
+      truncated: c.truncated, skippedNames: c.skippedNames, refusedFiles: hidden.length, error: c.error,
+    };
+  },
+  "ember.task.version.file": ({ world, args }) => {
+    const path = text(args.path);
+    if (!path) throw pageReadRefused("expected a file's path, as ember.task.version gives it");
+    const { comparison, files, refused } = savedVersion(world, taskId(args.id), Number(args.version));
+    if (refused(path) || refused(comparison.files.find((f) => f.path === path)?.oldPath ?? "")) throw pageReadRefused(`keys and Code Foundry's own data may not be read: ${path}`);
+    const sides = files.get(path);
+    if (!sides) throw pageReadFailed("this file was not saved with the version", "not-found");
+    return { base: sideOf(sides.old ?? {}, 1 << 19), head: sideOf(sides.new ?? {}, 1 << 19), error: sides.error };
+  },
+  "ember.archive.list": ({ world }) => ({ archives: world.ember.archives.map(({ id, atMs, rows }) => ({ id, at: new Date(atMs).toISOString(), messages: rows.length })) }),
+  "ember.archive.read": ({ world, args }) => {
+    if (!text(args.id)) throw pageReadRefused("expected an archive's id");
+    const rows = world.ember.archives.find((a) => a.id === args.id)?.rows, offset = Number(args.offset ?? 0);
+    if (!rows) throw new ConnectError("invalid archive id", Code.InvalidArgument);
+    if (offset >= rows.length) throw new ConnectError("invalid chat offset", Code.InvalidArgument);
+    return {
+      messages: rows.slice(offset, offset + 50).map((m) => ({ ...m, at: new Date(m.atMs).toISOString() })),
+      nextOffset: offset + 50 < rows.length ? offset + 50 : 0,
+    };
+  },
+  "ember.reset.review": ({ world }) => inspectReset(world).review,
+
+  // ---- the rest ----
+
+  "memory.get": ({ world }) => wire(MemorySnapshotSchema, world.memory.snapshot()),
+  "search.get": ({ world, args }) => {
+    const id = text(args.id);
+    if (!id) throw pageReadRefused("expected a search's id");
+    try {
+      return wire(SearchEntrySchema, world.searches.getMsg(id));
+    } catch (err) {
+      if (err instanceof CommandError && err.kind === "notfound") throw pageReadFailed(`there is no search with the id ${goQuote(id)}`, "not-found");
+      throw err;
+    }
+  },
+  "search.recent": ({ world }) => ({ entries: world.searches.list().map((e) => wire(SearchEntrySchema, e)) }),
+  "search.activity": ({ world }) => wire(SearchActivitySchema, world.searches.activity()),
+  "dictation.status": ({ world }) => wire(DictationSnapshotSchema, world.dictation.snapshot()),
+  "dictation.session": ({ world }) => world.dictation.transcript(),
+};
+
+/** pageop's emberPrivate and emberForUser: why the agent of a thread may not have this at the command line. */
+export function threadRefusal(world: World, resource: string, thread: string): string | undefined {
+  if (!thread || !resource.startsWith("ember.") || ["ember.status", "ember.board", "ember.task"].includes(resource)) return undefined;
+  if (/^ember\.(archive|reset)\./.test(resource)) return "only the user can read this at the command line, not a thread";
+  return thread === world.ember.status().threadId ? undefined : "only the user and Ember can read this at the command line, not another thread";
+}
+
+/** What a watch of one of these looks again for: the events, and whatever else. */
+export function ownSources(world: World, resource: string, signal: AbortSignal): { events: EventSource[]; others: AsyncIterable<unknown>[] } | undefined {
+  switch (resource.split(".")[0]) {
+    case "ember": return { events: [], others: [world.ember.watch(signal)] };
+    case "memory": return { events: [EventSource.MEMORY], others: [] };
+    // A thread that is gone takes its messages out of every search.
+    case "search": return { events: [EventSource.THREAD_LIST], others: [world.searches.watchRecent(signal)] };
+    case "dictation": return { events: [], others: world.dictation.changes(signal) };
+    default: return undefined;
+  }
+}

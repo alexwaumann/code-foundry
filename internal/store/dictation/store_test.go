@@ -483,6 +483,40 @@ func TestSessionPhrasesAndFlush(t *testing.T) {
 	}
 }
 
+// What a session heard stays until the next one begins, and is bounded.
+func TestTranscript(t *testing.T) {
+	h := newHarness(t, setup{enabled: true, model: true})
+	h.waitState(dictation.Ready)
+	if got := h.store.Transcript(); got.ID != "" || got.Phrases != nil {
+		t.Errorf("before any session: %+v", got)
+	}
+	const said = 503
+	for n, client := range []string{"c1", "system"} {
+		id, err := h.store.Start(context.Background(), client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := h.store.Transcript(); got.ID != id || got.ClientID != client || got.StartedAt.IsZero() || len(got.Phrases) != 0 || got.Reason != 0 {
+			t.Errorf("a session began: %+v", got)
+		}
+		if n > 0 {
+			return
+		}
+		for i := range said {
+			h.launcher.Last().Speak(fmt.Sprint(i))
+		}
+		if err := h.store.Stop(context.Background(), id, true); err != nil {
+			t.Fatal(err)
+		}
+		h.sessionEvents(id)
+		got := h.store.Transcript()
+		if got.ID != id || got.Reason != dictation.EndStopped || got.Dropped != 3 || len(got.Phrases) != said-3 || got.Phrases[0] != "3" || got.Phrases[said-4] != fmt.Sprint(said-1) {
+			t.Errorf("after it: %s %v, %d phrases, %d dropped", got.ID, got.Reason, len(got.Phrases), got.Dropped)
+		}
+		h.waitState(dictation.Ready)
+	}
+}
+
 // Stopping shows on the snapshot only for a flush, between Stop and the end.
 func TestStoppingSnapshot(t *testing.T) {
 	for _, tc := range []struct {

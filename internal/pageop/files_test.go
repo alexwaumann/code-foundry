@@ -122,23 +122,24 @@ func TestFileStat(t *testing.T) {
 		media      pageapi.MediaKind
 		size       int
 		editable   bool
+		viewable   bool
 	}{
-		{"src/a.md", "text/markdown", "", 3, true},
-		{"src/photo.PNG", "image/png", "image", 1, false},
-		{"src/doc.pdf", "application/pdf", "pdf", 4, false},
-		{"src/clip.mov", "video/quicktime", "video", 1, false},
-		{"src/tone.m4a", "audio/mp4", "audio", 1, false},
-		{"src/logo.svg", "image/svg+xml", "image", 6, false},
-		{"src/LICENSE", "text/plain; charset=utf-8", "", 4, true},
-		{"src/blob", "application/octet-stream", "", 2, false},
+		{"src/a.md", "text/markdown", "", 3, true, true},
+		{"src/photo.PNG", "image/png", "image", 1, false, true},
+		{"src/doc.pdf", "application/pdf", "pdf", 4, false, true},
+		{"src/clip.mov", "video/quicktime", "video", 1, false, true},
+		{"src/tone.m4a", "audio/mp4", "audio", 1, false, true},
+		{"src/logo.svg", "image/svg+xml", "image", 6, false, true},
+		{"src/LICENSE", "text/plain; charset=utf-8", "", 4, true, true},
+		{"src/blob", "application/octet-stream", "", 2, false, false},
 	} {
 		got, err := p.stat(pageapi.FileTarget{Base: "~", Path: tt.path})
 		if err != nil || !got.Exists || got.IsDir || got.Path != p.at(tt.path) || got.RealPath != got.Path || got.Size != tt.size ||
-			got.MIME != tt.mime || got.Media != tt.media || got.Revision == "" || got.ModifiedAt.IsZero() || got.OutsideHome || got.Editable != tt.editable {
+			got.MIME != tt.mime || got.Media != tt.media || got.Revision == "" || got.ModifiedAt.IsZero() || got.OutsideHome || got.Editable != tt.editable || got.Viewable != tt.viewable {
 			t.Errorf("%s: %+v, %v", tt.path, got, err)
 		}
 	}
-	if got, err := p.stat(target("~/src")); err != nil || !got.Exists || !got.IsDir || got.Size != 0 || got.MIME != "" || got.Revision == "" || got.Editable {
+	if got, err := p.stat(target("~/src")); err != nil || !got.Exists || !got.IsDir || got.Size != 0 || got.MIME != "" || got.Revision == "" || got.Editable || got.Viewable {
 		t.Errorf("a folder: %+v, %v", got, err)
 	}
 	if got, err := p.stat(target("~/src/none")); err != nil || got != (pageapi.FileInfo{Path: p.at("src/none")}) {

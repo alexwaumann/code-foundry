@@ -1,0 +1,327 @@
+package pageop_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
+)
+
+const emberThread = "s-ember"
+
+// fakeEmber is an Ember store that says what the test gave it, and counts the reads that cost.
+type fakeEmber struct {
+	bus      *bus.Bus
+	snap     atomic.Pointer[ember.Snapshot]
+	memory   string // the path
+	messages []ember.RequestMessage
+	records  []ember.Evidence
+	compare  project.WorktreeCompare
+	sides    project.CompareSides
+	reads    atomic.Int32
+}
+
+func (f *fakeEmber) set(s *ember.Snapshot) {
+	f.snap.Store(s)
+	bus.Publish(f.bus, ember.Changed{Snapshot: s})
+}
+
+func (f *fakeEmber) Snapshot() *ember.Snapshot { return f.snap.Load() }
+func (f *fakeEmber) Dir() string               { return "/ember" }
+func (f *fakeEmber) MemoryPath() string        { return f.memory }
+func (f *fakeEmber) RequestHistory(context.Context) (ember.RequestHistory, error) {
+	f.reads.Add(1)
+	return ember.RequestHistory{Board: f.Snapshot(), Messages: f.messages}, nil
+}
+func (f *fakeEmber) Recall(_ context.Context, around string) (ember.RecallHistory, error) {
+	if around == "none" {
+		return ember.RecallHistory{}, ember.ErrNotFound
+	}
+	return ember.RecallHistory{Entries: f.records, Warning: "one is gone"}, nil
+}
+func (f *fakeEmber) MemoryEntries() ([]ember.MemoryEntry, error) {
+	text, err := os.ReadFile(f.memory)
+	return []ember.MemoryEntry{{ID: "m-1", Kind: "project", Text: string(text), Date: "2026-12-01"}}, err
+}
+func (f *fakeEmber) ListVersions(context.Context, string) ([]ember.Version, error) {
+	f.reads.Add(1)
+	return []ember.Version{{TaskID: "t-1", Version: 2, UpdatedAtMs: 1500, Title: "One"}}, nil
+}
+func (f *fakeEmber) GetVersion(context.Context, string, uint32) (project.WorktreeCompare, error) {
+	c := f.compare
+	c.Files = slices.Clone(c.Files) // each read has its own
+	return c, nil
+}
+func (f *fakeEmber) GetVersionFile(context.Context, string, uint32, string) (project.CompareSides, error) {
+	return f.sides, nil
+}
+func (f *fakeEmber) ListArchives() ([]ember.Archive, error) {
+	return []ember.Archive{{ID: "A", AtMs: 2000, Messages: 1}}, nil
+}
+func (f *fakeEmber) ReadArchive(string, int) (ember.ArchivePage, error) {
+	next := 1
+	return ember.ArchivePage{Messages: []ember.ArchiveMessage{{AtMs: 1000, User: true, Text: "before"}}, NextOffset: &next}, nil
+}
+func (f *fakeEmber) CountReset(context.Context) (ember.ResetReview, error) {
+	return ember.ResetReview{Messages: 3, Blockers: []ember.ResetBlocker{{Title: "Busy", Detail: "a thread works", ThreadID: "s-w"}}}, nil
+}
+
+func at(sec int64) time.Time { return time.Unix(sec, 0) }
+
+// emberBoard is a board with a task of a worker that works.
+func emberBoard() *ember.Snapshot {
+	return &ember.Snapshot{
+		ResetID: "r-1",
+		Status: ember.Status{Enabled: true, ThreadID: emberThread, Epoch: 2, ContextTokens: 10, EpochContextTokens: 100, Counts: ember.Counts{Doing: 1},
+			LastConsolidationUsage: ember.ConsolidationUsage{At: at(5), Calls: 1, InputTokens: 7, CostUSD: 0.5}, ConsolidationUsageTotal: ember.ConsolidationUsage{Calls: 3}},
+		Tasks: []ember.Task{{ID: "t-1", Title: "One", State: ember.StateDoing, ThreadID: "s-w", UpdatedAt: at(20), Thread: &ember.TaskThread{
+			ID: "s-w", Name: "Worker", State: thread.StateConnected, Status: thread.StatusBusy, LastActivityAt: at(30),
+			Report: thread.Report{Status: thread.ReportDone, Summary: "Half", At: at(25)},
+			Team:   ember.Team{Working: 1, Total: 1, Members: []ember.TeamMember{{ID: "s-c", Name: "Child", Status: thread.StatusIdle, Depth: 1}}},
+		}}},
+		Requests:          []ember.Request{{ID: "q-1", Title: "Ask", ItemID: "i-1", TaskIDs: []string{"t-1"}}},
+		FollowUps:         []ember.FollowUp{{ID: "f-1", RequestID: "q-1", Title: "Later", State: "scheduled", At: at(900), Revision: 1}},
+		FollowUpProposals: []ember.FollowUpProposal{{ID: "p-1", ItemID: "i-2", Changes: []ember.FollowUpChange{{Action: "create", Title: "New", At: at(950)}}}},
+		Timers:            []ember.Timer{{ID: "sub-1", NextAt: at(800), Every: 90 * time.Minute, Note: "look"}},
+	}
+}
+
+func emberDeps(t *testing.T) (pageop.Deps, *fakeEmber) {
+	t.Helper()
+	d := deps()
+	f := &fakeEmber{bus: d.Bus, memory: filepath.Join(t.TempDir(), "MEMORY.md")}
+	f.snap.Store(emberBoard())
+	if err := os.WriteFile(f.memory, []byte("likes tea"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for i, text := range []string{"first TEA", "second", "third tea"} {
+		f.messages = append(f.messages, ember.RequestMessage{ItemID: "i-" + string(rune('1'+i)), At: at(int64(10 * (i + 1))), Text: text, RequestID: "q-1"})
+	}
+	f.records = []ember.Evidence{
+		{At: at(20), Kind: "task", Text: "One: tea", TaskID: "t-1", State: "doing", Version: 2},
+		{At: at(10), Kind: "reply", Text: "tea it is", ItemID: "i-9"},
+	}
+	d.Ember = f
+	return d, f
+}
+
+// Each resource of Ember's, as a page gets it.
+func TestEmberReads(t *testing.T) {
+	d, _ := emberDeps(t)
+	m := manager(t, d)
+	for _, tc := range []struct {
+		op, args string
+		want     []string // in the result, or all of it
+	}{
+		{"ember.status", `{}`, []string{`"threadId":"s-ember"`, `"dir":"/ember"`, `"resetId":"r-1"`, `"epoch":2`, `"contextTokens":10`, `"doing":1`, `"last":{"at":"1970-01-01T00:00:05Z","calls":1,"inputTokens":7`, `"total":{"calls":3`}},
+		{"ember.board", `{}`, []string{`"state":"EMBER_TASK_STATE_DOING"`, `"status":"THREAD_STATUS_BUSY"`, `"reportStatus":"THREAD_REPORT_STATUS_DONE"`, `"descendants":[{"id":"s-c"`, `"every":"1h30m"`}},
+		{"ember.task", `{"id":"t-1"}`, []string{`{"id":"t-1"`, `"reportSummary":"Half"`, `"lastActivityAt":"1970-01-01T00:00:30Z"`}},
+		{"ember.task", `{"id":"t-2"}`, []string{`not-found: Ember has no task with the id "t-2"`}},
+		{"ember.task", `{"id":""}`, []string{`invalid: invalid argument: expected a task's id`}},
+		{"ember.request.list", `{}`, []string{`{"requests":[{"id":"q-1","title":"Ask","itemId":"i-1","taskIds":["t-1"],"followupIds":[],"decisionIds":[]}]}`}},
+		{"ember.followup.list", `{}`, []string{`"state":"scheduled"`, `"events":[]`, `"proposals":[{"id":"p-1","itemId":"i-2","changes":[{"action":"create","title":"New"`}},
+		{"ember.request.messages", `{"query":" tea ","limit":1}`, []string{`"messages":[{"itemId":"i-3"`, `"more":true`}},
+		{"ember.request.messages", `{"from":"tomorrow"}`, []string{"invalid: ", "from"}},
+		{"ember.request.messages", `{"limit":201}`, []string{"limit is at most 200"}},
+		{"ember.recall", `{"query":"tea"}`, []string{`{"entries":[{"at":"1970-01-01T00:00:20Z","kind":"task"`, `"state":"EMBER_TASK_STATE_DOING"`, `"more":false`, `"warning":"one is gone"`}},
+		{"ember.recall", `{"around":"none"}`, []string{"not-found: "}},
+		{"ember.recall", `{"around":"i-1","query":"tea"}`, []string{"around is in place of a search"}},
+		{"ember.memory.list", `{}`, []string{`{"entries":[{"id":"m-1","kind":"project","text":"likes tea","date":"2026-12-01"}]}`}},
+		{"ember.task.versions", `{"id":"t-1"}`, []string{`{"versions":[{"taskId":"t-1","version":2,"updatedAt":"1970-01-01T00:00:01.500Z","title":"One"}]}`}},
+		{"ember.archive.list", `{}`, []string{`{"archives":[{"id":"A","at":"1970-01-01T00:00:02Z","messages":1}]}`}},
+		{"ember.archive.read", `{"id":"A"}`, []string{`{"messages":[{"at":"1970-01-01T00:00:01Z","user":true,"text":"before"}],"nextOffset":1}`}},
+		{"ember.reset.review", `{}`, []string{`"messages":3`, `"blockers":[{"title":"Busy","detail":"a thread works","threadId":"s-w"}]`}},
+	} {
+		got := told(m.ReadArtifactResource(t.Context(), tc.op, tc.args))
+		for _, want := range tc.want {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s %s: %s\nwant %s", tc.op, tc.args, got, want)
+			}
+		}
+	}
+}
+
+// At the command line another thread's agent gets no more than Ember's status and tasks, as from
+// the ember commands, and nobody but the user what was said before a reset.
+func TestEmberKeepsThreadsOut(t *testing.T) {
+	d, _ := emberDeps(t)
+	m := manager(t, d)
+	everyone, hers, users := []string{"", "s-other", emberThread}, []string{"", emberThread}, []string{""}
+	for op, want := range map[string][]string{
+		"ember.status": everyone, "ember.board": everyone, "ember.task": everyone,
+		"ember.request.list": hers, "ember.request.messages": hers, "ember.followup.list": hers, "ember.recall": hers, "ember.memory.list": hers,
+		"ember.task.versions": hers, "ember.task.version": hers, "ember.task.version.file": hers,
+		"ember.archive.list": users, "ember.archive.read": users, "ember.reset.review": users,
+	} {
+		args := map[string]string{
+			"ember.task": `{"id":"t-1"}`, "ember.task.versions": `{"id":"t-1"}`, "ember.task.version": `{"id":"t-1","version":2}`,
+			"ember.task.version.file": `{"id":"t-1","version":2,"path":"a"}`, "ember.archive.read": `{"id":"A"}`,
+		}[op]
+		var got []string
+		for _, id := range everyone {
+			if told(m.ReadData(t.Context(), plugin.DataCall{Resource: op, Args: args, Thread: id}))[0] == '{' {
+				got = append(got, id)
+			}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s is for %q, want %q", op, got, want)
+		}
+	}
+	if _, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "ember.request.list", Thread: "s-other"}); err == nil {
+		t.Error("another thread may watch what it may not read")
+	}
+}
+
+type threadService struct {
+	codefoundryv1connect.UnimplementedThreadServiceHandler
+	worktree string
+}
+
+func (s threadService) Get(_ context.Context, r *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
+	if s.worktree == "" {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("gone"))
+	}
+	return connect.NewResponse(&v1.GetThreadResponse{Thread: &v1.Thread{Id: r.Msg.GetId(), WorktreePath: s.worktree}}), nil
+}
+
+// A saved result gives nothing of the files that file.read refuses, whether its worker is there
+// to say where they were or not.
+func TestEmberVersionFilesRefused(t *testing.T) {
+	p := newFilePages(t)
+	d, f := emberDeps(t)
+	d.Files = p.d.Files
+	f.compare = project.WorktreeCompare{TotalFiles: 3, TotalAdded: 6, Files: []project.CompareChange{
+		{Path: ".ssh/id", Status: "A", Added: 1}, {Path: "a.txt", Status: "M", Added: 2}, {Path: "b.txt", OldPath: ".ssh/old", Status: "R", Added: 3},
+	}}
+	f.sides = project.CompareSides{Old: project.FileVersion{Present: true, Contents: []byte("old")}, New: project.FileVersion{Present: true, Contents: []byte("new")}}
+	for worker, dir := range map[string]string{"there": p.home, "gone": ""} {
+		d.Thread = threadService{worktree: dir}
+		m := manager(t, d)
+		list := told(m.ReadArtifactResource(t.Context(), "ember.task.version", `{"id":"t-1","version":2}`))
+		if strings.Contains(list, ".ssh") || !strings.Contains(list, `"path":"a.txt"`) || !strings.Contains(list, `"refusedFiles":2`) {
+			t.Errorf("worker %s: %s", worker, list)
+		}
+		for path, want := range map[string]string{".ssh/id": "invalid: ", "b.txt": "invalid: ", "a.txt": `"text":"new"`} {
+			got := told(m.ReadArtifactResource(t.Context(), "ember.task.version.file", `{"id":"t-1","version":2,"path":"`+path+`"}`))
+			if !strings.Contains(got, want) {
+				t.Errorf("worker %s: %s: %s, want %s", worker, path, got, want)
+			}
+		}
+	}
+}
+
+// watchOf follows a resource in a synctest bubble.
+type watchOf struct {
+	t  *testing.T
+	ch <-chan plugin.ResourceSnapshot
+}
+
+func watches(t *testing.T, m *plugin.Manager, op, args string) watchOf {
+	t.Helper()
+	ch, err := m.WatchArtifactResource(t.Context(), "doc", op, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return watchOf{t, ch}
+}
+
+// next is what the page has heard when nothing moves any more, "" for nothing.
+func (w watchOf) next() string {
+	synctest.Wait()
+	select {
+	case res := <-w.ch:
+		return told(res)
+	default:
+		return ""
+	}
+}
+
+func (w watchOf) want(when, value string) {
+	w.t.Helper()
+	if got := w.next(); value == "" && got != "" || !strings.Contains(got, value) {
+		w.t.Errorf("%s: the page got %q, want %q", when, got, value)
+	}
+}
+
+// Ember's watches tell of what changed without any window, a burst as one value, and the chat is
+// not gone through for what is no message.
+func TestEmberWatches(t *testing.T) {
+	d, f := emberDeps(t)
+	synctest.Test(t, func(t *testing.T) {
+		d.Bus = bus.New()
+		f.bus = d.Bus
+		m := manager(t, d)
+		board, task, list := watches(t, m, "ember.board", `{}`), watches(t, m, "ember.task", `{"id":"t-1"}`), watches(t, m, "ember.request.list", `{}`)
+		messages, versions, memories := watches(t, m, "ember.request.messages", `{}`), watches(t, m, "ember.task.versions", `{"id":"t-1"}`), watches(t, m, "ember.memory.list", `{}`)
+		for _, w := range []watchOf{board, task, list, messages, versions, memories} {
+			w.want("at first", "{")
+		}
+		if n := f.reads.Load(); n != 2 {
+			t.Fatalf("%d reads of the chat and the results at first", n)
+		}
+
+		change := func(of func(*ember.Snapshot)) {
+			s := emberBoard()
+			of(s)
+			f.set(s)
+		}
+		for i := range 50 { // its worker works
+			change(func(s *ember.Snapshot) { s.Tasks[0].Thread.StatusReason = "step " + string(rune('A'+i%26)) })
+			if i == 0 {
+				board.want("the first of a burst", "step A")
+			}
+		}
+		board.want("in a burst", "")
+		time.Sleep(100 * time.Millisecond)
+		board.want("the last of a burst", "step X")
+		time.Sleep(time.Second)
+		board.want("after the burst", "")
+		task.want("the burst", "step X")
+		list.want("the burst", "")
+		if n := f.reads.Load(); n != 2 {
+			t.Errorf("%d reads of the chat and the results, want none more", n-2)
+		}
+
+		f.messages = append(f.messages, ember.RequestMessage{ItemID: "i-4", At: at(40), Text: "fourth"})
+		bus.Publish[thread.ThreadEvent](d.Bus, thread.ItemAppended{ThreadID: "s-other", Item: thread.Item{Kind: thread.KindUserMessage}})
+		bus.Publish[thread.ThreadEvent](d.Bus, thread.ItemAppended{ThreadID: emberThread, Item: thread.Item{Kind: thread.KindAssistantText}})
+		messages.want("what is no message to Ember", "")
+		bus.Publish[thread.ThreadEvent](d.Bus, thread.ItemAppended{ThreadID: emberThread, Item: thread.Item{Kind: thread.KindUserMessage}})
+		messages.want("a message", "fourth")
+
+		time.Sleep(time.Second)
+		change(func(s *ember.Snapshot) { s.Requests[0].Title = "Asked again" })
+		list.want("a request", "Asked again")
+		change(func(s *ember.Snapshot) { s.Tasks[0].UpdatedAt = at(99) })
+		before := f.reads.Load()
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if f.reads.Load() != before+1 && f.reads.Load() != before {
+			t.Errorf("%d reads for one saved result", f.reads.Load()-before)
+		}
+
+		if err := os.WriteFile(f.memory, []byte("likes coffee now"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Second)
+		memories.want("the file was edited", "likes coffee now")
+	})
+}

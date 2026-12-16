@@ -7,15 +7,28 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
+	"github.com/alexwaumann/code-foundry/internal/store/dictation"
+	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/internal/store/memory"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/search"
 )
+
+// ownData is what the app keeps for the user beside projects and threads.
+type ownData struct {
+	ember     *ember.Store
+	memory    *memory.Store
+	search    *search.Store
+	dictation *dictation.Store
+}
 
 // pageProviders answer what a page asks of the host, with the services the app's windows use.
 // The test beside this file checks that they are there for every declared operation.
-func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, files *fsx.Reader, links *preview.PageLinks, edits *api.Filesystem, threads *api.Thread, projects *api.Project, workspaces *api.Workspace, apps desktop.Launcher, facts pluginFacts) ([]plugin.Provider, error) {
+func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, files *fsx.Reader, links *preview.PageLinks, finder *api.Filesystem, threads *api.Thread, projects *api.Project, workspaces *api.Workspace, apps desktop.Launcher, facts pluginFacts, own ownData) ([]plugin.Provider, error) {
 	return pageop.Providers(pageop.Deps{
 		Bus: events, Gh: github, Git: git, Files: files, Links: links, Thread: threads, Project: projects, Workspace: workspaces,
-		ThreadPullRequest: facts.threadPullRequest, Checkout: facts.Checkout, CheckEdit: edits.CheckEdit, Desktop: apps,
+		ThreadPullRequest: facts.threadPullRequest, Checkout: facts.Checkout, CheckEdit: finder.CheckEdit, Desktop: apps,
+		Finder: finder, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation,
 	})
 }

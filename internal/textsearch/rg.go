@@ -72,6 +72,7 @@ const (
 type chunk struct {
 	source int
 	dir    string
+	hides  func() func(rel string) bool
 	files  []fsx.FileEntry
 	// first is the search-order index of files[0].
 	first int
@@ -121,7 +122,7 @@ func runChunk(ctx context.Context, bin string, args []string, ch chunk, limits L
 	if pids != nil {
 		pids(cmd.Process.Pid)
 	}
-	p := &parser{ch: ch, index: index, limits: limits, open: map[string]*fileState{}}
+	p := &parser{ch: ch, index: index, limits: limits, hides: ch.hides(), open: map[string]*fileState{}}
 	readErr := p.read(stdout)
 	if readErr != nil {
 		_ = cmd.Process.Kill()
@@ -153,6 +154,8 @@ type parser struct {
 	ch     chunk
 	index  map[string]int
 	limits Limits
+	// hides is the source's. ripgrep tells of a file once it matches, so that few are asked.
+	hides func(rel string) bool
 	// open are the files begun and not ended, by path; current is the one begun last
 	// (ripgrep writes each file's messages together).
 	open    map[string]*fileState
@@ -236,6 +239,10 @@ func (p *parser) message(msg []byte) {
 			return
 		}
 		f := p.ch.files[i]
+		if p.hides(f.Path) {
+			p.current = nil
+			return
+		}
 		st := &fileState{order: p.ch.first + i, file: File{Source: p.ch.source, Path: f.Path, Ignored: f.Ignored}}
 		p.open[path], p.current = st, st
 	case "match":

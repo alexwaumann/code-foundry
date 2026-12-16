@@ -172,6 +172,7 @@ type Provider struct {
 	act     func(*Manager, pageCall) (*PageAction, error) // an action's or a navigation's
 	command bool
 	fixed   map[string]string
+	guard   ThreadGuard // a read's, nil for one that every thread may have
 }
 
 // Operation is the one it answers.
@@ -188,6 +189,11 @@ func (p Provider) Command() (fixed map[string]string, ok bool) { return p.fixed,
 // Namer is for the Reader of a pageapi.Operation that is Fixed only for some arguments. Names
 // reports that the normalized args name the value itself. The host keeps no answer to others.
 type Namer[A any] interface{ Names(args A) bool }
+
+// ThreadGuard is for the Reader of something that the user's threads are kept from at the command
+// line, such as another agent's private notes. CheckThread is an error for the agent of a thread
+// that may not have it. Pages, plugins and the user, who is in no thread, are never asked about.
+type ThreadGuard interface{ CheckThread(thread string) error }
 
 // OneShot provides a read that cannot be watched.
 func OneShot[A, R any](op pageapi.ReadOp[A, R], r Reader[A, R]) Provider {
@@ -260,7 +266,8 @@ type pageRead struct {
 // provide makes the Provider of r. changes is nil for a one-shot read, and encode writes the
 // value as the page gets it.
 func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []Change, encode func(V) (json.RawMessage, error)) Provider {
-	return Provider{op: op, open: func(call pageCall) (pageRead, error) {
+	threads, _ := r.(ThreadGuard)
+	return Provider{op: op, guard: threads, open: func(call pageCall) (pageRead, error) {
 		args, err := decodeArgs[A](op, call)
 		if err != nil {
 			return pageRead{}, err

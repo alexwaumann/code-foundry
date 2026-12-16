@@ -26,7 +26,7 @@ coexist. Read `reference/pages.md` before building a page.
 | Declare commands, surfaces, `when` | `manifest.md` |
 | Find an icon name (search, do not read) | `icons.md` |
 | Build a page, migrate an old one | `pages.md`, data, Go too: `reads.md` |
-| Read, show or open files | `files.md` |
+| Read, find, show or open files | `files.md` |
 | Draw File, Diff, PR tabs | `views.md` |
 | Open tabs, PRs, links, terminals, stage text | `navigation.md` |
 | Use the network | `network.md` |

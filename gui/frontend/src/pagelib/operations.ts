@@ -11,35 +11,170 @@ export type PageErrorCode =
 
 /** The reads a page can also watch. */
 export type WatchName =
+  | "dictation.session"
+  | "dictation.status"
+  | "ember.archive.list"
+  | "ember.board"
+  | "ember.followup.list"
+  | "ember.memory.list"
+  | "ember.request.list"
+  | "ember.request.messages"
+  | "ember.status"
+  | "ember.task"
+  | "ember.task.versions"
   | "file.stat"
   | "git.changes"
   | "git.worktrees"
+  | "memory.get"
   | "pr.branch"
   | "pr.dashboard"
   | "pr.detail"
   | "pr.reviewers"
-  | "pr.viewer";
+  | "pr.viewer"
+  | "search.activity"
+  | "search.get"
+  | "search.recent";
 
 /** What a page may ask for ahead of the read or watch that needs it. */
 export type PrefetchName =
+  | "dictation.session"
+  | "dictation.status"
+  | "ember.archive.list"
+  | "ember.board"
+  | "ember.followup.list"
+  | "ember.memory.list"
+  | "ember.request.list"
+  | "ember.request.messages"
+  | "ember.status"
+  | "ember.task"
+  | "ember.task.versions"
   | "file.stat"
   | "git.changes"
   | "git.commit"
   | "git.worktrees"
+  | "memory.get"
   | "pr.branch"
   | "pr.dashboard"
   | "pr.detail"
   | "pr.diff"
   | "pr.file"
   | "pr.reviewers"
-  | "pr.viewer";
+  | "pr.viewer"
+  | "search.activity"
+  | "search.get"
+  | "search.recent";
 
 /** Every read: what it takes, and its result. */
 export interface ReadTypes {
+  /** The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins. */
+  "checkout.skills": [{
+    /** The paths of checkouts, as git.worktrees gives them, up to 16. One that is gone is passed over. */
+    checkouts?: string[];
+    /** Also those in the home folder. */
+    user?: boolean;
+  }, CheckoutSkillList];
   /** Whether the task's companion terminal is open. */
   "companion.status": [{
     task: string;
   }, CompanionState];
+  /** What the user dictates, phrase by phrase, wherever it goes. After a session ends it stays here until the next one begins or the app's daemon restarts. */
+  "dictation.session": [Record<string, never>, DictationTranscript];
+  /** Whether dictation can be used, and what with: the model, the microphones and the permission of macOS. While the model is downloaded model.download moves often: select what you show. */
+  "dictation.status": [Record<string, never>, DictationSummary];
+  /** Ember's chats from before it was reset, newest first. */
+  "ember.archive.list": [Record<string, never>, EmberArchiveListResult];
+  /** One of those chats, 50 messages at a time, the oldest first. */
+  "ember.archive.read": [{
+    /** As ember.archive.list gives it. */
+    id: string;
+    /** nextOffset of the page before. */
+    offset?: number;
+  }, EmberArchivePage];
+  /** Ember's tasks, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show. */
+  "ember.board": [Record<string, never>, EmberBoardResult];
+  /** What Ember is to come back to at a certain time, and the changes to that which wait for the user's yes. */
+  "ember.followup.list": [Record<string, never>, EmberFollowUpListResult];
+  /** What Ember remembers about the user and their work. */
+  "ember.memory.list": [Record<string, never>, EmberMemoryListResult];
+  /** A search of everything on record with Ember, newest first: what the user said, what Ember replied, tasks, reports and saved results, also from before its session was renewed. */
+  "ember.recall": [{
+    /** Words, in any case. A record matches if it has all of them, in its text or in the titles of its request and task. */
+    query?: string;
+    /** The first day, as YYYY-MM-DD in the user's time zone. */
+    from?: string;
+    /** The last day, in the same way. */
+    to?: string;
+    /** At most this many, up to 200. 20 if left out. */
+    limit?: number;
+    /** In place of a search: the itemId of one record of the chat, for that one with up to two before and two after it, the oldest first. */
+    around?: string;
+  }, EmberRecallResult];
+  /** What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first. */
+  "ember.request.list": [Record<string, never>, EmberRequestListResult];
+  /** The messages that the user sent to Ember, newest first, each with the request it belongs to. */
+  "ember.request.messages": [{
+    /** Only those with this text, in any case: in what was said, or as an id of a request, a task or a message. */
+    query?: string;
+    /** The first day, as YYYY-MM-DD in the user's time zone. */
+    from?: string;
+    /** The last day, in the same way. */
+    to?: string;
+    /** At most this many, up to 200. 20 if left out. */
+    limit?: number;
+  }, EmberMessagePage];
+  /** What resetting Ember would clear, and what has to end before it can. Only the user resets it, in Settings. */
+  "ember.reset.review": [Record<string, never>, EmberResetSummary];
+  /** Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn. */
+  "ember.status": [Record<string, never>, EmberState];
+  /** One of Ember's tasks, as ember.board has it. */
+  "ember.task": [{
+    /** The task's id, as ember.board gives it: t- and 8 hex digits. */
+    id: string;
+  }, EmberTaskSummary];
+  /** The files that differ in a saved result, as they were then, also when the checkout is gone. */
+  "ember.task.version": [{
+    /** The task's id. */
+    id: string;
+    /** As ember.task.versions gives it. */
+    version: number;
+  }, EmberVersionFiles];
+  /** Both sides of one file of a saved result. A file of the list whose contents were not saved is not-found. */
+  "ember.task.version.file": [{
+    /** The task's id. */
+    id: string;
+    /** As ember.task.versions gives it. */
+    version: number;
+    /** As files has it. */
+    path: string;
+  }, EmberVersionFile];
+  /** The results that were saved when a task was completed, newest first. Ember keeps the last 20 of a task. */
+  "ember.task.versions": [{
+    /** The task's id, as ember.board gives it: t- and 8 hex digits. */
+    id: string;
+  }, EmberVersionListResult];
+  /** The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none. */
+  "file.directories": [{
+    /** The path as typed, absolute or with ~. After its last slash is the start of a name, in any case. Names that begin with a dot are only there if it does. */
+    prefix: string;
+  }, DirectoryMatches];
+  /** What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include. */
+  "file.ignored": [{
+    /** A Git project's id, as project.list gives it. */
+    projectId: string;
+    /** What to look for, and the pattern to try. */
+    text?: string;
+    /** At most this many, up to 100. 20 if left out. */
+    limit?: number;
+  }, IgnoredFiles];
+  /** The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in. */
+  "file.infer": [{
+    /** As for file.search, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one. */
+    checkouts: string[];
+    /** Relative and plain: main.go or src/main.go, with no ./ and no .. in it. */
+    path: string;
+    /** How many matches to pass over, to go on after an answer with more. */
+    offset?: number;
+  }, InferredFiles];
   /** The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
   "file.read": [{
     /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -57,6 +192,30 @@ export interface ReadTypes {
     /** The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows. */
     after?: string;
   }, FilePart];
+  /** The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top. */
+  "file.search": [{
+    /** The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first. */
+    checkouts: string[];
+    /** Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name. */
+    query?: string;
+    /** No folders. */
+    filesOnly?: boolean;
+    /** At most this many, up to 200. 50 if left out. */
+    limit?: number;
+  }, FileMatches];
+  /** The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on. */
+  "file.search.text": [{
+    /** As for file.search. The files of the first one come first. */
+    checkouts: string[];
+    /** One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter. */
+    query: string;
+    matchCase?: boolean;
+    wholeWord?: boolean;
+    /** query is a regular expression in the syntax of ripgrep, without look-around and back-references. */
+    regex?: boolean;
+    /** At most this many lines, up to 2000. 500 if left out. */
+    limit?: number;
+  }, TextMatches];
   /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data. */
   "file.stat": [FileTarget, FileInfo];
   /** An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the revision is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
@@ -125,6 +284,8 @@ export interface ReadTypes {
     /** Any registered project's id, as project.list gives it. */
     projectId: string;
   }, ProjectWorktrees];
+  /** The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files. */
+  "memory.get": [Record<string, never>, AppMemory];
   /** The user's pull requests for one branch of a repository. */
   "pr.branch": [{
     /** owner/name */
@@ -186,6 +347,15 @@ export interface ReadTypes {
   "pr.viewer": [Record<string, never>, GetViewerResponse];
   /** The user's projects. */
   "project.list": [Record<string, never>, ProjectListResult];
+  /** Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it. */
+  "search.activity": [Record<string, never>, SearchActivityState];
+  /** One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it. */
+  "search.get": [{
+    /** As search.recent gives it. */
+    id: string;
+  }, SearchEntry];
+  /** The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show. */
+  "search.recent": [Record<string, never>, SearchHistory];
   /** One thread. */
   "thread.get": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
@@ -398,6 +568,24 @@ export interface CommandTypes {
   }, null];
 }
 
+/** CheckoutSkillList is checkout.skills's result. */
+export interface CheckoutSkillList {
+  /** By checkout, then the user's, each by name. */
+  skills: CheckoutSkill[];
+}
+
+/** CheckoutSkill is a skill or a command. */
+export interface CheckoutSkill {
+  /** What follows the slash. */
+  name: string;
+  description?: string;
+  /** Its file, absolute. */
+  path: string;
+  /** Left out, as checkout, for the user's own. */
+  projectId?: string;
+  checkout?: string;
+}
+
 /** CompanionState is companion.status's result. */
 export interface CompanionState {
   state: CompanionPlace;
@@ -415,6 +603,131 @@ export interface ComposerStaged {
   thread: string;
 }
 
+/** DictationTranscript is dictation.session's result. */
+export interface DictationTranscript {
+  /** Left out if there was no session yet, and then so is the rest. */
+  id?: string;
+  /** As in dictation.status. */
+  clientId?: string;
+  /** The session goes on. */
+  open: boolean;
+  startedAt?: string;
+  /** DISCARDED: the user cancelled it, and what was not a phrase yet is dropped. */
+  endReason?: DictationEnd;
+  /** In order, each as it is inserted. A line break is meant, and can be all of one. */
+  phrases: string[];
+  /** How many phrases there were before these: the last 500 are kept. dropped and the length of phrases together only grow in a session. */
+  dropped: number;
+}
+
+/** DictationEnd is why a session ended. */
+export type DictationEnd = "DICTATION_END_REASON_STOPPED" | "DICTATION_END_REASON_SILENCE" | "DICTATION_END_REASON_DISABLED" | "DICTATION_END_REASON_ERROR" | "DICTATION_END_REASON_DISCARDED";
+
+/** DictationSummary is dictation.status's result. */
+export interface DictationSummary {
+  /** The setting dictation.enabled. */
+  enabled: boolean;
+  /** UNLOADED: the Mac was short of memory, and the model is loaded again for the next session. */
+  state: DictationState;
+  /** Why it does not work, or why the last download failed. */
+  error?: string;
+  model: DictationModel;
+  hardware: DictationHardware;
+  /** The session that is open. dictation.session has what is said. */
+  session?: DictationOpenSession;
+  /** macOS does not let the app use the microphone. */
+  micDenied: boolean;
+  /** What macOS lets the hold key do. Left out until the app's window has said so. */
+  accessibility?: DictationAccessibility;
+  /** The microphones. Left out until the app's window has listed them. */
+  inputs?: DictationInputs;
+  /** The one a session would use now. */
+  microphonePick?: DictationMicrophone;
+}
+
+/** DictationState is how dictation is. */
+export type DictationState = "DICTATION_STATE_DISABLED" | "DICTATION_STATE_NO_MODEL" | "DICTATION_STATE_DOWNLOADING" | "DICTATION_STATE_LOADING" | "DICTATION_STATE_READY" | "DICTATION_STATE_UNLOADED" | "DICTATION_STATE_LISTENING" | "DICTATION_STATE_ERROR";
+
+/** DictationModel is the speech model. */
+export interface DictationModel {
+  name: string;
+  sizeBytes: number;
+  downloaded: boolean;
+  /** Left out when none runs. */
+  download?: DictationDownload;
+}
+
+/** DictationDownload is how far the model's download is. */
+export interface DictationDownload {
+  receivedBytes: number;
+  totalBytes: number;
+  /** 0 until it is known. */
+  bytesPerSecond: number;
+}
+
+/** DictationHardware is what the model runs on. */
+export interface DictationHardware {
+  chip: string;
+  memoryBytes: number;
+  /** A phrase takes some seconds on these. */
+  m1Family: boolean;
+}
+
+/** DictationOpenSession is the session that is open. */
+export interface DictationOpenSession {
+  id: string;
+  /** Who dictates: system for the hold key outside the app, anything else for a composer. */
+  clientId: string;
+  startedAt?: string;
+  /** The user has stopped, and the last words are still being written. */
+  stopping: boolean;
+}
+
+/** DictationAccessibility is what macOS lets the hold key do. */
+export interface DictationAccessibility {
+  granted: boolean;
+  /** It is granted, and no key reaches the app until it starts again. */
+  tapSilent: boolean;
+  /** What System Settings calls the list to add the app to. */
+  listName: string;
+  /** What to add there. */
+  executable: string;
+}
+
+/** DictationInputs is the Mac's microphones. */
+export interface DictationInputs {
+  devices: DictationInput[];
+  /** The one that macOS would use. */
+  defaultUid?: string;
+  /** The built-in one is then off, though it is in the list. */
+  lidClosed: boolean;
+  /** The name of the one in the setting dictation.microphone, also when it is not connected. */
+  microphoneName?: string;
+}
+
+/** DictationInput is a microphone. */
+export interface DictationInput {
+  uid: string;
+  name: string;
+  transport: DictationTransport;
+}
+
+/** DictationTransport is how a microphone is connected. */
+export type DictationTransport = "built_in" | "bluetooth" | "usb" | "virtual" | "continuity" | "other";
+
+/** DictationMicrophone is the microphone that a session would use. */
+export interface DictationMicrophone {
+  /** plain: the one of macOS. avoiding: another one, as the one of macOS is a Bluetooth headset. named: the one in the settings. missing: that one is not connected. */
+  state: DictationPickState;
+  /** With avoiding, the one that is used. */
+  name?: string;
+  /** With avoiding, the one that is not. */
+  defaultName?: string;
+}
+
+/** DictationPickState is how a microphone came to be the one. */
+export type DictationPickState = "plain" | "avoiding" | "named" | "missing";
+
 /** DiffSource is one side of a comparison. */
 export interface DiffSource {
   /** merge-base: where the checkout's branch left the base branch, git.worktrees's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */
@@ -431,6 +744,565 @@ export interface NavigationResult {
   /** The tab was already open. */
   existing: boolean;
   focused: boolean;
+}
+
+/** EmberArchiveListResult is ember.archive.list's result. */
+export interface EmberArchiveListResult {
+  archives: EmberArchive[];
+}
+
+/** EmberArchive is a chat from before a reset. */
+export interface EmberArchive {
+  id: string;
+  /** When Ember was reset. */
+  at?: string;
+  messages: number;
+}
+
+/** EmberArchivePage is ember.archive.read's result. */
+export interface EmberArchivePage {
+  messages: EmberArchivedMessage[];
+  /** Left out on the last page. */
+  nextOffset?: number;
+}
+
+/** EmberArchivedMessage is a message of such a chat. */
+export interface EmberArchivedMessage {
+  at?: string;
+  /** The user's. Any other is Ember's. */
+  user: boolean;
+  text: string;
+}
+
+/** EmberBoardResult is ember.board's result. */
+export interface EmberBoardResult {
+  /** All of them, also those that are done, in the board's order. */
+  tasks: EmberTaskSummary[];
+  /** What wakes Ember at a certain time, the next one first. */
+  timers: EmberTimer[];
+}
+
+/** EmberTaskSummary is a task of ember.board, and ember.task's result. */
+export interface EmberTaskSummary {
+  id: string;
+  title: string;
+  detail?: string;
+  state: EmberTaskState;
+  /** The task that it is a piece of. Such a one has no parent itself. */
+  parentId?: string;
+  /** The thread that works on it. */
+  threadId?: string;
+  /** What came of it, or why it stopped. */
+  outcome?: string;
+  /** The branch that was pushed for it. */
+  branch?: string;
+  position: number;
+  createdAt?: string;
+  updatedAt?: string;
+  doneAt?: string;
+  /** The task is open and waits for nothing but Ember to check and close it. report: its thread has reported and is idle. pieces: all its pieces are closed. */
+  unclosed?: EmberUnclosed;
+  /** That thread as it is now. Left out without a threadId. */
+  thread?: EmberWorker;
+}
+
+/** EmberTaskState is how a task stands. */
+export type EmberTaskState = "EMBER_TASK_STATE_TODO" | "EMBER_TASK_STATE_DOING" | "EMBER_TASK_STATE_BLOCKED" | "EMBER_TASK_STATE_DONE" | "EMBER_TASK_STATE_CANCELLED";
+
+/** EmberUnclosed is why an open task waits for Ember alone. */
+export type EmberUnclosed = "report" | "pieces";
+
+/** EmberWorker is the thread that works on a task. */
+export interface EmberWorker {
+  id: string;
+  name?: string;
+  state?: ThreadState;
+  status?: ThreadStatus;
+  statusReason?: string;
+  /** Of its last report. FINISHED: its turn ended without one, and reportSummary is how its last message begins. Left out if there is none since the task was last changed. */
+  reportStatus?: EmberReportStatus;
+  reportSummary?: string;
+  reportAt?: string;
+  createdAt?: string;
+  lastActivityAt?: string;
+  archived: boolean;
+  /** Saved for later. */
+  saved: boolean;
+  /** The thread is gone. The task still has its id. */
+  removed: boolean;
+  /** How making its worktree and starting it went. */
+  setup?: EmberWorkerSetup;
+  /** How many of the threads below it work: those it made, those they made, and so on. 0 for a task that is closed, as the other two. */
+  descendantsWorking: number;
+  /** How many of them wait for the user. */
+  descendantsWaiting: number;
+  descendantsTotal: number;
+  /** The first 10 of them, each before those it made. */
+  descendants?: EmberTeamMember[];
+}
+
+/** ThreadState is how a thread's Claude session is. */
+export type ThreadState = "THREAD_STATE_STARTING" | "THREAD_STATE_CONNECTED" | "THREAD_STATE_CLOSING" | "THREAD_STATE_DISCONNECTED";
+
+/** ThreadStatus is what a thread is doing. */
+export type ThreadStatus = "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
+
+/** EmberReportStatus is what a thread says of its work. */
+export type EmberReportStatus = "THREAD_REPORT_STATUS_DONE" | "THREAD_REPORT_STATUS_BLOCKED" | "THREAD_REPORT_STATUS_FAILED" | "THREAD_REPORT_STATUS_PROGRESS" | "THREAD_REPORT_STATUS_FINISHED";
+
+/** EmberWorkerSetup is a thread's setup in short. */
+export interface EmberWorkerSetup {
+  phase: EmberSetupPhase;
+  error?: string;
+}
+
+/** EmberSetupPhase is how far a thread's setup is. */
+export type EmberSetupPhase = "THREAD_SETUP_PHASE_RUNNING" | "THREAD_SETUP_PHASE_DONE" | "THREAD_SETUP_PHASE_FAILED" | "THREAD_SETUP_PHASE_CANCELLED";
+
+/** EmberTeamMember is a thread below one that works on a task. */
+export interface EmberTeamMember {
+  id: string;
+  name?: string;
+  state?: ThreadState;
+  status?: ThreadStatus;
+  statusReason?: string;
+  reportStatus?: EmberReportStatus;
+  reportSummary?: string;
+  lastActivityAt?: string;
+  /** 1 for a thread that the task's own thread made. */
+  depth: number;
+}
+
+/** EmberTimer is one of Ember's timers. */
+export interface EmberTimer {
+  id: string;
+  nextAt?: string;
+  /** How often it repeats, such as 1h30m. Left out for one that fires once. */
+  every?: string;
+  /** Why Ember set it. */
+  note?: string;
+  createdAt?: string;
+}
+
+/** EmberFollowUpListResult is ember.followup.list's result. */
+export interface EmberFollowUpListResult {
+  followUps: EmberFollowUp[];
+  /** Changes that Ember has put to the user. They take effect when the user agrees. */
+  proposals: EmberFollowUpProposal[];
+  /** Why the follow-ups cannot be read or written now. */
+  error?: string;
+}
+
+/** EmberFollowUp is something Ember does once, at a certain time. */
+export interface EmberFollowUp {
+  id: string;
+  requestId: string;
+  title: string;
+  /** The name of the project that it is about. */
+  project?: string;
+  instruction: string;
+  at?: string;
+  /** needs: it waits for the user to answer question. */
+  state: EmberFollowUpState;
+  /** Goes up with every change of state. */
+  revision: number;
+  outcome?: string;
+  question?: string;
+  choices?: string[];
+  createdAt?: string;
+  updatedAt?: string;
+  /** What happened to it, the oldest first. */
+  events: EmberFollowUpEvent[];
+}
+
+/** EmberFollowUpState is how a follow-up stands. */
+export type EmberFollowUpState = "scheduled" | "running" | "needs" | "missed" | "delivered" | "canceled";
+
+/** EmberFollowUpEvent is something that happened to a follow-up. */
+export interface EmberFollowUpEvent {
+  at?: string;
+  /** A state that it came to, or moved, run, asked or answered. */
+  kind: string;
+  text?: string;
+  /** The message in Ember's chat that it came from. */
+  itemId?: string;
+}
+
+/** EmberFollowUpProposal is changes that the user decides on together. */
+export interface EmberFollowUpProposal {
+  id: string;
+  /** The message of the user's that it answers. */
+  itemId: string;
+  createdAt?: string;
+  changes: EmberFollowUpChange[];
+}
+
+/** EmberFollowUpChange is a follow-up to be made, moved or cancelled. */
+export interface EmberFollowUpChange {
+  action: EmberFollowUpAction;
+  /** The follow-up's, if there is one yet. */
+  id?: string;
+  revision?: number;
+  requestId?: string;
+  title?: string;
+  project?: string;
+  instruction?: string;
+  at?: string;
+  previousAt?: string;
+}
+
+/** EmberFollowUpAction is what a change does. */
+export type EmberFollowUpAction = "create" | "move" | "cancel";
+
+/** EmberMemoryListResult is ember.memory.list's result. */
+export interface EmberMemoryListResult {
+  entries: EmberMemory[];
+}
+
+/** EmberMemory is one thing that Ember remembers. */
+export interface EmberMemory {
+  id: string;
+  kind: EmberMemoryKind;
+  text: string;
+  project?: string;
+  /** Where Ember has it from, in words. */
+  source?: string;
+  /** The day it was saved, as YYYY-MM-DD. */
+  date?: string;
+}
+
+/** EmberMemoryKind is what a memory is about. */
+export type EmberMemoryKind = "personal" | "project" | "working" | "historical";
+
+/** EmberRecallResult is ember.recall's result. */
+export interface EmberRecallResult {
+  entries: EmberRecord[];
+  /** There are older ones that match. */
+  more: boolean;
+  /** Some records could not be read, and which. */
+  warning?: string;
+}
+
+/** EmberRecord is one thing on record with Ember. */
+export interface EmberRecord {
+  at?: string;
+  /** user, origin, followup and decision are messages of the user's, reply is Ember's, and answer is what the user chose when asked. report is a thread's about its task, and version is an earlier result of a task. */
+  kind: EmberRecordKind;
+  text: string;
+  /** The item in Ember's chat. */
+  itemId?: string;
+  requestId?: string;
+  requestTitle?: string;
+  taskId?: string;
+  taskTitle?: string;
+  /** The task's, for a task. */
+  state?: EmberTaskState;
+  /** The task's, for a task. */
+  detail?: string;
+  branch?: string;
+  /** For ember.task.version. */
+  version?: number;
+}
+
+/** EmberRecordKind is where a record comes from. */
+export type EmberRecordKind = "user" | "origin" | "followup" | "decision" | "reply" | "answer" | "task" | "report" | "version";
+
+/** EmberRequestListResult is ember.request.list's result. */
+export interface EmberRequestListResult {
+  requests: EmberRequest[];
+}
+
+/** EmberRequest is one thing the user asked for. */
+export interface EmberRequest {
+  id: string;
+  title: string;
+  /** The message in Ember's chat that it began with. */
+  itemId: string;
+  /** Without their pieces, which belong to it too. */
+  taskIds: string[];
+  /** The later messages about it. */
+  followupIds: string[];
+  /** Those that decided something. */
+  decisionIds: string[];
+  createdAt?: string;
+  /** When something last happened in it, also in a thread that works for it. */
+  updatedAt?: string;
+}
+
+/** EmberMessagePage is ember.request.messages's result. */
+export interface EmberMessagePage {
+  messages: EmberMessage[];
+  /** There are older ones that match: ask for more, or for a time before the last of these. */
+  more: boolean;
+}
+
+/** EmberMessage is a message of the user's to Ember. */
+export interface EmberMessage {
+  itemId: string;
+  at?: string;
+  text: string;
+  /** The paths of the files that came with it. */
+  attachments?: string[];
+  requestId?: string;
+  /** The task that the message is a review of. */
+  taskId?: string;
+  /** origin: the request began with it. Left out for a message of no request. */
+  kind?: EmberMessageKind;
+}
+
+/** EmberMessageKind is what a message is to its request. */
+export type EmberMessageKind = "origin" | "followup" | "decision";
+
+/** EmberResetSummary is ember.reset.review's result. */
+export interface EmberResetSummary {
+  enabled: boolean;
+  threadId?: string;
+  /** These go to an archive. The rest is cleared. */
+  messages: number;
+  memories: number;
+  requests: number;
+  tasks: number;
+  /** Those that are scheduled. */
+  followUps: number;
+  /** Follow-ups that wait for an answer. */
+  questions: number;
+  timers: number;
+  proposals: number;
+  /** What works for Ember now. With any of these it cannot be reset. */
+  blockers: EmberResetBlocker[];
+}
+
+/** EmberResetBlocker is something that has to end before a reset. */
+export interface EmberResetBlocker {
+  title: string;
+  detail: string;
+  threadId?: string;
+}
+
+/** EmberState is ember.status's result. */
+export interface EmberState {
+  /** The setting ember.enabled. */
+  enabled: boolean;
+  /** The thread that is Ember's chat. Left out until Ember was first on. */
+  threadId?: string;
+  /** Ember's own folder, with its memory. No page reads its files: ember.memory.list has what is in them. */
+  dir: string;
+  /** Another one after every reset of Ember, so that what you kept from before can be dropped. Left out if there was none. */
+  resetId?: string;
+  /** How many sessions the chat has had. Ember starts a new one when its context is full, and the chat goes on. */
+  epoch: number;
+  epochStartedAt?: string;
+  /** How many tokens the session has. 0 until its first turn has ended. */
+  contextTokens: number;
+  /** At how many a new session starts, the setting ember.epoch_context_tokens. */
+  epochContextTokens: number;
+  /** Ember's memory is being rewritten. A new session follows. */
+  consolidating: boolean;
+  lastConsolidatedAt?: string;
+  /** Why the last one failed. The memory is then as it was. */
+  lastConsolidationError?: string;
+  /** What rewriting the memory has used. Left out before the first time. */
+  consolidation?: EmberConsolidationUse;
+  counts: EmberTaskCounts;
+}
+
+/** EmberConsolidationUse is what Ember's consolidations used. */
+export interface EmberConsolidationUse {
+  last: EmberUse;
+  total: EmberUse;
+}
+
+/** EmberUse is the tokens and the cost of one or more calls. */
+export interface EmberUse {
+  /** When the last of them was. */
+  at?: string;
+  calls: number;
+  /** With those that were cached. */
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+}
+
+/** EmberTaskCounts counts the tasks in each state. */
+export interface EmberTaskCounts {
+  todo: number;
+  doing: number;
+  blocked: number;
+  done: number;
+  cancelled: number;
+}
+
+/** EmberVersionFiles is ember.task.version's result. */
+export interface EmberVersionFiles {
+  base: ResolvedSource;
+  head: ResolvedSource;
+  /** As git.compare lists them, without revisions to give to git.file: ember.task.version.file has the contents. */
+  files: ComparedFile[];
+  totals: CompareTotals;
+  /** More files differed than were saved. totals counts them too. */
+  truncated: boolean;
+  /** Files whose names are not valid UTF-8. */
+  skippedNames: number;
+  /** Files that file.read refuses. They are in neither files nor totals. */
+  refusedFiles: number;
+  /** Why the files could not be compared when the result was saved. */
+  error?: string;
+}
+
+/** ResolvedSource is a side as the comparison found it. */
+export interface ResolvedSource {
+  kind: DiffSourceKind;
+  /** The ref as it was given. For merge-base the base branch, such as origin/main: left out when none is known, and commit is then HEAD. */
+  ref?: string;
+  /** The full SHA. Left out for no files, and by git.compare also for the files on disk and the index. git.log gives HEAD's for those two, if there is a commit yet. */
+  commit?: string;
+}
+
+/** ComparedFile is a file that differs. */
+export interface ComparedFile {
+  /** Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /. */
+  path: string;
+  /** Its path on the base side, if it was renamed or copied. */
+  oldPath?: string;
+  status: FileChange;
+  /** Lines. 0 for a binary file. */
+  added: number;
+  deleted: number;
+  binary: boolean;
+  /** A repository inside the checkout. Its text is the commit it is at. */
+  submodule: boolean;
+  /** Give it to git.file as revision, with the base source and oldPath, or path without one. It stays the same until that side of this file changes. */
+  baseRevision: string;
+  /** The same for the head source and path. */
+  headRevision: string;
+}
+
+/** FileChange is how a file differs. */
+export type FileChange = "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "conflicted" | "untracked";
+
+/** CompareTotals counts a whole comparison. */
+export interface CompareTotals {
+  files: number;
+  /** Lines. */
+  added: number;
+  /** Lines. */
+  deleted: number;
+}
+
+/** EmberVersionFile is ember.task.version.file's result. */
+export interface EmberVersionFile {
+  base: GitFileVersion;
+  head: GitFileVersion;
+  /** Why the file could not be read when the result was saved. */
+  error?: string;
+}
+
+/**
+ * GitFileVersion is git.file's result. It has text or contents, never both, and neither
+ * without the file.
+ */
+export interface GitFileVersion {
+  /** False when the side does not have the file. */
+  exists: boolean;
+  /** Of this side of the file, also when it does not exist. */
+  revision: string;
+  /** The whole file's, in bytes. */
+  size: number;
+  binary: boolean;
+  /** The path is a repository inside the checkout, and text says which commit it is at. */
+  submodule: boolean;
+  /** Only the beginning of the file is here. Of a file over 32 MiB it can be nothing. */
+  truncated: boolean;
+  /** The file if it is text, cut between characters. Of a symlink it is the target. */
+  text?: string;
+  /** The bytes in base64, in place of text: for a binary file and for one that is not valid UTF-8. */
+  contents?: string;
+}
+
+/** EmberVersionListResult is ember.task.versions's result. */
+export interface EmberVersionListResult {
+  versions: EmberVersion[];
+}
+
+/** EmberVersion is a saved result of a task. */
+export interface EmberVersion {
+  taskId: string;
+  /** 1 for the first. A number is never used again. */
+  version: number;
+  /** The task's when the result was saved. */
+  updatedAt?: string;
+  title: string;
+  outcome?: string;
+  branch?: string;
+  /** Why there are no files, or not all of them. */
+  warning?: string;
+}
+
+/** DirectoryMatches is file.directories's result. */
+export interface DirectoryMatches {
+  /** By name, up to 200. */
+  entries: DirectoryMatch[];
+  /** prefix, as far as all of them go on alike. */
+  completion: string;
+  truncated: boolean;
+}
+
+/** DirectoryMatch is a folder that completes a path. */
+export interface DirectoryMatch {
+  /** Absolute. */
+  path: string;
+  name: string;
+  /** A repository or a worktree. */
+  isGit: boolean;
+  /** A checkout of one of the app's projects. */
+  registered: boolean;
+}
+
+/** IgnoredFiles is file.ignored's result. */
+export interface IgnoredFiles {
+  /** What the pattern includes first, then the best matches. */
+  entries: IgnoredFile[];
+  truncated: boolean;
+  /** How many files text includes as a pattern. */
+  textFiles: number;
+  /** At least that many. */
+  textFilesCapped: boolean;
+  /** Why text is no valid pattern. */
+  textError?: string;
+}
+
+/** IgnoredFile is a file that Git ignores, or a folder that it ignores as a whole. */
+export interface IgnoredFile {
+  /** In the main checkout. */
+  path: string;
+  isDir: boolean;
+  /** How many files the folder has. */
+  fileCount: number;
+  /** At least that many, or with 0 not counted. */
+  fileCountCapped: boolean;
+  /** Searches include all of it already. */
+  included: boolean;
+  /** With text as a pattern they would. */
+  matchesText: boolean;
+  /** As for file.search. */
+  pathPositions: number[];
+}
+
+/** InferredFiles is file.infer's result. */
+export interface InferredFiles {
+  /** Up to 50. Open the only one, and let the user choose between several. */
+  matches: InferredFile[];
+  more: boolean;
+}
+
+/** InferredFile is a file that a path may mean. */
+export interface InferredFile {
+  projectId: string;
+  checkout: string;
+  /** In the checkout. */
+  path: string;
+  /** As for file.search. */
+  ignored: boolean;
 }
 
 /** FilePart is file.read's result. It has text or contents, never both. */
@@ -461,6 +1333,82 @@ export interface FileTarget {
   base?: string;
 }
 
+/** FileMatches is file.search's result. */
+export interface FileMatches {
+  matches: FileMatch[];
+  /** More match. */
+  truncated: boolean;
+  /** The user includes more than 20000 ignored files, and those past them were not looked at. */
+  includedCapped: boolean;
+}
+
+/** FileMatch is a file or a folder that matches. */
+export interface FileMatch {
+  projectId: string;
+  /** The checkout's path: the base for path. */
+  checkout: string;
+  /** In the checkout. */
+  path: string;
+  isDir: boolean;
+  /** Git ignores it, and the user includes it in searches. */
+  ignored: boolean;
+  /** Which characters of path the query matched, as indices of Array.from(path). */
+  pathPositions: number[];
+  /** The same for the project's name. */
+  projectPositions: number[];
+}
+
+/** TextMatches is file.search.text's result. */
+export interface TextMatches {
+  /** By checkout, then by path. Binary files are not looked at. */
+  files: TextFileMatch[];
+  /** The search stopped at the limit, at the size of an answer or at its time, so later files may match too. */
+  truncated: boolean;
+  /** It was the time. */
+  timedOut: boolean;
+  /** How the query was matched. */
+  caseSensitive: boolean;
+  /** As for file.search. */
+  includedCapped: boolean;
+}
+
+/** TextFileMatch is a file with matching lines. */
+export interface TextFileMatch {
+  projectId: string;
+  checkout: string;
+  /** In the checkout. */
+  path: string;
+  /** As for file.search. */
+  ignored: boolean;
+  /** The first 50 of them. */
+  lines: TextLineMatch[];
+  /** How many lines match, also those that lines leaves out. */
+  lineCount: number;
+  /** There are more: it counts to 999. */
+  lineCountCapped: boolean;
+}
+
+/** TextLineMatch is a line with a match. */
+export interface TextLineMatch {
+  /** Counted from 1. */
+  line: number;
+  /** Up to 300 characters of the line around its first match. */
+  text: string;
+  ranges: TextRange[];
+  /** The line begins before text. */
+  cutStart: boolean;
+  /** It goes on after it. */
+  cutEnd: boolean;
+}
+
+/** TextRange is a match in a line. */
+export interface TextRange {
+  /** An index of Array.from(text), as end. */
+  start: number;
+  /** The first character after it. A regular expression can match nothing at all, and then it is start. */
+  end: number;
+}
+
 /** FileInfo is file.stat's result. */
 export interface FileInfo {
   /** Absolute, spelled as the disk has it. Symlinks are not followed. */
@@ -479,6 +1427,8 @@ export interface FileInfo {
   mime?: string;
   /** What shows it, if it is not text alone. */
   media?: MediaKind;
+  /** The app's viewer shows what is in it: text, also when it is cut, media, and a picture or a PDF of up to 32 MiB. False for a folder. */
+  viewable: boolean;
   /** It is in a temp folder or was reached through one, where other programs may replace it. */
   outsideHome: boolean;
   /** The app's own editor takes it: file.open with edit starts that editor. False for what is no text as a whole, an image of any kind, more than 1 MiB, and a file the user may not write or the app does not, such as one in a temp folder. */
@@ -554,68 +1504,6 @@ export interface GitComparison {
   refusedFiles: number;
   /** Those of paths where nothing differs. */
   unmatchedPaths: string[];
-}
-
-/** ResolvedSource is a side as the comparison found it. */
-export interface ResolvedSource {
-  kind: DiffSourceKind;
-  /** The ref as it was given. For merge-base the base branch, such as origin/main: left out when none is known, and commit is then HEAD. */
-  ref?: string;
-  /** The full SHA. Left out for no files, and by git.compare also for the files on disk and the index. git.log gives HEAD's for those two, if there is a commit yet. */
-  commit?: string;
-}
-
-/** ComparedFile is a file that differs. */
-export interface ComparedFile {
-  /** Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /. */
-  path: string;
-  /** Its path on the base side, if it was renamed or copied. */
-  oldPath?: string;
-  status: FileChange;
-  /** Lines. 0 for a binary file. */
-  added: number;
-  deleted: number;
-  binary: boolean;
-  /** A repository inside the checkout. Its text is the commit it is at. */
-  submodule: boolean;
-  /** Give it to git.file as revision, with the base source and oldPath, or path without one. It stays the same until that side of this file changes. */
-  baseRevision: string;
-  /** The same for the head source and path. */
-  headRevision: string;
-}
-
-/** FileChange is how a file differs. */
-export type FileChange = "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "conflicted" | "untracked";
-
-/** CompareTotals counts a whole comparison. */
-export interface CompareTotals {
-  files: number;
-  /** Lines. */
-  added: number;
-  /** Lines. */
-  deleted: number;
-}
-
-/**
- * GitFileVersion is git.file's result. It has text or contents, never both, and neither
- * without the file.
- */
-export interface GitFileVersion {
-  /** False when the side does not have the file. */
-  exists: boolean;
-  /** Of this side of the file, also when it does not exist. */
-  revision: string;
-  /** The whole file's, in bytes. */
-  size: number;
-  binary: boolean;
-  /** The path is a repository inside the checkout, and text says which commit it is at. */
-  submodule: boolean;
-  /** Only the beginning of the file is here. Of a file over 32 MiB it can be nothing. */
-  truncated: boolean;
-  /** The file if it is text, cut between characters. Of a symlink it is the target. */
-  text?: string;
-  /** The bytes in base64, in place of text: for a binary file and for one that is not valid UTF-8. */
-  contents?: string;
 }
 
 /** GitHistory is git.log's result: a page of the commits, with what is the same on every page. */
@@ -771,6 +1659,48 @@ export interface WorktreeOperation {
 
 /** GitOperation is a Git operation that can stop halfway. */
 export type GitOperation = "rebase" | "am" | "merge" | "cherry-pick" | "revert" | "bisect";
+
+/** AppMemory is memory.get's result. */
+export interface AppMemory {
+  /** All of them in order, also those that threads are not given. */
+  entries: MemoryEntry[];
+  /** How many of them threads are given. */
+  injected: number;
+  injectedBytes: number;
+  /** At most how many threads are given. */
+  maxEntries: number;
+  /** At most how many bytes those have together. */
+  maxBytes: number;
+  /** At most how many characters one has. */
+  maxEntryChars: number;
+  /** The folder they are in, a file each. file.read refuses it. */
+  dir: string;
+  /** Why the folder could not be read. entries is then what was read before. */
+  error?: string;
+}
+
+/** MemoryEntry is one of the user's preferences. */
+export interface MemoryEntry {
+  id: string;
+  /** Its place, from 1. */
+  index: number;
+  text: string;
+  /** Its file's name in dir. */
+  file: string;
+  /** Left out for a file that does not say. */
+  createdAt?: string;
+  /** The thread that added it. Left out if the user did. */
+  threadId?: string;
+  /** That thread's name then. */
+  threadName?: string;
+  /** Threads are given it. */
+  injected: boolean;
+  /** Why not: it is too long itself, or there are too many entries or too many bytes before it. */
+  leftOut?: MemoryLeftOut;
+}
+
+/** MemoryLeftOut is why an entry is not given to threads. */
+export type MemoryLeftOut = "too_long" | "entries" | "bytes";
 
 /** MergeMethod is how to merge. */
 export type MergeMethod = "merge" | "squash" | "rebase";
@@ -1133,6 +2063,106 @@ export interface ProjectSummary {
   git?: boolean;
 }
 
+/** SearchActivityState is search.activity's result. */
+export interface SearchActivityState {
+  /** How many searches run. */
+  running: number;
+  /** The newest of them. */
+  runningId?: string;
+  /** The one that ended last and that the user has not looked at. */
+  unseenId?: string;
+  unseenStatus?: SearchStatus;
+  unseenHits: number;
+}
+
+/** SearchStatus is how an agent's search is. */
+export type SearchStatus = "SEARCH_STATUS_RUNNING" | "SEARCH_STATUS_DONE" | "SEARCH_STATUS_FAILED" | "SEARCH_STATUS_STOPPED";
+
+/**
+ * SearchEntry is one search. One with the mode SEARCH_MODE_FIND has its id, query, createdAt and
+ * findHits, and nothing of the rest.
+ */
+export interface SearchEntry {
+  id: string;
+  mode: SearchMode;
+  /** The question, or the text that was looked for. */
+  query: string;
+  createdAt?: string;
+  finishedAt?: string;
+  status?: SearchStatus;
+  /** Why it failed, or how it was cut short. */
+  error?: string;
+  /** Markdown, in which [2] stands for the hit with n 2. */
+  answer?: string;
+  /** The messages that answer the question. One whose thread is gone is left out. */
+  hits: SearchHit[];
+  /** What the agent did, in order. */
+  steps: SearchStep[];
+  /** How many searches are among the steps. */
+  searches: number;
+  threadsRead: number;
+  claudeSessionId?: string;
+  model?: string;
+  costUsd?: number;
+  durationMs?: number;
+  /** It has ended and the user has not looked at it. */
+  unseen: boolean;
+  /** The thread that the user went on in. */
+  promotedThreadId?: string;
+  /** How much a plain search found. */
+  findHits?: number;
+}
+
+/** SearchMode is what sort of search it is. */
+export type SearchMode = "SEARCH_MODE_AGENT" | "SEARCH_MODE_FIND";
+
+/** SearchHit is a message that the agent found. */
+export interface SearchHit {
+  n: number;
+  threadId: string;
+  /** As it was when the search was read. A new name alone does not move a watch. */
+  threadName?: string;
+  /** The thread's, in the same way. */
+  archived: boolean;
+  itemId: string;
+  /** The message's number in its thread. */
+  ordinal: number;
+  speaker?: SearchSpeaker;
+  itemCreatedAt?: string;
+  quote: string;
+  why: string;
+  opened: boolean;
+  reportedAt?: string;
+}
+
+/** SearchSpeaker is whose words a hit is. */
+export type SearchSpeaker = "SEARCH_SPEAKER_USER" | "SEARCH_SPEAKER_ASSISTANT" | "SEARCH_SPEAKER_QUESTION";
+
+/** SearchStep is one thing the agent did. */
+export interface SearchStep {
+  index: number;
+  kind: SearchStepKind;
+  done: boolean;
+  failed: boolean;
+  /** The step in words, for the user. */
+  text: string;
+  query?: string;
+  hits?: number;
+  threadId?: string;
+  threadName?: string;
+  /** The first message that it read. */
+  fromOrdinal?: number;
+  toOrdinal?: number;
+}
+
+/** SearchStepKind is what a step does. */
+export type SearchStepKind = "AGENT_SEARCH_STEP_KIND_SEARCH" | "AGENT_SEARCH_STEP_KIND_READ" | "AGENT_SEARCH_STEP_KIND_OTHER";
+
+/** SearchHistory is search.recent's result. */
+export interface SearchHistory {
+  entries: SearchEntry[];
+}
+
 /**
  * ThreadSummary is a thread: where it works and how it is, and nothing it was told or said.
  * The app's thread events have the same fields, so that a page can follow a list it read.
@@ -1182,12 +2212,6 @@ export interface ThreadCheckout {
   /** Spelled like the path of git.worktrees, so compare the two as they are. */
   path: string;
 }
-
-/** ThreadState is how a thread's Claude session is. */
-export type ThreadState = "THREAD_STATE_STARTING" | "THREAD_STATE_CONNECTED" | "THREAD_STATE_CLOSING" | "THREAD_STATE_DISCONNECTED";
-
-/** ThreadStatus is what a thread is doing. */
-export type ThreadStatus = "THREAD_STATUS_BUSY" | "THREAD_STATUS_IDLE" | "THREAD_STATUS_NEEDS_ATTENTION" | "THREAD_STATUS_ERROR";
 
 /** LinkedPullRequest is a pull request of a thread. */
 export interface LinkedPullRequest {

@@ -49,7 +49,7 @@ func TestSuggestIgnored(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := SuggestIgnored(context.Background(), dir, tt.include, tt.text, tt.limit)
+			got, err := SuggestIgnored(context.Background(), Source{Dir: dir, Include: tt.include}, tt.text, tt.limit)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -75,13 +75,13 @@ func TestSuggestIgnored(t *testing.T) {
 
 func TestSuggestIgnoredCountBudget(t *testing.T) {
 	dir := ignoredRepo(t)
-	got, err := SuggestIgnored(context.Background(), dir, nil, "build", 1)
+	got, err := SuggestIgnored(context.Background(), Source{Dir: dir}, "build", 1)
 	if err != nil || len(got.Entries) != 1 || got.Entries[0].Files != 5 {
 		t.Fatalf("= %+v, %v", got, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := SuggestIgnored(ctx, dir, nil, "", 0); err == nil {
+	if _, err := SuggestIgnored(ctx, Source{Dir: dir}, "", 0); err == nil {
 		t.Error("cancelled: want an error")
 	}
 }

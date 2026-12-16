@@ -211,13 +211,14 @@ export function listedChildren(projects: ReadonlyMap<string, CompletionProject>,
 
 /**
  * SearchText's messages: one per source with files, then the summary. readDisk reads the mock
- * disk (mock/files.ts) by absolute path.
+ * disk (mock/files.ts) by absolute path, and hidden leaves files out by theirs.
  */
 export function searchTextMessages(
   projects: ReadonlyMap<string, CompletionProject>,
   req: TextSearchRequest,
   settingIncludes: readonly string[],
   readDisk: (abs: string) => string | null,
+  hidden: (abs: string) => boolean = () => false,
 ): ResponseInit[] {
   const started = Date.now();
   if (req.sources.length === 0) throw invalid("sources is required");
@@ -231,7 +232,7 @@ export function searchTextMessages(
     search: for (const src of sources) {
       const files: FileInit[] = [];
       const entries = sourceEntries(src, settingIncludes)
-        .filter((e) => !e.isDir)
+        .filter((e) => !e.isDir && !hidden(`${src.checkout}/${e.path}`))
         .sort((a, b) => byteCompare(a.path, b.path));
       for (const e of entries) {
         const text = textByProject.get(src.project.id)?.get(e.path) ?? readDisk(`${src.checkout}/${e.path}`) ?? DEFAULT_TEXT[e.path] ?? `// ${e.path}\n`;
@@ -292,8 +293,9 @@ export async function* searchText(
   settingIncludes: readonly string[],
   readDisk: (abs: string) => string | null,
   signal: AbortSignal,
+  hidden?: (abs: string) => boolean,
 ): AsyncGenerator<ResponseInit> {
-  const messages = searchTextMessages(projects, req, settingIncludes, readDisk);
+  const messages = searchTextMessages(projects, req, settingIncludes, readDisk, hidden);
   for (const m of messages) {
     if (delayMs > 0) {
       await new Promise<void>((resolve) => {

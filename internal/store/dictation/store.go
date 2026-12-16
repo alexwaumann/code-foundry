@@ -157,6 +157,21 @@ type Session struct {
 	Stopping bool
 }
 
+// maxPhrases is how many phrases of a session are kept, its last ones. It takes hours to say more.
+const maxPhrases = 500
+
+// Transcript is what a session heard.
+type Transcript struct {
+	ID, ClientID string
+	StartedAt    time.Time
+	// Reason is why it ended, zero while it is open.
+	Reason EndReason
+	// Phrases are the last maxPhrases, as SessionPhrase had them, and Dropped counts the ones
+	// before. Never mutate them.
+	Phrases []string
+	Dropped int
+}
+
 // Prefs are the dictation settings the store passes on: the snapshot carries them to the GUI
 // host, which already follows Watch. Spoken is the exception, which only the store reads.
 type Prefs struct {
@@ -338,6 +353,7 @@ type Store struct {
 	handledCh chan struct{}
 	session   *session
 	ended     map[string]EndReason // sessions that ended, for a late Session stream
+	heard     Transcript           // the open session's, else the last one's
 	micDenied bool
 	composer  bool
 	field     bool
@@ -760,7 +776,9 @@ func (s *Store) handle(gen int, ev Event) {
 		}
 		if sess := s.session; sess != nil && sess.id == p.Session {
 			s.log.Debug("dictation phrase", "chars", len(p.Text), "infer_ms", p.InferMS)
-			s.emit(SessionEvent{SessionID: p.Session, Kind: SessionPhrase, Text: s.prefs.Spoken.Apply(p.Text)})
+			text := s.prefs.Spoken.Apply(p.Text)
+			s.hearLocked(sess, text)
+			s.emit(SessionEvent{SessionID: p.Session, Kind: SessionPhrase, Text: text})
 		}
 	case dictate.EventUnloaded:
 		var p dictate.UnloadedEvent
@@ -885,6 +903,7 @@ func (s *Store) Start(ctx context.Context, clientID string) (string, error) {
 		return "", fmt.Errorf("start dictation: %w", err)
 	}
 	sess.begun = true
+	s.hearLocked(sess)
 	s.armSilenceLocked(sess, FirstAudioWait)
 	s.log.Info("dictation started", "session", sess.id, "client", clientID)
 	s.publishLocked()
@@ -1075,6 +1094,24 @@ func (s *Store) stopSilenceLocked(sess *session) {
 	}
 }
 
+// Transcript is what the open session has heard, or the last one if none is open. It is zero
+// before the first.
+func (s *Store) Transcript() Transcript {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.heard
+}
+
+// hearLocked adds phrases to sess's transcript, which is the one that is kept from now on.
+func (s *Store) hearLocked(sess *session, phrases ...string) {
+	if s.heard.ID != sess.id {
+		s.heard = Transcript{ID: sess.id, ClientID: sess.clientID, StartedAt: sess.started}
+	}
+	all := slices.Concat(s.heard.Phrases, phrases) // a copy: the one before may be read
+	over := max(0, len(all)-maxPhrases)
+	s.heard.Phrases, s.heard.Dropped = all[over:], s.heard.Dropped+over
+}
+
 // maxEnded bounds the ended sessions kept for a late Session stream.
 const maxEnded = 32
 
@@ -1091,6 +1128,9 @@ func (s *Store) endSessionLocked(why EndReason) {
 		clear(s.ended)
 	}
 	s.ended[sess.id] = why
+	if s.heard.ID == sess.id {
+		s.heard.Reason = why
+	}
 	s.log.Info("dictation ended", "session", sess.id, "reason", why.String())
 	s.emit(SessionEvent{SessionID: sess.id, Kind: SessionEnded, Reason: why})
 }

@@ -330,6 +330,9 @@ func (s *Store) ConfigChanged() {
 // Dir is Ember's home.
 func (s *Store) Dir() string { return s.opts.Dir }
 
+// MemoryPath is the file that MemoryEntries reads. It need not be there.
+func (s *Store) MemoryPath() string { return filepath.Join(s.opts.Dir, memoryFile) }
+
 // Await returns the first snapshot, the current one included, that done accepts, or
 // ctx's error.
 func (s *Store) Await(ctx context.Context, done func(*Snapshot) bool) (*Snapshot, error) {

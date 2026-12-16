@@ -9,6 +9,7 @@ import { pageOperations } from "../src/api/pageOperations";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { Hub } from "./hub";
 import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { ownSources } from "./pageOwnReads";
 import { pageReads } from "./pageReads";
 import { declaredArgs, declaredResult, declaredSelection } from "./pageResults";
 import type { World } from "./world";
@@ -57,17 +58,19 @@ export async function* watchPageResource(world: World, caller: PageCaller, query
 
 /** The reasons to read a watch's value, first at once (the provider's Changes). */
 async function* changes(world: World, resource: string, signal: AbortSignal) {
-  const source = resource.startsWith("git.") ? EventSource.PROJECT : EventSource.GH;
+  const own = ownSources(world, resource, signal);
+  const sources = own?.events ?? [resource.startsWith("git.") ? EventSource.PROJECT : EventSource.GH];
   const reasons = new Hub<null>();
   const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; reasons.publish(null); } };
   const events = async function* () {
-    for await (const e of world.events.subscribe(signal)) if (e.source === EventSource.PAGE || e.source === source) yield e;
+    for await (const e of world.events.subscribe(signal)) if (e.source === EventSource.PAGE || sources.includes(e.source)) yield e;
   };
   // The stream ends with the events', as when the daemon goes away.
   void pass(events()).catch(() => {}).finally(() => { reasons.endAll(); });
   if (resource === "git.changes") void pass(world.checkoutReads.subscribe(signal));
+  for (const other of own?.others ?? []) void pass(other).catch(() => {});
   // As the daemon, a file is asked for every second, and only another answer is news.
-  if (resource === "file.stat") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
+  if (resource === "file.stat" || resource === "ember.memory.list") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
   yield* reasons.subscribe(signal, [null]);
 }
 
