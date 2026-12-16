@@ -7,7 +7,7 @@ var (
 	// PRViewer is pr.viewer.
 	PRViewer = watch[None, GetViewerResponse]("pr.viewer", AnyPage, "The GitHub account the user is signed in to.")
 	// PRDashboard is pr.dashboard.
-	PRDashboard = watch[PRDashboardArgs, GetDashboardResponse]("pr.dashboard", AnyPage, "The user's pull requests, the reviews asked of them and their recent activity.")
+	PRDashboard = watch[PRDashboardArgs, GetDashboardResponse]("pr.dashboard", AnyPage, "The user's pull requests, the reviews asked of them and their recent activity. Each poll moves fetchedAt and projectsFetchedAt, so a watch of all of it gets every row again about once a minute. One that selects the lists without the times hears only when a row changed.")
 	// PRSummary is pr.summary.
 	PRSummary = watch[PullRequestTarget, PullRequest]("pr.summary", AnyPage, "One pull request as a row of pr.dashboard has it, without its description, conversations and checks. Costs no request of its own for one that the daemon knows.")
 	// PRBranch is pr.branch.

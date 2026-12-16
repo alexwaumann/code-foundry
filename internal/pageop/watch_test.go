@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -107,7 +108,8 @@ func (g *askedGitHub) takeAsked() []string {
 
 // Each watch reads again at what may change its value and at nothing else. One of something
 // that the GitHub store polls only while somebody reads it reads it twice in the time after
-// which the store would stop, or it would go stale on the page.
+// which the store would stop, or it would go stale on the page. A whole pull request, which no
+// poll need cover, is read as often as the app's own view of it does.
 func TestWatches(t *testing.T) {
 	detail := func(slug string, number int, unchanged bool) gh.PullRequestDetailUpdated {
 		return gh.PullRequestDetailUpdated{Slug: slug, Number: number, Unchanged: unchanged}
@@ -148,21 +150,22 @@ func TestWatches(t *testing.T) {
 	for _, w := range appWatches {
 		tested[w.op] = true
 	}
+	const lease = gh.DefaultHotLease / 2
 	for _, tc := range []struct {
 		op, args string
 		asks     string
 		at       []string
-		leased   bool
+		every    time.Duration
 	}{
-		{"pr.viewer", `{}`, "viewer", []string{"another viewer"}, false},
-		{"pr.dashboard", `{}`, "dashboard projects=false", []string{"a poll", "another viewer", "the dashboard"}, false},
-		{"pr.dashboard", `{"projects":true}`, "dashboard projects=true", []string{"a poll", "another viewer", "the dashboard"}, true},
-		{"pr.branch", `{"repo":"O/R","branch":" topic "}`, "branch o/r topic", []string{"another viewer", "the branch"}, true},
-		{"pr.detail", `{"repo":"O/R","number":7}`, "detail o/r#7 refresh=false", []string{"another viewer", "the pull request", "the pull request unchanged"}, true},
-		{"pr.summary", `{"repo":"O/R","number":7}`, "summary o/r#7", []string{"another viewer", "its record"}, true},
-		{"pr.checks", `{"repo":"O/R","number":7}`, "checks o/r#7", []string{"another viewer", "its record"}, true},
-		{"repo.activity", `{"repo":"O/R"}`, "activity o/r", []string{"a poll", "another viewer", "the dashboard", "the repo"}, false},
-		{"pr.reviewers", `{"repo":"O/R","number":7,"query":" a b"}`, `reviewers o/r#7 " a b"`, []string{"another viewer", "the pull request"}, false},
+		{"pr.viewer", `{}`, "viewer", []string{"another viewer"}, 0},
+		{"pr.dashboard", `{}`, "dashboard projects=false", []string{"a poll", "another viewer", "the dashboard"}, 0},
+		{"pr.dashboard", `{"projects":true}`, "dashboard projects=true", []string{"a poll", "another viewer", "the dashboard"}, lease},
+		{"pr.branch", `{"repo":"O/R","branch":" topic "}`, "branch o/r topic", []string{"another viewer", "the branch"}, lease},
+		{"pr.detail", `{"repo":"O/R","number":7}`, "detail o/r#7 refresh=false", []string{"another viewer", "the pull request", "the pull request unchanged"}, time.Minute},
+		{"pr.summary", `{"repo":"O/R","number":7}`, "summary o/r#7", []string{"another viewer", "its record"}, lease},
+		{"pr.checks", `{"repo":"O/R","number":7}`, "checks o/r#7", []string{"another viewer", "its record"}, lease},
+		{"repo.activity", `{"repo":"O/R"}`, "activity o/r", []string{"a poll", "another viewer", "the dashboard", "the repo"}, 0},
+		{"pr.reviewers", `{"repo":"O/R","number":7,"query":" a b"}`, `reviewers o/r#7 " a b"`, []string{"another viewer", "the pull request"}, 0},
 	} {
 		tested[tc.op] = true
 		t.Run(tc.op+" "+tc.args, func(t *testing.T) {
@@ -187,14 +190,16 @@ func TestWatches(t *testing.T) {
 					event(d.Bus)
 					want("after "+name, map[bool]int{true: 1}[slices.Contains(tc.at, name)])
 				}
-				leases := 0
-				if tc.leased {
-					leases = 1
+				reads := func(in time.Duration) int {
+					if tc.every == 0 {
+						return 0
+					}
+					return int(in / tc.every)
 				}
 				time.Sleep(gh.DefaultHotLease - time.Second)
-				want("before the store's lease ends", leases)
-				time.Sleep(10 * gh.DefaultHotLease)
-				want("ten leases later", 20*leases)
+				want("before the store's lease ends", reads(gh.DefaultHotLease-time.Second))
+				time.Sleep(10*gh.DefaultHotLease + time.Second)
+				want("ten leases later", reads(11*gh.DefaultHotLease)-reads(gh.DefaultHotLease-time.Second))
 
 				cancel()
 				synctest.Wait()
@@ -283,4 +288,44 @@ func TestChecksOnceAreFetched(t *testing.T) {
 	if got, want := github.takeAsked(), []string{"checks now o/r#7"}; !slices.Equal(got, want) {
 		t.Errorf("asked %q, want %q", got, want)
 	}
+}
+
+// polledGitHub has the same pull request each time it is asked, with the time of that poll.
+type polledGitHub struct{ askedGitHub }
+
+func (*polledGitHub) GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error) {
+	now := timestamppb.Now()
+	return connect.NewResponse(&v1.GetDashboardResponse{
+		Authored: []*v1.PullRequest{{RepoSlug: "o/r", Number: 7, Title: "One"}}, FetchedAt: now, ProjectsFetchedAt: now,
+	}), nil
+}
+
+// What the declaration of pr.dashboard promises: a page that does not select the times hears
+// nothing of a poll that found nothing new.
+func TestDashboardWithoutItsTimes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := deps()
+		d.Gh = &polledGitHub{}
+		m := manager(t, d)
+		watch := func(fields ...string) <-chan plugin.ResourceSnapshot {
+			ch, err := m.WatchArtifactResource(t.Context(), "doc", "pr.dashboard", `{"projects":true}`, fields...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			synctest.Wait()
+			<-ch
+			return ch
+		}
+		whole, rows := watch(), watch("authored", "projectOpen")
+		time.Sleep(gh.DefaultPollInterval)
+		bus.Publish(d.Bus, gh.Polled{})
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if len(whole) != 1 {
+			t.Error("a watch of all of it did not hear of the poll")
+		}
+		if len(rows) != 0 {
+			t.Errorf("a watch of the rows was sent %s", told(<-rows))
+		}
+	})
 }
