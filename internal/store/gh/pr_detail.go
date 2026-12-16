@@ -778,13 +778,6 @@ func (s *Store) patchFull(ctx context.Context, k fullKey, mutate func(*FullPullR
 	publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
 }
 
-// advanceUpdatedAt updates *dst to t when t is non-zero and newer (or *dst is zero).
-func advanceUpdatedAt(dst *time.Time, t time.Time) {
-	if !t.IsZero() && (dst.IsZero() || t.After(*dst)) {
-		*dst = t
-	}
-}
-
 // submitFunc queues run as an on-demand job (coalescing with a queued job of the same
 // id) and returns its result.
 func submitFunc[T any](ctx context.Context, s *Store, id string, run func(context.Context) (T, error)) (T, error) {

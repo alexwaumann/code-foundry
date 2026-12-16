@@ -79,7 +79,7 @@ func TestMarksMoveMerges(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			before := numbers(tt.d.Authored)
 			marks := listMarks{k: {id: "PR_1", state: PullRequestMerged, at: t0, inDashboard: true}}
-			marks.settle(tt.d, rs.state, tt.now)
+			marks.settle(tt.d, tt.now)
 			got := marks.dashboard(tt.d, tt.now)
 			if len(marks) > 0 {
 				rs.fill(&got.RecentlyMerged)

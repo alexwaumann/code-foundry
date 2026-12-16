@@ -172,20 +172,21 @@ type record struct {
 }
 
 // ownWrite is a change that this store made. GitHub may answer with what was before it for a
-// while, so these fields are kept over the answers until mergeMarkTTL has passed, or until
-// one has the write and another is from after that one (updatedAt).
+// while, so these fields are kept over the answers until one is from after the write: that
+// one has it, or what somebody made of it since. mergeMarkTTL ends it at the latest.
 type ownWrite struct {
 	state      PullRequestState
 	mergedAt   time.Time
 	draft      *bool
 	mergeState MergeStateStatus // with draft
 	decision   ReviewDecision
-	// updatedAt is the pull request's after the write; zero when GitHub did not say.
+	// updatedAt is the pull request's after the write: an answer with a later one is from
+	// after it. When GitHub did not say (zero in what records.write is given), it is the last
+	// one known before the write. Somebody else's edit may have come between the two, so an
+	// answer counts then only if it was asked for after the write, that is after sent.
 	updatedAt time.Time
+	sent      uint64
 	at        time.Time
-	// agreed is the updatedAt up to which answers count as from before the write or with it,
-	// once one had it.
-	agreed time.Time
 }
 
 func (w *ownWrite) none() bool { return w.state == "" && w.draft == nil && w.decision == "" }
@@ -195,35 +196,22 @@ func (w *ownWrite) keep(a *answer, now time.Time) {
 	if w.none() || a.seq == 0 {
 		return
 	}
-	if now.Sub(w.at) >= mergeMarkTTL || !w.agreed.IsZero() && a.pr.UpdatedAt.After(w.agreed) {
+	after := a.has&hasState != 0 && a.seq > w.sent && a.pr.UpdatedAt.After(w.updatedAt)
+	if after || now.Sub(w.at) >= mergeMarkTTL {
 		*w = ownWrite{}
 		return
 	}
-	var told fields
-	agrees := true
-	if w.state != "" {
-		told |= hasState
-		if a.has&hasState != 0 && a.pr.State != w.state {
-			a.pr.State, a.pr.MergedAt, agrees = w.state, w.mergedAt, false
+	if w.state != "" && a.has&hasState != 0 && a.pr.State != w.state {
+		a.pr.State, a.pr.MergedAt = w.state, w.mergedAt
+	}
+	if w.draft != nil && a.has&hasMerge != 0 && a.pr.Draft != *w.draft {
+		a.pr.Draft = *w.draft
+		if w.mergeState != "" {
+			a.pr.MergeStateStatus = w.mergeState
 		}
 	}
-	if w.draft != nil {
-		told |= hasMerge
-		if a.has&hasMerge != 0 && a.pr.Draft != *w.draft {
-			a.pr.Draft, agrees = *w.draft, false
-			if w.mergeState != "" {
-				a.pr.MergeStateStatus = w.mergeState
-			}
-		}
-	}
-	if w.decision != "" {
-		told |= hasRest
-		if a.has&hasRest != 0 && a.pr.ReviewDecision != w.decision && a.pr.State == PullRequestOpen {
-			a.pr.ReviewDecision, agrees = w.decision, false
-		}
-	}
-	if agrees && a.has&told == told {
-		w.agreed = latest(a.pr.UpdatedAt, w.updatedAt)
+	if w.decision != "" && a.has&hasRest != 0 && a.pr.State == PullRequestOpen {
+		a.pr.ReviewDecision = w.decision
 	}
 }
 
@@ -466,12 +454,23 @@ func (rs *records) observe(k fullKey, a answer) observed {
 	return out
 }
 
-// write puts a change that this store made into k's record.
+// write puts a change that this store made into k's record. A read may have overlapped with
+// it and told already what came after: that stands.
 func (rs *records) write(k fullKey, w ownWrite) observed {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 	r := rs.of(k, PullRequest{Repo: k.slug, Number: k.number})
 	was := r.shown()
+	overtaken := func(t told) bool { return !w.updatedAt.IsZero() && t.updatedAt.After(w.updatedAt) }
+	if overtaken(r.state) {
+		w.state = ""
+	}
+	if overtaken(r.merge) {
+		w.draft = nil
+	}
+	if overtaken(r.rest) {
+		w.decision = ""
+	}
 	if w.state != "" {
 		r.wrote.state, r.wrote.mergedAt = w.state, w.mergedAt
 		r.pr.State, r.pr.MergedAt = w.state, w.mergedAt
@@ -489,8 +488,10 @@ func (rs *records) write(k fullKey, w ownWrite) observed {
 	if w.decision != "" {
 		r.wrote.decision, r.pr.ReviewDecision = w.decision, w.decision
 	}
-	r.wrote.at, r.wrote.agreed = rs.clock(), time.Time{}
-	advanceUpdatedAt(&r.wrote.updatedAt, w.updatedAt)
+	r.wrote.at, r.wrote.updatedAt, r.wrote.sent = rs.clock(), latest(was.UpdatedAt, w.updatedAt), 0
+	if w.updatedAt.IsZero() && rs.reqSeq != nil {
+		r.wrote.sent = rs.reqSeq.Load()
+	}
 	r.movedAt = r.wrote.at
 	p := r.shown()
 	return observed{pr: p, changed: !samePullRequestValue(was, p)}

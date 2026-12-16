@@ -16,8 +16,8 @@ import (
 // What such a write changed of the pull request itself is in its record at once and holds
 // there against answers from before it (ownWrite, pr_record.go). A mark adds what the
 // record cannot know: that the pull request belongs in another list. It stands until the
-// searches agree, the record has another state (someone reopened it), or mergeMarkTTL
-// passes.
+// searches agree, the record has another state (someone reopened it, updateLists), or
+// mergeMarkTTL passes.
 //
 // Both are for what clients see only. The poll's diffs (PullRequestChanged, the
 // merged-this-month check) and the SQLite rows use the lists as the poll left them
@@ -70,12 +70,11 @@ func (m listMark) is(k fullKey) func(PullRequest) bool {
 
 func (m listMark) expired(now time.Time) bool { return now.Sub(m.at) >= mergeMarkTTL }
 
-// settle drops the marks that a poll of the dashboards ends: their searches agree, or state
-// (what the record has) is another by now.
-func (ms listMarks) settle(d Dashboard, state func(fullKey) PullRequestState, now time.Time) {
+// settle drops the marks that a poll of the dashboards ends: their searches agree.
+func (ms listMarks) settle(d Dashboard, now time.Time) {
 	for k, m := range ms {
 		open, merged := inLists(m.is(k), d.Authored, d.ReviewRequested, d.Reviewed), inLists(m.is(k), d.RecentlyMerged)
-		if d.Disabled || m.expired(now) || state(k) != m.state || m.agrees(open, merged) && (m.state != PullRequestClosed || m.inDashboard) {
+		if d.Disabled || m.expired(now) || m.agrees(open, merged) && (m.state != PullRequestClosed || m.inDashboard) {
 			delete(ms, k)
 		}
 	}
@@ -196,7 +195,7 @@ func samePullRequest(p PullRequest, k fullKey, id string) bool {
 // k's detail, which it patches next.
 func (s *Store) wrote(k fullKey, w ownWrite) {
 	o := s.records.write(k, w)
-	if w.state != "" {
+	if w.state != "" && o.pr.State == w.state {
 		viewer, now := s.viewerLogin(), s.opts.Now()
 		s.updateSnapshot(func(*Snapshot) { s.marks.set(k, o.pr, s.polledLists.dashboard, viewer, now) })
 	}

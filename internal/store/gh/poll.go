@@ -513,7 +513,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 	var repoChanged []string
 	dashChanged := s.updateLists(func(n *Snapshot) {
 		s.polledLists.dashboard = newDash
-		s.marks.settle(newDash, s.records.state, now)
+		s.marks.settle(newDash, now)
 		n.Dashboard.FetchedAt, n.Dashboard.LastError = now, newDash.LastError
 		if stats != nil {
 			n.Dashboard.Stats = *stats

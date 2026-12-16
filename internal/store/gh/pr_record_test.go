@@ -172,8 +172,8 @@ func TestRecordOrdersAnswers(t *testing.T) {
 	}
 }
 
-// A change that this store made stays over what GitHub still says until GitHub has it and
-// something newer, or mergeMarkTTL has passed.
+// A change that this store made stays over what GitHub says from before it, and over nothing
+// that came after.
 func TestRecordKeepsOwnWrites(t *testing.T) {
 	t0 := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 	base := fakePR("PR_1", "o/r", 1, t0)
@@ -183,38 +183,60 @@ func TestRecordKeepsOwnWrites(t *testing.T) {
 		p.State, p.UpdatedAt = state, t0.Add(time.Duration(sec)*time.Second)
 		return p
 	}
+	// The write closes it: ten seconds after the record, or GitHub does not say when.
+	said, unsaid := t0.Add(10*time.Second), time.Time{}
 	type step struct {
 		pr   PullRequest
 		want PullRequestState
+		// before: its request was sent before the write was.
+		before bool
 	}
+	const open, closed = PullRequestOpen, PullRequestClosed
 	for _, tc := range []struct {
-		name  string
-		after time.Duration
-		steps []step
+		name      string
+		updatedAt time.Time
+		after     time.Duration
+		steps     []step
 	}{
-		{"GitHub lags, also once it had it", 0, []step{
-			{at(0, PullRequestOpen), PullRequestClosed}, {at(10, PullRequestClosed), PullRequestClosed}, {at(0, PullRequestOpen), PullRequestClosed}, {at(0, PullRequestOpen), PullRequestClosed},
+		{"GitHub lags, also once it had it", said, 0, []step{
+			{at(0, open), closed, false}, {at(10, closed), closed, false}, {at(0, open), closed, false}, {at(0, open), closed, false},
 		}},
-		{"an edit from before the write", 0, []step{{at(5, PullRequestOpen), PullRequestClosed}}},
-		{"reopened on GitHub", 0, []step{{at(10, PullRequestClosed), PullRequestClosed}, {at(20, PullRequestOpen), PullRequestOpen}}},
-		{"GitHub never has it", mergeMarkTTL, []step{{at(0, PullRequestOpen), PullRequestOpen}}},
+		{"an edit from before the write", said, 0, []step{{at(5, open), closed, false}}},
+		{"reopened on GitHub", said, 0, []step{{at(10, closed), closed, false}, {at(20, open), open, false}}},
+		{"reopened on GitHub before anything else told of the write", said, 0, []step{{at(20, open), open, false}}},
+		{"GitHub never has it", said, mergeMarkTTL, []step{{at(0, open), open, false}}},
+		{"GitHub did not say when, and lags", unsaid, 0, []step{{at(0, open), closed, false}, {at(0, open), closed, false}}},
+		{"GitHub did not say when, and an edit from before the write was on its way", unsaid, 0, []step{{at(5, open), closed, true}}},
+		{"GitHub did not say when, and it was reopened", unsaid, 0, []step{{at(20, open), open, false}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var sent atomic.Uint64
 			now := t0
 			rs := records{reqSeq: &sent, now: func() time.Time { return now }}
 			rs.observe(k, readAnswer(base, sent.Add(1), now))
-			if o := rs.write(k, ownWrite{state: PullRequestClosed, updatedAt: t0.Add(10 * time.Second)}); !o.changed || o.pr.State != PullRequestClosed {
+			early := sent.Add(1)
+			if o := rs.write(k, ownWrite{state: closed, updatedAt: tc.updatedAt}); !o.changed || o.pr.State != closed {
 				t.Fatalf("after the write: %+v", o)
 			}
 			now = now.Add(tc.after)
 			for i, st := range tc.steps {
-				if o := rs.observe(k, readAnswer(st.pr, sent.Add(1), now)); o.pr.State != st.want {
+				seq := early
+				if !st.before {
+					seq = sent.Add(1)
+				}
+				if o := rs.observe(k, readAnswer(st.pr, seq, now)); o.pr.State != st.want {
 					t.Errorf("after answer %d: %s, want %s", i+1, o.pr.State, st.want)
 				}
 			}
 		})
 	}
+	t.Run("a read that overlapped with it told already that it was reopened", func(t *testing.T) {
+		var rs records
+		rs.observe(k, readAnswer(at(20, open), 1, t0))
+		if o := rs.write(k, ownWrite{state: closed, updatedAt: said}); o.pr.State != open {
+			t.Errorf("after the write: %s, want what came after it", o.pr.State)
+		}
+	})
 }
 
 // A detail whose checks moved and moved back has other runs than GitHub: the counts alone do
@@ -282,6 +304,7 @@ func TestPruneRecordsKeepsWhatIsHeld(t *testing.T) {
 	for n := 1; n <= 6; n++ {
 		rows = append(rows, pr(n))
 	}
+	rows[2].State = PullRequestClosed // as its mark says
 	s.recordRows("", rows, t0)
 	s.updateLists(func(*Snapshot) {
 		s.polledLists.dashboard.Reviewed = rows[:1]

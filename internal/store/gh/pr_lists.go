@@ -1,5 +1,7 @@
 package gh
 
+import "maps"
+
 // The lists that show pull requests: the dashboards and the project lists
 // (Snapshot.Dashboard, Snapshot.Projects) and the branch lists (BranchPullRequests). A list
 // owns which pull requests it holds, their order, its totals and the state of its fetch.
@@ -27,6 +29,8 @@ func (s *Store) updateLists(fn func(n *Snapshot)) (changed bool) {
 	s.updateSnapshot(func(n *Snapshot) {
 		dashboard, projects := n.Dashboard, n.Projects
 		fn(n)
+		// One that was reopened on GitHub, say, is where its searches have it.
+		maps.DeleteFunc(s.marks, func(k fullKey, m listMark) bool { return s.records.state(k) != m.state })
 		now := s.opts.Now()
 		d, p := s.marks.dashboard(s.polledLists.dashboard, now), s.marks.projects(s.polledLists.projects, now)
 		d.FetchedAt, d.LastError, d.Stats = n.Dashboard.FetchedAt, n.Dashboard.LastError, n.Dashboard.Stats
