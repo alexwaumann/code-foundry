@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"hash"
 	"io/fs"
+	"iter"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -130,6 +132,14 @@ func stampHead(h hash.Hash, gitDir string) {
 		return
 	}
 	head, _ := os.ReadFile(filepath.Join(gitDir, "HEAD"))
+	if branch, ok := strings.CutPrefix(strings.TrimSpace(string(head)), "ref: "); ok {
+		for ref, sha := range packedRefs(gitDir) {
+			if ref == branch {
+				_, _ = h.Write([]byte(sha + "\x00"))
+				return
+			}
+		}
+	}
 	fmt.Fprintf(h, "%s\x00%v\x00", head, statStamp(filepath.Join(gitDir, "packed-refs")))
 }
 
@@ -152,8 +162,9 @@ func (r *refSums) forget(projectID string) {
 }
 
 // refsSum is another value whenever a ref of the repository at commonDir moved. The events
-// that invalidate the ref list are many and most change none (a fetch that brought nothing),
-// so the refs themselves are looked at, from disk.
+// that invalidate the ref list are many and most change none (a fetch that brought nothing,
+// or git packing the refs, which it does by itself after a fetch or a commit since 2.54), so
+// the refs themselves are looked at, from disk.
 func (g *Git) refsSum(projectID, commonDir string) []byte {
 	_, gen, _ := g.refsCache.get(projectID, g.now())
 	now := g.now()
@@ -162,23 +173,54 @@ func (g *Git) refsSum(projectID, commonDir string) []byte {
 	if c, ok := g.refSums.byID[projectID]; ok && c.gen == gen && now.Sub(c.at) <= refsCacheTTL {
 		return c.sum
 	}
-	h := sha256.New()
-	fmt.Fprintf(h, "%v", statStamp(filepath.Join(commonDir, "packed-refs")))
+	// The sum of the refs' own sums, so that where a ref is kept does not show in it.
+	var sum [sha256.Size]byte
+	add := func(ref, value string) {
+		one := sha256.Sum256([]byte(ref + "\x00" + value))
+		subtle.XORBytes(sum[:], sum[:], one[:])
+	}
+	// As git reads them: a ref's own file wins over its line in packed-refs, and the files
+	// come first, since packing writes that line before it removes the file.
+	loose := map[string]bool{}
 	for _, dir := range []string{"refs", "reftable"} {
 		_ = filepath.WalkDir(filepath.Join(commonDir, dir), func(p string, d fs.DirEntry, err error) error {
 			if err != nil || !d.Type().IsRegular() || strings.HasSuffix(p, ".lock") {
 				return nil
 			}
 			if b, err := os.ReadFile(p); err == nil {
-				fmt.Fprintf(h, "%s\x00%s\x00", p, bytes.TrimSpace(b))
+				ref, _ := filepath.Rel(commonDir, p)
+				loose[ref] = true
+				add(ref, string(bytes.TrimSpace(b)))
 			}
 			return nil
 		})
 	}
+	for ref, sha := range packedRefs(commonDir) {
+		if !loose[ref] {
+			add(ref, sha)
+		}
+	}
 	if g.refSums.byID == nil {
 		g.refSums.byID = map[string]refSum{}
 	}
-	sum := h.Sum(nil)
-	g.refSums.byID[projectID] = refSum{gen: gen, at: now, sum: sum}
-	return sum
+	g.refSums.byID[projectID] = refSum{gen: gen, at: now, sum: sum[:]}
+	return sum[:]
+}
+
+// packedRefs are the refs in commonDir's packed-refs, each with the object it names. A ref
+// that has a file of its own may have an old line there.
+func packedRefs(commonDir string) iter.Seq2[string, string] {
+	return func(yield func(ref, sha string) bool) {
+		b, err := os.ReadFile(filepath.Join(commonDir, "packed-refs"))
+		if err != nil {
+			return
+		}
+		for line := range strings.Lines(string(b)) {
+			// "# pack-refs with: ..." is the header, "^<sha>" what the tag above it peels to.
+			sha, ref, ok := strings.Cut(strings.TrimSpace(line), " ")
+			if ok && isSHA(sha) && !yield(ref, sha) {
+				return
+			}
+		}
+	}
 }

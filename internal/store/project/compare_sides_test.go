@@ -257,6 +257,10 @@ func TestCheckoutRevision(t *testing.T) {
 		{"git status in a terminal", sub("status"), false},
 		{"a commit", sub("commit", "-q", "-m", "work"), true},
 		{"a branch", sub("branch", "topic"), true},
+		{"the refs packed", sub("pack-refs", "--all", "--prune"), false},
+		{"a packed branch moves", sub("branch", "-f", "topic", "HEAD~1"), true},
+		{"and is packed again", sub("pack-refs", "--all", "--prune"), false},
+		{"a packed branch goes", sub("branch", "-D", "topic"), true},
 		{"a fetch that brings nothing", sub("fetch", "-q"), false},
 		{"the base branch moves", func() {
 			git(t, f.other, "pull", "-q")
@@ -326,6 +330,10 @@ func TestCheckoutRevisionFollowsASubmodule(t *testing.T) {
 			t.Error("another commit in the submodule, and the same revision")
 		}
 		seen = append(seen, rev)
+	}
+	git(t, filepath.Join(f.path, "lib"), "pack-refs", "--all", "--prune")
+	if revision() != seen[len(seen)-1] {
+		t.Error("the submodule's refs were packed, and another revision")
 	}
 }
 
