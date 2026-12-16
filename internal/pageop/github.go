@@ -67,6 +67,12 @@ func (d Deps) pullRequestAt(ctx context.Context, r pageapi.PullRequestRevision) 
 // anotherViewer is a change of the GitHub account, which may see other things.
 func (d Deps) anotherViewer() plugin.Change { return plugin.On[gh.ViewerUpdated](d.Bus, nil) }
 
+// pullRequestMoved is each time that the fields which the lists show of the pull request change,
+// whoever saw it first. The store tells it of those that somebody reads by PullRequests.
+func (d Deps) pullRequestMoved(t pageapi.PullRequestTarget) plugin.Change {
+	return plugin.On(d.Bus, func(e gh.PullRequestUpdated) bool { return e.Slug == t.Repo && e.Number == int(t.Number) })
+}
+
 // lease keeps the GitHub store following what a page watches: it stops polling what nobody
 // has read for a while.
 func lease() plugin.Change { return plugin.Every(gh.DefaultHotLease / 2) }

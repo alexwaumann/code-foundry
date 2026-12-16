@@ -47,6 +47,15 @@ type Service interface {
 	Refresh(ctx context.Context, slug string) error
 	// PullRequest returns one pull request with its head commit's checks.
 	PullRequest(ctx context.Context, slug string, number int) (PullRequestDetail, error)
+	// PullRequestSummary returns the fields of one pull request that every list has too, as
+	// the lists show them, and keeps it in the poll for a while (pr_follow.go):
+	// PullRequestUpdated says when they change. It waits for GitHub only when nothing is
+	// known of the pull request.
+	PullRequestSummary(ctx context.Context, slug string, number int) (PullRequest, error)
+	// PullRequestChecks is PullRequest for who reads again at each PullRequestUpdated: it
+	// keeps the pull request in the poll as PullRequestSummary does, and asks GitHub only for
+	// the check runs, when their counts or the head commit moved.
+	PullRequestChecks(ctx context.Context, slug string, number int) (PullRequestDetail, error)
 	// BranchPullRequests returns the viewer's cached pull requests whose head is
 	// branch head of the repository, and keeps that branch in the poll for a while
 	// (activity.go). It never waits on GitHub.

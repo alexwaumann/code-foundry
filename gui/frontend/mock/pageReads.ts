@@ -13,12 +13,13 @@ import { unified } from "unified";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import {
   GetBranchPullRequestsResponseSchema, GetDashboardResponseSchema, GetPullRequestDetailResponseSchema,
-  GetPullRequestFileResponseSchema, GetViewerResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema,
+  GetPullRequestFileResponseSchema, GetRepoActivityResponseSchema, GetViewerResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema, PullRequestSchema,
 } from "../src/gen/codefoundry/v1/gh_pb";
-import { ProjectSchema, PublishOwnerKind, RepositoryVisibility } from "../src/gen/codefoundry/v1/project_pb";
+import { GitHubRepositorySchema, ProjectSchema, PublishOwnerKind, RepositoryVisibility, SearchGitHubResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import { WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
 import type { CheckoutTarget, ReadTypes } from "../src/pagelib/operations";
+import { lookupGitHub, searchGitHub } from "./clone";
 import { isCommitSha, normalizeSlug, prDetailCall } from "./ghRules";
 import { listPublishOwners } from "./create";
 import { asked, gitChanges, gitCompare, gitFile } from "./gitCompare";
@@ -118,6 +119,10 @@ const reads: Record<string, Answer> = {
     if (!branch || branch.length > 255 || /\p{Cc}/u.test(branch)) throw pageReadRefused("expected a branch name");
     return message(GetBranchPullRequestsResponseSchema, prDetailCall(() => world.gh.getBranchPullRequests(repo, branch)));
   },
+  "pr.summary": ({ world, args }) => {
+    const { repo, number } = target(args);
+    return message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number)));
+  },
   "pr.detail": ({ world, args }) => {
     const { repo, number } = target(args);
     return message(GetPullRequestDetailResponseSchema, { detail: prDetailCall(() => world.gh.prDetails.get(repo, number, false)) });
@@ -185,6 +190,17 @@ const reads: Record<string, Answer> = {
     }
     const { repo, number } = target(read.args);
     return command(read, "pr.checks", { "repo-slug": repo, number });
+  },
+
+  "repo.activity": ({ world, args }) => message(GetRepoActivityResponseSchema, world.gh.getRepoActivity(repository(args))),
+  "repo.get": ({ args }) => {
+    const [owner = "", name = ""] = repository(args).split("/");
+    return message(GitHubRepositorySchema, lookupGitHub(owner, name).repository);
+  },
+  "repo.search": ({ args }) => {
+    const query = text(args.query).trim();
+    if (!query || Array.from(query).length > 256) throw pageReadRefused("expected what to search for, of at most 256 characters");
+    return message(SearchGitHubResponseSchema, searchGitHub(query));
   },
 
   ...threadReads,

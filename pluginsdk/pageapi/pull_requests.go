@@ -8,10 +8,12 @@ var (
 	PRViewer = watch[None, GetViewerResponse]("pr.viewer", AnyPage, "The GitHub account the user is signed in to.")
 	// PRDashboard is pr.dashboard.
 	PRDashboard = watch[PRDashboardArgs, GetDashboardResponse]("pr.dashboard", AnyPage, "The user's pull requests, the reviews asked of them and their recent activity.")
+	// PRSummary is pr.summary.
+	PRSummary = watch[PullRequestTarget, PullRequest]("pr.summary", AnyPage, "One pull request as a row of pr.dashboard has it, without its description, conversations and checks. Costs no request of its own for one that the daemon knows.")
 	// PRBranch is pr.branch.
 	PRBranch = watch[PRBranchArgs, GetBranchPullRequestsResponse]("pr.branch", AnyPage, "The user's pull requests for one branch of a repository.")
 	// PRDetail is pr.detail.
-	PRDetail = watch[PullRequestTarget, GetPullRequestDetailResponse]("pr.detail", AnyPage, "One pull request with its reviews, conversations, commits and checks.")
+	PRDetail = watch[PullRequestTarget, GetPullRequestDetailResponse]("pr.detail", AnyPage, "One pull request with its reviews, conversations, commits and checks. After a push it may be of the commit before, as its headSha says, until GitHub has been asked again: pr.summary and the lists have the new one at once.")
 	// PRReviewers is pr.reviewers.
 	PRReviewers = watch[PRReviewersArgs, ListReviewerCandidatesResponse]("pr.reviewers", AnyPage, "Who can be asked to review a pull request, narrowed by a search.")
 	// PRDiff is pr.diff.
@@ -21,7 +23,7 @@ var (
 	// PRImage is pr.image.
 	PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage, "A GitHub-hosted raster image from the current pull request.")
 	// PRChecks is pr.checks.
-	PRChecks = read[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage, "A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line.")
+	PRChecks = watch[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage, "A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. While they run, a watch gives a new value each time they move, and fetchedAt moves with each.")
 
 	// PRRefresh is pr.refresh.
 	PRRefresh = action[PullRequestTarget, None]("pr.refresh", AnyPage, "Fetches the pull request from GitHub now.")

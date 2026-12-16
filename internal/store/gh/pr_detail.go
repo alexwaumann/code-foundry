@@ -754,6 +754,7 @@ func (s *Store) learn(answers []answer) (changed, refused map[string]bool) {
 	for k := range moved {
 		publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
 	}
+	s.announceFollowed(changed)
 	return changed, refused
 }
 

@@ -125,7 +125,9 @@ type pollResult struct {
 	SearchAsID string
 	Sections   map[string]sectionResult
 	Repos      map[string]repoResult // by slug
-	Stats      *statsResult
+	// Followed are plan.followed but those that are gone or hidden from the viewer.
+	Followed []prFingerprint
+	Stats    *statsResult
 }
 
 // decodePoll maps a poll response built from plan. partial is the response's
@@ -172,6 +174,14 @@ func decodePoll(plan *pollPlan, data []byte, partial *PartialError) (pollResult,
 			res.Sections[sec.name] = sectionResult{Err: cmpErr(at(alias), errors.New("no search result"))}
 		default:
 			res.Sections[sec.name] = sectionResult{Total: raw.IssueCount, PRs: mapFingerprints(raw.Nodes, sec.checks)}
+		}
+	}
+	if len(plan.followed) > 0 {
+		// GitHub has a null for one it does not show. Nothing follows from that: the record
+		// stays as it is, as with a list that failed.
+		var nodes []fingerprintJSON
+		if err := unmarshalField(top, followedAlias, &nodes); err == nil {
+			res.Followed = mapFingerprints(nodes, true)
 		}
 	}
 	for i, rp := range plan.repos {

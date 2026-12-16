@@ -169,7 +169,7 @@ it("hands the fields of a read and of a watch on, and refuses what is no list of
 
 it("rejects one-shot watches before opening a stream", () => {
   const { post, client } = open();
-  for (const command of ["thread.search", "project.inspect", "pr.checks", "pr.diff", "constructor"]) {
+  for (const command of ["thread.search", "project.inspect", "repo.get", "pr.diff", "constructor"]) {
     client.receive({ ...watch, command });
   }
   expect(watchDaemon.streams).toEqual([]);

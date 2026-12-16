@@ -84,6 +84,11 @@ interface DashboardInit {
   reviewed: PrInit[];
   recentlyMerged: PrInit[];
   dashboardsDisabled?: boolean;
+  /** How many each search has on GitHub, of which the list holds the first (getDashboard). */
+  authoredTotal?: number;
+  reviewRequestedTotal?: number;
+  reviewedTotal?: number;
+  recentlyMergedTotal?: number;
   stats: MessageInitShape<typeof ActivityStatsSchema>;
   fetchedAt?: Timestamp;
   lastError: string;
@@ -596,6 +601,12 @@ export class GhWorld {
     return all.find((p) => p.repoSlug.toLowerCase() === slug.toLowerCase() && p.number === number);
   }
 
+  /** Store.PullRequestSummary: the pull request as the lists have it. One that no list has is asked for. */
+  getPullRequestSummary(slug: string, number: number): Partial<PrInit> {
+    const row = this.findPr(slug, number);
+    return row ? this.records.told(row) : this.prDetails.record(slug, number);
+  }
+
   private detail(path: string, baseRef: string, files: FileInit[], head = "3c3c4651aa"): DetailInit {
     return {
       projectId: path.startsWith(GP) ? "repo-gp" : "repo-cf",
@@ -620,6 +631,15 @@ export class GhWorld {
    */
   getDashboard(): DashboardInit {
     this.count("GetDashboard");
+    const d = this.currentDashboard();
+    // The mock's GitHub has no more than its lists show.
+    return {
+      ...d, authoredTotal: d.authored.length, reviewRequestedTotal: d.reviewRequested.length,
+      reviewedTotal: d.reviewed.length, recentlyMergedTotal: d.recentlyMerged.length,
+    };
+  }
+
+  private currentDashboard(): DashboardInit {
     const trackedSlugs = this.trackedSlugs();
     if (this.cold) return { ...this.coldDashboard(), authenticated: this.authenticated, trackedSlugs };
     if (!this.dashboardsEnabled()) {

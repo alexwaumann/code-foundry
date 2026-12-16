@@ -39,12 +39,15 @@ export type WatchName =
   | "git.worktrees"
   | "memory.get"
   | "pr.branch"
+  | "pr.checks"
   | "pr.dashboard"
   | "pr.detail"
   | "pr.reviewers"
+  | "pr.summary"
   | "pr.viewer"
   | "project.get"
   | "project.list"
+  | "repo.activity"
   | "search.activity"
   | "search.get"
   | "search.recent"
@@ -95,14 +98,17 @@ export type PrefetchName =
   | "git.worktrees"
   | "memory.get"
   | "pr.branch"
+  | "pr.checks"
   | "pr.dashboard"
   | "pr.detail"
   | "pr.diff"
   | "pr.file"
   | "pr.reviewers"
+  | "pr.summary"
   | "pr.viewer"
   | "project.get"
   | "project.list"
+  | "repo.activity"
   | "search.activity"
   | "search.get"
   | "search.recent"
@@ -405,7 +411,7 @@ export interface ReadTypes {
     /** The head branch. */
     branch: string;
   }, GetBranchPullRequestsResponse];
-  /** A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. */
+  /** A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. While they run, a watch gives a new value each time they move, and fetchedAt moves with each. */
   "pr.checks": [{
     /** owner/name */
     repo?: string;
@@ -416,7 +422,7 @@ export interface ReadTypes {
     /** Also the pull requests of the user's projects, by anyone. */
     projects?: boolean;
   }, GetDashboardResponse];
-  /** One pull request with its reviews, conversations, commits and checks. */
+  /** One pull request with its reviews, conversations, commits and checks. After a push it may be of the commit before, as its headSha says, until GitHub has been asked again: pr.summary and the lists have the new one at once. */
   "pr.detail": [PullRequestTarget, GetPullRequestDetailResponse];
   /** One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits. */
   "pr.diff": [{
@@ -455,6 +461,8 @@ export interface ReadTypes {
     number: number;
     query?: string;
   }, ListReviewerCandidatesResponse];
+  /** One pull request as a row of pr.dashboard has it, without its description, conversations and checks. Costs no request of its own for one that the daemon knows. */
+  "pr.summary": [PullRequestTarget, PullRequest];
   /** The GitHub account the user is signed in to. */
   "pr.viewer": [Record<string, never>, GetViewerResponse];
   /** One project. A watch of it is not woken by the others. */
@@ -474,6 +482,21 @@ export interface ReadTypes {
     /** Take the app's list however old it is, if there is one, and do not wait for GitHub. */
     allowStale?: boolean;
   }, PublishOwners];
+  /** The checks of a repository's default branch, and what the user did in it lately. GitHub is polled for the repositories of the user's projects only: any other has tracked false and only the pull requests merged lately. */
+  "repo.activity": [{
+    /** owner/name */
+    repo: string;
+  }, GetRepoActivityResponse];
+  /** One repository of GitHub, asked for now. */
+  "repo.get": [{
+    /** owner/name */
+    repo: string;
+  }, GitHubRepository];
+  /** The repositories of GitHub that match best, at most 20. Each call is a search on GitHub. */
+  "repo.search": [{
+    /** What GitHub's search takes: words, or a qualifier such as org:name. */
+    query: string;
+  }, SearchGitHubResponse];
   /** Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it. */
   "search.activity": [Record<string, never>, SearchActivityState];
   /** One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it. */
@@ -2330,6 +2353,10 @@ export interface GetDashboardResponse {
   projectMerged?: ProjectPullRequests;
   projectsFetchedAt?: string;
   projectsLastError: string;
+  authoredTotal: number;
+  reviewRequestedTotal: number;
+  reviewedTotal: number;
+  recentlyMergedTotal: number;
 }
 
 export interface GhViewer {
@@ -2609,6 +2636,45 @@ export type PublishOwnerKind = "user" | "organization";
 
 /** RepoVisibility is who can see a repository on GitHub. */
 export type RepoVisibility = "public" | "internal" | "private";
+
+export interface GetRepoActivityResponse {
+  repoSlug: string;
+  tracked: boolean;
+  stats?: ActivityStats;
+  defaultBranch?: DefaultBranchStatus;
+  recentlyMerged: PullRequest[];
+  recentlyMergedTruncated: boolean;
+}
+
+/** DefaultBranchStatus is the last commit of a default branch and its checks. */
+export interface DefaultBranchStatus {
+  branch: string;
+  sha: string;
+  headline: string;
+  committedAt?: string;
+  rollup?: CheckRollup;
+  failing: CheckRun[];
+  fetchedAt?: string;
+  lastError: string;
+}
+
+export interface GitHubRepository {
+  owner: string;
+  name: string;
+  description: string;
+  visibility: RepositoryVisibility;
+  isArchived: boolean;
+  url: string;
+  isFork: boolean;
+  clonePath: string;
+  clonePathExists: boolean;
+}
+
+export type RepositoryVisibility = "REPOSITORY_VISIBILITY_UNSPECIFIED" | "REPOSITORY_VISIBILITY_PUBLIC" | "REPOSITORY_VISIBILITY_PRIVATE" | "REPOSITORY_VISIBILITY_INTERNAL";
+
+export interface SearchGitHubResponse {
+  repositories: GitHubRepository[];
+}
 
 /** SearchActivityState is search.activity's result. */
 export interface SearchActivityState {

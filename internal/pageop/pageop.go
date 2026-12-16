@@ -28,6 +28,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
@@ -51,11 +52,13 @@ type Deps struct {
 	// another way.
 	Files *fsx.Reader
 	// Links gives a page addresses of those files.
-	Links     FileLinks
-	Gh        codefoundryv1connect.GhServiceHandler
-	Thread    codefoundryv1connect.ThreadServiceHandler
-	Project   codefoundryv1connect.ProjectServiceHandler
-	Workspace codefoundryv1connect.WorkspaceServiceHandler
+	Links FileLinks
+	Gh    codefoundryv1connect.GhServiceHandler
+	// PullRequests has one pull request at a time for who follows it.
+	PullRequests PullRequests
+	Thread       codefoundryv1connect.ThreadServiceHandler
+	Project      codefoundryv1connect.ProjectServiceHandler
+	Workspace    codefoundryv1connect.WorkspaceServiceHandler
 	// Threads are the threads for what is read often: lists and watches.
 	Threads *Threads
 	// ReadWorkspaceFolders looks at the instructions and skills in a workspace's folder again,
@@ -83,6 +86,15 @@ type Deps struct {
 	Actions    action.Store
 	Terminals  terminal.Store
 	Operations *operation.Journal
+}
+
+// PullRequests reads what the GitHub store knows of one pull request and keeps it polled for a
+// while. gh.PullRequestUpdated says when to read it again.
+type PullRequests interface {
+	// PullRequestSummary is the pull request as the lists have it.
+	PullRequestSummary(ctx context.Context, slug string, number int) (*v1.PullRequest, error)
+	// PullRequestChecks is Gh.GetPullRequest, which asks GitHub only for what moved.
+	PullRequestChecks(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error)
 }
 
 var providers []func(Deps) plugin.Provider

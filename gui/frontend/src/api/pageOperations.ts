@@ -437,7 +437,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["pr.checks", {
-    kind: "read", watch: false, needs: "", args: {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
       repo: { type: "string", required: false },
       number: { type: "number", required: false, min: 1 },
     },
@@ -615,6 +615,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["pr.summary", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      repo: { type: "string", required: true },
+      number: { type: "number", required: true, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
   ["pr.thread.ask", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
@@ -674,6 +681,24 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["project.publish-owners", {
     kind: "read", watch: false, needs: "", args: {
       allowStale: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["repo.activity", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      repo: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["repo.get", {
+    kind: "read", watch: false, needs: "", args: {
+      repo: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["repo.search", {
+    kind: "read", watch: false, needs: "", args: {
+      query: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],

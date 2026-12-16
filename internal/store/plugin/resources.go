@@ -389,7 +389,7 @@ func (p *resourcePool) produce(ctx context.Context, r pageRead, f *resourceFeed)
 		revision := f.revision
 		f.reading, f.outdated = true, false
 		p.mu.Unlock()
-		next := r.run(ctx)
+		next := r.run(context.WithValue(ctx, followedKey{}, true))
 		p.mu.Lock()
 		f.reading = false
 		superseded := revision != f.revision

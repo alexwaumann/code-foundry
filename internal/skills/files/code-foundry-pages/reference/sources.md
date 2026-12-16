@@ -169,8 +169,8 @@ question, false for a permission), `toolName`, `summary` (one line). No conversa
 
 ## gh
 
-For a new page: `cf.watch("pr.dashboard", {projects: true}, fn, {select})`, and `"pr.detail"` for one
-pull request, in these lists or not.
+For a new page: `cf.watch("pr.dashboard", {projects: true}, fn, {select})`, and for one
+pull request, in these lists or not, `"pr.summary"` (the fields below), `"pr.checks"` or `"pr.detail"`.
 
 Nothing until the app's first read of GitHub (fn is not called). Then the user's pull
 requests across GitHub, in any repository:

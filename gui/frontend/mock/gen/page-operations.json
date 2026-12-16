@@ -186,6 +186,9 @@
     "pr.show": {
       "result": "NavigationResult"
     },
+    "pr.summary": {
+      "result": "PullRequest"
+    },
     "pr.viewer": {
       "result": "GetViewerResponse"
     },
@@ -200,6 +203,15 @@
     },
     "project.publish-owners": {
       "result": "PublishOwners"
+    },
+    "repo.activity": {
+      "result": "GetRepoActivityResponse"
+    },
+    "repo.get": {
+      "result": "GitHubRepository"
+    },
+    "repo.search": {
+      "result": "SearchGitHubResponse"
     },
     "search.activity": {
       "result": "SearchActivityState"
@@ -947,6 +959,46 @@
         },
         {
           "name": "thread",
+          "type": "string"
+        }
+      ]
+    },
+    "DefaultBranchStatus": {
+      "fields": [
+        {
+          "name": "branch",
+          "type": "string"
+        },
+        {
+          "name": "sha",
+          "type": "string"
+        },
+        {
+          "name": "headline",
+          "type": "string"
+        },
+        {
+          "name": "committedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "rollup",
+          "type": "CheckRollup",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "failing",
+          "type": "CheckRun[]"
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastError",
           "type": "string"
         }
       ]
@@ -2680,6 +2732,22 @@
         {
           "name": "projectsLastError",
           "type": "string"
+        },
+        {
+          "name": "authoredTotal",
+          "type": "number"
+        },
+        {
+          "name": "reviewRequestedTotal",
+          "type": "number"
+        },
+        {
+          "name": "reviewedTotal",
+          "type": "number"
+        },
+        {
+          "name": "recentlyMergedTotal",
+          "type": "number"
         }
       ]
     },
@@ -2690,6 +2758,38 @@
           "type": "PullRequestDetail",
           "optional": true,
           "empty": true
+        }
+      ]
+    },
+    "GetRepoActivityResponse": {
+      "fields": [
+        {
+          "name": "repoSlug",
+          "type": "string"
+        },
+        {
+          "name": "tracked",
+          "type": "boolean"
+        },
+        {
+          "name": "stats",
+          "type": "ActivityStats",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "defaultBranch",
+          "type": "DefaultBranchStatus",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "recentlyMerged",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "recentlyMergedTruncated",
+          "type": "boolean"
         }
       ]
     },
@@ -2835,6 +2935,46 @@
         {
           "name": "total",
           "type": "number"
+        }
+      ]
+    },
+    "GitHubRepository": {
+      "fields": [
+        {
+          "name": "owner",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "visibility",
+          "type": "RepositoryVisibility"
+        },
+        {
+          "name": "isArchived",
+          "type": "boolean"
+        },
+        {
+          "name": "url",
+          "type": "string"
+        },
+        {
+          "name": "isFork",
+          "type": "boolean"
+        },
+        {
+          "name": "clonePath",
+          "type": "string"
+        },
+        {
+          "name": "clonePathExists",
+          "type": "boolean"
         }
       ]
     },
@@ -4495,6 +4635,14 @@
         "private"
       ]
     },
+    "RepositoryVisibility": {
+      "values": [
+        "REPOSITORY_VISIBILITY_UNSPECIFIED",
+        "REPOSITORY_VISIBILITY_PUBLIC",
+        "REPOSITORY_VISIBILITY_PRIVATE",
+        "REPOSITORY_VISIBILITY_INTERNAL"
+      ]
+    },
     "ResolvedSource": {
       "fields": [
         {
@@ -4687,6 +4835,14 @@
           "name": "findHits",
           "type": "number",
           "optional": true
+        }
+      ]
+    },
+    "SearchGitHubResponse": {
+      "fields": [
+        {
+          "name": "repositories",
+          "type": "GitHubRepository[]"
         }
       ]
     },

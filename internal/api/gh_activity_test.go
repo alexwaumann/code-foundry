@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -41,6 +42,7 @@ func TestGhDashboardListsEveryRepository(t *testing.T) {
 		RecentlyMerged:  []gh.PullRequest{merged, otherMerged},
 		FetchedAt:       at,
 		LastError:       "partial",
+		AuthoredTotal:   112, ReviewRequestedTotal: 1, ReviewedTotal: 5, ReviewedElsewhere: 2, RecentlyMergedTotal: 60,
 		Stats: gh.MonthlyStats{
 			Months:        sixMonths(),
 			CommitsSource: gh.CommitsFromSearch, FetchedAt: at,
@@ -78,6 +80,11 @@ func TestGhDashboardListsEveryRepository(t *testing.T) {
 		if got := numbers(l.got); got != l.want {
 			t.Errorf("%s = %s, want %s", l.name, got, l.want)
 		}
+	}
+	// The totals count what the lists leave out, but not the reviewed ones that another list
+	// holds.
+	if got := []int32{m.GetAuthoredTotal(), m.GetReviewRequestedTotal(), m.GetReviewedTotal(), m.GetRecentlyMergedTotal()}; !slices.Equal(got, []int32{112, 1, 3, 60}) {
+		t.Errorf("totals = %v", got)
 	}
 	if m.GetDashboardsDisabled() {
 		t.Error("dashboards disabled")
@@ -160,7 +167,7 @@ func TestGhRepoActivityAndBranch(t *testing.T) {
 	store.SetDashboard(gh.Dashboard{RecentlyMerged: []gh.PullRequest{
 		{Repo: "o/repo", Number: 7, State: gh.PullRequestMerged, MergedAt: at},
 		{Repo: "o/else", Number: 8, State: gh.PullRequestMerged, MergedAt: at},
-	}})
+	}, RecentlyMergedTotal: 3})
 	res, err = client.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "o/repo"}))
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +178,7 @@ func TestGhRepoActivityAndBranch(t *testing.T) {
 		t.Errorf("default branch = %v", db)
 	}
 	if ms := res.Msg.GetStats().GetMonths(); len(ms) != 1 || ms[0].GetCommits() != 3 || len(res.Msg.GetRecentlyMerged()) != 1 ||
-		res.Msg.GetRecentlyMerged()[0].GetNumber() != 7 {
+		res.Msg.GetRecentlyMerged()[0].GetNumber() != 7 || !res.Msg.GetRecentlyMergedTruncated() {
 		t.Errorf("activity = %v", res.Msg)
 	}
 	// A repository that failed in the last poll keeps its last state, with the error.

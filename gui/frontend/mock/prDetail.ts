@@ -1442,6 +1442,13 @@ export class PrDetailWorld {
     return true;
   }
 
+  /** What every list would show of it: the head of now, also while the detail is behind a push. */
+  record(slug: string, number: number): Partial<PrInit> {
+    const { pullRequest } = this.pullRequest(slug, number); // refuses what is not there
+    const now = this.detailOf(slug, number).pullRequest as PrInit | undefined;
+    return now ? this.h.told(now) : pullRequest;
+  }
+
   /** GetPullRequest (gh.Store.PullRequest): the summary and its head's checks, from the detail. */
   pullRequest(slug: string, number: number) {
     this.h.count("GetPullRequest");

@@ -37,6 +37,11 @@ type GetDashboardResponse struct {
 	ProjectMerged      *ProjectPullRequests `json:"projectMerged,omitempty"`
 	ProjectsFetchedAt  time.Time            `json:"projectsFetchedAt,omitzero"`
 	ProjectsLastError  string               `json:"projectsLastError"`
+	// How many GitHub has for each list, which holds at most 50 of them.
+	AuthoredTotal        int32 `json:"authoredTotal"`
+	ReviewRequestedTotal int32 `json:"reviewRequestedTotal"`
+	ReviewedTotal        int32 `json:"reviewedTotal"`
+	RecentlyMergedTotal  int32 `json:"recentlyMergedTotal"`
 }
 
 type PullRequest struct {

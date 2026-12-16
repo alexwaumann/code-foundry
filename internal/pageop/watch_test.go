@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -20,6 +21,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -75,6 +78,24 @@ func (g *askedGitHub) ListReviewerCandidates(_ context.Context, q *connect.Reque
 	return ask[v1.ListReviewerCandidatesResponse](g, "reviewers %s#%d %q", q.Msg.GetRepoSlug(), q.Msg.GetNumber(), q.Msg.GetQuery())
 }
 
+func (g *askedGitHub) GetPullRequest(_ context.Context, q *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
+	return ask[v1.GetPullRequestResponse](g, "checks now %s#%d", q.Msg.GetRepoSlug(), q.Msg.GetNumber())
+}
+
+func (g *askedGitHub) GetRepoActivity(_ context.Context, q *connect.Request[v1.GetRepoActivityRequest]) (*connect.Response[v1.GetRepoActivityResponse], error) {
+	return ask[v1.GetRepoActivityResponse](g, "activity %s", q.Msg.GetRepoSlug())
+}
+
+// PullRequestSummary and PullRequestChecks are pageop.PullRequests.
+func (g *askedGitHub) PullRequestSummary(_ context.Context, slug string, number int) (*v1.PullRequest, error) {
+	res, err := ask[v1.PullRequest](g, "summary %s#%d", slug, number)
+	return res.Msg, err
+}
+
+func (g *askedGitHub) PullRequestChecks(_ context.Context, q *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
+	return ask[v1.GetPullRequestResponse](g, "checks %s#%d", q.Msg.GetRepoSlug(), q.Msg.GetNumber())
+}
+
 // takeAsked is what it was asked since the last time.
 func (g *askedGitHub) takeAsked() []string {
 	g.mu.Lock()
@@ -103,6 +124,12 @@ func TestWatches(t *testing.T) {
 		"the pull request unchanged": publish(detail("o/r", 7, true)),
 		"another pull request":       publish(detail("o/r", 8, false)),
 		"another repo's":             publish(detail("o/other", 7, false)),
+		"its record":                 publish(gh.PullRequestUpdated{Slug: "o/r", Number: 7}),
+		"another record":             publish(gh.PullRequestUpdated{Slug: "o/r", Number: 8}),
+		"another repo's record":      publish(gh.PullRequestUpdated{Slug: "o/other", Number: 7}),
+		"the repo":                   publish(gh.RepoActivityUpdated{Slug: "o/r"}),
+		"another repo":               publish(gh.RepoActivityUpdated{Slug: "o/other"}),
+		"a change of it":             publish(gh.PullRequestChanged{Slug: "o/r", Number: 7}),
 	}
 	tested := map[string]bool{ // in their own files
 		"git.worktrees": true, "git.worktree": true, "git.changes": true, "git.refs": true, "file.stat": true,
@@ -128,13 +155,16 @@ func TestWatches(t *testing.T) {
 		{"pr.dashboard", `{"projects":true}`, "dashboard projects=true", []string{"a poll", "another viewer", "the dashboard"}, true},
 		{"pr.branch", `{"repo":"O/R","branch":" topic "}`, "branch o/r topic", []string{"another viewer", "the branch"}, true},
 		{"pr.detail", `{"repo":"O/R","number":7}`, "detail o/r#7 refresh=false", []string{"another viewer", "the pull request", "the pull request unchanged"}, true},
+		{"pr.summary", `{"repo":"O/R","number":7}`, "summary o/r#7", []string{"another viewer", "its record"}, true},
+		{"pr.checks", `{"repo":"O/R","number":7}`, "checks o/r#7", []string{"another viewer", "its record"}, true},
+		{"repo.activity", `{"repo":"O/R"}`, "activity o/r", []string{"a poll", "another viewer", "the dashboard", "the repo"}, false},
 		{"pr.reviewers", `{"repo":"O/R","number":7,"query":" a b"}`, `reviewers o/r#7 " a b"`, []string{"another viewer", "the pull request"}, false},
 	} {
 		tested[tc.op] = true
 		t.Run(tc.op+" "+tc.args, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				d, github := deps(), &askedGitHub{}
-				d.Gh = github
+				d.Gh, d.PullRequests = github, github
 				m := manager(t, d)
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
@@ -183,4 +213,70 @@ func TestWatches(t *testing.T) {
 
 func publish[T any](event T) func(*bus.Bus) int {
 	return func(b *bus.Bus) int { return bus.Publish(b, event) }
+}
+
+// Without a target the checks are those of the thread's pull request, which can be another one
+// later: a push opens one for the branch, the branch is another, an agent links one. The watch
+// goes over to it then, and reads for nothing else that happens to the thread.
+func TestWatchChecksOfAThread(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d, github := deps(), &askedGitHub{}
+		d.Gh, d.PullRequests = github, github
+		var number atomic.Int32
+		d.ThreadPullRequest = func(_ context.Context, id string) (string, int, bool) {
+			n := int(number.Load())
+			return "O/R", n, id == "s-1" && n > 0
+		}
+		m := manager(t, d)
+		values, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "pr.checks", Thread: "s-1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if got := <-values; plugin.ReadErrorCode(got.Err) != pageapi.NotFound {
+			t.Errorf("first: %s %v", got.Data, got.Err)
+		}
+		updated := publish[thread.Event](thread.Updated{Thread: thread.Thread{ID: "s-1"}})
+		record := func(slug string, n int) func(*bus.Bus) int {
+			return publish(gh.PullRequestUpdated{Slug: slug, Number: n})
+		}
+		for _, step := range []struct {
+			name   string
+			number int32
+			event  func(*bus.Bus) int
+			asked  []string
+		}{
+			{"a thread that changed otherwise", 0, updated, nil},
+			{"a pull request of the branch", 7, publish(gh.BranchPullRequestsUpdated{Slug: "o/r", HeadRef: "topic"}), []string{"checks O/R#7"}},
+			{"the same", 7, updated, nil},
+			{"its record", 7, record("o/r", 7), []string{"checks O/R#7"}},
+			{"another record", 7, record("o/r", 8), nil},
+			{"another thread", 8, publish[thread.Event](thread.Updated{Thread: thread.Thread{ID: "s-2"}}), nil},
+			{"one that was linked", 8, updated, []string{"checks O/R#8"}},
+			{"another branch", 9, publish[project.Event](project.WorktreeUpdated{}), []string{"checks O/R#9"}},
+			{"its record then", 9, record("o/r", 9), []string{"checks O/R#9"}},
+			{"the record of the one before", 9, record("o/r", 7), nil},
+		} {
+			number.Store(step.number)
+			step.event(d.Bus)
+			synctest.Wait()
+			if got := github.takeAsked(); !slices.Equal(got, step.asked) {
+				t.Errorf("%s: asked %q, want %q", step.name, got, step.asked)
+			}
+		}
+	})
+}
+
+// Who reads the checks once wants them as they are now; a watch is told when they moved, so it
+// takes what the store has.
+func TestChecksOnceAreFetched(t *testing.T) {
+	d, github := deps(), &askedGitHub{}
+	d.Gh, d.PullRequests = github, github
+	m := manager(t, d)
+	if res := m.ReadData(t.Context(), plugin.DataCall{Resource: "pr.checks", Args: `{"repo":"o/r","number":7}`}); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+	if got, want := github.takeAsked(), []string{"checks now o/r#7"}; !slices.Equal(got, want) {
+		t.Errorf("asked %q, want %q", got, want)
+	}
 }

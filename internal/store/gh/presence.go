@@ -48,7 +48,7 @@ func nextInterval(cfg Config, p Presence, idle bool, idleInterval time.Duration)
 func (s *Store) pollCadence(cfg Config) time.Duration {
 	p := s.presence()
 	s.mu.Lock()
-	idle := isIdle(cfg, len(s.tracked), len(s.watches)+len(s.prWatches))
+	idle := isIdle(cfg, len(s.tracked), len(s.watches)+len(s.prWatches)+len(s.followed))
 	s.mu.Unlock()
 	return nextInterval(cfg, p, idle, s.opts.IdleInterval)
 }
@@ -77,7 +77,7 @@ func (s *Store) PresenceChanged(from, to Presence) {
 	cfg := s.config()
 	now := s.opts.Now()
 	s.mu.Lock()
-	idle := isIdle(cfg, len(s.tracked), len(s.watches)+len(s.prWatches))
+	idle := isIdle(cfg, len(s.tracked), len(s.watches)+len(s.prWatches)+len(s.followed))
 	interval := nextInterval(cfg, to, idle, s.opts.IdleInterval)
 	soon := false
 	if to > from {

@@ -561,6 +561,12 @@ message GetDashboardResponse {
   google.protobuf.Timestamp projects_fetched_at = 14;
   // The project lists' last fetch error; they are then the last good ones.
   string projects_last_error = 15;
+  // How many pull requests GitHub has for each list, which holds at most 50 of them. A
+  // pull request that is in review_requested is not counted in reviewed_total.
+  int32 authored_total = 16;
+  int32 review_requested_total = 17;
+  int32 reviewed_total = 18;
+  int32 recently_merged_total = 19;
 }
 
 // One project-wide pull request search (GetDashboardResponse.project_open and
@@ -606,6 +612,9 @@ message GetRepoActivityResponse {
   DefaultBranchStatus default_branch = 4;
   // The dashboard's recently merged pull requests in this repository.
   repeated PullRequest recently_merged = 5;
+  // That list of the dashboard, which is of all repositories, is cut, so this one may lack
+  // some of this repository.
+  bool recently_merged_truncated = 6;
 }
 
 message GetBranchPullRequestsRequest {

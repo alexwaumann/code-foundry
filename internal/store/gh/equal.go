@@ -15,6 +15,7 @@ func sameDashboard(a, b Dashboard) bool {
 		a.ReviewedTotal == b.ReviewedTotal &&
 		a.RecentlyMergedTotal == b.RecentlyMergedTotal &&
 		a.ReviewedListed == b.ReviewedListed &&
+		a.ReviewedElsewhere == b.ReviewedElsewhere &&
 		sameStats(a.Stats, b.Stats) &&
 		samePullRequestsStrictNil(a.Authored, b.Authored) &&
 		samePullRequestsStrictNil(a.ReviewRequested, b.ReviewRequested) &&

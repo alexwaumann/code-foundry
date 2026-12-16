@@ -34,7 +34,7 @@ type ownData struct {
 // The test beside this file checks that they are there for every declared operation.
 func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, files *fsx.Reader, links *preview.PageLinks, finder *api.Filesystem, store pageop.ThreadStore, threads *api.Thread, projects *api.Project, workspaces *api.Workspace, apps desktop.Store, facts pluginFacts, own ownData) ([]plugin.Provider, error) {
 	return pageop.Providers(pageop.Deps{
-		Bus: events, Gh: github, Git: git, Files: files, Links: links, Thread: threads, Threads: pageop.NewThreads(store, api.ThreadMessages()), Project: projects, Workspace: workspaces,
+		Bus: events, Gh: github, PullRequests: github, Git: git, Files: files, Links: links, Thread: threads, Threads: pageop.NewThreads(store, api.ThreadMessages()), Project: projects, Workspace: workspaces,
 		ThreadPullRequest: facts.threadPullRequest, Checkout: facts.Checkout, CheckEdit: finder.CheckEdit, Desktop: apps,
 		ReadWorkspaceFolders: own.workspaces.EnsureDirs,
 		Finder:               finder, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation,

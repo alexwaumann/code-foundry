@@ -119,9 +119,9 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 | `project.list`, `workspace.list` | None. All of the app's. `reads.md` has these and those for one of them. |
 | `git.worktrees` | `{ projectId }`. A project's checkouts and their Git status, also to watch. See `git.md`. |
 | The other `git.*` reads | One checkout, its diff, files, commits, branches. See `git.md`. |
-| `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. |
+| `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. Also to watch. |
 
-`reads.md` has the pull request reads, how to watch a value, how to get only the fields you
+`reads.md` has the reads of pull requests and repositories, how to watch a value, how to get only the fields you
 show (`select`), and what a failed read means.
 
 A thread can have several `checkouts` (see `git.md`). `worktreePath` is the folder it runs in. To
