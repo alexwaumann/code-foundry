@@ -50,7 +50,9 @@ type Subscription[T any] struct {
 // C returns the receive channel. It is closed by Close.
 func (s *Subscription[T]) C() <-chan T { return s.ch }
 
-// Dropped returns how many events this subscriber missed because its buffer was full.
+// Dropped returns how many events found this subscriber's buffer full. Nearly all were
+// missed; one that got in on Publish's second try is counted too. A subscriber that checks
+// the count on every receive always learns of a drop.
 func (s *Subscription[T]) Dropped() uint64 { return s.drops.Load() }
 
 // Missed reports whether events were dropped since it last said so, for a subscriber that
@@ -128,6 +130,14 @@ func Publish[T any](b *Bus, ev T) int {
 		default:
 			s.drops.Add(1)
 			b.drops.Add(1)
+			// The subscriber may have emptied the queue before the drop was counted, and
+			// then has no receive left to notice it on. Try again: either ev gets in, or
+			// the queue is full now, and what is in it is received after the count.
+			select {
+			case s.ch <- ev:
+				delivered++
+			default:
+			}
 		}
 	}
 	return delivered
