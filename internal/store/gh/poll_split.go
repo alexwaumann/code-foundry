@@ -36,7 +36,7 @@ const (
 // its top-level fields (pollPlan.only). A plan with at most one search is not split.
 func (p *pollPlan) parts() []*pollPlan {
 	var searches, counts []string
-	base := map[string]bool{"searchAs": true, "contributions": true}
+	base := map[string]bool{"searchAs": true, "contributions": true, followedAlias: true}
 	for _, sec := range p.sections {
 		searches = append(searches, sectionAlias(sec.name))
 	}

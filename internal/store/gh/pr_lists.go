@@ -1,6 +1,9 @@
 package gh
 
-import "maps"
+import (
+	"maps"
+	"slices"
+)
 
 // The lists that show pull requests: the dashboards and the project lists
 // (Snapshot.Dashboard, Snapshot.Projects) and the branch lists (BranchPullRequests). A list
@@ -84,7 +87,7 @@ func (s *Store) polledRows(fps []prFingerprint, refused map[string]bool, fetched
 }
 
 // announce tells clients of the pull requests changed (node ids) to look again: those that
-// show a list with one, and those of the details, but for the detail of skip, whose caller
+// show a list with one or follow one, and those of the details, but for the detail of skip, whose caller
 // does that.
 func (s *Store) announce(changed map[string]bool, skip fullKey) {
 	s.announceLists(changed)
@@ -104,6 +107,7 @@ func (s *Store) announceLists(changed map[string]bool) {
 }
 
 func (s *Store) announceDetails(changed map[string]bool, skip fullKey) {
+	s.announceFollowed(changed)
 	for _, k := range s.full.showing(changed) {
 		if k != skip {
 			publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
@@ -119,7 +123,7 @@ func (s *Store) show(skip fullKey, o observed) {
 }
 
 // pruneRecords drops the records used longest ago beyond recordsMax, but none of a pull
-// request that a list, a mark or a cached detail holds.
+// request that a list, a mark or a cached detail holds or that somebody follows.
 func (s *Store) pruneRecords() {
 	held := map[string]bool{}
 	add := func(prs ...PullRequest) {
@@ -146,5 +150,12 @@ func (s *Store) pruneRecords() {
 		add(e.d.PullRequest)
 	}
 	s.prDetails.mu.Unlock()
+	s.mu.Lock()
+	followed := slices.Collect(maps.Keys(s.followed))
+	s.mu.Unlock()
+	for _, k := range followed {
+		p, _ := s.records.get(k)
+		add(p)
+	}
 	s.records.prune(recordsMax, held)
 }

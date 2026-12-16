@@ -270,6 +270,20 @@ func (g *fakeGitHub) poll(doc string, vars map[string]any, data map[string]any, 
 		}
 		data[sectionAlias(name)] = map[string]any{"issueCount": total, "nodes": nodes}
 	}
+	if ids, ok := vars[followedAlias]; ok {
+		nodes := []any{}
+		for i, id := range anyStrings(ids) {
+			p, ok := g.prs[id]
+			if !ok {
+				nodes = append(nodes, nil)
+				*errs = append(*errs, map[string]any{"type": "NOT_FOUND", "path": []any{followedAlias, i},
+					"message": fmt.Sprintf("Could not resolve to a node with the global id of '%s'", id)})
+				continue
+			}
+			nodes = append(nodes, prJSON(p))
+		}
+		data[followedAlias] = nodes
+	}
 	for _, m := range repoBlockRE.FindAllStringSubmatch(doc, -1) {
 		alias, block := m[1], m[2]
 		slug := vars[alias+"o"].(string) + "/" + vars[alias+"n"].(string)

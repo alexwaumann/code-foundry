@@ -23,8 +23,8 @@ const (
 // MaxSearchResults is how many repositories SearchRepositories returns at most.
 const MaxSearchResults = 20
 
-// maxSearchQuery bounds the search text (GitHub refuses queries over 256 characters).
-const maxSearchQuery = 256
+// SearchQueryMax bounds the search text (GitHub refuses queries over 256 characters).
+const SearchQueryMax = 256
 
 // Repository is a github.com repository as the Add Project dialog shows it.
 type Repository struct {
@@ -59,8 +59,8 @@ func (s *Store) SearchRepositories(ctx context.Context, query string) ([]Reposit
 	switch {
 	case q == "":
 		return nil, fmt.Errorf("%w: empty search", ErrInvalidArgument)
-	case utf8.RuneCountInString(q) > maxSearchQuery:
-		return nil, fmt.Errorf("%w: search is longer than %d characters", ErrInvalidArgument, maxSearchQuery)
+	case utf8.RuneCountInString(q) > SearchQueryMax:
+		return nil, fmt.Errorf("%w: search is longer than %d characters", ErrInvalidArgument, SearchQueryMax)
 	}
 	return submitRead(ctx, s, "search|"+q, func(ctx context.Context) ([]Repository, error) {
 		data, err := s.call(ctx, querySearchRepositories, map[string]any{"q": q})

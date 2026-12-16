@@ -153,6 +153,7 @@ type Store struct {
 	watches              branchWatches
 	projectsWatchedUntil time.Time                  // WatchProjects lease expiry (poll_projects.go)
 	prWatches            map[PullRequestRef]prWatch // WatchPullRequests (pr_watch.go)
+	followed             map[fullKey]time.Time      // last PullRequestSummary or PullRequestChecks (pr_follow.go)
 	pollNext             time.Time
 	pollAgain            bool // a poll was asked for while one was running
 	pushAgain            bool // a push asked for a poll since the last plan (push_poll.go)
@@ -185,6 +186,7 @@ type Store struct {
 	branches  branchStates  // per-branch results (activity.go)
 	prDetails detailCache   // in-memory PullRequestDetail cache (pr_cache.go)
 	full      fullCache     // pull request detail panel cache (pr_detail.go)
+	checks    checksCache   // check runs of followed pull requests (pr_follow.go)
 	hot       hotPRs        // foreground hot-PR fast-poll leases (hot_poll.go)
 	reviewers reviewerCache // repo assignable users and PR review requests (reviewer_search.go)
 	owners    ownersCache   // publish owners (owners.go)
@@ -277,6 +279,7 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 		tracked:     map[string]bool{},
 		watches:     branchWatches{},
 		prWatches:   map[PullRequestRef]prWatch{},
+		followed:    map[fullKey]time.Time{},
 		inflight:    map[string]*job{},
 		branches:    branchStates{m: map[branchKey]BranchPullRequests{}},
 		searchFirst: map[string]int{},

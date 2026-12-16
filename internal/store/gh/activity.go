@@ -107,6 +107,8 @@ type Dashboard struct {
 	// cut at its page size, so a pull request missing from Reviewed may still be one the
 	// viewer reviewed (docs/notes/notifications-github.md). 0 in a cache written before.
 	ReviewedListed int `json:"reviewedListed,omitempty"`
+	// ReviewedElsewhere is how many of those were dropped: ReviewedTotal counts them too.
+	ReviewedElsewhere int `json:"reviewedElsewhere,omitempty"`
 	// FetchedAt is when the lists were last confirmed by a poll (every successful poll
 	// moves it, without an event; see Polled).
 	FetchedAt time.Time `json:"fetchedAt"`

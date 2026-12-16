@@ -10,7 +10,7 @@ import (
 // watched, and due. Every string that comes from outside (search queries, owners, names,
 // branches, ids, times) is a variable; only our own constants (search types, sizes) are
 // written into the text. Aliases: s_<section> for searches, r<i> for repositories with
-// b<j> for watched branches inside; for the stats (k indexes the plan's months, newest
+// b<j> for watched branches inside; followed for the pull requests asked for one by one; for the stats (k indexes the plan's months, newest
 // first) m<k> global merged counts, r<i>_m<k> per-repository merged counts,
 // contributions { c<k> }, and history { h<k> } inside r<i>. The poll carries the
 // current month; the closed months go in their own PollStats documents (statsOnly).
@@ -140,6 +140,8 @@ type pollPlan struct {
 	sections []searchSection
 	repos    []repoPlan
 	stats    *statsPlan
+	// followed are the node ids of pull requests asked for by themselves (pr_follow.go).
+	followed []string
 	// searchAs asks for SearchAs's node id (Options.SearchAs, until known).
 	searchAs string
 	// statsDeferred is set when the stats are due but wait for the author's node id,
@@ -166,6 +168,9 @@ func repoAlias(i int) string { return fmt.Sprintf("r%d", i) }
 
 // branchAlias is the alias of repos[i].branches[j] inside its repository block.
 func branchAlias(j int) string { return fmt.Sprintf("b%d", j) }
+
+// followedAlias is the alias of plan.followed.
+const followedAlias = "followed"
 
 func sectionAlias(name string) string { return "s_" + name }
 
@@ -195,6 +200,9 @@ func (p *pollPlan) build() (string, map[string]any, error) {
 		}
 		fmt.Fprintf(&body, "  %s: search(query: %s, type: %s, first: %d) { issueCount nodes { __typename ...%s } }\n",
 			sectionAlias(sec.name), declare("q_"+sec.name, "String!", sec.query), sec.typ, sec.first, frag)
+	}
+	if len(p.followed) > 0 && p.wants(followedAlias) {
+		fmt.Fprintf(&body, "  %s: nodes(ids: %s) { __typename ...PullRequestFingerprint }\n", followedAlias, declare(followedAlias, "[ID!]!", p.followed))
 	}
 	// History windows are shared by every repository that asks for them.
 	var since, until []string
@@ -296,7 +304,7 @@ func (p *pollPlan) summary() []any {
 			tracked++
 		}
 	}
-	out := []any{"searches", len(p.sections), "default_branches", tracked, "branches", branches, "stats", p.stats != nil}
+	out := []any{"searches", len(p.sections), "default_branches", tracked, "branches", branches, "followed", len(p.followed), "stats", p.stats != nil}
 	if p.stats != nil {
 		aliases := len(p.stats.months)
 		for _, r := range p.repos {

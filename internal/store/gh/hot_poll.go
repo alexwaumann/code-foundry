@@ -53,14 +53,19 @@ type hotLease struct {
 	until     time.Time
 	touchedAt time.Time
 	mutatedAt time.Time
+	// detailUntil and recordUntil are until, for who reads the detail and for who only follows
+	// the record (Store.follow).
+	detailUntil, recordUntil time.Time
 	// quietSince is when the pull request last changed, was mutated, or was leased
 	// afresh; it is polled only while now - quietSince < DefaultHotQuiet.
 	quietSince time.Time
-	// read is the state the last read returned; polled the state the last hot poll saw
-	// (seen once polledOK). Each is compared only with its own previous value, so two
+	// read is the state the last read of the detail returned, followed that of the last one of
+	// the record; polled the state the last hot poll saw (seen once polledOK). Each is
+	// compared only with its own previous value, so two
 	// sources that disagree (the hot poll seeing UNKNOWN mergeability the cache keeps
 	// resolved) cannot restart the window on every poll.
 	read     hotState
+	followed hotState
 	polled   hotState
 	polledOK bool
 }
@@ -99,6 +104,7 @@ type hotLeasedKey struct {
 type hotCandidate struct {
 	key       fullKey
 	id        string
+	detail    bool // somebody reads its detail
 	touchedAt time.Time
 }
 
@@ -116,9 +122,6 @@ type hotPRs struct {
 func (h *hotPRs) touch(k fullKey, now time.Time, mutated bool, read *hotState) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.m == nil {
-		h.m = map[fullKey]hotLease{}
-	}
 	l, ok := h.m[k]
 	switch {
 	case !ok || !now.Before(l.until):
@@ -131,10 +134,38 @@ func (h *hotPRs) touch(k fullKey, now time.Time, mutated bool, read *hotState) {
 		l.quietSince = now
 	}
 	l.until = now.Add(DefaultHotLease)
+	l.detailUntil = l.until
 	l.touchedAt = now
 	if mutated {
 		l.mutatedAt = now
 		l.quietSince = now
+	}
+	h.putLocked(k, l, now)
+}
+
+// follow is touch for a read of k's record, which found st.
+func (h *hotPRs) follow(k fullKey, now time.Time, st hotState) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	l, ok := h.m[k]
+	switch {
+	case !ok || !now.Before(l.until):
+		l = hotLease{quietSince: now}
+	case l.followed != st:
+		l.quietSince = now
+	}
+	l.followed = st
+	l.until = now.Add(DefaultHotLease)
+	l.recordUntil = l.until
+	l.touchedAt = now
+	h.putLocked(k, l, now)
+}
+
+// putLocked stores l and drops what is over, and beyond hotLeaseMax the leases touched longest
+// ago, those that nobody reads the detail of first. h.mu is held.
+func (h *hotPRs) putLocked(k fullKey, l hotLease, now time.Time) {
+	if h.m == nil {
+		h.m = map[fullKey]hotLease{}
 	}
 	h.m[k] = l
 	for key, cur := range h.m {
@@ -146,7 +177,7 @@ func (h *hotPRs) touch(k fullKey, now time.Time, mutated bool, read *hotState) {
 		var oldest fullKey
 		first := true
 		for key, cur := range h.m {
-			if key != k && (first || cur.touchedAt.Before(h.m[oldest].touchedAt)) {
+			if key != k && (first || cur.before(h.m[oldest], now)) {
 				oldest, first = key, false
 			}
 		}
@@ -155,6 +186,14 @@ func (h *hotPRs) touch(k fullKey, now time.Time, mutated bool, read *hotState) {
 		}
 		delete(h.m, oldest)
 	}
+}
+
+// before reports whether l goes before other does.
+func (l hotLease) before(other hotLease, now time.Time) bool {
+	if a, b := now.Before(l.detailUntil), now.Before(other.detailUntil); a != b {
+		return b
+	}
+	return l.touchedAt.Before(other.touchedAt)
 }
 
 // observe records the state a hot poll saw for k, restarting its quiet window when it
@@ -198,24 +237,29 @@ func (h *hotPRs) active(now time.Time) []hotLeasedKey {
 	return out
 }
 
-// eligibleHot evaluates leases against the cached detail entries under c.mu. Entries
+// eligibleHot evaluates leases against the cached detail entries under c.mu, and those of who
+// follows the record against that, as there may be no detail, or one nobody reads. Entries
 // that are no longer open are returned in closed so the caller can drop them from hotPRs
 // without nesting locks.
 func (c *fullCache) eligibleHot(leases []hotLeasedKey, now time.Time) (candidates []hotCandidate, closed []fullKey) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, item := range leases {
-		held, ok := c.m[item.key]
-		if !ok {
+		var p PullRequest
+		settled := true // no read is on its way that tells more
+		if now.Before(item.lease.recordUntil) {
+			p, _ = c.records.get(item.key)
+		} else if held, ok := c.m[item.key]; ok {
+			e := c.shown(item.key, held)
+			p, settled = e.d.PullRequest, !e.stale && !e.written
+		} else {
 			continue
 		}
-		e := c.shown(item.key, held)
-		p := e.d.PullRequest
 		if p.State != PullRequestOpen {
 			closed = append(closed, item.key)
 			continue
 		}
-		if p.ID == "" || e.stale || e.written || now.Sub(item.lease.quietSince) >= DefaultHotQuiet {
+		if p.ID == "" || !settled || now.Sub(item.lease.quietSince) >= DefaultHotQuiet {
 			continue
 		}
 		pendingChecks := p.Checks.State == RollupPending
@@ -227,6 +271,7 @@ func (c *fullCache) eligibleHot(leases []hotLeasedKey, now time.Time) (candidate
 		candidates = append(candidates, hotCandidate{
 			key:       item.key,
 			id:        p.ID,
+			detail:    now.Before(item.lease.detailUntil),
 			touchedAt: item.lease.touchedAt,
 		})
 	}
@@ -256,7 +301,7 @@ func (s *Store) hasEligibleHot(now time.Time) bool {
 }
 
 // eligibleHotTargets returns up to maxHotPRs unique eligible hot PR candidates,
-// ordered most recently touched first.
+// ordered those with an open detail first, then most recently touched first.
 func (s *Store) eligibleHotTargets(now time.Time) []hotCandidate {
 	leases := s.hot.active(now)
 	if len(leases) == 0 {
@@ -270,6 +315,12 @@ func (s *Store) eligibleHotTargets(now time.Time) []hotCandidate {
 		return nil
 	}
 	slices.SortFunc(candidates, func(a, b hotCandidate) int {
+		if a.detail != b.detail {
+			if a.detail {
+				return -1
+			}
+			return 1
+		}
 		if a.touchedAt.After(b.touchedAt) {
 			return -1
 		}

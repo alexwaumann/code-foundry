@@ -586,6 +586,15 @@ func (rs *records) polledSince(k fullKey, at time.Time) bool {
 	return r != nil && r.polledAt.After(at)
 }
 
+// toldSince reports whether GitHub told of k in an answer asked for after at, or a poll sent
+// after it saw nothing new.
+func (rs *records) toldSince(k fullKey, at time.Time) bool {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.find(k, "")
+	return r != nil && (r.polledAt.After(at) || r.state.at.After(at))
+}
+
 // show puts k's fields as they are now into p, which a cached detail has from when it was
 // fetched. ofHead is false when the record has another head by now. The commits, the check
 // runs and the diff of the detail are of p's, and a merge or a review names the head that

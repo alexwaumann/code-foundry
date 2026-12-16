@@ -19,7 +19,8 @@ import (
 //
 //  1. One fingerprint request (poll_query.go): the viewer, the dashboard searches, every
 //     tracked repository's default branch head with check counts, the watched branches'
-//     pull requests, and the monthly stats when due.
+//     pull requests, the pull requests followed one by one that none of these has
+//     (pr_follow.go), and the monthly stats when due.
 //  2. Detail requests only for pull requests whose fingerprint moved (new, updatedAt,
 //     state, head, or check rollup state changed; mergeability still being computed).
 //     Check count changes alone are applied from the fingerprint.
@@ -198,11 +199,12 @@ func (s *Store) planPoll(cfg Config, now time.Time) (pollPlan, bool) {
 	if plan.stats != nil {
 		plan.closed = closedPlans(plan.stats, globalClosed, closedRepos)
 	}
-	return plan, isIdle(cfg, len(tracked), len(heads))
+	plan.followed = s.followedIDs(&plan, now)
+	return plan, isIdle(cfg, len(tracked), len(heads)+len(plan.followed))
 }
 
 // isIdle: nothing to poll but the viewer (dashboards off, no tracked repository, no
-// watched branch or pull request).
+// watched branch, no watched or followed pull request).
 func isIdle(cfg Config, tracked, watched int) bool {
 	return !cfg.Dashboards && tracked == 0 && watched == 0
 }
@@ -363,6 +365,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 			}
 		}
 	}
+	add(res.Followed)
 	changed, refused := s.learn(fingerprintAnswers(fps, fpSeq, pollStart)) // the pull requests, by node id
 	var need []prFingerprint
 	for _, f := range fps {
@@ -422,7 +425,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 	case !cfg.Dashboards:
 		newDash.Authored, newDash.ReviewRequested, newDash.Reviewed, newDash.RecentlyMerged = nil, nil, nil, nil
 		newDash.AuthoredTotal, newDash.ReviewRequestedTotal, newDash.ReviewedTotal, newDash.RecentlyMergedTotal = 0, 0, 0, 0
-		newDash.ReviewedListed = 0
+		newDash.ReviewedListed, newDash.ReviewedElsewhere = 0, 0
 	case len(plan.sections) > 0:
 		set := func(name string, list *[]PullRequest, total *int) {
 			r := res.Sections[name]
@@ -444,6 +447,9 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 			requested[p.ID] = true
 		}
 		newDash.Reviewed = slices.DeleteFunc(slices.Clone(newDash.Reviewed), func(p PullRequest) bool { return requested[p.ID] })
+		if res.Sections[sectionReviewed].Err == nil {
+			newDash.ReviewedElsewhere = newDash.ReviewedListed - len(newDash.Reviewed)
+		}
 		// A list never polled before (nil: a new install, dashboards turned back on)
 		// has no baseline.
 		dashList := func(name string, prev, next []PullRequest) prList {
@@ -1098,6 +1104,7 @@ func (s *Store) fetchPullRequest(ctx context.Context, slug string, number int) (
 	d := PullRequestDetail{PullRequest: pr, Checks: runs, ChecksTruncated: truncated, FetchedAt: s.opts.Now()}
 	o, current := s.prDetails.land(fullKey{slug, number}, d, fetchSeq)
 	s.show(fullKey{}, o)
+	s.checks.land(fullKey{slug, number}, checksCopy{head: pr.HeadSHA, rollup: page.Rollup, runs: runs, truncated: truncated, at: d.FetchedAt, seq: fetchSeq})
 	d.PullRequest = o.pr
 	if !current {
 		return d, nil // a row says nothing of its order, so it would be read as current

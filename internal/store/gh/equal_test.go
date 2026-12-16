@@ -37,6 +37,7 @@ func sampleDashboard() Dashboard {
 		ReviewedTotal:        15,
 		RecentlyMergedTotal:  20,
 		ReviewedListed:       15,
+		ReviewedElsewhere:    1,
 		FetchedAt:            t0,
 		Stats: MonthlyStats{
 			Months: []MonthCount{
