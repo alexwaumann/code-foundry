@@ -764,8 +764,10 @@ func TestProviderPanics(t *testing.T) {
 			synctest.Wait()
 		}
 
+		next := reads.Load() + 1 // before the watch starts, whose read may be over at once
 		ch := e.follow(t.Context(), "test.branch", branchArgs)
-		wantValue(t, "the page", ch, reads.Load()+1)
+		synctest.Wait()
+		wantValue(t, "the page", ch, next)
 		at.Store("read")
 		e.touch("topic")
 		synctest.Wait()
