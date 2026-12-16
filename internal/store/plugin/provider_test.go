@@ -865,6 +865,55 @@ func TestEvery(t *testing.T) {
 	})
 }
 
+// Paced calls at once when nothing has changed for a while, and then once in each interval
+// for all that changes in it, the last change too.
+func TestPaced(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var change [2]func()
+		source := func(i int) plugin.Change {
+			return func(_ context.Context, changed func()) error { change[i] = changed; return nil }
+		}
+		var calls atomic.Int32
+		if err := plugin.Paced(time.Second, source(0), source(1))(ctx, func() { calls.Add(1) }); err != nil {
+			t.Fatal(err)
+		}
+		want := func(when string, n int32) {
+			t.Helper()
+			synctest.Wait()
+			if got := calls.Swap(0); got != n {
+				t.Errorf("%s: %d calls, want %d", when, got, n)
+			}
+		}
+		time.Sleep(time.Minute)
+		want("before anything changed", 0)
+		change[0]()
+		want("at the first change", 1)
+		for range 5 {
+			change[0]()
+			change[1]()
+		}
+		want("within the interval", 0)
+		time.Sleep(time.Second)
+		want("at its end", 1)
+		time.Sleep(time.Minute)
+		want("later", 0)
+		change[1]()
+		want("after a while", 1)
+		change[1]()
+		cancel()
+		time.Sleep(time.Minute)
+		want("after the watch ended", 0)
+
+		wrong := errors.New("cannot listen")
+		failing := func(context.Context, func()) error { return wrong }
+		if err := plugin.Paced(time.Second, source(0), failing)(t.Context(), func() {}); !errors.Is(err, wrong) {
+			t.Errorf("a change that cannot start: %v", err)
+		}
+	})
+}
+
 // The store refuses to start with providers it could not serve.
 func TestProvidersOfAStore(t *testing.T) {
 	branch := plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{})

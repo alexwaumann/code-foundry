@@ -81,7 +81,7 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 				All: a.Bool("all"), IncludeArchived: a.Bool("archived"), IncludeRemoved: a.Bool("all"),
 				Status: ThreadListStatus(a.String("status")), State: ThreadListState(a.String("state")),
 				Project: strings.TrimSpace(a.String("project")), Workspace: strings.TrimSpace(a.String("workspace")),
-				Labels: splitList(a.String("label")), Limit: int32(a.Int("limit")), Owner: pluginOwner(a.String("plugin")),
+				Labels: splitList(a.String("label")), Limit: int32(a.Int("limit")), Owner: PluginOwner(a.String("plugin")),
 				DescendantsOf: a.String("descendants-of"), IncludeResident: a.Bool("resident"),
 			}
 			by, err := resolveCreatedBy(ctx, d.Thread, a.String("created-by"))
@@ -142,9 +142,9 @@ func markCaller(threads []*v1.Thread, caller string) {
 	}
 }
 
-// pluginOwner is ThreadFilter.owner for thread.list's plugin arg: "plugin:<name>",
+// PluginOwner is ThreadFilter.owner for thread.list's plugin arg: "plugin:<name>",
 // "plugin:" for "*" (every plugin's), "" for none.
-func pluginOwner(name string) string {
+func PluginOwner(name string) string {
 	switch name = strings.TrimSpace(name); name {
 	case "":
 		return ""

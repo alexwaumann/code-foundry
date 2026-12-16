@@ -712,14 +712,9 @@ func (f *Fake) Snapshot() *thread.Snapshot {
 
 // List filters the snapshot like the store (thread.FilterLineage, with the tombstones
 // in the lineage), comparing Project and Workspace as ids.
-func (f *Fake) List(_ context.Context, o thread.ListOptions) ([]thread.Thread, error) {
-	f.mu.Lock()
-	removed := make([]thread.RemovedThread, 0, len(f.removed))
-	for _, r := range f.removed {
-		removed = append(removed, r)
-	}
-	f.mu.Unlock()
-	return thread.FilterLineage(f.Snapshot().Threads, removed, o), nil
+func (f *Fake) List(ctx context.Context, o thread.ListOptions) ([]thread.Thread, error) {
+	s, err := f.Select(ctx, o)
+	return s.Threads, err
 }
 
 // PutItems replaces a thread's items (and pending requests, derived from the

@@ -1607,6 +1607,16 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   commit, and the daemon stays the only one that projects a value: the page merges no selections,
   and nobody's mount or unmount has anything read or sent again. A page may have 1000 watches,
   checked at all three (`too-many`).
+* **Threads as data** (`internal/pageop/threads.go`, `thread_*.go`). "thread.list" and
+  "thread.get" give one record, filled in one function from the snapshot that the app's own
+  lists draw. A thread's record is written once for each change of it, whatever lists it is in
+  (`Threads.row`), and a list is told of a change only when the thread is in it or comes into it.
+  What was said is "thread.transcript": a page of items with their sizes bounded, never Claude
+  Code's files. `thread.Store.Transcript` cuts it from the conversation in memory, or from the
+  database for a thread that nobody has open, and starts nothing. What threads wait for is
+  "thread.pending", of one or of all. These watches are paced (`plugin.Paced`): the first change
+  is told at once, and those that follow within 100 ms as one, so that a reply that streams
+  costs at most 10 values a second.
 * **Prefetch** (`cfView.prefetch`). A page may ask ahead for a read that the host can keep
   right (`pageapi.Operation.Prefetch`): one that can be watched, whose changes make the daemon
   read again, or one declared `Fixed`, whose arguments name the value itself. The window has the

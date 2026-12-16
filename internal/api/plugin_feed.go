@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
@@ -80,7 +81,7 @@ func (f PluginFeed) selectPluginSources(names []string) ([]eventSource, error) {
 func (f PluginFeed) encode(kind v1.EventSource, ev *v1.Event, snapshot bool) (plugin.FeedEvent, bool) {
 	b, err := protojson.Marshal(ev)
 	if err == nil && ev.GetThreadList() != nil {
-		b, err = addReadNames(b)
+		b, err = addReadNames(ev.GetThreadList(), b)
 	}
 	if err != nil {
 		f.log.Warn("plugin feed: encode event", "err", err)
@@ -89,44 +90,65 @@ func (f PluginFeed) encode(kind v1.EventSource, ev *v1.Event, snapshot bool) (pl
 	return plugin.FeedEvent{Source: sourceName(kind), Snapshot: snapshot, Event: b}, true
 }
 
-// addReadNames gives the threads of an event also the fields of pageapi.ThreadSummary that
-// the app's own message calls or writes otherwise, so that a page can follow a list it has
-// read. The names that plugins always had stay.
-func addReadNames(raw []byte) ([]byte, error) {
-	var ev map[string]any
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	if err := dec.Decode(&ev); err != nil {
+// addReadNames gives the threads of an event also what pageapi.ThreadSummary has of them in
+// another form than the app's own message, so that a page can follow a list it has read. The
+// names that plugins always had stay as they are.
+func addReadNames(list *v1.ThreadListEvent, raw []byte) ([]byte, error) {
+	var name string
+	var result any
+	switch e := list.GetEvent().(type) {
+	case *v1.ThreadListEvent_Snapshot:
+		name, result = "snapshot", pageop.ThreadListResult(e.Snapshot.GetThreads())
+	case *v1.ThreadListEvent_Updated:
+		name, result = "updated", pageop.ThreadSummary(e.Updated)
+	default:
+		return raw, nil
+	}
+	read, err := plugin.EncodeResult(result, name)
+	if err != nil {
 		return nil, err
 	}
-	list, _ := ev["threadList"].(map[string]any)
-	snapshot, _ := list["snapshot"].(map[string]any)
-	threads, _ := snapshot["threads"].([]any)
-	for _, t := range append(threads, list["updated"]) {
-		t, _ := t.(map[string]any)
-		linked, _ := t["linkedPullRequests"].([]any)
-		for _, l := range linked {
-			if l, ok := l.(map[string]any); ok {
-				l["repo"] = l["slug"]
+	var ev, from map[string]any
+	for _, m := range []struct {
+		raw  []byte
+		into *map[string]any
+	}{{raw, &ev}, {read, &from}} {
+		dec := json.NewDecoder(bytes.NewReader(m.raw))
+		dec.UseNumber()
+		if err := dec.Decode(m.into); err != nil {
+			return nil, err
+		}
+	}
+	threads, _ := ev["threadList"].(map[string]any)
+	addMissing(threads[name], from)
+	return json.Marshal(ev)
+}
+
+// addMissing gives to what from has and it has not, in the objects and lists within them too.
+// A number that protojson writes as text, an int64, becomes one. What the two have of
+// different kinds stays as it is.
+func addMissing(to, from any) {
+	switch from := from.(type) {
+	case map[string]any:
+		to, ok := to.(map[string]any)
+		if !ok {
+			return
+		}
+		for name, value := range from {
+			_, number := value.(json.Number)
+			if _, text := to[name].(string); to[name] == nil || number && text {
+				to[name] = value
+			} else {
+				addMissing(to[name], value)
 			}
 		}
-		recorded, _ := t["checkoutPaths"].([]any)
-		var checkouts []any
-		for _, c := range recorded {
-			if c, ok := c.(map[string]any); ok && c["path"] != nil { // pageop.ThreadSummary
-				checkouts = append(checkouts, c)
-			}
-		}
-		if checkouts != nil {
-			t["checkouts"] = checkouts
-		}
-		for _, name := range []string{"contextTokens", "contextWindow"} {
-			if n, ok := t[name].(string); ok { // as protojson writes an int64
-				t[name] = json.Number(n)
+	case []any:
+		if to, ok := to.([]any); ok && len(to) == len(from) {
+			for i := range from {
+				addMissing(to[i], from[i])
 			}
 		}
 	}
-	return json.Marshal(ev)
 }
 
 // Feed implements plugin.EventFeed.

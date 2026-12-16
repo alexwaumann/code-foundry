@@ -19,7 +19,7 @@ func TestResource(t *testing.T) {
 	}{
 		{"pr.detail", true, ""},
 		{"thread.get", false, ""},
-		{"thread.get", true, "cannot be watched"},
+		{"thread.item", true, "cannot be watched"},
 		{"pr.merge", false, "is not a resource"},
 		{"pr.show", false, "is not a resource"},
 		{"file.url", false, "only for an open page"},

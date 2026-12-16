@@ -709,7 +709,7 @@ func (s threadSource) snapshot(ctx context.Context) []*v1.Event {
 	snap := &v1.ThreadPendingSnapshot{}
 	if ss := s.store.Snapshot(); ss != nil {
 		for _, x := range ss.Threads {
-			if x.State == thread.StateDisconnected && x.PassedUp == 0 { // a lead's passed-up question outlives its process
+			if !x.MayAsk() {
 				continue
 			}
 			seq, pending, err := s.store.Pending(ctx, x.ID)

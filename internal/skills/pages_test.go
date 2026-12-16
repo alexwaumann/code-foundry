@@ -27,8 +27,8 @@ var cfRun = regexp.MustCompile(`cf\.run\("([a-z.-]+)",\s*\{([^}]*)\}`)
 // backticked is a `word` in a table cell.
 var backticked = regexp.MustCompile("`([a-zA-Z.-]+)`")
 
-// cfOn is a cf.on call with a literal source and a function literal.
-var cfOn = regexp.MustCompile(`cf\.on\("[a-z-]+",\s*\(`)
+// cfOn is a cf.on call with a literal source.
+var cfOn = regexp.MustCompile(`cf\.on\("[a-z-]+",`)
 
 // cfWatch is a cf.watch call with a literal resource and, where it has one, the list it selects
 // in the same call.

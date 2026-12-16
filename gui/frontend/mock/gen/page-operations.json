@@ -168,11 +168,62 @@
     "surface.open": {
       "result": "NavigationResult"
     },
+    "thread.agents": {
+      "result": "ThreadAgentList"
+    },
+    "thread.attachment": {
+      "result": "AttachmentPart"
+    },
+    "thread.checkouts": {
+      "result": "ThreadCheckoutList"
+    },
+    "thread.commands": {
+      "result": "SlashCommandList"
+    },
+    "thread.commands.builtin": {
+      "result": "BuiltinCommands"
+    },
     "thread.get": {
       "result": "ThreadSummary"
     },
+    "thread.item": {
+      "result": "TranscriptItem"
+    },
     "thread.list": {
       "result": "ThreadListResult"
+    },
+    "thread.mcp": {
+      "result": "ThreadMCPStatus"
+    },
+    "thread.pending": {
+      "result": "PendingRequests"
+    },
+    "thread.placement": {
+      "result": "PlacementReport"
+    },
+    "thread.prompts": {
+      "result": "PromptList"
+    },
+    "thread.pull-request-owner": {
+      "result": "PullRequestOwner"
+    },
+    "thread.removed": {
+      "result": "RemovedThreads"
+    },
+    "thread.search": {
+      "result": "ThreadSearchResult"
+    },
+    "thread.snooze-events": {
+      "result": "SnoozeChoices"
+    },
+    "thread.subscriptions": {
+      "result": "ThreadSubscriptionList"
+    },
+    "thread.transcript": {
+      "result": "TranscriptPage"
+    },
+    "thread.usage": {
+      "result": "UsageReport"
     },
     "workspace.list": {
       "result": "WorkspaceListResult"
@@ -232,6 +283,67 @@
         },
         {
           "name": "error",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "AttachmentPart": {
+      "fields": [
+        {
+          "name": "mimeType",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "contents",
+          "type": "string"
+        }
+      ]
+    },
+    "BackgroundShell": {
+      "fields": [
+        {
+          "name": "taskId",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "command",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "ports",
+          "type": "number[]",
+          "optional": true
+        }
+      ]
+    },
+    "BuiltinCommands": {
+      "fields": [
+        {
+          "name": "commands",
+          "type": "SlashCommand[]"
+        },
+        {
+          "name": "claudeCodeVersion",
           "type": "string",
           "optional": true
         }
@@ -456,6 +568,25 @@
         {
           "name": "body",
           "type": "string"
+        }
+      ]
+    },
+    "Compaction": {
+      "fields": [
+        {
+          "name": "trigger",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "before",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "after",
+          "type": "number",
+          "optional": true
         }
       ]
     },
@@ -2522,7 +2653,32 @@
         {
           "name": "url",
           "type": "string"
+        },
+        {
+          "name": "linkedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "role",
+          "type": "LinkedPullRequestRole",
+          "optional": true
+        },
+        {
+          "name": "reviewHeadSha",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "reviewedAt",
+          "type": "time",
+          "optional": true
         }
+      ]
+    },
+    "LinkedPullRequestRole": {
+      "values": [
+        "LINKED_PULL_REQUEST_ROLE_REVIEW"
       ]
     },
     "ListReviewerCandidatesResponse": {
@@ -2530,6 +2686,89 @@
         {
           "name": "candidates",
           "type": "ReviewerCandidate[]"
+        }
+      ]
+    },
+    "MCPServer": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "status",
+          "type": "MCPServerStatus"
+        },
+        {
+          "name": "serverName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "transport",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "tools",
+          "type": "MCPTool[]"
+        }
+      ]
+    },
+    "MCPServerStatus": {
+      "values": [
+        "MCP_SERVER_STATUS_CONNECTED",
+        "MCP_SERVER_STATUS_FAILED",
+        "MCP_SERVER_STATUS_NEEDS_AUTH",
+        "MCP_SERVER_STATUS_PENDING",
+        "MCP_SERVER_STATUS_DISABLED"
+      ]
+    },
+    "MCPTool": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "destructive",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "openWorld",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },
@@ -2625,6 +2864,20 @@
         "MERGEABLE_UNKNOWN"
       ]
     },
+    "MessageDelivery": {
+      "values": [
+        "MESSAGE_DELIVERY_QUEUED",
+        "MESSAGE_DELIVERY_READ",
+        "MESSAGE_DELIVERY_UNSENT",
+        "MESSAGE_DELIVERY_CANCELLED"
+      ]
+    },
+    "MessageOrigin": {
+      "values": [
+        "MESSAGE_ORIGIN_USER",
+        "MESSAGE_ORIGIN_WAKE"
+      ]
+    },
     "MonthActivity": {
       "fields": [
         {
@@ -2641,6 +2894,18 @@
         }
       ]
     },
+    "NameValue": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "type": "string"
+        }
+      ]
+    },
     "NavigationResult": {
       "fields": [
         {
@@ -2650,6 +2915,210 @@
         {
           "name": "focused",
           "type": "boolean"
+        }
+      ]
+    },
+    "PassedUpRequest": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "threadAsk",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "assuming",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "byApp",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "PendingRequest": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "threadName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "itemId",
+          "type": "string"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "summary",
+          "type": "string"
+        },
+        {
+          "name": "requestId",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "ThreadRequestKind"
+        },
+        {
+          "name": "tool",
+          "type": "string"
+        },
+        {
+          "name": "toolUseId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "input",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "inputCut",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "blockedPath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "decisionReason",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "allowForSession",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "questions",
+          "type": "ThreadQuestion[]",
+          "optional": true
+        },
+        {
+          "name": "plan",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "agentId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "passedUp",
+          "type": "PassedUpRequest",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "PendingRequests": {
+      "fields": [
+        {
+          "name": "requests",
+          "type": "PendingRequest[]"
+        }
+      ]
+    },
+    "PermissionMode": {
+      "values": [
+        "PERMISSION_MODE_SUPERVISED",
+        "PERMISSION_MODE_ACCEPT_EDITS",
+        "PERMISSION_MODE_AUTO"
+      ]
+    },
+    "PlacedInProject": {
+      "fields": [
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "projectName",
+          "type": "string"
+        },
+        {
+          "name": "outcome",
+          "type": "PlacementOutcome"
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "PlacementOutcome": {
+      "values": [
+        "PLACEMENT_OUTCOME_NEW",
+        "PLACEMENT_OUTCOME_SHARE",
+        "PLACEMENT_OUTCOME_FOLDER",
+        "PLACEMENT_OUTCOME_REFUSED"
+      ]
+    },
+    "PlacementReport": {
+      "fields": [
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "branchNamedAtCreate",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "projects",
+          "type": "PlacedInProject[]"
         }
       ]
     },
@@ -2753,6 +3222,14 @@
         {
           "name": "worktrees",
           "type": "Worktree[]"
+        }
+      ]
+    },
+    "PromptList": {
+      "fields": [
+        {
+          "name": "prompts",
+          "type": "SentPrompt[]"
         }
       ]
     },
@@ -3230,6 +3707,14 @@
         "PULL_REQUEST_MERGE_METHOD_REBASE"
       ]
     },
+    "PullRequestOwner": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        }
+      ]
+    },
     "PullRequestReview": {
       "fields": [
         {
@@ -3340,6 +3825,99 @@
         "PULL_REQUEST_STATE_OPEN",
         "PULL_REQUEST_STATE_CLOSED",
         "PULL_REQUEST_STATE_MERGED"
+      ]
+    },
+    "QuestionAnswer": {
+      "fields": [
+        {
+          "name": "question",
+          "type": "string"
+        },
+        {
+          "name": "answer",
+          "type": "string"
+        }
+      ]
+    },
+    "QuestionOption": {
+      "fields": [
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "RemovedThread": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "removedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "createdBy",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "labels",
+          "type": "string[]",
+          "optional": true
+        },
+        {
+          "name": "projectId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "report",
+          "type": "ThreadReport",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "costUsd",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "unpriced",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "budgetUsd",
+          "type": "number",
+          "optional": true
+        }
+      ]
+    },
+    "RemovedThreads": {
+      "fields": [
+        {
+          "name": "threads",
+          "type": "RemovedThread[]"
+        }
+      ]
+    },
+    "ReplyMark": {
+      "values": [
+        "REPLY_MARK_WANTED",
+        "REPLY_MARK_NONE"
       ]
     },
     "ResolvedSource": {
@@ -3683,6 +4261,135 @@
         "AGENT_SEARCH_STEP_KIND_OTHER"
       ]
     },
+    "SentPrompt": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "threadName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "itemId",
+          "type": "string"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "cut",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "composerText",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "sentAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "SlashCommand": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "argumentHint",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "aliases",
+          "type": "string[]",
+          "optional": true
+        },
+        {
+          "name": "builtin",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "SlashCommandList": {
+      "fields": [
+        {
+          "name": "commands",
+          "type": "SlashCommand[]"
+        }
+      ]
+    },
+    "SnoozeChoices": {
+      "fields": [
+        {
+          "name": "pullRequests",
+          "type": "SnoozePullRequest[]"
+        },
+        {
+          "name": "plugins",
+          "type": "SnoozePluginEvent[]"
+        },
+        {
+          "name": "recentPlugins",
+          "type": "string[]"
+        }
+      ]
+    },
+    "SnoozePluginEvent": {
+      "fields": [
+        {
+          "name": "target",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "pluginName",
+          "type": "string"
+        },
+        {
+          "name": "args",
+          "type": "NameValue[]",
+          "optional": true
+        }
+      ]
+    },
+    "SnoozePullRequest": {
+      "fields": [
+        {
+          "name": "target",
+          "type": "string"
+        },
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "conditions",
+          "type": "string[]"
+        }
+      ]
+    },
     "TextFileMatch": {
       "fields": [
         {
@@ -3775,6 +4482,165 @@
         }
       ]
     },
+    "ThreadAgent": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "toolUseId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "parentId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "spawnDepth",
+          "type": "number"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "agentType",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "model",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "effort",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "background",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "ThreadAgentStatus"
+        },
+        {
+          "name": "activity",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "lastTool",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "contextTokens",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "toolUses",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "durationMs",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "resumedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "endedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "noteItemId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "costUsd",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "unpriced",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "usage",
+          "type": "ThreadTokens",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "ThreadAgentList": {
+      "fields": [
+        {
+          "name": "agents",
+          "type": "ThreadAgent[]"
+        }
+      ]
+    },
+    "ThreadAgentStatus": {
+      "values": [
+        "THREAD_AGENT_STATUS_RUNNING",
+        "THREAD_AGENT_STATUS_DONE",
+        "THREAD_AGENT_STATUS_FAILED"
+      ]
+    },
+    "ThreadBackground": {
+      "fields": [
+        {
+          "name": "agentCount",
+          "type": "number"
+        },
+        {
+          "name": "shellCount",
+          "type": "number"
+        },
+        {
+          "name": "shells",
+          "type": "BackgroundShell[]",
+          "optional": true
+        },
+        {
+          "name": "wakePending",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
     "ThreadCheckout": {
       "fields": [
         {
@@ -3787,11 +4653,596 @@
         }
       ]
     },
+    "ThreadCheckoutDetails": {
+      "fields": [
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "projectName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "primary",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "git",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "missing",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "worktreeMode",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "createdBranch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "moved",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "instructions",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "worktree",
+          "type": "Worktree",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "ThreadCheckoutList": {
+      "fields": [
+        {
+          "name": "checkouts",
+          "type": "ThreadCheckoutDetails[]"
+        },
+        {
+          "name": "workspaceId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "workspaceName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "workspaceDir",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "workspaceDirMissing",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "workspaceStrays",
+          "type": "string[]",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadHit": {
+      "fields": [
+        {
+          "name": "itemId",
+          "type": "string"
+        },
+        {
+          "name": "ordinal",
+          "type": "number"
+        },
+        {
+          "name": "speaker",
+          "type": "SearchSpeaker",
+          "optional": true
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "snippet",
+          "type": "string"
+        },
+        {
+          "name": "ranges",
+          "type": "TextRange[]"
+        },
+        {
+          "name": "parentToolUseId",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadHits": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "threadName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "archived",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "totalHits",
+          "type": "number"
+        },
+        {
+          "name": "hits",
+          "type": "ThreadHit[]"
+        }
+      ]
+    },
     "ThreadListResult": {
       "fields": [
         {
           "name": "threads",
           "type": "ThreadSummary[]"
+        },
+        {
+          "name": "total",
+          "type": "number"
+        },
+        {
+          "name": "depths",
+          "type": "number[]",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadMCPStatus": {
+      "fields": [
+        {
+          "name": "checked",
+          "type": "boolean"
+        },
+        {
+          "name": "checkedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "servers",
+          "type": "MCPServer[]"
+        }
+      ]
+    },
+    "ThreadMessageSent": {
+      "fields": [
+        {
+          "name": "toThreadId",
+          "type": "string"
+        },
+        {
+          "name": "toName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "relation",
+          "type": "ThreadRelation",
+          "optional": true
+        },
+        {
+          "name": "reply",
+          "type": "ReplyMark",
+          "optional": true
+        },
+        {
+          "name": "itemId",
+          "type": "string"
+        },
+        {
+          "name": "ordinal",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "repliedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "replyItemId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "unanswered",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadMove": {
+      "fields": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "workspaceId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "worktreePath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadNameMatch": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "ranges",
+          "type": "TextRange[]"
+        },
+        {
+          "name": "archived",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "lastActivityAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadQuestion": {
+      "fields": [
+        {
+          "name": "question",
+          "type": "string"
+        },
+        {
+          "name": "header",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "options",
+          "type": "QuestionOption[]"
+        },
+        {
+          "name": "multiSelect",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadRelation": {
+      "values": [
+        "THREAD_RELATION_LEAD",
+        "THREAD_RELATION_WORKER",
+        "THREAD_RELATION_OTHER"
+      ]
+    },
+    "ThreadReport": {
+      "fields": [
+        {
+          "name": "status",
+          "type": "ThreadReportStatus"
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "data",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "stale",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadReportStatus": {
+      "values": [
+        "THREAD_REPORT_STATUS_DONE",
+        "THREAD_REPORT_STATUS_BLOCKED",
+        "THREAD_REPORT_STATUS_FAILED",
+        "THREAD_REPORT_STATUS_PROGRESS",
+        "THREAD_REPORT_STATUS_FINISHED"
+      ]
+    },
+    "ThreadRequestKind": {
+      "values": [
+        "permission",
+        "question",
+        "plan"
+      ]
+    },
+    "ThreadRequestState": {
+      "values": [
+        "THREAD_REQUEST_STATE_PENDING",
+        "THREAD_REQUEST_STATE_ALLOWED",
+        "THREAD_REQUEST_STATE_DENIED",
+        "THREAD_REQUEST_STATE_CANCELLED"
+      ]
+    },
+    "ThreadRetry": {
+      "fields": [
+        {
+          "name": "attempt",
+          "type": "number"
+        },
+        {
+          "name": "maxRetries",
+          "type": "number"
+        },
+        {
+          "name": "retryAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "errorStatus",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadSearchResult": {
+      "fields": [
+        {
+          "name": "threads",
+          "type": "ThreadNameMatch[]"
+        },
+        {
+          "name": "groups",
+          "type": "ThreadHits[]"
+        },
+        {
+          "name": "totalHits",
+          "type": "number"
+        },
+        {
+          "name": "totalThreads",
+          "type": "number"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "caseSensitive",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "namesOnly",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadSetup": {
+      "fields": [
+        {
+          "name": "phase",
+          "type": "ThreadSetupPhase"
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "endedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "steps",
+          "type": "ThreadSetupStep[]"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "background",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadSetupPhase": {
+      "values": [
+        "THREAD_SETUP_PHASE_RUNNING",
+        "THREAD_SETUP_PHASE_DONE",
+        "THREAD_SETUP_PHASE_FAILED",
+        "THREAD_SETUP_PHASE_CANCELLED"
+      ]
+    },
+    "ThreadSetupStep": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "ThreadSetupStepKind"
+        },
+        {
+          "name": "status",
+          "type": "ThreadSetupStepStatus"
+        },
+        {
+          "name": "projectId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "projectName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "ref",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "refAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "existing",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "endedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "warning",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadSetupStepKind": {
+      "values": [
+        "THREAD_SETUP_STEP_KIND_NAME",
+        "THREAD_SETUP_STEP_KIND_FETCH",
+        "THREAD_SETUP_STEP_KIND_WORKTREE",
+        "THREAD_SETUP_STEP_KIND_START"
+      ]
+    },
+    "ThreadSetupStepStatus": {
+      "values": [
+        "THREAD_SETUP_STEP_STATUS_PENDING",
+        "THREAD_SETUP_STEP_STATUS_RUNNING",
+        "THREAD_SETUP_STEP_STATUS_DONE",
+        "THREAD_SETUP_STEP_STATUS_WARNING",
+        "THREAD_SETUP_STEP_STATUS_FAILED"
+      ]
+    },
+    "ThreadSnoozeEvent": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "target",
+          "type": "string"
+        },
+        {
+          "name": "condition",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "args",
+          "type": "NameValue[]",
+          "optional": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "pluginName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "waitingFor",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "since",
+          "type": "time",
+          "optional": true
         }
       ]
     },
@@ -3809,6 +5260,112 @@
         "THREAD_STATUS_IDLE",
         "THREAD_STATUS_NEEDS_ATTENTION",
         "THREAD_STATUS_ERROR"
+      ]
+    },
+    "ThreadSubscription": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "subscriberThreadId",
+          "type": "string"
+        },
+        {
+          "name": "subscriberName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "target",
+          "type": "ThreadSubscriptionTarget"
+        },
+        {
+          "name": "targetId",
+          "type": "string"
+        },
+        {
+          "name": "targetName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "targetStatus",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "condition",
+          "type": "ThreadSubscriptionCondition"
+        },
+        {
+          "name": "repeat",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "args",
+          "type": "NameValue[]",
+          "optional": true
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "firedCount",
+          "type": "number"
+        },
+        {
+          "name": "lastFiredAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadSubscriptionCondition": {
+      "values": [
+        "THREAD_SUBSCRIPTION_CONDITION_SETTLED",
+        "THREAD_SUBSCRIPTION_CONDITION_IDLE",
+        "THREAD_SUBSCRIPTION_CONDITION_ATTENTION",
+        "THREAD_SUBSCRIPTION_CONDITION_ERROR",
+        "THREAD_SUBSCRIPTION_CONDITION_DISCONNECTED",
+        "THREAD_SUBSCRIPTION_CONDITION_FINISHED",
+        "THREAD_SUBSCRIPTION_CONDITION_CHECKS_DONE",
+        "THREAD_SUBSCRIPTION_CONDITION_CHECKS_FAILED",
+        "THREAD_SUBSCRIPTION_CONDITION_CHECKS_PASSED",
+        "THREAD_SUBSCRIPTION_CONDITION_REVIEW",
+        "THREAD_SUBSCRIPTION_CONDITION_COMMENT",
+        "THREAD_SUBSCRIPTION_CONDITION_REVIEW_REQUESTED",
+        "THREAD_SUBSCRIPTION_CONDITION_HEAD_PUSHED",
+        "THREAD_SUBSCRIPTION_CONDITION_MERGED",
+        "THREAD_SUBSCRIPTION_CONDITION_CLOSED",
+        "THREAD_SUBSCRIPTION_CONDITION_CHANGED",
+        "THREAD_SUBSCRIPTION_CONDITION_FIRED"
+      ]
+    },
+    "ThreadSubscriptionList": {
+      "fields": [
+        {
+          "name": "subscriptions",
+          "type": "ThreadSubscription[]"
+        }
+      ]
+    },
+    "ThreadSubscriptionTarget": {
+      "values": [
+        "THREAD_SUBSCRIPTION_TARGET_THREAD",
+        "THREAD_SUBSCRIPTION_TARGET_ACTION_RUN",
+        "THREAD_SUBSCRIPTION_TARGET_PULL_REQUEST",
+        "THREAD_SUBSCRIPTION_TARGET_PLUGIN",
+        "THREAD_SUBSCRIPTION_TARGET_TIMER"
       ]
     },
     "ThreadSummary": {
@@ -3843,6 +5400,21 @@
           "optional": true
         },
         {
+          "name": "autoNamed",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "nameProvisional",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "naming",
+          "type": "boolean",
+          "optional": true
+        },
+        {
           "name": "model",
           "type": "string",
           "optional": true
@@ -3850,6 +5422,16 @@
         {
           "name": "effort",
           "type": "string",
+          "optional": true
+        },
+        {
+          "name": "effortPending",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "permissionMode",
+          "type": "PermissionMode",
           "optional": true
         },
         {
@@ -3878,14 +5460,62 @@
           "optional": true
         },
         {
+          "name": "busyTool",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "busyUnderPassUp",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "turnStartedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "retry",
+          "type": "ThreadRetry",
+          "optional": true,
+          "empty": true
+        },
+        {
           "name": "branch",
           "type": "string",
+          "optional": true
+        },
+        {
+          "name": "baseRef",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "createdWorktree",
+          "type": "boolean",
           "optional": true
         },
         {
           "name": "workspaceId",
           "type": "string",
           "optional": true
+        },
+        {
+          "name": "pendingWorktreePath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "pendingMove",
+          "type": "ThreadMove",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "setup",
+          "type": "ThreadSetup",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "pinned",
@@ -3918,9 +5548,30 @@
           "optional": true
         },
         {
+          "name": "createdByName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "brief",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "parentId",
+          "type": "string",
+          "optional": true
+        },
+        {
           "name": "labels",
           "type": "string[]",
           "optional": true
+        },
+        {
+          "name": "report",
+          "type": "ThreadReport",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "savedAt",
@@ -3928,9 +5579,52 @@
           "optional": true
         },
         {
+          "name": "autoSavedAfterSeconds",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "snoozeEvent",
+          "type": "ThreadSnoozeEvent",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "snoozeEndedBy",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "background",
+          "type": "ThreadBackground",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "agentsRunning",
+          "type": "number",
+          "optional": true
+        },
+        {
           "name": "costUsd",
           "type": "number",
           "optional": true
+        },
+        {
+          "name": "unpriced",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "budgetUsd",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "usageTotal",
+          "type": "ThreadTokens",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "contextTokens",
@@ -3940,6 +5634,689 @@
         {
           "name": "contextWindow",
           "type": "number",
+          "optional": true
+        },
+        {
+          "name": "cacheExpiresAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "contextRereadUsd",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "claudeSessionId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "epoch",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "reseedPending",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "transcriptMissing",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "exitCode",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "disconnectReason",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "lastError",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "pluginEnvStale",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "pluginEnvChange",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "owner",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "residentName",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "ThreadTokens": {
+      "fields": [
+        {
+          "name": "requests",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "input",
+          "type": "number"
+        },
+        {
+          "name": "output",
+          "type": "number"
+        },
+        {
+          "name": "cacheRead",
+          "type": "number"
+        },
+        {
+          "name": "cacheWrite",
+          "type": "number"
+        }
+      ]
+    },
+    "ToolCallStatus": {
+      "values": [
+        "TOOL_CALL_STATUS_RUNNING",
+        "TOOL_CALL_STATUS_DONE",
+        "TOOL_CALL_STATUS_ERROR"
+      ]
+    },
+    "TranscriptHTML": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "baseDir",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "thumbnail",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "markup",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "TranscriptItem": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "TranscriptItemKind"
+        },
+        {
+          "name": "ordinal",
+          "type": "number"
+        },
+        {
+          "name": "parentToolUseId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "streaming",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "cut",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "apiError",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "message",
+          "type": "TranscriptMessage",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "tool",
+          "type": "TranscriptTool",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "request",
+          "type": "TranscriptRequest",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "turn",
+          "type": "TranscriptTurn",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "compaction",
+          "type": "Compaction",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "note",
+          "type": "TranscriptNote",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "html",
+          "type": "TranscriptHTML",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "theme",
+          "type": "TranscriptTheme",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "TranscriptItemKind": {
+      "values": [
+        "user-message",
+        "assistant-text",
+        "thinking",
+        "tool-call",
+        "permission",
+        "question",
+        "turn-end",
+        "error",
+        "compaction",
+        "command-output",
+        "note",
+        "html",
+        "theme"
+      ]
+    },
+    "TranscriptMessage": {
+      "fields": [
+        {
+          "name": "origin",
+          "type": "MessageOrigin"
+        },
+        {
+          "name": "attachments",
+          "type": "string[]",
+          "optional": true
+        },
+        {
+          "name": "composerText",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "sentByThreadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "senderRelation",
+          "type": "ThreadRelation",
+          "optional": true
+        },
+        {
+          "name": "reply",
+          "type": "ReplyMark",
+          "optional": true
+        },
+        {
+          "name": "delivery",
+          "type": "MessageDelivery",
+          "optional": true
+        },
+        {
+          "name": "readAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "wakeTitle",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "wake",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "resumeNote",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "seedPrefix",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "TranscriptNote": {
+      "fields": [
+        {
+          "name": "createdBy",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "sent",
+          "type": "ThreadMessageSent",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "TranscriptPage": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "TranscriptItem[]"
+        },
+        {
+          "name": "earlier",
+          "type": "boolean"
+        },
+        {
+          "name": "later",
+          "type": "boolean"
+        },
+        {
+          "name": "revision",
+          "type": "string"
+        }
+      ]
+    },
+    "TranscriptRequest": {
+      "fields": [
+        {
+          "name": "requestId",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "ThreadRequestKind"
+        },
+        {
+          "name": "tool",
+          "type": "string"
+        },
+        {
+          "name": "toolUseId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "input",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "inputCut",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "blockedPath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "decisionReason",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "allowForSession",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "questions",
+          "type": "ThreadQuestion[]",
+          "optional": true
+        },
+        {
+          "name": "plan",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "agentId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "passedUp",
+          "type": "PassedUpRequest",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "state",
+          "type": "ThreadRequestState"
+        },
+        {
+          "name": "decision",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "answers",
+          "type": "QuestionAnswer[]",
+          "optional": true
+        }
+      ]
+    },
+    "TranscriptTheme": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "applied",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "previous",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "previousVersion",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "previousGone",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "TranscriptTool": {
+      "fields": [
+        {
+          "name": "toolUseId",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "status",
+          "type": "ToolCallStatus"
+        },
+        {
+          "name": "input",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "output",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "isError",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "hasResult",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "result",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "TranscriptTurn": {
+      "fields": [
+        {
+          "name": "subtype",
+          "type": "string"
+        },
+        {
+          "name": "isError",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "interrupted",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "stopReason",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "terminalReason",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "durationMs",
+          "type": "number"
+        },
+        {
+          "name": "numTurns",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "model",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "costUsd",
+          "type": "number",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "sessionCostUsd",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "usage",
+          "type": "ThreadTokens"
+        },
+        {
+          "name": "errors",
+          "type": "string[]",
+          "optional": true
+        }
+      ]
+    },
+    "UsageBucket": {
+      "fields": [
+        {
+          "name": "model",
+          "type": "string"
+        },
+        {
+          "name": "tier",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "speed",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "day",
+          "type": "string"
+        },
+        {
+          "name": "requests",
+          "type": "number"
+        },
+        {
+          "name": "input",
+          "type": "number"
+        },
+        {
+          "name": "output",
+          "type": "number"
+        },
+        {
+          "name": "cacheRead",
+          "type": "number"
+        },
+        {
+          "name": "cacheWrite5m",
+          "type": "number"
+        },
+        {
+          "name": "cacheWrite1h",
+          "type": "number"
+        },
+        {
+          "name": "costUsd",
+          "type": "number"
+        },
+        {
+          "name": "unpriced",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "inputCostUsd",
+          "type": "number"
+        },
+        {
+          "name": "outputCostUsd",
+          "type": "number"
+        },
+        {
+          "name": "cacheReadCostUsd",
+          "type": "number"
+        },
+        {
+          "name": "cacheWrite5mCostUsd",
+          "type": "number"
+        },
+        {
+          "name": "cacheWrite1hCostUsd",
+          "type": "number"
+        },
+        {
+          "name": "cacheSavingsUsd",
+          "type": "number"
+        }
+      ]
+    },
+    "UsageReport": {
+      "fields": [
+        {
+          "name": "buckets",
+          "type": "UsageBucket[]"
+        },
+        {
+          "name": "costUsd",
+          "type": "number"
+        },
+        {
+          "name": "unpriced",
+          "type": "boolean",
           "optional": true
         }
       ]

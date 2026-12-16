@@ -42,7 +42,7 @@ func RegisterPluginOwned(r *Registry, d PluginOwnedDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{nameArg},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				f := &v1.ThreadFilter{Owner: pluginOwner(a.String("name")), IncludeArchived: true}
+				f := &v1.ThreadFilter{Owner: PluginOwner(a.String("name")), IncludeArchived: true}
 				res, err := d.Thread.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: f}))
 				if err != nil {
 					return Result{}, err

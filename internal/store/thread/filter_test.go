@@ -18,8 +18,19 @@ func TestFilterThreads(t *testing.T) {
 		{ID: "s-d", CreatedAt: at(3), LastActivityAt: at(40), Status: StatusError, State: StateDisconnected, ArchivedAt: at(41), CreatedBy: "s-b", Labels: []string{"arch", "x"}},
 		{ID: "s-e", CreatedAt: at(4), LastActivityAt: at(30), Status: StatusIdle, State: StateDisconnected},
 	}
+	// Those of the options that the others are no example of.
+	more := []Thread{
+		{ID: "s-pinned", CreatedAt: at(4), Pinned: true},
+		{ID: "s-snoozed", CreatedAt: at(3), SnoozedUntil: at(1000000), CreatedBy: "s-gone"},
+		{ID: "s-saved", CreatedAt: at(2), SavedAt: at(5), CreatedBy: "s-pinned"},
+		{ID: "s-archived", CreatedAt: at(1), ArchivedAt: at(5), Pinned: true},
+		{ID: "s-owned", CreatedAt: at(0), Owner: "plugin:ci"},
+		{ID: "s-resident", CreatedAt: at(0), Kind: KindResident},
+	}
+	yes, no := true, false
 	tests := []struct {
 		name string
+		of   []Thread // threads without it
 		o    ListOptions
 		want []string
 	}{
@@ -46,12 +57,24 @@ func TestFilterThreads(t *testing.T) {
 		{name: "one label", o: ListOptions{Labels: []string{"api"}}, want: []string{"s-a", "s-c"}},
 		{name: "every label, any case", o: ListOptions{Labels: []string{"API", " x "}}, want: []string{"s-a"}},
 		{name: "limit", o: ListOptions{Limit: 1}, want: []string{"s-e"}},
+		{name: "ids, whatever they are", of: more, o: ListOptions{IDs: []string{"s-resident", "s-archived", "s-owned", "s-saved", "s-none"}}, want: []string{"s-saved", "s-archived", "s-owned", "s-resident"}},
+		{name: "ids and a filter", of: more, o: ListOptions{IDs: []string{"s-archived", "s-saved"}, Pinned: &yes}, want: []string{"s-archived"}},
+		{name: "only archived", of: more, o: ListOptions{OnlyArchived: true}, want: []string{"s-archived"}},
+		{name: "snoozed or saved", of: more, o: ListOptions{Snoozed: &yes}, want: []string{"s-snoozed", "s-saved"}},
+		{name: "neither", of: more, o: ListOptions{Snoozed: &no}, want: []string{"s-pinned"}},
+		{name: "pinned", of: more, o: ListOptions{Pinned: &yes}, want: []string{"s-pinned"}},
+		{name: "not pinned", of: more, o: ListOptions{Pinned: &no}, want: []string{"s-snoozed", "s-saved"}},
+		{name: "in the sidebar", of: more, o: ListOptions{Sidebar: true}, want: []string{"s-pinned", "s-snoozed"}},
 		{name: "filters combine", o: ListOptions{Project: "r1", Labels: []string{"api"}, Status: StatusNeedsAttention}, want: []string{"s-c"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			of := tt.of
+			if of == nil {
+				of = threads
+			}
 			var got []string
-			for _, th := range FilterThreads(threads, tt.o) {
+			for _, th := range FilterThreads(of, tt.o) {
 				got = append(got, th.ID)
 			}
 			if !slices.Equal(got, tt.want) {
@@ -81,6 +104,15 @@ func TestListResolvesRefs(t *testing.T) {
 			t.Errorf("List(%+v) err = %v, want ErrInvalidArgument", o, err)
 		}
 	}
+	// Select says how many there are, and has the refs as ids, which Matches compares.
+	e.create(CreateOptions{ProjectID: "r1"})
+	if got, err := e.m.Select(e.ctx(), ListOptions{Project: "repo", Limit: 1}); err != nil || len(got.Threads) != 1 || got.Total != 2 || !got.Options.Matches(s) {
+		t.Errorf("Select(project repo, limit 1) = %+v, %v", got, err)
+	}
+	if err := e.m.Remove(e.ctx(), s.ID); err != nil {
+		t.Fatal(err)
+	}
+	s = e.m.Snapshot().Threads[0]
 	// All composes with the refs: they are resolved, and one naming nothing is still invalid.
 	if got, err := e.m.List(e.ctx(), ListOptions{All: true}); err != nil || len(got) != 1 {
 		t.Errorf("List(all) = %v, %v", got, err)

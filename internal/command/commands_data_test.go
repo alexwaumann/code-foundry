@@ -60,7 +60,7 @@ func TestDataList(t *testing.T) {
 
 	one := list(map[string]string{"resource": "thread.list", "paths": "true"}).Message
 	for _, want := range []string{
-		"thread.list (read only): The user's threads",
+		"thread.list (read and watch): The user's threads",
 		"\n  [status]: busy or idle or attention or error\n",
 		"\n  [limit]: number. At most this many",
 		"\nfields:\n  threads\n  threads.id\n",
@@ -69,6 +69,9 @@ func TestDataList(t *testing.T) {
 		if !strings.Contains(one, want) {
 			t.Errorf("no %q in\n%s", want, one)
 		}
+	}
+	if got := list(map[string]string{"resource": "thread.search"}).Message; !strings.HasPrefix(got, "thread.search (read only): ") {
+		t.Errorf("thread.search cannot be watched:\n%s", got)
 	}
 	// An object's own fields stand where it is declared, and a thread is the caller's if left out.
 	if got := list(map[string]string{"resource": "git.compare"}).Message; !strings.Contains(got, "[base]: {") {

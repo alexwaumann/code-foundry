@@ -605,27 +605,84 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["thread.agents", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
   ["thread.archive", {
     kind: "action", watch: false, needs: "thread", args: {
       id: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
+  ["thread.attachment", {
+    kind: "read", watch: false, needs: "", args: {
+      path: { type: "string", required: true },
+      part: { type: "number", required: false, min: 0 },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.checkouts", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.commands", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.commands.builtin", {
+    kind: "read", watch: false, needs: "", args: {},
+    argsLimit: 8192,
+  }],
   ["thread.get", {
-    kind: "read", watch: false, needs: "thread", args: {
+    kind: "read", watch: true, prefetch: true, needs: "thread", args: {
       id: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
-  ["thread.list", {
+  ["thread.item", {
     kind: "read", watch: false, needs: "", args: {
+      id: { type: "string", required: true },
+      itemId: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      ids: { type: "strings", required: false },
       archived: { type: "boolean", required: false },
+      onlyArchived: { type: "boolean", required: false },
+      snoozed: { type: "boolean", required: false },
+      pinned: { type: "boolean", required: false },
       status: { type: "string", required: false, values: ["busy", "idle", "attention", "error"] },
       state: { type: "string", required: false, values: ["starting", "connected", "closing", "disconnected"] },
       project: { type: "string", required: false },
       workspace: { type: "string", required: false },
       label: { type: "string", required: false },
+      sidebar: { type: "boolean", required: false },
+      createdBy: { type: "string", required: false },
+      descendantsOf: { type: "string", required: false },
+      plugin: { type: "string", required: false },
+      resident: { type: "boolean", required: false },
       limit: { type: "number", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.mcp", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.pending", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -636,10 +693,82 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["thread.placement", {
+    kind: "read", watch: false, needs: "", args: {
+      projects: { type: "strings", required: true },
+      branch: { type: "string", required: false },
+      checkout: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.prompts", {
+    kind: "read", watch: false, needs: "", args: {
+      id: { type: "string", required: false },
+      projectIds: { type: "strings", required: false },
+      query: { type: "string", required: false },
+      limit: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.pull-request-owner", {
+    kind: "read", watch: false, needs: "", args: {
+      id: { type: "string", required: true },
+      repo: { type: "string", required: true },
+      number: { type: "number", required: true, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.removed", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
   ["thread.rename", {
     kind: "action", watch: false, needs: "thread", args: {
       name: { type: "string", required: true },
       id: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.search", {
+    kind: "read", watch: false, needs: "", args: {
+      query: { type: "string", required: true },
+      projectIds: { type: "strings", required: false },
+      children: { type: "boolean", required: false },
+      subagents: { type: "boolean", required: false },
+      owned: { type: "boolean", required: false },
+      limit: { type: "number", required: false, min: 1 },
+      perThread: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.snooze-events", {
+    kind: "read", watch: false, needs: "", args: {
+      id: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.subscriptions", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.transcript", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: true },
+      limit: { type: "number", required: false, min: 1 },
+      before: { type: "string", required: false },
+      after: { type: "string", required: false },
+      agent: { type: "string", required: false },
+      kinds: { type: "strings", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["thread.usage", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: false },
+      agent: { type: "string", required: false },
+      since: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],

@@ -199,7 +199,7 @@ func pluginThreadCount(ctx context.Context, threads PluginThreadLister, name str
 	if threads == nil {
 		return 0
 	}
-	res, err := threads.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: &v1.ThreadFilter{Owner: pluginOwner(name), IncludeArchived: true}}))
+	res, err := threads.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: &v1.ThreadFilter{Owner: PluginOwner(name), IncludeArchived: true}}))
 	if err != nil {
 		return 0
 	}
