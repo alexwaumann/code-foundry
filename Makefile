@@ -199,12 +199,14 @@ gui-dist-stub:
 go-check: go-lint go-test mockgen-check
 
 # pluginsdk/ is its own module (stdlib only, replaced into this one), so ./... does not
-# reach it: vet, staticcheck and test it from its own directory.
+# reach it: vet, staticcheck and test it from its own directory. Its go.mod names an older Go
+# and no toolchain, so on its own it is checked by whichever Go is installed, and the newer vet
+# of the sweep could refuse what passed here: GOTOOLCHAIN makes it the Go of this module.
 go-lint: gui-dist-stub ghostty-vt whisper-cpp
 	@unformatted=$$(gofmt -l cmd internal gui/*.go pluginsdk plugins scripts docs 2>/dev/null); if [ -n "$$unformatted" ]; then echo "gofmt needed:" $$unformatted; exit 1; fi
 	go vet ./...
 	go tool staticcheck ./...
-	cd pluginsdk && go vet ./... && "$$(cd .. && go tool -n staticcheck)" ./...
+	export GOTOOLCHAIN="$$(go env GOVERSION)" && cd pluginsdk && go vet ./... && "$$(cd .. && go tool -n staticcheck)" ./...
 
 ## fuzz: run every plugin fuzz target for FUZZTIME each (default 30s), one after another
 ## (docs/notes/plugins-9-fuzz.md). Not part of check. A failing input lands in the
