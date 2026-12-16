@@ -59,8 +59,9 @@ const stop = cfView.watch("file.stat", { path }, (stat) => {
   unnoticed.
 - A folder, a pipe or a device is `invalid`. Nothing lists a folder.
 - A page reads what the app's File tab reads: the home folder and the temp folders. Refused
-  as `invalid`, also through a symlink: `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.netrc`,
-  `~/.git-credentials` and Code Foundry's own data, except its checkouts and pages.
+  as `invalid`, also through a symlink: Code Foundry's own data, except its checkouts and
+  pages; `~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.azure`, `~/.kube`; and the files where tools keep
+  tokens, such as `~/.netrc`, `~/.npmrc`, `~/.claude.json` and `~/.config/gh/hosts.yml`.
 
 ## A file in React
 

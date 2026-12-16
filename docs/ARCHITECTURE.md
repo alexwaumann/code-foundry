@@ -1559,6 +1559,20 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   and a bundled plugin has no operation of its own (`private_door_test.go`). A trusted HTML
   file's events about threads, projects and workspaces carry what the reads answer. A page
   is told a failure's sentence and its code (`PageErrorText`); the log has the whole error.
+* **The same data without a page** (`data.go`). A plugin's backend reads and watches those
+  resources with the SDK's `Read` and `Watch` (`data/read`, `data/watch`, `data/next`), and
+  anybody at the command line with `data read` and `data watch` (`DataService.Watch`). They join
+  the pages' feeds, so one more watcher costs nothing. The host sends a plugin a value only when
+  it asks for the next one: the values that a slow plugin has not taken never pile up, which
+  would look like a plugin that has stopped reading. An owner has a number of watches at a time
+  (`resourceOwner.limit`): a page 16, a plugin's process 128, the command line 64 for each
+  thread. What lasts only as long as a page (`WhileOpen`) or is about its tab is refused
+  (`Operation.CheckCaller`). `data watch` connects again after a daemon restart, and a plugin
+  starts its watches again in `Init`, as its process ends with the daemon. Nothing here returns a
+  token or a password, and a file that holds one is refused (`preview.Floor`).
+* **Every read is public.** `internal/pageop/coverage_list_test.go` names each rpc, bus topic and
+  read-only command with the resource that gives the same, or with why it has none: a secret,
+  the state of the windows, or plumbing. A new one fails the test until it is there.
 * **Prefetch** (`cfView.prefetch`). A page may ask ahead for a read that the host can keep
   right (`pageapi.Operation.Prefetch`): one that can be watched, whose changes make the daemon
   read again, or one declared `Fixed`, whose arguments name the value itself. The window has the
@@ -1569,7 +1583,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   under way. No value from before a change and no failure is taken. "pr.diff" without its
   `baseSha` is read but not kept: a head alone does not name a patch, as its base can move.
 * **Files for pages** (`file.stat`, `file.read`, `file.url`). A page reads what the File tab reads, less
-  keys in the home folder and the config homes outside their checkouts and pages.
+  keys and saved logins in the home folder and the config homes outside their checkouts and pages.
   `preview.PageFiles` is the one place that says so, and `fsx.Reader` the one way to a file
   for a page: it checks the path the system has for the open file, so no swap of a symlink
   between check and open gets past it. `fsx.ReadSlice` reads a part, which always fits the

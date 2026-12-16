@@ -74,7 +74,7 @@ func TestGitReadsRefuseWhatFileReadDoes(t *testing.T) {
 	for _, file := range []string{".ssh/config", ".SSH/config", ".netrc", ".aws/credentials", ".code-foundry/daemon.token", ".ssh/none", "hard", "link", "dir/config"} {
 		path := filepath.Join(home, file)
 		want := told(r.m.ReadArtifactResource(t.Context(), "file.read", `{"path":"`+path+`"}`))
-		if !strings.HasPrefix(want, "invalid: ") || !strings.Contains(want, "pages may not read keys") {
+		if !strings.HasPrefix(want, "invalid: ") || !strings.Contains(want, "keys and Code Foundry's own data may not be read") {
 			t.Fatalf("file.read of %s: %s", file, want)
 		}
 		for _, side := range sides {

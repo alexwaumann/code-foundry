@@ -21,7 +21,7 @@ var (
 	// PRImage is pr.image.
 	PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage, "A GitHub-hosted raster image from the current pull request.")
 	// PRChecks is pr.checks.
-	PRChecks = read[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage, "A pull request's checks. Only a plugin's page with a linked thread may leave the target out.")
+	PRChecks = read[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage, "A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line.")
 
 	// PRRefresh is pr.refresh.
 	PRRefresh = action[PullRequestTarget, None]("pr.refresh", AnyPage, "Fetches the pull request from GitHub now.")

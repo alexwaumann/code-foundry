@@ -35,6 +35,8 @@ export interface PageRead {
   path: string;
   /** What the window holds the page open by (holdArtifact). */
   view: string;
+  /** A thread that the caller means, without having to name a pull request of it. */
+  thread?: string;
   signal: AbortSignal;
 }
 type Answer = (read: PageRead) => unknown;
@@ -182,8 +184,11 @@ const reads: Record<string, Answer> = {
     return { mime: "image/png", contents: Buffer.from(fixturePng(24, 24)).toString("base64") };
   },
   "pr.checks": (read) => {
-    // A trusted file has no thread whose pull request it could mean.
-    if (read.args.repo === undefined && read.args.number === undefined) throw pageReadRefused("name a pull request with repo and number");
+    if (read.args.repo === undefined && read.args.number === undefined) {
+      // A trusted file has no thread whose pull request it could mean.
+      if (!read.thread) throw pageReadRefused("name a pull request with repo and number");
+      return command(read, "pr.checks", { thread: read.thread });
+    }
     const { repo, number } = target(read.args);
     return command(read, "pr.checks", { "repo-slug": repo, number });
   },

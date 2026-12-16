@@ -59,7 +59,7 @@ func TestPresentClone(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			cl := &cli{stdout: &stdout, stderr: &stderr, interactive: func() bool { return tt.live }}
-			err := presentClone(context.Background(), cl, c, map[string]string{"repo": tt.ref}, tt.json)
+			err := presentClone(context.Background(), cl, c, nil, map[string]string{"repo": tt.ref}, tt.json)
 			switch {
 			case tt.wantErr == errAny && err == nil, tt.wantErr != errAny && !errors.Is(err, tt.wantErr):
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)

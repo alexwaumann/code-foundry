@@ -66,13 +66,13 @@ func Write(w io.Writer, cmds []*v1.Command, self string) {
 	p("")
 	p("## Discover more")
 	p("")
-	p("- `code-foundry help <command>` (or `<command> --help`): every flag of one command.")
+	p("- `code-foundry help <command>` (or `<command> --help`): its flags.")
 	writeTopicLine(w, Topics(cmds))
-	p("- `code-foundry commands`: every command and whether it is available in the current context.")
-	p("- `code-foundry plugin list`: installed plugins; their commands are `plugin <name> <command>`.")
+	p("- `code-foundry commands`: all commands and which are available here.")
+	p("- `code-foundry plugin list`: plugins; their commands are `plugin <name> <command>`.")
 	p("- `code-foundry events --json [--source thread-list] [--since <seq> --since-epoch <epoch>]`: the daemon's events")
-	p("  as JSON lines, resumable; for watching many threads at once.")
-	p("- The API: Connect over the daemon's socket; protos: code-foundry's `proto/codefoundry/v1`.")
+	p("  as JSON lines, resumable; for many threads.")
+	p("- The API: Connect over the daemon's socket (`proto/codefoundry/v1`).")
 }
 
 // writeThreadConventions is `code-foundry guide thread`'s section above its commands.

@@ -5,12 +5,19 @@
 // and what may change it, what the action does, or where the navigation leads.
 //
 // To add an operation: declare it in pluginsdk/pageapi, write its file here, with an init that
-// calls provide, and run `make gen`. The daemon, the page SDK's types, the app's allowlists and
-// the mock's follow from those. An action that the app has a command for needs no more than the
-// line with plugin.ByCommand; any other is a plugin.Actor. A navigation is a plugin.Navigator,
-// provided by where it leads: plugin.ToTab, InWindow or ToThread. If it uses something no
-// provider has yet, add that to Deps and to the daemon's pageProviders, whose test fails until
-// it is there.
+// calls provide, and run `make gen`. The daemon, the page SDK's types, the app's allowlists, the
+// SDK of a plugin's backend, `code-foundry data` and the mock's lists follow from those. The mock
+// daemon answers a read in gui/frontend/mock/pageReads.ts. Last, move what the read now gives to
+// covered in coverage_list_test.go: every rpc, topic and read-only command of the daemon is
+// there, with the resource that gives the same or why there is none. So is every field of the
+// records that a resource gives one by one.
+//
+// A read gives no token, password or key: what it returns is logged, shown and given to models.
+//
+// An action that the app has a command for needs no more than the line with plugin.ByCommand;
+// any other is a plugin.Actor. A navigation is a plugin.Navigator, provided by where it leads:
+// plugin.ToTab, InWindow or ToThread. If an operation uses something no provider has yet, add
+// that to Deps and to the daemon's pageProviders, whose test fails until it is there.
 package pageop
 
 import (

@@ -86,14 +86,17 @@ func tooLarge(limit int) error {
 	return fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.TooLarge, "resource exceeds %d MiB", limit>>20))
 }
 
-// resourceOwner has a budget of watches: an installation page, or one view of an artifact.
+// resourceOwner has a budget of watches: an installation page, one view of an artifact, or one
+// who has no page, a plugin's backend or a caller at the command line (data.go).
 type resourceOwner struct {
 	page             *FrontendPage
 	artifactDocument string
+	backend          *backendData
+	caller           string
 }
 
-// ends are closed when the owner is over, and with it all that it watches. An artifact's watch
-// ends with the context of its call.
+// ends are closed when the owner is over, and with it all that it watches. The watch of anyone
+// but an installation page ends with the context of its call.
 func (o resourceOwner) ends() (done, stop <-chan struct{}) {
 	if o.page == nil {
 		return nil, nil
@@ -205,8 +208,8 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 		return nil, staleVersionError{}
 	default:
 	}
-	if p.counts[owner] >= maxWatches {
-		return nil, fmt.Errorf("%w: too many subscriptions for this page", ErrFailedPrecondition)
+	if p.counts[owner] >= owner.limit() {
+		return nil, owner.full()
 	}
 	if p.counts == nil {
 		p.counts = make(map[resourceOwner]int)

@@ -35,6 +35,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/skills"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func main() {
@@ -110,6 +111,10 @@ func run(ctx context.Context, out string) error {
 	if err != nil {
 		return err
 	}
+	data, err := dataResources(ctx, reg)
+	if err != nil {
+		return err
+	}
 	return errors.Join(
 		write(filepath.Join(out, "commands.json"), cmds.Msg),
 		write(filepath.Join(out, "settings-schema.json"), schema.Msg),
@@ -117,6 +122,7 @@ func run(ctx context.Context, out string) error {
 		writeJSON(filepath.Join(out, "settings-rules.json"), rules),
 		writeJSON(filepath.Join(out, "models.json"), models()),
 		writeJSON(filepath.Join(out, "capabilities.json"), caps),
+		writeJSON(filepath.Join(out, "data-resources.json"), data),
 		writeJSON(filepath.Join(out, "plugin-facts.json"), plugin.HostFactNames()),
 		writeJSON(filepath.Join(out, "artifact-events.json"), api.ArtifactEventSources()),
 	)
@@ -229,6 +235,54 @@ func capabilities(ctx context.Context, reg *command.Registry) (Capabilities, err
 		return out, fmt.Errorf("daemon.capabilities: JSON is %T", res.JSON)
 	}
 	out.Groups = idx.Groups
+	return out, nil
+}
+
+// DataResources is what data.list prints, and which of the pages' operations it has none of.
+type DataResources struct {
+	// Text is the list without a resource's name, and Resources its JSON with --paths.
+	Text      string          `json:"text"`
+	Resources json.RawMessage `json:"resources"`
+	// Texts are what it says about each resource alone, without its paths.
+	Texts map[string]string `json:"texts"`
+	// Refused says why an operation cannot be read by a caller without a page, and Unwatched
+	// why one that can be read cannot be watched.
+	Refused   map[string]string `json:"refused"`
+	Unwatched map[string]string `json:"unwatched"`
+}
+
+// dataResources runs data.list on reg, for all and for each.
+func dataResources(ctx context.Context, reg *command.Registry) (DataResources, error) {
+	out := DataResources{Texts: map[string]string{}, Refused: map[string]string{}, Unwatched: map[string]string{}}
+	list := func(args map[string]string) (command.Result, error) {
+		return reg.Invoke(ctx, command.Context{}, "data.list", args)
+	}
+	res, err := list(nil)
+	if err != nil {
+		return out, err
+	}
+	out.Text = res.Message
+	if res, err = list(map[string]string{"paths": "true"}); err != nil {
+		return out, err
+	}
+	js, err := res.EncodeJSON()
+	if err != nil {
+		return out, err
+	}
+	out.Resources = json.RawMessage(js)
+	for _, op := range pageapi.Operations() {
+		if err := op.CheckCaller(false); err != nil {
+			out.Refused[op.Name] = err.Error()
+			continue
+		}
+		if err := op.CheckCaller(true); err != nil {
+			out.Unwatched[op.Name] = err.Error()
+		}
+		if res, err = list(map[string]string{"resource": op.Name}); err != nil {
+			return out, err
+		}
+		out.Texts[op.Name] = res.Message
+	}
 	return out, nil
 }
 

@@ -222,6 +222,25 @@
     "daemon.version": {
       "noKeybinding": true
     },
+    "data.list": {
+      "noKeybinding": true
+    },
+    "data.read": {
+      "noKeybinding": true,
+      "args": {
+        "resource": {
+          "required": true
+        }
+      }
+    },
+    "data.watch": {
+      "noKeybinding": true,
+      "args": {
+        "resource": {
+          "required": true
+        }
+      }
+    },
     "dictation.allow": {
       "computed": [
         "when",

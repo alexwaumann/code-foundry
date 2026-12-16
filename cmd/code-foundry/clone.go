@@ -18,7 +18,7 @@ import (
 // verb has parsed and validated its flags. The command itself still comes from the
 // registry (name, args, help); only the presentation differs, like the GUI's presenters
 // (gui/frontend/src/keys/bindings.ts).
-type cliPresenter func(ctx context.Context, cl *cli, c *client.Client, vals map[string]string, asJSON bool) error
+type cliPresenter func(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiContext, vals map[string]string, asJSON bool) error
 
 // cliPresenters maps command names to their CLI presentation.
 var cliPresenters = map[string]cliPresenter{
@@ -28,11 +28,13 @@ var cliPresenters = map[string]cliPresenter{
 	// search.agent streams SearchService.Watch so the run's steps and hits show as they
 	// come (search.go).
 	"search.agent": presentAgentSearch,
+	// data.watch streams DataService.Watch (data.go).
+	"data.watch": presentDataWatch,
 }
 
 // presentClone clones vals["repo"] (owner/repo or an https://github.com URL), printing
 // gh's progress to stderr and the result to stdout.
-func presentClone(ctx context.Context, cl *cli, c *client.Client, vals map[string]string, asJSON bool) error {
+func presentClone(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContext, vals map[string]string, asJSON bool) error {
 	const name = "project.clone"
 	owner, repoName, err := gh.ParseRepoRef(vals["repo"])
 	if err != nil {

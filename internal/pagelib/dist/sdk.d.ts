@@ -931,7 +931,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           FilePart
       ];
-      /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys in the home folder and Code Foundry's own data. */
+      /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data. */
       "file.stat": [FileTarget, FileInfo];
       /** An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the revision is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
       "file.url": [FileTarget, FileAddress];
@@ -1027,7 +1027,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           GetBranchPullRequestsResponse
       ];
-      /** A pull request's checks. Only a plugin's page with a linked thread may leave the target out. */
+      /** A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line. */
       "pr.checks": [
           {
               /** owner/name */

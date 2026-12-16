@@ -34,6 +34,7 @@ var readOnly = []string{
 	"action.last", "action.list", "action.runs", "action.wait",
 	"app.version",
 	"daemon.capabilities", "daemon.status", "daemon.version",
+	"data.list", "data.read", "data.watch",
 	"dictation.status",
 	"ember.board", "ember.archive.list", "ember.archive.read", "ember.reset.review",
 	"ember.followup.list",

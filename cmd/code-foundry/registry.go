@@ -375,7 +375,7 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		return present(ctx, cl, c, vals, *asJSON)
+		return present(ctx, cl, c, uctx, vals, *asJSON)
 	}
 	start := time.Now()
 	res, err := cl.invoke(ctx, cmd, uctx, vals, *yes)
@@ -384,6 +384,9 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 	}
 	if te := (*timeoutError)(nil); errors.As(err, &te) && *asJSON {
 		fmt.Fprintln(cl.stdout, timeoutJSON(te))
+	}
+	if de := (*dataError)(nil); errors.As(err, &de) && *asJSON {
+		fmt.Fprintln(cl.stdout, de.line())
 	}
 	if err != nil {
 		return err
@@ -495,6 +498,9 @@ func (cl *cli) invokeFailed(name string, err error) error {
 	// A store's sentinel ("invalid argument: ...", "failed precondition: ...") repeats
 	// the code in words; the exit status already says it.
 	msg = strings.TrimPrefix(msg, strings.ReplaceAll(ce.Code().String(), "_", " ")+": ")
+	if code := readFailure(ce); code != "" {
+		return cl.dataFailed(name, code, msg)
+	}
 	if commandFailed(ce) {
 		// The command's own failure (a plugin's error, its plugin down): its words, exit 1.
 		fmt.Fprintf(cl.stderr, "code-foundry %s: %s\n", name, msg)

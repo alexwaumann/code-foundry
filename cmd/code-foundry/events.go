@@ -50,15 +50,8 @@ func runEvents(ctx context.Context, cl *cli, args []string) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := cl.untilStdinCloses(ctx)
 	defer cancel()
-	if f, ok := cl.stdin.(*os.File); ok && isPipe(f) {
-		// A supervising process ends the stream by closing the pipe.
-		go func() {
-			_, _ = io.Copy(io.Discard, f)
-			cancel()
-		}()
-	}
 	stream, err := c.Events.Watch(ctx, connect.NewRequest(&v1.WatchEventsRequest{Sources: sources, SinceSeq: *since, SinceEpoch: *sinceEpoch, ClientKind: v1.ClientKind_CLIENT_KIND_CLI}))
 	if err != nil {
 		return cl.eventsFailed(ctx, err)
@@ -118,6 +111,19 @@ func (cl *cli) eventsFailed(ctx context.Context, err error) error {
 		return nil
 	}
 	return fmt.Errorf("events: %w", err)
+}
+
+// untilStdinCloses is ctx for a verb that prints until it is stopped: a supervising process
+// ends it by closing the pipe that is its stdin.
+func (cl *cli) untilStdinCloses(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(ctx)
+	if f, ok := cl.stdin.(*os.File); ok && isPipe(f) {
+		go func() {
+			_, _ = io.Copy(io.Discard, f)
+			cancel()
+		}()
+	}
+	return ctx, cancel
 }
 
 func isPipe(f *os.File) bool {

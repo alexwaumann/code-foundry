@@ -1,0 +1,1291 @@
+{
+  "text": "NAME            WATCH  ARGUMENTS                                                                WHAT\nfile.read       -      path, [base], [offset], [length], [tail], [revision], [after]            The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.\nfile.stat       yes    path, [base]                                                             What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.\ngit.changes     yes    projectId, worktree                                                      A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.\ngit.commit      -      projectId, worktree, commit                                              One commit with its whole message, author, date and parents. A commit never changes, so ask once.\ngit.compare     -      projectId, worktree, [base], [head], [paths], [after]                    The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.\ngit.file        -      projectId, worktree, source, path, [revision]                            One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.\ngit.log         -      projectId, worktree, [base], [head], [after]                             The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.\ngit.refs        -      projectId, [after]                                                       A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them.\ngit.worktrees   yes    projectId                                                                A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.\npr.branch       yes    repo, branch                                                             The user's pull requests for one branch of a repository.\npr.checks       -      [repo], [number], [thread]                                               A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line.\npr.dashboard    yes    [projects]                                                               The user's pull requests, the reviews asked of them and their recent activity.\npr.detail       yes    repo, number                                                             One pull request with its reviews, conversations, commits and checks.\npr.diff         -      repo, number, headSha, [baseSha], [part], [revision]                     One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits.\npr.file         -      repo, number, headSha, path                                              One file of the head repository at a pull request's head commit.\npr.image        -      repo, number, url                                                        A GitHub-hosted raster image from the current pull request.\npr.reviewers    yes    repo, number, [query]                                                    Who can be asked to review a pull request, narrowed by a search.\npr.viewer       yes    -                                                                        The GitHub account the user is signed in to.\nproject.list    -      -                                                                        The user's projects.\nthread.get      -      [id]                                                                     One thread.\nthread.list     -      [archived], [status], [state], [project], [workspace], [label], [limit]  The user's threads, all or those a filter matches.\nworkspace.list  -      -                                                                        The user's workspaces.",
+  "resources": [
+    {
+      "name": "file.read",
+      "doc": "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.",
+      "watch": false,
+      "args": [
+        {
+          "name": "path",
+          "type": "string",
+          "doc": "Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character."
+        },
+        {
+          "name": "base",
+          "type": "string",
+          "optional": true,
+          "doc": "The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it."
+        },
+        {
+          "name": "offset",
+          "type": "number",
+          "optional": true,
+          "doc": "The byte to begin at. One past the end gives an empty part at the end."
+        },
+        {
+          "name": "length",
+          "type": "number",
+          "optional": true,
+          "doc": "The most bytes to read: 1 MiB if left out, and never more, but at least one character of a text. A part can be shorter, so go by next."
+        },
+        {
+          "name": "tail",
+          "type": "bool",
+          "optional": true,
+          "doc": "Read the last length bytes in place of an offset, for text from the first line that begins in them."
+        },
+        {
+          "name": "revision",
+          "type": "string",
+          "optional": true,
+          "doc": "Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first."
+        },
+        {
+          "name": "after",
+          "type": "string",
+          "optional": true,
+          "doc": "The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows."
+        }
+      ],
+      "paths": [
+        "revision",
+        "size",
+        "offset",
+        "next",
+        "mark",
+        "binary",
+        "text",
+        "contents"
+      ]
+    },
+    {
+      "name": "file.stat",
+      "doc": "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.",
+      "watch": true,
+      "args": [
+        {
+          "name": "path",
+          "type": "string",
+          "doc": "Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character."
+        },
+        {
+          "name": "base",
+          "type": "string",
+          "optional": true,
+          "doc": "The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it."
+        }
+      ],
+      "paths": [
+        "path",
+        "realPath",
+        "exists",
+        "isDir",
+        "size",
+        "modifiedAt",
+        "revision",
+        "mime",
+        "media",
+        "outsideHome",
+        "editable"
+      ]
+    },
+    {
+      "name": "git.changes",
+      "doc": "A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.",
+      "watch": true,
+      "args": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "doc": "The project's id, as project.list gives it."
+        },
+        {
+          "name": "worktree",
+          "type": "string",
+          "doc": "The checkout's path, as git.worktrees gives it."
+        }
+      ],
+      "paths": [
+        "revision"
+      ]
+    },
+    {
+      "name": "git.commit",
+      "doc": "One commit with its whole message, author, date and parents. A commit never changes, so ask once.",
+      "watch": false,
+      "args": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "doc": "The project's id, as project.list gives it."
+        },
+        {
+          "name": "worktree",
+          "type": "string",
+          "doc": "The checkout's path, as git.worktrees gives it."
+        },
+        {
+          "name": "commit",
+          "type": "string",
+          "doc": "The full SHA, as git.log, git.compare or git.worktrees gives it. Anything else is invalid."
+        }
+      ],
+      "paths": [
+        "commit",
+        "shortCommit",
+        "parents",
+        "shallow",
+        "subject",
+        "author",
+        "authoredAt",
+        "authorEmail",
+        "body"
+      ]
+    },
+    {
+      "name": "git.compare",
+      "doc": "The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.",
+      "watch": false,
+      "args": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "doc": "The project's id, as project.list gives it."
+        },
+        {
+          "name": "worktree",
+          "type": "string",
+          "doc": "The checkout's path, as git.worktrees gives it."
+        },
+        {
+          "name": "base",
+          "type": "{kind, [ref]}",
+          "optional": true,
+          "doc": "The old side. {kind: \"merge-base\"} if left out."
+        },
+        {
+          "name": "head",
+          "type": "{kind, [ref]}",
+          "optional": true,
+          "doc": "The new side. {kind: \"working-tree\"} if left out. Without both the comparison is everything the branch changed, committed or not."
+        },
+        {
+          "name": "paths",
+          "type": "list of string",
+          "optional": true,
+          "doc": "Only these files and folders, relative to the checkout. They are names, not patterns. One that file.read refuses is invalid."
+        },
+        {
+          "name": "after",
+          "type": "string",
+          "optional": true,
+          "doc": "next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it."
+        }
+      ],
+      "paths": [
+        "base",
+        "base.kind",
+        "base.ref",
+        "base.commit",
+        "head",
+        "head.kind",
+        "head.ref",
+        "head.commit",
+        "files",
+        "files.path",
+        "files.oldPath",
+        "files.status",
+        "files.added",
+        "files.deleted",
+        "files.binary",
+        "files.submodule",
+        "files.baseRevision",
+        "files.headRevision",
+        "next",
+        "totals",
+        "totals.files",
+        "totals.added",
+        "totals.deleted",
+        "skippedNames",
+        "refusedFiles",
+        "unmatchedPaths"
+      ]
+    },
+    {
+      "name": "git.file",
+      "doc": "One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.",
+      "watch": false,
+      "args": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "doc": "The project's id, as project.list gives it."
+        },
+        {
+          "name": "worktree",
+          "type": "string",
+          "doc": "The checkout's path, as git.worktrees gives it."
+        },
+        {
+          "name": "source",
+          "type": "{kind, [ref]}",
+          "doc": "The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: \"ref\", ref: commit}."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "doc": "Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side."
+        },
+        {
+          "name": "revision",
+          "type": "string",
+          "optional": true,
+          "doc": "Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again."
+        }
+      ],
+      "paths": [
+        "exists",
+        "revision",
+        "size",
+        "binary",
+        "submodule",
+        "truncated",
+        "text",
+        "contents"
+      ]
+    },
+    {
+      "name": "git.log",
+      "doc": "The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.",
+      "watch": false,
+      "args": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "doc": "The project's id, as project.list gives it."
+        },
+        {
+          "name": "worktree",
+          "type": "string",
+          "doc": "The checkout's path, as git.worktrees gives it."
+        },
+        {
+          "name": "base",
+          "type": "{kind, [ref]}",
+          "optional": true,
+          "doc": "The side whose commits are left out. {kind: \"merge-base\"} if left out. {kind: \"empty\"} leaves out none, so that the result is the whole history of head."
+        },
+        {
+          "name": "head",
+          "type": "{kind, [ref]}",
+          "optional": true,
+          "doc": "The side whose commits are listed. {kind: \"working-tree\"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed."
+        },
+        {
+          "name": "after",
+          "type": "string",
+          "optional": true,
+          "doc": "next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it."
+        }
+      ],
+      "paths": [
+        "base",
+        "base.kind",
+        "base.ref",
+        "base.commit",
+        "head",
+        "head.kind",
+        "head.ref",
+        "head.commit",
+        "commits",
+        "commits.commit",
+        "commits.shortCommit",
+        "commits.parents",
+        "commits.shallow",
+        "commits.subject",
+        "commits.author",
+        "commits.authoredAt",
+        "next",
+        "total"
+      ]
+    },
+    {
+      "name": "git.refs",
+      "doc": "A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them.",
+      "watch": false,
+      "args": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "doc": "The project's id, as project.list gives it."
+        },
+        {
+          "name": "after",
+          "type": "string",
+          "optional": true,
+          "doc": "next of the page before. If the branches are others by now, the error is changed: start again without it."
+        }
+      ],
+      "paths": [
+        "defaultBranch",
+        "defaultRef",
+        "refs",
+        "refs.name",
+        "refs.remote",
+        "next",
+        "total"
+      ]
+    },
+    {
+      "name": "git.worktrees",
+      "doc": "A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.",
+      "watch": true,
+      "args": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "doc": "Any registered project's id, as project.list gives it."
+        }
+      ],
+      "paths": [
+        "state",
+        "defaultBranch",
+        "remotes",
+        "worktrees",
+        "worktrees.path",
+        "worktrees.main",
+        "worktrees.managed",
+        "worktrees.branch",
+        "worktrees.head",
+        "worktrees.state",
+        "worktrees.error",
+        "worktrees.readAt",
+        "worktrees.status",
+        "worktrees.status.staged",
+        "worktrees.status.modified",
+        "worktrees.status.untracked",
+        "worktrees.status.conflicted",
+        "worktrees.status.upstream",
+        "worktrees.status.upstream.name",
+        "worktrees.status.upstream.gone",
+        "worktrees.status.upstream.ahead",
+        "worktrees.status.upstream.behind",
+        "worktrees.status.base",
+        "worktrees.status.base.name",
+        "worktrees.status.base.ahead",
+        "worktrees.status.base.behind",
+        "worktrees.status.base.landed",
+        "worktrees.status.operation",
+        "worktrees.status.operation.kind",
+        "worktrees.status.operation.step",
+        "worktrees.status.operation.total",
+        "worktrees.status.operation.branch"
+      ]
+    },
+    {
+      "name": "pr.branch",
+      "doc": "The user's pull requests for one branch of a repository.",
+      "watch": true,
+      "args": [
+        {
+          "name": "repo",
+          "type": "string",
+          "doc": "owner/name"
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "doc": "The head branch."
+        }
+      ],
+      "paths": [
+        "pullRequests",
+        "pullRequests.repoSlug",
+        "pullRequests.number",
+        "pullRequests.title",
+        "pullRequests.author",
+        "pullRequests.headRef",
+        "pullRequests.headSha",
+        "pullRequests.baseRef",
+        "pullRequests.draft",
+        "pullRequests.reviewDecision",
+        "pullRequests.mergeable",
+        "pullRequests.mergeStateStatus",
+        "pullRequests.isCrossRepository",
+        "pullRequests.headRepoSlug",
+        "pullRequests.url",
+        "pullRequests.updatedAt",
+        "pullRequests.checks",
+        "pullRequests.checks.state",
+        "pullRequests.checks.total",
+        "pullRequests.checks.passed",
+        "pullRequests.checks.failed",
+        "pullRequests.checks.pending",
+        "pullRequests.checks.skipped",
+        "pullRequests.state",
+        "pullRequests.createdAt",
+        "pullRequests.mergedAt",
+        "pullRequests.additions",
+        "pullRequests.deletions",
+        "pullRequests.changedFiles",
+        "pullRequests.commentCount",
+        "pullRequests.reviewCount",
+        "pullRequests.latestReviews",
+        "pullRequests.latestReviews.author",
+        "pullRequests.latestReviews.state",
+        "pullRequests.latestReviews.submittedAt",
+        "pullRequests.latestReviews.commitSha",
+        "pullRequests.reviewRequests",
+        "pullRequests.partial",
+        "pullRequests.baseSha",
+        "fetchedAt",
+        "lastError"
+      ]
+    },
+    {
+      "name": "pr.checks",
+      "doc": "A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line.",
+      "watch": false,
+      "args": [
+        {
+          "name": "repo",
+          "type": "string",
+          "optional": true,
+          "doc": "owner/name"
+        },
+        {
+          "name": "number",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "thread",
+          "type": "string",
+          "optional": true,
+          "doc": "The thread's id. Yours if left out."
+        }
+      ],
+      "paths": [
+        "repo",
+        "number",
+        "url",
+        "headSha",
+        "fetchedAt",
+        "lastError",
+        "checks",
+        "checks.name",
+        "checks.workflow",
+        "checks.status",
+        "checks.conclusion",
+        "checks.app",
+        "checks.provider",
+        "checks.url",
+        "checks.startedAt",
+        "checks.completedAt",
+        "checksTruncated"
+      ]
+    },
+    {
+      "name": "pr.dashboard",
+      "doc": "The user's pull requests, the reviews asked of them and their recent activity.",
+      "watch": true,
+      "args": [
+        {
+          "name": "projects",
+          "type": "bool",
+          "optional": true,
+          "doc": "Also the pull requests of the user's projects, by anyone."
+        }
+      ],
+      "paths": [
+        "viewer",
+        "viewer.login",
+        "viewer.name",
+        "viewer.avatarUrl",
+        "viewer.url",
+        "authenticated",
+        "authored",
+        "authored.repoSlug",
+        "authored.number",
+        "authored.title",
+        "authored.author",
+        "authored.headRef",
+        "authored.headSha",
+        "authored.baseRef",
+        "authored.draft",
+        "authored.reviewDecision",
+        "authored.mergeable",
+        "authored.mergeStateStatus",
+        "authored.isCrossRepository",
+        "authored.headRepoSlug",
+        "authored.url",
+        "authored.updatedAt",
+        "authored.checks",
+        "authored.checks.state",
+        "authored.checks.total",
+        "authored.checks.passed",
+        "authored.checks.failed",
+        "authored.checks.pending",
+        "authored.checks.skipped",
+        "authored.state",
+        "authored.createdAt",
+        "authored.mergedAt",
+        "authored.additions",
+        "authored.deletions",
+        "authored.changedFiles",
+        "authored.commentCount",
+        "authored.reviewCount",
+        "authored.latestReviews",
+        "authored.latestReviews.author",
+        "authored.latestReviews.state",
+        "authored.latestReviews.submittedAt",
+        "authored.latestReviews.commitSha",
+        "authored.reviewRequests",
+        "authored.partial",
+        "authored.baseSha",
+        "reviewRequested",
+        "reviewRequested.repoSlug",
+        "reviewRequested.number",
+        "reviewRequested.title",
+        "reviewRequested.author",
+        "reviewRequested.headRef",
+        "reviewRequested.headSha",
+        "reviewRequested.baseRef",
+        "reviewRequested.draft",
+        "reviewRequested.reviewDecision",
+        "reviewRequested.mergeable",
+        "reviewRequested.mergeStateStatus",
+        "reviewRequested.isCrossRepository",
+        "reviewRequested.headRepoSlug",
+        "reviewRequested.url",
+        "reviewRequested.updatedAt",
+        "reviewRequested.checks",
+        "reviewRequested.checks.state",
+        "reviewRequested.checks.total",
+        "reviewRequested.checks.passed",
+        "reviewRequested.checks.failed",
+        "reviewRequested.checks.pending",
+        "reviewRequested.checks.skipped",
+        "reviewRequested.state",
+        "reviewRequested.createdAt",
+        "reviewRequested.mergedAt",
+        "reviewRequested.additions",
+        "reviewRequested.deletions",
+        "reviewRequested.changedFiles",
+        "reviewRequested.commentCount",
+        "reviewRequested.reviewCount",
+        "reviewRequested.latestReviews",
+        "reviewRequested.latestReviews.author",
+        "reviewRequested.latestReviews.state",
+        "reviewRequested.latestReviews.submittedAt",
+        "reviewRequested.latestReviews.commitSha",
+        "reviewRequested.reviewRequests",
+        "reviewRequested.partial",
+        "reviewRequested.baseSha",
+        "recentlyMerged",
+        "recentlyMerged.repoSlug",
+        "recentlyMerged.number",
+        "recentlyMerged.title",
+        "recentlyMerged.author",
+        "recentlyMerged.headRef",
+        "recentlyMerged.headSha",
+        "recentlyMerged.baseRef",
+        "recentlyMerged.draft",
+        "recentlyMerged.reviewDecision",
+        "recentlyMerged.mergeable",
+        "recentlyMerged.mergeStateStatus",
+        "recentlyMerged.isCrossRepository",
+        "recentlyMerged.headRepoSlug",
+        "recentlyMerged.url",
+        "recentlyMerged.updatedAt",
+        "recentlyMerged.checks",
+        "recentlyMerged.checks.state",
+        "recentlyMerged.checks.total",
+        "recentlyMerged.checks.passed",
+        "recentlyMerged.checks.failed",
+        "recentlyMerged.checks.pending",
+        "recentlyMerged.checks.skipped",
+        "recentlyMerged.state",
+        "recentlyMerged.createdAt",
+        "recentlyMerged.mergedAt",
+        "recentlyMerged.additions",
+        "recentlyMerged.deletions",
+        "recentlyMerged.changedFiles",
+        "recentlyMerged.commentCount",
+        "recentlyMerged.reviewCount",
+        "recentlyMerged.latestReviews",
+        "recentlyMerged.latestReviews.author",
+        "recentlyMerged.latestReviews.state",
+        "recentlyMerged.latestReviews.submittedAt",
+        "recentlyMerged.latestReviews.commitSha",
+        "recentlyMerged.reviewRequests",
+        "recentlyMerged.partial",
+        "recentlyMerged.baseSha",
+        "stats",
+        "stats.months",
+        "stats.months.month",
+        "stats.months.commits",
+        "stats.months.merged",
+        "stats.commitsSource",
+        "stats.fetchedAt",
+        "stats.lastError",
+        "fetchedAt",
+        "lastError",
+        "trackedSlugs",
+        "reviewed",
+        "reviewed.repoSlug",
+        "reviewed.number",
+        "reviewed.title",
+        "reviewed.author",
+        "reviewed.headRef",
+        "reviewed.headSha",
+        "reviewed.baseRef",
+        "reviewed.draft",
+        "reviewed.reviewDecision",
+        "reviewed.mergeable",
+        "reviewed.mergeStateStatus",
+        "reviewed.isCrossRepository",
+        "reviewed.headRepoSlug",
+        "reviewed.url",
+        "reviewed.updatedAt",
+        "reviewed.checks",
+        "reviewed.checks.state",
+        "reviewed.checks.total",
+        "reviewed.checks.passed",
+        "reviewed.checks.failed",
+        "reviewed.checks.pending",
+        "reviewed.checks.skipped",
+        "reviewed.state",
+        "reviewed.createdAt",
+        "reviewed.mergedAt",
+        "reviewed.additions",
+        "reviewed.deletions",
+        "reviewed.changedFiles",
+        "reviewed.commentCount",
+        "reviewed.reviewCount",
+        "reviewed.latestReviews",
+        "reviewed.latestReviews.author",
+        "reviewed.latestReviews.state",
+        "reviewed.latestReviews.submittedAt",
+        "reviewed.latestReviews.commitSha",
+        "reviewed.reviewRequests",
+        "reviewed.partial",
+        "reviewed.baseSha",
+        "dashboardsDisabled",
+        "projectOpen",
+        "projectOpen.pullRequests",
+        "projectOpen.pullRequests.repoSlug",
+        "projectOpen.pullRequests.number",
+        "projectOpen.pullRequests.title",
+        "projectOpen.pullRequests.author",
+        "projectOpen.pullRequests.headRef",
+        "projectOpen.pullRequests.headSha",
+        "projectOpen.pullRequests.baseRef",
+        "projectOpen.pullRequests.draft",
+        "projectOpen.pullRequests.reviewDecision",
+        "projectOpen.pullRequests.mergeable",
+        "projectOpen.pullRequests.mergeStateStatus",
+        "projectOpen.pullRequests.isCrossRepository",
+        "projectOpen.pullRequests.headRepoSlug",
+        "projectOpen.pullRequests.url",
+        "projectOpen.pullRequests.updatedAt",
+        "projectOpen.pullRequests.checks",
+        "projectOpen.pullRequests.checks.state",
+        "projectOpen.pullRequests.checks.total",
+        "projectOpen.pullRequests.checks.passed",
+        "projectOpen.pullRequests.checks.failed",
+        "projectOpen.pullRequests.checks.pending",
+        "projectOpen.pullRequests.checks.skipped",
+        "projectOpen.pullRequests.state",
+        "projectOpen.pullRequests.createdAt",
+        "projectOpen.pullRequests.mergedAt",
+        "projectOpen.pullRequests.additions",
+        "projectOpen.pullRequests.deletions",
+        "projectOpen.pullRequests.changedFiles",
+        "projectOpen.pullRequests.commentCount",
+        "projectOpen.pullRequests.reviewCount",
+        "projectOpen.pullRequests.latestReviews",
+        "projectOpen.pullRequests.latestReviews.author",
+        "projectOpen.pullRequests.latestReviews.state",
+        "projectOpen.pullRequests.latestReviews.submittedAt",
+        "projectOpen.pullRequests.latestReviews.commitSha",
+        "projectOpen.pullRequests.reviewRequests",
+        "projectOpen.pullRequests.partial",
+        "projectOpen.pullRequests.baseSha",
+        "projectOpen.totalCount",
+        "projectOpen.searchUrl",
+        "projectMerged",
+        "projectMerged.pullRequests",
+        "projectMerged.pullRequests.repoSlug",
+        "projectMerged.pullRequests.number",
+        "projectMerged.pullRequests.title",
+        "projectMerged.pullRequests.author",
+        "projectMerged.pullRequests.headRef",
+        "projectMerged.pullRequests.headSha",
+        "projectMerged.pullRequests.baseRef",
+        "projectMerged.pullRequests.draft",
+        "projectMerged.pullRequests.reviewDecision",
+        "projectMerged.pullRequests.mergeable",
+        "projectMerged.pullRequests.mergeStateStatus",
+        "projectMerged.pullRequests.isCrossRepository",
+        "projectMerged.pullRequests.headRepoSlug",
+        "projectMerged.pullRequests.url",
+        "projectMerged.pullRequests.updatedAt",
+        "projectMerged.pullRequests.checks",
+        "projectMerged.pullRequests.checks.state",
+        "projectMerged.pullRequests.checks.total",
+        "projectMerged.pullRequests.checks.passed",
+        "projectMerged.pullRequests.checks.failed",
+        "projectMerged.pullRequests.checks.pending",
+        "projectMerged.pullRequests.checks.skipped",
+        "projectMerged.pullRequests.state",
+        "projectMerged.pullRequests.createdAt",
+        "projectMerged.pullRequests.mergedAt",
+        "projectMerged.pullRequests.additions",
+        "projectMerged.pullRequests.deletions",
+        "projectMerged.pullRequests.changedFiles",
+        "projectMerged.pullRequests.commentCount",
+        "projectMerged.pullRequests.reviewCount",
+        "projectMerged.pullRequests.latestReviews",
+        "projectMerged.pullRequests.latestReviews.author",
+        "projectMerged.pullRequests.latestReviews.state",
+        "projectMerged.pullRequests.latestReviews.submittedAt",
+        "projectMerged.pullRequests.latestReviews.commitSha",
+        "projectMerged.pullRequests.reviewRequests",
+        "projectMerged.pullRequests.partial",
+        "projectMerged.pullRequests.baseSha",
+        "projectMerged.totalCount",
+        "projectMerged.searchUrl",
+        "projectsFetchedAt",
+        "projectsLastError"
+      ]
+    },
+    {
+      "name": "pr.detail",
+      "doc": "One pull request with its reviews, conversations, commits and checks.",
+      "watch": true,
+      "args": [
+        {
+          "name": "repo",
+          "type": "string",
+          "doc": "owner/name"
+        },
+        {
+          "name": "number",
+          "type": "number"
+        }
+      ],
+      "paths": [
+        "detail",
+        "detail.pullRequest",
+        "detail.pullRequest.repoSlug",
+        "detail.pullRequest.number",
+        "detail.pullRequest.title",
+        "detail.pullRequest.author",
+        "detail.pullRequest.headRef",
+        "detail.pullRequest.headSha",
+        "detail.pullRequest.baseRef",
+        "detail.pullRequest.draft",
+        "detail.pullRequest.reviewDecision",
+        "detail.pullRequest.mergeable",
+        "detail.pullRequest.mergeStateStatus",
+        "detail.pullRequest.isCrossRepository",
+        "detail.pullRequest.headRepoSlug",
+        "detail.pullRequest.url",
+        "detail.pullRequest.updatedAt",
+        "detail.pullRequest.checks",
+        "detail.pullRequest.checks.state",
+        "detail.pullRequest.checks.total",
+        "detail.pullRequest.checks.passed",
+        "detail.pullRequest.checks.failed",
+        "detail.pullRequest.checks.pending",
+        "detail.pullRequest.checks.skipped",
+        "detail.pullRequest.state",
+        "detail.pullRequest.createdAt",
+        "detail.pullRequest.mergedAt",
+        "detail.pullRequest.additions",
+        "detail.pullRequest.deletions",
+        "detail.pullRequest.changedFiles",
+        "detail.pullRequest.commentCount",
+        "detail.pullRequest.reviewCount",
+        "detail.pullRequest.latestReviews",
+        "detail.pullRequest.latestReviews.author",
+        "detail.pullRequest.latestReviews.state",
+        "detail.pullRequest.latestReviews.submittedAt",
+        "detail.pullRequest.latestReviews.commitSha",
+        "detail.pullRequest.reviewRequests",
+        "detail.pullRequest.partial",
+        "detail.pullRequest.baseSha",
+        "detail.body",
+        "detail.labels",
+        "detail.labels.name",
+        "detail.labels.color",
+        "detail.reviewers",
+        "detail.reviewers.login",
+        "detail.reviewers.isTeam",
+        "detail.reviewers.state",
+        "detail.reviewers.submittedAt",
+        "detail.reviewers.requested",
+        "detail.reviewers.stale",
+        "detail.reviewers.avatarUrl",
+        "detail.reviewers.isBot",
+        "detail.commits",
+        "detail.commits.sha",
+        "detail.commits.headline",
+        "detail.commits.authorLogin",
+        "detail.commits.authorName",
+        "detail.commits.committedAt",
+        "detail.commitCount",
+        "detail.comments",
+        "detail.comments.id",
+        "detail.comments.kind",
+        "detail.comments.author",
+        "detail.comments.authorIsBot",
+        "detail.comments.authorAvatarUrl",
+        "detail.comments.body",
+        "detail.comments.createdAt",
+        "detail.comments.url",
+        "detail.comments.path",
+        "detail.comments.reviewState",
+        "detail.comments.reviewId",
+        "detail.commentsTruncated",
+        "detail.reviewThreads",
+        "detail.reviewThreads.id",
+        "detail.reviewThreads.path",
+        "detail.reviewThreads.line",
+        "detail.reviewThreads.side",
+        "detail.reviewThreads.isResolved",
+        "detail.reviewThreads.isOutdated",
+        "detail.reviewThreads.comments",
+        "detail.reviewThreads.comments.id",
+        "detail.reviewThreads.comments.kind",
+        "detail.reviewThreads.comments.author",
+        "detail.reviewThreads.comments.authorIsBot",
+        "detail.reviewThreads.comments.authorAvatarUrl",
+        "detail.reviewThreads.comments.body",
+        "detail.reviewThreads.comments.createdAt",
+        "detail.reviewThreads.comments.url",
+        "detail.reviewThreads.comments.path",
+        "detail.reviewThreads.comments.reviewState",
+        "detail.reviewThreads.comments.reviewId",
+        "detail.reviewThreads.commentsTruncated",
+        "detail.reviewThreadsTruncated",
+        "detail.checks",
+        "detail.checks.name",
+        "detail.checks.workflow",
+        "detail.checks.status",
+        "detail.checks.conclusion",
+        "detail.checks.url",
+        "detail.checks.description",
+        "detail.checks.startedAt",
+        "detail.checks.completedAt",
+        "detail.checks.app",
+        "detail.mergeCommitSha",
+        "detail.mergedBy",
+        "detail.closedAt",
+        "detail.nodeId",
+        "detail.viewerCanUpdate",
+        "detail.fetchedAt",
+        "detail.lastError",
+        "detail.viewerPermission",
+        "detail.labelsTruncated",
+        "detail.reviewersTruncated",
+        "detail.checksTruncated",
+        "detail.mergeMethodsAllowed",
+        "detail.autoMergeEnabled",
+        "detail.defaultBranch",
+        "detail.autoMergeAllowed",
+        "detail.autoMergeMethod",
+        "detail.fetchFailed",
+        "detail.refreshing",
+        "detail.viewerCanClose",
+        "detail.viewerCanReopen"
+      ]
+    },
+    {
+      "name": "pr.diff",
+      "doc": "One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits.",
+      "watch": false,
+      "args": [
+        {
+          "name": "repo",
+          "type": "string",
+          "doc": "owner/name"
+        },
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "headSha",
+          "type": "string",
+          "doc": "The full commit."
+        },
+        {
+          "name": "baseSha",
+          "type": "string",
+          "optional": true,
+          "doc": "The full base commit, as pr.detail has it. The same head has another patch when its base moves, so without it the host keeps no prefetched patch."
+        },
+        {
+          "name": "part",
+          "type": "number",
+          "optional": true,
+          "doc": "Counted from 0. A later part needs the first one's revision."
+        },
+        {
+          "name": "revision",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "paths": [
+        "revision",
+        "headSha",
+        "baseSha",
+        "truncated",
+        "more",
+        "contents"
+      ]
+    },
+    {
+      "name": "pr.file",
+      "doc": "One file of the head repository at a pull request's head commit.",
+      "watch": false,
+      "args": [
+        {
+          "name": "repo",
+          "type": "string",
+          "doc": "owner/name"
+        },
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "headSha",
+          "type": "string",
+          "doc": "The full commit."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "doc": "Relative to the repository."
+        }
+      ],
+      "paths": [
+        "contents",
+        "truncated",
+        "binary",
+        "notFound"
+      ]
+    },
+    {
+      "name": "pr.image",
+      "doc": "A GitHub-hosted raster image from the current pull request.",
+      "watch": false,
+      "args": [
+        {
+          "name": "repo",
+          "type": "string",
+          "doc": "owner/name"
+        },
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "url",
+          "type": "string"
+        }
+      ],
+      "paths": [
+        "mime",
+        "contents"
+      ]
+    },
+    {
+      "name": "pr.reviewers",
+      "doc": "Who can be asked to review a pull request, narrowed by a search.",
+      "watch": true,
+      "args": [
+        {
+          "name": "repo",
+          "type": "string",
+          "doc": "owner/name"
+        },
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "paths": [
+        "candidates",
+        "candidates.id",
+        "candidates.kind",
+        "candidates.login",
+        "candidates.name",
+        "candidates.avatarUrl",
+        "candidates.isRequested"
+      ]
+    },
+    {
+      "name": "pr.viewer",
+      "doc": "The GitHub account the user is signed in to.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "viewer",
+        "viewer.login",
+        "viewer.name",
+        "viewer.avatarUrl",
+        "viewer.url",
+        "authenticated",
+        "fetchedAt",
+        "lastError"
+      ]
+    },
+    {
+      "name": "project.list",
+      "doc": "The user's projects.",
+      "watch": false,
+      "args": [],
+      "paths": [
+        "projects",
+        "projects.id",
+        "projects.path",
+        "projects.name",
+        "projects.defaultBranch",
+        "projects.githubSlug",
+        "projects.git"
+      ]
+    },
+    {
+      "name": "thread.get",
+      "doc": "One thread.",
+      "watch": false,
+      "args": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": true,
+          "doc": "The thread's id. Yours if left out."
+        }
+      ],
+      "paths": [
+        "id",
+        "projectId",
+        "projectIds",
+        "worktreePath",
+        "checkouts",
+        "checkouts.projectId",
+        "checkouts.path",
+        "name",
+        "model",
+        "effort",
+        "state",
+        "status",
+        "createdAt",
+        "lastActivityAt",
+        "statusReason",
+        "branch",
+        "workspaceId",
+        "pinned",
+        "linkedPullRequests",
+        "linkedPullRequests.repo",
+        "linkedPullRequests.number",
+        "linkedPullRequests.url",
+        "statusChangedAt",
+        "archivedAt",
+        "snoozedUntil",
+        "createdBy",
+        "labels",
+        "savedAt",
+        "costUsd",
+        "contextTokens",
+        "contextWindow"
+      ]
+    },
+    {
+      "name": "thread.list",
+      "doc": "The user's threads, all or those a filter matches.",
+      "watch": false,
+      "args": [
+        {
+          "name": "archived",
+          "type": "bool",
+          "optional": true,
+          "doc": "Also the archived ones."
+        },
+        {
+          "name": "status",
+          "type": "busy or idle or attention or error",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "starting or connected or closing or disconnected",
+          "optional": true
+        },
+        {
+          "name": "project",
+          "type": "string",
+          "optional": true,
+          "doc": "An id, a name or an absolute path inside it."
+        },
+        {
+          "name": "workspace",
+          "type": "string",
+          "optional": true,
+          "doc": "An id or a name."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": true,
+          "doc": "Labels separated by commas: the threads that have them all."
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "optional": true,
+          "doc": "At most this many, the most recently active. 50 if left out."
+        }
+      ],
+      "paths": [
+        "threads",
+        "threads.id",
+        "threads.projectId",
+        "threads.projectIds",
+        "threads.worktreePath",
+        "threads.checkouts",
+        "threads.checkouts.projectId",
+        "threads.checkouts.path",
+        "threads.name",
+        "threads.model",
+        "threads.effort",
+        "threads.state",
+        "threads.status",
+        "threads.createdAt",
+        "threads.lastActivityAt",
+        "threads.statusReason",
+        "threads.branch",
+        "threads.workspaceId",
+        "threads.pinned",
+        "threads.linkedPullRequests",
+        "threads.linkedPullRequests.repo",
+        "threads.linkedPullRequests.number",
+        "threads.linkedPullRequests.url",
+        "threads.statusChangedAt",
+        "threads.archivedAt",
+        "threads.snoozedUntil",
+        "threads.createdBy",
+        "threads.labels",
+        "threads.savedAt",
+        "threads.costUsd",
+        "threads.contextTokens",
+        "threads.contextWindow"
+      ]
+    },
+    {
+      "name": "workspace.list",
+      "doc": "The user's workspaces.",
+      "watch": false,
+      "args": [],
+      "paths": [
+        "workspaces",
+        "workspaces.id",
+        "workspaces.name",
+        "workspaces.members",
+        "workspaces.rootPath"
+      ]
+    }
+  ],
+  "texts": {
+    "file.read": "file.read (read only): The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.\n  path: string. Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character.\n  [base]: string. The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it.\n  [offset]: number. The byte to begin at. One past the end gives an empty part at the end.\n  [length]: number. The most bytes to read: 1 MiB if left out, and never more, but at least one character of a text. A part can be shorter, so go by next.\n  [tail]: bool. Read the last length bytes in place of an offset, for text from the first line that begins in them.\n  [revision]: string. Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first.\n  [after]: string. The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows.",
+    "file.stat": "file.stat (read and watch): What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.\n  path: string. Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character.\n  [base]: string. The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it.",
+    "git.changes": "git.changes (read and watch): A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.",
+    "git.commit": "git.commit (read only): One commit with its whole message, author, date and parents. A commit never changes, so ask once.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  commit: string. The full SHA, as git.log, git.compare or git.worktrees gives it. Anything else is invalid.",
+    "git.compare": "git.compare (read only): The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  [base]: {kind, [ref]}. The old side. {kind: \"merge-base\"} if left out.\n  [head]: {kind, [ref]}. The new side. {kind: \"working-tree\"} if left out. Without both the comparison is everything the branch changed, committed or not.\n  [paths]: list of string. Only these files and folders, relative to the checkout. They are names, not patterns. One that file.read refuses is invalid.\n  [after]: string. next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it.",
+    "git.file": "git.file (read only): One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  source: {kind, [ref]}. The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: \"ref\", ref: commit}.\n  path: string. Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side.\n  [revision]: string. Only read this revision, baseRevision or headRevision of git.compare. If the side has another one by now, the error is changed: compare again.",
+    "git.log": "git.log (read only): The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  [base]: {kind, [ref]}. The side whose commits are left out. {kind: \"merge-base\"} if left out. {kind: \"empty\"} leaves out none, so that the result is the whole history of head.\n  [head]: {kind, [ref]}. The side whose commits are listed. {kind: \"working-tree\"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed.\n  [after]: string. next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it.",
+    "git.refs": "git.refs (read only): A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them.\n  projectId: string. The project's id, as project.list gives it.\n  [after]: string. next of the page before. If the branches are others by now, the error is changed: start again without it.",
+    "git.worktrees": "git.worktrees (read and watch): A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.\n  projectId: string. Any registered project's id, as project.list gives it.",
+    "pr.branch": "pr.branch (read and watch): The user's pull requests for one branch of a repository.\n  repo: string. owner/name\n  branch: string. The head branch.",
+    "pr.checks": "pr.checks (read only): A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line.\n  [repo]: string. owner/name\n  [number]: number\n  [thread]: string. The thread's id. Yours if left out.",
+    "pr.dashboard": "pr.dashboard (read and watch): The user's pull requests, the reviews asked of them and their recent activity.\n  [projects]: bool. Also the pull requests of the user's projects, by anyone.",
+    "pr.detail": "pr.detail (read and watch): One pull request with its reviews, conversations, commits and checks.\n  repo: string. owner/name\n  number: number",
+    "pr.diff": "pr.diff (read only): One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits.\n  repo: string. owner/name\n  number: number\n  headSha: string. The full commit.\n  [baseSha]: string. The full base commit, as pr.detail has it. The same head has another patch when its base moves, so without it the host keeps no prefetched patch.\n  [part]: number. Counted from 0. A later part needs the first one's revision.\n  [revision]: string",
+    "pr.file": "pr.file (read only): One file of the head repository at a pull request's head commit.\n  repo: string. owner/name\n  number: number\n  headSha: string. The full commit.\n  path: string. Relative to the repository.",
+    "pr.image": "pr.image (read only): A GitHub-hosted raster image from the current pull request.\n  repo: string. owner/name\n  number: number\n  url: string",
+    "pr.reviewers": "pr.reviewers (read and watch): Who can be asked to review a pull request, narrowed by a search.\n  repo: string. owner/name\n  number: number\n  [query]: string",
+    "pr.viewer": "pr.viewer (read and watch): The GitHub account the user is signed in to.",
+    "project.list": "project.list (read only): The user's projects.",
+    "thread.get": "thread.get (read only): One thread.\n  [id]: string. The thread's id. Yours if left out.",
+    "thread.list": "thread.list (read only): The user's threads, all or those a filter matches.\n  [archived]: bool. Also the archived ones.\n  [status]: busy or idle or attention or error\n  [state]: starting or connected or closing or disconnected\n  [project]: string. An id, a name or an absolute path inside it.\n  [workspace]: string. An id or a name.\n  [label]: string. Labels separated by commas: the threads that have them all.\n  [limit]: number. At most this many, the most recently active. 50 if left out.",
+    "workspace.list": "workspace.list (read only): The user's workspaces."
+  },
+  "refused": {
+    "companion.detach": "companion.detach is not a resource: it does something and returns no data",
+    "companion.focus": "companion.focus is not a resource: it does something and returns no data",
+    "companion.open": "companion.open is not a resource: it does something and returns no data",
+    "companion.status": "companion.status is only for an open page of a plugin: it is about the tab that the page is in",
+    "composer.stage": "composer.stage is not a resource: it does something and returns no data",
+    "diff.show": "diff.show is not a resource: it does something and returns no data",
+    "editor.open": "editor.open is not a resource: it does something and returns no data",
+    "file.open": "file.open is not a resource: it does something and returns no data",
+    "file.reveal": "file.reveal is not a resource: it does something and returns no data",
+    "file.url": "file.url is only for an open page: what it returns stops working when that page closes",
+    "pr.auto-merge": "pr.auto-merge is not a resource: it does something and returns no data",
+    "pr.branch.copy": "pr.branch.copy is not a resource: it does something and returns no data",
+    "pr.checkbox": "pr.checkbox is not a resource: it does something and returns no data",
+    "pr.close": "pr.close is not a resource: it does something and returns no data",
+    "pr.comment": "pr.comment is not a resource: it does something and returns no data",
+    "pr.diff.show": "pr.diff.show is not a resource: it does something and returns no data",
+    "pr.draft": "pr.draft is not a resource: it does something and returns no data",
+    "pr.github.open": "pr.github.open is not a resource: it does something and returns no data",
+    "pr.link.copy": "pr.link.copy is not a resource: it does something and returns no data",
+    "pr.link.open": "pr.link.open is not a resource: it does something and returns no data",
+    "pr.merge": "pr.merge is not a resource: it does something and returns no data",
+    "pr.ready": "pr.ready is not a resource: it does something and returns no data",
+    "pr.refresh": "pr.refresh is not a resource: it does something and returns no data",
+    "pr.reopen": "pr.reopen is not a resource: it does something and returns no data",
+    "pr.revert": "pr.revert is not a resource: it does something and returns no data",
+    "pr.review": "pr.review is not a resource: it does something and returns no data",
+    "pr.review.request": "pr.review.request is not a resource: it does something and returns no data",
+    "pr.search.open": "pr.search.open is not a resource: it does something and returns no data",
+    "pr.show": "pr.show is not a resource: it does something and returns no data",
+    "pr.thread.ask": "pr.thread.ask is not a resource: it does something and returns no data",
+    "pr.thread.explain": "pr.thread.explain is not a resource: it does something and returns no data",
+    "pr.thread.fix": "pr.thread.fix is not a resource: it does something and returns no data",
+    "pr.thread.link": "pr.thread.link is not a resource: it does something and returns no data",
+    "pr.thread.task": "pr.thread.task is not a resource: it does something and returns no data",
+    "surface.open": "surface.open is not a resource: it does something and returns no data",
+    "thread.archive": "thread.archive is not a resource: it does something and returns no data",
+    "thread.pin": "thread.pin is not a resource: it does something and returns no data",
+    "thread.rename": "thread.rename is not a resource: it does something and returns no data",
+    "url.open": "url.open is not a resource: it does something and returns no data"
+  },
+  "unwatched": {
+    "file.read": "file.read cannot be watched, only read",
+    "git.commit": "git.commit cannot be watched, only read",
+    "git.compare": "git.compare cannot be watched, only read",
+    "git.file": "git.file cannot be watched, only read",
+    "git.log": "git.log cannot be watched, only read",
+    "git.refs": "git.refs cannot be watched, only read",
+    "pr.checks": "pr.checks cannot be watched, only read",
+    "pr.diff": "pr.diff cannot be watched, only read",
+    "pr.file": "pr.file cannot be watched, only read",
+    "pr.image": "pr.image cannot be watched, only read",
+    "project.list": "project.list cannot be watched, only read",
+    "thread.get": "thread.get cannot be watched, only read",
+    "thread.list": "thread.list cannot be watched, only read",
+    "workspace.list": "workspace.list cannot be watched, only read"
+  }
+}

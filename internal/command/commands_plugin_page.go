@@ -20,6 +20,8 @@ type PluginPageRequest struct {
 	Surface                                   *v1.GetSurfaceRequest
 	Version                                   uint64
 	Read, Invoke, Request, Snapshot, ArgsJSON string
+	// Select are the paths of the fields that Read returns, none for all of them.
+	Select []string
 	// Yes answers the question of the command behind Invoke (the CLI's --yes).
 	Yes bool
 }
@@ -55,6 +57,9 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 	if n != 1 {
 		return Result{}, InvalidArg("surface", "choose one operation (--model, --read or --snapshot on plugin surface, --invoke or --request on plugin act)")
 	}
+	if a.Has("select") && !a.Has("read") {
+		return Result{}, InvalidArg("select", "requires --read")
+	}
 	if a.Has("version") && a.Int("version") < 1 {
 		return Result{}, InvalidArg("version", "expected a positive version")
 	}
@@ -80,6 +85,7 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 	return p.RunPluginPage(ctx, PluginPageRequest{
 		Surface: &v1.GetSurfaceRequest{Ref: ref, SettleMs: int32(settle.Milliseconds())},
 		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Request: a.String("request"), Snapshot: a.String("snapshot"), ArgsJSON: raw,
-		Yes: ConfirmedIn(ctx), // the CLI's --yes: the backend takes nobody else
+		Select: SelectPaths(a.String("select")),
+		Yes:    ConfirmedIn(ctx), // the CLI's --yes: the backend takes nobody else
 	})
 }

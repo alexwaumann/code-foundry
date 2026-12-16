@@ -390,5 +390,6 @@ log says once per run that it is deprecated. Move to `Notify` ("About a thread" 
 ## Elsewhere
 
 `h.UpdateView`, `h.AppendLog`, `h.AppendLogLines`: `primitives.md`. `h.Subscribe`: `events.md`.
+`pluginsdk.Read`, `pluginsdk.Watch` (the app's data): `reads.md`.
 `h.FireWake`, `h.FireWakeNotify`: `wakes.md`. `h.CreateThread`, `h.CreateTerminal`: `owned.md`.
 

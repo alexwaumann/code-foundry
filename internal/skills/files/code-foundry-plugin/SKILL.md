@@ -25,7 +25,7 @@ coexist. Read `reference/pages.md` before building a page.
 |---|---|
 | Declare commands, surfaces, `when` | `manifest.md` |
 | Find an icon name (search, do not read) | `icons.md` |
-| Build a page, migrate an old one | `pages.md`, its data: `reads.md` |
+| Build a page, migrate an old one | `pages.md`, data, Go too: `reads.md` |
 | Read, show or open files | `files.md` |
 | Draw File, Diff, PR tabs | `views.md` |
 | Open tabs, PRs, links, terminals, stage text | `navigation.md` |
@@ -36,7 +36,7 @@ coexist. Read `reference/pages.md` before building a page.
 | React to daemon events | `events.md` |
 | Let agents wait on the plugin | `wakes.md` |
 | Run its own Claude threads or terminals | `owned.md` |
-| Debug the wire: lifecycle, errors, timeouts, crashes | `protocol.md` |
+| Debug the wire: lifecycle, errors, crashes | `protocol.md` |
 | Test, drive the daemon, review layout and accessibility with `--design` | `testing.md` |
 | Release, runners, the registry | `publishing.md` |
 | Look up a CLI flag or a host command | `cli.md`, `host-commands.md` (threads, views: `host-commands-thread-view.md`) |
