@@ -92,8 +92,22 @@ func (s *stock) read(ctx context.Context, a pageapi.PRBranchArgs) (value, error)
 func nap(ctx context.Context, d time.Duration) {
 	select {
 	case <-ctx.Done():
-	case <-time.After(d):
+	case <-after(d):
 	}
+}
+
+// after is closed when d has passed. The channel of time.After is not for these tests, where
+// much happens at the same moment. In a bubble, whoever looks at that channel when it is due
+// runs the timer, and the race detector of Go 1.26 crashes if the bubble runs another one
+// meanwhile (go.dev/issue/78156, fixed in Go 1.27). Nor may a function be set for now.
+func after(d time.Duration) <-chan struct{} {
+	over := make(chan struct{})
+	if d <= 0 {
+		close(over)
+	} else {
+		time.AfterFunc(d, func() { close(over) })
+	}
+	return over
 }
 
 func (s *stock) changes(a pageapi.PRBranchArgs) []plugin.Change {
@@ -219,7 +233,7 @@ func (p *stockPage) take() string {
 
 // during does f, and is every message of the time since f began, with when it came.
 func (p *stockPage) during(d time.Duration, f func()) (out []string) {
-	start, end := time.Now(), time.After(d)
+	start, end := time.Now(), after(d)
 	done := make(chan struct{})
 	go func() { defer close(done); f() }()
 	defer func() { <-done }()
@@ -623,7 +637,7 @@ func TestPageNeverShowsTwoStates(t *testing.T) {
 					}
 				}
 				wait := func(d time.Duration) {
-					for end := time.After(d); ; {
+					for end := after(d); ; {
 						select {
 						case <-p.w.Changed():
 							agrees()
