@@ -23,8 +23,8 @@ export const WARN_NO_RESIZE =
   "; the code-foundry-pages skill says how pages are made";
 export const WARN_NO_BRIDGE = "page uses cf.* but does not load /cf/bridge.js, so window.cf is undefined; add " + `<script src="/cf/bridge.js"></script> before your own scripts`;
 const WARN_POLLING =
-  "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.on(source, fn) for live data " +
-  "(thread-list, thread, gh, settings, …) and re-run a read only inside its callback; a timer that only redraws " +
+  "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data, " +
+  "or cf.on(source, fn) for what it does not have yet (thread-list, thread, settings, …), and re-run a read only inside its callback; a timer that only redraws " +
   "(a clock, relative times) or refreshes a cf.fetch is fine";
 const WARN_CONFIRM = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " + "(merging a PR, archiving a busy thread); remove it";
 const WARN_RESERVED_ARG = "page passes yes or force to cf.run: leave them out; the app's dialog asks the user when a " + "verb needs it (yes is refused)";
@@ -49,7 +49,8 @@ const WARN_UNKNOWN_CLASS =
 export const WARN_SHOWN_BEFORE =
   "this page was already shown in this thread (%s), and both links open the current file; after an edit, do not run view.inline for the same file";
 
-const bridgeCall = /\bcf\.(run|on|ready|storage|thread)\b/;
+const bridgeCall = /\bcf\.(run|read|watch|on|ready|storage|thread)\b/;
+const scriptCall = /\bcf\.(run|on|ready|storage|thread)\b/;
 const confirmCall = /(?:^|[^\w.$]|window\.)confirm\s*\(/;
 const reservedArg = /cf\.run\(\s*[^,)]+,\s*\{(?:[^}]*?[,\s])?(?:"(?:yes|force)"|'(?:yes|force)'|yes|force)\s*:/;
 const timerCall = /\bset(Interval|Timeout)\s*\(/g;
@@ -370,7 +371,7 @@ function unknownClasses(p: Page): string[] {
 const pageChecks: [string, (p: Page) => boolean][] = [
   [WARN_NO_THEME_CSS, (p) => p.app && !p.text.includes(THEME_CSS)],
   [WARN_NO_RESIZE, (p) => !p.hasBridge && !p.text.includes("cf:resize") && !bridgeCall.test(p.text)],
-  [WARN_NO_BRIDGE, (p) => !p.hasBridge && bridgeCall.test(p.text)],
+  [WARN_NO_BRIDGE, (p) => !p.hasBridge && bridgeCall.test(p.text) && (scriptCall.test(p.text) || !selfContained.test(p.text))],
   [WARN_NO_JSX_LOADER, (p) => !p.text.includes(JSX) && (jsxScript.test(p.text) || (libImport.test(p.text) && !p.text.includes('type="importmap"')))],
   [WARN_NO_UI_CSS, (p) => uiImport.test(p.text) && !p.text.includes(UI_CSS)],
   [WARN_CDN, (p) => cdnLib.test(p.text) && !selfContained.test(p.text)],

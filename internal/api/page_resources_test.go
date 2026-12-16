@@ -24,6 +24,7 @@ type artifactProvider struct {
 	finish  chan struct{}
 	events  chan plugin.ResourceSnapshot
 	ahead   []string
+	viewers []string
 }
 
 func (p *artifactProvider) PrefetchArtifactResource(_ context.Context, name, args string) error {
@@ -41,7 +42,8 @@ func (p *artifactProvider) ReadArtifactResource(ctx context.Context, name, args 
 	return plugin.ResourceSnapshot{Data: json.RawMessage(`{"viewer":"me"}`)}
 }
 
-func (p *artifactProvider) WatchArtifactResource(ctx context.Context, documentID, name, args string, _ ...string) (<-chan plugin.ResourceSnapshot, error) {
+func (p *artifactProvider) WatchArtifactResource(ctx context.Context, viewer, name, args string, _ ...string) (<-chan plugin.ResourceSnapshot, error) {
+	p.viewers = append(p.viewers, viewer)
 	p.reading <- ctx
 	return p.events, nil
 }
@@ -129,5 +131,56 @@ func TestArtifactResourceDelivery(t *testing.T) {
 		if err := stream.Close(); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// A page in a frame reads and watches by its path, and each view of it has a limit of watches
+// of its own.
+func TestFramedPageResources(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	e := newPageEnv(t)
+	path := e.artifact(t, "board.html", `<script src="/cf/bridge.js"></script>`).Path
+	provider := &artifactProvider{reading: make(chan context.Context, 4), finish: make(chan struct{}), events: make(chan plugin.ResourceSnapshot, 1)}
+	close(provider.finish)
+	srv := httptest.NewServer(NewPage(e.store, e.root, nil).WithResources(provider).Route().Handler)
+	defer srv.Close()
+	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
+	query := func(view string) *v1.ArtifactResourceQuery {
+		return &v1.ArtifactResourceQuery{Path: path, Resource: "pr.viewer", ArgsJson: "{}", ViewId: view}
+	}
+	read := func() error {
+		_, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: query("")}))
+		return err
+	}
+	if err := read(); err != nil {
+		t.Fatal(err)
+	}
+	<-provider.reading
+	for _, view := range []string{"a", "b"} {
+		stream, err := client.WatchArtifactResource(ctx, connect.NewRequest(&v1.WatchArtifactResourceRequest{Query: query(view)}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		<-provider.reading
+		if err := os.WriteFile(path, []byte(`<script src="/cf/bridge.js"></script>edited for `+view), 0600); err != nil {
+			t.Fatal(err)
+		}
+		provider.events <- plugin.ResourceSnapshot{Data: json.RawMessage("1")}
+		for stream.Receive() && stream.Msg().DataJson == "" {
+		}
+		if stream.Msg().DataJson != "1" {
+			t.Fatalf("watch by %s: %v", view, stream.Err())
+		}
+		if err := stream.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(provider.viewers) != 2 || provider.viewers[0] == provider.viewers[1] {
+		t.Fatalf("viewers %q", provider.viewers)
+	}
+	e.trust(t, path, false)
+	if err := read(); connect.CodeOf(err) != connect.CodePermissionDenied || len(provider.reading) != 0 {
+		t.Fatalf("read by an untrusted page: %v", err)
 	}
 }

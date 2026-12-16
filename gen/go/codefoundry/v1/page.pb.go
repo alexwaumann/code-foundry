@@ -758,13 +758,15 @@ func (x *ArtifactEvent) GetHeartbeat() *StreamHeartbeat {
 
 type ArtifactResourceQuery struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Canonical path and both IDs supplied by the host, never by HTML.
+	// Canonical path and both IDs supplied by the host, never by HTML. A page in a frame has
+	// neither ID.
 	Path       string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	ArtifactId string `protobuf:"bytes,2,opt,name=artifact_id,json=artifactId,proto3" json:"artifact_id,omitempty"`
 	DocumentId string `protobuf:"bytes,3,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	Resource   string `protobuf:"bytes,4,opt,name=resource,proto3" json:"resource,omitempty"`
 	ArgsJson   string `protobuf:"bytes,5,opt,name=args_json,json=argsJson,proto3" json:"args_json,omitempty"`
-	// The view that asks, if HoldArtifact holds it. Only for a read.
+	// The view that asks. A read may get what works only while HoldArtifact holds it, and each
+	// view has its own limit of watches.
 	ViewId string `protobuf:"bytes,6,opt,name=view_id,json=viewId,proto3" json:"view_id,omitempty"`
 	// As CallFrontendRequest.prefetch. Only for a read.
 	Prefetch bool `protobuf:"varint,7,opt,name=prefetch,proto3" json:"prefetch,omitempty"`

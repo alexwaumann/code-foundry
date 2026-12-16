@@ -10,7 +10,8 @@ export interface ArtifactQuery extends ArtifactDocument {
   argsJson: string;
   /** The fields of the result that are wanted. Without any it is all of it. */
   select?: string[];
-  /** The view holdArtifact holds, for a read whose value works only while the page is open. */
+  /** The view that asks: for a read whose value works only while holdArtifact holds it, and for
+   * every watch, since each view has a limit of its own. */
   viewId?: string;
 }
 

@@ -47,9 +47,10 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
 
 ## The bridge in React
 
-- Subscribe in an effect and return what `cf.on` returns: `useEffect(() => cf.on("gh",
-  setDash, (e) => setError(e.message)), [])`. Await `cf.ready` at the top of the script,
-  before `createRoot`.
+- Watch in an effect and return what `cf.watch` returns: `useEffect(() => cf.watch("pr.detail",
+  {repo, number}, setPr, {select: ["detail.checks"]}), [repo, number])`. `cf.on` the same way:
+  `useEffect(() => cf.on("settings", setSettings, (e) => setError(e.message)), [])`. Await
+  `cf.ready` at the top of the script, before `createRoot`.
 - Stored state the same way, so a card and a tab of the page stay in step: `const s =
   cf.storage("board")`, `useState(() => s.get("cards") ?? [])`, `useEffect(() => s.onChange(() =>
   setCards(s.get("cards") ?? [])), [])`; on a change, `s.set("cards", next)` and `setCards(next)`.

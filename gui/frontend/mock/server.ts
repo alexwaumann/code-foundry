@@ -366,6 +366,7 @@ import { withHeartbeats } from "./heartbeat";
 import { SlowSubscriberError } from "./hub";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
+import { watchArtifactResource } from "./artifactResources";
 import { areaService } from "./areas";
 import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setGone, setMockFiles, setWrittenUnder, treeChildren } from "./filesystem";
 import { TreeWindows } from "./treeWindow";
@@ -635,9 +636,12 @@ function routes(base: ConnectRouter): void {
   }));
 
   // A page fetches while it is trusted; the rest is the files area's (mock/areas/files.ts).
-  router.service(PageService, areaService(PageService, world, {
-    proxyFetch: (req, ctx) => (world.pages.checkFetch(req), mockProxyFetch(req, ctx.signal)),
-  }));
+  router.service(PageService, {
+    ...areaService(PageService, world, {
+      proxyFetch: (req, ctx) => (world.pages.checkFetch(req), mockProxyFetch(req, ctx.signal)),
+    }),
+    watchArtifactResource: (req, ctx) => tracked("PageService/WatchArtifactResource", watchArtifactResource(world, req.query, ctx.signal)),
+  });
   // GhService is mock/areas/github.ts's.
   router.service(GhService, areaService(GhService, world, {}));
 

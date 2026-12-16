@@ -44,6 +44,13 @@
  * counts with the runs, `cf:cancel` and a new document abort it, and only its `invalid`,
  * `failed` and `timeout` answers reach the error strip.
  *
+ * A `cf:read` or `cf:watch` is a resource a page may ask for (pluginsdk/pageapi): the frame's
+ * `resources` answer it, the same reads and watches a self-contained page has as cfView
+ * (components/files/framedResources.ts). They are the document's: they end with it, so one
+ * that is not on screen, whose frame is gone, holds no stream. A failed one is an answer, with
+ * the codes of cfView. The strip reports those that are the page's mistakes (READ_REPORTED),
+ * not what is only away for now.
+ *
  * A run that saved a file (file.export) is shown to the user too, with a way to the file
  * (stores/pageSaved.ts); every other answer goes to the page only.
  *
@@ -74,6 +81,9 @@ import { listCommands, type CommandView, type UiContextView } from "@/api/comman
 import { bridgeErrorOf } from "@/api/bridge";
 import { getPageFileStorage, proxyPageFetch, refusedPageOf, setPageFileStorage, type PageEventView, type PageStorageValues } from "@/api/page";
 import type { ProxyFetchCall } from "@/api/proxyFetch";
+import type { ArtifactResult } from "@/api/artifactResources";
+import type { PageErrorCode } from "@/pagelib/operations";
+import type { FramedResources, ResourceCall } from "@/components/files/framedResources";
 import {
   BRIDGE_LIMITS,
   errorResult,
@@ -97,6 +107,7 @@ import {
   type PageMessage,
   type PendingMessage,
   type ReadyMessage,
+  type ResourceMessage,
   type ResultMessage,
   type ResumeMessage,
   type StorageMessage,
@@ -161,7 +172,10 @@ export function pageContext(threadId: string, pagePath: string): UiContextView {
 /** The codes of a fetch's answer the strip reports: not `unavailable` (no bridge, which the page shows itself). */
 const FETCH_REPORTED: ReadonlySet<BridgeErrorCode> = new Set(["invalid", "failed", "timeout"]);
 
-export type HostMessage = ReadyMessage | ResultMessage | EventMessage | PendingMessage | ResumeMessage | StorageMessage;
+/** The codes of a read or a watch the strip reports. */
+const READ_REPORTED: ReadonlySet<BridgeErrorCode | PageErrorCode> = new Set(["invalid", "failed", "too-large"]);
+
+export type HostMessage = ReadyMessage | ResultMessage | ResourceMessage | EventMessage | PendingMessage | ResumeMessage | StorageMessage;
 
 /** Each page file's storage calls, by path, chained so the daemon sees writes and reads in the order sent. */
 const storageChains = new Map<string, Promise<unknown>>();
@@ -234,7 +248,7 @@ function pageErrorOf(err: unknown): BridgeError {
 const NO_ACTIVE_THREAD = "(default: the active thread; there is none)";
 
 /** No code: the refusals the error strip does not show. */
-const QUIET: ReadonlySet<BridgeErrorCode> = new Set();
+const QUIET: ReadonlySet<never> = new Set<never>();
 
 export interface BridgeHost {
   /** The frame fired load: a document without the script, unless it said hello since the last load, starts over. */
@@ -254,6 +268,8 @@ export interface BridgeFrame {
   userPresent: () => boolean;
   /** Posts to the frame's window. */
   post: (msg: HostMessage) => void;
+  /** The reads and watches of one document of the trusted page at path (components/files/framedResources.ts). */
+  resources: (path: string, answer: (id: CallId, result: ArtifactResult) => void, lost: () => void) => FramedResources;
   /**
    * Hears each error the page is answered with whose code the strip reports
    * (lib/pageErrors.ts REPORTED_CODES), for the current document only.
@@ -292,6 +308,10 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   const asking = new Map<CallId, { cancelled: boolean; req: ConfirmRequest }>();
   /** The document's runs in flight, by call id: cancel and a new document abort them. */
   const running = new Map<CallId, AbortController>();
+  /** The document's reads and watches, from its first one on. */
+  let resources: FramedResources | null = null;
+  /** The reads not answered yet and the watches, by call id; `waiting`: nothing came for it so far. */
+  const reading = new Map<CallId, { kind: ResourceCall["kind"]; call: string; waiting: boolean }>();
   /** Whether a document said hello since the frame's last load. */
   let greeted = false;
   /** Whether onStale was called. */
@@ -400,6 +420,16 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     );
   };
 
+  /** Ends a read or a watch of the page's, or forgets one that was answered for good. */
+  const endResource = (id: CallId) => {
+    const r = reading.get(id);
+    if (!r) return;
+    reading.delete(id);
+    resources?.stop(id);
+    if (r.waiting) frame.check?.busy(-1);
+    if (r.kind === "watch" && dev) dev.subscriptions--;
+  };
+
   /** Aborts the document's runs, stops its subscriptions and takes back its questions. */
   const stopAll = () => {
     for (const c of running.values()) c.abort();
@@ -407,12 +437,16 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     for (const stop of subs.values()) stop();
     if (dev) dev.subscriptions -= subs.size;
     subs.clear();
+    for (const id of [...reading.keys()]) endResource(id);
+    resources?.close();
+    resources = null;
     for (const call of asking.values()) withdrawConfirm(call.req);
     asking.clear();
   };
 
   /** A page gave up on a run: its Invoke is aborted, and its question, open or queued, declined. */
   const cancel = (id: CallId) => {
+    endResource(id);
     running.get(id)?.abort();
     const call = asking.get(id);
     if (!call) return;
@@ -640,6 +674,40 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     if (spec.snapshot) flush();
   };
 
+  /** What came for a read or a watch goes to the page, and a failure the page should hear of to its strip. */
+  const answerResource = (forDoc: number, id: CallId, call: string, result: ArtifactResult, reported = READ_REPORTED) => {
+    if (disposed || forDoc !== doc) return;
+    post(forDoc, { type: "cf:resource", id, result });
+    if (result.ok) return;
+    const code = result.code ?? "failed";
+    if (frame.check || (!result.revoked && reported.has(code))) frame.onError?.({ call, code, message: result.error, atMs: Date.now() });
+  };
+
+  const resource = (forDoc: number, m: ResourceCall) => {
+    const call = `cf.${m.kind}(${JSON.stringify(m.name)})`;
+    frame.check?.call();
+    if (page.kind === "refused") {
+      answerResource(forDoc, m.id, call, { ok: false, code: "unavailable", error: page.error.message }, QUIET);
+      return;
+    }
+    if (reading.has(m.id)) return;
+    reading.set(m.id, { kind: m.kind, call, waiting: true });
+    // A check waits for a read, and for the first value of a watch.
+    frame.check?.busy(1);
+    if (m.kind === "watch" && dev) dev.subscriptions++;
+    resources ??= frame.resources(page.path, (id, result) => {
+      const r = reading.get(id);
+      if (!r) return;
+      answerResource(forDoc, id, r.call, result);
+      if (r.kind === "read") endResource(id);
+      else if (r.waiting) {
+        r.waiting = false;
+        frame.check?.busy(-1);
+      }
+    }, stale);
+    resources.start(m);
+  };
+
   /** The document now in the frame is a new one: drop everything the last one had. */
   const startOver = () => {
     doc++;
@@ -666,6 +734,13 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
         return;
       case "cancel":
         cancel(m.id);
+        return;
+      case "read":
+      case "watch":
+        resource(forDoc, m);
+        return;
+      case "unwatch":
+        endResource(m.id);
         return;
       case "fetch":
         void fetch(forDoc, m);

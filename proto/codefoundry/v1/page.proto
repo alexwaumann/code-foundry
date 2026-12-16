@@ -19,7 +19,8 @@ import "codefoundry/v1/plugin.proto";
 service PageService {
   // GetPage says who owns the page and whether it is trusted.
   rpc GetPage(GetPageRequest) returns (GetPageResponse) {}
-  // The shell binds both calls to the document it delivered.
+  // The shell binds both calls to the document it delivered, or for a page in a frame
+  // (window.cf) to its path, with no IDs: the frame loads it again after an edit.
   // The daemon checks the page's trust before access and delivery.
   rpc ReadArtifactResource(ReadArtifactResourceRequest) returns (ReadArtifactResourceResponse) {}
   rpc WatchArtifactResource(WatchArtifactResourceRequest) returns (stream ArtifactResource) {}
@@ -189,13 +190,15 @@ message ArtifactEvent {
 }
 
 message ArtifactResourceQuery {
-  // Canonical path and both IDs supplied by the host, never by HTML.
+  // Canonical path and both IDs supplied by the host, never by HTML. A page in a frame has
+  // neither ID.
   string path = 1;
   string artifact_id = 2;
   string document_id = 3;
   string resource = 4;
   string args_json = 5;
-  // The view that asks, if HoldArtifact holds it. Only for a read.
+  // The view that asks. A read may get what works only while HoldArtifact holds it, and each
+  // view has its own limit of watches.
   string view_id = 6;
   // As CallFrontendRequest.prefetch. Only for a read.
   bool prefetch = 7;

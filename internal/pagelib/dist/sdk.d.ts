@@ -2865,3 +2865,5 @@ declare module "@cf/view" {
 }
 interface Window { readonly cfView: import("@cf/view").ViewClient }
 declare const cfView: import("@cf/view").ViewClient;
+/** read and watch of cfView, under the name that pages with /cf/bridge.js have them by too. */
+declare var cf: Pick<import("@cf/view").ViewClient, "read" | "watch">;

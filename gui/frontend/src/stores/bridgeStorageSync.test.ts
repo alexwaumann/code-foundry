@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { framedResources } from "@/components/files/framedResources";
 import SRC from "../../../../internal/bridge/bridge.js?raw";
 import { useThreadsStore } from "./threads";
 
@@ -67,6 +68,7 @@ async function frame(thread: string) {
   const h = createBridgeHost({
     page: { kind: "trusted", path: FILE, thread },
     pageName: "counter.html",
+    resources: framedResources,
     userPresent: () => true,
     post: (m) => {
       const data = structuredClone(m);

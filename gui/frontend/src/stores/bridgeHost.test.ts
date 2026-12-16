@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { framedResources } from "@/components/files/framedResources";
 import { PageAccessSchema } from "@/gen/codefoundry/v1/page_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView, ConfirmationView } from "@/api/command";
@@ -78,6 +79,7 @@ function host(as: string | PageBridge = "t-1", path = PAGE) {
   const h = createBridgeHost({
     page: typeof as === "string" ? { kind: "trusted", path, thread: as } : as,
     pageName: "page.html",
+    resources: framedResources,
     userPresent: () => attention.present,
     post: (m) => posts.push(m as unknown as Record<string, unknown>),
     onError: (e) => errors.push(e),
@@ -1141,6 +1143,7 @@ describe("a check's copy", () => {
     const h = createBridgeHost({
       page: { kind: "trusted", path: PAGE, thread: "t-1" },
       pageName: "page.html",
+      resources: framedResources,
       userPresent: () => present,
       post: (m) => posts.push(m as unknown as Record<string, unknown>),
       onError: (e) => errors.push(e),

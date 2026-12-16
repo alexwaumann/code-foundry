@@ -5,6 +5,10 @@
 How a page calls the app at all, and the other reads, is in `pages.md`. The `git.*` reads are in
 `git.md`, files in `files.md`.
 
+Every page has these two calls, with the same names, arguments and results: `cfView.read` and
+`cfView.watch` in a plugin's page and a self-contained file, `cf.read` and `cf.watch` there too
+and in every page with `/cf/bridge.js` (the code-foundry-pages skill).
+
 ## Watching pull request data
 
 | Read | Arguments | Data |
@@ -31,7 +35,7 @@ const stop = cfView.watch("pr.dashboard", {}, result => {
 
 Each successful update is a complete value. Keep the last good value across
 transient errors. Stop watching targets you no longer display. Each page can
-watch up to 16 resources. For React, import `useResource` from `@cf/view`.
+watch up to 16 resources. A page open twice has that many in each of its views. For React, import `useResource` from `@cf/view`.
 
 ```tsx
 function Title({ target }) {

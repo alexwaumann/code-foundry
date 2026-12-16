@@ -8,14 +8,15 @@ with `code-foundry help <verb>` and its JSON with `--json` before you change the
 with actions, a dashboard or a board is React with `@cf/ui` (the first, and `react.md`);
 plain HTML is for something small (the others).
 
-What they all do: every `cf.on` passes an `onError` that shows the refusal in the page;
+What they all do: every `cf.watch` shows the `error` of a result that is not `ok`, and keeps the
+last data (with `cf.on`, pass an `onError` that does);
 every `cf.run` is caught and its message shown where it happened; a decline (`declined`)
 is the user's no, shown muted with the button back, never in the error colour; a success
 is said in the page's own words from `json`, never the CLI's `text` sentence.
 
 ## A dashboard with an action: open PRs, merge the green ones (React)
 
-The `gh` source sends the dashboard whole, now and after every change: no polling. The
+`cf.watch` gives the selected fields now and after a change of one of them: no polling. The
 merge runs from the button's click; the app asks the user before it merges, and `head-sha`
 refuses a PR that moved since the page drew it. Each row keeps its own state, so a merge
 in flight or a decline stays on its row while the list updates.
@@ -39,8 +40,11 @@ in flight or a decline stays on its row while the list updates.
   await cf.ready;
 
   type PR = { repoSlug: string; number: number; title: string; url: string; draft: boolean; mergeable: string;
-    headSha: string; checks: { state: string } };
-  const green = (pr: PR) => pr.checks.state === "success" && !pr.draft && pr.mergeable !== "conflicting";
+    headSha: string; checks?: { state: string } };
+  // Only these fields, so a change of another one does not draw the list again.
+  const FIELDS = ["authenticated", ...["repoSlug", "number", "title", "url", "draft", "mergeable", "headSha", "checks.state"].map((f) => `authored.${f}`)];
+  const checks = (pr: PR) => (pr.checks?.state ?? "").replace("CHECK_ROLLUP_STATE_", "").toLowerCase() || "none";
+  const green = (pr: PR) => checks(pr) === "success" && !pr.draft && pr.mergeable !== "MERGEABLE_CONFLICTING";
   const tone = (state: string) => (state === "success" ? "default" : state === "failure" ? "destructive" : "secondary");
 
   function Row({ pr }: { pr: PR }) {
@@ -57,7 +61,7 @@ in flight or a decline stays on its row while the list updates.
     return (
       <TableRow>
         <TableCell className="max-w-96 truncate"><a className="text-link" href={pr.url} target="_blank">{pr.repoSlug}#{pr.number} {pr.title}</a></TableCell>
-        <TableCell><Badge variant={tone(pr.checks.state)}>{pr.checks.state}</Badge></TableCell>
+        <TableCell><Badge variant={tone(checks(pr))}>{checks(pr)}</Badge></TableCell>
         <TableCell className="text-right">
           {note && <span className={note.tone === "muted" ? "mr-2 text-cf-text-muted" : `mr-2 ${note.tone}`}>{note.text}</span>}
           {green(pr) && note?.text !== "merged" && <Button size="sm" disabled={busy} onClick={merge}><GitMerge /> Merge</Button>}
@@ -72,7 +76,10 @@ in flight or a decline stays on its row while the list updates.
   function App() {
     const [dash, setDash] = useState<{ authenticated: boolean; authored: PR[] } | null>(null);
     const [error, setError] = useState("");
-    useEffect(() => cf.on("gh", (d) => { setDash(d); setError(""); }, (e) => setError(e.message)), []);
+    useEffect(() => cf.watch("pr.dashboard", {}, (r) => {
+      if (r.ok) setDash(r.data);
+      setError(r.ok ? "" : r.error); // the last list stays
+    }, { select: FIELDS }), []);
     const prs = [...(dash?.authored ?? [])].sort(byKey);
     return (
       <Card className="m-3">
@@ -119,10 +126,11 @@ A single number that follows the app needs no React: plain DOM and the theme's c
   await cf.ready;
   const n = document.getElementById("n");
   const err = document.getElementById("err");
-  cf.on("gh", (dash) => {
-    err.hidden = true;
-    n.textContent = dash.authored.filter((pr) => pr.checks.state === "success" && !pr.draft).length;
-  }, (e) => { err.textContent = e.message; err.hidden = false; });
+  cf.watch("pr.dashboard", {}, (r) => {
+    err.hidden = r.ok;
+    if (!r.ok) { err.textContent = r.error; return; }
+    n.textContent = r.data.authored.filter((pr) => pr.checks?.state === "CHECK_ROLLUP_STATE_SUCCESS" && !pr.draft).length;
+  }, { select: ["authored.checks.state", "authored.draft"] });
 </script>
 ```
 

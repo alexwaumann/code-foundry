@@ -28,10 +28,10 @@ code-foundry-plugin skill). One answer: a reply.
 1. Find the verbs (`reference/verbs.md`, `daemon.capabilities --group commands`) and their
    args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
    `reference/settings.md` (never try values on the user's real settings).
-2. Two shapes, never mixed. `cf.run` resolves `json`: what the verb prints with `--json` (run
-   it in Bash: THREAD_STATUS_IDLE, ISO times, zero fields left out). `cf.on` sends the app's
-   view models: lower-case values (idle), times as epoch ms in `…AtMs` (`new Date(ms)`), every
-   field there. Use only names from `--json` or `reference/sources.md`; never guess.
+2. Shapes, never mixed. `cf.run` resolves `json`: what the verb prints with `--json` (run
+   it in Bash: THREAD_STATUS_IDLE, ISO times, zero fields left out). `cf.read` and `cf.watch` write
+   values and times so too, with zeros. `cf.on` sends the app's view models: idle, epoch ms in
+   `…AtMs`. Use only names from `--json` or `reference/sources.md`; never guess.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/ui.css`'s classes or `/cf/theme.css`'s `--cf-<name>` variables:
    `canvas`, `surface`, `surface-raised`, `text`, `text-muted`, `accent`, `border`, and `success`,
@@ -61,7 +61,7 @@ Only the components `reference/components.md` names; icons from `@cf/icons` (luc
   import { Button } from "@cf/ui";
   import { Archive } from "@cf/icons";
   await cf.ready; // cf.thread and cf.readOnly are set now
-  function App() { /* useEffect(() => cf.on("thread-list", setThreads, (e) => setError(e.message)), []) */ }
+  function App() { /* cf.watch in an effect: react.md */ }
   createRoot(document.getElementById("root")!).render(<App />);
 </script>
 ```
@@ -79,29 +79,36 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
   dashes, positional ones too: `cf.run("pr.merge", {"repo-slug": pr.repoSlug, number:
   pr.number, method: "squash", "head-sha": pr.headSha})`. Values are strings, numbers or
   booleans. Never pass `force`.
-- **Reads run any time** (on load, from `cf.on`): `cf.readOnly` lists them (thread.get, thread.list, usage.show, pr.checks, settings.get).
+- **Reads run any time** (on load, in a callback): `cf.readOnly` lists them (thread.get, thread.list, usage.show, pr.checks, settings.get).
 - **Every other verb runs only from a click or key press in the page**: in the `click` (or
-  `submit`) handler, never on load, from a timer or from `cf.on`. The press counts for 5 seconds:
+  `submit`) handler, never on load, from a timer or a callback. The press counts for 5 seconds:
   start the call before any slow await. For several, start them all in the handler: `await Promise.all(items.map((x) => cf.run(…)))`; a slider on `change`, not `input`.
 - **The app asks the user** before a merge, delete, restart or replaced file: add no `confirm()`. A third arg `{yes: true}` skips it, for a button like "Merge now" (`verbs.md`). Others (push, comment) run on the click. One question at a time, 5 s apart, 3 a minute (more reject `invalid`): no loop.
 - **On success** update that row at once, in your words: never print `text`.
 - **This thread**: pass `id` (`id: cf.thread?.id` for the page's own: without one, archive, remove and snooze
   refuse it). Leave `cf.thread?.id` out of lists of threads to act on: archiving it closes the page.
-  It may archive any thread; unarchive (or message, pin, snooze an archived one) only those this one created.
 - **Threads a page starts** (`thread.new`) are this thread's hidden children (`"created-by": ""` and a `project` id: the user's own);
   pass a `prompt` and a `request-id` per row (a second click resolves with the same thread).
 - **Errors**: catch every `cf.run`; show `e.message` where it happened (that row), never in `alert()` (it shows nothing).
   `e.code` says what to do (`reference/errors-and-limits.md`); `declined` is the user's no, not an error.
 
-## Live data: cf.on, never polling
+## Live data: cf.watch, never polling
 
-`cf.on(source, fn, onError)`: show `onError(e)`'s `e.message` in the page. `cf.off(source)` (or what `cf.on`
-returns) stops it. Never poll the app on a timer for what `cf.on` sends: re-run a read (`pr.checks`)
-inside a `cf.on` callback. A timer that only redraws (a clock, "5m ago") or refetches an external
-API with `cf.fetch` (a minute or more apart) is fine. A board of threads groups them as the
-sidebar does (`sources.md`).
-Sources: `thread-list`, `thread` (this one), `gh` (PRs), `action`, `plugin`, `terminal`, `project`,
-`workspace`, `settings`, `update`, `ui`, `ember` (only while Ember is open; else show its message).
+```js
+const stop = cf.watch("pr.dashboard", {}, (r) => r.ok ? draw(r.data.authored) : warn(r.error),
+  {select: ["authored.url", "authored.title", "authored.checks.state"]});
+```
+
+`select` what you draw: you hear only of changes to that. On `ok: false` show `r.error` and keep
+the last data. Pull requests, files, git: the code-foundry-plugin skill's `reference/reads.md`,
+`files.md`, `git.md`.
+
+`cf.on(source, fn, onError)` is older, for what `cf.watch` lacks (show `onError(e)`'s `e.message`;
+`cf.off(source)` stops it): `thread-list`, `thread` (this one), `action`, `plugin`, `terminal`, `project`,
+`workspace`, `settings`, `update`, `ui`, `ember`; `gh`: use `"pr.dashboard"`.
+
+Never poll the app: re-run a `cf.run` read in a callback. A timer may redraw ("5m ago") or refetch
+an external API (a minute or more apart). Group threads as the sidebar does (`sources.md`).
 
 **Rows stay put** between updates: sort by id or the user's order, re-sort only on a Refresh
 click or while nothing is hovered; a button acts on the id its row was drawn with.
@@ -109,19 +116,16 @@ click or while nothing is hovered; a button acts on the id its row was drawn wit
 ## State
 
 `cf.storage("<page name>")` (`get`, `set`, `remove`, `keys`, `clear`) keeps what the user
-chose across restarts, one per page file, shared by its viewer and tabs; 256 KiB in all, any value
-size within that (1 KiB caps a key's name). Draw from it in a `draw()` called after each `set`
-and passed to `s.onChange(draw)` (now, and on another copy's change). A hidden page (another tab
-or space in front) is unloaded and loads afresh when shown: keep there what should survive. Fetched data: store the last good result and its time, show it at once and
-refetch. Raw `localStorage` is cleared when the app quits; an API token goes in a password
-field, then `cf.storage`. A moved or renamed file starts empty; removing this thread deletes its
-pages and their storage (archiving keeps both).
+chose across restarts, one per page file, shared by its viewer and tabs; 256 KiB in all. Draw from
+it in a `draw()` called after each `set` and passed to `s.onChange(draw)` (now, and on another copy's change). A page behind another tab or
+space is unloaded and loads afresh when shown: keep there what should survive, also the last good
+fetched data. Raw `localStorage` is cleared when the app quits; an API token goes in a password
+field, then `cf.storage`.
 
 ## Show it, then say what it does
 
 Run `code-foundry view.inline <path> --title "<name>" --icon dashboard --description "<purpose>"`
-once per file. Optional `--thumbnail -` takes a base64 PNG on stdin (96 KiB, 1024 px max).
-Fix warnings in place. The card opens the latest file (`--panel` opens beside the thread).
+once per file. Fix warnings in place. The card opens the latest file (`--panel` opens beside the thread).
 Then run
 `code-foundry page.check <path> --shot "$CODE_FOUNDRY_PAGES/shot.png"` after each edit until clean; look at the shot. Reply in 2-3 sentences: what it shows, what each
 button does, that the app asks before merging or archiving; for "track" or "watch", that it

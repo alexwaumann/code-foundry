@@ -7,7 +7,7 @@ import { testPageChannel } from "./testPageChannel";
 function load(artifact: boolean) {
   const channel = testPageChannel();
   const page = new EventTarget();
-  const bridge = { postMessage: vi.fn() } as unknown as { cfView: ViewClient };
+  const bridge = { postMessage: vi.fn() } as unknown as { cfView: ViewClient; cf: object };
   const script = document.createElement("script");
   if (artifact) script.setAttribute("data-artifact", "");
   // Exercise the shipped SDK in a fresh scope, outside the shell window.
@@ -19,7 +19,7 @@ function load(artifact: boolean) {
     currentScript: { value: script }, fonts: { value: { ready: new Promise(() => undefined) } },
   });
   run(bridge, channel.Channel, doc, page.addEventListener.bind(page));
-  return { ...channel, sdk: bridge.cfView };
+  return { ...channel, page: bridge, sdk: bridge.cfView };
 }
 
 it("only includes the permission interface for self-contained artifact documents", () => {
@@ -29,6 +29,12 @@ it("only includes the permission interface for self-contained artifact documents
   expect(src.indexOf("<script data-artifact>")).toBeGreaterThan(0);
   expect(src.indexOf("<script data-artifact>")).toBeLessThan(src.indexOf("<main/>"));
   expect(src).not.toContain("cf-package://");
+});
+
+it.each([true, false])("has read and watch under the name that other pages have them by (artifact %s)", artifact => {
+  const { page, sdk } = load(artifact);
+  expect(page.cf).toEqual(Object.fromEntries(Object.entries(sdk).filter(([name]) => name === "read" || name === "watch")));
+  expect(Object.keys(page.cf)).toEqual(["read", "watch"]);
 });
 
 it.each([true, false])("uses the credential gesture for setup and read cancellation for service calls (artifact %s)", async artifact => {

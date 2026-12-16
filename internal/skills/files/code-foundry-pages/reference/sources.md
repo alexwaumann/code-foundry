@@ -8,6 +8,11 @@ page that was hidden); External APIs: cf.fetch and tokens; then each source: `th
 (statuses as the sidebar groups them), `thread`, `gh` (PRs, checks, `headSha`), `action`,
 `plugin`, `terminal`, `project`, `workspace`, `settings`, `update`, `ember`, `ui`.
 
+**New pages use `cf.watch`** (the skill's "Live data") for pull requests, files and git: it
+gives only the fields you select and calls back only when one changed. Its values have the names
+of the code-foundry-plugin skill's `reference/reads.md`, not the ones here. `cf.on` is for the
+sources that have no such resource, and stays for pages that use it.
+
 The value `cf.on(source, fn)` passes to `fn` is the app's own view model, the one its windows
 draw from:
 
@@ -157,6 +162,9 @@ app knows it); `pending` the requests it waits on: `requestId`, `question` (true
 question, false for a permission), `toolName`, `summary` (one line). No conversation items.
 
 ## gh
+
+For a new page: `cf.watch("pr.dashboard", {projects: true}, fn, {select})`, and `"pr.detail"` for one
+pull request, in these lists or not.
 
 Nothing until the app's first read of GitHub (fn is not called). Then the user's pull
 requests across GitHub, in any repository:

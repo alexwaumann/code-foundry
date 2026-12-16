@@ -5,6 +5,7 @@
  * no one but the user, and Claude, who wrote the page, never sees them. A trusted page that
  * stays up after an uncaught failure of its own lists that too. Pure.
  */
+import type { PageErrorCode } from "@/pagelib/operations";
 import type { BridgeErrorCode } from "./bridge";
 
 /** The codes a page's strip reports: the page's own mistakes and the app's failures. Not `declined` (the user said no) nor `gesture` (no press in the page). */
@@ -16,7 +17,7 @@ export const PAGE_ERRORS_MAX = 5;
 export interface PageError {
   /** What the page called: a verb, or `cf.on("<source>")`; what happened, for a failure of its own. */
   call: string;
-  code: BridgeErrorCode;
+  code: BridgeErrorCode | PageErrorCode;
   message: string;
   /** When it last happened, epoch ms. */
   atMs: number;

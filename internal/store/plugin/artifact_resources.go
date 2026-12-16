@@ -36,15 +36,15 @@ func (m *Manager) PrefetchArtifactResource(ctx context.Context, name, args strin
 	return m.prefetchResource(ctx, name, pageCall{args: args})
 }
 
-// WatchArtifactResource shares the consumer limit across copies of one
-// edition, and the producer with all authorized viewers of this query,
-// whichever fields they select.
-func (m *Manager) WatchArtifactResource(ctx context.Context, documentID, name, args string, fields ...string) (<-chan ResourceSnapshot, error) {
+// WatchArtifactResource shares the producer with all authorized viewers of this query,
+// whichever fields they select. The limit of watches is the viewer's own: one view of one
+// page, so that two copies of a page on screen do not take them from each other.
+func (m *Manager) WatchArtifactResource(ctx context.Context, viewer, name, args string, fields ...string) (<-chan ResourceSnapshot, error) {
 	if !artifactRead(m.operations[name], true) {
 		return nil, errNoArtifactResource
 	}
-	if documentID == "" {
-		return nil, fmt.Errorf("%w: missing artifact document", ErrFailedPrecondition)
+	if viewer == "" {
+		return nil, fmt.Errorf("%w: missing artifact view", ErrFailedPrecondition)
 	}
-	return m.watchResource(ctx, name, pageCall{args: args, fields: fields}, resourceOwner{artifactDocument: documentID})
+	return m.watchResource(ctx, name, pageCall{args: args, fields: fields}, resourceOwner{artifactDocument: viewer})
 }

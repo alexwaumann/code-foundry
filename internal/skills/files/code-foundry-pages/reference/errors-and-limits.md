@@ -20,6 +20,12 @@ show `e.message` in the page where it happened (that row, that button); `alert()
   - `failed`: the command ran and failed: show the message, keep the rest working.
   - `timeout`: no answer in 60 s (`{timeout: ms}` as a third arg, 0 waits): offer a retry.
 
+`cf.read` and `cf.watch` never reject or throw for this: they give `{ok: false, code, error}`, with
+codes of their own (the table in the code-foundry-plugin skill's `reference/reads.md`). A page
+that is not trusted gets `unavailable`. A watch that failed with `unavailable` tries again by
+itself. At most 8 reads run at once, the rest wait their turn, and a page has 16 different
+watches: two with the same arguments and `select` count as one.
+
 ## Limits
 
 - **On screen only.** A page runs only while it is on screen: a closed viewer or
@@ -48,5 +54,5 @@ show `e.message` in the page where it happened (that row, that button); `alert()
   Trust this page under it. Never ask the user for permissions: there are none.
 - **A trusted page no thread owns**: `cf.thread` is null, a verb runs with no thread (pass ids:
   `thread.get` needs `id`), every source but `thread`.
-- **Data a source lacks** (closed PRs, another repo): a read verb through `cf.run`, else the
+- **Data no resource or source has**: a read verb through `cf.run`, else the
   service's API through `cf.fetch`. A plugin cannot feed a page: never offer it.

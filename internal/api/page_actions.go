@@ -106,6 +106,10 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("unavailable artifact action"))
 	}
 	doc := page.ArtifactDocument{Path: q.Path, ArtifactID: q.ArtifactId, DocumentID: q.DocumentId}
+	// The user approves an action of one document. A page in a frame runs commands instead.
+	if doc.Framed() {
+		return pageError(page.ErrRefused)
+	}
 	active, release, err := h.store.BeginArtifactUse(ctx, doc)
 	if err != nil {
 		return pageError(err)

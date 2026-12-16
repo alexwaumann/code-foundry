@@ -1,6 +1,7 @@
 package page
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"path/filepath"
@@ -10,8 +11,21 @@ import (
 
 // ArtifactDocument identifies a host-delivered edition. A path, an owner or
 // the IDs alone confer no access.
+//
+// A page in a frame is named by its path alone, as for its storage, its requests and its
+// commands: its files come from the preview server, so there is no edition to hold it to, and
+// the frame loads it again by itself after an edit. Its trust is all that counts.
 type ArtifactDocument struct {
 	Path, ArtifactID, DocumentID string
+}
+
+// Framed reports that the page is named by its path alone.
+func (d ArtifactDocument) Framed() bool { return d.ArtifactID == "" && d.DocumentID == "" }
+
+// Viewer names one view of the page, as the window calls it: what a limit for each copy of a
+// page on screen is counted by.
+func (d ArtifactDocument) Viewer(view string) string {
+	return cmp.Or(d.DocumentID, d.Path) + "\x00" + view
 }
 
 type artifactUse struct {
@@ -111,8 +125,8 @@ func (s *Store) HeldArtifact(doc ArtifactDocument, view string) (context.Context
 }
 
 // CheckArtifactUse also detects an edited file, which does not go through
-// saveArtifact: the view has to load the new edition. Check every data
-// delivery, including the first snapshot.
+// saveArtifact: the view has to load the new edition (but for a page in a frame). Check
+// every data delivery, including the first snapshot.
 func (s *Store) CheckArtifactUse(ctx context.Context, doc ArtifactDocument) error {
 	return s.checkArtifactUse(ctx, &artifactUse{doc: doc})
 }
@@ -121,24 +135,31 @@ func (s *Store) checkArtifactUse(ctx context.Context, use *artifactUse) error {
 	if err := context.Cause(ctx); err != nil {
 		return err
 	}
-	if use.doc.DocumentID == "" || use.doc.ArtifactID == "" {
+	framed := use.doc.Framed()
+	if !framed && (use.doc.DocumentID == "" || use.doc.ArtifactID == "") {
 		return ErrRefused
 	}
 	real, err := s.Resolve(use.doc.Path)
 	if err != nil || real != use.doc.Path {
 		return ErrRefused
 	}
-	ed, err := s.edition(ctx, real, use.doc.DocumentID)
-	if err != nil || !ed.sdk {
-		return ErrRefused
+	if !framed {
+		ed, err := s.edition(ctx, real, use.doc.DocumentID)
+		if err != nil || !ed.sdk {
+			return ErrRefused
+		}
+		use.binding = ed.Binding
 	}
-	use.binding = ed.Binding
 	s.storeMu.Lock()
 	defer s.storeMu.Unlock()
 	if err := context.Cause(ctx); err != nil {
 		return err
 	}
 	dir, _, current, err := s.record(ctx, real)
+	if framed {
+		// The trust it has now is the one that it uses, so its end ends the use.
+		use.doc.ArtifactID, use.binding = current.ID, current.Binding
+	}
 	if err != nil || !use.allowed(current) {
 		return ErrRefused
 	}

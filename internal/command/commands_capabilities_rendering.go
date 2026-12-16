@@ -55,6 +55,9 @@ var renderings = []Rendering{
 		"answers it up front, only for a button that says exactly what it does or a user who wants no question. " +
 		"It rejects with {code, message}, code one of " + strings.Join(bridge.ErrorCodes, ", ") + " (unavailable: an unknown verb, " +
 		"or a source the app does not hold now; invalid: a wrong or missing arg). " +
+		"cf.read(name, args, {select, signal}) resolves {ok: true, data} or {ok: false, code, error} and never rejects; cf.watch(name, args, fn, {select}) " +
+		"calls fn with the same now and after each change, and returns what stops it: pull requests, files, git and more (pr.dashboard, pr.detail, file.stat), " +
+		"the fields in select only. Use it for live data; cf.on is for what it does not have yet. " +
 		"cf.on(source, fn) calls fn with the source's current snapshot first (when it has one), then with the whole new snapshot " +
 		"after each change, and returns an unsubscribe. Snapshots are the app's view models, not --json's shape: lower-case values " +
 		"(idle), times as epoch ms in fields ending in AtMs. Sources: " + strings.Join(bridge.Sources, ", ") +

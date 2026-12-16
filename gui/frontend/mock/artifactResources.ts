@@ -12,9 +12,12 @@ type ArtifactDocument = Pick<ArtifactResourceQuery, "path" | "artifactId" | "doc
 export function authorized<T extends ArtifactDocument>(
   world: World, q: T | undefined,
 ): q is T {
-  if (!q?.documentId || !q.artifactId) return false;
+  if (!q) return false;
+  const framed = !q.documentId && !q.artifactId;
   try {
     const page = world.pages.getPage(q.path).page;
+    // A page in a frame is named by its path alone (internal/store/page ArtifactDocument).
+    if (framed) return page.trusted === true && page.path === q.path;
     return !!page.artifactSdk && page.path === q.path && page.artifactId === q.artifactId && page.documentId === q.documentId;
   } catch {
     return false;

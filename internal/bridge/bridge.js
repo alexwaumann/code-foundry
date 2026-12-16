@@ -8,7 +8,9 @@
  *   cf.thread {id, name} | null   the thread the page acts for; null: none (errors-and-limits.md)
  *   cf.theme {id, scheme, vars}   the app's theme; cf.onTheme(fn) on every change
  *   cf.run(verb, args?, opts?)    Promise of {text, json}; rejects with {code, message}; opts {timeout, yes}
- *   cf.on(source, fn) / cf.off    live data, fn(value, source): now, then on change; on returns an unsubscribe
+ *   cf.read(name, args?, opts?)   Promise of {ok: true, data} or {ok: false, code, error}; opts {signal, select}
+ *   cf.watch(name, args, fn, opts?)  live data: fn(result) now, then on change; returns what stops it
+ *   cf.on(source, fn) / cf.off    the older feeds, fn(value, source): now, then on change; on returns an unsubscribe
  *   cf.resize(height?)            the card follows the page's height by itself
  *   cf.storage(prefix?)           the page file's storage, kept across restarts; .onChange(fn) hears other copies
  *   cf.fetch(url, init?)          Promise of {status, ok, headers, text(), json()}; the app makes it: no CORS
@@ -19,6 +21,12 @@
  * waiting on the app's confirm dialog does not time out; cf.on throws for an unknown source.
  * At most 32 runs and fetches are at the app at once (more wait here, their timeouts running)
  * and 16 subscriptions; a call's args, or a stored value, may be up to 256 KiB.
+ *
+ * cf.read and cf.watch give the resources that pluginsdk/pageapi declares, as window.cfView
+ * does in a self-contained page and a plugin's, where window.cf has these two as well: one way
+ * to write it works in every page. Neither throws nor rejects, and neither waits for cf.ready
+ * in the page. 8 reads are at the app at once (more wait here), and 16 different watches: the
+ * same resource, arguments and selection are one watch, however many parts of the page ask.
  *
  * A page the user trusts, or a thread's agent made, has all of this. One no thread owns has no
  * cf.thread: the verbs that need no thread and every source but "thread". In a page that is not
@@ -45,6 +53,11 @@
   var FETCH_GRACE_MS = 5000; // how long past its timeout a fetch waits for the app's own timeout
   var FETCH_BODY = 1024 * 1024; // the largest request body, in UTF-8 bytes
   var FETCH_CHARS = FETCH_BODY + 64 * 1024; // the largest cf:fetch the app hears
+  var MAX_READS = 8; // reads at the app at once; the app refuses more
+  var MAX_READS_WAITING = 64; // reads that wait for one of those places
+  var MAX_WATCHES = 16; // different watches; the app refuses more
+  var READ_MS = 16000; // how long a read may take at the app, which gives up by itself after 15 s
+  var READ_ARGS = 8 * 1024; // the largest arguments of a read or a watch, in UTF-8 bytes
   // The sources a page may subscribe to, until cf:ready names them (internal/bridge Sources).
   var SOURCES = ["thread-list", "thread", "gh", "action", "plugin", "terminal", "project", "workspace", "settings", "update", "ui", "ember"];
 
@@ -66,6 +79,9 @@
   var stored = {}; // the thread's page storage: key -> the value's JSON text
   var writing = {}; // key -> writes not answered yet; cf:storage leaves those keys alone
   var subs = {}; // subscription id -> {source, fn, onError}
+  var reads = {}; // read id -> {msg, finish}, those at the app
+  var readLine = []; // reads waiting for a place, oldest first
+  var feeds = {}; // feedKey -> a watch at the app: {id, key, msg, listeners, result}
   var watchers = []; // cf.storage(prefix).onChange: {base, fn}, in the order added
   var themeFns = [];
   var readyMsg = null;
@@ -407,6 +423,204 @@
     });
   }
 
+  // A read or a watch that failed, as cf.read and cf.watch give it.
+  function failure(e) {
+    return { ok: false, code: e.code, error: e.message };
+  }
+
+  // The message of a read or a watch, or a throw that says what is wrong with it. The
+  // arguments go as JSON, so one that does not clone (a function) cannot keep it from leaving.
+  function resourceMessage(type, name, args, options) {
+    if (typeof name !== "string" || name === "") throw cfError("invalid", "the first argument is the name of a resource, such as pr.dashboard");
+    if (args === undefined || args === null) args = {};
+    if (typeof args !== "object" || Array.isArray(args)) throw cfError("invalid", "args must be an object");
+    var select = options ? options.select : undefined;
+    if (select !== undefined && !(Array.isArray(select) && select.every(function (p) { return typeof p === "string"; }))) throw cfError("invalid", "select is a list of paths to fields");
+    var json;
+    try {
+      json = JSON.stringify(args);
+    } catch (e) {
+      throw cfError("invalid", "the arguments are not JSON");
+    }
+    if (new TextEncoder().encode(json).length > READ_ARGS) throw cfError("invalid", "the arguments exceed 8 KiB");
+    var msg = { type: type, id: "", name: name, args: JSON.parse(json) };
+    if (select !== undefined) msg.select = select.slice();
+    return msg;
+  }
+
+  // What a read or a watch is called in a page check and in the page's error badge.
+  function callName(call, name) {
+    return call + "(" + JSON.stringify(typeof name === "string" ? name : "") + ")";
+  }
+
+  // Once the app said hello: run() if it has reads. A page it refused sends them all the same,
+  // and hears why. An app from before reads says nothing of them in cf:ready's `can`.
+  function withReads(run, fail) {
+    whenReady(READY_MS).then(function () {
+      if (readyMsg.refusal || may("read")) run();
+      else fail(cfError("unavailable", "this window of Code Foundry is older than the page's cf.read and cf.watch: restart the app"));
+    }, fail);
+  }
+
+  function read(name, args, options) {
+    // A signal alone is the older form of the options, as in cfView.read.
+    var signal = options && "aborted" in options ? options : options && options.signal;
+    var cancelled = { ok: false, reason: "cancelled", error: "Read cancelled" };
+    if (signal && signal.aborted) return Promise.resolve(cancelled);
+    var msg;
+    try {
+      msg = resourceMessage("cf:read", name, args, options);
+    } catch (e) {
+      return Promise.resolve(failure(refused(callName("cf.read", name), e)));
+    }
+    if (readLine.length >= MAX_READS_WAITING) return Promise.resolve({ ok: false, code: "unavailable", error: "Too many reads are waiting" });
+    return new Promise(function (resolve) {
+      var over = false;
+      var timer = 0;
+      var call = { msg: msg, start: start, finish: finish };
+      function finish(result) {
+        if (over) return;
+        over = true;
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", abort);
+        readLine = readLine.filter(function (x) { return x !== call; });
+        delete reads[msg.id];
+        resolve(result);
+        pumpReads();
+      }
+      // Gives up on it, also at the app if it is there.
+      function stop(result) {
+        if (reads[msg.id]) post({ type: "cf:cancel", id: msg.id });
+        finish(result);
+      }
+      function abort() {
+        stop(cancelled);
+      }
+      function start() {
+        msg.id = nextId();
+        reads[msg.id] = call;
+        timer = setTimeout(function () {
+          stop({ ok: false, code: "unavailable", reason: "timeout", error: msg.name + " did not answer in " + seconds(READ_MS) + " s" });
+        }, READ_MS);
+        post(msg);
+      }
+      if (signal) signal.addEventListener("abort", abort, { once: true });
+      withReads(function () {
+        if (over) return;
+        readLine.push(call);
+        pumpReads();
+      }, function (e) {
+        finish(failure(e));
+      });
+    });
+  }
+
+  function pumpReads() {
+    while (readLine.length > 0 && Object.keys(reads).length < MAX_READS) readLine.shift().start();
+  }
+
+  // JSON with each object's members in one order, so that equal arguments are equal text.
+  function canonical(v) {
+    if (Array.isArray(v)) return "[" + v.map(canonical).join(",") + "]";
+    if (!v || typeof v !== "object") return JSON.stringify(v);
+    return "{" + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ":" + canonical(v[k]); }).join(",") + "}";
+  }
+
+  // What makes two watches the same one at the app. No selection and an empty one are both all
+  // of the value, and the order of the paths says nothing.
+  function feedKey(msg) {
+    var paths = (msg.select || []).slice().sort().filter(function (p, i, all) { return p !== all[i - 1]; });
+    return canonical([msg.name, msg.args, paths]);
+  }
+
+  // cf.watch: the watches of one thing share one at the app. The last result is kept, so one
+  // that joins has it at once, as if it were the first. It never calls back before it returned.
+  function watchResource(name, args, fn, options) {
+    var label = callName("cf.watch", name);
+    if (typeof fn !== "function") throw refused(label, cfError("invalid", "cf.watch(name, args, fn, options?): a function"));
+    var l = { fn: fn, on: true };
+    var feed = null;
+    function give(result) {
+      Promise.resolve().then(function () { hear(l, result); });
+    }
+    var msg;
+    try {
+      msg = resourceMessage("cf:watch", name, args, options);
+    } catch (e) {
+      give(failure(refused(label, e)));
+      return function () { l.on = false; };
+    }
+    var key = feedKey(msg);
+    feed = feeds[key];
+    if (!feed && Object.keys(feeds).length >= MAX_WATCHES) {
+      give(failure(refused(label, cfError("invalid", "too many watches (" + MAX_WATCHES + " different ones at most); stop one first"))));
+      return function () { l.on = false; };
+    }
+    if (!feed) {
+      feed = feeds[key] = { id: "", key: key, msg: msg, listeners: [l], result: null };
+      startFeed(feed);
+    } else {
+      feed.listeners.push(l);
+      // One that failed may be over at the app (the page lost its trust, a limit there), which
+      // it does not say: whoever comes now gets a new one, and the others with them.
+      if (feed.result && !feed.result.ok) startFeed(feed);
+      else Promise.resolve().then(function () { if (feed.result) hear(l, feed.result); });
+    }
+    return function () {
+      if (!l.on) return;
+      l.on = false;
+      feed.listeners = feed.listeners.filter(function (x) { return x !== l; });
+      if (feed.listeners.length > 0 || feeds[key] !== feed) return;
+      delete feeds[key];
+      if (feed.id) post({ type: "cf:unwatch", id: feed.id });
+    };
+  }
+
+  function startFeed(feed) {
+    if (feed.id) post({ type: "cf:unwatch", id: feed.id });
+    feed.id = "";
+    feed.result = null;
+    var id = nextId();
+    feed.starting = id;
+    withReads(function () {
+      if (feeds[feed.key] !== feed || feed.starting !== id) return;
+      feed.id = feed.msg.id = id;
+      post(feed.msg);
+    }, function (e) {
+      if (feed.starting === id) tellFeed(feed, failure(e));
+    });
+  }
+
+  function tellFeed(feed, result) {
+    feed.result = result;
+    feed.listeners.slice().forEach(function (l) { hear(l, result); });
+  }
+
+  // A listener's own error is the page's, and does not keep the others from hearing.
+  function hear(l, result) {
+    if (!l.on) return;
+    try {
+      l.fn(result);
+    } catch (err) {
+      if (typeof window.reportError === "function") window.reportError(err);
+      else if (window.console) console.error(err);
+    }
+  }
+
+  // cf:resource: a read's answer, or the value a watch has now.
+  function resource(id, result) {
+    if (!result || typeof result !== "object") return;
+    if (reads[id]) {
+      reads[id].finish(result);
+      return;
+    }
+    Object.keys(feeds).some(function (key) {
+      if (feeds[key].id !== id) return false;
+      tellFeed(feeds[key], result);
+      return true;
+    });
+  }
+
   // The scheme a page pinned with /cf/theme.css?scheme=light (or dark), or "".
   function pinnedScheme() {
     var link = document.querySelector('link[href*="/cf/theme.css"]');
@@ -689,6 +903,9 @@
       case "cf:result":
         settle(m.id, m);
         break;
+      case "cf:resource":
+        resource(m.id, m.result);
+        break;
       case "cf:pending":
         pause(m.id);
         break;
@@ -744,6 +961,8 @@
     readOnly: [],
     sources: [],
     run: run,
+    read: read,
+    watch: watchResource,
     on: on,
     off: off,
     onTheme: onTheme,
@@ -758,6 +977,7 @@
   // this one asked for: tell it this one goes, so its calls and subscriptions end.
   window.addEventListener("pagehide", function () {
     subs = {};
+    feeds = {};
     watchers = [];
     post({ type: "cf:bye" });
   });

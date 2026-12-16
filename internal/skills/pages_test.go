@@ -1,6 +1,7 @@
 package skills_test
 
 import (
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bridge"
 	"github.com/alexwaumann/code-foundry/internal/pagelib"
 	"github.com/alexwaumann/code-foundry/internal/skills"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // pagesSkillFiles are the code-foundry-pages skill's files.
@@ -27,6 +29,32 @@ var backticked = regexp.MustCompile("`([a-zA-Z.-]+)`")
 
 // cfOn is a cf.on call with a literal source and a function literal.
 var cfOn = regexp.MustCompile(`cf\.on\("[a-z-]+",\s*\(`)
+
+// cfWatch is a cf.watch call with a literal resource and, where it has one, the list it selects
+// in the same call.
+var cfWatch = regexp.MustCompile(`cf\.watch\("([a-z.]+)",(?:[^;]*?select: \[([^\]]*)\])?`)
+
+// quoted is a "word" of such a list.
+var quoted = regexp.MustCompile(`"([a-zA-Z.]+)"`)
+
+// hasField says whether a result of type t has the field at path, through lists to their rows.
+func hasField(t reflect.Type, path string) bool {
+	for path != "" {
+		for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice {
+			t = t.Elem()
+		}
+		name, rest, _ := strings.Cut(path, ".")
+		if t.Kind() != reflect.Struct {
+			return false
+		}
+		i := slices.IndexFunc(pageapi.Fields(t), func(f pageapi.Field) bool { return f.Name == name })
+		if i < 0 {
+			return false
+		}
+		t, path = pageapi.Fields(t)[i].Type, rest
+	}
+	return true
+}
 
 // callArgs counts the top-level arguments of the call whose "(" starts src.
 func callArgs(src string) int {
@@ -107,7 +135,7 @@ func TestRenderPagesSkill(t *testing.T) {
 	}
 
 	// The API block is bridge.js's header, verbatim, for what a page calls.
-	for _, api := range []string{"cf.run(", "cf.on(", "cf.storage(", "cf.fetch("} {
+	for _, api := range []string{"cf.run(", "cf.read(", "cf.watch(", "cf.on(", "cf.storage(", "cf.fetch("} {
 		line := bridgeHeaderLine(t, api)
 		if !strings.Contains(body, "\n"+line+"\n") {
 			t.Errorf("SKILL.md lacks bridge.js's header line %q", line)
@@ -212,10 +240,31 @@ func TestRenderPagesSkill(t *testing.T) {
 		}
 	}
 
-	// Every cf.on in the skeleton and the examples passes an onError: a refusal shown
-	// only in the console left a board empty in testing.
+	// What a page watches is a declared resource that can be watched, with fields it has.
+	watches := 0
+	for _, f := range pagesSkillFiles {
+		for _, m := range cfWatch.FindAllStringSubmatch(string(files[f]), -1) {
+			watches++
+			op, ok := pageapi.Lookup(m[1])
+			if !ok || !op.Watch {
+				t.Errorf("%s: cf.watch(%q): no such resource to watch", f, m[1])
+				continue
+			}
+			for _, path := range quoted.FindAllStringSubmatch(m[2], -1) {
+				if !hasField(op.Result(), path[1]) {
+					t.Errorf("%s: cf.watch(%q) selects %q, which it does not have", f, m[1], path[1])
+				}
+			}
+		}
+	}
+	if watches < 3 {
+		t.Errorf("found %d cf.watch calls in the pages skill; the pattern no longer matches", watches)
+	}
+
+	// Every cf.on in the skill passes an onError: a refusal shown only in the console left a
+	// board empty in testing.
 	ons := 0
-	for _, f := range []string{p, skills.Pages + "/reference/examples.md"} {
+	for _, f := range []string{p, skills.Pages + "/reference/examples.md", skills.Pages + "/reference/react.md"} {
 		src := string(files[f])
 		for _, i := range cfOn.FindAllStringIndex(src, -1) {
 			ons++
@@ -224,8 +273,8 @@ func TestRenderPagesSkill(t *testing.T) {
 			}
 		}
 	}
-	if ons < 2 {
-		t.Errorf("found %d cf.on calls in the skeleton and examples; the pattern no longer matches", ons)
+	if ons < 1 {
+		t.Errorf("found %d cf.on calls in the skill; the pattern no longer matches", ons)
 	}
 
 	// reference/components.md names every @cf/ui export, as built (internal/pagelib's
