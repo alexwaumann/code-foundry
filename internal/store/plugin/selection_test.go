@@ -56,7 +56,7 @@ func (c *clock) count() int32 { c.mu.Lock(); defer c.mu.Unlock(); return c.reads
 
 func (c *clock) follow(fields ...string) <-chan plugin.ResourceSnapshot {
 	c.t.Helper()
-	ch, err := c.m.WatchArtifactResource(c.t.Context(), "doc", "test.branch", branchArgs, fields...)
+	ch, err := c.m.WatchData(c.t.Context(), plugin.DataCall{Resource: "test.branch", Args: branchArgs, Select: fields})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestSelectedWatch(t *testing.T) {
 	board.Select = []string{"text"}
 
 	whole, number, text := c.follow(), c.follow("n"), c.follow("text")
-	inPlugin, err := c.m.WatchFrontendResource(t.Context(), board)
+	inPlugin, err := c.pageWatch(t.Context(), board)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestSelectedWatchEnds(t *testing.T) {
 	c.start()
 	ctx, leave := context.WithCancel(t.Context())
 	defer leave()
-	gone, err := c.m.WatchArtifactResource(ctx, "doc", "test.branch", branchArgs, "text")
+	gone, err := c.fileWatch(ctx, "test.branch", branchArgs, "text")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,10 +180,10 @@ func TestSelectionIsRefused(t *testing.T) {
 	const why = `test.branch has no field "txet" to select`
 	_, err := c.m.CallFrontend(t.Context(), board)
 	wantFailure(t, plugin.ResourceSnapshot{Err: err}, pageapi.Invalid, why)
-	_, err = c.m.WatchFrontendResource(t.Context(), board)
+	_, err = c.pageWatch(t.Context(), board)
 	wantFailure(t, plugin.ResourceSnapshot{Err: err}, pageapi.Invalid, why)
 	wantFailure(t, c.m.ReadArtifactResource(t.Context(), "test.branch", branchArgs, board.Select...), pageapi.Invalid, why)
-	_, err = c.m.WatchArtifactResource(t.Context(), "doc", "test.branch", branchArgs, board.Select...)
+	_, err = c.fileWatch(t.Context(), "test.branch", branchArgs, board.Select...)
 	wantFailure(t, plugin.ResourceSnapshot{Err: err}, pageapi.Invalid, why)
 	if c.count() != 0 {
 		t.Errorf("%d reads", c.count())

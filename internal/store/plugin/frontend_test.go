@@ -7,16 +7,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
 func TestFrontendLifecycle(t *testing.T) {
-	feed := &countFeed{}
 	e := newEnv(t, func(o *plugin.Options) {
-		o.Events = feed
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
 	})
 	var owner string
@@ -75,56 +72,10 @@ func TestFrontendLifecycle(t *testing.T) {
 			t.Errorf("accepted %+v", req)
 		}
 	}
-	deny := func(ver uint64, source string) {
-		t.Helper()
-		if _, err := m.WatchFrontendEvents(ctx, key, ver, source); err == nil {
-			t.Errorf("accepted %s for version %d", source, ver)
-		}
-	}
-	deny(first.Version, "unknown")
-	deny(first.Version+1, "threads")
-	watch := func(ver uint64) <-chan plugin.FeedEvent {
-		t.Helper()
-		evs, err := m.WatchFrontendEvents(ctx, key, ver, "threads")
-		if err != nil {
-			t.Fatal(err)
-		}
-		select {
-		case ev := <-evs:
-			if !ev.Snapshot {
-				t.Fatal("missing snapshot")
-			}
-		case <-time.After(3 * time.Second):
-			t.Fatal("no snapshot")
-		}
-		return evs
-	}
-	closed := func(evs <-chan plugin.FeedEvent) {
-		t.Helper()
-		select {
-		case _, ok := <-evs:
-			if ok {
-				t.Fatal("late event")
-			}
-		case <-time.After(3 * time.Second):
-			t.Fatal("feed left open")
-		}
-	}
-	evs := watch(first.Version)
-	feed.emit(1)
-	select {
-	case ev := <-evs:
-		if ev.Snapshot || !strings.Contains(string(ev.Event), "removedId") {
-			t.Fatal("missing delta")
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("no live event")
-	}
 	write("ui/index.html", "second")
 	if _, err := m.Restart(ctx, "demo"); err != nil {
 		t.Fatal(err)
 	}
-	closed(evs)
 	second := w.view("reloaded page", func(v *plugin.SurfaceView) bool { return v.Frontend != nil && v.Version != first.Version })
 	if pg.PackageSession == "" || second.Frontend.PackageSession == "" || pg.PackageSession == second.Frontend.PackageSession {
 		t.Fatal("a restart must invalidate the old package session")
@@ -132,17 +83,13 @@ func TestFrontendLifecycle(t *testing.T) {
 	if string(second.Frontend.Files[pg.Entry].Data) != "second" {
 		t.Fatal("old assets")
 	}
-	deny(first.Version, "threads")
-	evs = watch(second.Version)
 	cancel()
-	closed(evs)
-	deny(second.Version, "threads")
 	// Consent survives a daemon restart and a switch to an executable.
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
 	write("plugin.json", `{"name":"demo","protocol":1,"version":"1.0.1","exec":["bin/local"]}`)
-	m = e.start()
+	e.start()
 	p := e.waitState("demo", plugin.StateFailed) // there is no bin/local
 	if p.NeedsConsent || !p.Enabled {
 		t.Fatalf("runtime change: %+v", p)
@@ -198,17 +145,8 @@ func TestFrontendIndependentViews(t *testing.T) {
 	}
 }
 
-type headlessFeed struct {
-	countFeed
-	events []plugin.FeedEvent
-}
-
-func (f *headlessFeed) Snapshot(context.Context, string) []plugin.FeedEvent { return f.events }
-
 func TestHeadlessSurfaceLifetime(t *testing.T) {
-	feed := &headlessFeed{}
 	e := newEnv(t, func(o *plugin.Options) {
-		o.Events = feed
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
 	})
 	opened := 0
@@ -258,45 +196,7 @@ func TestHeadlessSurfaceLifetime(t *testing.T) {
 		}
 	}
 	v, stop := open(true)
-	snapshot := func() error {
-		_, err := m.FrontendSnapshot(ctx, v.Instance, v.Version, v.PreferencesID, "threads")
-		return err
-	}
-	if _, err := m.WatchFrontendEvents(ctx, v.Instance, v.Version, "threads"); err == nil {
-		t.Fatal("a one-shot inspection authorized a live subscription")
-	}
-	for _, tc := range []struct {
-		version         uint64
-		binding, source string
-	}{
-		{v.Version, "", "threads"}, {v.Version, "stale", "threads"}, {v.Version + 1, v.PreferencesID, "threads"}, {v.Version, v.PreferencesID, "unknown"},
-	} {
-		if _, err := m.FrontendSnapshot(ctx, v.Instance, tc.version, tc.binding, tc.source); err == nil {
-			t.Errorf("accepted %+v", tc)
-		}
-	}
-	feed.events = []plugin.FeedEvent{
-		{Source: "threads", Snapshot: true, Event: []byte(`{"part":1}`)},
-		{Source: "threads", Event: []byte(`{"delta":true}`)},
-		{Source: "plugin", Snapshot: true, Event: []byte(`{"unrelated":true}`)},
-		{Source: "threads", Snapshot: true, Event: []byte(`{"part":2}`)},
-	}
-	evs, err := m.FrontendSnapshot(ctx, v.Instance, v.Version, v.PreferencesID, "threads")
-	if err != nil || len(evs) != 2 || string(evs[1]) != `{"part":2}` {
-		t.Fatal(evs, err)
-	}
-	feed.events[0].Event = make([]byte, 2<<20)
-	if err := snapshot(); err == nil {
-		t.Fatal("oversized snapshot")
-	}
-	feed.events = nil
-	if err := snapshot(); err != nil {
-		t.Fatal(err)
-	}
 	stop()
-	if err := snapshot(); err == nil {
-		t.Fatal("idle page authorized a snapshot")
-	}
 	act := plugin.ActRequest{Instance: v.Instance, Version: v.Version, Key: "open-thread"}
 	if _, err := m.Act(ctx, act); err != nil || opened != 1 {
 		t.Fatal(err, opened)
@@ -307,13 +207,7 @@ func TestHeadlessSurfaceLifetime(t *testing.T) {
 		t.Fatalf("second CLI call changed version %d -> %d", v.Version, again.Version)
 	}
 	mounted, stop := open(false)
-	events, err := m.WatchFrontendEvents(ctx, mounted.Instance, mounted.Version, "threads")
-	if err != nil {
-		t.Fatal(err)
-	}
 	stop()
-	for range events {
-	}
 	if _, err := m.Act(ctx, act); err == nil {
 		t.Fatal("accepted an action after the last document closed")
 	}

@@ -115,7 +115,7 @@ export const LEFT_WAIT_MS = 400;
  * is written, so it stays on the file it is at. The page's own file is its host's to watch.
  *
  * The bridge (stores/bridgeHost.ts): a page loading `/cf/bridge.js` runs verbs and
- * subscribes to the app's state as `bridge` says (docs/notes/page-ownership-gui.md): a trusted
+ * follows the app's state as `bridge` says (docs/notes/page-ownership-gui.md): a trusted
  * page as the thread it acts for, or without one; an untrusted page is in an opaque origin
  * (HTML_PREVIEW_SANDBOX) and has every call refused. A change of `bridge` loads the frame
  * again (its sandbox changes with it), so the page starts over under it. The frame's src carries a nonce of its own in its query (lib/bridge.ts
@@ -141,7 +141,7 @@ export const LEFT_WAIT_MS = 400;
  * when the host gave one (the lightbox: it closes, full screen stays), else is replayed too
  * (full screen ends).
  * `onPageErrors` hears the errors the bridge answered the frame's document with
- * (lib/pageErrors.ts; deduped, the latest few), and [] again on each load and on unmount.
+ * (lib/pageErrors.ts; deduped, the latest few), and [] again for each new document and on unmount.
  *
  * What a frame cannot do (docs/notes/page-frame-links.md): the daemon writes a script into
  * every document the frame loads (internal/preview/frame.js), bridge or not. A link to
@@ -362,6 +362,10 @@ export function HtmlFrame({
         report(addPageError(errors.current, e));
         check?.problem({ kind: "bridge", call: e.call, code: e.code, message: e.message, where: "" });
       },
+      // Not at the frame's load, which comes after the errors of the document's own script.
+      onDocument: () => {
+        if (errors.current.length > 0) report([]);
+      },
       ...(check ? { check } : {}),
     });
     host.current = h;
@@ -546,7 +550,6 @@ export function HtmlFrame({
     themed.current = false;
     setVisibleKey(frameKey);
     post();
-    if (errors.current.length > 0) report([]);
     host.current?.loaded();
     loaded();
     check?.loaded();

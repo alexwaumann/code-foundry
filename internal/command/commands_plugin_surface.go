@@ -174,7 +174,6 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 			Args: append(surfaceArgs(), settleArg("", "before printing"),
 				ArgSpec{Name: "model", Type: Bool, Description: "Inspect a custom page's model and available operations without rendering HTML"},
 				ArgSpec{Name: "read", Type: String, Description: "Run a read listed by --model, such as thread.list"},
-				ArgSpec{Name: "snapshot", Type: String, Description: "Read all initial events for one source listed by --model, such as threads"},
 				pageArgsArg, pageVersionArg,
 				ArgSpec{Name: "select", Type: String, Repeatable: true, Description: "With --read: " + selectDescription},
 				ArgSpec{Name: "watch", Type: Bool, Description: "CLI: keep printing updates until interrupted"},
@@ -194,7 +193,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				if err := shotSizeOK(a); err != nil {
 					return Result{}, err
 				}
-				if a.Bool("model") || a.Has("read") || a.Has("snapshot") || a.Has("args") || a.Has("version") || a.Has("select") {
+				if a.Bool("model") || a.Has("read") || a.Has("args") || a.Has("version") || a.Has("select") {
 					return pluginPage(ctx, b, uctx, a, settle)
 				}
 				ref, err := surfaceRef(uctx, a)

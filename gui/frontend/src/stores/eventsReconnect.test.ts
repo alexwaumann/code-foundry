@@ -91,7 +91,7 @@ vi.mock("@/api/gh", async (orig) => ({
   },
 }));
 
-const { HANDLER_RESYNC_COOLDOWN_MS, onDaemonEvent, startEventSync } = await import("./events");
+const { HANDLER_RESYNC_COOLDOWN_MS, startEventSync } = await import("./events");
 const { branchKey, branchPullRequestsResource, pullRequestDetailResource, pullRequestKey } = await import("./gh");
 const { pullRequestAt, usePullRequestsStore } = await import("./pullRequests");
 const { emptyProjects, useProjectsStore } = await import("./projects");
@@ -434,28 +434,5 @@ describe("a handler that throws on an event", () => {
     expect(attempt).toBe(3);
     expect(env.requests.map((r) => r.sinceSeq)).toEqual([undefined, undefined, undefined]);
     expect(useProjectsStore.getState().order).toEqual(["a"]);
-  });
-
-  it("a tap that throws neither reconnects nor keeps the other taps from hearing the event", async () => {
-    const heard: string[] = [];
-    const offBad = onDaemonEvent(() => {
-      throw new Error("tap bug");
-    });
-    const offGood = onDaemonEvent((ev) => heard.push(ev.source));
-    env.stream = (_req, signal) =>
-      (async function* () {
-        yield projectSnap("ep-1", ["a"]);
-        yield projectSnap("ep-1", ["a", "b"], 5n);
-        await park(signal);
-      })();
-
-    stop = startEventSync();
-    await vi.advanceTimersByTimeAsync(5_000);
-    offBad();
-    offGood();
-
-    expect(env.requests).toHaveLength(1);
-    expect(heard).toEqual(["project", "project"]);
-    expect(useProjectsStore.getState().order).toEqual(["a", "b"]);
   });
 });

@@ -93,10 +93,6 @@ func TestFramedPageUse(t *testing.T) {
 	if got, ok := e.s.HeldArtifact(doc, "v1"); !ok || got != held {
 		t.Fatalf("held %v %v", got, ok)
 	}
-	if a := (ArtifactDocument{Path: "/a"}); a.Viewer("v1") == doc.Viewer("v1") || doc.Viewer("v1") == doc.Viewer("v2") {
-		t.Fatal("two views count as one")
-	}
-
 	e.changeTrust(path, "untrust")
 	refused(doc)
 	e.changeTrust(path, "trust")

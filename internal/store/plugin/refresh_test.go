@@ -51,7 +51,7 @@ func refreshTest(t *testing.T, f func(d details, refresh func() func(any), next 
 		if err != nil {
 			t.Fatal(err)
 		}
-		ch, err := m.resources.watch(t.Context(), r, resourceOwner{artifactDocument: "doc"})
+		ch, err := m.resources.watch(t.Context(), r, resourceOwner{})
 		if err != nil {
 			t.Fatal(err)
 		}

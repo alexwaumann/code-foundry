@@ -54,16 +54,10 @@ var renderings = []Rendering{
 		"a quick read awaited first still counts. The app's own dialog asks the user where a confirmation is needed; cf.run(verb, args, {yes: true}) " +
 		"answers it up front, only for a button that says exactly what it does or a user who wants no question. " +
 		"It rejects with {code, message}, code one of " + strings.Join(bridge.ErrorCodes, ", ") + " (unavailable: an unknown verb, " +
-		"or a source the app does not hold now; invalid: a wrong or missing arg). " +
+		"cf.fetch in a page that is not trusted; invalid: a wrong or missing arg). " +
 		"cf.read(name, args, {select, signal}) resolves {ok: true, data} or {ok: false, code, error} and never rejects; cf.watch(name, args, fn, {select}) " +
 		"calls fn with the same now and after each change, and returns what stops it: pull requests, files, git and more (pr.dashboard, pr.detail, file.stat), " +
-		"the fields in select only. Use it for live data; cf.on is for what it does not have yet. " +
-		"cf.on(source, fn) calls fn with the source's current snapshot first (when it has one), then with the whole new snapshot " +
-		"after each change, and returns an unsubscribe. Snapshots are the app's view models, not --json's shape: lower-case values " +
-		"(idle), times as epoch ms in fields ending in AtMs. Sources: " + strings.Join(bridge.Sources, ", ") +
-		" (thread: this thread's status and pending requests, not its items; ui: notices as they happen, no snapshot; ember: only " +
-		"while Ember's board is open in the app, else the subscription is refused with unavailable and a message to show the user); " +
-		"the code-foundry-pages skill's reference/sources.md lists every field. " +
+		"the fields in select only. Use it for live data. " +
 		"cf.onTheme(fn) hears theme changes (the script applies them and acks); the card follows the page's height by itself " +
 		"(cf.resize() forces it). cf.storage(prefix) is the page file's storage, kept by Code Foundry (256 KiB): it persists across " +
 		"reloads and app restarts, every thread showing the file sees the same data, and another page file has its own; " +

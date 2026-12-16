@@ -36,6 +36,8 @@ var (
 	onBranch = pageapi.NewWatch[pageapi.PRBranchArgs, value]("test.branch", pageapi.AnyPage)
 	// onThread is a watch of one thread.
 	onThread = pageapi.NewWatch[threadArgs, value]("test.thread", pageapi.LinkedThread)
+	// anyThread is a watch of a thread that a page names, or else of its tab's.
+	anyThread = pageapi.NewWatch[threadArgs, value]("test.any-thread", pageapi.AnyPage)
 	// byDefault is a watch of a number that a page names, or else of its tab's thread.
 	byDefault = pageapi.NewWatch[defaultArgs, value]("test.default", pageapi.AnyPage)
 	// once is a read that cannot be watched.
@@ -147,7 +149,7 @@ func numbered(calls *atomic.Int32) branchRead {
 
 func (e *env) follow(ctx context.Context, name, args string) <-chan plugin.ResourceSnapshot {
 	e.t.Helper()
-	ch, err := e.m.WatchArtifactResource(ctx, "doc", name, args)
+	ch, err := e.m.WatchData(ctx, plugin.DataCall{Resource: name, Args: args})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -240,16 +242,16 @@ func TestProviderArguments(t *testing.T) {
 		}
 	}
 	board = following(board, "test.mood", `{"mood":"calm"}`)
-	if _, err := e.m.WatchFrontendResource(t.Context(), board); !errors.Is(err, plugin.ErrFailedPrecondition) {
+	if _, err := e.pageWatch(t.Context(), board); !errors.Is(err, plugin.ErrFailedPrecondition) {
 		t.Errorf("watched a one-shot read: %v", err)
 	}
-	if _, err := e.m.WatchArtifactResource(t.Context(), "doc", "test.mood", board.ArgsJSON); !errors.Is(err, plugin.ErrInvalidArgument) {
+	if _, err := e.fileWatch(t.Context(), "test.mood", board.ArgsJSON); !errors.Is(err, plugin.ErrInvalidArgument) {
 		t.Errorf("watched a one-shot read from a file: %v", err)
 	}
 }
 
 // An operation on a thread gets the thread among its arguments: the tab's for a plugin's
-// page, which cannot name another, and the one that a trusted file names. Pages of one
+// page, which names another only where any page may, and the one that a trusted file names. Pages of one
 // thread share a read and pages of two never do.
 func TestProviderOfAThread(t *testing.T) {
 	var reads atomic.Int32
@@ -258,6 +260,10 @@ func TestProviderOfAThread(t *testing.T) {
 			plugin.Watched(onThread, fake[threadArgs]{read: func(_ context.Context, a threadArgs) (value, error) {
 				reads.Add(1)
 				return value{Text: string(a.ID) + a.Note}, nil
+			}}),
+			plugin.Watched(anyThread, fake[threadArgs]{read: func(_ context.Context, a threadArgs) (value, error) {
+				reads.Add(1)
+				return value{Text: "any " + string(a.ID)}, nil
 			}}),
 			plugin.Watched(byDefault, fake[defaultArgs]{
 				normalize: func(a *defaultArgs) error {
@@ -279,11 +285,11 @@ func TestProviderOfAThread(t *testing.T) {
 	two, _ := e.openPage("detail", "s-2")
 	inPlugin := func(q plugin.FrontendCall) func(string, string) (<-chan plugin.ResourceSnapshot, error) {
 		return func(name, args string) (<-chan plugin.ResourceSnapshot, error) {
-			return e.m.WatchFrontendResource(t.Context(), following(q, name, args))
+			return e.pageWatch(t.Context(), following(q, name, args))
 		}
 	}
 	inFile := func(name, args string) (<-chan plugin.ResourceSnapshot, error) {
-		return e.m.WatchArtifactResource(t.Context(), "doc", name, args)
+		return e.fileWatch(t.Context(), name, args)
 	}
 	for i, tc := range []struct {
 		who        string
@@ -313,6 +319,14 @@ func TestProviderOfAThread(t *testing.T) {
 		{"no default for a file", inFile, "test.default", `{}`, "", 6, "give a number"},
 		{"a file that names a default", inFile, "test.default", `{"thread":"s-1"}`, "", 6, `test.default does not accept "thread"`},
 		{"a page that names a default", inPlugin(one), "test.default", `{"thread":"s-2"}`, "", 6, `test.default does not accept "thread"`},
+
+		{"the tab's of any thread", inPlugin(one), "test.any-thread", `{}`, `{"text":"any s-1"}`, 7, ""},
+		{"the tab's by its name", inPlugin(one), "test.any-thread", `{"id":"s-1"}`, `{"text":"any s-1"}`, 7, ""},
+		{"another one than the tab's", inPlugin(one), "test.any-thread", `{"id":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
+		{"one without a tab's", inPlugin(board), "test.any-thread", `{"id":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
+		{"one from a file", inFile, "test.any-thread", `{"id":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
+		{"none without a tab's", inPlugin(board), "test.any-thread", `{}`, "", 8, "test.any-thread needs a thread"},
+		{"none from a file", inFile, "test.any-thread", `{}`, "", 8, "test.any-thread needs a thread"},
 	} {
 		ch, err := tc.watch(tc.name, tc.args)
 		if tc.err != "" {
@@ -358,7 +372,7 @@ func TestWatchIsShared(t *testing.T) {
 	board, _, _, _ := e.frontendCalls()
 	ctx, leavePlugin := context.WithCancel(t.Context())
 	defer leavePlugin()
-	inPlugin, err := e.m.WatchFrontendResource(ctx, following(board, "test.branch", `{"branch":"topic","repo":"O/R"}`))
+	inPlugin, err := e.pageWatch(ctx, following(board, "test.branch", `{"branch":"topic","repo":"O/R"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,7 +405,7 @@ func TestWatchRefusedBeforeTheValue(t *testing.T) {
 	e := withBranches(t, numbered(&calls))
 	board, detail, _, _ := e.frontendCalls()
 	board = following(board, "test.branch", branchArgs)
-	warm, err := e.m.WatchFrontendResource(t.Context(), board)
+	warm, err := e.pageWatch(t.Context(), board)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,30 +424,18 @@ func TestWatchRefusedBeforeTheValue(t *testing.T) {
 	} {
 		q := board
 		edit(&q)
-		ch, err := e.m.WatchFrontendResource(t.Context(), q)
+		ch, err := e.pageWatch(t.Context(), q)
 		refused(who, ch, err)
 	}
 	over, cancel := context.WithCancel(t.Context())
 	cancel()
-	ch, err := e.m.WatchArtifactResource(over, "doc", "test.branch", branchArgs)
+	ch, err := e.fileWatch(over, "test.branch", branchArgs)
 	refused("a file whose trust ended", ch, err)
-	ch, err = e.m.WatchArtifactResource(t.Context(), "", "test.branch", branchArgs)
-	refused("a file without a document", ch, err)
-	for range 1000 {
-		if _, err := e.m.WatchArtifactResource(t.Context(), "full", "test.branch", branchArgs); err != nil {
-			t.Fatal(err)
-		}
-	}
-	ch, err = e.m.WatchArtifactResource(t.Context(), "full", "test.branch", branchArgs)
-	refused("a file over its limit", ch, err)
-	if got := plugin.ReadErrorCode(err); got != pageapi.TooMany {
-		t.Errorf("over the limit: %q", got)
-	}
 
 	if _, err := e.m.Disable(t.Context(), "demo"); err != nil {
 		t.Fatal(err)
 	}
-	ch, err = e.m.WatchFrontendResource(t.Context(), board)
+	ch, err = e.pageWatch(t.Context(), board)
 	refused("a plugin that was turned off", ch, err)
 	waitClosed(t, warm)
 	if calls.Load() != 1 {
@@ -553,7 +555,7 @@ func TestTooManyCalls(t *testing.T) {
 		}
 	}
 	wantFailure(t, plugin.ResourceSnapshot{Err: err}, pageapi.Unavailable, "too many plugin page commands")
-	_, err = e.m.WatchFrontendResource(t.Context(), board)
+	_, err = e.pageWatch(t.Context(), board)
 	wantFailure(t, plugin.ResourceSnapshot{Err: err}, pageapi.Unavailable, "too many plugin page commands")
 }
 
@@ -746,7 +748,7 @@ func TestProviderPanics(t *testing.T) {
 			logged(where)
 		}
 		at.Store("normalize")
-		_, err := e.m.WatchArtifactResource(t.Context(), "doc", "test.branch", branchArgs)
+		_, err := e.fileWatch(t.Context(), "test.branch", branchArgs)
 		wantFailure(t, plugin.ResourceSnapshot{Err: err}, pageapi.Failed, text)
 		logged("normalize")
 

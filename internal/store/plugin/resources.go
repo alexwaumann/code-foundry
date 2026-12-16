@@ -90,13 +90,12 @@ func tooLarge(limit int) error {
 	return fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.TooLarge, "resource exceeds %d MiB", limit>>20))
 }
 
-// resourceOwner has a budget of watches: an installation page, one view of an artifact, or one
-// who has no page, a plugin's backend or a caller at the command line (data.go).
+// resourceOwner has a budget of watches: an installation page, or one who has no page, a plugin's
+// backend or a caller at the command line (data.go).
 type resourceOwner struct {
-	page             *FrontendPage
-	artifactDocument string
-	backend          *backendData
-	caller           string
+	page    *FrontendPage
+	backend *backendData
+	caller  string
 }
 
 // ends are closed when the owner is over, and with it all that it watches. The watch of anyone
@@ -184,15 +183,6 @@ func (m mail) drain() {
 	case <-m:
 	default:
 	}
-}
-
-// WatchFrontendResource validates each new consumer, including cache hits.
-func (m *Manager) WatchFrontendResource(ctx context.Context, req FrontendCall) (<-chan ResourceSnapshot, error) {
-	g, err := m.authorizePage(req)
-	if err != nil {
-		return nil, err
-	}
-	return m.watchResource(ctx, req.Command, g.call(req), resourceOwner{page: g.page})
 }
 
 // readResource answers the read op once. It, watchResource and prefetchResource are the one way

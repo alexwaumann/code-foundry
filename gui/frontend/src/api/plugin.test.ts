@@ -117,7 +117,7 @@ describe("mapping", () => {
     const view = toSurfaceUpdateView(create(SurfaceUpdateSchema, { update: { case: "view", value: {
       instance: "pulse/activity/thread:s-1", version: 1n, viewJson: '{"nodes":[]}',
       frontend: {
-        entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", reads: ["thread.get"], commands: ["thread.pin"], contextJson: '{"threadId":"s-1"}', events: ["threads"], actions: ["open-terminal"],
+        entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", reads: ["thread.get"], commands: ["thread.pin"], contextJson: '{"threadId":"s-1"}', actions: ["open-terminal"],
         files: {
           "ui/index.html": { mime: "text/html", data: new TextEncoder().encode("<p>→</p>") },
           "ui/icon.png": { mime: "image/png", data: Uint8Array.of(0, 255, 0) },
@@ -126,7 +126,7 @@ describe("mapping", () => {
     } } }));
     expect(view !== HEARTBEAT && view?.kind === "view" && view.view?.page).toEqual({
       key: "ui/index.html", title: "Page", html: "<p>→</p>", model: { threadId: "s-1" }, actions: ["open-terminal"],
-      bundle: { entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", events: ["threads"], reads: ["thread.get"], commands: ["thread.pin"], assets: { "ui/icon.png": { mime: "image/png", data: "AP8A" } } },
+      bundle: { entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", reads: ["thread.get"], commands: ["thread.pin"], assets: { "ui/icon.png": { mime: "image/png", data: "AP8A" } } },
     });
   });
 
@@ -147,7 +147,7 @@ describe("mapping", () => {
       return u && u !== HEARTBEAT && u.kind === "view" ? u.view?.page : undefined;
     };
     const first = frame(1, undefined, "a");
-    expect(first).toMatchObject({ html: "<main></main>", model: 1, preferencesId: "binding", bundle: { events: [], assets: { "ui/app.js": { data: "YQ==" } } } });
+    expect(first).toMatchObject({ html: "<main></main>", model: 1, preferencesId: "binding", bundle: { assets: { "ui/app.js": { data: "YQ==" } } } });
     const next = frame(2, first);
     expect(next).toMatchObject({ key: "board", title: "Board", model: 2, actions: ["2"] });
     expect(next?.bundle).toBe(first?.bundle);

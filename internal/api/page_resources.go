@@ -17,7 +17,6 @@ type ArtifactResources interface {
 	PrefetchArtifactResource(ctx context.Context, name, args string) error
 	// WatchArtifactResources is of one view, which session names.
 	WatchArtifactResources(ctx context.Context, session string) (*plugin.PageWatches, error)
-	WatchArtifactResource(ctx context.Context, viewer, name, args string, fields ...string) (<-chan plugin.ResourceSnapshot, error)
 }
 
 func (h *Page) WithResources(provider ArtifactResources) *Page {
@@ -90,52 +89,6 @@ func (h *Page) HoldArtifact(ctx context.Context, req *connect.Request[v1.HoldArt
 				return err
 			}
 			beat.Reset()
-		}
-	}
-}
-
-func (h *Page) WatchArtifactResource(ctx context.Context, req *connect.Request[v1.WatchArtifactResourceRequest], stream *connect.ServerStream[v1.ArtifactResource]) error {
-	q := req.Msg.Query
-	doc, active, release, err := h.beginResource(ctx, q, true)
-	if err != nil {
-		return err
-	}
-	defer release()
-	ch, err := h.resources.WatchArtifactResource(active, doc.Viewer(q.ViewId), q.Resource, q.ArgsJson, q.Select...)
-	if err != nil {
-		return pageReadError(err)
-	}
-	if err := stream.Send(nil); err != nil {
-		return err
-	}
-	beat := newHeartbeat(0)
-	defer beat.Stop()
-	for {
-		out := &v1.ArtifactResource{}
-		select {
-		case <-active.Done():
-			return pageError(context.Cause(active))
-		case <-beat.C():
-			out.Heartbeat = &v1.StreamHeartbeat{}
-		case result, ok := <-ch:
-			if cause := context.Cause(active); cause != nil {
-				return pageError(cause)
-			}
-			if !ok {
-				return nil
-			}
-			if err := h.store.CheckArtifactUse(active, doc); err != nil {
-				return pageError(err)
-			}
-			if result.Err != nil {
-				out.Error, out.Code = plugin.PageErrorText(result.Err), string(plugin.ReadErrorCode(result.Err))
-			} else {
-				out.DataJson = string(result.Data)
-			}
-		}
-		beat.Reset()
-		if err := stream.Send(out); err != nil {
-			return err
 		}
 	}
 }

@@ -8,7 +8,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const snap = {
   instance: "viewer/file/file:1:/a", version: 1, model: { path: "/a" }, state: null, draft: null,
-  reads: ["file.stat", "file.read", "file.url"], commands: [], actions: [], requests: [], events: [], theme: {},
+  reads: ["file.stat", "file.read", "file.url"], commands: [], actions: [], requests: [], theme: {},
 };
 
 /** A page over a disk whose files a test writes. Answers come a task after the question. */

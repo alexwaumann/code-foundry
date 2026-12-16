@@ -26,14 +26,10 @@ service PageService {
   // Everything that one view of a page watches, on one stream. As
   // PluginService.WatchFrontendResources, and PluginService.ChangePageWatches changes it.
   rpc WatchArtifactResources(WatchArtifactResourcesRequest) returns (stream WatchArtifactResourcesResponse) {}
-  // One watch, on a stream of its own.
-  rpc WatchArtifactResource(WatchArtifactResourceRequest) returns (stream ArtifactResource) {}
   // HoldArtifact lasts as long as the window shows this edition, as one view of it, and sends
   // an empty message once it is held. A read that names the view may give the page what works
   // only while it is open (file.url), and that ends with the stream.
   rpc HoldArtifact(HoldArtifactRequest) returns (stream HoldArtifactResponse) {}
-  // Subscribe to one SDK event source for this edition.
-  rpc WatchArtifactEvents(WatchArtifactEventsRequest) returns (stream ArtifactEvent) {}
   // One gesture, an optional host question, then one result. Never reconnect.
   rpc InvokeArtifactAction(InvokeArtifactActionRequest) returns (stream ArtifactActionResponse) {}
   rpc ApproveArtifactAction(ApproveArtifactActionRequest) returns (ApproveArtifactActionResponse) {}
@@ -180,19 +176,6 @@ message ApproveArtifactActionRequest {
 
 message ApproveArtifactActionResponse {}
 
-message WatchArtifactEventsRequest {
-  string path = 1;
-  string artifact_id = 2;
-  string document_id = 3;
-  string source = 4;
-}
-
-message ArtifactEvent {
-  string event_json = 1;
-  bool snapshot = 2;
-  StreamHeartbeat heartbeat = 3;
-}
-
 message ArtifactResourceQuery {
   // Canonical path and both IDs supplied by the host, never by HTML. A page in a frame has
   // neither ID.
@@ -201,8 +184,7 @@ message ArtifactResourceQuery {
   string document_id = 3;
   string resource = 4;
   string args_json = 5;
-  // The view that asks. A read may get what works only while HoldArtifact holds it, and each
-  // view has its own limit of watches.
+  // The view that asks. A read may get what works only while HoldArtifact holds it.
   string view_id = 6;
   // As CallFrontendRequest.prefetch. Only for a read.
   bool prefetch = 7;
@@ -242,19 +224,6 @@ message WatchArtifactResourcesRequest {
 message WatchArtifactResourcesResponse {
   repeated PageWatchValue values = 1;
   StreamHeartbeat heartbeat = 2;
-}
-
-message WatchArtifactResourceRequest {
-  ArtifactResourceQuery query = 1;
-}
-
-message ArtifactResource {
-  string data_json = 1;
-  // A provider refresh can fail without revoking the subscription.
-  string error = 2;
-  StreamHeartbeat heartbeat = 3;
-  // Set with error: one of pageapi.ErrorCodes (pluginsdk/pageapi).
-  string code = 4;
 }
 
 message PageFileStorageRequest {
@@ -389,12 +358,12 @@ message PageCheckReport {
 message PageCheckProblem {
   // "script" (an uncaught error), "rejection" (an unhandled promise rejection), "loader"
   // (/cf/jsx.js: a compile, import or evaluation error), "resource" (a script, stylesheet
-  // or image that did not load), "bridge" (a cf.run, cf.fetch, cf.storage or cf.on call
-  // the app refused or that failed), "unsupported" (alert, confirm, a download, ...).
+  // or image that did not load), "bridge" (a cf.run, cf.fetch, cf.storage, cf.read or cf.watch call
+  // the app refused or that failed, or a call that was removed), "unsupported" (alert, confirm, a download, ...).
   string kind = 1;
-  // For bridge and unsupported: the call (a verb, cf.on("source"), cf.fetch host, alert).
+  // For bridge and unsupported: the call (a verb, cf.watch("resource"), cf.fetch host, alert).
   string call = 2;
-  // For bridge: the bridge error code (invalid, unavailable, failed, timeout, gesture, ...).
+  // For bridge: the bridge error code (invalid, unavailable, failed, timeout, gesture, removed, ...).
   string code = 3;
   string message = 4;
   // Where: "page.html:42:13", or the URL that did not load.

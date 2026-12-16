@@ -39,12 +39,11 @@ interface Counters {
 /** The app's dev hook (stores/bridgeHost.ts): live hosts, their subscriptions, posts so far. */
 const bridgeCounters = (page: Page): Promise<Counters> => page.evaluate(() => ({ ...((window as { __cfBridge?: Counters }).__cfBridge ?? { hosts: -1, subscriptions: -1, posts: -1 }) }));
 
-test("a page in a thread is ready with its thread, the read-only verbs and the sources", async ({ page }) => {
+test("a page in a thread is ready with its thread and the read-only verbs", async ({ page }) => {
   await openBridgeThread(page);
   const body = doc(page).locator("body");
   await expect(doc(page).locator("#thread")).not.toHaveText("no thread");
   await expect(doc(page).locator("#thread")).not.toHaveText("…");
-  await expect(body).toHaveAttribute("data-sources", /thread-list/);
   expect(Number(await body.getAttribute("data-readonly"))).toBeGreaterThan(0);
   // cf.storage, read from the daemon in cf:ready.
   await expect(doc(page).locator("#visits")).toHaveText("1");
@@ -84,7 +83,7 @@ test("a page's Export button saves into its thread's checkout from the click, an
   expect((await invocations()).filter((i) => i.name === "file.export").map((i) => i.confirmed)).toEqual([false]);
 });
 
-test("a subscription delivers the snapshot, then every change; closing the card lets go of everything", async ({ page }) => {
+test("a watch delivers the value, then every change; closing the card lets go of everything", async ({ page }) => {
   await openBridgeThread(page);
   const rows = doc(page).locator("#rows");
   await expect(rows).not.toHaveText("–");
@@ -120,7 +119,19 @@ test("a page that goes while its question is open takes the question with it, an
   expect((await invocations()).filter((i) => i.name === "thread.archive").map((i) => i.confirmed)).toEqual([false]);
 });
 
-// cf.on with a source that is not one throwing: src/lib/cfBridgeScript.test.ts ("throws at once for a source that is not one…").
+// What is said of each source: src/lib/removedFeeds.test.ts.
+test("a page that calls cf.on, which was removed, says so above it, and the rest of it works", async ({ page }) => {
+  await openBridgeThread(page);
+  const frame = doc(page);
+  await frame.locator("#old").click();
+  await expect(frame.locator("#error-out")).toHaveText(/^unavailable: .*cf\.on, which was removed/);
+  await card(page).getByTestId("page-errors").click();
+  await expect(page.getByText(/Use cf\.watch\("thread\.list", …\) instead of cf\.on\("thread-list"\)/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  const before = Number(await frame.locator("#rows").textContent());
+  await mockPost(`threads?project=repo-cf&count=1&status=idle&prefix=Later`);
+  await expect(frame.locator("#rows")).toHaveText(String(before + 1));
+});
 
 test("storage is the daemon's: a fresh browser profile reads what the page stored", async ({ page, browser }) => {
   await openBridgeThread(page);

@@ -1,7 +1,7 @@
 /**
  * The errors a page's bridge answered (docs/notes/bridge-fix-c-gui.md): what the strip's
  * badge counts and its popover lists, and the message "Ask Claude" puts in the thread's
- * composer. A page's mistakes (a misspelt arg, a verb or source not there) otherwise reach
+ * composer. A page's mistakes (a misspelt arg, a verb or resource not there) otherwise reach
  * no one but the user, and Claude, who wrote the page, never sees them. A trusted page that
  * stays up after an uncaught failure of its own lists that too. Pure.
  */
@@ -15,9 +15,10 @@ export const REPORTED_CODES: ReadonlySet<BridgeErrorCode> = new Set(["invalid", 
 export const PAGE_ERRORS_MAX = 5;
 
 export interface PageError {
-  /** What the page called: a verb, or `cf.on("<source>")`; what happened, for a failure of its own. */
+  /** What the page called: a verb, or `cf.watch("<resource>")`; what happened, for a failure of its own. */
   call: string;
-  code: BridgeErrorCode | PageErrorCode;
+  /** "removed": the app has that call no more (lib/removedFeeds.ts). */
+  code: BridgeErrorCode | PageErrorCode | "removed";
   message: string;
   /** When it last happened, epoch ms. */
   atMs: number;

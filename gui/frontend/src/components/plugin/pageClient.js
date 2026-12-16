@@ -2,7 +2,7 @@
 // checks all input independently. No Wails or thread-page bridge lives here.
 (() => {
   "use strict";
-  /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: unknown, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[], events: string[]}} Snapshot */
+  /** @typedef {{controls?: {dictation?: boolean}, instance: string, inHostTab: boolean, version: number, model: unknown, location?: unknown, state: unknown, draft: unknown, shared?: Record<string, unknown>, reads: string[], commands: string[], actions: string[], requests: string[]}} Snapshot */
   /** @type {Snapshot | undefined} */
   let snapshot;
   // What each target that this document has shown keeps of its own. The shell has all of it,
@@ -20,16 +20,6 @@
   const maxShared = 8192;
   /** @param {unknown} value */
   const jsonBytes = value => new TextEncoder().encode(JSON.stringify(value)).length;
-  /** @typedef {{source: string, snapshot: boolean, event: unknown}} SourceEvent */
-  /** @typedef {{error: string, revoked?: boolean}} EventFailure */
-  /** @type {Map<string, Map<(value: SourceEvent) => void, ((failure: EventFailure) => void) | undefined>>} */
-  const sources = new Map();
-  /** @param {SourceEvent} msg */
-  function deliver(msg) {
-    const group = sources.get(msg.source);
-    if (!group) return;
-    for (const listener of group.keys()) listener(msg);
-  }
   // WebKit mutes an error that this document does not catch ("Script error.", with no place),
   // because its origin is opaque. React passes what a render threw to reportError, as does
   // tellListeners. This one hands on the error itself. A page may set its own.
@@ -325,7 +315,7 @@
   }
 
   // Only offscreen documents report a paint. Wait for the initial model,
-  // the complete source snapshots, any reads they start, fonts and React's
+  // the reads and watches it starts, fonts and React's
   // render. The shell owns the timeout and the actual WebKit snapshot.
   let capture = false;
   // A remote host may never answer. After this long, well inside the
@@ -344,11 +334,6 @@
     });
   }
   const loading = new Set();
-  /** @param {string} source */
-  function watch(source) {
-    if (capture) loading.add(source);
-    send("watch", { source });
-  }
   let paint = 0;
   function reportPaint() {
     if (!capture) return;
@@ -560,7 +545,6 @@
   // That is after the page has dropped those of the old target, and React commits first.
   function restartWatches() {
     const subs = [...watches.values()];
-    const groups = [...sources];
     for (const sub of subs) {
       renumber(sub);
       sub.stale = true;
@@ -568,7 +552,6 @@
     return () => {
       queueMicrotask(() => {
         for (const sub of subs) if (sub.listeners.size) startResource(sub);
-        for (const [source, group] of groups) if (sources.get(source) === group && snapshot?.events.includes(source)) watch(source);
       });
     };
   }
@@ -634,6 +617,9 @@
     if (reports++ < 100) send("error", { kind: "error", message: "prefetch: " + error, where: "" });
   }
   let endPullRequest = () => {};
+  // The calls of what was removed. They leave the page without data for its next target too.
+  /** @type {Map<string, object>} */
+  const removed = new Map();
 
   /** @type {Map<string, import("../../pagelib/view").WindowDialog>} */
   const dialogs = new Map();
@@ -798,21 +784,16 @@
       if (snapshot) listener(snapshot);
       return () => listeners.delete(listener);
     },
-    /** @param {string} source @param {(value: SourceEvent) => void} listener @param {(failure: EventFailure) => void} [onError] */
-    on(source, listener, onError) {
-      let group = sources.get(source);
-      if (!group) {
-        group = new Map();
-        sources.set(source, group);
-        if (snapshot?.events.includes(source)) watch(source);
-      }
-      group.set(listener, onError);
-      return () => {
-        if (!group.delete(listener) || group.size) return;
-        sources.delete(source);
-        if (loading.delete(source)) reportPaint();
-        if (snapshot?.events.includes(source)) send("unwatch", { source });
-      };
+    // Removed. A page that still calls it, or useEvent of @cf/view, gets no data but goes on, and
+    // the shell says what to use in its place (lib/removedFeeds.ts).
+    /** @param {unknown} source @param {unknown} [_listener] @param {(failure: {error: string}) => void} [onError] @param {"cfView.on" | "useEvent"} [call] */
+    on(source, _listener, onError, call = "cfView.on") {
+      const at = { call, source: String(source).slice(0, 100) };
+      removed.set(call + " " + at.source, at);
+      send("removed", at);
+      console.error(`${call}(${JSON.stringify(String(source))}): ${call} was removed; use ${call === "useEvent" ? "useResource" : "cfView.watch"}`);
+      if (typeof onError === "function") queueMicrotask(() => { onError({ error: call + " was removed from Code Foundry" }); });
+      return () => {};
     },
     /** @param {"terminal" | "thread"} kind */
     open(kind) {
@@ -914,7 +895,7 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply, selection?: string} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[]} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply, selection?: string} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[]} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (!item || item.disabled) return;
@@ -944,15 +925,6 @@
     } else if (msg?.type === "cf:view:resume") {
       parked = false;
       pumpCalls();
-    } else if (msg?.type === "cf:view:events" && capture) {
-      loading.delete(msg.source);
-      for (const event of msg.events) deliver({ source: msg.source, event, snapshot: true });
-      reportPaint();
-    } else if (msg?.type === "cf:view:eventError" && artifact) {
-      const group = sources.get(msg.source);
-      if (group) for (const notify of group.values()) notify?.(msg.failure);
-    } else if (msg?.type === "cf:view:event") {
-      deliver(msg);
     } else if (msg?.type === "cf:view:shared") {
       if (msg.seq < sharedWrites || JSON.stringify(msg.values) === JSON.stringify(shared)) return;
       shared = msg.values;
@@ -1025,11 +997,8 @@
     if (kept.size > maxKept) kept.delete(/** @type {string} */ (kept.keys().next().value));
     if (initial || moved) restoreScroll(values.scroll);
     const location = same && !moved ? snapshot?.location : msg.location;
-    snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), events: msg.events, reads: msg.reads, commands: msg.commands };
-    if (initial) {
-      for (const source of sources.keys()) if (msg.events.includes(source)) watch(source);
-      publishMenu();
-    }
+    snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), reads: msg.reads, commands: msg.commands };
+    if (initial) publishMenu();
     pumpFetches();
     pumpCalls();
     if (initial) for (const sub of [...watches.values()]) startResource(sub);
@@ -1037,6 +1006,7 @@
     tellListeners();
     tellObservers();
     restart?.();
+    if (moved) for (const at of removed.values()) send("removed", at);
     if (initial) draws();
     reportPaint();
   }

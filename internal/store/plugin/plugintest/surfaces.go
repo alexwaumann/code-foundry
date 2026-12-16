@@ -14,17 +14,13 @@ import (
 // Surfaces is an in-memory plugin.Surfaces for API tests: availability from Available,
 // and each WatchSurface streams what the test sends with Push.
 type Surfaces struct {
-	Resource func(context.Context, plugin.FrontendCall) (<-chan plugin.ResourceSnapshot, error)
-	mu       sync.Mutex
+	mu sync.Mutex
 	// Available maps "<plugin>/<surface>" to whether it is available (any context);
 	// missing is unavailable with Why.
 	Available map[string]bool
 	Why       string
 	// Unknown marks "<plugin>/<surface>" unavailable for now (a fact not known yet).
-	Unknown map[string]bool
-	// Frontend supplies a test page's live event stream.
-	Frontend    func(context.Context, string, uint64, string) (<-chan plugin.FeedEvent, error)
-	Snapshot    func(context.Context, string, uint64, string, string) ([]json.RawMessage, error)
+	Unknown     map[string]bool
 	Backend     func(context.Context, string, pluginsdk.PageRequest) (json.RawMessage, error)
 	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
 	Preferences func(string, string, *string) (string, error)
@@ -164,14 +160,6 @@ func (s *Surfaces) Settles() []string {
 	return append([]string(nil), s.settles...)
 }
 
-// WatchFrontendEvents implements plugin.Surfaces.
-func (s *Surfaces) WatchFrontendEvents(ctx context.Context, key string, version uint64, source string) (<-chan plugin.FeedEvent, error) {
-	if s.Frontend == nil {
-		return nil, plugin.ErrFailedPrecondition
-	}
-	return s.Frontend(ctx, key, version, source)
-}
-
 // PageCredential implements plugin.Surfaces.
 func (s *Surfaces) PageCredential(ctx context.Context, req plugin.PageCredentialRequest) (plugin.PageCredentialInfo, error) {
 	if s.Credential == nil {
@@ -219,13 +207,6 @@ func (s *Surfaces) SharedPreferences(instance, id string, patch *string) (string
 	return s.Shared(instance, id, patch)
 }
 
-func (s *Surfaces) WatchFrontendResource(ctx context.Context, req plugin.FrontendCall) (<-chan plugin.ResourceSnapshot, error) {
-	if s.Resource == nil {
-		return nil, plugin.ErrFailedPrecondition
-	}
-	return s.Resource(ctx, req)
-}
-
 // WatchFrontendResources implements plugin.Surfaces. No page of the fake watches several.
 func (s *Surfaces) WatchFrontendResources(context.Context, plugin.FrontendCall, string) (*plugin.PageWatches, error) {
 	return nil, plugin.ErrFailedPrecondition
@@ -249,11 +230,4 @@ func (s *Surfaces) CallFrontend(ctx context.Context, req plugin.FrontendCall) (p
 		return plugin.FrontendResult{}, plugin.ErrFailedPrecondition
 	}
 	return s.Call(ctx, req)
-}
-
-func (s *Surfaces) FrontendSnapshot(ctx context.Context, key string, version uint64, binding, source string) ([]json.RawMessage, error) {
-	if s.Snapshot == nil {
-		return nil, plugin.ErrFailedPrecondition
-	}
-	return s.Snapshot(ctx, key, version, binding, source)
 }

@@ -367,7 +367,7 @@ import { withHeartbeats } from "./heartbeat";
 import { SlowSubscriberError } from "./hub";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
-import { watchArtifactResource, watchArtifactResources } from "./artifactResources";
+import { watchArtifactResources } from "./artifactResources";
 import { areaService } from "./areas";
 import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setGone, setMockFiles, setWrittenUnder, treeChildren } from "./filesystem";
 import { TreeWindows } from "./treeWindow";
@@ -376,7 +376,7 @@ import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { renameProjectIn } from "./projectRename";
 import { ignoredPath, type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting } from "./includeIgnored";
 import { createProject, listPublishOwners } from "./create";
-import { sdkSnapshots } from "./eventSnapshots";
+import { eventSnapshots } from "./eventSnapshots";
 import { retiredUsage } from "./usage";
 import { ageMcp, keepMcpServers } from "./mcp";
 import { listPrompts } from "./prompts";
@@ -642,7 +642,6 @@ function routes(base: ConnectRouter): void {
       proxyFetch: (req, ctx) => (world.pages.checkFetch(req), mockProxyFetch(req, ctx.signal)),
     }),
     watchArtifactResources: (req, ctx) => tracked("PageService/WatchArtifactResources", watchArtifactResources(world, req, ctx.signal)),
-    watchArtifactResource: (req, ctx) => tracked("PageService/WatchArtifactResource", watchArtifactResource(world, req.query, ctx.signal)),
   });
   // GhService is mock/areas/github.ts's.
   router.service(GhService, areaService(GhService, world, {}));
@@ -944,18 +943,18 @@ function routes(base: ConnectRouter): void {
     // (mock/eventStream.ts). setClientState is mock/areas/shell.ts's.
     watch: (req, ctx) => {
       const initial = (): SourcedEvent[] => [
-        ...sdkSnapshots.project(world),
-        ...sdkSnapshots.workspace(world),
+        ...eventSnapshots.project(world),
+        ...eventSnapshots.workspace(world),
         ...[...world.terms.values()].map((t) => ({ source: EventSource.TERMINAL, event: { event: { case: "terminal" as const, value: { event: { case: "updated" as const, value: world.terminalMsg(t) } } } } })),
-        ...sdkSnapshots.threads(world),
-        ...sdkSnapshots.thread(world),
-        ...sdkSnapshots.gh(world),
-        ...sdkSnapshots.gitops(world),
+        ...eventSnapshots.threads(world),
+        ...eventSnapshots.thread(world),
+        ...eventSnapshots.gh(world),
+        ...eventSnapshots.gitops(world),
         { source: EventSource.THEME, event: { event: { case: "theme", value: world.themes.event() } } },
-        ...sdkSnapshots.settings(world),
-        ...sdkSnapshots.update(world),
-        ...sdkSnapshots.action(world),
-        ...sdkSnapshots.plugin(world),
+        ...eventSnapshots.settings(world),
+        ...eventSnapshots.update(world),
+        ...eventSnapshots.action(world),
+        ...eventSnapshots.plugin(world),
         { source: EventSource.SKILL, event: { event: { case: "skill", value: world.skills.event() } } },
         { source: EventSource.MEMORY, event: { event: { case: "memory", value: world.memory.event() } } },
         { source: EventSource.SEARCH, event: { event: { case: "search", value: world.searches.activity() } } },

@@ -20,10 +20,6 @@ export function artifactAccessLost(error: unknown): boolean {
   return error instanceof ConnectError && error.code === Code.PermissionDenied;
 }
 
-export function artifactWatchUnavailable(error: unknown): boolean {
-  return error instanceof ConnectError && [Code.FailedPrecondition, Code.InvalidArgument, Code.NotFound, Code.Unimplemented, Code.ResourceExhausted].includes(error.code);
-}
-
 export async function readArtifactResource(query: ArtifactQuery, signal: AbortSignal) {
   const client = await daemon.client(PageService);
   const response = await client.readArtifactResource({ query }, { signal, timeoutMs: 15000 });
@@ -34,19 +30,6 @@ export async function readArtifactResource(query: ArtifactQuery, signal: AbortSi
 export async function prefetchArtifactResource(query: ArtifactQuery, signal: AbortSignal): Promise<void> {
   const client = await daemon.client(PageService);
   await client.readArtifactResource({ query: { ...query, prefetch: true } }, { signal });
-}
-
-export interface ArtifactEvent {
-  event: unknown;
-  snapshot: boolean;
-}
-
-export async function* watchArtifactEvents(identity: ArtifactDocument, source: string, signal: AbortSignal): AsyncGenerator<ArtifactEvent | Heartbeat> {
-  const client = await daemon.client(PageService);
-  for await (const msg of client.watchArtifactEvents({ ...identity, source }, { signal })) {
-    if (msg.heartbeat) yield HEARTBEAT;
-    else yield { snapshot: msg.snapshot, event: JSON.parse(msg.eventJson) as unknown };
-  }
 }
 
 /** Tells the daemon that the page is open as this view, until the signal aborts. It yields once the daemon knows. */

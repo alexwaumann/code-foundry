@@ -5,13 +5,11 @@ import { notSelected, selectedFields } from "@/components/plugin/selectedFields"
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
 import { isArtifactRead, needsOpenPage } from "@/api/artifactReads";
 import {
-  artifactAccessLost, artifactWatchUnavailable, holdArtifact, prefetchArtifactResource, readArtifactResource, watchArtifactEvents,
-  type ArtifactEvent,
+  artifactAccessLost, holdArtifact, prefetchArtifactResource, readArtifactResource,
 } from "@/api/artifactResources";
 import { watchArtifactResources } from "@/api/pageWatches";
 import { pageFailure } from "@/api/pageFailure";
 import { errorMessage, runStream } from "@/api/stream";
-import type { Source } from "@/pagelib/view";
 import { PageFetches } from "@/components/plugin/pageFetch";
 import { PagePrefetches } from "@/components/plugin/pagePrefetches";
 import { PageStreams } from "@/components/plugin/pageStreams";
@@ -24,9 +22,6 @@ import type { PageHandle } from "./NativePage";
 export type PagePort = Pick<PageHandle, "id" | "post" | "present">;
 
 const revoked = { ok: false, error: "This page is no longer trusted to use Code Foundry.", revoked: true } as const;
-export const artifactSources: readonly string[] = [
-  "threads", "thread", "gh", "project", "workspace", "action", "gitops", "settings", "plugin", "update",
-] satisfies readonly Source[];
 
 // A read, also one of a connected service, may go on while the tab works in the background.
 type Call = "read" | "invoke" | "credential" | "service";
@@ -42,8 +37,6 @@ export class ArtifactResources {
   private active = false;
   /** The page was given a read back that met it hidden, and asks nothing until it hears that it is in view. */
   private parked = false;
-  /** The sources of events that the page hears, each on a stream of its own. */
-  private readonly sources = new Map<string, () => void>();
   private readonly watches: PageWatches;
   private held?: { ready: Promise<void>; stop: () => void } | undefined;
 
@@ -98,16 +91,7 @@ export class ArtifactResources {
     if (this.fetches.receive(msg, this.port, this.identity, this.feeds.hidden && !this.active && "Requests are paused while this tab is hidden")) return;
     if (this.prefetches.receive(msg, this.port, this.feeds.hidden || msg.version !== 1 ? null
       : (resource, argsJson) => prefetchArtifactResource({ ...this.identity, resource, argsJson }, AbortSignal.timeout(15000)))) return;
-    const { id, command, args, type, source } = msg;
-    if (type === "cf:view:watch" || type === "cf:view:unwatch") {
-      if (typeof source !== "string" || !artifactSources.includes(source)) return;
-      if (type === "cf:view:unwatch") {
-        this.remove(source);
-      } else if (!this.sources.has(source)) {
-        this.listen(source);
-      }
-      return;
-    }
+    const { id, command, args, type } = msg;
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return;
     if (type === "cf:view:unwatchResource") {
       this.watches.remove(id);
@@ -212,29 +196,6 @@ export class ArtifactResources {
     }
   }
 
-  private remove(source: string) {
-    this.sources.get(source)?.();
-    this.sources.delete(source);
-  }
-
-  private listen(source: string) {
-    const fail = (failure: object) => { this.port.post({ type: "cf:view:eventError", source, failure }, "*"); };
-    this.sources.set(source, this.feeds.subscribe(() => runStream<ArtifactEvent>({
-      open: signal => watchArtifactEvents(this.identity, source, signal),
-      onEvent: value => { this.port.post({ type: "cf:view:event", source, ...value }, "*"); },
-      onError: err => {
-        if (artifactAccessLost(err)) {
-          this.remove(source);
-          fail(revoked);
-          this.lost();
-          return;
-        }
-        if (artifactWatchUnavailable(err)) this.remove(source);
-        fail({ error: errorMessage(err) });
-      },
-    })));
-  }
-
   close() {
     for (const call of this.pending.values()) call.controller.abort();
     this.pending.clear();
@@ -242,8 +203,6 @@ export class ArtifactResources {
     this.prefetches.stop();
     this.held?.stop();
     this.held = undefined;
-    for (const stop of this.sources.values()) stop();
-    this.sources.clear();
     this.watches.clear();
     this.feeds.dispose();
   }

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -82,7 +81,7 @@ type FrontendPage struct {
 	Entry           string
 	Files           map[string]pack.Asset
 	Context         json.RawMessage
-	Events, Actions []string
+	Actions         []string
 	Reads, Commands []string
 	owner           *frontendPackage
 	done            chan struct{}
@@ -142,7 +141,7 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	}
 	spec := m.Surfaces[i]
 	contextJSON, _ := json.Marshal(in.pctx)
-	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON, Events: slices.Clone(pluginsdk.EventSources)}
+	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, done: make(chan struct{}), Entry: spec.Entry, Files: pkg.files, Context: contextJSON}
 	pg.open = untilClosed(pg.done, pkg.stop)
 	details := []ui.Pair{ui.NewPair("package", "Plugin", ui.Plain(m.DisplayNameOr()+" "+m.Version)), ui.NewPair("entry", "Page", ui.Plain(pg.Entry))}
 	for _, op := range in.h.m.opts.Operations {
@@ -210,128 +209,4 @@ func (m *Manager) actFrontend(ctx context.Context, in *instance, pkg *frontendPa
 		return ver, nil
 	}
 	return 0, fmt.Errorf("%w: unknown linked tab", ErrFailedPrecondition)
-}
-
-// WatchFrontendEvents authorizes the exact mounted page. A late subscription
-// cannot attach to a new version, even if it has the same instance key.
-// A slow reader reconnects for a fresh snapshot instead of losing deltas.
-func (m *Manager) WatchFrontendEvents(ctx context.Context, key string, version uint64, source string) (<-chan FeedEvent, error) {
-	feed, pg, err := m.frontendFeed(key, version, "", source)
-	if err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithCancel(ctx)
-	queue := make(chan FeedEvent, eventQueueMax)
-	var queuedBytes atomic.Int64
-	err = feed.Feed(ctx, []string{source}, func(ev FeedEvent) {
-		if ev.Source != source || ctx.Err() != nil {
-			return
-		}
-		// Let a single large snapshot through, as the executable feed does.
-		size := int64(len(ev.Event))
-		if total := queuedBytes.Add(size); total > eventQueueBytes && total > size {
-			cancel()
-			return
-		}
-		select {
-		case queue <- ev:
-		default:
-			cancel()
-		}
-	})
-	if err != nil {
-		cancel()
-		return nil, fmt.Errorf("subscribe: %w", err)
-	}
-	out := make(chan FeedEvent)
-	go func() {
-		defer close(out)
-		defer cancel()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-pg.done:
-				return
-			case <-pg.owner.stop:
-				return
-			case ev := <-queue:
-				queuedBytes.Add(-int64(len(ev.Event)))
-				select {
-				case <-ctx.Done():
-					return
-				case <-pg.done:
-					return
-				case <-pg.owner.stop:
-					return
-				case out <- ev:
-				}
-			}
-		}
-	}()
-	return out, nil
-}
-
-// The streaming RPC predates page bindings. One-shot requests pin both the
-// version and the current installation session obtained by the daemon.
-func (m *Manager) frontendFeed(key string, version uint64, binding, source string) (EventFeed, *FrontendPage, error) {
-	in := m.surf.lookup(key)
-	if in == nil {
-		return nil, nil, fmt.Errorf("%w: no such surface", ErrNotFound)
-	}
-	in.mu.Lock()
-	pg := in.frontend
-	authorized := !in.headlessOnly
-	if binding != "" {
-		authorized = binding == in.page.id()
-	}
-	live := authorized && in.version == version && in.state.Phase == PhaseLive && len(in.watchers) > 0
-	in.mu.Unlock()
-	if !live || pg == nil || m.frontend(in.plugin) != pg.owner || !slices.Contains(pg.Events, source) {
-		return nil, nil, fmt.Errorf("%w: this page cannot subscribe to %q", ErrFailedPrecondition, source)
-	}
-	feed := m.eventFeed()
-	if feed == nil {
-		return nil, nil, fmt.Errorf("%w: events unavailable", ErrFailedPrecondition)
-	}
-	return feed, pg, nil
-}
-
-// FrontendSnapshot obtains all initial events at once. A source can have
-// zero or several, so taking the first event from a stream could lose data
-// or wait indefinitely.
-func (m *Manager) FrontendSnapshot(ctx context.Context, key string, version uint64, binding, source string) ([]json.RawMessage, error) {
-	if binding == "" {
-		return nil, staleVersionError{}
-	}
-	feed, pg, err := m.frontendFeed(key, version, binding, source)
-	if err != nil {
-		return nil, err
-	}
-	out := []json.RawMessage{}
-	size := 2
-	for _, ev := range feed.Snapshot(ctx, source) {
-		if ev.Source != source || !ev.Snapshot {
-			continue
-		}
-		if len(out) > 0 {
-			size++ // comma
-		}
-		size += len(ev.Event)
-		if size > 2<<20 {
-			return nil, fmt.Errorf("%w: snapshot exceeds 2 MiB", ErrFailedPrecondition)
-		}
-		out = append(out, ev.Event)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	select {
-	case <-pg.done:
-		return nil, staleVersionError{}
-	case <-pg.owner.stop:
-		return nil, staleVersionError{}
-	default:
-		return out, nil
-	}
 }

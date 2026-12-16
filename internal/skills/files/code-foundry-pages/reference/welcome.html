@@ -72,14 +72,15 @@
   function Board({ live, ran, onRun, project }: { live: boolean; ran: boolean; onRun: () => void; project: any }) {
     const [threads, setThreads] = useState<any[]>([]);
     const { text, clear, say } = useProblem();
-    useEffect(() => cf.on("thread-list", (list: any[]) => setThreads(list ?? []), () => {}), []);
-    // The app's states: busy; error; attention with a reason ("finished", "permission: …",
+    useEffect(() => cf.thread ? cf.watch("thread.list", { createdBy: cf.thread.id, limit: 200 }, (r) => { if (r.ok) setThreads(r.data.threads); },
+      { select: ["threads.id", "threads.name", "threads.status", "threads.statusReason", "threads.createdAt"] }) : undefined, []);
+    // The app's states: busy; error; needs attention with a reason ("finished", "permission: …",
     // "question: …", "snooze ended"); idle ("at prompt"). Finished is done, not a request.
     const label = (t: any) => {
       const r = String(t.statusReason ?? "");
-      if (t.status === "busy") return ["Working", "text-cf-accent"];
-      if (t.status === "error") return [r.startsWith("crashed") ? "Crashed" : "Interrupted", "text-cf-error-text"];
-      if (t.status === "attention") {
+      if (t.status === "THREAD_STATUS_BUSY") return ["Working", "text-cf-accent"];
+      if (t.status === "THREAD_STATUS_ERROR") return [r.startsWith("crashed") ? "Crashed" : "Interrupted", "text-cf-error-text"];
+      if (t.status === "THREAD_STATUS_NEEDS_ATTENTION") {
         if (r.startsWith("permission")) return ["Needs permission", "text-cf-warning-text"];
         if (r.startsWith("question")) return ["Asked a question", "text-cf-warning-text"];
         if (r === "finished" || r === "") return ["Finished", "text-cf-success-text"];
@@ -87,7 +88,7 @@
       }
       return ["Finished", "text-cf-success-text"];
     };
-    const rows = threads.filter((t) => t.createdBy === cf.thread?.id && !t.archivedAtMs).sort((a, b) => a.createdAtMs - b.createdAtMs);
+    const rows = [...threads].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
     return (
       <div className="mt-3 rounded-lg border border-cf-border bg-cf-surface-sunken p-3">
         <div className="flex items-center justify-between">
@@ -114,7 +115,7 @@
     const { text, clear, say } = useProblem();
     const refresh = () => cf.run("dictation.status", {}).then((r) => setSnap(r.json)).catch(() => setSnap({}));
     useEffect(() => { refresh(); }, []);
-    useEffect(() => cf.on("settings", (s: any) => setOn(s?.values?.["dictation.enabled"] === "true"), () => {}), []);
+    useEffect(() => cf.watch("settings.get", { keys: ["dictation.enabled"] }, (r) => { if (r.ok) setOn(r.data.values[0]?.value === "true"); }), []);
     const downloading = !!snap?.model?.download;
     // A download's progress has no live source: look again while one runs.
     useEffect(() => { if (!downloading) return; const id = setTimeout(refresh, 2000); return () => clearTimeout(id); }, [snap]);
@@ -157,7 +158,9 @@
     const [sent, setSent] = useState<Record<string, boolean>>(() => Object.fromEntries(STEP1.map((c) => [c.text, store.get("sent:" + c.text) === true])));
     const [ran, setRan] = useState<boolean>(store.get("demo") === true);
     const [dictated, setDictated] = useState<boolean>(store.get("dictation") === true);
-    useEffect(() => cf.on("project", (list: any[]) => setProjects(list ?? []), () => {}), []);
+    // In the sidebar's order, so the demo runs in the first one there.
+    useEffect(() => cf.watch("project.list", {}, (r) => { if (r.ok) setProjects([...r.data.projects].sort((a, b) => a.name.localeCompare(b.name))); },
+      { select: ["projects.id", "projects.name"] }), []);
     const hasProject = projects.length > 0;
     const first = projects[0];
     const step1 = Object.values(sent).some(Boolean);

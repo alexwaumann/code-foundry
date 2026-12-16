@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ArgSpecView } from "@/api/command";
-import { BRIDGE_LIMITS, BRIDGE_SOURCES, errorResult, fillPageArgs, frameNonce, jsonSafe, nonceMatches, okResult, parsePageMessage, readyMessage, resultJson, withNonce, type PageMessage } from "./bridge";
+import { BRIDGE_LIMITS, errorResult, fillPageArgs, frameNonce, nonceMatches, okResult, parsePageMessage, readyMessage, resultJson, withNonce, type PageMessage } from "./bridge";
 
 describe("parsePageMessage", () => {
   const cases: { name: string; data: unknown; want: PageMessage | null }[] = [
@@ -11,9 +11,7 @@ describe("parsePageMessage", () => {
     { name: "a run whose arg is not a string", data: { cf: 1, type: "cf:run", id: "r", verb: "x", args: { n: 5 } }, want: { kind: "bad", id: "r", call: "x", message: "cf:run arg n must be a string" } },
     { name: "a run whose args are an array", data: { cf: 1, type: "cf:run", id: "r", verb: "x", args: ["a"] }, want: { kind: "bad", id: "r", call: "x", message: "cf:run args must be an object of strings" } },
     { name: "a run without a verb", data: { cf: 1, type: "cf:run", id: "r", verb: "" }, want: { kind: "bad", id: "r", call: "cf.run", message: "cf:run needs a verb" } },
-    { name: "a subscription", data: { cf: 1, type: "cf:on", id: "s1", source: "thread-list" }, want: { kind: "on", id: "s1", source: "thread-list" } },
-    { name: "a subscription without a source", data: { cf: 1, type: "cf:on", id: "s1" }, want: { kind: "bad", id: "s1", call: "cf.on", message: "cf:on needs a source" } },
-    { name: "an off", data: { cf: 1, type: "cf:off", id: "s1" }, want: { kind: "off", id: "s1" } },
+    { name: "a call of cf.on", data: { cf: 1, type: "cf:removed", source: "thread-list" }, want: { kind: "removed", source: "thread-list" } },
     { name: "a hello", data: { cf: 1, type: "cf:hello" }, want: { kind: "hello" } },
     { name: "a bye", data: { cf: 1, type: "cf:bye", nonce: "n" }, want: { kind: "bye" } },
     { name: "a run at the size cap", data: { cf: 1, type: "cf:run", id: "r", verb: "x", args: { b: "y".repeat(BRIDGE_LIMITS.messageChars - 12) } }, want: { kind: "run", id: "r", verb: "x", args: { b: "y".repeat(BRIDGE_LIMITS.messageChars - 12) } } },
@@ -119,7 +117,7 @@ describe("a read and a watch", () => {
 });
 
 describe("replies", () => {
-  it("ready names the thread, its read-only verbs (sorted) and every source", () => {
+  it("ready names the thread, and its read-only verbs (sorted)", () => {
     const theme = { id: "github-dark", scheme: "dark" as const, vars: { "--cf-text": "#ffffff" } };
     expect(readyMessage({ kind: "thread", thread: { id: "t", name: "Fix" } }, theme, ["thread.list", "action.list"], { n: "3" })).toEqual({
       type: "cf:ready",
@@ -128,19 +126,18 @@ describe("replies", () => {
       theme,
       readOnly: ["action.list", "thread.list"],
       verbs: ["action.list", "thread.list"],
-      sources: [...BRIDGE_SOURCES],
       storage: { n: "3" },
       can: { storage: true, fetch: true, read: true },
       refusal: "",
     });
   });
-  it("ready for a page alone has no thread, and storage, fetch, verbs and sources all the same", () => {
+  it("ready for a page alone has no thread, and storage, fetch and verbs all the same", () => {
     const m = readyMessage({ kind: "page" }, { id: "x", scheme: "light", vars: {} }, ["thread.list"], { n: "3" });
-    expect(m).toMatchObject({ thread: null, readOnly: ["thread.list"], sources: [...BRIDGE_SOURCES], storage: { n: "3" }, can: { storage: true, fetch: true }, refusal: "" });
+    expect(m).toMatchObject({ thread: null, readOnly: ["thread.list"], storage: { n: "3" }, can: { storage: true, fetch: true }, refusal: "" });
   });
   it("ready with no bridge offers nothing and says why", () => {
     const m = readyMessage({ kind: "none", refusal: "this page is not trusted to use Code Foundry" }, { id: "x", scheme: "light", vars: {} }, ["thread.list"], { n: "3" });
-    expect(m).toMatchObject({ thread: null, readOnly: [], sources: [], storage: {}, can: { storage: false, fetch: false }, refusal: "this page is not trusted to use Code Foundry" });
+    expect(m).toMatchObject({ thread: null, readOnly: [], storage: {}, can: { storage: false, fetch: false }, refusal: "this page is not trusted to use Code Foundry" });
   });
   it("a result carries the text and the parsed JSON", () => {
     expect(okResult("r", { message: "done", resultJson: '{"a":1}' })).toEqual({ type: "cf:result", id: "r", ok: true, result: { text: "done", json: { a: 1 } } });
@@ -152,9 +149,5 @@ describe("replies", () => {
   });
   it("resultJson tolerates text that is not JSON", () => {
     expect(resultJson("not json")).toBeNull();
-  });
-  it("jsonSafe turns dates into strings and drops undefined fields", () => {
-    expect(jsonSafe({ at: new Date(0), gone: undefined, n: 1 })).toEqual({ at: "1970-01-01T00:00:00.000Z", n: 1 });
-    expect(jsonSafe(undefined)).toBeNull();
   });
 });

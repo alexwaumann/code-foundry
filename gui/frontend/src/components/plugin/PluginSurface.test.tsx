@@ -7,7 +7,7 @@ import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { callFrontend, getFrontendSnapshot, pagePreferences, reportPageErrors, requestPageBackend, watchFrontendEvents, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -35,7 +35,7 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/pageCredential", () => ({ pageCredential: vi.fn(), credentialFetch: vi.fn() }));
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), requestPageBackend: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), reportPageErrors: vi.fn(() => Promise.resolve()), callFrontend: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, requestPageBackend: vi.fn(), pagePreferences: vi.fn(), reportPageErrors: vi.fn(() => Promise.resolve()), callFrontend: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
@@ -584,7 +584,7 @@ describe("custom plugin pages", () => {
     const entry = "ui/index.html";
     const page = {
       key: entry, title: "Page", html, preferencesId: "binding",
-      bundle: { entry, packageSession: "host-only", assets: {}, events: [] },
+      bundle: { entry, packageSession: "host-only", assets: {} },
     };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
     const id = mount();
@@ -600,12 +600,10 @@ describe("custom plugin pages", () => {
     const theme = { id: "day", scheme: "light" as const, vars: { "--cf-surface": "#fafafa" } };
     await openDemo("overview", { theme, publish });
     vi.mocked(pagePreferences).mockClear().mockResolvedValue({ state: '{"pins":["a"]}', shared: "" });
-    vi.mocked(getFrontendSnapshot).mockResolvedValue([{ id: "a" }, { id: "b" }]);
-    vi.mocked(watchFrontendEvents).mockClear();
     vi.mocked(callFrontend).mockClear();
     const page = {
       key: "ui/index.html", title: "Page", html, preferencesId: "binding", actions: ["click"],
-      bundle: { entry: "ui/index.html", packageSession: "host-only", assets: {}, events: ["threads"], reads: ["pr.viewer"], commands: ["thread.pin"] },
+      bundle: { entry: "ui/index.html", packageSession: "host-only", assets: {}, reads: ["pr.viewer"], commands: ["thread.pin"] },
     };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
     const doc = mount();
@@ -613,11 +611,6 @@ describe("custom plugin pages", () => {
     receive(doc, { type: "cf:view:ready" });
     await tick();
     expect(lastPost()?.data).toMatchObject({ capture: true, theme: theme.vars, scheme: "light", state: { pins: ["a"] } });
-    receive(doc, { type: "cf:view:watch", source: "threads" });
-    await tick();
-    expect(watchFrontendEvents).not.toHaveBeenCalled();
-    expect(getFrontendSnapshot).toHaveBeenCalledWith(INSTANCE, 2, "binding", "threads", expect.any(AbortSignal));
-    expect(lastPost()?.data).toMatchObject({ type: "cf:view:events", source: "threads", events: [{ id: "a" }, { id: "b" }] });
     receive(doc, { type: "cf:view:remember", state: [] }, true);
     receive(doc, { type: "cf:view:invoke", version: 2, id: 1, command: "thread.pin", args: {} }, true);
     receive(doc, { type: "cf:view:act", version: 2, id: 2, key: "click" }, true);
@@ -641,38 +634,6 @@ describe("custom plugin pages", () => {
     expect(reportPageErrors).not.toHaveBeenCalled();
   });
 
-  it("starts one feed per granted source, releasing it on unsubscribe and when the page leaves", async () => {
-    enable();
-    const demoTab = await openDemo();
-    const api = vi.mocked(watchFrontendEvents);
-    api.mockImplementation(async function* (_instance, _version, _source, signal) {
-      yield { snapshot: true, event: { threadList: { snapshot: {} } } };
-      await new Promise<void>((resolve) => { signal.addEventListener("abort", () => { resolve(); }, { once: true }); });
-    });
-    const page = { key: "ui/index.html", title: "Page", html, bundle: { entry: "ui/index.html", assets: {}, events: ["threads"] } };
-    await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
-    const id = mount();
-    expect(String(messages.find((m) => m.type === "mount")?.srcDoc)).toContain('<base href="cf-package://bundle/ui/">');
-    const watch = { type: "cf:view:watch", source: "threads" };
-    receive(id, watch);
-    receive(id, { type: "cf:view:ready" });
-    receive(id, { ...watch, source: "settings" });
-    expect(api).not.toHaveBeenCalled();
-    receive(id, watch);
-    receive(id, watch);
-    await tick();
-    expect(api).toHaveBeenCalledTimes(1);
-    expect(api.mock.calls[0]?.slice(0, 3)).toEqual([INSTANCE, 2, "threads"]);
-    expect(lastPost()?.data).toMatchObject({ type: "cf:view:event", source: "threads", snapshot: true });
-    receive(id, { type: "cf:view:unwatch", source: "threads" });
-    expect(api.mock.calls[0]?.[3].aborted).toBe(true);
-    receive(id, watch);
-    chooseTabItem(demoTab.id, "Plugin details");
-    expect(api.mock.calls[1]?.[3].aborted).toBe(true);
-    expect(screen.getByTestId("plugin-body")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Page" }));
-  });
-
   it("routes a live tab menu pick once, through the usual command checks", async () => {
     enable();
     const tab = await openDemo();
@@ -680,7 +641,7 @@ describe("custom plugin pages", () => {
     const api = vi.mocked(callFrontend);
     api.mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "done", data: null });
     const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
-      bundle: { entry: "ui/index.html", assets: {}, events: [], commands: ["thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, commands: ["thread.pin"] } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
@@ -706,7 +667,7 @@ describe("custom plugin pages", () => {
     await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const page = { key: "ui/index.html", title: "Page", html, preferencesId: "bound",
-      bundle: { entry: "ui/index.html", assets: {}, events: [], commands: ["thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, commands: ["thread.pin"] } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
@@ -765,7 +726,7 @@ describe("custom plugin pages", () => {
   it("keeps an executable document on model changes and rebinds it on an asset-only save", async () => {
     enable();
     await openDemo();
-    const bundle = { entry: "ui/index.html", assets: {}, events: [] };
+    const bundle = { entry: "ui/index.html", assets: {} };
     const packet = (version: number, files = bundle): SurfaceUpdateView => ({
       kind: "view", instance: INSTANCE, version, hostRendered: false,
       view: { ...demoView("overview"), page: { packaged: true, html, key: "runs", title: "Runs", model: version, actions: ["click"], bundle: files } },
@@ -790,7 +751,7 @@ describe("custom plugin pages", () => {
     await openDemo();
     const packet = (data: string): SurfaceUpdateView => {
       const assets = { "ui/app.js": { mime: "text/javascript", data } };
-      const page = { key: "ui/index.html", title: "Page", html, bundle: { entry: "ui/index.html", assets, events: ["threads"] } };
+      const page = { key: "ui/index.html", title: "Page", html, bundle: { entry: "ui/index.html", assets } };
       return { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } };
     };
     await send(packet("eA=="));
@@ -964,7 +925,7 @@ describe("custom plugin pages", () => {
     const setDev = (dev: boolean) => { act(() => { usePluginsStore.setState(s => applyPluginEvent(s, { kind: "snapshot", plugins: [{ ...hello, dev }] })); }); };
     const tab = await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const page = { key: "custom", title: "Tracker", html, preferencesId: "bound", details: { summary: "", labels: {} }, bundle: { entry: "ui/index.html", assets: {}, events: [] } };
+    const page = { key: "custom", title: "Tracker", html, preferencesId: "bound", details: { summary: "", labels: {} }, bundle: { entry: "ui/index.html", assets: {} } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
@@ -990,7 +951,7 @@ describe("custom plugin pages", () => {
     await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const fetch = vi.mocked(documentFetch).mockReset().mockReturnValue(new Promise(() => {}));
-    const page = { key: "custom", title: "Tracker", html, preferencesId: "bound", bundle: { entry: "ui/index.html", assets: {}, events: [] } };
+    const page = { key: "custom", title: "Tracker", html, preferencesId: "bound", bundle: { entry: "ui/index.html", assets: {} } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
     const doc = mount();
     const args = { url: "https://api.test/", method: "GET", headers: {}, body: "", timeout: 1000 };
@@ -1013,7 +974,7 @@ describe("custom plugin pages", () => {
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const edit = vi.mocked(pageCredential).mockReset().mockResolvedValue({ ok: true, data: { saved: true } });
     const page = { key: "custom", title: "Tracker", html, preferencesId: "bound",
-      bundle: { entry: "ui/index.html", assets: {}, events: [] } };
+      bundle: { entry: "ui/index.html", assets: {} } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
@@ -1050,7 +1011,7 @@ describe("custom plugin pages", () => {
     backend.mockReset().mockResolvedValueOnce({ ok: true, data: { previous: 3 } });
     const page = { key: "status", title: "Counter", html, preferencesId: "bound", packaged: true,
       details: { labels: { count: "Count" }, requests: ["set-count"] }, actions: ["count"],
-      bundle: { entry: "ui/index.html", assets: {}, events: [] } };
+      bundle: { entry: "ui/index.html", assets: {} } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
@@ -1080,7 +1041,7 @@ describe("custom plugin pages", () => {
     const { streams } = watchDaemon;
     watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: { authenticated: false } } });
     const page = { key: "global", title: "Board", html, preferencesId: "current",
-      bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["pr.viewer"], commands: ["thread.archive"] } };
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.viewer"], commands: ["thread.archive"] } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
@@ -1122,7 +1083,7 @@ describe("custom plugin pages", () => {
     await tick();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const page = { key: "custom", title: "Review", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["pr.branch"], commands: ["thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.branch"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
       { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
@@ -1172,7 +1133,7 @@ describe("custom plugin pages", () => {
     const { streams } = watchDaemon;
     watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: {} } });
     const page = { key: "custom", title: "Review", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["pr.viewer"], commands: ["thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.viewer"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
       { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
@@ -1230,7 +1191,7 @@ describe("custom plugin pages", () => {
     vi.mocked(credentialFetch).mockClear();
     vi.mocked(pageCredential).mockClear();
     const page = { key: "custom", title: "Review", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["git.compare", "git.file"], commands: ["thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["git.compare", "git.file"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
       { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
@@ -1285,7 +1246,7 @@ describe("custom plugin pages", () => {
     const api = vi.mocked(callFrontend).mockClear().mockResolvedValue({ ok: true, exitCode: 0, asked: false, message: "", data: {} });
     const { streams } = watchDaemon;
     const page = { key: "custom", title: "Dashboard", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", events: [], reads: ["pr.viewer"], commands: ["thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: ["pr.viewer"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
       { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
@@ -1341,7 +1302,7 @@ describe("custom plugin pages", () => {
     const answered = new Promise<typeof done>(resolve => { answer = resolve; });
     const api = vi.mocked(callFrontend).mockClear().mockReturnValue(answered);
     const page = { key: "custom", title: "Queue", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", events: [], reads: [], commands: ["file.open", "thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: [], commands: ["file.open", "thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
       { kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } },
@@ -1369,7 +1330,7 @@ describe("custom plugin pages", () => {
     api.mockResolvedValue(result);
     const page = {
       key: "ui/index.html", title: "Page", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["thread.get"], commands: ["thread.pin"] },
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["thread.get"], commands: ["thread.pin"] },
     };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { ...demoView("overview"), page } });
     const doc = mount();
@@ -1471,7 +1432,7 @@ describe("custom plugin pages", () => {
     await openDemo();
     await send({
       kind: "view", instance: INSTANCE, version: 2, hostRendered: false,
-      view: { nodes: [], page: { key: "ui/index.html", title: "Page", html, preferencesId: "binding", bundle: { entry: "ui/index.html", packageSession: "s", assets: {}, events: [] } } },
+      view: { nodes: [], page: { key: "ui/index.html", title: "Page", html, preferencesId: "binding", bundle: { entry: "ui/index.html", packageSession: "s", assets: {} } } },
     });
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });

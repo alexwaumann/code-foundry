@@ -49,8 +49,8 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
 
 - Watch in the component that draws it, in an effect that returns what `cf.watch` returns:
   `useEffect(() => cf.watch("pr.checks", {repo, number}, setChecks, {select: ["checks.name",
-  "checks.conclusion"]}), [repo, number])`. App notices the same way: `useEffect(() => cf.on("ui", show,
-  (e) => setError(e.message)), [])`. Await `cf.ready` at the top of the script, before `createRoot`.
+  "checks.conclusion"]}), [repo, number])`. Show `error` where `ok` is false. Await `cf.ready` at the
+  top of the script, before `createRoot`.
 - Stored state the same way, so a card and a tab of the page stay in step: `const s =
   cf.storage("board")`, `useState(() => s.get("cards") ?? [])`, `useEffect(() => s.onChange(() =>
   setCards(s.get("cards") ?? [])), [])`; on a change, `s.set("cards", next)` and `setCards(next)`.

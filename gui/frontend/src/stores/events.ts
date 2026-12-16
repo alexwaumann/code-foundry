@@ -128,50 +128,21 @@ const handlers: Handlers = {
   },
 };
 
-const taps = new Set<(ev: EventView) => void>();
-
-/**
- * Hears every event after its slice applied it (a page's bridge forwards the ui source's
- * intents, which no slice keeps: stores/bridgeSources.ts). Returns the unsubscribe.
- */
-export function onDaemonEvent(cb: (ev: EventView) => void): () => void {
-  taps.add(cb);
-  return () => {
-    taps.delete(cb);
-  };
-}
-
-/**
- * Each tap hears the event on its own: one that throws is logged and the rest still hear it.
- * The slice already took the event, so a tap's failure is not a reason to resync it.
- */
-function tellTaps(ev: EventView): void {
-  for (const tap of taps) {
-    try {
-      tap(ev);
-    } catch (err) {
-      console.error(`code-foundry: a ${ev.source} event tap failed`, err);
-    }
-  }
-}
-
-/** Applies the event to its slice, then tells the taps. A slice handler's throw reaches the caller. */
+/** Applies the event to its slice, whose throw reaches the caller. */
 export function dispatchEvent(ev: EventView): void {
   (handlers[ev.source] as (e: EventView["event"]) => void)(ev.event);
-  tellTaps(ev);
 }
 
 /**
- * The sources an observer applies (startEventSync's observer): the slices a page's bridge
- * reads (stores/bridgeSources.ts) and the page source its storage follows. Not the window's
- * own (the layout, intents, the bell and its toasts): an observer shows none of them.
+ * The sources an observer applies (startEventSync's observer): the threads, whose names and
+ * folders a page's bridge takes, and the pages, whose storage it follows. All that the page shows
+ * of the app it asks the daemon for itself.
  */
-const OBSERVED: ReadonlySet<EventView["source"]> = new Set(["project", "workspace", "terminal", "threadList", "thread", "gh", "settings", "update", "action", "plugin", "page"]);
+const OBSERVED: ReadonlySet<EventView["source"]> = new Set(["threadList", "page"]);
 
-/** dispatchEvent for an observer: the observed slices only; every tap still hears every event (the ui source's intents reach a page that way). */
+/** dispatchEvent for an observer. */
 export function dispatchObserved(ev: EventView): void {
-  if (OBSERVED.has(ev.source)) (handlers[ev.source] as (e: EventView["event"]) => void)(ev.event);
-  tellTaps(ev);
+  if (OBSERVED.has(ev.source)) dispatchEvent(ev);
 }
 
 /**
@@ -209,7 +180,7 @@ export async function reconcileThreads(signal: AbortSignal): Promise<void> {
  * watched gh details/branch lists are invalidated so nothing stays stale.
  *
  * An observer (the shot window's page check, docs/notes/page-self-check.md) keeps only the
- * slices a page's bridge reads (dispatchObserved), as a client the daemon counts as no
+ * slices a page's bridge needs (OBSERVED), as a client the daemon counts as no
  * window, and tells it no visibility or focus.
  */
 export function startEventSync({ observer = false }: { observer?: boolean } = {}): () => void {

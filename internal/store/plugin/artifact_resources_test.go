@@ -9,14 +9,15 @@ import (
 
 // What a trusted file cannot read or follow, whatever answers the others.
 func TestArtifactReads(t *testing.T) {
-	m := newEnv(t, nil).start()
+	e := newEnv(t, nil)
+	m := e.start()
 	for _, name := range []string{"pr.close", "pr.show", "thread.send", "thread.open", "page.get", "companion.status", "pr.unknown"} {
 		if got := m.ReadArtifactResource(t.Context(), name, "{}"); !errors.Is(got.Err, plugin.ErrInvalidArgument) || got.Data != nil {
 			t.Errorf("read %s: %+v", name, got)
 		}
 	}
 	for _, name := range []string{"pr.file", "pr.diff", "repo.get", "thread.item", "thread.search", "project.inspect", "pr.merge"} {
-		if _, err := m.WatchArtifactResource(t.Context(), "doc", name, "{}"); !errors.Is(err, plugin.ErrInvalidArgument) {
+		if _, err := e.fileWatch(t.Context(), name, "{}"); !errors.Is(err, plugin.ErrInvalidArgument) {
 			t.Errorf("watched %s: %v", name, err)
 		}
 	}

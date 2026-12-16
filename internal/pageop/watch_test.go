@@ -175,7 +175,7 @@ func TestWatches(t *testing.T) {
 				m := manager(t, d)
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
-				if _, err := m.WatchArtifactResource(ctx, "doc", tc.op, tc.args); err != nil {
+				if _, err := m.WatchData(ctx, plugin.DataCall{Resource: tc.op, Args: tc.args}); err != nil {
 					t.Fatal(err)
 				}
 				want := func(when string, reads int) {
@@ -308,7 +308,7 @@ func TestDashboardWithoutItsTimes(t *testing.T) {
 		d.Gh = &polledGitHub{}
 		m := manager(t, d)
 		watch := func(fields ...string) <-chan plugin.ResourceSnapshot {
-			ch, err := m.WatchArtifactResource(t.Context(), "doc", "pr.dashboard", `{"projects":true}`, fields...)
+			ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "pr.dashboard", Args: `{"projects":true}`, Select: fields})
 			if err != nil {
 				t.Fatal(err)
 			}

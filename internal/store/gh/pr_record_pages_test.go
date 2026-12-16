@@ -37,7 +37,7 @@ func TestWatchedPagesAgreeAfterAFastPoll(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = m.Close() })
 	watch := func(op, args string) <-chan plugin.ResourceSnapshot {
-		ch, err := m.WatchArtifactResource(t.Context(), "doc", op, args)
+		ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: op, Args: args})
 		if err != nil {
 			t.Fatal(err)
 		}

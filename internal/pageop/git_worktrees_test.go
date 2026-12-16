@@ -140,7 +140,7 @@ func TestGitWorktreesIsReadAgain(t *testing.T) {
 		git.Set("p", one)
 		m := manager(t, d)
 		ctx, leave := context.WithCancel(t.Context())
-		ch, err := m.WatchArtifactResource(ctx, "doc", "git.worktrees", `{"projectId":"p"}`)
+		ch, err := m.WatchData(ctx, plugin.DataCall{Resource: "git.worktrees", Args: `{"projectId":"p"}`})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -219,7 +219,7 @@ func TestGitWorktreesFollowsARepository(t *testing.T) {
 	}
 	d.Git = store
 	m := manager(t, d)
-	ch, err := m.WatchArtifactResource(t.Context(), "doc", "git.worktrees", `{"projectId":"`+p.ID+`"}`)
+	ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "git.worktrees", Args: `{"projectId":"` + p.ID + `"}`})
 	if err != nil {
 		t.Fatal(err)
 	}

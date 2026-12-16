@@ -24,7 +24,7 @@ a host-rendered view.
 Register a Go surface factory for each ID. The board opens without a thread.
 The run factory gets the linked thread in `open.Context.ThreadID`. The process
 publishes the model and handles events. Only frontend-only pages get direct
-event feeds and host calls. For an executable, use the Go SDK for those calls
+watches and host calls. For an executable, use the Go SDK for those calls
 and publish just the data the page needs.
 
 For a fully custom body check `h.HasCapability(ui.PackagedPageCapability)`.

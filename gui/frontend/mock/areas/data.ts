@@ -33,9 +33,7 @@ function asked(world: World, { resource, argsJson, select, threadId }: Asked, wa
   try { args = JSON.parse(argsJson || "{}"); } catch { /* refused as it is */ }
   if (!args || typeof args !== "object" || Array.isArray(args)) return { caller, query: { resource, argsJson, select } };
   const given = { ...args } as Record<string, unknown>;
-  if (pageOperations.get(resource)?.needs === "thread") {
-    if (threadId) given.id ||= threadId;
-  } else if (typeof given.thread === "string" && DATA.resources.some((r) => r.name === resource && r.args.some((a) => a.name === "thread"))) {
+  if (typeof given.thread === "string" && DATA.resources.some((r) => r.name === resource && r.args.some((a) => a.name === "thread"))) {
     // No page names it, so the arguments of a page have none.
     caller.thread = given.thread || threadId;
     delete given.thread;

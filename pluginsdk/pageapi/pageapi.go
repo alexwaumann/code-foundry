@@ -191,7 +191,7 @@ func (o Operation) Prefetch() bool {
 }
 
 // Args are the arguments a plugin's page gives, in the order they are declared. A Thread is
-// not one of them: the host has it.
+// not one of them, since the host has it, unless any page may name one (NamesThread).
 func (o Operation) Args() []Field { return o.arguments(false) }
 
 // OutsideArgs are the arguments of a page that is not a plugin's: Args, and for an operation
@@ -199,11 +199,17 @@ func (o Operation) Args() []Field { return o.arguments(false) }
 // optional since a plugin's page leaves it out; the host requires it of any other page.
 func (o Operation) OutsideArgs() []Field { return o.arguments(o.Needs == LinkedThread) }
 
+// NamesThread reports that the operation is on one thread and that every page may name any: a
+// plugin's page gets its tab's only for one that it leaves out.
+func (o Operation) NamesThread() bool {
+	return o.Needs == AnyPage && slices.ContainsFunc(Fields(o.args), func(f Field) bool { return f.Type == reflect.TypeFor[Thread]() && !f.Optional })
+}
+
 func (o Operation) arguments(thread bool) []Field {
 	var out []Field
 	for _, f := range Fields(o.args) {
 		if f.Type == reflect.TypeFor[Thread]() {
-			if !thread {
+			if !thread && !o.NamesThread() {
 				continue
 			}
 			f.Optional = true

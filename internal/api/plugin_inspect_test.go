@@ -22,7 +22,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 	const key = "demo/main/thread:s-1"
 	frontend := &plugin.FrontendPage{Entry: "ui/index.html", Context: json.RawMessage(`{"threadId":"s-1"}`),
 		Files: map[string]pack.Asset{"ui/index.html": {Data: []byte("private-file")}},
-		Reads: []string{"thread.get"}, Commands: []string{"thread.pin"}, Events: []string{"threads"}, Actions: []string{"open-thread"}}
+		Reads: []string{"thread.get"}, Commands: []string{"thread.pin"}, Actions: []string{"open-thread"}}
 	for _, tc := range []struct {
 		name  string
 		flags map[string]string
@@ -30,9 +30,8 @@ func TestHeadlessPluginPage(t *testing.T) {
 		want  []string
 		fail  bool
 	}{
-		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"arguments":{"thread.pin":["pinned"]}`, `"actions":["open-thread"]`, `"events":["threads"]`}, false},
+		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"arguments":{"thread.get":["id"],"thread.pin":["pinned"]}`, `"actions":["open-thread"]`}, false},
 		{"read", map[string]string{"read": "thread.get", "version": "7", "select": "name,id"}, "", []string{`"data":{"name":"ready"}`}, false},
-		{"source", map[string]string{"snapshot": "threads"}, "", []string{`"data":[{"a":1},{"b":2}]`}, false},
 		{"invoke", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, "", []string{`"asked":true`, `"message":"approval pending"`}, false},
 		{"navigate", map[string]string{"invoke": "surface.open", "args": `{"surface":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
 		{"act", map[string]string{"invoke": "composer.stage", "args": `{"text":"a"}`}, "", []string{`"data":{"staged":false,"thread":"s-1"}`}, false},
@@ -97,12 +96,6 @@ func TestHeadlessPluginPage(t *testing.T) {
 					out.Asked, out.Message = true, "approval pending"
 				}
 				return out, nil
-			}
-			s.Snapshot = func(_ context.Context, k string, v uint64, binding, source string) ([]json.RawMessage, error) {
-				if k != key || v != 7 || binding != view.PreferencesID || source != "threads" {
-					t.Fatal(k, v, binding, source)
-				}
-				return []json.RawMessage{json.RawMessage(`{"a":1}`), json.RawMessage(`{"b":2}`)}, nil
 			}
 			s.Backend = func(_ context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error) {
 				if binding != view.PreferencesID || req.Version != 7 || req.Instance != key || req.Name != "save" || string(req.Input) != `{"count":0}` {

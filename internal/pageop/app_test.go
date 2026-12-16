@@ -252,7 +252,7 @@ func TestAppWatches(t *testing.T) {
 				}
 				ctx, leave := context.WithCancel(t.Context())
 				defer leave()
-				if _, err := m.WatchArtifactResource(ctx, "doc", tc.op, tc.args); err != nil {
+				if _, err := m.WatchData(ctx, plugin.DataCall{Resource: tc.op, Args: tc.args}); err != nil {
 					t.Fatal(err)
 				}
 				want := func(when string, least, most int) {
@@ -307,7 +307,7 @@ func read[T any](t *testing.T, m *plugin.Manager, op, args string) T {
 // following is a watch that a test asks what it got since the last time.
 func following(t *testing.T, m *plugin.Manager, op, args string, fields ...string) (next func() string) {
 	t.Helper()
-	ch, err := m.WatchArtifactResource(t.Context(), "doc", op, args, fields...)
+	ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: op, Args: args, Select: fields})
 	if err != nil {
 		t.Fatal(err)
 	}

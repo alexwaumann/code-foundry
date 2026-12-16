@@ -111,7 +111,7 @@ let stopProjectsVisible: (() => void) | null = null;
 /** A renewal fell while the window was hidden, so the lease may lapse: becoming visible renews it. */
 let projectsRenewalMissed = false;
 
-/** Whether any mounted view (Pull Requests page or page bridge) is keeping Snapshot.Projects live. */
+/** Whether a mounted Pull Requests page is keeping Snapshot.Projects live. */
 export const isProjectsWatched = (): boolean => projectsWatchers > 0;
 
 /**

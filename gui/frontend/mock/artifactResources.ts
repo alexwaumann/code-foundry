@@ -4,7 +4,7 @@ import { isArtifactRead } from "../src/api/artifactReads";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import type { ArtifactResourceQuery, HoldArtifactRequest, WatchArtifactResourcesRequest } from "../src/gen/codefoundry/v1/page_pb";
 import { pageReadRefused } from "./pageReadFailed";
-import { pageResource, watchPageResource, type PageCaller } from "./pageResources";
+import { pageResource, type PageCaller } from "./pageResources";
 import { watchPage } from "./pageWatches";
 import type { World } from "./world";
 
@@ -27,7 +27,8 @@ export function authorized<T extends ArtifactDocument>(
 
 const refused = () => new ConnectError("refused", Code.PermissionDenied);
 
-function caller(world: World, q: ArtifactDocument & { resource: string; viewId?: string } | undefined, watch: boolean): PageCaller {
+/** The page that asks for q, if it may. */
+export function artifactCaller(world: World, q: ArtifactDocument & { resource: string; viewId?: string } | undefined, watch: boolean): PageCaller {
   if (!isArtifactRead(q?.resource ?? "", watch)) throw pageReadRefused("unavailable artifact resource");
   if (!authorized(world, q)) throw refused();
   // A page can lose its trust while it reads.
@@ -35,16 +36,12 @@ function caller(world: World, q: ArtifactDocument & { resource: string; viewId?:
 }
 
 export async function artifactResource(world: World, q: ArtifactResourceQuery | undefined, signal: AbortSignal): Promise<string> {
-  return pageResource(world, caller(world, q, false), q as ArtifactResourceQuery, signal);
-}
-
-export async function* watchArtifactResource(world: World, q: ArtifactResourceQuery | undefined, signal: AbortSignal) {
-  yield* watchPageResource(world, caller(world, q, true), q as ArtifactResourceQuery, signal);
+  return pageResource(world, artifactCaller(world, q, false), q as ArtifactResourceQuery, signal);
 }
 
 export async function* watchArtifactResources(world: World, q: WatchArtifactResourcesRequest, signal: AbortSignal) {
   if (!authorized(world, q)) throw refused();
-  yield* watchPage(world, q.session, resource => caller(world, { ...q, resource }, true), signal);
+  yield* watchPage(world, q.session, resource => artifactCaller(world, { ...q, resource }, true), signal);
 }
 
 const viewKey = (doc: ArtifactDocument, view: string) => JSON.stringify([doc.path, doc.artifactId, doc.documentId, view]);

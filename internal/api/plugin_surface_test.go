@@ -300,43 +300,12 @@ func TestExecutablePageStream(t *testing.T) {
 	}
 }
 
-func TestGetFrontendSnapshot(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
-	surfaces.Snapshot = func(_ context.Context, instance string, version uint64, binding, source string) ([]json.RawMessage, error) {
-		if instance != "demo/board/global" || version != 2 || binding != "mounted" {
-			return nil, plugin.ErrFailedPrecondition
-		}
-		if source == "empty" {
-			return nil, nil
-		}
-		return []json.RawMessage{json.RawMessage(`{"id":1}`), json.RawMessage(`{"id":2}`)}, nil
-	}
-	get := func(binding, source string) ([]string, error) {
-		r, err := c.GetFrontendSnapshot(t.Context(), connect.NewRequest(&v1.GetFrontendSnapshotRequest{
-			Instance: "demo/board/global", Version: 2, Binding: binding, Source: source,
-		}))
-		if err != nil {
-			return nil, err
-		}
-		return r.Msg.EventsJson, nil
-	}
-	if events, err := get("mounted", "threads"); err != nil || strings.Join(events, ",") != `{"id":1},{"id":2}` {
-		t.Fatalf("snapshot: %v, %v", events, err)
-	}
-	if events, err := get("mounted", "empty"); err != nil || len(events) != 0 {
-		t.Fatalf("empty snapshot: %v, %v", events, err)
-	}
-	if _, err := get("old", "threads"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("stale binding: %v", err)
-	}
-}
-
-func TestFrontendViewAndStream(t *testing.T) {
+func TestFrontendPageStream(t *testing.T) {
 	const key, entry = "demo/main/thread:s-1", "ui/index.html"
 	view := &plugin.SurfaceView{Instance: key, Version: 2, PreferencesID: "binding", Frontend: &plugin.FrontendPage{
 		PackageSession: "installation",
 		Entry:          entry, Files: map[string]pack.Asset{entry: {MIME: "text/html", Data: []byte("hello")}},
-		Events: []string{"threads"}, Reads: []string{"thread.get"}, Commands: []string{"thread.rename"}, Context: []byte(`{"threadId":"s-1"}`),
+		Reads: []string{"thread.get"}, Commands: []string{"thread.rename"}, Context: []byte(`{"threadId":"s-1"}`),
 	}}
 	if v := surfaceViewToProto(view); v.Frontend != nil || v.PreferencesId != "" {
 		t.Fatal("attached page assets or binding to GetSurface")
@@ -351,43 +320,6 @@ func TestFrontendViewAndStream(t *testing.T) {
 	}
 	if pg.GetPackageSession() != "installation" || pg.GetEntry() != entry || string(pg.GetFiles()[entry].GetData()) != "hello" || pg.GetContextJson() != string(view.Frontend.Context) {
 		t.Fatalf("page: %v", pg)
-	}
-	_, surfaces, c := newSurfaceServer(t)
-	events := make(chan plugin.FeedEvent, 1)
-	done := make(chan struct{})
-	surfaces.Frontend = func(ctx context.Context, instance string, version uint64, source string) (<-chan plugin.FeedEvent, error) {
-		if instance != key || version != 2 || source != "threads" {
-			return nil, plugin.ErrFailedPrecondition
-		}
-		context.AfterFunc(ctx, func() { close(done) })
-		return events, nil
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	stream, err := c.WatchFrontendEvents(ctx, connect.NewRequest(&v1.WatchFrontendEventsRequest{Instance: key, Version: 2, Source: "threads"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	const payload = `{"threadList":{"snapshot":{}}}`
-	events <- plugin.FeedEvent{Source: "threads", Event: []byte(payload), Snapshot: true}
-	var gotBeat, gotEvent bool
-	for (!gotBeat || !gotEvent) && stream.Receive() {
-		msg := stream.Msg()
-		if msg.Heartbeat != nil {
-			gotBeat = true
-		} else if msg.Snapshot && msg.EventJson == payload {
-			gotEvent = true
-		}
-	}
-	if !gotBeat || !gotEvent {
-		t.Fatalf("beat %v event %v: %v", gotBeat, gotEvent, stream.Err())
-	}
-	cancel()
-	stream.Close()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("feed still live after cancellation")
 	}
 }
 

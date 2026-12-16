@@ -9,7 +9,7 @@ with actions, a dashboard or a board is React with `@cf/ui` (the first, and `rea
 plain HTML is for something small (the others).
 
 What they all do: every `cf.watch` shows the `error` of a result that is not `ok`, and keeps the
-last data (with `cf.on`, pass an `onError` that does);
+last data;
 every `cf.run` is caught and its message shown where it happened; a decline (`declined`)
 is the user's no, shown muted with the button back, never in the error colour; a success
 is said in the page's own words from `json`, never the CLI's `text` sentence.

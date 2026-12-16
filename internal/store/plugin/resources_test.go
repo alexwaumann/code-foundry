@@ -48,25 +48,18 @@ func TestResourceWatch(t *testing.T) {
 	})
 	board, detail, w, _ := e.frontendCalls()
 	board, detail = following(board, "test.branch", branchArgs), following(detail, "test.branch", branchArgs)
-	for _, edit := range []func(*plugin.FrontendCall){
-		func(q *plugin.FrontendCall) { q.Command = "test.other" },
-		func(q *plugin.FrontendCall) { q.ReadOnly = false },
-	} {
-		req := board
-		edit(&req)
-		if _, err := e.m.WatchFrontendResource(t.Context(), req); !errors.Is(err, plugin.ErrFailedPrecondition) {
-			t.Fatalf("accepted %+v: %v", req, err)
-		}
+	if _, err := e.pageWatch(t.Context(), following(board, "test.other", branchArgs)); !errors.Is(err, plugin.ErrFailedPrecondition) {
+		t.Fatalf("accepted an operation that the page does not have: %v", err)
 	}
 	if calls.Load() != 0 {
 		t.Fatal("a refused read reached the host")
 	}
-	first, err := e.m.WatchFrontendResource(t.Context(), board)
+	first, err := e.pageWatch(t.Context(), board)
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantValue(t, "the first page", first, 1)
-	second, err := e.m.WatchFrontendResource(t.Context(), detail)
+	second, err := e.pageWatch(t.Context(), detail)
 	if err != nil {
 		t.Fatal(err)
 	}

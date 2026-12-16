@@ -1,7 +1,7 @@
 // Package bridge serves /cf/bridge.js, the script an HTML page the model shows loads to
 // call Code Foundry (docs/notes/bridge-1-daemon.md): `<script src="/cf/bridge.js">`
-// gives the page window.cf, which runs registry verbs its thread may run, subscribes to
-// daemon events and reads the theme. The page never talks to the API: every call is a
+// gives the page window.cf, which runs registry verbs its thread may run, reads and watches
+// the resources that pluginsdk/pageapi declares, and reads the theme. The page never talks to the API: every call is a
 // postMessage to the GUI, which invokes the command with its own token. The script is
 // plain ES2017 with no build step, embedded as written.
 package bridge
@@ -41,11 +41,6 @@ const (
 // ErrorCodes is every code a cf.run rejection carries, in the order the capabilities
 // text lists them.
 var ErrorCodes = []string{CodeGesture, CodeDeclined, CodeUnavailable, CodeInvalid, CodeFailed, CodeTimeout}
-
-// Sources are the event sources cf.on subscribes to, as the GUI's host exposes them
-// (cf:ready's sources). The thread source is the page's own thread: its snapshot and
-// pending requests, never its items.
-var Sources = []string{"thread-list", "thread", "gh", "action", "plugin", "terminal", "project", "workspace", "settings", "update", "ui", "ember"}
 
 //go:embed bridge.js
 var script []byte

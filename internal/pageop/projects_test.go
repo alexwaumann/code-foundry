@@ -17,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
@@ -33,7 +34,7 @@ type watched struct {
 
 func watch(t *testing.T, d pageop.Deps, op, args string) watched {
 	t.Helper()
-	ch, err := manager(t, d).WatchArtifactResource(t.Context(), "doc", op, args)
+	ch, err := manager(t, d).WatchData(t.Context(), plugin.DataCall{Resource: op, Args: args})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -37,15 +37,15 @@ async function touch(): Promise<void> {
 const healthy = (title: string) => `<!doctype html><html><body><h1 id="hello">${title}</h1><button id="wave" type="button" onclick="this.textContent='Waved'">Wave</button></body></html>`;
 
 /**
- * A page that fails as it loads, as the user's did: bridge.js throws on a source that does
- * not exist, and the page's own handler draws a red box (jsx.js's, there). Each load stamps
+ * A page that fails as it loads, as the user's did: bridge.js throws on a watch without a
+ * function, and the page's own handler draws a red box (jsx.js's, there). Each load stamps
  * the box, so a reload shows even when the contents are the same.
  */
 const broken = `<!doctype html><html><head><script src="/cf/bridge.js"></script></head><body>
 <div id="hello" style="color:red"></div>
 <script>
 addEventListener("error", (e) => { const box = document.getElementById("hello"); box.textContent = "Error: " + e.message; box.dataset.load = String(Math.random()); });
-cf.on("project-list", () => {});
+cf.watch("project.list", {});
 </script>
 </body></html>`;
 
@@ -68,7 +68,7 @@ test("a page that errored on load reloads when it is fixed, and when it is only 
   // deliberately redacts details of exceptions from external scripts.
   await mockPost(`page?path=${encodeURIComponent(FILE)}&artifact=generated-broken`);
   const box = doc(page).locator("#hello");
-  await expect(box).toHaveText(/^Error: .*no source project-list/);
+  await expect(box).toHaveText(/^Error: .*a function/);
   // Touched only: it runs (and fails) again.
   const first = await box.getAttribute("data-load");
   await touch();

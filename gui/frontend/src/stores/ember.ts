@@ -128,11 +128,6 @@ export function holdEmberBoard(): () => void {
   };
 }
 
-/** Whether something on screen holds the board stream (a page's `ember` source is refused otherwise). */
-export function emberBoardHeld(): boolean {
-  return stop !== null;
-}
-
 // ---------- selectors ----------
 
 /** ember.enabled from the settings snapshot (off until a snapshot says "true"). */

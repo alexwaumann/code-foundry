@@ -46,7 +46,7 @@ const settle = () => act(async () => { await layoutSettled(); });
 const state = (instance: string, phase: "live" | "failed"): SurfaceUpdateView => ({ kind: "state", instance, phase, message: "", pluginState: "running" });
 const page = (instance: string, backgroundOwner = ""): SurfaceUpdateView => ({
   kind: "view", instance, version: 1, hostRendered: false,
-  view: { nodes: [], page: { key: "ui/index.html", title: "Changes", html: "<p>diff</p>", preferencesId: "b " + instance, model: { projectId: "web", worktreePath: W }, bundle: { entry: "ui/index.html", packageSession: "s", backgroundOwner, assets: {}, events: [], reads: [], commands: [] } } },
+  view: { nodes: [], page: { key: "ui/index.html", title: "Changes", html: "<p>diff</p>", preferencesId: "b " + instance, model: { projectId: "web", worktreePath: W }, bundle: { entry: "ui/index.html", packageSession: "s", backgroundOwner, assets: {}, reads: [], commands: [] } } },
 });
 
 function choose(values: Record<string, string>) {

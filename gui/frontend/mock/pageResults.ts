@@ -13,9 +13,9 @@ const declared = JSON.parse(readFileSync(new URL("./gen/page-operations.json", i
   types: Record<string, { fields?: Field[]; values?: string[] }>;
 };
 
-/** The manager's check of a page's arguments (internal/store/plugin provider.go decodeArgs). */
-export function declaredArgs(name: string, json: string): Record<string, unknown> {
-  const { args = {}, argsLimit = sharedArgs, needs } = pageOperations.get(name) ?? {};
+/** The manager's check of a page's arguments (internal/store/plugin provider.go decodeArgs). `thread` is the caller's own, if it is in one. */
+export function declaredArgs(name: string, json: string, thread = ""): Record<string, unknown> {
+  const { args = {}, argsLimit = sharedArgs } = pageOperations.get(name) ?? {};
   let data: unknown;
   try { data = Buffer.byteLength(json) <= argsLimit ? JSON.parse(json) : null; } catch { data = null; }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw pageReadRefused(`expected an argument object of at most ${String(argsLimit >> 10)} KiB`);
@@ -36,8 +36,10 @@ export function declaredArgs(name: string, json: string): Record<string, unknown
   for (const [key, arg] of Object.entries(args)) {
     if (given[key] !== undefined) checkArg(name, key, given[key], arg);
     else if (arg.required) throw pageReadRefused(`${name} needs ${goQuote(key)}`);
+    if (!arg.thread || given[key]) continue;
+    if (!thread) throw pageReadRefused(`${name} needs a thread`);
+    given[key] = thread;
   }
-  if (needs === "thread" && !given.id) throw pageReadRefused(`${name} needs a thread`);
   return given;
 }
 

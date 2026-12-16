@@ -13,7 +13,7 @@ show `e.message` in the page where it happened (that row, that button); `alert()
   - `gesture`: called over 5 s after a click or key press: start it in the handler, before slow awaits.
   - `declined`: the user said no: not an error. Button back, at most a muted "Not merged".
   - `unavailable`: no such verb, or no such thread, PR or repo (gone or misnamed), the page
-    is not trusted, a thread needed by a page with none, or (`cf.on`) a source the app lacks now.
+    is not trusted, or a thread needed by a page with none.
   - `invalid`: a wrong or missing arg: fix the call (`code-foundry help <verb>`). Also a second
     question while one is open, or too soon after a no (the message says how long): ask once
     per press.
@@ -44,7 +44,7 @@ get the same object as `data`: do not change it in place. So let each row of a l
   nothing: save it with `file.export` from the click (`verbs.md`) and show the path it answers.
   Each one shows in the page's error badge.
 - **Storage is per page file.** Every thread that showed or wrote the file sees the same
-  `cf.storage`, in a viewer or a tab, and hears another copy's writes in `onChange` (`sources.md`).
+  `cf.storage`, in a viewer or a tab, and hears another copy's writes in `onChange` (`storage-and-apis.md`).
   The page's own other files, opened in its frame, share it; any other page has its own: to share
   data, make one page (several views, hash routes).
 - **Whom it acts for** (`cf.thread`, `cf.run`): a viewer acts for its thread; a tab for its own
@@ -54,6 +54,6 @@ get the same object as `data`: do not change it in place. So let each row of a l
   or one a script made) runs sandboxed, every call refused, saying so, until the user presses
   Trust this page under it. Never ask the user for permissions: there are none.
 - **A trusted page no thread owns**: `cf.thread` is null, a verb runs with no thread (pass ids:
-  `thread.get` needs `id`), every source but `thread`.
-- **Data no resource or source has**: a read verb through `cf.run`, else the
+  `thread.get` needs `id`).
+- **Data no resource has**: a read verb through `cf.run`, else the
   service's API through `cf.fetch`. A plugin cannot feed a page: never offer it.

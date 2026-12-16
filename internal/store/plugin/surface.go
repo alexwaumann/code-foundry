@@ -205,16 +205,10 @@ type Surfaces interface {
 	// WatchSurface opens (or joins) the instance ref names and streams its updates until
 	// ctx ends; it returns the instance key. The channel closes when ctx ends.
 	WatchSurface(ctx context.Context, ref SurfaceRef) (string, <-chan SurfaceUpdate, error)
-	// WatchFrontendEvents streams one source for a live page version.
-	WatchFrontendEvents(ctx context.Context, instance string, version uint64, source string) (<-chan FeedEvent, error)
-	// FrontendSnapshot reads the initial events of one source.
-	FrontendSnapshot(ctx context.Context, instance string, version uint64, binding, source string) ([]json.RawMessage, error)
 	// WatchFrontendResources is what a page watches, all of it, and ChangePageWatches says what
 	// that is.
 	WatchFrontendResources(ctx context.Context, req FrontendCall, session string) (*PageWatches, error)
 	ChangePageWatches(session string, start []PageWatch, end []uint64) error
-	// WatchFrontendResource shares the live snapshot of a read.
-	WatchFrontendResource(ctx context.Context, req FrontendCall) (<-chan ResourceSnapshot, error)
 	// RequestPageBackend sends one declared request to the page's own executable.
 	RequestPageBackend(ctx context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error)
 	// CallFrontend runs one read or action for a mounted page.

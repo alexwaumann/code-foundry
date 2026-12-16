@@ -16,10 +16,10 @@ import { usePageReport } from "./usePageReport";
 import { useReviewPreferences } from "./reviewPreferences";
 import { navigationAsks } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
-import { callFrontend, getFrontendSnapshot, requestPageBackend, watchFrontendEvents, type FrontendEventView, type PluginPage } from "@/api/plugin";
+import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
 import { pageFailure } from "@/api/pageFailure";
 import { watchFrontendResources } from "@/api/pageWatches";
-import { errorMessage, runStream } from "@/api/stream";
+import { errorMessage } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
 import { PageErrors } from "@/components/files/PageErrors";
@@ -29,6 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf } from "@/keys/frameKeys";
 import { notify } from "@/lib/notify";
 import { addPageError, documentErrorOf, documentFailureOf, type PageError } from "@/lib/pageErrors";
+import { removedCallOf } from "@/lib/removedFeeds";
 import { useActiveTheme } from "@/lib/theme";
 import type { PageDocument } from "@/components/files/pageDocuments";
 import { useShellPane } from "@/shell/paneContext";
@@ -206,10 +207,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
   const mounted = useRef({ instance, binding: id ?? "", version });
   useLayoutEffect(() => { mounted.current = { instance, binding: id ?? "", version }; });
   const resources = useRef<PageWatches>(undefined);
-  const streams = useRef(new Map<string, () => void>());
   const endCalls = useCallback(() => {
-    for (const stop of streams.current.values()) stop();
-    streams.current.clear();
     resources.current?.clear();
     for (const call of calls.current.values()) call.controller.abort();
     calls.current.clear();
@@ -303,7 +301,6 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       model: page.model ?? null,
       actions: page.actions ?? [],
       requests: page.details?.requests ?? [],
-      events: page.bundle?.events ?? [],
       reads: page.bundle?.reads ?? [],
       commands: page.bundle?.commands ?? [],
       version,
@@ -374,6 +371,11 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       if (error) onErrors(list => addPageError(list, error));
       return;
     }
+    const removed = removedCallOf(msg);
+    if (removed) {
+      if (typeof msg.instance !== "string" || msg.instance === instance) onErrors(list => addPageError(list, removed));
+      return;
+    }
     if (msg.type === "cf:view:loading") {
       setWaiting(true);
       return;
@@ -433,34 +435,6 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       const extent = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n < 1_000_000_000;
       if (capture && msg.version === version && extent(msg.overflow) && extent(msg.overflowX)) {
         capture.publish({ documentId: port.id, version, overflow: msg.overflow, overflowX: msg.overflowX });
-      }
-      return;
-    }
-    if (msg.type === "cf:view:watch" || msg.type === "cf:view:unwatch") {
-      const source = msg.source;
-      if (typeof source !== "string" || !page.bundle?.events.includes(source)) return;
-      if (msg.type === "cf:view:unwatch") {
-        streams.current.get(source)?.();
-        streams.current.delete(source);
-      } else if (capture && !streams.current.has(source)) {
-        // Send every initial event together, including the empty case. A
-        // live feed has no marker for the end of its initial snapshot.
-        if (!id) {
-          fail("The page has no binding to read events with");
-          return;
-        }
-        const controller = new AbortController();
-        streams.current.set(source, () => { controller.abort(); });
-        void getFrontendSnapshot(instance, version, id, source, controller.signal).then((events) => {
-          if (!controller.signal.aborted) port.post({ type: "cf:view:events", source, events }, "*");
-        }, (err: unknown) => {
-          if (!controller.signal.aborted) fail(`The events of "${source}" could not be read: ${errorMessage(err)}`);
-        });
-      } else if (!streams.current.has(source)) {
-        streams.current.set(source, feeds.subscribe(() => runStream<FrontendEventView>({
-          open: (signal) => watchFrontendEvents(instance, version, source, signal),
-          onEvent: (event) => { if (handle.current === port) port.post({ type: "cf:view:event", source, ...event }, "*"); },
-        })));
       }
       return;
     }
@@ -703,7 +677,8 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
     if (mode === "custom") setFailure(null);
   }, [tabId, identity]);
   const fail = useCallback((reason: string, stalled = false) => { setFailure({ reason, stalled }); }, []);
-  // Whoever develops the plugin sees them on the page, everyone else next to its details.
+  // Whoever develops the plugin sees them on the page, everyone else next to its details. But a
+  // page that calls what was removed shows nothing in that place, so everyone sees why.
   const [errors, setErrors] = useState<readonly PageError[]>([]);
   const { watchKey, instance } = useViewCtx();
   // A frontend-only version identifies the package. For an executable
@@ -729,6 +704,7 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
   const fallback = !provider && page.details ? <PageDetails page={page} version={version} /> : children;
 
   const custom = mode === "custom" && !failure;
+  const outdated = errors.some(({ code }) => code === "removed");
   const fullPage = !!(provider || frontendOnly || page.details);
   const other = provider ? "Original" : "Details";
   useLayoutEffect(() => {
@@ -742,7 +718,7 @@ export function PluginPageBody({ page, version, identity, tabId, location, setLo
   if (!available) return fallback;
   return (
     <>
-      {(!fullPage || failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom))) && <div className="shrink-0 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
+      {(!fullPage || failed || (!custom && !provider) || (errors.length > 0 && (dev || !custom || outdated))) && <div className="shrink-0 border-b border-cf-divider bg-cf-surface px-4 py-1.5">
         <div className="flex items-center gap-1">
           <Button size="xs" variant={custom ? "secondary" : "ghost"} aria-pressed={custom} className="min-w-0" onClick={() => { switchTo("custom"); }}>
             <span className="truncate">{failed ? "Retry " : ""}{provider ?? page.title}</span>

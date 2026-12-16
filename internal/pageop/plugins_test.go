@@ -132,7 +132,7 @@ func TestPluginLogIsWatched(t *testing.T) {
 		m, store := withPlugins(t)
 		ctx, leave := context.WithCancel(t.Context())
 		defer leave()
-		ch, err := m.WatchArtifactResource(ctx, "doc", "plugin.logs", `{"name":"demo","limit":2}`, "lines.seq")
+		ch, err := m.WatchData(ctx, plugin.DataCall{Resource: "plugin.logs", Args: `{"name":"demo","limit":2}`, Select: []string{"lines.seq"}})
 		if err != nil {
 			t.Fatal(err)
 		}
