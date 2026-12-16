@@ -15,7 +15,7 @@ import { copyText } from "@/lib/clipboard";
 import type { TaskItem } from "@/lib/taskItems";
 import { pullRequestTab, type PrRef } from "@/surfaces/pullrequestTarget";
 import { runCommand, runCommandForResult, type CommandSource } from "./commands";
-import { openUrl, pullRequestDetailResource, pullRequestKey } from "./gh";
+import { onPullRequestDetails, openUrl, pullRequestDetail, pullRequestDetailResource, pullRequestKey } from "./gh";
 import { findTab, openTab, subscribeTabs, type Tab, type TabPlaces, type TabTarget } from "@/shell/host";
 import { createResource, type Resource } from "./resource";
 
@@ -195,7 +195,7 @@ export async function refreshPullRequest(ref: PrRef): Promise<boolean> {
  * Resolves once no entry of the keys matching pred is loading (at once when nothing reads
  * them), or after timeoutMs.
  */
-export function settled<V>(r: Resource<V>, pred: (key: string) => boolean, timeoutMs = 15_000): Promise<void> {
+export function settled<V, In>(r: Resource<V, In>, pred: (key: string) => boolean, timeoutMs = 15_000): Promise<void> {
   const idle = (entries: Readonly<Record<string, { loading: boolean }>>) => !Object.entries(entries).some(([k, e]) => e.loading && pred(k));
   if (idle(r.store.getState().entries)) return Promise.resolve();
   return new Promise((resolve) => {
@@ -300,8 +300,8 @@ export async function revertPullRequest(ref: PrRef, panel: TabTarget): Promise<P
 async function detailShows(key: string, done: (d: PullRequestDetailView) => boolean, timeoutMs = 15_000): Promise<void> {
   const r = pullRequestDetailResource;
   const met = () => {
-    const d = r.store.getState().entries[key]?.data;
-    return (d != null && done(d)) || !r.watched().includes(key);
+    const d = pullRequestDetail(key);
+    return (d !== null && done(d)) || !r.watched().includes(key);
   };
   await settled(r, (k) => k === key, timeoutMs);
   if (met()) return;
@@ -313,7 +313,7 @@ async function detailShows(key: string, done: (d: PullRequestDetailView) => bool
       resolve();
     };
     const timer = setTimeout(finish, timeoutMs);
-    const unsub = r.store.subscribe(() => {
+    const unsub = onPullRequestDetails(() => {
       if (met()) finish();
     });
   });

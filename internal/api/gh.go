@@ -157,6 +157,8 @@ func pullRequestToProto(slug string, p *gh.PullRequest) *v1.PullRequest {
 		ReviewCount:       int32(p.Reviews),
 		ReviewRequests:    p.ReviewRequests,
 		Partial:           p.Partial,
+		NodeId:            p.ID,
+		Revision:          float64(p.Revision),
 	}
 	for _, r := range p.LatestReviews {
 		out.LatestReviews = append(out.LatestReviews, &v1.PullRequestReview{

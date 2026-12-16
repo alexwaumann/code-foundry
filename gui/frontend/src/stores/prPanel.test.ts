@@ -24,7 +24,7 @@ const { openPullRequestLink } = await import("@/components/pr/prLinks");
 const { clearConfirmedRequests, openPullRequestInPanel, refreshPullRequest, requestingKey, reviewerCandidatesKey, reviewerCandidatesResource, revertPullRequest, reviewArgs, setAutoMerge, setInnerTab, setReviewRequest, submitReview, usePrPanelStore } = await import("./prPanel");
 
 const SLUG = "acme/repo";
-const view = (body: string, lastError = "") => ({ body, lastError }) as PullRequestDetailView;
+const view = (body: string, lastError = "") => ({ body, lastError, pullRequest: { repoSlug: "", revision: 0 } }) as PullRequestDetailView;
 const entry = (key: string) => pullRequestDetailResource.store.getState().entries[key];
 
 function deferred<T>() {

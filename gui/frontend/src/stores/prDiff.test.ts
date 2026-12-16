@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { detailView, pullRequestView } from "@/test/pullRequests";
 import type { PullRequestDiffView } from "@/api/prDiff";
 
 // The daemon answers with the head and base selected by the test.
@@ -17,8 +18,7 @@ const { pullRequestDiffResource, warmPullRequestDiff, DIFF_WARM_AFTER_MS } = awa
 const KEY = "acme/repo#5";
 
 function detailHead(head: string, base = ""): void {
-  const data = { pullRequest: { headSha: head, baseSha: base } } as unknown as NonNullable<ReturnType<typeof pullRequestDetailResource.store.getState>["entries"][string]["data"]>;
-  pullRequestDetailResource.store.setState((s) => ({ entries: { ...s.entries, [KEY]: { data, error: null, loading: false } } }));
+  pullRequestDetailResource.set(KEY, { data: detailView(pullRequestView({ repoSlug: "acme/repo", number: 5, headSha: head, baseSha: base })) });
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));

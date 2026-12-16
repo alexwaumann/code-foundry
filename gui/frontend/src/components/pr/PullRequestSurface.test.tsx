@@ -13,7 +13,7 @@ vi.mock("@/lib/clipboard", () => ({ copyText }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 const { daemon, invocationsOf, refuse, resetDaemon } = await import("@/test/daemonFakes");
-const { HEAD_142, seedPrWorld, SLUG } = await import("@/test/prWorld");
+const { HEAD_142, prGhFakes, seedPrWorld, SLUG } = await import("@/test/prWorld");
 const { closePrTab, openPr, pick, press, prTabs, renderPrPanel, resetPrStores, selectPrTab, settle, texts, toastTexts, PR_PAGE } = await import("@/test/prPanelHarness");
 const { seedWorld, CF } = await import("@/test/projectsWorld");
 const { tooltipText } = await import("@/test/tooltip");
@@ -25,6 +25,7 @@ const { useUiStore } = await import("@/stores/ui");
 const { applyLayoutOp } = await import("@/api/layout");
 const { layoutSettled } = await import("@/test/fakeLayout");
 const { applyGhEvent, pullRequestDetailResource, pullRequestKey } = await import("@/stores/gh");
+const { pullRequestAt, usePullRequestsStore } = await import("@/stores/pullRequests");
 const { UPDATING_AFTER_MS } = await import("./PullRequestSurface");
 const { useThreadsStore } = await import("@/stores/threads");
 const { PREPARING_TOAST_DELAY_MS, focusGrace } = await import("@/stores/prThreads");
@@ -1256,6 +1257,24 @@ describe("the merge button", () => {
     expect(button().hasAttribute("aria-disabled")).toBe(false);
     expect(byTestId("pr-header").dataset.state).toBe("open");
     expect(button().textContent).toBe("Rebase and merge");
+  });
+
+  it("#142: a push that only the lists have so far: Merge sends the commit whose checks and commits are on screen, and GitHub refuses", async () => {
+    renderPrPanel();
+    await openPr(142);
+    const pushed = "b".repeat(40);
+    world.update(142, (d) => ({ ...d, pullRequest: { ...d.pullRequest, headSha: pushed } }));
+    const { pullRequest } = await prGhFakes.getPullRequestDetail(SLUG, 142);
+    act(() => {
+      applyGhEvent({ kind: "pullRequestChanged", repoSlug: SLUG, number: 142, headRef: "", pullRequest });
+    });
+    expect(pullRequestAt(usePullRequestsStore.getState(), pullRequestKey(SLUG, 142))?.headSha).toBe(pushed);
+    fireEvent.click(button());
+    await settle();
+    fireEvent.click(byTestId("pr-merge-dialog-confirm"));
+    await expectToast(/changed on GitHub since it was loaded/);
+    expect(merges().at(-1)?.[0]).toMatchObject({ "head-sha": HEAD_142 });
+    expect(byTestId("pr-header").dataset.state).toBe("open");
   });
 
   it("#142: a merge started elsewhere while its dialog is open shuts the dialog: a page's question does not wait behind it, and a refused merge does not bring it back", async () => {

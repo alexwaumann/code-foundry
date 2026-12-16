@@ -1,9 +1,10 @@
 import { useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { PullRequestView } from "@/api/gh";
-import { branchPullRequestsResource, DASHBOARD_KEY, dashboardResource, pullRequestDetailResource, pullRequestKey } from "@/stores/gh";
+import { branchPullRequestsResource, DASHBOARD_KEY, dashboardResource } from "@/stores/gh";
+import { isProjectOnly, pullRequestAt, pullRequestKey, usePullRequestsStore } from "@/stores/pullRequests";
 import { useThreadsStore } from "@/stores/threads";
-import { findLinkedPr, fresher, linkedPrState, type LinkedPrFact } from "./linkedPrTag";
+import { linkedPrState, type LinkedPrFact } from "./linkedPrTag";
 
 /**
  * Keeps the viewer's dashboard read while the sidebar is mounted: the Pull Requests row's
@@ -29,44 +30,50 @@ export function useLinkKeys(id: string): string[] {
 const numberOf = (key: string): number => Number(key.slice(key.lastIndexOf("#") + 1));
 
 /**
- * What the summary caches (core viewer dashboard lists and branch lists) hold on each
- * linked PR, without watching or fetching full PullRequestDetail. Project-wide lists
- * (`projectOpen` / `projectMerged`) are excluded because they are gated on Pull Requests
- * page interest and can be frozen when that page is closed.
- * With `watchedOnly: true`, only currently watched branch keys count so stale unwatched
- * branch entries never suppress watching `pullRequestDetailResource`.
- * `keys` must be stable between renders.
+ * For each linked pull request, whether the daemon polls it without being asked: it is in one
+ * of the viewer's dashboard lists, or in the list of a branch that a view watches. The others
+ * need their own detail watched to stay current. The project-wide lists do not count: they are
+ * polled only while the Pull Requests page or a picker is open. `keys` must be stable between renders.
  */
-export function useSummaryPrViews(keys: readonly string[], opts?: { watchedOnly?: boolean }): (PullRequestView | null)[] {
-  const watchedOnly = opts?.watchedOnly ?? false;
-  const dashboard = dashboardResource.store(
+export function usePolledPullRequests(keys: readonly string[]): boolean[] {
+  const read = usePullRequestsStore(
+    useShallow((s) =>
+      keys.map((k) => {
+        const pr = pullRequestAt(s, k);
+        return pr && !pr.partial ? pullRequestKey(pr.repoSlug, pr.number) : null;
+      }),
+    ),
+  );
+  const mine = dashboardResource.store(
     useShallow((s) => {
       const d = s.entries[DASHBOARD_KEY]?.data;
-      const lists = d ? [d.authored, d.reviewRequested, d.reviewed, d.recentlyMerged] : [];
-      return keys.map((k) => findLinkedPr(lists, k));
+      return read.map((k) => k !== null && d != null && [d.authored, d.reviewRequested, d.reviewed, d.recentlyMerged].some((l) => l.includes(k)));
     }),
   );
-  const branches = branchPullRequestsResource.store(
+  const branch = branchPullRequestsResource.store(
     useShallow((s) => {
-      const watchedSet = watchedOnly ? new Set(branchPullRequestsResource.watched()) : null;
-      const lists = Object.entries(s.entries).flatMap(([k, e]) => (e.data && (!watchedSet || watchedSet.has(k)) ? [e.data.pullRequests] : []));
-      return keys.map((k) => findLinkedPr(lists, k));
+      const lists = branchPullRequestsResource.watched().flatMap((b) => s.entries[b]?.data?.pullRequests ?? []);
+      return read.map((k) => k !== null && lists.includes(k));
     }),
   );
-  return useMemo(() => keys.map((_, i) => fresher(dashboard[i] ?? null, branches[i] ?? null)), [keys, dashboard, branches]);
+  return useMemo(() => read.map((_, i) => mine[i] === true || branch[i] === true), [read, mine, branch]);
 }
 
 /**
- * What the GUI already holds on each linked pull request, without reading anything new:
- * its cached detail (the thread info card's and the PR tab's reads), the
- * viewer's dashboard and any branch's list on screen; the freshest read wins, null when
- * none has it. Each selector returns the stores' own objects, so a row re-renders only
- * when one of its pull requests is re-read. `keys` must be stable between renders.
+ * What the window has of each linked pull request, without reading anything; null for one
+ * that nothing has read whole. One that only the project-wide lists name is null too, whether
+ * or not those are polled now: the tag would lose it again when the Pull Requests page shuts.
+ * `keys` must be stable between renders.
  */
 export function useLinkedPrViews(keys: readonly string[]): (PullRequestView | null)[] {
-  const detail = pullRequestDetailResource.store(useShallow((s) => keys.map((k) => s.entries[k]?.data?.pullRequest ?? null)));
-  const summary = useSummaryPrViews(keys);
-  return useMemo(() => keys.map((_, i) => fresher(detail[i] ?? null, summary[i] ?? null)), [keys, detail, summary]);
+  return usePullRequestsStore(
+    useShallow((s) =>
+      keys.map((k) => {
+        const pr = pullRequestAt(s, k);
+        return pr && !pr.partial && !isProjectOnly(s, k) ? pr : null;
+      }),
+    ),
+  );
 }
 
 /** The tag's and the sidebar card's facts on each linked pull request (useLinkedPrViews). */

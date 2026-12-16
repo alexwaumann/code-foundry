@@ -19,6 +19,8 @@ const env = vi.hoisted(() => ({
   loadSchema: 0,
   getBranchPrs: 0,
   getPrDetail: 0,
+  /** The revision of the pull request in a detail's answer. */
+  prRevision: 0,
   // A project id that makes the project handler throw (a handler bug), counted per call.
   poison: "",
   poisonThrows: 0,
@@ -85,12 +87,13 @@ vi.mock("@/api/gh", async (orig) => ({
   },
   getPullRequestDetail: () => {
     env.getPrDetail++;
-    return Promise.resolve({ pullRequest: { repoSlug: "acme/app", number: 7 } } as PullRequestDetailView);
+    return Promise.resolve({ pullRequest: { repoSlug: "acme/app", number: 7, nodeId: "", revision: env.prRevision } } as PullRequestDetailView);
   },
 }));
 
 const { HANDLER_RESYNC_COOLDOWN_MS, onDaemonEvent, startEventSync } = await import("./events");
 const { branchKey, branchPullRequestsResource, pullRequestDetailResource, pullRequestKey } = await import("./gh");
+const { pullRequestAt, usePullRequestsStore } = await import("./pullRequests");
 const { emptyProjects, useProjectsStore } = await import("./projects");
 const { emptyTerminals, useTerminalsStore } = await import("./terminals");
 const { emptyThreads, useThreadsStore } = await import("./threads");
@@ -264,12 +267,14 @@ describe("EventService.Watch connect and reconnect", () => {
     expect(useTerminalsStore.getState().order).toEqual(["term-keep"]);
   });
 
-  it("on daemon restart snapshot fallback, resets seq, prunes removed terminals, reloads schema, and invalidates watched gh caches once", async () => {
+  it("on daemon restart snapshot fallback, takes pull requests whatever their revision, resets seq, prunes removed terminals, reloads schema, and invalidates watched gh caches once", async () => {
     const releaseBranch = branchPullRequestsResource.watch(branchKey("acme/app", "feat"));
     const releaseDetail = pullRequestDetailResource.watch(pullRequestKey("acme/app", 7));
     await vi.advanceTimersByTimeAsync(0);
     env.getBranchPrs = 0;
     env.getPrDetail = 0;
+    pullRequestDetailResource.set(pullRequestKey("acme/app", 7), { data: { pullRequest: { repoSlug: "acme/app", number: 7, nodeId: "", revision: 100 } } as PullRequestDetailView });
+    env.prRevision = 1; // the second daemon's clock was set back
 
     let attempt = 0;
     env.stream = (_req, signal) =>
@@ -299,6 +304,7 @@ describe("EventService.Watch connect and reconnect", () => {
 
     stop = startEventSync();
     await vi.advanceTimersByTimeAsync(5000);
+    expect(pullRequestAt(usePullRequestsStore.getState(), pullRequestKey("acme/app", 7))?.revision).toBe(1);
     releaseBranch();
     releaseDetail();
 

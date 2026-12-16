@@ -15,14 +15,14 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice:
 const copyText = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/clipboard", () => ({ copyText }));
 
-const { pullRequestDetailResource, pullRequestKey } = await import("./gh");
+const { pullRequestDetail, pullRequestDetailResource, pullRequestKey } = await import("./gh");
 const { canClosePullRequest, canReopenPullRequest, closePullRequest, copyPullRequestBranch, reopenPullRequest, usePrCloseStore } = await import("./prClose");
 
 const SLUG = "acme/repo";
 const entry = (key: string) => pullRequestDetailResource.store.getState().entries[key];
 const detail = (state: PrStateView, opts: { draft?: boolean; canClose?: boolean; canReopen?: boolean } = {}) =>
   ({
-    pullRequest: { state, draft: opts.draft ?? false },
+    pullRequest: { repoSlug: "", state, draft: opts.draft ?? false, revision: 0 },
     viewerCanClose: opts.canClose ?? false,
     viewerCanReopen: opts.canReopen ?? false,
   }) as PullRequestDetailView;
@@ -66,7 +66,7 @@ describe("closePullRequest / reopenPullRequest", () => {
     getPullRequestDetail.mockResolvedValueOnce(detail("open", { canClose: true }));
     const release = pullRequestDetailResource.watch(key);
     await vi.waitFor(() => {
-      expect(entry(key)?.data?.pullRequest.state).toBe("open");
+      expect(pullRequestDetail(key)?.pullRequest.state).toBe("open");
     });
     const reread = deferred<PullRequestDetailView>();
     getPullRequestDetail.mockReturnValueOnce(reread.promise);
@@ -86,7 +86,7 @@ describe("closePullRequest / reopenPullRequest", () => {
     reread.resolve(detail("closed", { canClose: true, canReopen: true }));
     await expect(first).resolves.toBe(true);
     expect(busy()).toBeNull();
-    expect(entry(key)?.data?.pullRequest.state).toBe("closed");
+    expect(pullRequestDetail(key)?.pullRequest.state).toBe("closed");
     // From the menu: the daemon's message is toasted.
     expect(notify).toHaveBeenCalledWith({ level: "success", title: "Closed #5" });
     release();
@@ -106,7 +106,7 @@ describe("closePullRequest / reopenPullRequest", () => {
     getPullRequestDetail.mockResolvedValueOnce(detail("merged"));
     const release = pullRequestDetailResource.watch(key);
     await vi.waitFor(() => {
-      expect(entry(key)?.data?.pullRequest.state).toBe("merged");
+      expect(pullRequestDetail(key)?.pullRequest.state).toBe("merged");
     });
     const reread = deferred<PullRequestDetailView>();
     getPullRequestDetail.mockReturnValueOnce(reread.promise);

@@ -7,6 +7,7 @@ import { COPY_LINK_CHORD } from "@/components/pr/keys";
 import { branchKey, branchPullRequestsResource } from "@/stores/gh";
 import { copyPullRequestLink, panelPullRequestTab } from "@/stores/prPanel";
 import { useProjectsStore } from "@/stores/projects";
+import { pullRequestsAt, usePullRequestsStore } from "@/stores/pullRequests";
 import { useThreadsStore } from "@/stores/threads";
 import type { Selection } from "@/stores/ui";
 import { PULL_REQUEST_KIND, prRefOfTab, selectionBranch, selectionPullRequest, type PrRef } from "./pullrequestTarget";
@@ -21,8 +22,8 @@ function stores() {
 
 /** The pull request of the selection's worktree branch, from what is loaded now. */
 function currentPullRequest(sel: Selection): PrRef | null {
-  const entries = branchPullRequestsResource.store.getState().entries;
-  return selectionPullRequest(sel, stores(), (slug, branch) => entries[branchKey(slug, branch)]);
+  const { entries } = branchPullRequestsResource.store.getState();
+  return selectionPullRequest(sel, stores(), (slug, branch) => pullRequestsAt(usePullRequestsStore.getState(), entries[branchKey(slug, branch)]?.data?.pullRequests ?? []));
 }
 
 /**
@@ -40,7 +41,7 @@ export const pullRequestSurface: SurfaceSpec = {
   TabIcon: PullRequestTabIcon,
   hotkey: "p",
   available: (ctx) => (noProjectNow(ctx.selection) ? "hidden" : currentPullRequest(ctx.selection) ? "enabled" : "disabled"),
-  watches: [useProjectsStore, useThreadsStore, branchPullRequestsResource.store],
+  watches: [useProjectsStore, useThreadsStore, branchPullRequestsResource.store, usePullRequestsStore],
   // Keeps the selection's branch pull requests loaded while its panel shows, so the
   // empty list and the P hotkey know whether there is one. Follows a branch switch.
   warm: (ctx) => {

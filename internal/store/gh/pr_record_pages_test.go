@@ -18,7 +18,8 @@ import (
 )
 
 // A page that watches the dashboard and one that watches a pull request in it have the same
-// checks after one fast poll, without a regular one.
+// checks after one fast poll, without a regular one, and the same revision of it, higher than
+// before.
 func TestWatchedPagesAgreeAfterAFastPoll(t *testing.T) {
 	w := gh.NewFastPollWorld(t)
 	d := pageoptest.Deps()
@@ -43,7 +44,7 @@ func TestWatchedPagesAgreeAfterAFastPoll(t *testing.T) {
 		return ch
 	}
 	dashboard, detail := watch("pr.dashboard", `{}`), watch("pr.detail", `{"repo":"o/r","number":1}`)
-	agree := func(passed int32) {
+	agree := func(passed int32) float64 {
 		t.Helper()
 		var list v1.GetDashboardResponse
 		until(t, dashboard, &list, func() bool {
@@ -52,10 +53,17 @@ func TestWatchedPagesAgreeAfterAFastPoll(t *testing.T) {
 		})
 		var one v1.GetPullRequestDetailResponse
 		until(t, detail, &one, func() bool { return one.GetDetail().GetPullRequest().GetChecks().GetPassed() == passed })
+		row, own := list.GetAuthored()[0].GetRevision(), one.GetDetail().GetPullRequest().GetRevision()
+		if row != own || own == 0 {
+			t.Errorf("with %d passed the dashboard has revision %v, the detail %v", passed, row, own)
+		}
+		return own
 	}
-	agree(1)
+	before := agree(1)
 	w.FastPoll(t, 4)
-	agree(4)
+	if after := agree(4); after <= before {
+		t.Errorf("the revision went from %v to %v", before, after)
+	}
 }
 
 // until reads values into v until ok.

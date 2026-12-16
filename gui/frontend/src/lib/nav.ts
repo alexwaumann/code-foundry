@@ -1,4 +1,4 @@
-import { createContext, useCallback, useMemo, useState } from "react";
+import { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 /**
  * Keyboard cursor over a page's rows (the Pull Requests page, the Projects pages, the diff
@@ -105,12 +105,18 @@ export function useNav(items: readonly NavItem[], { follow = null }: NavOptions 
     },
     [reveal],
   );
+  // The items now, for activate: the same function whatever they are, or every row (NavRow reads
+  // ctx) would render each time the page makes them again, which a poll of its data does.
+  const now = useRef(byKey);
+  useLayoutEffect(() => {
+    now.current = byKey;
+  }, [byKey]);
   const activate = useCallback(
     (key: string) => {
       setCursor(key);
-      byKey.get(key)?.it.activate?.();
+      now.current.get(key)?.it.activate?.();
     },
-    [byKey, setCursor],
+    [setCursor],
   );
   const move = (to: number) => {
     const it = items[Math.max(0, Math.min(items.length - 1, to))];

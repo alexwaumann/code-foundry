@@ -9,7 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tip } from "@/components/ui/tooltip";
 import { useHeight, useWidth } from "@/lib/useWidth";
 import { setTabParams } from "@/shell/host";
-import { openUrl, pullRequestDetailResource, pullRequestKey } from "@/stores/gh";
+import { openUrl, pullRequestDetailResource, pullRequestKey, usePullRequestDetail } from "@/stores/gh";
+import { pullRequestAt, usePullRequestsStore } from "@/stores/pullRequests";
 import { pullRequestDiffResource, pullRequestFileLoader, refreshPullRequestDiff } from "@/stores/prDiff";
 import { pullRequestUrl } from "@/stores/prPanel";
 import { useResource } from "@/stores/resource";
@@ -135,9 +136,8 @@ function PrFile({ file, row, loader, url, onRefresh }: { file: PrDiffFile | unde
 function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabId: string; target: PrDiffTarget; rail: boolean; height: number; base: string; head: string; url: string; review?: ReactNode }) {
   const key = pullRequestKey(target.slug, target.number);
   const entry = useResource(pullRequestDiffResource, key);
-  const detailHead = pullRequestDetailResource.store((s) => s.entries[key]?.data?.pullRequest.headSha ?? "");
-  const headRepo = pullRequestDetailResource.store((s) => s.entries[key]?.data?.pullRequest.headRepoSlug ?? "");
-  const detailBase = pullRequestDetailResource.store((s) => s.entries[key]?.data?.pullRequest.baseSha ?? "");
+  // The detail's commits, not a later push that only the lists have: the daemon's diff is by them, and stores/prDiff.ts follows them.
+  const { headSha: detailHead = "", baseSha: detailBase = "", headRepoSlug: headRepo = "" } = usePullRequestDetail(key)?.pullRequest ?? {};
   const baseChanged = !!detailBase && !!entry?.data && entry.data.baseSha !== detailBase;
   const data = baseChanged ? null : (entry?.data ?? null);
   const model = useMemo<PrDiffModel | null>(() => (data ? cachedParsePrDiff(key, data.diff, data.headSha) : null), [key, data]);
@@ -236,9 +236,9 @@ export function PrDiffView({ tabId, target, review }: { tabId: string; target: P
   const key = pullRequestKey(target.slug, target.number);
   useEffect(() => pullRequestDetailResource.watch(key), [key]);
   const ready = pullRequestDetailResource.store((s) => s.entries[key]?.data != null || s.entries[key]?.error != null);
-  const base = pullRequestDetailResource.store((s) => s.entries[key]?.data?.pullRequest.baseRef ?? "");
-  const head = pullRequestDetailResource.store((s) => s.entries[key]?.data?.pullRequest.headRef ?? "");
-  const url = pullRequestDetailResource.store((s) => s.entries[key]?.data?.pullRequest.url ?? "") || pullRequestUrl(target);
+  const base = usePullRequestsStore((s) => pullRequestAt(s, key)?.baseRef ?? "");
+  const head = usePullRequestsStore((s) => pullRequestAt(s, key)?.headRef ?? "");
+  const url = usePullRequestsStore((s) => pullRequestAt(s, key)?.url ?? "") || pullRequestUrl(target);
   const [ref, width] = useWidth(PR_RAIL_MIN);
   const height = useHeight(ref);
   const rail = width >= PR_RAIL_MIN;

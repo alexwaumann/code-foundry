@@ -92,6 +92,7 @@ import {
 import { matchesReviewerSearch, reviewerSearchTokens } from "../src/components/pr/reviewerSearch";
 import { setTaskLine, taskMessage } from "./taskBody";
 import { PrDetailError, prDetailCall, fullKeyOf, isCommitSha, prNotFound, REVIEWER_LOGIN_RE, TEAM_SLUG_RE } from "./ghRules";
+import { behind, ofCommit, prNodeId, type OfCommit } from "./ghRecords";
 import type { PrInit } from "./github";
 import { goQuote } from "./invoke";
 
@@ -251,6 +252,8 @@ export interface PrDetailHooks {
   findPr: (slug: string, number: number) => PrInit | undefined;
   /** Whether GitHub has the repository: one a dashboard lists a pull request of, or a project's origin. */
   hasRepo?: (slug: string) => boolean;
+  /** A pull request as the daemon tells it: its node id, and the revision the lists have too (mock/ghRecords.ts). */
+  told: (pr: PrInit) => PrInit;
   /** A new pull request authored by the viewer (a revert): add it to the dashboard. */
   addAuthored: (pr: PrInit) => void;
   /**
@@ -267,8 +270,8 @@ export interface PrDetailHooks {
 
 export class PrDetailWorld {
   private readonly details = new Map<string, DetailInit>();
-  /** The details a next read serves as a stale copy (markStale); timer: the fetch behind it started. */
-  private readonly stale = new Map<string, { ms: number; timer: ReturnType<typeof setTimeout> | null; apply: ((now: DetailInit) => void) | null }>();
+  /** The details a next read serves as a stale copy (markStale); timer: the fetch behind it started; own: what it has of its commit, when a push is what it misses. */
+  private readonly stale = new Map<string, { ms: number; timer: ReturnType<typeof setTimeout> | null; apply: ((now: DetailInit) => void) | null; own: OfCommit | null }>();
   private readonly candidates = new Map<string, CandidateInit[]>();
   /** Revert and merge outcomes, kept for gh's writeMemoTTL (at: when). */
   private readonly reverts = new Map<string, { at: number; res: { number: number; url: string } }>();
@@ -726,7 +729,7 @@ export class PrDetailWorld {
       pullRequest: pr,
       body: "",
       reviewers: (pr.reviewRequests ?? []).map((login) => ({ login, isTeam: login.includes("/"), requested: true, avatarUrl: avatar(login) })),
-      nodeId: `PR_kwMock${String(pr.number)}`,
+      nodeId: prNodeId(pr.repoSlug, pr.number),
       mergeMethodsAllowed: ALL_METHODS,
       viewerCanUpdate: pr.author === this.h.viewer,
       viewerPermission: pr.author === this.h.viewer ? "admin" : "read",
@@ -757,7 +760,8 @@ export class PrDetailWorld {
   /** The pull request's head and base commits as its detail has them (mock/prDiff.ts); null when it has no detail. */
   shas(slug: string, number: number): { head: string; base: string } | null {
     try {
-      const pr = this.detailOf(slug, number).pullRequest;
+      const of = this.detailOf(slug, number).pullRequest as PrInit | undefined;
+      const pr = of && this.told(slug, of);
       return { head: pr?.headSha ?? "", base: pr?.baseSha ?? "" };
     } catch {
       return null;
@@ -774,7 +778,15 @@ export class PrDetailWorld {
     this.h.count("GetPullRequestDetail");
     const d = this.detailOf(slug, number);
     if (refresh) d.fetchedAt = timestampFromDate(new Date());
-    return closeFields(this.staleFirst(slug, number, d), this.h.viewer);
+    const now = closeFields(this.staleFirst(slug, number, d), this.h.viewer);
+    // A copy: the fixture's own pull request stays the one its lists hold.
+    return now.pullRequest ? ({ ...now, pullRequest: this.told(slug, now.pullRequest as PrInit) } as DetailInit) : now;
+  }
+
+  /** The pull request of a detail: told as everything tells it, but with the commit that the detail is of (records.show). */
+  private told(slug: string, pr: PrInit): PrInit {
+    const own = this.stale.get(key(slug, pr.number))?.own;
+    return own ? behind(this.h.told(pr), own) : this.h.told(pr);
   }
 
   /** The daemon's stale-first read: the copy as it was, marked refreshing, and the fetch behind it starts (pr-stale). */
@@ -820,8 +832,9 @@ export class PrDetailWorld {
   /**
    * The next read answers from the copy with refreshing set, and the refresh lands ms after
    * that read (never, with a negative ms: the panel keeps saying so), adding body to the
-   * description as a change GitHub had, or moving the head to it as a push. Used for
-   * stale-first reads: e2e/pr-stale-first.spec.ts.
+   * description as a change GitHub had. With a head, a poll has just seen a push: the lists
+   * have the new head and this says so, while the copy keeps its commit until the refresh
+   * lands. Used for stale-first reads: e2e/pr-stale-first.spec.ts.
    */
   markStale(slug: string, number: number, ms: number, body: string, head = ""): boolean {
     const d = this.details.get(key(slug, number));
@@ -830,10 +843,19 @@ export class PrDetailWorld {
       body || head
         ? (now: DetailInit) => {
             if (body) now.body = `${now.body ?? ""}\n\n${body}`;
-            if (head && now.pullRequest) now.pullRequest.headSha = head;
+            if (!head) return;
+            now.commits = [...(now.commits ?? []), { sha: head, headline: "pushed while the panel showed the commits before it", authorLogin: this.h.viewer, authorName: "Alex", committedAt: timestampFromDate(new Date()) }];
+            now.commitCount = (now.commitCount ?? 0) + 1;
           }
         : null;
-    this.stale.set(key(slug, number), { ms: ms < 0 ? 2 ** 31 - 1 : ms, timer: null, apply });
+    const pr = d.pullRequest as PrInit | undefined;
+    this.stale.set(key(slug, number), { ms: ms < 0 ? 2 ** 31 - 1 : ms, timer: null, apply, own: head && pr ? ofCommit(pr) : null });
+    if (head && pr) {
+      const pushed = { headSha: head, updatedAt: timestampFromDate(new Date()) };
+      Object.assign(pr, pushed); // also one that no list has
+      this.h.mark(slug, number, pushed);
+      this.invalidate(slug, number);
+    }
     return true;
   }
 
@@ -1431,7 +1453,7 @@ export class PrDetailWorld {
       if (e instanceof PrDetailError && e.message.startsWith("not found on github: ")) throw new PrDetailError(e.code, `partial result: ${e.message}`);
       throw e;
     }
-    const pr: Partial<PrInit> = { ...(d.pullRequest as Partial<PrInit> | undefined), repoSlug: d.pullRequest?.repoSlug || slug.trim().toLowerCase() };
+    const pr: Partial<PrInit> = { ...(d.pullRequest ? this.told(slug, d.pullRequest as PrInit) : undefined), repoSlug: d.pullRequest?.repoSlug || slug.trim().toLowerCase() };
     return { pullRequest: pr, checks: d.checks ?? [], fetchedAt: d.fetchedAt, lastError: "", checksTruncated: d.checksTruncated ?? false };
   }
 }

@@ -1,39 +1,12 @@
 /**
- * What a dashboard row can say about a pull request while its detail is on its way
+ * What the window's copy of a pull request (stores/pullRequests.ts) can say about a pull request while its detail is on its way
  * (docs/notes/pr-open-instant.md), as pure data. The header needs nothing the row lacks; the
  * readiness box shows only what the detail would say too. The verdict stays out: it hangs on
  * write access, auto-merge and the conversations, none of them in a row, so a seeded box never
  * says Ready to merge. So do the buttons: every action waits for the detail.
  */
-import type { DashboardView, PullRequestDetailView, PullRequestReviewerView, PullRequestView, ReviewStateView } from "@/api/gh";
-import { fresher } from "@/components/sidebar/linkedPrTag";
-import { pullRequestKey } from "@/stores/gh";
+import type { PullRequestDetailView, PullRequestReviewerView, PullRequestView, ReviewStateView } from "@/api/gh";
 import { readiness, type Readiness, type ReadinessRow, type RowId } from "./readiness";
-
-/**
- * The dashboard's lists for seeding a PR panel header while its detail is on its way.
- * Project-wide lists are included only when live (Pull Requests page / bridge subscribed)
- * so a frozen list from an earlier visit never seeds a stale title/state.
- */
-export const dashboardLists = (d: DashboardView, includeProjects = false): readonly (readonly PullRequestView[])[] =>
-  includeProjects
-    ? [d.authored, d.reviewRequested, d.reviewed, d.recentlyMerged, d.projectOpen.pullRequests, d.projectMerged.pullRequests]
-    : [d.authored, d.reviewRequested, d.reviewed, d.recentlyMerged];
-
-/**
- * The freshest row of key (pullRequestKey) in the lists: one pull request can sit in two, the
- * search behind the other having lagged a merge. A poll's partial row, which is a fingerprint
- * with no title, and a state this GUI cannot name are no row at all.
- */
-export function freshestRow(lists: readonly (readonly PullRequestView[])[], key: string): PullRequestView | null {
-  let best: PullRequestView | null = null;
-  for (const list of lists) {
-    for (const pr of list) {
-      if (!pr.partial && pr.state !== "unknown" && pullRequestKey(pr.repoSlug, pr.number) === key) best = fresher(best, pr);
-    }
-  }
-  return best;
-}
 
 const REVIEW_STATES: readonly ReviewStateView[] = ["pending", "commented", "approved", "changes_requested", "dismissed"];
 
@@ -71,6 +44,7 @@ export function seedDetail(pr: PullRequestView): PullRequestDetailView {
     reviewThreadsTruncated: false,
     checks: [],
     checksTruncated: false,
+    checksBehind: false,
     mergeCommitSha: "",
     mergedBy: "",
     closedAtMs: null,

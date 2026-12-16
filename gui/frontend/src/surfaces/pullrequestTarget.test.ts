@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { BranchPullRequestsView, PullRequestView } from "@/api/gh";
+import type { PullRequestView } from "@/api/gh";
 import type { ProjectView, WorktreeView } from "@/api/project";
 import type { ThreadView } from "@/api/threads";
-import type { ResourceEntry } from "@/stores/resource";
 import type { Selection } from "@/stores/ui";
 import { pickPullRequest, prRefOfTab, pullRequestTab, selectionPullRequest, type SelectionStores } from "./pullrequestTarget";
 
@@ -18,11 +17,11 @@ const stores: SelectionStores = {
 };
 
 const pr = (number: number, state: PullRequestView["state"]): PullRequestView => ({ repoSlug: "alex/cf", number, state }) as PullRequestView;
-const entries: Record<string, ResourceEntry<BranchPullRequestsView>> = {
-  "alex/cf fix/resize": { data: { pullRequests: [pr(140, "closed"), pr(145, "open")], fetchedAtMs: 1, lastError: "" }, error: null, loading: false },
-  "alex/cf main": { data: { pullRequests: [], fetchedAtMs: 1, lastError: "" }, error: null, loading: false },
+const byBranch: Record<string, PullRequestView[]> = {
+  "alex/cf fix/resize": [pr(140, "closed"), pr(145, "open")],
+  "alex/cf main": [],
 };
-const entryOf = (slug: string, branch: string) => entries[`${slug} ${branch}`];
+const prsOf = (slug: string, branch: string) => byBranch[`${slug} ${branch}`] ?? [];
 
 describe("selectionPullRequest", () => {
   it.each<[string, Selection, { slug: string; number: number } | null]>([
@@ -34,7 +33,7 @@ describe("selectionPullRequest", () => {
     ["Pull Requests page", { kind: "view", name: "pullrequests" }, null],
     ["nothing selected", { kind: "none" }, null],
   ])("%s", (_name, sel, want) => {
-    expect(selectionPullRequest(sel, stores, entryOf)).toEqual(want);
+    expect(selectionPullRequest(sel, stores, prsOf)).toEqual(want);
   });
 });
 

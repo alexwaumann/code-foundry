@@ -32,7 +32,7 @@ beforeEach(() => {
   pullRequestDetailResource.store.setState({ entries: {} });
 });
 
-const detail = (state: "open" | "merged") => ({ pullRequest: { state } }) as unknown as PullRequestDetailView;
+const detail = (state: "open" | "merged") => ({ pullRequest: { repoSlug: "", revision: 0, state } }) as unknown as PullRequestDetailView;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 afterEach(() => {

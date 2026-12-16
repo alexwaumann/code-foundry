@@ -1,5 +1,6 @@
 import { needsReviewCount } from "@/components/prs/reviewQueue";
-import { DASHBOARD_KEY, dashboardResource } from "@/stores/gh";
+import { DASHBOARD_KEY, dashboardResource, stillOpen } from "@/stores/gh";
+import { pullRequestsAt, usePullRequestsStore } from "@/stores/pullRequests";
 
 /**
  * How many pull requests need the viewer's review: the Pull Requests page's "Needs your review"
@@ -8,10 +9,8 @@ import { DASHBOARD_KEY, dashboardResource } from "@/stores/gh";
  * it changes. docs/notes/sidebar-page-rows.md.
  */
 export function useNeedsReviewCount(): number {
-  return dashboardResource.store((s) => {
-    const d = s.entries[DASHBOARD_KEY]?.data;
-    return d ? needsReviewCount(d.reviewRequested, d.reviewed, d.viewer?.login ?? "") : 0;
-  });
+  const d = dashboardResource.store((s) => s.entries[DASHBOARD_KEY]?.data ?? null);
+  return usePullRequestsStore((s) => (d ? needsReviewCount(stillOpen(pullRequestsAt(s, d.reviewRequested)), stillOpen(pullRequestsAt(s, d.reviewed)), d.viewer?.login ?? "") : 0));
 }
 
 /** What the count says in words: the rail's tooltip and a screen reader's name for the row. */

@@ -10,7 +10,7 @@ import { useTaskRouting } from "@/components/pr/useTaskRouting";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import ComposeDialog from "./ComposeDialog";
-import { pullRequestDetailResource, pullRequestKey, useViewerLogin } from "@/stores/gh";
+import { pullRequestDetailResource, pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
 import { openThread } from "@/stores/openThread";
 import { linkPullRequestToThread } from "@/stores/prPanel";
 import { runPrTask } from "@/stores/prTasks";
@@ -126,12 +126,14 @@ function Task({ request, detail, kind }: { request: ThreadRequest; detail: PullR
 
 function TaskRequest({ request, kind }: { request: ThreadRequest; kind: TaskKind }) {
   const { pr } = request.intent;
-  const entry = useResource(pullRequestDetailResource, pullRequestKey(pr.slug, pr.number));
-  if (!entry?.data || entry.error || !detailFresh(entry.data)) {
+  const key = pullRequestKey(pr.slug, pr.number);
+  const entry = useResource(pullRequestDetailResource, key);
+  const detail = usePullRequestDetail(key);
+  if (!detail || entry?.error || !detailFresh(detail)) {
     return <Prompt request={request} heading="Check pull request status" choices={[]} description={
-      entry?.error || entry?.data?.fetchFailed ? "Could not verify the latest status. Refresh and try again." : "Checking available tasks…"} />;
+      entry?.error || detail?.fetchFailed ? "Could not verify the latest status. Refresh and try again." : "Checking available tasks…"} />;
   }
-  return <Task request={request} kind={kind} detail={entry.data} />;
+  return <Task request={request} kind={kind} detail={detail} />;
 }
 
 const starts = {

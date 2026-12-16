@@ -88,9 +88,9 @@ describe("usePrSource", () => {
   });
 
   it("a cached branch list's and a cached detail's pull requests count", async () => {
-    const pr = (n: number, title: string) => ({ ...world.dashboard.authored[0], number: n, title, repoSlug: "elsewhere/repo", updatedAtMs: 1 }) as PullRequestView;
-    branchPullRequestsResource.store.setState({ entries: { [branchKey("elsewhere/repo", "b")]: { data: { pullRequests: [pr(901, "from a branch")] } as never, error: null, loading: false } } });
-    pullRequestDetailResource.store.setState({ entries: { "elsewhere/repo#902": { data: { pullRequest: pr(902, "from a detail") } as never, error: null, loading: false } } });
+    const pr = (n: number, title: string) => ({ ...world.dashboard.authored[0], number: n, title, repoSlug: "elsewhere/repo", updatedAtMs: 1, nodeId: "" }) as PullRequestView;
+    branchPullRequestsResource.set(branchKey("elsewhere/repo", "b"), { data: { pullRequests: [pr(901, "from a branch")] } as never });
+    pullRequestDetailResource.set("elsewhere/repo#902", { data: { pullRequest: pr(902, "from a detail") } as never });
     const { rows } = await rowsFor("90", []);
     expect(rows()).toEqual([
       ["#902", undefined, "from a detail"],

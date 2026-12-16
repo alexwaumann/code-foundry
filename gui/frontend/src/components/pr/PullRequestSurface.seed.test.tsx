@@ -138,7 +138,7 @@ describe("seeded from the dashboard's row", () => {
   });
 
   it("a row on a branch list on screen seeds too; a pull request with no row keeps the skeleton; so does a partial one", async () => {
-    const branchRow = { ...(world.dashboard.authored[0] as PullRequestView), number: 901, title: "On a branch list" };
+    const branchRow = { ...(world.dashboard.authored[0] as PullRequestView), number: 901, nodeId: "", title: "On a branch list" };
     world.details.set(pullRequestKey(SLUG, 901), { ...(world.detail(142) as PullRequestDetailView), pullRequest: branchRow });
     branchPullRequestsResource.set(branchKey(SLUG, "b"), { data: { pullRequests: [branchRow], fetchedAtMs: null, lastError: "" } });
     setAuthored((a) => [...a, { ...branchRow, number: 902, title: "", partial: true }]);
@@ -209,12 +209,9 @@ describe("seeded from the dashboard's row", () => {
   });
 
   it("a row open on the dashboard, merged on GitHub: the state changes when the detail lands, with the actions it allows", async () => {
-    setAuthored(mapRow(138, { state: "open", mergedAtMs: null }));
     world.dashboard.recentlyMerged = [];
-    setAuthored((a) => [...a, { ...(a[0] as PullRequestView), number: 138, title: "chore(gh): pace requests through one worker", state: "open", mergedAtMs: null }]);
-    act(() => {
-      dashboardResource.set(DASHBOARD_KEY, { data: { ...(dashboardResource.store.getState().entries[DASHBOARD_KEY]?.data ?? world.dashboard), recentlyMerged: [] } });
-    });
+    world.dashboard.projectMerged.pullRequests = [];
+    setAuthored((a) => [...a, { ...(a[0] as PullRequestView), number: 138, nodeId: "", title: "chore(gh): pace requests through one worker", state: "open", mergedAtMs: null }]);
     renderPrPanel();
     await openPr(138);
     expect(state()).toBe("open");

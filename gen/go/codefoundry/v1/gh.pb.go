@@ -1067,7 +1067,15 @@ type PullRequest struct {
 	// The base branch's head commit as GitHub last computed the pull request (the old
 	// side of its diff is the merge base of this and head_sha). Empty in a cache written
 	// before it was fetched, until the next detail fetch.
-	BaseSha       string `protobuf:"bytes,28,opt,name=base_sha,json=baseSha,proto3" json:"base_sha,omitempty"`
+	BaseSha string `protobuf:"bytes,28,opt,name=base_sha,json=baseSha,proto3" json:"base_sha,omitempty"`
+	// GitHub's node id: the same pull request also when its repository has another name.
+	NodeId string `protobuf:"bytes,29,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// Which of two answers about this pull request is the newer: the one with the higher
+	// revision, whichever message it came in and whenever it arrived. With the same one, every
+	// field of this message is the same. It goes on growing when the daemon restarts. A whole
+	// number, as a double so that JSON has it as a number. 0 is older than any other: a detail
+	// that keeps the head before a push (PullRequestDetail.pull_request).
+	Revision      float64 `protobuf:"fixed64,30,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1296,6 +1304,20 @@ func (x *PullRequest) GetBaseSha() string {
 		return x.BaseSha
 	}
 	return ""
+}
+
+func (x *PullRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *PullRequest) GetRevision() float64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
 }
 
 type PullRequestReview struct {
@@ -6048,7 +6070,7 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\x06passed\x18\x03 \x01(\x05R\x06passed\x12\x16\n" +
 	"\x06failed\x18\x04 \x01(\x05R\x06failed\x12\x18\n" +
 	"\apending\x18\x05 \x01(\x05R\apending\x12\x18\n" +
-	"\askipped\x18\x06 \x01(\x05R\askipped\"\xfe\b\n" +
+	"\askipped\x18\x06 \x01(\x05R\askipped\"\xb3\t\n" +
 	"\vPullRequest\x12\x1b\n" +
 	"\trepo_slug\x18\x01 \x01(\tR\brepoSlug\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x14\n" +
@@ -6080,7 +6102,9 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\x0elatest_reviews\x18\x19 \x03(\v2!.codefoundry.v1.PullRequestReviewR\rlatestReviews\x12'\n" +
 	"\x0freview_requests\x18\x1a \x03(\tR\x0ereviewRequests\x12\x18\n" +
 	"\apartial\x18\x1b \x01(\bR\apartial\x12\x19\n" +
-	"\bbase_sha\x18\x1c \x01(\tR\abaseSha\"\xc7\x01\n" +
+	"\bbase_sha\x18\x1c \x01(\tR\abaseSha\x12\x17\n" +
+	"\anode_id\x18\x1d \x01(\tR\x06nodeId\x12\x1a\n" +
+	"\brevision\x18\x1e \x01(\x01R\brevision\"\xc7\x01\n" +
 	"\x11PullRequestReview\x12\x16\n" +
 	"\x06author\x18\x01 \x01(\tR\x06author\x12<\n" +
 	"\x05state\x18\x02 \x01(\x0e2&.codefoundry.v1.PullRequestReviewStateR\x05state\x12=\n" +

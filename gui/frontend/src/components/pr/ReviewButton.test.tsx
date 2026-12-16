@@ -16,7 +16,7 @@ const KEY = pullRequestKey(REF.slug, REF.number);
 
 function detail(over: { author?: string; state?: string; reviewers?: { login: string; state?: string; requested?: boolean }[]; write?: boolean } = {}): PullRequestDetailView {
   return {
-    pullRequest: { state: over.state ?? "open", author: over.author ?? "kim", number: REF.number, title: "A change" },
+    pullRequest: { state: over.state ?? "open", author: over.author ?? "kim", repoSlug: REF.slug, number: REF.number, title: "A change", revision: 0 },
     reviewers: (over.reviewers ?? []).map((r) => ({ isTeam: false, state: "", requested: false, ...r })),
     viewerCanUpdate: over.write ?? true,
   } as unknown as PullRequestDetailView;
@@ -24,7 +24,7 @@ function detail(over: { author?: string; state?: string; reviewers?: { login: st
 
 /** The detail the button shows, also in its store: the dialog opens only for what the stores say it can show. */
 function shown(d: PullRequestDetailView): PullRequestDetailView {
-  pullRequestDetailResource.store.setState({ entries: { [KEY]: { data: d, error: null, loading: false } } });
+  pullRequestDetailResource.set(KEY, { data: d });
   return d;
 }
 
@@ -130,7 +130,7 @@ describe("PrDiffReviewButton (the Diff tab's bar)", () => {
     render(<PrDiffReviewButton prRef={REF} />);
     expect(screen.queryByTestId("pr-review-button")).toBeNull();
     act(() => {
-      pullRequestDetailResource.store.setState({ entries: { [KEY]: { data: detail({ write: false, reviewers: [{ login: "me", requested: true }] }), error: null, loading: false } } });
+      pullRequestDetailResource.set(KEY, { data: detail({ write: false, reviewers: [{ login: "me", requested: true }] }) });
     });
     const b = screen.getByTestId("pr-review-button");
     expect(b.dataset.size).toBe("sm");
@@ -141,7 +141,7 @@ describe("PrDiffReviewButton (the Diff tab's bar)", () => {
 
   it("reviews the diff on screen: its head while the new one's patch loads, the detail's before there is any", () => {
     const d = detail();
-    pullRequestDetailResource.store.setState({ entries: { [KEY]: { data: { ...d, pullRequest: { ...d.pullRequest, headSha: "badcafe" } }, error: null, loading: false } } });
+    pullRequestDetailResource.set(KEY, { data: { ...d, pullRequest: { ...d.pullRequest, headSha: "badcafe" } } });
     render(<PrDiffReviewButton prRef={REF} />);
     fireEvent.click(screen.getByTestId("pr-review-button"));
     expect(useReviewDialogStore.getState().head).toBe("badcafe");
@@ -153,7 +153,7 @@ describe("PrDiffReviewButton (the Diff tab's bar)", () => {
   });
 
   it("a plain Review where nobody asked the viewer", () => {
-    pullRequestDetailResource.store.setState({ entries: { [KEY]: { data: detail(), error: null, loading: false } } });
+    pullRequestDetailResource.set(KEY, { data: detail() });
     render(<PrDiffReviewButton prRef={REF} />);
     expect(screen.getByTestId("pr-review-button").dataset.primary).toBeUndefined();
   });

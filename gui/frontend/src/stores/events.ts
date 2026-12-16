@@ -22,6 +22,7 @@ import { applySearchActivity } from "./searchActivity";
 import { applyThemeEvent } from "./themes";
 import { onPluginEvent } from "./plugins";
 import { applyProjectEvent, useProjectsStore } from "./projects";
+import { pullRequestsRestarted } from "./pullRequests";
 import { applyRetiredUsage, applyThreadListEvent, replaceThreads, useThreadsStore } from "./threads";
 import { applySettingsSnapshot, loadSettingsSchema } from "./settings";
 import { onSkillEpoch } from "./skill";
@@ -247,6 +248,7 @@ export function startEventSync({ observer = false }: { observer?: boolean } = {}
         if (lastEpoch) {
           // Daemon restarted: reset seq and reload schema (model registry may have changed).
           lastSeq = 0n;
+          pullRequestsRestarted();
         }
         lastEpoch = meta.epoch;
       }

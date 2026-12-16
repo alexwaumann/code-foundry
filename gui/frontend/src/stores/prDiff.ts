@@ -3,7 +3,7 @@
  * read while the tab shows, and warmed ahead of it while the pull request's page does, for its
  * Diff button (warmPullRequestDiff). Keyed like the detail (pullRequestKey). The daemon serves its cached
  * diff when it was fetched for the head and base in the cached detail, so the tab reads it only
- * after the detail loaded; when either commit moves, a watched diff is read again (syncPullRequestDiffs).
+ * after the detail loaded; when either commit of that detail moves, a watched diff is read again (syncPullRequestDiffs).
  */
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
@@ -11,7 +11,7 @@ import { getPullRequestDiff, getPullRequestFile, type PullRequestDiffView } from
 import { errorMessage } from "@/api/stream";
 import type { FileDiffContentsLoader } from "@pierre/diffs";
 import { ExpandError, prFileLoader } from "@/components/pr/diffModel";
-import { pullRequestDetailResource, pullRequestKey } from "./gh";
+import { onPullRequestDetails, pullRequestDetail, pullRequestDetailResource, pullRequestKey } from "./gh";
 import { prefetchHeld } from "./prPrefetch";
 import { createResource } from "./resource";
 
@@ -29,7 +29,7 @@ export const pullRequestDiffResource = createResource(
     const [slug, number] = parseKey(key);
     return getPullRequestDiff(slug, number, false, undefined, signal);
   },
-  { abortOnRelease: true },
+  { abortOnRelease: true, maxIdle: 20 },
 );
 
 /** How long a landed detail waits before its diff is read, and between looks at a busy queue. */
@@ -107,16 +107,15 @@ function syncPullRequestDiff(key: string, head: string, base: string, diff: Pull
  * left alone, and keeps no re-read asked for: its next watch reads it anyway.
  */
 function syncPullRequestDiffs(): void {
-  const details = pullRequestDetailResource.store.getState().entries;
   const diffs = pullRequestDiffResource.store.getState().entries;
   const watched = new Set(pullRequestDiffResource.watched());
   for (const key of asked.keys()) if (!watched.has(key)) asked.delete(key);
   for (const key of watched) {
-    const pr = details[key]?.data?.pullRequest;
-    if (!diffs[key]?.loading) syncPullRequestDiff(key, pr?.headSha ?? "", pr?.baseSha ?? "", diffs[key]?.data ?? null);
+    const at = pullRequestDetail(key)?.pullRequest;
+    if (!diffs[key]?.loading) syncPullRequestDiff(key, at?.headSha ?? "", at?.baseSha ?? "", diffs[key]?.data ?? null);
   }
 }
-pullRequestDetailResource.store.subscribe(syncPullRequestDiffs);
+onPullRequestDetails(syncPullRequestDiffs);
 pullRequestDiffResource.store.subscribe(syncPullRequestDiffs);
 
 /** loadDiffFiles' read, through the daemon (cached there by repository, commit and path). */

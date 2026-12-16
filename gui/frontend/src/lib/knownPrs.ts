@@ -1,13 +1,12 @@
 /**
- * The pull requests the GUI knows, as one list (docs/notes/known-pull-requests.md): every
- * read the GitHub caches hold (the viewer's dashboards, the project-wide lists, the
- * branch lists, the details) and every thread's linked pull requests, each pull request
- * once with its freshest read. Every picker reads it (stores/knownPrs.ts), so the `#` card,
- * a tag's tooltip and the Go to Pull Request page cannot disagree with each other. Pure.
+ * The pull requests the GUI knows, as one list: every one the window has a copy of
+ * (stores/pullRequests.ts) and every thread's linked pull requests, each once. Every picker
+ * reads it (stores/knownPrs.ts), so the `#` card, a tag's tooltip and the Go to Pull Request
+ * page cannot disagree with each other. Pure.
  */
 import type { PullRequestView } from "@/api/gh";
 
-/** A pull request's key: "owner/repo#123", the slug lower case (stores/gh pullRequestKey's form). */
+/** A pull request's key: "owner/repo#123", the slug lower case (stores/pullRequests pullRequestKey). */
 export function prKey(slug: string, number: number): string {
   return `${slug.toLowerCase()}#${String(number)}`;
 }
@@ -26,12 +25,12 @@ export interface KnownPr {
   /** "owner/repo", lower case. */
   slug: string;
   number: number;
-  /** The pull request on github.com (the read's, else the link's). */
+  /** The pull request on github.com (its copy's, else the link's). */
   url: string;
   /**
-   * Its freshest read; null for a linked pull request nothing has read (its title and
-   * state unknown). A partial read (the poll's fingerprint: state, no title) only when no
-   * complete one exists.
+   * The window's copy; null for a linked pull request nothing has read (its title and state
+   * unknown). A partial one (the poll's fingerprint: state, no title) when that is all the
+   * daemon has.
    */
   pr: PullRequestView | null;
   /** Some thread links it. */
@@ -39,47 +38,15 @@ export interface KnownPr {
 }
 
 /**
- * The better of two reads of one pull request: a complete read over a partial one (the
- * title is what a picker matches and shows), then the later updatedAtMs; a tie or an
- * unknown time keeps `a` (sidebar/linkedPrTag `fresher`).
+ * The pull requests the window has and the links, each once: its copy and whether a thread
+ * links it. A linked one that nothing has read is still there, without one. A picker ranks
+ * them itself.
  */
-export function betterRead(a: PullRequestView | null, b: PullRequestView | null): PullRequestView | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  if (a.partial !== b.partial) return a.partial ? b : a;
-  return (b.updatedAtMs ?? -Infinity) > (a.updatedAtMs ?? -Infinity) ? b : a;
-}
-
-/** The best read of `key` (prKey) in the lists (betterRead); null when none has it. */
-export function bestRead(lists: readonly (readonly PullRequestView[])[], key: string): PullRequestView | null {
-  let best: PullRequestView | null = null;
-  for (const list of lists) {
-    for (const pr of list) {
-      if (prKey(pr.repoSlug, pr.number) === key) best = betterRead(best, pr);
-    }
-  }
-  return best;
-}
-
-/**
- * Every pull request in the reads and the links, each once: its best read (betterRead)
- * and whether a thread links it. A linked one no list has is still there, with no read.
- * In the order first seen (reads, then links); a picker ranks them itself.
- */
-export function knownPullRequests(reads: readonly (readonly PullRequestView[])[], linked: readonly LinkedPrRef[]): KnownPr[] {
+export function knownPullRequests(read: readonly PullRequestView[], linked: readonly LinkedPrRef[]): KnownPr[] {
   const byKey = new Map<string, KnownPr>();
-  for (const list of reads) {
-    for (const pr of list) {
-      if (pr.number <= 0 || pr.repoSlug === "") continue;
-      const key = prKey(pr.repoSlug, pr.number);
-      const cur = byKey.get(key);
-      if (cur === undefined) {
-        byKey.set(key, { key, slug: pr.repoSlug.toLowerCase(), number: pr.number, url: pr.url, pr, linked: false });
-        continue;
-      }
-      const best = betterRead(cur.pr, pr);
-      if (best !== cur.pr) byKey.set(key, { ...cur, url: best?.url || cur.url, pr: best });
-    }
+  for (const pr of read) {
+    const key = prKey(pr.repoSlug, pr.number);
+    if (pr.number > 0 && pr.repoSlug !== "") byKey.set(key, { key, slug: pr.repoSlug.toLowerCase(), number: pr.number, url: pr.url, pr, linked: false });
   }
   for (const l of linked) {
     if (l.number <= 0 || l.slug === "") continue;

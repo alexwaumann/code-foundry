@@ -7,7 +7,6 @@ import {
   GhService,
   Mergeable,
   MergeStateStatus,
-  PullRequestChangeKind,
   PullRequestCommentKind,
   PullRequestDetailSchema,
   PullRequestMergeMethod,
@@ -101,6 +100,10 @@ export interface PullRequestView {
   headRepoSlug: string;
   /** Only the poll's fingerprint is known yet (title and details empty). */
   partial: boolean;
+  /** GitHub's node id: the same one when its repository is renamed. "" until known. */
+  nodeId: string;
+  /** The daemon's count of its changes: of two answers the higher is the newer, whichever arrived last. 0: unknown. */
+  revision: number;
 }
 
 export interface MonthView {
@@ -198,37 +201,7 @@ export type GhEventView =
   | { kind: "repoActivity"; repoSlug: string }
   | { kind: "branchPullRequests"; repoSlug: string; headRef: string }
   | { kind: "pullRequestDetail"; repoSlug: string; number: number }
-  | { kind: "pullRequestChanged"; repoSlug: string; number: number; headRef: string; pullRequest: PullRequestView; changes: PrChangeKindView[] };
-
-/** What a poll saw change about a pull request (gh.ChangeKind; docs/notes/gh-events-1-pull-request-changed.md). */
-export type PrChangeKindView =
-  | "appeared"
-  | "merged"
-  | "closed"
-  | "reopened"
-  | "headPushed"
-  | "checks"
-  | "reviewDecision"
-  | "reviews"
-  | "comments"
-  | "reviewRequested"
-  | "draft"
-  | "title";
-
-const CHANGE_KINDS: Partial<Record<PullRequestChangeKind, PrChangeKindView>> = {
-  [PullRequestChangeKind.APPEARED]: "appeared",
-  [PullRequestChangeKind.MERGED]: "merged",
-  [PullRequestChangeKind.CLOSED]: "closed",
-  [PullRequestChangeKind.REOPENED]: "reopened",
-  [PullRequestChangeKind.HEAD_PUSHED]: "headPushed",
-  [PullRequestChangeKind.CHECKS]: "checks",
-  [PullRequestChangeKind.REVIEW_DECISION]: "reviewDecision",
-  [PullRequestChangeKind.REVIEWS]: "reviews",
-  [PullRequestChangeKind.COMMENTS]: "comments",
-  [PullRequestChangeKind.REVIEW_REQUESTED]: "reviewRequested",
-  [PullRequestChangeKind.DRAFT]: "draft",
-  [PullRequestChangeKind.TITLE]: "title",
-};
+  | { kind: "pullRequestChanged"; repoSlug: string; number: number; headRef: string; pullRequest: PullRequestView };
 
 // ---- Pull request detail panel (GetPullRequestDetail, ListReviewerCandidates) ------
 // Reads only. Its actions are daemon commands (pr.revert, pr.review.request, pr.review, pr.refresh):
@@ -310,6 +283,11 @@ export interface CheckView extends CheckRunView {
 }
 
 export interface PullRequestDetailView {
+  /**
+   * Its head commit is the one that the rest of the detail (the commits, the checks, the
+   * diff) is of, so an action on what the viewer was shown (a merge, a review) names it. The
+   * lists may have a later push already (stores/gh.ts joinDetail).
+   */
   pullRequest: PullRequestView;
   body: string;
   labels: PullRequestLabelView[];
@@ -335,6 +313,8 @@ export interface PullRequestDetailView {
   checks: CheckView[];
   /** checks is incomplete: a page beyond the first failed (lastError says why) or there are too many. */
   checksTruncated: boolean;
+  /** The rollup (pullRequest.checks) moved since checks was read: the rollup's counts are the newer ones. The window's own (stores/gh.ts). */
+  checksBehind: boolean;
   mergeCommitSha: string;
   mergedBy: string;
   closedAtMs: number | null;
@@ -472,6 +452,8 @@ export function toPullRequestView(p: PullRequest): PullRequestView {
     isCrossRepository: p.isCrossRepository,
     headRepoSlug: p.headRepoSlug,
     partial: p.partial,
+    nodeId: p.nodeId,
+    revision: p.revision,
   };
 }
 
@@ -517,7 +499,6 @@ export function toGhEventView(e: GhEvent): GhEventView | null {
             number: g.value.number,
             headRef: g.value.headRef,
             pullRequest: toPullRequestView(g.value.pullRequest),
-            changes: g.value.changes.flatMap((c) => CHANGE_KINDS[c.kind] ?? []),
           }
         : null;
     default:
@@ -703,6 +684,7 @@ export function toPullRequestDetailView(d: PullRequestDetail): PullRequestDetail
     reviewThreadsTruncated: d.reviewThreadsTruncated,
     checks: d.checks.map(toCheckView),
     checksTruncated: d.checksTruncated,
+    checksBehind: false,
     mergeCommitSha: d.mergeCommitSha,
     mergedBy: d.mergedBy,
     closedAtMs: ms(d.closedAt),

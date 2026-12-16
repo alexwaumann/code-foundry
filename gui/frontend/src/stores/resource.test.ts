@@ -179,4 +179,51 @@ describe("createResource", () => {
     r.set("other", { data: "x" });
     expect(r.store.getState().entries.other?.data).toBe("x");
   });
+
+  it("maxIdle drops the entries let go of longest ago, never one that is watched or being read", async () => {
+    const reads = new Map<string, ReturnType<typeof deferred<string>>>();
+    const r = createResource(
+      (key) => {
+        const d = deferred<string>();
+        reads.set(key, d);
+        return d.promise;
+      },
+      { maxIdle: 2 },
+    );
+    const keys = () => Object.keys(r.store.getState().entries);
+    const look = async (key: string) => {
+      const release = r.watch(key);
+      reads.get(key)?.resolve(key);
+      await flush();
+      return release;
+    };
+    await look("watched");
+    for (const key of ["a", "b"]) (await look(key))();
+    (await look("a"))(); // seen again: b is the older one now
+    r.watch("slow")(); // let go of before its read ended
+    expect(keys()).toEqual(["watched", "a", "slow"]);
+    (await look("c"))();
+    expect(keys()).toEqual(["watched", "slow", "c"]);
+    reads.get("slow")?.resolve("slow");
+    await flush();
+    r.set("told", { data: "x" }); // written with nobody watching: idle too
+    expect(keys()).toEqual(["watched", "c", "told"]);
+  });
+
+  it("keep decides what an entry holds of a read and of a set, and runs only for what is kept", async () => {
+    const d = deferred<string>();
+    const kept: string[] = [];
+    const r = createResource(() => d.promise, {
+      keep: (key, word: string) => {
+        kept.push(`${key}:${word}`);
+        return word.length;
+      },
+    });
+    r.watch("k");
+    r.set("k", { data: "four" });
+    d.resolve("superseded");
+    await flush();
+    expect(r.store.getState().entries.k?.data).toBe(4);
+    expect(kept).toEqual(["k:four"]);
+  });
 });

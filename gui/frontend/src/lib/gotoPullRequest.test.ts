@@ -17,7 +17,7 @@ const view = (slug: string, number: number, title: string, o: Partial<PullReques
     draft: false,
     updatedAtMs: 0,
     mergedAtMs: null,
-    partial: false,
+    partial: false, nodeId: "", revision: 0,
     mergeable: "mergeable",
     mergeState: "clean",
     review: null,

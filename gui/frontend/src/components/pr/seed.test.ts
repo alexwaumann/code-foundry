@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PullRequestView } from "@/api/gh";
 import { prSummary } from "@/test/prWorld";
-import { freshestRow, seedDetail, seedReadiness } from "./seed";
+import { seedDetail, seedReadiness } from "./seed";
 
 const NOW = Date.UTC(2026, 10, 3, 12);
 const HOUR = 3_600_000;
@@ -65,19 +65,5 @@ describe("seedDetail", () => {
       ["Kim", false, "changes_requested", true, false],
       ["lee", false, "approved", false, true],
     ]);
-  });
-});
-
-describe("freshestRow", () => {
-  const key = "o/r#7";
-  it.each<[string, PullRequestView[][], number | null]>([
-    ["none", [[]], null],
-    ["another number", [[prSummary(NOW, "o/r", 8, "t")]], null],
-    ["a partial row is no row", [[row({ partial: true })]], null],
-    ["an unknown state is no row", [[row({ state: "unknown" })]], null],
-    ["the slug's case does not matter", [[prSummary(NOW, "O/R", 7, "t", { ageMs: 5 })]], NOW - 5],
-    ["the fresher of two lists: the search that lagged a merge loses", [[row({ ageMs: 9 })], [row({ ageMs: 2 })]], NOW - 2],
-  ])("%s", (_name, lists, updated) => {
-    expect(freshestRow(lists, key)?.updatedAtMs ?? null).toBe(updated);
   });
 });

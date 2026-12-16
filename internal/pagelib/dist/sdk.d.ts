@@ -3113,6 +3113,8 @@ declare module "@cf/internal/pagelib/operations" {
       reviewRequests: string[];
       partial: boolean;
       baseSha: string;
+      nodeId: string;
+      revision: number;
   }
   export type ReviewDecision = "REVIEW_DECISION_UNSPECIFIED" | "REVIEW_DECISION_APPROVED" | "REVIEW_DECISION_CHANGES_REQUESTED" | "REVIEW_DECISION_REVIEW_REQUIRED";
   export type Mergeable = "MERGEABLE_UNSPECIFIED" | "MERGEABLE_MERGEABLE" | "MERGEABLE_CONFLICTING" | "MERGEABLE_UNKNOWN";

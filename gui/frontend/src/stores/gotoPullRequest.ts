@@ -6,7 +6,6 @@
 import { useMemo } from "react";
 import type { CommandView } from "@/api/command";
 import type { PrStatusViewer } from "@/lib/gotoPullRequest";
-import { prKey } from "@/lib/knownPrs";
 import { rankCommands } from "@/palette/rank";
 import { DASHBOARD_KEY, dashboardResource } from "./gh";
 import { openPullRequestInPanel } from "./prPanel";
@@ -59,7 +58,7 @@ export function usePrStatusViewer(): PrStatusViewer {
   return useMemo(
     () => ({
       login: data?.viewer?.login ?? "",
-      requested: data ? new Set(data.reviewRequested.map((p) => prKey(p.repoSlug, p.number))) : NO_REQUESTED,
+      requested: data ? new Set(data.reviewRequested) : NO_REQUESTED,
     }),
     [data],
   );

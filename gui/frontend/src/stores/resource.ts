@@ -10,7 +10,7 @@ export interface ResourceEntry<V> {
   loading: boolean;
 }
 
-export interface Resource<V> {
+export interface Resource<V, In = V> {
   /** Entries by key. Subscribe with a narrow selector (one key). */
   store: UseBoundStore<StoreApi<{ entries: Readonly<Record<string, ResourceEntry<V>>> }>>;
   /** Declares interest in key: fetches now if first, re-fetches on invalidate. Returns release. */
@@ -26,9 +26,15 @@ export interface Resource<V> {
    * Writes key's entry from a read made outside the resource (a refresh): its data, or an
    * error that keeps the data. A fetch of key in flight is superseded; its result is dropped.
    */
-  set: (key: string, value: { data: V } | { error: string }) => void;
+  set: (key: string, value: { data: In } | { error: string }) => void;
   /** Keys currently watched (tests, diagnostics). */
   watched: () => string[];
+}
+
+interface ResourceOptions {
+  keepAliveMs?: number;
+  abortOnRelease?: boolean;
+  maxIdle?: number;
 }
 
 /**
@@ -39,11 +45,15 @@ export interface Resource<V> {
  * lapse without calls, e.g. GetBranchPullRequests and GetWorktreeDetail).
  * `abortOnRelease` aborts a key's fetch when its last watcher lets go (a search the user
  * typed past); the entry keeps its data and stops loading.
+ * `maxIdle` drops the entries watched longest ago beyond that many nobody watches.
+ * `keep` makes what an entry holds of what was read (a pull request list: its keys, the rows
+ * going to the one store of them). It runs in the same tick as the entry is written.
  */
-export function createResource<V>(
-  fetcher: (key: string, signal: AbortSignal) => Promise<V>,
-  opts: { keepAliveMs?: number; abortOnRelease?: boolean } = {},
-): Resource<V> {
+export function createResource<In, V>(fetcher: (key: string, signal: AbortSignal) => Promise<In>, opts: ResourceOptions & { keep: (key: string, data: In) => V }): Resource<V, In>;
+export function createResource<V>(fetcher: (key: string, signal: AbortSignal) => Promise<V>, opts?: ResourceOptions): Resource<V>;
+export function createResource<In, V>(fetcher: (key: string, signal: AbortSignal) => Promise<In>, opts: ResourceOptions & { keep?: (key: string, data: In) => V } = {}): Resource<V, In> {
+  // Without `keep` V is In (the overloads).
+  const keep = opts.keep ?? ((_key: string, data: In) => data as unknown as V);
   const store = create<{ entries: Readonly<Record<string, ResourceEntry<V>>> }>()(() => ({ entries: {} }));
   const interest = new Map<string, number>();
   const inflight = new Map<string, AbortController>();
@@ -53,12 +63,33 @@ export function createResource<V>(
   const timers = new Map<string, ReturnType<typeof setInterval>>();
   /** Bumped by set: a fetch that started before a set must not overwrite it. */
   const gens = new Map<string, number>();
+  /** Keys with an entry that nobody watches, the one let go of longest ago first. */
+  const idle = new Set<string>();
 
   const patch = (key: string, p: Partial<ResourceEntry<V>>) => {
     store.setState((s) => {
       const prev = s.entries[key] ?? { data: null, error: null, loading: false };
       return { entries: { ...s.entries, [key]: { ...prev, ...p } } };
     });
+    if (!interest.has(key)) idle.add(key);
+  };
+
+  /** Drops the idle entries beyond maxIdle. One still being read goes when it has landed. */
+  const trim = () => {
+    let over = idle.size - (opts.maxIdle ?? Infinity);
+    const drop = new Set<string>();
+    for (const key of idle) {
+      if (over <= 0) break;
+      if (inflight.has(key)) continue;
+      drop.add(key);
+      over--;
+    }
+    if (drop.size === 0) return;
+    for (const key of drop) {
+      idle.delete(key);
+      gens.delete(key);
+    }
+    store.setState((s) => ({ entries: Object.fromEntries(Object.entries(s.entries).filter(([key]) => !drop.has(key))) }));
   };
 
   const run = (key: string): void => {
@@ -73,7 +104,7 @@ export function createResource<V>(
     patch(key, { loading: true });
     const read = fetcher(key, ctl.signal)
       .then((data) => {
-        patch(key, current() ? { data, error: null, loading: false } : { loading: false });
+        patch(key, current() ? { data: keep(key, data), error: null, loading: false } : { loading: false });
       })
       .catch((err: unknown) => {
         if (ctl.signal.aborted || isAbort(err)) {
@@ -87,6 +118,7 @@ export function createResource<V>(
         inflight.delete(key);
         reads.delete(key);
         if (rerun.delete(key) && interest.has(key)) run(key);
+        trim();
       });
     reads.set(key, read);
   };
@@ -95,6 +127,7 @@ export function createResource<V>(
     const n = (interest.get(key) ?? 0) + 1;
     interest.set(key, n);
     if (n === 1) {
+      idle.delete(key);
       run(key);
       if (opts.keepAliveMs) timers.set(key, setInterval(() => {
         run(key);
@@ -116,6 +149,8 @@ export function createResource<V>(
         rerun.delete(key);
         inflight.get(key)?.abort();
       }
+      idle.add(key);
+      trim();
     };
   };
 
@@ -134,13 +169,14 @@ export function createResource<V>(
     watched: () => [...interest.keys()],
     set: (key, value) => {
       gens.set(key, (gens.get(key) ?? 0) + 1);
-      patch(key, "data" in value ? { data: value.data, error: null, loading: false } : { error: value.error, loading: false });
+      patch(key, "data" in value ? { data: keep(key, value.data), error: null, loading: false } : { error: value.error, loading: false });
+      trim();
     },
   };
 }
 
 /** Watches key while mounted (null watches nothing) and returns its entry. */
-export function useResource<V>(r: Resource<V>, key: string | null): ResourceEntry<V> | undefined {
+export function useResource<V, In>(r: Resource<V, In>, key: string | null): ResourceEntry<V> | undefined {
   useEffect(() => (key === null ? undefined : r.watch(key)), [r, key]);
   return r.store((s) => (key === null ? undefined : s.entries[key]));
 }

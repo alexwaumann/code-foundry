@@ -8,7 +8,7 @@ vi.mock("@/api/gh", async (orig) => ({
 }));
 const { applyGhEvent, PULL_REQUEST_DETAIL_KEEPALIVE_MS, pullRequestDetailResource, pullRequestKey } = await import("./gh");
 
-const view = (body: string, lastError = "") => ({ body, lastError }) as PullRequestDetailView;
+const view = (body: string, lastError = "") => ({ body, lastError, pullRequest: { repoSlug: "", revision: 0 } }) as PullRequestDetailView;
 const entry = (key: string) => pullRequestDetailResource.store.getState().entries[key];
 
 afterEach(() => {

@@ -11,7 +11,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { LISTENING_PLACEHOLDER, phraseAtCaret } from "@/lib/dictation";
 import { cn } from "@/lib/utils";
 import { focusPaneOf } from "@/shell/paneBox";
-import { pullRequestDetailResource, pullRequestKey, useViewerLogin } from "@/stores/gh";
+import { pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
 import { submitReview, usePrPanelStore } from "@/stores/prPanel";
 import { clearReviewDraft, closeReviewDialog, reviewDialogShows, setReviewDraft, useReviewDialogStore, type ReviewDraft } from "@/stores/reviewDialog";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
@@ -56,7 +56,7 @@ const EMPTY: ReviewDraft = { verdict: "comment", text: "" };
 export function ReviewDialog() {
   const open = useReviewDialogStore((s) => s.open);
   const key = open ? pullRequestKey(open.slug, open.number) : "";
-  const detail = pullRequestDetailResource.store((s) => (key ? (s.entries[key]?.data ?? null) : null));
+  const detail = usePullRequestDetail(key || null);
   const viewer = useViewerLogin();
   const busy = usePrPanelStore((s) => (key ? s.reviewing[key] !== undefined : false));
   // The store shuts `open` when this turns false (stores/reviewDialog.ts); the same rule here.

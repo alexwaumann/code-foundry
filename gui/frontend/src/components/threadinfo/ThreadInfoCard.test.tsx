@@ -8,7 +8,7 @@ import { addWorktrees, pullRequest, status, texts, worktree } from "@/test/proje
 import { activePanelTab, bucket, mcpServer, resetCard, seedChild, seedServers, seedSingle, seedWs9, setLog, TREE, updateThread, wsPath } from "@/test/threadInfoWorld";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { tooltipText } from "@/test/tooltip";
-import type { DashboardView } from "@/api/gh";
+import { dashboardView } from "@/test/pullRequests";
 import type { McpServerView } from "@/api/mcp";
 import { useActionDialogStore } from "@/stores/actionDialog";
 import { branchKey, branchPullRequestsResource, DASHBOARD_KEY, dashboardResource, pullRequestDetailResource } from "@/stores/gh";
@@ -514,7 +514,7 @@ describe("ThreadInfoCard: other scenarios", () => {
       const id = seedArchivedCleaned();
       card.prDetails.delete(`${SLUG}#78`);
       dashboardResource.set(DASHBOARD_KEY, {
-        data: { authored: [pullRequest({ repoSlug: SLUG, number: 78, title: "From the dashboard" })], reviewRequested: [], reviewed: [], recentlyMerged: [] } as unknown as DashboardView,
+        data: dashboardView({ authored: [pullRequest({ repoSlug: SLUG, number: 78, title: "From the dashboard" })] }),
       });
       await renderCard(id);
       await waitFor(() => {
@@ -534,7 +534,7 @@ describe("ThreadInfoCard: other scenarios", () => {
       const pr104 = pullRequest({ repoSlug: SLUG, number: 104, title: "Uncached old merged", headRef: "b4", state: "merged" });
       const pr105 = pullRequest({ repoSlug: SLUG, number: 105, title: "Stale unwatched branch PR", headRef: "b5", state: "open" });
       dashboardResource.set(DASHBOARD_KEY, {
-        data: { authored: [pr101], reviewRequested: [pr102], reviewed: [], recentlyMerged: [], projectOpen: { pullRequests: [], totalCount: 0, searchUrl: "" }, projectMerged: { pullRequests: [], totalCount: 0, searchUrl: "" } } as unknown as DashboardView,
+        data: dashboardView({ authored: [pr101], reviewRequested: [pr102] }),
       });
       const releaseWatchedBranch = branchPullRequestsResource.watch(branchKey(SLUG, "b3"));
       branchPullRequestsResource.set(branchKey(SLUG, "b3"), { data: { pullRequests: [pr103], fetchedAtMs: Date.now(), lastError: "" } });

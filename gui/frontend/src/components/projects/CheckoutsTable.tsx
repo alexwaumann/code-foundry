@@ -12,6 +12,7 @@ import { worktreeBranch } from "@/lib/threadRow";
 import { useWidth } from "@/lib/useWidth";
 import { useActionsStore } from "@/stores/actions";
 import { branchKey, branchPullRequestsResource } from "@/stores/gh";
+import { usePullRequest } from "@/stores/pullRequests";
 import { openPullRequestInPanel } from "@/stores/prPanel";
 import { findWorktree, useProjectsStore } from "@/stores/projects";
 import { useResource } from "@/stores/resource";
@@ -52,8 +53,7 @@ function useBranchPr(projectId: string, branch: string, github: boolean) {
   const slug = useProjectsStore((s) => s.byId[projectId]?.githubSlug.toLowerCase() ?? "");
   const isDefault = useProjectsStore((s) => s.byId[projectId]?.defaultBranch === branch);
   const entry = useResource(branchPullRequestsResource, github && slug && branch && !isDefault ? branchKey(slug, branch) : null);
-  const pr = entry?.data?.pullRequests[0] ?? null;
-  return pr ? { ...pr, repoSlug: pr.repoSlug || slug } : null;
+  return usePullRequest(entry?.data?.pullRequests[0] ?? null);
 }
 
 function PrCell({ pr }: { pr: ReturnType<typeof useBranchPr> }) {

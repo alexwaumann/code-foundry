@@ -17,7 +17,7 @@ import type { PullRequestDetailView } from "@/api/gh";
 import { reviewVisible, type Verdict } from "@/components/pr/review";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { registerOwnDialog } from "./confirm";
-import { pullRequestDetailResource, pullRequestKey, VIEWER_KEY, viewerResource } from "./gh";
+import { onPullRequestDetails, pullRequestDetail, pullRequestKey, VIEWER_KEY, viewerResource } from "./gh";
 import { usePrPanelStore } from "./prPanel";
 
 export interface ReviewDraft {
@@ -52,9 +52,8 @@ export function reviewDialogShows(detail: PullRequestDetailView | null, viewer: 
 /** reviewDialogShows for ref, from the stores now. */
 function showsNow(ref: PrRef): boolean {
   const key = pullRequestKey(ref.slug, ref.number);
-  const detail = pullRequestDetailResource.store.getState().entries[key]?.data ?? null;
   const viewer = viewerResource.store.getState().entries[VIEWER_KEY]?.data?.login ?? "";
-  return reviewDialogShows(detail, viewer, usePrPanelStore.getState().reviewing[key] !== undefined);
+  return reviewDialogShows(pullRequestDetail(key), viewer, usePrPanelStore.getState().reviewing[key] !== undefined);
 }
 
 /** Shuts the dialog when what it shows went (merged meanwhile, the review sent from elsewhere). */
@@ -63,7 +62,7 @@ function shutIfGone(): void {
   if (open && !showsNow(open)) useReviewDialogStore.setState({ open: null });
 }
 
-pullRequestDetailResource.store.subscribe(shutIfGone);
+onPullRequestDetails(shutIfGone);
 viewerResource.store.subscribe(shutIfGone);
 usePrPanelStore.subscribe(shutIfGone);
 
@@ -81,7 +80,7 @@ export function draftVerdict(ref: PrRef): Verdict | null {
 export function openReviewDialog(ref: PrRef, verdict: Verdict, opener: HTMLElement | null = null, head = ""): void {
   if (!showsNow(ref)) return;
   const key = pullRequestKey(ref.slug, ref.number);
-  const shown = head || (pullRequestDetailResource.store.getState().entries[key]?.data?.pullRequest.headSha ?? "");
+  const shown = head || (pullRequestDetail(key)?.pullRequest.headSha ?? "");
   useReviewDialogStore.setState((s) => ({ open: { slug: ref.slug, number: ref.number }, head: shown, opener, drafts: { ...s.drafts, [key]: { verdict, text: s.drafts[key]?.text ?? "" } } }));
 }
 
