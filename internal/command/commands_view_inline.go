@@ -62,6 +62,10 @@ const (
 	// The bridge's misuses a test round found (docs/notes/bridge-fix-c-daemon.md).
 	WarnPolling = "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data; a timer that only redraws " +
 		"(a clock, relative times) or refreshes a cf.fetch is fine"
+	// WarnRemovedOn: the call gives no data and the page says so where its errors are. The check
+	// of the running page (page.check) names what to use for the source.
+	WarnRemovedOn = "page calls cf.on or cfView.on, which were removed and give no data: use cf.watch(name, args, fn) " +
+		"(cfView.watch in a page of a plugin's own); the code-foundry-pages skill's reference/cf-on.md has the resource for each source"
 	WarnConfirm = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " +
 		"(merging a PR, archiving a busy thread); remove it"
 	WarnReservedArg = "page passes yes or force to cf.run: leave them out; the app's dialog asks the user when a " +
@@ -84,6 +88,8 @@ var (
 	// scriptCall is what window.cf has only from /cf/bridge.js: read and watch are in a
 	// self-contained page without it.
 	scriptCall = regexp.MustCompile(`\bcf\.(run|on|ready|storage|thread)\b`)
+	// removedOn is a call of the feeds that cf.watch replaced.
+	removedOn = regexp.MustCompile(`\b(?:cf|cfView)\.on\s*\(`)
 	// confirmCall is window.confirm, called bare or through window.
 	confirmCall = regexp.MustCompile(`(?:^|[^\w.$]|window\.)confirm\s*\(`)
 	// reservedArg is yes or force as a key of a cf.run args object.
@@ -154,6 +160,7 @@ var pageChecks = []pageCheck{
 	{WarnNoUICSS, func(p page) bool { return uiImport.MatchString(p.text) && !strings.Contains(p.text, pagelib.UICSSPath) }},
 	{WarnCDN, func(p page) bool { return cdnLib.MatchString(p.text) && !selfContained.MatchString(p.text) }},
 	{WarnPolling, func(p page) bool { return pollsCfRun(p.text) }},
+	{WarnRemovedOn, func(p page) bool { return removedOn.MatchString(p.text) }},
 	{WarnConfirm, func(p page) bool { return confirmCall.MatchString(p.text) }},
 	{WarnReservedArg, func(p page) bool { return reservedArg.MatchString(p.text) }},
 }

@@ -5,19 +5,22 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, it, vi } from "vitest";
 import { pageOperations } from "../src/api/pageOperations";
-import { ArtifactResourceQuerySchema, WatchArtifactEventsRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
+import { ArtifactResourceQuerySchema, type ArtifactResourceQuery } from "../src/gen/codefoundry/v1/page_pb";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
   CheckoutChanges, CommitDetails, DiffPart, GetDashboardResponse, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PublishOwners, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary, Worktree,
 } from "../src/pagelib/operations";
-import { watchArtifactEvents } from "./artifactEvents";
-import { artifactResource, watchArtifactResource } from "./artifactResources";
+import { artifactCaller, artifactResource } from "./artifactResources";
 import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
 import { pageReads } from "./pageReads";
+import { watchPageResource } from "./pageResources";
 import { declaredResult } from "./pageResults";
 import { sampleUsage, type MockUsage } from "./usage";
 import { World } from "./world";
+
+/** One watch of the page that q names. */
+const follow = (world: World, q: ArtifactResourceQuery, signal: AbortSignal) => watchPageResource(world, artifactCaller(world, q, true), q, signal);
 
 /** A world with a trusted page, and its reads. */
 function trustedPage() {
@@ -150,7 +153,7 @@ it("tells a watch only of the fields it selects", async () => {
   const { gh } = world;
   const stop = new AbortController();
   const watch = (select?: string[]) => {
-    const updates = watchArtifactResource(world, query("pr.dashboard", {}, select), stop.signal);
+    const updates = follow(world, query("pr.dashboard", {}, select), stop.signal);
     return async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as GetDashboardResponse;
   };
   const whole = watch(), titles = watch(["authored.title"]);
@@ -214,21 +217,13 @@ it("reads threads, checks and patches of the mock's world", async () => {
   expect(await read("pr.diff", { repo, number, headSha, baseSha: whole.baseSha.toUpperCase() })).toEqual(whole);
 });
 
-it("says in an event about a thread what a read of it says", async () => {
-  const { world, query, read } = trustedPage();
+it("gives a thread its pull requests and its checkout", async () => {
+  const { world, read } = trustedPage();
   const linked = [...world.threads.values()].find(t => t.linkedPullRequests.length > 0 && !t.archivedAt);
   if (!linked) throw new Error("no thread with a pull request");
   const thread = await read<ThreadSummary>("thread.get", { id: linked.id });
   expect(thread.linkedPullRequests?.[0]).toMatchObject({ repo: expect.stringContaining("/") as string, number: expect.any(Number) as number, url: expect.any(String) as string });
   expect(thread.checkouts).toContainEqual({ projectId: linked.projectId, path: linked.worktreePath });
-  const { path, artifactId, documentId } = query("thread.list", {});
-  const stop = new AbortController();
-  const events = watchArtifactEvents(world, create(WatchArtifactEventsRequestSchema, { source: "threads", path, artifactId, documentId }), stop.signal);
-  const next = async () => JSON.parse(((await events.next()).value as { eventJson: string }).eventJson) as { threadList: { snapshot?: ThreadListResult; updated?: ThreadSummary } };
-  expect((await next()).threadList.snapshot?.threads.find(t => t.id === linked.id)).toEqual(thread);
-  world.publishThread(linked);
-  expect((await next()).threadList.updated).toEqual(thread);
-  stop.abort();
 });
 
 it("gives only images that the pull request shows", async () => {
@@ -262,7 +257,7 @@ it("gives a page a project's checkouts and follows them as the daemon does", asy
   expect(first.worktrees).toHaveLength(project.worktrees.length);
   expect(first.worktrees[0]).toMatchObject({ path: project.path, main: true, state: "current" });
 
-  const updates = watchArtifactResource(world, query({ projectId: project.id }), stop.signal);
+  const updates = follow(world, query({ projectId: project.id }), stop.signal);
   const next = async () => (await updates.next()).value as { dataJson?: string; error?: string; code?: string };
   expect(JSON.parse((await next()).dataJson ?? "")).toEqual(first);
   const linked = first.worktrees[1]?.path ?? "";
@@ -297,7 +292,7 @@ it("gives one project, workspace and checkout as their lists do, and tells each 
     const row = async () => (await read<Record<string, { id: string }[]>>(list))[rows]?.find(r => r.id === args.id);
     const before = await row();
     expect(before).toMatchObject(list === "project.list" ? { registeredAt: expect.any(String) as string } : { createdAt: expect.any(String) as string, managedDir: expect.any(String) as string });
-    const updates = watchArtifactResource(world, query(one, args), stop.signal);
+    const updates = follow(world, query(one, args), stop.signal);
     const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as unknown;
     expect(await next()).toEqual(before);
     change();
@@ -308,7 +303,7 @@ it("gives one project, workspace and checkout as their lists do, and tells each 
   }
   project.error = "";
 
-  const updates = watchArtifactResource(world, query("git.worktree", checkout), stop.signal);
+  const updates = follow(world, query("git.worktree", checkout), stop.signal);
   const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as Worktree;
   const first = await next();
   expect((await read<ProjectWorktrees>("git.worktrees", { projectId: project.id })).worktrees).toContainEqual(first);
@@ -352,7 +347,7 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   expect((await read<GitComparison>("git.compare", { head: { kind: "ref", ref: "HEAD" }, paths: ["src", "nope"] }))).toMatchObject({ files: [{ path: "src/app.ts" }], unmatchedPaths: ["nope"] });
 
   const readme = all.files[0];
-  const updates = watchArtifactResource(world, ask("git.changes", of({})), stop.signal);
+  const updates = follow(world, ask("git.changes", of({})), stop.signal);
   const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as CheckoutChanges;
   const first = await next();
   expect(first).toMatchObject({ files: [{ path: "README.md", status: "modified" }, { path: "aaa.txt", status: "untracked" }], filesTruncated: false });

@@ -4,7 +4,7 @@ import { loadSDK } from "./testSDK";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const snap = { instance: "pr/1", version: 1, model: {}, state: null, draft: null, reads: ["pr.diff", "pr.file"], commands: [], actions: [], requests: [], events: [], theme: {} };
+const snap = { instance: "pr/1", version: 1, model: {}, state: null, draft: null, reads: ["pr.diff", "pr.file"], commands: [], actions: [], requests: [], theme: {} };
 const sha = (c: string) => c.repeat(40);
 const patch = (to: string) => `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-é\n+${to}\ndiff --git a/new.ts b/new.ts\nnew file mode 100644\n--- /dev/null\n+++ b/new.ts\n@@ -0,0 +1 @@\n+x\n`;
 

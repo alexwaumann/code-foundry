@@ -81,7 +81,7 @@ func TestPollsCfRun(t *testing.T) {
 		// Thread 2 of the pages trial: a ticker for "5m ago" labels in a page that archives from a click.
 		{"a label ticker", `async function archive(id) { await cf.run("thread.archive", {id}) }
 useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(i); }, []); // only "5m ago"`, false},
-		{"a clock", `cf.on("thread-list", draw); btn.onclick = () => cf.run("thread.pin", {id}); setInterval(() => { clock.textContent = new Date().toLocaleTimeString() }, 1000)`, false},
+		{"a clock", `cf.watch("thread.list", {}, draw); btn.onclick = () => cf.run("thread.pin", {id}); setInterval(() => { clock.textContent = new Date().toLocaleTimeString() }, 1000)`, false},
 		{"a cf.fetch refresh", `async function load() { const r = await cf.fetch(url); show(r.json()) } btn.onclick = () => cf.run("thread.pin", {id}); setInterval(load, 60000)`, false},
 		{"an expression arrow stops at its statement", `const now = () => setNow(Date.now());
 async function act() { await cf.run("thread.pin", {id}) }

@@ -404,7 +404,7 @@ func TestFileStatWatch(t *testing.T) {
 		ctx, leave := context.WithCancel(t.Context())
 		defer leave()
 		watch := func(path string) <-chan plugin.ResourceSnapshot {
-			ch, err := p.m.WatchArtifactResource(ctx, "doc", "file.stat", fmt.Sprintf(`{"base":%q,"path":%q}`, p.at("app"), path))
+			ch, err := p.m.WatchData(ctx, plugin.DataCall{Resource: "file.stat", Args: fmt.Sprintf(`{"base":%q,"path":%q}`, p.at("app"), path)})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -17,9 +17,9 @@ var (
 // PluginPageRequest names one operation. No operation means describe the
 // page. The host obtains the document binding from its own live watch.
 type PluginPageRequest struct {
-	Surface                                   *v1.GetSurfaceRequest
-	Version                                   uint64
-	Read, Invoke, Request, Snapshot, ArgsJSON string
+	Surface                         *v1.GetSurfaceRequest
+	Version                         uint64
+	Read, Invoke, Request, ArgsJSON string
 	// Select are the paths of the fields that Read returns, none for all of them.
 	Select []string
 	// Yes answers the question of the command behind Invoke (the CLI's --yes).
@@ -46,7 +46,7 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 	if a.Bool("model") {
 		n++
 	}
-	for _, flag := range []string{"read", "invoke", "request", "snapshot"} {
+	for _, flag := range []string{"read", "invoke", "request"} {
 		if a.Has(flag) {
 			if a.String(flag) == "" {
 				return Result{}, InvalidArg(flag, "name the operation or source")
@@ -55,7 +55,7 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 		}
 	}
 	if n != 1 {
-		return Result{}, InvalidArg("surface", "choose one operation (--model, --read or --snapshot on plugin surface, --invoke or --request on plugin act)")
+		return Result{}, InvalidArg("surface", "choose one operation (--model or --read on plugin surface, --invoke or --request on plugin act)")
 	}
 	if a.Has("select") && !a.Has("read") {
 		return Result{}, InvalidArg("select", "requires --read")
@@ -84,7 +84,7 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 	}
 	return p.RunPluginPage(ctx, PluginPageRequest{
 		Surface: &v1.GetSurfaceRequest{Ref: ref, SettleMs: int32(settle.Milliseconds())},
-		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Request: a.String("request"), Snapshot: a.String("snapshot"), ArgsJSON: raw,
+		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Request: a.String("request"), ArgsJSON: raw,
 		Select: SelectPaths(a.String("select")),
 		Yes:    ConfirmedIn(ctx), // the CLI's --yes: the backend takes nobody else
 	})

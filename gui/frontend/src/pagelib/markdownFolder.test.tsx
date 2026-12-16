@@ -7,7 +7,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const snap = {
   instance: "reader/file/file:1:/r/docs/a.md", version: 1, model: {}, state: null, draft: null,
-  reads: ["file.url"], commands: ["file.open", "url.open"], actions: [], requests: [], events: [], theme: {},
+  reads: ["file.url"], commands: ["file.open", "url.open"], actions: [], requests: [], theme: {},
 };
 
 async function openPage() {

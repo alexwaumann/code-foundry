@@ -17,7 +17,6 @@ import { CheckPageResponseSchema, PageAccessSchema, PageOwnerSource, type PageAc
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { ThreadService, type ShowThreadHtmlResponse } from "../../src/gen/codefoundry/v1/thread_pb";
 import { artifactActionHandlers } from "../artifactActions";
-import { watchArtifactEvents } from "../artifactEvents";
 import { artifactResource, holdArtifact } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
@@ -419,7 +418,6 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
   getPage: (req) => world.pages.getPage(req.path, req.documentId),
   readArtifactResource: async (req, ctx) => ({ dataJson: await artifactResource(world, req.query, ctx.signal) }),
   holdArtifact: (req, ctx) => holdArtifact(world, req, ctx.signal),
-  watchArtifactEvents: (req, ctx) => watchArtifactEvents(world, req, ctx.signal),
   ...artifactActionHandlers(world),
   pageStorage: (req) => world.pages.pageStorage(req.path),
   setPageStorage: (req) => world.pages.setPageStorage(req.path, req.key, req.value),

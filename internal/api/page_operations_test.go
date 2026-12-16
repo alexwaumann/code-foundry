@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +13,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -59,6 +59,8 @@ type operationPages struct {
 	}
 	mounted *v1.CallFrontendRequest
 	file    *v1.ArtifactResourceQuery
+	// session counts the pages that follow something.
+	session int
 }
 
 // tabThread is the thread of the demo plugin's thread tab, and o/r#7 its pull request.
@@ -216,58 +218,71 @@ func told(m interface {
 // watch follows the operation as each kind of page. next returns the next update of each.
 func (p *operationPages) watch(ctx context.Context, args string) (next func() [2]string) {
 	p.t.Helper()
-	p.file.ArgsJson = args
-	mounted, err := p.client.plugin.WatchFrontendResource(ctx, connect.NewRequest(&v1.WatchFrontendResourceRequest{
-		Instance: p.mounted.Instance, Version: p.mounted.Version, Binding: p.mounted.Binding, Resource: p.mounted.Command, ArgsJson: args}))
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	file, err := p.client.page.WatchArtifactResource(ctx, connect.NewRequest(&v1.WatchArtifactResourceRequest{Query: p.file}))
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	return func() (out [2]string) {
-		p.t.Helper()
-		for out[0] == "" {
-			if !mounted.Receive() {
-				p.t.Fatalf("plugin page: %v", mounted.Err())
-			}
-			out[0] = told(mounted.Msg())
-		}
-		for out[1] == "" {
-			if !file.Receive() {
-				p.t.Fatalf("trusted file: %v", file.Err())
-			}
-			out[1] = told(file.Msg())
-		}
-		return out
-	}
+	mounted, file := p.followMounted(ctx, p.mounted.Command, args), p.followFile(ctx, p.file.Resource, args)
+	return func() [2]string { p.t.Helper(); return [2]string{mounted(), file()} }
 }
 
-// refusedWatch is how the watch of each kind of page ends when it does not start.
-func (p *operationPages) refusedWatch(args string) (errs [2]error) {
+// followMounted is the updates of a watch of the plugin's page, each as told says it, and with
+// "refused " before the reason why one did not start.
+func (p *operationPages) followMounted(ctx context.Context, op, args string, fields ...string) (next func() string) {
 	p.t.Helper()
-	p.file.ArgsJson = args
-	mounted, err := p.client.plugin.WatchFrontendResource(p.t.Context(), connect.NewRequest(&v1.WatchFrontendResourceRequest{
-		Instance: p.mounted.Instance, Version: p.mounted.Version, Binding: p.mounted.Binding, Resource: p.mounted.Command, ArgsJson: args}))
+	p.session++
+	session := fmt.Sprint("mounted ", p.session)
+	stream, err := p.client.plugin.WatchFrontendResources(ctx, connect.NewRequest(&v1.WatchFrontendResourcesRequest{
+		Instance: p.mounted.Instance, Version: p.mounted.Version, Binding: p.mounted.Binding, Session: session}))
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	file, err := p.client.page.WatchArtifactResource(p.t.Context(), connect.NewRequest(&v1.WatchArtifactResourceRequest{Query: p.file}))
+	return p.follow(ctx, session, &v1.PageWatch{Id: 1, Resource: op, ArgsJson: args, Select: fields}, func() ([]*v1.PageWatchValue, error) {
+		if !stream.Receive() {
+			return nil, fmt.Errorf("the plugin page's stream ended: %w", stream.Err())
+		}
+		return stream.Msg().Values, nil
+	})
+}
+
+// followFile is followMounted for the trusted file.
+func (p *operationPages) followFile(ctx context.Context, op, args string, fields ...string) (next func() string) {
+	p.t.Helper()
+	p.session++
+	session := fmt.Sprint("file ", p.session)
+	stream, err := p.client.page.WatchArtifactResources(ctx, connect.NewRequest(&v1.WatchArtifactResourcesRequest{
+		Path: p.file.Path, ArtifactId: p.file.ArtifactId, DocumentId: p.file.DocumentId, Session: session}))
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	for mounted.Receive() {
-		if got := told(mounted.Msg()); got != "" {
-			p.t.Errorf("a refused plugin page got %q", got)
+	return p.follow(ctx, session, &v1.PageWatch{Id: 1, Resource: op, ArgsJson: args, Select: fields}, func() ([]*v1.PageWatchValue, error) {
+		if !stream.Receive() {
+			return nil, fmt.Errorf("the file's stream ended: %w", stream.Err())
+		}
+		return stream.Msg().Values, nil
+	})
+}
+
+func (p *operationPages) follow(ctx context.Context, session string, w *v1.PageWatch, receive func() ([]*v1.PageWatchValue, error)) (next func() string) {
+	p.t.Helper()
+	// The first message says that the session is there.
+	if _, err := receive(); err != nil {
+		p.t.Fatal(err)
+	}
+	if _, err := p.client.plugin.ChangePageWatches(ctx, connect.NewRequest(&v1.ChangePageWatchesRequest{Session: session, Start: []*v1.PageWatch{w}})); err != nil {
+		p.t.Fatal(err)
+	}
+	return func() string {
+		p.t.Helper()
+		for {
+			values, err := receive()
+			if err != nil {
+				p.t.Fatal(err)
+			}
+			for _, v := range values {
+				if v.Refused {
+					return "refused " + told(v)
+				}
+				return told(v)
+			}
 		}
 	}
-	for file.Receive() {
-		if got := told(file.Msg()); got != "" {
-			p.t.Errorf("a refused file got %q", got)
-		}
-	}
-	return [2]error{mounted.Err(), file.Err()}
 }
 
 const featureOne = `{"repo":"o/r","branch":"Feature/One"}`
@@ -378,10 +393,8 @@ func TestBranchOperationErrors(t *testing.T) {
 			}
 		}
 		// A watch that is refused says as much as a read.
-		for i, err := range p.refusedWatch(args) {
-			if err == nil || err.Error() != errs[i].Error() || failureCode(t, err) != "invalid" {
-				t.Errorf("watch %s: %v (%q), want %v", args, err, failureCode(t, err), errs[i])
-			}
+		if got, want := p.watch(t.Context(), args)(), "refused invalid: "+text; got != [2]string{want, want} {
+			t.Errorf("watch %s: %q, want %s", args, got, want)
 		}
 	}
 	for err, code := range map[error]string{
@@ -422,15 +435,14 @@ func TestBranchOperationNeedsTrust(t *testing.T) {
 	p.watch(t.Context(), featureOne)()
 	refused := func(when string) {
 		t.Helper()
-		stream, err := p.client.page.WatchArtifactResource(t.Context(), connect.NewRequest(&v1.WatchArtifactResourceRequest{Query: p.file}))
+		stream, err := p.client.page.WatchArtifactResources(t.Context(), connect.NewRequest(&v1.WatchArtifactResourcesRequest{
+			Path: p.file.Path, ArtifactId: p.file.ArtifactId, DocumentId: p.file.DocumentId, Session: when}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer stream.Close()
-		for stream.Receive() {
-			if m := stream.Msg(); m.DataJson != "" || m.Error != "" {
-				t.Errorf("%s: got %q %q", when, m.DataJson, m.Error)
-			}
+		if stream.Receive() {
+			t.Errorf("%s: opened", when)
 		}
 		if connect.CodeOf(stream.Err()) != connect.CodePermissionDenied {
 			t.Errorf("%s: %v", when, stream.Err())
@@ -450,44 +462,6 @@ func TestBranchOperationNeedsTrust(t *testing.T) {
 	}
 }
 
-// followed are the updates of one watch of a trusted file.
-func (p *operationPages) followed(op string, fields ...string) (next func() string) {
-	p.t.Helper()
-	q := proto.CloneOf(p.file)
-	q.Resource, q.ArgsJson, q.Select = op, "{}", fields
-	stream, err := p.client.page.WatchArtifactResource(p.t.Context(), connect.NewRequest(&v1.WatchArtifactResourceRequest{Query: q}))
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	return func() string {
-		return nextTold(p.t, stream.Receive, func() string { return told(stream.Msg()) }, stream.Err)
-	}
-}
-
-// mountedFollowed is followed for the plugin's page.
-func (p *operationPages) mountedFollowed(op string, fields ...string) (next func() string) {
-	p.t.Helper()
-	stream, err := p.client.plugin.WatchFrontendResource(p.t.Context(), connect.NewRequest(&v1.WatchFrontendResourceRequest{
-		Instance: p.mounted.Instance, Version: p.mounted.Version, Binding: p.mounted.Binding, Resource: op, ArgsJson: "{}", Select: fields}))
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	return func() string {
-		return nextTold(p.t, stream.Receive, func() string { return told(stream.Msg()) }, stream.Err)
-	}
-}
-
-func nextTold(t *testing.T, receive func() bool, said func() string, failed func() error) string {
-	t.Helper()
-	for receive() {
-		if s := said(); s != "" {
-			return s
-		}
-	}
-	t.Fatal(failed())
-	return ""
-}
-
 // A poll that finds nothing new still moves the dashboard's fetchedAt. A page that follows
 // all of it hears that, as it always did, and one that selected only its rows' fields does
 // not: the next it hears of is a row that changed.
@@ -505,8 +479,9 @@ func TestDashboardSelection(t *testing.T) {
 	}
 	fields := []string{"authored.title", "authored.number", "authored.checks.state"}
 	poll(0, "First")
-	all := []func() string{p.mountedFollowed("pr.dashboard"), p.followed("pr.dashboard")}
-	some := []func() string{p.mountedFollowed("pr.dashboard", fields...), p.followed("pr.dashboard", fields...)}
+	ctx := t.Context()
+	all := []func() string{p.followMounted(ctx, "pr.dashboard", "{}"), p.followFile(ctx, "pr.dashboard", "{}")}
+	some := []func() string{p.followMounted(ctx, "pr.dashboard", "{}", fields...), p.followFile(ctx, "pr.dashboard", "{}", fields...)}
 	wantAll := func() {
 		t.Helper()
 		res, err := NewGh(p.gh).GetDashboard(t.Context(), connect.NewRequest(&v1.GetDashboardRequest{}))

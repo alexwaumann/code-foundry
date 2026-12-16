@@ -561,7 +561,7 @@ func snapshot(t *testing.T, dir string) map[string]string {
 // change stays good.
 func TestGitChangesFollowsACheckout(t *testing.T) {
 	r := newRepository(t)
-	ch, err := r.m.WatchArtifactResource(t.Context(), "doc", "git.changes", `{"projectId":"`+r.id+`","worktree":"`+r.repo+`"}`)
+	ch, err := r.m.WatchData(t.Context(), plugin.DataCall{Resource: "git.changes", Args: `{"projectId":"` + r.id + `","worktree":"` + r.repo + `"}`})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -633,7 +633,7 @@ func TestGitChangesIsReadAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, git := oneCheckout(t)
 		m := manager(t, d)
-		ch, err := m.WatchArtifactResource(t.Context(), "doc", "git.changes", with(""))
+		ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "git.changes", Args: with("")})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { testPageChannel } from "./testPageChannel";
 import client from "./pageClient.js?raw";
 
-it("waits for initial events, an empty source, a read and fonts before measuring a custom page", async () => {
+it("waits for the first value of a watch, a read and fonts before measuring a custom page", async () => {
   // Give the shipped script a separate document and deterministic frames.
   const page = new EventTarget();
   const { Channel, post: send, receive: deliver } = testPageChannel();
@@ -15,7 +15,7 @@ it("waits for initial events, an empty source, a read and fonts before measuring
     documentElement: { style: {} }, scrollingElement: { scrollHeight: 740, scrollWidth: window.innerWidth + 86 },
   };
   const bridge = { postMessage: vi.fn() } as unknown as { cfView: {
-    on: (source: string, listener: (event: unknown) => void) => void;
+    watch: (name: string, args: object, listener: (value: unknown) => void) => void;
     read: (name: string) => Promise<unknown>;
   } };
   // oxlint-disable-next-line typescript/no-implied-eval
@@ -25,21 +25,20 @@ it("waits for initial events, an empty source, a read and fonts before measuring
   try {
     run(bridge, Channel, doc, 500, page.addEventListener.bind(page), (cb: FrameRequestCallback) => setTimeout(cb, 10));
     const seen = vi.fn();
-    bridge.cfView.on("threads", seen);
-    bridge.cfView.on("empty", seen);
-    deliver("snapshot", { capture: true, version: 4, theme: {}, events: ["threads", "empty"], reads: ["thread.list"] });
+    bridge.cfView.watch("pr.viewer", {}, seen);
+    deliver("snapshot", { capture: true, version: 4, theme: {}, reads: ["thread.list", "pr.viewer"] });
     const rows = bridge.cfView.read("thread.list");
-    deliver("events", { source: "threads", events: [1, 2] });
-    expect(seen.mock.calls).toEqual([[{ source: "threads", event: 1, snapshot: true }], [{ source: "threads", event: 2, snapshot: true }]]);
+    const id = (type: string) => (send.mock.calls.find(([m]) => (m as { type: string }).type === "cf:view:" + type)?.[0] as { id: number } | undefined)?.id;
     await vi.advanceTimersByTimeAsync(60);
     expect(paints()).toHaveLength(0);
     ready();
     await vi.advanceTimersByTimeAsync(60);
     expect(paints()).toHaveLength(0);
-    deliver("events", { source: "empty", events: [] });
+    deliver("resource", { id: id("watchResource"), result: { ok: true, data: 1 } });
+    expect(seen).toHaveBeenCalledExactlyOnceWith({ ok: true, data: 1 });
     await vi.advanceTimersByTimeAsync(60);
     expect(paints()).toHaveLength(0);
-    deliver("response", { id: 1, result: { ok: true } });
+    deliver("response", { id: id("read"), result: { ok: true } });
     await rows;
     await vi.advanceTimersByTimeAsync(60);
     expect(paints()).toHaveLength(0);

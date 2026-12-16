@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"os"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -106,5 +107,57 @@ func TestPageWatchStreams(t *testing.T) {
 	}
 	if stream.Receive() || connect.CodeOf(stream.Err()) != connect.CodePermissionDenied {
 		t.Fatalf("opened for an untrusted page: %v", stream.Err())
+	}
+}
+
+// A file edited by somebody else is another document, so what followed for the old one ends
+// before it gets another value. A page in a frame goes on: its path is all that names it.
+func TestPageWatchAfterAnEdit(t *testing.T) {
+	for _, tc := range []struct {
+		name, text string
+		ends       bool
+	}{
+		{"self-contained.html", "<!-- cf:artifact -->board", true},
+		{"framed.html", `<script src="/cf/bridge.js"></script>`, false},
+	} {
+		p := newOperationPages(t)
+		doc := p.pages.artifact(t, tc.name, tc.text)
+		q := &v1.WatchArtifactResourcesRequest{Path: doc.Path, Session: tc.name}
+		if tc.ends {
+			q.ArtifactId, q.DocumentId = doc.ArtifactID, doc.DocumentID
+		}
+		stream, err := p.client.page.WatchArtifactResources(t.Context(), connect.NewRequest(q))
+		if err != nil {
+			t.Fatal(err)
+		}
+		values := func() (string, bool) {
+			for stream.Receive() {
+				for _, v := range stream.Msg().Values {
+					return told(v), true
+				}
+			}
+			return "", false
+		}
+		if !stream.Receive() {
+			t.Fatal(stream.Err())
+		}
+		if _, err := p.client.plugin.ChangePageWatches(t.Context(), connect.NewRequest(&v1.ChangePageWatchesRequest{Session: tc.name,
+			Start: []*v1.PageWatch{{Id: 1, Resource: "pr.dashboard", ArgsJson: "{}", Select: []string{"authored.title"}}}})); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := values(); !ok {
+			t.Fatal(stream.Err())
+		}
+		if err := os.WriteFile(doc.Path, []byte(tc.text+" edited"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		p.gh.SetDashboard(gh.Dashboard{Authored: []gh.PullRequest{{Repo: "o/r", Number: 7, Title: "New"}}})
+		got, ok := values()
+		if tc.ends && (ok || connect.CodeOf(stream.Err()) != connect.CodePermissionDenied) {
+			t.Errorf("%s: got %s, %v", tc.name, got, stream.Err())
+		}
+		if !tc.ends && got != `{"authored":[{"title":"New"}]}` {
+			t.Errorf("%s: got %s, %v", tc.name, got, stream.Err())
+		}
 	}
 }

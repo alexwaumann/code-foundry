@@ -16,7 +16,7 @@ func frontendToProto(p *plugin.FrontendPage) *v1.FrontendPage {
 	if p == nil {
 		return nil
 	}
-	out := &v1.FrontendPage{PackageSession: p.PackageSession, BackgroundOwner: p.BackgroundOwner, Entry: p.Entry, Events: p.Events, Actions: p.Actions, Reads: p.Reads, Commands: p.Commands, ContextJson: string(p.Context), Files: assetsToProto(p.Files)}
+	out := &v1.FrontendPage{PackageSession: p.PackageSession, BackgroundOwner: p.BackgroundOwner, Entry: p.Entry, Actions: p.Actions, Reads: p.Reads, Commands: p.Commands, ContextJson: string(p.Context), Files: assetsToProto(p.Files)}
 	return out
 }
 
@@ -26,57 +26,6 @@ func assetsToProto(files map[string]pack.Asset) map[string]*v1.FrontendAsset {
 		out[path] = &v1.FrontendAsset{Mime: f.MIME, Data: f.Data}
 	}
 	return out
-}
-
-func (h *Plugin) GetFrontendSnapshot(ctx context.Context, req *connect.Request[v1.GetFrontendSnapshotRequest]) (*connect.Response[v1.GetFrontendSnapshotResponse], error) {
-	if err := h.needSurfaces(); err != nil {
-		return nil, err
-	}
-	q := req.Msg
-	events, err := h.surfaces.FrontendSnapshot(ctx, q.Instance, q.Version, q.Binding, q.Source)
-	if err != nil {
-		return nil, pluginError(err)
-	}
-	out := &v1.GetFrontendSnapshotResponse{}
-	for _, event := range events {
-		out.EventsJson = append(out.EventsJson, string(event))
-	}
-	return connect.NewResponse(out), nil
-}
-
-func (h *Plugin) WatchFrontendEvents(ctx context.Context, req *connect.Request[v1.WatchFrontendEventsRequest], stream *connect.ServerStream[v1.FrontendEvent]) error {
-	if err := h.needSurfaces(); err != nil {
-		return err
-	}
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	ch, err := h.surfaces.WatchFrontendEvents(ctx, req.Msg.Instance, req.Msg.Version, req.Msg.Source)
-	if err != nil {
-		return pluginError(err)
-	}
-	if err := stream.Send(nil); err != nil {
-		return err
-	}
-	beat := newHeartbeat(h.beat)
-	defer beat.Stop()
-	for {
-		var msg *v1.FrontendEvent
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-beat.C():
-			msg = &v1.FrontendEvent{Heartbeat: &v1.StreamHeartbeat{}}
-		case ev, ok := <-ch:
-			if !ok {
-				return nil
-			}
-			msg = &v1.FrontendEvent{EventJson: string(ev.Event), Snapshot: ev.Snapshot}
-		}
-		beat.Reset()
-		if err := stream.Send(msg); err != nil {
-			return err
-		}
-	}
 }
 
 // PageCredential returns only editor metadata or a bounded service response.

@@ -1,5 +1,5 @@
 /** @cf/view. One module instance per plugin document, with no app store. */
-import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
 import { client } from "./client";
 import type { PatchFile } from "./patch";
@@ -101,7 +101,6 @@ export interface LocationChange {
   commit?: DiffCommit | null;
 }
 
-export type Source = "project" | "workspace" | "threads" | "thread" | "gh" | "gitops" | "settings" | "update" | "action" | "plugin";
 export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
   /** Live host controls. Repository preferences require a PR-scoped view. */
   controls?: {
@@ -136,13 +135,6 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
   commands: readonly (keyof PageCommands)[];
   actions: readonly string[];
   requests: readonly string[];
-  events: readonly Source[];
-}
-
-export interface SourceEvent<T = unknown> {
-  source: Source;
-  snapshot: boolean;
-  event: T;
 }
 
 export type { PatchFile, PatchHunk, PatchBlock } from "./patch";
@@ -357,8 +349,8 @@ export interface ViewClient {
   prefetchPullRequest(target: PullRequestTarget | null): void;
   getSnapshot: <Model = ViewContext, Location = ViewLocation>() => Snapshot<Model, Location> | null;
   subscribe<Model = ViewContext, Location = ViewLocation>(listener: (snapshot: Snapshot<Model, Location>) => void): () => void;
-  /** Artifact streams report interruption and revocation separately from data. */
-  on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void, onError?: (failure: { error: string; revoked?: boolean }) => void): () => void;
+  /** @deprecated Removed: it gives no data. Use `watch`. */
+  on(source: string, listener?: (event: never) => void, onError?: (failure: { error: string }) => void): () => void;
   /**
    * Keep a small JSON value for one target: 8 KiB at most, across restarts. It replaces the one
    * from before. Without `instance` the target is the current one. A view that goes away after
@@ -463,19 +455,11 @@ function useValue<T>(field: "state" | "draft" | "shared", name: string, initial:
   return [read(bag(state)), set];
 }
 
-/** Keep one subscription through re-renders, always delivering to the latest callback. */
-export function useEvent<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): void {
-  const receive = useEffectEvent(listener);
-  useEffect(() => view.on<T>(source, (event) => { receive(event); }), [source]);
-}
-
-export interface ThreadListEvent {
-  threadList: {
-    snapshot?: { threads?: ThreadSummary[] };
-    updated?: ThreadSummary;
-    removedId?: string;
-  };
-}
+/** @deprecated Removed: it gives no data. Use `useResource`. */
+export const useEvent: (source: string, listener?: (event: never) => void) => void = function useEvent(source) {
+  // Still here, because a page that imports a name which is gone does not start at all.
+  useEffect(() => { client.on(source, undefined, undefined, "useEvent"); }, [source]);
+};
 
 const active = { limit: 1000 }, archived = { onlyArchived: true, limit: 1000 };
 

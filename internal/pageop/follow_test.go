@@ -24,7 +24,7 @@ func follow(t *testing.T, d pageop.Deps, ops map[string]string) *followed {
 	t.Helper()
 	f := &followed{t: t, m: manager(t, d), chs: map[string]<-chan plugin.ResourceSnapshot{}}
 	for op, args := range ops {
-		ch, err := f.m.WatchArtifactResource(t.Context(), "doc", op, args)
+		ch, err := f.m.WatchData(t.Context(), plugin.DataCall{Resource: op, Args: args})
 		if err != nil {
 			t.Fatal(err)
 		}

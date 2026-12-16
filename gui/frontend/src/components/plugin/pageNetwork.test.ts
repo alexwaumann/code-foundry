@@ -19,7 +19,7 @@ function load({ readyState = "complete", fonts = Promise.resolve(), frames = tru
   run(bridge, channel.Channel, doc, page.addEventListener.bind(page), frame);
   const fetch = (url: string, init?: PageFetchInit) => bridge.cfView.fetch(url, init);
   const sent = (type: string) => channel.post.mock.calls.map(c => c[0] as { type: string; id: number; args: Record<string, unknown>; message?: string }).filter(m => m.type === "cf:view:" + type);
-  const open = (capture = false) => { channel.receive("snapshot", { instance: "demo", version: 1, theme: {}, events: [], scheme: "dark", capture }); };
+  const open = (capture = false) => { channel.receive("snapshot", { instance: "demo", version: 1, theme: {}, scheme: "dark", capture }); };
   const reject = (why: unknown) => {
     const event = Object.assign(new Event("unhandledrejection", { cancelable: true }), { reason: why });
     page.dispatchEvent(event);

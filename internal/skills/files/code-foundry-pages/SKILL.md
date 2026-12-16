@@ -13,8 +13,9 @@ the repository and home. Never read other threads' folders or the app's home. Us
 `/cf/bridge.js` for live data and CLI commands.
 
 **Read first**, whole: `reference/components.md` (`@cf/ui`) and `reference/react.md`. Grep the
-rest: `sources.md` (sources' fields, storage, `cf.fetch`; contents at the top), `verbs.md`,
-`errors-and-limits.md`, `examples.md` (whole pages, plain HTML too), `welcome.md` (first run).
+rest: `storage-and-apis.md` (threads' statuses, storage, `cf.fetch`; contents at the top),
+`verbs.md`, `errors-and-limits.md`, `examples.md` (whole pages, plain HTML too), `welcome.md`
+(first run), `cf-on.md` (a page that still calls `cf.on`).
 
 ## Page, wake, plugin or reply
 
@@ -28,10 +29,10 @@ code-foundry-plugin skill). One answer: a reply.
 1. Find the verbs (`reference/verbs.md`, `daemon.capabilities --group commands`) and their
    args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
    `reference/settings.md` (never try values on the user's real settings).
-2. Shapes, never mixed. `cf.run` resolves `json`: what the verb prints with `--json` (run
-   it in Bash: THREAD_STATUS_IDLE, ISO times, zero fields left out). `cf.read` and `cf.watch` write
-   values and times so too, with zeros. `cf.on` sends the app's view models: idle, epoch ms in
-   `…AtMs`. Use only names from `--json` or `reference/sources.md`; never guess.
+2. Names: `cf.run` resolves `json`: what the verb prints with `--json` (run it in Bash:
+   THREAD_STATUS_IDLE, ISO times, zero fields left out). `cf.read` and `cf.watch` write values and
+   times so too, with zeros, under the names of `code-foundry data list <resource> --paths`. Never
+   guess one, nor read one's result with the other's names.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/ui.css`'s classes or `/cf/theme.css`'s `--cf-<name>` variables:
    `canvas`, `surface`, `surface-raised`, `text`, `text-muted`, `accent`, `border`, and `success`,
@@ -104,12 +105,10 @@ watches are one, and all change together. On `ok: false` show `r.error`
 and keep the last data. PRs, projects, threads, files, git, terminals, app, Ember: the
 code-foundry-plugin skill's `reads.md`, `threads.md`, `files.md`, `git.md`, `app.md`, `own-data.md`.
 
-`cf.on(source, fn, onError)` is older: for `ui` (show `onError(e)`'s `e.message`), not for
-`thread-list`, `thread`, `gh`, `action`, `terminal`, `plugin`, `project`, `workspace`, `settings`,
-`update`, `ember`.
+`cf.on` was removed and gives no data: move a page that calls it (`reference/cf-on.md`).
 
 Never poll the app. A timer may redraw ("5m ago") or refetch external APIs (a minute or more
-apart). Group threads as the sidebar does (`sources.md`).
+apart). Group threads as the sidebar does (`storage-and-apis.md`).
 
 **Rows stay put**: sort by id or the user's order, re-sort only on a Refresh
 click or while nothing is hovered; a button acts on the id its row was drawn with.

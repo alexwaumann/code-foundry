@@ -1,7 +1,6 @@
 package page
 
 import (
-	"cmp"
 	"context"
 	"os"
 	"path/filepath"
@@ -21,12 +20,6 @@ type ArtifactDocument struct {
 
 // Framed reports that the page is named by its path alone.
 func (d ArtifactDocument) Framed() bool { return d.ArtifactID == "" && d.DocumentID == "" }
-
-// Viewer names one view of the page, as the window calls it: what a limit for each copy of a
-// page on screen is counted by.
-func (d ArtifactDocument) Viewer(view string) string {
-	return cmp.Or(d.DocumentID, d.Path) + "\x00" + view
-}
 
 type artifactUse struct {
 	doc          ArtifactDocument

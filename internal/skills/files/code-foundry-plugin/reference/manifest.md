@@ -88,8 +88,8 @@ yes, `host-api.md`).
 An executable runs any host command in `reference/host-commands.md` and
 `reference/host-commands-thread-view.md` with `Host.Invoke`, and subscribes to any of
 {{cf.eventSources}}. Only the `plugin.<verb>` management commands are refused. A
-frontend-only package has the same event sources and these operations
-(`pages.md`, `navigation.md`):
+frontend-only package has no events: it watches what it reads (`reads.md`), and has these
+operations (`pages.md`, `navigation.md`):
 
 {{cf.pageOperations}}
 

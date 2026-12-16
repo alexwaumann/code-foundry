@@ -41,7 +41,7 @@ it.each([true, false])("uses the credential gesture for setup and read cancellat
   const { sdk, post, receive } = load(artifact);
   const credentials = sdk.credentials;
   if (!credentials) throw new Error("Missing credential SDK");
-  receive("snapshot", { instance: "demo", version: 1, theme: {}, events: [], scheme: "light" });
+  receive("snapshot", { instance: "demo", version: 1, theme: {}, scheme: "light" });
   const origin = "https://api.test";
   const edit = credentials.connect("tracker", origin);
   expect(post).toHaveBeenCalledWith({ type: "cf:view:credential", id: 1, version: 1, command: "tracker", args: { origin } });
@@ -61,7 +61,7 @@ it("keeps credential values and plugin identity out of the SDK calls", async () 
   const { sdk, post, receive } = load(false);
   const credentials = sdk.credentials;
   if (!credentials) throw new Error("Missing credential SDK");
-  receive("snapshot", { instance: "demo", version: 2, theme: {}, events: [], scheme: "light" });
+  receive("snapshot", { instance: "demo", version: 2, theme: {}, scheme: "light" });
   await expect(credentials.configure("other/key")).resolves.toMatchObject({ ok: false });
   expect(post).not.toHaveBeenCalled();
   const lookup = credentials.status("tracker");
@@ -74,7 +74,7 @@ it("keeps credential values and plugin identity out of the SDK calls", async () 
   controller.abort();
   await expect(edit).resolves.toMatchObject({ ok: false, reason: "cancelled" });
   expect(post).toHaveBeenCalledWith({ type: "cf:view:cancelInvoke", id: 2 });
-  receive("snapshot", { instance: "demo", version: 3, theme: {}, events: [], scheme: "light", capture: true });
+  receive("snapshot", { instance: "demo", version: 3, theme: {}, scheme: "light", capture: true });
   await expect(credentials.configure("tracker")).resolves.toMatchObject({ ok: false });
 });
 
@@ -88,7 +88,7 @@ it("sends an artifact's early reads at once and holds a plugin's until it is con
   const plugin = load(false);
   const early = plugin.sdk.read("pr.viewer");
   expect(plugin.post).not.toHaveBeenCalled();
-  plugin.receive("snapshot", { instance: "demo", version: 4, theme: {}, events: [], reads: ["pr.viewer"], scheme: "light" });
+  plugin.receive("snapshot", { instance: "demo", version: 4, theme: {}, reads: ["pr.viewer"], scheme: "light" });
   expect(plugin.post).toHaveBeenCalledExactlyOnceWith({ type: "cf:view:read", id: 1, command: "pr.viewer", args: {}, version: 4 });
   plugin.receive("response", { id: 1, result });
   await expect(early).resolves.toEqual(result);
@@ -115,7 +115,7 @@ it("answers a page that still asks for permissions: all allowed once it may use 
   void answers.then(answered);
   await Promise.resolve();
   expect(answered).not.toHaveBeenCalled();
-  receive("snapshot", { instance: "demo", version: 1, theme: {}, events: [], scheme: "light" });
+  receive("snapshot", { instance: "demo", version: 1, theme: {}, scheme: "light" });
   await expect(answers).resolves.toEqual({ ok: true, data: { "pr.read": "allow", "projects.read": "allow" } });
   expect(post).not.toHaveBeenCalled();
   expect(listen).not.toHaveBeenCalled();
@@ -128,7 +128,7 @@ it("registers named dialogs only for plugins and consumes a confirmed gesture on
   expect(load(true).sdk.dialogs).toBeUndefined();
   const { sdk, post, receive } = load(false);
   if (!sdk.dialogs) throw new Error("Missing dialog client");
-  receive("snapshot", { instance: "demo", version: 1, theme: {}, events: [], commands: ["pr.refresh"], scheme: "light" });
+  receive("snapshot", { instance: "demo", version: 1, theme: {}, commands: ["pr.refresh"], scheme: "light" });
   const spec = { kind: "confirm", title: "Sync", confirm: "Continue" } as const;
   const remove = sdk.dialogs.register("sync", spec);
   const current = sdk.dialogs.register("sync", { ...spec, title: "Refresh now?" });

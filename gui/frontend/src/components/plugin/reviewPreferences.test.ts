@@ -6,7 +6,7 @@ import { useReviewPreferences } from "./reviewPreferences";
 
 const model = { repo: "Org/Project", number: 8 };
 const page = { key: "detail", title: "PR", html: "", preferencesId: "bound", model, bundle: {
-  entry: "ui/index.html", assets: {}, events: [], reads: ["pr.detail", "pr.reviewers"], commands: ["pr.merge", "pr.review.request"],
+  entry: "ui/index.html", assets: {}, reads: ["pr.detail", "pr.reviewers"], commands: ["pr.merge", "pr.review.request"],
 } };
 afterEach(() => {
   cleanup();

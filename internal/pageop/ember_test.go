@@ -236,7 +236,7 @@ type watchOf struct {
 
 func watches(t *testing.T, m *plugin.Manager, op, args string) watchOf {
 	t.Helper()
-	ch, err := m.WatchArtifactResource(t.Context(), "doc", op, args)
+	ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: op, Args: args})
 	if err != nil {
 		t.Fatal(err)
 	}

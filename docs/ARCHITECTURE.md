@@ -577,7 +577,7 @@ Services (v1):
   Restart, Dev (link a folder and enable it), Reload, Logs, FollowLogs, ListSecrets,
   DeleteSecret, and the registry's Browse (`refresh` reads every registry again), Install, Update and
   Uninstall (`docs/notes/plugins-7-registry.md`). Frontend-only packages use WatchSurface
-  for the page and WatchFrontendEvents for each subscribed source. For executables
+  for the page and WatchFrontendResources for all that the page watches. For executables
   the daemon speaks newline-delimited JSON-RPC 2.0 over stdio. Their manifest commands are
   `plugin.<name>.<command>` (§10; `docs/notes/plugins-1-core.md`; design in
   `docs/sketches/plugins/`).
@@ -1884,9 +1884,9 @@ without giving its content to the shell.
   The app's App Transport Security lets the webview load plain HTTP from `*.localhost` (the
   `localhost` exception in `gui/build/darwin/Info.*.plist`).
 * **`/cf/bridge.js`** (`internal/bridge`) gives a page `window.cf`: run the registry verbs its
-  thread may run, subscribe to daemon events, read the theme, `cf.storage` and `cf.fetch`.
-  A page reads no terminal's command lines: the read verbs and the `terminal` source leave
-  them out for it (`internal/command/command_lines.go`, `stores/bridgeSources.ts`).
+  thread may run, read and watch the app's data, read the theme, `cf.storage` and `cf.fetch`.
+  A page reads no terminal's command lines: the read verbs leave them out for it
+  (`internal/command/command_lines.go`).
   Every call is a `postMessage` to the GUI (`lib/bridge.ts`, `stores/bridgeHost.ts`), which
   answers only its own frame and invokes the command with its own token
   (`docs/notes/bridge-2-gui.md`).
@@ -1900,8 +1900,9 @@ without giving its content to the shell.
   its trust ends its reads and watches. It gets no action this way, because one is approved for
   an edition: it has `cf.run`. The limit of watches is each view's, so a page open twice does
   not run out. `bridge.js` shares and limits watches by the rules of `pageClient.js` ("A page's
-  watches", above), so one way to write a page works in both. `cf.on` is the older way, with the
-  GUI's view models, and stays for what has no resource to watch.
+  watches", above), so one way to write a page works in both. `cf.on` and `cfView.on`, the feeds
+  from before them, were removed. Each is a stub that gives no data, so the rest of an old page
+  goes on, and the app says with the page's errors what to use instead (`lib/removedFeeds.ts`).
 * **The page library** (`internal/pagelib`, `docs/notes/page-library.md`): React as ES
   modules, `@cf/ui` (the app's `components/ui`), `@cf/icons` (lucide-react), the TSX loader
   `/cf/jsx.js` and the Tailwind browser runtime with the app's theme, so a page needs no

@@ -2,24 +2,22 @@
  * The host side of the bridge (docs/notes/bridge-2-gui.md): one per mounted HtmlFrame. A
  * page shown in a thread asks through `/cf/bridge.js`; this answers. `cf:run` becomes
  * CommandService.Invoke with the context and args the CLI inside the owning thread would
- * send (pageContext, fillPageArgs); `cf:on` forwards one of the GUI's own slices (stores/bridgeSources.ts),
- * so a page never talks to the API and never opens a stream. The message shapes are
+ * send (pageContext, fillPageArgs), so a page never talks to the API. The message shapes are
  * lib/bridge.ts's.
  *
  * The frame (HtmlFrame) hands on only messages from its own window, at its origin, with its
  * nonce (docs/notes/bridge-fix-frames.md); `cf:ready` answers `cf:hello` and nothing else.
  *
  * Every new document in the frame starts over: its predecessor's calls are aborted, its
- * subscriptions stop, a confirmation it opened is cancelled and answers still on their way
+ * watches stop, its errors are cleared (onDocument), a confirmation it opened is cancelled and answers still on their way
  * to it are dropped. A document says hello as its script starts and bye as it goes
  * (pagehide); a load with no hello since the one before is a document without the script
  * (a link followed elsewhere) and starts over too. dispose (the frame unmounts) does the
- * same for good. An untrusted page gets a ready with no thread, no verbs and no sources, and
+ * same for good. An untrusted page gets a ready with no thread and no verbs, and
  * every call refused, whichever thread owns it.
  *
- * Limits (BRIDGE_LIMITS): BRIDGE_LIMITS.runs runs in flight and BRIDGE_LIMITS.subscriptions
- * subscriptions per document, a run id unique among the runs in flight; past them a call
- * is refused `invalid`. A page that gives up on a run (`cf:cancel`) aborts its Invoke, so a
+ * Limits (BRIDGE_LIMITS): BRIDGE_LIMITS.runs runs in flight per document, a run
+ * id unique among them; past that a call is refused `invalid`. A page that gives up on a run (`cf:cancel`) aborts its Invoke, so a
  * daemon-side wait (thread.wait, action.wait) ends with it.
  *
  * A verb that is not read-only runs only while the user is in the frame
@@ -50,6 +48,9 @@
  * that is not on screen, whose frame is gone, holds no stream. A failed one is an answer, with
  * the codes of cfView. The strip reports those that are the page's mistakes (READ_REPORTED),
  * not what is only away for now.
+ *
+ * A page may still call `cf.on`, which was removed. Its script gives it no data and says so
+ * (`cf:removed`), and the strip and a page check say what to use in its place.
  *
  * A run that saved a file (file.export) is shown to the user too, with a way to the file
  * (stores/pageSaved.ts); every other answer goes to the page only.
@@ -89,8 +90,6 @@ import {
   fetchCall,
   fetchResult,
   fillPageArgs,
-  isBridgeSource,
-  jsonSafe,
   needsGesture,
   needsThread,
   NOT_TRUSTED,
@@ -102,7 +101,6 @@ import {
   type BridgeError,
   type BridgeErrorCode,
   type CallId,
-  type EventMessage,
   type PageMessage,
   type PendingMessage,
   type ReadyMessage,
@@ -114,9 +112,9 @@ import {
 } from "@/lib/bridge";
 import { REPORTED_CODES, type PageError } from "@/lib/pageErrors";
 import { tildify } from "@/lib/path";
+import { removedCallError } from "@/lib/removedFeeds";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { publishedTheme } from "@/lib/theme";
-import { bridgeSources } from "./bridgeSources";
 import { invokeConfirmed } from "./commands";
 import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "./confirm";
 import { isAbort } from "@/api/stream";
@@ -127,7 +125,7 @@ import { useThreadsStore } from "./threads";
 declare global {
   interface Window {
     /**
-     * Dev/test hook (dev builds only): the live hosts, their subscriptions and every post
+     * Dev/test hook (dev builds only): the live hosts, their watches and every post
      * so far, so e2e can see a closed card's frame let go of everything.
      */
     __cfBridge?: { hosts: number; subscriptions: number; posts: number };
@@ -136,9 +134,6 @@ declare global {
 
 /** The dev hook's counters; null in a production build. */
 const dev = import.meta.env.DEV ? (window.__cfBridge ??= { hosts: 0, subscriptions: 0, posts: 0 }) : null;
-
-/** How long a subscription gathers a burst of changes before it posts. */
-export const BRIDGE_DEBOUNCE_MS = 50;
 
 /**
  * How often a frame may ask the user after questions it got no yes to: the gap after one,
@@ -175,7 +170,7 @@ const FETCH_REPORTED: ReadonlySet<BridgeErrorCode> = new Set(["invalid", "failed
 /** The codes of a read or a watch the strip reports. */
 const READ_REPORTED: ReadonlySet<BridgeErrorCode | PageErrorCode> = new Set(["invalid", "failed", "too-large", "too-many"]);
 
-export type HostMessage = ReadyMessage | ResultMessage | ResourceMessage | EventMessage | PendingMessage | ResumeMessage | StorageMessage;
+export type HostMessage = ReadyMessage | ResultMessage | ResourceMessage | PendingMessage | ResumeMessage | StorageMessage;
 
 /** Each page file's storage calls, by path, chained so the daemon sees writes and reads in the order sent. */
 const storageChains = new Map<string, Promise<unknown>>();
@@ -275,6 +270,8 @@ export interface BridgeFrame {
    * (lib/pageErrors.ts REPORTED_CODES), for the current document only.
    */
   onError?: (e: Omit<PageError, "count">) => void;
+  /** Another document is in the frame, or the one there went: the errors heard so far are over. */
+  onDocument?: () => void;
   /**
    * The daemon refused a call for what the host acts under (the page's trust changed in
    * another window or the CLI): the frame's grant should be read again, and a new host
@@ -299,7 +296,6 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   /** The document now in the frame; a reply for an older one is dropped. */
   let doc = 0;
   let disposed = false;
-  const subs = new Map<CallId, () => void>();
   let commands: Promise<readonly CommandView[]> | null = null;
   /** The frame's questions, in all its documents: whether one is open, and when each one that
    * ended without a yes in the last minute ended (PAGE_ASKS holds the next back by those). */
@@ -430,13 +426,10 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     if (r.kind === "watch" && dev) dev.subscriptions--;
   };
 
-  /** Aborts the document's runs, stops its subscriptions and takes back its questions. */
+  /** Aborts the document's runs, stops its watches and takes back its questions. */
   const stopAll = () => {
     for (const c of running.values()) c.abort();
     running.clear();
-    for (const stop of subs.values()) stop();
-    if (dev) dev.subscriptions -= subs.size;
-    subs.clear();
     for (const id of [...reading.keys()]) endResource(id);
     resources?.close();
     resources = null;
@@ -607,73 +600,6 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     }
   };
 
-  const unsubscribe = (id: CallId) => {
-    const stop = subs.get(id);
-    if (!stop) return;
-    stop();
-    subs.delete(id);
-    if (dev) dev.subscriptions--;
-  };
-
-  const on = (forDoc: number, id: CallId, source: string) => {
-    const call = `cf.on("${source}")`;
-    frame.check?.call();
-    if (page.kind === "refused") {
-      fail(forDoc, id, call, page.error, null, QUIET);
-      return;
-    }
-    if (!isBridgeSource(source)) {
-      fail(forDoc, id, call, { code: "invalid", message: `no source ${source}` });
-      return;
-    }
-    // The page's own thread, if it has one. Every other source is app-wide.
-    if (source === "thread" && !tid) {
-      fail(forDoc, id, call, needsThread(call));
-      return;
-    }
-    unsubscribe(id);
-    if (subs.size >= BRIDGE_LIMITS.subscriptions) {
-      fail(forDoc, id, call, { code: "invalid", message: `too many subscriptions (${String(BRIDGE_LIMITS.subscriptions)}); end one with cf.off first` });
-      return;
-    }
-    const spec = bridgeSources[source];
-    const why = spec.unavailable?.() ?? null;
-    if (why !== null) {
-      fail(forDoc, id, call, { code: "unavailable", message: why });
-      return;
-    }
-    const send = (event: unknown) => {
-      post(forDoc, { type: "cf:event", id, source, event: jsonSafe(event) });
-    };
-    let last: string | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const queue: unknown[] = [];
-    const flush = () => {
-      timer = undefined;
-      if (spec.snapshot) {
-        const now = spec.snapshot(tid);
-        if (now === undefined) return;
-        const text = JSON.stringify(now);
-        if (text === last) return;
-        last = text;
-        send(now);
-        return;
-      }
-      for (const ev of queue.splice(0)) send(ev);
-    };
-    const stop = spec.subscribe(tid, (event) => {
-      if (!spec.snapshot) queue.push(event);
-      timer ??= setTimeout(flush, BRIDGE_DEBOUNCE_MS);
-    });
-    subs.set(id, () => {
-      stop();
-      clearTimeout(timer);
-    });
-    if (dev) dev.subscriptions++;
-    // The state as it is now, before any change.
-    if (spec.snapshot) flush();
-  };
-
   /** What came for reads and watches goes to the page, and a failure the page should hear of to its strip. */
   const answerResources = (forDoc: number, values: ResourceValue[], callOf: (id: CallId) => string, reported = READ_REPORTED) => {
     if (disposed || forDoc !== doc) return;
@@ -717,6 +643,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   const startOver = () => {
     doc++;
     stopAll();
+    frame.onDocument?.();
   };
 
   /** Acts on one call of the document now in the frame. */
@@ -728,11 +655,10 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
         // Nobody is at a page check, whatever took the hidden window's focus.
         void run(forDoc, m, !frame.check && frame.userPresent());
         return;
-      case "on":
-        on(forDoc, m.id, m.source);
-        return;
-      case "off":
-        unsubscribe(m.id);
+      case "removed":
+        frame.check?.call();
+        // A page that may do nothing has that to say for itself, not this.
+        if (page.kind === "trusted" || frame.check) frame.onError?.(removedCallError("cf.on", m.source));
         return;
       case "store":
         store(forDoc, m.id, m.key, m.value);

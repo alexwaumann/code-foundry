@@ -124,7 +124,6 @@ func run(ctx context.Context, out string) error {
 		writeJSON(filepath.Join(out, "capabilities.json"), caps),
 		writeJSON(filepath.Join(out, "data-resources.json"), data),
 		writeJSON(filepath.Join(out, "plugin-facts.json"), plugin.HostFactNames()),
-		writeJSON(filepath.Join(out, "artifact-events.json"), api.ArtifactEventSources()),
 	)
 }
 

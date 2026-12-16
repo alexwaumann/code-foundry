@@ -51,18 +51,16 @@ cfView.subscribe(({ model, actions }) => {
 button.onclick = async () => {
   if (!await cfView.open("terminal")) button.title = "Could not open terminal"
 }
-const unsubscribe = cfView.on("threads", ({ event, snapshot }) => {
-  const list = event.threadList
-  if (snapshot && list.snapshot) replaceRows(list.snapshot.threads || [])
-  if (list.updated) updateRow(list.updated)
-  if (list.removedId) removeRow(list.removedId)
-})
+const stop = cfView.watch("thread.list", { sidebar: true }, (result) => {
+  if (result.ok) replaceRows(result.data.threads)
+}, { select: ["threads.id", "threads.name", "threads.status"] })
 ```
 
-A subscription covers the **whole source**,
-including other threads. See `events.md` for payloads. A feed starts with its
-snapshot where available and can repeat it after reconnecting. Call the returned
-function to stop listening. Leaving the page releases its subscriptions.
+`reads.md` has what a page can watch, and what a watch promises. Call the returned function to stop
+it. Leaving the page ends its watches.
+
+`cfView.on` and `useEvent` were removed. They give no data, and the page says so. What to watch in
+place of each source: the code-foundry-pages skill's `reference/cf-on.md`.
 
 The model holds the surface context. On a thread surface, the threads source enables
 `cfView.open("thread")` and `terminals.open` enables `cfView.open("terminal")`.
@@ -274,7 +272,6 @@ components and type roles, Lucide React icons and the following `@cf/view` expor
 | --- | --- |
 | `view` | The same client as `window.cfView`. Read `view.getSnapshot()` for the current snapshot or null before mounting. |
 | `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
-| `useEvent<T>(source, callback)` | Listen while mounted. The callback gets `{source, event, snapshot}`, with `event` of type T. |
 | `useResource(name, args, select)` | A value of the app that stays current: threads, PRs, files, Git. Select the fields you draw, in the component that draws them (`reads.md`). |
 | `useThreads()`, `useThread(id)` | Threads with all their fields, the archived ones too (`archivedAt`). Null while loading; `useThread` is undefined for a missing ID. To draw a few fields, use `useResource("thread.list", …)`. |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
@@ -502,7 +499,7 @@ effort and can be evicted. Closing a tab or restarting the app clears them.
 ## The page contract
 
 - `window.cfView.subscribe(listener)` returns an unsubscribe function. The listener
-  gets the latest `{ instance, version, model, actions, state, draft, events, reads, commands }` when available and on each new
+  gets the latest `{ instance, version, model, actions, state, draft, reads, commands }` when available and on each new
   version. Executables supply their own JSON model. Read `state` defensively.
   Either may be null. A change to the page key or document reloads the page.
 - `cfView.remember(value)` replaces `state` and saves it asynchronously.
@@ -544,7 +541,7 @@ code-foundry plugin surface pulse activity --thread "$thread" --shot /tmp/detail
 ```
 
 A shot opens a fresh document with saved preferences, the current model,
-initial source snapshots and reads. It cannot invoke commands,
+reads and the first value of each watch. It cannot invoke commands,
 send actions or save edits. Unsaved drafts, scroll positions and the
 choice to show Standard or Details stay with the interactive tab. Try those
 and the keyboard and pointer interactions in the app.

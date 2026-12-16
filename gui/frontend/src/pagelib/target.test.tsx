@@ -8,7 +8,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const snap = {
   instance: "reader/file/file:1:/w/a.ts", version: 1, model: { path: "/w/a.ts" }, location: null, state: null, draft: null,
-  reads: ["pr.detail", "pr.viewer"], commands: ["pr.comment"], actions: ["click"], requests: [], events: ["threads", "thread"], theme: {},
+  reads: ["pr.detail", "pr.viewer"], commands: ["pr.comment"], actions: ["click"], requests: [], theme: {},
 };
 const next = { ...snap, instance: "reader/file/file:1:/w/b.ts", model: { path: "/w/b.ts" } };
 
@@ -235,7 +235,8 @@ describe("another target for a page that is up", () => {
       void view.fetch("https://api.test/");
       void view.act("click");
       view.watch("pr.viewer", {}, () => {});
-      view.on("thread", () => {});
+      // oxlint-disable-next-line typescript/no-deprecated
+      view.on("thread");
       view.remember({ fold: 1 });
       view.rememberDraft("draft");
     };
@@ -317,16 +318,14 @@ describe("another target for a page that is up", () => {
   it("asks again for the watches that the page kept, and hears nothing of the old ones", async () => {
     const { view, deliver, sent } = await loadSDK();
     deliver("snapshot", snap);
-    const [kept, dropped, events] = [vi.fn(), vi.fn(), vi.fn()];
+    const [kept, dropped] = [vi.fn(), vi.fn()];
     view.watch("pr.viewer", {}, kept);
     const drop = view.watch("pr.detail", { repo: "o/r", number: 1 }, dropped);
-    view.on("threads", events);
     const [first, second] = sent("watchResource").map((m) => m.id as number);
     view.subscribe((s) => { if (s.instance === next.instance) drop(); });
     deliver("snapshot", next);
     await act(async () => { await Promise.resolve(); });
     expect(sent("watchResource").slice(2)).toEqual([expect.objectContaining({ command: "pr.viewer" })]);
-    expect(sent("watch")).toHaveLength(2);
     deliver("resource", { id: first, result: { ok: true, data: "old" } });
     deliver("resource", { id: second, result: { ok: true, data: "old" } });
     expect(kept).not.toHaveBeenCalled();
@@ -342,7 +341,6 @@ describe("another target for a page that is up", () => {
     deliver("snapshot", snap);
     const [kept, heard] = [vi.fn(), vi.fn()];
     view.watch("pr.viewer", {}, kept);
-    view.on("threads", () => {});
     const broken = new Error("no such element");
     view.subscribe((s) => { if (s.instance === next.instance) throw broken; });
     view.subscribe(heard);
@@ -354,7 +352,6 @@ describe("another target for a page that is up", () => {
     expect(heard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instance: next.instance }));
     expect(drawn.result.current).toBe(next.instance);
     expect(sent("watchResource")).toHaveLength(2);
-    expect(sent("watch")).toHaveLength(2);
     vi.unstubAllGlobals();
   });
 

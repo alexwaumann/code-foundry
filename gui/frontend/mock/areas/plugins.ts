@@ -37,7 +37,7 @@ import { CommandError } from "../errors";
 import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
 import { answerIn, callerUnnamed, confirmDigest, type Answer } from "../invoke";
-import { pageResource, watchPageResource } from "../pageResources";
+import { pageResource } from "../pageResources";
 import { changePageWatches, watchPage } from "../pageWatches";
 import {
   enabledMessage,
@@ -514,11 +514,11 @@ export const commands: AreaCommands = (world) => {
         const settle = settleOf(a);
         shotSizeOK(a);
         if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw new CommandError("unavailable", "parameterized tabs require UI 2", true);
-        if (yes(a, "model") || [a.read, a.snapshot, a.args, a.version, a.select].some((v) => v !== undefined)) {
+        if (yes(a, "model") || [a.read, a.args, a.version, a.select].some((v) => v !== undefined)) {
           // The mock's fixtures have native views only.
           if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
-          if ([yes(a, "model") || undefined, a.read, a.snapshot].filter((v) => v !== undefined).length !== 1) {
-            throw new CommandError("invalid", "choose one operation (--model, --read or --snapshot on plugin surface, --invoke or --request on plugin act)");
+          if ([yes(a, "model") || undefined, a.read].filter((v) => v !== undefined).length !== 1) {
+            throw new CommandError("invalid", "choose one operation (--model or --read on plugin surface, --invoke or --request on plugin act)");
           }
           if (a.select !== undefined && a.read === undefined) throw new CommandError("invalid", "requires --read");
           if (yes(a, "model")) throw new CommandError("unavailable", "this view has no custom page. Use plugin surface without --model to inspect its elements", true);
@@ -634,7 +634,6 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
       return watchPage(world, req.session, resource => plugins.pageCaller(req, resource), ctx.signal);
     },
     changePageWatches: (req) => changePageWatches(world, req),
-    watchFrontendResource: (req, ctx) => watchPageResource(world, plugins.pageCaller(req, req.resource), req, ctx.signal),
     pagePreferences: (req) => plugins.pagePreferences(req),
     reportPageErrors: (req) => (plugins.reportPageErrors(req), {}),
     environment: (req) => ({ environments: plugins.environment(req.name) }),

@@ -25,6 +25,9 @@ export const WARN_NO_BRIDGE = "page uses cf.* but does not load /cf/bridge.js, s
 const WARN_POLLING =
   "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data; a timer that only redraws " +
   "(a clock, relative times) or refreshes a cf.fetch is fine";
+const WARN_REMOVED_ON =
+  "page calls cf.on or cfView.on, which were removed and give no data: use cf.watch(name, args, fn) " +
+  "(cfView.watch in a page of a plugin's own); the code-foundry-pages skill's reference/cf-on.md has the resource for each source";
 const WARN_CONFIRM = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " + "(merging a PR, archiving a busy thread); remove it";
 const WARN_RESERVED_ARG = "page passes yes or force to cf.run: leave them out; the app's dialog asks the user when a " + "verb needs it (yes is refused)";
 const WARN_NO_JSX_LOADER =
@@ -50,6 +53,7 @@ export const WARN_SHOWN_BEFORE =
 
 const bridgeCall = /\bcf\.(run|read|watch|on|ready|storage|thread)\b/;
 const scriptCall = /\bcf\.(run|on|ready|storage|thread)\b/;
+const removedOn = /\b(?:cf|cfView)\.on\s*\(/;
 const confirmCall = /(?:^|[^\w.$]|window\.)confirm\s*\(/;
 const reservedArg = /cf\.run\(\s*[^,)]+,\s*\{(?:[^}]*?[,\s])?(?:"(?:yes|force)"|'(?:yes|force)'|yes|force)\s*:/;
 const timerCall = /\bset(Interval|Timeout)\s*\(/g;
@@ -375,6 +379,7 @@ const pageChecks: [string, (p: Page) => boolean][] = [
   [WARN_NO_UI_CSS, (p) => uiImport.test(p.text) && !p.text.includes(UI_CSS)],
   [WARN_CDN, (p) => cdnLib.test(p.text) && !selfContained.test(p.text)],
   [WARN_POLLING, (p) => pollsCfRun(p.text)],
+  [WARN_REMOVED_ON, (p) => removedOn.test(p.text)],
   [WARN_CONFIRM, (p) => confirmCall.test(p.text)],
   [WARN_RESERVED_ARG, (p) => reservedArg.test(p.text)],
   // commands_view_inline_arbitrary.go's init appends it.

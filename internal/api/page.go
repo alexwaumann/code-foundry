@@ -38,7 +38,6 @@ type Page struct {
 	store     PageStore
 	resources ArtifactResources
 	actions   artifactActions
-	events    *Events
 	home      string
 	fetch     *proxyfetch.Client
 	shots     *shot.Broker // nil: CheckPage is unimplemented (WithChecks)

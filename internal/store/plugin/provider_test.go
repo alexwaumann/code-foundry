@@ -147,7 +147,7 @@ func numbered(calls *atomic.Int32) branchRead {
 
 func (e *env) follow(ctx context.Context, name, args string) <-chan plugin.ResourceSnapshot {
 	e.t.Helper()
-	ch, err := e.m.WatchArtifactResource(ctx, "doc", name, args)
+	ch, err := e.m.WatchData(ctx, plugin.DataCall{Resource: name, Args: args})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -240,10 +240,10 @@ func TestProviderArguments(t *testing.T) {
 		}
 	}
 	board = following(board, "test.mood", `{"mood":"calm"}`)
-	if _, err := e.m.WatchFrontendResource(t.Context(), board); !errors.Is(err, plugin.ErrFailedPrecondition) {
+	if _, err := e.pageWatch(t.Context(), board); !errors.Is(err, plugin.ErrFailedPrecondition) {
 		t.Errorf("watched a one-shot read: %v", err)
 	}
-	if _, err := e.m.WatchArtifactResource(t.Context(), "doc", "test.mood", board.ArgsJSON); !errors.Is(err, plugin.ErrInvalidArgument) {
+	if _, err := e.fileWatch(t.Context(), "test.mood", board.ArgsJSON); !errors.Is(err, plugin.ErrInvalidArgument) {
 		t.Errorf("watched a one-shot read from a file: %v", err)
 	}
 }
@@ -279,11 +279,11 @@ func TestProviderOfAThread(t *testing.T) {
 	two, _ := e.openPage("detail", "s-2")
 	inPlugin := func(q plugin.FrontendCall) func(string, string) (<-chan plugin.ResourceSnapshot, error) {
 		return func(name, args string) (<-chan plugin.ResourceSnapshot, error) {
-			return e.m.WatchFrontendResource(t.Context(), following(q, name, args))
+			return e.pageWatch(t.Context(), following(q, name, args))
 		}
 	}
 	inFile := func(name, args string) (<-chan plugin.ResourceSnapshot, error) {
-		return e.m.WatchArtifactResource(t.Context(), "doc", name, args)
+		return e.fileWatch(t.Context(), name, args)
 	}
 	for i, tc := range []struct {
 		who        string
@@ -358,7 +358,7 @@ func TestWatchIsShared(t *testing.T) {
 	board, _, _, _ := e.frontendCalls()
 	ctx, leavePlugin := context.WithCancel(t.Context())
 	defer leavePlugin()
-	inPlugin, err := e.m.WatchFrontendResource(ctx, following(board, "test.branch", `{"branch":"topic","repo":"O/R"}`))
+	inPlugin, err := e.pageWatch(ctx, following(board, "test.branch", `{"branch":"topic","repo":"O/R"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,7 +391,7 @@ func TestWatchRefusedBeforeTheValue(t *testing.T) {
 	e := withBranches(t, numbered(&calls))
 	board, detail, _, _ := e.frontendCalls()
 	board = following(board, "test.branch", branchArgs)
-	warm, err := e.m.WatchFrontendResource(t.Context(), board)
+	warm, err := e.pageWatch(t.Context(), board)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,30 +410,18 @@ func TestWatchRefusedBeforeTheValue(t *testing.T) {
 	} {
 		q := board
 		edit(&q)
-		ch, err := e.m.WatchFrontendResource(t.Context(), q)
+		ch, err := e.pageWatch(t.Context(), q)
 		refused(who, ch, err)
 	}
 	over, cancel := context.WithCancel(t.Context())
 	cancel()
-	ch, err := e.m.WatchArtifactResource(over, "doc", "test.branch", branchArgs)
+	ch, err := e.fileWatch(over, "test.branch", branchArgs)
 	refused("a file whose trust ended", ch, err)
-	ch, err = e.m.WatchArtifactResource(t.Context(), "", "test.branch", branchArgs)
-	refused("a file without a document", ch, err)
-	for range 1000 {
-		if _, err := e.m.WatchArtifactResource(t.Context(), "full", "test.branch", branchArgs); err != nil {
-			t.Fatal(err)
-		}
-	}
-	ch, err = e.m.WatchArtifactResource(t.Context(), "full", "test.branch", branchArgs)
-	refused("a file over its limit", ch, err)
-	if got := plugin.ReadErrorCode(err); got != pageapi.TooMany {
-		t.Errorf("over the limit: %q", got)
-	}
 
 	if _, err := e.m.Disable(t.Context(), "demo"); err != nil {
 		t.Fatal(err)
 	}
-	ch, err = e.m.WatchFrontendResource(t.Context(), board)
+	ch, err = e.pageWatch(t.Context(), board)
 	refused("a plugin that was turned off", ch, err)
 	waitClosed(t, warm)
 	if calls.Load() != 1 {
@@ -553,7 +541,7 @@ func TestTooManyCalls(t *testing.T) {
 		}
 	}
 	wantFailure(t, plugin.ResourceSnapshot{Err: err}, pageapi.Unavailable, "too many plugin page commands")
-	_, err = e.m.WatchFrontendResource(t.Context(), board)
+	_, err = e.pageWatch(t.Context(), board)
 	wantFailure(t, plugin.ResourceSnapshot{Err: err}, pageapi.Unavailable, "too many plugin page commands")
 }
 
@@ -746,7 +734,7 @@ func TestProviderPanics(t *testing.T) {
 			logged(where)
 		}
 		at.Store("normalize")
-		_, err := e.m.WatchArtifactResource(t.Context(), "doc", "test.branch", branchArgs)
+		_, err := e.fileWatch(t.Context(), "test.branch", branchArgs)
 		wantFailure(t, plugin.ResourceSnapshot{Err: err}, pageapi.Failed, text)
 		logged("normalize")
 

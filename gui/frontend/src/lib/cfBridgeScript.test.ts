@@ -29,10 +29,9 @@ interface Cf {
   theme: { id: string; scheme: string; vars: Record<string, string> } | null;
   run(verb: unknown, args?: unknown, opts?: { timeout?: number; yes?: unknown }): Promise<{ text: string; json: unknown }>;
   on(source: string, fn: (event: unknown, source: string) => void, onError?: (e: CfError) => void): () => void;
-  off(source: string, fn?: unknown): void;
+  off(): void;
   onTheme(fn: (t: unknown) => void): () => void;
   resize(height?: number): void;
-  sources: string[];
   fetch(url: unknown, init?: unknown): Promise<{ status: number; statusText: string; ok: boolean; url: string; headers: Record<string, string>; text(): string; json(): unknown }>;
   read(name: unknown, args?: unknown, options?: unknown): Promise<Result>;
   watch(name: unknown, args: unknown, fn: unknown, options?: unknown): () => void;
@@ -125,7 +124,6 @@ function load(opts: { userActivation?: { isActive: boolean } | null; embedded?: 
       thread: { id: "t-1", name: "Thread one" },
       theme: { id: "github-dark", scheme: "dark", vars: { "--cf-text": "#fff" } },
       readOnly: ["thread.get"],
-      sources: ["thread-list", "thread"],
       ...extra,
     });
   };
@@ -190,16 +188,14 @@ describe("bridge.js", () => {
   });
 
   // A page check hears them (docs/notes/page-self-check.md); the page's own error is unchanged.
-  it("tells the app the calls it refused itself: no click, a source that is not there, args it cannot send", async () => {
+  it("tells the app the calls it refused itself: no click, args it cannot send", async () => {
     const h = load();
     h.ready();
     await expect(h.cf.run("thread.send", { message: "hi" })).rejects.toMatchObject({ code: "gesture" });
-    expect(() => h.cf.on("threads", () => {})).toThrow(/no source threads/);
     await expect(h.cf.run("thread.get", [])).rejects.toMatchObject({ code: "invalid" });
     await expect(h.cf.fetch("/relative")).rejects.toMatchObject({ code: "invalid" });
     expect(h.sent("cf:refused")).toEqual([
       expect.objectContaining({ cf: 1, nonce: N, call: "thread.send", code: "gesture", message: expect.stringContaining("within 5 s of a click") as unknown }),
-      expect.objectContaining({ call: 'cf.on("threads")', code: "invalid" }),
       expect.objectContaining({ call: "thread.get", code: "invalid", message: "args must be an object of strings" }),
       expect.objectContaining({ call: "cf.fetch", code: "invalid" }),
     ]);
@@ -324,43 +320,21 @@ describe("bridge.js", () => {
     expect(h.cf.thread?.id).toBe("t-1");
   });
 
-  it("subscribes, delivers events, and unsubscribes", () => {
+  it("answers cf.on, which was removed, with an error and no data, and the page goes on", async () => {
     const h = load();
-    const got: unknown[] = [];
-    const off = h.cf.on("thread-list", (e, source) => got.push([e, source]));
-    const [on] = h.sent("cf:on");
-    expect(on).toMatchObject({ type: "cf:on", cf: 1, nonce: N, source: "thread-list" });
-    h.send({ type: "cf:event", id: on?.id, source: "thread-list", event: { threads: [] } });
-    h.send({ type: "cf:event", id: "someone-else", source: "thread-list", event: 1 });
-    expect(got).toEqual([[{ threads: [] }, "thread-list"]]);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const errs: CfError[] = [], heard = vi.fn();
+    const off = h.cf.on("thread-list", heard, (e) => errs.push(e));
+    expect(h.sent("cf:removed")).toEqual([{ type: "cf:removed", cf: 1, nonce: N, source: "thread-list" }]);
+    expect(logged).toHaveBeenCalledWith(expect.stringMatching(/cf\.on was removed; use cf\.watch/));
+    expect(errs).toEqual([]); // not inside the call, whose result the page has not got yet
+    await flush();
+    expect(errs).toMatchObject([{ code: "unavailable" }]);
+    h.cf.on("thread-list", heard);
     off();
-    expect(h.sent("cf:off")).toEqual([{ type: "cf:off", cf: 1, nonce: N, id: on?.id }]);
-    h.send({ type: "cf:event", id: on?.id, source: "thread-list", event: 2 });
-    expect(got).toHaveLength(1);
-  });
-
-  it("drops a subscription the host refuses and tells its owner, else the console as an error", () => {
-    const h = load();
-    const errs: CfError[] = [];
-    h.cf.on("gh", () => {}, (e) => errs.push(e));
-    const [on] = h.sent("cf:on");
-    h.send({ type: "cf:result", id: on?.id, ok: false, error: { code: "unavailable", message: "this page is not shown in a thread" } });
-    expect(errs).toMatchObject([{ code: "unavailable", message: "this page is not shown in a thread" }]);
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    h.cf.on("ui", () => {});
-    h.send({ type: "cf:result", id: h.sent("cf:on")[1]?.id, ok: false, error: { code: "unavailable", message: "gone" } });
-    expect(error).toHaveBeenCalledWith("cf.on(ui): gone");
-    error.mockRestore();
-  });
-
-  it("throws at once for a source that is not one, before and after cf:ready", () => {
-    const h = load();
-    expect(() => h.cf.on("threads", () => {})).toThrow(/no source threads; the sources are thread-list, thread, gh/);
-    h.ready();
-    expect(() => h.cf.on("gh", () => {})).toThrow(/no source gh; the sources are thread-list, thread$/);
-    expect(h.sent("cf:on")).toEqual([]);
-    h.cf.on("thread", () => {});
-    expect(h.sent("cf:on")).toHaveLength(1);
+    h.cf.off();
+    expect(heard).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 
   it("stops a run's clock while the app asks the user, and gives up out loud", async () => {
@@ -397,15 +371,10 @@ describe("bridge.js", () => {
     await expect(p).resolves.toEqual({ text: "archived", json: null });
   });
 
-  it("says bye as the page goes, and hears no event after", () => {
+  it("says bye as the page goes", () => {
     const h = load();
-    const got: unknown[] = [];
-    h.cf.on("gh", (e) => got.push(e));
-    const [on] = h.sent("cf:on");
     h.fire("pagehide");
     expect(h.sent("cf:bye")).toEqual([{ type: "cf:bye", cf: 1, nonce: N }]);
-    h.send({ type: "cf:event", id: on?.id, source: "gh", event: 1 });
-    expect(got).toEqual([]);
   });
 
   it.each([
@@ -417,7 +386,6 @@ describe("bridge.js", () => {
     const h = load({ search, hash });
     await expect(h.cf.ready).rejects.toMatchObject({ code: "unavailable", message: /not opened by Code Foundry in this frame/ });
     await expect(h.cf.run("thread.get")).rejects.toMatchObject({ code: "unavailable" });
-    h.cf.on("gh", () => {});
     h.cf.resize(200);
     h.send({ type: "cf:theme", id: "github-light", scheme: "light", vars: {} });
     expect(h.posted.map((p) => p.m)).toEqual([
@@ -825,20 +793,17 @@ describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", 
   it("refused: storage and fetch say why, and never that the page should await cf.ready", async () => {
     const why = "this page is not trusted to use Code Foundry";
     const h = load();
-    h.ready({ thread: null, readOnly: [], sources: [], storage: {}, can: { storage: false, fetch: false }, refusal: why });
+    h.ready({ thread: null, readOnly: [], storage: {}, can: { storage: false, fetch: false }, refusal: why });
     await h.cf.ready;
     expect(() => h.cf.storage()).toThrow(`cf.storage: ${why}`);
     await expect(h.cf.fetch("https://a.example/")).rejects.toMatchObject({ code: "unavailable", message: `cf.fetch: ${why}` });
     expect(h.sent("cf:fetch")).toHaveLength(0);
-    // A subscription still goes to the app, which refuses it saying why (no "no source" here).
-    expect(() => h.cf.on("thread-list", () => {})).not.toThrow();
-    expect(h.sent("cf:on")).toHaveLength(1);
   });
 
   it("refused: a run goes to the app, which says the page is not trusted, never that it needs a click", async () => {
     const why = "this page is not trusted to use Code Foundry";
     const h = load();
-    h.ready({ thread: null, readOnly: [], verbs: [], sources: [], storage: {}, can: { storage: false, fetch: false }, refusal: why });
+    h.ready({ thread: null, readOnly: [], verbs: [], storage: {}, can: { storage: false, fetch: false }, refusal: why });
     await h.cf.ready;
     const p = h.cf.run("thread.list");
     await flush();
@@ -850,7 +815,7 @@ describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", 
 
   it("an app from before `can`: storage and fetch only with a thread, refused as not shown in one", async () => {
     const h = load();
-    h.ready({ thread: null, sources: [] });
+    h.ready({ thread: null });
     await h.cf.ready;
     expect(() => h.cf.storage()).toThrow("cf.storage: this page is not shown in a thread");
     const t = load();

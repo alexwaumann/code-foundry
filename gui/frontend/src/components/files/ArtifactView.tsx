@@ -9,11 +9,12 @@ import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
 import { Button } from "@/components/ui/button";
 import { frameChordOf } from "@/keys/frameKeys";
 import { addPageError, documentErrorOf, type PageError } from "@/lib/pageErrors";
+import { removedCallOf } from "@/lib/removedFeeds";
 import { useActiveTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { artifactOwner, useCacheablePage } from "@/shell/pageCache";
 import { useShellPane } from "@/shell/paneContext";
-import { ArtifactResources, artifactSources } from "./artifactResources";
+import { ArtifactResources } from "./artifactResources";
 import { focusOwnPane, forwardFrameChord, replayKey } from "./frameInput";
 import type { HtmlFrame } from "./HtmlFrame";
 import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
@@ -57,7 +58,7 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     return () => { controller.abort(); };
   }, [path, artifactId, documentId, retry]);
 
-  // The uncaught failures this document survived.
+  // The uncaught failures this document survived, and its calls of what was removed.
   const errors = useRef<readonly PageError[]>([]);
   const errorsRef = useRef(onPageErrors);
   useEffect(() => { errorsRef.current = onPageErrors; });
@@ -92,7 +93,7 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     ready.post({
       type: "cf:view:snapshot", instance: "artifact", version: 1, model: {},
       theme: theme.slots, scheme: theme.scheme,
-      reads: artifactReads, commands: artifactActions, actions: [], requests: [], events: artifactSources,
+      reads: artifactReads, commands: artifactActions, actions: [], requests: [],
     }, "*");
   }, [ready, theme]);
 
@@ -107,6 +108,9 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     else if (msg.type === "cf:view:background") setBackground(true);
     else if (msg.type === "cf:view:error") {
       const error = documentErrorOf(msg);
+      if (error) report(addPageError(errors.current, error));
+    } else if (msg.type === "cf:view:removed") {
+      const error = removedCallOf(msg);
       if (error) report(addPageError(errors.current, error));
     } else {
       current.resources.receive(msg);

@@ -50,26 +50,18 @@ service PluginService {
   // per 100 ms), log appends, toasts, and heartbeats while quiet. A surface that is not
   // available in the context fails with FailedPrecondition.
   rpc WatchSurface(WatchSurfaceRequest) returns (stream SurfaceUpdate) {}
-  // A mounted frontend subscribes to one granted source. Ends on package or instance change.
-  rpc WatchFrontendEvents(WatchFrontendEventsRequest) returns (stream FrontendEvent) {}
-  // All initial events for a mounted page in a screenshot. A source may have
-  // no initial events, or more than one. This never opens a subscription.
-  rpc GetFrontendSnapshot(GetFrontendSnapshotRequest) returns (GetFrontendSnapshotResponse) {}
   // Call an operation published by the current UI 2 executable page.
   rpc RequestPageBackend(RequestPageBackendRequest) returns (RequestPageBackendResponse) {}
   // Run a supported command on behalf of a mounted frontend.
   rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
   // Everything that a mounted page watches, on one stream: none to begin with, and then what
   // ChangePageWatches starts. The first message is empty: the stream's session can be changed.
-  // Uses the same page binding, exact grants and typed arguments as a one-shot read. No events
-  // grant is implied.
+  // Uses the same page binding, exact grants and typed arguments as a one-shot read. A window
+  // has room for about two hundred streams, so a page's watches share one.
   rpc WatchFrontendResources(WatchFrontendResourcesRequest) returns (stream WatchFrontendResourcesResponse) {}
   // Ends watches and then starts others on an open stream of WatchFrontendResources or
   // PageService.WatchArtifactResources. NotFound once the stream is over.
   rpc ChangePageWatches(ChangePageWatchesRequest) returns (ChangePageWatchesResponse) {}
-  // One watch, on a stream of its own. A window has room for about two hundred streams, so it
-  // uses WatchFrontendResources.
-  rpc WatchFrontendResource(WatchFrontendResourceRequest) returns (stream FrontendResource) {}
   // Read or replace the preferences of a page delivered by WatchSurface.
   rpc PagePreferences(PagePreferencesRequest) returns (PagePreferencesResponse) {}
   // The app tells what went wrong in a page that it shows, for the plugin's log and
@@ -573,7 +565,8 @@ message FrontendPage {
   string entry = 1;
   map<string, FrontendAsset> files = 2;
   string context_json = 3;
-  repeated string events = 4;
+  reserved 4;
+  reserved "events";
   repeated string actions = 5;
   repeated string reads = 6;
   repeated string commands = 7;
@@ -665,25 +658,6 @@ message CallFrontendResponse {
   Handover handover = 6;
 }
 
-message WatchFrontendResourceRequest {
-  string instance = 1;
-  uint64 version = 2;
-  string binding = 3;
-  string resource = 4;
-  string args_json = 5;
-  // As CallFrontendRequest.select. Only a change of one of these fields is sent.
-  repeated string select = 6;
-}
-
-message FrontendResource {
-  string data_json = 1;
-  // A failed refresh preserves the last successful snapshot in the client.
-  string error = 2;
-  StreamHeartbeat heartbeat = 3;
-  // Set with error: one of pageapi.ErrorCodes (pluginsdk/pageapi).
-  string code = 4;
-}
-
 message WatchFrontendResourcesRequest {
   string instance = 1;
   uint64 version = 2;
@@ -737,19 +711,6 @@ message PageReadFailure {
 message FrontendAsset {
   string mime = 1;
   bytes data = 2;
-}
-
-message WatchFrontendEventsRequest {
-  string instance = 1;
-  uint64 version = 2;
-  string source = 3;
-}
-
-message FrontendEvent {
-  // The same EventService protojson as events/event in an executable plugin.
-  string event_json = 1;
-  bool snapshot = 2;
-  StreamHeartbeat heartbeat = 3;
 }
 
 message SurfaceLogLine {
@@ -1142,17 +1103,6 @@ message UninstallPluginResponse {
 message PageAssets {
   string entry = 1;
   map<string, FrontendAsset> files = 2;
-}
-
-message GetFrontendSnapshotRequest {
-  string instance = 1;
-  uint64 version = 2;
-  string binding = 3;
-  string source = 4;
-}
-
-message GetFrontendSnapshotResponse {
-  repeated string events_json = 1;
 }
 
 message SurfaceMetrics {

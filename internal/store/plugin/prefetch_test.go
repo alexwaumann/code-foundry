@@ -178,7 +178,7 @@ func TestPrefetchedWatch(t *testing.T) {
 		if err := s.pool.prefetch(t.Context(), s.at("a")); err != nil {
 			t.Fatal(err)
 		}
-		ch, err := s.pool.watch(t.Context(), s.at("a"), resourceOwner{artifactDocument: "doc"})
+		ch, err := s.pool.watch(t.Context(), s.at("a"), resourceOwner{})
 		if err != nil {
 			t.Fatal(err)
 		}

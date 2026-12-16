@@ -8,7 +8,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 const snap = {
   instance: "diff/1", version: 1, model: {}, state: null, draft: null,
-  reads: ["git.changes", "git.compare", "git.file"], commands: [], actions: [], requests: [], events: [], theme: {},
+  reads: ["git.changes", "git.compare", "git.file"], commands: [], actions: [], requests: [], theme: {},
 };
 const target = { projectId: "p", worktree: "/w" };
 interface Entry { base: string | null; head: string | null; status?: FileChange; oldPath?: string; binary?: boolean }

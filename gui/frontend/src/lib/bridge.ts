@@ -12,9 +12,9 @@
  * Page → host (every message carries `cf: 1` and `nonce`):
  * - `{ type: "cf:run", id, verb, args, yes }`, args an object of strings; yes: true is the
  *   page's answer to the question the command asks first, left out otherwise
- * - `{ type: "cf:on", id, source }`, `{ type: "cf:off", id }`
+ * - `{ type: "cf:removed", source }`: the page called `cf.on`, which is gone (lib/removedFeeds.ts)
  * - `{ type: "cf:hello" }`: the script started; the only message `cf:ready` answers
- * - `{ type: "cf:bye" }`: the document goes (pagehide); its calls and subscriptions stop
+ * - `{ type: "cf:bye" }`: the document goes (pagehide); its calls and watches stop
  * - `{ type: "cf:store", id, key, value }`, value a JSON text or null to remove
  *   (docs/notes/bridge-fix-storage.md)
  * - `{ type: "cf:cancel", id }`: the page gave up on a run or a fetch (its timeout)
@@ -27,13 +27,12 @@
  * (`cf:resize` and `cf:theme:ack` predate the bridge: components/files/previewGrant.ts.)
  *
  * Host → page:
- * - `{ type: "cf:ready", cf: 1, thread: { id, name } | null, theme, readOnly, sources, storage, can, refusal }`
+ * - `{ type: "cf:ready", cf: 1, thread: { id, name } | null, theme, readOnly, storage, can, refusal }`
  *   (`can` and `refusal`: what the page may use whether or not it has a thread,
  *   docs/notes/page-ownership-gui.md)
  * - `{ type: "cf:result", id, ok: true, result: { text, json } }`, or
  *   `{ type: "cf:result", id, ok: false, error: { code, message } }`; a fetch's ok result
  *   is `{ status, statusText, headers, body, url }`, whatever the status
- * - `{ type: "cf:event", id, source, event }`
  * - `{ type: "cf:resource", values: [{ id, result, ended? }] }`: a read's answer, or what watches
  *   have now, as cfView.read and cfView.watch give it: `{ ok: true, data }` or
  *   `{ ok: false, code, error }`. All that one change concerns is in one message, so that the page
@@ -47,14 +46,6 @@
 import type { ArgSpecView } from "@/api/command";
 import type { ArtifactResult } from "@/api/artifactResources";
 import type { PublishedTheme } from "@/api/ui";
-
-/** The sources a page may subscribe to with `cf:on`, named as the page names them. */
-export const BRIDGE_SOURCES = ["thread-list", "thread", "gh", "action", "plugin", "terminal", "project", "workspace", "settings", "update", "ui", "ember"] as const;
-export type BridgeSource = (typeof BRIDGE_SOURCES)[number];
-
-export function isBridgeSource(s: string): s is BridgeSource {
-  return (BRIDGE_SOURCES as readonly string[]).includes(s);
-}
 
 /**
  * Why a call failed, as the page sees it. `gesture` and `timeout` are the page script's
@@ -73,8 +64,7 @@ export type CallId = string | number;
 /** A page message the host acts on; `bad` is one with an id whose rest does not parse (answered `invalid`). */
 export type PageMessage =
   | { kind: "run"; id: CallId; verb: string; args: Record<string, string>; yes?: true }
-  | { kind: "on"; id: CallId; source: string }
-  | { kind: "off"; id: CallId }
+  | { kind: "removed"; source: string }
   | { kind: "hello" }
   | { kind: "bye" }
   | { kind: "store"; id: CallId; key: string; value: string | null }
@@ -96,7 +86,6 @@ function callId(v: unknown): CallId | null {
  */
 export const BRIDGE_LIMITS = {
   runs: 32,
-  subscriptions: 16,
   messageChars: 256 * 1024,
   /** The JSON of a read's or a watch's arguments (bridge.js says so first, in bytes). */
   resourceArgsChars: 8 * 1024,
@@ -162,7 +151,7 @@ function messageChars(m: Record<string, unknown>): number {
 }
 
 /** The messages with an id, which names the call they make or end. */
-const CALLS: ReadonlySet<string> = new Set(["cf:run", "cf:on", "cf:off", "cf:store", "cf:cancel", "cf:fetch", "cf:read", "cf:watch", "cf:unwatch"]);
+const CALLS: ReadonlySet<string> = new Set(["cf:run", "cf:store", "cf:cancel", "cf:fetch", "cf:read", "cf:watch", "cf:unwatch"]);
 
 /**
  * A bridge message from a page, or null for anything else (cf:resize, cf:theme:ack, stray
@@ -176,22 +165,18 @@ export function parsePageMessage(data: unknown): PageMessage | null {
   if (m.type === "cf:hello") return { kind: "hello" };
   if (m.type === "cf:bye") return { kind: "bye" };
   if (messageChars(m) > BRIDGE_LIMITS.messageChars) return null;
+  if (m.type === "cf:removed") return typeof m.source === "string" ? { kind: "removed", source: m.source } : null;
   if (!CALLS.has(m.type)) return null;
   const id = callId(m.id);
   if (id === null) return null;
   if (m.type === "cf:read" || m.type === "cf:watch") return parseResource(id, m.type === "cf:read" ? "read" : "watch", m);
   if (m.type === "cf:unwatch") return { kind: "unwatch", id };
   if (m.type === "cf:fetch") return parseFetch(id, m);
-  if (m.type === "cf:off") return { kind: "off", id };
   if (m.type === "cf:cancel") return { kind: "cancel", id };
   if (m.type === "cf:store") {
     if (typeof m.key !== "string" || m.key === "") return { kind: "bad", id, call: "cf.storage", message: "cf:store needs a key" };
     if (m.value !== null && typeof m.value !== "string") return { kind: "bad", id, call: "cf.storage", message: "cf:store value must be JSON text or null" };
     return { kind: "store", id, key: m.key, value: m.value };
-  }
-  if (m.type === "cf:on") {
-    if (typeof m.source !== "string" || m.source === "") return { kind: "bad", id, call: "cf.on", message: "cf:on needs a source" };
-    return { kind: "on", id, source: m.source };
   }
   if (typeof m.verb !== "string" || m.verb.trim() === "") return { kind: "bad", id, call: "cf.run", message: "cf:run needs a verb" };
   const verb = m.verb.trim();
@@ -292,11 +277,6 @@ export function resultJson(s: string): unknown {
   }
 }
 
-/** A value as plain JSON (what a page gets): dates become strings, undefined fields go. */
-export function jsonSafe(v: unknown): unknown {
-  return v === undefined ? null : (JSON.parse(JSON.stringify(v)) as unknown);
-}
-
 export interface ReadyMessage {
   type: "cf:ready";
   cf: 1;
@@ -306,7 +286,6 @@ export interface ReadyMessage {
   readOnly: string[];
   /** Every command's name, so the page asks for a click only for one there is: a name that is no command goes to the host, which says so. */
   verbs: string[];
-  sources: string[];
   /** The page's storage: key → the value's JSON text (its file's). */
   storage: Record<string, string>;
   /**
@@ -321,7 +300,7 @@ export interface ReadyMessage {
 
 /**
  * Whom a frame's bridge acts for: a thread (its own page), the page alone (trusted, and no
- * thread owns it: app-wide verbs and sources), or nobody, every call refused with `refusal`.
+ * thread owns it: app-wide verbs and resources), or nobody, every call refused with `refusal`.
  */
 export type ReadyAccess = { kind: "thread"; thread: { id: string; name: string } } | { kind: "page" } | { kind: "none"; refusal: string };
 
@@ -340,7 +319,6 @@ export function readyMessage(
     theme,
     readOnly: some ? [...readOnly].sort() : [],
     verbs: some ? [...verbs].sort() : [],
-    sources: some ? [...BRIDGE_SOURCES] : [],
     storage: some ? { ...storage } : {},
     can: { storage: some, fetch: some, read: some },
     refusal: access.kind === "none" ? access.refusal : "",
@@ -393,13 +371,6 @@ export function errorResult(id: CallId, error: BridgeError, declined?: { message
   return declined
     ? { type: "cf:result", id, ok: false, error, result: { text: declined.message, json: resultJson(declined.resultJson) } }
     : { type: "cf:result", id, ok: false, error };
-}
-
-export interface EventMessage {
-  type: "cf:event";
-  id: CallId;
-  source: string;
-  event: unknown;
 }
 
 /** A read's answer, or what a watch has now. `ended`: the watch is over. */

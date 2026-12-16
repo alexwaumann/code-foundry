@@ -62,7 +62,7 @@ test("a React page with @cf/ui renders its Tabs, Table, Dialog and icons from th
   const board = doc(page, "board");
   await openViewer(page, "board");
   await expect(board.locator("html")).toHaveAttribute("data-cf-jsx", "ready");
-  // The Table, filled by cf.on("thread-list") inside a React effect.
+  // The Table, filled by cf.watch("thread.list") inside a React effect.
   await expect(board.getByTestId("count")).toHaveText(/^\d+ open$/);
   await expect(board.locator('[data-slot="table-row"]').nth(1)).toBeVisible();
   // A lucide icon from @cf/icons.

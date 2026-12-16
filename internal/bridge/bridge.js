@@ -10,7 +10,6 @@
  *   cf.run(verb, args?, opts?)    Promise of {text, json}; rejects with {code, message}; opts {timeout, yes}
  *   cf.read(name, args?, opts?)   Promise of {ok: true, data} or {ok: false, code, error}; opts {signal, select}
  *   cf.watch(name, args, fn, opts?)  live data: fn(result) now, then on change; returns what stops it
- *   cf.on(source, fn) / cf.off    the older feeds, fn(value, source): now, then on change; on returns an unsubscribe
  *   cf.resize(height?)            the card follows the page's height by itself
  *   cf.storage(prefix?)           the page file's storage, kept across restarts; .onChange(fn) hears other copies
  *   cf.fetch(url, init?)          Promise of {status, ok, headers, text(), json()}; the app makes it: no CORS
@@ -18,9 +17,9 @@
  * A verb that is not read-only runs only within 5 s of a click or key press in the page. One
  * that asks first is asked in the app's dialog, unless opts.yes is true.
  * Every call is a postMessage to the app, which runs it as the page's thread would. A call
- * waiting on the app's confirm dialog does not time out; cf.on throws for an unknown source.
- * At most 32 runs and fetches are at the app at once (more wait here, their timeouts running)
- * and 16 subscriptions; a call's args, or a stored value, may be up to 256 KiB.
+ * waiting on the app's confirm dialog does not time out. At most 32 runs and fetches are at the
+ * app at once (more wait here, their timeouts running); a call's args, or a stored value, may
+ * be up to 256 KiB.
  *
  * cf.read and cf.watch give the resources that pluginsdk/pageapi declares, as window.cfView
  * does in a self-contained page and a plugin's, where window.cf has these two as well: one way
@@ -31,8 +30,8 @@
  * selects, they hear of in one task, so a page never draws two versions of it side by side.
  *
  * A page the user trusts, or a thread's agent made, has all of this. One no thread owns has no
- * cf.thread: the verbs that need no thread and every source but "thread". In a page that is not
- * trusted every call is refused and says so.
+ * cf.thread, and may run the verbs that need no thread. In a page that is not trusted every call
+ * is refused and says so.
  *
  * The app opens the page with a nonce in its URL's query (?cf-nonce=<nonce>; the fragment
  * stays the page's own), sent back on every message (docs/notes/bridge-fix-frames.md,
@@ -60,8 +59,6 @@
   var MAX_WATCHES = 1000; // different watches, as in the app (pageClient.js, pageWatches.ts)
   var READ_MS = 16000; // how long a read may take at the app, which gives up by itself after 15 s
   var READ_ARGS = 8 * 1024; // the largest arguments of a read or a watch, in UTF-8 bytes
-  // The sources a page may subscribe to, until cf:ready names them (internal/bridge Sources).
-  var SOURCES = ["thread-list", "thread", "gh", "action", "plugin", "terminal", "project", "workspace", "settings", "update", "ui", "ember"];
 
   var host = window.parent;
   // A direct preview talks to its own window. The isolated host script
@@ -80,7 +77,6 @@
   var stores = {}; // storage write id -> {key, resolve, reject}
   var stored = {}; // the thread's page storage: key -> the value's JSON text
   var writing = {}; // key -> writes not answered yet; cf:storage leaves those keys alone
-  var subs = {}; // subscription id -> {source, fn, onError}
   var reads = {}; // read id -> {msg, finish}, those at the app
   var readLine = []; // reads waiting for a place, oldest first
   var feeds = {}; // feedKey -> a watch at the app: {id, key, msg, listeners, result, data, ended}
@@ -122,7 +118,7 @@
   }
 
   // A call refused here, before it reached the app (no click for a verb that changes
-  // something, args it cannot send, no such source): the page gets the error as before, and
+  // something, args it cannot send): the page gets the error as before, and
   // the app is told, for a page check (cf:refused; docs/notes/page-self-check.md).
   function refused(call, e) {
     if (e && e.name === "CfError") post({ type: "cf:refused", call: String(call).slice(0, 200), code: String(e.code), message: String(e.message).slice(0, 500) });
@@ -396,36 +392,18 @@
     };
   }
 
-  function on(source, fn, onError) {
-    if (typeof source !== "string" || source === "" || typeof fn !== "function") {
-      throw refused("cf.on", cfError("invalid", "cf.on(source, fn): a source name and a function"));
-    }
-    // Before cf:ready, and on a page given no sources (the app refuses its calls, saying why), every name.
-    var known = readyMsg && cf.sources.length > 0 ? cf.sources : SOURCES;
-    if (known.indexOf(source) < 0) {
-      throw refused('cf.on("' + source + '")', cfError("invalid", "cf.on: no source " + source + "; the sources are " + known.join(", ")));
-    }
-    var id = nextId();
-    subs[id] = { source: source, fn: fn, onError: typeof onError === "function" ? onError : null };
-    post({ type: "cf:on", id: id, source: source });
-    return function () {
-      offId(id);
-    };
+  // cf.on gave a page the app's own state, which cf.watch does now. A page from before still has
+  // the call, so that the rest of its script runs: it gives no data, and the app says on the
+  // page's strip and in a page check what to use in its place (lib/removedFeeds.ts).
+  function on(source, _fn, onError) {
+    var e = cfError("unavailable", "This page uses cf.on, which was removed from Code Foundry. Ask a thread to update the page.");
+    post({ type: "cf:removed", source: String(source).slice(0, 100) });
+    if (window.console) console.error("cf.on(" + JSON.stringify(String(source)) + "): cf.on was removed; use cf.watch(name, args, fn)");
+    if (typeof onError === "function") Promise.resolve().then(function () { onError(e); });
+    return off;
   }
 
-  function offId(id) {
-    if (!subs[id]) return;
-    delete subs[id];
-    post({ type: "cf:off", id: id });
-  }
-
-  // cf.off(source, fn) ends that subscription; cf.off(source) every one to source.
-  function off(source, fn) {
-    Object.keys(subs).forEach(function (id) {
-      var s = subs[id];
-      if (s.source === source && (fn === undefined || s.fn === fn)) offId(id);
-    });
-  }
+  function off() {}
 
   // A read or a watch that failed, as cf.read and cf.watch give it.
   function failure(e) {
@@ -856,7 +834,7 @@
   }
 
   // cf.storage(prefix).onChange(fn): fn(keys) once now (a microtask later) with every key the
-  // prefix holds, as cf.on calls with the value now, then with the keys another copy of the
+  // prefix holds, as cf.watch calls with the value now, then with the keys another copy of the
   // page or the app changed (set or removed); the storage holds the new values when fn runs.
   // Returns an unsubscribe.
   function watch(base, keysNow, fn) {
@@ -911,16 +889,6 @@
         var err = msg.error || {};
         p.reject(cfError(typeof err.code === "string" ? err.code : "failed", typeof err.message === "string" ? err.message : "the command failed"));
       }
-      return;
-    }
-    // A refused subscription: drop it and tell its owner.
-    var s = subs[id];
-    if (s && !msg.ok) {
-      delete subs[id];
-      var e = msg.error || {};
-      var ce = cfError(typeof e.code === "string" ? e.code : "failed", typeof e.message === "string" ? e.message : "cannot subscribe to " + s.source);
-      if (s.onError) s.onError(ce);
-      else if (window.console) console.error("cf.on(" + s.source + "): " + ce.message);
     }
   }
 
@@ -936,7 +904,6 @@
         readOnly = {};
         (Array.isArray(m.readOnly) ? m.readOnly : []).forEach(function (v) { readOnly[v] = true; });
         cf.readOnly = Object.keys(readOnly);
-        cf.sources = Array.isArray(m.sources) ? m.sources.slice() : [];
         restore(m.storage);
         if (m.theme) applyTheme(m.theme);
         readyWaiters.splice(0).forEach(function (w) {
@@ -961,15 +928,6 @@
         break;
       case "cf:storage":
         restore(m.values);
-        break;
-      case "cf:event":
-        var s = subs[m.id];
-        if (!s) return;
-        try {
-          s.fn(m.event, m.source);
-        } catch (err) {
-          if (window.console) console.error(err);
-        }
         break;
       case "cf:theme":
         applyTheme(m);
@@ -1005,7 +963,6 @@
     thread: null,
     theme: null,
     readOnly: [],
-    sources: [],
     run: run,
     read: read,
     watch: watchResource,
@@ -1020,9 +977,8 @@
 
   window.addEventListener("message", receive);
   // A reload keeps the frame's window, so the app could keep feeding the new document what
-  // this one asked for: tell it this one goes, so its calls and subscriptions end.
+  // this one asked for: tell it this one goes, so its calls and watches end.
   window.addEventListener("pagehide", function () {
-    subs = {};
     feeds = {};
     feedIds = {};
     watchers = [];

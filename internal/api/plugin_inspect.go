@@ -43,7 +43,6 @@ type inspectedPage struct {
 	Model     json.RawMessage     `json:"model"`
 	Actions   []string            `json:"actions,omitempty"`
 	Requests  []string            `json:"requests,omitempty"`
-	Events    []string            `json:"events,omitempty"`
 	Reads     []string            `json:"reads,omitempty"`
 	Commands  []string            `json:"commands,omitempty"`
 	Arguments map[string][]string `json:"arguments,omitempty"`
@@ -58,7 +57,6 @@ type pageReport struct {
 	Read     string          `json:"read,omitempty"`
 	Invoke   string          `json:"invoke,omitempty"`
 	Request  string          `json:"request,omitempty"`
-	Snapshot string          `json:"snapshot,omitempty"`
 	Data     json.RawMessage `json:"data,omitempty"`
 	Asked    bool            `json:"asked,omitempty"`
 	Message  string          `json:"message,omitempty"`
@@ -75,7 +73,7 @@ func inspectPage(v *plugin.SurfaceView) (*inspectedPage, error) {
 	if f := v.Frontend; f != nil {
 		p := &inspectedPage{
 			Kind: "frontend", Entry: f.Entry, Model: f.Context, Actions: f.Actions,
-			Events: f.Events, Reads: f.Reads, Commands: f.Commands, Arguments: map[string][]string{},
+			Reads: f.Reads, Commands: f.Commands, Arguments: map[string][]string{},
 		}
 		for _, names := range [][]string{f.Reads, f.Commands} {
 			for _, name := range names {
@@ -134,7 +132,7 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 			out.Data = data
 			return nil
 		}
-		if q.Read == "" && q.Invoke == "" && q.Snapshot == "" {
+		if q.Read == "" && q.Invoke == "" {
 			for _, e := range state.GetPageErrors() {
 				out.PageErrors = append(out.PageErrors, uncaughtError{Message: e.GetMessage(), Failed: e.GetFailed(), Count: e.GetCount()})
 			}
@@ -144,15 +142,6 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 		}
 		if v.Frontend == nil || v.PreferencesID == "" {
 			return command.Failed(errors.New("direct host operations require a frontend-only page. Use plugin act --key for an executable plugin"))
-		}
-		if q.Snapshot != "" {
-			events, err := h.surfaces.FrontendSnapshot(ctx, v.Instance, v.Version, v.PreferencesID, q.Snapshot)
-			if err != nil {
-				return pluginError(err)
-			}
-			out.Snapshot = q.Snapshot
-			out.Data, err = json.Marshal(events)
-			return err
 		}
 		r, err := h.surfaces.CallFrontend(ctx, plugin.FrontendCall{
 			Instance: v.Instance, Version: v.Version, Binding: v.PreferencesID,

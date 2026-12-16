@@ -91,8 +91,8 @@ func (f PluginFeed) encode(kind v1.EventSource, ev *v1.Event, snapshot bool) (pl
 }
 
 // addReadNames gives the threads of an event also what pageapi.ThreadSummary has of them in
-// another form than the app's own message, so that a page can follow a list it has read. The
-// names that plugins always had stay as they are.
+// another form than the app's own message, so that a plugin's backend can follow a list it has
+// read. The names that plugins always had stay as they are.
 func addReadNames(list *v1.ThreadListEvent, raw []byte) ([]byte, error) {
 	var name string
 	var result any

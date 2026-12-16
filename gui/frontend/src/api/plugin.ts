@@ -557,7 +557,7 @@ export interface PluginPage {
   preferencesId?: string;
   packaged?: boolean;
   // Only the daemon can attach a package to a streamed view.
-  bundle?: { packageSession?: string; backgroundOwner?: string; entry: string; assets: Record<string, { mime: string; data: string }>; events: string[]; reads?: string[]; commands?: string[] };
+  bundle?: { packageSession?: string; backgroundOwner?: string; entry: string; assets: Record<string, { mime: string; data: string }>; reads?: string[]; commands?: string[] };
   key: string;
   title: string;
   html: string;
@@ -985,7 +985,7 @@ function documentAssets(p: FrontendPage | PageAssets) {
   for (const [path, asset] of Object.entries(p.files)) {
     if (asset.mime !== "text/html") assets[path] = { mime: asset.mime, data: base64Encode(asset.data) };
   }
-  return { html: new TextDecoder().decode(html.data), bundle: { entry: p.entry, assets, events: [] as string[] } };
+  return { html: new TextDecoder().decode(html.data), bundle: { entry: p.entry, assets } };
 }
 
 function packagedPage(p: FrontendPage): PluginPage | undefined {
@@ -994,7 +994,7 @@ function packagedPage(p: FrontendPage): PluginPage | undefined {
   return {
     key: p.entry, title: "Page", html: doc.html,
     model: JSON.parse(p.contextJson) as unknown, actions: p.actions,
-    bundle: { ...doc.bundle, packageSession: p.packageSession, backgroundOwner: p.backgroundOwner, events: p.events, reads: p.reads, commands: p.commands },
+    bundle: { ...doc.bundle, packageSession: p.packageSession, backgroundOwner: p.backgroundOwner, reads: p.reads, commands: p.commands },
   };
 }
 
@@ -1060,22 +1060,6 @@ export interface PageErrorReport { message: string; failed: boolean; count: numb
 export async function reportPageErrors(page: { instance: string; preferencesId: string; version: number }, errors: readonly PageErrorReport[]): Promise<void> {
   const c = await daemon.client(PluginService);
   await c.reportPageErrors({ ...page, version: BigInt(page.version), errors: [...errors] }, { timeoutMs: 15000 });
-}
-
-export interface FrontendEventView { event: unknown; snapshot: boolean }
-
-export async function getFrontendSnapshot(instance: string, version: number, binding: string, source: string, signal: AbortSignal): Promise<unknown[]> {
-  const c = await daemon.client(PluginService);
-  const result = await c.getFrontendSnapshot({ instance, version: BigInt(version), binding, source }, { signal });
-  return result.eventsJson.map((event) => JSON.parse(event) as unknown);
-}
-
-export async function* watchFrontendEvents(instance: string, version: number, source: string, signal: AbortSignal): AsyncGenerator<FrontendEventView | Heartbeat> {
-  const c = await daemon.client(PluginService);
-  for await (const msg of c.watchFrontendEvents({ instance, version: BigInt(version), source }, { signal })) {
-    if (msg.heartbeat) yield HEARTBEAT;
-    else yield { event: JSON.parse(msg.eventJson) as unknown, snapshot: msg.snapshot };
-  }
 }
 
 export function toSurfaceUpdateView(u: SurfaceUpdate, previous?: PluginPage): SurfaceUpdateView | Heartbeat | null {

@@ -15,7 +15,7 @@ import (
 
 // pagesSkillFiles are the code-foundry-pages skill's files.
 var pagesSkillFiles = []string{"code-foundry-pages/SKILL.md", "code-foundry-pages/reference/examples.md",
-	"code-foundry-pages/reference/sources.md", "code-foundry-pages/reference/verbs.md", "code-foundry-pages/reference/react.md",
+	"code-foundry-pages/reference/storage-and-apis.md", "code-foundry-pages/reference/cf-on.md", "code-foundry-pages/reference/verbs.md", "code-foundry-pages/reference/react.md",
 	"code-foundry-pages/reference/components.md", "code-foundry-pages/reference/errors-and-limits.md",
 	"code-foundry-pages/reference/welcome.md",
 	"code-foundry-pages/reference/welcome.html"}
@@ -26,9 +26,6 @@ var cfRun = regexp.MustCompile(`cf\.run\("([a-z.-]+)",\s*\{([^}]*)\}`)
 
 // backticked is a `word` in a table cell.
 var backticked = regexp.MustCompile("`([a-zA-Z.-]+)`")
-
-// cfOn is a cf.on call with a literal source.
-var cfOn = regexp.MustCompile(`cf\.on\("[a-z-]+",`)
 
 // cfWatch is a cf.watch call with a literal resource and, where it has one, the list it selects
 // in the same call.
@@ -56,35 +53,6 @@ func hasField(t reflect.Type, path string) bool {
 	return true
 }
 
-// callArgs counts the top-level arguments of the call whose "(" starts src.
-func callArgs(src string) int {
-	depth, n := 0, 0
-	var quote rune
-	for _, r := range src {
-		switch {
-		case quote != 0:
-			if r == quote {
-				quote = 0
-			}
-		case r == '"' || r == '\'' || r == '`':
-			quote = r
-		case r == '(' || r == '{' || r == '[':
-			depth++
-			if depth == 1 {
-				n = 1
-			}
-		case r == ')' || r == '}' || r == ']':
-			depth--
-			if depth == 0 {
-				return n
-			}
-		case r == ',' && depth == 1:
-			n++
-		}
-	}
-	return n
-}
-
 // argKey is one key of such an args object: a bare name or a quoted one.
 var argKey = regexp.MustCompile(`(?:^|,)\s*(?:"([a-z-]+)"|([a-z][a-zA-Z]*))\s*:`)
 
@@ -100,8 +68,8 @@ func bridgeHeaderLine(t *testing.T, prefix string) string {
 	return ""
 }
 
-// The pages skill (bridge-3-skill): the bridge as the script serves it, every error code
-// and event source, and examples that call real verbs with real args. Its rules are in
+// The pages skill (bridge-3-skill): the bridge as the script serves it, every error code,
+// and examples that call real verbs with real args. Its rules are in
 // rules_test.go.
 func TestRenderPagesSkill(t *testing.T) {
 	src := realSources(t)
@@ -135,7 +103,7 @@ func TestRenderPagesSkill(t *testing.T) {
 	}
 
 	// The API block is bridge.js's header, verbatim, for what a page calls.
-	for _, api := range []string{"cf.run(", "cf.read(", "cf.watch(", "cf.on(", "cf.storage(", "cf.fetch("} {
+	for _, api := range []string{"cf.run(", "cf.read(", "cf.watch(", "cf.storage(", "cf.fetch("} {
 		line := bridgeHeaderLine(t, api)
 		if !strings.Contains(body, "\n"+line+"\n") {
 			t.Errorf("SKILL.md lacks bridge.js's header line %q", line)
@@ -145,11 +113,6 @@ func TestRenderPagesSkill(t *testing.T) {
 	for _, code := range bridge.ErrorCodes {
 		if !strings.Contains(errors, "`"+code+"`") || !strings.Contains(errors, "  - `"+code+"`: ") {
 			t.Errorf("errors-and-limits.md does not say what to do on %s", code)
-		}
-	}
-	for _, s := range bridge.Sources {
-		if !strings.Contains(body, "`"+s+"`") {
-			t.Errorf("SKILL.md does not describe the source %s", s)
 		}
 	}
 	// Reads it calls read-only are read-only.
@@ -231,15 +194,6 @@ func TestRenderPagesSkill(t *testing.T) {
 		t.Errorf("verbs table has %d rows", rows)
 	}
 
-	// The field reference has a section per source (its fields are checked against the
-	// GUI's view models by gui/frontend/src/api/bridgeSourcesDoc.test.ts).
-	ref := string(files[skills.Pages+"/reference/sources.md"])
-	for _, s := range bridge.Sources {
-		if !strings.Contains(ref, "\n## "+s+"\n") {
-			t.Errorf("reference/sources.md has no section for %s", s)
-		}
-	}
-
 	// What a page watches is a declared resource that can be watched, with fields it has.
 	watches := 0
 	for _, f := range pagesSkillFiles {
@@ -259,22 +213,6 @@ func TestRenderPagesSkill(t *testing.T) {
 	}
 	if watches < 3 {
 		t.Errorf("found %d cf.watch calls in the pages skill; the pattern no longer matches", watches)
-	}
-
-	// Every cf.on in the skill passes an onError: a refusal shown only in the console left a
-	// board empty in testing.
-	ons := 0
-	for _, f := range []string{p, skills.Pages + "/reference/examples.md", skills.Pages + "/reference/react.md"} {
-		src := string(files[f])
-		for _, i := range cfOn.FindAllStringIndex(src, -1) {
-			ons++
-			if n := callArgs(src[i[0]+len("cf.on"):]); n < 3 {
-				t.Errorf("%s: %s… passes %d args; pass an onError that shows the message", f, src[i[0]:min(i[1]+40, len(src))], n)
-			}
-		}
-	}
-	if ons < 1 {
-		t.Errorf("found %d cf.on calls in the skill; the pattern no longer matches", ons)
 	}
 
 	// reference/components.md names every @cf/ui export, as built (internal/pagelib's

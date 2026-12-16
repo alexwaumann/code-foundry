@@ -16,7 +16,7 @@ describe("the plugin SDK and injected client", () => {
 
   it("ignores snapshots and replies sent through window.postMessage", async () => {
     const { page, view, deliver } = await loadSDK();
-    const snap = { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} };
+    const snap = { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} };
     function broadcast(data: object) {
       page.dispatchEvent(new MessageEvent("message", { source: window, data }));
     }
@@ -34,7 +34,7 @@ describe("the plugin SDK and injected client", () => {
     const target = { repo: "a/b", number: 4 };
     view.prefetch("pr.detail", target)(); // too early, and only a hint
     expect(counts("prefetch")).toBe(0);
-    deliver("snapshot", { instance: "demo", version: 2, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 2, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
     const sent = (from: number) => post.mock.calls.slice(from).map(([msg]) => msg as Record<string, unknown>);
     let from = post.mock.calls.length;
     view.prefetch("pr.detail", target)();
@@ -50,7 +50,7 @@ describe("the plugin SDK and injected client", () => {
 
   it("says in the page's errors what it cannot prefetch, and goes on", async () => {
     const { view, deliver, post } = await loadSDK();
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
     const prefetch = (name: string, args?: object) => (view.prefetch as (name: string, args?: object) => () => void)(name, args);
     const errors = () => post.mock.calls.map(([msg]) => msg as Record<string, unknown>).filter(m => m.type === "cf:view:error").map(m => m.message);
     prefetch("pr.merge")();
@@ -64,7 +64,7 @@ describe("the plugin SDK and injected client", () => {
   it("reassembles bytes across parts, pins the patch and reads file flags", async () => {
     const { readPullRequestDiff, readPullRequestFile, deliver, post } = await loadSDK();
     const target = { repo: "o/r", number: 3, headSha: "abc" };
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.diff", "pr.file"], commands: [], events: [], actions: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.diff", "pr.file"], commands: [], actions: [], theme: {} });
     const data = { headSha: "abc", baseSha: "def", truncated: true, revision: "hash" };
     function part(id: number, contents: string, more: boolean, revision = "hash") {
       deliver("response", { id, result: { ok: true, asked: false, exitCode: 0, data: { ...data, contents, more, revision } } });
@@ -89,7 +89,7 @@ describe("the plugin SDK and injected client", () => {
 
   it("distinguishes a selected host view from an explicit plugin tab", async () => {
     const { view, deliver } = await loadSDK();
-    const base = { instance: "demo/queue/global", model: {}, version: 1, reads: [], commands: [], actions: [], events: [], theme: {} };
+    const base = { instance: "demo/queue/global", model: {}, version: 1, reads: [], commands: [], actions: [], theme: {} };
     deliver("snapshot", { ...base, inHostTab: true });
     expect(view.getSnapshot()?.inHostTab).toBe(true);
     deliver("snapshot", { ...base, version: 2, inHostTab: false });
@@ -101,7 +101,7 @@ describe("the plugin SDK and injected client", () => {
     const live = renderHook((number: number) => useResource("pr.detail", number ? { repo: "org/repo", number } : null), { initialProps: 4 });
     expect(live.result.current).toEqual({ loading: true });
     expect(counts("watchResource")).toBe(0);
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
     expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:watchResource", id: 1, version: 1, command: "pr.detail", args: { repo: "org/repo", number: 4 } });
     const data = { detail: { body: "First" } };
     deliver("resource", { id: 1, result: { ok: true, data } });
@@ -126,7 +126,7 @@ describe("the plugin SDK and injected client", () => {
 
   it("subscribes again for other fields, and not for the same ones written anew or in another order", async () => {
     const { useResource, deliver, sent } = await loadSDK();
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
     type Fields = Parameters<typeof useResource<"pr.detail", "detail.body" | "detail.fetchedAt">>[2];
     const live = renderHook((select: Fields) => useResource("pr.detail", { repo: "org/repo", number: 4 }, select && [...select]), { initialProps: ["detail.fetchedAt", "detail.body"] as Fields });
     const selected = () => sent("watchResource").map(({ select }) => select);
@@ -146,7 +146,7 @@ describe("the plugin SDK and injected client", () => {
 
   it("sends the fields of a read and of a watch beside their arguments", async () => {
     const { view, deliver, post } = await loadSDK();
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
     const args = { repo: "a/b", number: 4 };
     const { signal } = new AbortController();
     const select = ["detail.body"] as const;
@@ -170,7 +170,7 @@ describe("the plugin SDK and injected client", () => {
     const action = view.invoke("thread.pin", { pinned: true });
     const refused = view.read("project.list");
     expect(counts("read") + counts("invoke")).toBe(0);
-    deliver("snapshot", { instance: "demo", version: 3, reads: ["thread.list"], commands: ["thread.pin"], actions: [], events: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 3, reads: ["thread.list"], commands: ["thread.pin"], actions: [], theme: {} });
     expect(post.mock.calls.map(([msg]) => msg)).toEqual(expect.arrayContaining([
       { type: "cf:view:read", id: 1, version: 3, command: "thread.list", args: { limit: 1 } },
       { type: "cf:view:invoke", id: 2, version: 3, command: "thread.pin", args: { pinned: true } },
@@ -196,7 +196,7 @@ describe("the plugin SDK and injected client", () => {
       vi.advanceTimersByTime(16000);
       expect(await read).toMatchObject({ ok: false, code: "unavailable", error: "The page did not connect to Code Foundry" });
       expect(await action).toMatchObject({ ok: false, reason: "timeout", error: "The page did not connect to Code Foundry" });
-      deliver("snapshot", { instance: "demo", version: 1, reads: ["thread.list"], commands: ["thread.pin"], actions: [], events: [], theme: {} });
+      deliver("snapshot", { instance: "demo", version: 1, reads: ["thread.list"], commands: ["thread.pin"], actions: [], theme: {} });
       expect(counts("read") + counts("invoke") + counts("cancelRead") + counts("cancelInvoke")).toBe(0);
     } finally {
       vi.useRealTimers();
@@ -204,7 +204,7 @@ describe("the plugin SDK and injected client", () => {
   });
 
   describe("behind another tab, where the host runs no reads", () => {
-    const snap = { instance: "demo", version: 1, reads: ["thread.list", "pr.detail"], commands: ["thread.pin"], actions: [], events: [], theme: {} };
+    const snap = { instance: "demo", version: 1, reads: ["thread.list", "pr.detail"], commands: ["thread.pin"], actions: [], theme: {} };
     const ok = (limit: number) => ({ ok: true, data: { threads: [], limit } });
     const list = (limit: number) => ({ type: "cf:view:read", version: 1, command: "thread.list", args: { limit } });
 
@@ -288,7 +288,7 @@ describe("the plugin SDK and injected client", () => {
   });
 
   describe("with more calls than the host runs at once", () => {
-    const snap = { instance: "demo", version: 1, reads: ["thread.list"], commands: ["thread.pin"], actions: [], events: [], theme: {} };
+    const snap = { instance: "demo", version: 1, reads: ["thread.list"], commands: ["thread.pin"], actions: [], theme: {} };
     const ok = { ok: true, data: { threads: [] } };
 
     beforeEach(() => { vi.useFakeTimers(); });
@@ -352,7 +352,7 @@ describe("the plugin SDK and injected client", () => {
 
   it("uses request names from the latest model and correlates out-of-order replies", async () => {
     const { view, deliver, counts, post } = await loadSDK();
-    const snapshot = { instance: "counter", version: 2, reads: [], actions: ["count"], commands: [], requests: ["set-count"], events: [], theme: {} };
+    const snapshot = { instance: "counter", version: 2, reads: [], actions: ["count"], commands: [], requests: ["set-count"], theme: {} };
     deliver("snapshot", snapshot);
     expect(view.getSnapshot()?.requests).toEqual(["set-count"]);
     expect((await view.request("count", {})).ok).toBe(false);
@@ -373,7 +373,7 @@ describe("the plugin SDK and injected client", () => {
   it("sends the largest arguments an action declares and stops what the native relay would drop", async () => {
     const { view, deliver, counts } = await loadSDK();
     const largest = Math.max(...[...pageOperations.values()].filter(op => op.kind !== "read").map(op => op.argsLimit));
-    deliver("snapshot", { instance: "detail", version: 1, reads: [], commands: ["pr.review"], actions: [], events: [], theme: {} });
+    deliver("snapshot", { instance: "detail", version: 1, reads: [], commands: ["pr.review"], actions: [], theme: {} });
     const args = { repo: "org/repo", number: 7, verdict: "comment", body: "" } as const;
     const body = "x".repeat(largest - JSON.stringify(args).length);
     const submit = view.invoke("pr.review", { ...args, body });
@@ -386,7 +386,7 @@ describe("the plugin SDK and injected client", () => {
 
   it("sends a typed action without host authority and ignores its result after cancellation", async () => {
     const { view, deliver, post } = await loadSDK();
-    deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.close"], actions: [], events: [], theme: {} });
+    deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.close"], actions: [], theme: {} });
     const controller = new AbortController();
     const target = { repo: "a/b", number: 42 };
     const action = view.invoke("pr.close", target, controller.signal);
@@ -402,7 +402,7 @@ describe("the plugin SDK and injected client", () => {
 
   it("says yes to a command's question beside its arguments, with a signal or without", async () => {
     const { view, deliver, post } = await loadSDK();
-    deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.close"], actions: [], events: [], theme: {} });
+    deliver("snapshot", { instance: "board", version: 1, reads: [], commands: ["pr.close"], actions: [], theme: {} });
     const target = { repo: "a/b", number: 42 };
     const sent = { type: "cf:view:invoke", version: 1, command: "pr.close", args: target };
     const controller = new AbortController();
@@ -423,7 +423,7 @@ describe("the plugin SDK and injected client", () => {
 
   it("cancels an outstanding search, ignores late replies and releases its slot", async () => {
     const { view, deliver, counts, post } = await loadSDK();
-    deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], events: [], theme: {} });
+    deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], theme: {} });
     const listener = vi.fn();
     const stop = view.watch("pr.viewer", {}, listener);
     expect(listener).not.toHaveBeenCalled();
@@ -444,17 +444,14 @@ describe("the plugin SDK and injected client", () => {
     expect(await next).toEqual(result);
   });
 
-  it("keeps one live source through re-renders, and preferences local to the view", async () => {
-    const { post, deliver, counts, useView, usePreference, useDraft, useEvent, view } = await loadSDK();
-    const seen: number[] = [];
-    const first = renderHook((n: number) => { useEvent("threads", () => { seen.push(n); }); return { page: useView(), count: usePreference("count", 0), draft: useDraft("count", 0) }; }, { initialProps: 1 });
+  it("keeps preferences local to the view", async () => {
+    const { post, deliver, counts, useView, usePreference, useDraft, view } = await loadSDK();
+    const first = renderHook(() => ({ page: useView(), count: usePreference("count", 0), draft: useDraft("count", 0) }));
     expect(first.result.current.page).toBeNull();
-    expect(counts("watch")).toBe(0);
-    deliver("snapshot", { instance: "demo/board/global", model: {}, version: 1, actions: [], reads: ["thread.list"], commands: [], theme: {}, events: ["threads"], state: { color: "blue" }, draft: { count: 9 } });
+    deliver("snapshot", { instance: "demo/board/global", model: {}, version: 1, actions: [], reads: ["thread.list"], commands: [], theme: {}, state: { color: "blue" }, draft: { count: 9 } });
     deliver("ping", { id: 42 });
     expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:pong", id: 42 });
     expect(first.result.current.page?.model.threadId).toBeUndefined();
-    expect(counts("watch")).toBe(1);
     expect(await view.open("terminal")).toBe(false);
     expect((await view.invoke("thread.pin", { pinned: false })).ok).toBe(false);
     expect(counts("invoke")).toBe(0);
@@ -475,28 +472,33 @@ describe("the plugin SDK and injected client", () => {
     expect(counts("draft")).toBe(1);
     expect(counts("remember")).toBe(2);
     act(() => { view.remember(null); });
-    deliver("snapshot", { instance: "demo/board/global", model: {}, version: 2, actions: [], theme: {}, events: ["threads"], state: { count: 2 }, draft: { count: 9 } });
+    deliver("snapshot", { instance: "demo/board/global", model: {}, version: 2, actions: [], theme: {}, state: { count: 2 }, draft: { count: 9 } });
     expect(first.result.current.count[0]).toBe(0);
     expect(first.result.current.draft[0]).toBe(10);
-    first.rerender(2);
-    deliver("event", { source: "threads", snapshot: true, event: { threadList: { snapshot: {} } } });
-    expect(seen).toEqual([2]);
-    first.unmount();
-    expect(counts("watch")).toBe(1);
-    expect(counts("unwatch")).toBe(1);
   });
 
-  it("tells an artifact's listener that its source was interrupted", async () => {
-    const tag = document.createElement("script");
-    tag.setAttribute("data-artifact", "");
-    vi.spyOn(document, "currentScript", "get").mockReturnValue(tag);
-    const { deliver, view } = await loadSDK();
+  it("answers cfView.on and useEvent, which were removed, with no data, and says so for each target", async () => {
+    // oxlint-disable-next-line typescript/no-deprecated
+    const { named, deliver, useEvent, view } = await loadSDK();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const snap = { instance: "demo/a", model: {}, version: 1, reads: [], commands: [], actions: [], theme: {} };
+    const said = () => named.filter((m) => m.type === "cf:view:removed").map(({ instance, call, source }) => [instance, call, source]);
     const heard = vi.fn(), failed = vi.fn();
-    view.on("threads", heard, failed);
-    const failure = { error: "denied", revoked: true };
-    deliver("eventError", { source: "threads", failure });
-    expect(failed).toHaveBeenCalledWith(failure);
+    // oxlint-disable-next-line typescript/no-deprecated
+    const off = view.on("threads", heard, failed);
+    expect(failed).not.toHaveBeenCalled(); // not inside the call, whose result the page has not got yet
+    await Promise.resolve();
+    expect(failed).toHaveBeenCalledExactlyOnceWith({ error: "cfView.on was removed from Code Foundry" });
+    deliver("snapshot", snap);
+    // oxlint-disable-next-line typescript/no-deprecated
+    const hook = renderHook(() => { useEvent("gh", heard); });
+    hook.rerender();
+    expect(said()).toEqual([[undefined, "cfView.on", "threads"], ["demo/a", "useEvent", "gh"]]);
+    deliver("snapshot", { ...snap, instance: "demo/b" });
+    expect(said().slice(2)).toEqual([["demo/b", "cfView.on", "threads"], ["demo/b", "useEvent", "gh"]]);
+    off();
     expect(heard).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 });
 

@@ -47,28 +47,32 @@ cf.ready.then(
       $("sub").textContent = e.message;
       document.body.dataset.error = e.message;
     }
-    cf.on(
-      "thread-list",
-      (list) => {
+    cf.watch(
+      "thread.list",
+      { limit: 500 },
+      (r) => {
+        if (!r.ok) {
+          $("threads").textContent = "–";
+          $("waiting").textContent = "–";
+          document.body.dataset.error = r.error;
+          return;
+        }
+        const list = r.data.threads;
         $("threads").textContent = String(list.length);
-        $("waiting").textContent = String(list.filter((t) => t.status === "attention").length);
+        $("waiting").textContent = String(list.filter((t) => t.status === "THREAD_STATUS_NEEDS_ATTENTION").length);
         $("rows").innerHTML = "";
         for (const t of list.slice(0, 3)) {
           const row = document.createElement("div");
           const name = document.createElement("span");
           name.textContent = t.name;
           const st = document.createElement("i");
-          st.textContent = t.status;
+          st.textContent = t.status.replace("THREAD_STATUS_", "").replace("_", " ").toLowerCase();
           row.append(name, st);
           $("rows").append(row);
         }
         document.body.dataset.rows = String(list.length);
       },
-      (e) => {
-        $("threads").textContent = "–";
-        $("waiting").textContent = "–";
-        document.body.dataset.error = e.message;
-      },
+      { select: ["threads.id", "threads.name", "threads.status"] },
     );
   },
   (e) => {

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyContext } from "@/stores/context";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
-import { callFrontend, pagePreferences, reportPageErrors, watchFrontendEvents } from "@/api/plugin";
+import { callFrontend, pagePreferences, reportPageErrors } from "@/api/plugin";
 import { documentFetch } from "@/api/documentFetch";
 import { watchDaemon } from "@/test/pageWatchFakes";
 import { ShellPaneContext } from "@/shell/paneContext";
@@ -12,7 +12,7 @@ import { rememberTab, tabState } from "./pageState";
 import { useMenus } from "./tabMenu";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn(), watchFrontendEvents: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn() }));
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 
 /**
@@ -23,7 +23,7 @@ vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes"))
 
 const A = "reader/file/file:1:/w/a.ts";
 const B = "reader/file/file:1:/w/b.ts";
-const bundle = { entry: "ui/index.html", packageSession: "s", assets: {}, events: ["thread"], reads: ["git.file"], commands: ["thread.pin"] };
+const bundle = { entry: "ui/index.html", packageSession: "s", assets: {}, reads: ["git.file"], commands: ["thread.pin"] };
 const messages: Record<string, unknown>[] = [];
 const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id as string);
 const posts = (type?: string) => messages.filter((m) => m.type === "post").map((m) => m.data as Record<string, unknown>).filter((m) => !type || m.type === "cf:view:" + type);
@@ -74,7 +74,7 @@ beforeEach(() => {
   vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
   vi.mocked(reportPageErrors).mockReset().mockResolvedValue();
   vi.mocked(pagePreferences).mockReset().mockImplementation((instance) => Promise.resolve({ state: JSON.stringify({ of: instance }), shared: "" }));
-  for (const api of [callFrontend, watchFrontendEvents, documentFetch]) vi.mocked(api).mockReset();
+  for (const api of [callFrontend, documentFetch]) vi.mocked(api).mockReset();
   watchDaemon.reset();
 });
 afterEach(() => {
@@ -157,7 +157,7 @@ it("runs no late call for the new target, whose version is the same, and answers
     { type: "cf:view:result", id: 5, ok: false },
     { type: "cf:view:response", id: 7, result: cancelled },
   ]);
-  for (const api of [callFrontend, watchFrontendEvents, documentFetch]) expect(api).not.toHaveBeenCalled();
+  for (const api of [callFrontend, documentFetch]) expect(api).not.toHaveBeenCalled();
   expect(watchDaemon.streams).toEqual([]);
   vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, data: "B" } as never);
   receive(B, { ...call, type: "cf:view:read", id: 6, command: "git.file" });
@@ -185,20 +185,13 @@ it("prefetches for the target in view, and ends that with it", async () => {
 it("ends what the old target has running", async () => {
   const tab = await opened();
   vi.mocked(callFrontend).mockReturnValue(new Promise(() => {}));
-  vi.mocked(watchFrontendEvents).mockImplementation(async function* (_i, _v, _s, signal) {
-    await new Promise<void>((resolve) => { signal.addEventListener("abort", () => { resolve(); }); });
-    yield* [];
-  });
   receive(A, { type: "cf:view:read", id: 1, version: 1, command: "git.file", args: {} });
-  receive(A, { type: "cf:view:watch", source: "thread" });
   await tick();
-  const signals = [vi.mocked(callFrontend).mock.calls[0]?.[1], vi.mocked(watchFrontendEvents).mock.calls[0]?.[3]];
-  expect(signals.map((s) => s?.aborted)).toEqual([false, false]);
+  const signal = vi.mocked(callFrontend).mock.calls[0]?.[1];
+  expect(signal?.aborted).toBe(false);
   tab.rerender(view(B));
   await tick();
-  expect(signals.map((s) => s?.aborted)).toEqual([true, true]);
-  receive(B, { type: "cf:view:watch", source: "thread" });
-  expect(watchFrontendEvents).toHaveBeenLastCalledWith(B, 1, "thread", expect.any(AbortSignal));
+  expect(signal?.aborted).toBe(true);
 });
 
 const failure = () => screen.queryByTestId("page-failure")?.textContent;
@@ -210,6 +203,7 @@ const unloaded = { type: "cf:view:failed", kind: "load", message: "cf-package://
 
 it("says why a page failed, as text under the line, and tells the daemon", async () => {
   render(view(A));
+  expect(messages.find((m) => m.type === "mount")?.srcDoc).toContain('<base href="cf-package://bundle/ui/">');
   receive(undefined, broken);
   await tick();
   expect(screen.getByRole("status").textContent).toBe("Custom view failed");
@@ -267,6 +261,18 @@ it("keeps what went wrong with the target and the version it is of", async () =>
   expect(failure()).toBeUndefined();
   expect(mounts()).toHaveLength(before + 1);
   await tick();
+});
+
+it("says above an installed page that it calls what was removed, while the page stays up", async () => {
+  await opened();
+  receive(A, { type: "cf:view:error", kind: "error", message: "Error: a", where: "" });
+  expect(screen.queryByTestId("page-errors")).toBeNull();
+  receive(A, { type: "cf:view:removed", call: "cfView.on", source: "threads" });
+  fireEvent.click(screen.getByTestId("page-errors"));
+  expect(document.body.textContent).toContain('Use cfView.watch("thread.list", …) instead of cfView.on("threads")');
+  expect(screen.getByTestId("plugin-document")).toBeTruthy();
+  await tick();
+  expect(reported().at(-1)?.[1]).toHaveLength(2);
 });
 
 describe("what is seen of it", () => {

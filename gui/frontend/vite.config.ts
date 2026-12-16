@@ -14,8 +14,7 @@ export default defineConfig({
     // (components/help/guide.ts). The directory, not the file: Vite checks "file.md?raw"
     // itself against the list, and only a parent directory matches it. The plugin tests read
     // the hello demo's captured views the daemon's tests use (src/test/pluginFixtures.ts), and
-    // the page bridge script's test the daemon's script (src/lib/cfBridgeScript.test.ts), and
-    // the bridge sources test the pages skill's field list (src/api/bridgeSourcesDoc.test.ts),
+    // the page bridge script's test the daemon's script (src/lib/cfBridgeScript.test.ts),
     // and the markdown text test the rendered text fixture agent search's daemon side checks
     // too (src/lib/markdownText.test.tsx), and the task items test the cases the daemon's
     // parser checks (src/lib/taskItems.test.tsx), and the shell geometry test the layout

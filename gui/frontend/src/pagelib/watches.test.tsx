@@ -8,7 +8,7 @@ import type { Bridge } from "./bridge";
 Object.defineProperty(document, "fonts", { value: { ready: new Promise(() => undefined) } });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const snap = { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} };
+const snap = { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} };
 const args = { repo: "o/r", number: 4 };
 const settled = () => Promise.resolve();
 

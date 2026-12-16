@@ -192,7 +192,7 @@ a mouse click. Executable plugins still run their normal surface handlers.
 
 ```sh
 code-foundry plugin surface pulse overview --model --json
-code-foundry plugin surface pulse overview --snapshot threads --json
+code-foundry plugin surface pulse overview --read thread.list --json
 code-foundry plugin surface pulse activity --thread "$thread" --model --json
 ```
 

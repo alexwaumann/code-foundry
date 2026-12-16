@@ -5898,7 +5898,6 @@ declare module "@cf/view" {
        * it leaves the commit, and null does with the same sides. */
       commit?: DiffCommit | null;
   }
-  export type Source = "project" | "workspace" | "threads" | "thread" | "gh" | "gitops" | "settings" | "update" | "action" | "plugin";
   export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
       /** Live host controls. Repository preferences require a PR-scoped view. */
       controls?: {
@@ -5938,12 +5937,6 @@ declare module "@cf/view" {
       commands: readonly (keyof PageCommands)[];
       actions: readonly string[];
       requests: readonly string[];
-      events: readonly Source[];
-  }
-  export interface SourceEvent<T = unknown> {
-      source: Source;
-      snapshot: boolean;
-      event: T;
   }
   export type { PatchFile, PatchHunk, PatchBlock } from "@cf/internal/pagelib/patch";
   type MergeMethod = "merge" | "squash" | "rebase";
@@ -6215,10 +6208,9 @@ declare module "@cf/view" {
       prefetchPullRequest(target: PullRequestTarget | null): void;
       getSnapshot: <Model = ViewContext, Location = ViewLocation>() => Snapshot<Model, Location> | null;
       subscribe<Model = ViewContext, Location = ViewLocation>(listener: (snapshot: Snapshot<Model, Location>) => void): () => void;
-      /** Artifact streams report interruption and revocation separately from data. */
-      on<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void, onError?: (failure: {
+      /** @deprecated Removed: it gives no data. Use `watch`. */
+      on(source: string, listener?: (event: never) => void, onError?: (failure: {
           error: string;
-          revoked?: boolean;
       }) => void): () => void;
       /**
        * Keep a small JSON value for one target: 8 KiB at most, across restarts. It replaces the one
@@ -6280,17 +6272,8 @@ declare module "@cf/view" {
   /** Keep a small JSON draft for this target while the tab is hidden, in memory only. Its setter is
    * as that of usePreference. */
   export function useDraft<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void];
-  /** Keep one subscription through re-renders, always delivering to the latest callback. */
-  export function useEvent<T = unknown>(source: Source, listener: (event: SourceEvent<T>) => void): void;
-  export interface ThreadListEvent {
-      threadList: {
-          snapshot?: {
-              threads?: ThreadSummary[];
-          };
-          updated?: ThreadSummary;
-          removedId?: string;
-      };
-  }
+  /** @deprecated Removed: it gives no data. Use `useResource`. */
+  export function useEvent(source: string, _listener?: (event: never) => void): void;
   /**
    * The user's threads with all their fields, the last active first and the archived ones after the
    * others: up to 1000 of each. Null until they are there. For a list of your own, `useResource`

@@ -189,7 +189,7 @@ func TestThreadWatches(t *testing.T) {
 				m := manager(t, d.Deps)
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
-				values, err := m.WatchArtifactResource(ctx, "doc", tc.op, tc.args)
+				values, err := m.WatchData(ctx, plugin.DataCall{Resource: tc.op, Args: tc.args})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -306,7 +306,7 @@ func TestThreadListHearsOnlyItsThreads(t *testing.T) {
 				m := manager(t, d.Deps)
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
-				if _, err := m.WatchArtifactResource(ctx, "doc", "thread.list", args); err != nil {
+				if _, err := m.WatchData(ctx, plugin.DataCall{Resource: "thread.list", Args: args}); err != nil {
 					t.Fatal(err)
 				}
 				for _, s := range steps {
@@ -339,7 +339,7 @@ func TestThreadListThatCannotBeRead(t *testing.T) {
 		m := manager(t, d.Deps)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		values, err := m.WatchArtifactResource(ctx, "doc", "thread.list", `{"project":"later"}`)
+		values, err := m.WatchData(ctx, plugin.DataCall{Resource: "thread.list", Args: `{"project":"later"}`})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -568,7 +568,7 @@ func TestTranscriptWhileClaudeWrites(t *testing.T) {
 		m := manager(t, d.Deps)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		values, err := m.WatchArtifactResource(ctx, "doc", "thread.transcript", `{"id":"s-1"}`)
+		values, err := m.WatchData(ctx, plugin.DataCall{Resource: "thread.transcript", Args: `{"id":"s-1"}`})
 		if err != nil {
 			t.Fatal(err)
 		}

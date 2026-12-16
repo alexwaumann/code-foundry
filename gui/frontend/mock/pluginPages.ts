@@ -105,7 +105,7 @@ export function pageView(dir: string, entry: string, context: PageContext, sessi
     const body = text(posix.join(dir, file));
     if (body !== null) files[file] = { mime: MIME[posix.extname(file)] ?? "text/plain", data: new TextEncoder().encode(body) };
   }
-  return { frontend: { entry, files, contextJson: JSON.stringify(context), events: [], actions: [], reads: readsFor(context.threadId), commands: [], packageSession: session } };
+  return { frontend: { entry, files, contextJson: JSON.stringify(context), actions: [], reads: readsFor(context.threadId), commands: [], packageSession: session } };
 }
 
 const MAX_PREFERENCES = 8 << 10;
