@@ -870,3 +870,43 @@ func TestLaterChangeOnGitHubWins(t *testing.T) {
 		})
 	}
 }
+
+// The first full read of a pull request that is shown already says so when it found something
+// else than what is shown, and only then. Whoever reads it on that takes the copy, so that one
+// read does not lead to the next.
+func TestFirstReadTellsWhatIsNew(t *testing.T) {
+	ctx := context.Background()
+	for _, tt := range []struct {
+		name   string
+		number int
+		edit   func(*PullRequest)
+		want   int
+	}{
+		{"its checks moved since the poll", 1, func(p *PullRequest) { p.Checks = CheckRollup{State: RollupFailure, Total: 2, Passed: 1, Failed: 1} }, 1},
+		{"nothing moved", 1, func(*PullRequest) {}, 0},
+		{"nobody shows it", 6, func(*PullRequest) {}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWriteWorld(t)
+			w.g.edit(fmt.Sprintf("PR_%d", tt.number), tt.edit)
+			details := bus.Subscribe[PullRequestDetailUpdated](w.b, 16)
+			defer details.Close()
+			before := w.w.count("PullRequestFull")
+			for range 2 {
+				if _, err := w.s.FullPullRequest(ctx, "o/r", tt.number, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var told []PullRequestDetailUpdated
+			for len(details.C()) > 0 {
+				told = append(told, <-details.C())
+			}
+			if len(told) != tt.want || tt.want > 0 && told[0] != (PullRequestDetailUpdated{Slug: "o/r", Number: tt.number}) {
+				t.Errorf("told %+v, want %d", told, tt.want)
+			}
+			if n := w.w.count("PullRequestFull") - before; n != 1 {
+				t.Errorf("%d requests, want 1", n)
+			}
+		})
+	}
+}

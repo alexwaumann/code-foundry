@@ -722,8 +722,10 @@ func (s *Store) fetchChecksOnly(ctx context.Context, k fullKey, base fullEntry, 
 }
 
 // fullLanded does what follows a fetch that landed in the cache: SQLite, whoever else shows
-// the pull request, and PullRequestDetailUpdated: when the detail changed, when the fetch
-// ends a failure clients were told about, or always with announce. It returns the detail.
+// the pull request, and PullRequestDetailUpdated: when the detail changed, when the first one
+// has something else than is shown of the pull request (a plugin's checks go by this event),
+// when the fetch ends a failure clients were told about, or always with announce. It returns
+// the detail.
 func (s *Store) fullLanded(ctx context.Context, k fullKey, l landing, announce bool) FullPullRequest {
 	d := l.cur.d
 	if d.PullRequest.State != PullRequestOpen {
@@ -732,9 +734,10 @@ func (s *Store) fullLanded(ctx context.Context, k fullKey, l landing, announce b
 	if err := s.cache.saveActivity(ctx, activityFull+k.String(), l.row.FetchedAt, l.row); err != nil {
 		s.log.Warn("gh cache write failed", "err", err)
 	}
-	s.show(k, l.observed)
+	o := l.observed
+	s.show(k, o)
 	switch {
-	case l.had && !sameFull(l.prev.d, d):
+	case l.had && !sameFull(l.prev.d, d), !l.had && o.changed && !o.first:
 		publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
 	case announce || l.prev.failure != nil:
 		publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number, Unchanged: true})

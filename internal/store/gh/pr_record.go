@@ -469,6 +469,8 @@ type observed struct {
 	// pr is the pull request as it is shown now; changed says that it was not before.
 	pr      PullRequest
 	changed bool
+	// first: nothing was known of it, so nobody shows it yet.
+	first bool
 	// worth is what a detail is worth that came with the answer.
 	worth verdict
 	// said is the answer's fingerprint with this store's own writes over it, sent the last
@@ -490,7 +492,7 @@ func (rs *records) observe(k fullKey, a answer) observed {
 		sent = max(sent, rs.reqSeq.Load())
 	}
 	now := rs.clock()
-	out := observed{sent: sent}
+	out := observed{sent: sent, first: was.ID == ""}
 	out.worth, out.doubtful, out.refused = r.take(a, sent, now)
 	out.pr, out.changed = rs.changed(r, was)
 	if a.poll {
