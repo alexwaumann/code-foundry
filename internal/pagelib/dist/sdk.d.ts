@@ -1346,7 +1346,7 @@ declare module "@cf/internal/pagelib/operations" {
           },
           PullRequestChecks
       ];
-      /** The user's pull requests, the reviews asked of them and their recent activity. */
+      /** The user's pull requests, the reviews asked of them and their recent activity. Each poll moves fetchedAt and projectsFetchedAt, so a watch of all of it gets every row again about once a minute. One that selects the lists without the times hears only when a row changed. */
       "pr.dashboard": [
           {
               /** Also the pull requests of the user's projects, by anyone. */
@@ -6291,9 +6291,13 @@ declare module "@cf/view" {
           removedId?: string;
       };
   }
-  /** Requires the source-wide threads grant. Null until the snapshot arrives. */
+  /**
+   * The user's threads with all their fields, the last active first and the archived ones after the
+   * others: up to 1000 of each. Null until they are there. For a list of your own, `useResource`
+   * of "thread.list" takes filters and only the fields you draw.
+   */
   export function useThreads(): readonly ThreadSummary[] | null;
-  /** Shares the threads grant and stream. Null while loading, undefined if absent. */
+  /** One thread with all its fields. Null while loading, undefined if absent. */
   export function useThread(id: string | undefined): ThreadSummary | null | undefined;
 }
 interface Window { readonly cfView: import("@cf/view").ViewClient }

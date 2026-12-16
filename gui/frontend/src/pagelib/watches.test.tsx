@@ -14,8 +14,13 @@ const settled = () => Promise.resolve();
 
 /** A connected page, with the numbers that its watches have now. */
 async function open(extra: object = {}) {
-  const sdk = await loadSDK();
+  const sdk = await load();
   sdk.deliver("snapshot", { ...snap, ...extra });
+  return sdk;
+}
+
+async function load() {
+  const sdk = await loadSDK();
   const ids = () => sdk.sent("watchResource").map(m => m.id as number);
   const say = (...values: [id: number | undefined, data: unknown][]) => { sdk.deliver("resource", { values: values.map(([id, data]) => ({ id, result: { ok: true, data } })) }); };
   const fail = (id: number | undefined, code: string, ended?: boolean) => { sdk.deliver("resource", { values: [{ id, result: { ok: false, error: code, code }, ended }] }); };
@@ -191,4 +196,42 @@ it("refuses arguments that are no JSON", async () => {
   await settled();
   expect(listener.mock.calls).toEqual([[{ ok: false, code: "invalid", error: "Invalid resource arguments" }]]);
   expect(sent("watchResource")).toEqual([]);
+});
+
+const threadSnap = { reads: ["thread.list", "thread.get"] };
+
+it("puts the active and the archived threads together, with an archived one once while it is in both", async () => {
+  const { useThreads, ids, say, sent } = await open(threadSnap);
+  const { result } = renderHook(useThreads);
+  const other = renderHook(useThreads);
+  expect(sent("watchResource").map(m => m.args)).toEqual([{ limit: 1000 }, { limit: 1000, onlyArchived: true }]);
+  const [active, archived] = ids();
+  say([active, { threads: [{ id: "b" }, { id: "a" }] }]);
+  expect(result.current).toBeNull();
+  say([archived, { threads: [{ id: "c" }] }]);
+  expect(result.current?.map(t => t.id)).toEqual(["b", "a", "c"]);
+  expect(other.result.current?.[0]).toBe(result.current?.[0]);
+  say([archived, { threads: [{ id: "a", archivedAt: "now" }, { id: "c" }] }]);
+  expect(result.current).toEqual([{ id: "b" }, { id: "a", archivedAt: "now" }, { id: "c" }]);
+  other.unmount();
+  expect(result.current).toHaveLength(3);
+});
+
+it("has one thread, null until it is known and undefined where there is none", async () => {
+  const { useThread, ids, say, fail, deliver, sent } = await load();
+  const { result, rerender } = renderHook((id: string | undefined) => useThread(id), { initialProps: undefined as string | undefined });
+  expect(result.current).toBeNull(); // the page does not know its target yet
+  deliver("snapshot", { ...snap, ...threadSnap });
+  expect(result.current).toBeUndefined();
+  rerender("a");
+  expect(result.current).toBeNull();
+  expect(sent("watchResource")[0]).toMatchObject({ command: "thread.list", args: { ids: ["a"], limit: 1 } });
+  say([ids()[0], { threads: [{ id: "a", name: "One" }] }]);
+  expect(result.current).toEqual({ id: "a", name: "One" });
+  fail(ids()[0], "unavailable");
+  expect(result.current).toEqual({ id: "a", name: "One" });
+  say([ids()[0], { threads: [] }]);
+  expect(result.current).toBeUndefined();
+  rerender("b");
+  expect(result.current).toBeNull();
 });

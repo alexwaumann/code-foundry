@@ -93,8 +93,8 @@ export function placeTarget(scope: string, target: string, threadId: string, dep
   return place(target.slice(cut + 1), threadId, deps);
 }
 
-/** What a page may read here: not what needs a thread's tab or the page to be held open. */
-const READS = [...pageOperations].flatMap(([name, op]) => (op.kind === "read" && !op.needs && !op.whileOpen ? [name] : []));
+/** What a page may read here: what needs a thread only if it has one, and not what needs the page to be held open. */
+const readsFor = (threadId?: string) => [...pageOperations].flatMap(([name, op]) => (op.kind === "read" && (!op.needs || (op.needs === "thread" && threadId)) && !op.whileOpen ? [name] : []));
 
 /** The document of a surface, and the files beside it that it names. */
 export function pageView(dir: string, entry: string, context: PageContext, session: string, text: (path: string) => string | null): PageView {
@@ -105,7 +105,7 @@ export function pageView(dir: string, entry: string, context: PageContext, sessi
     const body = text(posix.join(dir, file));
     if (body !== null) files[file] = { mime: MIME[posix.extname(file)] ?? "text/plain", data: new TextEncoder().encode(body) };
   }
-  return { frontend: { entry, files, contextJson: JSON.stringify(context), events: [], actions: [], reads: READS, commands: [], packageSession: session } };
+  return { frontend: { entry, files, contextJson: JSON.stringify(context), events: [], actions: [], reads: readsFor(context.threadId), commands: [], packageSession: session } };
 }
 
 const MAX_PREFERENCES = 8 << 10;

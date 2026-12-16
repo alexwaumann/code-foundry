@@ -24,30 +24,10 @@
   /** @typedef {{error: string, revoked?: boolean}} EventFailure */
   /** @type {Map<string, Map<(value: SourceEvent) => void, ((failure: EventFailure) => void) | undefined>>} */
   const sources = new Map();
-  // A vanilla listener can own the feed before the first React component
-  // mounts. Keep one index for the lifetime of the source, including captures.
-  /** @typedef {import("../../pagelib/view").ThreadSummary} ThreadSummary */
-  /** @type {Map<string, ThreadSummary> | undefined} */
-  let threads;
-  /** @type {ThreadSummary[] | undefined} */
-  let rows;
   /** @param {SourceEvent} msg */
   function deliver(msg) {
     const group = sources.get(msg.source);
     if (!group) return;
-    if (msg.source === "threads") {
-      const { threadList } = /** @type {Partial<import("../../pagelib/view").ThreadListEvent>} */ (msg.event);
-      if (threadList?.snapshot) {
-        threads = new Map();
-        for (const t of threadList.snapshot.threads ?? []) threads.set(t.id, t);
-        rows = undefined;
-      } else if (threadList?.updated) {
-        threads?.set(threadList.updated.id, threadList.updated);
-        rows = undefined;
-      } else if (threadList?.removedId && threads?.delete(threadList.removedId)) {
-        rows = undefined;
-      }
-    }
     for (const listener of group.keys()) listener(msg);
   }
   // WebKit mutes an error that this document does not catch ("Script error.", with no place),
@@ -812,15 +792,6 @@
     },
     getSnapshot() { return snapshot ?? null; },
     // Internal snapshots for @cf/view. A detail never needs a list copy.
-    getThreads() {
-      if (!threads) return null;
-      return rows ??= [...threads.values()];
-    },
-    /** @param {string | undefined} id */
-    getThread(id) {
-      if (!threads) return null;
-      return id ? threads.get(id) : undefined;
-    },
     /** @param {(snapshot: Snapshot) => void} listener */
     subscribe(listener) {
       listeners.add(listener);
@@ -839,10 +810,6 @@
       return () => {
         if (!group.delete(listener) || group.size) return;
         sources.delete(source);
-        if (source === "threads") {
-          threads = undefined;
-          rows = undefined;
-        }
         if (loading.delete(source)) reportPaint();
         if (snapshot?.events.includes(source)) send("unwatch", { source });
       };
@@ -982,10 +949,6 @@
       for (const event of msg.events) deliver({ source: msg.source, event, snapshot: true });
       reportPaint();
     } else if (msg?.type === "cf:view:eventError" && artifact) {
-      if (msg.source === "threads") {
-        threads = undefined;
-        rows = undefined;
-      }
       const group = sources.get(msg.source);
       if (group) for (const notify of group.values()) notify?.(msg.failure);
     } else if (msg?.type === "cf:view:event") {
