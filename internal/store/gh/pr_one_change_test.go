@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -159,6 +160,88 @@ func TestNoRequestBetweenAStateAndItsEvent(t *testing.T) {
 		if got := title(n); got != "new" {
 			t.Errorf("#%d reads %q after the poll", n, got)
 		}
+	}
+}
+
+// A poll lets a write in between two of its requests. When the write replies, clients were told
+// of all that reads have by then, be it from the write or from the poll so far: whoever waits for
+// the reply then goes on with what it shows (plugin.SettlePageWatches).
+func TestAWriteRepliesAfterEveryEvent(t *testing.T) {
+	ctx := context.Background()
+	w := newWriteWorld(t)
+	shown := func(n int) string {
+		p, err := w.s.PullRequestSummary(ctx, "o/r", n)
+		if err != nil {
+			t.Error(err)
+		}
+		return fmt.Sprintf("%s, draft %v", p.Title, p.Draft)
+	}
+	told := map[int]string{}
+	for n := 1; n <= 3; n++ {
+		told[n] = shown(n)
+		w.g.edit(fmt.Sprintf("PR_%d", n), func(p *PullRequest) { p.Title, p.UpdatedAt = "new", p.UpdatedAt.Add(time.Minute) })
+	}
+	q := bus.NewQueue(w.b, 0, func() {})
+	defer q.Close()
+	q.Listen(reflect.TypeFor[PullRequestUpdated]())
+	// hear notes what each one that an event is about shows now.
+	hear := func() {
+		for _, c := range q.Take() {
+			for _, e := range c.Events {
+				n := e.Value.(PullRequestUpdated).Number
+				told[n] = shown(n)
+			}
+		}
+	}
+	// What the store reads again after the write may still go out while the test looks.
+	var mu sync.Mutex
+	var sent []string
+	requests := 0
+	replied := make(chan struct{})
+	w.s.detailBatch = 1
+	w.w.setDoc(func(op, doc string, vars map[string]any) (json.RawMessage, error) {
+		mu.Lock()
+		sent = append(sent, op)
+		mu.Unlock()
+		if op != "PullRequestDetails" {
+			return w.g.respond(op, doc, vars)
+		}
+		if requests++; requests < 3 {
+			hear()
+		}
+		switch requests {
+		case 2:
+			go func() {
+				defer close(replied)
+				if _, err := w.s.SetPullRequestDraft(ctx, "o/r", 1, true); err != nil {
+					t.Error(err)
+				}
+				hear()
+				for n, was := range told {
+					if now := shown(n); now != was {
+						t.Errorf("the write replies while #%d reads %q and nobody was told", n, now)
+					}
+				}
+			}()
+			waitFor(t, "the write to wait for its turn", func() bool {
+				w.s.mu.Lock()
+				defer w.s.mu.Unlock()
+				return len(w.s.queue) == 1
+			})
+		case 3:
+			<-replied
+		}
+		return w.g.respond(op, doc, vars)
+	})
+	w.poll(t)
+	mu.Lock()
+	defer mu.Unlock()
+	i := slices.Index(sent, "PullRequestDetails")
+	if want := []string{"PullRequestDetails", "PullRequestDetails", "ConvertToDraft", "PullRequestDetails"}; i < 0 || !slices.Equal(sent[i:min(i+len(want), len(sent))], want) {
+		t.Errorf("sent %v, want the write before the last %v", sent, want)
+	}
+	if told[1] != "new, draft true" {
+		t.Errorf("#1 read %q when the write replied", told[1])
 	}
 }
 
