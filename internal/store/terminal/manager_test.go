@@ -136,11 +136,18 @@ func TestPrintfOutputAndExit(t *testing.T) {
 	defer updates.Close()
 	m := newTestManager(t, Options{Bus: b})
 
+	atExit := make(chan Terminal, 1)
 	term, err := m.Create(ctx, Spec{
 		Argv:   []string{"/bin/sh", "-c", `printf '\033]2;my title\007\033[1;31mred\033[0m plain\r\n'; sleep 0.3; exit 3`},
 		Cols:   60,
 		Rows:   10,
 		Labels: map[string]string{"k": "v"},
+		Observer: func(id string, ev ObserveEvent) {
+			if ev.Exited != nil {
+				got, _ := m.Get(ctx, id)
+				atExit <- got
+			}
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -168,6 +175,9 @@ func TestPrintfOutputAndExit(t *testing.T) {
 		t.Errorf("replayed screen = %q, want it to contain %q", text, "red plain")
 	}
 
+	if got := <-atExit; got.State != StateExited {
+		t.Errorf("Get as the exit is announced = %+v", got)
+	}
 	got, err := m.Get(ctx, term.ID)
 	if err != nil {
 		t.Fatal(err)

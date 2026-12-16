@@ -364,9 +364,9 @@ func (a *actor) finish() {
 	a.cur.State = StateExited
 	a.cur.ExitCode = code
 	a.cur.ExitedAt = a.opts.Now()
+	a.publish() // first: whoever hears of the exit below may ask Get about it at once
 	a.broadcast(AttachEvent{Exited: &Exit{Code: code}})
 	a.observe(ObserveEvent{Exited: &Exit{Code: code}})
-	a.publish()
 	a.log.Info("terminal exited", "code", code)
 }
 

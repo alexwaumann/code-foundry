@@ -140,6 +140,25 @@ func newRealGit(t *testing.T, mutate ...func(*Options)) (*env, *realRepo) {
 	return e, r
 }
 
+// setupEnded waits for thread id's setup stage itself to end, and returns the thread. It
+// fails unless the setup ended in phase want. It has no time limit of its own: the stage
+// runs many git processes, and the tests run theirs side by side, so how long it takes says
+// how busy the machine is. One that hangs is in the stacks of go test's timeout.
+func (e *env) setupEnded(id string, want SetupPhase) Thread {
+	e.t.Helper()
+	if err := e.m.waitSetup(e.t.Context(), id); err != nil {
+		e.t.Fatal(err)
+	}
+	s, err := e.m.Get(e.t.Context(), id)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if s.Setup.Phase != want {
+		e.t.Fatalf("the setup ended in phase %v, want %v: %+v", s.Setup.Phase, want, s.Setup)
+	}
+	return s
+}
+
 // waitPidIn waits for a pid in the file.
 func waitPidIn(t *testing.T, path string) int {
 	t.Helper()
@@ -207,7 +226,7 @@ func TestCancelKillsARealWorktreeAdd(t *testing.T) {
 	if _, err := e.m.RetrySetup(e.ctx(), s.ID); err != nil {
 		t.Fatal(err)
 	}
-	done := e.waitFor(s.ID, "the retry to land", func(s Thread) bool { return s.Setup.Phase == SetupDone })
+	done := e.setupEnded(s.ID, SetupDone)
 	if done.Branch != "cf/real" || !isDir(done.WorktreePath) {
 		t.Errorf("placed on %q at %q", done.Branch, done.WorktreePath)
 	}
@@ -314,7 +333,7 @@ func TestCleanupOfARealWorktree(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				s = e.waitFor(s.ID, "the setup to fail", func(s Thread) bool { return s.Setup.Phase == SetupFailed })
+				s = e.setupEnded(s.ID, SetupFailed)
 				if !isDir(s.WorktreePath) {
 					t.Fatalf("no worktree: %+v", s.Setup)
 				}
@@ -345,7 +364,7 @@ func TestRetrySeesWhatTheUserJustFixed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s = e.waitFor(s.ID, "the setup to fail", func(s Thread) bool { return s.Setup.Phase == SetupFailed })
+	s = e.setupEnded(s.ID, SetupFailed)
 	if !strings.Contains(s.Setup.Error, "main checkout") {
 		t.Fatalf("error %q", s.Setup.Error)
 	}
@@ -353,9 +372,9 @@ func TestRetrySeesWhatTheUserJustFixed(t *testing.T) {
 	if _, err := e.m.RetrySetup(e.ctx(), s.ID); err != nil {
 		t.Fatal(err)
 	}
-	done := e.waitFor(s.ID, "the retry to end", func(s Thread) bool { return s.Setup.Phase != SetupRunning })
-	if done.Setup.Phase != SetupDone || done.Branch != "main" {
-		t.Errorf("setup %+v", done.Setup)
+	done := e.setupEnded(s.ID, SetupDone)
+	if done.Branch != "main" {
+		t.Errorf("on %q, setup %+v", done.Branch, done.Setup)
 	}
 }
 
@@ -430,7 +449,7 @@ func TestRetryChecksOutOriginsBranch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s = e.waitFor(s.ID, "the setup to fail", func(s Thread) bool { return s.Setup.Phase == SetupFailed })
+	s = e.setupEnded(s.ID, SetupFailed)
 	if !s.Setup.step(SetupStepName, "").Existing {
 		t.Fatalf("name step %+v", s.Setup.step(SetupStepName, ""))
 	}
@@ -438,7 +457,7 @@ func TestRetryChecksOutOriginsBranch(t *testing.T) {
 	if _, err := e.m.RetrySetup(e.ctx(), s.ID); err != nil {
 		t.Fatal(err)
 	}
-	r.checkedOutOrigins(e.waitFor(s.ID, "the retry to land", func(s Thread) bool { return s.Setup.Phase != SetupRunning }), "feat/x", tip)
+	r.checkedOutOrigins(e.setupEnded(s.ID, SetupDone), "feat/x", tip)
 }
 
 // The same for a typed branch that appeared on origin after the first run: it is what a
@@ -450,7 +469,7 @@ func TestRetryChecksOutATypedBranchThatAppeared(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s = e.waitFor(s.ID, "the setup to fail", func(s Thread) bool { return s.Setup.Phase == SetupFailed })
+	s = e.setupEnded(s.ID, SetupFailed)
 	if s.Setup.step(SetupStepName, "").Existing {
 		t.Fatalf("name step %+v", s.Setup.step(SetupStepName, ""))
 	}
@@ -459,7 +478,7 @@ func TestRetryChecksOutATypedBranchThatAppeared(t *testing.T) {
 	if _, err := e.m.RetrySetup(e.ctx(), s.ID); err != nil {
 		t.Fatal(err)
 	}
-	done := e.waitFor(s.ID, "the retry to land", func(s Thread) bool { return s.Setup.Phase != SetupRunning })
+	done := e.setupEnded(s.ID, SetupDone)
 	r.checkedOutOrigins(done, "feat/y", tip)
 	if !done.Setup.step(SetupStepName, "").Existing {
 		t.Errorf("name step %+v", done.Setup.step(SetupStepName, ""))
@@ -476,7 +495,7 @@ func TestRetryDoesNotLandInAnUnrelatedThreadsWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a = e.waitFor(a.ID, "the setup to fail", func(s Thread) bool { return s.Setup.Phase == SetupFailed })
+	a = e.setupEnded(a.ID, SetupFailed)
 	if got := a.Setup.step(SetupStepName, "").Branch; got != "fix/login" {
 		t.Fatalf("named %q", got)
 	}
@@ -488,7 +507,7 @@ func TestRetryDoesNotLandInAnUnrelatedThreadsWorktree(t *testing.T) {
 	if _, err := e.m.RetrySetup(e.ctx(), a.ID); err != nil {
 		t.Fatal(err)
 	}
-	done := e.waitFor(a.ID, "the retry to land", func(s Thread) bool { return s.Setup.Phase != SetupRunning })
+	done := e.setupEnded(a.ID, SetupDone)
 	if done.Branch != "fix/login-2" || done.WorktreePath == b.WorktreePath {
 		t.Errorf("A on %q at %q, B at %q", done.Branch, done.WorktreePath, b.WorktreePath)
 	}
@@ -518,7 +537,7 @@ func TestCleanupTakesALocalBranchOfOrigins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.waitFor(s.ID, "the setup to fail", func(s Thread) bool { return s.Setup.Phase == SetupFailed })
+	e.setupEnded(s.ID, SetupFailed)
 	if _, err := e.m.DiscardSetup(e.ctx(), s.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -537,7 +556,7 @@ func TestRetryAfterAFailedStartKeepsTheWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s = e.waitFor(s.ID, "the setup to fail", func(s Thread) bool { return s.Setup.Phase == SetupFailed })
+	s = e.setupEnded(s.ID, SetupFailed)
 	note := filepath.Join(s.WorktreePath, "note.txt")
 	if err := os.WriteFile(note, []byte("mine\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -546,7 +565,7 @@ func TestRetryAfterAFailedStartKeepsTheWorktree(t *testing.T) {
 	if _, err := e.m.RetrySetup(e.ctx(), s.ID); err != nil {
 		t.Fatal(err)
 	}
-	done := e.waitFor(s.ID, "the retry to land", func(s Thread) bool { return s.Setup.Phase == SetupDone })
+	done := e.setupEnded(s.ID, SetupDone)
 	if done.WorktreePath != s.WorktreePath {
 		t.Errorf("cwd %q, was %q", done.WorktreePath, s.WorktreePath)
 	}

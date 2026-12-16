@@ -72,22 +72,26 @@ func TestConfigRewriteRefreshesUpstream(t *testing.T) {
 	})
 }
 
-// settle waits until no debounce timer is armed and the scheduler has nothing queued
-// or running, so what a test does next is not absorbed into earlier work.
+// settle waits until no debounce timer is armed or firing and the scheduler has nothing
+// queued or running, so what a test does next is not absorbed into earlier work. The two are
+// looked at as one: a key goes from a timer to the scheduler, and a running job may arm a
+// timer, so looked at one after the other each can be idle while the key is in the other.
 func (h *harness) settle() {
 	h.t.Helper()
 	g := h.store
 	idle := func() bool {
-		for _, d := range []*debouncer{g.deb, g.treeDeb, g.touch} {
+		debs := []*debouncer{g.deb, g.treeDeb, g.touch}
+		for _, d := range debs {
 			d.mu.Lock()
-			n := len(d.timers)
-			d.mu.Unlock()
-			if n > 0 {
-				return false
-			}
+			defer d.mu.Unlock()
 		}
 		g.sched.mu.Lock()
 		defer g.sched.mu.Unlock()
+		for _, d := range debs {
+			if len(d.timers) > 0 || d.firing > 0 {
+				return false
+			}
+		}
 		for _, st := range g.sched.jobs {
 			if st.queued || st.running || st.rerun {
 				return false
@@ -96,14 +100,9 @@ func (h *harness) settle() {
 		return true
 	}
 	deadline := time.Now().Add(20 * time.Second)
-	for stable := 0; stable < 3; {
+	for !idle() {
 		if time.Now().After(deadline) {
 			h.t.Fatal("the store did not settle")
-		}
-		if idle() {
-			stable++
-		} else {
-			stable = 0
 		}
 		time.Sleep(5 * time.Millisecond)
 	}

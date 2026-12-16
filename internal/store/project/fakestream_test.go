@@ -16,9 +16,9 @@ import (
 
 // fakeStream is the event source of every store test that is not about FSEvents
 // itself. It delivers nothing on its own: the test makes a change on disk, then calls
-// harness.fsChanged, which diffs the stream's roots against the last scan and sends the
-// difference on the store's event channel, the way FSEvents reports it (one event per
-// file, flags for what happened to it). So a test of what a git operation leads to does
+// harness.fsChanged, which diffs the stream's roots against the last scan and hands the
+// store the difference, the way FSEvents reports it (one event per file, flags for what
+// happened to it). So a test of what a git operation leads to does
 // not depend on how fast fseventsd delivers; the tests in fsevents_test.go keep a real
 // stream.
 //
@@ -94,21 +94,17 @@ func (f *fakeStream) running() []string {
 	return slices.Clone(f.paths)
 }
 
-// changed rescans the running stream's roots and sends what changed since the last
-// scan as one batch. It returns the batch (empty: nothing changed, nothing sent).
+// changed rescans the running stream's roots and returns what changed since the last scan
+// as one batch (empty: nothing changed).
 func (f *fakeStream) changed() []fsevents.Event {
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	next := map[string]scanEntry{}
 	for _, root := range f.paths {
 		scanInto(next, root)
 	}
 	evs := diffScans(f.scan, next)
 	f.scan = next
-	ch := f.events
-	f.mu.Unlock()
-	if len(evs) > 0 && ch != nil {
-		ch <- evs
-	}
 	return evs
 }
 
@@ -185,13 +181,16 @@ func diffScans(prev, next map[string]scanEntry) []fsevents.Event {
 
 // fsChanged sends the store what changed on disk under the stream's roots since the
 // last call (or the stream's start), as FSEvents would. A test calls it after each
-// change it wants the store to see through the stream.
+// change it wants the store to see through the stream. The batch is routed when it returns,
+// not waiting on the event channel, so a settle that follows waits for what it leads to.
 func (h *harness) fsChanged() {
 	h.t.Helper()
 	if h.fake == nil {
 		h.t.Fatal("fsChanged: this harness runs a real FSEvents stream")
 	}
-	h.fake.changed()
+	if evs := h.fake.changed(); len(evs) > 0 {
+		h.store.onEvents(evs)
+	}
 }
 
 // waitStreamRunning waits until the store's stream runs over paths satisfying pred: the

@@ -266,6 +266,7 @@ type debouncer struct {
 	window time.Duration
 	timers map[jobKey]stopper
 	fire   func(jobKey)
+	firing int // expired timers whose fire has not returned: their keys are in no timer
 	closed bool
 	// after arms a timer: time.AfterFunc, or a test's clock (setClock).
 	after func(time.Duration, func()) stopper
@@ -306,9 +307,15 @@ func (d *debouncer) triggerWindow(k jobKey, window time.Duration) {
 			delete(d.timers, k)
 		}
 		fire := mine && !d.closed
+		if fire {
+			d.firing++
+		}
 		d.mu.Unlock()
 		if fire {
 			d.fire(k)
+			d.mu.Lock()
+			d.firing--
+			d.mu.Unlock()
 		}
 	})
 	d.timers[k] = t
