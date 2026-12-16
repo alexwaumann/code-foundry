@@ -28,6 +28,10 @@ These reads share the host's
 GitHub cache. Handle missing data, `lastError`, disabled dashboards and
 truncated lists. A successful read can return stale data during a refresh.
 
+Two reads can hold the same pull request, and their answers can arrive in any order. Keep the one
+with the higher `revision`: it grows whenever a field of `PullRequest` changes, in every read
+alike. Tell pull requests apart by `nodeId`, which stays when a repository is renamed.
+
 ```js
 const stop = cfView.watch("pr.dashboard", {}, result => {
   if (!result.ok) return showError(result.error)

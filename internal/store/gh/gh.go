@@ -286,6 +286,10 @@ type PullRequest struct {
 	// Partial is set while only the poll's fingerprint is known (the detail fetch is
 	// pending or failed): Title and the detail fields are empty.
 	Partial bool `json:"partial,omitempty"`
+	// Revision orders what the store said about this pull request: it grows with every change
+	// of the fields above (records.changed), and the same one has the same fields. Not in
+	// SQLite; zero in a row that no record has filled.
+	Revision int64 `json:"-"`
 }
 
 // Review is one reviewer's latest review.

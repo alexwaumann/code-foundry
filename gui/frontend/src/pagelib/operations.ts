@@ -1885,6 +1885,8 @@ export interface PullRequest {
   reviewRequests: string[];
   partial: boolean;
   baseSha: string;
+  nodeId: string;
+  revision: number;
 }
 
 export type ReviewDecision = "REVIEW_DECISION_UNSPECIFIED" | "REVIEW_DECISION_APPROVED" | "REVIEW_DECISION_CHANGES_REQUESTED" | "REVIEW_DECISION_REVIEW_REQUIRED";

@@ -295,6 +295,13 @@ message PullRequest {
   // side of its diff is the merge base of this and head_sha). Empty in a cache written
   // before it was fetched, until the next detail fetch.
   string base_sha = 28;
+  // GitHub's node id: the same pull request also when its repository has another name.
+  string node_id = 29;
+  // Which of two answers about this pull request is the newer: the one with the higher
+  // revision, whichever message it came in and whenever it arrived. With the same one, every
+  // field of this message is the same. It goes on growing when the daemon restarts. A whole
+  // number, as a double so that JSON has it as a number. 0: the daemon knows of no order.
+  double revision = 30;
 }
 
 message PullRequestReview {

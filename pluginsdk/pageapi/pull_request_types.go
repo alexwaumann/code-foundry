@@ -68,6 +68,11 @@ type PullRequest struct {
 	ReviewRequests    []string            `json:"reviewRequests"`
 	Partial           bool                `json:"partial"`
 	BaseSHA           string              `json:"baseSha"`
+	// NodeID is GitHub's: the same pull request also when its repository has another name.
+	NodeID string `json:"nodeId"`
+	// Revision is a whole number that grows when a field above changes. Of two answers about
+	// one pull request, from any operations, the one with the higher revision is the newer.
+	Revision float64 `json:"revision"`
 }
 
 type ReviewDecision string

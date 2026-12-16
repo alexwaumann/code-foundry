@@ -176,6 +176,7 @@ type record struct {
 	// row of SQLite is still what GitHub has (vouches).
 	polledAt, movedAt time.Time
 	used              uint64 // for pruning
+	revision          int64  // PullRequest.Revision
 }
 
 // ownWrite is a change that this store made. GitHub may answer with what was before it for a
@@ -232,7 +233,7 @@ func latest(a, b time.Time) time.Time {
 // shown is the pull request as everything shows it.
 func (r *record) shown() PullRequest {
 	p := r.pr
-	p.Partial = r.rest == told{}
+	p.Partial, p.Revision = r.rest == told{}, r.revision
 	if !r.wrote.none() && r.wrote.updatedAt.After(p.UpdatedAt) {
 		p.UpdatedAt = r.wrote.updatedAt
 	}
@@ -419,6 +420,11 @@ type records struct {
 	byID  map[string]*record
 	byKey map[fullKey]*record
 	used  uint64
+	// revision is the last one given. All records share the count, so one that was dropped
+	// and comes back, or that takes over another's name, does not start over. It starts at the
+	// time in microseconds: a client that knows the pull requests of the daemon's last run
+	// sees them grow, since no run gives out one a microsecond.
+	revision int64
 	// reqSeq is Store.reqSeq (nil counts as nothing sent), now the clock, and canonical the
 	// name that GitHub uses now for a repository the store knows by another ("" when it is
 	// the same).
@@ -455,8 +461,7 @@ func (rs *records) observe(k fullKey, a answer) observed {
 	now := rs.clock()
 	out := observed{sent: sent}
 	out.worth, out.doubtful, out.refused = r.take(a, sent, now)
-	out.pr = r.shown()
-	out.changed = !samePullRequestValue(was, out.pr)
+	out.pr, out.changed = rs.changed(r, was)
 	if a.poll {
 		out.said = fingerprintOf(a.pr)
 		out.said.HasChecks = a.has&hasChecks != 0
@@ -506,8 +511,23 @@ func (rs *records) write(k fullKey, w ownWrite) observed {
 		r.wrote.sent = rs.reqSeq.Load()
 	}
 	r.movedAt = r.wrote.at
+	p, changed := rs.changed(r, was)
+	return observed{pr: p, changed: changed}
+}
+
+// changed is r's pull request as it is shown now, with its next revision if that is not how it
+// was shown. Everything that writes to a record ends with it. rs.mu is held.
+func (rs *records) changed(r *record, was PullRequest) (PullRequest, bool) {
 	p := r.shown()
-	return observed{pr: p, changed: !samePullRequestValue(was, p)}
+	if samePullRequestValue(was, p) {
+		return p, false
+	}
+	if rs.revision == 0 {
+		rs.revision = rs.clock().UnixMicro()
+	}
+	rs.revision++
+	r.revision, p.Revision = rs.revision, rs.revision
+	return p, true
 }
 
 // edit changes k's record in place: what a write changed besides (a count, a review).
@@ -521,8 +541,8 @@ func (rs *records) edit(k fullKey, fn func(*PullRequest)) observed {
 	p.UpdatedAt, p.Partial = r.pr.UpdatedAt, r.pr.Partial
 	r.pr = p
 	r.movedAt = rs.clock()
-	p = r.shown()
-	return observed{pr: p, changed: !samePullRequestValue(was, p)}
+	p, changed := rs.changed(r, was)
+	return observed{pr: p, changed: changed}
 }
 
 // wroteTo says that this store changed k in a way that only a read can show.

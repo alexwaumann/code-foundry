@@ -195,7 +195,8 @@ requests across GitHub, in any repository:
   behind, dirty, unstable…; "" when unknown), `createdAtMs`, `updatedAtMs`,
   `mergedAtMs`, `additions`, `deletions`, `changedFiles`, `comments`, `reviewRequests`
   (logins and org/team),
-  `partial` (true: only the number is known yet, the title comes later).
+  `partial` (true: only the number is known yet, the title comes later), `nodeId` (the same
+  also after the repository is renamed), `revision` (higher in the newer of two answers).
 - Green: `checks.state` success, `draft` false, `mergeable` not conflicting.
 - A merge from the app moves the PR to `recentlyMerged` at once; still update the row from
   the merge's own result.

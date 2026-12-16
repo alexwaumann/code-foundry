@@ -169,6 +169,7 @@ func TestRecordOrdersAnswers(t *testing.T) {
 				sent.Store(st.sent)
 				st.a.seq = st.seq
 				o := rs.observe(fullKey{}, st.a)
+				st.want.Revision = o.pr.Revision // TestRevisionOrdersWhatIsShown
 				if o.worth != st.worth {
 					t.Errorf("answer %d is worth %v, want %v", i+1, o.worth, st.worth)
 				}
@@ -271,6 +272,60 @@ func TestRecordCommitsAreOfOneRead(t *testing.T) {
 		if head, base := rs.commits(k); head != st.head || base != st.base {
 			t.Errorf("after answer %d: %s and %q, want %s and %q", i+1, head, base, st.head, st.base)
 		}
+	}
+}
+
+// The revision grows with every change of what is shown and with nothing else, over a record that
+// was dropped, another that takes the name, and a restart.
+func TestRevisionOrdersWhatIsShown(t *testing.T) {
+	t0 := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	var sent atomic.Uint64
+	now := t0
+	clock := func() time.Time { return now }
+	rs := &records{reqSeq: &sent, now: clock}
+	k := fullKey{"o/r", 1}
+	base := fakePR("PR_1", "o/r", 1, t0)
+	ticked := base
+	ticked.Checks.Passed++
+	var last int64
+	var shown PullRequest
+	for _, st := range []struct {
+		name string
+		do   func() observed
+		grow bool
+	}{
+		{"the first read", func() observed { return rs.observe(k, readAnswer(base, sent.Add(1), now)) }, true},
+		{"the same again", func() observed { return rs.observe(k, readAnswer(base, sent.Add(1), now)) }, false},
+		{"a check in the fast poll", func() observed {
+			return rs.observe(k, hotAnswer(hotNode{fingerprintOf(ticked), ticked.Draft, ticked.Mergeable, ticked.MergeStateStatus}, sent.Add(1), now))
+		}, true},
+		{"and back", func() observed { return rs.observe(k, readAnswer(base, sent.Add(1), now)) }, true},
+		{"a write of the app", func() observed {
+			return rs.write(k, ownWrite{state: PullRequestClosed, updatedAt: t0.Add(time.Second)})
+		}, true},
+		{"a comment of the user", func() observed { return rs.edit(k, func(p *PullRequest) { p.Comments++ }) }, true},
+		{"an edit of nothing", func() observed { return rs.edit(k, func(*PullRequest) {}) }, false},
+		{"another pull request with the name", func() observed {
+			return rs.observe(fullKey{}, readAnswer(fakePR("PR_2", "o/r", 1, t0), sent.Add(1), now))
+		}, true},
+		{"the first one after it was dropped", func() observed {
+			rs.prune(0, nil)
+			return rs.observe(k, readAnswer(base, sent.Add(1), now))
+		}, true},
+		{"after a restart", func() observed {
+			now = now.Add(time.Second)
+			rs = &records{reqSeq: &sent, now: clock}
+			return rs.observe(k, rowAnswer(base, t0))
+		}, true},
+	} {
+		o := st.do()
+		if grew := o.pr.Revision > last; grew != st.grow || o.changed != st.grow || !grew && o.pr.Revision != last {
+			t.Errorf("%s: from revision %d to %d, changed %v; want it to grow: %v", st.name, last, o.pr.Revision, o.changed, st.grow)
+		}
+		last, shown = o.pr.Revision, o.pr
+	}
+	if got := rs.shown(PullRequest{ID: "PR_1"}); got.Revision != shown.Revision {
+		t.Errorf("a list's row has revision %d, the record %d", got.Revision, shown.Revision)
 	}
 }
 

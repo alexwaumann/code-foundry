@@ -3351,6 +3351,14 @@
         {
           "name": "baseSha",
           "type": "string"
+        },
+        {
+          "name": "nodeId",
+          "type": "string"
+        },
+        {
+          "name": "revision",
+          "type": "number"
         }
       ]
     },

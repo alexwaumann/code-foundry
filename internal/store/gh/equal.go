@@ -89,8 +89,11 @@ func samePullRequestsStrictNil(a, b []PullRequest) bool {
 
 func sameID(a, b PullRequest) bool { return a.ID == b.ID }
 
+// samePullRequestValue includes the revision: a pull request that changed and changed back is
+// published again, or a client that saw what was between would keep it.
 func samePullRequestValue(a, b PullRequest) bool {
-	return a.ID == b.ID &&
+	return a.Revision == b.Revision &&
+		a.ID == b.ID &&
 		a.Number == b.Number &&
 		a.Title == b.Title &&
 		a.Author == b.Author &&
