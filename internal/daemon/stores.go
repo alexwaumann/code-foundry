@@ -149,6 +149,10 @@ type stores struct {
 	// stopBranchLinks stops the glue that links each thread to the pull requests on its
 	// branches, from the GitHub store's cached lists (linked_prs_branch.go).
 	stopBranchLinks func()
+	// stopOpenedPRs, stopPushedHeads and stopMergedFetches stop the glue that tells the GitHub
+	// store of pull requests and pushes it did not make, and the project store of merges
+	// (opened_prs.go, pushed_heads.go, merged_fetch.go).
+	stopOpenedPRs, stopPushedHeads, stopMergedFetches func()
 	// stopGitHubNotifications stops the glue that posts the GitHub notifications and
 	// withdraws them (github_notifications.go).
 	stopGitHubNotifications func()
@@ -463,6 +467,9 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 		enabled: autoPullEnabled(s.settings), threads: s.thread.Snapshot, actions: s.action.Snapshot, ops: s.gitops,
 	}))
 	s.stopBranchLinks = startBranchLinks(ctx, log.With("store", "thread"), s.thread, s.project.Snapshot, s.gh, s.bus)
+	s.stopOpenedPRs = startOpenedPullRequests(ctx, log.With("store", "gh"), s.gh, s.bus)
+	s.stopPushedHeads = startPushedHeads(ctx, log.With("store", "gh"), s.project.Snapshot, s.gh, s.bus, pushedHeadDelay)
+	s.stopMergedFetches = startMergedFetches(ctx, log.With("store", "project"), s.project.Snapshot, s.project, s.bus)
 	s.stopGitHubNotifications = startGitHubNotifications(ctx, githubNotifyOptions{
 		Log: log.With("store", "notification"), Store: s.notification, GitHub: s.gh.Snapshot, Threads: s.thread.Snapshot,
 		Projects: s.project.Snapshot, DashboardsEnabled: func() bool { return s.settings.Settings().GitHub.DashboardsEnabled }, Bus: s.bus,
@@ -591,6 +598,11 @@ func (s *stores) close() error {
 	}
 	if s.stopBranchLinks != nil {
 		s.stopBranchLinks()
+	}
+	for _, stop := range []func(){s.stopOpenedPRs, s.stopPushedHeads, s.stopMergedFetches} {
+		if stop != nil {
+			stop()
+		}
 	}
 	if s.search != nil {
 		s.search.Close()

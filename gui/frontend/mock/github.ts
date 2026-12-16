@@ -150,6 +150,8 @@ const sha = (tag: string): string => tag.padEnd(40, "0");
 export interface GhLookup {
   setting(key: string): string | undefined;
   projects(): readonly { id: string; name: string; githubSlug: string; git?: boolean; defaultBranch?: string; worktrees: readonly { path: string; isMain?: boolean; head?: string }[] }[];
+  /** A pull request was merged here (gh.PullRequestLanded): the projects of slug are fetched soon. */
+  landed?(slug: string, headRef: string, baseRef: string): void;
 }
 
 /** All the mock's GitHub-side state; reset() restores it. */
@@ -429,11 +431,10 @@ export class GhWorld {
       told: (pr) => this.records.told(pr),
       makePr: (slug, number, title, o) => this.pr(slug, number, title, o),
       addAuthored: (pr) => {
-        // A poll finds it: the dashboard, then the pull request new in the viewer's scope.
-        this.dashboard = { ...this.dashboard, authored: [pr, ...this.dashboard.authored], fetchedAt: timestampFromDate(new Date()) };
-        this.publishGh({ event: { case: "dashboardUpdated", value: { fetchedAt: this.dashboard.fetchedAt } } });
-        this.seen.set(`${pr.repoSlug.toLowerCase()}#${String(pr.number)}`, seenOf(pr));
-        this.publishGh(changedEvent(this.records.told(pr), [{ kind: PullRequestChangeKind.APPEARED }]));
+        this.openedPullRequest(pr);
+      },
+      landed: (slug, headRef, baseRef) => {
+        this.lookup.landed?.(slug, headRef, baseRef);
       },
       mark: (slug, number, patch, write) => {
         this.mark(slug, number, patch, write);
@@ -495,6 +496,31 @@ export class GhWorld {
     this.seen.set(key, after);
     const changes = before ? diffSeen(before, after, VIEWER) : [];
     if (changes.length > 0) this.publishGh(changedEvent(this.records.told(row), changes));
+  }
+
+  /** pr.create's: new, so nothing has checked or reviewed it. */
+  createPullRequest(slug: string, number: number, title: string, headRef: string, headSha: string): void {
+    const now = timestampFromDate(new Date());
+    this.openedPullRequest(this.pr(slug, number, title, { headRef, headSha, createdAt: now, updatedAt: now, checks: rollup(CheckRollupState.UNSPECIFIED, 0), commentCount: 0, reviewCount: 0 }));
+  }
+
+  /**
+   * A pull request that the viewer just opened (pr_opened.go): the dashboard and its branch
+   * have it at once, and the next poll tells of it as new. One that is known is in its lists.
+   */
+  openedPullRequest(pr: PrInit): void {
+    const slug = pr.repoSlug.toLowerCase();
+    if (this.findPr(slug, pr.number)) return;
+    this.dashboard = { ...this.dashboard, authored: [pr, ...this.dashboard.authored] };
+    this.publishGh({ event: { case: "dashboardUpdated", value: { fetchedAt: this.dashboard.fetchedAt } } });
+    if (pr.headRef && !pr.isCrossRepository) {
+      const k = `${slug}\u0000${pr.headRef}`;
+      const fetchedAt = this.branchFetchedAt(k);
+      this.branches.set(k, [pr, ...(this.branches.get(k) ?? [])]);
+      this.publishGh({ event: { case: "branchPullRequestsUpdated", value: { repoSlug: slug, headRef: pr.headRef, fetchedAt } } });
+    }
+    this.seen.set(`${slug}#${String(pr.number)}`, seenOf(pr));
+    this.publishGh(changedEvent(this.records.told(pr), [{ kind: PullRequestChangeKind.APPEARED }]));
   }
 
   /** The slugs of the registered projects' GitHub repositories, sorted (the store's tracked set). */

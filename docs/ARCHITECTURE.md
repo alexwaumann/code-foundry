@@ -1415,8 +1415,12 @@ the new command goes without it, reported on its row.
   that is not active, even beside a live one). A checkout that a page watches
   (`FollowCheckout`, `followed.go`) is on the live tier without being live, so it is not pulled;
   with more than 50 of them, or 10 projects, the interval grows with their number up to the
-  idle one. Threads' edit-tool results and turn ends refresh their worktree's
-  status directly, through daemon glue on the thread events
+  idle one. A merged pull request moves the base on the remote only, so the daemon then asks
+  for the project's next fetch sooner (`FetchSoon`, `fetch_asked.go`; `daemon/merged_fetch.go`):
+  at once for a merge made here, and a minute after the last fetch for one seen on GitHub that
+  a checkout has the base or the branch of. The fetch loop does it as its own, so it gives way,
+  pulls and is turned off like any other. Threads' edit-tool results and turn ends refresh
+  their worktree's status directly, through daemon glue on the thread events
   (`docs/notes/git-activity-tiers.md`). After a live project's fetch, checkouts on
   its default branch that are only behind their upstream and not busy are
   fast-forwarded through gitops (`projects.auto_pull`; busy is daemon glue over the
@@ -1472,7 +1476,17 @@ the new command goes without it, reported on its row.
   by its own `updatedAt`, and since GitHub's searches trail a write by a minute or so, the
   record says which of them the pull request belongs in, as far as it can tell, until they
   agree (`pr_merged_overlay.go`). Meanwhile the poll asks for it by its id, to hear when
-  somebody moves it on GitHub. When an answer is missing or unreadable, the write may have
+  somebody moves it on GitHub. A pull request that was just opened is in no search either, so
+  whatever first reads one of the viewer's puts it in those lists and in its branch's the same
+  way (`pr_opened.go`): the answer to a revert, the one read that `PullRequestOpened` makes
+  after a `gh pr create` by the app or (from the transcript's link, `daemon/opened_prs.go`)
+  by an agent, or a poll that found it on its branch. A `git push` that the app did not make
+  shows in the checkout, which is level with its upstream at a new commit; the daemon tells
+  the store (`daemon/pushed_heads.go`), which polls only if it knows an open pull request with
+  another head (`HeadPushed`). `PullRequestLanded` says once that a pull request was merged,
+  here or elsewhere. The open ones with the same base that somebody looks at then stay in the
+  fast poll until GitHub has worked out again whether they can be merged (`pr_base_moved.go`);
+  the others wait for the next thing that moves them. When an answer is missing or unreadable, the write may have
   been made: the detail is read again and the lists are polled soon. Results cached in
   SQLite so startup is instant and offline is tolerable. A pull request that somebody reads
   by itself (`PullRequestSummary`, `pr_follow.go`) is followed for five minutes after each

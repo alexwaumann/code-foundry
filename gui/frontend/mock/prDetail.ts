@@ -254,8 +254,10 @@ export interface PrDetailHooks {
   hasRepo?: (slug: string) => boolean;
   /** A pull request as the daemon tells it: its node id, and the revision the lists have too (mock/ghRecords.ts). */
   told: (pr: PrInit) => PrInit;
-  /** A new pull request authored by the viewer (a revert): add it to the dashboard. */
+  /** A new pull request authored by the viewer (a revert): put it in the lists. */
   addAuthored: (pr: PrInit) => void;
+  /** A pull request was merged here, into baseRef. */
+  landed?: (slug: string, headRef: string, baseRef: string) => void;
   /**
    * The store's local mark (pr_confirm.go, pr_merged_overlay.go) and the poll after it: the
    * rows the dashboards and branches list for slug#number take patch and it moves to the lists
@@ -1081,6 +1083,7 @@ export class PrDetailWorld {
     const res: MergeOut = { merged: true, sha, message, branchDeleted };
     this.merges.set(k, { at: Date.now(), res, deleteAsked: deleteBranch });
     this.h.mark(slug, number, { state: PullRequestState.MERGED, mergedAt: now, updatedAt: now }, true);
+    this.h.landed?.(slug, pr.isCrossRepository ? "" : branch, pr.baseRef ?? "");
     return res;
   }
 

@@ -151,7 +151,7 @@ calls. If true, confirmation is still pending. Otherwise inspect `message`,
 `exitCode` and `data`. Most mutations return null for `data`.
 "pr.merge" can return `{ merged, branchDeleted }`. An accepted merge may
 still be pending. "pr.revert" can return `{ number }`, the new PR in the same
-repository, and "pr.review" `{ commitSha }`, the commit reviewed. Handle null
+repository, which the lists, "pr.branch" and "pr.summary" usually have by then, and "pr.review" `{ commitSha }`, the commit reviewed. Handle null
 on earlier hosts. A missing result field is no reason to retry a write.
 
 The host runs eight calls per page at once and takes 32 per second across the
