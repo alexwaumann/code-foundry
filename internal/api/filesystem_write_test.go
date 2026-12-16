@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
 // writeHome is a home with a config home at root/.code-foundry, and a client of its
@@ -288,5 +290,36 @@ func TestFilesystemWriteFileCodes(t *testing.T) {
 				t.Errorf("the error names the temp file: %v", err)
 			}
 		})
+	}
+}
+
+// Who shows a file is told when it has been written, and by then it is there; a write that
+// was refused or met another file's contents wrote nothing.
+func TestFilesystemTellsOfWrites(t *testing.T) {
+	root, _ := writeHome(t)
+	ctx := t.Context()
+	dir := filepath.Join(root, "src/app")
+	var told []string
+	h := NewFilesystem(root, &projectList{}, testGrants(root)).WithWritten(func(path string) {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Error(err)
+		}
+		told = append(told, strings.TrimPrefix(path, dir)+" "+string(b))
+	})
+	for _, req := range []*v1.WriteFileRequest{
+		{BaseDir: dir, Path: "main.go", Contents: []byte("edited"), Force: true},
+		{BaseDir: dir, Path: "main.go", Contents: []byte("conflict"), ModifiedAt: 1, Size: 1},
+		{Path: "~/.code-foundry/daemon.token", Contents: []byte("refused"), Force: true},
+	} {
+		_, _ = h.WriteFile(ctx, connect.NewRequest(req))
+	}
+	for _, w := range []command.ExportWrite{{Dir: dir, Rel: "new.txt", Contents: []byte("exported")}, {Dir: dir, Rel: "new.txt", Contents: []byte("exists")}} {
+		if _, _, err := h.ExportFile(ctx, w); err != nil {
+			t.Error(err)
+		}
+	}
+	if want := []string{"/main.go edited", "/new.txt exported"}; !slices.Equal(told, want) {
+		t.Errorf("told of %q, want %q", told, want)
 	}
 }

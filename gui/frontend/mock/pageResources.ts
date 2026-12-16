@@ -110,7 +110,7 @@ async function* changes(world: World, resource: string, signal: AbortSignal) {
   };
   // The stream ends with the events', as when the daemon goes away.
   void pass(events()).catch(() => {}).finally(() => { reasons.endAll(); });
-  if (resource === "git.changes") void pass(world.checkoutReads.subscribe(signal));
+  if (resource === "git.changes" || resource === "git.refs" || resource === "file.stat") void pass(world.checkoutReads.subscribe(signal));
   for (const other of own?.others ?? []) void pass(other).catch(() => {});
   if (ofThreads) void pass(world.logs.follow(signal));
   // How the target of a subscription is doing comes from everywhere.

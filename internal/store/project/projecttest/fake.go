@@ -60,6 +60,9 @@ type Fake struct {
 	Err error
 	// Calls records method calls, e.g. "Register /x", "Refresh r1".
 	Calls []string
+	// OnAfterOperation answers AfterOperation, which without it has nothing to do. Set it
+	// before the first operation.
+	OnAfterOperation func(context.Context, project.Operated) error
 	// Fetches records every fetch, in call order: FetchBase's and a CreateWorktree's
 	// with Fetch and BaseFromOrigin, and a CreateWorktree's with Fetch of a branch only
 	// origin has (whatever BaseFromOrigin says). OnFetch, when set, runs in each: it may

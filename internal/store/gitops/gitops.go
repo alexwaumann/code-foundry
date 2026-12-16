@@ -4,8 +4,9 @@
 // Operations in one checkout run one at a time, in request order, whichever of its
 // directories they were started from (Checkout); different checkouts run in parallel on
 // a bounded number of workers (operation.Executor, which also records each operation's
-// commands and publishes its events). After an operation that moves refs the project
-// store is asked to Refresh, so ahead/behind updates without waiting for its poll.
+// commands and publishes its events). An operation is finished once the project store has
+// read what it changed (Projects.AfterOperation), within limits (SettleTimeout): whoever
+// sees a push finished also sees the branch no longer ahead.
 //
 // Handing a worktree or a URL to another app is the desktop store's.
 package gitops
@@ -76,14 +77,11 @@ func IsLocalOnly(r project.Project) bool {
 }
 
 // Projects is the part of the project store gitops uses: the snapshot to map a path to its
-// project (id, slug, branch), and Refresh or TouchNow after operations that move refs.
-// *project.Git implements it.
+// project (id, slug, branch), and the read of what an operation changed. *project.Git
+// implements it.
 type Projects interface {
 	Snapshot() *project.Snapshot
-	Refresh(ctx context.Context, id string) error
-	// TouchNow reads one worktree again: a feature-branch push changes nothing in the
-	// project's others.
-	TouchNow(path string)
+	AfterOperation(ctx context.Context, o project.Operated) error
 }
 
 var _ Projects = (*project.Git)(nil)

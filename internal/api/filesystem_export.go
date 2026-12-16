@@ -41,7 +41,7 @@ func (h *Filesystem) ExportFile(_ context.Context, w command.ExportWrite) (comma
 	if err := h.exportGuarded(look.Path); err != nil {
 		return command.ExportTarget{}, false, err
 	}
-	res, err := h.writer.Write(req)
+	res, err := h.write(req)
 	if err != nil {
 		return command.ExportTarget{}, false, fileError(err)
 	}

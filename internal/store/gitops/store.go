@@ -18,7 +18,15 @@ import (
 
 // Bounds on what runs after an operation.
 const (
-	// RefreshTimeout bounds the project refresh after an operation.
+	// SettleTimeout is how long an operation that has done its work is still shown as running
+	// while the project store reads what it changed, so that whoever sees it finished also
+	// sees what it did. Reading takes a few git commands one after another, of which `git
+	// status` is the slowest: 0.05 s in a checkout of 7,600 files, 0.2 s in one of 100,000
+	// (0.4 s the first time). 5 s is for a machine that is busy with a dozen other things,
+	// and still short beside the network's part of an operation. Past it the operation
+	// finishes all the same, and the read goes on.
+	SettleTimeout = 5 * time.Second
+	// RefreshTimeout bounds the read of what an operation changed.
 	RefreshTimeout = 30 * time.Second
 	// GitHubNotifyTimeout bounds the post-op GitHub notification.
 	GitHubNotifyTimeout = 5 * time.Second
@@ -37,7 +45,7 @@ var DefaultTimeouts = map[operation.Kind]time.Duration{
 type Options struct {
 	// Journal records the operations. Required.
 	Journal *operation.Journal
-	// Projects maps paths to projects and is refreshed after ref-moving operations. May be nil
+	// Projects maps paths to projects and reads again what an operation changed. May be nil
 	// (no project ids, slugs or refreshes).
 	Projects Projects
 	// GitHub is told of pushed branches. Optional.
@@ -64,7 +72,9 @@ type Manager struct {
 	exec *operation.Executor
 	ctx  context.Context // cancelled by Close: ends what runs beside and after the operations
 	stop context.CancelFunc
-	bg   sync.WaitGroup // post-op refreshes
+	bg   sync.WaitGroup // post-op refreshes and notifications
+	// after is time.After; a test's says when SettleTimeout has passed.
+	after func(time.Duration) <-chan time.Time
 }
 
 var _ Store = (*Manager)(nil)
@@ -86,7 +96,7 @@ func New(o Options) *Manager {
 	ctx, stop := context.WithCancel(context.Background())
 	timeouts := maps.Clone(DefaultTimeouts)
 	maps.Copy(timeouts, o.Timeouts)
-	return &Manager{opts: o, log: o.Log, ctx: ctx, stop: stop, exec: operation.NewExecutor(operation.ExecutorOptions{
+	return &Manager{opts: o, log: o.Log, ctx: ctx, stop: stop, after: time.After, exec: operation.NewExecutor(operation.ExecutorOptions{
 		Journal: o.Journal, Log: o.Log, Runner: o.Runner, Workers: o.Workers, Timeouts: timeouts,
 	})}
 }
@@ -241,37 +251,30 @@ type opError struct{ summary string }
 
 func (e *opError) Error() string { return e.summary }
 
-// refreshMode says how much of the project store to refresh after an operation finishes.
-type refreshMode int
+// postOp is what follows an operation's work.
+type postOp struct {
+	// moves says what the operation may have changed here.
+	moves moves
+	// pushedTo is the GitHub "owner/name" to tell of a branch that was pushed, or "".
+	pushedTo string
+}
+
+// moves is how much of a repository an operation may have changed, whether it worked or
+// not: a push that was refused may have pushed, and a pull that failed has usually fetched,
+// or stopped in the middle of a merge.
+type moves int
 
 const (
-	_ refreshMode = iota // zero value: no project refresh
-	// refreshProject reconciles the whole project (Fetch, Pull, or pushing the default branch).
-	refreshProject
-	// refreshPush refreshes only the single worktree via TouchNow when pushing a known
-	// non-default branch, and reconciles the whole project otherwise.
-	refreshPush
+	movesNothing moves = iota // it opened a page in the browser
+	// movesBranch: the checkout's branch, its upstream and the ref that says where it is on
+	// the remote.
+	movesBranch
+	// movesRemoteRefs: any ref of a remote as well, and which one is the default branch.
+	movesRemoteRefs
 )
 
-// postOp configures background refreshes triggered after an operation finishes.
-type postOp struct {
-	refresh       refreshMode
-	notifyGH      bool
-	githubSlug    string
-	defaultBranch string
-	worktreePath  string
-}
-
-// afterPush is what follows an operation that pushes t's branch to slug.
-func afterPush(t target, slug string) postOp {
-	return postOp{
-		refresh:       refreshPush,
-		notifyGH:      true,
-		githubSlug:    slug,
-		defaultBranch: t.project.DefaultBranch,
-		worktreePath:  t.worktreePath,
-	}
-}
+// afterPush is what follows an operation that pushes a branch to slug.
+func afterPush(slug string) postOp { return postOp{moves: movesBranch, pushedTo: slug} }
 
 // submit runs b on its checkout's lane and waits for it (operation.Executor.Submit).
 func (m *Manager) submit(ctx context.Context, kind operation.Kind, title string, t target, post postOp, b body) (operation.Op, error) {
@@ -283,47 +286,42 @@ func (m *Manager) submit(ctx context.Context, kind operation.Kind, title string,
 			x.Run = r
 			return b(ctx, x)
 		},
-		Finished: func(op operation.Op) { m.afterOp(op, post, x.pushed) },
+		Settle:   func(ctx context.Context) { m.settle(ctx, title, t, post.moves) },
+		Finished: func(op operation.Op) { m.tellGitHub(op, post.pushedTo, x.pushed) },
 	})
 }
 
-// afterOp schedules background project and GitHub refreshes after final finishes. pushed
-// (Run.pushed) holds whatever became of the operation afterwards.
-func (m *Manager) afterOp(final operation.Op, post postOp, pushed bool) {
-	noopPush := final.Kind == operation.KindPush && final.OK() && !pushed
-	if final.ProjectID != "" && m.opts.Projects != nil {
-		switch post.refresh {
-		case refreshProject:
-			m.bg.Go(func() { m.refresh(final.ProjectID) })
-		case refreshPush:
-			// A no-op push ("already up to date") that did not set a new upstream
-			// changes no local config or remote refs.
-			if noopPush {
-				break
-			}
-			// Pushing a non-default feature branch only updates that worktree's upstream
-			// and ahead/behind counts; use TouchNow on the registered worktree root when
-			// available instead of scanning every worktree in the project.
-			if post.defaultBranch != "" && final.Branch != "" && final.Branch != post.defaultBranch && post.worktreePath != "" {
-				path := post.worktreePath
-				m.bg.Go(func() { m.opts.Projects.TouchNow(path) })
-				break
-			}
-			m.bg.Go(func() { m.refresh(final.ProjectID) })
-		}
+// settle has the project store read what an operation changed and waits for that, for at
+// most SettleTimeout: then the read goes on by itself. The store takes no turn in the
+// repository (repolock) for it, so it cannot wait for the operation, or for another one.
+func (m *Manager) settle(ctx context.Context, title string, t target, mv moves) {
+	if mv == movesNothing || t.project.ID == "" || m.opts.Projects == nil {
+		return
 	}
-	if post.notifyGH && (pushed || final.OK() && !noopPush) && post.githubSlug != "" && final.Branch != "" && m.opts.GitHub != nil {
-		slug, branch := post.githubSlug, final.Branch
-		m.bg.Go(func() { m.notifyGitHub(slug, branch) })
+	o := project.Operated{ProjectID: t.project.ID, Worktree: t.worktreePath, Nested: t.own, RemoteRefs: mv == movesRemoteRefs}
+	read := make(chan struct{})
+	m.bg.Go(func() {
+		defer close(read)
+		ctx, cancel := context.WithTimeout(m.ctx, RefreshTimeout)
+		defer cancel()
+		if err := m.opts.Projects.AfterOperation(ctx, o); err != nil && m.ctx.Err() == nil {
+			m.log.Warn("gitops: reading what an operation changed", "project", o.ProjectID, "path", o.Worktree, "op", title, "err", err)
+		}
+	})
+	select {
+	case <-read:
+	case <-m.after(SettleTimeout):
+		m.log.Info("gitops: an operation finishes before what it changed is read", "project", o.ProjectID, "path", o.Worktree, "op", title, "waited", SettleTimeout)
+	case <-ctx.Done():
 	}
 }
 
-// refresh asks the project store to re-read the project after its refs moved.
-func (m *Manager) refresh(projectID string) {
-	ctx, cancel := context.WithTimeout(m.ctx, RefreshTimeout)
-	defer cancel()
-	if err := m.opts.Projects.Refresh(ctx, projectID); err != nil && m.ctx.Err() == nil {
-		m.log.Warn("gitops: project refresh", "project", projectID, "err", err)
+// tellGitHub tells the GitHub bridge in the background that final pushed its branch to
+// slug. pushed (Run.pushed) holds whatever became of the operation afterwards.
+func (m *Manager) tellGitHub(final operation.Op, slug string, pushed bool) {
+	noopPush := final.Kind == operation.KindPush && final.OK() && !pushed
+	if (pushed || final.OK() && !noopPush) && slug != "" && final.Branch != "" && m.opts.GitHub != nil {
+		m.bg.Go(func() { m.notifyGitHub(slug, final.Branch) })
 	}
 }
 

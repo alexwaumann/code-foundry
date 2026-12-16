@@ -167,11 +167,6 @@ func TestPushFetchPullRoundTrip(t *testing.T) {
 	// Prune: the branch deleted on origin disappears from b's remote-tracking refs.
 	git(t, w.a, "push", "-q", "origin", "--delete", "feat")
 	wantOK(t, mustOp(t)(w.m.Fetch(ctx, FetchOptions{WorktreePath: w.b})), "pruned 1 ref")
-
-	_ = w.m.Close()
-	if !slices.Contains(w.projects.Calls, "Refresh ra") {
-		t.Errorf("project store was not refreshed after ops on a: %v", w.projects.Calls)
-	}
 }
 
 // A remote and branch fetch only that branch, into its remote-tracking ref, even in a

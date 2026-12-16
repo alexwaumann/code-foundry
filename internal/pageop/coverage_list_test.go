@@ -123,6 +123,7 @@ var covered = map[string][]string{
 	"topic gh.ViewerUpdated":            {"pr.viewer"},
 	"topic project.CheckoutChanged":     {"git.changes", "git.refs"},
 	"topic project.GitStatusChanged":    {"git.worktrees", "git.worktree"},
+	"topic project.FileWritten":         {"file.stat"},
 	"topic project.Event":               {"project.list", "project.get", "git.worktrees", "git.worktree", "git.changes"},
 	"topic workspace.Event":             {"workspace.list", "workspace.get"},
 	"topic operation.Event":             {"git.operations"}, // it also says what the app opened in an editor, Finder or the browser, of which nothing is left to tell

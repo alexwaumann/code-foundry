@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -93,83 +94,148 @@ func TestPushNotifiesGitHub(t *testing.T) {
 	}
 }
 
-func TestPushMinimalProjectRefresh(t *testing.T) {
-	ctx := context.Background()
+// The project store is told of what an operation may have changed and where: the checkout,
+// as the store has it, whichever of its directories the operation ran in.
+func TestWhatTheProjectStoreReads(t *testing.T) {
 	w := newWorld(t, Options{})
-	// Set DefaultBranch so feature-branch pushes can use TouchNow instead of full Refresh.
-	w.projects.Put(project.Project{
-		ID: "ra", Path: w.a, Name: "a", DefaultBranch: "main", GitHubSlug: "me/a",
-		Remotes:   []string{"origin"},
-		Worktrees: []project.Worktree{{ProjectID: "ra", Path: w.a, Branch: "main", IsMain: true}},
-	})
-
-	// Feature branch push: touches only the single worktree.
-	git(t, w.a, "switch", "-q", "-c", "feat/minimal")
-	commit(t, w.a, "m.txt", "1\n", "feat: minimal")
-	wantOK(t, mustOp(t)(w.m.Push(ctx, PushOptions{WorktreePath: w.a})), "pushed feat/minimal to origin (new branch)")
-
-	// No-op push ("already up to date") with existing upstream: skips both Refresh/TouchNow and GH notify.
-	ghBridge := &fakeGitHub{}
-	wNoop := newWorld(t, Options{GitHub: ghBridge})
-	wNoop.projects.Put(project.Project{
-		ID: "ra", Path: wNoop.a, Name: "a", DefaultBranch: "main", GitHubSlug: "me/a",
-		Remotes:   []string{"origin"},
-		Worktrees: []project.Worktree{{ProjectID: "ra", Path: wNoop.a, Branch: "main", IsMain: true}},
-	})
-	git(t, wNoop.a, "switch", "-q", "-c", "feat/noop")
-	commit(t, wNoop.a, "n.txt", "1\n", "feat: noop")
-	wantOK(t, mustOp(t)(wNoop.m.Push(ctx, PushOptions{WorktreePath: wNoop.a})), "pushed feat/noop to origin (new branch)")
-	// Push again with upstream already set: true no-op.
-	wantOK(t, mustOp(t)(wNoop.m.Push(ctx, PushOptions{WorktreePath: wNoop.a})), "already up to date")
-	_ = wNoop.m.Close()
-	if !slices.Equal(wNoop.projects.Calls, []string{"TouchNow " + wNoop.a}) {
-		t.Errorf("project calls for feature push + no-op push = %v, want [TouchNow %s]", wNoop.projects.Calls, wNoop.a)
-	}
-	if got := ghBridge.notifications(); !slices.Equal(got, []string{"me/a|feat/noop"}) {
-		t.Errorf("GH notifications for push + no-op push = %v, want 1 notification", got)
-	}
-
-	// Subdirectory push on a feature branch: TouchNow receives the registered worktree root, not the subdir.
-	sub := filepath.Join(w.a, "nested", "dir")
+	sub := filepath.Join(w.a, "some", "dir")
+	nested := filepath.Join(w.a, "nested")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	commit(t, w.a, "m2.txt", "2\n", "feat: subdir push")
-	wantOK(t, mustOp(t)(w.m.Push(ctx, PushOptions{WorktreePath: sub})), "pushed feat/minimal to origin")
+	git(t, w.a, "clone", "-q", w.origin, nested)
+	ctx := t.Context()
+	for _, tt := range []struct {
+		name string
+		run  func() (operation.Op, error)
+		want string // what follows "AfterOperation <the checkout>"; "-": nothing is read
+	}{
+		{"fetch", func() (operation.Op, error) { return w.m.Fetch(ctx, FetchOptions{WorktreePath: w.a}) }, " remote refs"},
+		{"pull", func() (operation.Op, error) { return w.m.Pull(ctx, PullOptions{WorktreePath: w.a}) }, " remote refs"},
+		{"push", func() (operation.Op, error) { return w.m.Push(ctx, PushOptions{WorktreePath: sub}) }, ""},
+		{"in a nested repository", func() (operation.Op, error) { return w.m.Pull(ctx, PullOptions{WorktreePath: nested}) }, " nested remote refs"},
+		{"outside every project", func() (operation.Op, error) { return w.m.Fetch(ctx, FetchOptions{WorktreePath: w.b}) }, "-"},
+		{"a job that pushes", func() (operation.Op, error) {
+			return w.m.Do(ctx, Job{Kind: operation.KindPRCreate, WorktreePath: w.a, Pushes: true, Body: func(context.Context, *Run) (string, string, error) { return "", "", nil }})
+		}, ""},
+		{"a job that does not", func() (operation.Op, error) {
+			return w.m.Do(ctx, Job{Kind: operation.KindPROpen, WorktreePath: w.a, Body: func(context.Context, *Run) (string, string, error) { return "", "", nil }})
+		}, "-"},
+	} {
+		w.projects.Calls = nil
+		wantOK(t, mustOp(t)(tt.run()), "")
+		var want []string
+		if tt.want != "-" {
+			want = []string{"AfterOperation " + w.a + tt.want}
+		}
+		if !slices.Equal(w.projects.Calls, want) {
+			t.Errorf("%s: calls %q, want %q", tt.name, w.projects.Calls, want)
+		}
+	}
+}
+
+// A push that moved nothing is no news to GitHub.
+func TestPushOfNothingTellsNobody(t *testing.T) {
+	ghBridge := &fakeGitHub{}
+	w := newWorld(t, Options{GitHub: ghBridge})
+	git(t, w.a, "switch", "-q", "-c", "feat/noop")
+	commit(t, w.a, "n.txt", "1\n", "feat: noop")
+	git(t, w.a, "push", "-q", "origin", "feat/noop")
+	// Nothing to push, but a branch of the remote's that this one follows from now on.
+	wantOK(t, mustOp(t)(w.m.Push(t.Context(), PushOptions{WorktreePath: w.a})), "already up to date")
+	wantOK(t, mustOp(t)(w.m.Push(t.Context(), PushOptions{WorktreePath: w.a})), "already up to date")
 	_ = w.m.Close()
-	if !slices.Equal(w.projects.Calls, []string{"TouchNow " + w.a, "TouchNow " + w.a}) {
-		t.Errorf("project calls for root + subdir feature pushes = %v, want two [TouchNow %s]", w.projects.Calls, w.a)
+	if got := ghBridge.notifications(); !slices.Equal(got, []string{"me/a|feat/noop"}) {
+		t.Errorf("notifications = %v, want one", got)
 	}
+}
 
-	// Push that prints "Everything up-to-date" while setting a new upstream (-u) must still refresh.
-	wUp := newWorld(t, Options{})
-	wUp.projects.Put(project.Project{
-		ID: "ra", Path: wUp.a, Name: "a", DefaultBranch: "main", GitHubSlug: "me/a",
-		Remotes:   []string{"origin"},
-		Worktrees: []project.Worktree{{ProjectID: "ra", Path: wUp.a, Branch: "main", IsMain: true}},
-	})
-	git(t, wUp.a, "switch", "-q", "-c", "feat/set-up")
-	commit(t, wUp.a, "u.txt", "1\n", "feat: set-up")
-	// Push once without setting upstream, then push via gitops (which sets it after the push).
-	git(t, wUp.a, "push", "-q", "origin", "feat/set-up")
-	wantOK(t, mustOp(t)(wUp.m.Push(ctx, PushOptions{WorktreePath: wUp.a})), "already up to date")
-	_ = wUp.m.Close()
-	if !slices.Equal(wUp.projects.Calls, []string{"TouchNow " + wUp.a}) {
-		t.Errorf("project calls for already-up-to-date -u push = %v, want [TouchNow %s]", wUp.projects.Calls, wUp.a)
+// An operation is finished once the project store has read what it changed, or has failed
+// to, or has taken as long as an operation waits for it. That is nobody's concern but the
+// operation's own: its outcome is what git said.
+func TestOperationWaitsForTheProjectStore(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		pull  bool          // cannot fast-forward, so it fails
+		end   func(*waited) // lets the operation finish
+		still bool          // the read goes on afterwards
+	}{
+		{"read", false, func(s *waited) { s.read <- nil }, false},
+		{"read after a failure", true, func(s *waited) { s.read <- nil }, false},
+		{"cannot be read", false, func(s *waited) { s.read <- errors.New("no disk") }, false},
+		{"hangs", false, func(s *waited) { s.limit <- time.Time{} }, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWorld(t, Options{})
+			s := &waited{reading: make(chan struct{}), read: make(chan error), limit: make(chan time.Time)}
+			ended := make(chan error, 1)
+			w.projects.OnAfterOperation = func(ctx context.Context, _ project.Operated) error {
+				s.reading <- struct{}{}
+				select {
+				case err := <-s.read:
+					return err
+				case <-ctx.Done():
+					ended <- ctx.Err()
+					return ctx.Err()
+				}
+			}
+			w.m.after = func(d time.Duration) <-chan time.Time {
+				if d != SettleTimeout {
+					t.Errorf("limit = %v", d)
+				}
+				return s.limit
+			}
+			run := func() (operation.Op, error) { return w.m.Fetch(t.Context(), FetchOptions{WorktreePath: w.a}) }
+			if tt.pull {
+				commit(t, w.b, "README", "b\n", "b")
+				git(t, w.b, "push", "-q")
+				commit(t, w.a, "other", "a\n", "a")
+				run = func() (operation.Op, error) { return w.m.Pull(t.Context(), PullOptions{WorktreePath: w.a}) }
+			}
+			op := async(t, run)
+			<-s.reading
+			if got := w.journal.Snapshot().Ops[0]; got.State != operation.StateRunning || !w.m.Busy(w.a) {
+				t.Errorf("while its result is read: %+v, busy %v", got, w.m.Busy(w.a))
+			}
+			tt.end(s)
+			if got := <-op; got.OK() == tt.pull || w.m.Busy(w.a) {
+				t.Errorf("op = %+v, busy %v", got, w.m.Busy(w.a))
+			}
+			select {
+			case err := <-ended:
+				t.Errorf("the read ended with its operation: %v", err)
+			default:
+			}
+			_ = w.m.Close()
+			if tt.still && <-ended == nil {
+				t.Error("the read outlived the daemon")
+			}
+		})
 	}
+}
 
-	// Default branch push: triggers full project Refresh because origin/main moved.
-	w2 := newWorld(t, Options{})
-	w2.projects.Put(project.Project{
-		ID: "ra", Path: w2.a, Name: "a", DefaultBranch: "main", GitHubSlug: "me/a",
-		Remotes:   []string{"origin"},
-		Worktrees: []project.Worktree{{ProjectID: "ra", Path: w2.a, Branch: "main", IsMain: true}},
-	})
-	commit(t, w2.a, "m.txt", "2\n", "main: update")
-	wantOK(t, mustOp(t)(w2.m.Push(ctx, PushOptions{WorktreePath: w2.a})), "pushed main to origin")
-	_ = w2.m.Close()
-	if !slices.Equal(w2.projects.Calls, []string{"Refresh ra"}) {
-		t.Errorf("project calls for default-branch push = %v, want [Refresh ra]", w2.projects.Calls)
+// waited is the read of what an operation changed, in a test's hand.
+type waited struct {
+	reading chan struct{} // it has begun
+	read    chan error    // how it ends
+	limit   chan time.Time
+}
+
+// The daemon does not wait for a read that hangs.
+func TestCloseDuringTheRead(t *testing.T) {
+	w := newWorld(t, Options{})
+	reading := make(chan struct{})
+	w.projects.OnAfterOperation = func(ctx context.Context, _ project.Operated) error {
+		close(reading)
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	w.m.after = func(time.Duration) <-chan time.Time { return nil }
+	op := async(t, func() (operation.Op, error) { return w.m.Fetch(t.Context(), FetchOptions{WorktreePath: w.a}) })
+	<-reading
+	_ = w.m.Close()
+	if got := <-op; !got.OK() {
+		t.Errorf("op = %+v", got)
 	}
 }
 

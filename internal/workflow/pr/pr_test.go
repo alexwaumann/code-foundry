@@ -286,7 +286,7 @@ func TestCreate(t *testing.T) {
 				t.Errorf("transcript:\n%s", op.Output)
 			}
 			w.wantEvents(t, op)
-			w.wantAfter(t, []string{"Refresh ra"}, []string{"me/a|feat"})
+			w.wantAfter(t, []string{"AfterOperation " + w.dir}, []string{"me/a|feat"})
 		})
 	}
 }
@@ -360,7 +360,7 @@ func TestCreateFails(t *testing.T) {
 				t.Errorf("origin has feat = %v, want %v", got, tt.pushed)
 			}
 			w.wantEvents(t, op)
-			w.wantAfter(t, []string{"Refresh ra"}, tt.told)
+			w.wantAfter(t, []string{"AfterOperation " + w.dir}, tt.told)
 		})
 	}
 }
@@ -428,7 +428,7 @@ func TestCreateUnclear(t *testing.T) {
 				t.Errorf("ran %q\nwant %q", got, want)
 			}
 			w.wantEvents(t, op)
-			w.wantAfter(t, []string{"Refresh ra"}, []string{"me/a|feat"})
+			w.wantAfter(t, []string{"AfterOperation " + w.dir}, []string{"me/a|feat"})
 		})
 	}
 }
@@ -458,7 +458,7 @@ func TestCallerLeaves(t *testing.T) {
 		t.Fatalf("event = %+v, want finished", ev)
 	}
 	wantOp(t, ev.Op, true, "created pull request #42", prURL42)
-	w.wantAfter(t, []string{"Refresh ra"}, []string{"me/a|feat"})
+	w.wantAfter(t, []string{"AfterOperation " + w.dir}, []string{"me/a|feat"})
 	if ops := w.journal.Snapshot().Ops; len(ops) != 1 {
 		t.Errorf("ops = %+v, want the one", ops)
 	}

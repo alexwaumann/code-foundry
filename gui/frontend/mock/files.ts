@@ -742,6 +742,9 @@ export class MockFiles {
     if (at) this.onFileTouched(at.worktree, at.rel, existed);
   }
 
+  /** The app itself wrote a file (the project store's FileWritten): the worktree it is in, or "". */
+  onFileWritten: (worktree: string) => void = () => {};
+
   /** An fs event on a worktree's file (the project store's tree window, WorktreeFilesChanged). */
   onFileTouched: (worktree: string, rel: string, existed: boolean) => void = () => {};
 
@@ -1127,6 +1130,7 @@ export class MockFiles {
     this.disk.set(real, { data: Uint8Array.from(req.contents), mime: was?.mime ?? e?.mime ?? "text/plain; charset=utf-8", ...(e?.binary ? { binary: true } : {}), modifiedAt: Math.max(Date.now(), (e?.modifiedAt ?? 0) + 1) });
     this.touched(systemReal(real), existed);
     this.afterWrite(real, committed);
+    this.onFileWritten(this.worktreeOf(systemReal(real))?.worktree ?? "");
     const now = this.disk.get(real);
     return { resolvedPath: t.abs, modifiedAt: BigInt(now?.modifiedAt ?? 0), size: BigInt(now?.data.length ?? 0) };
   }

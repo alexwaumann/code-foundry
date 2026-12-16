@@ -59,6 +59,9 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 	if o.Branch == m.DefaultBranch {
 		return res, fmt.Errorf("%w: %s is the default branch of %s", ErrInvalidArgument, o.Branch, m.Name)
 	}
+	// However this ends: it deletes here and then on origin, and one that refuses has
+	// fetched what it compared with.
+	defer g.settleRefs(ctx, m.ID)
 	localTip := g.revParse(ctx, m.Path, "refs/heads/"+o.Branch)
 	if localTip != "" {
 		// A worktree deleted by hand still "uses" the branch for git.
@@ -130,7 +133,6 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 		}
 		return res, fmt.Errorf("%w: no branch %s in %s %s", ErrNotFound, o.Branch, m.Name, where)
 	}
-	g.refsCache.invalidate(m.ID)
 	return res, nil
 }
 

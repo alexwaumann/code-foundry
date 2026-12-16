@@ -432,7 +432,11 @@ Services (v1):
   Reveal, OpenUrl. Git operations (`gitops`) run one at a time per checkout, the two pull
   request workflows (`workflow/pr`) among them; launches (`desktop`) never wait for them.
   Both stores record in one `operation.Journal`, so clients see one history and one event
-  order. The journal also keeps the last Git operation that ended in each of 100 checkouts,
+  order. An operation that has done its work is shown as running, and keeps its checkout,
+  until the project store has read what it changed (`Request.Settle`, `AfterOperation`) or 5
+  seconds have passed (`gitops.SettleTimeout`), whether it worked or not: whoever sees a push finished
+  sees the branch no longer ahead.
+  The journal also keeps the last Git operation that ended in each of 100 checkouts,
   and a running one's output so far, whose growth is a topic of its own (`OutputChanged`): only
   the page reads `git.operations` and `git.operation.output` give those.
   A failed operation is a result (state FAILED, output), not an RPC error. The GUI reaches it only through
@@ -1390,7 +1394,13 @@ the new command goes without it, reported on its row.
   memoized `git merge-tree`; `docs/notes/cleanup-eligibility.md`). One recursive FSEvents
   stream (cgo, confined to one goroutine) over the worktree root, every project
   directory, and any worktree outside both is routed by path to debounced status,
-  base, and reconcile jobs (`docs/notes/fsevents-watcher.md`); a live worktree's tree
+  base, and reconcile jobs (`docs/notes/fsevents-watcher.md`); one that cannot start is tried
+  again within a minute, and then everything it missed is read. The stream is for what
+  others do. What the app does itself it does not wait to be told of: after a fetch, pull or
+  push (`AfterOperation`, `operated.go`) and a deleted branch the store reads what that moved,
+  which is the checkout, the refs, the base and only those other checkouts whose counts are no
+  longer those of the refs, and a file the app wrote is announced (`FileWritten`) and its
+  checkout's status read. A live worktree's tree
   edits also feed a files job that publishes the changed, non-ignored paths once per
   tree window (`WorktreeFilesChanged`, not in the snapshot;
   `docs/notes/gh-events-2-worktree-files.md`). Workers write disjoint
@@ -1402,7 +1412,10 @@ the new command goes without it, reported on its row.
   (a worktree with a live thread, or a detail asked for in the last 10 minutes: its
   project reconciled every 5 min, fetched every 2 min, and that worktree's status
   polled every 5 min) or a slower idle tier (15 min for each, and for every worktree
-  that is not active, even beside a live one); threads' edit-tool results and turn ends refresh their worktree's
+  that is not active, even beside a live one). A checkout that a page watches
+  (`FollowCheckout`, `followed.go`) is on the live tier without being live, so it is not pulled;
+  with more than 50 of them, or 10 projects, the interval grows with their number up to the
+  idle one. Threads' edit-tool results and turn ends refresh their worktree's
   status directly, through daemon glue on the thread events
   (`docs/notes/git-activity-tiers.md`). After a live project's fetch, checkouts on
   its default branch that are only behind their upstream and not busy are
@@ -1668,7 +1681,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   2 MiB limit. `git.file` and `git.compare` ask the same `Reader` about a checkout's paths
   (`Check`, `CheckOpen`), for a list in a form that shares what its folders have in common
   (`CheckEach`, `Floor.Sweep`) and always agrees with the rule. A watch costs one stat a second for each path, whoever watches, and a
-  checkout's file events make it faster.
+  checkout's file events and the app's own writes (`project.FileWritten`) make it faster.
 * **Addresses of files** (`file.url`). `preview.PageLinks` gives a page an address
   `/page-files/<id>/<name>` on the API listener, outside the bearer check. The id is random
   and for one page and one path. Each request opens the file through `fsx.Reader`. It sends

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -55,7 +56,7 @@ const statEvery = time.Second
 
 func (p fileStat) Changes(a pageapi.FileTarget) []plugin.Change {
 	return []plugin.Change{
-		statChange(a.Path),
+		p.statChange(a.Path),
 		plugin.On(p.Bus, func(e project.Event) bool {
 			files, ok := e.(project.WorktreeFilesChanged)
 			return ok && touches(files, a.Path)
@@ -64,23 +65,27 @@ func (p fileStat) Changes(a pageapi.FileTarget) []plugin.Change {
 }
 
 // statChange is a change whenever the path leads to another file or folder, to another state
-// of it, or to nothing. It costs one stat each statEvery, and a read only when there is
-// something to read.
-func statChange(path string) plugin.Change {
+// of it, or to nothing. It costs one stat each statEvery and at each file the app writes,
+// whichever that is, since the path may lead there by a symlink, and a read only when there
+// is something to read.
+func (d Deps) statChange(path string) plugin.Change {
 	return func(ctx context.Context, changed func()) error {
 		last := lookAt(path)
 		tick := time.NewTicker(statEvery)
+		written := bus.Subscribe[project.FileWritten](d.Bus, bus.DefaultBuffer)
 		go func() {
 			defer tick.Stop()
+			defer written.Close()
 			for {
 				select {
 				case <-ctx.Done():
 					return
 				case <-tick.C:
-					if now := lookAt(path); now != last {
-						last = now
-						changed()
-					}
+				case <-written.C():
+				}
+				if now := lookAt(path); now != last {
+					last = now
+					changed()
 				}
 			}
 		}()

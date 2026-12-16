@@ -41,6 +41,10 @@ thread's row, a badge, a page about one branch. It gives the same row, and the o
 the project do not wake it. One that is removed is the error `not-found`, and the watch goes on
 if it comes back.
 
+A push, pull or fetch that the app runs is in all of these, and in "git.changes" and "git.refs",
+by the time "git.operations" has it as ended. Only if reading it takes longer than 5 seconds
+does it come later.
+
 Use `path` as the row's key. Two checkouts never share one. The optional parts are left
 out when there is nothing to say:
 
