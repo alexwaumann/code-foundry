@@ -43,7 +43,7 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
     ? (!!a.method || !!a.headSha) && "omit method and headSha when turning off auto-merge"
     : (!a.method || !isSha(a.headSha)) && "pr.auto-merge needs a method and the full headSha shown in the review",
   "pr.comment": (a) => !String(a.body).trim() && "a body is required",
-  "pr.review": (a) => a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
+  "pr.review": (a) => !!a.headSha && !isSha(a.headSha) ? "pr.review needs the full headSha shown in the review" : a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
   "pr.branch.copy": (a) => !isSha(a.headSha) && "expected the full pull request head SHA",
   "pr.diff.show": (a) => !!a.path && !isRepoPath(String(a.path)) && "expected a repository-relative file path",
   "pr.link.open": (a) => !isWeb(String(a.url)) && NOT_WEB,

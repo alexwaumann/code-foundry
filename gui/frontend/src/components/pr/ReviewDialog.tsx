@@ -49,7 +49,8 @@ const EMPTY: ReviewDraft = { verdict: "comment", text: "" };
  * viewer's own pull request Approve and Request changes are off and one line says why. The comment box has the focus; cmd+Enter
  * submits, Escape cancels (stopping dictation first). Submitting shuts the dialog and runs
  * pr.review (submitReview), the Review button busy until the detail shows the review; the
- * text lives in the store's draft, so a refusal (toasted) loses nothing. It shuts by itself
+ * text lives in the store's draft, so a refusal (toasted) loses nothing: after a push, the
+ * next open is for the new head with the text still there. It shuts by itself
  * (stores/reviewDialog.ts) when the pull request stops taking reviews or its detail goes.
  */
 export function ReviewDialog() {
@@ -125,8 +126,9 @@ function ReviewDialogBody({ prRef, detail, viewer }: { prRef: PrRef; detail: Pul
       }
       const now = useReviewDialogStore.getState().drafts[key] ?? EMPTY;
       if (!canSubmit(now.verdict, now.text) || disabled.includes(now.verdict) || usePrPanelStore.getState().reviewing[key] !== undefined) return;
+      const { head } = useReviewDialogStore.getState();
       closeReviewDialog();
-      if (await submitReview(prRef, now.verdict, now.text)) clearReviewDraft(prRef);
+      if (await submitReview(prRef, now.verdict, now.text, head)) clearReviewDraft(prRef);
     } finally {
       sending.current = false;
     }

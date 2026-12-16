@@ -20,9 +20,9 @@ const { resetDictationForTests, useDictationStore } = await import("@/stores/dic
 const REF = { slug: "acme/repo", number: 7 };
 const KEY = pullRequestKey(REF.slug, REF.number);
 
-function detail(author = "kim", state = "open"): PullRequestDetailView {
+function detail(author = "kim", state = "open", headSha = "c0ffee"): PullRequestDetailView {
   return {
-    pullRequest: { state, author, number: 7, title: "feat(gui): virtualized sidebar tree with thread rows" },
+    pullRequest: { state, author, headSha, number: 7, title: "feat(gui): virtualized sidebar tree with thread rows" },
     reviewers: [],
     viewerCanUpdate: true,
   } as unknown as PullRequestDetailView;
@@ -115,7 +115,7 @@ describe("ReviewDialog", () => {
     expect(submitReview).not.toHaveBeenCalled();
     fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
     await vi.waitFor(() => {
-      expect(submitReview).toHaveBeenCalledExactlyOnceWith(REF, "request-changes", "Rename it");
+      expect(submitReview).toHaveBeenCalledExactlyOnceWith(REF, "request-changes", "Rename it", "c0ffee");
     });
     expect(dialog()).toBeNull();
     expect(useReviewDialogStore.getState().open).toBeNull();
@@ -130,7 +130,7 @@ describe("ReviewDialog", () => {
     fireEvent.change(input(), { target: { value: "Nice" } });
     fireEvent.click(confirm());
     await vi.waitFor(() => {
-      expect(submitReview).toHaveBeenCalledExactlyOnceWith(REF, "comment", "Nice");
+      expect(submitReview).toHaveBeenCalledExactlyOnceWith(REF, "comment", "Nice", "c0ffee");
     });
     expect(dialog()).toBeNull();
     await act(async () => {
@@ -141,6 +141,25 @@ describe("ReviewDialog", () => {
       openReviewDialog(REF, "comment");
     });
     expect(input().value).toBe("Nice");
+  });
+
+  it("a push while they write: the review is of the commit they opened it on; refused, the next open has the text and the new head", async () => {
+    submitReview.mockResolvedValue(false);
+    show("comment");
+    fireEvent.change(input(), { target: { value: "Nice" } });
+    act(() => {
+      setDetail(detail("kim", "open", "badcafe"));
+    });
+    expect(input().value).toBe("Nice");
+    for (const head of ["c0ffee", "badcafe"]) {
+      fireEvent.click(confirm());
+      await vi.waitFor(() => {
+        expect(submitReview).toHaveBeenLastCalledWith(REF, "comment", "Nice", head);
+      });
+      act(() => {
+        openReviewDialog(REF, "comment");
+      });
+    }
   });
 
   it("Escape and Cancel shut it without sending, keeping the text", () => {

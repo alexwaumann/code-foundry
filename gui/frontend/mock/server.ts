@@ -247,8 +247,9 @@
  *   POST /__mock/gh/pr-checks?repo=o/r&number=145&state=success|failure|pending[&passed=&failed=&pending=]   (a poll saw
  *        the head's checks change: pull_request_changed with a checks change, which fires the wake subscriptions it meets;
  *        counts default to 3 passed, plus 1 failed for failure, or 4 pending for pending)
- *   POST /__mock/gh/pr-stale?repo=o/r&number=145&ms=800&body=…   (the next read of the detail is a stale
- *        copy, refreshing; the fetch lands ms later, adding body to the description; ms=-1: never)
+ *   POST /__mock/gh/pr-stale?repo=o/r&number=145&ms=800&body=…[&head=<sha>]   (the next read of the detail is a stale
+ *        copy, refreshing; the fetch lands ms later, adding body to the description, or moving
+ *        the head as a push does; ms=-1: never)
  *   POST /__mock/gh/dashboard-cold            (GetDashboard as a daemon before its first poll, until
  *        /__mock/gh/dashboard-warm, which answers with the lists and publishes polled)
  *   The pull request Code tab's diff and files: mock/prDiff.ts (one
@@ -1779,7 +1780,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     }
     case "POST /__mock/gh/pr-stale": {
-      const ok = world.gh.prDetails.markStale(q.get("repo") ?? "alexwaumann/code-foundry", Number(q.get("number") ?? "145"), Number(q.get("ms") ?? "500"), q.get("body") ?? "");
+      const ok = world.gh.prDetails.markStale(q.get("repo") ?? "alexwaumann/code-foundry", Number(q.get("number") ?? "145"), Number(q.get("ms") ?? "500"), q.get("body") ?? "", q.get("head") ?? "");
       json(res, ok ? 200 : 404, { ok });
       break;
     }

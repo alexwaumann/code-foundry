@@ -28,13 +28,15 @@ export interface ReviewDraft {
 interface ReviewDialogState {
   /** The pull request the dialog is open for; null when it is shut. */
   open: PrRef | null;
+  /** The head commit the reviewer was shown when they opened it: what the review is of, also when a push lands while they write. */
+  head: string;
   /** Unsent reviews by pullRequestKey. */
   drafts: Readonly<Record<string, ReviewDraft>>;
   /** The button that opened it: focus goes back there when it shuts (WebKit does not focus a clicked button). */
   opener: HTMLElement | null;
 }
 
-export const useReviewDialogStore = create<ReviewDialogState>()(() => ({ open: null, drafts: {}, opener: null }));
+export const useReviewDialogStore = create<ReviewDialogState>()(() => ({ open: null, head: "", drafts: {}, opener: null }));
 
 registerOwnDialog(useReviewDialogStore, (s) => s.open !== null);
 
@@ -73,12 +75,14 @@ export function draftVerdict(ref: PrRef): Verdict | null {
 
 /**
  * Opens the dialog for ref on verdict, keeping a draft's text; `opener` takes the focus back
- * when it shuts. Nothing when it cannot show (reviewDialogShows).
+ * when it shuts. `head` is the commit of the view it opens from, the detail's when left out.
+ * Nothing when it cannot show (reviewDialogShows).
  */
-export function openReviewDialog(ref: PrRef, verdict: Verdict, opener: HTMLElement | null = null): void {
+export function openReviewDialog(ref: PrRef, verdict: Verdict, opener: HTMLElement | null = null, head = ""): void {
   if (!showsNow(ref)) return;
   const key = pullRequestKey(ref.slug, ref.number);
-  useReviewDialogStore.setState((s) => ({ open: { slug: ref.slug, number: ref.number }, opener, drafts: { ...s.drafts, [key]: { verdict, text: s.drafts[key]?.text ?? "" } } }));
+  const shown = head || (pullRequestDetailResource.store.getState().entries[key]?.data?.pullRequest.headSha ?? "");
+  useReviewDialogStore.setState((s) => ({ open: { slug: ref.slug, number: ref.number }, head: shown, opener, drafts: { ...s.drafts, [key]: { verdict, text: s.drafts[key]?.text ?? "" } } }));
 }
 
 /** Shuts the dialog; the draft stays. */

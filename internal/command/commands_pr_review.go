@@ -37,6 +37,7 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 					Description: "The review: approve, request-changes, or comment"},
 				{Name: "body", Type: String, Positional: true, FileOrStdin: true,
 					Description: "The review's text (Markdown); required for request-changes and comment" + FileInput},
+				{Name: "head-sha", Type: String, Description: "Review this commit (full SHA), the head you looked at: refused when the pull request has new commits since"},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if err := checkPullRequestArgs(a); err != nil {
@@ -45,13 +46,21 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 				// The Enum arg admits only the map's keys; the daemon checks the body.
 				v := reviewVerdicts[a.String("verdict")]
 				n := a.Int("number")
+				if err := checkHeadSHA(a); err != nil {
+					return Result{}, err
+				}
 				res, err := b.SubmitPullRequestReview(ctx, connect.NewRequest(&v1.SubmitPullRequestReviewRequest{
 					RepoSlug: a.String("repo-slug"), Number: int32(n), Event: v.event, Body: a.String("body"),
+					ExpectedHeadSha: a.String("head-sha"),
 				}))
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: fmt.Sprintf(v.done, n), JSON: res.Msg}, nil
+				msg := fmt.Sprintf(v.done, n)
+				if sha := res.Msg.GetCommitSha(); sha != "" {
+					msg += " at " + shortHead(sha)
+				}
+				return Result{Message: msg, JSON: res.Msg}, nil
 			},
 		},
 		{

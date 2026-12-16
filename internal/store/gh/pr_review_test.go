@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -103,7 +104,7 @@ func TestNormalizeComment(t *testing.T) {
 func TestDecodeReview(t *testing.T) {
 	got, err := decodeReview(fixtureData(t, "add_pull_request_review_synthetic.json"))
 	want := SubmittedReview{ID: "PRR_kwDOVAtW7M7Bm4Qz", URL: "https://github.com/alexwaumann/code-foundry/pull/120#pullrequestreview-3245901875",
-		State: "CHANGES_REQUESTED", Author: "kim", SubmittedAt: time.Date(2026, 10, 15, 9, 41, 7, 0, time.UTC)}
+		State: "CHANGES_REQUESTED", Author: "kim", CommitSHA: "5eb1d0a142000000000000000000000000000000", SubmittedAt: time.Date(2026, 10, 15, 9, 41, 7, 0, time.UTC)}
 	if err != nil || got != want {
 		t.Errorf("fixture: %+v, %v; want %+v", got, err, want)
 	}
@@ -181,7 +182,7 @@ func TestReviewQueryVariables(t *testing.T) {
 		name string
 		vars map[string]any
 	}{
-		{queryAddPullRequestReview, map[string]any{"id": "PR_x", "event": "APPROVE", "body": nil}},
+		{queryAddPullRequestReview, map[string]any{"id": "PR_x", "event": "APPROVE", "body": nil, "commit": nil}},
 		{queryAddComment, map[string]any{"id": "PR_x", "body": "hi"}},
 	} {
 		q, err := query(tt.name)
@@ -209,16 +210,16 @@ func TestSubmitPullRequestReview(t *testing.T) {
 		event bool // pull_request_detail_updated sent
 	}{
 		{name: "approve without a body sends null", number: 1, req: ReviewSubmission{Event: ReviewEventApprove, Body: "  "},
-			want: SubmittedReview{ID: "PRR_1", URL: "https://github.com/o/r/pull/1#pullrequestreview-1", State: "APPROVED", Author: "octocat", SubmittedAt: at},
+			want: SubmittedReview{ID: "PRR_1", URL: "https://github.com/o/r/pull/1#pullrequestreview-1", CommitSHA: fmt.Sprintf("%040d", 1), State: "APPROVED", Author: "octocat", SubmittedAt: at},
 			sent: &fakeReviewCall{op: "AddPullRequestReview", id: "PR_1", event: "APPROVE"}, event: true},
 		{name: "request changes, body trimmed", number: 1, req: ReviewSubmission{Event: ReviewEventRequestChanges, Body: "\n please fix x \n"},
-			want: SubmittedReview{ID: "PRR_1", URL: "https://github.com/o/r/pull/1#pullrequestreview-1", State: "CHANGES_REQUESTED", Author: "octocat", SubmittedAt: at},
+			want: SubmittedReview{ID: "PRR_1", URL: "https://github.com/o/r/pull/1#pullrequestreview-1", CommitSHA: fmt.Sprintf("%040d", 1), State: "CHANGES_REQUESTED", Author: "octocat", SubmittedAt: at},
 			sent: &fakeReviewCall{op: "AddPullRequestReview", id: "PR_1", event: "REQUEST_CHANGES", body: "please fix x"}, event: true},
 		{name: "a comment review on one's own pull request", number: 2, req: ReviewSubmission{Event: ReviewEventComment, Body: "note"},
-			want: SubmittedReview{ID: "PRR_1", URL: "https://github.com/o/r/pull/2#pullrequestreview-1", State: "COMMENTED", Author: "octocat", SubmittedAt: at},
+			want: SubmittedReview{ID: "PRR_1", URL: "https://github.com/o/r/pull/2#pullrequestreview-1", CommitSHA: fmt.Sprintf("%040d", 2), State: "COMMENTED", Author: "octocat", SubmittedAt: at},
 			sent: &fakeReviewCall{op: "AddPullRequestReview", id: "PR_2", event: "COMMENT", body: "note"}, event: true},
 		{name: "a merged pull request is left to GitHub", number: 3, req: ReviewSubmission{Event: ReviewEventComment, Body: "late"},
-			want: SubmittedReview{ID: "PRR_1", URL: "https://github.com/o/r/pull/3#pullrequestreview-1", State: "COMMENTED", Author: "octocat", SubmittedAt: at},
+			want: SubmittedReview{ID: "PRR_1", URL: "https://github.com/o/r/pull/3#pullrequestreview-1", CommitSHA: fmt.Sprintf("%040d", 3), State: "COMMENTED", Author: "octocat", SubmittedAt: at},
 			sent: &fakeReviewCall{op: "AddPullRequestReview", id: "PR_3", event: "COMMENT", body: "late"}, event: true},
 		{name: "approving one's own pull request: GitHub's refusal", number: 2, req: ReviewSubmission{Event: ReviewEventApprove},
 			err: ErrFailedPrecondition, errHas: "failed precondition: Review Can not approve your own pull request",
@@ -247,6 +248,8 @@ func TestSubmitPullRequestReview(t *testing.T) {
 		{name: "no event: nothing sent", number: 1, req: ReviewSubmission{Body: "x"}, err: ErrInvalidArgument},
 		{name: "too long: nothing sent", number: 1, req: ReviewSubmission{Event: ReviewEventComment, Body: strings.Repeat("x", MaxCommentChars+1)},
 			err: ErrInvalidArgument, errHas: "65537 characters, GitHub accepts at most 65536"},
+		{name: "a short head: nothing sent", number: 1, req: ReviewSubmission{Event: ReviewEventApprove, ExpectedHeadSHA: "0000000"},
+			err: ErrInvalidArgument, errHas: `expected head "0000000" is not a full commit SHA`},
 		{name: "bad number", number: 0, req: ReviewSubmission{Event: ReviewEventApprove}, err: ErrInvalidArgument},
 	}
 	for _, tt := range tests {
@@ -382,6 +385,178 @@ func TestReviewWritesIdempotent(t *testing.T) {
 			}
 			if got := id1 == id2 && fmt.Sprint(err1) == fmt.Sprint(err2); got != tt.same {
 				t.Errorf("second = %q, %v; first = %q, %v; want the same: %t", id2, err2, id1, err1, tt.same)
+			}
+		})
+	}
+}
+
+// A review is of one commit by one person. The same words are a repeat only for the same
+// commit and viewer, and a commit that is no longer the head is not reviewed at all.
+func TestReviewBoundToCommit(t *testing.T) {
+	ctx := context.Background()
+	shown := fmt.Sprintf("%040d", 1) // fakePR's head of #1
+	pushed := strings.Repeat("b", 40)
+	type world struct {
+		t   *testing.T
+		g   *fakeGitHub
+		r   *fakeRunner
+		s   *Store
+		ids []string
+	}
+	approve := func(w *world, head string) error {
+		res, err := w.s.SubmitPullRequestReview(ctx, "o/r", 1, ReviewSubmission{Event: ReviewEventApprove, ExpectedHeadSHA: head})
+		if err == nil {
+			w.ids = append(w.ids, res.ID+" "+res.CommitSHA[:7])
+		}
+		return err
+	}
+	must := func(w *world, err error) {
+		w.t.Helper()
+		if err != nil {
+			w.t.Fatal(err)
+		}
+	}
+	read := func(w *world, refresh bool) FullPullRequest {
+		w.t.Helper()
+		d, err := w.s.FullPullRequest(ctx, "o/r", 1, refresh)
+		must(w, err)
+		return d
+	}
+	push := func(w *world) {
+		w.g.edit("PR_1", func(p *PullRequest) {
+			p.HeadSHA, p.UpdatedAt = pushed, p.UpdatedAt.Add(time.Minute)
+		})
+	}
+	tests := []struct {
+		name string
+		run  func(w *world)
+		// commits is the commit each mutation named (nil: none); ids are the answers.
+		commits []any
+		ids     []string
+	}{
+		{name: "a double click posts once", run: func(w *world) {
+			must(w, approve(w, shown))
+			must(w, approve(w, strings.ToUpper(shown)))
+		}, commits: []any{shown}, ids: []string{"PRR_1 0000000", "PRR_1 0000000"}},
+		{name: "a head the store agrees with costs no read", run: func(w *world) {
+			read(w, false)
+			must(w, approve(w, shown))
+			if n := w.r.count("PullRequestFull"); n != 1 {
+				w.t.Errorf("detail fetches = %d, want the first read's", n)
+			}
+		}, commits: []any{shown}, ids: []string{"PRR_1 0000000"}},
+		{name: "approving again after a push", run: func(w *world) {
+			must(w, approve(w, shown))
+			push(w)
+			read(w, true)
+			must(w, approve(w, pushed))
+		}, commits: []any{shown, pushed}, ids: []string{"PRR_1 0000000", "PRR_2 bbbbbbb"}},
+		{name: "approving again after a push, naming no commit", run: func(w *world) {
+			must(w, approve(w, ""))
+			push(w)
+			read(w, true)
+			must(w, approve(w, ""))
+		}, commits: []any{nil, nil}, ids: []string{"PRR_1 0000000", "PRR_2 bbbbbbb"}},
+		{name: "naming no commit, on a push the store sees only afterwards: still one review", run: func(w *world) {
+			read(w, false)
+			push(w)
+			must(w, approve(w, ""))
+			read(w, true)
+			must(w, approve(w, ""))
+		}, commits: []any{nil}, ids: []string{"PRR_1 bbbbbbb", "PRR_1 bbbbbbb"}},
+		{name: "a push nobody has seen leaves the review on the commit shown", run: func(w *world) {
+			read(w, false)
+			push(w)
+			must(w, approve(w, shown))
+		}, commits: []any{shown}, ids: []string{"PRR_1 0000000"}},
+		{name: "a known push refuses the commit shown before it, and the new state is there", run: func(w *world) {
+			push(w)
+			read(w, false)
+			err := approve(w, shown)
+			if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "#1 has new commits since it was shown (head bbbbbbb, shown 0000000)") {
+				w.t.Errorf("err = %v", err)
+			}
+			if d := read(w, false); d.PullRequest.HeadSHA != pushed || d.Refreshing {
+				w.t.Errorf("detail at %s, refreshing %t", d.PullRequest.HeadSHA, d.Refreshing)
+			}
+		}},
+		{name: "the store is the one behind: a fresh look lets it through", run: func(w *world) {
+			read(w, false)
+			push(w)
+			must(w, approve(w, pushed))
+		}, commits: []any{pushed}, ids: []string{"PRR_1 bbbbbbb"}},
+		{name: "heads differ and the fresh look fails: nothing posted", run: func(w *world) {
+			read(w, false)
+			w.g.failNext("PullRequestFull", fmt.Errorf("%w: connection refused", ErrNetwork))
+			if err := approve(w, pushed); !errors.Is(err, ErrNetwork) || !strings.Contains(err.Error(), "cannot confirm that bbbbbbb is still its head") {
+				w.t.Errorf("err = %v", err)
+			}
+		}},
+		{name: "another viewer gives their own review", run: func(w *world) {
+			changed := bus.Subscribe[ViewerUpdated](w.s.opts.Bus, 8)
+			signedInAs := func(login string) {
+				for w.s.Snapshot().Viewer.Viewer == nil || w.s.Snapshot().Viewer.Viewer.Login != login {
+					select {
+					case <-changed.C():
+					case <-time.After(5 * time.Second):
+						w.t.Fatalf("no poll brought %s", login)
+					}
+				}
+			}
+			signedInAs("octocat")
+			must(w, approve(w, shown))
+			w.g.mu.Lock()
+			w.g.viewer.Login = "robin"
+			w.g.mu.Unlock()
+			must(w, w.s.Refresh(ctx, ""))
+			signedInAs("robin")
+			must(w, approve(w, shown))
+		}, commits: []any{shown, shown}, ids: []string{"PRR_1 0000000", "PRR_2 0000000"}},
+		{name: "unconfirmed: the same commit is not sent again, the next one is", run: func(w *world) {
+			w.g.failNext("AddPullRequestReview", fmt.Errorf("%w: HTTP 502", ErrServerTimeout))
+			first := approve(w, shown)
+			if !errors.Is(first, ErrServerTimeout) {
+				w.t.Fatalf("first: %v", first)
+			}
+			if again := approve(w, shown); fmt.Sprint(again) != fmt.Sprint(first) {
+				w.t.Errorf("retry: %v, want %v", again, first)
+			}
+			push(w)
+			read(w, true)
+			must(w, approve(w, pushed))
+		}, commits: []any{pushed}, ids: []string{"PRR_1 bbbbbbb"}},
+		{name: "the detail shows each review at once, of its commit", run: func(w *world) {
+			read(w, false)
+			for _, head := range []string{shown, pushed} {
+				if head == pushed {
+					push(w)
+					read(w, true)
+				}
+				from := w.r.count("PullRequestFull")
+				must(w, approve(w, head))
+				d := read(w, false)
+				if n := w.r.count("PullRequestFull") - from; n != 0 {
+					w.t.Errorf("%s: %d fetches after the review", head, n)
+				}
+				i := slices.IndexFunc(d.Reviewers, func(r Reviewer) bool { return r.Login == "octocat" })
+				j := slices.IndexFunc(d.PullRequest.LatestReviews, func(r Review) bool { return r.Author == "octocat" })
+				if i < 0 || j < 0 || d.Reviewers[i].State != "APPROVED" || d.Reviewers[i].Stale || d.PullRequest.LatestReviews[j].CommitSHA != head {
+					w.t.Errorf("%s: reviewers %+v, latest %+v", head, d.Reviewers, d.PullRequest.LatestReviews)
+				}
+			}
+		}, commits: []any{shown, pushed}, ids: []string{"PRR_1 0000000", "PRR_2 bbbbbbb"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g, r, s, _ := reviewWorld(t)
+			w := &world{t: t, g: g, r: r, s: s}
+			tt.run(w)
+			var commits []any
+			for _, c := range g.reviewCalls() {
+				commits = append(commits, c.commit)
+			}
+			if !slices.Equal(commits, tt.commits) || !slices.Equal(w.ids, tt.ids) {
+				t.Errorf("mutations of %v answered %q; want %v, %q", commits, w.ids, tt.commits, tt.ids)
 			}
 		})
 	}

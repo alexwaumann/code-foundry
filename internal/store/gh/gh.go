@@ -81,8 +81,9 @@ type Service interface {
 	// refuses), and optionally deletes its head branch.
 	MergePullRequest(ctx context.Context, slug string, number int, r MergeRequest) (MergeResult, error)
 	// SubmitPullRequestReview submits a review as the viewer (ErrInvalidArgument for a
-	// bad event or body; ErrFailedPrecondition, with GitHub's message, when GitHub
-	// refuses) (pr_review.go).
+	// bad event, body or expected head; ErrFailedPrecondition when the pull request has
+	// another head than the expected one, or, with GitHub's message, when GitHub refuses)
+	// (pr_review.go).
 	SubmitPullRequestReview(ctx context.Context, slug string, number int, r ReviewSubmission) (SubmittedReview, error)
 	// AddPullRequestComment posts a comment on a pull request's conversation as the
 	// viewer. Errors as for SubmitPullRequestReview.

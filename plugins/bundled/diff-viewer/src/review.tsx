@@ -10,8 +10,8 @@ const given: Partial<Record<string, { verdict: Verdict; label: string; icon: typ
   PULL_REQUEST_REVIEW_STATE_COMMENTED: { verdict: "comment", label: "You commented", icon: MessageSquare },
 };
 
-/** The reader's review of the pull request, written in the app's dialog. Shown to those that GitHub takes one from. */
-export function Review({ target, detail, onProblem }: { target: PullRequestTarget; detail: PullRequestDetail; onProblem: (problem: string) => void }) {
+/** The reader's review of the pull request, written in the app's dialog. Shown to those that GitHub takes one from. It is of `head`, the commit whose diff they see. */
+export function Review({ target, detail, head, onProblem }: { target: PullRequestTarget; detail: PullRequestDetail; head: string; onProblem: (problem: string) => void }) {
   const login = useResource("pr.viewer", {}).data?.viewer?.login.toLowerCase() ?? "";
   const [draft, setDraft] = useDraft<DialogValue | null>("review", null);
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,7 @@ export function Review({ target, detail, onProblem }: { target: PullRequestTarge
     const { signal } = asking.current = new AbortController();
     const forget = dialogs.register("review", {
       kind: "compose", title: "Review", subject: `${target.repo} #${target.number}`, description: pr.title.slice(0, 500) || "Pull request", confirm: "Submit comment", markdown: true,
-      draftContext: `@${login} · ${pr.headSha}`, placeholder: "Leave a comment",
+      draftContext: `@${login} · ${head}`, placeholder: "Leave a comment",
       choices: [
         { id: "comment", label: "Comment", confirm: "Submit comment", placeholder: "Leave a comment" },
         { id: "approve", label: "Approve", confirm: "Approve", tone: "success", optionalText: true, disabled: own, placeholder: "Optional comment" },
@@ -49,7 +49,7 @@ export function Review({ target, detail, onProblem }: { target: PullRequestTarge
     // Kept until GitHub has it.
     setDraft(answer.data);
     setBusy(true);
-    const result = await view.invoke("pr.review", { ...target, verdict: answer.data.choice as Verdict, body: answer.data.text.trim() });
+    const result = await view.invoke("pr.review", { ...target, verdict: answer.data.choice as Verdict, body: answer.data.text.trim(), headSha: head });
     setBusy(false);
     if (result.ok) setDraft(null);
     else onProblem(result.error);

@@ -84,7 +84,7 @@ func (f *Gh) MergePullRequest(_ context.Context, r *connect.Request[v1.MergePull
 }
 
 // SubmitPullRequestReview implements command.GhBackend: review "PRR_1" by "octocat" in
-// the event's state.
+// the event's state, of the expected head when there is one.
 func (f *Gh) SubmitPullRequestReview(_ context.Context, r *connect.Request[v1.SubmitPullRequestReviewRequest]) (*connect.Response[v1.SubmitPullRequestReviewResponse], error) {
 	f.record(r.Msg)
 	if f.Err != nil {
@@ -97,7 +97,7 @@ func (f *Gh) SubmitPullRequestReview(_ context.Context, r *connect.Request[v1.Su
 	}[r.Msg.GetEvent()]
 	return connect.NewResponse(&v1.SubmitPullRequestReviewResponse{
 		Id: "PRR_1", Url: "https://github.com/o/r/pull/" + strconv.Itoa(int(r.Msg.GetNumber())) + "#pullrequestreview-1",
-		State: state, Author: "octocat",
+		State: state, Author: "octocat", CommitSha: r.Msg.GetExpectedHeadSha(),
 	}), nil
 }
 

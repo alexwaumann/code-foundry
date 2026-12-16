@@ -331,7 +331,9 @@ export interface CommandTypes {
     verdict: ReviewVerdict;
     /** Markdown. At most 65536 characters. */
     body?: string;
-  }, null];
+    /** The full commit the user was shown. The review is of that commit, and refused when the pull request has new ones. */
+    headSha?: string;
+  }, ReviewOutcome | null];
   /** Asks somebody for a review, or takes the request back. */
   "pr.review.request": [{
     /** owner/name */
@@ -1076,6 +1078,11 @@ export interface RevertOutcome {
 
 /** ReviewVerdict is what a review says. */
 export type ReviewVerdict = "approve" | "comment" | "request-changes";
+
+/** ReviewOutcome is pr.review's result: the commit that was reviewed. */
+export interface ReviewOutcome {
+  commitSha: string;
+}
 
 /** ReviewerChoice is what a login names. */
 export type ReviewerChoice = "user" | "team";

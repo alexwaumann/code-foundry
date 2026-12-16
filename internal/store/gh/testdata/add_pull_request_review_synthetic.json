@@ -6,7 +6,8 @@
         "url": "https://github.com/alexwaumann/code-foundry/pull/120#pullrequestreview-3245901875",
         "state": "CHANGES_REQUESTED",
         "submittedAt": "2026-10-15T09:41:07Z",
-        "author": { "login": "kim" }
+        "author": { "login": "kim" },
+        "commit": { "oid": "5eb1d0a142000000000000000000000000000000" }
       }
     }
   }

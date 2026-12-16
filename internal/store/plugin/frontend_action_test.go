@@ -60,6 +60,7 @@ func TestFrontendPRActions(t *testing.T) {
 		{"pr.checkbox", target + `,"index":1,"text":"a","checked":"true"}`},
 		{"pr.merge", target + `,"method":"squash"}`},
 		{"pr.merge", target + `,"method":"rebase","headSha":"short"}`},
+		{"pr.review", target + `,"verdict":"approve","headSha":"short"}`},
 		{"pr.auto-merge", target + `,"method":"squash","off":true}`},
 		{"pr.auto-merge", target + `,"off":false}`},
 		{"pr.review", target + `,"verdict":"request-changes"}`},
@@ -75,7 +76,7 @@ func TestFrontendPRActions(t *testing.T) {
 		{"pr.checkbox", target + `,"index":0,"text":"task","checked":true}`},
 		{"pr.checkbox", target + `,"index":1,"text":"","checked":false}`},
 		{"pr.review.request", target + `,"login":"ada","requested":false}`},
-		{"pr.review", target + `,"verdict":"comment","body":"please check"}`},
+		{"pr.review", target + `,"verdict":"comment","body":"please check","headSha":"` + strings.Repeat("a", 40) + `"}`},
 		{"pr.comment", target + `,"body":"@local-file"}`},
 		{"pr.auto-merge", target + `,"off":true}`},
 		{"pr.ready", target + "}"},
@@ -84,7 +85,11 @@ func TestFrontendPRActions(t *testing.T) {
 		{"pr.refresh", target + "}"},
 	} {
 		r := call(req, false, tc.command, tc.args, nil)
-		if r.Asked || r.Confirmation != nil || len(r.JSON) != 0 {
+		want := ""
+		if tc.command == "pr.review" {
+			want = `{"commitSha":"` + strings.Repeat("a", 40) + `"}`
+		}
+		if r.Asked || r.Confirmation != nil || string(r.JSON) != want {
 			t.Errorf("%s: unexpected result %+v", tc.command, r)
 		}
 	}
@@ -95,7 +100,7 @@ func TestFrontendPRActions(t *testing.T) {
 	if box := got[0].(*v1.SetPullRequestCheckboxRequest); box.Index != 0 || !box.Checked || box.Text != "task" || box.RepoSlug != "org/repo" || box.Number != 7 {
 		t.Fatal(box)
 	}
-	if got[2].(*v1.SetReviewRequestRequest).Requested || got[3].(*v1.SubmitPullRequestReviewRequest).Body != "please check" || got[4].(*v1.AddPullRequestCommentRequest).Body != "@local-file" || !got[9].(*v1.GetPullRequestDetailRequest).Refresh {
+	if got[2].(*v1.SetReviewRequestRequest).Requested || got[3].(*v1.SubmitPullRequestReviewRequest).Body != "please check" || got[3].(*v1.SubmitPullRequestReviewRequest).ExpectedHeadSha != strings.Repeat("a", 40) || got[4].(*v1.AddPullRequestCommentRequest).Body != "@local-file" || !got[9].(*v1.GetPullRequestDetailRequest).Refresh {
 		t.Fatal(got)
 	}
 }

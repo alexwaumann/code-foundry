@@ -148,11 +148,11 @@ Read the current state first.
 
 On success, check `asked` for compatibility with older hosts and headless
 calls. If true, confirmation is still pending. Otherwise inspect `message`,
-`exitCode` and `data`. Most mutations return null for `data`. A successful
+`exitCode` and `data`. Most mutations return null for `data`.
 "pr.merge" can return `{ merged, branchDeleted }`. An accepted merge may
-still be pending. A successful "pr.revert" can return `{ number }` for
-the new PR in the same repository. Handle null on earlier hosts. A missing
-result field is no reason to retry a write.
+still be pending. "pr.revert" can return `{ number }`, the new PR in the same
+repository, and "pr.review" `{ commitSha }`, the commit reviewed. Handle null
+on earlier hosts. A missing result field is no reason to retry a write.
 
 The host runs eight calls per page at once and takes 32 per second across the
 plugin. Reads past six wait in the SDK, up to 64 of them. A read's 16 seconds
@@ -161,32 +161,31 @@ start when it is sent, and an aborted signal takes it out of the line. An action
 click or key handler. With eight calls running it fails at once with
 "Too many actions are running". Arguments take up to
 8 KiB of UTF-8 JSON and responses 2 MiB. A Markdown `body` has 65,536
-characters of its own, and staged text 16,384. Pass JSON booleans and numbers directly. Use the result of
-`view.getSnapshot()` to check capabilities before calling a newer host API.
+characters of its own, and staged text 16,384. Pass JSON booleans and numbers directly. Check
+the capabilities in `view.getSnapshot()` before calling a newer host API.
 
 ## Acting on a pull request
 
 See [dictation and PR preferences](navigation.md#dictating-text).
 
-A linked thread is optional. Always
-pass `{ repo, number }` for the PR shown to the user. Additional fields
-belong in the same object.
+A linked thread is optional. Always pass `{ repo, number }` of the PR shown,
+with the additional fields in the same object.
 
 | Operation | Additional fields |
 | --- | --- |
-| "pr.refresh" | None. Refresh this PR's detail from GitHub. |
-| "pr.ready", "pr.draft" | None. Change draft status. |
-| "pr.close", "pr.reopen", "pr.revert" | None. Close and revert ask for confirmation. Revert opens a new PR. |
-| "pr.checkbox" | `index` starts at zero. Include the exact source `text` after the box, even if empty, and the desired boolean `checked`. |
+| "pr.refresh" | None. Fetches the detail from GitHub. |
+| "pr.ready", "pr.draft" | None. |
+| "pr.close", "pr.reopen", "pr.revert" | None. Close and revert ask to confirm. Revert opens a new PR. |
+| "pr.checkbox" | `index` from zero, the exact source `text` after the box, even if empty, and the desired boolean `checked`. |
 | "pr.review.request" | `login`, optional `kind` ("user" or "team") and optional `requested` (false withdraws). |
 | "pr.comment" | Nonempty Markdown `body`. |
-| "pr.review" | `verdict` ("approve", "comment" or "request-changes") and `body` (optional for approval). |
+| "pr.review" | `verdict` ("approve", "comment" or "request-changes"), `body` (optional for approval) and full `headSha`. |
 | "pr.merge" | `method` ("merge", "squash" or "rebase"), full `headSha` and optional boolean `deleteBranch`. |
-| "pr.auto-merge" | Use `method` and full `headSha` to enable. Use only `off: true` with the target to disable. |
+| "pr.auto-merge" | `method` and full `headSha` to enable, only `off: true` to disable. |
 
-Use the commit SHA from the detail the user reviewed. If the head changed,
-show fresh detail and wait for a new decision. Keep the button disabled
-while its call is pending.
+Send the head the user saw when they started. "pr.review" without one takes
+any head. If the head changed, the call fails: keep what the user typed, show
+fresh detail and let them decide again. Disable the button during its call.
 
 ```js
 button.onclick = async () => {

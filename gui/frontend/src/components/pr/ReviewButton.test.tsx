@@ -8,6 +8,7 @@ vi.mock("@/stores/gh", async (orig) => ({ ...(await orig<typeof import("@/stores
 const { usePrPanelStore } = await import("@/stores/prPanel");
 const { pullRequestDetailResource, pullRequestKey, VIEWER_KEY, viewerResource } = await import("@/stores/gh");
 const { setReviewDraft, useReviewDialogStore } = await import("@/stores/reviewDialog");
+const { pullRequestDiffResource } = await import("@/stores/prDiff");
 const { PrDiffReviewButton, ReviewButton } = await import("./ReviewButton");
 
 const REF = { slug: "acme/repo", number: 7 };
@@ -38,6 +39,7 @@ afterEach(() => {
   usePrPanelStore.setState({ reviewing: {} });
   useReviewDialogStore.setState({ open: null, drafts: {} });
   pullRequestDetailResource.store.setState({ entries: {} });
+  pullRequestDiffResource.store.setState({ entries: {} });
   viewerResource.store.setState({ entries: {} });
 });
 
@@ -135,6 +137,19 @@ describe("PrDiffReviewButton (the Diff tab's bar)", () => {
     expect(b.dataset.primary).toBe("true");
     fireEvent.click(b);
     expect(opened()).toEqual({ ref: REF, verdict: "approve", text: "" });
+  });
+
+  it("reviews the diff on screen: its head while the new one's patch loads, the detail's before there is any", () => {
+    const d = detail();
+    pullRequestDetailResource.store.setState({ entries: { [KEY]: { data: { ...d, pullRequest: { ...d.pullRequest, headSha: "badcafe" } }, error: null, loading: false } } });
+    render(<PrDiffReviewButton prRef={REF} />);
+    fireEvent.click(screen.getByTestId("pr-review-button"));
+    expect(useReviewDialogStore.getState().head).toBe("badcafe");
+    act(() => {
+      pullRequestDiffResource.store.setState({ entries: { [KEY]: { data: { diff: "", headSha: "c0ffee" } as never, error: null, loading: false } } });
+    });
+    fireEvent.click(screen.getByTestId("pr-review-button"));
+    expect(useReviewDialogStore.getState().head).toBe("c0ffee");
   });
 
   it("a plain Review where nobody asked the viewer", () => {

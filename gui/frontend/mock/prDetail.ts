@@ -37,12 +37,12 @@
  * The panel's actions are commands (pr.revert, pr.merge, pr.review.request, pr.review,
  * pr.comment, pr.refresh, pr.ready, pr.draft, pr.auto-merge; see commands()), like the daemon's; the RPCs they wrap are served too. Every open pull
  * request allows all three merge methods; every repository's default branch is main.
- * pr.merge refuses a head-sha other than the fixture's head. pr.refresh answers
+ * pr.merge and pr.review refuse a head-sha other than the fixture's head. pr.refresh answers
  * with the detail (protojson), as the daemon does. POST /__mock/gh/pr-fail?command=pr.refresh
  * makes that command's next run fail (UNAVAILABLE, like a refresh GitHub refused);
  * ?command=pr.merge fails the next merge like a moved head (FAILED_PRECONDITION);
  * ?command=pr.review fails the next review as unconfirmed (UNAVAILABLE; the same text
- * then gets that error for 2 minutes, like the daemon's write memo). A review or comment is posted as the viewer: it joins the comments, the viewer's
+ * of the same commit then gets that error for 2 minutes, like the daemon's write memo). A review or comment is posted as the viewer: it joins the comments, the viewer's
  * reviewer entry takes the review's state (its request is answered), and updated_at
  * moves. Approving or requesting changes on the viewer's own pull request is refused
  * with GitHub's message, as the daemon relays it (FAILED_PRECONDITION).
@@ -820,12 +820,19 @@ export class PrDetailWorld {
   /**
    * The next read answers from the copy with refreshing set, and the refresh lands ms after
    * that read (never, with a negative ms: the panel keeps saying so), adding body to the
-   * description as a change GitHub had. Used for stale-first reads: e2e/pr-stale-first.spec.ts.
+   * description as a change GitHub had, or moving the head to it as a push. Used for
+   * stale-first reads: e2e/pr-stale-first.spec.ts.
    */
-  markStale(slug: string, number: number, ms: number, body: string): boolean {
+  markStale(slug: string, number: number, ms: number, body: string, head = ""): boolean {
     const d = this.details.get(key(slug, number));
     if (!d) return false;
-    const apply = body ? (now: DetailInit) => void (now.body = `${now.body ?? ""}\n\n${body}`) : null;
+    const apply =
+      body || head
+        ? (now: DetailInit) => {
+            if (body) now.body = `${now.body ?? ""}\n\n${body}`;
+            if (head && now.pullRequest) now.pullRequest.headSha = head;
+          }
+        : null;
     this.stale.set(key(slug, number), { ms: ms < 0 ? 2 ** 31 - 1 : ms, timer: null, apply });
     return true;
   }
@@ -1257,15 +1264,29 @@ export class PrDetailWorld {
    * Submits a review as the viewer (SubmitPullRequestReview, pr.review): the body is
    * checked like the daemon's; approving or requesting changes on the viewer's own pull
    * request is refused with GitHub's message. The review joins the comments and patches
-   * the detail as the daemon's patchPullRequestReview does, and it is announced.
+   * the detail as the daemon's patchPullRequestReview does, and it is announced. With
+   * expectedHeadSha (the head the reviewer was shown) the review is of that commit, and
+   * refused once the pull request is known to have another. A repeat is the same review only
+   * of the same commit by the same viewer (pr_review.go reviewOp).
    */
-  submitReview(slug: string, number: number, event: PullRequestReviewEvent, body: string, unconfirmed = false) {
+  submitReview(slug: string, number: number, event: PullRequestReviewEvent, body: string, expectedHeadSha = "", unconfirmed = false) {
     this.h.count("SubmitPullRequestReview");
     fullKeyOf(slug, number);
     const state = reviewStates[event];
     if (state === undefined) throw new PrDetailError("invalid_argument", "event is required: approve, request changes, or comment");
     const b = normalizeBody(body, event !== PullRequestReviewEvent.APPROVE);
-    return this.once(`${key(slug, number)}|review|${PullRequestReviewEvent[event]}|${b}`, "review", number, unconfirmed, () => this.postReview(slug, number, event, state, b));
+    if (expectedHeadSha && !isCommitSha(expectedHeadSha)) throw new PrDetailError("invalid_argument", `invalid argument: expected head ${goQuote(expectedHeadSha)} is not a full commit SHA`);
+    const head = (d = this.detailOf(slug, number)) => (d.pullRequest?.headSha ?? "").toLowerCase();
+    const commit = expectedHeadSha.toLowerCase() || head();
+    // checkReviewHead: only a fresh look may refuse.
+    const check = () => {
+      if (head() === "" || head() === commit) return;
+      const now = head(this.fetchFresh(slug, number));
+      if (now === commit) return;
+      throw new PrDetailError("failed_precondition", `failed precondition: pull request #${String(number)} has new commits since it was shown (head ${now.slice(0, 7)}, shown ${commit.slice(0, 7)}); look at them before you review it`);
+    };
+    const op = `review|${PullRequestReviewEvent[event]}|${this.h.viewer.toLowerCase()}|${commit}`;
+    return this.once(`${key(slug, number)}|${op}|${b}`, "review", number, unconfirmed, () => this.postReview(slug, number, event, state, b, commit), check);
   }
 
   /**
@@ -1275,7 +1296,7 @@ export class PrDetailWorld {
    * decision moves with an approval or a change request (GitHub's, here worked out from
    * the reviewers). The listed rows follow.
    */
-  private postReview(slug: string, number: number, event: PullRequestReviewEvent, state: PullRequestReviewState, b: string) {
+  private postReview(slug: string, number: number, event: PullRequestReviewEvent, state: PullRequestReviewState, b: string, commitSha: string) {
     const d = this.detailOf(slug, number);
     const pr = d.pullRequest;
     const refusal = ownRefusals[event];
@@ -1305,7 +1326,7 @@ export class PrDetailWorld {
     const patch: Partial<PrInit> = { updatedAt: now };
     if (pr) {
       const latest = [...(pr.latestReviews ?? [])];
-      const rev = { author: this.h.viewer, state, submittedAt: now, commitSha: pr.headSha ?? "" };
+      const rev = { author: this.h.viewer, state, submittedAt: now, commitSha };
       const at = latest.findIndex((r) => (r.author ?? "").toLowerCase() === viewer);
       if (at < 0) latest.push(rev);
       else if (!keeps(latest[at]?.state)) latest[at] = rev;
@@ -1321,7 +1342,7 @@ export class PrDetailWorld {
     d.fetchedAt = now;
     this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
     this.h.mark(slug, number, patch);
-    return { id, url, state, author: this.h.viewer, submittedAt: now };
+    return { id, url, state, author: this.h.viewer, submittedAt: now, commitSha };
   }
 
   /** Posts an issue comment as the viewer (AddPullRequestComment, pr.comment) and announces it. */
@@ -1336,15 +1357,16 @@ export class PrDetailWorld {
    * The daemon's write memo: the same write (pull request, kind, trimmed text) within 2
    * minutes answers with the first one's result, or its error when GitHub never
    * confirmed it (unconfirmed: POST /__mock/gh/pr-fail?command=pr.review). Refusals
-   * are not remembered: nothing was posted.
+   * are not remembered: nothing was posted. check may refuse what is not a repeat.
    */
-  private once<T>(k: string, what: string, number: number, unconfirmed: boolean, post: () => T): T {
+  private once<T>(k: string, what: string, number: number, unconfirmed: boolean, post: () => T, check?: () => void): T {
     const now = Date.now();
     const m = this.writeMemos.get(k);
     if (m && now - m.at < WRITE_MEMO_TTL_MS) {
       if (m.error) throw m.error;
       return m.result as T;
     }
+    check?.();
     if (unconfirmed) {
       const until = new Date(now + WRITE_MEMO_TTL_MS).toTimeString().slice(0, 8);
       const error = new ConnectError(

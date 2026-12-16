@@ -687,9 +687,11 @@ class PrWorld {
       await this.gate("pr.review");
       const body = (inv.args.body ?? "").trim();
       // The daemon's write memo: the same text within 2 minutes gets the first answer.
-      const memo = `${key(slug, n)}|${inv.args.verdict ?? ""}|${body}`;
+      const head = inv.args["head-sha"] ?? d.pullRequest.headSha;
+      const memo = `${key(slug, n)}|${inv.args.verdict ?? ""}|${head}|${body}`;
       const was = this.memos.get(memo);
       if (was instanceof ConnectError) throw was;
+      if (head !== d.pullRequest.headSha) throw this.refuse(`pull request #${String(n)} has new commits since it was shown (head ${d.pullRequest.headSha.slice(0, 7)}, shown ${head.slice(0, 7)}); look at them before you review it`);
       if (this.failNext.delete("pr.review")) {
         const err = new ConnectError(`pull request #${String(n)}: GitHub did not confirm the review, and it may have been posted; check GitHub before trying again: github graphql: 502 Bad Gateway`, Code.Unavailable);
         this.memos.set(memo, err);

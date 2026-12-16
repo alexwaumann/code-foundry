@@ -248,10 +248,11 @@ export const commands: AreaCommands = (world) => {
         const [slug, n] = checkPullRequestArgs(a);
         const v = reviewVerdicts[a.verdict ?? ""];
         if (!v) throw new CommandError("invalid", "verdict must be approve, request-changes, or comment");
+        if (a["head-sha"] && !isCommitSha(a["head-sha"])) throw new CommandError("invalid", "head-sha must be a full commit SHA");
         await wait(d.threadDelayMs);
         // Like the daemon's command: the body as typed; the write checks it.
-        const r = prDetailCall(() => d.submitReview(slug, n, v.event, a.body ?? "", d.failNext.delete("pr.review")));
-        return out(v.done.replace("%d", String(n)), toJson(SubmitPullRequestReviewResponseSchema, create(SubmitPullRequestReviewResponseSchema, r)));
+        const r = prDetailCall(() => d.submitReview(slug, n, v.event, a.body ?? "", a["head-sha"] ?? "", d.failNext.delete("pr.review")));
+        return out(v.done.replace("%d", String(n)) + (r.commitSha ? ` at ${r.commitSha.slice(0, 7)}` : ""), toJson(SubmitPullRequestReviewResponseSchema, create(SubmitPullRequestReviewResponseSchema, r)));
       },
     }),
     verb("pr.comment", {
@@ -366,7 +367,7 @@ export const ghService: AreaService<typeof GhService> = (world) => {
     },
     submitPullRequestReview: (req) => {
       if (!PullRequestReviewEvent[req.event] || req.event === PullRequestReviewEvent.UNSPECIFIED) throw new ConnectError("event is required: approve, request changes, or comment", Code.InvalidArgument);
-      return prDetailCall(() => d().submitReview(req.repoSlug, req.number, req.event, req.body));
+      return prDetailCall(() => d().submitReview(req.repoSlug, req.number, req.event, req.body, req.expectedHeadSha));
     },
     addPullRequestComment: (req) => prDetailCall(() => d().postComment(req.repoSlug, req.number, req.body)),
     setPullRequestDraft: (req) => prDetailCall(() => d().setDraft(req.repoSlug, req.number, req.draft)),

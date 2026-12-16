@@ -13,8 +13,9 @@ import (
 var reviewNow = time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
 
 // SubmitPullRequestReview implements gh.Service: it records "review-submit <key>
-// <EVENT> <body>", validates like the real store (gh.NormalizeReview), and needs the
-// pull request set with SetFullPullRequest. Approving or requesting changes on the
+// <EVENT> <body>" (with " @<sha>" for an expected head), validates like the real store
+// (gh.NormalizeReview), and needs the pull request set with SetFullPullRequest. An
+// expected head that is not its head is refused with FailedPrecondition. Approving or requesting changes on the
 // viewer's own pull request (SetViewer's login is its author) is refused like GitHub
 // does, with FailedPrecondition. A success appends the review to the detail's
 // comments, publishes gh.PullRequestDetailUpdated, and answers with id
@@ -27,13 +28,21 @@ func (s *Store) SubmitPullRequestReview(_ context.Context, slug string, number i
 	if r, err = gh.NormalizeReview(r); err != nil {
 		return gh.SubmittedReview{}, err
 	}
-	s.record("review-submit %s %s %s", key, r.Event, r.Body)
+	at := ""
+	if r.ExpectedHeadSHA != "" {
+		at = " @" + r.ExpectedHeadSHA
+	}
+	s.record("review-submit %s %s %s%s", key, r.Event, r.Body, at)
 	viewer := s.viewerLogin()
 	s.mu.Lock()
 	d, err := s.writableDetail(key)
 	if err != nil {
 		s.mu.Unlock()
 		return gh.SubmittedReview{}, err
+	}
+	if r.ExpectedHeadSHA != "" && !strings.EqualFold(r.ExpectedHeadSHA, d.PullRequest.HeadSHA) {
+		s.mu.Unlock()
+		return gh.SubmittedReview{}, fmt.Errorf("%w: pull request #%d has new commits since it was shown", gh.ErrFailedPrecondition, number)
 	}
 	if r.Event != gh.ReviewEventComment && viewer != "" && strings.EqualFold(viewer, d.PullRequest.Author) {
 		s.mu.Unlock()
@@ -50,6 +59,7 @@ func (s *Store) SubmitPullRequestReview(_ context.Context, slug string, number i
 		State:       state,
 		Author:      viewer,
 		SubmittedAt: reviewNow,
+		CommitSHA:   d.PullRequest.HeadSHA,
 	}
 	d.Comments = append(d.Comments, gh.Comment{ID: res.ID, Kind: gh.CommentReview, Author: viewer, Body: r.Body,
 		CreatedAt: reviewNow, URL: res.URL, ReviewState: state})
