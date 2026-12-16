@@ -7,13 +7,14 @@ import { isRepoPath } from "../src/lib/repoPath";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import type { PageService } from "../src/gen/codefoundry/v1/page_pb";
-import type { CallFrontendResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import type { CallFrontendRequest, CallFrontendResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { launches } from "./artifactApps";
 import { navigations, type Args, type Destination } from "./artifactNavigation";
 import { authorized } from "./artifactResources";
 import { diffRefused } from "./diffShow";
 import { isCommitSha, normalizeSlug } from "./ghRules";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import type { PageCaller } from "./pageResources";
 import { declaredArgs, declaredResult } from "./pageResults";
 import { ConfirmNeeded, type World } from "./world";
 
@@ -52,8 +53,8 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
 // The arguments of the command that a page does not choose (thread_actions.go).
 const fixed: Record<string, Record<string, string>> = { "thread.archive": { archived: "true" } };
 
-function checkedArgs(name: string, json: string): Args {
-  const args = declaredArgs(name, json) as Args;
+function checkedArgs(name: string, json: string, thread?: string): Args {
+  const args = declaredArgs(name, json, thread) as Args;
   const declared = pageOperations.get(name)?.args ?? {};
   const why = refused[name]?.(args);
   if (why) throw pageReadRefused(why);
@@ -92,11 +93,11 @@ function launch(world: World, name: string, args: Args): Run {
 }
 
 // The command of the action's name does it (internal/store/plugin ByCommand).
-function byCommand(world: World, name: string, args: Args, pagePath: string, said: boolean): Run {
+function byCommand(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
   const given = { ...Object.fromEntries(Object.entries(args).map(([key, value]) => [commandArg(key), String(value)])), ...fixed[name] };
   return async (yes, signal) => {
     try {
-      const result = await world.invoke(name, create(UiContextSchema, { origin: CallOrigin.PAGE, pagePath }), given, yes || (said && "yes"), true, signal);
+      const result = await world.invoke(name, create(UiContextSchema, by), given, yes || (said && "yes"), true, signal);
       if (typeof result === "string") return { result: { message: result } };
       return { result: { message: result.message, ...dataJson(name, JSON.parse(result.resultJson || "null")) } };
     } catch (error) {
@@ -107,6 +108,38 @@ function byCommand(world: World, name: string, args: Args, pagePath: string, sai
       }
       Object.assign(given, error.bind);
       return { question: { title: error.title, message: error.message, label: error.confirmLabel, tone: error.tone } };
+    }
+  };
+}
+
+function running(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
+  return pageOperations.get(name)?.kind === "navigation" ? navigation(world, name, args)
+    : name in launches ? launch(world, name, args) : byCommand(world, name, args, by, said);
+}
+
+/** CallFrontend for the actions of plugins' pages: what one asks is an answer, and the user's comes with a second call. */
+export function pluginPageActions(world: World) {
+  const questions = new Map<string, { of: string; run: Run }>();
+  return async ({ view, check, thread }: PageCaller, req: Pick<CallFrontendRequest, "command" | "argsJson" | "yes" | "confirmationId" | "approved">, signal: AbortSignal): Promise<MessageInitShape<typeof CallFrontendResponseSchema>> => {
+    const args = checkedArgs(req.command, req.argsJson, thread);
+    const of = JSON.stringify([view, req.command, args]);
+    const answered = questions.get(req.confirmationId);
+    if (req.confirmationId) {
+      if (answered?.of !== of) throw pageReadFailed("approval expired or does not match this action");
+      questions.delete(req.confirmationId);
+      if (!req.approved) return {};
+    }
+    const run = answered?.run ?? running(world, req.command, args, { origin: CallOrigin.PLUGIN, activeThreadId: thread ?? "" }, req.yes);
+    try {
+      const { question, result = {} } = await run(req.approved, signal);
+      check();
+      if (!question) return result;
+      const id = randomUUID();
+      questions.set(id, { of, run });
+      return { asked: true, confirmation: { ...question, id, caller: view.split("/")[0] ?? "" } };
+    } catch (err) {
+      check();
+      throw pageCallError(err);
     }
   };
 }
@@ -133,8 +166,7 @@ export function artifactActionHandlers(world: World): Handlers {
       };
       check();
       const args = checkedArgs(command, req.argsJson);
-      const run = spec.kind === "navigation" ? navigation(world, command, args)
-        : command in launches ? launch(world, command, args) : byCommand(world, command, args, req.path, req.yes);
+      const run = running(world, command, args, { origin: CallOrigin.PAGE, pagePath: req.path }, req.yes);
       const key = command + JSON.stringify(args, Object.keys(args).sort());
       const calls = active.get(documentId) ?? new Set<string>();
       if (calls.has(key) || calls.size >= 8) throw new ConnectError("action already pending or too many active actions", Code.FailedPrecondition);

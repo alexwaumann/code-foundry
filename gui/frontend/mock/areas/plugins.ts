@@ -38,6 +38,7 @@ import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
 import { answerIn, callerUnnamed, confirmDigest, type Answer } from "../invoke";
 import { pageResource } from "../pageResources";
+import { pluginPageActions } from "../artifactActions";
 import { changePageWatches, watchPage } from "../pageWatches";
 import {
   enabledMessage,
@@ -605,7 +606,7 @@ function installConsent(world: World, ref: string, force: boolean): string {
 // PluginService (internal/api/plugin*.go); WatchSurface is mock/server.ts's
 
 export const pluginService: AreaService<typeof PluginService> = (world) => {
-  const plugins = world.plugins;
+  const plugins = world.plugins, act = pluginPageActions(world);
   return {
     list: (req) => ({ plugins: plugins.list(req.context ?? "none"), ...plugins.dirs() }),
     enable: (req) => plugins.enable(req.name, req.consent, req.consent ? req.consentDigest : ""),
@@ -628,7 +629,11 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     getSurface: (req, ctx) => plugins.getSurface(req, ctx.signal),
     act: async (req) => ({ version: await plugins.act(req) }),
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
-    callFrontend: async ({ command: resource, argsJson, prefetch, select, ...req }, ctx) => ({ dataJson: await pageResource(world, plugins.pageCaller(req, resource), { resource, argsJson, prefetch, select }, ctx.signal) }),
+    callFrontend: async (req, ctx) => {
+      const { command: resource, argsJson, prefetch, select } = req;
+      const page = plugins.pageCaller(req, resource, req.readOnly);
+      return req.readOnly ? { dataJson: await pageResource(world, page, { resource, argsJson, prefetch, select }, ctx.signal) } : act(page, req, ctx.signal);
+    },
     watchFrontendResources: (req, ctx) => {
       plugins.pageCaller(req);
       return watchPage(world, req.session, resource => plugins.pageCaller(req, resource), ctx.signal);
