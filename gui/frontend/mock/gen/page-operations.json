@@ -1,5 +1,23 @@
 {
   "operations": {
+    "action.get": {
+      "result": "ProjectAction"
+    },
+    "action.last": {
+      "result": "OfferedAction"
+    },
+    "action.list": {
+      "result": "ActionListResult"
+    },
+    "action.run.get": {
+      "result": "ActionRun"
+    },
+    "action.run.output": {
+      "result": "ActionRunText"
+    },
+    "action.runs": {
+      "result": "ActionRunsResult"
+    },
     "checkout.skills": {
       "result": "CheckoutSkillList"
     },
@@ -17,6 +35,12 @@
     },
     "diff.show": {
       "result": "NavigationResult"
+    },
+    "editor.icon": {
+      "result": "AppIcon"
+    },
+    "editor.list": {
+      "result": "EditorListResult"
     },
     "ember.archive.list": {
       "result": "EmberArchiveListResult"
@@ -99,6 +123,15 @@
     "git.log": {
       "result": "GitHistory"
     },
+    "git.operation.get": {
+      "result": "GitOp"
+    },
+    "git.operation.output": {
+      "result": "GitOperationLog"
+    },
+    "git.operations": {
+      "result": "GitOperationsResult"
+    },
     "git.refs": {
       "result": "ProjectRefs"
     },
@@ -180,6 +213,15 @@
     "surface.open": {
       "result": "NavigationResult"
     },
+    "terminal.get": {
+      "result": "Terminal"
+    },
+    "terminal.list": {
+      "result": "TerminalListResult"
+    },
+    "terminal.text": {
+      "result": "TerminalRows"
+    },
     "thread.agents": {
       "result": "ThreadAgentList"
     },
@@ -245,6 +287,175 @@
     }
   },
   "types": {
+    "ActionIcon": {
+      "values": [
+        "play",
+        "test",
+        "lint",
+        "configure",
+        "build",
+        "debug"
+      ]
+    },
+    "ActionListResult": {
+      "fields": [
+        {
+          "name": "actions",
+          "type": "ProjectAction[]"
+        }
+      ]
+    },
+    "ActionRun": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "actionId",
+          "type": "string"
+        },
+        {
+          "name": "actionName",
+          "type": "string"
+        },
+        {
+          "name": "command",
+          "type": "string"
+        },
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "worktreePath",
+          "type": "string"
+        },
+        {
+          "name": "mode",
+          "type": "ActionRunMode"
+        },
+        {
+          "name": "terminalId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "ActionRunState"
+        },
+        {
+          "name": "exitCode",
+          "type": "number",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "finishedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "trigger",
+          "type": "ActionRunTrigger"
+        },
+        {
+          "name": "ports",
+          "type": "number[]"
+        }
+      ]
+    },
+    "ActionRunMode": {
+      "values": [
+        "terminal",
+        "background"
+      ]
+    },
+    "ActionRunRecord": {
+      "fields": [
+        {
+          "name": "runId",
+          "type": "string"
+        },
+        {
+          "name": "actionId",
+          "type": "string"
+        },
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "mode",
+          "type": "ActionRunMode"
+        },
+        {
+          "name": "trigger",
+          "type": "ActionRunTrigger"
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "ActionRunState": {
+      "values": [
+        "running",
+        "done",
+        "failed"
+      ]
+    },
+    "ActionRunText": {
+      "fields": [
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "start",
+          "type": "number"
+        },
+        {
+          "name": "end",
+          "type": "number"
+        },
+        {
+          "name": "first",
+          "type": "number"
+        }
+      ]
+    },
+    "ActionRunTrigger": {
+      "values": [
+        "user",
+        "worktree-create"
+      ]
+    },
+    "ActionRunsResult": {
+      "fields": [
+        {
+          "name": "runs",
+          "type": "ActionRun[]"
+        }
+      ]
+    },
     "ActivityStats": {
       "fields": [
         {
@@ -262,6 +473,18 @@
         },
         {
           "name": "lastError",
+          "type": "string"
+        }
+      ]
+    },
+    "AppIcon": {
+      "fields": [
+        {
+          "name": "mime",
+          "type": "string"
+        },
+        {
+          "name": "contents",
           "type": "string"
         }
       ]
@@ -1084,6 +1307,30 @@
         {
           "name": "truncated",
           "type": "boolean"
+        }
+      ]
+    },
+    "EditorApp": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "bundleId",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        }
+      ]
+    },
+    "EditorListResult": {
+      "fields": [
+        {
+          "name": "editors",
+          "type": "EditorApp[]"
         }
       ]
     },
@@ -2591,6 +2838,82 @@
         }
       ]
     },
+    "GitOp": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "GitOpKind"
+        },
+        {
+          "name": "state",
+          "type": "GitOpState"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "projectId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "worktreePath",
+          "type": "string"
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "queuedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "finishedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "GitOpKind": {
+      "values": [
+        "fetch",
+        "pull",
+        "push",
+        "pr-create",
+        "pr-open"
+      ]
+    },
+    "GitOpState": {
+      "values": [
+        "queued",
+        "running",
+        "succeeded",
+        "failed"
+      ]
+    },
     "GitOperation": {
       "values": [
         "rebase",
@@ -2599,6 +2922,22 @@
         "cherry-pick",
         "revert",
         "bisect"
+      ]
+    },
+    "GitOperationLog": {
+      "fields": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ]
+    },
+    "GitOperationsResult": {
+      "fields": [
+        {
+          "name": "operations",
+          "type": "GitOp[]"
+        }
       ]
     },
     "GitRef": {
@@ -3001,6 +3340,34 @@
         }
       ]
     },
+    "OfferedAction": {
+      "fields": [
+        {
+          "name": "source",
+          "type": "OfferedActionSource"
+        },
+        {
+          "name": "action",
+          "type": "ProjectAction",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "lastRun",
+          "type": "ActionRunRecord",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "OfferedActionSource": {
+      "values": [
+        "none",
+        "thread",
+        "project",
+        "first"
+      ]
+    },
     "PassedUpRequest": {
       "fields": [
         {
@@ -3202,6 +3569,58 @@
         {
           "name": "projects",
           "type": "PlacedInProject[]"
+        }
+      ]
+    },
+    "ProjectAction": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "command",
+          "type": "string"
+        },
+        {
+          "name": "icon",
+          "type": "ActionIcon"
+        },
+        {
+          "name": "inTerminal",
+          "type": "boolean"
+        },
+        {
+          "name": "onWorktreeCreate",
+          "type": "boolean"
+        },
+        {
+          "name": "position",
+          "type": "number"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastRun",
+          "type": "ActionRunRecord",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -4445,13 +4864,6 @@
         }
       ]
     },
-    "SetupState": {
-      "values": [
-        "running",
-        "done",
-        "failed"
-      ]
-    },
     "SlashCommand": {
       "fields": [
         {
@@ -4543,6 +4955,179 @@
           "name": "conditions",
           "type": "string[]"
         }
+      ]
+    },
+    "Terminal": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "argv",
+          "type": "string[]"
+        },
+        {
+          "name": "cwd",
+          "type": "string"
+        },
+        {
+          "name": "liveCwd",
+          "type": "string"
+        },
+        {
+          "name": "cols",
+          "type": "number"
+        },
+        {
+          "name": "rows",
+          "type": "number"
+        },
+        {
+          "name": "state",
+          "type": "TerminalState"
+        },
+        {
+          "name": "exitCode",
+          "type": "number",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "exitedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "altScreen",
+          "type": "boolean"
+        },
+        {
+          "name": "busy",
+          "type": "boolean"
+        },
+        {
+          "name": "kind",
+          "type": "TerminalKind"
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "projectId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "worktreePath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "actionId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "actionRunId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "plugin",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "skill",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "quick",
+          "type": "boolean"
+        },
+        {
+          "name": "replaces",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "labels",
+          "type": "TerminalLabel[]"
+        }
+      ]
+    },
+    "TerminalKind": {
+      "values": [
+        "shell",
+        "action",
+        "setup",
+        "plugin",
+        "other"
+      ]
+    },
+    "TerminalLabel": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "type": "string"
+        }
+      ]
+    },
+    "TerminalListResult": {
+      "fields": [
+        {
+          "name": "terminals",
+          "type": "Terminal[]"
+        }
+      ]
+    },
+    "TerminalRows": {
+      "fields": [
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "start",
+          "type": "number"
+        },
+        {
+          "name": "end",
+          "type": "number"
+        },
+        {
+          "name": "total",
+          "type": "number"
+        }
+      ]
+    },
+    "TerminalState": {
+      "values": [
+        "running",
+        "exited"
       ]
     },
     "TextFileMatch": {
@@ -6661,7 +7246,7 @@
         },
         {
           "name": "state",
-          "type": "SetupState"
+          "type": "ActionRunState"
         },
         {
           "name": "exitCode",

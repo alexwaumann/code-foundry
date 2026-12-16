@@ -432,7 +432,10 @@ Services (v1):
   Reveal, OpenUrl. Git operations (`gitops`) run one at a time per checkout, the two pull
   request workflows (`workflow/pr`) among them; launches (`desktop`) never wait for them.
   Both stores record in one `operation.Journal`, so clients see one history and one event
-  order. A failed operation is a result (state FAILED, output), not an RPC error. The GUI reaches it only through
+  order. The journal also keeps the last Git operation that ended in each of 100 checkouts,
+  and a running one's output so far, whose growth is a topic of its own (`OutputChanged`): only
+  the page reads `git.operations` and `git.operation.output` give those.
+  A failed operation is a result (state FAILED, output), not an RPC error. The GUI reaches it only through
   the git.*, pr.*, worktree.open.editor, worktree.reveal and view.open.url commands, plus
   two direct reads: ListEditorApps and ListAppIcons (Finder's and the editors' icons,
   read from the installed bundles; `docs/notes/app-icons.md`).
@@ -564,7 +567,8 @@ Services (v1):
   for `action list` and LastRun, the action a thread's info card offers). A run belongs to a thread or a worktree like a
   shell, runs `$SHELL -lc <command>` there with `CODE_FOUNDRY_PROJECT_ROOT` and
   `CODE_FOUNDRY_WORKTREE`, in a `kind=action` terminal or as a background process whose
-  last 64 KiB of output WaitRun returns; StopRun ends one (`action.stop`, and an
+  last 64 KiB of output WaitRun returns, and `Output` a part of them (`RunOutput`, at most ten
+  a second, says that there is more); StopRun ends one (`action.stop`, and an
   interrupted `action run --wait` of a background run). A new thread's worktree runs the
   project's on-worktree-create actions in the background, one after another, each stopped
   after 10 minutes; `run_finished` events carry every end
@@ -655,6 +659,12 @@ PTY (creack/pty) ──reader goroutine──► tee ──► libghostty-vt (fe
   production use since threads run headless; its Observer and ScreenText hooks remain
   for a future program that wants them. `ScrollbackText` (scrollback + screen as plain
   text, from the emulator) serves plugin `terminal/read` with `scrollback`.
+* `Text` is a bounded number of rows as plain text, read from the emulator at a cost that does
+  not grow with the scrollback. `TextChanged`, at most ten a second for each terminal and always
+  after the last change, says when to read again. Who follows a terminal that way is not
+  attached, so it is never dropped and has no say in the size. `TerminalUpdated` and
+  `TerminalRemoved` are two topics without an order between them: a reader takes them as
+  a reason to ask the store, never as the terminal's state.
 * The emulator answers terminal queries itself, color queries included: the GUI's published
   theme gives it default colors (`SetColors`), and xterm.js swallows the queries.
   A reply from the GUI would land after the emulator's own replies and could reach the

@@ -176,6 +176,9 @@ func (m *Manager) start(ctx context.Context, a Action, owner Owner, mode Mode, t
 		}
 	}
 
+	// Before anybody hears of the run, so that who reads the records then finds it there.
+	m.record(ctx, rec.run)
+
 	m.mu.Lock()
 	m.runs[id] = rec
 	if m.closed {
@@ -191,7 +194,6 @@ func (m *Manager) start(ctx context.Context, a Action, owner Owner, mode Mode, t
 	out := rec.public(true)
 	m.mu.Unlock()
 	m.ports.changed()
-	m.record(ctx, out)
 	m.log.Info("action run started", "run", id, "action", a.ID, "name", a.Name, "mode", mode.String(),
 		"thread", owner.ThreadID, "worktree", owner.Worktree, "terminal", out.TerminalID)
 	return out, nil
@@ -219,7 +221,7 @@ func (m *Manager) observer(rec *runRec) terminal.Observer {
 // startProcess starts a background run: `<shell> -lc <command>` in its own process
 // group, stdin from /dev/null, stdout and stderr into the run's tail buffer.
 func (m *Manager) startProcess(rec *runRec, env []string) error {
-	rec.out = newTailBuffer(m.opts.OutputLimit)
+	rec.out = newTailBuffer(m.opts.OutputLimit, func() { bus.Publish(m.opts.Bus, RunOutput{RunID: rec.run.ID}) })
 	cmd := exec.Command(m.opts.Shell, "-lc", rec.run.Command)
 	cmd.Dir = rec.run.Worktree
 	cmd.Env = childproc.MergeEnv(os.Environ(), env)
@@ -317,6 +319,20 @@ func (m *Manager) GetRun(_ context.Context, id string) (Run, error) {
 		return Run{}, fmt.Errorf("%w: run %q", ErrNotFound, id)
 	}
 	return rec.public(true), nil
+}
+
+// Output implements Store.
+func (m *Manager) Output(_ context.Context, id string, o OutputOptions) (Output, error) {
+	m.mu.Lock()
+	rec, ok := m.runs[id]
+	m.mu.Unlock()
+	switch {
+	case !ok:
+		return Output{}, fmt.Errorf("%w: run %q", ErrNotFound, id)
+	case rec.out == nil:
+		return Output{}, fmt.Errorf("%w: run %q prints to its terminal %s", ErrFailedPrecondition, id, rec.run.TerminalID)
+	}
+	return rec.out.window(o), nil
 }
 
 // StopRun implements Store. A terminal run whose terminal is gone already finishes

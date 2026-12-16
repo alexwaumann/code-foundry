@@ -1,0 +1,90 @@
+package pageapi
+
+import "time"
+
+// Terminals.
+var (
+	// TerminalList is terminal.list.
+	TerminalList = watch[None, TerminalListResult]("terminal.list", AnyPage, "The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret.")
+	// TerminalGet is terminal.get.
+	TerminalGet = watch[TerminalTarget, Terminal]("terminal.get", AnyPage, "One terminal.")
+	// TerminalText is terminal.text.
+	TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage, "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.")
+)
+
+// TerminalListResult is terminal.list's result.
+type TerminalListResult struct {
+	Terminals []Terminal `json:"terminals"`
+}
+
+// TerminalTarget names one terminal.
+type TerminalTarget struct {
+	ID string `json:"id" doc:"The terminal's id, as terminal.list gives it."`
+}
+
+// Terminal is a terminal and what it belongs to.
+type Terminal struct {
+	ID        string        `json:"id"`
+	Title     string        `json:"title,omitempty" doc:"The window title that the program in it set. Some change it many times a second."`
+	Name      string        `json:"name,omitempty" doc:"What it was named when it was made: the action's name, the skill's setup or a plugin's title for it. A shell has none."`
+	Argv      []string      `json:"argv" doc:"The program it was started with, and its arguments. For a shell this never says what was typed there."`
+	Cwd       string        `json:"cwd" doc:"The folder it started in."`
+	LiveCwd   string        `json:"liveCwd" doc:"The folder that its program is in now."`
+	Cols      int           `json:"cols"`
+	Rows      int           `json:"rows"`
+	State     TerminalState `json:"state"`
+	ExitCode  *int          `json:"exitCode,omitempty" doc:"Once it has exited. 128 and the signal's number for one that a signal ended."`
+	StartedAt time.Time     `json:"startedAt,omitzero"`
+	ExitedAt  time.Time     `json:"exitedAt,omitzero"`
+	AltScreen bool          `json:"altScreen" doc:"The program fills the screen, as an editor or a pager does, so nothing scrolls off it."`
+	Busy      bool          `json:"busy" doc:"A command runs in its shell. False at the prompt."`
+
+	Kind         TerminalKind    `json:"kind" doc:"What it was made for. setup is a skill's setup script, and other is anything made without a kind."`
+	ThreadID     string          `json:"threadId,omitempty" doc:"The thread it belongs to."`
+	ProjectID    string          `json:"projectId,omitempty" doc:"The project whose checkout it belongs to."`
+	WorktreePath string          `json:"worktreePath,omitempty" doc:"That checkout, or the folder of a thread without a project."`
+	ActionID     string          `json:"actionId,omitempty"`
+	ActionRunID  string          `json:"actionRunId,omitempty" doc:"The run that it shows, for action.run.get."`
+	Plugin       string          `json:"plugin,omitempty" doc:"The name of the plugin that has it."`
+	Skill        string          `json:"skill,omitempty"`
+	Quick        bool            `json:"quick" doc:"It is the one under its thread's conversation, not a tab."`
+	Replaces     string          `json:"replaces,omitempty" doc:"The id of the terminal that it was opened in place of."`
+	Labels       []TerminalLabel `json:"labels" doc:"All that it was labelled with when it was made, by name. The fields from kind to replaces are read from here, so use those. One made through the API may have others."`
+}
+
+// TerminalLabel is a label of a terminal.
+type TerminalLabel struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// TerminalState is whether a terminal's program runs.
+type TerminalState string
+
+func (TerminalState) Values() []string { return []string{"running", "exited"} }
+
+// TerminalKind is what a terminal was made for.
+type TerminalKind string
+
+// TerminalOther is the kind of a terminal that was made without one.
+const TerminalOther TerminalKind = "other"
+
+func (TerminalKind) Values() []string {
+	return []string{"shell", "action", "setup", "plugin", string(TerminalOther)}
+}
+
+// TerminalTextArgs are terminal.text's.
+type TerminalTextArgs struct {
+	TerminalTarget
+	Rows   int  `json:"rows,omitempty" min:"1" doc:"The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal."`
+	Before int  `json:"before,omitempty" min:"1" doc:"Only rows before this one: the start of what you have, to read further back."`
+	Unwrap bool `json:"unwrap,omitempty" doc:"Joins the rows of a line that was too long for the terminal, so that a path or a message is in one piece."`
+}
+
+// TerminalRows is terminal.text's result.
+type TerminalRows struct {
+	Text  string `json:"text" doc:"A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here."`
+	Start int    `json:"start" doc:"The first row that text is of, from 0 for the oldest that the terminal keeps. Above it are rows to read with before."`
+	End   int    `json:"end" doc:"The row after the last one."`
+	Total int    `json:"total" doc:"How many rows it keeps, its screen among them. Rows get other numbers when old ones are dropped, the terminal is cleared or it gets another width."`
+}

@@ -56,6 +56,8 @@ type PickInit = MessageInitShape<typeof LastActionRunResponseSchema>;
 export interface ActionHost {
   /** Into world.events as EventSource.ACTION. */
   publish(e: ActionEventInit): void;
+  /** A background run printed something. */
+  printed(): void;
   /** Registered projects and their worktree paths. */
   projects(): { id: string; name: string; worktrees: string[] }[];
   /** A thread's project ("" for none), worktree and each member's checkout by project id; undefined when unknown. */
@@ -115,6 +117,8 @@ interface MockRun {
   trigger: ActionRunTrigger;
   output: string;
   outputTruncated: boolean;
+  /** How many bytes it has printed in all. */
+  outputBytes: number;
   timers: ReturnType<typeof setTimeout>[];
   waiters: ((err?: Error) => void)[];
   /** terminal.kill's SIGHUP does not end it; SIGKILL follows after KILL_GRACE_MS. */
@@ -506,6 +510,12 @@ export class MockActions {
     };
   }
 
+  /** What a background run printed and how many bytes that was in all, or the terminal that has it; undefined for no run. */
+  printed(id: string): { text: string; total: number; terminalId: string } | undefined {
+    const r = this.runs.find((x) => x.id === id);
+    return r && { text: r.output, total: r.outputBytes, terminalId: r.terminalId };
+  }
+
   // ---- Actions ------------------------------------------------------------------
 
   private action(id: string): MockAction {
@@ -719,6 +729,7 @@ export class MockActions {
       trigger,
       output: "",
       outputTruncated: false,
+      outputBytes: 0,
       timers: [],
       waiters: [],
       ignoresHangup: script.ignoresHangup === true,
@@ -769,10 +780,12 @@ export class MockActions {
       return;
     }
     r.output += stripAnsi(text);
+    r.outputBytes += Buffer.byteLength(stripAnsi(text));
     if (r.output.length > OUTPUT_CAP) {
       r.output = r.output.slice(r.output.length - OUTPUT_CAP);
       r.outputTruncated = true;
     }
+    this.host.printed();
   }
 
   /** The run's process exits now: a terminal run through its terminal (which reports back), a background run at once. */

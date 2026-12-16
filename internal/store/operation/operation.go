@@ -50,6 +50,10 @@ var kindNames = map[Kind]string{
 	KindPROpen: "pr-open", KindOpenEditor: "open-editor", KindReveal: "reveal", KindOpenURL: "open-url",
 }
 
+// Git reports whether operations of the kind are the gitops store's and the pull request
+// workflows', and not the desktop store's, which open something in another app.
+func (k Kind) Git() bool { return k >= KindFetch && k <= KindPROpen }
+
 func (k Kind) String() string {
 	if n, ok := kindNames[k]; ok {
 		return n
@@ -89,7 +93,8 @@ type Op struct {
 	Duration   time.Duration
 	// Summary is one line describing the outcome.
 	Summary string
-	// Output is every command run ("$ git ..."), with its output, capped at MaxOutput.
+	// Output is every command run ("$ git ..."), with its output, capped at MaxOutput. While
+	// the op runs it is what there is so far: a command as it starts, what it printed as it ends.
 	Output string
 	// URL is a URL the operation produced or opened (pull request).
 	URL string
@@ -111,6 +116,10 @@ const (
 	Finished
 )
 
+// OutputChanged is published when a running op has more Output: as a command starts and as it
+// ends. It is a topic of its own, since no state changes.
+type OutputChanged struct{ ID string }
+
 // Event is published on the bus as bus.Publish[operation.Event] whenever an op changes
 // state. One topic keeps every store's events in order for every subscriber.
 type Event struct {
@@ -123,6 +132,9 @@ type Snapshot struct {
 	// Ops are queued and running ops first (oldest first), then up to KeepFinished
 	// finished ops, newest first.
 	Ops []Op
+	// Last is the last finished Git operation (Kind.Git) of each directory, newest first, also
+	// after others have pushed it out of Ops. Of at most KeepLast directories.
+	Last []Op
 }
 
 // Directory checks that path can be where an operation runs, an absolute path to an

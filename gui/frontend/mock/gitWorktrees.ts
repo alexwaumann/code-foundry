@@ -1,10 +1,11 @@
 /** git.worktrees and git.worktree, the pages' reads of a project's checkouts (internal/pageop/git_worktrees.go, git_worktree.go). */
 import { create } from "@bufbuild/protobuf";
-import { ActionRunState, ActionRunTrigger } from "../src/gen/codefoundry/v1/action_pb";
+import { ActionRunTrigger } from "../src/gen/codefoundry/v1/action_pb";
 import { ProjectSchema, type Worktree as WorktreeMessage } from "../src/gen/codefoundry/v1/project_pb";
 import type { CheckoutTarget, GitOperation, ProjectWorktrees, Worktree, WorktreeSetup } from "../src/pagelib/operations";
 import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { runState } from "./pageServices";
 import type { World } from "./world";
 
 export function gitWorktrees(world: World, projectId: string): ProjectWorktrees {
@@ -37,7 +38,7 @@ function setup(world: World, path: string): WorktreeSetup[] {
   const runs = world.actions.list("").runs.filter((r) => r.trigger === ActionRunTrigger.WORKTREE_CREATE && r.worktreePath === path);
   const last = runs.filter((r, i) => r.threadId === runs[0]?.threadId && runs.findIndex((x) => x.actionId === r.actionId) === i);
   return last.reverse().map((r) => ({
-    action: r.actionName ?? "", state: r.state === ActionRunState.RUNNING ? "running" : r.exitCode ? "failed" : "done", exitCode: r.exitCode,
+    action: r.actionName ?? "", state: runState(r), exitCode: r.exitCode,
   }));
 }
 

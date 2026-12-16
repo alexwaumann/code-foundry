@@ -13,6 +13,9 @@ import (
 // KeepFinished is how many finished ops the snapshot keeps.
 const KeepFinished = 20
 
+// KeepLast is in how many directories the snapshot keeps the last finished Git operation.
+const KeepLast = 100
+
 // Journal records the operations of every store: it draws their IDs, keeps the running
 // and recent ones, and publishes each change. One lock covers all of it, so events are
 // in one order across the stores and each agrees with the snapshot at publish time.
@@ -24,6 +27,7 @@ type Journal struct {
 	seq      uint64
 	active   []*Op // queued and running, in queue order
 	finished []Op  // newest first, at most KeepFinished
+	last     []Op  // newest first, one per directory, at most KeepLast
 	snap     atomic.Pointer[Snapshot]
 }
 
@@ -69,6 +73,15 @@ func (j *Journal) start(op *Op) {
 	j.publishLocked(Started, *op)
 }
 
+// progress records the transcript of a running op so far. The op is the executor's.
+func (j *Journal) progress(op *Op, output string) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	op.Output = output
+	j.snapLocked()
+	bus.Publish(j.bus, OutputChanged{ID: op.ID})
+}
+
 // outcome is what finish records: how an op ended.
 type outcome struct {
 	ok                   bool
@@ -96,17 +109,25 @@ func (j *Journal) finish(op *Op, r outcome) Op {
 	if len(j.finished) > KeepFinished {
 		j.finished = j.finished[:KeepFinished]
 	}
+	if final.Kind.Git() && final.WorktreePath != "" {
+		others := slices.DeleteFunc(slices.Clone(j.last), func(o Op) bool { return o.WorktreePath == final.WorktreePath })
+		j.last = append([]Op{final}, others[:min(len(others), KeepLast-1)]...)
+	}
 	j.publishLocked(Finished, final)
 	return final
 }
 
 // publishLocked rebuilds the snapshot and publishes the event.
 func (j *Journal) publishLocked(t EventType, op Op) {
-	s := &Snapshot{Ops: make([]Op, 0, len(j.active)+len(j.finished))}
+	j.snapLocked()
+	bus.Publish(j.bus, Event{Type: t, Op: op})
+}
+
+func (j *Journal) snapLocked() {
+	s := &Snapshot{Ops: make([]Op, 0, len(j.active)+len(j.finished)), Last: j.last}
 	for _, o := range j.active {
 		s.Ops = append(s.Ops, *o)
 	}
 	s.Ops = append(s.Ops, j.finished...)
 	j.snap.Store(s)
-	bus.Publish(j.bus, Event{Type: t, Op: op})
 }

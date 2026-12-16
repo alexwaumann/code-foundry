@@ -40,7 +40,7 @@ func (p gitWorktrees) Read(_ context.Context, a pageapi.GitWorktreesArgs) (pagea
 		out.State = pageapi.WorktreesNotGit
 	}
 	out.Worktrees = make([]pageapi.Worktree, len(st.Checkouts))
-	runs := p.ActionRuns()
+	runs := p.Actions.Snapshot().Runs
 	for i, c := range st.Checkouts {
 		out.Worktrees[i] = worktree(c, runs)
 	}
@@ -100,12 +100,9 @@ func setup(path string, runs []action.Run) (out []pageapi.WorktreeSetup) {
 			continue
 		}
 		thread, seen[r.ActionID] = r.ThreadID, true
-		s := pageapi.WorktreeSetup{Action: r.ActionName, State: pageapi.SetupRunning}
-		switch {
-		case r.Finished() && r.ExitCode == 0:
-			s.State = pageapi.SetupDone
-		case r.Finished():
-			s.State, s.ExitCode = pageapi.SetupFailed, int32(r.ExitCode)
+		s := pageapi.WorktreeSetup{Action: r.ActionName, State: runState(r)}
+		if s.State == pageapi.ActionRunFailed {
+			s.ExitCode = int32(r.ExitCode)
 		}
 		out = append(out, s)
 	}

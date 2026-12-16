@@ -78,7 +78,18 @@ var covered = map[string][]string{
 	"rpc Thread.SnoozeEvents":              {"thread.snooze-events"},
 	"rpc Thread.Wait":                      {"thread.get", "thread.pending", "thread.transcript"}, // it ends at what a watch of these tells
 	"rpc Thread.WatchThread":               {"thread.transcript", "thread.agents", "thread.mcp", "thread.commands", "thread.subscriptions"},
+	"rpc Action.GetRun":                    {"action.run.get", "action.run.output"},
+	"rpc Action.LastRun":                   {"action.last"},
+	"rpc Action.List":                      {"action.list", "action.runs"},
+	"rpc Action.WaitRun":                   {"action.run.get", "action.run.output"},
+	"rpc GitOps.ListAppIcons":              {"editor.icon"},
+	"rpc GitOps.ListEditorApps":            {"editor.list"},
+	"rpc Terminal.Attach":                  {"terminal.text", "terminal.get"}, // the escape codes are for an emulator: these say what they show
+	"rpc Terminal.Get":                     {"terminal.get"},
+	"rpc Terminal.List":                    {"terminal.list"},
 
+	"topic action.Event":                 {"action.list", "action.last", "action.runs"},
+	"topic action.RunOutput":             {"action.run.output"},
 	"topic gh.BranchPullRequestsUpdated": {"pr.branch"},
 	"topic gh.DashboardUpdated":          {"pr.dashboard"},
 	"topic gh.Polled":                    {"pr.dashboard"},
@@ -88,6 +99,8 @@ var covered = map[string][]string{
 	"topic project.GitStatusChanged":     {"git.worktrees", "git.worktree"},
 	"topic project.Event":                {"project.list", "project.get", "git.worktrees", "git.worktree", "git.changes"},
 	"topic workspace.Event":              {"workspace.list", "workspace.get"},
+	"topic operation.Event":              {"git.operations"}, // it also says what the app opened in an editor, Finder or the browser, of which nothing is left to tell
+	"topic operation.OutputChanged":      {"git.operation.output"},
 	"topic dictation.Changed":            {"dictation.status"},
 	"topic dictation.SessionEvent":       {"dictation.session"},
 	"topic ember.Changed":                {"ember.board", "ember.request.list", "ember.followup.list", "ember.status"},
@@ -97,6 +110,9 @@ var covered = map[string][]string{
 	"topic thread.Event":                 {"thread.list", "thread.get", "thread.agents", "thread.usage", "thread.removed"},
 	"topic thread.SubscriptionsChanged":  {"thread.subscriptions"},
 	"topic thread.ThreadEvent":           {"thread.transcript", "thread.pending", "thread.mcp", "thread.commands"},
+	"topic terminal.TerminalRemoved":     {"terminal.list", "terminal.get"},
+	"topic terminal.TerminalUpdated":     {"terminal.list", "terminal.get"},
+	"topic terminal.TextChanged":         {"terminal.text"},
 
 	"verb ember.archive.list":     {"ember.archive.list"},
 	"verb ember.archive.read":     {"ember.archive.read"},
@@ -121,22 +137,6 @@ var pending = map[int]map[string]string{
 		"rpc Project.SearchGitHub":     "a search of GitHub's repositories",
 		"topic gh.PullRequestChanged":  "pr.checks cannot be watched",
 		"topic gh.RepoActivityUpdated": "as Gh.GetRepoActivity",
-	},
-	// Project actions, terminals, git operations and background processes.
-	14: {
-		"rpc Action.GetRun":              "one run with its output",
-		"rpc Action.LastRun":             "the action a thread's card offers",
-		"rpc Action.List":                "a project's actions and their runs",
-		"rpc Action.WaitRun":             "a watch of one run",
-		"rpc GitOps.ListAppIcons":        "the icons of those editors",
-		"rpc GitOps.ListEditorApps":      "the editors installed on this Mac",
-		"rpc Terminal.Attach":            "what a terminal shows",
-		"rpc Terminal.Get":               "one terminal",
-		"rpc Terminal.List":              "the terminals, without the command lines in them (foreground, last_command), whose arguments can hold secrets",
-		"topic action.Event":             "as Action.List",
-		"topic operation.Event":          "the git operations that run, and the last that ended",
-		"topic terminal.TerminalRemoved": "as Terminal.List",
-		"topic terminal.TerminalUpdated": "as Terminal.List",
 	},
 	// Everything else.
 	15: {
@@ -177,6 +177,30 @@ var pending = map[int]map[string]string{
 // daemon tells and the resource does not cannot go unnoticed (TestEveryFieldIsPublic). A field
 // that is not here has its own name in the resource.
 var records = map[string]record{
+	"Action":          {resource: "action.list", at: "actions"},
+	"ActionRunRecord": {resource: "action.list", at: "actions.lastRun"},
+	"ActionRun": {
+		resource: "action.run.get",
+		as:       map[string]string{"output": "action.run.output text", "outputTruncated": "action.run.output first"},
+	},
+	"Terminal": {
+		resource: "terminal.get",
+		without: map[string]string{
+			"foreground":  "a command line, whose arguments can hold a secret. busy says that there is one",
+			"lastCommand": "as foreground",
+		},
+	},
+	"GitOp": {
+		resource: "git.operation.get",
+		as:       map[string]string{"output": "git.operation.output text"},
+		without:  map[string]string{"durationMs": "from startedAt to finishedAt"},
+	},
+	"EditorApp": {resource: "editor.list", at: "editors"},
+	"AppIcon": {
+		resource: "editor.icon",
+		as:       map[string]string{"png": "contents"},
+		without:  map[string]string{"bundleId": "the app that was asked for"},
+	},
 	"PullRequest": {resource: "pr.dashboard", at: "authored"},
 	"Project": {
 		resource: "project.list", at: "projects",

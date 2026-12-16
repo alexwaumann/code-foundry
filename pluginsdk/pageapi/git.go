@@ -80,23 +80,9 @@ type WorktreeCleanup struct {
 
 // WorktreeSetup is an action's run in a new worktree.
 type WorktreeSetup struct {
-	Action   string     `json:"action" doc:"Its name."`
-	State    SetupState `json:"state"`
-	ExitCode int32      `json:"exitCode,omitempty" doc:"Of a failed one."`
-}
-
-// SetupState is how far a new worktree's action is.
-type SetupState string
-
-// The values of SetupState.
-const (
-	SetupRunning SetupState = "running"
-	SetupDone    SetupState = "done"
-	SetupFailed  SetupState = "failed"
-)
-
-func (SetupState) Values() []string {
-	return []string{string(SetupRunning), string(SetupDone), string(SetupFailed)}
+	Action   string         `json:"action" doc:"Its name."`
+	State    ActionRunState `json:"state"`
+	ExitCode int32          `json:"exitCode,omitempty" doc:"Of a failed one."`
 }
 
 // WorktreeState is how far a checkout's status can be trusted.

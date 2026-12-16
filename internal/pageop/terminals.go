@@ -1,0 +1,131 @@
+package pageop
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"maps"
+	"slices"
+
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal"
+	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+func init() {
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.TerminalList, terminalList{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.TerminalGet, terminalGet{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.TerminalText, terminalText{d}) })
+}
+
+// The bus has a terminal's updates and its removal as two topics, whose order nobody promises:
+// an update can come after the removal. So nothing here takes a terminal from an event. Each
+// one only says to ask the store again, which no longer has it.
+
+// terminalList is every terminal.
+type terminalList struct{ Deps }
+
+func (terminalList) Normalize(*pageapi.None) error { return nil }
+
+func (p terminalList) Read(ctx context.Context, _ pageapi.None) (pageapi.TerminalListResult, error) {
+	out := pageapi.TerminalListResult{Terminals: []pageapi.Terminal{}}
+	for _, t := range p.Terminals.List(ctx) {
+		out.Terminals = append(out.Terminals, pageTerminal(t))
+	}
+	return out, nil
+}
+
+func (p terminalList) Changes(pageapi.None) []plugin.Change {
+	// A program can write a new title all the time.
+	return []plugin.Change{plugin.Paced(often,
+		plugin.On[terminal.TerminalUpdated](p.Bus, nil),
+		plugin.On[terminal.TerminalRemoved](p.Bus, nil),
+	)}
+}
+
+// terminalGet is one terminal.
+type terminalGet struct{ Deps }
+
+func (terminalGet) Normalize(a *pageapi.TerminalTarget) error { return wantID(a.ID, "a terminal's") }
+
+func (p terminalGet) Read(ctx context.Context, a pageapi.TerminalTarget) (pageapi.Terminal, error) {
+	t, err := p.Terminals.Get(ctx, a.ID)
+	if err != nil {
+		return pageapi.Terminal{}, terminalError(err)
+	}
+	return pageTerminal(t), nil
+}
+
+func (p terminalGet) Changes(a pageapi.TerminalTarget) []plugin.Change {
+	return []plugin.Change{plugin.Paced(often,
+		plugin.On(p.Bus, func(e terminal.TerminalUpdated) bool { return e.Terminal.ID == a.ID }),
+		p.terminalGone(a.ID),
+	)}
+}
+
+func (d Deps) terminalGone(id string) plugin.Change {
+	return plugin.On(d.Bus, func(e terminal.TerminalRemoved) bool { return e.ID == id })
+}
+
+// pageTerminal is what a page gets of a terminal. The command that runs in it and the last one
+// stay here, since their arguments can hold a secret.
+func pageTerminal(t terminal.Terminal) pageapi.Terminal {
+	l := t.Labels
+	out := pageapi.Terminal{
+		ID: t.ID, Title: t.Title, Name: cmp.Or(l[termlabel.Title], l[termlabel.ActionName]), Argv: orEmpty(t.Argv), Cwd: t.Cwd, LiveCwd: t.LiveCwd,
+		Cols: int(t.Cols), Rows: int(t.Rows), State: "running", StartedAt: utc(t.StartedAt), AltScreen: t.AltScreen, Busy: t.Foreground != "",
+		Kind: pageapi.TerminalKind(l[termlabel.Kind]), ThreadID: l[termlabel.Thread], ProjectID: l[termlabel.Project], WorktreePath: l[termlabel.Worktree],
+		ActionID: l[termlabel.Action], ActionRunID: l[termlabel.ActionRun], Plugin: l[termlabel.Plugin], Skill: l[termlabel.Skill],
+		Quick: termlabel.IsQuick(l), Replaces: l[termlabel.Replaces], Labels: []pageapi.TerminalLabel{},
+	}
+	if !slices.Contains(out.Kind.Values(), string(out.Kind)) {
+		out.Kind = pageapi.TerminalOther
+	}
+	if t.State == terminal.StateExited {
+		out.State, out.ExitCode, out.ExitedAt = "exited", &t.ExitCode, utc(t.ExitedAt)
+	}
+	for _, name := range slices.Sorted(maps.Keys(l)) {
+		out.Labels = append(out.Labels, pageapi.TerminalLabel{Name: name, Value: l[name]})
+	}
+	return out
+}
+
+// maxTerminalRows are the most that a read gives.
+const maxTerminalRows = 5000
+
+// terminalText is what a terminal shows. It reads the emulator that the daemon has of every
+// terminal and attaches to nothing, so it never counts as somebody who looks.
+type terminalText struct{ Deps }
+
+func (terminalText) Normalize(a *pageapi.TerminalTextArgs) error {
+	a.Rows = min(a.Rows, maxTerminalRows)
+	return wantID(a.ID, "a terminal's")
+}
+
+func (p terminalText) Read(ctx context.Context, a pageapi.TerminalTextArgs) (pageapi.TerminalRows, error) {
+	t, err := p.Terminals.Text(ctx, a.ID, terminal.TextOptions{Rows: a.Rows, Before: a.Before, Unwrap: a.Unwrap})
+	if err != nil {
+		return pageapi.TerminalRows{}, terminalError(err)
+	}
+	return pageapi.TerminalRows{Text: t.Text, Start: t.Start, End: t.End, Total: t.Total}, nil
+}
+
+func (p terminalText) Changes(a pageapi.TerminalTextArgs) []plugin.Change {
+	return []plugin.Change{
+		plugin.On(p.Bus, func(e terminal.TextChanged) bool { return e.ID == a.ID }),
+		p.terminalGone(a.ID),
+	}
+}
+
+// terminalError is an error of the terminal store with the code a page gets.
+func terminalError(err error) error {
+	code := pageapi.Failed
+	switch {
+	case errors.Is(err, terminal.ErrNotFound):
+		code = pageapi.NotFound
+	case errors.Is(err, terminal.ErrClosed), errors.Is(err, context.DeadlineExceeded):
+		code = pageapi.Unavailable
+	}
+	return &pageapi.Error{Code: code, Err: err}
+}

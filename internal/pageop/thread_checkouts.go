@@ -33,7 +33,7 @@ func (p threadCheckouts) Read(ctx context.Context, a pageapi.ThreadIDArgs) (out 
 		WorkspaceID: res.GetWorkspaceId(), WorkspaceName: res.GetWorkspaceName(), WorkspaceDir: res.GetWorkspaceDir(),
 		DirMissing: res.GetWorkspaceDirMissing(), Strays: res.GetWorkspaceStrays(),
 	}
-	runs := p.ActionRuns()
+	runs := p.Actions.Snapshot().Runs
 	for _, c := range res.GetCheckouts() {
 		checkout := pageapi.ThreadCheckoutDetails{
 			ProjectID: c.GetProjectId(), ProjectName: c.GetProjectName(), Path: c.GetPath(), Primary: c.GetPrimary(), Git: c.GetGit(), Missing: c.GetMissing(),

@@ -21,6 +21,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/search"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
 )
@@ -30,12 +31,13 @@ import (
 // with other fields than declared. The plugin store takes the daemon's list as it is.
 func TestPageProviders(t *testing.T) {
 	events := bus.New()
+	journal := operationtest.NewJournal(events)
 	threads, projects, workspaces := threadtest.New(events), projecttest.New(events), workspacetest.New(events)
 	github := api.NewGh(ghtest.New(events))
 	files := preview.PageFiles(t.TempDir(), paths.New(t.TempDir()), nil)
 	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), files, preview.NewPageLinks(files, "", slog.Default()),
-		api.NewFilesystem(t.TempDir(), projects, preview.NewGrants(preview.NewFloor(t.TempDir(), paths.New(t.TempDir())))), threads, api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspaces), desktoptest.New(operationtest.NewJournal(events)), pluginFacts{},
-		ownData{ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}, workspaces: workspaces, actions: actiontest.New(events)})
+		api.NewFilesystem(t.TempDir(), projects, preview.NewGrants(preview.NewFloor(t.TempDir(), paths.New(t.TempDir())))), threads, api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspaces), desktoptest.New(journal), pluginFacts{},
+		ownData{ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}, workspaces: workspaces, actions: actiontest.New(events), terminals: terminaltest.New(events), operations: journal})
 	if err != nil {
 		t.Fatal(err)
 	}

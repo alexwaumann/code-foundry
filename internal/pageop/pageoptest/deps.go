@@ -10,7 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/preview"
-	"github.com/alexwaumann/code-foundry/internal/store/action"
+	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
@@ -18,6 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/search"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 	"github.com/alexwaumann/code-foundry/internal/textsearch"
 )
@@ -26,6 +27,7 @@ import (
 // here answers anything, there is no thread, a page may read every file, and no app opens.
 func Deps() pageop.Deps {
 	b := bus.New()
+	journal := operationtest.NewJournal(b)
 	none := func(string) bool { return false }
 	return pageop.Deps{
 		Bus: b, Git: projecttest.NewGitStatuses(b),
@@ -33,12 +35,13 @@ func Deps() pageop.Deps {
 		Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}, Thread: codefoundryv1connect.UnimplementedThreadServiceHandler{},
 		Threads: pageop.NewThreads(threadtest.New(b), pageop.ThreadMessages{}),
 		Project: codefoundryv1connect.UnimplementedProjectServiceHandler{}, Workspace: codefoundryv1connect.UnimplementedWorkspaceServiceHandler{},
-		ActionRuns: func() []action.Run { return nil }, ReadWorkspaceFolders: func(context.Context, string) error { return nil },
-		ThreadPullRequest: func(context.Context, string) (string, int, bool) { return "", 0, false },
-		Checkout:          func(string) (string, string, string) { return "", "", "" },
-		CheckEdit:         func(_ context.Context, _, path string) (string, error) { return path, nil },
-		Finder:            noFinder{}, Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
-		Desktop: desktoptest.New(operationtest.NewJournal(b)),
+		ReadWorkspaceFolders: func(context.Context, string) error { return nil },
+		ThreadPullRequest:    func(context.Context, string) (string, int, bool) { return "", 0, false },
+		Checkout:             func(string) (string, string, string) { return "", "", "" },
+		CheckEdit:            func(_ context.Context, _, path string) (string, error) { return path, nil },
+		Finder:               noFinder{}, Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
+		Desktop: desktoptest.New(journal), Operations: journal,
+		Actions: actiontest.New(b), Terminals: terminaltest.New(b),
 	}
 }
 

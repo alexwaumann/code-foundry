@@ -23,7 +23,7 @@ func (p gitWorktree) Read(_ context.Context, a pageapi.CheckoutTarget) (pageapi.
 	if err != nil {
 		return pageapi.Worktree{}, err
 	}
-	return worktree(c, p.ActionRuns()), nil
+	return worktree(c, p.Actions.Snapshot().Runs), nil
 }
 
 func (p gitWorktree) Changes(a pageapi.CheckoutTarget) []plugin.Change {

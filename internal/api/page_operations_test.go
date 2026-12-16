@@ -22,7 +22,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
-	"github.com/alexwaumann/code-foundry/internal/store/action"
+	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
@@ -34,6 +34,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/search"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -90,6 +91,7 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	if err != nil {
 		t.Fatal(err)
 	}
+	journal := operationtest.NewJournal(events)
 	p := &operationPages{t: t, gh: ghtest.New(events), pages: newPageEnv(t), root: root,
 		threads: threadtest.New(events), projects: projecttest.New(events), git: projecttest.NewGitStatuses(events), workspaces: workspacetest.New(events)}
 	files := preview.PageFiles(root, paths.New(filepath.Join(root, ".code-foundry")), nil)
@@ -99,10 +101,11 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 		Bus: events, Gh: service(NewGh(p.gh)), Git: p.git, Thread: NewThread(p.threads, events), Threads: pageop.NewThreads(p.threads, ThreadMessages()),
 		Project: NewProject(p.projects, events), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
 		Files: files, Links: p.links,
-		ActionRuns: func() []action.Run { return nil }, ReadWorkspaceFolders: p.workspaces.EnsureDirs,
-		CheckEdit: app.CheckEdit, Finder: app,
+		ReadWorkspaceFolders: p.workspaces.EnsureDirs,
+		CheckEdit:            app.CheckEdit, Finder: app,
 		Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
-		Checkout: tabFacts{}.Checkout, Desktop: desktoptest.New(operationtest.NewJournal(events)),
+		Checkout: tabFacts{}.Checkout, Desktop: desktoptest.New(journal),
+		Actions: actiontest.New(events), Terminals: terminaltest.New(events), Operations: journal,
 	})
 	if err != nil {
 		t.Fatal(err)

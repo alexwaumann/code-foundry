@@ -83,11 +83,14 @@ export function pageFailureOf(err: unknown) {
   return code && err instanceof ConnectError ? { error: err.rawMessage, code, refused: err.code === Code.InvalidArgument } : null;
 }
 
-/** Whose events may change what a read of this area gives. */
+/** Whose events may change what a read of this area gives. What a terminal or a run prints is no event: World.printed says it. */
 const SOURCES: Record<string, readonly EventSource[]> = {
+  action: [EventSource.ACTION, EventSource.PROJECT],
   git: [EventSource.PROJECT, EventSource.ACTION], // a worktree's setup is actions
+  "git.operation": [EventSource.GITOPS, EventSource.PROJECT],
   pr: [EventSource.GH],
   project: [EventSource.PROJECT],
+  terminal: [EventSource.TERMINAL],
   thread: [EventSource.THREAD_LIST, EventSource.PROJECT, EventSource.WORKSPACE, EventSource.ACTION],
   workspace: [EventSource.WORKSPACE],
 };
@@ -95,11 +98,12 @@ const SOURCES: Record<string, readonly EventSource[]> = {
 /** The reasons to read a watch's value, first at once (the provider's Changes). */
 async function* changes(world: World, resource: string, signal: AbortSignal) {
   const own = ownSources(world, resource, signal), ofThreads = resource.startsWith("thread.");
-  const sources = own?.events ?? SOURCES[resource.slice(0, resource.indexOf("."))] ?? [];
+  const area = resource.startsWith("git.operation") ? "git.operation" : resource.slice(0, resource.indexOf("."));
+  const from = own?.events ?? SOURCES[area] ?? [];
   const reasons = new Hub<null>();
   const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; reasons.publish(null); } };
   const events = async function* () {
-    for await (const e of world.events.subscribe(signal)) if (e.source === EventSource.PAGE || sources.includes(e.source)) yield e;
+    for await (const e of world.events.subscribe(signal)) if (e.source === EventSource.PAGE || from.includes(e.source)) yield e;
   };
   // The stream ends with the events', as when the daemon goes away.
   void pass(events()).catch(() => {}).finally(() => { reasons.endAll(); });
@@ -108,6 +112,7 @@ async function* changes(world: World, resource: string, signal: AbortSignal) {
   if (ofThreads) void pass(world.logs.follow(signal));
   // How the target of a subscription is doing comes from everywhere.
   if (resource === "thread.subscriptions") void pass(setInterval(15_000, undefined, { signal })).catch(() => {});
+  if (resource === "terminal.text" || resource === "action.run.output") void pass(world.printed.subscribe(signal));
   // As the daemon, a file is asked for every second, and only another answer is news.
   if (resource === "file.stat" || resource === "ember.memory.list") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
   const all = reasons.subscribe(signal, [null]);

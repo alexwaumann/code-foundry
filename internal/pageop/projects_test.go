@@ -129,12 +129,20 @@ func TestWorkspacesAreWatched(t *testing.T) {
 	})
 }
 
+// runsOf is an action store with other runs.
+type runsOf struct {
+	action.Store
+	runs *[]action.Run
+}
+
+func (s runsOf) Snapshot() *action.Snapshot { return &action.Snapshot{Runs: *s.runs} }
+
 // A watch of one checkout reads for that one, and for the project's list, where it may go.
 func TestGitWorktreeIsItsRow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, git := oneCheckout(t)
 		var runs []action.Run
-		d.ActionRuns = func() []action.Run { return runs }
+		d.Actions = runsOf{d.Actions, &runs}
 		ran := func(r action.Run) {
 			runs = append([]action.Run{r}, runs...)
 			bus.Publish[action.Event](d.Bus, action.RunUpdated{Run: r})

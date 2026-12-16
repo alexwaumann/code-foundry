@@ -249,6 +249,28 @@ type RunFinished struct {
 	ExitCode                    int
 }
 
+// RunOutput says that a background run printed something, at most ten times a second for one
+// run and always after the last of it. It is on the bus as itself and not as an Event, whose
+// followers have no use for it. Store.Output has what was printed.
+type RunOutput struct{ RunID string }
+
+// OutputOptions says which part of a run's output Store.Output gives.
+type OutputOptions struct {
+	// Limit is how many bytes at most; 0 is all that is kept.
+	Limit int
+	// Before takes the bytes before this position instead of the newest; 0 is not set.
+	Before int64
+}
+
+// Output is a part of a background run's combined output.
+type Output struct {
+	// Text is what was printed, with U+FFFD for what is no UTF-8.
+	Text string
+	// Start and End are the positions it is from, End not in it, in bytes since the run
+	// started. First is the oldest one that is kept.
+	Start, End, First int64
+}
+
 func (Updated) isActionEvent()     {}
 func (Removed) isActionEvent()     {}
 func (RunUpdated) isActionEvent()  {}
@@ -322,6 +344,9 @@ type Store interface {
 	Run(ctx context.Context, o RunOptions) (Run, error)
 	// GetRun returns a run with its output so far.
 	GetRun(ctx context.Context, id string) (Run, error)
+	// Output returns a part of a background run's output. A terminal run has none here
+	// (ErrFailedPrecondition): its terminal does.
+	Output(ctx context.Context, id string, o OutputOptions) (Output, error)
 	// Wait returns a run with its output once it has finished, or ctx's error.
 	Wait(ctx context.Context, id string) (Run, error)
 	// StopRun ends a running run (a background run's process group: SIGTERM, then

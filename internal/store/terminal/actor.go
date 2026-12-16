@@ -69,9 +69,10 @@ type actor struct {
 	pubC       <-chan time.Time
 	graceC     <-chan time.Time
 	hardC      <-chan time.Time
-	killTimer  *time.Timer // the SIGKILL escalation (killLeftovers); never stopped
-	compress   *time.Timer // idle scrollback compression; see onIdle
-	factsTimer *time.Timer // the next facts sample (facts.go)
+	killTimer  *time.Timer      // the SIGKILL escalation (killLeftovers); never stopped
+	compress   *time.Timer      // idle scrollback compression; see onIdle
+	textC      <-chan time.Time // the pending TextChanged; nil: none
+	factsTimer *time.Timer      // the next facts sample (facts.go)
 	factsC     <-chan time.Time
 	factsDue   time.Time
 	factsStep  int // the next of Options.FactsRecheck
@@ -154,6 +155,9 @@ func (a *actor) run(ready chan<- error) {
 			a.publish()
 		case <-a.compress.C:
 			a.onIdle()
+		case <-a.textC:
+			a.textC = nil
+			bus.Publish(a.bus, TextChanged{ID: a.id})
 		case <-a.factsC:
 			a.onFacts()
 		}
@@ -237,6 +241,7 @@ coalesce:
 func (a *actor) feed(data []byte) {
 	a.touch()
 	a.vt.VTWrite(data)
+	a.textSoon()
 	a.broadcast(AttachEvent{Output: data})
 	a.observe(ObserveEvent{Output: data})
 	a.checkMetadata()
@@ -280,6 +285,14 @@ func (a *actor) checkMetadata() {
 	}
 	if changed {
 		a.schedulePublish()
+	}
+}
+
+// textSoon announces a change of the text once TextInterval is over, with every other one
+// until then.
+func (a *actor) textSoon() {
+	if a.textC == nil {
+		a.textC = time.After(a.opts.TextInterval)
 	}
 }
 
@@ -398,6 +411,15 @@ func (a *actor) scrollbackText() (string, error) {
 	return formatScrollbackPlain(a.vt)
 }
 
+// text formats rows as plain text. Reading scrollback may unpack it, and the next idle time
+// packs it again; a read of the screen alone leaves that timer as it is.
+func (a *actor) text(o TextOptions) (Text, error) {
+	if o.Before > 0 || o.Rows > int(a.cur.Rows) {
+		a.touch()
+	}
+	return formatRows(a.vt, a.cur.Cols, a.cur.Rows, o)
+}
+
 // bracketedPaste reports whether the program has turned on mode 2004.
 func (a *actor) bracketedPaste() bool {
 	return modeOf(a.vt, ghostty.ModeBracketedPaste)
@@ -421,6 +443,7 @@ func (a *actor) resize(cols, rows uint16) error {
 	if err := a.vt.Resize(cols, rows, 0, 0); err != nil {
 		return fmt.Errorf("resize vt: %w", err)
 	}
+	a.textSoon()
 	if cols == a.cur.Cols && rows == a.cur.Rows {
 		return nil
 	}

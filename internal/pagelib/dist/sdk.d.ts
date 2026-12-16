@@ -899,11 +899,53 @@ declare module "@cf/internal/pagelib/operations" {
   /** Why a read or a watch failed. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "too-large" | "too-many" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "search.activity" | "search.get" | "search.recent" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.get" | "workspace.list";
+  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "search.activity" | "search.get" | "search.recent" | "terminal.get" | "terminal.list" | "terminal.text" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.get" | "workspace.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "search.activity" | "search.get" | "search.recent" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.get" | "workspace.list";
+  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "search.activity" | "search.get" | "search.recent" | "terminal.get" | "terminal.list" | "terminal.text" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.get" | "workspace.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
+      /** One action. */
+      "action.get": [ActionTarget, ProjectAction];
+      /** The action that a thread's card in the app offers to run again: the last one the user ran in the thread, or else in its project, or else the project's first. */
+      "action.last": [
+          {
+              /** The project's id, as project.list gives it. */
+              projectId: string;
+              /** The thread whose card it is. Without one, only the project counts. */
+              threadId?: string;
+          },
+          OfferedAction
+      ];
+      /** The actions of one project or of all, each with the last time it ran. The runs of now are in action.runs. */
+      "action.list": [
+          {
+              /** The project's id, as project.list gives it. Every project's if left out. */
+              projectId?: string;
+          },
+          ActionListResult
+      ];
+      /** One run of an action. Watch it to hear when it ends. */
+      "action.run.get": [ActionRunTarget, ActionRun];
+      /** What a run in the background printed: whole lines from the end, or further back with before. A watch has them as it prints, at most about ten times a second. A run in a terminal is invalid here: read terminal.text with its terminalId. */
+      "action.run.output": [
+          {
+              /** The run's id, as action.runs gives it. */
+              id: string;
+              /** At most this many bytes. 16384 if left out, 65536 at most. */
+              limit?: number;
+              /** Only what was printed before this position: the start of what you have, to read further back. Without it you get the newest. */
+              before?: number;
+          },
+          ActionRunText
+      ];
+      /** The runs of one project's actions or of all, newest first, those that ended too. The app forgets them when it restarts, and keeps the newest 50 of a project. What one printed is in action.run.output. */
+      "action.runs": [
+          {
+              /** The project's id, as project.list gives it. Every project's if left out. */
+              projectId?: string;
+          },
+          ActionRunsResult
+      ];
       /** The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins. */
       "checkout.skills": [
           {
@@ -925,6 +967,22 @@ declare module "@cf/internal/pagelib/operations" {
       "dictation.session": [Record<string, never>, DictationTranscript];
       /** Whether dictation can be used, and what with: the model, the microphones and the permission of macOS. While the model is downloaded model.download moves often: select what you show. */
       "dictation.status": [Record<string, never>, DictationSummary];
+      /** The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found. */
+      "editor.icon": [
+          {
+              /** As editor.list gives it, or com.apple.finder. */
+              bundleId: string;
+          },
+          AppIcon
+      ];
+      /** The editors installed on this Mac that the app can open a folder or a file in. */
+      "editor.list": [
+          {
+              /** Looks again, for one that was installed since the app last looked. Only when the user asks for it. */
+              refresh?: boolean;
+          },
+          EditorListResult
+      ];
       /** Ember's chats from before it was reset, newest first. */
       "ember.archive.list": [Record<string, never>, EmberArchiveListResult];
       /** One of those chats, 50 messages at a time, the oldest first. */
@@ -1167,6 +1225,20 @@ declare module "@cf/internal/pagelib/operations" {
           },
           GitHistory
       ];
+      /** One of them. Watch it to hear how it ended. It is not-found after enough others have ended. */
+      "git.operation.get": [GitOperationTarget, GitOp];
+      /** The commands that one of them ran and what they printed, while it runs too. What a command prints comes when it ends. */
+      "git.operation.output": [GitOperationTarget, GitOperationLog];
+      /** The fetches, pulls, pushes and pull requests that the app is busy with, and the last one that ended in each checkout. Not what somebody does with Git elsewhere, and not the app's own fetches in between. Since the app started. */
+      "git.operations": [
+          {
+              /** Only those of one project, by its id as project.list gives it. */
+              projectId?: string;
+              /** Only those in one checkout, by its path as git.worktrees gives it. */
+              worktree?: string;
+          },
+          GitOperationsResult
+      ];
       /** A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command. */
       "git.refs": [
           {
@@ -1307,6 +1379,24 @@ declare module "@cf/internal/pagelib/operations" {
       ];
       /** The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show. */
       "search.recent": [Record<string, never>, SearchHistory];
+      /** One terminal. */
+      "terminal.get": [TerminalTarget, Terminal];
+      /** The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret. */
+      "terminal.list": [Record<string, never>, TerminalListResult];
+      /** What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open. */
+      "terminal.text": [
+          {
+              /** The terminal's id, as terminal.list gives it. */
+              id: string;
+              /** The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal. */
+              rows?: number;
+              /** Only rows before this one: the start of what you have, to read further back. */
+              before?: number;
+              /** Joins the rows of a line that was too long for the terminal, so that a path or a message is in one piece. */
+              unwrap?: boolean;
+          },
+          TerminalRows
+      ];
       /** The subagents a thread has started, those of its subagents among them, the oldest first. While one runs, its activity, contextTokens, toolUses and durationMs change up to once a second. */
       "thread.agents": [
           {
@@ -1761,6 +1851,110 @@ declare module "@cf/internal/pagelib/operations" {
           null
       ];
   }
+  /** ActionTarget names one action. */
+  export interface ActionTarget {
+      /** The action's id, as action.list gives it. */
+      id: string;
+  }
+  /** ProjectAction is an action: a command line that the user defined for a project. */
+  export interface ProjectAction {
+      id: string;
+      projectId: string;
+      name: string;
+      /** A script for the user's shell, of one line or more. */
+      command: string;
+      icon: ActionIcon;
+      /** It runs in a terminal, and otherwise in the background. */
+      inTerminal: boolean;
+      /** It runs when a new thread gets a worktree of its own. */
+      onWorktreeCreate: boolean;
+      /** Its place among the project's actions, from 0. */
+      position: number;
+      createdAt?: string;
+      updatedAt?: string;
+      /** The last time it was started, by whomever, also before the app restarted. Left out if it never ran. */
+      lastRun?: ActionRunRecord;
+  }
+  /** ActionIcon is the icon the app shows an action with. */
+  export type ActionIcon = "play" | "test" | "lint" | "configure" | "build" | "debug";
+  /** ActionRunRecord is what the app remembers of a run when it has restarted. */
+  export interface ActionRunRecord {
+      /** action.run.get has the run if it was started since the app was. */
+      runId: string;
+      actionId: string;
+      projectId: string;
+      /** Left out for a run that belongs to a worktree. */
+      threadId?: string;
+      mode: ActionRunMode;
+      trigger: ActionRunTrigger;
+      startedAt?: string;
+  }
+  /** ActionRunMode is where an action runs. */
+  export type ActionRunMode = "terminal" | "background";
+  /** ActionRunTrigger is what started a run. */
+  export type ActionRunTrigger = "user" | "worktree-create";
+  /** OfferedAction is action.last's result. */
+  export interface OfferedAction {
+      /** Why it is this one. thread: the user ran it last in the thread. project: nobody ran one there, and the user ran it last in the project. first: the user ran none yet. none: the project has no action. */
+      source: OfferedActionSource;
+      action?: ProjectAction;
+      /** The run that it was chosen for, with source thread or project. The action's own lastRun can be a later one, in another thread. */
+      lastRun?: ActionRunRecord;
+  }
+  /** OfferedActionSource is why action.last chose its action. */
+  export type OfferedActionSource = "none" | "thread" | "project" | "first";
+  /** ActionListResult is action.list's result. */
+  export interface ActionListResult {
+      /** By project, then in the order the user gave them. */
+      actions: ProjectAction[];
+  }
+  /** ActionRunTarget names one run. */
+  export interface ActionRunTarget {
+      /** The run's id, as action.runs gives it. */
+      id: string;
+  }
+  /** ActionRun is one run of an action. */
+  export interface ActionRun {
+      id: string;
+      actionId: string;
+      /** As it was when the run started. So is command. */
+      actionName: string;
+      command: string;
+      projectId: string;
+      /** The thread it belongs to. Left out for one that belongs to a worktree. */
+      threadId?: string;
+      /** The checkout it runs in. */
+      worktreePath: string;
+      mode: ActionRunMode;
+      /** The terminal it runs in, with mode terminal. */
+      terminalId?: string;
+      /** failed: it ended with an exit code other than 0, as one that was stopped does. */
+      state: ActionRunState;
+      /** Once it has ended. 128 and the signal's number for one that a signal ended, and -1 when its terminal was closed before anybody saw it exit. */
+      exitCode?: number;
+      startedAt?: string;
+      finishedAt?: string;
+      trigger: ActionRunTrigger;
+      /** The TCP ports that its processes listen on, while it runs. */
+      ports: number[];
+  }
+  /** ActionRunState is whether a run goes on, or how it ended. */
+  export type ActionRunState = "running" | "done" | "failed";
+  /** ActionRunText is action.run.output's result. */
+  export interface ActionRunText {
+      /** stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file. */
+      text: string;
+      /** Where text begins, in bytes since the run started. While it is more than first, read the part before it with before. */
+      start: number;
+      /** Where it ends. It moves with everything that the run prints. */
+      end: number;
+      /** The oldest position that the app still has: the last 64 KiB are kept. */
+      first: number;
+  }
+  /** ActionRunsResult is action.runs's result. */
+  export interface ActionRunsResult {
+      runs: ActionRun[];
+  }
   /** CheckoutSkillList is checkout.skills's result. */
   export interface CheckoutSkillList {
       /** By checkout, then the user's, each by name. */
@@ -1916,6 +2110,26 @@ declare module "@cf/internal/pagelib/operations" {
       /** The tab was already open. */
       existing: boolean;
       focused: boolean;
+  }
+  /** AppIcon is editor.icon's result. */
+  export interface AppIcon {
+      /** image/png. */
+      mime: string;
+      /** Base64 bytes, 64 by 64 pixels. */
+      contents: string;
+  }
+  /** EditorListResult is editor.list's result. */
+  export interface EditorListResult {
+      editors: EditorApp[];
+  }
+  /** EditorApp is an installed editor. */
+  export interface EditorApp {
+      /** Such as VS Code. */
+      name: string;
+      /** What macOS knows it by, such as com.microsoft.VSCode. */
+      bundleId: string;
+      /** Where the app is. */
+      path: string;
   }
   /** EmberArchiveListResult is ember.archive.list's result. */
   export interface EmberArchiveListResult {
@@ -2651,6 +2865,46 @@ declare module "@cf/internal/pagelib/operations" {
       /** Left out if the commit has no date that can be read. */
       authoredAt?: string;
   }
+  /** GitOperationTarget names one operation. */
+  export interface GitOperationTarget {
+      /** The operation's id, as git.operations gives it. The app counts anew when it restarts. */
+      id: string;
+  }
+  /** GitOp is one operation and, once it ended, how that went. */
+  export interface GitOp {
+      id: string;
+      /** pr-open shows a branch's pull request in the browser. */
+      kind: GitOpKind;
+      /** queued: it waits for another one in the same checkout. */
+      state: GitOpState;
+      /** Such as Push my-branch. */
+      title: string;
+      /** Left out for a folder of no project. */
+      projectId?: string;
+      worktreePath: string;
+      branch?: string;
+      queuedAt?: string;
+      startedAt?: string;
+      finishedAt?: string;
+      /** How it ended, in a line: what was done, or with state failed why it was not. */
+      summary?: string;
+      /** The pull request it made or opened. */
+      url?: string;
+  }
+  /** GitOpKind is what an operation does. */
+  export type GitOpKind = "fetch" | "pull" | "push" | "pr-create" | "pr-open";
+  /** GitOpState is how far an operation is. */
+  export type GitOpState = "queued" | "running" | "succeeded" | "failed";
+  /** GitOperationLog is git.operation.output's result. */
+  export interface GitOperationLog {
+      /** Each command after a $, then what it printed. The last 64 KiB. */
+      text: string;
+  }
+  /** GitOperationsResult is git.operations's result. */
+  export interface GitOperationsResult {
+      /** The ones that run or wait first, in the order they were asked for. Then the last that ended in each checkout, newest first, of at most 100 checkouts. */
+      operations: GitOp[];
+  }
   /**
    * ProjectRefs is git.refs's result: a page of the branches, with what is the same on every
    * page.
@@ -2764,12 +3018,10 @@ declare module "@cf/internal/pagelib/operations" {
   export interface WorktreeSetup {
       /** Its name. */
       action: string;
-      state: SetupState;
+      state: ActionRunState;
       /** Of a failed one. */
       exitCode?: number;
   }
-  /** SetupState is how far a new worktree's action is. */
-  export type SetupState = "running" | "done" | "failed";
   /**
    * ProjectWorktrees is git.worktrees's result. A project whose checkouts cannot be listed is
    * the error unavailable, so an empty list never stands for a failure.
@@ -3271,6 +3523,80 @@ declare module "@cf/internal/pagelib/operations" {
   /** SearchHistory is search.recent's result. */
   export interface SearchHistory {
       entries: SearchEntry[];
+  }
+  /** TerminalTarget names one terminal. */
+  export interface TerminalTarget {
+      /** The terminal's id, as terminal.list gives it. */
+      id: string;
+  }
+  /** Terminal is a terminal and what it belongs to. */
+  export interface Terminal {
+      id: string;
+      /** The window title that the program in it set. Some change it many times a second. */
+      title?: string;
+      /** What it was named when it was made: the action's name, the skill's setup or a plugin's title for it. A shell has none. */
+      name?: string;
+      /** The program it was started with, and its arguments. For a shell this never says what was typed there. */
+      argv: string[];
+      /** The folder it started in. */
+      cwd: string;
+      /** The folder that its program is in now. */
+      liveCwd: string;
+      cols: number;
+      rows: number;
+      state: TerminalState;
+      /** Once it has exited. 128 and the signal's number for one that a signal ended. */
+      exitCode?: number;
+      startedAt?: string;
+      exitedAt?: string;
+      /** The program fills the screen, as an editor or a pager does, so nothing scrolls off it. */
+      altScreen: boolean;
+      /** A command runs in its shell. False at the prompt. */
+      busy: boolean;
+      /** What it was made for. setup is a skill's setup script, and other is anything made without a kind. */
+      kind: TerminalKind;
+      /** The thread it belongs to. */
+      threadId?: string;
+      /** The project whose checkout it belongs to. */
+      projectId?: string;
+      /** That checkout, or the folder of a thread without a project. */
+      worktreePath?: string;
+      actionId?: string;
+      /** The run that it shows, for action.run.get. */
+      actionRunId?: string;
+      /** The name of the plugin that has it. */
+      plugin?: string;
+      skill?: string;
+      /** It is the one under its thread's conversation, not a tab. */
+      quick: boolean;
+      /** The id of the terminal that it was opened in place of. */
+      replaces?: string;
+      /** All that it was labelled with when it was made, by name. The fields from kind to replaces are read from here, so use those. One made through the API may have others. */
+      labels: TerminalLabel[];
+  }
+  /** TerminalState is whether a terminal's program runs. */
+  export type TerminalState = "running" | "exited";
+  /** TerminalKind is what a terminal was made for. */
+  export type TerminalKind = "shell" | "action" | "setup" | "plugin" | "other";
+  /** TerminalLabel is a label of a terminal. */
+  export interface TerminalLabel {
+      name: string;
+      value: string;
+  }
+  /** TerminalListResult is terminal.list's result. */
+  export interface TerminalListResult {
+      terminals: Terminal[];
+  }
+  /** TerminalRows is terminal.text's result. */
+  export interface TerminalRows {
+      /** A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. */
+      text: string;
+      /** The first row that text is of, from 0 for the oldest that the terminal keeps. Above it are rows to read with before. */
+      start: number;
+      /** The row after the last one. */
+      end: number;
+      /** How many rows it keeps, its screen among them. Rows get other numbers when old ones are dropped, the terminal is cleared or it gets another width. */
+      total: number;
   }
   /** ThreadAgentList is thread.agents's result. */
   export interface ThreadAgentList {

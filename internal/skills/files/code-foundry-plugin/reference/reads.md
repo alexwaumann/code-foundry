@@ -102,6 +102,32 @@ watch "project.get": the others do not wake it. A watch of a
 workspace does not follow the files in its folder: what somebody edits there by hand shows when
 a thread in it next ends a turn. A read always looks.
 
+## Actions, terminals and Git operations
+
+| Read | Arguments | Data |
+| --- | --- | --- |
+| "action.list", "action.get" | `{ projectId? }`, `{ id }` | A project's actions, each with its `lastRun`. |
+| "action.last" | `{ projectId, threadId? }` | The action a thread's card offers to run again, and why it is that one. |
+| "action.runs", "action.run.get" | `{ projectId? }`, `{ id }` | The runs since the app started: `state` (running, done or failed), `exitCode`, `ports`, `terminalId`. |
+| "action.run.output" | `{ id, limit?, before? }` | What a run in the background printed. One with a `terminalId` is `invalid`: its terminal has it. |
+| "terminal.list", "terminal.get" | `{}`, `{ id }` | What each terminal belongs to, its folder, size and `state`, and whether a command runs (`busy`). Which command is left out: it can hold a secret. |
+| "terminal.text" | `{ id, rows?, before?, unwrap? }` | What a terminal shows, as plain text. |
+| "git.operations", "git.operation.get" | `{ projectId?, worktree? }`, `{ id }` | The app's fetches, pulls, pushes and pull requests that run, and the last that ended in each checkout, with `summary`, which says why one failed. |
+| "git.operation.output" | `{ id }` | The commands it ran and what they printed. |
+| "editor.list", "editor.icon" | `{}`, `{ bundleId }` | The installed editors, and the icon of one. These two cannot be watched. |
+
+A list never has output. The two texts come with their newest part, at most about ten times a
+second while something prints. To show more, read the part before `start`:
+
+```js
+const stop = cfView.watch("terminal.text", { id, rows: 200, unwrap: true }, r => r.ok && show(r.data))
+const older = await cfView.read("terminal.text", { id, rows: 200, before: data.start, unwrap: true })
+```
+
+Watching a terminal never resizes it or keeps it open. Its `start` is a row number and moves once
+the terminal drops old rows; a run's `start` is a byte position and stays. `title` can change all
+the time, so select around it: `["terminals.id", "terminals.name", "terminals.state"]`.
+
 ## Select the fields you show
 
 Every read and every watch takes `select`, a list of paths to fields. The data then has those

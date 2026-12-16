@@ -163,6 +163,34 @@ type TerminalUpdated struct{ Terminal Terminal }
 // TerminalRemoved is published when a terminal is removed.
 type TerminalRemoved struct{ ID string }
 
+// TextChanged is published after what a terminal shows may have changed (output, a resize), at
+// most once per Options.TextInterval and terminal, with the last change always announced. It is
+// for who reads the text again (Store.Text) instead of attaching: nobody is attached, so a
+// watcher keeps no terminal alive, has no say in its size and is never dropped.
+type TextChanged struct{ ID string }
+
+// TextOptions says which rows Store.Text gives. The zero value is the screen.
+type TextOptions struct {
+	// Rows is how many rows at most, the newest ones; 0 is as many as the screen has.
+	Rows int
+	// Before takes the rows before this one instead of the newest, to read further back; 0 is
+	// not set.
+	Before int
+	// Unwrap joins the rows of a line that the terminal wrapped.
+	Unwrap bool
+}
+
+// Text is rows of a terminal as plain text.
+type Text struct {
+	// Text has a line for each row (fewer with Unwrap), trailing whitespace trimmed and
+	// trailing blank rows left out.
+	Text string
+	// Start and End are the rows it is of, End not among them, counted from the oldest row
+	// that the terminal keeps. Total is how many it keeps, the screen's among them. The
+	// numbers move when the scrollback is full, cleared or wrapped anew by a resize.
+	Start, End, Total int
+}
+
 // Event is one item on a Watch channel. Exactly one field is set.
 type Event struct {
 	Updated   *Terminal
@@ -199,6 +227,10 @@ type Store interface {
 	// one line, trailing whitespace trimmed, trailing blank rows dropped. On the alternate
 	// screen it is that screen alone. Must not be called from an Observer.
 	ScrollbackText(ctx context.Context, id string) (string, error)
+	// Text returns rows of the scrollback and the screen as plain text, a bounded number of
+	// them, at a cost that does not grow with the scrollback's length. It changes nothing
+	// about the terminal. Must not be called from an Observer.
+	Text(ctx context.Context, id string, o TextOptions) (Text, error)
 	// BracketedPaste reports whether the program has turned on bracketed paste (mode
 	// 2004), as a shell's line editor does while it reads a command line: text wrapped
 	// in ESC[200~ … ESC[201~ is then inserted as is (tabs are not completion, newlines

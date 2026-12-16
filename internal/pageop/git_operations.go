@@ -1,0 +1,109 @@
+package pageop
+
+import (
+	"context"
+	"slices"
+
+	"github.com/alexwaumann/code-foundry/internal/store/operation"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+func init() {
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.GitOperations, gitOperations{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.GitOperationGet, gitOperationGet{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.GitOperationOutput, gitOperationOutput{d}) })
+}
+
+// gitOperations are the Git operations of the journal, which also has what the app opened in
+// an editor, Finder or the browser.
+type gitOperations struct{ Deps }
+
+func (gitOperations) Normalize(*pageapi.GitOperationsArgs) error { return nil }
+
+func (p gitOperations) Read(_ context.Context, a pageapi.GitOperationsArgs) (pageapi.GitOperationsResult, error) {
+	out := pageapi.GitOperationsResult{Operations: []pageapi.GitOp{}}
+	if err := p.knownProject(a.ProjectID); err != nil {
+		return out, err
+	}
+	s := p.Operations.Snapshot()
+	for _, o := range s.Ops {
+		if o.FinishedAt.IsZero() && concerns(o, a) {
+			out.Operations = append(out.Operations, gitOp(o))
+		}
+	}
+	for _, o := range s.Last {
+		if concerns(o, a) {
+			out.Operations = append(out.Operations, gitOp(o))
+		}
+	}
+	return out, nil
+}
+
+func concerns(o operation.Op, a pageapi.GitOperationsArgs) bool {
+	return o.Kind.Git() && (a.ProjectID == "" || a.ProjectID == o.ProjectID) && (a.Worktree == "" || a.Worktree == o.WorktreePath)
+}
+
+func (p gitOperations) Changes(a pageapi.GitOperationsArgs) []plugin.Change {
+	return append(p.projectGone(a.ProjectID), plugin.On(p.Bus, func(e operation.Event) bool { return concerns(e.Op, a) }))
+}
+
+// gitOperationGet is one operation.
+type gitOperationGet struct{ Deps }
+
+func (gitOperationGet) Normalize(a *pageapi.GitOperationTarget) error {
+	return wantID(a.ID, "an operation's")
+}
+
+func (p gitOperationGet) Read(_ context.Context, a pageapi.GitOperationTarget) (pageapi.GitOp, error) {
+	o, err := p.operation(a.ID)
+	if err != nil {
+		return pageapi.GitOp{}, err
+	}
+	return gitOp(o), nil
+}
+
+func (p gitOperationGet) Changes(a pageapi.GitOperationTarget) []plugin.Change {
+	return []plugin.Change{plugin.On(p.Bus, func(e operation.Event) bool { return e.Op.ID == a.ID })}
+}
+
+// gitOperationOutput is the transcript of one.
+type gitOperationOutput struct{ Deps }
+
+func (gitOperationOutput) Normalize(a *pageapi.GitOperationTarget) error {
+	return wantID(a.ID, "an operation's")
+}
+
+func (p gitOperationOutput) Read(_ context.Context, a pageapi.GitOperationTarget) (pageapi.GitOperationLog, error) {
+	o, err := p.operation(a.ID)
+	return pageapi.GitOperationLog{Text: o.Output}, err
+}
+
+func (p gitOperationOutput) Changes(a pageapi.GitOperationTarget) []plugin.Change {
+	return []plugin.Change{
+		plugin.On(p.Bus, func(e operation.OutputChanged) bool { return e.ID == a.ID }),
+		plugin.On(p.Bus, func(e operation.Event) bool { return e.Op.ID == a.ID }),
+	}
+}
+
+func (d Deps) operation(id string) (operation.Op, error) {
+	s := d.Operations.Snapshot()
+	for _, ops := range [][]operation.Op{s.Ops, s.Last} {
+		if i := slices.IndexFunc(ops, func(o operation.Op) bool { return o.ID == id && o.Kind.Git() }); i >= 0 {
+			return ops[i], nil
+		}
+	}
+	return operation.Op{}, pageapi.Errorf(pageapi.NotFound, "no git operation with the id %q", id)
+}
+
+var gitOpStates = map[operation.State]pageapi.GitOpState{
+	operation.StateQueued: pageapi.GitOpQueued, operation.StateRunning: pageapi.GitOpRunning,
+	operation.StateSucceeded: pageapi.GitOpSucceeded, operation.StateFailed: pageapi.GitOpFailed,
+}
+
+func gitOp(o operation.Op) pageapi.GitOp {
+	return pageapi.GitOp{
+		ID: o.ID, Kind: pageapi.GitOpKind(o.Kind.String()), State: gitOpStates[o.State], Title: o.Title, ProjectID: o.ProjectID,
+		WorktreePath: o.WorktreePath, Branch: o.Branch, QueuedAt: utc(o.QueuedAt), StartedAt: utc(o.StartedAt), FinishedAt: utc(o.FinishedAt), Summary: o.Summary, URL: o.URL,
+	}
+}

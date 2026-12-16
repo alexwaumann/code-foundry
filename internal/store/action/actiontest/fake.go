@@ -174,6 +174,27 @@ func (f *Fake) Ran() []action.RunOptions {
 	return slices.Clone(f.ran)
 }
 
+// Print sets what run id has printed, publishing RunOutput.
+func (f *Fake) Print(id, output string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	i := slices.IndexFunc(f.runs, func(r action.Run) bool { return r.ID == id })
+	if i < 0 {
+		return fmt.Errorf("%w: run %q", action.ErrNotFound, id)
+	}
+	f.runs[i].Output = output
+	bus.Publish(f.bus, action.RunOutput{RunID: id})
+	return nil
+}
+
+// Forget drops run id, publishing RunRemoved.
+func (f *Fake) Forget(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.runs = slices.DeleteFunc(f.runs, func(r action.Run) bool { return r.ID == id })
+	bus.Publish[action.Event](f.bus, action.RunRemoved{ID: id})
+}
+
 // Finish ends run id with code and output, publishing RunUpdated and RunFinished.
 func (f *Fake) Finish(id string, code int, output string) error {
 	f.mu.Lock()
@@ -231,6 +252,26 @@ func (f *Fake) GetRun(_ context.Context, id string) (action.Run, error) {
 		return action.Run{}, fmt.Errorf("%w: run %q", action.ErrNotFound, id)
 	}
 	return f.runs[i], nil
+}
+
+// Output implements action.Store: the end of the output, cut anywhere.
+func (f *Fake) Output(ctx context.Context, id string, o action.OutputOptions) (action.Output, error) {
+	r, err := f.GetRun(ctx, id)
+	if err != nil {
+		return action.Output{}, err
+	}
+	if r.Mode == action.ModeTerminal {
+		return action.Output{}, fmt.Errorf("%w: run %q prints to its terminal %s", action.ErrFailedPrecondition, id, r.TerminalID)
+	}
+	end := int64(len(r.Output))
+	if o.Before > 0 {
+		end = min(o.Before, end)
+	}
+	start := int64(0)
+	if o.Limit > 0 {
+		start = max(end-int64(o.Limit), 0)
+	}
+	return action.Output{Text: r.Output[start:end], Start: start, End: end}, nil
 }
 
 // Wait implements action.Store.
