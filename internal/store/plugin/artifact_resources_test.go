@@ -15,7 +15,7 @@ func TestArtifactReads(t *testing.T) {
 			t.Errorf("read %s: %+v", name, got)
 		}
 	}
-	for _, name := range []string{"pr.file", "pr.diff", "pr.checks", "thread.item", "thread.search", "project.list", "workspace.list", "pr.merge"} {
+	for _, name := range []string{"pr.file", "pr.diff", "pr.checks", "thread.item", "thread.search", "project.inspect", "pr.merge"} {
 		if _, err := m.WatchArtifactResource(t.Context(), "doc", name, "{}"); !errors.Is(err, plugin.ErrInvalidArgument) {
 			t.Errorf("watched %s: %v", name, err)
 		}

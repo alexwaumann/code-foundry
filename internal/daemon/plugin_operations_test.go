@@ -10,6 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
+	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
@@ -29,12 +30,12 @@ import (
 // with other fields than declared. The plugin store takes the daemon's list as it is.
 func TestPageProviders(t *testing.T) {
 	events := bus.New()
-	threads, projects := threadtest.New(events), projecttest.New(events)
+	threads, projects, workspaces := threadtest.New(events), projecttest.New(events), workspacetest.New(events)
 	github := api.NewGh(ghtest.New(events))
 	files := preview.PageFiles(t.TempDir(), paths.New(t.TempDir()), nil)
 	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), files, preview.NewPageLinks(files, "", slog.Default()),
-		api.NewFilesystem(t.TempDir(), projects, preview.NewGrants(preview.NewFloor(t.TempDir(), paths.New(t.TempDir())))), threads, api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspacetest.New(events)), desktoptest.New(operationtest.NewJournal(events)), pluginFacts{},
-		ownData{ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}})
+		api.NewFilesystem(t.TempDir(), projects, preview.NewGrants(preview.NewFloor(t.TempDir(), paths.New(t.TempDir())))), threads, api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspaces), desktoptest.New(operationtest.NewJournal(events)), pluginFacts{},
+		ownData{ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}, workspaces: workspaces, actions: actiontest.New(events)})
 	if err != nil {
 		t.Fatal(err)
 	}

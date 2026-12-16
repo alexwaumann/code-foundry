@@ -143,6 +143,29 @@ func stampHead(h hash.Hash, gitDir string) {
 	fmt.Fprintf(h, "%s\x00%v\x00", head, statStamp(filepath.Join(gitDir, "packed-refs")))
 }
 
+// Uncommitted implements CheckoutReader.
+func (g *Git) Uncommitted(projectID, path string) ([]FileChange, bool) {
+	slot := g.slot(projectID, path)
+	if slot == nil {
+		return nil, false
+	}
+	entries := slot.entries.Load()
+	if entries == nil {
+		return nil, false
+	}
+	changes, untracked := uncommittedFiles(*entries)
+	return mergeFiles(nil, changes, nil, untracked)
+}
+
+// RefsRevision implements CheckoutReader.
+func (g *Git) RefsRevision(projectID string) string {
+	st := g.project(projectID)
+	if st == nil || !st.meta.Load().Git {
+		return ""
+	}
+	return hex.EncodeToString(g.refsSum(projectID, st.meta.Load().commonDir())[:16])
+}
+
 // refSums memoizes each project's refsSum until something invalidates its refsCache.
 type refSums struct {
 	mu   sync.Mutex
@@ -170,8 +193,9 @@ func (g *Git) refsSum(projectID, commonDir string) []byte {
 	now := g.now()
 	g.refSums.mu.Lock()
 	defer g.refSums.mu.Unlock()
-	if c, ok := g.refSums.byID[projectID]; ok && c.gen == gen && now.Sub(c.at) <= refsCacheTTL {
-		return c.sum
+	prev, ok := g.refSums.byID[projectID]
+	if ok && prev.gen == gen && now.Sub(prev.at) <= refsCacheTTL {
+		return prev.sum
 	}
 	// The sum of the refs' own sums, so that where a ref is kept does not show in it.
 	var sum [sha256.Size]byte
@@ -202,6 +226,11 @@ func (g *Git) refsSum(projectID, commonDir string) []byte {
 	}
 	if g.refSums.byID == nil {
 		g.refSums.byID = map[string]refSum{}
+	}
+	if ok && prev.gen == gen && !bytes.Equal(prev.sum, sum[:]) {
+		// No event told of it, so the list of refs may still be the one before. The next look
+		// is at the new generation, and finds this sum again.
+		g.refsCache.invalidate(projectID)
 	}
 	g.refSums.byID[projectID] = refSum{gen: gen, at: now, sum: sum[:]}
 	return sum[:]

@@ -268,7 +268,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pageFiles := preview.PageFiles(st.home, p, tempRoots)
 	pageLinks := preview.NewPageLinks(pageFiles, "http://"+tcpLn.Addr().String(), log.With("component", "page-files"))
 	pageReads, err := pageProviders(events, ghAPI, st.project, pageFiles, pageLinks, filesystemAPI, st.thread, threadAPI, projectAPI, workspaceAPI, st.desktop, facts,
-		ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation})
+		ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, workspaces: st.workspace, actions: st.action})
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}

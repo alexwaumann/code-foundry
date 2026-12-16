@@ -25,6 +25,8 @@ export type WatchName =
   | "ember.task.versions"
   | "file.stat"
   | "git.changes"
+  | "git.refs"
+  | "git.worktree"
   | "git.worktrees"
   | "memory.get"
   | "pr.branch"
@@ -32,6 +34,8 @@ export type WatchName =
   | "pr.detail"
   | "pr.reviewers"
   | "pr.viewer"
+  | "project.get"
+  | "project.list"
   | "search.activity"
   | "search.get"
   | "search.recent"
@@ -45,7 +49,9 @@ export type WatchName =
   | "thread.removed"
   | "thread.subscriptions"
   | "thread.transcript"
-  | "thread.usage";
+  | "thread.usage"
+  | "workspace.get"
+  | "workspace.list";
 
 /** What a page may ask for ahead of the read or watch that needs it. */
 export type PrefetchName =
@@ -63,6 +69,8 @@ export type PrefetchName =
   | "file.stat"
   | "git.changes"
   | "git.commit"
+  | "git.refs"
+  | "git.worktree"
   | "git.worktrees"
   | "memory.get"
   | "pr.branch"
@@ -72,6 +80,8 @@ export type PrefetchName =
   | "pr.file"
   | "pr.reviewers"
   | "pr.viewer"
+  | "project.get"
+  | "project.list"
   | "search.activity"
   | "search.get"
   | "search.recent"
@@ -85,7 +95,9 @@ export type PrefetchName =
   | "thread.removed"
   | "thread.subscriptions"
   | "thread.transcript"
-  | "thread.usage";
+  | "thread.usage"
+  | "workspace.get"
+  | "workspace.list";
 
 /** Every read: what it takes, and its result. */
 export interface ReadTypes {
@@ -243,7 +255,7 @@ export interface ReadTypes {
   "file.stat": [FileTarget, FileInfo];
   /** An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the revision is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
   "file.url": [FileTarget, FileAddress];
-  /** A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command. */
+  /** The files of one checkout with changes that are not committed, and a revision that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command. */
   "git.changes": [CheckoutTarget, CheckoutChanges];
   /** One commit with its whole message, author, date and parents. A commit never changes, so ask once. */
   "git.commit": [{
@@ -295,13 +307,15 @@ export interface ReadTypes {
     /** next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it. */
     after?: string;
   }, GitHistory];
-  /** A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. */
+  /** A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command. */
   "git.refs": [{
     /** The project's id, as project.list gives it. */
     projectId: string;
     /** next of the page before. If the branches are others by now, the error is changed: start again without it. */
     after?: string;
   }, ProjectRefs];
+  /** One checkout, as git.worktrees has it. A watch of it is woken by its own changes and not by those of the project's other checkouts. Reading starts no Git command. */
+  "git.worktree": [CheckoutTarget, Worktree];
   /** A project's checkouts with their branch, changed files and sync state. Reading starts no Git command. */
   "git.worktrees": [{
     /** Any registered project's id, as project.list gives it. */
@@ -368,8 +382,23 @@ export interface ReadTypes {
   }, ListReviewerCandidatesResponse];
   /** The GitHub account the user is signed in to. */
   "pr.viewer": [Record<string, never>, GetViewerResponse];
-  /** The user's projects. */
+  /** One project. A watch of it is not woken by the others. */
+  "project.get": [{
+    /** The project's id, as project.list gives it. */
+    id: string;
+  }, ProjectSummary];
+  /** What adding a folder as a project would add: its Git repository, or the folder as it is. For the latter also the repositories directly in it, which the app offers to add as a workspace. */
+  "project.inspect": [{
+    /** A folder inside the user's home, absolute or beginning with ~/. */
+    path: string;
+  }, InspectedFolder];
+  /** The user's projects. Their checkouts come from git.worktrees. */
   "project.list": [Record<string, never>, ProjectListResult];
+  /** The GitHub accounts in which the user can create a repository to publish a project to. It asks GitHub if the app's list is older than 10 minutes. */
+  "project.publish-owners": [{
+    /** Take the app's list however old it is, if there is one, and do not wait for GitHub. */
+    allowStale?: boolean;
+  }, PublishOwners];
   /** Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it. */
   "search.activity": [Record<string, never>, SearchActivityState];
   /** One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it. */
@@ -508,7 +537,12 @@ export interface ReadTypes {
     /** YYYY-MM-DD in UTC: only what was used on that day and later. */
     since?: string;
   }, UsageReport];
-  /** The user's workspaces. */
+  /** One workspace. A watch of it is not woken by the others. */
+  "workspace.get": [{
+    /** The workspace's id, as workspace.list gives it. */
+    id: string;
+  }, WorkspaceSummary];
+  /** The user's workspaces: projects that threads work in together. */
   "workspace.list": [Record<string, never>, WorkspaceListResult];
 }
 
@@ -1605,8 +1639,25 @@ export interface CheckoutTarget {
 
 /** CheckoutChanges is git.changes's result. */
 export interface CheckoutChanges {
+  /** The files that differ from HEAD on disk or in the index, with the untracked ones, by path. Up to 2000. Without those that file.read refuses, and those whose names are not valid UTF-8. */
+  files: ChangedFile[];
+  /** There are more. git.compare has all. */
+  filesTruncated: boolean;
+  /** Why the last read of the checkout failed. The rest is then from the read before. */
+  error?: string;
+  /** When that read before was, if there is an error. Otherwise this is kept up to date and has no time, so a watch is not woken only because it was checked again. */
+  readAt?: string;
   /** Another one whenever a comparison could have another result. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was. */
   revision: string;
+}
+
+/** ChangedFile is a file with changes that are not committed. */
+export interface ChangedFile {
+  /** Relative to the checkout. A repository inside the checkout that is not added ends in /. */
+  path: string;
+  /** Its path in HEAD, if it was renamed or copied. */
+  oldPath?: string;
+  status: FileChange;
 }
 
 /** CommitDetails is git.commit's result. */
@@ -1704,25 +1755,9 @@ export interface GitRef {
   name: string;
   /** A remote's branch, as of the app's last fetch. */
   remote: boolean;
+  /** When its last commit was made, to show the most recent first. Each commit moves it: leave it out of select if you only need the names. */
+  committedAt?: string;
 }
-
-/**
- * ProjectWorktrees is git.worktrees's result. A project whose checkouts cannot be listed is
- * the error unavailable, so an empty list never stands for a failure.
- */
-export interface ProjectWorktrees {
-  /** not-git: the project's folder is no Git repository, so it has no checkouts. cached: the app just started, and this is what it knew when it last ran. current follows. */
-  state: WorktreeListState;
-  /** The branch new worktrees start from, such as main. */
-  defaultBranch?: string;
-  /** The names of the Git remotes. Without any there is nothing to push to or pull from. */
-  remotes: string[];
-  /** The main checkout first, then by path. */
-  worktrees: Worktree[];
-}
-
-/** WorktreeListState is how far a project's list of checkouts can be trusted. */
-export type WorktreeListState = "current" | "cached" | "not-git";
 
 /** Worktree is one checkout of a project: its main one or a linked worktree. */
 export interface Worktree {
@@ -1744,6 +1779,9 @@ export interface Worktree {
   readAt?: string;
   /** Left out when state is loading or unavailable. */
   status?: WorktreeStatus;
+  cleanup: WorktreeCleanup;
+  /** The project's actions that ran because the worktree was made, in the order they started. The app forgets old runs, and all of them when it restarts. */
+  setup?: WorktreeSetup[];
 }
 
 /** WorktreeState is how far a checkout's status can be trusted. */
@@ -1804,6 +1842,44 @@ export interface WorktreeOperation {
 
 /** GitOperation is a Git operation that can stop halfway. */
 export type GitOperation = "rebase" | "am" | "merge" | "cherry-pick" | "revert" | "bisect";
+
+/** WorktreeCleanup is whether Git has a reason to keep a worktree. */
+export interface WorktreeCleanup {
+  /** Removing the worktree loses no work: the app made it, nothing in it is uncommitted, and its commits are in the base. A thread, a terminal or a workspace may still use it, and the app then keeps it. */
+  removable: boolean;
+  /** Why, or why not, for people to read, such as uncommitted changes. */
+  reason: string;
+}
+
+/** WorktreeSetup is an action's run in a new worktree. */
+export interface WorktreeSetup {
+  /** Its name. */
+  action: string;
+  state: SetupState;
+  /** Of a failed one. */
+  exitCode?: number;
+}
+
+/** SetupState is how far a new worktree's action is. */
+export type SetupState = "running" | "done" | "failed";
+
+/**
+ * ProjectWorktrees is git.worktrees's result. A project whose checkouts cannot be listed is
+ * the error unavailable, so an empty list never stands for a failure.
+ */
+export interface ProjectWorktrees {
+  /** not-git: the project's folder is no Git repository, so it has no checkouts. cached: the app just started, and this is what it knew when it last ran. current follows. */
+  state: WorktreeListState;
+  /** The branch new worktrees start from, such as main. */
+  defaultBranch?: string;
+  /** The names of the Git remotes. Without any there is nothing to push to or pull from. */
+  remotes: string[];
+  /** The main checkout first, then by path. */
+  worktrees: Worktree[];
+}
+
+/** WorktreeListState is how far a project's list of checkouts can be trusted. */
+export type WorktreeListState = "current" | "cached" | "not-git";
 
 /** AppMemory is memory.get's result. */
 export interface AppMemory {
@@ -2192,21 +2268,71 @@ export interface GetViewerResponse {
   lastError: string;
 }
 
-/** ProjectListResult is project.list's result. */
-export interface ProjectListResult {
-  projects: ProjectSummary[];
-}
-
-/** ProjectSummary is a project of project.list, and of the app's project events. */
+/** ProjectSummary is a project, as project.list, project.get and the app's project events have it. */
 export interface ProjectSummary {
   id: string;
+  /** Its folder: of a Git repository the main checkout. */
   path: string;
   name: string;
   defaultBranch?: string;
   /** owner/name, if its origin is on GitHub. */
   githubSlug?: string;
   git?: boolean;
+  /** When it was added to the app. */
+  registeredAt?: string;
+  /** Why its folder cannot be read, such as that it was moved. The project stays, and git.worktrees is unavailable until the folder is back. */
+  error?: string;
+  /** The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path. */
+  originPath?: string;
+  /** Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top. */
+  includeIgnored?: string[];
 }
+
+/** InspectedFolder is project.inspect's result. */
+export interface InspectedFolder {
+  /** The folder, absolute and with symlinks resolved. */
+  path: string;
+  /** It is in a Git repository, whose main checkout would be the project. */
+  isRepo: boolean;
+  /** The Git repositories directly in the folder, if it is in none itself. */
+  childRepos: FolderRepository[];
+}
+
+/** FolderRepository is a Git repository in an inspected folder. */
+export interface FolderRepository {
+  path: string;
+  /** Its folder's name. */
+  name: string;
+}
+
+/** ProjectListResult is project.list's result. */
+export interface ProjectListResult {
+  projects: ProjectSummary[];
+}
+
+/** PublishOwners is project.publish-owners's result. */
+export interface PublishOwners {
+  /** The user first, then organizations by login. */
+  owners: PublishOwner[];
+  /** The list is older than 10 minutes, which happens only with allowStale. */
+  stale: boolean;
+}
+
+/** PublishOwner is an account that can hold a new repository. */
+export interface PublishOwner {
+  login: string;
+  kind: PublishOwnerKind;
+  /** What a new repository there may be, the most open first. */
+  allowed: RepoVisibility[];
+  /** False if GitHub did not say what is allowed, as it tells only an organization's owners. allowed then has all three, and one that is not allowed fails when publishing. */
+  known: boolean;
+}
+
+/** PublishOwnerKind is what an account is. */
+export type PublishOwnerKind = "user" | "organization";
+
+/** RepoVisibility is who can see a repository on GitHub. */
+export type RepoVisibility = "public" | "internal" | "private";
 
 /** SearchActivityState is search.activity's result. */
 export interface SearchActivityState {
@@ -3343,16 +3469,31 @@ export interface UsageBucket {
   cacheSavingsUsd: number;
 }
 
-/** WorkspaceListResult is workspace.list's result. */
-export interface WorkspaceListResult {
-  workspaces: WorkspaceSummary[];
-}
-
-/** WorkspaceSummary is a workspace of workspace.list, and of the app's workspace events. */
+/**
+ * WorkspaceSummary is a workspace, as workspace.list, workspace.get and the app's workspace
+ * events have it.
+ */
 export interface WorkspaceSummary {
   id: string;
   name: string;
   /** Project ids. */
   members?: string[];
+  /** The user's own folder that it was made from, if it was. */
   rootPath?: string;
+  /** That folder is not there now: it was moved or renamed. */
+  rootMissing?: boolean;
+  createdAt?: string;
+  /** Where its new threads start: a project's id, or workspace for its own folder, which is rootPath, or managedDir without one. */
+  defaultPrimary?: string;
+  /** The folder that the app keeps for it. */
+  managedDir?: string;
+  /** The path of its CLAUDE.md or AGENTS.md, if it has one. */
+  instructions?: string;
+  /** The names of the skills in its folder. */
+  skills?: string[];
+}
+
+/** WorkspaceListResult is workspace.list's result. */
+export interface WorkspaceListResult {
+  workspaces: WorkspaceSummary[];
 }

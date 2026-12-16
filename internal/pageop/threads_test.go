@@ -22,6 +22,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -142,7 +143,7 @@ var threadWatches = []struct {
 	{"thread.commands", `{"id":"s-0000000000a1"}`, []string{"its slash commands"}, 0},
 	{"thread.subscriptions", `{"id":"s-0000000000a1"}`, []string{"its subscriptions"}, 15 * time.Second},
 	{"thread.subscriptions", `{}`, []string{"its subscriptions", "another's subscriptions"}, 15 * time.Second},
-	{"thread.checkouts", `{"id":"s-0000000000a1"}`, []string{"the thread", "a workspace", "its project's checkouts"}, 0},
+	{"thread.checkouts", `{"id":"s-0000000000a1"}`, []string{"the thread", "a workspace", "its project's checkouts", "its project's setup"}, 0},
 	{"thread.removed", `{}`, []string{"a removed thread"}, 10 * time.Minute},
 }
 
@@ -172,6 +173,9 @@ func TestThreadWatches(t *testing.T) {
 		"another's subscriptions":     publish(thread.SubscriptionsChanged{SubscriberID: b}),
 		"its project's checkouts":     publish(project.GitStatusChanged{ProjectID: "p-1"}),
 		"another project's checkouts": publish(project.GitStatusChanged{ProjectID: "p-2"}),
+		"its project's setup":         publish[action.Event](action.RunUpdated{Run: action.Run{ProjectID: "p-1", Trigger: action.TriggerWorktreeCreate}}),
+		"another project's setup":     publish[action.Event](action.RunUpdated{Run: action.Run{ProjectID: "p-2", Trigger: action.TriggerWorktreeCreate}}),
+		"an action the user ran":      publish[action.Event](action.RunUpdated{Run: action.Run{ProjectID: "p-1", Trigger: action.TriggerUser}}),
 		"a project":                   publish[project.Event](project.ProjectRemoved{ID: "p-9"}),
 		"a workspace":                 publish[workspace.Event](workspace.Removed{ID: "w-9"}),
 	}

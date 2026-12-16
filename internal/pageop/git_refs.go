@@ -11,7 +11,7 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.GitRefs, gitRefs{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.GitRefs, gitRefs{d}) })
 }
 
 const refsPageItems = 2000
@@ -48,11 +48,11 @@ func (p gitRefs) Read(ctx context.Context, a pageapi.GitRefsArgs) (pageapi.Proje
 		return pageapi.ProjectRefs{}, errCursor
 	}
 	all := make([]pageapi.GitRef, 0, out.Total)
-	for _, name := range r.Local {
-		all = append(all, pageapi.GitRef{Name: name})
+	for i, name := range r.Local {
+		all = append(all, pageapi.GitRef{Name: name, CommittedAt: utc(r.LocalAt[i])})
 	}
-	for _, name := range r.Remote {
-		all = append(all, pageapi.GitRef{Name: name, Remote: true})
+	for i, name := range r.Remote {
+		all = append(all, pageapi.GitRef{Name: name, Remote: true, CommittedAt: utc(r.RemoteAt[i])})
 	}
 	n, err := pageSize(all[from:], refsPageItems)
 	if err != nil {
@@ -63,4 +63,23 @@ func (p gitRefs) Read(ctx context.Context, a pageapi.GitRefsArgs) (pageapi.Proje
 		out.Next = cursor(from+n, list)
 	}
 	return out, nil
+}
+
+// Changes are those of the refs on disk. The store publishes CheckoutChanged after each poll,
+// save and fetch, and the list is a git command, so one that moved no ref is no change.
+func (p gitRefs) Changes(a pageapi.GitRefsArgs) []plugin.Change {
+	last := p.Git.RefsRevision(a.ProjectID)
+	return []plugin.Change{
+		plugin.On(p.Bus, func(e project.CheckoutChanged) bool {
+			if e.ProjectID != a.ProjectID {
+				return false
+			}
+			rev := p.Git.RefsRevision(a.ProjectID)
+			moved := rev != last
+			last = rev
+			return moved
+		}),
+		// The project came or went, or has another default branch.
+		plugin.On(p.Bus, func(e project.GitStatusChanged) bool { return e.ProjectID == a.ProjectID && e.Path == "" }),
+	}
 }

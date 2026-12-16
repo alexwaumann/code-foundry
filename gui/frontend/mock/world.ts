@@ -5965,12 +5965,12 @@ export class World {
    * one).
    */
   listRefs(projectId: string): { refs: string[]; defaultRef: string; branches: string[]; defaultBranch: string } {
-    const { local, remote, ...rest } = this.refsOf(projectId);
-    return { refs: [...local, ...remote], ...rest };
+    const { local, remote, defaultRef, branches, defaultBranch } = this.refsOf(projectId);
+    return { refs: [...local, ...remote], defaultRef, branches, defaultBranch };
   }
 
-  /** project.Refs: listRefs with the two kinds of branch apart. */
-  refsOf(projectId: string): { local: string[]; remote: string[]; defaultRef: string; branches: string[]; defaultBranch: string } {
+  /** project.Refs: listRefs with the two kinds of branch apart, and when a branch's last commit was made. */
+  refsOf(projectId: string): { local: string[]; remote: string[]; defaultRef: string; branches: string[]; defaultBranch: string; committedAt: (branch: string) => string } {
     const project = this.projects.get(projectId);
     if (!project) throw noProject(projectId);
     requireGit(project);
@@ -5983,7 +5983,7 @@ export class World {
     const names = [...new Set([...local, ...remote.filter((r) => r.startsWith("origin/")).map((r) => r.slice("origin/".length))])];
     const branches = names.sort((a, b) => age(a) - age(b) || cmp(a, b));
     const defaultRef = !local.includes(def) && remote.includes(`origin/${def}`) ? `origin/${def}` : def;
-    return { local, remote, defaultRef, branches, defaultBranch: def };
+    return { local, remote, defaultRef, branches, defaultBranch: def, committedAt: (n) => new Date(this.startedAt - age(n) * 60_000).toISOString() };
   }
 
   /** Test control: the worktree at `path` checks out `branch` ("" detaches HEAD). False when there is no such worktree. */

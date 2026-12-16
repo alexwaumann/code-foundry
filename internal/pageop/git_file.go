@@ -38,7 +38,7 @@ func (gitFile) Normalize(a *pageapi.GitFileArgs) error {
 }
 
 func (p gitFile) Read(ctx context.Context, a pageapi.GitFileArgs) (pageapi.GitFileVersion, error) {
-	if err := p.findCheckout(a.CheckoutTarget); err != nil {
+	if _, err := p.findCheckout(a.CheckoutTarget); err != nil {
 		return pageapi.GitFileVersion{}, err
 	}
 	src, err := source(a.Source)

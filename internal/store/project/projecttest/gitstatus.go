@@ -25,13 +25,16 @@ type GitStatuses struct {
 	reads     int
 	byID      map[string]project.GitStatus
 	revisions map[project.CheckoutChanged]string
+	files     map[project.CheckoutChanged][]project.FileChange
+	refs      map[string]string
 }
 
 var _ project.CheckoutReader = (*GitStatuses)(nil)
 
 // NewGitStatuses has no projects. Set and Remove are published on b.
 func NewGitStatuses(b *bus.Bus) *GitStatuses {
-	return &GitStatuses{bus: b, byID: map[string]project.GitStatus{}, revisions: map[project.CheckoutChanged]string{}}
+	return &GitStatuses{bus: b, byID: map[string]project.GitStatus{}, revisions: map[project.CheckoutChanged]string{},
+		files: map[project.CheckoutChanged][]project.FileChange{}, refs: map[string]string{}}
 }
 
 // GitStatus implements project.GitStatusReader.
@@ -80,6 +83,38 @@ func (g *GitStatuses) SetRevision(id, path, revision string) {
 	g.revisions[e] = revision
 	g.mu.Unlock()
 	bus.Publish(g.bus, e)
+}
+
+// Uncommitted implements project.CheckoutReader: what SetUncommitted gave.
+func (g *GitStatuses) Uncommitted(id, path string) ([]project.FileChange, bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	files := g.files[project.CheckoutChanged{ProjectID: id, Path: path}]
+	return files[:min(len(files), project.DetailFilesMax)], len(files) > project.DetailFilesMax
+}
+
+// SetUncommitted gives a checkout uncommitted files.
+func (g *GitStatuses) SetUncommitted(id, path string, files ...project.FileChange) {
+	e := project.CheckoutChanged{ProjectID: id, Path: path}
+	g.mu.Lock()
+	g.files[e] = files
+	g.mu.Unlock()
+	bus.Publish(g.bus, e)
+}
+
+// RefsRevision implements project.CheckoutReader: the one SetRefsRevision gave.
+func (g *GitStatuses) RefsRevision(id string) string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.refs[id]
+}
+
+// SetRefsRevision tells of a project's refs, which moved if revision is another one.
+func (g *GitStatuses) SetRefsRevision(id, revision string) {
+	g.mu.Lock()
+	g.refs[id] = revision
+	g.mu.Unlock()
+	bus.Publish(g.bus, project.CheckoutChanged{ProjectID: id})
 }
 
 // Compare implements project.CheckoutReader.

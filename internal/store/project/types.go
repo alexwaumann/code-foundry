@@ -339,6 +339,9 @@ type Refs struct {
 	// Remote holds remote-tracking refs as "<remote>/<branch>", sorted, without the
 	// symbolic "<remote>/HEAD".
 	Remote []string
+	// LocalAt and RemoteAt are when the commits of Local and Remote were made, by the same
+	// index. Zero for a ref whose commit has no date.
+	LocalAt, RemoteAt []time.Time
 	// Branches holds branch short names, local and origin's remote-tracking branches
 	// merged by name (origin/HEAD skipped), the most recent commit first (a name's
 	// newer date of the two; ties by name).

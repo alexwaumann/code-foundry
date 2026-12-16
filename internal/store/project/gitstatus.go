@@ -22,8 +22,9 @@ var _ GitStatusReader = (*Git)(nil)
 
 // GitStatusChanged is published on its own bus topic (it is no Event, so no existing feed
 // sees it) after a snapshot in which a project's GitStatus may differ, its removal
-// included. It carries no state: read GitStatus again.
-type GitStatusChanged struct{ ProjectID string }
+// included. It carries no state: read GitStatus again. Path is the only checkout that may
+// differ, "" when the list of them or the project's own fields may.
+type GitStatusChanged struct{ ProjectID, Path string }
 
 // GitState says how far a value can be trusted: a project's list of checkouts
 // (GitStatus.State) or one checkout (Checkout.State).
@@ -95,6 +96,8 @@ type Checkout struct {
 	// own) or as a rebased or squash-merged copy. Worktree.Landed, but of the values here
 	// even when they are stale.
 	Landed bool
+	// Cleanup is CleanupVerdict now.
+	Cleanup CheckoutCleanup
 	// Operation is the git operation in progress, with its step and branch, as
 	// Status.Operation. The last run does not tell it, so it is "" until this run has read
 	// the checkout.
@@ -103,16 +106,23 @@ type Checkout struct {
 	OperationBranch               string
 }
 
+// CheckoutCleanup is the git half of whether a checkout can be removed without losing work
+// (CleanupVerdict), and why or why not. A thread, a terminal or a workspace can still hold it.
+type CheckoutCleanup struct {
+	Removable bool
+	Reason    string
+}
+
 // GitStatus implements GitStatusReader.
 func (g *Git) GitStatus(projectID string) (GitStatus, bool) {
 	p, ok := g.Snapshot().Project(projectID)
 	if !ok {
 		return GitStatus{}, false
 	}
-	return gitStatusOf(p), true
+	return gitStatusOf(p, g.now()), true
 }
 
-func gitStatusOf(p Project) GitStatus {
+func gitStatusOf(p Project, now time.Time) GitStatus {
 	st := GitStatus{State: GitCurrent}
 	switch {
 	case p.Error != "":
@@ -129,16 +139,17 @@ func gitStatusOf(p Project) GitStatus {
 	st.DefaultBranch, st.Remotes = p.DefaultBranch, p.Remotes
 	st.Checkouts = make([]Checkout, len(p.Worktrees))
 	for i, w := range p.Worktrees {
-		st.Checkouts[i] = checkoutOf(w)
+		st.Checkouts[i] = checkoutOf(w, now)
 	}
 	return st
 }
 
-func checkoutOf(w Worktree) Checkout {
+func checkoutOf(w Worktree, now time.Time) Checkout {
 	c := Checkout{
 		Path: w.Path, Main: w.IsMain, Branch: w.Branch, Head: w.Head, Detached: w.Detached,
 		Unborn: w.Head == "" && w.Branch != "" && !w.Detached, Managed: w.Managed, Error: w.Status.Error,
 	}
+	c.Cleanup.Removable, c.Cleanup.Reason = CleanupVerdict(w, now)
 	switch {
 	case w.counts == statusUnread && w.Status.Error != "":
 		c.State = GitUnavailable
@@ -175,8 +186,9 @@ const (
 	statusLive                // by this run
 )
 
-// commitGitStatus is commit for a change GitStatus shows.
-func (g *Git) commitGitStatus(projectID string, events func(*Snapshot) []Event) {
+// commitGitStatus is commit for a change GitStatus shows, in the checkout at path alone
+// unless path is "".
+func (g *Git) commitGitStatus(projectID, path string, events func(*Snapshot) []Event) {
 	g.commit(events)
-	bus.Publish(g.bus, GitStatusChanged{ProjectID: projectID})
+	bus.Publish(g.bus, GitStatusChanged{ProjectID: projectID, Path: path})
 }

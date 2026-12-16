@@ -8,7 +8,7 @@ import { pageOperations } from "../src/api/pageOperations";
 import { ArtifactResourceQuerySchema, WatchArtifactEventsRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
-  CheckoutChanges, CommitDetails, DiffPart, GetDashboardResponse, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary,
+  CheckoutChanges, CommitDetails, DiffPart, GetDashboardResponse, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PublishOwners, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary, Worktree,
 } from "../src/pagelib/operations";
 import { watchArtifactEvents } from "./artifactEvents";
 import { artifactResource, watchArtifactResource } from "./artifactResources";
@@ -283,6 +283,46 @@ it("gives a page a project's checkouts and follows them as the daemon does", asy
   stop.abort();
 });
 
+it("gives one project, workspace and checkout as their lists do, and tells each of its own changes", async () => {
+  const { world, query, read, failure } = trustedPage();
+  const project = [...world.projects.values()].find(p => p.git !== false && p.worktrees.length > 1);
+  if (!project) throw new Error("no project with worktrees");
+  const workspace = world.addWorkspace("Platform", [project.id]);
+  const worktree = project.worktrees.find(w => w.path !== project.path)?.path ?? "", checkout = { projectId: project.id, worktree };
+  const stop = new AbortController();
+  for (const [list, rows, one, args, change] of [
+    ["project.list", "projects", "project.get", { id: project.id }, () => { project.error = "gone"; world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } }); }],
+    ["workspace.list", "workspaces", "workspace.get", { id: workspace.id }, () => { workspace.name = "Other"; world.publishWorkspace(workspace); }],
+  ] as const) {
+    const row = async () => (await read<Record<string, { id: string }[]>>(list))[rows]?.find(r => r.id === args.id);
+    const before = await row();
+    expect(before).toMatchObject(list === "project.list" ? { registeredAt: expect.any(String) as string } : { createdAt: expect.any(String) as string, managedDir: expect.any(String) as string });
+    const updates = watchArtifactResource(world, query(one, args), stop.signal);
+    const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as unknown;
+    expect(await next()).toEqual(before);
+    change();
+    const after = await next();
+    expect(after).not.toEqual(before);
+    expect(after).toEqual(await row());
+    expect(await failure(one, { id: "nowhere" })).toMatchObject({ code: "not-found" });
+  }
+  project.error = "";
+
+  const updates = watchArtifactResource(world, query("git.worktree", checkout), stop.signal);
+  const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as Worktree;
+  const first = await next();
+  expect((await read<ProjectWorktrees>("git.worktrees", { projectId: project.id })).worktrees).toContainEqual(first);
+  expect(first.cleanup.reason).not.toBe("");
+  world.setDirty(project.path, 3); // another checkout's
+  world.setDirty(worktree, 7);
+  expect(await next()).toMatchObject({ path: worktree, status: { modified: 7 }, cleanup: { removable: false } });
+  expect(await failure("git.worktree", { ...checkout, worktree: "/nowhere" })).toMatchObject({ code: "not-found", text: 'the project has no checkout at "/nowhere"' });
+
+  expect(await read("project.inspect", { path: project.path })).toEqual({ path: project.path, isRepo: true, childRepos: [] });
+  expect(await read<PublishOwners>("project.publish-owners")).toMatchObject({ owners: [{ login: "dev", kind: "user", allowed: ["public", "private"] }, {}, {}], stale: false });
+  stop.abort();
+});
+
 it("compares a checkout for a page and refuses what changed since", async () => {
   const { world, query: ask, read: askOnce, failure: fails } = trustedPage();
   const worktree = `${HOME}/src/code-foundry`;
@@ -315,6 +355,7 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   const updates = watchArtifactResource(world, ask("git.changes", of({})), stop.signal);
   const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as CheckoutChanges;
   const first = await next();
+  expect(first).toMatchObject({ files: [{ path: "README.md", status: "modified" }, { path: "aaa.txt", status: "untracked" }], filesTruncated: false });
   files.write(`${worktree}/README.md`, "# Other\n");
   expect((await next()).revision).not.toBe(first.revision);
   const now = { source: { kind: "working-tree" }, path: "README.md" };
@@ -361,7 +402,7 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   const { refs, ...rest } = await askOnce<ProjectRefs>("git.refs", { projectId: project.id });
   expect(rest).toEqual({ defaultBranch: "main", defaultRef: "main", total: refs.length });
   expect(refs.map(r => r.name)).toEqual(world.listRefs(project.id).refs);
-  expect(refs.find(r => r.name === "origin/main")).toEqual({ name: "origin/main", remote: true });
+  expect(refs.find(r => r.name === "origin/main")).toEqual({ name: "origin/main", remote: true, committedAt: expect.any(String) as string });
 
   // A home folder that is a project: what file.read refuses is counted and nothing more.
   files.extraCompareFiles = 0;

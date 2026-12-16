@@ -33,6 +33,7 @@ func TestGitWorktreesResults(t *testing.T) {
 		open  = `{"state":"current","remotes":[],"worktrees":[`
 		main  = `{"path":"/p","main":true,"managed":false,"branch":"main","head":"` + sha + `",`
 		clean = `"status":{"staged":0,"modified":0,"untracked":0,"conflicted":0`
+		kept  = `,"cleanup":{"removable":false,"reason":""}`
 	)
 	for _, tc := range []struct {
 		name string
@@ -40,31 +41,32 @@ func TestGitWorktreesResults(t *testing.T) {
 		want string // or "code: text"
 	}{
 		{"everything", project.GitStatus{State: project.GitCurrent, DefaultBranch: "main", Remotes: []string{"fork", "origin"}, Checkouts: []project.Checkout{
-			{Path: "/p", Main: true, Branch: "main", Head: sha, State: project.GitCurrent, Upstream: "origin/main", Behind: 2, BaseRef: "origin/main", BaseBehind: 2, Landed: true},
+			{Path: "/p", Main: true, Branch: "main", Head: sha, State: project.GitCurrent, Upstream: "origin/main", Behind: 2, BaseRef: "origin/main", BaseBehind: 2, Landed: true, Cleanup: project.CheckoutCleanup{Reason: "main worktree"}},
 			{Path: "/w", Managed: true, Head: sha, Detached: true, State: project.GitStale, Error: "git status: exit 128", ReadAt: at,
 				Staged: 1, Modified: 2, Untracked: 3, Conflicted: 4, Upstream: "origin/f", Ahead: 5, Behind: 6, BaseRef: "origin/main", BaseAhead: 7, BaseBehind: 8,
-				Operation: project.OpRebase, OperationStep: 2, OperationTotal: 9, OperationBranch: "f"},
+				Operation: project.OpRebase, OperationStep: 2, OperationTotal: 9, OperationBranch: "f",
+				Cleanup: project.CheckoutCleanup{Removable: true, Reason: "branch is in origin/main"}},
 		}}, `{"state":"current","defaultBranch":"main","remotes":["fork","origin"],"worktrees":[` + main +
-			`"state":"current",` + clean + `,"upstream":{"name":"origin/main","gone":false,"ahead":0,"behind":2},"base":{"name":"origin/main","ahead":0,"behind":2,"landed":true}}},` +
+			`"state":"current",` + clean + `,"upstream":{"name":"origin/main","gone":false,"ahead":0,"behind":2},"base":{"name":"origin/main","ahead":0,"behind":2,"landed":true}},"cleanup":{"removable":false,"reason":"main worktree"}},` +
 			`{"path":"/w","main":false,"managed":true,"head":"` + sha + `","state":"stale","error":"git status: exit 128","readAt":"2026-12-15T16:00:00Z",` +
 			`"status":{"staged":1,"modified":2,"untracked":3,"conflicted":4,"upstream":{"name":"origin/f","gone":false,"ahead":5,"behind":6},` +
-			`"base":{"name":"origin/main","ahead":7,"behind":8,"landed":false},"operation":{"kind":"rebase","step":2,"total":9,"branch":"f"}}}]}`},
+			`"base":{"name":"origin/main","ahead":7,"behind":8,"landed":false},"operation":{"kind":"rebase","step":2,"total":9,"branch":"f"}},"cleanup":{"removable":true,"reason":"branch is in origin/main"}}]}`},
 		{"clean, local only", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(*project.Checkout) {})},
-			open + main + `"state":"current",` + clean + `}}]}`},
+			open + main + `"state":"current",` + clean + `}` + kept + `}]}`},
 		{"detached", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.Branch, c.Detached = "", true })},
-			open + `{"path":"/p","main":true,"managed":false,"head":"` + sha + `","state":"current",` + clean + `}}]}`},
+			open + `{"path":"/p","main":true,"managed":false,"head":"` + sha + `","state":"current",` + clean + `}` + kept + `}]}`},
 		{"no commit yet", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.Head, c.Unborn = "", true })},
-			open + `{"path":"/p","main":true,"managed":false,"branch":"main","state":"current",` + clean + `}}]}`},
+			open + `{"path":"/p","main":true,"managed":false,"branch":"main","state":"current",` + clean + `}` + kept + `}]}`},
 		{"upstream deleted", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.Upstream, c.UpstreamGone = "origin/main", true })},
-			open + main + `"state":"current",` + clean + `,"upstream":{"name":"origin/main","gone":true,"ahead":0,"behind":0}}}]}`},
+			open + main + `"state":"current",` + clean + `,"upstream":{"name":"origin/main","gone":true,"ahead":0,"behind":0}}` + kept + `}]}`},
 		{"a merge", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.Operation, c.Conflicted = project.OpMerge, 1 })},
-			open + main + `"state":"current","status":{"staged":0,"modified":0,"untracked":0,"conflicted":1,"operation":{"kind":"merge"}}}]}`},
+			open + main + `"state":"current","status":{"staged":0,"modified":0,"untracked":0,"conflicted":1,"operation":{"kind":"merge"}}` + kept + `}]}`},
 		{"status not read yet", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.State = project.GitLoading })},
-			open + main + `"state":"loading"}]}`},
+			open + main + `"state":"loading"` + kept + `}]}`},
 		{"status never read", project.GitStatus{State: project.GitCurrent, Checkouts: row(func(c *project.Checkout) { c.State, c.Error = project.GitUnavailable, "boom" })},
-			open + main + `"state":"unavailable","error":"boom"}]}`},
+			open + main + `"state":"unavailable","error":"boom"` + kept + `}]}`},
 		{"from the last run", project.GitStatus{State: project.GitCached, Checkouts: row(func(c *project.Checkout) { c.State, c.ReadAt = project.GitCached, at })},
-			`{"state":"cached","remotes":[],"worktrees":[` + main + `"state":"cached","readAt":"2026-12-15T16:00:00Z",` + clean + `}}]}`},
+			`{"state":"cached","remotes":[],"worktrees":[` + main + `"state":"cached","readAt":"2026-12-15T16:00:00Z",` + clean + `}` + kept + `}]}`},
 		{"not Git", project.GitStatus{State: project.GitNone}, `{"state":"not-git","remotes":[],"worktrees":[]}`},
 		{"not read yet", project.GitStatus{State: project.GitLoading}, `unavailable: the project's checkouts have not been read yet`},
 		{"failed", project.GitStatus{State: project.GitUnavailable, Error: "boom"}, `unavailable: cannot read the project's checkouts: boom`},

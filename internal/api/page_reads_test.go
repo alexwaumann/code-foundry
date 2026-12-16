@@ -158,16 +158,16 @@ func pageReads() []pageReadCase {
 		{op: "pr.checks", name: "named", args: `{"repo-slug":"O/R","number":7}`, set: checks}, // as pages spelled it once
 		{op: "pr.checks", name: "thread", args: `{"repo":"o/r","number":7}`, plugin: `{}`, inThread: true, set: checks},
 		{op: "pr.checks", name: "truncated", args: `{"repo":"o/r","number":7}`, set: truncatedChecks},
-		{op: "project.list", name: "full", args: `{}`, set: func(p *operationPages) {
+		{op: "project.list", name: "full", args: `{}`, watch: true, set: func(p *operationPages) {
 			p.projects.Put(project.Project{ID: "p-1", Path: "/src/one", Name: "One & <two>", RegisteredAt: readAt, DefaultBranch: "main", GitHubSlug: "o/r",
 				OriginPath: "o/r", Remotes: []string{"origin"}, Git: true, IncludeIgnored: []string{".env"}, Error: "an error",
 				Worktrees: []project.Worktree{{ProjectID: "p-1", Path: "/src/one", Branch: "main", Head: readHead, IsMain: true}}})
 			p.projects.Put(project.Project{ID: "p-2", Path: "/src/two", Name: "two"})
 		}},
 		{op: "project.list", name: "none", args: `{}`},
-		{op: "workspace.list", name: "full", args: `{}`, set: func(p *operationPages) {
+		{op: "workspace.list", name: "full", args: `{}`, watch: true, set: func(p *operationPages) {
 			p.workspaces.Put(workspace.Workspace{ID: "w-1", Name: "Both", RootPath: "/src", Members: []string{"p-1", "p-2"}, DefaultPrimary: "p-1", ManagedDir: "/managed/w-1",
-				CreatedAt: readAt, Instructions: "the instructions", Skills: []string{"deploy"}})
+				CreatedAt: readAt, Instructions: "/managed/w-1/CLAUDE.md", Skills: []string{"deploy"}})
 		}},
 		{op: "workspace.list", name: "none", args: `{}`},
 	}...)

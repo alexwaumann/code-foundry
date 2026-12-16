@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestParseRefs(t *testing.T) {
@@ -33,6 +34,8 @@ func TestParseRefs(t *testing.T) {
 				// main's newer copy is origin's (400); upstream's branches are not the
 				// project's; origin/HEAD is a symref.
 				Branches: []string{"main", "feature/HEAD", "alex/feat"},
+				LocalAt:  []time.Time{time.Unix(100, 0), time.Unix(300, 0)},
+				RemoteAt: []time.Time{time.Unix(200, 0), time.Unix(400, 0), time.Unix(900, 0)},
 			},
 		},
 		{
@@ -56,6 +59,9 @@ func TestParseRefs(t *testing.T) {
 			if !slices.Equal(got.Local, tt.want.Local) || !slices.Equal(got.Remote, tt.want.Remote) ||
 				!slices.Equal(got.Branches, tt.want.Branches) {
 				t.Fatalf("parseRefs = %+v, want %+v", got, tt.want)
+			}
+			if tt.want.LocalAt != nil && (!slices.Equal(got.LocalAt, tt.want.LocalAt) || !slices.Equal(got.RemoteAt, tt.want.RemoteAt)) {
+				t.Fatalf("dates %v and %v, want %v and %v", got.LocalAt, got.RemoteAt, tt.want.LocalAt, tt.want.RemoteAt)
 			}
 		})
 	}

@@ -492,6 +492,7 @@ func (c *refsCache) forget(projectID string) {
 func cloneRefs(r Refs) Refs {
 	r.Local = slices.Clone(r.Local)
 	r.Remote = slices.Clone(r.Remote)
+	r.LocalAt, r.RemoteAt = slices.Clone(r.LocalAt), slices.Clone(r.RemoteAt)
 	r.Branches = slices.Clone(r.Branches)
 	return r
 }

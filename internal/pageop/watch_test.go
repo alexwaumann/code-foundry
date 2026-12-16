@@ -104,7 +104,8 @@ func TestWatches(t *testing.T) {
 		"another pull request":       publish(detail("o/r", 8, false)),
 		"another repo's":             publish(detail("o/other", 7, false)),
 	}
-	tested := map[string]bool{"git.worktrees": true, "git.changes": true, "file.stat": true,
+	tested := map[string]bool{"git.worktrees": true, "git.worktree": true, "git.changes": true, "git.refs": true, "file.stat": true,
+		"project.list": true, "project.get": true, "workspace.list": true, "workspace.get": true,
 		"ember.status": true, "ember.board": true, "ember.task": true, "ember.request.list": true, "ember.request.messages": true, "ember.followup.list": true,
 		"ember.memory.list": true, "ember.task.versions": true, "ember.archive.list": true, "memory.get": true, "search.get": true, "search.recent": true, "search.activity": true,
 		"dictation.status": true, "dictation.session": true} // in their own files

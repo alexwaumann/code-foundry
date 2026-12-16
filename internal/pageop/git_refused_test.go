@@ -120,6 +120,9 @@ func TestGitReadsRefuseWhatFileReadDoes(t *testing.T) {
 			}
 		}
 	}
+	if got := r.ask(t, "git.changes", ""); !strings.Contains(got, `"files":[{"path":".zshrc","status":"modified"},{"path":"notes.txt","status":"untracked"}],`) {
+		t.Errorf("git.changes: %s", got)
+	}
 	if got := r.ask(t, "git.compare", `,"paths":["."]`); !strings.Contains(got, `"refusedFiles":`) {
 		t.Errorf("the whole checkout by its name: %s", got)
 	}

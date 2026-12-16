@@ -6,8 +6,10 @@ import "time"
 var (
 	// GitWorktrees is git.worktrees.
 	GitWorktrees = watch[GitWorktreesArgs, ProjectWorktrees]("git.worktrees", AnyPage, "A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.")
+	// GitWorktree is git.worktree.
+	GitWorktree = watch[CheckoutTarget, Worktree]("git.worktree", AnyPage, "One checkout, as git.worktrees has it. A watch of it is woken by its own changes and not by those of the project's other checkouts. Reading starts no Git command.")
 	// GitChanges is git.changes.
-	GitChanges = watch[CheckoutTarget, CheckoutChanges]("git.changes", AnyPage, "A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.")
+	GitChanges = watch[CheckoutTarget, CheckoutChanges]("git.changes", AnyPage, "The files of one checkout with changes that are not committed, and a revision that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.")
 	// GitCompare is git.compare.
 	GitCompare = read[GitCompareArgs, GitComparison]("git.compare", AnyPage, "The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.")
 	// GitFile is git.file.
@@ -17,7 +19,7 @@ var (
 	// GitCommit is git.commit.
 	GitCommit = readFixed[GitCommitArgs, CommitDetails]("git.commit", AnyPage, "One commit with its whole message, author, date and parents. A commit never changes, so ask once.")
 	// GitRefs is git.refs.
-	GitRefs = read[GitRefsArgs, ProjectRefs]("git.refs", AnyPage, "A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them.")
+	GitRefs = watch[GitRefsArgs, ProjectRefs]("git.refs", AnyPage, "A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command.")
 	// DiffShow is diff.show.
 	DiffShow = navigation[DiffShowArgs, NavigationResult]("diff.show", AnyPage, "Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it.")
 )
@@ -66,6 +68,35 @@ type Worktree struct {
 	Error   string          `json:"error,omitempty" doc:"Why reading the status failed, when state is stale or unavailable."`
 	ReadAt  time.Time       `json:"readAt,omitzero" doc:"When status was read, if state is cached or stale. A current status is kept up to date and has no time, so a watch is not woken only because it was checked again."`
 	Status  *WorktreeStatus `json:"status,omitempty" doc:"Left out when state is loading or unavailable."`
+	Cleanup WorktreeCleanup `json:"cleanup"`
+	Setup   []WorktreeSetup `json:"setup,omitempty" doc:"The project's actions that ran because the worktree was made, in the order they started. The app forgets old runs, and all of them when it restarts."`
+}
+
+// WorktreeCleanup is whether Git has a reason to keep a worktree.
+type WorktreeCleanup struct {
+	Removable bool   `json:"removable" doc:"Removing the worktree loses no work: the app made it, nothing in it is uncommitted, and its commits are in the base. A thread, a terminal or a workspace may still use it, and the app then keeps it."`
+	Reason    string `json:"reason" doc:"Why, or why not, for people to read, such as uncommitted changes."`
+}
+
+// WorktreeSetup is an action's run in a new worktree.
+type WorktreeSetup struct {
+	Action   string     `json:"action" doc:"Its name."`
+	State    SetupState `json:"state"`
+	ExitCode int32      `json:"exitCode,omitempty" doc:"Of a failed one."`
+}
+
+// SetupState is how far a new worktree's action is.
+type SetupState string
+
+// The values of SetupState.
+const (
+	SetupRunning SetupState = "running"
+	SetupDone    SetupState = "done"
+	SetupFailed  SetupState = "failed"
+)
+
+func (SetupState) Values() []string {
+	return []string{string(SetupRunning), string(SetupDone), string(SetupFailed)}
 }
 
 // WorktreeState is how far a checkout's status can be trusted.
@@ -134,7 +165,18 @@ type CheckoutTarget struct {
 
 // CheckoutChanges is git.changes's result.
 type CheckoutChanges struct {
-	Revision string `json:"revision" doc:"Another one whenever a comparison could have another result. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was."`
+	Files          []ChangedFile `json:"files" doc:"The files that differ from HEAD on disk or in the index, with the untracked ones, by path. Up to 2000. Without those that file.read refuses, and those whose names are not valid UTF-8."`
+	FilesTruncated bool          `json:"filesTruncated" doc:"There are more. git.compare has all."`
+	Error          string        `json:"error,omitempty" doc:"Why the last read of the checkout failed. The rest is then from the read before."`
+	ReadAt         time.Time     `json:"readAt,omitzero" doc:"When that read before was, if there is an error. Otherwise this is kept up to date and has no time, so a watch is not woken only because it was checked again."`
+	Revision       string        `json:"revision" doc:"Another one whenever a comparison could have another result. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was."`
+}
+
+// ChangedFile is a file with changes that are not committed.
+type ChangedFile struct {
+	Path    string     `json:"path" doc:"Relative to the checkout. A repository inside the checkout that is not added ends in /."`
+	OldPath string     `json:"oldPath,omitempty" doc:"Its path in HEAD, if it was renamed or copied."`
+	Status  FileChange `json:"status"`
 }
 
 // DiffSource is one side of a comparison.
@@ -316,6 +358,7 @@ type ProjectRefs struct {
 
 // GitRef is one branch.
 type GitRef struct {
-	Name   string `json:"name" doc:"Such as main, or origin/main for a remote's. As a side it is {kind: \"ref\", ref: name}."`
-	Remote bool   `json:"remote" doc:"A remote's branch, as of the app's last fetch."`
+	Name        string    `json:"name" doc:"Such as main, or origin/main for a remote's. As a side it is {kind: \"ref\", ref: name}."`
+	Remote      bool      `json:"remote" doc:"A remote's branch, as of the app's last fetch."`
+	CommittedAt time.Time `json:"committedAt,omitzero" doc:"When its last commit was made, to show the most recent first. Each commit moves it: leave it out of select if you only need the names."`
 }

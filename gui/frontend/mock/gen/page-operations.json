@@ -102,6 +102,9 @@
     "git.refs": {
       "result": "ProjectRefs"
     },
+    "git.worktree": {
+      "result": "Worktree"
+    },
     "git.worktrees": {
       "result": "ProjectWorktrees"
     },
@@ -153,8 +156,17 @@
     "pr.viewer": {
       "result": "GetViewerResponse"
     },
+    "project.get": {
+      "result": "ProjectSummary"
+    },
+    "project.inspect": {
+      "result": "InspectedFolder"
+    },
     "project.list": {
       "result": "ProjectListResult"
+    },
+    "project.publish-owners": {
+      "result": "PublishOwners"
     },
     "search.activity": {
       "result": "SearchActivityState"
@@ -224,6 +236,9 @@
     },
     "thread.usage": {
       "result": "UsageReport"
+    },
+    "workspace.get": {
+      "result": "WorkspaceSummary"
     },
     "workspace.list": {
       "result": "WorkspaceListResult"
@@ -349,6 +364,23 @@
         }
       ]
     },
+    "ChangedFile": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "oldPath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "FileChange"
+        }
+      ]
+    },
     "CheckConclusion": {
       "values": [
         "CHECK_CONCLUSION_UNSPECIFIED",
@@ -456,6 +488,24 @@
     },
     "CheckoutChanges": {
       "fields": [
+        {
+          "name": "files",
+          "type": "ChangedFile[]"
+        },
+        {
+          "name": "filesTruncated",
+          "type": "boolean"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "readAt",
+          "type": "time",
+          "optional": true
+        },
         {
           "name": "revision",
           "type": "string"
@@ -2283,6 +2333,18 @@
         }
       ]
     },
+    "FolderRepository": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        }
+      ]
+    },
     "GetBranchPullRequestsResponse": {
       "fields": [
         {
@@ -2548,6 +2610,11 @@
         {
           "name": "remote",
           "type": "boolean"
+        },
+        {
+          "name": "committedAt",
+          "type": "time",
+          "optional": true
         }
       ]
     },
@@ -2637,6 +2704,22 @@
         {
           "name": "more",
           "type": "boolean"
+        }
+      ]
+    },
+    "InspectedFolder": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "isRepo",
+          "type": "boolean"
+        },
+        {
+          "name": "childRepos",
+          "type": "FolderRepository[]"
         }
       ]
     },
@@ -3201,6 +3284,26 @@
           "name": "git",
           "type": "boolean",
           "optional": true
+        },
+        {
+          "name": "registeredAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "originPath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "includeIgnored",
+          "type": "string[]",
+          "optional": true
         }
       ]
     },
@@ -3230,6 +3333,44 @@
         {
           "name": "prompts",
           "type": "SentPrompt[]"
+        }
+      ]
+    },
+    "PublishOwner": {
+      "fields": [
+        {
+          "name": "login",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "PublishOwnerKind"
+        },
+        {
+          "name": "allowed",
+          "type": "RepoVisibility[]"
+        },
+        {
+          "name": "known",
+          "type": "boolean"
+        }
+      ]
+    },
+    "PublishOwnerKind": {
+      "values": [
+        "user",
+        "organization"
+      ]
+    },
+    "PublishOwners": {
+      "fields": [
+        {
+          "name": "owners",
+          "type": "PublishOwner[]"
+        },
+        {
+          "name": "stale",
+          "type": "boolean"
         }
       ]
     },
@@ -3920,6 +4061,13 @@
         "REPLY_MARK_NONE"
       ]
     },
+    "RepoVisibility": {
+      "values": [
+        "public",
+        "internal",
+        "private"
+      ]
+    },
     "ResolvedSource": {
       "fields": [
         {
@@ -4295,6 +4443,13 @@
           "type": "time",
           "optional": true
         }
+      ]
+    },
+    "SetupState": {
+      "values": [
+        "running",
+        "done",
+        "failed"
       ]
     },
     "SlashCommand": {
@@ -6348,6 +6503,36 @@
           "name": "rootPath",
           "type": "string",
           "optional": true
+        },
+        {
+          "name": "rootMissing",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "defaultPrimary",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "managedDir",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "instructions",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "skills",
+          "type": "string[]",
+          "optional": true
         }
       ]
     },
@@ -6394,6 +6579,15 @@
           "type": "WorktreeStatus",
           "optional": true,
           "empty": true
+        },
+        {
+          "name": "cleanup",
+          "type": "WorktreeCleanup"
+        },
+        {
+          "name": "setup",
+          "type": "WorktreeSetup[]",
+          "optional": true
         }
       ]
     },
@@ -6414,6 +6608,18 @@
         {
           "name": "landed",
           "type": "boolean"
+        }
+      ]
+    },
+    "WorktreeCleanup": {
+      "fields": [
+        {
+          "name": "removable",
+          "type": "boolean"
+        },
+        {
+          "name": "reason",
+          "type": "string"
         }
       ]
     },
@@ -6443,6 +6649,23 @@
         {
           "name": "branch",
           "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "WorktreeSetup": {
+      "fields": [
+        {
+          "name": "action",
+          "type": "string"
+        },
+        {
+          "name": "state",
+          "type": "SetupState"
+        },
+        {
+          "name": "exitCode",
+          "type": "number",
           "optional": true
         }
       ]

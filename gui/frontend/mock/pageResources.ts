@@ -83,10 +83,19 @@ export function pageFailureOf(err: unknown) {
   return code && err instanceof ConnectError ? { error: err.rawMessage, code, refused: err.code === Code.InvalidArgument } : null;
 }
 
+/** Whose events may change what a read of this area gives. */
+const SOURCES: Record<string, readonly EventSource[]> = {
+  git: [EventSource.PROJECT, EventSource.ACTION], // a worktree's setup is actions
+  pr: [EventSource.GH],
+  project: [EventSource.PROJECT],
+  thread: [EventSource.THREAD_LIST, EventSource.PROJECT, EventSource.WORKSPACE, EventSource.ACTION],
+  workspace: [EventSource.WORKSPACE],
+};
+
 /** The reasons to read a watch's value, first at once (the provider's Changes). */
 async function* changes(world: World, resource: string, signal: AbortSignal) {
   const own = ownSources(world, resource, signal), ofThreads = resource.startsWith("thread.");
-  const sources = own?.events ?? (ofThreads ? [EventSource.THREAD_LIST, EventSource.PROJECT, EventSource.WORKSPACE] : [resource.startsWith("git.") ? EventSource.PROJECT : EventSource.GH]);
+  const sources = own?.events ?? SOURCES[resource.slice(0, resource.indexOf("."))] ?? [];
   const reasons = new Hub<null>();
   const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; reasons.publish(null); } };
   const events = async function* () {
