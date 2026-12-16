@@ -62,7 +62,7 @@ type Options struct {
 	Git     Git
 	GitHub  GitHub
 	Desktop Desktop
-	// Gh is the gh executable. Default: gh.LookPath, looked up each time.
+	// Gh is the gh executable (advanced.gh_path). Default: gh.LookPath, looked up each time.
 	Gh string
 }
 
