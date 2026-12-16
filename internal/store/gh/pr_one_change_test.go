@@ -2,6 +2,7 @@ package gh
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -95,6 +96,69 @@ func TestARecordChangesInOneChange(t *testing.T) {
 				t.Error("nobody was told")
 			}
 		})
+	}
+}
+
+// A poll that needs several requests for what moved tells of the answer to one before it sends
+// the next. Reads have the new state from the answer on, and a request may take seconds.
+func TestNoRequestBetweenAStateAndItsEvent(t *testing.T) {
+	ctx := context.Background()
+	g := newFakeGitHub()
+	t0 := time.Date(2026, 10, 8, 12, 0, 0, 0, time.UTC)
+	g.setRepo("o/r", &fakeRepo{branch: "main", sha: "m1"})
+	for n := 1; n <= 3; n++ {
+		g.addPR(fakePR(fmt.Sprintf("PR_%d", n), "o/r", n, t0), sectionAuthored)
+	}
+	f, b := (&fakeRunner{}).serve(g), bus.New()
+	opts := testOptions(openTestDB(t), f, b)
+	opts.DetailBatch = 1
+	s := startStore(t, opts)
+	if err := s.Track("o/r"); err != nil {
+		t.Fatal(err)
+	}
+	firstPollDone(t, s)
+
+	title := func(n int) string {
+		p, err := s.PullRequestSummary(ctx, "o/r", n)
+		if err != nil {
+			t.Error(err)
+		}
+		return p.Title
+	}
+	told := map[int]string{}
+	for n := 1; n <= 3; n++ {
+		told[n] = title(n)
+		g.edit(fmt.Sprintf("PR_%d", n), func(p *PullRequest) { p.Title, p.UpdatedAt = "new", p.UpdatedAt.Add(time.Minute) })
+	}
+	q := bus.NewQueue(b, 0, func() {})
+	defer q.Close()
+	q.Listen(reflect.TypeFor[PullRequestUpdated]())
+	requests := 0
+	f.setDoc(func(op, doc string, vars map[string]any) (json.RawMessage, error) {
+		if op == "PullRequestDetails" {
+			requests++
+			for _, c := range q.Take() {
+				for _, e := range c.Events {
+					n := e.Value.(PullRequestUpdated).Number
+					told[n] = title(n)
+				}
+			}
+			for n, was := range told {
+				if now := title(n); now != was {
+					t.Errorf("request %d goes out while #%d reads %q and nobody was told", requests, n, now)
+				}
+			}
+		}
+		return g.respond(op, doc, vars)
+	})
+	pollOnce(t, s, f)
+	if requests != 3 {
+		t.Errorf("%d requests for three pull requests", requests)
+	}
+	for n := range told {
+		if got := title(n); got != "new" {
+			t.Errorf("#%d reads %q after the poll", n, got)
+		}
 	}
 }
 

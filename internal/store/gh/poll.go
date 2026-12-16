@@ -726,16 +726,10 @@ func dashboardLists(d Dashboard) [][]PullRequest {
 // fetchDetails fetches the pull requests in need, open ones with every field and
 // closed ones with the summary, in batches. It returns what it got and the first error
 // that stopped it (a 502/504 halves the batch and retries first), and tells clients of the
-// ones that are not what was shown.
+// ones that are not what was shown. That is after each batch: reads have them from then on,
+// and the next request may take seconds.
 func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint) (map[string]PullRequest, error) {
-	out, news := map[string]PullRequest{}, map[string]bool{}
-	var merged []PullRequest
-	defer func() {
-		s.publish(s.everywhere(news, fullKey{})...)
-		for _, p := range merged {
-			s.announceMerged(p, false)
-		}
-	}()
+	out := map[string]PullRequest{}
 	var open, closed []string
 	for _, f := range need {
 		if f.State == PullRequestOpen {
@@ -760,6 +754,8 @@ func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint) (map[str
 		if err != nil {
 			return out, err
 		}
+		news := map[string]bool{}
+		var merged []PullRequest
 		for id, p := range got {
 			out[id] = p
 			a := readAnswer(p, seq, at)
@@ -772,6 +768,10 @@ func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint) (map[str
 				merged = append(merged, o.pr)
 			}
 			s.cycle.details++
+		}
+		s.publish(s.everywhere(news, fullKey{})...)
+		for _, p := range merged {
+			s.announceMerged(p, false)
 		}
 		open, closed = open[len(o):], closed[len(c):]
 	}

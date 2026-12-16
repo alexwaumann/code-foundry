@@ -1736,7 +1736,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
     the daemon knows nothing of what the page has. The window holds the values until each watch
     that the page had a value of has answered, for the same 250 ms (`pageWatches.ts`).
   * *What remains.* Settings and the user's themes are to be read some microseconds before their
-    event, as their hooks run in between. Files and Git's own files change on the disk before
+    event, as their hooks run in between. A pull request is to be read from its record as soon as
+    GitHub's answer is in there, and its events go out when the lists have it too, with no request
+    in between. A page that happens to read just then may have the new "pr.summary" beside the old
+    "pr.dashboard" until the events come. Files and Git's own files change on the disk before
     anybody hears of it, so a read may be ahead of the file event by its delay.
   * One who needs to know that a page has what was published up to now calls `hear`, and then waits
     until each of the page's watches was read after its last mark (`has` is at least the `changed`
