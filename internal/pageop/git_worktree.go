@@ -37,8 +37,8 @@ func (p gitWorktree) Changes(a pageapi.CheckoutTarget) []plugin.Change {
 // followCheckout is no change: while somebody watches, it has the project store keep the
 // checkout as current as one that the app shows.
 func (d Deps) followCheckout(a pageapi.CheckoutTarget) plugin.Change {
-	return func(ctx context.Context, _ func()) error {
+	return plugin.From(func(ctx context.Context, _ func()) error {
 		context.AfterFunc(ctx, d.Git.FollowCheckout(a.ProjectID, a.Worktree))
 		return nil
-	}
+	})
 }

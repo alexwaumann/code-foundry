@@ -67,11 +67,16 @@ export async function* watchPageResource(world: World, caller: PageCaller, query
 /** The value of a watch and how it is now (resources.go ResourceSnapshot). With an error it is the last one that was read, if that still stands. */
 export interface Whole { value?: unknown; error?: string; code?: string; cleared?: true }
 
+/** How far a watch is: `changed` counts the changes that concern it, `has` is how many of them its value has for certain (resources.go resourceFeed). */
+export interface Marks { changed: number; has: number; outdated?: () => void }
+
 /** The whole value of a watch each time that it may be another one. One that cannot be read is an update too, unless the arguments are refused. */
-export async function* watchWhole(world: World, caller: PageCaller, query: Query, signal: AbortSignal): AsyncGenerator<Whole> {
+export async function* watchWhole(world: World, caller: PageCaller, query: Query, signal: AbortSignal, marks: Marks = { changed: 0, has: 0 }): AsyncGenerator<Whole> {
   let last: Whole = {};
-  for await (const reason of changes(world, query.resource, signal)) {
+  const outdated = () => { marks.changed++; marks.outdated?.(); };
+  for await (const reason of changes(world, query.resource, signal, outdated)) {
     void reason;
+    const asked = marks.changed;
     try {
       last = { value: await wholeValue(world, caller, query, signal) };
     } catch (err) {
@@ -81,6 +86,7 @@ export async function* watchWhole(world: World, caller: PageCaller, query: Query
       last = { error: failure.error, code: failure.code,
         ...(!keepsValue(failure.code) || cleared ? { cleared: true } : value !== undefined && { value }) };
     }
+    marks.has = asked;
     yield last;
   }
 }
@@ -118,13 +124,13 @@ const SOURCES: Record<string, readonly EventSource[]> = {
   workspace: [EventSource.WORKSPACE],
 };
 
-/** The reasons to read a watch's value, first at once (the provider's Changes). */
-async function* changes(world: World, resource: string, signal: AbortSignal) {
+/** The reasons to read a watch's value, first at once (the provider's Changes). `outdated` hears of each later one when it comes, whenever it is read. */
+async function* changes(world: World, resource: string, signal: AbortSignal, outdated: () => void) {
   const own = ownSources(world, resource, signal), ofThreads = resource.startsWith("thread.");
   const area = resource.startsWith("git.operation") ? "git.operation" : resource.slice(0, resource.indexOf("."));
   const from = own?.events ?? appSources[resource] ?? SOURCES[resource] ?? SOURCES[area] ?? [];
   const reasons = new Hub<null>();
-  const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; reasons.publish(null); } };
+  const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; outdated(); reasons.publish(null); } };
   const events = async function* () {
     for await (const e of world.events.subscribe(signal)) if (e.source === EventSource.PAGE || from.includes(e.source)) yield e;
   };
@@ -142,5 +148,5 @@ async function* changes(world: World, resource: string, signal: AbortSignal) {
   if (resource === "file.stat") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
   const all = reasons.subscribe(signal, [null]);
   // A thread changes all the time while it works, so its watches have at most 10 values a second.
-  yield* ofThreads ? paced(all, 100) : all;
+  yield* paced(all, ofThreads ? 100 : 0);
 }

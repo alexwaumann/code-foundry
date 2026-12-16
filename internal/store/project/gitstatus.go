@@ -188,7 +188,6 @@ const (
 
 // commitGitStatus is commit for a change GitStatus shows, in the checkout at path alone
 // unless path is "".
-func (g *Git) commitGitStatus(projectID, path string, events func(*Snapshot) []Event) {
-	g.commit(events)
-	bus.Publish(g.bus, GitStatusChanged{ProjectID: projectID, Path: path})
+func (g *Git) commitGitStatus(projectID, path string, events func(*Snapshot) []Event, also ...bus.Event) {
+	g.commit(events, append(also, bus.Of(GitStatusChanged{ProjectID: projectID, Path: path}))...)
 }

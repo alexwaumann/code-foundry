@@ -597,10 +597,11 @@ func (s *Store) observe(items []item, err error) {
 	if next.Err == prev.Err && slices.Equal(next.Entries, prev.Entries) {
 		return
 	}
-	s.snap.Store(next)
-	if s.opts.Bus != nil {
-		bus.Publish[Event](s.opts.Bus, next)
+	if s.opts.Bus == nil {
+		s.snap.Store(next)
+		return
 	}
+	bus.Commit(s.opts.Bus, func() { s.snap.Store(next) }, bus.Of[Event](next))
 }
 
 // reindex reads the directory after a write and rewrites the index from it.

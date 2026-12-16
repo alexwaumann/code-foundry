@@ -9,7 +9,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/procscan"
 )
 
@@ -235,6 +234,5 @@ func (m *Manager) setPorts(id string, ports []int) {
 	}
 	rec.run.Ports = ports
 	m.log.Info("action run ports", "run", id, "action", rec.run.ActionID, "name", rec.run.ActionName, "ports", ports)
-	m.rebuild()
-	bus.Publish[Event](m.opts.Bus, RunUpdated{Run: rec.public(false)})
+	m.rebuild(RunUpdated{Run: rec.public(false)})
 }

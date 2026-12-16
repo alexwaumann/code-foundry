@@ -9,6 +9,9 @@
 //	defer sub.Close()
 //	bus.Publish(b, ThreadChanged{ID: "s1"})
 //	ev := <-sub.C()
+//
+// A change that takes several events is published with Commit, so that nobody hears half of
+// it, and one who has to know of every change before it looks at the state has a Queue.
 package bus
 
 import (
@@ -25,6 +28,7 @@ type Bus struct {
 	mu     sync.RWMutex
 	nextID uint64
 	topics map[reflect.Type]map[uint64]any // values are *Subscription[T]
+	queues []*Queue
 	drops  atomic.Uint64
 }
 
@@ -115,12 +119,59 @@ func Subscribe[T any](b *Bus, n int) *Subscription[T] {
 
 // Publish delivers ev to every current subscriber of T without blocking. It returns the
 // number of subscribers that received the event.
-func Publish[T any](b *Bus, ev T) int {
+func Publish[T any](b *Bus, ev T) int { return Commit(b, nil, Of(ev)) }
+
+// Event is an event and the type that it is published as, which may be an interface.
+type Event struct {
+	Type  reflect.Type
+	Value any
+	send  func(b *Bus) int
+}
+
+// Of is ev for the subscribers of T.
+func Of[T any](ev T) Event {
 	key := reflect.TypeFor[T]()
+	return Event{Type: key, Value: ev, send: func(b *Bus) int { return send(b, key, ev) }}
+}
+
+// Each is every one of events for the subscribers of T.
+func Each[T any](events []T) []Event {
+	out := make([]Event, len(events))
+	for i, ev := range events {
+		out[i] = Of(ev)
+	}
+	return out
+}
+
+// Commit makes a change of a store's state and publishes the events of it as one, so that a
+// Queue gets them together. change, nil if the state has changed already, puts the new state
+// where others read it. Whoever sees it there after Queue.Take has also taken its events:
+// between change and the events there is no moment in which the one is to be seen and the
+// others are not to be had.
+//
+// change is to be no more than that, such as the Store of an atomic pointer. It must neither
+// publish nor wait for a lock that is held around a Publish. Commit returns how many
+// subscribers received the events, as Publish does.
+func Commit(b *Bus, change func(), events ...Event) int {
 	// The read lock is held across the sends so Close cannot close a channel mid-send.
 	// Sends are non-blocking, so the lock is held only briefly.
 	b.mu.RLock()
 	defer b.mu.RUnlock()
+	if change != nil {
+		change()
+	}
+	delivered := 0
+	for _, q := range b.queues {
+		delivered += q.put(events)
+	}
+	for _, e := range events {
+		delivered += e.send(b)
+	}
+	return delivered
+}
+
+// send gives ev to every Subscription of its type. The read lock is held.
+func send[T any](b *Bus, key reflect.Type, ev T) int {
 	delivered := 0
 	for _, v := range b.topics[key] {
 		s := v.(*Subscription[T])

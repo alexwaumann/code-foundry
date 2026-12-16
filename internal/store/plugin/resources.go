@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/slowread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -82,24 +83,6 @@ func (r pageRead) run(ctx context.Context) ResourceSnapshot {
 	return resourceResult(data, err)
 }
 
-// listen starts everything that may change the value, or nothing and says why.
-func (r pageRead) listen(ctx context.Context, changed func()) (err error) {
-	ctx, stop := context.WithCancel(context.WithValue(ctx, logKey{}, r.log))
-	defer func() {
-		if err != nil {
-			stop()
-		}
-	}()
-	return guard(r.log, func() error {
-		for _, start := range r.changes() {
-			if err := start(ctx, changed); err != nil {
-				return fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "%w", err))
-			}
-		}
-		return nil
-	})
-}
-
 func resourceResult(data json.RawMessage, err error) ResourceSnapshot {
 	if err != nil {
 		return ResourceSnapshot{Err: fmt.Errorf("%w: %w", ErrFailedPrecondition, err)}
@@ -146,25 +129,59 @@ func (o resourceOwner) over(ctx context.Context) error {
 	}
 }
 
-// Each read that is watched has one producer, whatever its listeners select, and a latest-value
-// mailbox per subscriber. Slow documents skip superseded revisions. Dropping the final
-// subscription cancels any outstanding request and drops the snapshot immediately.
+// resourcePool is everything that is watched. Each read has one feed, whoever watches it and
+// whatever they select, and each subscriber a mailbox with the latest value. The end of the
+// last subscription cancels a read that is under way and drops the value at once.
 type resourcePool struct {
+	ear ear
+
 	mu     sync.Mutex
 	active map[readKey]*resourceFeed
 	counts map[resourceOwner]int
 	pages  map[string]*PageWatches
 	kept   []*prefetched // oldest first
+	// changes counts all that the pool has heard of. A number of it stands for all until then.
+	changes uint64
+	recent  []*heard // oldest first
+	// epoch is where the paces of all feeds start (Paced).
+	epoch time.Time
 }
+
+// resourceFeed is a read that is run again when something changed. The pool's lock guards what
+// it has, but for what says otherwise.
 type resourceFeed struct {
-	revision uint64
-	cancel   context.CancelFunc
+	pool   *resourcePool
+	read   pageRead
+	ctx    context.Context // until nobody watches
+	cancel context.CancelFunc
 	// latest is the whole value with how the last read ended. Every view is made from it, so that
 	// one that joins while nothing can be read has what the others have.
 	latest ResourceSnapshot
 	views  map[string]*resourceView
-	// reading: a read is under way. outdated: something changed since the last one started.
-	reading, outdated bool
+	pages  map[*PageWatches]*pageFeed
+	// revision counts what was published, to know of a refresh during a read (refreshing).
+	revision uint64
+
+	// changed is the number of the last change that concerns the value (resourcePool.changes),
+	// asked that of the last one before the latest read began, and has the same of the read
+	// that latest is from. A value has every change up to has, and may have later ones.
+	changed, asked, has uint64
+	// reading: a read is under way, which waits for the network if it said so. It, or the last
+	// one, began at began; took is how long the last one took. paced is when the last one began
+	// that was not the first, which is no reason for the next to wait (Paced).
+	reading, waits bool
+	began, paced   time.Time
+	took           time.Duration
+	// due is when the next read is to begin, unless one is under way then, if any is. must:
+	// it is for a change that needs no look (Looked). retry is when it is read again without a
+	// change, if it is unavailable.
+	due, retry time.Time
+	timer      *time.Timer
+	must       bool
+
+	// Only the read under way uses these.
+	listens bool
+	looks   []*look
 }
 
 // resourceView is the part of a feed's value that some of its listeners selected. Those with
@@ -260,7 +277,7 @@ func (m *Manager) resource(op string, call pageCall) (pageRead, error) {
 	return m.open(p, call)
 }
 
-// watch joins the producer of r, or starts it. The caller has just authorized this one
+// watch joins the feed of r, or starts it. The caller has just authorized this one
 // consumer; the value may be there already from another. The end of its owner also ends the
 // watch, and a consumer whose page is already over gets nothing.
 func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwner) (<-chan ResourceSnapshot, error) {
@@ -278,7 +295,7 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 	}
 	p.counts[owner]++
 	ch := make(mail, 1)
-	l := p.follow(r, ch)
+	l := p.subscribe(r, ch)
 	go func() {
 		select {
 		case <-ctx.Done():
@@ -291,33 +308,40 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 		if p.counts[owner] == 0 {
 			delete(p.counts, owner)
 		}
-		p.leave(r.key, l)
+		p.leave(l)
 	}()
 	return ch, nil
 }
 
-// follow is join for a page, which gets what was prefetched of r. Caller holds the pool lock.
-func (p *resourcePool) follow(r pageRead, box mailbox) listener {
-	l := p.join(r, r.selection, box)
+// subscribe is join for a page, which gets what was prefetched of r. Caller holds the pool lock.
+func (p *resourcePool) subscribe(r pageRead, box mailbox) listener {
+	l := p.feed(r).join(r.selection, box)
 	if k := p.prefetched(r.key); k != nil {
 		p.drop(k)
 	}
 	return l
 }
 
-// join is another listener of r's producer, which it starts if there is none. What is there
-// already of the selection is in the box. Caller holds the pool lock.
-func (p *resourcePool) join(r pageRead, s selection, box mailbox) listener {
+// feed is the one of r, which starts to read if it is new. Caller holds the pool lock, and
+// joins it.
+func (p *resourcePool) feed(r pageRead) *resourceFeed {
 	f := p.active[r.key]
-	if f == nil {
-		shared, cancel := context.WithCancel(context.Background())
-		f = &resourceFeed{cancel: cancel, views: make(map[string]*resourceView)}
-		if p.active == nil {
-			p.active = make(map[readKey]*resourceFeed)
-		}
-		p.active[r.key] = f
-		go p.produce(shared, r, f)
+	if f != nil {
+		return f
 	}
+	f = &resourceFeed{pool: p, read: r, views: make(map[string]*resourceView), pages: make(map[*PageWatches]*pageFeed)}
+	f.ctx, f.cancel = context.WithCancel(context.WithValue(context.Background(), logKey{}, r.log))
+	if p.active == nil {
+		p.active, p.epoch = make(map[readKey]*resourceFeed), time.Now()
+	}
+	p.active[r.key] = f
+	f.begin()
+	return f
+}
+
+// join is another listener of f's values. What is there already of the selection is in the box.
+// Caller holds the pool lock.
+func (f *resourceFeed) join(s selection, box mailbox) listener {
 	v := f.views[s.key]
 	if v == nil {
 		v = &resourceView{selection: s, listeners: make(map[mailbox]struct{})}
@@ -333,16 +357,20 @@ func (p *resourcePool) join(r pageRead, s selection, box mailbox) listener {
 	return listener{feed: f, view: v, box: box}
 }
 
-// leave ends a listener's box, and the view and then the producer that has no other. Caller
-// holds the pool lock.
-func (p *resourcePool) leave(key readKey, l listener) {
+// leave ends a listener's box, and the view and then the feed that has no other. Caller holds
+// the pool lock.
+func (p *resourcePool) leave(l listener) {
+	f := l.feed
 	delete(l.view.listeners, l.box)
 	if len(l.view.listeners) == 0 {
-		delete(l.feed.views, l.view.selection.key)
+		delete(f.views, l.view.selection.key)
 	}
-	if len(l.feed.views) == 0 {
-		delete(p.active, key)
-		l.feed.cancel()
+	if len(f.views) == 0 {
+		delete(p.active, f.read.key)
+		f.cancel()
+		if f.timer != nil {
+			f.timer.Stop()
+		}
 	}
 	l.box.end()
 }
@@ -371,65 +399,176 @@ func (v *resourceView) publish(next ResourceSnapshot) {
 	}
 }
 
-// produce reads r, and again after each change, until ctx ends. It listens for changes
-// before the first read, so one that races a slow read is a reason for the next. While the
-// value is unavailable, or the changes cannot be listened to, it also tries again by itself.
-func (p *resourcePool) produce(ctx context.Context, r pageRead, f *resourceFeed) {
-	stale := make(chan struct{}, 1)
-	changed := func() {
-		p.mu.Lock()
-		f.outdated = true
-		p.mu.Unlock()
-		select {
-		case stale <- struct{}{}:
-		default:
-		}
-	}
-	listening := false
-	for ctx.Err() == nil {
-		if !listening {
-			if err := r.listen(ctx, changed); err != nil {
-				p.mu.Lock()
-				f.publish(ResourceSnapshot{Err: err})
-				p.mu.Unlock()
-				wait(ctx, nil, time.After(watchRetry))
-				continue
-			}
-			listening = true
-		}
-		// The read that starts now makes up for every change until here.
-		select {
-		case <-stale:
-		default:
-		}
-		p.mu.Lock()
-		revision := f.revision
-		f.reading, f.outdated = true, false
-		p.mu.Unlock()
-		next := r.run(context.WithValue(ctx, followedKey{}, true))
-		p.mu.Lock()
-		f.reading = false
-		superseded := revision != f.revision
-		if !superseded {
-			f.publish(next)
-		}
-		p.mu.Unlock()
-		if superseded {
-			// Which of the two is newer is not known, so ask again.
-			continue
-		}
-		var retry <-chan time.Time
-		if next.Err != nil && ReadErrorCode(next.Err) == pageapi.Unavailable {
-			retry = time.After(watchRetry)
-		}
-		wait(ctx, stale, retry)
+// changed is a change that only l's feed knows of.
+func (p *resourcePool) changed(l listening) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if l.ctx.Err() == nil {
+		p.changes++
+		l.feed.outdate(l, time.Now())
 	}
 }
 
-func wait(ctx context.Context, stale <-chan struct{}, retry <-chan time.Time) {
-	select {
-	case <-ctx.Done():
-	case <-stale:
-	case <-retry:
+// outdate is for the change that the pool has just counted: it concerns f, which is read again
+// now, or when its pace allows. Caller holds the pool lock.
+func (f *resourceFeed) outdate(l listening, now time.Time) {
+	f.changed = f.pool.changes
+	f.must = f.must || l.look == nil
+	at := now
+	if l.pace > 0 {
+		// Every feed counts from the pool's epoch, so those that change together are read
+		// together.
+		turn := now.Add(-(now.Sub(f.pool.epoch) % l.pace))
+		if !f.paced.Before(turn) {
+			at = turn.Add(l.pace)
+		}
 	}
+	f.want(at)
+}
+
+// want has f read at that time or before. Caller holds the pool lock.
+func (f *resourceFeed) want(at time.Time) {
+	if f.due.IsZero() || at.Before(f.due) {
+		f.due = at
+		f.plan()
+	}
+}
+
+// plan begins the next read when it is due. One that is under way plans it at its end. Caller
+// holds the pool lock.
+func (f *resourceFeed) plan() {
+	if f.reading || f.due.IsZero() || f.ctx.Err() != nil {
+		return
+	}
+	switch in := time.Until(f.due); {
+	case in <= 0:
+		f.begin()
+	case f.timer == nil:
+		f.timer = time.AfterFunc(in, func() {
+			f.pool.mu.Lock()
+			defer f.pool.mu.Unlock()
+			f.plan()
+		})
+	default:
+		f.timer.Reset(in)
+	}
+}
+
+func (f *resourceFeed) begin() {
+	f.reading, f.waits, f.began = true, false, time.Now()
+	if f.revision > 0 {
+		f.paced = f.began
+	}
+	go f.run()
+}
+
+// outdated: something changed since the last read began. Caller holds the pool lock.
+func (f *resourceFeed) outdated() bool { return f.changed > f.asked }
+
+// run is one read. It listens for changes before the first one, so a change that races a slow
+// read is a reason for the next. While the value is unavailable, or the changes cannot be
+// listened to, f also tries again by itself.
+func (f *resourceFeed) run() {
+	p := f.pool
+	unheard := f.listen()
+	p.hear()
+	p.mu.Lock()
+	// The read that starts now makes up for every change until here.
+	f.asked, f.due = p.changes, time.Time{}
+	must, revision := f.must || f.revision == 0, f.revision
+	f.must = false
+	p.mu.Unlock()
+	next, read := ResourceSnapshot{Err: unheard}, true
+	if unheard == nil {
+		if read = f.looked() || must; read {
+			next = f.read.run(slowread.Tell(context.WithValue(f.ctx, followedKey{}, true), f.waiting))
+		}
+		// What next shows may have been published since.
+		p.hear()
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	f.reading, f.took = false, time.Since(f.began)
+	switch {
+	case f.ctx.Err() != nil:
+		return
+	case revision != f.revision:
+		// Which of the two is newer is not known, so ask again.
+		f.must = true
+		f.due = time.Now()
+	default:
+		f.has = f.asked
+		if read {
+			f.publish(next)
+			f.retry = time.Time{}
+			if unheard != nil || next.Err != nil && ReadErrorCode(next.Err) == pageapi.Unavailable {
+				f.retry = time.Now().Add(watchRetry)
+			}
+		}
+		if !f.retry.IsZero() {
+			f.must = true
+			f.want(f.retry)
+		}
+	}
+	f.settle()
+	f.plan()
+}
+
+// settle is for the groups of the pages that show f: its value is newer, or nobody is to wait
+// for it. Caller holds the pool lock.
+func (f *resourceFeed) settle() {
+	for _, shown := range f.pages {
+		if shown.group != nil {
+			shown.group.check()
+		}
+	}
+}
+
+// waiting is said by a read that waits for the network now.
+func (f *resourceFeed) waiting() {
+	f.pool.mu.Lock()
+	defer f.pool.mu.Unlock()
+	if f.reading && !f.waits {
+		f.waits = true
+		f.settle()
+	}
+}
+
+// listen starts everything that may change the value if it has not yet, or nothing and says
+// why.
+func (f *resourceFeed) listen() (err error) {
+	if f.listens {
+		return nil
+	}
+	// Of no further use once f has ended, and before that only if it cannot listen.
+	ctx, stop := context.WithCancel(f.ctx)
+	defer func() {
+		if f.listens = err == nil; !f.listens {
+			stop()
+		}
+	}()
+	var followers []*follower
+	f.looks = nil
+	return guard(f.read.log, func() error {
+		err := listening{ctx: ctx, feed: f, followers: &followers}.all(f.read.changes())
+		if err == nil {
+			err = f.pool.follow(ctx, f, followers)
+		}
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "%w", err))
+		}
+		return nil
+	})
+}
+
+// looked reports whether one of f's looks finds something else on the disk than before the last
+// read. Each looks before every read, so that the next time is about what has changed since.
+func (f *resourceFeed) looked() (differs bool) {
+	for _, k := range f.looks {
+		found := true
+		Guard(f.ctx, func() { found = k.differs() })
+		differs = differs || found
+	}
+	return differs
 }

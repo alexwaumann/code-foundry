@@ -6,12 +6,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
@@ -31,6 +33,7 @@ type app struct {
 	projects                    *project.Git
 	ops                         *gitops.Manager
 	pages                       *plugin.Manager
+	bus                         *bus.Bus
 	gone                        func() // runs once git has deleted a branch on origin
 }
 
@@ -89,6 +92,7 @@ func newApp(t *testing.T, runner func(*app) project.Runner) *app {
 	a.git(root, "clone", "-q", "origin.git", a.elsewhere)
 
 	d := pageoptest.Deps()
+	a.bus = d.Bus
 	a.projects, err = project.Start(t.Context(), project.Options{
 		DB: dbtest.Open(t), Bus: d.Bus, WorktreeRoot: filepath.Join(root, "worktrees"), AllowedRoot: root, FetchInterval: -1, PollInterval: -1, Runner: runner(a),
 	}.Unwatched())
@@ -258,11 +262,16 @@ func TestOperationFinishesWithItsResultShown(t *testing.T) {
 				t.Fatal(err) // what prepare did is known before the operation
 			}
 			before := a.shown()
+			q := bus.NewQueue(a.bus, 0, func() {})
+			defer q.Close()
+			q.Listen(reflect.TypeFor[project.CheckoutChanged]())
+			q.Listen(reflect.TypeFor[project.GitStatusChanged]())
 
 			op, err := tt.run(t.Context(), a)
 			if err != nil || op.OK() != (tt.fails == "") || !strings.Contains(op.Summary, tt.fails) {
 				t.Fatalf("op = %+v, err %v", op, err)
 			}
+			oneAction(t, q.Take())
 			now := a.shown()
 			for key, want := range tt.want {
 				name, of, _ := strings.Cut(key, " ")
@@ -280,6 +289,30 @@ func TestOperationFinishesWithItsResultShown(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// oneAction checks that all of changes are parts of one action, so that a page with the refs
+// and the counts that follow from them gets both together.
+func oneAction(t *testing.T, changes []bus.Change) {
+	t.Helper()
+	var during *bus.Action
+	actions := 0
+	for _, c := range changes {
+		switch {
+		case c.Began != nil:
+			during, actions = c.Began, actions+1
+		case c.Ended != nil:
+			during = nil
+		}
+		for _, e := range c.Events {
+			if during == nil || !during.Has(e.Value) {
+				t.Errorf("%T %+v is not a part of the operation", e.Value, e.Value)
+			}
+		}
+	}
+	if actions != 1 || during != nil {
+		t.Errorf("%d actions, want one that has ended", actions)
 	}
 }
 

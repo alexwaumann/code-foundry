@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // Pull requests that somebody follows one by one: the fields that the lists show of them
@@ -164,19 +166,21 @@ func (t followTurn) compare(o followTurn) int {
 	return cmp.Or(cmp.Compare(t.asked, o.asked), t.told.Compare(o.told), cmp.Compare(t.id, o.id))
 }
 
-// announceFollowed tells those that follow one of the pull requests changed (node ids).
-func (s *Store) announceFollowed(changed map[string]bool) {
+// followedUpdated are the events for those that follow one of the pull requests changed (node
+// ids).
+func (s *Store) followedUpdated(changed map[string]bool) (events []bus.Event) {
 	if len(changed) == 0 {
-		return
+		return nil
 	}
 	s.mu.Lock()
 	keys := slices.Collect(maps.Keys(s.followed))
 	s.mu.Unlock()
 	for _, k := range keys {
 		if p, _ := s.records.get(k); changed[p.ID] {
-			publish(s, PullRequestUpdated{Slug: k.slug, Number: k.number})
+			events = append(events, bus.Of(PullRequestUpdated{Slug: k.slug, Number: k.number}))
 		}
 	}
+	return events
 }
 
 // ---- the checks ------------------------------------------------------------------
@@ -319,7 +323,8 @@ func (s *Store) fetchChecks(ctx context.Context, k fullKey) (checksCopy, error) 
 	if c.rollup != (CheckRollup{}) {
 		// The counts are news to everybody who shows the pull request.
 		p.HeadSHA, p.Checks = c.head, c.rollup
-		s.show(fullKey{}, s.records.observe(k, answer{pr: p, has: hasChecks, seq: seq, at: sent}))
+		o := s.records.observe(k, answer{pr: p, has: hasChecks, seq: seq, at: sent})
+		s.show(fullKey{}, o)
 	}
 	return c, nil
 }

@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -90,56 +89,23 @@ func (p threadList) Changes(a pageapi.ThreadFilter) []plugin.Change {
 // listed is a change when a thread that is in a's list changes or leaves it, or one comes. So
 // what one thread does costs nothing in the lists that do not have it.
 func (p threadList) listed(a pageapi.ThreadFilter) plugin.Change {
-	return func(ctx context.Context, changed func()) error {
-		threads := bus.Subscribe[thread.Event](p.Bus, bus.DefaultBuffer)
-		// What a name in the arguments stands for, which can change. No more is asked of them.
-		var projects *bus.Subscription[project.Event]
-		var workspaces *bus.Subscription[workspace.Event]
-		var named <-chan project.Event
-		var spaces <-chan workspace.Event
-		if a.Project != "" {
-			projects = bus.Subscribe[project.Event](p.Bus, bus.DefaultBuffer)
-			named = projects.C()
+	var in members
+	look := func() { in = p.members(context.Background(), a) }
+	changes := []plugin.Change{plugin.On(p.Bus, func(e thread.Event) bool {
+		ours := in.concerns(e)
+		if ours && in.again(e) {
+			look()
 		}
-		if a.Workspace != "" {
-			workspaces = bus.Subscribe[workspace.Event](p.Bus, bus.DefaultBuffer)
-			spaces = workspaces.C()
-		}
-		in := p.members(ctx, a)
-		go func() {
-			defer threads.Close()
-			if projects != nil {
-				defer projects.Close()
-			}
-			if workspaces != nil {
-				defer workspaces.Close()
-			}
-			for {
-				ours := true
-				select {
-				case <-ctx.Done():
-					return
-				case e := <-threads.C():
-					if threads.Missed() {
-						in = p.members(ctx, a)
-					} else {
-						plugin.Guard(ctx, func() { ours = in.concerns(e) })
-						if ours && in.again(e) {
-							in = p.members(ctx, a)
-						}
-					}
-				case <-named:
-					in = p.members(ctx, a)
-				case <-spaces:
-					in = p.members(ctx, a)
-				}
-				if ours {
-					changed()
-				}
-			}
-		}()
-		return nil
+		return ours
+	})}
+	// What a name in the arguments stands for, which can change. No more is asked of them.
+	if a.Project != "" {
+		changes = append(changes, plugin.On(p.Bus, func(project.Event) bool { look(); return true }))
 	}
+	if a.Workspace != "" {
+		changes = append(changes, plugin.On(p.Bus, func(workspace.Event) bool { look(); return true }))
+	}
+	return plugin.Tracked(look, changes...)
 }
 
 // members are the threads that a list has, those over its limit too.

@@ -2,7 +2,10 @@ package gh
 
 import (
 	"context"
+	"slices"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // What follows a write that GitHub confirmed. All of them go the same way: the answer goes
@@ -30,11 +33,6 @@ func (s *Store) confirm(ctx context.Context, k fullKey, c confirmed) {
 	was, _ := s.records.get(k)
 	o := s.records.write(k, c.own)
 	row, ok := s.full.patch(k, o.pr, detailWrite{change: c.detail, updatedAt: c.own.updatedAt, sent: s.reqSeq.Load(), at: s.opts.Now()})
-	if ok {
-		if err := s.cache.saveActivity(ctx, activityFull+k.String(), row.FetchedAt, row); err != nil {
-			s.log.Warn("gh cache write failed", "err", err)
-		}
-	}
 	s.prDetails.markStale(k)
 	s.touchHot(k, o.pr, true)
 	lists := s.updateLists(noSearch, func(_ *Snapshot, v viewpoint) {
@@ -44,15 +42,21 @@ func (s *Store) confirm(ctx context.Context, k fullKey, c confirmed) {
 	})
 	s.pollSoon()
 
+	events := []bus.Event{detailUpdated(k, false)}
 	if lists {
-		publish(s, DashboardUpdated{FetchedAt: s.Snapshot().Dashboard.FetchedAt})
+		events = append(events, s.dashboardUpdated())
 	}
 	if o.changed || loaded.changed {
 		ids := map[string]bool{o.pr.ID: true}
-		s.announceBranches(ids)
-		s.announceDetails(ids, k)
+		events = slices.Concat(events, s.branchesUpdated(ids), s.detailsUpdated(ids, k))
 	}
-	publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
+	s.publish(events...)
+	// Whoever reads has all of it from memory, so nobody waits for SQLite.
+	if ok {
+		if err := s.cache.saveActivity(ctx, activityFull+k.String(), row.FetchedAt, row); err != nil {
+			s.log.Warn("gh cache write failed", "err", err)
+		}
+	}
 	s.log.Debug("gh write shown before GitHub's lists have it", "pr", k.String())
 }
 

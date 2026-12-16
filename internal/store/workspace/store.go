@@ -95,14 +95,15 @@ func (m *Manager) Snapshot() *Snapshot { return m.snap.Load() }
 
 func (m *Manager) managedDir(id string) string { return filepath.Join(m.opts.Dir, id) }
 
-// rebuild publishes a new snapshot. Callers hold m.mu (or own m exclusively).
-func (m *Manager) rebuild() {
+// rebuild publishes a new snapshot and the events of what changed in it. Callers hold m.mu (or
+// own m exclusively).
+func (m *Manager) rebuild(events ...Event) {
 	out := make([]Workspace, 0, len(m.byID))
 	for _, w := range m.byID {
 		out = append(out, w)
 	}
 	sortWorkspaces(out)
-	m.snap.Store(&Snapshot{Workspaces: out})
+	bus.Commit(m.opts.Bus, func() { m.snap.Store(&Snapshot{Workspaces: out}) }, bus.Each(events)...)
 }
 
 // commit persists w, publishes the snapshot and emits Updated. Callers hold m.mu.
@@ -112,8 +113,7 @@ func (m *Manager) commit(ctx context.Context, w Workspace) (Workspace, error) {
 		return Workspace{}, err
 	}
 	m.byID[w.ID] = w
-	m.rebuild()
-	bus.Publish[Event](m.opts.Bus, Updated{Workspace: w})
+	m.rebuild(Updated{Workspace: w})
 	return w, nil
 }
 
@@ -391,8 +391,7 @@ func (m *Manager) Remove(ctx context.Context, ref string) error {
 		return err
 	}
 	delete(m.byID, w.ID)
-	m.rebuild()
-	bus.Publish[Event](m.opts.Bus, Removed{ID: w.ID})
+	m.rebuild(Removed{ID: w.ID})
 	m.log.Info("workspace removed", "workspace", w.ID, "name", w.Name, "synthetic", w.Synthetic())
 	return removeDir(m.log, m.opts.Dir, w)
 }
@@ -435,6 +434,5 @@ func (m *Manager) refreshContents(id string) {
 		return
 	}
 	m.byID[id] = next
-	m.rebuild()
-	bus.Publish[Event](m.opts.Bus, Updated{Workspace: next})
+	m.rebuild(Updated{Workspace: next})
 }

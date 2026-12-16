@@ -6,6 +6,8 @@ import type { PageStreams } from "./pageStreams";
 
 /** How many watches one page may have: maxWatches of the page (pageClient.js) and of the daemon (internal/store/plugin resources.go). */
 const maxWatches = 1000;
+/** How long a value of a new stream waits for the others at most, as a change does in the daemon (pageWait in internal/store/plugin page_group.go). */
+const restartWait = 250;
 const tooMany = { ok: false, code: "too-many", error: `This page already has ${String(maxWatches)} watches, the most it may have. End some, or watch only what is in view.` } as const;
 
 type Result = PageWatchValue["result"] | { ok: false; revoked: true; error: string };
@@ -45,6 +47,14 @@ export class PageWatches {
   private changing = false;
   /** Watches that are refused for now, with how often they were. */
   private readonly retries = new Map<number, { attempt: number; timer: ReturnType<typeof setTimeout> }>();
+  /** Watches that the page has heard something of. */
+  private readonly shown = new Set<number>();
+  /**
+   * What a new stream has brought so far. Each watch starts anew there, and the first one to
+   * answer may have changed with others since the last stream, of which the page still shows the
+   * old value. So it gets all of them together.
+   */
+  private restart: { missing: Set<number>; held: Map<number, WatchTold>; timer: ReturnType<typeof setTimeout> } | undefined;
 
   constructor(private readonly feeds: PageStreams, private readonly source: Source) {}
 
@@ -71,6 +81,9 @@ export class PageWatches {
   remove(id: number) {
     if (!this.watches.delete(id)) return;
     this.settle(id);
+    this.shown.delete(id);
+    this.restart?.held.delete(id);
+    this.arrived(id);
     if (!this.start.delete(id)) this.end.add(id);
     if (this.watches.size) this.change();
     else this.clear();
@@ -82,6 +95,8 @@ export class PageWatches {
     this.watches.clear();
     this.start.clear();
     this.end.clear();
+    this.shown.clear();
+    this.dropRestart();
     for (const id of [...this.retries.keys()]) this.settle(id);
   }
 
@@ -96,6 +111,7 @@ export class PageWatches {
           this.live = live;
           this.end.clear();
           for (const id of this.watches.keys()) this.start.add(id);
+          this.restarted();
           this.change();
         }
         yield update;
@@ -131,7 +147,40 @@ export class PageWatches {
       if (refused && !again) this.watches.delete(id);
       told.push({ id, result, ...(refused && !again && { ended: true }), ...(cleared && { cleared }) });
     }
-    if (told.length) this.source.tell(told);
+    if (!told.length) return;
+    for (const { id, ended } of told) {
+      if (ended) this.shown.delete(id);
+      else this.shown.add(id);
+    }
+    if (!this.restart) {
+      this.source.tell(told);
+      return;
+    }
+    for (const one of told) this.restart.held.set(one.id, one);
+    for (const { id } of told) this.arrived(id);
+  }
+
+  private restarted() {
+    this.dropRestart();
+    if (!this.shown.size) return;
+    this.restart = { missing: new Set(this.shown), held: new Map(), timer: setTimeout(() => { this.release(); }, restartWait) };
+  }
+
+  /** Nothing has to wait for this watch any more. */
+  private arrived(id: number) {
+    if (this.restart?.missing.delete(id) && !this.restart.missing.size) this.release();
+  }
+
+  private release() {
+    const held = this.dropRestart();
+    if (held.length) this.source.tell(held);
+  }
+
+  private dropRestart() {
+    const held = [...this.restart?.held.values() ?? []];
+    clearTimeout(this.restart?.timer);
+    this.restart = undefined;
+    return held;
   }
 
   private retry(id: number) {
@@ -155,7 +204,9 @@ export class PageWatches {
     const lost = this.source.lost?.(err);
     const result = lost ?? { ok: false as const, ...(pageFailure(err) satisfies PageFailure) };
     const ended = !!lost || isPermanent(err);
-    const told = [...this.watches.keys()].map(id => ({ id, result, ...(ended && { ended: true as const }) }));
+    // The next stream brings again what this one had not finished, but for a watch that is over.
+    const over = this.dropRestart().filter(one => one.ended);
+    const told: WatchTold[] = [...over, ...[...this.watches.keys()].map(id => ({ id, result, ...(ended && { ended: true as const }) }))];
     if (ended) this.clear();
     this.source.tell(told);
   }

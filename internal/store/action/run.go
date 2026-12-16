@@ -185,11 +185,11 @@ func (m *Manager) start(ctx context.Context, a Action, owner Owner, mode Mode, t
 		rec.kill(m.opts.KillGrace, &m.wg) // Close ran while it started
 	}
 	dropped := m.trim(owner.ProjectID)
-	m.rebuild()
-	bus.Publish[Event](m.opts.Bus, RunUpdated{Run: rec.public(false)})
+	events := []Event{RunUpdated{Run: rec.public(false)}}
 	for _, d := range dropped {
-		bus.Publish[Event](m.opts.Bus, RunRemoved{ID: d})
+		events = append(events, RunRemoved{ID: d})
 	}
+	m.rebuild(events...)
 	close(rec.started)
 	out := rec.public(true)
 	m.mu.Unlock()
@@ -279,9 +279,7 @@ func (m *Manager) finish(rec *runRec, code int) {
 	if m.runs[r.ID] != rec {
 		return // forgotten meanwhile (its project was unregistered)
 	}
-	m.rebuild()
-	bus.Publish[Event](m.opts.Bus, RunUpdated{Run: rec.public(false)})
-	bus.Publish[Event](m.opts.Bus, RunFinished{
+	m.rebuild(RunUpdated{Run: rec.public(false)}, RunFinished{
 		RunID: r.ID, ActionID: r.ActionID, ActionName: r.ActionName, ProjectID: r.ProjectID, ThreadID: r.ThreadID,
 		TerminalID: r.TerminalID, Mode: r.Mode, Trigger: r.Trigger, ExitCode: code,
 	})

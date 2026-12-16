@@ -150,7 +150,7 @@ func (t themeCheck) Read(_ context.Context, a pageapi.ThemeArgs) (out pageapi.Th
 }
 
 func (t themeCheck) Changes(pageapi.ThemeArgs) []plugin.Change {
-	return []plugin.Change{plugin.On[usertheme.Changed](t.Bus, nil), t.themeReported}
+	return []plugin.Change{plugin.On[usertheme.Changed](t.Bus, nil), plugin.From(t.themeReported)}
 }
 
 // themeReported is a change whenever a window has told what it found.

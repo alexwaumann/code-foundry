@@ -270,8 +270,8 @@ func topics(t *testing.T) map[string]source {
 
 const busPath = "github.com/alexwaumann/code-foundry/internal/bus"
 
-// published are the types that the package in dir publishes: the T of every bus.Publish[T], or
-// the type of what it is given. What other packages declare is not looked up, which keeps this
+// published are the types that the package in dir publishes: the T of every bus.Publish[T],
+// bus.Of[T] and bus.Each[T], or the type of what it is given. What other packages declare is not looked up, which keeps this
 // fast, so an event of another package's type is published by naming it.
 func published(dir string) ([]string, error) {
 	fset := token.NewFileSet()
@@ -317,7 +317,7 @@ func published(dir string) ([]string, error) {
 		}
 		named, ok := typ.(*types.Named)
 		if !ok || named.Obj().Pkg() == nil {
-			errs = append(errs, fmt.Errorf("%s: cannot tell what is published: write bus.Publish[T]", fset.Position(at)))
+			errs = append(errs, fmt.Errorf("%s: cannot tell what is published: write bus.Publish[T] or bus.Of[T]", fset.Position(at)))
 			return
 		}
 		out = append(out, filepath.Base(dir)+"."+named.Obj().Name())
@@ -335,13 +335,16 @@ func published(dir string) ([]string, error) {
 				fun, explicit = ix.X, ix.Index
 			}
 			sel, ok := fun.(*ast.SelectorExpr)
-			if !ok || sel.Sel.Name != "Publish" || len(call.Args) != 2 {
+			if !ok || !slices.Contains([]string{"Publish", "Of", "Each"}, sel.Sel.Name) || len(call.Args) == 0 {
 				return true
 			}
 			if pkg, ok := sel.X.(*ast.Ident); !ok || busNames[i] == "" || pkg.Name != busNames[i] {
 				return true
 			}
-			typ := info.TypeOf(call.Args[1])
+			typ := info.TypeOf(call.Args[len(call.Args)-1])
+			if list, ok := typ.(*types.Slice); ok && sel.Sel.Name == "Each" {
+				typ = list.Elem()
+			}
 			if explicit != nil {
 				typ = info.TypeOf(explicit)
 			}

@@ -294,14 +294,13 @@ func (s *Store) pollProjects(ctx context.Context, cfg Config) {
 			}
 		}
 	}
-	changed, refused := s.learn(fingerprintAnswers(fps, fpSeq, pollStart))
-	defer func() { s.announceLists(changed) }() // the branch lists, and if it ends without setProjects
+	_, refused := s.learn(fingerprintAnswers(fps, fpSeq, pollStart))
 	for _, f := range fps {
 		if _, ok := rechecked[f.ID]; s.records.needsRead(f, !ok) {
 			need = append(need, f)
 		}
 	}
-	fetched, detailErr := s.fetchDetails(ctx, need, changed)
+	fetched, detailErr := s.fetchDetails(ctx, need)
 	if ctx.Err() != nil {
 		return
 	}

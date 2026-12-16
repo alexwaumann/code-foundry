@@ -127,7 +127,7 @@ type Event struct {
 	Op   Op
 }
 
-// Forgotten is published after Finished when finished ops had to make room for that one: each
+// Forgotten is published with Finished when finished ops had to make room for that one: each
 // of Ops is no longer in Snapshot.Ops, in Snapshot.Last, or in either.
 type Forgotten struct{ Ops []Op }
 

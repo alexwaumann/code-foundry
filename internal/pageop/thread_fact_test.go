@@ -1,55 +1,67 @@
-package pageop
+package pageop_test
 
 import (
 	"testing"
 	"testing/synctest"
+	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
-	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 )
 
-// What a watch knows of the threads is what they are, also when it was too slow to hear of
-// every change: it reads once for what it missed, and takes none of that for a change later.
+// allSubscribed says that every thread is subscribed to, once nothing is at the gate.
+type allSubscribed struct {
+	pageop.ThreadStore
+	gate chan struct{}
+}
+
+func (a *allSubscribed) Subscribed(func(thread.Subscription) bool) bool {
+	if a.gate != nil {
+		<-a.gate
+	}
+	return true
+}
+
+// What a watch knows of the threads is what they are, also when the changes were too many for
+// it to hear of each: it reads for what it missed, and takes none of that for a change later.
 func TestThreadFactAfterDroppedEvents(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := bus.New()
-		threads := threadtest.New(b)
-		threads.Put(thread.Thread{ID: "a", Name: "one"})
-		gate, blocked := make(chan struct{}), false
-		changes := 0
-		d := Deps{Bus: b, Threads: NewThreads(threads, ThreadMessages{})}
-		start := onThreadFact(d, "", func(t thread.Thread) string { return t.Name }, func(string) bool {
-			if blocked {
-				<-gate
-			}
-			return true
-		})
-		if err := start(t.Context(), func() { changes++ }); err != nil {
+		d := threadDeps()
+		d.store.Put(thread.Thread{ID: "a", Name: "one"})
+		c := d.count()
+		store := &allSubscribed{ThreadStore: c}
+		d.Threads = pageop.NewThreads(store, api.ThreadMessages())
+		if _, err := manager(t, d.Deps).WatchData(t.Context(), plugin.DataCall{Resource: "thread.subscriptions", Args: `{}`}); err != nil {
 			t.Fatal(err)
 		}
-		want := func(when string, n int) {
+		want := func(when string, reads bool) {
 			t.Helper()
+			time.Sleep(time.Second) // past every pace
 			synctest.Wait()
-			if changes != n {
-				t.Fatalf("%s: %d changes, want %d", when, changes, n)
+			if n := c.take(); n > 0 != reads {
+				t.Fatalf("%s: %d reads, want some: %t", when, n, reads)
 			}
 		}
-		threads.Put(thread.Thread{ID: "a", Name: "one", BusyTool: "Bash"})
-		want("it works", 0)
-		blocked = true
-		threads.Put(thread.Thread{ID: "a", Name: "two"})
+		want("at first", true)
+		d.store.Put(thread.Thread{ID: "a", Name: "one", BusyTool: "Bash"})
+		want("it works", false)
+		gate := make(chan struct{})
+		store.gate = gate
+		d.store.Put(thread.Thread{ID: "a", Name: "two"})
 		synctest.Wait() // it is asked about this one, and hears nothing more
-		for range bus.DefaultBuffer {
-			threads.Put(thread.Thread{ID: "a", Name: "two", BusyTool: "Bash"})
+		store.gate = nil
+		for range bus.DefaultQueue {
+			d.store.Put(thread.Thread{ID: "a", Name: "two", BusyTool: "Bash"})
 		}
-		threads.Put(thread.Thread{ID: "b", Name: "new"}) // dropped
-		blocked = false
+		d.store.Put(thread.Thread{ID: "b", Name: "new"}) // dropped
 		close(gate)
-		want("after the drop", 2)
-		threads.Put(thread.Thread{ID: "b", Name: "new", BusyTool: "Bash"})
-		want("what it missed, again", 2)
-		threads.Put(thread.Thread{ID: "b", Name: "newer"})
-		want("a change of what it missed", 3)
+		want("after the drop", true)
+		d.store.Put(thread.Thread{ID: "b", Name: "new", BusyTool: "Bash"})
+		want("what it missed, again", false)
+		d.store.Put(thread.Thread{ID: "b", Name: "newer"})
+		want("a change of what it missed", true)
 	})
 }

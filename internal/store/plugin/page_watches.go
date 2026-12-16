@@ -14,9 +14,9 @@ import (
 // stream, however many there are. A stream for each would be a WebSocket for each, and WebKit
 // refuses the whole window another one after about two hundred.
 //
-// What one revision of a resource changes for the page, whichever fields its watches select,
-// comes out of one Take. So watches of the same resource never show two revisions of a field
-// that both have, and one that starts later begins where the others are.
+// What one change is to the page comes out of one Take: the new value of every resource that it
+// concerns (pageGroup), whichever fields their watches select. One that starts later begins
+// where the others are.
 type PageWatches struct {
 	pool *resourcePool
 	// open is a watch with its arguments checked, if the page may have it.
@@ -47,8 +47,8 @@ type PageWatchValue struct {
 }
 
 type pageWatch struct {
-	key readKey
 	listener
+	of *pageFeed
 }
 
 var errTooManyWatches = fmt.Errorf("%w: %w", ErrFailedPrecondition,
@@ -153,14 +153,32 @@ func (w *PageWatches) start(id uint64, r pageRead, err error) {
 		w.tell(PageWatchValue{ID: id, ResourceSnapshot: ResourceSnapshot{Err: err}, Refused: true})
 		return
 	}
-	w.watches[id] = pageWatch{key: r.key, listener: w.pool.follow(r, pageMail{w, id})}
+	f := w.pool.feed(r)
+	of := f.pages[w]
+	if of == nil {
+		of = &pageFeed{page: w, feed: f}
+		f.pages[w] = of
+		of.joinRecent()
+	}
+	of.watches++
+	w.watches[id] = pageWatch{listener: w.pool.subscribe(r, pageMail{of, id}), of: of}
+	if of.group != nil {
+		of.group.check() // its first value may be one that nobody waits for
+	}
 }
 
 // end ends id, if there is one. Caller holds the pool lock.
 func (w *PageWatches) end(id uint64) {
 	if watch, ok := w.watches[id]; ok {
 		delete(w.watches, id)
-		w.pool.leave(watch.key, watch.listener)
+		w.pool.leave(watch.listener)
+		if watch.of.watches--; watch.of.watches == 0 {
+			delete(watch.of.feed.pages, w)
+			if g := watch.of.group; g != nil {
+				watch.of.leave()
+				g.check()
+			}
+		}
 	}
 	delete(w.told, id) // of one that was refused
 }
@@ -184,15 +202,18 @@ func (w *PageWatches) tell(v PageWatchValue) {
 
 // pageMail is the mailbox of one of a page's watches. All of them are emptied together.
 type pageMail struct {
-	page *PageWatches
-	id   uint64
+	of *pageFeed
+	id uint64
 }
 
 func (m pageMail) put(s ResourceSnapshot) {
-	m.page.tell(PageWatchValue{ID: m.id, ResourceSnapshot: s})
+	m.of.put(PageWatchValue{ID: m.id, ResourceSnapshot: s})
 }
 
-func (m pageMail) end() { delete(m.page.told, m.id) }
+func (m pageMail) end() {
+	delete(m.of.held, m.id)
+	delete(m.of.page.told, m.id)
+}
 
 // Changed is sent to when there may be something to Take.
 func (w *PageWatches) Changed() <-chan struct{} { return w.changed }

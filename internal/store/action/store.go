@@ -149,8 +149,9 @@ func (m *Manager) Bus() *bus.Bus { return m.opts.Bus }
 // Snapshot implements Store.
 func (m *Manager) Snapshot() *Snapshot { return m.snap.Load() }
 
-// rebuild publishes a new snapshot. Callers hold m.mu (or own m exclusively).
-func (m *Manager) rebuild() {
+// rebuild publishes a new snapshot and the events of what changed in it. Callers hold m.mu (or
+// own m exclusively).
+func (m *Manager) rebuild(events ...Event) {
 	as := make([]Action, 0, len(m.byID))
 	for _, a := range m.byID {
 		as = append(as, a)
@@ -163,7 +164,7 @@ func (m *Manager) rebuild() {
 		rs = append(rs, r.public(false))
 	}
 	sortRuns(rs)
-	m.snap.Store(&Snapshot{Actions: as, Runs: rs})
+	bus.Commit(m.opts.Bus, func() { m.snap.Store(&Snapshot{Actions: as, Runs: rs}) }, bus.Each(events)...)
 }
 
 // sortRuns orders runs newest first.
@@ -224,8 +225,7 @@ func (m *Manager) Create(ctx context.Context, o CreateOptions) (Action, error) {
 		return Action{}, err
 	}
 	m.byID[a.ID] = a
-	m.rebuild()
-	bus.Publish[Event](m.opts.Bus, Updated{Action: a})
+	m.rebuild(Updated{Action: a})
 	m.log.Info("action created", "action", a.ID, "project", a.ProjectID, "name", a.Name)
 	return a, nil
 }
@@ -290,13 +290,12 @@ func (m *Manager) Update(ctx context.Context, o UpdateOptions) (Action, error) {
 	if err := saveActions(context.WithoutCancel(ctx), m.opts.DB, changed); err != nil {
 		return Action{}, err
 	}
+	var events []Event
 	for _, x := range changed {
 		m.byID[x.ID] = x
+		events = append(events, Updated{Action: x})
 	}
-	m.rebuild()
-	for _, x := range changed {
-		bus.Publish[Event](m.opts.Bus, Updated{Action: x})
-	}
+	m.rebuild(events...)
 	return m.byID[a.ID], nil
 }
 
@@ -324,14 +323,12 @@ func (m *Manager) Delete(ctx context.Context, id string) error {
 		m.log.Warn("renumber actions after a delete", "project", a.ProjectID, "err", err)
 		moved = nil
 	}
+	events := []Event{Removed{ID: id}}
 	for _, x := range moved {
 		m.byID[x.ID] = x
+		events = append(events, Updated{Action: x})
 	}
-	m.rebuild()
-	bus.Publish[Event](m.opts.Bus, Removed{ID: id})
-	for _, x := range moved {
-		bus.Publish[Event](m.opts.Bus, Updated{Action: x})
-	}
+	m.rebuild(events...)
 	m.log.Info("action deleted", "action", id, "project", a.ProjectID, "name", a.Name)
 	return nil
 }
@@ -362,19 +359,20 @@ func (m *Manager) ProjectRemoved(ctx context.Context, projectID string) {
 			dropped = append(dropped, id)
 		}
 	}
-	if len(gone)+len(dropped) > 0 {
-		m.rebuild()
+	slices.Sort(gone)
+	slices.Sort(dropped)
+	var events []Event
+	for _, id := range gone {
+		events = append(events, Removed{ID: id})
+	}
+	for _, id := range dropped {
+		events = append(events, RunRemoved{ID: id})
+	}
+	if len(events) > 0 {
+		m.rebuild(events...)
 	}
 	m.mu.Unlock()
 	m.ports.changed()
-	slices.Sort(gone)
-	slices.Sort(dropped)
-	for _, id := range gone {
-		bus.Publish[Event](m.opts.Bus, Removed{ID: id})
-	}
-	for _, id := range dropped {
-		bus.Publish[Event](m.opts.Bus, RunRemoved{ID: id})
-	}
 	if len(gone)+len(dropped) > 0 {
 		m.log.Info("forgot an unregistered project's actions and runs", "project", projectID, "actions", len(gone), "runs", len(dropped))
 	}

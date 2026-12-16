@@ -698,11 +698,12 @@ func (t *threadLog) delta(id string, field DeltaField, text string) {
 // changed (the pending list may have).
 func (t *threadLog) publishLocked(ev func(seq uint64) ThreadEvent, kind ItemKind) {
 	t.seq++
-	bus.Publish(t.bus, ev(t.seq))
+	events := []bus.Event{bus.Of(ev(t.seq))}
 	if kind == KindPermission || kind == KindQuestion {
 		t.seq++
-		bus.Publish[ThreadEvent](t.bus, PendingChanged{ThreadID: t.id, Seq: t.seq, Pending: pendingOf(t.items)})
+		events = append(events, bus.Of[ThreadEvent](PendingChanged{ThreadID: t.id, Seq: t.seq, Pending: pendingOf(t.items)}))
 	}
+	bus.Commit(t.bus, nil, events...)
 }
 
 // unfinished returns the items still streaming or running, pending requests, and

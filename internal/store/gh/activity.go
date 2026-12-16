@@ -310,7 +310,7 @@ func (s *Store) branchesPullRequests(ctx context.Context, queries []BranchQuery,
 			}
 			if ok {
 				s.branches.setIfAbsent(k, st)
-				s.announce(s.recordRows(k.slug, st.PullRequests, st.FetchedAt), fullKey{})
+				s.publish(s.everywhere(s.recordRows(k.slug, st.PullRequests, st.FetchedAt), fullKey{})...)
 			}
 		}
 		results[k] = st

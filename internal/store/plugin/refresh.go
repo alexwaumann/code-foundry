@@ -35,22 +35,26 @@ func (m *Manager) refreshing(command string, args map[string]string) func(contex
 
 // refresh reads r for those who watch it, if anybody does. A read that started before this one
 // does not replace what it finds (resourceFeed.publish). When another one ends first, nobody
-// knows which of the two is newer, so it reads again, as produce does.
+// knows which of the two is newer, so it reads again, as run does.
 func (p *resourcePool) refresh(ctx context.Context, r pageRead) {
 	for ctx.Err() == nil {
+		p.hear()
 		p.mu.Lock()
 		f := p.active[r.key]
 		if f == nil {
 			p.mu.Unlock()
 			return
 		}
-		revision := f.revision
+		revision, asked := f.revision, p.changes
 		p.mu.Unlock()
 		next := r.run(context.WithValue(ctx, followedKey{}, true))
+		p.hear() // what next shows may have been published since
 		p.mu.Lock()
 		current := f.revision == revision
 		if current && next.Err == nil {
+			f.has = max(f.has, asked)
 			f.publish(next)
+			f.settle()
 		}
 		p.mu.Unlock()
 		if current {

@@ -284,8 +284,7 @@ func (s *Store) Load(ctx context.Context) error {
 
 	s.epoch++
 	next.Epoch = s.epoch
-	s.snap.Store(next)
-	bus.Publish[Event](s.opts.Bus, Changed{Epoch: next.Epoch})
+	bus.Commit(s.opts.Bus, func() { s.snap.Store(next) }, bus.Of[Event](Changed{Epoch: next.Epoch}))
 	nPlugins, nSkills := 0, 0
 	for _, r := range next.Registries {
 		nPlugins, nSkills = nPlugins+r.Plugins, nSkills+r.Skills
@@ -352,8 +351,7 @@ func (s *Store) Refresh(ctx context.Context) error {
 		next.Err = err.Error()
 		s.epoch++
 		next.Epoch = s.epoch
-		s.snap.Store(&next)
-		bus.Publish[Event](s.opts.Bus, Changed{Epoch: next.Epoch})
+		bus.Commit(s.opts.Bus, func() { s.snap.Store(&next) }, bus.Of[Event](Changed{Epoch: next.Epoch}))
 		s.mu.Unlock()
 		return err
 	}

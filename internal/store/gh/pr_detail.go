@@ -7,6 +7,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // The pull request detail panel's data (GetPullRequestDetail). One GraphQL request
@@ -721,8 +723,8 @@ func (s *Store) fetchChecksOnly(ctx context.Context, k fullKey, base fullEntry, 
 	return s.fullLanded(ctx, k, l, announce), nil
 }
 
-// fullLanded does what follows a fetch that landed in the cache: SQLite, whoever else shows
-// the pull request, and PullRequestDetailUpdated: when the detail changed, when the first one
+// fullLanded does what follows a fetch that landed in the cache: telling whoever else shows
+// the pull request, SQLite, and PullRequestDetailUpdated: when the detail changed, when the first one
 // has something else than is shown of the pull request (a plugin's checks go by this event),
 // when the fetch ends a failure clients were told about, or always with announce. It returns
 // the detail.
@@ -731,16 +733,18 @@ func (s *Store) fullLanded(ctx context.Context, k fullKey, l landing, announce b
 	if d.PullRequest.State != PullRequestOpen {
 		s.hot.drop(k)
 	}
-	if err := s.cache.saveActivity(ctx, activityFull+k.String(), l.row.FetchedAt, l.row); err != nil {
-		s.log.Warn("gh cache write failed", "err", err)
-	}
 	o := l.observed
-	s.show(k, o)
+	var detail []bus.Event
 	switch {
 	case l.had && !sameFull(l.prev.d, d), !l.had && o.changed && !o.first:
-		publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
+		detail = append(detail, detailUpdated(k, false))
 	case announce || l.prev.failure != nil:
-		publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number, Unchanged: true})
+		detail = append(detail, detailUpdated(k, true))
+	}
+	// It can be read since it landed, so who shows it is told before the write to SQLite.
+	s.show(k, o, detail...)
+	if err := s.cache.saveActivity(ctx, activityFull+k.String(), l.row.FetchedAt, l.row); err != nil {
+		s.log.Warn("gh cache write failed", "err", err)
 	}
 	return d
 }
@@ -783,10 +787,10 @@ func (s *Store) fetchFull(ctx context.Context, k fullKey, announce bool) (FullPu
 }
 
 // learn puts what a poll told into the records and returns the node ids of the pull requests
-// that changed, for announceLists: a poll tells the lists once, when it is done. refused are
-// those of which it told something older than the record has (polledRows). Cached details of
-// what moved go stale, or only their checks do; the others are confirmed. Clients hear at
-// once of those that are older now or show something else.
+// that changed. refused are those of which it told something older than the record has
+// (polledRows). Cached details of what moved go stale, or only their checks do; the others are
+// confirmed. Clients hear at once of those that are older now or show something else, in the
+// lists too, though it takes the rest of the poll to know which ones are in them.
 func (s *Store) learn(answers []answer) (changed, refused map[string]bool) {
 	now := s.opts.Now()
 	told := make(map[string]observed, len(answers))
@@ -809,12 +813,13 @@ func (s *Store) learn(answers []answer) (changed, refused map[string]bool) {
 		}
 	}
 	for _, k := range s.full.showing(changed) {
-		moved[k] = true
+		delete(moved, k) // everywhere has it
 	}
+	events := s.everywhere(changed, fullKey{})
 	for k := range moved {
-		publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
+		events = append(events, detailUpdated(k, false))
 	}
-	s.announceFollowed(changed)
+	s.publish(events...)
 	for _, o := range told {
 		if o.merged {
 			s.announceMerged(o.pr, false)
@@ -833,8 +838,7 @@ func (s *Store) invalidateFull(ctx context.Context, k fullKey) {
 	s.prDetails.markStale(k)
 	s.touchHotMutated(k)
 	s.reviewers.invalidatePR(k)
-	s.show(k, o)
-	publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
+	s.show(k, o, detailUpdated(k, false))
 }
 
 // submitFunc queues run as an on-demand job (coalescing with a queued job of the same

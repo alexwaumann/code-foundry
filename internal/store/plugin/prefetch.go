@@ -18,8 +18,8 @@ func notPrefetched(op string) error {
 	return fmt.Errorf("%w: %s cannot be prefetched", ErrInvalidArgument, op)
 }
 
-// prefetched is a listener of a read's producer on behalf of the next page that asks for the
-// value. While it is there the producer reads again after each change, as for a watch.
+// prefetched is a listener of a read's feed on behalf of the next page that asks for the
+// value. While it is there the feed reads again after each change, as for a watch.
 type prefetched struct {
 	listener
 	key   readKey
@@ -38,7 +38,7 @@ func (p *resourcePool) prefetch(ctx context.Context, r pageRead) error {
 	}
 	p.mu.Lock()
 	ch := make(mail, 1)
-	k := &prefetched{key: r.key, listener: p.join(r, selection{}, ch)}
+	k := &prefetched{key: r.key, listener: p.feed(r).join(selection{}, ch)}
 	k.timer = time.AfterFunc(maxReadTime+prefetchKept, func() { p.expire(k) })
 	if old := p.prefetched(r.key); old != nil {
 		p.drop(old)
@@ -77,6 +77,7 @@ func (p *resourcePool) read(ctx context.Context, r pageRead) ResourceSnapshot {
 }
 
 func (p *resourcePool) take(ctx context.Context, r pageRead) (ResourceSnapshot, bool) {
+	p.hear()
 	p.mu.Lock()
 	k := p.prefetched(r.key)
 	if k == nil {
@@ -84,14 +85,14 @@ func (p *resourcePool) take(ctx context.Context, r pageRead) (ResourceSnapshot, 
 		return ResourceSnapshot{}, false
 	}
 	ch := make(mail, 1)
-	l := p.join(r, r.selection, ch)
-	current := !l.feed.outdated && (l.feed.latest.Data == nil || !l.feed.reading)
+	l := k.feed.join(r.selection, ch)
+	current := !l.feed.outdated() && (l.feed.latest.Data == nil || !l.feed.reading)
 	p.drop(k)
 	p.mu.Unlock()
 	defer func() {
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		p.leave(r.key, l)
+		p.leave(l)
 	}()
 	if !current {
 		return ResourceSnapshot{}, false
@@ -118,7 +119,7 @@ func (p *resourcePool) prefetched(key readKey) *prefetched {
 func (p *resourcePool) drop(k *prefetched) {
 	k.timer.Stop()
 	p.kept = slices.DeleteFunc(p.kept, func(o *prefetched) bool { return o == k })
-	p.leave(k.key, k.listener)
+	p.leave(k.listener)
 }
 
 func (p *resourcePool) expire(k *prefetched) {

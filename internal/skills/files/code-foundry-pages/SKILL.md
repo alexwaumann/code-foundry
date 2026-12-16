@@ -101,7 +101,7 @@ const stop = cf.watch("pr.dashboard", {}, (r) => { warn(r.ok ? "" : r.error); dr
 ```
 
 `select` what you draw: you hear only changes to that. Watch in the part that draws it: equal
-watches are one, and all change together. On `ok: false` show `r.error`, and `r.data` if it is
+watches are one, and a change to several comes at once, so never reconcile two. On `ok: false` show `r.error`, and `r.data` if it is
 there: the last data, still right as far as known. Without it show none. PRs, projects, threads, files, git, terminals, app, Ember: the
 code-foundry-plugin skill's `reads.md`, `threads.md`, `files.md`, `git.md`, `app.md`, `own-data.md`.
 

@@ -676,12 +676,12 @@ func TestChangeThatCannotStart(t *testing.T) {
 			return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{
 				read: numbered(&reads),
 				changes: func(pageapi.PRBranchArgs) []plugin.Change {
-					return []plugin.Change{plugin.On[touched](b, nil), func(context.Context, func()) error {
+					return []plugin.Change{plugin.On[touched](b, nil), plugin.From(func(context.Context, func()) error {
 						if starts.Add(1) <= 2 {
 							return errors.New("no such folder")
 						}
 						return nil
-					}}
+					})}
 				},
 			})}
 		})
@@ -737,7 +737,7 @@ func TestProviderPanics(t *testing.T) {
 				changes: func(pageapi.PRBranchArgs) []plugin.Change {
 					boom("changes")
 					return []plugin.Change{
-						func(context.Context, func()) error { boom("start"); return nil },
+						plugin.From(func(context.Context, func()) error { boom("start"); return nil }),
 						plugin.On(b, func(touched) bool { boom("event"); return true }),
 					}
 				},
@@ -815,47 +815,67 @@ func (s *syncBuffer) take() string {
 	return out
 }
 
+// changing is a watch of something that changes with what changes makes, and how often it is read
+// since the last call. Nothing is known of its value.
+func changing(t *testing.T, changes func(*bus.Bus) []plugin.Change) (e *env, reads func() int32) {
+	t.Helper()
+	var n atomic.Int32
+	e = testOps(t, func(b *bus.Bus) []plugin.Provider {
+		return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{
+			read: numbered(&n), changes: func(pageapi.PRBranchArgs) []plugin.Change { return changes(b) },
+		})}
+	})
+	e.start()
+	return e, func() int32 { synctest.Wait(); return n.Swap(0) }
+}
+
 // A full queue loses events, and any of them may have mattered: that is one change.
 func TestOnAfterAFullQueue(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := bus.New()
-		ctx, cancel := context.WithCancel(t.Context())
-		var changes atomic.Int32
-		busy := make(chan struct{})
+		started, busy := make(chan struct{}), make(chan struct{})
 		var once sync.Once
-		if err := plugin.On(b, func(e touched) bool {
-			once.Do(func() { <-busy })
-			return e.branch == "topic"
-		})(ctx, func() { changes.Add(1) }); err != nil {
-			t.Fatal(err)
-		}
+		var looks, asked atomic.Int32
+		e, reads := changing(t, func(b *bus.Bus) []plugin.Change {
+			return []plugin.Change{plugin.Tracked(func() { looks.Add(1) }, plugin.On(b, func(e touched) bool {
+				asked.Add(1)
+				once.Do(func() { close(started); <-busy })
+				return e.branch == "topic"
+			}))}
+		})
+		ctx, leave := context.WithCancel(t.Context())
+		e.follow(ctx, "test.branch", branchArgs)
 		want := func(n int32, when string) {
 			t.Helper()
-			synctest.Wait()
-			if got := changes.Load(); got != n {
-				t.Fatalf("%s: %d changes, want %d", when, got, n)
+			if got := reads(); got != n {
+				t.Fatalf("%s: %d reads, want %d", when, got, n)
 			}
 		}
-		bus.Publish(b, touched{"other"})
-		synctest.Wait() // the subscriber is busy with it
-		for range bus.DefaultBuffer {
-			if bus.Publish(b, touched{"other"}) != 1 {
+		want(1, "at first")
+		e.touch("other")
+		<-started // the pool is busy with it, and nothing can be waited for until it is not
+		for range bus.DefaultQueue {
+			if e.touch("other") != 1 {
 				t.Fatal("an event was not queued")
 			}
 		}
-		if bus.Publish(b, touched{"topic"}) != 0 {
+		if e.touch("topic") != 0 {
 			t.Fatal("the event that matters was not dropped")
 		}
-		want(0, "while busy")
+		if looks.Load() != 1 {
+			t.Fatalf("%d looks before anything was missed", looks.Load())
+		}
 		close(busy)
 		want(1, "after the drop")
-		bus.Publish(b, touched{"other"})
-		want(1, "after an event for another branch")
-		bus.Publish(b, touched{"topic"})
-		want(2, "after its own event")
-		cancel()
+		if looks.Load() != 2 || asked.Load() != 1+bus.DefaultQueue {
+			t.Errorf("%d looks and %d events, want a second look instead of asking about what was missed", looks.Load(), asked.Load())
+		}
+		e.touch("other")
+		want(0, "after an event for another branch")
+		e.touch("topic")
+		want(1, "after its own event")
+		leave()
 		synctest.Wait()
-		if bus.Publish(b, touched{"topic"}) != 0 {
+		if e.touch("topic") != 0 {
 			t.Fatal("still subscribed")
 		}
 	})
@@ -863,42 +883,43 @@ func TestOnAfterAFullQueue(t *testing.T) {
 
 func TestEvery(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := context.WithCancel(t.Context())
-		var changes atomic.Int32
-		if err := plugin.Every(time.Minute)(ctx, func() { changes.Add(1) }); err != nil {
-			t.Fatal(err)
-		}
+		e, reads := changing(t, func(*bus.Bus) []plugin.Change { return []plugin.Change{plugin.Every(time.Minute)} })
+		ctx, leave := context.WithCancel(t.Context())
+		e.follow(ctx, "test.branch", branchArgs)
+		reads()
 		time.Sleep(3*time.Minute + time.Second)
-		cancel()
+		leave()
+		if got := reads(); got != 3 {
+			t.Errorf("%d reads in three minutes", got)
+		}
 		time.Sleep(time.Hour)
-		if got := changes.Load(); got != 3 {
-			t.Fatalf("%d changes in three minutes", got)
+		if got := reads(); got != 0 {
+			t.Errorf("%d reads without a watch", got)
 		}
 	})
 }
 
-// Paced calls at once when nothing has changed for a while, and then once in each interval
-// for all that changes in it, the last change too.
+// Paced reads at once when nothing has changed for a while, and then once in each interval for
+// all that changes in it, the last change too.
 func TestPaced(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
 		var change [2]func()
 		source := func(i int) plugin.Change {
-			return func(_ context.Context, changed func()) error { change[i] = changed; return nil }
+			return plugin.From(func(_ context.Context, changed func()) error { change[i] = changed; return nil })
 		}
-		var calls atomic.Int32
-		if err := plugin.Paced(time.Second, source(0), source(1))(ctx, func() { calls.Add(1) }); err != nil {
-			t.Fatal(err)
-		}
+		e, reads := changing(t, func(*bus.Bus) []plugin.Change {
+			return []plugin.Change{plugin.Paced(time.Second, source(0), source(1))}
+		})
+		ctx, leave := context.WithCancel(t.Context())
+		e.follow(ctx, "test.branch", branchArgs)
 		want := func(when string, n int32) {
 			t.Helper()
-			synctest.Wait()
-			if got := calls.Swap(0); got != n {
-				t.Errorf("%s: %d calls, want %d", when, got, n)
+			if got := reads(); got != n {
+				t.Errorf("%s: %d reads, want %d", when, got, n)
 			}
 		}
-		time.Sleep(time.Minute)
+		want("at first", 1)
+		time.Sleep(time.Minute + 300*time.Millisecond)
 		want("before anything changed", 0)
 		change[0]()
 		want("at the first change", 1)
@@ -907,22 +928,50 @@ func TestPaced(t *testing.T) {
 			change[1]()
 		}
 		want("within the interval", 0)
-		time.Sleep(time.Second)
+		time.Sleep(700*time.Millisecond - time.Nanosecond)
+		want("just before its end", 0)
+		time.Sleep(time.Nanosecond)
 		want("at its end", 1)
 		time.Sleep(time.Minute)
 		want("later", 0)
 		change[1]()
 		want("after a while", 1)
 		change[1]()
-		cancel()
+		leave()
 		time.Sleep(time.Minute)
 		want("after the watch ended", 0)
+	})
+}
 
-		wrong := errors.New("cannot listen")
-		failing := func(context.Context, func()) error { return wrong }
-		if err := plugin.Paced(time.Second, source(0), failing)(t.Context(), func() {}); !errors.Is(err, wrong) {
-			t.Errorf("a change that cannot start: %v", err)
+// Looked reads only when a look finds something else than before the last read.
+func TestLooked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var there atomic.Value
+		there.Store("a")
+		e, reads := changing(t, func(b *bus.Bus) []plugin.Change {
+			return []plugin.Change{
+				plugin.Looked(func() string { return there.Load().(string) }, plugin.Every(time.Minute)),
+				plugin.On(b, func(e touched) bool { return e.branch == "topic" }),
+			}
+		})
+		e.follow(t.Context(), "test.branch", branchArgs)
+		want := func(when string, n int32) {
+			t.Helper()
+			if got := reads(); got != n {
+				t.Errorf("%s: %d reads, want %d", when, got, n)
+			}
 		}
+		want("at first", 1)
+		time.Sleep(time.Hour)
+		want("while nothing is different", 0)
+		there.Store("b")
+		time.Sleep(time.Hour)
+		want("after something else is there", 1)
+		there.Store("c")
+		e.touch("topic")
+		want("at a change that needs no look", 1)
+		time.Sleep(time.Hour)
+		want("after a read that has found what is there", 0)
 	})
 }
 

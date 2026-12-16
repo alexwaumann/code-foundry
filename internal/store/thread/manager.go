@@ -671,8 +671,9 @@ func (m *Manager) Get(_ context.Context, id string) (Thread, error) {
 	return Thread{}, m.notFound(id)
 }
 
-// rebuildLocked publishes a new snapshot. Callers hold m.mu.
-func (m *Manager) rebuildLocked() {
+// rebuildLocked publishes a new snapshot and the events of what changed in it. Callers hold
+// m.mu.
+func (m *Manager) rebuildLocked(events ...Event) {
 	out := make([]Thread, 0, len(m.recs))
 	for _, r := range m.recs {
 		out = append(out, r.s)
@@ -683,7 +684,7 @@ func (m *Manager) rebuildLocked() {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	m.snap.Store(&Snapshot{Threads: out, RetiredUsage: m.retired})
+	bus.Commit(m.opts.Bus, func() { m.snap.Store(&Snapshot{Threads: out, RetiredUsage: m.retired}) }, bus.Each(events)...)
 }
 
 // update applies fn to a record, optionally persists, rebuilds the snapshot, and
@@ -722,8 +723,7 @@ func (m *Manager) commitLocked(rec *record, persist bool) {
 			m.log.Error("persist thread", "thread", rec.s.ID, "err", err)
 		}
 	}
-	m.rebuildLocked()
-	bus.Publish[Event](m.opts.Bus, Updated{Thread: rec.s})
+	m.rebuildLocked(Updated{Thread: rec.s})
 	var subscribers []string
 	if m.subs != nil {
 		subscribers = m.subs.subscribersOf(rec.s.ID)
@@ -1461,21 +1461,29 @@ func (m *Manager) removeOne(ctx context.Context, id string) error {
 	if len(rec.s.Usage) > 0 {
 		m.retired = SumUsage(m.retired, rec.s.Usage)
 	}
+	// The subscriptions that go with it, a moment later, are a part of its removal.
+	defer bus.Begin(m.opts.Bus, func(event any) bool {
+		if _, ok := event.(SubscriptionsChanged); ok {
+			return true
+		}
+		e, ok := event.(Removed)
+		return ok && e.ID == id
+	})()
 	// The tombstone goes in before the event: a waiter that sees Removed finds it.
 	tomb := removedThread(rec.s, m.opts.Now().Round(0).Truncate(time.Millisecond))
 	m.removed.add(tomb)
-	m.rebuildLocked()
+	events := []Event{Removed{ID: id}}
+	if len(rec.s.Usage) > 0 {
+		events = append(events, RetiredUsage{Buckets: m.retired})
+	}
+	m.rebuildLocked(events...)
 	m.log.Info("thread removed", "thread", id, "name", rec.s.Name, "created_by", rec.s.CreatedBy)
 	if m.opts.Removed != nil {
 		m.opts.Removed(rec.s) // its worktrees nobody else has go (the daemon's archiveCleaner)
 	}
-	bus.Publish[Event](m.opts.Bus, Removed{ID: id})
 	m.tellSetupRemovedLocked(rec.s, tomb) // before forgetLocked deletes the subscriptions
 	m.forgetLocked(id, "removed")         // wake subscriptions (subscriptions.go)
 	m.releaseHeldLocked(rec.s.CreatedBy)
-	if len(rec.s.Usage) > 0 {
-		bus.Publish[Event](m.opts.Bus, RetiredUsage{Buckets: m.retired})
-	}
 	return nil
 }
 
