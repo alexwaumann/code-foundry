@@ -2,6 +2,7 @@ package bus
 
 import (
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -123,6 +124,49 @@ func TestMissed(t *testing.T) {
 		}
 		if s.Missed() {
 			t.Error("the same drops missed twice")
+		}
+	}
+}
+
+// A publisher that keeps going while Missed empties the queue can fill it again and drop
+// an event behind older ones. That drop must be reported too: a subscriber that rebuilt and
+// then applied the older events would end on them.
+func TestMissedReportsDropsDuringDrain(t *testing.T) {
+	const rounds, events, buffer = 5000, 200, 4
+	for round := range rounds {
+		b := New()
+		s := Subscribe[evA](b, buffer)
+		var state atomic.Int64
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for i := 1; i <= events; i++ {
+				state.Store(int64(i)) // the state changes before its event, as in every store
+				Publish(b, evA{N: i})
+			}
+		}()
+		view := 0
+		receive := func(ev evA) {
+			if s.Missed() {
+				view = int(state.Load())
+				return
+			}
+			view = ev.N
+		}
+		for running := true; running; {
+			select {
+			case ev := <-s.C():
+				receive(ev)
+			case <-done:
+				running = false
+			}
+		}
+		for len(s.C()) > 0 {
+			receive(<-s.C())
+		}
+		s.Close()
+		if view != events {
+			t.Fatalf("round %d: the subscriber ended on %d of %d", round, view, events)
 		}
 	}
 }

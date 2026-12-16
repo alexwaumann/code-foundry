@@ -56,19 +56,23 @@ func (s *Subscription[T]) Dropped() uint64 { return s.drops.Load() }
 // Missed reports whether events were dropped since it last said so, for a subscriber that
 // ignores some of what it receives: call it on every event, before looking at the event,
 // since a dropped one may have been the only one that mattered. When it returns true it has
-// also emptied the queue, and the subscriber rebuilds once from current state. That covers
-// the dropped events and the queued ones, as publishers change their state before they
-// publish. Another miss then takes another full queue, which bounds the rebuilds in a storm.
+// also discarded the backlog, and the subscriber rebuilds once from current state. That
+// covers the dropped and discarded events, as publishers change their state before they
+// publish. New arrivals during the drain stay queued for the next receive.
 //
 // Only the goroutine that receives from C may call it.
 func (s *Subscription[T]) Missed() bool {
-	if s.Dropped() == s.seen {
+	dropped := s.Dropped()
+	if dropped == s.seen {
 		return false
 	}
+	// Only acknowledge drops observed before draining. A producer can refill the
+	// queue and drop a newer update during the drain. In that case the remaining
+	// events could roll back the snapshot, so the next receive must resync again.
+	s.seen = dropped
 	for range len(s.ch) {
 		<-s.ch
 	}
-	s.seen = s.Dropped()
 	return true
 }
 

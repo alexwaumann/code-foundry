@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -24,14 +25,20 @@ func newProjectServer(t *testing.T) (*projecttest.Fake, codefoundryv1connect.Pro
 	t.Helper()
 	b := bus.New()
 	fake := projecttest.New(b)
-	route := NewProject(fake, b).Route()
+	return fake, serveProjects(t, fake, b)
+}
+
+// serveProjects serves a ProjectService over store and b, and returns a client of it.
+func serveProjects(t *testing.T, store ProjectStore, b *bus.Bus) codefoundryv1connect.ProjectServiceClient {
+	t.Helper()
+	route := NewProject(store, b).Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewUnstartedServer(mux)
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return fake, codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL)
+	return codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL)
 }
 
 func TestProjectUnaryAndErrorCodes(t *testing.T) {
@@ -293,6 +300,84 @@ func TestProjectWatchResyncsAfterDrops(t *testing.T) {
 		if s := stream.Msg().GetSnapshot(); s != nil && len(s.GetProjects()) == 3 {
 			return
 		}
+	}
+}
+
+// snapshotHook runs before and after around each read of the snapshot, so a test can
+// publish at a known point of a Watch. call counts the reads from 1.
+type snapshotHook struct {
+	*projecttest.Fake
+	before, after func(call int)
+	calls         int // the Watch handler's goroutine only
+}
+
+func (s *snapshotHook) Snapshot() *project.Snapshot {
+	s.calls++
+	s.before(s.calls)
+	snap := s.Fake.Snapshot()
+	s.after(s.calls)
+	return snap
+}
+
+// A resync snapshot is newer than the events still queued when one was dropped. Sent after
+// it, they would leave the client on the state before the dropped event.
+func TestProjectWatchResyncDiscardsQueuedEvents(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	b := bus.New()
+	fake := projecttest.New(b)
+	const last = watchBuffer + 1 // one more than the queue holds: the newest is dropped
+	store := &snapshotHook{
+		Fake: fake,
+		before: func(call int) {
+			if call == 1 {
+				for i := 1; i <= last; i++ {
+					fake.Put(project.Project{ID: "a", Name: fmt.Sprint(i)})
+				}
+			}
+		},
+		// Published once the resync snapshot is read, so only an event can bring it: what
+		// is queued after the discard must still arrive.
+		after: func(call int) {
+			if call == 2 {
+				fake.Put(project.Project{ID: "b", Name: "marker"})
+			}
+		},
+	}
+	stream, err := serveProjects(t, store, b).Watch(ctx, connect.NewRequest(&v1.WatchProjectsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stream.Close() }()
+
+	// The client's state, by applying what it receives in order, up to the marker.
+	names, snapshots := map[string]string{}, 0
+	for names["b"] == "" {
+		if !stream.Receive() {
+			t.Fatalf("stream ended before the marker: %v", stream.Err())
+		}
+		switch ev := stream.Msg(); {
+		case ev.GetSnapshot() != nil:
+			snapshots++
+			clear(names)
+			for _, p := range ev.GetSnapshot().GetProjects() {
+				names[p.GetId()] = p.GetName()
+			}
+		case ev.GetProjectUpdated() != nil:
+			names[ev.GetProjectUpdated().GetId()] = ev.GetProjectUpdated().GetName()
+		default:
+			t.Fatalf("unexpected event %v", ev)
+		}
+	}
+	if snapshots != 2 {
+		t.Errorf("%d snapshots, want the initial one and one resync", snapshots)
+	}
+	want := map[string]string{}
+	for _, p := range fake.Snapshot().Projects {
+		want[p.ID] = p.Name
+	}
+	if want["a"] != fmt.Sprint(last) || !maps.Equal(names, want) {
+		t.Errorf("client ended on %v, the store has %v", names, want)
 	}
 }
 
