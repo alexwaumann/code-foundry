@@ -1488,7 +1488,7 @@ export class World {
       if (e.event?.case === "pullRequestChanged") pullRequestChanged(this, e.event.value);
     },
     (e) => this.projectEvents.publish(e),
-    { setting: (key) => this.settings.value(key), projects: () => [...this.projects.values()] },
+    { setting: (key) => this.settings.value(key), projects: () => [...this.projects.values()], landed: (slug, headRef, baseRef) => { this.fetchAfterMerge(slug, headRef, baseRef); } },
   );
   /** EventService watchers that include UI intents (the hub subscribes the intents while there is one). */
   uiEventWatchers = 0;
@@ -6034,6 +6034,26 @@ export class World {
       return true;
     }
     return false;
+  }
+
+  /**
+   * The fetch that follows a merge by itself (daemon/merged_fetch.go): soon after the reply the
+   * checkouts of slug's projects count from the new base, and the merged branch's has landed.
+   * None with fetching turned off.
+   */
+  fetchAfterMerge(slug: string, headRef: string, baseRef: string): void {
+    if (baseRef === "" || this.settings.value("projects.fetch_interval_seconds") === "0") return;
+    const projects = [...this.projects.values()].filter((p) => p.githubSlug.toLowerCase() === slug.toLowerCase());
+    setTimeout(() => {
+      for (const p of projects) {
+        if (this.projects.get(p.id) !== p) continue; // removed, or the mock was reset
+        for (const w of p.worktrees) {
+          if (w.status.baseRef !== `origin/${baseRef}`) continue;
+          if (headRef !== "" && w.branch === headRef) w.baseMerged = true;
+          this.setCheckoutStatus(w.path, (was) => ({ baseBehind: (was.baseBehind ?? 0) + 1, ...(was.upstream === `origin/${baseRef}` ? { behind: was.behind + 1 } : {}) }));
+        }
+      }
+    }, 200);
   }
 
   // ---- Project API -----------------------------------------------------------------

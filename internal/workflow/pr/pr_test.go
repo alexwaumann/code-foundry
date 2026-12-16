@@ -3,6 +3,7 @@ package pr
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -106,9 +107,18 @@ type fakeGitHub struct {
 
 	mu       sync.Mutex
 	notified []string // "slug|branch"
+	opened   []string // "slug#number"
+	openErr  error
 }
 
 func (f *fakeGitHub) CachedPullRequests() []gh.PullRequest { return f.prs }
+
+func (f *fakeGitHub) PullRequestOpened(_ context.Context, slug string, number int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.opened = append(f.opened, fmt.Sprintf("%s#%d", slug, number))
+	return f.openErr
+}
 
 func (f *fakeGitHub) NotifyBranchChanged(_ context.Context, slug, branch string) {
 	f.mu.Lock()
@@ -265,6 +275,7 @@ func TestCreate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			w := newWorld(t, map[string]operation.Result{"gh pr create": tt.gh}).onFeat(t)
+			w.github.openErr = errors.New("offline") // which fails nothing
 			tt.opts.WorktreePath = w.dir
 			op := done(t)(w.prs.Create(t.Context(), tt.opts))
 			wantOp(t, op, true, tt.summary, prURL42)
@@ -287,6 +298,9 @@ func TestCreate(t *testing.T) {
 			}
 			w.wantEvents(t, op)
 			w.wantAfter(t, []string{"AfterOperation " + w.dir}, []string{"me/a|feat"})
+			if got := w.github.opened; !slices.Equal(got, []string{"me/a#42"}) {
+				t.Errorf("listed %q, want the pull request once", got)
+			}
 		})
 	}
 }

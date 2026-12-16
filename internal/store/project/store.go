@@ -242,6 +242,10 @@ type Git struct {
 	pollNudge  chan struct{}
 	fetchNudge chan struct{}
 	fetchWake  chan struct{}
+	// fetchLoop says that fetching is on; asked are the fetches wanted before their time
+	// (fetch_asked.go).
+	fetchLoop  bool
+	asked      askedFetches
 	wakeCfg    *wakeConfig
 	loopTimers func(name string, d time.Duration) tierTimer
 
@@ -370,6 +374,7 @@ func Start(ctx context.Context, opts Options) (*Git, error) {
 	if t := tiers(opts.FetchInterval, opts.IdleFetchInterval, DefaultFetchInterval, DefaultIdleFetchInterval); t.live > 0 {
 		// Every project is due in the first round (zero seed), shortly after start.
 		s := newTierSched(t, time.Time{})
+		s.sooner, g.fetchLoop = g.asked.pace, true
 		g.wg.Go(func() {
 			g.tierLoop(ctx, "fetch", s, min(t.live, firstFetchDelay), g.fetchNudge, g.fetchWake, g.fetchAsync, nil)
 		})
@@ -778,6 +783,7 @@ func (g *Git) Unregister(ctx context.Context, id string) error {
 	g.snapCache.forget(id)
 	g.forgetDetails(id)
 	g.fetches.forget(id)
+	g.asked.forget(id)
 	g.log.Info("project unregistered", "id", id)
 	g.commitGitStatus(id, "", func(*Snapshot) []Event { return []Event{ProjectRemoved{ID: id}} })
 	return nil
@@ -1811,14 +1817,14 @@ const firstFetchDelay = 10 * time.Second
 // among those, which it gives up while another fetch or pull runs in the repository. It
 // gives way to whoever would have to wait for it, and is then tried again an interval later:
 // on a network that does not answer it takes fetchTimeout to fail.
-func (g *Git) fetch(ctx context.Context, id string) {
+func (g *Git) fetch(ctx context.Context, id string) error {
 	st := g.project(id)
 	if st == nil {
-		return
+		return nil
 	}
 	m := st.meta.Load()
 	if m.OriginURL == "" || m.Error != "" {
-		return
+		return nil
 	}
 	err := g.repos.DoBackground(ctx, m.Path, repolock.RemoteRefs, func(ctx context.Context) error {
 		ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
@@ -1837,10 +1843,11 @@ func (g *Git) fetch(ctx context.Context, id string) {
 			// push) were suppressed; run a low-priority jobBase so none are lost.
 			g.sched.requestPrio(jobKey{kind: jobBase, projectID: id}, prioLow)
 		}
-		return
+		return err
 	}
 	// Record fetch completion before afterFetch so FSEvents from our own FETCH_HEAD /
 	// remote-ref writes coalesce with afterFetch instead of triggering a second round.
 	g.fetches.markFetched(id, time.Now())
 	g.afterFetch(ctx, id)
+	return nil
 }

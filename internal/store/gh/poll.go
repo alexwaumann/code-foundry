@@ -535,9 +535,20 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 		branchShown[branchKey{st.Slug, st.HeadRef}] = st
 	}
 
+	for _, k := range s.branches.dropOpened(now) {
+		st, _ := s.branches.get(k)
+		branchShown[k] = st
+	}
+
 	var repoChanged []string
 	dashChanged := s.updateLists(searchedDashboard, func(n *Snapshot, _ viewpoint) {
 		s.polledLists.dashboard, s.polledLists.failed, s.polledLists.elsewhere = newDash, failed, elsewhere
+		// One that was found on its branch, or by itself, before the searches have it.
+		for _, p := range fetched {
+			if s.justOpened(p, login, now) {
+				s.marks.open(fullKey{strings.ToLower(n.LocalRepo(p.Repo)), p.Number}, p.ID, s.polledLists, now)
+			}
+		}
 		n.Dashboard.FetchedAt, n.Dashboard.LastError = now, newDash.LastError
 		if stats != nil {
 			n.Dashboard.Stats = *stats
@@ -715,9 +726,13 @@ func dashboardLists(d Dashboard) [][]PullRequest {
 // node ids of those that are not what was shown.
 func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint, changed map[string]bool) (map[string]PullRequest, error) {
 	out, news := map[string]PullRequest{}, map[string]bool{}
+	var merged []PullRequest
 	defer func() {
 		maps.Copy(changed, news)
 		s.announceDetails(news, fullKey{})
+		for _, p := range merged {
+			s.announceMerged(p, false)
+		}
 	}()
 	var open, closed []string
 	for _, f := range need {
@@ -747,8 +762,12 @@ func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint, changed 
 			out[id] = p
 			a := readAnswer(p, seq, at)
 			a.poll = true
-			if s.records.observe(fullKey{}, a).changed {
+			o := s.records.observe(fullKey{}, a)
+			if o.changed {
 				news[id] = true
+			}
+			if o.merged {
+				merged = append(merged, o.pr)
 			}
 			s.cycle.details++
 		}

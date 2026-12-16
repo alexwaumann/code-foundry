@@ -73,10 +73,21 @@ type tierSched struct {
 	// reconcile just refreshed everything).
 	seed time.Time
 	last map[string]time.Time
+	// sooner shortens the intervals for what was asked for; nil for a loop that nobody asks.
+	sooner func(every func(string) time.Duration) func(string) time.Duration
 }
 
 func newTierSched(t tier, seed time.Time) *tierSched {
 	return &tierSched{tier: t, seed: seed, last: map[string]time.Time{}}
+}
+
+// pace is every project's interval at now.
+func (s *tierSched) pace(g *Git, now time.Time) func(string) time.Duration {
+	every := g.projectPace(s.tier, now)
+	if s.sooner != nil {
+		every = s.sooner(every)
+	}
+	return every
 }
 
 func (s *tierSched) lastRun(id string) time.Time {
@@ -170,7 +181,7 @@ func (g *Git) tierLoop(ctx context.Context, name string, s *tierSched, first tim
 		}
 		ids := g.projectIDs()
 		s.forget(ids)
-		pace := g.projectPace(s.tier, g.now())
+		pace := s.pace(g, g.now())
 		for _, id := range ids {
 			if ctx.Err() != nil {
 				return
@@ -190,7 +201,7 @@ func (g *Git) tierLoop(ctx context.Context, name string, s *tierSched, first tim
 			t.Reset(first)
 			continue
 		}
-		w := s.wait(ids, g.projectPace(s.tier, now), now)
+		w := s.wait(ids, s.pace(g, now), now)
 		if extra != nil {
 			w = min(w, extra(now))
 		}

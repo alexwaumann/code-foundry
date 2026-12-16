@@ -333,7 +333,7 @@ func TestHotPollZeroWastedPolls(t *testing.T) {
 		g.edit("PR_a", func(p *PullRequest) {
 			p.Checks = CheckRollup{State: RollupPending, Total: 2, Pending: 2}
 		})
-		mergedPR := fakePR("PR_merged", "o/r", 2, t0)
+		mergedPR := fakePR("PR_merged", "o/r", 4, t0)
 		mergedPR.State = PullRequestMerged
 		mergedPR.MergedAt = t0
 		mergedPR.Checks = CheckRollup{State: RollupPending, Total: 2, Pending: 2}
@@ -345,7 +345,7 @@ func TestHotPollZeroWastedPolls(t *testing.T) {
 		s := startHotStore(t, f, b, nil)
 
 		// Opening an already-merged PR never triggers hot polling.
-		if _, err := s.FullPullRequest(ctx, "o/r", 2, false); err != nil {
+		if _, err := s.FullPullRequest(ctx, "o/r", 4, false); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(80 * time.Millisecond)

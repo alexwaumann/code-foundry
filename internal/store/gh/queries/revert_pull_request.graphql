@@ -1,7 +1,8 @@
 # Opens a pull request that reverts a merged one (RevertPullRequest). GitHub creates the
-# revert branch and the pull request with its default title and body.
+# revert branch and the pull request with its default title and body. The answer has what a
+# row of a list has of the new one: the searches do not find it for a minute or so.
 mutation RevertPullRequest($id: ID!) {
   revertPullRequest(input: { pullRequestId: $id }) {
-    revertPullRequest { number url }
+    revertPullRequest { ...PullRequestDetail }
   }
 }

@@ -176,6 +176,10 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 			s.unsure(ctx, k)
 		}
 		res = s.finishMerge(ctx, k, &d, r, res)
+		if p, ok := s.records.get(k); ok && res.Merged {
+			// With the branch dealt with, so that a fetch finds it gone too.
+			s.announceMerged(p, true)
+		}
 		s.log.Info("gh pull request merged", "pr", k.String(), "method", r.Method, "merged", res.Merged,
 			"sha", res.SHA, "branch_deleted", res.BranchDeleted)
 		return res, nil

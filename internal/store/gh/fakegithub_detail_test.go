@@ -17,6 +17,10 @@ type fakeDetail struct {
 	// revertRefusal, when set, is the GraphQL error type every RevertPullRequest gets
 	// (FORBIDDEN: the viewer cannot push).
 	revertRefusal string
+	// revertAnswer, when set, changes what a revert that was made answers with.
+	revertAnswer func(pr map[string]any, errs *[]map[string]any) any
+	// now is when a pull request is opened; time.Now when nil.
+	now func() time.Time
 	// merge is the merge button's state (fakegithub_merge_test.go).
 	merge fakeMerge
 	// state is the draft and auto-merge state (fakegithub_draft_test.go).
@@ -72,6 +76,14 @@ func (g *fakeGitHub) detailOp(op string, vars map[string]any, data map[string]an
 		*errs = append(*errs, map[string]any{"type": "NOT_FOUND", "path": []any{alias}, "message": msg})
 	}
 	switch op {
+	case "PullRequest":
+		p := g.findPR(vars["owner"].(string), vars["name"].(string), vars["number"].(int))
+		if p == nil {
+			data["repository"] = map[string]any{"pullRequest": nil}
+			notFound("repository", fmt.Sprintf("Could not resolve to a PullRequest with the number of %d.", vars["number"]))
+			return
+		}
+		data["repository"] = map[string]any{"pullRequest": prJSON(p)}
 	case "Checks":
 		owner, name, ref := vars["owner"].(string), vars["name"].(string), vars["ref"].(string)
 		slug := strings.ToLower(owner + "/" + name)
@@ -182,9 +194,29 @@ func (g *fakeGitHub) detailOp(op string, vars map[string]any, data map[string]an
 		}
 		g.detail.reverted = append(g.detail.reverted, id)
 		n := 900 + len(g.detail.reverted)
-		data["revertPullRequest"] = map[string]any{"revertPullRequest": map[string]any{
-			"number": n, "url": fmt.Sprintf("https://github.com/%s/pull/%d", p.Repo, n)}}
+		opened := prJSON(g.openPR(p.Repo, n, fmt.Sprintf("revert-%d-%s", p.Number, p.HeadRef)))
+		var answer any = opened
+		if g.detail.revertAnswer != nil {
+			answer = g.detail.revertAnswer(opened, errs)
+		}
+		data["revertPullRequest"] = map[string]any{"revertPullRequest": answer}
 	}
+}
+
+// openPR opens a pull request of the viewer's. Its branch and who asks for it have it at once,
+// the searches do not. Called with g.mu held.
+func (g *fakeGitHub) openPR(repo string, number int, head string) *PullRequest {
+	now := time.Now
+	if g.detail.now != nil {
+		now = g.detail.now
+	}
+	p := fakePR(fmt.Sprintf("PR_%d", number), repo, number, now().UTC())
+	p.CreatedAt, p.HeadRef, p.Author = p.UpdatedAt, head, g.viewer.Login
+	p.Mergeable, p.MergeStateStatus, p.Checks = MergeableUnknown, "UNKNOWN", CheckRollup{}
+	g.prs[p.ID] = &p
+	k := repo + "\x00" + head
+	g.branches[k] = append([]string{p.ID}, g.branches[k]...)
+	return &p
 }
 
 func requestsJSON(p *PullRequest) map[string]any {

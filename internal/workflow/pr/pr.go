@@ -44,9 +44,12 @@ type Git interface {
 	Do(ctx context.Context, j gitops.Job) (operation.Op, error)
 }
 
-// GitHub is what the GitHub store knows without asking GitHub. *gh.Store implements it.
+// GitHub is the part of the GitHub store that the workflows need. *gh.Store implements it.
 type GitHub interface {
+	// CachedPullRequests are those the store knows, without asking GitHub.
 	CachedPullRequests() []gh.PullRequest
+	// PullRequestOpened returns once a pull request that was just created is in the lists.
+	PullRequestOpened(ctx context.Context, slug string, number int) error
 }
 
 // Desktop opens a URL as a step of a running operation. *desktop.Manager implements it.
@@ -114,7 +117,30 @@ func (c *Coordinator) create(ctx context.Context, x *gitops.Run, o CreateOptions
 		// The branch is on GitHub now, whatever became of the rest.
 		return "", "", fmt.Errorf("%s, but creating the pull request failed: %w", pushed, reason(err))
 	}
+	if err == nil {
+		c.list(ctx, x, url)
+	}
 	return summary, url, err
+}
+
+// listTime is how long Create waits for its pull request to be in the lists. It exists by
+// then, so nothing of that fails the operation: the store goes on reading it, and the poll
+// that follows every push finds it too.
+const listTime = 5 * time.Second
+
+// list has the GitHub store read the pull request at url, so that whoever hears that the
+// operation is done finds it in the lists.
+func (c *Coordinator) list(ctx context.Context, x *gitops.Run, url string) {
+	_, n := findURL(url)
+	number, err := strconv.Atoi(n)
+	if err != nil {
+		return // gh did not say which it is
+	}
+	ctx, cancel := context.WithTimeout(ctx, listTime)
+	defer cancel()
+	if err := c.opts.GitHub.PullRequestOpened(ctx, x.GitHubSlug, number); err != nil {
+		x.Note("# reading the new pull request failed: %v", err)
+	}
 }
 
 // lookTime is how much of the operation's time is kept from gh pr create, for what follows

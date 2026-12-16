@@ -76,8 +76,9 @@ What each answer about the whole project means:
 Each checkout has a `state` too. `stale` means that the last read failed: `status` is the one
 before it, from `readAt`, and `error` says why. A `current` status has no time, because
 Code Foundry follows the files and keeps it up to date. A watch is therefore called only
-when something differs. The counts of commits to pull are as of the last fetch,
-which Code Foundry repeats every 2 to 15 minutes.
+when something differs. The counts of commits to pull and `status.base` are as of
+the last fetch. Code Foundry repeats it every 2 to 15 minutes, and does it soon after a pull
+request was merged in the app too, unless fetching is turned off.
 
 Reading and watching start no Git command, so a page can watch every project it shows.
 The result has no threads and no pull requests. For the pull requests

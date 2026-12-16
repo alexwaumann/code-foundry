@@ -155,10 +155,15 @@ func (s *Store) announceDetails(changed map[string]bool, skip fullKey) {
 	}
 }
 
-// show is announce for one pull request.
+// show is announce for one pull request, of which something else than a poll told. It is in
+// the lists by then also if it was just opened.
 func (s *Store) show(skip fullKey, o observed) {
 	if o.changed {
+		s.listOpened(o.pr)
 		s.announce(map[string]bool{o.pr.ID: true}, skip)
+	}
+	if o.merged {
+		s.announceMerged(o.pr, false)
 	}
 }
 
@@ -178,6 +183,7 @@ func (s *Store) pruneRecords() {
 	}
 	s.snapMu.Unlock()
 	eachKnownPullRequest(lists.dashboard, &s.branches, func(p PullRequest) { held[p.ID] = true })
+	add(s.branches.openedNow()...)
 	add(lists.projects.Open.PullRequests...)
 	add(lists.projects.Merged.PullRequests...)
 	s.full.mu.Lock()

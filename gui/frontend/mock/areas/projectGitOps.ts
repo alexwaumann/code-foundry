@@ -186,11 +186,11 @@ function createPROp(world: World, path: string): Promise<GitOp> {
     GitOpKind.PR_CREATE,
     `Create PR for ${label(t)}`,
     t,
-    () => ({
-      summary: "created pull request #128",
-      url: PR,
-      output: `${pushed}${PR}\n`,
-    }),
+    () => {
+      // Coordinator.list: whoever hears that the operation is done finds it in the lists.
+      world.gh.createPullRequest("alexwaumann/code-foundry", 128, "Sidebar tree", t.branch, worktreeAt(world, t.path)?.wt.head ?? "");
+      return { summary: "created pull request #128", url: PR, output: `${pushed}${PR}\n` };
+    },
     () => ({
       summary: `pushed ${t.branch} to origin (new branch), but creating the pull request failed: ${refusal}`,
       output: `${pushed}pull request create failed: ${refusal}\n(exit 1)\n`,

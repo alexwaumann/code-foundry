@@ -166,6 +166,7 @@ func (s *Store) cachedByRef() map[PullRequestRef]PullRequest {
 	snap := s.Snapshot()
 	var rows []PullRequest
 	eachKnownPullRequest(snap.Dashboard, &s.branches, func(p PullRequest) { rows = append(rows, p) })
+	rows = append(rows, s.branches.openedNow()...)
 	s.records.fill(&rows)
 	out := make(map[PullRequestRef]PullRequest, len(rows))
 	for _, p := range rows {
