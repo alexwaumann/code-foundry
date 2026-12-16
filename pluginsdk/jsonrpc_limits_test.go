@@ -45,31 +45,41 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 // are dropped and reported, once per burst.
 func TestConnBoundsTheNotificationQueue(t *testing.T) {
 	release := make(chan struct{})
-	var handled atomic.Int32
+	var started, handled atomic.Int32
 	iss := &issues{}
 	r, w := io.Pipe()
 	c := NewConn(r, io.Discard, ConnOptions{
 		Notify: func(context.Context, string, json.RawMessage) {
+			started.Add(1)
 			<-release
 			handled.Add(1)
 		},
 		OnIssue: iss.add,
 	})
 	defer func() { _ = c.Close() }()
-	const sent = MaxNotifications + 500
-	go func() {
-		for range sent {
+	send := func(n int) {
+		for range n {
 			_, _ = io.WriteString(w, `{"jsonrpc":"2.0","method":"n","params":{}}`+"\n")
 		}
-		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","method":"last"}`+"\n")
-	}()
-	waitFor(t, "a drop", func() bool { return iss.has("dropping notifications") })
-	close(release)
-	waitFor(t, "the queue to drain", func() bool { return iss.has("dropped") && iss.has("notifications while the queue was full") })
-	waitFor(t, "the last notification", func() bool { return handled.Load() > MaxNotifications })
-	if n := handled.Load(); n >= sent || n < MaxNotifications {
-		t.Errorf("handled %d of %d", n, sent)
 	}
+	// One is with the handler, which holds it until every other one is queued or dropped: a
+	// handler let go earlier makes room while the rest still comes.
+	send(1)
+	waitFor(t, "the handler", func() bool { return started.Load() == 1 })
+	const over = 500
+	send(MaxNotifications + over)
+	waitFor(t, "the drops", func() bool {
+		c.nmu.Lock()
+		defer c.nmu.Unlock()
+		return c.ndropped == over
+	})
+	close(release)
+	waitFor(t, "the queue to drain", func() bool { return handled.Load() == 1+MaxNotifications })
+	if want := fmt.Sprintf("dropped %d notifications while the queue was full", over); !iss.has(want) {
+		t.Errorf("no report %q", want)
+	}
+	send(1)
+	waitFor(t, "one sent after the burst", func() bool { return handled.Load() == 2+MaxNotifications })
 	n := 0
 	for _, m := range iss.all {
 		if strings.Contains(m, "dropping notifications") {
