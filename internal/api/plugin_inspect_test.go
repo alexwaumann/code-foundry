@@ -30,7 +30,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 		want  []string
 		fail  bool
 	}{
-		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"arguments":{"thread.pin":["pinned"]}`, `"actions":["open-thread"]`}, false},
+		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"arguments":{"thread.get":["id"],"thread.pin":["pinned"]}`, `"actions":["open-thread"]`}, false},
 		{"read", map[string]string{"read": "thread.get", "version": "7", "select": "name,id"}, "", []string{`"data":{"name":"ready"}`}, false},
 		{"invoke", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, "", []string{`"asked":true`, `"message":"approval pending"`}, false},
 		{"navigate", map[string]string{"invoke": "surface.open", "args": `{"surface":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},

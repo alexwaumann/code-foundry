@@ -675,7 +675,7 @@ export interface ReadTypes {
   "thread.commands.builtin": [Record<string, never>, BuiltinCommands];
   /** One thread, with the same fields as in thread.list. */
   "thread.get": [{
-    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    /** The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one. */
     id?: string;
   }, ThreadSummary];
   /** One item of a conversation, with nothing cut. Select the field you need of one that is large. */

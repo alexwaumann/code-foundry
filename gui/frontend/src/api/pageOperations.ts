@@ -8,6 +8,8 @@ export interface PageArg {
   min?: number;
   /** The most characters a text may have. It may then take more room than the arguments share. */
   max?: number;
+  /** A thread's id. One that is left out is the thread of the plugin's tab, and there has to be one. */
+  thread?: true;
   /** An object's members. */
   fields?: Readonly<Record<string, PageArg>>;
 }
@@ -869,7 +871,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["thread.archive", {
     kind: "action", watch: false, needs: "thread", args: {
-      id: { type: "string", required: false },
+      id: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
   }],
@@ -897,8 +899,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["thread.get", {
-    kind: "read", watch: true, prefetch: true, needs: "thread", args: {
-      id: { type: "string", required: false },
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
   }],
@@ -945,7 +947,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.pin", {
     kind: "action", watch: false, needs: "thread", args: {
       pinned: { type: "boolean", required: true },
-      id: { type: "string", required: false },
+      id: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
   }],
@@ -981,7 +983,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.rename", {
     kind: "action", watch: false, needs: "thread", args: {
       name: { type: "string", required: true },
-      id: { type: "string", required: false },
+      id: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
   }],

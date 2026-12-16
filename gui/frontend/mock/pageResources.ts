@@ -22,7 +22,7 @@ export interface PageCaller {
   view: string;
   /** Throws when the page may not read, or not any more. */
   check: () => void;
-  /** The thread it is in, or that its arguments name, of a caller without a page (areas/data.ts). */
+  /** The thread of a plugin's tab, or that a caller without a page is in or names (areas/data.ts). */
   thread?: string;
 }
 interface Query { resource: string; argsJson: string; prefetch?: boolean; select?: string[] }
@@ -37,7 +37,7 @@ export async function pageResource(world: World, caller: PageCaller, { resource,
 }
 
 async function wholeValue(world: World, { path, view, check, thread }: PageCaller, { resource, argsJson }: Query, signal: AbortSignal): Promise<unknown> {
-  const args = declaredArgs(resource, argsJson);
+  const args = declaredArgs(resource, argsJson, thread);
   const answer = pageReads.get(resource);
   if (!answer) throw pageReadFailed(`${resource} is unavailable`);
   let value: unknown;

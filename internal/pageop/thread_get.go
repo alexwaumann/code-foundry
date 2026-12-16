@@ -19,9 +19,9 @@ func init() {
 // threadGet is one thread. Like a command, it also takes the end of an id.
 type threadGet struct{ Deps }
 
-func (threadGet) Normalize(a *pageapi.OnThread) error { return needID((*string)(&a.ID)) }
+func (threadGet) Normalize(a *pageapi.ThreadGetArgs) error { return needID((*string)(&a.ID)) }
 
-func (p threadGet) Read(ctx context.Context, a pageapi.OnThread) (json.RawMessage, error) {
+func (p threadGet) Read(ctx context.Context, a pageapi.ThreadGetArgs) (json.RawMessage, error) {
 	t, ok := p.Threads.Snapshot().Thread(string(a.ID))
 	if !ok {
 		id, err := command.ResolveThread(ctx, p.Thread, "id", string(a.ID))
@@ -39,6 +39,6 @@ func (p threadGet) Read(ctx context.Context, a pageapi.OnThread) (json.RawMessag
 	return p.Threads.row(t)
 }
 
-func (p threadGet) Changes(a pageapi.OnThread) []plugin.Change {
+func (p threadGet) Changes(a pageapi.ThreadGetArgs) []plugin.Change {
 	return []plugin.Change{calm(plugin.On(p.Bus, func(e thread.Event) bool { return strings.HasSuffix(threadOf(e), string(a.ID)) }))}
 }

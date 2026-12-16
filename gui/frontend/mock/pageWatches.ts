@@ -40,7 +40,7 @@ class Session {
     try {
       const caller = this.caller(resource);
       const selected = declaredSelection(resource, select);
-      const key = JSON.stringify([resource, declaredArgs(resource, argsJson)]);
+      const key = JSON.stringify([resource, declaredArgs(resource, argsJson, caller.thread)]);
       if (this.watches.size >= maxWatches) throw pageReadFailed(`this page already has ${String(maxWatches)} watches, the most it may have; end some, or watch only what is in view`, "too-many");
       const there = this.feeds.get(key);
       const feed: Feed = there ?? { key, stop: new AbortController(), watches: new Set() };

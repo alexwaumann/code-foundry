@@ -225,12 +225,12 @@ it("has one thread, null until it is known and undefined where there is none", a
   expect(result.current).toBeUndefined();
   rerender("a");
   expect(result.current).toBeNull();
-  expect(sent("watchResource")[0]).toMatchObject({ command: "thread.list", args: { ids: ["a"], limit: 1 } });
-  say([ids()[0], { threads: [{ id: "a", name: "One" }] }]);
+  expect(sent("watchResource")[0]).toMatchObject({ command: "thread.get", args: { id: "a" } });
+  say([ids()[0], { id: "a", name: "One" }]);
   expect(result.current).toEqual({ id: "a", name: "One" });
   fail(ids()[0], "unavailable");
   expect(result.current).toEqual({ id: "a", name: "One" });
-  say([ids()[0], { threads: [] }]);
+  fail(ids()[0], "not-found");
   expect(result.current).toBeUndefined();
   rerender("b");
   expect(result.current).toBeNull();

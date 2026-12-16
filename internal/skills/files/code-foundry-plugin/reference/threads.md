@@ -9,7 +9,7 @@ what `select` and a failure's `code` are. All fields, with what each means, are 
 | Read | Arguments | Data |
 | --- | --- | --- |
 | "thread.list" | All optional, see below. | `threads`, and `total` without the limit. |
-| "thread.get" | `{ id }`. A linked view may leave it out. | One thread, with the same fields. |
+| "thread.get" | `{ id }`, any thread's. A linked view may leave it out for its own. | One thread, with the same fields. |
 | "thread.pending" | `{ id? }` | What threads wait for the user to answer. |
 | "thread.transcript" | `{ id, limit?, before?, after?, agent?, kinds? }` | The conversation, a page at a time. |
 | "thread.item" | `{ id, itemId }` | One item of it, with nothing cut. Not to watch. |

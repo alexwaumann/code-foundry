@@ -247,6 +247,8 @@ export interface PageArg {
   min?: number;
   /** The most characters a text may have. It may then take more room than the arguments share. */
   max?: number;
+  /** A thread's id. One that is left out is the thread of the plugin's tab, and there has to be one. */
+  thread?: true;
   /** An object's members. */
   fields?: Readonly<Record<string, PageArg>>;
 }
@@ -305,6 +307,9 @@ func arg(f pageapi.Field) string {
 	more := ""
 	if values := pageapi.Values(t); values != nil {
 		more = fmt.Sprintf(", values: [%s]", quoteAll(values, ", "))
+	}
+	if t == reflect.TypeFor[pageapi.Thread]() {
+		more = ", thread: true"
 	}
 	if f.Min != nil {
 		more += fmt.Sprintf(", min: %d", *f.Min)

@@ -64,11 +64,14 @@ func maxOf(tag reflect.StructTag) int {
 
 // Thread is a thread's id among an operation's arguments. The host puts it there, so that the
 // provider knows the thread like any other argument and pages of two threads never share a
-// read. A plugin's page cannot give one.
+// read.
 //
-// An operation that Needs a LinkedThread embeds OnThread. One that only takes its default from
-// the thread has an optional field of its own (omitempty): the tab's thread, or "" without
-// one, and always "" for a page that is not a plugin's.
+// An operation that Needs a LinkedThread embeds OnThread, and a plugin's page cannot give
+// another thread than its tab's. One on a thread that is open to AnyPage has a required field of
+// its own, which any page may give and which is otherwise the tab's thread; without either the
+// host refuses the call. One that only takes its default from the thread has an optional field
+// (omitempty), which no page gives: the tab's thread, or "" without one, and always "" for a
+// page that is not a plugin's.
 type Thread string
 
 // OnThread is the argument of an operation on one thread.

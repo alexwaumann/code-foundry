@@ -409,10 +409,11 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 		return args, fmt.Errorf("%w: invalid %s arguments", ErrInvalidArgument, op.Name)
 	}
 	thread := pageapi.ThreadOf(&args)
-	if thread != nil && (call.plugin != "" || call.pageless && *thread == "") {
-		*thread = pageapi.Thread(call.thread)
+	named := op.NamesThread()
+	if thread != nil && (call.plugin != "" && !named || *thread == "") {
+		*thread = pageapi.Thread(call.thread) // "" for a trusted file
 	}
-	if op.Needs == pageapi.LinkedThread && (thread == nil || *thread == "") {
+	if (named || op.Needs == pageapi.LinkedThread) && (thread == nil || *thread == "") {
 		return args, fmt.Errorf("%w: %s needs a thread", ErrInvalidArgument, op.Name)
 	}
 	return args, nil

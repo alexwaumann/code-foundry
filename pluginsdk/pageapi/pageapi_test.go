@@ -58,8 +58,8 @@ func checkArgs(op Operation) error {
 		}
 	case len(threads) > 0 && op.Needs == InstalledPlugin:
 		return fmt.Errorf("an operation on the plugin has a thread")
-	case len(threads) > 1 || len(threads) == 1 && !threads[0].Optional:
-		return fmt.Errorf("a thread that is only a default is optional: %+v", threads)
+	case len(threads) > 1:
+		return fmt.Errorf("more than one thread: %+v", threads)
 	}
 	seen := map[string]bool{}
 	for _, f := range op.OutsideArgs() {
@@ -199,7 +199,7 @@ func TestThreadArguments(t *testing.T) {
 		{NewRead[may, None]("test", AnyPage).Operation, true, []string{"number"}, []string{"number"}},
 		{NewRead[None, None]("test", LinkedThread).Operation, false, nil, nil},
 		{NewRead[may, None]("test", LinkedThread).Operation, false, nil, nil},
-		{NewRead[must, None]("test", AnyPage).Operation, false, nil, nil},
+		{NewRead[must, None]("test", AnyPage).Operation, true, []string{"note", "id"}, []string{"note", "id"}},
 		{NewRead[may, None]("test", InstalledPlugin).Operation, false, nil, nil},
 	} {
 		if err := checkArgs(tc.op); (err == nil) != tc.ok {
@@ -409,9 +409,9 @@ func TestLookup(t *testing.T) {
 	if _, ok := Lookup("plugin.enable"); ok {
 		t.Error("plugin management is open to pages")
 	}
-	get, _ := Lookup("thread.get")
-	if got := Names(get.OutsideArgs()); len(get.Args()) != 0 || !slices.Equal(got, []string{"id"}) {
-		t.Errorf("thread.get takes %q outside a plugin, %v in one", got, get.Args())
+	archive, _ := Lookup("thread.archive")
+	if got := Names(archive.OutsideArgs()); len(archive.Args()) != 0 || !slices.Equal(got, []string{"id"}) {
+		t.Errorf("thread.archive takes %q outside a plugin, %v in one", got, archive.Args())
 	}
 	merge, _ := Lookup("pr.merge")
 	if got := Names(merge.Args()); !slices.Equal(got, []string{"repo", "number", "method", "headSha", "deleteBranch"}) {

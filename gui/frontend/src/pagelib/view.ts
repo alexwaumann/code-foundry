@@ -162,7 +162,6 @@ type DependentArgs = Narrowed<{
   "pr.review": PullRequestTarget & ReviewArgs;
   "pr.auto-merge": PullRequestTarget & AutoMergeArgs;
   "pr.checks": PullRequestTarget;
-  "thread.get": { id: string };
 }>;
 type ArgsOf<K extends keyof Declared> = K extends keyof DependentArgs ? DependentArgs[K] : Declared[K][0];
 /** Arguments without a required member can be left out altogether. */
@@ -478,9 +477,8 @@ export function useThreads(): readonly ThreadSummary[] | null {
 
 /** One thread with all its fields. Null while loading, undefined if absent. */
 export function useThread(id: string | undefined): ThreadSummary | null | undefined {
-  // Not "thread.get", which only a page of a thread has.
-  const { data } = useResource("thread.list", id ? { ids: [id], limit: 1 } : null);
+  const { data, code } = useResource("thread.get", id ? { id } : null);
   const connected = useSyncExternalStore(client.observe, () => view.getSnapshot() !== null);
   if (!id) return connected ? undefined : null;
-  return data ? data.threads[0] : null;
+  return code === "not-found" ? undefined : data ?? null;
 }

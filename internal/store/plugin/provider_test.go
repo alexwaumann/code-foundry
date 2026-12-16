@@ -36,6 +36,8 @@ var (
 	onBranch = pageapi.NewWatch[pageapi.PRBranchArgs, value]("test.branch", pageapi.AnyPage)
 	// onThread is a watch of one thread.
 	onThread = pageapi.NewWatch[threadArgs, value]("test.thread", pageapi.LinkedThread)
+	// anyThread is a watch of a thread that a page names, or else of its tab's.
+	anyThread = pageapi.NewWatch[threadArgs, value]("test.any-thread", pageapi.AnyPage)
 	// byDefault is a watch of a number that a page names, or else of its tab's thread.
 	byDefault = pageapi.NewWatch[defaultArgs, value]("test.default", pageapi.AnyPage)
 	// once is a read that cannot be watched.
@@ -249,7 +251,7 @@ func TestProviderArguments(t *testing.T) {
 }
 
 // An operation on a thread gets the thread among its arguments: the tab's for a plugin's
-// page, which cannot name another, and the one that a trusted file names. Pages of one
+// page, which names another only where any page may, and the one that a trusted file names. Pages of one
 // thread share a read and pages of two never do.
 func TestProviderOfAThread(t *testing.T) {
 	var reads atomic.Int32
@@ -258,6 +260,10 @@ func TestProviderOfAThread(t *testing.T) {
 			plugin.Watched(onThread, fake[threadArgs]{read: func(_ context.Context, a threadArgs) (value, error) {
 				reads.Add(1)
 				return value{Text: string(a.ID) + a.Note}, nil
+			}}),
+			plugin.Watched(anyThread, fake[threadArgs]{read: func(_ context.Context, a threadArgs) (value, error) {
+				reads.Add(1)
+				return value{Text: "any " + string(a.ID)}, nil
 			}}),
 			plugin.Watched(byDefault, fake[defaultArgs]{
 				normalize: func(a *defaultArgs) error {
@@ -313,6 +319,14 @@ func TestProviderOfAThread(t *testing.T) {
 		{"no default for a file", inFile, "test.default", `{}`, "", 6, "give a number"},
 		{"a file that names a default", inFile, "test.default", `{"thread":"s-1"}`, "", 6, `test.default does not accept "thread"`},
 		{"a page that names a default", inPlugin(one), "test.default", `{"thread":"s-2"}`, "", 6, `test.default does not accept "thread"`},
+
+		{"the tab's of any thread", inPlugin(one), "test.any-thread", `{}`, `{"text":"any s-1"}`, 7, ""},
+		{"the tab's by its name", inPlugin(one), "test.any-thread", `{"id":"s-1"}`, `{"text":"any s-1"}`, 7, ""},
+		{"another one than the tab's", inPlugin(one), "test.any-thread", `{"id":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
+		{"one without a tab's", inPlugin(board), "test.any-thread", `{"id":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
+		{"one from a file", inFile, "test.any-thread", `{"id":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
+		{"none without a tab's", inPlugin(board), "test.any-thread", `{}`, "", 8, "test.any-thread needs a thread"},
+		{"none from a file", inFile, "test.any-thread", `{}`, "", 8, "test.any-thread needs a thread"},
 	} {
 		ch, err := tc.watch(tc.name, tc.args)
 		if tc.err != "" {

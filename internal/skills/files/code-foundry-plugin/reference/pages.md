@@ -112,7 +112,7 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 
 | Read | Arguments |
 | --- | --- |
-| `thread.list`, `thread.get` | Threads, also to watch. See `threads.md`. `thread.get` without arguments returns the linked thread. |
+| `thread.list`, `thread.get` | Threads, also to watch. See `threads.md`. `thread.get` without `id` is the linked thread. |
 | The other `thread.*` reads | What was said in a thread, what it waits for, its subagents, usage and so on. See `threads.md`. |
 | `project.list`, `workspace.list` | None. All of the app's. `reads.md` has these and those for one of them. |
 | `git.worktrees` | `{ projectId }`. A project's checkouts and their Git status, also to watch. See `git.md`. |

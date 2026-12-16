@@ -1582,7 +1582,7 @@ declare module "@cf/internal/pagelib/operations" {
       /** One thread, with the same fields as in thread.list. */
       "thread.get": [
           {
-              /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+              /** The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one. */
               id?: string;
           },
           ThreadSummary
@@ -5985,9 +5985,6 @@ declare module "@cf/view" {
       "pr.review": PullRequestTarget & ReviewArgs;
       "pr.auto-merge": PullRequestTarget & AutoMergeArgs;
       "pr.checks": PullRequestTarget;
-      "thread.get": {
-          id: string;
-      };
   }>;
   type ArgsOf<K extends keyof Declared> = K extends keyof DependentArgs ? DependentArgs[K] : Declared[K][0];
   /** Arguments without a required member can be left out altogether. */
@@ -6273,7 +6270,7 @@ declare module "@cf/view" {
    * as that of usePreference. */
   export function useDraft<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void];
   /** @deprecated Removed: it gives no data. Use `useResource`. */
-  export function useEvent(source: string, _listener?: (event: never) => void): void;
+  export const useEvent: (source: string, listener?: (event: never) => void) => void;
   /**
    * The user's threads with all their fields, the last active first and the archived ones after the
    * others: up to 1000 of each. Null until they are there. For a list of your own, `useResource`

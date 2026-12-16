@@ -7,7 +7,7 @@ var (
 	// ThreadList is thread.list.
 	ThreadList = watch[ThreadFilter, ThreadListResult]("thread.list", AnyPage, "The user's threads, all or those a filter matches, the most recently active first. A watch hears of those threads alone, at most 10 times a second.")
 	// ThreadGet is thread.get.
-	ThreadGet = watch[OnThread, ThreadSummary]("thread.get", LinkedThread, "One thread, with the same fields as in thread.list.")
+	ThreadGet = watch[ThreadGetArgs, ThreadSummary]("thread.get", AnyPage, "One thread, with the same fields as in thread.list.")
 	// ProjectList is project.list.
 	ProjectList = watch[None, ProjectListResult]("project.list", AnyPage, "The user's projects. Their checkouts come from git.worktrees.")
 	// WorkspaceList is workspace.list.
@@ -23,6 +23,11 @@ var (
 	// ComposerStage is composer.stage.
 	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, "Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error.")
 )
+
+// ThreadGetArgs are thread.get's.
+type ThreadGetArgs struct {
+	ID Thread `json:"id" doc:"The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one."`
+}
 
 // ThreadFilter narrows thread.list. A thread has to match all that is given.
 type ThreadFilter struct {
