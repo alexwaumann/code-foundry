@@ -32,13 +32,16 @@ func (b gitopsGitHubBridge) NotifyBranchChanged(ctx context.Context, slug, branc
 	}
 }
 
-// configureUpdateSource applies daemon-level GitHub settings (configured gh path and
-// User-Agent) to update.Options.Source when it is a *update.GhSource.
-func configureUpdateSource(uo *update.Options, cfg settings.Settings) {
-	src, ok := uo.Source.(*update.GhSource)
-	if !ok {
-		return
+// configureUpdater applies daemon-level GitHub settings to what the updater uses: the
+// configured gh path to the release source and to the installer, which downloads with gh,
+// and the User-Agent to the source.
+func configureUpdater(uo *update.Options, cfg settings.Settings) {
+	ghPath := settings.ExpandedPath(cfg.Advanced.GhPath)
+	if src, ok := uo.Source.(*update.GhSource); ok {
+		src.Gh, src.UserAgent = ghPath, "code-foundry/"+version.Version
 	}
-	src.Gh = settings.ExpandedPath(cfg.Advanced.GhPath)
-	src.UserAgent = "code-foundry/" + version.Version
+	if inst, ok := uo.Installer.(update.ScriptInstaller); ok {
+		inst.Gh = ghPath
+		uo.Installer = inst
+	}
 }

@@ -38,6 +38,25 @@ func updateChannel(flag string) (update.Channel, error) {
 	return update.ParseChannel(settings.Read(filepath.Join(p.Home(), settings.FileName)).Update.Channel), nil
 }
 
+// releaseTools are what finds a release of repo, or in the local directory dir, and what
+// installs it. Both run the gh of advanced.gh_path, read from the settings file as
+// updateChannel reads the channel.
+func releaseTools(repo, dir string) (update.Source, update.ScriptInstaller, error) {
+	p, err := paths.Resolve()
+	if err != nil {
+		return nil, update.ScriptInstaller{}, err
+	}
+	gh := settings.ExpandedPath(settings.Read(filepath.Join(p.Home(), settings.FileName)).Advanced.GhPath)
+	inst := update.ScriptInstaller{Repo: repo, ReleaseDir: dir, Gh: gh}
+	switch {
+	case dir != "":
+		return update.DirSource{Dir: dir}, inst, nil
+	case repo != "":
+		return &update.GhSource{Repo: repo, Gh: gh, UserAgent: "code-foundry/" + version.Version}, inst, nil
+	}
+	return nil, inst, errors.New("this build has no release repository; set " + version.EnvReleaseRepo + "=owner/name")
+}
+
 // runUpdate is `code-foundry update` (also `code-foundry --update`). With a daemon
 // running it hands the update to the daemon: the daemon downloads and stages it, and
 // `code-foundry app restart` installs it while restarting the daemon and the app
@@ -68,15 +87,9 @@ func runUpdate(ctx context.Context, cl *cli, args []string) error {
 		direct = why
 	}
 
-	repo, dir := version.Repo(), version.ReleaseDir()
-	var src update.Source
-	switch {
-	case dir != "":
-		src = update.DirSource{Dir: dir}
-	case repo != "":
-		src = &update.GhSource{Repo: repo, UserAgent: "code-foundry/" + version.Version}
-	default:
-		return errors.New("this build has no release repository; set " + version.EnvReleaseRepo + "=owner/name")
+	src, inst, err := releaseTools(version.Repo(), version.ReleaseDir())
+	if err != nil {
+		return err
 	}
 
 	// Compare against the install this CLI runs from, else (a dev CLI) the default app
@@ -115,10 +128,7 @@ func runUpdate(ctx context.Context, cl *cli, args []string) error {
 	}
 	fmt.Fprintf(cl.stdout, "Updating Code Foundry %s -> %s\n", installed, *tag)
 
-	inst := update.ScriptInstaller{
-		Repo: repo, ReleaseDir: dir,
-		Stdin: os.Stdin, Stdout: cl.stdout, Stderr: cl.stderr,
-	}
+	inst.Stdin, inst.Stdout, inst.Stderr = os.Stdin, cl.stdout, cl.stderr
 	if appDir != "" {
 		// Update this install, wherever it is.
 		inst.AppDir = appDir

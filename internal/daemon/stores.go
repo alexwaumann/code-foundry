@@ -301,7 +301,10 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 			return cmp.Or(s.settings.Settings().GitOps.EditorCommand, os.Getenv("CODE_FOUNDRY_EDITOR"))
 		},
 	})
-	s.prs = pr.New(pr.Options{Git: s.gitops, GitHub: s.gh, Desktop: s.desktop})
+	s.prs = pr.New(pr.Options{
+		Git: s.gitops, GitHub: s.gh, Desktop: s.desktop,
+		Gh: settings.ExpandedPath(cfg.Advanced.GhPath), // "": it looks for gh each time
+	})
 	s.terminal = terminal.New(terminal.Options{
 		Bus: s.bus, Logger: log.With("store", "terminal"), MaxScrollbackLines: uint(cfg.Appearance.ScrollbackLines),
 	})
@@ -477,7 +480,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 	uo := update.DefaultOptions(version.Version)
 	uo.Bus, uo.Log = s.bus, log.With("store", "update")
 	uo.Channel = update.ParseChannel(cfg.Update.Channel)
-	configureUpdateSource(&uo, cfg)
+	configureUpdater(&uo, cfg)
 	s.update = update.Start(ctx, uo)
 	applyUpdateChannel(s.settings, s.update)
 	s.dictation = openDictation(log.With("store", "dictation"), p, s.bus, s.settings)
