@@ -273,6 +273,8 @@ test("split rows: a click runs the row, the ellipsis opens its menu under the ro
     await action.focus();
     await page.keyboard.press("Enter");
     await expect.poll(runs).toBe(n);
+    // The run's tab takes the keyboard: the next Enter waits for that, or it goes to the terminal.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-terminal-host]") !== null)).toBe(true);
   }
   await page.waitForTimeout(300);
   await expect(c.locator('[data-testid="ti-action"][data-mark]')).toHaveCount(1);

@@ -116,6 +116,7 @@ test("nothing jumps between a thread and its subagent: the composer card and the
   // The same toggle and state: off here is off on the thread.
   await page.getByTestId("thread-info-toggle").click();
   await expect(page.getByTestId("thread-info")).toHaveCount(0);
+  await commandsCurrent(page); // Escape goes up once the view's own commands are listed
   await page.keyboard.press("Escape");
   await expectParent(page);
   await expect(page.getByTestId("thread-info")).toHaveCount(0);
