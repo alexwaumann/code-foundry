@@ -1,0 +1,135 @@
+package pageapi
+
+import "time"
+
+// Claude Code's skills and plugins. None of these asks the network: they give what the app read
+// last, which it does about once an hour.
+var (
+	// SkillInstalled is skill.installed.
+	SkillInstalled = watch[None, InstalledSkills]("skill.installed", AnyPage, "The skills and Claude Code plugins on this Mac, with the update each has.")
+	// SkillRegistries is skill.registries.
+	SkillRegistries = watch[None, MarketplaceList]("skill.registries", AnyPage, "The marketplaces that Claude Code has. readAt moves about once an hour.")
+	// SkillSearch is skill.search.
+	SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage, "A search of what the marketplaces offer, best match first. It searches what the app read last.")
+)
+
+// SkillKind is what sort of thing it is.
+type SkillKind string
+
+func (SkillKind) Values() []string { return prefixed("SKILL_KIND_", "UNSPECIFIED", "PLUGIN", "SKILL") }
+
+// SkillTier is who stands behind it. UNSPECIFIED is a public marketplace's.
+type SkillTier string
+
+func (SkillTier) Values() []string {
+	return prefixed("SKILL_TIER_", "UNSPECIFIED", "ENTERPRISE", "COMMUNITY")
+}
+
+// InstalledSkillState is how an installed one stands to its marketplace.
+type InstalledSkillState string
+
+func (InstalledSkillState) Values() []string {
+	return prefixed("INSTALLED_SKILL_STATE_", "UNSPECIFIED", "INSTALLED", "LOCAL", "MISSING")
+}
+
+// SkillEntryState is how one on offer stands to what is installed.
+type SkillEntryState string
+
+func (SkillEntryState) Values() []string {
+	return prefixed("SKILL_ENTRY_STATE_", "UNSPECIFIED", "NOT_INSTALLED", "ENABLED", "DISABLED")
+}
+
+// InstalledSkills is skill.installed's result.
+type InstalledSkills struct {
+	Installed    []InstalledSkill `json:"installed" doc:"By name."`
+	PluginsError string           `json:"pluginsError,omitempty" doc:"Why Claude Code's plugins could not be listed. Those here are from the last time they could."`
+}
+
+// InstalledSkill is a skill or a Claude Code plugin on this Mac.
+type InstalledSkill struct {
+	ID          string              `json:"id" doc:"name@marketplace for a plugin, the name for a skill."`
+	Kind        SkillKind           `json:"kind"`
+	Name        string              `json:"name"`
+	State       InstalledSkillState `json:"state" doc:"LOCAL: a folder that Code Foundry did not install. MISSING: one that it did, and that is gone."`
+	Enabled     bool                `json:"enabled,omitempty"`
+	Registry    string              `json:"registry,omitempty" doc:"The marketplace it came from."`
+	Path        string              `json:"path,omitempty" doc:"Its folder there."`
+	Tier        SkillTier           `json:"tier"`
+	Description string              `json:"description,omitempty"`
+	By          string              `json:"by,omitempty"`
+	Version     string              `json:"version,omitempty" doc:"A skill's is the day of its last commit, as YYYYMMDD."`
+	LastUpdated time.Time           `json:"lastUpdated,omitzero"`
+	Dir         string              `json:"dir,omitempty" doc:"Where it is on disk."`
+	Scope       string              `json:"scope,omitempty" doc:"A plugin's: user, project or local."`
+	Skills      []string            `json:"skills" doc:"The names of a plugin's skills."`
+	SetupScript string              `json:"setupScript,omitempty" doc:"Relative to dir."`
+	NeedsSetup  bool                `json:"needsSetup,omitempty" doc:"That script has not run as it is now."`
+	Update      *SkillOffer         `json:"update,omitempty" doc:"The marketplace's newer version, if it has one."`
+}
+
+// SkillOffer is a newer version.
+type SkillOffer struct {
+	Version     string    `json:"version"`
+	LastUpdated time.Time `json:"lastUpdated,omitzero"`
+	CommitSHA   string    `json:"commitSha,omitempty"`
+}
+
+// MarketplaceList is skill.registries' result.
+type MarketplaceList struct {
+	Registries          []Marketplace `json:"registries"`
+	Error               string        `json:"error,omitempty" doc:"Why they could not be listed. Those here are from the last time they could."`
+	ExpectedMarketplace string        `json:"expectedMarketplace" doc:"The one the app proposes when there is none."`
+}
+
+// Marketplace is one that Claude Code has.
+type Marketplace struct {
+	Name        string    `json:"name"`
+	Source      string    `json:"source" doc:"github, git or directory, for example."`
+	Repo        string    `json:"repo,omitempty" doc:"owner/name on GitHub."`
+	URL         string    `json:"url,omitempty" doc:"Without a user name or a password, if it has one."`
+	Ref         string    `json:"ref,omitempty"`
+	Dir         string    `json:"dir" doc:"Its checkout on this Mac."`
+	Owner       string    `json:"owner,omitempty"`
+	Plugins     int32     `json:"plugins" doc:"How many it offers."`
+	Skills      int32     `json:"skills" doc:"How many it offers outside of plugins."`
+	Shallow     bool      `json:"shallow,omitempty" doc:"The checkout has no history, so every date is that of its last commit."`
+	ReadAt      time.Time `json:"readAt,omitzero"`
+	RefreshedAt time.Time `json:"refreshedAt,omitzero" doc:"When it was last updated from its source since the app started."`
+	Error       string    `json:"error,omitempty" doc:"Why reading it failed. What it offers is then from before."`
+	Issues      []string  `json:"issues" doc:"What was left out of it, and why."`
+}
+
+// SkillSearchArgs are skill.search's.
+type SkillSearchArgs struct {
+	Query  string    `json:"query,omitempty" doc:"Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out."`
+	Kind   SkillKind `json:"kind,omitempty"`
+	Tier   SkillTier `json:"tier,omitempty"`
+	Limit  int       `json:"limit,omitempty" min:"1" doc:"50 if left out, 500 at most."`
+	Offset int32     `json:"offset,omitempty" min:"0" doc:"How many matches to skip."`
+}
+
+// SkillSearchResult is skill.search's result.
+type SkillSearchResult struct {
+	Entries []SkillEntry `json:"entries"`
+	Total   int32        `json:"total" doc:"How many match altogether."`
+}
+
+// SkillEntry is a skill or a plugin that a marketplace offers.
+type SkillEntry struct {
+	Kind             SkillKind       `json:"kind"`
+	Tier             SkillTier       `json:"tier"`
+	Name             string          `json:"name"`
+	Description      string          `json:"description,omitempty"`
+	By               string          `json:"by,omitempty"`
+	Version          string          `json:"version,omitempty" doc:"A skill's is the day of its last commit, as YYYYMMDD."`
+	DeclaredVersion  string          `json:"declaredVersion,omitempty" doc:"What a skill itself says its version is."`
+	LastUpdated      time.Time       `json:"lastUpdated,omitzero"`
+	Registry         string          `json:"registry" doc:"The marketplace's name."`
+	Path             string          `json:"path,omitempty" doc:"Its folder there. A plugin from another repository has none."`
+	Keywords         []string        `json:"keywords"`
+	Skills           []string        `json:"skills" doc:"The names of a plugin's skills."`
+	SetupScript      string          `json:"setupScript,omitempty"`
+	State            SkillEntryState `json:"state"`
+	InstalledVersion string          `json:"installedVersion,omitempty"`
+	UpdateVersion    string          `json:"updateVersion,omitempty" doc:"The version that an update would bring."`
+}

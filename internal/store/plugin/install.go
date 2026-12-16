@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -85,6 +86,50 @@ type InstallProgress struct {
 
 func (InstallProgress) isPluginEvent() {}
 
+// Ended reports whether the install is over.
+func (p InstallProgress) Ended() bool { return p.Phase == InstallDone || p.Phase == InstallFailed }
+
+// Install is the last step of an install or update, and when that was.
+type Install struct {
+	InstallProgress
+	At time.Time
+}
+
+// keptInstalls is how many installs that ended are kept.
+const keptInstalls = 20
+
+// Installs are the installs that run, at their last step, and the last keptInstalls that
+// ended, the one that moved last first.
+func (m *Manager) Installs() []Install {
+	m.inst.mu.Lock()
+	defer m.inst.mu.Unlock()
+	return slices.Clone(m.inst.steps)
+}
+
+// keep puts in's step in the place of its install's last one. An install is known by its ref,
+// as its steps are to whoever follows them.
+func (s *installState) keep(in Install) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	steps := []Install{in}
+	ended := 0
+	if in.Ended() {
+		ended = 1
+	}
+	for _, was := range s.steps {
+		if was.Ref == in.Ref && !was.Ended() {
+			continue
+		}
+		if was.Ended() {
+			if ended++; ended > keptInstalls {
+				continue
+			}
+		}
+		steps = append(steps, was)
+	}
+	s.steps = steps
+}
+
 // InstallRequest is Install's input.
 type InstallRequest struct {
 	// Ref is a registry plugin name[@version], <owner>/<repo>[@vX.Y.Z] (a GitHub
@@ -144,6 +189,8 @@ type installState struct {
 	// that no registry lists, by plugin name, as the last update check found them. The
 	// map is replaced, never written in place: setMerged reads it outside mu.
 	releases map[string]UpdateOffer
+	// steps are the installs as Installs gives them. Replaced, never written in place.
+	steps []Install
 }
 
 func (s *installState) record(name string) (InstallRecord, bool) {
@@ -225,7 +272,9 @@ func (m *Manager) installInfo(p *Plugin) {
 	}
 }
 
+// progress keeps the step and publishes it.
 func (m *Manager) progress(ev InstallProgress) {
+	m.inst.keep(Install{InstallProgress: ev, At: m.opts.Now()})
 	bus.Publish[Event](m.opts.Bus, ev)
 }
 

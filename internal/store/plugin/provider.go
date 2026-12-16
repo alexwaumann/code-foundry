@@ -144,9 +144,9 @@ func Every(d time.Duration) Change {
 	}
 }
 
-// Paced is changes that call at most once in each d: the first time at once, and what changes
-// in the d after that together at its end. It is for a source that changes more often than
-// anybody can look, such as a text that is being written.
+// Paced is changes at most once in each d, for a source that can change more often than is of
+// use to anybody, such as a log or a text that is being written. The first one is passed on at
+// once, what changes in the d after it together at its end, and the last one always.
 func Paced(d time.Duration, changes ...Change) Change {
 	return func(ctx context.Context, changed func()) error {
 		due := make(chan struct{}, 1)

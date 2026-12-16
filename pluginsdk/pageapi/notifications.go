@@ -1,0 +1,93 @@
+package pageapi
+
+import "time"
+
+// The bell.
+var (
+	// NotificationList is notification.list.
+	NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage, "The bell's notifications: those it shows, and those that are snoozed or wait for their time.")
+	// NotificationGet is notification.get.
+	NotificationGet = watch[NotificationArgs, Notification]("notification.get", AnyPage, "One notification, as notification.list has it. A closed one is kept for 30 days.")
+)
+
+// NotificationListArgs are notification.list's.
+type NotificationListArgs struct {
+	Closed int32 `json:"closed,omitempty" min:"0" doc:"How many of the closed ones to give as well, at most 500. None if left out."`
+}
+
+// NotificationArgs name a notification.
+type NotificationArgs struct {
+	ID string `json:"id"`
+}
+
+// Notifications is notification.list's result.
+type Notifications struct {
+	Notifications []Notification `json:"notifications" doc:"Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first."`
+	Unseen        int32          `json:"unseen" doc:"How many are shown that the user has not seen."`
+	TimeSensitive int32          `json:"timeSensitive" doc:"How many of those shown are time-sensitive."`
+	Closed        []Notification `json:"closed" doc:"The latest change first. Empty unless asked for."`
+}
+
+// NotificationLevel is how bad it is.
+type NotificationLevel string
+
+func (NotificationLevel) Values() []string {
+	return prefixed("NOTIFICATION_LEVEL_", "UNSPECIFIED", "INFO", "WARNING", "ERROR")
+}
+
+// NotificationStatus is where a notification is.
+type NotificationStatus string
+
+func (NotificationStatus) Values() []string {
+	return prefixed("NOTIFICATION_STATUS_", "UNSPECIFIED", "SHOWN", "SNOOZED", "SCHEDULED", "DISMISSED", "WITHDRAWN", "RESOLVED")
+}
+
+// Notification is one in the bell.
+type Notification struct {
+	ID            string               `json:"id"`
+	Source        string               `json:"source" doc:"The plugin that posted it, or command."`
+	Key           string               `json:"key" doc:"The source's own name for it. There is one notification for each."`
+	Level         NotificationLevel    `json:"level"`
+	TimeSensitive bool                 `json:"timeSensitive,omitempty"`
+	Title         string               `json:"title"`
+	Body          string               `json:"body,omitempty"`
+	ThreadID      string               `json:"threadId,omitempty" doc:"The thread it is about."`
+	Actions       []NotificationAction `json:"actions" doc:"Its buttons, the main one first."`
+	Status        NotificationStatus   `json:"status" doc:"Dismissed, withdrawn and resolved ones are closed."`
+	Seen          bool                 `json:"seen,omitempty" doc:"The user saw it since it last arrived."`
+	ShowAt        time.Time            `json:"showAt,omitzero" doc:"When its source wanted it shown, if not at once."`
+	CreatedAt     time.Time            `json:"createdAt,omitzero"`
+	UpdatedAt     time.Time            `json:"updatedAt,omitzero"`
+	ArrivedAt     time.Time            `json:"arrivedAt,omitzero" doc:"When it was last shown anew. Left out before that."`
+	SnoozedUntil  time.Time            `json:"snoozedUntil,omitzero"`
+}
+
+// NotificationActionKind is what a notification's button does.
+type NotificationActionKind string
+
+// The values of NotificationActionKind.
+const (
+	NotificationRunsCommand   NotificationActionKind = "command"
+	NotificationSendsText     NotificationActionKind = "send"
+	NotificationStartsThread  NotificationActionKind = "start"
+	NotificationOpensALink    NotificationActionKind = "open"
+	NotificationDoesSomething NotificationActionKind = "other"
+)
+
+func (NotificationActionKind) Values() []string {
+	return []string{string(NotificationRunsCommand), string(NotificationSendsText), string(NotificationStartsThread), string(NotificationOpensALink), string(NotificationDoesSomething)}
+}
+
+// NotificationAction is a button of a notification.
+type NotificationAction struct {
+	Label     string                 `json:"label"`
+	Resolves  bool                   `json:"resolves,omitempty" doc:"Pressing it closes the notification."`
+	Kind      NotificationActionKind `json:"kind" doc:"command runs a command of the source plugin, send gives a thread a message, start begins a thread, open opens a link."`
+	Command   string                 `json:"command,omitempty"`
+	Args      []NameValue            `json:"args,omitempty" doc:"The command's arguments, by name."`
+	ThreadID  string                 `json:"threadId,omitempty" doc:"The thread that gets the text."`
+	Text      string                 `json:"text,omitempty"`
+	Prompt    string                 `json:"prompt,omitempty" doc:"What the new thread begins with."`
+	ProjectID string                 `json:"projectId,omitempty" doc:"The new thread's project, if it has one."`
+	URL       string                 `json:"url,omitempty"`
+}

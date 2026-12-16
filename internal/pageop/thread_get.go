@@ -40,5 +40,5 @@ func (p threadGet) Read(ctx context.Context, a pageapi.OnThread) (json.RawMessag
 }
 
 func (p threadGet) Changes(a pageapi.OnThread) []plugin.Change {
-	return []plugin.Change{plugin.Paced(often, plugin.On(p.Bus, func(e thread.Event) bool { return strings.HasSuffix(threadOf(e), string(a.ID)) }))}
+	return []plugin.Change{calm(plugin.On(p.Bus, func(e thread.Event) bool { return strings.HasSuffix(threadOf(e), string(a.ID)) }))}
 }

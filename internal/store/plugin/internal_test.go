@@ -131,7 +131,7 @@ func TestInstallRefusedWhileBusyEndsItsProgress(t *testing.T) {
 	dir := t.TempDir()
 	m := &Manager{log: slog.New(slog.DiscardHandler), opts: Options{
 		Dir: dir,
-		Bus: bus.New(),
+		Bus: bus.New(), Now: time.Now,
 		Registry: registry.NewClient(registry.Options{
 			CacheDir: filepath.Join(dir, RegistryCacheDir),
 			Fetcher:  registry.Fetcher{Gh: gh},

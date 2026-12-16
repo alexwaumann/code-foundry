@@ -31,6 +31,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
@@ -39,6 +40,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
+	"github.com/alexwaumann/code-foundry/internal/theme"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -86,6 +88,20 @@ type Deps struct {
 	Actions    action.Store
 	Terminals  terminal.Store
 	Operations *operation.Journal
+
+	Settings     codefoundryv1connect.SettingsServiceHandler
+	Update       codefoundryv1connect.UpdateServiceHandler
+	Notification codefoundryv1connect.NotificationServiceHandler
+	Skill        codefoundryv1connect.SkillServiceHandler
+	Health       codefoundryv1connect.HealthServiceHandler
+	Themes       UserThemes
+	// ThemeReports are the windows' checks of the user's themes.
+	ThemeReports *theme.Reports
+	// Plugins is the plugin store, which there is only once it has these providers. Nothing
+	// calls this before.
+	Plugins func() Plugins
+	// Capabilities is what the command registry and the shipped skills say the app can do.
+	Capabilities func() command.Capabilities
 }
 
 // PullRequests reads what the GitHub store knows of one pull request and keeps it polled for a

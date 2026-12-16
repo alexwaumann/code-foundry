@@ -140,7 +140,10 @@ type SettingField struct {
 	// Values enum_values no longer has, each with the one it reads as now: the model
 	// registry's retired models and their replacements on a model field. A value saved
 	// before (a draft's model pick) is put back as its replacement. Empty for most fields.
-	EnumReplaced  map[string]string `protobuf:"bytes,22,rep,name=enum_replaced,json=enumReplaced,proto3" json:"enum_replaced,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	EnumReplaced map[string]string `protobuf:"bytes,22,rep,name=enum_replaced,json=enumReplaced,proto3" json:"enum_replaced,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// A password, a token or a key: the public data (settings.get of the page operations)
+	// says only whether it is set.
+	Secret        bool `protobuf:"varint,23,opt,name=secret,proto3" json:"secret,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -327,6 +330,13 @@ func (x *SettingField) GetEnumReplaced() map[string]string {
 		return x.EnumReplaced
 	}
 	return nil
+}
+
+func (x *SettingField) GetSecret() bool {
+	if x != nil {
+		return x.Secret
+	}
+	return false
 }
 
 // SettingGroup is a table of the settings file ([threads], [github], ...).
@@ -1477,7 +1487,7 @@ var File_codefoundry_v1_settings_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x1dcodefoundry/v1/settings.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x99\x06\n" +
+	"\x1dcodefoundry/v1/settings.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb1\x06\n" +
 	"\fSettingField\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1504,7 +1514,8 @@ const file_codefoundry_v1_settings_proto_rawDesc = "" +
 	"\renum_examples\x18\x13 \x03(\tR\fenumExamples\x12(\n" +
 	"\x10depends_on_value\x18\x14 \x01(\tR\x0edependsOnValue\x12\x1b\n" +
 	"\tuser_only\x18\x15 \x01(\bR\buserOnly\x12S\n" +
-	"\renum_replaced\x18\x16 \x03(\v2..codefoundry.v1.SettingField.EnumReplacedEntryR\fenumReplaced\x1a?\n" +
+	"\renum_replaced\x18\x16 \x03(\v2..codefoundry.v1.SettingField.EnumReplacedEntryR\fenumReplaced\x12\x16\n" +
+	"\x06secret\x18\x17 \x01(\bR\x06secret\x1a?\n" +
 	"\x11EnumReplacedEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"V\n" +

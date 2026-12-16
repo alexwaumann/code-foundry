@@ -20,6 +20,7 @@ import { WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
 import type { CheckoutTarget, ReadTypes } from "../src/pagelib/operations";
 import { lookupGitHub, searchGitHub } from "./clone";
+import { appReads } from "./appReads";
 import { isCommitSha, normalizeSlug, prDetailCall } from "./ghRules";
 import { listPublishOwners } from "./create";
 import { asked, gitChanges, gitCompare, gitFile } from "./gitCompare";
@@ -245,6 +246,7 @@ const reads: Record<string, Answer> = {
     if (!workspace) throw pageReadFailed(`no workspace with the id ${goQuote(id)}`, "not-found");
     return message(WorkspaceSchema, world.workspaceMsg(workspace));
   },
+  ...appReads,
 };
 
 export const pageReads: ReadonlyMap<string, Answer> = new Map(Object.entries(reads));

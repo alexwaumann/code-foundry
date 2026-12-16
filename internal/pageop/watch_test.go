@@ -139,10 +139,14 @@ func TestWatches(t *testing.T) {
 		"dictation.status": true, "dictation.session": true,
 		"action.list": true, "action.get": true, "action.last": true, "action.runs": true, "action.run.get": true, "action.run.output": true,
 		"terminal.list": true, "terminal.get": true, "terminal.text": true,
+		"plugin.logs": true, "plugin.installs": true, "theme.check": true, "daemon.capabilities": true,
 		"git.operations": true, "git.operation.get": true, "git.operation.output": true,
 	}
 	for _, tc := range threadWatches {
 		tested[tc.op] = true
+	}
+	for _, w := range appWatches {
+		tested[w.op] = true
 	}
 	for _, tc := range []struct {
 		op, args string

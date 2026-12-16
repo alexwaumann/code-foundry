@@ -116,8 +116,7 @@ func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (j
 }
 
 func (p threadTranscript) Changes(a pageapi.TranscriptArgs) []plugin.Change {
-	return []plugin.Change{plugin.Paced(often,
-		p.onThreadLog(a.ID, thread.ItemAppended{}, thread.ItemUpdated{}, thread.ItemDelta{}, thread.ItemsReset{}),
+	return []plugin.Change{calm(p.onThreadLog(a.ID, thread.ItemAppended{}, thread.ItemUpdated{}, thread.ItemDelta{}, thread.ItemsReset{}),
 		plugin.On(p.Bus, func(e thread.Event) bool { return e == thread.Event(thread.Removed{ID: a.ID}) }),
 	)}
 }

@@ -84,7 +84,7 @@ func (p threadList) Read(ctx context.Context, a pageapi.ThreadFilter) (json.RawM
 }
 
 func (p threadList) Changes(a pageapi.ThreadFilter) []plugin.Change {
-	return []plugin.Change{plugin.Paced(often, p.listed(a))}
+	return []plugin.Change{calm(p.listed(a))}
 }
 
 // listed is a change when a thread that is in a's list changes or leaves it, or one comes. So

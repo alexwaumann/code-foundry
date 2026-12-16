@@ -109,6 +109,9 @@ type Field struct {
 	// the resident consults the user. Only the user may change it: settings.set and settings.reset
 	// refuse a page, a plugin and a thread's CLI (docs/notes/settings-user-only.md).
 	UserOnly bool
+	// Secret marks a password, a token or a key. What a page or a plugin can read says only
+	// whether it is set (internal/pageop), and so has to a new place that shows settings.
+	Secret bool
 
 	// bind returns a pointer into s (*string, *int, or *bool) for static fields.
 	bind func(s *Settings) any

@@ -31,6 +31,7 @@ coexist. Read `reference/pages.md` before building a page.
 | Open tabs, PRs, links, terminals, stage text | `navigation.md` |
 | Use the network | `network.md` |
 | Git, threads | `git.md`, `threads.md` |
+| Settings, plugins, themes, updates | `app.md` |
 | Maintain UI 1 | `legacy-pages.md`, `primitives.md`, `nodes.md`, `forms.md`, `ui-layout.md` |
 | Call the host: `h.Log`, `h.DataDir`, Invoke, notifications, context facts, session env, secrets, toasts | `host-api.md` |
 | React to daemon events | `events.md` |
@@ -41,8 +42,8 @@ coexist. Read `reference/pages.md` before building a page.
 | Release, runners, the registry | `publishing.md` |
 | Look up a CLI flag or a host command | `cli.md`, `host-commands.md` (threads, views: `host-commands-thread-view.md`) |
 
-`example/` contains the backend starter and its HTML page.
-Use `go doc github.com/alexwaumann/code-foundry/pluginsdk` for the Go API.
+`example/` has the backend starter and its HTML page.
+`go doc github.com/alexwaumann/code-foundry/pluginsdk` has the Go API.
 
 ## Before changing a plugin
 
@@ -51,8 +52,8 @@ steps in `reference/pages.md`. The Go component schema is deprecated. Keep
 working layouts intact until the new page covers their behavior.
 
 Check its code against `reference/removals.md` (`code-foundry plugin removals`). For each
-deprecated or retired call it uses, tell the user plainly which call, since when and what
-replaces it, and offer to move it to the new path as part of the work.
+deprecated or retired call, tell the user which, since when and what
+replaces it, and offer to move it to the new path.
 
 ## The executable workflow
 

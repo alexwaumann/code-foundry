@@ -56,7 +56,7 @@ func (p threadPending) Read(ctx context.Context, a pageapi.ThreadPendingArgs) (o
 }
 
 func (p threadPending) Changes(a pageapi.ThreadPendingArgs) []plugin.Change {
-	return []plugin.Change{plugin.Paced(often, p.onThreadLog(a.ID, thread.PendingChanged{}), p.onThread(a.ID))}
+	return []plugin.Change{calm(p.onThreadLog(a.ID, thread.PendingChanged{}), p.onThread(a.ID))}
 }
 
 // requestOf is the permission or the question that it is, nil for any other item.

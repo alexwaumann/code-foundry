@@ -110,6 +110,9 @@ message SettingField {
   // registry's retired models and their replacements on a model field. A value saved
   // before (a draft's model pick) is put back as its replacement. Empty for most fields.
   map<string, string> enum_replaced = 22;
+  // A password, a token or a key: the public data (settings.get of the page operations)
+  // says only whether it is set.
+  bool secret = 23;
 }
 
 // SettingGroup is a table of the settings file ([threads], [github], ...).

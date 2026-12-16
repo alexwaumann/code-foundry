@@ -220,6 +220,8 @@ export function newer(a: string, b: string): boolean {
 
 const STEP_MS = 250;
 
+const isEnded = (p: PluginInstallPhase) => p === PluginInstallPhase.DONE || p === PluginInstallPhase.FAILED;
+
 export class MockRegistry {
   private entries: Entry[] = seedEntries();
   private fetchedAt = new Date(Date.now() - 12 * 60_000);
@@ -229,7 +231,11 @@ export class MockRegistry {
 
   constructor(private readonly deps: RegistryDeps) {}
 
+  /** Every install at its last step, the one that moved last first (Manager.Installs). */
+  installs: { ref: string; name: string; version: string; phase: PluginInstallPhase; message: string; bytes: number; at: Date }[] = [];
+
   reset(): void {
+    this.installs = [];
     this.entries = seedEntries();
     this.seen = this.configured().join(" ");
     this.fetchedAt = new Date(Date.now() - 12 * 60_000);
@@ -375,6 +381,10 @@ export class MockRegistry {
   }
 
   progress(ref: string, name: string, version: string, phase: PluginInstallPhase, message: string, bytes = 0): void {
+    // As the store's installState.keep: those that ended make room for later ones.
+    let ended = 0;
+    this.installs = [{ ref, name, version, phase, message, bytes, at: new Date() }, ...this.installs.filter((i) => i.ref !== ref || isEnded(i.phase))]
+      .filter((i) => !isEnded(i.phase) || ++ended <= 20);
     this.deps.publish({ event: { case: "installProgress", value: { ref, name, version, phase, message, bytes: BigInt(bytes) } } });
   }
 

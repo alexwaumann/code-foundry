@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 )
@@ -453,5 +454,44 @@ func TestCustomNeedsAnImage(t *testing.T) {
 	}
 	if f.value(settings.KeyBackdrop) != settings.BackdropCustom || f.value(settings.KeyBackdropFile) != a.Name {
 		t.Fatalf("after re-adding: %q %q", f.value(settings.KeyBackdrop), f.value(settings.KeyBackdropFile))
+	}
+}
+
+// Whoever shows the images hears when one came or went, and not when neither worked.
+func TestChanged(t *testing.T) {
+	f := newFixture(t)
+	events := bus.New()
+	f.store.opts.Bus = events
+	sub := bus.Subscribe[Changed](events, bus.DefaultBuffer)
+	defer sub.Close()
+	heard := func() int {
+		n := len(sub.C())
+		for range n {
+			<-sub.C()
+		}
+		return n
+	}
+	ctx := context.Background()
+	a, err := f.store.Import(ctx, f.write(t, "a.png", pngBytes(t, 4, 4)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := heard(); got != 1 {
+		t.Errorf("added: %d events", got)
+	}
+	if _, err := f.store.Import(ctx, f.write(t, "a.txt", []byte("text"))); err == nil {
+		t.Error("a text is no image")
+	}
+	if err := f.store.Remove(ctx, "0123.png"); err == nil {
+		t.Error("removed what is not there")
+	}
+	if got := heard(); got != 0 {
+		t.Errorf("neither worked: %d events", got)
+	}
+	if err := f.store.Remove(ctx, a.Name); err != nil {
+		t.Fatal(err)
+	}
+	if got := heard(); got != 1 {
+		t.Errorf("removed: %d events", got)
 	}
 }

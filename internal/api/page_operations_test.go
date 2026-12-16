@@ -20,21 +20,18 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
 	"github.com/alexwaumann/code-foundry/internal/store/clone/clonetest"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
-	"github.com/alexwaumann/code-foundry/internal/store/dictation"
-	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
-	"github.com/alexwaumann/code-foundry/internal/store/memory"
 	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
-	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
@@ -98,17 +95,16 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	files := preview.PageFiles(root, paths.New(filepath.Join(root, ".code-foundry")), nil)
 	p.links = preview.NewPageLinks(files, "", slog.Default())
 	app := NewFilesystem(root, p.projects, testGrants(root))
+	d := pageoptest.Deps()
 	github := NewGh(p.gh)
-	providers, err := pageop.Providers(pageop.Deps{
-		Bus: events, Gh: service(github), PullRequests: github, Git: p.git, Thread: NewThread(p.threads, events), Threads: pageop.NewThreads(p.threads, ThreadMessages()),
-		Project: NewProject(p.projects, events).WithGitHub(p.gh, clonetest.New("/projects")), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
-		Files: files, Links: p.links,
-		ReadWorkspaceFolders: p.workspaces.EnsureDirs,
-		CheckEdit:            app.CheckEdit, Finder: app,
-		Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
-		Checkout: tabFacts{}.Checkout, Desktop: desktoptest.New(journal),
-		Actions: actiontest.New(events), Terminals: terminaltest.New(events), Operations: journal,
-	})
+	d.Bus, d.Gh, d.PullRequests, d.Git, d.Thread = events, service(github), github, p.git, NewThread(p.threads, events)
+	d.Threads = pageop.NewThreads(p.threads, ThreadMessages())
+	d.Project, d.Workspace, d.ThreadPullRequest = NewProject(p.projects, events).WithGitHub(p.gh, clonetest.New("/projects")), NewWorkspace(p.workspaces), threadPullRequest
+	d.Files, d.Links, d.CheckEdit = files, p.links, app.CheckEdit
+	d.Checkout, d.Desktop = tabFacts{}.Checkout, desktoptest.New(journal)
+	d.Finder, d.ReadWorkspaceFolders = app, p.workspaces.EnsureDirs
+	d.Actions, d.Terminals, d.Operations = actiontest.New(events), terminaltest.New(events), journal
+	providers, err := pageop.Providers(d)
 	if err != nil {
 		t.Fatal(err)
 	}

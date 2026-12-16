@@ -147,6 +147,13 @@ func (r *Reports) Publish(reps ...Report) error {
 	return nil
 }
 
+// Next is closed at the next Publish.
+func (r *Reports) Next() <-chan struct{} {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.wake
+}
+
 // Get is the theme's last report.
 func (r *Reports) Get(id string) (Report, bool) {
 	r.mu.Lock()

@@ -1608,10 +1608,13 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   thread. One more is refused with `too-many`. What lasts only as long as a page (`WhileOpen`) or is about its tab is refused
   (`Operation.CheckCaller`). `data watch` connects again after a daemon restart, and a plugin
   starts its watches again in `Init`, as its process ends with the daemon. Nothing here returns a
-  token or a password, and a file that holds one is refused (`preview.Floor`). A provider may
-  keep the agents of threads out at the command line (`plugin.ThreadGuard`), as the `ember` verbs
-  do: what the user says to Ember is for the user and Ember's own thread. A page and a plugin's
-  backend are never asked.
+  token or a password, and a file that holds one is refused (`preview.Floor`). A setting that is to
+  hold one is marked in the schema (`settings.Field.Secret`): the reads say only whether it is set.
+  Of what plugins add to the environment they give the names. A source that can change many times
+  a second goes through `plugin.Paced`, which makes the feed read at most that often and once
+  more after the last change. A provider may keep the agents of threads out at the command line
+  (`plugin.ThreadGuard`), as the `ember` verbs do: what the user says to Ember is for the user and
+  Ember's own thread. A page and a plugin's backend are never asked.
 * **The user's own data** (`ember.*`, `memory.get`, `search.*`, `dictation.*`). The stores answer,
   never a window: Ember's board is kept up to date by its store, whatever the app shows, and only
   the frontend loads it lazily. What moves with every step of a thread or a search is put together

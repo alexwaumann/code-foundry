@@ -16,7 +16,7 @@ const (
 	plumbing reason = "plumbing"
 )
 
-var listed = lists{covered: covered, same: same, changes: changes, private: private, pending: pending}
+var listed = lists{covered: covered, same: same, changes: changes, private: private}
 
 // inParts are the streams that are one answer, piece by piece, and no news of a change.
 var inParts = []string{"rpc Filesystem.SearchText"}
@@ -91,6 +91,22 @@ var covered = map[string][]string{
 	"rpc Terminal.Attach":                  {"terminal.text", "terminal.get"}, // the escape codes are for an emulator: these say what they show
 	"rpc Terminal.Get":                     {"terminal.get"},
 	"rpc Terminal.List":                    {"terminal.list"},
+	"rpc Health.Version":                   {"daemon.version"},
+	"rpc Notification.List":                {"notification.list", "notification.get"},
+	"rpc Plugin.Browse":                    {"plugin.browse"},
+	"rpc Plugin.Environment":               {"plugin.environment"},
+	"rpc Plugin.FollowLogs":                {"plugin.logs"},
+	"rpc Plugin.List":                      {"plugin.list", "plugin.get"},
+	"rpc Plugin.Logs":                      {"plugin.logs"},
+	"rpc Settings.Get":                     {"settings.get", "settings.file"},
+	"rpc Settings.GetSchema":               {"settings.schema"},
+	"rpc Settings.ListBackdrops":           {"backdrop.list"},
+	"rpc Settings.ReadBackdrop":            {"backdrop.read"},
+	"rpc Skill.Installed":                  {"skill.installed"},
+	"rpc Skill.Registries":                 {"skill.registries"},
+	"rpc Skill.Search":                     {"skill.search"},
+	"rpc Update.Get":                       {"update.get"},
+	"rpc Update.Watch":                     {"update.get"},
 
 	"topic action.Event":                 {"action.list", "action.last", "action.runs"},
 	"topic action.RunOutput":             {"action.run.output"},
@@ -123,6 +139,13 @@ var covered = map[string][]string{
 	"topic terminal.TerminalRemoved":    {"terminal.list", "terminal.get"},
 	"topic terminal.TerminalUpdated":    {"terminal.list", "terminal.get"},
 	"topic terminal.TextChanged":        {"terminal.text"},
+	"topic backdrop.Changed":            {"backdrop.list"},
+	"topic notification.Event":          {"notification.list", "notification.get"},
+	"topic plugin.Event":                {"plugin.list", "plugin.get", "plugin.installs", "plugin.browse", "plugin.environment"},
+	"topic settings.Changed":            {"settings.get", "settings.file"},
+	"topic skill.Event":                 {"skill.installed", "skill.registries", "skill.search"},
+	"topic update.Event":                {"update.get"},
+	"topic usertheme.Changed":           {"theme.list", "theme.get", "theme.check"},
 
 	"verb ember.archive.list":     {"ember.archive.list"},
 	"verb ember.archive.read":     {"ember.archive.read"},
@@ -131,47 +154,14 @@ var covered = map[string][]string{
 	"verb ember.request.messages": {"ember.request.messages"},
 	"verb ember.reset.review":     {"ember.reset.review"},
 	"verb ember.status":           {"ember.status"},
-}
-
-// pending is what is to be public and has no resource that gives all of it, by the step of that
-// work that adds it, with what is missing. The fields that a resource is still to get are in
-// records. A step moves its entries to covered, and the last one takes away pending, here and in
-// lists, and lacks from record. There is no new entry to add: what is new comes with its
-// resource.
-var pending = map[int]map[string]string{
-	// Everything else.
-	15: {
-		"rpc Health.Version":         "which version runs",
-		"rpc Notification.List":      "the bell's notifications",
-		"rpc Plugin.Browse":          "the plugins of the registries",
-		"rpc Plugin.Environment":     "what plugins add to new threads, with the names of variables and never their values",
-		"rpc Plugin.FollowLogs":      "as Plugin.Logs",
-		"rpc Plugin.List":            "the installed plugins and how each runs",
-		"rpc Plugin.Logs":            "a plugin's log",
-		"rpc Settings.Get":           "the settings",
-		"rpc Settings.GetSchema":     "what settings there are",
-		"rpc Settings.ListBackdrops": "the user's backdrop images",
-		"rpc Settings.ReadBackdrop":  "one of them",
-		"rpc Skill.Installed":        "the installed skills",
-		"rpc Skill.Registries":       "the marketplaces",
-		"rpc Skill.Search":           "a search of the marketplaces",
-		"rpc Update.Get":             "whether there is a newer version",
-		"rpc Update.Watch":           "as Update.Get",
-		"topic notification.Event":   "as Notification.List",
-		"topic plugin.Event":         "as Plugin.List",
-		"topic settings.Changed":     "as Settings.Get",
-		"topic skill.Event":          "as Skill.Installed",
-		"topic update.Event":         "as Update.Get",
-		"topic usertheme.Changed":    "the user's color themes",
-		"verb daemon.capabilities":   "what Code Foundry can do, by group",
-		"verb plugin.removals":       "the calls of the plugin SDK that are on their way out",
-		"verb plugin.wakes":          "the events of plugins that a thread can wait for",
-		"verb settings.path":         "where the settings file is",
-		"verb theme.check":           "which colors of a theme are hard to read",
-		"verb theme.list":            "the color themes, the app's own too",
-		"verb theme.show":            "one theme's colors",
-		"verb usage.show":            "the tokens used and what they cost",
-	},
+	"verb daemon.capabilities":    {"daemon.capabilities", "daemon.version", "plugin.list", "skill.installed", "settings.schema"},
+	"verb plugin.removals":        {"plugin.removals"},
+	"verb plugin.wakes":           {"plugin.list"},
+	"verb settings.path":          {"settings.file"},
+	"verb theme.check":            {"theme.check"},
+	"verb theme.list":             {"theme.list"},
+	"verb theme.show":             {"theme.get"},
+	"verb usage.show":             {"thread.usage", "thread.agents"},
 }
 
 // records are the messages that a resource gives field by field, so that a field which the
@@ -337,6 +327,41 @@ var records = map[string]record{
 	"ThreadMessageSent": {resource: "thread.item", at: "note.sent"},
 	"HtmlItem":          {resource: "thread.item", at: "html"},
 	"ThemeItem":         {resource: "thread.item", at: "theme", as: map[string]string{"theme": "id"}},
+	// plugin.get has the same record.
+	"Plugin": {resource: "plugin.list", at: "plugins"},
+	"PluginSurface": {
+		resource: "plugin.list", at: "plugins.surfaces",
+		without: map[string]string{
+			"available":         "it depends on what a window shows, and is false here for most",
+			"unavailableReason": "as available",
+			"unknown":           "as available",
+		},
+	},
+	"PluginEnvironment": {
+		resource: "plugin.environment", at: "environments",
+		as: map[string]string{"env": "variables"}, // never the values
+	},
+	"PluginIndexEntry": {
+		resource: "plugin.browse", at: "entries",
+		without: map[string]string{"installed": "plugin.get has it by the same name"},
+	},
+	"PluginRegistry":        {resource: "plugin.browse", at: "registries"},
+	"PluginInstallProgress": {resource: "plugin.installs", at: "installs"},
+	"SettingsSnapshot":      {resource: "settings.file", as: map[string]string{"values": "settings.get values"}},
+	"SettingField": {
+		resource: "settings.schema", at: "fields",
+		as: map[string]string{
+			"secret": "hidden", "enumValues": "options.value", "enumLabels": "options.label", "enumDescriptions": "options.description",
+			"enumExamples": "options.example", "enumReplaced": "replaced.replacement",
+		},
+	},
+	"Backdrop":        {resource: "backdrop.list", at: "backdrops"},
+	"UpdateStatus":    {resource: "update.get"},
+	"Notification":    {resource: "notification.list", at: "notifications"}, // and notification.get
+	"InstalledSkill":  {resource: "skill.installed", at: "installed"},
+	"SkillEntry":      {resource: "skill.search", at: "entries"},
+	"SkillRegistry":   {resource: "skill.registries", at: "registries"},
+	"VersionResponse": {resource: "daemon.version"},
 }
 
 // private is what stays out for good.

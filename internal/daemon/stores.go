@@ -214,7 +214,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 	keepOldDefaults(ctx, log.With("store", "settings"), s.settings, p.DB())
 	s.themes.OnChange(func(snap *usertheme.Snapshot) { s.settings.SetThemes(snap.Set()) })
 	s.themes.Watch(ctx)
-	s.backdrops = backdrop.New(backdrop.Options{Dir: p.Backdrops(), Settings: s.settings, Log: log.With("store", "backdrop")})
+	s.backdrops = backdrop.New(backdrop.Options{Dir: p.Backdrops(), Settings: s.settings, Bus: s.bus, Log: log.With("store", "backdrop")})
 	// Start-time settings (see internal/daemon/settings.go for the live ones).
 	cfg := s.settings.Settings()
 	if s.db, err = db.Open(ctx, p.DB()); err != nil {

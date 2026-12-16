@@ -7,6 +7,7 @@ import { ConnectError, Code } from "@connectrpc/connect";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { pageOperations } from "../src/api/pageOperations";
 import { PageReadFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { appChanges, appSources } from "./appReads";
 import { Hub } from "./hub";
 import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { ownSources } from "./pageOwnReads";
@@ -101,7 +102,7 @@ const SOURCES: Record<string, readonly EventSource[]> = {
 async function* changes(world: World, resource: string, signal: AbortSignal) {
   const own = ownSources(world, resource, signal), ofThreads = resource.startsWith("thread.");
   const area = resource.startsWith("git.operation") ? "git.operation" : resource.slice(0, resource.indexOf("."));
-  const from = own?.events ?? SOURCES[resource] ?? SOURCES[area] ?? [];
+  const from = own?.events ?? appSources[resource] ?? SOURCES[resource] ?? SOURCES[area] ?? [];
   const reasons = new Hub<null>();
   const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; reasons.publish(null); } };
   const events = async function* () {
@@ -115,6 +116,8 @@ async function* changes(world: World, resource: string, signal: AbortSignal) {
   // How the target of a subscription is doing comes from everywhere.
   if (resource === "thread.subscriptions") void pass(setInterval(15_000, undefined, { signal })).catch(() => {});
   if (resource === "terminal.text" || resource === "action.run.output") void pass(world.printed.subscribe(signal));
+  const others = appChanges(world, resource, signal);
+  if (others) void pass(others);
   // As the daemon, a file is asked for every second, and only another answer is news.
   if (resource === "file.stat" || resource === "ember.memory.list") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
   const all = reasons.subscribe(signal, [null]);
