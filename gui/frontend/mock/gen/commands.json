@@ -4630,6 +4630,11 @@
           "description": "The review's text (Markdown); required for request-changes and comment (@<path>: read from that file, -: stdin)",
           "positional": true,
           "fileOrStdin": true
+        },
+        {
+          "name": "head-sha",
+          "type": "ARG_TYPE_STRING",
+          "description": "Review this commit (full SHA), the head you looked at: refused when the pull request has new commits since"
         }
       ],
       "noPalette": true

@@ -423,7 +423,9 @@ Services (v1):
   RevertPullRequest (`docs/notes/gh-pr-detail.md`), MergePullRequest, SetPullRequestDraft,
   SetPullRequestAutoMerge and SetPullRequestCheckbox (each invalidates the detail),
   SubmitPullRequestReview and
-  AddPullRequestComment (GitHub's refusals relayed as FAILED_PRECONDITION;
+  AddPullRequestComment (GitHub's refusals relayed as FAILED_PRECONDITION; a review may name
+  the head commit the reviewer was shown, which it is then of, and is refused once the pull
+  request has another;
   `docs/notes/pr-review-submit-1-daemon.md`), and GetPullRequestDiff and GetPullRequestFile
   for its diff tab (§7).
 * `GitOpsService` — Fetch, Pull, Push, CreatePullRequest, OpenPullRequest, OpenEditor,

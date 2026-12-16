@@ -157,7 +157,10 @@ type GhServiceClient interface {
 	// optional for APPROVE, and at most 65536 bytes (INVALID_ARGUMENT otherwise, as is
 	// an UNSPECIFIED event). GitHub's refusals (approving one's own pull request, a closed
 	// or locked pull request) are FAILED_PRECONDITION with GitHub's message. The detail
-	// is invalidated and pull_request_detail_updated is sent.
+	// is invalidated and pull_request_detail_updated is sent. With expected_head_sha the
+	// review is of that commit, and FAILED_PRECONDITION when the pull request has another
+	// head by now. The same review (event, body, commit, viewer) again within two minutes
+	// answers with the first.
 	SubmitPullRequestReview(context.Context, *connect.Request[v1.SubmitPullRequestReviewRequest]) (*connect.Response[v1.SubmitPullRequestReviewResponse], error)
 	// AddPullRequestComment posts a comment on a pull request's conversation as the
 	// viewer (an issue comment, not a review). The body is trimmed, required, and at most
@@ -527,7 +530,10 @@ type GhServiceHandler interface {
 	// optional for APPROVE, and at most 65536 bytes (INVALID_ARGUMENT otherwise, as is
 	// an UNSPECIFIED event). GitHub's refusals (approving one's own pull request, a closed
 	// or locked pull request) are FAILED_PRECONDITION with GitHub's message. The detail
-	// is invalidated and pull_request_detail_updated is sent.
+	// is invalidated and pull_request_detail_updated is sent. With expected_head_sha the
+	// review is of that commit, and FAILED_PRECONDITION when the pull request has another
+	// head by now. The same review (event, body, commit, viewer) again within two minutes
+	// answers with the first.
 	SubmitPullRequestReview(context.Context, *connect.Request[v1.SubmitPullRequestReviewRequest]) (*connect.Response[v1.SubmitPullRequestReviewResponse], error)
 	// AddPullRequestComment posts a comment on a pull request's conversation as the
 	// viewer (an issue comment, not a review). The body is trimmed, required, and at most

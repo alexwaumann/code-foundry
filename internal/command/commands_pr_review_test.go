@@ -51,6 +51,7 @@ func TestReviewCommands(t *testing.T) {
 		changes = v1.PullRequestReviewEvent_PULL_REQUEST_REVIEW_EVENT_REQUEST_CHANGES
 		comment = v1.PullRequestReviewEvent_PULL_REQUEST_REVIEW_EVENT_COMMENT
 	)
+	head := strings.Repeat("a", 40)
 	tests := []struct {
 		name     string
 		cmd      string
@@ -66,6 +67,10 @@ func TestReviewCommands(t *testing.T) {
 			wantReq: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: approve}, wantMsg: "Approved #7"},
 		{name: "approve with a body, sent as typed (the daemon trims)", cmd: "pr.review", args: map[string]string{"repo-slug": "o/r", "number": "7", "verdict": "approve", "body": " lgtm \n"},
 			wantReq: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: approve, Body: " lgtm \n"}, wantMsg: "Approved #7"},
+		{name: "of the commit shown, which the message names", cmd: "pr.review", args: map[string]string{"repo-slug": "o/r", "number": "7", "verdict": "approve", "head-sha": head},
+			wantReq: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: approve, ExpectedHeadSha: head}, wantMsg: "Approved #7 at aaaaaaa"},
+		{name: "a short head", cmd: "pr.review", args: map[string]string{"repo-slug": "o/r", "number": "7", "verdict": "approve", "head-sha": "aaaaaaa"},
+			wantErr: command.ErrInvalidArgs, wantArg: "head-sha"},
 		{name: "request changes", cmd: "pr.review", args: map[string]string{"repo-slug": "o/r", "number": "7", "verdict": "request-changes", "body": "fix x"},
 			wantReq: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: changes, Body: "fix x"}, wantMsg: "Requested changes on #7"},
 		{name: "comment review", cmd: "pr.review", args: map[string]string{"repo-slug": "o/r", "number": "7", "verdict": "comment", "body": "a note"},

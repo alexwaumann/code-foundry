@@ -1286,8 +1286,10 @@ declare module "@cf/internal/pagelib/operations" {
               verdict: ReviewVerdict;
               /** Markdown. At most 65536 characters. */
               body?: string;
+              /** The full commit the user was shown. The review is of that commit, and refused when the pull request has new ones. */
+              headSha?: string;
           },
-          null
+          ReviewOutcome | null
       ];
       /** Asks somebody for a review, or takes the request back. */
       "pr.review.request": [
@@ -1985,6 +1987,10 @@ declare module "@cf/internal/pagelib/operations" {
   }
   /** ReviewVerdict is what a review says. */
   export type ReviewVerdict = "approve" | "comment" | "request-changes";
+  /** ReviewOutcome is pr.review's result: the commit that was reviewed. */
+  export interface ReviewOutcome {
+      commitSha: string;
+  }
   /** ReviewerChoice is what a login names. */
   export type ReviewerChoice = "user" | "team";
   export interface ListReviewerCandidatesResponse {
@@ -2480,12 +2486,14 @@ declare module "@cf/view" {
   export type { PatchFile, PatchHunk, PatchBlock } from "@cf/internal/pagelib/patch";
   type MergeMethod = "merge" | "squash" | "rebase";
   type ReviewArgs = {
+      headSha?: string;
+  } & ({
       verdict: "approve";
       body?: string;
   } | {
       verdict: "comment" | "request-changes";
       body: string;
-  };
+  });
   type AutoMergeArgs = {
       off: true;
   } | {

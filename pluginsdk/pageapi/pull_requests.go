@@ -40,7 +40,7 @@ var (
 	// PRAutoMerge is pr.auto-merge.
 	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, "Merges the pull request once its requirements are met, or stops waiting with off.")
 	// PRReview is pr.review.
-	PRReview = action[PRReviewArgs, None]("pr.review", AnyPage, "Submits a review. Only an approval may leave the body out.")
+	PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage, "Submits a review. Only an approval may leave the body out.")
 	// PRReviewRequest is pr.review.request.
 	PRReviewRequest = action[PRReviewRequestArgs, None]("pr.review.request", AnyPage, "Asks somebody for a review, or takes the request back.")
 	// PRComment is pr.comment.
@@ -151,6 +151,7 @@ type PRReviewArgs struct {
 	PullRequestTarget
 	Verdict ReviewVerdict `json:"verdict"`
 	Body    string        `json:"body,omitempty" max:"65536" doc:"Markdown."`
+	HeadSHA string        `json:"headSha,omitempty" doc:"The full commit the user was shown. The review is of that commit, and refused when the pull request has new ones."`
 }
 
 // PRReviewRequestArgs are pr.review.request's.
@@ -279,6 +280,11 @@ type PullRequestCheck struct {
 type MergeOutcome struct {
 	Merged        bool `json:"merged"`
 	BranchDeleted bool `json:"branchDeleted"`
+}
+
+// ReviewOutcome is pr.review's result: the commit that was reviewed.
+type ReviewOutcome struct {
+	CommitSHA string `json:"commitSha"`
 }
 
 // RevertOutcome is pr.revert's result: the pull request it opened.

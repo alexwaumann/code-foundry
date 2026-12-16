@@ -27,12 +27,13 @@ func (h *Gh) SubmitPullRequestReview(ctx context.Context, req *connect.Request[v
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("event is required: approve, request changes, or comment"))
 	}
 	r, err := h.store.SubmitPullRequestReview(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()),
-		gh.ReviewSubmission{Event: event, Body: req.Msg.GetBody()})
+		gh.ReviewSubmission{Event: event, Body: req.Msg.GetBody(), ExpectedHeadSHA: req.Msg.GetExpectedHeadSha()})
 	if err != nil {
 		return nil, ghError(err)
 	}
 	return connect.NewResponse(&v1.SubmitPullRequestReviewResponse{
 		Id: r.ID, Url: r.URL, State: reviewStateOf(r.State), Author: r.Author, SubmittedAt: timestamp(r.SubmittedAt),
+		CommitSha: r.CommitSHA,
 	}), nil
 }
 

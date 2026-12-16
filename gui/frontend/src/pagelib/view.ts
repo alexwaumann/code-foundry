@@ -145,7 +145,7 @@ export interface SourceEvent<T = unknown> {
 
 export type { PatchFile, PatchHunk, PatchBlock } from "./patch";
 type MergeMethod = "merge" | "squash" | "rebase";
-type ReviewArgs = { verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string };
+type ReviewArgs = { headSha?: string } & ({ verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string });
 type AutoMergeArgs = { off: true } | { off?: false; method: MergeMethod; headSha: string };
 
 export type SurfaceTarget =

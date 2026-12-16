@@ -2,6 +2,7 @@ import { Eye, Loader2 } from "lucide-react";
 import type { PullRequestDetailView } from "@/api/gh";
 import { cn } from "@/lib/utils";
 import { pullRequestDetailResource, pullRequestKey, useViewerLogin } from "@/stores/gh";
+import { pullRequestDiffResource } from "@/stores/prDiff";
 import { useReviewingVerdict } from "@/stores/prPanel";
 import { draftVerdict, openReviewDialog } from "@/stores/reviewDialog";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
@@ -22,9 +23,9 @@ const sizes = {
  * primary button, saying Review. While a review of this pull request is submitted it is
  * busy in the verdict's words ("Approving…") and opens nothing. Shown only on open pull
  * requests the viewer can write to or is asked to review (reviewVisible). `size` "sm" is
- * the Diff tab's bar.
+ * the Diff tab's bar. `head` is the commit the view shows, when that is not the detail's.
  */
-export function ReviewButton({ prRef, detail, primary = false, size = "default" }: { prRef: PrRef; detail: PullRequestDetailView; primary?: boolean; size?: keyof typeof sizes }) {
+export function ReviewButton({ prRef, detail, primary = false, size = "default", head }: { prRef: PrRef; detail: PullRequestDetailView; primary?: boolean; size?: keyof typeof sizes; head?: string }) {
   const viewer = useViewerLogin();
   const busy = useReviewingVerdict(prRef);
   if (!reviewVisible(detail, viewer)) return null;
@@ -53,7 +54,7 @@ export function ReviewButton({ prRef, detail, primary = false, size = "default" 
       )}
       onClick={(e) => {
         if (busy !== null) return;
-        openReviewDialog(prRef, initialVerdict(draftVerdict(prRef), mine, disabledVerdicts(detail.pullRequest.author, viewer)), e.currentTarget);
+        openReviewDialog(prRef, initialVerdict(draftVerdict(prRef), mine, disabledVerdicts(detail.pullRequest.author, viewer)), e.currentTarget, head || detail.pullRequest.headSha);
       }}
     >
       {busy !== null ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
@@ -65,11 +66,13 @@ export function ReviewButton({ prRef, detail, primary = false, size = "default" 
 /**
  * The Diff tab's Review (PrDiffView's review slot): the same button for the pull request,
  * smaller for the bar, once its detail is here; primary when the viewer's review is
- * requested, as in the header.
+ * requested, as in the header. Its review is of the diff on screen, which keeps an earlier
+ * head until the new one's patch is here.
  */
 export function PrDiffReviewButton({ prRef }: { prRef: PrRef }) {
   const viewer = useViewerLogin();
   const detail = pullRequestDetailResource.store((s) => s.entries[pullRequestKey(prRef.slug, prRef.number)]?.data ?? null);
+  const head = pullRequestDiffResource.store((s) => s.entries[pullRequestKey(prRef.slug, prRef.number)]?.data?.headSha);
   if (!detail) return null;
-  return <ReviewButton prRef={prRef} detail={detail} primary={reviewRequested(detail.reviewers, viewer)} size="sm" />;
+  return <ReviewButton prRef={prRef} detail={detail} primary={reviewRequested(detail.reviewers, viewer)} size="sm" head={head} />;
 }

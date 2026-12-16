@@ -72,6 +72,9 @@
     "pr.revert": {
       "result": "RevertOutcome"
     },
+    "pr.review": {
+      "result": "ReviewOutcome"
+    },
     "pr.reviewers": {
       "result": "ListReviewerCandidatesResponse"
     },
@@ -1646,6 +1649,14 @@
         "REVIEW_DECISION_APPROVED",
         "REVIEW_DECISION_CHANGES_REQUESTED",
         "REVIEW_DECISION_REVIEW_REQUIRED"
+      ]
+    },
+    "ReviewOutcome": {
+      "fields": [
+        {
+          "name": "commitSha",
+          "type": "string"
+        }
       ]
     },
     "ReviewerCandidate": {

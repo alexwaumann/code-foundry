@@ -360,6 +360,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       number: { type: "number", required: true, min: 1 },
       verdict: { type: "string", required: true, values: ["approve", "comment", "request-changes"] },
       body: { type: "string", required: false, max: 65536 },
+      headSha: { type: "string", required: false },
     },
     argsLimit: 401408,
   }],

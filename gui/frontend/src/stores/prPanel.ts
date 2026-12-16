@@ -146,10 +146,14 @@ export function panelPullRequestTab(ref: PrRef, target: TabTarget): Tab {
 
 export const prArgs = (ref: PrRef): Record<string, string> => ({ "repo-slug": ref.slug, number: String(ref.number) });
 
-/** pr.review's args. The body is trimmed (the daemon trims it too); an empty approval sends none. */
-export function reviewArgs(ref: PrRef, verdict: Verdict, body: string): Record<string, string> {
+/**
+ * pr.review's args. The body is trimmed (the daemon trims it too); an empty approval sends
+ * none. `head` is the commit the reviewer was shown: the daemon refuses the review once the
+ * pull request has another.
+ */
+export function reviewArgs(ref: PrRef, verdict: Verdict, body: string, head: string): Record<string, string> {
   const b = body.trim();
-  return { ...prArgs(ref), verdict, ...(b === "" ? {} : { body: b }) };
+  return { ...prArgs(ref), verdict, ...(b === "" ? {} : { body: b }), ...(head === "" ? {} : { "head-sha": head }) };
 }
 
 export function pullRequestUrl(ref: PrRef): string {
@@ -364,7 +368,8 @@ export function useMergingMethod(ref: PrRef): MergeMethodView | null {
 }
 
 /**
- * The review dialog's submit: pr.review with the verdict and the (trimmed) body. The
+ * The review dialog's submit: pr.review with the verdict, the (trimmed) body and the head
+ * commit the reviewer was shown (a push since is a refusal like GitHub's own). The
  * daemon's message is toasted under the command's title ("Approved #N"); a refusal is the
  * generic "Review Pull Request failed" toast with GitHub's message. Either way the detail
  * is read again (the daemon also announces it); on success this waits for that read, so
@@ -372,14 +377,14 @@ export function useMergingMethod(ref: PrRef): MergeMethodView | null {
  * there, and a failure returns at once. Returns whether it was submitted; a second call
  * while one runs sends nothing.
  */
-export async function submitReview(ref: PrRef, verdict: Verdict, body: string): Promise<boolean> {
+export async function submitReview(ref: PrRef, verdict: Verdict, body: string, head: string): Promise<boolean> {
   const key = pullRequestKey(ref.slug, ref.number);
   if (usePrPanelStore.getState().reviewing[key]) return false;
   usePrPanelStore.setState((s) => ({ reviewing: { ...s.reviewing, [key]: verdict } }));
   let ok = false;
   try {
     // The button turns into the header's chip and the review shows in Comments: no success toast.
-    ok = await runCommand("pr.review", reviewArgs(ref, verdict, body), undefined, { inView: true });
+    ok = await runCommand("pr.review", reviewArgs(ref, verdict, body, head), undefined, { inView: true });
     return ok;
   } finally {
     pullRequestDetailResource.invalidate(key);

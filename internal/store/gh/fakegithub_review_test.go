@@ -14,11 +14,12 @@ type fakeReview struct {
 	refusal, refusalMsg string
 }
 
-// fakeReviewCall is one mutation: op, the subject's node id, the event (reviews), and
-// the body (nil: sent as null).
+// fakeReviewCall is one mutation: op, the subject's node id, the event (reviews), the
+// body, and the commit a review names (nil: sent as null).
 type fakeReviewCall struct {
 	op, id, event string
 	body          any
+	commit        any
 }
 
 func (g *fakeGitHub) refuseReviews(errType, msg string) {
@@ -41,7 +42,7 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 	field := map[string]string{"AddPullRequestReview": "addPullRequestReview", "AddComment": "addComment"}[op]
 	id := vars["id"].(string)
 	event, _ := vars["event"].(string)
-	g.review.calls = append(g.review.calls, fakeReviewCall{op: op, id: id, event: event, body: vars["body"]})
+	g.review.calls = append(g.review.calls, fakeReviewCall{op: op, id: id, event: event, body: vars["body"], commit: vars["commit"]})
 	refuse := func(errType, msg string) {
 		data[field] = nil
 		e := map[string]any{"path": []any{field}, "message": msg}
@@ -84,6 +85,10 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 			p.ReviewDecision = ReviewChangesRequested
 		}
 		bodyStr, _ := vars["body"].(string)
+		commit, ok := vars["commit"].(string)
+		if !ok {
+			commit = p.HeadSHA
+		}
 		var dec any
 		if p.ReviewDecision != "" {
 			dec = string(p.ReviewDecision)
@@ -95,7 +100,7 @@ func (g *fakeGitHub) reviewOp(op string, vars map[string]any, data map[string]an
 			"body":        bodyStr,
 			"submittedAt": "2026-10-15T12:00:00Z",
 			"author":      map[string]any{"__typename": "User", "login": strings.ToLower(g.viewer.Login), "avatarUrl": g.viewer.AvatarURL},
-			"commit":      map[string]any{"oid": p.HeadSHA},
+			"commit":      map[string]any{"oid": commit},
 			"pullRequest": map[string]any{"reviewDecision": dec, "updatedAt": "2026-10-15T12:00:00Z"},
 		}}
 	}

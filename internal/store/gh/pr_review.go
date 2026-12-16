@@ -19,7 +19,8 @@ import (
 // AddPullRequestComment): one GraphQL mutation each, on the pull request's node id from
 // the cached detail. Both are paced requests on the store's worker and never retried;
 // the same review or comment sent again within writeMemoTTL gets the first's outcome
-// instead of posting twice.
+// instead of posting twice. A review is of one commit by one person, so after a push, or
+// as another viewer, the same words are another review.
 // GitHub decides who may review: the store does not check authorship or access, it
 // relays GitHub's refusal (docs/notes/pr-review-submit-1-daemon.md).
 
@@ -48,6 +49,10 @@ type ReviewSubmission struct {
 	Event ReviewEvent
 	// Body is Markdown, trimmed by the store. Required for REQUEST_CHANGES and COMMENT.
 	Body string
+	// ExpectedHeadSHA is the head commit the reviewer was shown (a full SHA): the review is
+	// of that commit, and refused when the pull request has another head by now. Empty
+	// reviews whatever head GitHub has.
+	ExpectedHeadSHA string
 }
 
 // SubmittedReview is the review GitHub created.
@@ -60,6 +65,8 @@ type SubmittedReview struct {
 	// Author is the viewer's login.
 	Author      string
 	SubmittedAt time.Time
+	// CommitSHA is the commit that was reviewed; empty when GitHub did not say.
+	CommitSHA string
 }
 
 // PostedComment is the comment GitHub created.
@@ -71,7 +78,8 @@ type PostedComment struct {
 }
 
 // SubmitPullRequestReview implements Service. GitHub's refusals (approving one's own
-// pull request, a closed or locked one) are ErrFailedPrecondition with its message.
+// pull request, a closed or locked one) are ErrFailedPrecondition with its message, as is
+// a pull request whose head is no longer r.ExpectedHeadSHA (checkReviewHead).
 func (s *Store) SubmitPullRequestReview(ctx context.Context, slug string, number int, r ReviewSubmission) (SubmittedReview, error) {
 	k, err := fullKeyOf(slug, number)
 	if err != nil {
@@ -80,12 +88,36 @@ func (s *Store) SubmitPullRequestReview(ctx context.Context, slug string, number
 	if r, err = NormalizeReview(r); err != nil {
 		return SubmittedReview{}, err
 	}
-	vars := map[string]any{"event": string(r.Event), "body": nil}
+	vars := map[string]any{"event": string(r.Event), "body": nil, "commit": nil}
 	if r.Body != "" {
 		vars["body"] = r.Body
 	}
-	res, err := writeOnPullRequest(ctx, s, k, &s.full.reviews, "review|"+string(r.Event), r.Body, "review", queryAddPullRequestReview, vars, decodeReview,
-		func(ctx context.Context, _ SubmittedReview, data []byte) {
+	head := r.ExpectedHeadSHA
+	if head != "" {
+		vars["commit"] = head
+	} else if head = s.knownHead(ctx, k); head == "" {
+		// The first review of a pull request nothing has read yet: the fetch that finds its
+		// node id also tells the head, so a repeat does not look like one of another commit.
+		if _, err := s.nodeID(ctx, k); err != nil {
+			return SubmittedReview{}, err
+		}
+		head = s.knownHead(ctx, k)
+	}
+	viewer := ""
+	if v := s.Snapshot().Viewer.Viewer; v != nil {
+		viewer = v.Login
+	}
+	res, err := writeOnPullRequest(ctx, s, k, prWrite[SubmittedReview]{
+		memo: &s.full.reviews, body: r.Body,
+		// One sent before the store knew its viewer is the viewer's too.
+		ops:  []string{reviewOp(r.Event, viewer, head), reviewOp(r.Event, "", head)},
+		what: "review", doc: queryAddPullRequestReview, vars: vars, decode: decodeReview,
+		check: func(ctx context.Context) error { return s.checkReviewHead(ctx, k, r.ExpectedHeadSHA) },
+		landed: func(res SubmittedReview) []string {
+			by, of := cmp.Or(res.Author, viewer), cmp.Or(res.CommitSHA, head)
+			return []string{reviewOp(r.Event, by, of), reviewOp(r.Event, by, head), reviewOp(r.Event, viewer, of)}
+		},
+		onSuccess: func(ctx context.Context, _ SubmittedReview, data []byte) {
 			det, err := decodeReviewDetail(data, r.Body)
 			if err != nil {
 				s.invalidateFull(k)
@@ -96,14 +128,73 @@ func (s *Store) SubmitPullRequestReview(ctx context.Context, slug string, number
 				patchPullRequestReview(d, det)
 			})
 			s.markReviewDecision(k, det.ReviewDecision, det.UpdatedAt)
-		})
+		},
+	})
 	if err != nil {
 		return SubmittedReview{}, err
 	}
-	s.log.Info("gh pull request review submitted", "pr", k.String(), "event", r.Event, "review", res.ID)
+	s.log.Info("gh pull request review submitted", "pr", k.String(), "event", r.Event, "review", res.ID, "commit", res.CommitSHA)
 	// The viewer's dashboards (awaiting review, reviewed) move: poll soon.
 	s.pollSoon()
 	return res, nil
+}
+
+// reviewOp names a review for its memo: the verdict, who gave it and the commit it is of.
+func reviewOp(event ReviewEvent, viewer, commit string) string {
+	return "review|" + string(event) + "|" + strings.ToLower(viewer) + "|" + strings.ToLower(commit)
+}
+
+// knownHead is k's head commit in the newest state that any cache holds, or "". A copy
+// the poll found to have moved loses to the poll's own answer.
+func (s *Store) knownHead(ctx context.Context, k fullKey) string {
+	var (
+		head string
+		at   time.Time
+	)
+	consider := func(sha string, updated time.Time) {
+		if sha != "" && (head == "" || updated.After(at)) {
+			head, at = sha, updated
+		}
+	}
+	e, _ := s.cachedFull(ctx, k)
+	if !e.stale {
+		consider(e.d.PullRequest.HeadSHA, e.d.PullRequest.UpdatedAt)
+	}
+	if fp, _, ok := s.summaries.polledFingerprint(k); ok {
+		consider(fp.HeadSHA, fp.UpdatedAt)
+	}
+	if p, ok := s.summaries.get(k); ok {
+		consider(p.HeadSHA, p.UpdatedAt)
+	}
+	consider(e.d.PullRequest.HeadSHA, e.d.PullRequest.UpdatedAt)
+	return head
+}
+
+// checkReviewHead refuses a review of a commit that is no longer k's head. A known head
+// that agrees costs nothing: the mutation names the commit, so a push nobody has seen yet
+// still leaves the review on what the reviewer read. The store may be the one behind (the
+// reviewer pushed a moment ago), so only a fresh look may refuse, and it must succeed;
+// that also brings clients the new state.
+func (s *Store) checkReviewHead(ctx context.Context, k fullKey, expected string) error {
+	same := func() (string, bool) {
+		head := s.knownHead(ctx, k)
+		return head, head == "" || strings.EqualFold(head, expected)
+	}
+	if expected == "" {
+		return nil
+	}
+	if _, ok := same(); ok {
+		return nil
+	}
+	if _, err := s.fetchFullJob(ctx, k); err != nil {
+		return fmt.Errorf("pull request #%d: cannot confirm that %s is still its head: %w", k.number, short(expected), err)
+	}
+	head, ok := same()
+	if ok {
+		return nil
+	}
+	return fmt.Errorf("%w: pull request #%d has new commits since it was shown (head %s, shown %s); look at them before you review it",
+		ErrFailedPrecondition, k.number, short(head), short(expected))
 }
 
 // AddPullRequestComment implements Service. Errors as for SubmitPullRequestReview.
@@ -115,8 +206,10 @@ func (s *Store) AddPullRequestComment(ctx context.Context, slug string, number i
 	if body, err = NormalizeComment(body); err != nil {
 		return PostedComment{}, err
 	}
-	res, err := writeOnPullRequest(ctx, s, k, &s.full.comments, "comment", body, "comment", queryAddComment, map[string]any{"body": body}, decodeComment,
-		func(ctx context.Context, _ PostedComment, data []byte) {
+	res, err := writeOnPullRequest(ctx, s, k, prWrite[PostedComment]{
+		memo: &s.full.comments, ops: []string{"comment"}, body: body,
+		what: "comment", doc: queryAddComment, vars: map[string]any{"body": body}, decode: decodeComment,
+		onSuccess: func(ctx context.Context, _ PostedComment, data []byte) {
 			det, err := decodeCommentDetail(data, body)
 			if err != nil {
 				s.invalidateFull(k)
@@ -128,7 +221,8 @@ func (s *Store) AddPullRequestComment(ctx context.Context, slug string, number i
 					d.PullRequest.Comments++
 				}
 			})
-		})
+		},
+	})
 	if err != nil {
 		return PostedComment{}, err
 	}
@@ -138,15 +232,43 @@ func (s *Store) AddPullRequestComment(ctx context.Context, slug string, number i
 	return res, nil
 }
 
-// writeKey identifies one write for its memo: the pull request, and op ("review|EVENT",
+// writeKey identifies one write for its memo: the pull request, and op (reviewOp,
 // "comment") with a hash of the body.
 type writeKey struct {
 	k   fullKey
 	sig string
 }
 
-// writeOnPullRequest sends one of the review mutations for k: vars plus the pull
-// request's node id as $id. what names the write in errors ("review", "comment").
+func newWriteKey(k fullKey, op, body string) writeKey {
+	sum := sha256.Sum256([]byte(body))
+	return writeKey{k: k, sig: op + "|" + hex.EncodeToString(sum[:8])}
+}
+
+// prWrite is one write for writeOnPullRequest.
+type prWrite[T any] struct {
+	memo *writeMemos[writeKey, T]
+	// ops and body identify the write (writeKey): it goes by the first op, and an outcome
+	// remembered under any of them answers it.
+	ops  []string
+	body string
+	// what names the write in errors ("review", "comment").
+	what string
+	// doc is the mutation; vars are its variables but for the node id.
+	doc    string
+	vars   map[string]any
+	decode func([]byte) (T, error)
+	// check, when set, may refuse the write before it is sent. A repeat is answered
+	// without it.
+	check func(context.Context) error
+	// landed, when set, are the ops that the result turned out to be too, each remembered:
+	// GitHub may know a newer head than the store did, or the viewer before the store does,
+	// and a repeat sent once the store has caught up on either is still the same write.
+	landed    func(T) []string
+	onSuccess func(context.Context, T, []byte)
+}
+
+// writeOnPullRequest sends w, one of the review mutations, for k: its vars plus the pull
+// request's node id as $id.
 //
 // The same write (op and body) within writeMemoTTL returns the first's outcome: its
 // result or, when GitHub did not answer, the error saying it may have been posted. The
@@ -156,26 +278,37 @@ type writeKey struct {
 //
 // Afterwards, and when GitHub refused in the pull request's state, could not find it,
 // or did not answer, the detail is invalidated so clients re-read.
-func writeOnPullRequest[T any](ctx context.Context, s *Store, k fullKey, memo *writeMemos[writeKey, T], op, body, what, doc string,
-	vars map[string]any, decode func([]byte) (T, error), onSuccess func(context.Context, T, []byte)) (T, error) {
+func writeOnPullRequest[T any](ctx context.Context, s *Store, k fullKey, w prWrite[T]) (T, error) {
 	var zero T
-	sum := sha256.Sum256([]byte(body))
-	wk := writeKey{k: k, sig: op + "|" + hex.EncodeToString(sum[:8])}
-	if m, ok := memo.recent(wk, s.opts.Now()); ok {
+	wk := newWriteKey(k, w.ops[0], w.body)
+	recent := func() (writeMemo[T], bool) {
+		for _, op := range w.ops {
+			if m, ok := w.memo.recent(newWriteKey(k, op, w.body), s.opts.Now()); ok {
+				return m, true
+			}
+		}
+		return writeMemo[T]{}, false
+	}
+	if m, ok := recent(); ok {
 		return m.res, m.err
 	}
 	id, err := s.nodeID(ctx, k)
 	if err != nil {
 		return zero, err
 	}
-	vars["id"] = id
+	if w.check != nil {
+		if err := w.check(ctx); err != nil {
+			return zero, err
+		}
+	}
+	w.vars["id"] = id
 	// The job id carries the hash, never the body. Patching/invalidation runs on the
 	// worker too: a caller that stopped waiting still leaves clients updated.
-	return submitFunc(ctx, s, op+"|"+k.String()+"|"+wk.sig, func(ctx context.Context) (T, error) {
-		if m, ok := memo.recent(wk, s.opts.Now()); ok {
+	return submitFunc(ctx, s, w.ops[0]+"|"+k.String()+"|"+wk.sig, func(ctx context.Context) (T, error) {
+		if m, ok := recent(); ok {
 			return m.res, m.err
 		}
-		data, err := s.call(ctx, doc, vars)
+		data, err := s.call(ctx, w.doc, w.vars)
 		var pe *PartialError
 		switch {
 		case errors.As(err, &pe):
@@ -189,24 +322,30 @@ func writeOnPullRequest[T any](ctx context.Context, s *Store, k fullKey, memo *w
 			now := s.opts.Now()
 			err = fmt.Errorf("pull request #%d: GitHub did not confirm the %s, and it may have been posted; "+
 				"check GitHub before trying again (until %s the same %s returns this error): %w",
-				k.number, what, now.Add(writeMemoTTL).Local().Format(time.TimeOnly), what, err)
-			memo.remember(wk, writeMemo[T]{err: err, at: now})
+				k.number, w.what, now.Add(writeMemoTTL).Local().Format(time.TimeOnly), w.what, err)
+			w.memo.remember(wk, writeMemo[T]{err: err, at: now})
 			s.invalidateFull(k)
 			return zero, err
 		case err != nil:
 			return zero, err
 		}
-		res, err := decode(data)
+		res, err := w.decode(data)
 		if err != nil {
 			// Posted, but unreadable: invalidate so clients re-read, and still never post again.
 			s.invalidateFull(k)
-			err = fmt.Errorf("pull request #%d: GitHub posted the %s but its answer could not be read: %w", k.number, what, err)
-		} else if onSuccess != nil {
-			onSuccess(ctx, res, data)
+			err = fmt.Errorf("pull request #%d: GitHub posted the %s but its answer could not be read: %w", k.number, w.what, err)
+		} else if w.onSuccess != nil {
+			w.onSuccess(ctx, res, data)
 		} else {
 			s.invalidateFull(k)
 		}
-		memo.remember(wk, writeMemo[T]{res: res, err: err, at: s.opts.Now()})
+		done := writeMemo[T]{res: res, err: err, at: s.opts.Now()}
+		w.memo.remember(wk, done)
+		if err == nil && w.landed != nil {
+			for _, op := range w.landed(res) {
+				w.memo.remember(newWriteKey(k, op, w.body), done)
+			}
+		}
 		return res, err
 	})
 }
@@ -234,8 +373,8 @@ func (s *Store) nodeID(ctx context.Context, k fullKey) (string, error) {
 	return d.PullRequest.ID, nil
 }
 
-// NormalizeReview validates a review's event and trims its body: required for
-// REQUEST_CHANGES and COMMENT, optional for APPROVE, at most MaxCommentChars.
+// NormalizeReview validates a review's event and expected head and trims its body:
+// required for REQUEST_CHANGES and COMMENT, optional for APPROVE, at most MaxCommentChars.
 // Errors wrap ErrInvalidArgument.
 func NormalizeReview(r ReviewSubmission) (ReviewSubmission, error) {
 	var err error
@@ -246,6 +385,9 @@ func NormalizeReview(r ReviewSubmission) (ReviewSubmission, error) {
 		r.Body, err = commentBody(r.Body, true)
 	default:
 		err = fmt.Errorf("%w: review event %q (want APPROVE, REQUEST_CHANGES, or COMMENT)", ErrInvalidArgument, r.Event)
+	}
+	if err == nil && r.ExpectedHeadSHA != "" && !IsCommitSHA(r.ExpectedHeadSHA) {
+		err = fmt.Errorf("%w: expected head %q is not a full commit SHA", ErrInvalidArgument, r.ExpectedHeadSHA)
 	}
 	return r, err
 }
@@ -299,7 +441,6 @@ type reviewDetail struct {
 	Body           string
 	AuthorBot      bool
 	AuthorAvatar   string
-	CommitSHA      string
 	ReviewDecision ReviewDecision
 	UpdatedAt      time.Time
 }
@@ -348,7 +489,7 @@ func decodeReviewDetail(data []byte, fallbackBody string) (reviewDetail, error) 
 		out.AuthorAvatar = r.Author.AvatarURL
 	}
 	if r.Commit != nil {
-		out.CommitSHA = r.Commit.Oid
+		out.Submitted.CommitSHA = r.Commit.Oid
 	}
 	if r.PullRequest != nil {
 		out.ReviewDecision = r.PullRequest.ReviewDecision
@@ -377,7 +518,7 @@ func patchPullRequestReview(d *FullPullRequest, det reviewDetail) {
 		}
 	}
 	if sub.Author != "" && sub.State != "PENDING" {
-		commitSHA := cmp.Or(det.CommitSHA, d.PullRequest.HeadSHA)
+		commitSHA := cmp.Or(sub.CommitSHA, d.PullRequest.HeadSHA)
 		stale := d.PullRequest.HeadSHA != "" && commitSHA != "" && commitSHA != d.PullRequest.HeadSHA
 		opinionated := func(st string) bool { return st == "APPROVED" || st == "CHANGES_REQUESTED" }
 		revs := slices.Clone(d.Reviewers)

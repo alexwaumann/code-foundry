@@ -77,7 +77,7 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
         <PopoverContent align="end" className="menu" style={{ height: Math.min(MENU, 44 + files.length * ROW) }} onOpenAutoFocus={toList}>{list}</PopoverContent>
       </Popover>}
       <Layout look={look} />
-      {detail && <Review target={target} detail={detail} onProblem={setProblem} />}
+      {detail && pr && <Review target={target} detail={detail} head={data?.headSha || pr.headSha} onProblem={setProblem} />}
     </div>
     {problem && <Notice>{problem}</Notice>}
     {data?.truncated && <Notice>The diff is over 4 MiB: showing its first {count(totals.files, "file")}. <button type="button" className="link" onClick={onGitHub}>Open on GitHub</button></Notice>}

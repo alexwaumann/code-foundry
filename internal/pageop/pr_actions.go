@@ -50,6 +50,9 @@ func prAutoMerge(a *pageapi.PRAutoMergeArgs) error {
 }
 
 func prReview(a *pageapi.PRReviewArgs) error {
+	if a.HeadSHA != "" && !gh.IsCommitSHA(a.HeadSHA) {
+		return errors.New("pr.review needs the full headSha shown in the review")
+	}
 	if a.Verdict != "approve" || strings.TrimSpace(a.Body) != "" {
 		body, err := gh.NormalizeComment(a.Body)
 		if err != nil {

@@ -189,15 +189,15 @@ describe("submitReview", () => {
     invokeCommand.mockResolvedValueOnce({ message: "Approved #5", resultJson: "{}" });
     const busy = () => usePrPanelStore.getState().reviewing[key] ?? false;
 
-    const first = submitReview(ref, "approve", "  LGTM \n");
+    const first = submitReview(ref, "approve", "  LGTM \n", "c0ffee");
     // Busy with the verdict: the Review button says "Approving…".
     expect(busy()).toBe("approve");
     await vi.waitFor(() => {
       expect(getPullRequestDetail).toHaveBeenCalledTimes(2);
     });
-    await expect(submitReview(ref, "approve", "again")).resolves.toBe(false);
+    await expect(submitReview(ref, "approve", "again", "c0ffee")).resolves.toBe(false);
     expect(invokeCommand).toHaveBeenCalledTimes(1);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.review", expect.anything(), { "repo-slug": SLUG, number: "5", verdict: "approve", body: "LGTM" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.review", expect.anything(), { "repo-slug": SLUG, number: "5", verdict: "approve", body: "LGTM", "head-sha": "c0ffee" });
     expect(busy()).toBe("approve");
     reread.resolve(view("after"));
     await expect(first).resolves.toBe(true);
@@ -220,7 +220,7 @@ describe("submitReview", () => {
     getPullRequestDetail.mockReturnValueOnce(reread.promise);
     invokeCommand.mockRejectedValueOnce(new ConnectError("failed precondition: Review Can not approve your own pull request", Code.FailedPrecondition));
 
-    await expect(submitReview(ref, "approve", "   ")).resolves.toBe(false);
+    await expect(submitReview(ref, "approve", "   ", "")).resolves.toBe(false);
     expect(invokeCommand).toHaveBeenCalledWith("pr.review", expect.anything(), { "repo-slug": SLUG, number: "6", verdict: "approve" });
     expect(notify).toHaveBeenCalledWith({ level: "error", title: "pr.review failed", description: expect.stringContaining("Can not approve your own") as unknown });
     expect(getPullRequestDetail).toHaveBeenCalledTimes(2);
@@ -234,9 +234,9 @@ describe("submitReview", () => {
     release();
   });
 
-  it("reviewArgs trims the body and leaves an empty one out", () => {
-    expect(reviewArgs({ slug: "o/r", number: 7 }, "request-changes", "  Fix it\n")).toEqual({ "repo-slug": "o/r", number: "7", verdict: "request-changes", body: "Fix it" });
-    expect(reviewArgs({ slug: "o/r", number: 7 }, "approve", " \n")).toEqual({ "repo-slug": "o/r", number: "7", verdict: "approve" });
+  it("reviewArgs trims the body and leaves an empty one out, as a head nobody knows", () => {
+    expect(reviewArgs({ slug: "o/r", number: 7 }, "request-changes", "  Fix it\n", "c0ffee")).toEqual({ "repo-slug": "o/r", number: "7", verdict: "request-changes", body: "Fix it", "head-sha": "c0ffee" });
+    expect(reviewArgs({ slug: "o/r", number: 7 }, "approve", " \n", "")).toEqual({ "repo-slug": "o/r", number: "7", verdict: "approve" });
   });
 });
 

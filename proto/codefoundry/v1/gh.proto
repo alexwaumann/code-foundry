@@ -81,7 +81,10 @@ service GhService {
   // optional for APPROVE, and at most 65536 bytes (INVALID_ARGUMENT otherwise, as is
   // an UNSPECIFIED event). GitHub's refusals (approving one's own pull request, a closed
   // or locked pull request) are FAILED_PRECONDITION with GitHub's message. The detail
-  // is invalidated and pull_request_detail_updated is sent.
+  // is invalidated and pull_request_detail_updated is sent. With expected_head_sha the
+  // review is of that commit, and FAILED_PRECONDITION when the pull request has another
+  // head by now. The same review (event, body, commit, viewer) again within two minutes
+  // answers with the first.
   rpc SubmitPullRequestReview(SubmitPullRequestReviewRequest) returns (SubmitPullRequestReviewResponse) {}
   // AddPullRequestComment posts a comment on a pull request's conversation as the
   // viewer (an issue comment, not a review). The body is trimmed, required, and at most
@@ -1004,6 +1007,8 @@ message SubmitPullRequestReviewRequest {
   PullRequestReviewEvent event = 3;
   // Markdown. Required for REQUEST_CHANGES and COMMENT, optional for APPROVE.
   string body = 4;
+  // The head commit the client showed (a full SHA); empty reviews the head GitHub has.
+  string expected_head_sha = 5;
 }
 
 message SubmitPullRequestReviewResponse {
@@ -1015,6 +1020,8 @@ message SubmitPullRequestReviewResponse {
   // The review's author: the viewer's login.
   string author = 4;
   google.protobuf.Timestamp submitted_at = 5;
+  // The commit that was reviewed; empty when GitHub did not say.
+  string commit_sha = 6;
 }
 
 message AddPullRequestCommentRequest {

@@ -5042,9 +5042,11 @@ type SubmitPullRequestReviewRequest struct {
 	// Required (UNSPECIFIED is INVALID_ARGUMENT).
 	Event PullRequestReviewEvent `protobuf:"varint,3,opt,name=event,proto3,enum=codefoundry.v1.PullRequestReviewEvent" json:"event,omitempty"`
 	// Markdown. Required for REQUEST_CHANGES and COMMENT, optional for APPROVE.
-	Body          string `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Body string `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
+	// The head commit the client showed (a full SHA); empty reviews the head GitHub has.
+	ExpectedHeadSha string `protobuf:"bytes,5,opt,name=expected_head_sha,json=expectedHeadSha,proto3" json:"expected_head_sha,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SubmitPullRequestReviewRequest) Reset() {
@@ -5105,6 +5107,13 @@ func (x *SubmitPullRequestReviewRequest) GetBody() string {
 	return ""
 }
 
+func (x *SubmitPullRequestReviewRequest) GetExpectedHeadSha() string {
+	if x != nil {
+		return x.ExpectedHeadSha
+	}
+	return ""
+}
+
 type SubmitPullRequestReviewResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// GitHub's node id of the new review.
@@ -5113,8 +5122,10 @@ type SubmitPullRequestReviewResponse struct {
 	// APPROVED, CHANGES_REQUESTED, or COMMENTED.
 	State PullRequestReviewState `protobuf:"varint,3,opt,name=state,proto3,enum=codefoundry.v1.PullRequestReviewState" json:"state,omitempty"`
 	// The review's author: the viewer's login.
-	Author        string                 `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
-	SubmittedAt   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
+	Author      string                 `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
+	SubmittedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
+	// The commit that was reviewed; empty when GitHub did not say.
+	CommitSha     string `protobuf:"bytes,6,opt,name=commit_sha,json=commitSha,proto3" json:"commit_sha,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5182,6 +5193,13 @@ func (x *SubmitPullRequestReviewResponse) GetSubmittedAt() *timestamppb.Timestam
 		return x.SubmittedAt
 	}
 	return nil
+}
+
+func (x *SubmitPullRequestReviewResponse) GetCommitSha() string {
+	if x != nil {
+		return x.CommitSha
+	}
+	return ""
 }
 
 type AddPullRequestCommentRequest struct {
@@ -6406,18 +6424,21 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\x1fSetPullRequestAutoMergeResponse\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12>\n" +
 	"\x06method\x18\x02 \x01(\x0e2&.codefoundry.v1.PullRequestMergeMethodR\x06method\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"\xa7\x01\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\xd3\x01\n" +
 	"\x1eSubmitPullRequestReviewRequest\x12\x1b\n" +
 	"\trepo_slug\x18\x01 \x01(\tR\brepoSlug\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12<\n" +
 	"\x05event\x18\x03 \x01(\x0e2&.codefoundry.v1.PullRequestReviewEventR\x05event\x12\x12\n" +
-	"\x04body\x18\x04 \x01(\tR\x04body\"\xd8\x01\n" +
+	"\x04body\x18\x04 \x01(\tR\x04body\x12*\n" +
+	"\x11expected_head_sha\x18\x05 \x01(\tR\x0fexpectedHeadSha\"\xf7\x01\n" +
 	"\x1fSubmitPullRequestReviewResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12<\n" +
 	"\x05state\x18\x03 \x01(\x0e2&.codefoundry.v1.PullRequestReviewStateR\x05state\x12\x16\n" +
 	"\x06author\x18\x04 \x01(\tR\x06author\x12=\n" +
-	"\fsubmitted_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vsubmittedAt\"g\n" +
+	"\fsubmitted_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vsubmittedAt\x12\x1d\n" +
+	"\n" +
+	"commit_sha\x18\x06 \x01(\tR\tcommitSha\"g\n" +
 	"\x1cAddPullRequestCommentRequest\x12\x1b\n" +
 	"\trepo_slug\x18\x01 \x01(\tR\brepoSlug\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x12\n" +
