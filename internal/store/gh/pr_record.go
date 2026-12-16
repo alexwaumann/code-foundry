@@ -1,0 +1,713 @@
+package gh
+
+import (
+	"cmp"
+	"maps"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+// One record per pull request.
+//
+// GitHub tells about a pull request in many answers: a poll's fingerprints, the details it
+// fetches, the fast poll (hot_poll.go), a detail panel's read, a refresh of the checks alone,
+// the answer to a write of this store. Each has some of the fields, and they land in any
+// order: a read overlaps with a poll, so the order they were sent in does not say which of
+// them GitHub answered first. All of them go into the record (observe), by one rule, and
+// everything that shows a pull request takes these fields from it. So two answers of the
+// store never disagree about one pull request, whichever request brought the news.
+//
+// The rule (told.order): updatedAt decides where it can. It has steps of a second, and checks
+// and mergeability change without it, so two answers with the same updatedAt can still
+// differ. Then the one that was asked for after the other was known is the newer. If their
+// requests overlapped, nobody knows: the record keeps what it has, and a detail that came
+// with such an answer is fetched again (verdict). The fields are ordered in groups, as the
+// answers carry them, so one that lacks some neither erases them nor makes them look newer.
+
+// recordsMax is how many records are kept. Those of pull requests that something holds are
+// kept however many there are (Store.pruneRecords).
+const recordsMax = 1024
+
+// fields are the groups of a pull request's fields that an answer carries.
+type fields uint8
+
+const (
+	hasState  fields = 1 << iota // updatedAt, the state, the head commit
+	hasChecks                    // the head commit's check rollup
+	hasMerge                     // draft, mergeable, mergeStateStatus
+	hasRest                      // the title, refs, sizes, counts and reviews: the pull request was read whole
+	hasAll    = hasState | hasChecks | hasMerge | hasRest
+)
+
+// answer is what one answer of GitHub, or a row of SQLite, says about a pull request.
+type answer struct {
+	pr  PullRequest
+	has fields
+	// seq is the request (Store.reqSeq), 0 for a row of SQLite.
+	seq uint64
+	// at is when the request was sent or the row was fetched.
+	at time.Time
+	// poll: it is a poll's, the regular or the fast one, not of a read someone asked for.
+	poll bool
+}
+
+// fingerprintAnswer is what a poll's fingerprint says.
+func fingerprintAnswer(f prFingerprint, seq uint64, at time.Time) answer {
+	a := answer{pr: f.placeholder(), has: hasState, seq: seq, at: at, poll: true}
+	if f.HasChecks {
+		a.has |= hasChecks
+	}
+	return a
+}
+
+func fingerprintAnswers(fps []prFingerprint, seq uint64, at time.Time) []answer {
+	out := make([]answer, len(fps))
+	for i, f := range fps {
+		out[i] = fingerprintAnswer(f, seq, at)
+	}
+	return out
+}
+
+// hotAnswer is what the fast poll says.
+func hotAnswer(h hotNode, seq uint64, at time.Time) answer {
+	a := fingerprintAnswer(h.fp, seq, at)
+	a.has |= hasMerge
+	a.pr.Draft, a.pr.Mergeable, a.pr.MergeStateStatus = h.Draft, h.Mergeable, h.MergeStateStatus
+	return a
+}
+
+// readAnswer is what a read of the whole pull request says.
+func readAnswer(p PullRequest, seq uint64, at time.Time) answer {
+	return answer{pr: p, has: hasAll, seq: seq, at: at}
+}
+
+// rowAnswer is what a row of SQLite says that was fetched at at.
+func rowAnswer(p PullRequest, at time.Time) answer {
+	a := readAnswer(p, 0, at)
+	if p.Partial {
+		a.has = hasState | hasChecks
+	}
+	return a
+}
+
+// order is which of two answers is the newer.
+type order int
+
+const (
+	unknownOrder order = iota // their requests overlapped
+	olderAnswer
+	newerAnswer
+)
+
+// told is the answer that a group of fields is from.
+type told struct {
+	updatedAt time.Time // the pull request's, in that answer
+	at        time.Time
+	seq       uint64
+	// sent is the last request sent when the answer was applied: those up to it came
+	// before its own or overlapped with it.
+	sent uint64
+}
+
+// order says whether a is newer than the answer t is from.
+func (t told) order(a answer) order {
+	switch {
+	case a.pr.UpdatedAt.After(t.updatedAt):
+		return newerAnswer
+	case a.pr.UpdatedAt.Before(t.updatedAt):
+		return olderAnswer
+	case a.seq > t.sent:
+		return newerAnswer
+	case a.seq > 0:
+		return unknownOrder
+	case t.seq == 0 && !a.at.Before(t.at):
+		return newerAnswer // of two rows the one fetched last
+	}
+	return olderAnswer
+}
+
+// record is what is known about one pull request.
+type record struct {
+	// pr has every field from the newest answer that told it, this store's writes on top.
+	pr PullRequest
+	// read is how the last read of the whole pull request found it: the poll reads it again
+	// when its fingerprint says something else (needsRead).
+	read prFingerprint
+
+	state, checks, merge, rest told
+
+	// refused is the last request sent when an answer with an earlier updatedAt than behind
+	// was first refused. One that was sent later, also than the last read of all of it, and
+	// says so again is taken as it is: GitHub may never catch up with what it once said, and
+	// this ends the asking.
+	refused uint64
+	behind  time.Time
+	// doubt is the last request sent when an answer that overlapped with the record was found
+	// to differ from it. Which is the newer is unknown, so a detail of any answer up to there
+	// is worth no more than doubted, also one that agrees.
+	doubt   uint64
+	doubted verdict
+
+	wrote ownWrite
+	// rechecks counts down the polls that read the pull request again because GitHub was
+	// computing its mergeability: one more than are left, 0 when it is known.
+	rechecks int
+
+	// polledAt is when the last poll was sent that covered the whole fingerprint; movedAt is
+	// when a poll last saw a change, or this store made one. Between them they say whether a
+	// row of SQLite is still what GitHub has (vouches).
+	polledAt, movedAt time.Time
+	used              uint64 // for pruning
+}
+
+// ownWrite is a change that this store made. GitHub may answer with what was before it for a
+// while, so these fields are kept over the answers until mergeMarkTTL has passed, or until
+// one has the write and another is from after that one (updatedAt).
+type ownWrite struct {
+	state      PullRequestState
+	mergedAt   time.Time
+	draft      *bool
+	mergeState MergeStateStatus // with draft
+	decision   ReviewDecision
+	// updatedAt is the pull request's after the write; zero when GitHub did not say.
+	updatedAt time.Time
+	at        time.Time
+	// agreed is the updatedAt up to which answers count as from before the write or with it,
+	// once one had it.
+	agreed time.Time
+}
+
+func (w *ownWrite) none() bool { return w.state == "" && w.draft == nil && w.decision == "" }
+
+// keep puts the write over a's fields.
+func (w *ownWrite) keep(a *answer, now time.Time) {
+	if w.none() || a.seq == 0 {
+		return
+	}
+	if now.Sub(w.at) >= mergeMarkTTL || !w.agreed.IsZero() && a.pr.UpdatedAt.After(w.agreed) {
+		*w = ownWrite{}
+		return
+	}
+	var told fields
+	agrees := true
+	if w.state != "" {
+		told |= hasState
+		if a.has&hasState != 0 && a.pr.State != w.state {
+			a.pr.State, a.pr.MergedAt, agrees = w.state, w.mergedAt, false
+		}
+	}
+	if w.draft != nil {
+		told |= hasMerge
+		if a.has&hasMerge != 0 && a.pr.Draft != *w.draft {
+			a.pr.Draft, agrees = *w.draft, false
+			if w.mergeState != "" {
+				a.pr.MergeStateStatus = w.mergeState
+			}
+		}
+	}
+	if w.decision != "" {
+		told |= hasRest
+		if a.has&hasRest != 0 && a.pr.ReviewDecision != w.decision && a.pr.State == PullRequestOpen {
+			a.pr.ReviewDecision, agrees = w.decision, false
+		}
+	}
+	if agrees && a.has&told == told {
+		w.agreed = latest(a.pr.UpdatedAt, w.updatedAt)
+	}
+}
+
+func latest(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+// shown is the pull request as everything shows it.
+func (r *record) shown() PullRequest {
+	p := r.pr
+	p.Partial = r.rest == told{}
+	if !r.wrote.none() && r.wrote.updatedAt.After(p.UpdatedAt) {
+		p.UpdatedAt = r.wrote.updatedAt
+	}
+	return p
+}
+
+// unresolved reports whether GitHub is computing p's mergeability, which says nothing.
+func unresolved(p PullRequest) bool {
+	return p.Mergeable == MergeableUnknown || p.MergeStateStatus == "UNKNOWN"
+}
+
+// summaryOnly reports whether p came without the fields of an open pull request: closed
+// ones are fetched without their mergeability, review decision, counts and requests.
+func summaryOnly(p PullRequest) bool { return p.Mergeable == "" && p.MergeStateStatus == "" }
+
+// take puts a into the record. sent is the last request sent by now. doubtful: a differs
+// and nobody knows which is newer; refused: a is older than the record.
+func (r *record) take(a answer, sent uint64, now time.Time) (worth verdict, doubtful, refused bool) {
+	was := r.pr
+	raw := fingerprintOf(a.pr)
+	r.wrote.keep(&a, now)
+	if a.seq > r.doubt {
+		r.doubt, r.doubted = 0, copyCurrent // settled by an answer from after it
+	}
+	insists := false
+	switch {
+	case a.has&hasState == 0:
+		// The checks alone: of a commit, with nothing to say when. They count for the head
+		// they are of, in the order of the requests.
+		a.pr.UpdatedAt = r.checks.updatedAt
+	case a.pr.UpdatedAt.Before(r.state.updatedAt):
+		if r.refused == 0 && a.seq > 0 {
+			r.refused, r.behind = sent, r.state.updatedAt
+		}
+		insists = a.seq > max(r.refused, r.rest.seq)
+		refused = !insists
+	case a.pr.UpdatedAt.After(r.behind):
+		r.refused = 0
+	}
+	from := told{updatedAt: a.pr.UpdatedAt, at: a.at, seq: a.seq, sent: sent}
+	order := func(t told) order {
+		if insists {
+			return newerAnswer
+		}
+		return t.order(a)
+	}
+	later := func(t told) bool { return !t.updatedAt.Equal(a.pr.UpdatedAt) }
+
+	// An answer that agrees leaves the group's told as it is: what differs from both is then
+	// newer than both, although it may have overlapped with the second.
+	if a.has&hasState != 0 {
+		same := a.pr.State == r.pr.State && a.pr.HeadSHA == r.pr.HeadSHA
+		switch o := order(r.state); {
+		case o == newerAnswer && (!same || later(r.state)):
+			r.doubt, r.doubted = 0, copyCurrent
+			if a.pr.HeadSHA != r.pr.HeadSHA {
+				r.pr.Checks, r.checks = CheckRollup{}, told{} // they were the old commit's
+			}
+			r.pr.UpdatedAt, r.pr.State, r.pr.HeadSHA = a.pr.UpdatedAt, a.pr.State, a.pr.HeadSHA
+			if !a.pr.MergedAt.IsZero() {
+				r.pr.MergedAt = a.pr.MergedAt
+			}
+			r.state = from
+		case o == unknownOrder && !same:
+			worth = copyOld
+		}
+		if r.pr.ID == "" || r.pr.Partial { // what a placeholder has besides
+			r.pr.ID, r.pr.Number, r.pr.Repo = a.pr.ID, a.pr.Number, a.pr.Repo
+			r.pr.Author, r.pr.IsCrossRepository, r.pr.URL = a.pr.Author, a.pr.IsCrossRepository, a.pr.URL
+			r.pr.Partial = true // until it is read
+		} else if a.pr.Repo != "" && order(r.state) != olderAnswer {
+			r.pr.Repo = a.pr.Repo // the repository may have a new name
+		}
+	}
+	if a.has&hasChecks != 0 && a.pr.HeadSHA == r.pr.HeadSHA {
+		same := a.pr.Checks == r.pr.Checks
+		switch o := order(r.checks); {
+		case o == newerAnswer && (!same || later(r.checks)):
+			r.pr.Checks, r.checks = a.pr.Checks, from
+		case o == unknownOrder && !same:
+			worth = max(worth, copyOldChecks)
+		}
+	}
+	if a.has&hasMerge != 0 {
+		worth = max(worth, r.takeMerge(a, order(r.merge), from, was.HeadSHA))
+	}
+	if a.has&hasRest != 0 {
+		if o := order(r.rest); o == newerAnswer || o == unknownOrder && a.seq > r.rest.seq {
+			r.takeRest(a.pr)
+			r.read, r.rest = raw, from
+		}
+	}
+
+	switch {
+	case r.pr.State != PullRequestOpen || !unresolved(r.pr):
+		r.rechecks = 0
+	case a.poll && a.has&hasRest != 0 && r.rechecks == 0:
+		r.rechecks = mergeableRechecks + 1
+	}
+	if refused {
+		return copyOld, false, true
+	}
+	doubtful = worth != copyCurrent
+	if doubtful {
+		r.doubt, r.doubted = sent, max(r.doubted, worth)
+	}
+	if a.seq > 0 && a.seq <= r.doubt {
+		worth = max(worth, r.doubted)
+	}
+	if a.poll {
+		if a.has&hasChecks != 0 || r.pr.State != PullRequestOpen {
+			r.polledAt = a.at
+		}
+		if doubtful || was.ID != "" && fingerprintMoved(was, fingerprintOf(r.pr)) {
+			r.movedAt = now
+		}
+	}
+	return worth, doubtful, false
+}
+
+// takeMerge is take for the draft state and mergeability. wasHead is the head commit that
+// the record had before a.
+func (r *record) takeMerge(a answer, o order, from told, wasHead string) verdict {
+	p := a.pr
+	// GitHub drops a mergeability it knew to UNKNOWN while it computes it again. Only a read
+	// of the whole pull request shows that; a fast poll would make it flicker.
+	silent := summaryOnly(p) ||
+		unresolved(p) && !summaryOnly(r.pr) && !unresolved(r.pr) && p.HeadSHA == wasHead &&
+			(a.has&hasRest == 0 || o == unknownOrder)
+	same := silent || p.Mergeable == r.pr.Mergeable && p.MergeStateStatus == r.pr.MergeStateStatus
+	switch {
+	case o == olderAnswer:
+		return copyCurrent
+	case o == unknownOrder && p.Draft != r.pr.Draft:
+		return copyOld
+	case o == unknownOrder && !same && !unresolved(r.pr):
+		return copyOld
+	}
+	if p.Draft == r.pr.Draft && same && r.merge.updatedAt.Equal(p.UpdatedAt) {
+		return copyCurrent
+	}
+	r.pr.Draft, r.merge = p.Draft, from
+	if !silent {
+		r.pr.Mergeable, r.pr.MergeStateStatus = p.Mergeable, p.MergeStateStatus
+	}
+	return copyCurrent
+}
+
+// takeRest is take for the fields that only a read of the whole pull request has.
+func (r *record) takeRest(p PullRequest) {
+	held := r.pr
+	r.pr = p
+	r.pr.UpdatedAt, r.pr.State, r.pr.HeadSHA, r.pr.Checks = held.UpdatedAt, held.State, held.HeadSHA, held.Checks
+	r.pr.Draft, r.pr.Mergeable, r.pr.MergeStateStatus = held.Draft, held.Mergeable, held.MergeStateStatus
+	if p.MergedAt.IsZero() && held.State == PullRequestMerged {
+		r.pr.MergedAt = held.MergedAt
+	}
+	if summaryOnly(p) {
+		r.pr.ReviewDecision, r.pr.Comments, r.pr.Reviews = held.ReviewDecision, held.Comments, held.Reviews
+		r.pr.LatestReviews, r.pr.ReviewCommits, r.pr.ReviewRequests = held.LatestReviews, held.ReviewCommits, held.ReviewRequests
+	}
+	r.pr.Partial = false
+}
+
+// fingerprintOf is the fingerprint that a poll would have of p.
+func fingerprintOf(p PullRequest) prFingerprint {
+	return prFingerprint{
+		ID: p.ID, Number: p.Number, Repo: p.Repo, UpdatedAt: p.UpdatedAt, State: p.State, HeadSHA: p.HeadSHA,
+		Author: p.Author, IsCross: p.IsCrossRepository, HasChecks: true, Checks: p.Checks,
+	}
+}
+
+// records holds the record of every pull request that a list or a cached detail holds, and
+// of others read lately. Its lock is taken last: never take another one under it. The zero
+// value is ready to use.
+type records struct {
+	mu    sync.Mutex
+	byID  map[string]*record
+	byKey map[fullKey]*record
+	used  uint64
+	// reqSeq is Store.reqSeq (nil counts as nothing sent), now the clock, and canonical the
+	// name that GitHub uses now for a repository the store knows by another ("" when it is
+	// the same).
+	reqSeq    *atomic.Uint64
+	now       func() time.Time
+	canonical func(slug string) string
+}
+
+// observed is what came of an answer.
+type observed struct {
+	// pr is the pull request as it is shown now; changed says that it was not before.
+	pr      PullRequest
+	changed bool
+	// worth is what a detail is worth that came with the answer.
+	worth verdict
+	// said is the answer's fingerprint with this store's own writes over it, sent the last
+	// request sent by now. A cached detail is compared with these (copyState.follow).
+	said              prFingerprint
+	sent              uint64
+	doubtful, refused bool
+}
+
+// observe puts a into the record of k and says what came of it. k may be zero: an answer
+// names its pull request.
+func (rs *records) observe(k fullKey, a answer) observed {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.of(k, a.pr)
+	was := r.shown()
+	sent := a.seq
+	if rs.reqSeq != nil && a.seq > 0 {
+		sent = max(sent, rs.reqSeq.Load())
+	}
+	now := rs.clock()
+	out := observed{sent: sent}
+	out.worth, out.doubtful, out.refused = r.take(a, sent, now)
+	out.pr = r.shown()
+	out.changed = !samePullRequestValue(was, out.pr)
+	if a.poll {
+		out.said = fingerprintOf(a.pr)
+		out.said.HasChecks = a.has&hasChecks != 0
+		if w := r.wrote; w.state != "" {
+			out.said.State = w.state
+		}
+	}
+	return out
+}
+
+// write puts a change that this store made into k's record.
+func (rs *records) write(k fullKey, w ownWrite) observed {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.of(k, PullRequest{Repo: k.slug, Number: k.number})
+	was := r.shown()
+	if w.state != "" {
+		r.wrote.state, r.wrote.mergedAt = w.state, w.mergedAt
+		r.pr.State, r.pr.MergedAt = w.state, w.mergedAt
+		if w.state != PullRequestOpen {
+			r.wrote.draft, r.wrote.decision = nil, ""
+		}
+	}
+	if w.draft != nil {
+		r.wrote.draft, r.wrote.mergeState = w.draft, w.mergeState
+		r.pr.Draft = *w.draft
+		if w.mergeState != "" {
+			r.pr.MergeStateStatus = w.mergeState
+		}
+	}
+	if w.decision != "" {
+		r.wrote.decision, r.pr.ReviewDecision = w.decision, w.decision
+	}
+	r.wrote.at, r.wrote.agreed = rs.clock(), time.Time{}
+	advanceUpdatedAt(&r.wrote.updatedAt, w.updatedAt)
+	r.movedAt = r.wrote.at
+	p := r.shown()
+	return observed{pr: p, changed: !samePullRequestValue(was, p)}
+}
+
+// edit changes k's record in place: what a write changed besides (a count, a review).
+func (rs *records) edit(k fullKey, fn func(*PullRequest)) observed {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.of(k, PullRequest{Repo: k.slug, Number: k.number})
+	was := r.shown()
+	p := was
+	fn(&p)
+	p.UpdatedAt, p.Partial = r.pr.UpdatedAt, r.pr.Partial
+	r.pr = p
+	r.movedAt = rs.clock()
+	p = r.shown()
+	return observed{pr: p, changed: !samePullRequestValue(was, p)}
+}
+
+// wroteTo says that this store changed k in a way that only a read can show.
+func (rs *records) wroteTo(k fullKey) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	if r := rs.find(k, ""); r != nil {
+		r.movedAt = rs.clock()
+	}
+}
+
+// get is k's pull request as everything shows it; ok is false when nothing is known of it.
+func (rs *records) get(k fullKey) (p PullRequest, ok bool) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.find(k, "")
+	if r == nil {
+		return PullRequest{}, false
+	}
+	return r.shown(), true
+}
+
+// shown is the pull request p as everything shows it.
+func (rs *records) shown(p PullRequest) PullRequest {
+	rows := []PullRequest{p}
+	rs.fill(&rows)
+	return rows[0]
+}
+
+// state is k's state, "" when nothing is known of it.
+func (rs *records) state(k fullKey) PullRequestState {
+	p, _ := rs.get(k)
+	return p.State
+}
+
+// polledSince reports whether a poll that was sent after at has seen k.
+func (rs *records) polledSince(k fullKey, at time.Time) bool {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.find(k, "")
+	return r != nil && r.polledAt.After(at)
+}
+
+// show puts k's fields as they are now into p, which a cached detail has from when it was
+// fetched.
+func (rs *records) show(k fullKey, p *PullRequest) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	if r := rs.find(k, p.ID); r != nil {
+		*p = r.shown()
+	}
+}
+
+// vouches reports whether p, from a row of SQLite fetched at at, is what GitHub has: a poll
+// since found the same, and nothing moved meanwhile. polledAt is when that poll was sent.
+func (rs *records) vouches(k fullKey, p PullRequest, at time.Time) (polledAt time.Time, ok bool) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.find(k, p.ID)
+	if r == nil || r.polledAt.IsZero() || r.polledAt.Before(at) || !r.movedAt.Before(at) || fingerprintMoved(p, fingerprintOf(r.pr)) {
+		return time.Time{}, false
+	}
+	return r.polledAt, true
+}
+
+// movedSince reports whether p, from a row of SQLite fetched at at, is no longer what is
+// known of k.
+func (rs *records) movedSince(k fullKey, p PullRequest, at time.Time) bool {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.find(k, p.ID)
+	return r != nil && (r.movedAt.After(at) || fingerprintMoved(p, fingerprintOf(r.pr)))
+}
+
+// fill puts the pull requests in lists as their records have them now, all at one moment. It
+// makes new slices.
+func (rs *records) fill(lists ...*[]PullRequest) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	for _, l := range lists {
+		if *l == nil {
+			continue
+		}
+		rows := make([]PullRequest, len(*l))
+		for i, p := range *l {
+			if r := rs.find(fullKey{p.Repo, p.Number}, p.ID); r != nil {
+				p = r.shown()
+			}
+			rows[i] = p
+		}
+		*l = rows
+	}
+}
+
+// needsRead reports whether the poll must read the whole pull request f is of: it was never
+// read, or its updatedAt, state or head is another since, or its check rollup state is
+// (mergeStateStatus depends on it), or it is open and was read with the summary only or with
+// reviews lacking their commits (a cache from before they were fetched). With recheck, also
+// when GitHub was still computing its mergeability, mergeableRechecks times.
+func (rs *records) needsRead(f prFingerprint, recheck bool) bool {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.byID[f.ID]
+	switch {
+	case r == nil || r.shown().Partial:
+		return true
+	case f.UpdatedAt.Before(r.read.UpdatedAt):
+		return false // read since
+	case !r.read.UpdatedAt.Equal(f.UpdatedAt) || r.read.State != f.State || r.read.HeadSHA != f.HeadSHA:
+		return true
+	case f.HasChecks && r.read.Checks.State != f.Checks.State:
+		return true
+	case f.State == PullRequestOpen && (summaryOnly(r.pr) || len(r.pr.LatestReviews) > 0 && !r.pr.ReviewCommits):
+		return true
+	case recheck && r.rechecks > 1:
+		r.rechecks--
+		return true
+	}
+	return false
+}
+
+// lastRead returns the pull request id as the last read of all of it left it, whose
+// updatedAt it has; ok is false when it was never read.
+func (rs *records) lastRead(id string) (p PullRequest, ok bool) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.byID[id]
+	if r == nil || r.shown().Partial {
+		return PullRequest{}, false
+	}
+	p = r.pr
+	p.UpdatedAt = r.read.UpdatedAt
+	return p, true
+}
+
+// prune drops the records used longest ago beyond limit, but none of held (node ids).
+func (rs *records) prune(limit int, held map[string]bool) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	all := map[*record]bool{}
+	for _, r := range rs.byKey {
+		all[r] = true
+	}
+	for _, r := range rs.byID {
+		all[r] = true // another repository may have taken its name
+	}
+	if len(all) <= limit {
+		return
+	}
+	old := slices.Collect(maps.Keys(all))
+	slices.SortFunc(old, func(a, b *record) int { return cmp.Compare(a.used, b.used) })
+	for _, r := range old {
+		if len(all) > limit && !held[r.pr.ID] {
+			delete(all, r)
+		}
+	}
+	maps.DeleteFunc(rs.byID, func(_ string, r *record) bool { return !all[r] })
+	maps.DeleteFunc(rs.byKey, func(_ fullKey, r *record) bool { return !all[r] })
+}
+
+// of returns the record of the pull request p, which was asked for as k, making one if there
+// is none. A key follows its pull request: a repository may be renamed, and another may get
+// the name. rs.mu is held.
+func (rs *records) of(k fullKey, p PullRequest) *record {
+	r := rs.find(k, p.ID)
+	if r == nil && p.Number > 0 {
+		r = rs.find(fullKey{p.Repo, p.Number}, p.ID)
+	}
+	if r == nil {
+		r = &record{}
+	}
+	if rs.byKey == nil {
+		rs.byID, rs.byKey = map[string]*record{}, map[fullKey]*record{}
+	}
+	if p.ID != "" {
+		rs.byID[p.ID] = r
+	}
+	for _, key := range []fullKey{k, {p.Repo, p.Number}} {
+		if key.slug != "" && key.number > 0 {
+			rs.byKey[key] = r
+		}
+	}
+	rs.used++
+	r.used = rs.used
+	return r
+}
+
+// find returns the record with the node id, else the one of k, if it is not known to be
+// another pull request. rs.mu is held.
+func (rs *records) find(k fullKey, id string) *record {
+	if r := rs.byID[id]; r != nil && id != "" {
+		return r
+	}
+	r := rs.byKey[k]
+	if r == nil && rs.canonical != nil {
+		if slug := rs.canonical(k.slug); slug != "" {
+			r = rs.byKey[fullKey{slug, k.number}]
+		}
+	}
+	if r == nil || id != "" && r.pr.ID != "" && r.pr.ID != id {
+		return nil
+	}
+	return r
+}
+
+func (rs *records) clock() time.Time {
+	if rs.now == nil {
+		return time.Now()
+	}
+	return rs.now()
+}
