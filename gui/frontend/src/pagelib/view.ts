@@ -10,7 +10,7 @@ export { VirtualList, type VirtualListProps } from "./VirtualList";
 export { Code, type CodeProps, type LineRange } from "./Code";
 export { Diff, type DiffFile, type DiffInsert, type DiffLines, type DiffProps, type DiffSelection, type LineSide } from "./Diff";
 export { useComparison, type CheckoutComparison, type ComparisonFile, type ComparisonState, type ComparisonTarget } from "./useComparison";
-export { readPullRequestDiff, readPullRequestFile, usePullRequestDiff, type PullRequestDiff, type PullRequestDiffState } from "./pullRequestDiff";
+export { readPullRequestDiff, readPullRequestFile, usePullRequestDiff, type PullRequestDiff, type PullRequestDiffState, type PullRequestDiffTarget } from "./pullRequestDiff";
 export { copyText } from "./copyText";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";

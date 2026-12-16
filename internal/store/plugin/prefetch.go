@@ -30,7 +30,13 @@ type prefetched struct {
 // prefetch reads r for whoever asks for it next, with read or watch, and returns once the
 // value is there, or with the reason why it is not. A failure is not kept. The end of ctx ends
 // only the waiting.
+//
+// A value that its arguments do not name is read and not kept, since nobody would say that it
+// is outdated. That leaves the provider's own source with what the next read needs.
 func (p *resourcePool) prefetch(ctx context.Context, r pageRead) error {
+	if r.unnamed {
+		return r.run(ctx).Err
+	}
 	p.mu.Lock()
 	k := &prefetched{key: r.key}
 	k.feed, k.ch = p.join(r)

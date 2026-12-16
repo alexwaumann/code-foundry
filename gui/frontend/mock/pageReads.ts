@@ -136,8 +136,13 @@ const reads: Record<string, Answer> = {
     const part = Number(args.part ?? 0), wanted = text(args.revision);
     if (part < 0 || part > 3 || (part === 0) !== (wanted === "")) throw pageReadRefused("expected the first diff part or its revision and a continuation");
     if (part && !/^[0-9a-f]{64}$/i.test(wanted)) throw pageReadRefused("invalid diff revision");
+    const base = text(args.baseSha).toLowerCase();
+    if (base && !isCommitSha(base)) throw pageReadRefused("expected the full pull request base SHA");
     const at = revision(args);
-    if (!part) pullRequestAt(world, at);
+    const ofBase = (sha: string) => {
+      if (base && sha.toLowerCase() !== base) throw pageReadFailed("pull request base changed, refresh before reading changes", "changed");
+    };
+    if (!part) ofBase(pullRequestAt(world, at).baseSha);
     let d;
     try {
       d = world.gh.prDiffs.diff(at.repo, at.number, false);
@@ -146,6 +151,7 @@ const reads: Record<string, Answer> = {
       throw err;
     }
     if (d.headSha.toLowerCase() !== at.headSha) throw pageReadFailed("diff head changed, refresh before reading changes", "changed");
+    ofBase(d.baseSha);
     const patch = Buffer.from(d.diff), size = 1 << 20;
     const of = createHash("sha256").update(d.headSha + "\0" + d.baseSha + "\0" + d.diff).digest("hex");
     if (part && (of !== wanted || part * size >= patch.length)) throw pageReadFailed("diff changed or part unavailable, reload the file list", "changed");

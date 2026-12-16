@@ -280,28 +280,28 @@ object (`data`), not on its `revision`.
 
 Disk files: `files.md`.
 
-To open the app's diff request "pr.diff.show". See `navigation.md`. To draw
-one, use [`Diff`](git.md#draw-a-diff).
-For source request "pr.diff" for a PR patch or "pr.file" for any file at a PR
-head, changed or not. Use the full head SHA from the latest detail. Cancel
-these reads on a target change and discard stale results.
+Open the app's diff with "pr.diff.show" (`navigation.md`), or draw it with
+[`Diff`](git.md#draw-a-diff).
+For source read "pr.diff" for a PR patch or "pr.file" for any file at its
+head, changed or not. Use the full SHAs from the latest detail: both for the
+patch, the head for a file. On a new target cancel them and discard stale
+results.
 
 ```js
 import { readPullRequestDiff, readPullRequestFile, parsePatch } from "@cf/view"
 
 const target = { repo, number, headSha }
-const patch = await readPullRequestDiff(target, signal)
+const patch = await readPullRequestDiff({ ...target, baseSha }, signal)
 if (patch.truncated) showWarning("Only part of this patch is available.")
 const files = await parsePatch(patch.text)
 const file = await readPullRequestFile({ ...target, path }, signal)
 if (!file.binary && !file.truncated && !file.notFound) showSource(file.text)
 ```
 
-Handle rejected reads, including a changed head or base. Compare the
-head file against the hunks before expanding surrounding context.
-For the raw injected client
-use `cfView.read("pr.diff", target, signal)`, then pass the first
-`revision` and an incrementing `part` starting at 1 while `more` is true.
+Handle rejected reads, including a changed head or base. Check the hunks
+against the head file before expanding context.
+With the raw `cfView.read("pr.diff", { ...target, baseSha }, signal)`, pass
+the first `revision` and increment `part` from 1 while `more` is true.
 Decode the base64 `contents` of each part with a streaming UTF-8 decoder.
 The host caps patches at 4 MiB and files at 1 MiB. The raw "pr.file"
 result is base64 too.

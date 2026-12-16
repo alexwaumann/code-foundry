@@ -104,6 +104,7 @@ it("refuses arguments as the daemon does", async () => {
     ["pr.detail", { repo: "nowhere", number }, "repo must be owner/name"],
     ["pr.detail", { repo, number: 0 }, 'invalid pr.detail argument "number": expected at least 1'],
     ["pr.diff", { repo, number, headSha: "HEAD" }, "expected the full pull request head SHA"],
+    ["pr.diff", { repo, number, headSha, baseSha: "main" }, "expected the full pull request base SHA"],
     ["pr.diff", { repo, number, headSha, part: 1 }, "expected the first diff part or its revision and a continuation"],
     ["pr.file", { repo, number, headSha, path: "../x" }, "expected a repository-relative file path"],
     ["pr.image", { repo, number, url: "https://example.com/x.png" }, "expected a GitHub image URL"],
@@ -126,6 +127,7 @@ it("tells a page why a read failed", async () => {
   expect(await failure("pr.detail", { repo, number: 99999 })).toEqual({
     text: "not found on github: Could not resolve to a PullRequest with the number of 99999.", code: "not-found", refused: false });
   expect(await failure("pr.diff", { repo, number, headSha: stale })).toMatchObject({ code: "changed", refused: false });
+  expect(await failure("pr.diff", { repo, number, headSha, baseSha: stale })).toEqual({ text: "pull request base changed, refresh before reading changes", code: "changed", refused: false });
   expect(await failure("pr.file", { repo, number, headSha: stale, path: "a" })).toMatchObject({ code: "changed", refused: false });
   expect(await failure("thread.get", { id: "s-000000009999" })).toEqual({ text: "thread not found: s-000000009999", code: "not-found", refused: false });
 });
@@ -155,6 +157,7 @@ it("reads threads, checks and patches of the mock's world", async () => {
   const whole = await read<DiffPart>("pr.diff", { repo, number, headSha });
   expect(whole).toMatchObject({ headSha, more: false });
   expect(Buffer.from(whole.contents, "base64").toString()).toContain("diff --git");
+  expect(await read("pr.diff", { repo, number, headSha, baseSha: whole.baseSha.toUpperCase() })).toEqual(whole);
 });
 
 it("says in an event about a thread what a read of it says", async () => {

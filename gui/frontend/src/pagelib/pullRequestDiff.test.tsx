@@ -10,14 +10,14 @@ const patch = (to: string) => `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\
 
 async function openPage() {
   const sdk = await loadSDK();
-  const page = { ...sdk, files: {} as Record<string, object>, truncated: false, patch, fail: null as string | null, code: undefined as string | undefined };
+  const page = { ...sdk, base: sha("0"), files: {} as Record<string, object>, truncated: false, patch, fail: null as string | null, code: undefined as string | undefined };
   sdk.post.mockImplementation((data) => {
-    const { type, id, command, args } = data as { type: string; id: number; command: string; args: { headSha: string; part: number; path: string } };
+    const { type, id, command, args } = data as { type: string; id: number; command: string; args: { headSha: string; baseSha?: string; part: number; path: string } };
     if (type !== "cf:view:read") return;
     const bytes = new TextEncoder().encode(page.patch(args.headSha[0] ?? ""));
     // The first part ends inside the é.
     const cut = bytes.indexOf(0xc3) + 1;
-    const read = command === "pr.file" ? page.files[args.path] : { revision: args.headSha, headSha: args.headSha, baseSha: sha("0"), truncated: page.truncated, more: args.part === 0, contents: btoa(String.fromCharCode(...(args.part === 0 ? bytes.slice(0, cut) : bytes.slice(cut)))) };
+    const read = command === "pr.file" ? page.files[args.path] : { revision: args.headSha, headSha: args.headSha, baseSha: page.base, truncated: page.truncated, more: args.part === 0, contents: btoa(String.fromCharCode(...(args.part === 0 ? bytes.slice(0, cut) : bytes.slice(cut)))) };
     setTimeout(() => { sdk.deliver("response", { id, result: page.fail ? { ok: false, error: page.fail, code: page.code } : { ok: true, asked: false, exitCode: 0, message: "", data: read } }); });
   });
   sdk.deliver("snapshot", snap);
@@ -50,9 +50,65 @@ describe("usePullRequestDiff", () => {
     expect(result.current.error).toBeUndefined();
   });
 
+  it("reads again when only the base moves, and pins every part to both commits", async () => {
+    const page = await openPage();
+    const at = (base: string) => ({ repo: "o/r", number: 1, headSha: sha("1"), baseSha: base });
+    const { result, rerender } = renderHook(({ base }) => page.usePullRequestDiff(at(base)), { initialProps: { base: sha("0") } });
+    await soon(() => { expect(result.current.data?.baseSha).toBe(sha("0")); });
+    page.base = sha("d");
+    page.patch = () => patch("rebased");
+    rerender({ base: sha("0") });
+    expect(page.counts("read")).toBe(2);
+    rerender({ base: sha("d") });
+    expect(result.current.loading).toBe(true);
+    expect(result.current.data).toBeUndefined();
+    await soon(() => { expect(result.current.data).toMatchObject({ headSha: sha("1"), baseSha: sha("d") }); });
+    expect(result.current.data?.files[0]?.patch).toContain("+rebased\n");
+    expect(page.sent("read").map(({ args }) => args)).toMatchObject([
+      { ...at(sha("0")), part: 0 }, { ...at(sha("0")), part: 1, revision: sha("1") },
+      { ...at(sha("d")), part: 0 }, { ...at(sha("d")), part: 1, revision: sha("1") },
+    ]);
+  });
+
+  it("does not show a previous base when a new comparison fails", async () => {
+    const page = await openPage();
+    const { result, rerender } = renderHook(({ baseSha }) => page.usePullRequestDiff({ repo: "o/r", number: 1, headSha: sha("1"), baseSha }), { initialProps: { baseSha: sha("0") } });
+    await soon(() => { expect(result.current.data?.baseSha).toBe(sha("0")); });
+    page.fail = "Could not fetch the new comparison";
+    rerender({ baseSha: sha("d") });
+    await soon(() => { expect(result.current.error).toBe(page.fail); });
+    expect(result.current.data).toBeUndefined();
+    page.base = sha("d");
+    page.fail = null;
+    act(() => { result.current.reload(); });
+    await soon(() => { expect(result.current.data?.baseSha).toBe(sha("d")); });
+  });
+
+  it("keeps the files when the base moves under the same patch", async () => {
+    const page = await openPage();
+    const { result, rerender } = renderHook(({ baseSha }) => page.usePullRequestDiff({ repo: "o/r", number: 1, headSha: sha("1"), baseSha }), { initialProps: { baseSha: sha("0") } });
+    await soon(() => { expect(result.current.data).toBeDefined(); });
+    const files = result.current.data?.files;
+    page.base = sha("d");
+    rerender({ baseSha: sha("d") });
+    await soon(() => { expect(result.current.data?.baseSha).toBe(sha("d")); });
+    expect(result.current.data?.files).toBe(files);
+  });
+
+  it("does not take the patch of another base for the one asked for", async () => {
+    const page = await openPage();
+    const { result } = renderHook(() => page.usePullRequestDiff({ repo: "o/r", number: 1, headSha: sha("1"), baseSha: sha("d") }));
+    await soon(() => { expect(result.current).toMatchObject({ loading: false, code: "changed" }); });
+    expect(result.current.data).toBeUndefined();
+    page.base = sha("d");
+    act(() => { result.current.reload(); });
+    await soon(() => { expect(result.current.data?.baseSha).toBe(sha("d")); });
+    expect(result.current.error).toBeUndefined();
+  });
+
   it("reads the rest of a file once, and again after that failed", async () => {
     const page = await openPage();
-    const { result } = renderHook(() => page.usePullRequestDiff({ repo: "o/r", number: 1, headSha: sha("1") }));
+    const { result } = renderHook(() => page.usePullRequestDiff({ repo: "o/r", number: 1, headSha: sha("1"), baseSha: sha("0") }));
     await soon(() => { expect(result.current.data).toBeDefined(); });
     const [a, added] = result.current.data?.files ?? [];
     expect(added?.expand).toBeUndefined();
@@ -61,7 +117,10 @@ describe("usePullRequestDiff", () => {
     page.files["a.ts"] = { contents: btoa("1\n"), truncated: false, binary: false, notFound: false };
     await expect(a?.expand?.()).resolves.toBe("1\n");
     await a?.expand?.();
-    expect(page.sent("read").filter(({ command }) => command === "pr.file")).toHaveLength(2);
+    // "pr.file" takes no base.
+    const reads = page.sent("read").filter(({ command }) => command === "pr.file");
+    expect(reads).toHaveLength(2);
+    expect(reads[0]?.args).toEqual({ repo: "o/r", number: 1, headSha: sha("1"), path: "a.ts" });
   });
 
   it("does not say how to read the rest of a file whose own part was cut", async () => {

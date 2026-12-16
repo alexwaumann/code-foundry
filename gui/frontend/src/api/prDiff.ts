@@ -9,13 +9,15 @@ export interface PullRequestDiffView {
   diff: string;
   /** The head commit the diff was computed for; "" when the daemon had no detail cached. */
   headSha: string;
+  /** The base of this comparison, or "" if unknown. */
+  baseSha: string;
   /** Over the daemon's 4 MiB cap: diff holds its first whole lines. */
   truncated: boolean;
   fetchedAtMs: number | null;
 }
 
 export function toPullRequestDiffView(r: GetPullRequestDiffResponse): PullRequestDiffView {
-  return { diff: r.diff, headSha: r.headSha, truncated: r.truncated, fetchedAtMs: ms(r.fetchedAt) };
+  return { diff: r.diff, headSha: r.headSha, baseSha: r.baseSha, truncated: r.truncated, fetchedAtMs: ms(r.fetchedAt) };
 }
 
 const TOO_LARGE_PREFIX = "too large: ";
@@ -32,7 +34,7 @@ export function tooLargeText(message: string): string {
 
 /**
  * Reads a pull request's diff. refresh fetches from GitHub even when the daemon has the
- * diff of the cached head. GitHub's refusal of a diff over its limits (FAILED_PRECONDITION)
+ * diff of the cached head and base. GitHub's refusal of a diff over its limits (FAILED_PRECONDITION)
  * throws a message isTooLargeMessage recognises (the resource keeps only the message).
  */
 export async function getPullRequestDiff(

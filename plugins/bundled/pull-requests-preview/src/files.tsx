@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { ArrowLeft, ChevronRight, FileDiff, Search } from "@cf/icons";
-import { Diff, useDraft, usePreference, usePullRequestDiff, VirtualList, type DiffFile, type PullRequestRevision } from "@cf/view";
+import { Diff, useDraft, usePreference, usePullRequestDiff, VirtualList, type DiffFile, type PullRequestDiffTarget } from "@cf/view";
 import { Empty } from "./common.js";
 import { matchingFiles, type Location } from "./model.js";
 
@@ -45,21 +45,19 @@ function OneFile({ file, location, diff, back }: {
   </div>;
 }
 
-export function Files({ target, baseSha, diff, location, clearLocation }: {
-  target: PullRequestRevision; baseSha: string; diff: OpenDiff; location: Location | undefined; clearLocation: () => void;
+export function Files({ target, diff, location, clearLocation }: {
+  target: PullRequestDiffTarget; diff: OpenDiff; location: Location | undefined; clearLocation: () => void;
 }) {
   const [selected, select] = useDraft("file", "");
   const [query, search] = useDraft("filterFiles", "");
-  const { data, error: failed, reload } = usePullRequestDiff(target);
+  const { data, error, reload } = usePullRequestDiff(target);
   const region = useRef<HTMLDivElement>(null);
   const files = useMemo(() => matchingFiles(data?.files ?? [], query), [data, query]);
   const keys = useMemo(() => files.map(f => f.path), [files]);
-  const rebased = !!data && !!baseSha && !!data.baseSha && data.baseSha !== baseSha;
-  const error = failed ?? (rebased && "The base changed. Refresh the pull request.");
   const alert = error && <div className="alert warning" role="alert">
     {error} <button className="text-link" onClick={reload}>Retry</button>
   </div>;
-  if (!data || rebased) return <div className="files">{alert || <Empty title="Loading changes…" />}</div>;
+  if (!data) return <div className="files">{alert || <Empty title="Loading changes…" />}</div>;
   const file = data.files.find(f => f.path === selected) ?? (location && data.files.find(f => f.oldPath === location.path));
   // The lines of a comment are those of its own commit, so it waits for that one's patch.
   const marked = location?.head === data.headSha ? location : undefined;

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PullRequestDiffView } from "@/api/prDiff";
 
-// The daemon's diff: whatever head the test says it was computed for.
-const daemon = vi.hoisted(() => ({ head: "", reads: 0 }));
+// The daemon answers with the head and base selected by the test.
+const daemon = vi.hoisted(() => ({ head: "", base: "", reads: 0 }));
 vi.mock("@/api/prDiff", async (orig) => ({
   ...(await orig<typeof import("@/api/prDiff")>()),
   getPullRequestDiff: () => {
     daemon.reads++;
-    return Promise.resolve<PullRequestDiffView>({ diff: "", headSha: daemon.head, truncated: false, fetchedAtMs: 0 });
+    return Promise.resolve<PullRequestDiffView>({ diff: "", headSha: daemon.head, baseSha: daemon.base, truncated: false, fetchedAtMs: 0 });
   },
 }));
 
@@ -16,9 +16,8 @@ const { pullRequestDiffResource, warmPullRequestDiff, DIFF_WARM_AFTER_MS } = awa
 
 const KEY = "acme/repo#5";
 
-/** The detail's head as the detail resource holds it (only the head matters here). */
-function detailHead(head: string): void {
-  const data = { pullRequest: { headSha: head } } as unknown as NonNullable<ReturnType<typeof pullRequestDetailResource.store.getState>["entries"][string]["data"]>;
+function detailHead(head: string, base = ""): void {
+  const data = { pullRequest: { headSha: head, baseSha: base } } as unknown as NonNullable<ReturnType<typeof pullRequestDetailResource.store.getState>["entries"][string]["data"]>;
   pullRequestDetailResource.store.setState((s) => ({ entries: { ...s.entries, [KEY]: { data, error: null, loading: false } } }));
 }
 
@@ -29,6 +28,7 @@ let stops: (() => void)[] = [];
 
 beforeEach(() => {
   daemon.head = "";
+  daemon.base = "";
   daemon.reads = 0;
   pullRequestDetailResource.store.setState({ entries: {} });
   pullRequestDiffResource.store.setState({ entries: {} });
@@ -60,6 +60,23 @@ describe("a watched diff follows its detail's head", () => {
     await flush();
     expect(daemon.reads).toBe(3);
     expect(diffHead()).toBe("b");
+  });
+
+  it("re-reads once per base change, including a return to an earlier base", async () => {
+    daemon.head = "a";
+    daemon.base = "c";
+    detailHead("a", "c");
+    stops.push(pullRequestDiffResource.watch(KEY));
+    await flush();
+    for (const base of ["d", "c", "d"]) {
+      daemon.base = base;
+      detailHead("a", base);
+      await flush();
+      expect(pullRequestDiffResource.store.getState().entries[KEY]?.data?.baseSha).toBe(base);
+      detailHead("a", base);
+    }
+    await flush();
+    expect(daemon.reads).toBe(4);
   });
 
   it("a diff read before the detail had a head is read again once it has one", async () => {

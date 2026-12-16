@@ -70,7 +70,7 @@ index 1111111..2222222 100644
 let world: ReturnType<typeof seedPrWorld>;
 let answer: (number: number, headSha: string, signal?: AbortSignal) => Promise<PullRequestDiffView>;
 
-const diffFor = (headSha: string, diff = DIFF, truncated = false): PullRequestDiffView => ({ diff, headSha, truncated, fetchedAtMs: Date.now() });
+const diffFor = (number: number, headSha: string, diff = DIFF, truncated = false): PullRequestDiffView => ({ diff, headSha, baseSha: world.detail(number)?.pullRequest.baseSha ?? "", truncated, fetchedAtMs: Date.now() });
 
 dropToasterTimers(); // before the file's hooks: the Toaster mounts on fake timers
 
@@ -80,7 +80,7 @@ beforeEach(async () => {
   await resetPrStores();
   pullRequestDiffResource.store.setState({ entries: {} });
   width.px = 900;
-  answer = (_n, head) => Promise.resolve(diffFor(head));
+  answer = (n, head) => Promise.resolve(diffFor(n, head));
   getPullRequestDiff.mockImplementation((slug: string, number: number, _refresh: boolean, _opts: unknown, signal?: AbortSignal) => answer(number, world.detail(number, slug)?.pullRequest.headSha ?? "", signal));
 });
 
@@ -196,6 +196,26 @@ describe("a pull request's diff tab", () => {
     expect(rows()).toHaveLength(3);
   });
 
+  it("hides the old patch when the base alone moves and the new read fails", async () => {
+    world.update(145, (d) => ({ ...d, pullRequest: { ...d.pullRequest, headSha: "a".repeat(40), baseSha: "c".repeat(40) } }));
+    await openDiff();
+    const reads = diffReads(false);
+    expect(rows()).toHaveLength(3);
+    answer = () => Promise.reject(new Error("rate limited"));
+    world.update(145, (d) => ({ ...d, pullRequest: { ...d.pullRequest, baseSha: "d".repeat(40) } }));
+    act(() => {
+      applyGhEvent({ kind: "pullRequestDetail", repoSlug: SLUG, number: 145 });
+    });
+    await settle(3);
+    expect(diffReads(false)).toBe(reads + 1);
+    expect(screen.queryByTestId("diff-file-rows")).toBeNull();
+    expect(screen.getByTestId("pr-diff-error").textContent).toContain("rate limited");
+    answer = (n, head) => Promise.resolve(diffFor(n, head));
+    fireEvent.click(screen.getByTestId("pr-diff-retry"));
+    await settle(3);
+    expect(rows()).toHaveLength(3);
+  });
+
   it("a refresh that fails keeps the diff and says so", async () => {
     await openDiff();
     answer = () => Promise.reject(new Error("rate limited"));
@@ -219,7 +239,7 @@ describe("the file filter, over 20 files", () => {
   };
 
   it("narrows the column; a miss says so; clearing lists them all again", async () => {
-    answer = (_n, head) => Promise.resolve(diffFor(head, manyFiles(25)));
+    answer = (n, head) => Promise.resolve(diffFor(n, head, manyFiles(25)));
     await openDiff();
     expect(rows()).toHaveLength(25);
     type("f24");
@@ -236,7 +256,7 @@ describe("the file filter, over 20 files", () => {
 
   it("narrows the files control's list when the tab is narrow", async () => {
     width.px = 600;
-    answer = (_n, head) => Promise.resolve(diffFor(head, manyFiles(25)));
+    answer = (n, head) => Promise.resolve(diffFor(n, head, manyFiles(25)));
     await openDiff();
     fireEvent.click(screen.getByTestId("pr-diff-files"));
     await settle();
@@ -276,21 +296,21 @@ describe("before there is a diff to show", () => {
     answer = () => Promise.reject(new Error("network down"));
     await openDiff();
     expect(screen.getByTestId("pr-diff-error").textContent).toContain("network down");
-    answer = (_n, head) => Promise.resolve(diffFor(head));
+    answer = (n, head) => Promise.resolve(diffFor(n, head));
     fireEvent.click(screen.getByTestId("pr-diff-retry"));
     await settle(3);
     expect(rows()).toHaveLength(3);
   });
 
   it("no files: No changes", async () => {
-    answer = (_n, head) => Promise.resolve(diffFor(head, ""));
+    answer = (n, head) => Promise.resolve(diffFor(n, head, ""));
     await openDiff();
     expect(screen.getByTestId("pr-diff-empty")).toBeTruthy();
     expect(screen.queryByTestId("pr-diff-files")).toBeNull();
   });
 
   it("cut at 4 MiB: the files it has, and the way to the rest", async () => {
-    answer = (_n, head) => Promise.resolve(diffFor(head, DIFF, true));
+    answer = (n, head) => Promise.resolve(diffFor(n, head, DIFF, true));
     await openDiff();
     expect(screen.getByTestId("pr-diff-truncated").textContent).toContain("showing its first 3 files");
     fireEvent.click(screen.getByTestId("pr-diff-truncated-open"));

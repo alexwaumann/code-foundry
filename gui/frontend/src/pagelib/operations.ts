@@ -145,13 +145,15 @@ export interface ReadTypes {
   }, GetDashboardResponse];
   /** One pull request with its reviews, conversations, commits and checks. */
   "pr.detail": [PullRequestTarget, GetPullRequestDetailResponse];
-  /** One part of a pull request's patch at a given head commit. */
+  /** One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits. */
   "pr.diff": [{
     /** owner/name */
     repo: string;
     number: number;
     /** The full commit. */
     headSha: string;
+    /** The full base commit, as pr.detail has it. The same head has another patch when its base moves, so without it the host keeps no prefetched patch. */
+    baseSha?: string;
     /** Counted from 0. A later part needs the first one's revision. */
     part?: number;
     revision?: string;

@@ -65,7 +65,7 @@ beforeEach(async () => {
   gate.waiting.clear();
   gate.aborted = [];
   dashboardResource.set(DASHBOARD_KEY, { data: world.dashboard });
-  getPullRequestDiff.mockImplementation((_slug: string, number: number) => Promise.resolve({ diff: "", headSha: world.detail(number)?.pullRequest.headSha ?? "", truncated: false, fetchedAtMs: null }));
+  getPullRequestDiff.mockImplementation((_slug: string, number: number) => Promise.resolve({ diff: "", headSha: world.detail(number)?.pullRequest.headSha ?? "", baseSha: world.detail(number)?.pullRequest.baseSha ?? "", truncated: false, fetchedAtMs: null }));
 });
 
 afterEach(async () => {
@@ -350,6 +350,23 @@ describe("the diff, read ahead of the Diff button", () => {
     // Read for this head: the diff tab the Diff button opens finds it, and nothing reads it again.
     expect(pullRequestDiffResource.store.getState().entries[pullRequestKey(SLUG, 142)]?.data?.headSha).toBe(world.detail(142)?.pullRequest.headSha);
     expect(reads()).toBe(1);
+  });
+
+  it("warms a new comparison after only the base moves", async () => {
+    gate.closed = false;
+    world.update(142, (d) => ({ ...d, pullRequest: { ...d.pullRequest, baseSha: "c".repeat(40) } }));
+    renderPrPanel();
+    await openPr(142);
+    await wait();
+    expect(reads()).toBe(1);
+    world.update(142, (d) => ({ ...d, pullRequest: { ...d.pullRequest, baseSha: "d".repeat(40) } }));
+    act(() => {
+      applyGhEvent({ kind: "pullRequestDetail", repoSlug: SLUG, number: 142 });
+    });
+    await settle(3);
+    await wait(DIFF_WARM_AFTER_MS * 2);
+    expect(reads()).toBe(2);
+    expect(pullRequestDiffResource.store.getState().entries[pullRequestKey(SLUG, 142)]?.data?.baseSha).toBe("d".repeat(40));
   });
 
   it("waits while a detail read is in flight: someone is waiting for that", async () => {

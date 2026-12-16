@@ -112,8 +112,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const access = d && pr && reviewAccess(d, login);
   const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
   // The patch is one click away, for the Files tab and the app's own diff tab.
-  const patchOf = fresh && hasFiles ? pr.headSha : "";
-  useEffect(() => patchOf ? view.prefetch("pr.diff", { ...prTarget, headSha: patchOf }) : undefined, [prTarget.repo, prTarget.number, patchOf]);
+  const headSha = fresh && hasFiles ? pr.headSha : "", baseSha = pr?.baseSha;
+  useEffect(() => headSha && baseSha ? view.prefetch("pr.diff", { ...prTarget, headSha, baseSha }) : undefined, [prTarget.repo, prTarget.number, headSha, baseSha]);
   const granted = {
     comment: snapshot?.commands.includes("pr.comment"),
     review: snapshot?.commands.includes("pr.review"),
@@ -195,7 +195,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       </div>
       {!login && !viewer.loading && <p className="alert warning">{viewer.error || viewer.data?.lastError || "Sign in to GitHub to post feedback."}</p>}
       {section === "files" ? pr.headSha ?
-        <Files key={pr.baseSha} target={{ ...prTarget, headSha: pr.headSha }} baseSha={pr.baseSha} diff={diff}
+        <Files target={{ ...prTarget, headSha: pr.headSha, baseSha: pr.baseSha }} diff={diff}
           location={location?.head === pr.headSha ? location : undefined} clearLocation={() => locate(undefined)} /> :
         <Empty title="Refresh to load the latest commit" /> :
         section === "activity" ? <Discussion detail={d} now={now} timeline={timeline} links={links} /> :

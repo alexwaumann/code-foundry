@@ -40,19 +40,24 @@ func (f *fakeRaw) calls() []rawCall {
 	return slices.Clone(f.raws)
 }
 
-func newFakeRaw(answer func(path, ref string, limit int64) (RawResponse, error)) *fakeRaw {
-	return &fakeRaw{fakeRunner: (&fakeRunner{}).serve(newFakeGitHub()), answer: answer}
+// newFakeRaw answers raw reads with answer, and the rest as a GitHub that has prs.
+func newFakeRaw(answer func(path, ref string, limit int64) (RawResponse, error), prs ...PullRequest) *fakeRaw {
+	g := newFakeGitHub()
+	for _, p := range prs {
+		g.addPR(p)
+	}
+	return &fakeRaw{fakeRunner: (&fakeRunner{}).serve(g), answer: answer}
 }
 
 func TestPullRequestDiffCache(t *testing.T) {
 	ctx := context.Background()
 	n := 0
+	headA, headB, base := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
 	f := newFakeRaw(func(path, _ string, _ int64) (RawResponse, error) {
 		n++
 		return RawResponse{Body: fmt.Appendf(nil, "diff --git a/x b/x\n# fetch %d of %s\n", n, path)}, nil
-	})
+	}, PullRequest{ID: "PR_7", Number: 7, Repo: "o/r", HeadSHA: headA, BaseSHA: base})
 	s := startStore(t, testOptions(openTestDB(t), f, nil))
-	headA, headB, base := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
 	k := fullKey{slug: "o/r", number: 7}
 	s.full.put(k, FullPullRequest{PullRequest: PullRequest{Number: 7, Repo: "o/r", HeadSHA: headA, BaseSHA: base}})
 
@@ -87,9 +92,80 @@ func TestPullRequestDiffCache(t *testing.T) {
 			t.Errorf("%s: diff = %+v", st.name, d)
 		}
 	}
-	c := f.calls()[0]
-	if c.path != "repos/o/r/pulls/7" || c.accept != "application/vnd.github.v3.diff" || c.limit != PullRequestDiffMax {
-		t.Errorf("request = %+v", c)
+	// What is said to be the patch of two commits is asked for by them. Only a pull request
+	// whose commits are unknown is asked for by its number.
+	for i, want := range map[int]string{
+		0: "repos/o/r/compare/" + base + "..." + headA,
+		2: "repos/o/r/compare/" + base + "..." + headB,
+		3: "repos/o/r/pulls/8",
+	} {
+		if c := f.calls()[i]; c.path != want || c.accept != "application/vnd.github.v3.diff" || c.limit != PullRequestDiffMax {
+			t.Errorf("request %d = %+v, want %s", i, c, want)
+		}
+	}
+}
+
+// A refresh is of the pull request as it is now, also when the store has not heard that it
+// moved. A refresh that cannot ask says so.
+func TestPullRequestDiffRefreshLearnsTheCommits(t *testing.T) {
+	ctx := t.Context()
+	old, head, base := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
+	f := newFakeRaw(func(path, _ string, _ int64) (RawResponse, error) {
+		return RawResponse{Body: []byte(path + "\n")}, nil
+	}, PullRequest{ID: "PR_7", Number: 7, Repo: "o/r", HeadSHA: head, BaseSHA: base}) // pushed to since
+	s := startStore(t, testOptions(openTestDB(t), f, nil))
+	for _, n := range []int{7, 8} {
+		s.full.put(fullKey{slug: "o/r", number: n}, FullPullRequest{PullRequest: PullRequest{Number: n, Repo: "o/r", HeadSHA: old, BaseSHA: base}})
+	}
+	d, err := s.PullRequestDiff(ctx, "o/r", 7, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "repos/o/r/compare/" + base + "..." + head + "\n"; d.Diff != want || d.HeadSHA != head || d.BaseSHA != base {
+		t.Errorf("diff = %+v, want %s", d, want)
+	}
+	if _, err := s.PullRequestDiff(ctx, "o/r", 8, true); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a pull request GitHub does not have: %v", err)
+	}
+}
+
+// A read that is under way for one base is not the answer for another.
+func TestPullRequestDiffBaseMovesDuringRead(t *testing.T) {
+	ctx := t.Context()
+	head, baseC, baseD := strings.Repeat("a", 40), strings.Repeat("c", 40), strings.Repeat("d", 40)
+	asked, answer := make(chan string, 2), make(chan struct{})
+	f := newFakeRaw(func(path, _ string, _ int64) (RawResponse, error) {
+		asked <- path
+		<-answer
+		return RawResponse{Body: []byte(path + "\n")}, nil
+	})
+	s := startStore(t, testOptions(openTestDB(t), f, nil))
+	k := fullKey{slug: "o/r", number: 7}
+	got := make(chan PullRequestDiff, 2)
+	read := func(base string) {
+		s.full.put(k, FullPullRequest{PullRequest: PullRequest{Number: 7, Repo: "o/r", HeadSHA: head, BaseSHA: base}})
+		go func() {
+			d, err := s.PullRequestDiff(ctx, "o/r", 7, false)
+			if err != nil {
+				t.Error(err)
+			}
+			got <- d
+		}()
+	}
+	read(baseC)
+	<-asked
+	read(baseD)
+	close(answer)
+	bases := map[string]bool{}
+	for range 2 {
+		d := <-got
+		if d.HeadSHA != head || d.Diff != "repos/o/r/compare/"+d.BaseSHA+"..."+head+"\n" {
+			t.Errorf("diff = %+v", d)
+		}
+		bases[d.BaseSHA] = true
+	}
+	if !bases[baseC] || !bases[baseD] {
+		t.Errorf("the patches are of %v", bases)
 	}
 }
 
@@ -295,7 +371,7 @@ func TestPullRequestDiffLocalGitAndFallback(t *testing.T) {
 	raw := newFakeRaw(func(path, _ string, _ int64) (RawResponse, error) {
 		restFetches++
 		return RawResponse{Body: fmt.Appendf(nil, "diff --git a/rest b/rest\n# rest %d %s\n", restFetches, path)}, nil
-	})
+	}, PullRequest{ID: "PR_7", Number: 7, Repo: "o/r", BaseSHA: base1, HeadSHA: head1})
 	lg := &fakeLocalGit{
 		diffFn: func(slug, base, head string, _ int) ([]byte, bool, bool) {
 			if slug == "o/r" && base == base1 && head == head1 {

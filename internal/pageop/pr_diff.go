@@ -34,15 +34,26 @@ func (prDiff) Normalize(a *pageapi.PRDiffArgs) error {
 	if raw, err := hex.DecodeString(a.Revision); a.Part > 0 && (err != nil || len(raw) != sha256.Size) {
 		return errors.New("invalid diff revision")
 	}
+	if a.BaseSHA != "" && !gh.IsCommitSHA(a.BaseSHA) {
+		return errors.New("expected the full pull request base SHA")
+	}
+	a.BaseSHA = strings.ToLower(a.BaseSHA)
 	return normalizeRevision(&a.PullRequestRevision)
 }
+
+// Names: a head commit alone has another patch each time its base moves.
+func (prDiff) Names(a pageapi.PRDiffArgs) bool { return a.BaseSHA != "" }
 
 func (p prDiff) Read(ctx context.Context, a pageapi.PRDiffArgs) (pageapi.DiffPart, error) {
 	var none pageapi.DiffPart
 	if a.Part == 0 {
 		// Also so that the store knows the commits of the patch it fetches.
-		if _, err := p.pullRequestAt(ctx, a.PullRequestRevision); err != nil {
+		pr, err := p.pullRequestAt(ctx, a.PullRequestRevision)
+		if err != nil {
 			return none, err
+		}
+		if a.BaseSHA != "" && !strings.EqualFold(pr.GetBaseSha(), a.BaseSHA) {
+			return none, errBaseChanged()
 		}
 	}
 	d, err := answer(p.Gh.GetPullRequestDiff(ctx, connect.NewRequest(&v1.GetPullRequestDiffRequest{RepoSlug: a.Repo, Number: a.Number})))
@@ -55,6 +66,9 @@ func (p prDiff) Read(ctx context.Context, a pageapi.PRDiffArgs) (pageapi.DiffPar
 	if !strings.EqualFold(d.GetHeadSha(), a.HeadSHA) {
 		return none, pageapi.Errorf(pageapi.Changed, "diff head changed, refresh before reading changes")
 	}
+	if a.BaseSHA != "" && !strings.EqualFold(d.GetBaseSha(), a.BaseSHA) {
+		return none, errBaseChanged()
+	}
 	revision, start := patchRevision(a.PullRequestTarget, d), a.Part*diffPartBytes
 	if a.Part > 0 && (revision != a.Revision || start >= len(d.GetDiff())) {
 		return none, pageapi.Errorf(pageapi.Changed, "diff changed or part unavailable, reload the file list")
@@ -64,6 +78,10 @@ func (p prDiff) Read(ctx context.Context, a pageapi.PRDiffArgs) (pageapi.DiffPar
 		Revision: revision, HeadSHA: d.GetHeadSha(), BaseSHA: d.GetBaseSha(), Truncated: d.GetTruncated(),
 		More: end < len(d.GetDiff()), Contents: []byte(d.GetDiff()[start:end]),
 	}, nil
+}
+
+func errBaseChanged() error {
+	return pageapi.Errorf(pageapi.Changed, "pull request base changed, refresh before reading changes")
 }
 
 // patchRevision names one exact patch: the same head can have another base or a refreshed

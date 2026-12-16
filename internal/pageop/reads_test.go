@@ -1,6 +1,7 @@
 package pageop_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -33,7 +34,7 @@ func TestWrongArguments(t *testing.T) {
 		"pr.detail":    {`{}`, `{"repo":"nowhere","number":7}`, `{"repo":"o/r","number":0}`, `{"repo":"o/r","number":-1}`, `{"repo":"o/r","number":1.5}`, `{"repo":"a/..","number":1}`},
 		"pr.reviewers": {`{"repo":"o/r"}`, `{"repo":"o/r","number":7,"query":"` + strings.Repeat("a", 257) + `"}`},
 		"pr.diff": {
-			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":7,"headSha":"HEAD"}`, at(`,"path":"x"`),
+			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":7,"headSha":"HEAD"}`, at(`,"path":"x"`), at(`,"baseSha":"main"`), at(`,"baseSha":"abc1234"`),
 			at(`,"part":-1`), at(`,"part":1`), at(`,"part":4,"revision":"` + revision + `"`), at(`,"revision":"` + revision + `"`), at(`,"part":1,"revision":"x"`),
 		},
 		"pr.file": {
@@ -82,13 +83,14 @@ func TestOldNames(t *testing.T) {
 type diffGitHub struct {
 	codefoundryv1connect.UnimplementedGhServiceHandler
 	head  string
+	base  string // the pull request's, that of the patch if it is empty
 	patch *v1.GetPullRequestDiffResponse
 	asked []string
 }
 
 func (g *diffGitHub) GetPullRequestDetail(_ context.Context, q *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {
 	g.asked = append(g.asked, fmt.Sprintf("detail refresh=%t", q.Msg.GetRefresh()))
-	return connect.NewResponse(&v1.GetPullRequestDetailResponse{Detail: &v1.PullRequestDetail{PullRequest: &v1.PullRequest{HeadSha: g.head}}}), nil
+	return connect.NewResponse(&v1.GetPullRequestDetailResponse{Detail: &v1.PullRequestDetail{PullRequest: &v1.PullRequest{HeadSha: g.head, BaseSha: cmp.Or(g.base, g.patch.GetBaseSha())}}}), nil
 }
 
 func (g *diffGitHub) GetPullRequestDiff(_ context.Context, q *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error) {
@@ -165,6 +167,67 @@ func TestDiffParts(t *testing.T) {
 	github.head = strings.Repeat("e", 40)
 	if _, err := read(0, ""); plugin.ReadErrorCode(err) != pageapi.Changed {
 		t.Errorf("a pull request with another head: %v", err)
+	}
+}
+
+// The base can move while the head stays. Neither a read nor what was prefetched for it then
+// answers with the patch of the other base, and the patch of two named commits is still kept.
+func TestDiffOfAMovedBase(t *testing.T) {
+	baseC, baseD := strings.Repeat("c", 40), strings.Repeat("d", 40)
+	patchOf := func(base string) *v1.GetPullRequestDiffResponse {
+		return &v1.GetPullRequestDiffResponse{HeadSha: head, BaseSha: base, Diff: "patch on " + base[:1]}
+	}
+	at := func(more string) string { return `{"repo":"o/r","number":7,"headSha":"` + head + `"` + more + `}` }
+	onC, onD := at(`,"baseSha":"`+strings.ToUpper(baseC)+`"`), at(`,"part":0,"baseSha":"`+baseD+`"`)
+	for name, tc := range map[string]struct {
+		prefetched, read string
+		moves            bool
+		want             string // the patch, or the error's code
+		asks             bool   // the read asks the store
+	}{
+		"the head alone":                       {at(""), at(""), true, "patch on d", true},
+		"the old base, then the new one":       {onC, onD, true, "patch on d", true},
+		"the old base, then the head alone":    {onC, at(""), true, "patch on d", true},
+		"the head alone, then the old base":    {at(""), onC, true, "changed", true},
+		"both commits, and nothing moves":      {onC, at(`,"baseSha":"` + baseC + `"`), false, "patch on c", false},
+		"the head alone, and nothing moves":    {at(""), at(""), false, "patch on c", true},
+		"the new base before the app knows it": {onD, onD, true, "patch on d", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			github := &diffGitHub{head: head, patch: patchOf(baseC)}
+			d := deps()
+			d.Gh = github
+			m := manager(t, d)
+			err := m.PrefetchArtifactResource(t.Context(), "pr.diff", tc.prefetched)
+			if (err != nil) != (tc.prefetched == onD) {
+				t.Fatal(err)
+			}
+			if tc.moves {
+				github.patch = patchOf(baseD)
+			}
+			before := len(github.asked)
+			got := m.ReadArtifactResource(t.Context(), "pr.diff", tc.read)
+			var part pageapi.DiffPart
+			if got.Err == nil {
+				if err := json.Unmarshal(got.Data, &part); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if said := cmp.Or(string(part.Contents), string(plugin.ReadErrorCode(got.Err))); said != tc.want || len(github.asked) > before != tc.asks {
+				t.Errorf("read %q (%v) after asking %q, want %q", said, got.Err, github.asked[before:], tc.want)
+			}
+		})
+	}
+
+	// The pull request and its patch are two answers, so each is held to the base.
+	github := &diffGitHub{head: head, base: baseC, patch: patchOf(baseD)}
+	d := deps()
+	d.Gh = github
+	m := manager(t, d)
+	for _, raw := range []string{onC, onD, at(`,"part":1,"revision":"` + strings.Repeat("f", 64) + `","baseSha":"` + baseC + `"`)} {
+		if got := m.ReadArtifactResource(t.Context(), "pr.diff", raw); plugin.ReadErrorCode(got.Err) != pageapi.Changed || !strings.Contains(got.Err.Error(), "base changed") {
+			t.Errorf("%s: %s %v", raw, got.Data, got.Err)
+		}
 	}
 }
 

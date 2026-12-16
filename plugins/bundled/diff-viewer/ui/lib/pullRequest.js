@@ -32,7 +32,7 @@ export function PullRequest({ target, threadId, given }) {
     const { data: answer, error: unread } = useResource("pr.detail", target);
     const detail = answer?.detail;
     const pr = detail?.pullRequest;
-    const { data, error: failed, code, reload } = usePullRequestDiff(pr ? { ...target, headSha: pr.headSha } : null);
+    const { data, error: failed, code, reload } = usePullRequestDiff(pr ? { ...target, headSha: pr.headSha, baseSha: pr.baseSha } : null);
     const error = failed ?? (pr ? undefined : unread ?? detail?.lastError);
     const files = data?.files;
     const totals = useMemo(() => ({ files: files?.length ?? 0, added: files?.reduce((n, { added = 0 }) => n + added, 0) ?? 0, deleted: files?.reduce((n, { deleted = 0 }) => n + deleted, 0) ?? 0 }), [files]);

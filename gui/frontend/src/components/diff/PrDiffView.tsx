@@ -129,7 +129,7 @@ function PrFile({ file, row, loader, url, onRefresh }: { file: PrDiffFile | unde
 
 /**
  * The diff once the pull request's detail has loaded, so the daemon's diff cache (keyed by the
- * cached detail's head) answers the first read: read while the tab shows, again when the head
+ * cached head and base) answers the first read. Read while the tab shows, again when either
  * moves (stores/prDiff.ts follows it), and by Refresh.
  */
 function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabId: string; target: PrDiffTarget; rail: boolean; height: number; base: string; head: string; url: string; review?: ReactNode }) {
@@ -137,7 +137,9 @@ function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabI
   const entry = useResource(pullRequestDiffResource, key);
   const detailHead = pullRequestDetailResource.store((s) => s.entries[key]?.data?.pullRequest.headSha ?? "");
   const headRepo = pullRequestDetailResource.store((s) => s.entries[key]?.data?.pullRequest.headRepoSlug ?? "");
-  const data = entry?.data ?? null;
+  const detailBase = pullRequestDetailResource.store((s) => s.entries[key]?.data?.pullRequest.baseSha ?? "");
+  const baseChanged = !!detailBase && !!entry?.data && entry.data.baseSha !== detailBase;
+  const data = baseChanged ? null : (entry?.data ?? null);
   const model = useMemo<PrDiffModel | null>(() => (data ? cachedParsePrDiff(key, data.diff, data.headSha) : null), [key, data]);
   const sha = data?.headSha || detailHead;
   const loader = useMemo(() => pullRequestFileLoader(target.slug, headRepo, sha), [target.slug, headRepo, sha]);
@@ -171,7 +173,7 @@ function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabI
     void refreshPullRequestDiff(target.slug, target.number);
   }, [target.slug, target.number]);
 
-  const error = entry?.error ?? null;
+  const error = entry?.error ?? (baseChanged && !entry.loading ? "The base changed. Reload the comparison." : null);
   const files = view && rows.length > 0 ? <FilesMenu view={view} rows={rows} current={listed ? current : null} onPick={pick} query={query} onQuery={setQuery} /> : null;
   let body: ReactNode;
   if (!data || !model) {
