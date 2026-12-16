@@ -147,6 +147,16 @@ it("gives a page the fields it selects, in the declared shape", async () => {
   ] as const) {
     expect(await failure("pr.dashboard", {}, paths), paths[0]).toEqual({ text, code: "invalid", refused: true });
   }
+  // A path from before says where it went, unless nothing is there.
+  for (const [path, text] of [
+    ["detail.pullRequest", 'any more: select "detail.summary" and "detail.commit"'],
+    ["detail.pullRequest.title", 'any more: select "detail.summary.title"'],
+    ["detail.pullRequest.headSha", 'any more: select "detail.commit.headSha"'],
+    ["detail.checks.name", 'any more: select "detail.commit.checkRuns.name"'],
+    ["detail.pullRequest.nope", "to select"],
+  ] as const) {
+    expect(await failure("pr.detail", { repo, number }, [path])).toEqual({ text: `pr.detail has no field "${path}" ${text}`, code: "invalid", refused: true });
+  }
 });
 
 it("tells a watch only of the fields it selects", async () => {

@@ -5338,6 +5338,64 @@
         }
       ]
     },
+    "PullRequestAtCommit": {
+      "fields": [
+        {
+          "name": "headSha",
+          "type": "string"
+        },
+        {
+          "name": "isHead",
+          "type": "boolean"
+        },
+        {
+          "name": "baseSha",
+          "type": "string"
+        },
+        {
+          "name": "checks",
+          "type": "CheckRollup",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "checkRuns",
+          "type": "CheckRun[]"
+        },
+        {
+          "name": "checkRunsTruncated",
+          "type": "boolean"
+        },
+        {
+          "name": "mergeable",
+          "type": "Mergeable"
+        },
+        {
+          "name": "mergeStateStatus",
+          "type": "MergeStateStatus"
+        },
+        {
+          "name": "additions",
+          "type": "number"
+        },
+        {
+          "name": "deletions",
+          "type": "number"
+        },
+        {
+          "name": "changedFiles",
+          "type": "number"
+        },
+        {
+          "name": "commits",
+          "type": "PullRequestCommit[]"
+        },
+        {
+          "name": "commitCount",
+          "type": "number"
+        }
+      ]
+    },
     "PullRequestCheck": {
       "fields": [
         {
@@ -5510,10 +5568,12 @@
     "PullRequestDetail": {
       "fields": [
         {
-          "name": "pullRequest",
-          "type": "PullRequest",
-          "optional": true,
-          "empty": true
+          "name": "summary",
+          "type": "PullRequest"
+        },
+        {
+          "name": "commit",
+          "type": "PullRequestAtCommit"
         },
         {
           "name": "body",
@@ -5526,14 +5586,6 @@
         {
           "name": "reviewers",
           "type": "PullRequestReviewer[]"
-        },
-        {
-          "name": "commits",
-          "type": "PullRequestCommit[]"
-        },
-        {
-          "name": "commitCount",
-          "type": "number"
         },
         {
           "name": "comments",
@@ -5550,10 +5602,6 @@
         {
           "name": "reviewThreadsTruncated",
           "type": "boolean"
-        },
-        {
-          "name": "checks",
-          "type": "CheckRun[]"
         },
         {
           "name": "mergeCommitSha",
@@ -5595,10 +5643,6 @@
         },
         {
           "name": "reviewersTruncated",
-          "type": "boolean"
-        },
-        {
-          "name": "checksTruncated",
           "type": "boolean"
         },
         {

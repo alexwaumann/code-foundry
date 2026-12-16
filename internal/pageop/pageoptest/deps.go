@@ -62,6 +62,10 @@ func (noPullRequests) PullRequestSummary(context.Context, string, int) (*v1.Pull
 	return nil, errors.New("no pull request")
 }
 
+func (noPullRequests) PullRequestDetail(context.Context, string, int) (*v1.PullRequestDetail, *v1.PullRequest, error) {
+	return nil, nil, errors.New("no pull request")
+}
+
 func (noPullRequests) PullRequestChecks(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
 	return nil, errors.New("no pull request")
 }

@@ -1264,7 +1264,8 @@
       "confirmLabel": "Merge",
       "confirmTone": "success",
       "computed": [
-        "confirm"
+        "confirm",
+        "confirmIf"
       ],
       "args": {
         "method": {

@@ -23,29 +23,33 @@ export const useBoard = () => useResource("pr.dashboard", all, board);
 /** When the lists were fetched, and what went wrong. */
 export const useStatus = () => useResource("pr.dashboard", all, status);
 
+const commit = [
+  "headSha", "isHead", "baseSha", "checks", "checkRuns", "checkRunsTruncated", "mergeable", "mergeStateStatus",
+  "additions", "deletions", "changedFiles", "commitCount",
+] as const;
 const standing = [
-  "detail.pullRequest", "detail.checks", "detail.checksTruncated", "detail.reviewers", "detail.reviewersTruncated", "detail.commitCount",
+  "detail.summary", ...commit.map(field => `detail.commit.${field}` as const), "detail.reviewers", "detail.reviewersTruncated",
   "detail.viewerCanUpdate", "detail.viewerCanClose", "detail.viewerCanReopen", "detail.defaultBranch",
   "detail.mergeMethodsAllowed", "detail.autoMergeAllowed", "detail.autoMergeEnabled", "detail.autoMergeMethod",
   "detail.mergeCommitSha", "detail.mergedBy", "detail.closedAt",
   "detail.fetchedAt", "detail.refreshing", "detail.fetchFailed", "detail.lastError",
 ] as const;
 const written = [
-  "detail.body", "detail.labels", "detail.labelsTruncated", "detail.commits",
+  "detail.body", "detail.labels", "detail.labelsTruncated", "detail.commit.commits",
   "detail.comments", "detail.commentsTruncated", "detail.reviewThreads", "detail.reviewThreadsTruncated",
 ] as const;
 
 export type Detail = NonNullable<Selected<GetPullRequestDetailResponse, typeof standing[number] | typeof written[number]>["detail"]>;
 
 /**
- * One pull request. All of it is of the commit in its headSha, the one that a merge or a review
- * from this page names. "pr.summary" and "pr.checks" can already be of a newer one.
+ * One pull request. The page shows the checks, the size and the mergeability of `commit`, so a
+ * merge or a review from it names that commit. `summary` can already have a newer head.
  *
  * Asked for in two parts, so that a check that ends does not send the conversations again.
  */
 export function useDetail(target: PullRequestTarget) {
   const { data: now, error, loading } = useResource("pr.detail", target, standing);
   const { data: texts } = useResource("pr.detail", target, written);
-  const detail = useMemo((): Detail | undefined => now?.detail && texts?.detail && { ...now.detail, ...texts.detail }, [now, texts]);
+  const detail = useMemo((): Detail | undefined => now?.detail && texts?.detail && { ...now.detail, ...texts.detail, commit: { ...now.detail.commit, ...texts.detail.commit } }, [now, texts]);
   return { detail, error, loading: loading || !!now && !texts };
 }

@@ -9,7 +9,7 @@ import { useThreadPrompt } from "@/components/plugin/useThreadPrompt";
 import { Button } from "@/components/ui/button";
 import { frameChordOf } from "@/keys/frameKeys";
 import { addPageError, documentErrorOf, type PageError } from "@/lib/pageErrors";
-import { removedCallOf } from "@/lib/removedFeeds";
+import { MOVED_FIELDS, removedCallOf } from "@/lib/removedFeeds";
 import { useActiveTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { artifactOwner, useCacheablePage } from "@/shell/pageCache";
@@ -93,11 +93,14 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     ready.post({
       type: "cf:view:snapshot", instance: "artifact", version: 1, model: {},
       theme: theme.slots, scheme: theme.scheme,
-      reads: artifactReads, commands: artifactActions, actions: [], requests: [],
+      moved: MOVED_FIELDS, reads: artifactReads, commands: artifactActions, actions: [], requests: [],
     }, "*");
   }, [ready, theme]);
 
-  const fail = () => { setEntry({ error: "The artifact stopped. Retry to reload it." }); };
+  const fail = () => {
+    const gone = errors.current.filter(({ code }) => code === "removed").map(({ message }) => message);
+    setEntry({ error: ["The artifact stopped. Retry to reload it.", ...gone].join(" ") });
+  };
   function receive({ origin, data }: PageMessage) {
     const current = session.current;
     if (!current || origin !== "null" || typeof data !== "object" || !data) return;

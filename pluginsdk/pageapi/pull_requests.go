@@ -13,7 +13,7 @@ var (
 	// PRBranch is pr.branch.
 	PRBranch = watch[PRBranchArgs, GetBranchPullRequestsResponse]("pr.branch", AnyPage, "The user's pull requests for one branch of a repository.")
 	// PRDetail is pr.detail.
-	PRDetail = watch[PullRequestTarget, GetPullRequestDetailResponse]("pr.detail", AnyPage, "One pull request with its reviews, conversations, commits and checks. After a push it may be of the commit before, as its headSha says, until GitHub has been asked again: pr.summary and the lists have the new one at once.")
+	PRDetail = watch[PullRequestTarget, GetPullRequestDetailResponse]("pr.detail", AnyPage, "One pull request with its reviews, conversations, commits and checks. summary is the pull request now, as pr.summary gives it. commit has the checks, the commits, the diff's size and the mergeability, all of the one commit that it names: after a push that is the one before, until GitHub has been asked again.")
 	// PRReviewers is pr.reviewers.
 	PRReviewers = watch[PRReviewersArgs, ListReviewerCandidatesResponse]("pr.reviewers", AnyPage, "Who can be asked to review a pull request, narrowed by a search.")
 	// PRDiff is pr.diff.
@@ -108,7 +108,7 @@ type PRReviewersArgs struct {
 // PRDiffArgs are pr.diff's.
 type PRDiffArgs struct {
 	PullRequestRevision
-	BaseSHA  string `json:"baseSha,omitempty" doc:"The full base commit, as pr.detail has it. The same head has another patch when its base moves, so without it the host keeps no prefetched patch."`
+	BaseSHA  string `json:"baseSha,omitempty" doc:"The full base commit, commit.baseSha of pr.detail. The same head has another patch when its base moves, so without it the host keeps no prefetched patch."`
 	Part     int    `json:"part,omitempty" min:"0" doc:"Counted from 0. A later part needs the first one's revision."`
 	Revision string `json:"revision,omitempty"`
 }
@@ -137,7 +137,7 @@ type PRChecksArgs struct {
 type PRMergeArgs struct {
 	PullRequestTarget
 	Method       MergeMethod `json:"method"`
-	HeadSHA      string      `json:"headSha" doc:"The full commit the user was shown."`
+	HeadSHA      string      `json:"headSha" doc:"The full commit whose checks and diff the user was shown: commit.headSha of pr.detail."`
 	DeleteBranch bool        `json:"deleteBranch,omitempty"`
 }
 
@@ -146,7 +146,7 @@ type PRAutoMergeArgs struct {
 	PullRequestTarget
 	Off     bool        `json:"off,omitempty"`
 	Method  MergeMethod `json:"method,omitempty"`
-	HeadSHA string      `json:"headSha,omitempty"`
+	HeadSHA string      `json:"headSha,omitempty" doc:"Needed unless off: as pr.merge's."`
 }
 
 // PRReviewArgs are pr.review's.
@@ -154,7 +154,7 @@ type PRReviewArgs struct {
 	PullRequestTarget
 	Verdict ReviewVerdict `json:"verdict"`
 	Body    string        `json:"body,omitempty" max:"65536" doc:"Markdown."`
-	HeadSHA string        `json:"headSha,omitempty" doc:"The full commit the user was shown. The review is of that commit, and refused when the pull request has new ones."`
+	HeadSHA string        `json:"headSha" doc:"The full commit that the user reviewed: that of the diff, or commit.headSha of pr.detail. The review is of that commit, and refused when the pull request has new ones."`
 }
 
 // PRReviewRequestArgs are pr.review.request's.

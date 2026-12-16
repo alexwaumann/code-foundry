@@ -275,6 +275,14 @@ it("says above an installed page that it calls what was removed, while the page 
   expect(reported().at(-1)?.[1]).toHaveLength(2);
 });
 
+it("says why a page failed that looks for a part of a result where it was", async () => {
+  render(view(A));
+  receive(undefined, { type: "cf:view:removed", source: "pr.detail", field: "detail.pullRequest" });
+  receive(undefined, { ...broken, message: "TypeError: undefined is not an object" });
+  expect(failure()).toMatch(/^TypeError: undefined is not an object.* pr\.detail has no detail\.pullRequest any more.* Use detail\.summary and detail\.commit instead\.$/);
+  await tick();
+});
+
 describe("what is seen of it", () => {
   it("is covered, with no menu or input, until the next target is drawn", async () => {
     const tab = await opened();

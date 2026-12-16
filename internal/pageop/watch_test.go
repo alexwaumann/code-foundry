@@ -71,10 +71,6 @@ func (g *askedGitHub) GetBranchPullRequests(_ context.Context, q *connect.Reques
 	return ask[v1.GetBranchPullRequestsResponse](g, "branch %s %s", q.Msg.GetRepoSlug(), q.Msg.GetHeadRef())
 }
 
-func (g *askedGitHub) GetPullRequestDetail(_ context.Context, q *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {
-	return ask[v1.GetPullRequestDetailResponse](g, "detail %s#%d refresh=%t", q.Msg.GetRepoSlug(), q.Msg.GetNumber(), q.Msg.GetRefresh())
-}
-
 func (g *askedGitHub) ListReviewerCandidates(_ context.Context, q *connect.Request[v1.ListReviewerCandidatesRequest]) (*connect.Response[v1.ListReviewerCandidatesResponse], error) {
 	return ask[v1.ListReviewerCandidatesResponse](g, "reviewers %s#%d %q", q.Msg.GetRepoSlug(), q.Msg.GetNumber(), q.Msg.GetQuery())
 }
@@ -87,10 +83,15 @@ func (g *askedGitHub) GetRepoActivity(_ context.Context, q *connect.Request[v1.G
 	return ask[v1.GetRepoActivityResponse](g, "activity %s", q.Msg.GetRepoSlug())
 }
 
-// PullRequestSummary and PullRequestChecks are pageop.PullRequests.
+// PullRequestSummary, PullRequestDetail and PullRequestChecks are pageop.PullRequests.
 func (g *askedGitHub) PullRequestSummary(_ context.Context, slug string, number int) (*v1.PullRequest, error) {
 	res, err := ask[v1.PullRequest](g, "summary %s#%d", slug, number)
 	return res.Msg, err
+}
+
+func (g *askedGitHub) PullRequestDetail(_ context.Context, slug string, number int) (*v1.PullRequestDetail, *v1.PullRequest, error) {
+	res, err := ask[v1.PullRequestDetail](g, "detail %s#%d", slug, number)
+	return res.Msg, &v1.PullRequest{}, err
 }
 
 func (g *askedGitHub) PullRequestChecks(_ context.Context, q *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
@@ -161,7 +162,7 @@ func TestWatches(t *testing.T) {
 		{"pr.dashboard", `{}`, "dashboard projects=false", []string{"a poll", "another viewer", "the dashboard"}, 0},
 		{"pr.dashboard", `{"projects":true}`, "dashboard projects=true", []string{"a poll", "another viewer", "the dashboard"}, lease},
 		{"pr.branch", `{"repo":"O/R","branch":" topic "}`, "branch o/r topic", []string{"another viewer", "the branch"}, lease},
-		{"pr.detail", `{"repo":"O/R","number":7}`, "detail o/r#7 refresh=false", []string{"another viewer", "the pull request", "the pull request unchanged"}, time.Minute},
+		{"pr.detail", `{"repo":"O/R","number":7}`, "detail o/r#7", []string{"another viewer", "its record", "the pull request", "the pull request unchanged"}, time.Minute},
 		{"pr.summary", `{"repo":"O/R","number":7}`, "summary o/r#7", []string{"another viewer", "its record"}, lease},
 		{"pr.checks", `{"repo":"O/R","number":7}`, "checks o/r#7", []string{"another viewer", "its record"}, lease},
 		{"repo.activity", `{"repo":"O/R"}`, "activity o/r", []string{"a poll", "another viewer", "the dashboard", "the repo"}, 0},

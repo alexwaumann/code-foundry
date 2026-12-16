@@ -682,22 +682,23 @@ func (rs *records) tookTurn(ids []string, seq uint64, fast bool) {
 }
 
 // show puts k's fields as they are now into p, which a cached detail has from when it was
-// fetched. ofHead is false when the record has another head by now. The commits, the check
-// runs and the diff of the detail are of p's, and a merge or a review names the head that
-// somebody saw them with, so p keeps it then, with all that is of that commit.
-func (rs *records) show(k fullKey, p *PullRequest) (ofHead bool) {
+// fetched, and returns them. ofHead is false when the record has another head by now. The
+// commits, the check runs and the diff of the detail are of p's, and a merge or a review names
+// the head that somebody saw them with, so p keeps it then, with all that is of that commit.
+func (rs *records) show(k fullKey, p *PullRequest) (now PullRequest, ofHead bool) {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 	r := rs.find(k, p.ID)
 	if r == nil {
-		return true
+		return *p, true
 	}
 	was := *p
-	if *p = r.shown(); p.HeadSHA == was.HeadSHA {
-		return true
+	now = r.shown()
+	if *p = now; p.HeadSHA == was.HeadSHA {
+		return now, true
 	}
 	p.keepCommit(was)
-	return false
+	return now, false
 }
 
 // keepCommit gives p the fields that was has of its head commit. No record was ever like that,

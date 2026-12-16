@@ -50,8 +50,8 @@ func TestArtifactActions(t *testing.T) {
 		{"thread.archive", `{"id":"s-abc"}`, map[string]string{"id": "s-abc", "archived": "true"}},
 		{"composer.stage", `{"text":" a\n","thread":"s-abc"}`, map[string]string{"text": " a\n", "thread": "s-abc"}},
 		{"pr.refresh", target + "}", pr(nil)},
-		{"pr.review", target + `,"verdict":"approve"}`, pr(map[string]string{"verdict": "approve"})},
-		{"pr.review", target + `,"verdict":"comment","body":" <why> "}`, pr(map[string]string{"verdict": "comment", "body": "<why>"})},
+		{"pr.review", target + `,"headSha":"` + sha + `","verdict":"approve"}`, pr(map[string]string{"head-sha": sha, "verdict": "approve"})},
+		{"pr.review", target + `,"headSha":"` + sha + `","verdict":"comment","body":" <why> "}`, pr(map[string]string{"head-sha": sha, "verdict": "comment", "body": "<why>"})},
 		{"pr.comment", target + `,"body":"A comment"}`, pr(map[string]string{"body": "A comment"})},
 		{"pr.review.request", target + `,"kind":"user","login":"ada","requested":true}`, pr(map[string]string{"kind": "user", "login": "ada", "requested": "true"})},
 		// Left out is not false: the command asks for the review.
@@ -94,7 +94,10 @@ func TestArtifactActions(t *testing.T) {
 		{"plugin.enable", `{"name":"demo"}`}, {"surface.open", `{"surface":"main"}`}, {"companion.open", `{"task":"a"}`}, {"pr.merge ", target + "}"},
 		{"thread.pin", `{"id":"s-abc"}`}, {"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"id":"s-abc","archived":false}`}, {"thread.archive", `{"ids":"s-a,s-b"}`},
-		{"pr.merge", target + `,"method":"merge"}`}, {"pr.comment", target + `,"body":true}`},
+		// What an older page sends whose commit is no longer where it looks: JSON has no undefined.
+		{"pr.merge", target + `,"method":"merge"}`}, {"pr.auto-merge", target + `,"method":"merge"}`},
+		{"pr.review", target + `,"verdict":"approve"}`}, {"pr.review", target + `,"verdict":"comment","body":"Nice"}`},
+		{"pr.comment", target + `,"body":true}`},
 		{"pr.revert", target + `,"confirmed":true}`}, {"pr.close", `{"repo":"org/repo","number":0}`}, {"pr.close", `{"repo":"","number":7}`}, {"pr.close", `{"number":7}`},
 	} {
 		if _, err := m.ArtifactAction(tc.name, tc.raw, "a file", false); !errors.Is(err, plugin.ErrInvalidArgument) {

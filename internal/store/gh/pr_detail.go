@@ -190,8 +190,8 @@ type fullCache struct {
 // shown is e with its pull request as it is now. When that has another head, e keeps the one
 // it is of and is stale, whoever saw the push (records.show). c.mu is held.
 func (c *fullCache) shown(k fullKey, e *fullEntry) fullEntry {
-	out := *e
-	if !c.records.show(k, &out.d.PullRequest) {
+	out, ofHead := *e, false
+	if out.d.Now, ofHead = c.records.show(k, &out.d.PullRequest); !ofHead {
 		out.stale, out.checksStale = true, false
 	}
 	return out

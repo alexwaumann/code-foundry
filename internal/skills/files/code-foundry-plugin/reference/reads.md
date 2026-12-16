@@ -22,7 +22,7 @@ and in every page with `/cf/bridge.js` (the code-foundry-pages skill).
 | "pr.branch" | `{ repo, branch }` | PRs for the head branch. |
 | "pr.summary" | `{ repo, number }` | One PR with the fields that a row of the lists above has: title, state, head, counts of its checks, review decision. |
 | "pr.checks" | `{ repo, number }`, or `{}` for the thread's PR | Each check with its state and link. |
-| "pr.detail" | `{ repo, number }` | Optional `detail` with PR, body, labels, checks, reviews, commits, comments and refresh state. |
+| "pr.detail" | `{ repo, number }` | Optional `detail` with the PR now (`summary`), the checks, commits and mergeability of one `commit`, and body, labels, reviews, comments and refresh state. [The two parts](#the-two-parts-of-prdetail). |
 | "pr.reviewers" | `{ repo, number, query? }` | Reviewer candidates. Limit the search text to 256 UTF-8 bytes. |
 | "repo.activity" | `{ repo }` | The default branch's last commit and its checks, the user's recently merged PRs and monthly counts. For a repository that no project is of, `tracked` is false and only those PRs are there. |
 | "repo.get" | `{ repo }` | One repository of GitHub and where the app would clone it. Not a watch. |
@@ -54,9 +54,26 @@ truncated lists. A successful read can return stale data during a refresh.
 
 Two reads can hold the same pull request, and their answers can arrive in any order. Keep the one
 with the higher `revision`: it grows whenever a field of `PullRequest` changes, in every read
-alike. After a push "pr.summary" and the lists have the new head first. "pr.detail" then keeps the commit that its
-checks and commits are of, with `refreshing` and the revision 0, until it is read again: show it as
-it is, and send its own `headSha` with a merge or a review. Tell pull requests apart by `nodeId`, which stays when a repository is renamed.
+alike. Tell pull requests apart by `nodeId`, which stays when a repository is renamed.
+
+### The two parts of "pr.detail"
+
+- `detail.summary` is what "pr.summary" gives at that moment, the same in every field.
+- `detail.commit` is what was read of one commit, all of it of the commit in its `headSha`:
+  `checks` (the counts), `checkRuns`, `commits`, `commitCount`, `mergeable`, `mergeStateStatus`,
+  `additions`, `deletions`, `changedFiles` and `baseSha`.
+
+After a push `summary` has the new head at once. `commit` keeps the one before until GitHub has been
+asked, and says so with `isHead: false`. Otherwise `isHead` is true, and what both have is equal. The
+`stale` of a reviewer and the lines of `reviewThreads` are of `commit` too.
+
+Take the title, state and branches from `summary`, and whatever says how ready it is from `commit`.
+**A merge, auto-merge or review sends `commit.headSha`**, the commit whose checks your page
+shows. `summary.headSha` can be one that the user has seen nothing of.
+
+Earlier versions had `detail.pullRequest` for both parts, with `checks`, `checksTruncated`, `commits`
+and `commitCount` beside it. Nothing is there now: a `select` of an old path is refused with a
+message that has the new one, and so is a page told that looks there, in its list of errors.
 
 ```js
 const stop = cfView.watch("pr.dashboard", {}, result => {
@@ -91,7 +108,7 @@ To inspect a single result as that view gets it, run
 
 ```sh
 code-foundry plugin surface my-board board --read pr.detail \
-  --args '{"repo":"owner/name","number":42}' --select detail.pullRequest.title --json
+  --args '{"repo":"owner/name","number":42}' --select detail.summary.title --json
 ```
 
 ## Let each component watch for itself
@@ -188,7 +205,7 @@ a check or the list itself changed. Other pages may watch the same value and sel
 fields: the app still reads it once for all.
 
 ```js
-const stop = cfView.watch("pr.detail", target, render, { select: ["detail.pullRequest.title", "detail.checks"] })
+const stop = cfView.watch("pr.detail", target, render, { select: ["detail.summary.title", "detail.commit.checkRuns"] })
 const result = await cfView.read("thread.list", {}, { signal, select: ["threads.id", "threads.name"] })
 ```
 
@@ -284,7 +301,7 @@ and plugin that wants the same, also where they select other fields. In tests, `
 ```sh
 code-foundry data list                       # every resource, its arguments, whether it can be watched
 code-foundry data list pr.detail --paths     # one, with what each argument is and the fields to select
-code-foundry data read pr.detail --args '{"repo":"owner/name","number":42}' --select detail.pullRequest.title
+code-foundry data read pr.detail --args '{"repo":"owner/name","number":42}' --select detail.summary.title
 code-foundry data watch git.worktrees --args '{"projectId":"…"}' --select worktrees.branch
 ```
 

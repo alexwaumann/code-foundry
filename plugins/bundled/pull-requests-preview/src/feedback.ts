@@ -19,7 +19,7 @@ function same(a: string, b: string) {
 }
 
 export function reviewAccess(d: Detail, login: string) {
-  const pr = d.pullRequest!;
+  const pr = d.summary;
   const own = same(login, pr.author);
   const me = d.reviewers.find(r => !r.isTeam && same(login, r.login));
   const mine: Verdict | null = me?.state === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? "approve" :

@@ -13,6 +13,7 @@
  * - `{ type: "cf:run", id, verb, args, yes }`, args an object of strings; yes: true is the
  *   page's answer to the question the command asks first, left out otherwise
  * - `{ type: "cf:removed", source }`: the page called `cf.on`, which is gone (lib/removedFeeds.ts)
+ * - `{ type: "cf:removed", source, field }`: it read a part of the read `source`'s result that moved
  * - `{ type: "cf:hello" }`: the script started; the only message `cf:ready` answers
  * - `{ type: "cf:bye" }`: the document goes (pagehide); its calls and watches stop
  * - `{ type: "cf:store", id, key, value }`, value a JSON text or null to remove
@@ -27,7 +28,7 @@
  * (`cf:resize` and `cf:theme:ack` predate the bridge: components/files/previewGrant.ts.)
  *
  * Host → page:
- * - `{ type: "cf:ready", cf: 1, thread: { id, name } | null, theme, readOnly, storage, can, refusal }`
+ * - `{ type: "cf:ready", cf: 1, thread: { id, name } | null, theme, readOnly, storage, can, moved, refusal }`
  *   (`can` and `refusal`: what the page may use whether or not it has a thread,
  *   docs/notes/page-ownership-gui.md)
  * - `{ type: "cf:result", id, ok: true, result: { text, json } }`, or
@@ -46,6 +47,7 @@
 import type { ArgSpecView } from "@/api/command";
 import type { ArtifactResult } from "@/api/artifactResources";
 import type { PublishedTheme } from "@/api/ui";
+import { MOVED_FIELDS } from "./removedFeeds";
 
 /**
  * Why a call failed, as the page sees it. `gesture` and `timeout` are the page script's
@@ -64,7 +66,7 @@ export type CallId = string | number;
 /** A page message the host acts on; `bad` is one with an id whose rest does not parse (answered `invalid`). */
 export type PageMessage =
   | { kind: "run"; id: CallId; verb: string; args: Record<string, string>; yes?: true }
-  | { kind: "removed"; source: string }
+  | { kind: "removed"; source: string; field?: string }
   | { kind: "hello" }
   | { kind: "bye" }
   | { kind: "store"; id: CallId; key: string; value: string | null }
@@ -165,7 +167,7 @@ export function parsePageMessage(data: unknown): PageMessage | null {
   if (m.type === "cf:hello") return { kind: "hello" };
   if (m.type === "cf:bye") return { kind: "bye" };
   if (messageChars(m) > BRIDGE_LIMITS.messageChars) return null;
-  if (m.type === "cf:removed") return typeof m.source === "string" ? { kind: "removed", source: m.source } : null;
+  if (m.type === "cf:removed") return typeof m.source === "string" ? { kind: "removed", source: m.source, ...(typeof m.field === "string" && { field: m.field }) } : null;
   if (!CALLS.has(m.type)) return null;
   const id = callId(m.id);
   if (id === null) return null;
@@ -294,6 +296,8 @@ export interface ReadyMessage {
    * A page script from before this field reads storage and fetch as there iff `thread` is.
    */
   can: { storage: boolean; fetch: boolean; read: boolean };
+  /** By read, the places of what moved in its result, for the script to say that the page still looks there. */
+  moved: Readonly<Record<string, readonly string[]>>;
   /** Why the page may use nothing ("" when it may): every call it makes is refused with it. */
   refusal: string;
 }
@@ -321,6 +325,7 @@ export function readyMessage(
     verbs: some ? [...verbs].sort() : [],
     storage: some ? { ...storage } : {},
     can: { storage: some, fetch: some, read: some },
+    moved: MOVED_FIELDS,
     refusal: access.kind === "none" ? access.refusal : "",
   };
 }

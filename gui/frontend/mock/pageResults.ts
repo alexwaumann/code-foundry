@@ -3,7 +3,7 @@
  * from what cmd/pageapigen writes: src/api/pageOperations.ts and mock/gen/page-operations.json.
  */
 import { readFileSync } from "node:fs";
-import { pageOperations, sharedArgs, type PageArg } from "../src/api/pageOperations";
+import { movedFields, pageOperations, sharedArgs, type PageArg } from "../src/api/pageOperations";
 import { goQuote } from "./invoke";
 import { pageReadRefused } from "./pageReadFailed";
 
@@ -131,7 +131,7 @@ export function declaredSelection(name: string, paths: readonly string[] = []): 
   for (const path of paths) {
     if (Buffer.byteLength(path) > 256) throw pageReadRefused("a path of select is at most 256 characters");
     const names = path.split(".");
-    if (!declares(declared.operations[name]?.result ?? "", names)) throw pageReadRefused(`${name} has no field ${goQuote(path)} to select`);
+    if (!declares(declared.operations[name]?.result ?? "", names)) throw pageReadRefused(undeclared(name, path));
     let at: Selected | true = fields;
     for (const [i, key] of names.entries()) {
       if (at === true) break; // something above it is kept whole
@@ -139,6 +139,21 @@ export function declaredSelection(name: string, paths: readonly string[] = []): 
     }
   }
   return (result) => only(fields, result);
+}
+
+/** The manager's undeclared: why path cannot be selected, and where what was there is now. */
+function undeclared(name: string, path: string): string {
+  const now = moved(name, path).filter((to) => declares(declared.operations[name]?.result ?? "", to.split(".")));
+  if (!now.length) return `${name} has no field ${goQuote(path)} to select`;
+  return `${name} has no field ${goQuote(path)} any more: select ${now.map(goQuote).join(" and ")}`;
+}
+
+/** Operation.Moved of pluginsdk/pageapi. */
+function moved(name: string, path: string): readonly string[] {
+  const fields = movedFields[name] ?? {};
+  const [was = ""] = Object.keys(fields).filter((from) => path === from || path.startsWith(from + ".")).sort((a, b) => b.length - a.length);
+  const now = fields[was] ?? [];
+  return was === path ? now : now.slice(0, 1).map((to) => to + path.slice(was.length));
 }
 
 function declares(type: string, [name, ...below]: string[]): boolean {

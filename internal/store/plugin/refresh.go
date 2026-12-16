@@ -1,22 +1,19 @@
 package plugin
 
 import (
+	"context"
 	"encoding/json"
 	"strconv"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // refreshing is for a command that starts now. If it is a manual refresh of a pull request
-// (pr.refresh) that pages watch, the function it returns, nil otherwise, gives them what the
-// refresh fetched without waiting for the event of the change, which still brings them and
-// every other client up to date. The page that asked gets no record from its action.
-//
-// A value that reached the pages since the refresh started may be newer than it, and stays;
-// a read that started before it ended does not replace it (resourceFeed.publish).
-func (m *Manager) refreshing(command string, args map[string]string) func(any) {
+// (pr.refresh), the function it returns, nil otherwise, gives the pages that watch the pull
+// request what there is of it once the refresh is done, without waiting for the event of the
+// change, which still brings them and every other client up to date. The page that asked gets no
+// record from its action, so its watch has the new one by the time that the action is done.
+func (m *Manager) refreshing(command string, args map[string]string) func(context.Context) {
 	if command != pageapi.PRRefresh.Name {
 		return nil
 	}
@@ -33,41 +30,31 @@ func (m *Manager) refreshing(command string, args map[string]string) func(any) {
 	if err != nil {
 		return nil
 	}
-	return m.resources.refreshing(r, func(result any) (any, bool) {
-		d, ok := result.(*v1.PullRequestDetail)
-		if !ok || d.GetLastError() != "" || int64(d.GetPullRequest().GetNumber()) != n {
-			return nil, false
-		}
-		asked, err := gh.NormalizeSlug(args["repo-slug"])
-		got, gerr := gh.NormalizeSlug(d.GetPullRequest().GetRepoSlug())
-		return &v1.GetPullRequestDetailResponse{Detail: d}, err == nil && gerr == nil && asked == got
-	})
+	return func(ctx context.Context) { m.resources.refresh(ctx, r) }
 }
 
-// refreshing is nil if nobody watches r. Otherwise it remembers what they have now, and the
-// function it returns publishes the value that of finds in a result, unless they have
-// something else by then.
-func (p *resourcePool) refreshing(r pageRead, of func(result any) (value any, ok bool)) func(any) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	f := p.active[r.key]
-	if f == nil {
-		return nil
-	}
-	revision := f.revision
-	return func(result any) {
-		value, ok := of(result)
-		if !ok {
-			return
-		}
-		next := resourceResult(r.encode(value))
-		if next.Err != nil {
-			return
-		}
+// refresh reads r for those who watch it, if anybody does. A read that started before this one
+// does not replace what it finds (resourceFeed.publish). When another one ends first, nobody
+// knows which of the two is newer, so it reads again, as produce does.
+func (p *resourcePool) refresh(ctx context.Context, r pageRead) {
+	for ctx.Err() == nil {
 		p.mu.Lock()
-		defer p.mu.Unlock()
-		if p.active[r.key] == f && f.revision == revision {
+		f := p.active[r.key]
+		if f == nil {
+			p.mu.Unlock()
+			return
+		}
+		revision := f.revision
+		p.mu.Unlock()
+		next := r.run(context.WithValue(ctx, followedKey{}, true))
+		p.mu.Lock()
+		current := f.revision == revision
+		if current && next.Err == nil {
 			f.publish(next)
+		}
+		p.mu.Unlock()
+		if current {
+			return
 		}
 	}
 }

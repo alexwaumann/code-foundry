@@ -2,8 +2,10 @@
  * What a page is told that still follows the app with a call that was removed (`cf.on`,
  * `cfView.on`, `useEvent`). Its script keeps a stub of each, which gives no data and says here
  * that it was called. A page that drew from one shows nothing new, so the app says why where a
- * page's errors are: its strip, a page check and a plugin's log.
+ * page's errors are: its strip, a page check and a plugin's log. The same goes for a page that
+ * reads a part of a result where it was before it moved.
  */
+import { movedFields } from "@/api/pageOperations";
 import type { PageReads } from "@/pagelib/view";
 import type { PageError } from "./pageErrors";
 
@@ -58,8 +60,23 @@ export function removedCallError(call: RemovedCall, source: string): Omit<PageEr
   return { call: was, code: "removed", message: `${call} was removed, so this part of the page gets no data. ${use}`, atMs: Date.now() };
 }
 
-/** What a self-contained page says when it calls one (`cf:view:removed`, pageClient.js); null for any other message. */
+/** By operation, the old places that a page can come across: what was below one of them went with it. */
+export const MOVED_FIELDS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(Object.entries(movedFields).map(([name, fields]) => {
+  const was = Object.keys(fields);
+  return [name, was.filter((path) => !was.some((above) => path.startsWith(above + ".")))];
+}));
+
+/** The error for a page that reads `field` of `name`'s result where it was; null if nothing was there, as the page chooses both words. */
+export function movedFieldError(name: string, field: string): Omit<PageError, "count"> | null {
+  const fields = Object.hasOwn(movedFields, name) ? movedFields[name] : undefined;
+  const now = fields && Object.hasOwn(fields, field) ? fields[field] : undefined;
+  if (!now) return null;
+  return { call: name, code: "removed", message: `${name} has no ${field} any more, which this page reads. Use ${now.join(" and ")} instead.`, atMs: Date.now() };
+}
+
+/** What a self-contained page says when it calls one, or reads a part that moved (`cf:view:removed`, pageClient.js); null for any other message. */
 export function removedCallOf(msg: Readonly<Record<string, unknown>>): Omit<PageError, "count"> | null {
   if (msg.type !== "cf:view:removed" || typeof msg.source !== "string") return null;
+  if (typeof msg.field === "string") return movedFieldError(msg.source, msg.field);
   return removedCallError(msg.call === "useEvent" ? "useEvent" : "cfView.on", msg.source);
 }

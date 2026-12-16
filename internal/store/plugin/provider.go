@@ -311,8 +311,6 @@ type pageRead struct {
 	// unnamed: these arguments do not name the value itself, though those of another call of
 	// the operation do, so an answer from before is none (Namer).
 	unnamed bool
-	// encode writes a value of the read that the host has from elsewhere, as read does.
-	encode func(value any) (json.RawMessage, error)
 }
 
 // provide makes the Provider of r. changes is nil for a one-shot read, and encode writes the
@@ -343,13 +341,6 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 					return nil
 				}
 				return changes(args)
-			},
-			encode: func(value any) (json.RawMessage, error) {
-				v, ok := value.(V)
-				if !ok {
-					return nil, fmt.Errorf("a %T is not the value of %s", value, op.Name)
-				}
-				return encode(v)
 			},
 		}, nil
 	}}

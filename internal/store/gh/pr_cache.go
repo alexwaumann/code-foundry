@@ -38,7 +38,7 @@ func (c *detailCache) get(k fullKey) (d PullRequestDetail, st copyState, ok bool
 	c.used++
 	e.used = c.used
 	d, st = clonePullRequestDetail(e.d), e.copyState
-	if !c.records.show(k, &d.PullRequest) {
+	if _, ofHead := c.records.show(k, &d.PullRequest); !ofHead {
 		st.stale = true
 	}
 	return d, st, true

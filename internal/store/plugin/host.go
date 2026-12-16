@@ -229,7 +229,7 @@ func (m *Manager) invoke(ctx context.Context, by actionCaller, name string, args
 		by.actor.hostDebug("host/invoke %s", name)
 	}
 	if refreshed != nil && res.ExitCode == 0 {
-		refreshed(res.JSON)
+		refreshed(ctx)
 	}
 	return res, nil
 }

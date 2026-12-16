@@ -30,8 +30,7 @@ func init() {
 	}
 }
 
-// prMerge: a page merges the commit it has shown, and the command merges whatever is there if
-// it is told none.
+// prMerge: a page merges, and reviews, the commit that it has shown.
 func prMerge(a *pageapi.PRMergeArgs) error {
 	if !gh.IsCommitSHA(a.HeadSHA) {
 		return errors.New("pr.merge needs the full headSha shown in the review")
@@ -50,7 +49,7 @@ func prAutoMerge(a *pageapi.PRAutoMergeArgs) error {
 }
 
 func prReview(a *pageapi.PRReviewArgs) error {
-	if a.HeadSHA != "" && !gh.IsCommitSHA(a.HeadSHA) {
+	if !gh.IsCommitSHA(a.HeadSHA) {
 		return errors.New("pr.review needs the full headSha shown in the review")
 	}
 	if a.Verdict != "approve" || strings.TrimSpace(a.Body) != "" {

@@ -11,7 +11,7 @@ const given: Partial<Record<string, { verdict: Verdict; label: string; icon: typ
 };
 
 const fields = [
-  "detail.viewerCanUpdate", "detail.pullRequest.state", "detail.pullRequest.title", "detail.pullRequest.author",
+  "detail.viewerCanUpdate", "detail.summary.state", "detail.summary.title", "detail.summary.author",
   "detail.reviewers.login", "detail.reviewers.isTeam", "detail.reviewers.requested", "detail.reviewers.state",
 ] as const;
 
@@ -23,7 +23,7 @@ export function Review({ target, head, onProblem }: { target: PullRequestTarget;
   const [busy, setBusy] = useState(false);
   const asking = useRef<AbortController | null>(null);
   useEffect(() => () => asking.current?.abort(), []);
-  const pr = detail?.pullRequest;
+  const pr = detail?.summary;
   const me = login ? detail?.reviewers.find((one) => !one.isTeam && one.login.toLowerCase() === login) : undefined;
   if (head === undefined || !pr || pr.state !== "PULL_REQUEST_STATE_OPEN" || !view.dialogs || !(detail.viewerCanUpdate || me?.requested)) return null;
   const mine = me?.requested ? undefined : given[me?.state ?? ""];

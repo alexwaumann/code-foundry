@@ -33,14 +33,19 @@ it("reads and watches a pull request, its checks and its repository", async () =
   expect(renamed.title).toBe("Renamed");
   expect(renamed.revision).toBeGreaterThan(row?.revision ?? 0);
   expect(renamed).toEqual((await read("pr.dashboard")).authored.find((pr) => pr.number === 142));
-  // After a push the detail keeps its commit until it was fetched again, which its revision says.
+  // After a push the detail keeps the commit that it was read of until it is read again, and its
+  // summary is the new one's at once.
   const head = "a".repeat(40);
-  await read("pr.detail", { repo, number: 142 });
+  const { detail: before } = await read("pr.detail", { repo, number: 142 });
+  expect(before?.summary).toEqual(renamed);
+  expect(before?.commit).toMatchObject({ headSha: renamed.headSha, baseSha: renamed.baseSha, isHead: true, checks: renamed.checks, commitCount: before?.commit.commits.length });
   expect(world.gh.prDetails.markStale(repo, 142, -1, "", head)).toBe(true);
   const pushed = await summary();
   expect(pushed.headSha).toBe(head);
   expect(pushed.revision).toBeGreaterThan(renamed.revision);
-  expect((await read("pr.detail", { repo, number: 142 })).detail?.pullRequest).toMatchObject({ headSha: row?.headSha, revision: 0, nodeId: pushed.nodeId });
+  const { detail: behind } = await read("pr.detail", { repo, number: 142 });
+  expect(behind?.summary).toEqual(pushed);
+  expect(behind?.commit).toEqual({ ...before?.commit, isHead: false });
   // One that is on no list is asked for.
   expect(await read("pr.summary", { repo, number: 147 })).toMatchObject({ repoSlug: repo, number: 147 });
   expect(await failure("pr.summary", { repo, number: 99999 })).toBe("not-found");

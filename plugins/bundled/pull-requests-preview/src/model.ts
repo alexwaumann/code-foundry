@@ -151,17 +151,16 @@ export function conversation(d: Detail, oldest = false) {
 }
 
 export function activity(d: Detail, oldest = false) {
-  const pr = d.pullRequest;
-  const events: { kind: "event"; id: string; label: string; actor?: string; at?: string; rank: number }[] = [];
-  if (pr) {
-    events.push({ kind: "event", id: "opened", label: "Pull request opened", actor: pr.author, at: pr.createdAt, rank: 1 });
-    if (pr.state === "PULL_REQUEST_STATE_MERGED") {
-      events.push({ kind: "event", id: "merged", label: "Pull request merged", actor: d.mergedBy, at: pr.mergedAt || d.closedAt, rank: 5 });
-    } else if (pr.state === "PULL_REQUEST_STATE_CLOSED") {
-      events.push({ kind: "event", id: "closed", label: "Pull request closed", at: d.closedAt, rank: 5 });
-    }
+  const pr = d.summary;
+  const events: { kind: "event"; id: string; label: string; actor?: string; at?: string; rank: number }[] = [
+    { kind: "event", id: "opened", label: "Pull request opened", actor: pr.author, at: pr.createdAt, rank: 1 },
+  ];
+  if (pr.state === "PULL_REQUEST_STATE_MERGED") {
+    events.push({ kind: "event", id: "merged", label: "Pull request merged", actor: d.mergedBy, at: pr.mergedAt || d.closedAt, rank: 5 });
+  } else if (pr.state === "PULL_REQUEST_STATE_CLOSED") {
+    events.push({ kind: "event", id: "closed", label: "Pull request closed", at: d.closedAt, rank: 5 });
   }
-  const commits = d.commits.map(commit => ({
+  const commits = d.commit.commits.map(commit => ({
     kind: "commit" as const, id: "commit-" + commit.sha, at: commit.committedAt, commit, rank: 2,
   }));
   return ordered([...comments(d), ...commits, ...events], oldest);

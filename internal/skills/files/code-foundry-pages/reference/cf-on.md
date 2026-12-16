@@ -27,7 +27,7 @@ What is different everywhere:
 | --- | --- | --- |
 | `thread-list` | `thread.list`: `threads` | The last active first, 50 unless you give a `limit`. The archived ones only with `archived: true`. `slug` of a linked PR is `repo`, `backgroundShellsRunning` is `background.shellCount`. Usage by model and day is `thread.usage`. |
 | `thread` | `thread.get` with the thread's `id`, and `thread.pending` with it: `requests` | `toolName` is `tool`. `question` is `kind`: permission, question or plan. |
-| `gh` | `pr.dashboard`, with `projects: true` for `projectOpen` and `projectMerged`. One PR: `pr.summary`, `pr.checks`, `pr.detail` | `review` is `reviewDecision`, `mergeState` is `mergeStateStatus`, `comments` is `commentCount`. |
+| `gh` | `pr.dashboard`, with `projects: true` for `projectOpen` and `projectMerged`. One PR: `pr.summary`, `pr.checks`, `pr.detail` | `review` is `reviewDecision`, `mergeState` is `mergeStateStatus`, `comments` is `commentCount`. `pr.detail` has the PR in `summary`, and its checks and commits in `commit`. |
 | `action` | `action.list`: `actions`, and `action.runs`: `runs` | `running` is `state`: running, done or failed. |
 | `plugin` | `plugin.list`: `plugins` | |
 | `terminal` | `terminal.list`: `terminals` | `labels` is a list of `name` and `value`. `threadId`, `projectId` and `actionId` are fields now. |

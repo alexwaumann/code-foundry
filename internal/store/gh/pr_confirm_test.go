@@ -309,8 +309,10 @@ func TestWriteShowsEverywhereAtOnce(t *testing.T) {
 					if g, h := detailOf(e.d), detailOf(d); g != h {
 						t.Errorf("the detail:\n%s, want\n%s", g, h)
 					}
-					if g := w.summary(e.d.PullRequest); g != w.summary(want) {
-						t.Errorf("the detail's pull request:\n%s, want\n%s", g, w.summary(want))
+					for _, p := range []PullRequest{e.d.PullRequest, e.d.Now} {
+						if g := w.summary(p); g != w.summary(want) {
+							t.Errorf("the detail's pull request:\n%s, want\n%s", g, w.summary(want))
+						}
 					}
 				}
 				if n := w.w.count("Poll"); n != polls {

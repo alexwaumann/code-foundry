@@ -66,7 +66,7 @@ export function Discussion({ detail, now, links, timeline }: {
     setJump(false);
   }, [jump]);
   const name = timeline ? "Activity" : "Comments";
-  const truncated = detail.commentsTruncated || (timeline ? detail.commitCount > detail.commits.length : detail.reviewThreadsTruncated);
+  const truncated = detail.commentsTruncated || (timeline ? detail.commit.commitCount > detail.commit.commits.length : detail.reviewThreadsTruncated);
   return <section className={timeline ? "discussion timeline" : "discussion"}>
     {!timeline && <div className="headline">
       <h2 className="text-heading">
@@ -96,7 +96,7 @@ export function Discussion({ detail, now, links, timeline }: {
         if (row.kind === "commit") {
           const { commit } = row;
           return <button className="commit" ref={atEnd} title={commit.sha}
-            onClick={() => links.external("https://github.com/" + detail.pullRequest!.repoSlug + "/commit/" + commit.sha)}>
+            onClick={() => links.external("https://github.com/" + detail.summary.repoSlug + "/commit/" + commit.sha)}>
             <Avatar login={commit.authorLogin || commit.authorName} />
             <span><strong>{commit.headline}</strong>
               <code>{commit.sha.slice(0, 7)}</code> <Time value={row.at} now={now} relative />

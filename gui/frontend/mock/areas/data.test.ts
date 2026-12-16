@@ -33,8 +33,8 @@ it("lists the resources a caller without a page can read, and what each takes", 
 
 it("reads a resource with the fields selected", async () => {
   const args = JSON.stringify({ repo, number: 142 });
-  expect((await run(new World(), "data.read", { resource: "pr.detail", args, select: "detail.pullRequest.number,detail.pullRequest.repoSlug" })).data)
-    .toEqual({ detail: { pullRequest: { number: 142, repoSlug: repo } } });
+  expect((await run(new World(), "data.read", { resource: "pr.detail", args, select: "detail.summary.number,detail.summary.repoSlug" })).data)
+    .toEqual({ detail: { summary: { number: 142, repoSlug: repo } } });
 });
 
 it("takes the caller's thread where the arguments name none", async () => {

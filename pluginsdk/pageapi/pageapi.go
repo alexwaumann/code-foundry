@@ -24,7 +24,8 @@
 // A page that reads or watches can select fields of the result, such as "title" and
 // "authored.checks.state". The host answers with those alone and tells a watch only when one of
 // them changed, so a declaration needs nothing for it: every field is in the result, and its
-// name and place are what pages write down. Renaming or moving one breaks them.
+// name and place are what pages write down. Renaming or moving one breaks them, so it is done
+// only where the old place says something wrong, and moves has the new one for those pages.
 //
 // An operation grants nothing and asks nothing. A page is trusted or it is not, and a
 // trusted one may call them all. An action runs from a click and asks the user only if what

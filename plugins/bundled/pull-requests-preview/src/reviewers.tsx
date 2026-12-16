@@ -48,7 +48,7 @@ function ReviewerSearch(props: EditorProps) {
       cancel.abort();
     };
   }, [query, repo, number, login, permitted]);
-  const [available, requested] = reviewers(detail.pullRequest!.author, detail.reviewers, result?.candidates ?? [], shared ?? local, query || team, team);
+  const [available, requested] = reviewers(detail.summary.author, detail.reviewers, result?.candidates ?? [], shared ?? local, query || team, team);
 
   async function toggle(person: Reviewer, requested: boolean) {
     if (actions.busy || !permitted) return;

@@ -165,6 +165,7 @@
         waiting.done = true;
         signal?.removeEventListener("abort", abort);
         leave();
+        if (read) markMoved(command, result.data);
         resolve(type !== "read" && !result.ok && !result.reason ? { ...result, reason: "failed" } : result);
         const same = waiting.same.filter(call => !call.done);
         if (!own) for (const call of same) call.finish(structuredClone(result));
@@ -406,6 +407,30 @@
     send("watchResource", { id, command: at.name, args: at.args, version: snapshot.version, ...(at.select !== undefined && { select: at.select }) });
   }
 
+  // A page from before may look for a part of a result where it was. It finds nothing there, as
+  // in any version without the part, and the shell says where it is now (lib/removedFeeds.ts).
+  // It is no member of the value, so whatever goes through those does not come across it.
+  /** By read, the old places. @type {Record<string, string[]>} */
+  let oldPlaces = {};
+  /** @param {string} name @param {unknown} data */
+  function markMoved(name, data) {
+    for (const path of oldPlaces[name] ?? []) {
+      const names = path.split(".");
+      const field = String(names.pop());
+      const at = names.reduce((value, key) => /** @type {Record<string, unknown> | undefined} */ (value)?.[key], data);
+      if (!at || typeof at !== "object" || Object.hasOwn(at, field)) continue;
+      Object.defineProperty(at, field, { get() { tellMoved(name, path); return undefined; } });
+    }
+  }
+  /** @param {string} source @param {string} field */
+  function tellMoved(source, field) {
+    const key = source + " " + field;
+    if (removed.has(key)) return;
+    const what = { source, field };
+    removed.set(key, what);
+    send("removed", what);
+  }
+
   /** What the host says of some watches. @param {Told[]} values */
   function told(values) {
     /** @type {[{hear: Listener}, Reply][]} */
@@ -423,6 +448,7 @@
       // A watch that starts again, as after a time behind another tab, gives its value again. An
       // equal one is the same object, so that no component renders for it.
       if (state?.data !== undefined && sameJson(state.data, data)) data = state.data;
+      markMoved(at.name, data);
       at.ended = !!ended;
       at.stale = false;
       at.last = data === undefined ? result : { ...result, data };
@@ -617,7 +643,8 @@
     if (reports++ < 100) send("error", { kind: "error", message: "prefetch: " + error, where: "" });
   }
   let endPullRequest = () => {};
-  // The calls of what was removed. They leave the page without data for its next target too.
+  // The calls of what was removed, and the reads of what moved. They leave the page without data
+  // for its next target too.
   /** @type {Map<string, object>} */
   const removed = new Map();
 
@@ -887,7 +914,7 @@
     keepScroll();
   }, { passive: true });
 
-  /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}, writes?: number, covered?: boolean}} Update */
+  /** @typedef {Snapshot & {type: "cf:view:snapshot", capture?: boolean, scheme: string, theme: Record<string, string>, scroll?: {x: number, y: number}, writes?: number, covered?: boolean, moved?: Record<string, string[]>}} Update */
   host.onmessage = (e) => { receive(e.data); };
   /** @param {unknown} data */
   function receive(data) {
@@ -997,6 +1024,7 @@
     if (kept.size > maxKept) kept.delete(/** @type {string} */ (kept.keys().next().value));
     if (initial || moved) restoreScroll(values.scroll);
     const location = same && !moved ? snapshot?.location : msg.location;
+    oldPlaces = msg.moved ?? {};
     snapshot = { ...(msg.controls && { controls: msg.controls }), instance: msg.instance, inHostTab: msg.inHostTab, version: msg.version, model: msg.model, actions: msg.actions, requests: msg.requests, ...(location !== undefined && { location }), state: values.state, draft: values.draft, ...(!artifact && { shared }), reads: msg.reads, commands: msg.commands };
     if (initial) publishMenu();
     pumpFetches();

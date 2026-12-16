@@ -7,7 +7,7 @@ function same(a, b) {
     return !!a && a.toLowerCase() === b.toLowerCase();
 }
 export function reviewAccess(d, login) {
-    const pr = d.pullRequest;
+    const pr = d.summary;
     const own = same(login, pr.author);
     const me = d.reviewers.find(r => !r.isTeam && same(login, r.login));
     const mine = me?.state === "PULL_REQUEST_REVIEW_STATE_APPROVED" ? "approve" :

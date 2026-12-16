@@ -28,7 +28,8 @@ func prKey(slug string, number int) (string, error) {
 }
 
 // SetFullPullRequest sets what FullPullRequest returns for slug and
-// d.PullRequest.Number, and publishes gh.PullRequestDetailUpdated.
+// d.PullRequest.Number, and publishes gh.PullRequestDetailUpdated. Without a d.Now the detail
+// is of the pull request as it is now.
 func (s *Store) SetFullPullRequest(slug string, d gh.FullPullRequest) {
 	key, _ := gh.NormalizeSlug(slug)
 	s.mu.Lock()
@@ -89,6 +90,10 @@ func (s *Store) FullPullRequest(_ context.Context, slug string, number int, refr
 	d, ok := s.detail.full[key]
 	if !ok {
 		return gh.FullPullRequest{}, fmt.Errorf("%w: %s", gh.ErrNotFound, key)
+	}
+	if d.Now.Number == 0 {
+		d.Now = d.PullRequest
+		d.Now.Repo, _, _ = strings.Cut(key, "#")
 	}
 	return d, nil
 }

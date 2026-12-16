@@ -30,7 +30,7 @@ export function Lifecycle(props) {
         else
             view.selectMergeMethod?.(key);
     }
-    const pr = detail.pullRequest;
+    const { summary: pr, commit } = detail;
     const status = useMemo(() => readiness(detail, login), [detail, login]);
     const current = useRef({ detail, login, writable, grants });
     useLayoutEffect(() => { current.current = { detail, login, writable, grants }; });
@@ -53,12 +53,12 @@ export function Lifecycle(props) {
             const auto = key === "auto";
             const keep = keepBranchReason(detail);
             const note = [auto && "GitHub will merge when required reviews and checks pass.",
-                pr.mergeStateStatus === "MERGE_STATE_STATUS_UNSTABLE" && "Some optional checks have failed."].filter(Boolean).join(" ");
+                commit.mergeStateStatus === "MERGE_STATE_STATUS_UNSTABLE" && "Some optional checks have failed."].filter(Boolean).join(" ");
             prompt(key, {
                 kind: "confirm", title: auto ? "Set up auto-merge" : "Merge pull request",
-                subject: target.repo + " #" + target.number, description: pr.headRef + " at " + pr.headSha.slice(0, 7) + " into " + pr.baseRef,
+                subject: target.repo + " #" + target.number, description: pr.headRef + " at " + commit.headSha.slice(0, 7) + " into " + pr.baseRef,
                 confirm: "Continue to confirmation", ...(note && { note }),
-                choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, detail.commitCount, pr.baseRef) })),
+                choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, commit.commitCount, pr.baseRef) })),
                 ...(!auto && { checkbox: { label: "Delete remote branch after merge", disabled: !!keep,
                         hint: keep || "Deletes origin/" + pr.headRef + ". Local branches and worktrees stay in place." } }),
             }, { choice: method, checked: !auto && !keep }, answer => {
@@ -70,7 +70,7 @@ export function Lifecycle(props) {
                     actions.fail(problem || "Select a merge method.");
                     return;
                 }
-                const args = { ...target, method: chosen, headSha: pr.headSha };
+                const args = { ...target, method: chosen, headSha: commit.headSha };
                 if (auto)
                     void actions.run(key, () => view.invoke("pr.auto-merge", args), message => record(key, { text: message || "Auto-merge requested" }));
                 else

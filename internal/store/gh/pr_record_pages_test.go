@@ -1,13 +1,11 @@
 package gh_test
 
 import (
+	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
@@ -15,15 +13,17 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A page that watches the dashboard and one that watches a pull request in it have the same
-// checks after one fast poll, without a regular one, and the same revision of it, higher than
-// before.
+// of it after one fast poll, without a regular one, with a higher revision than before. The
+// checks of the detail's commit are the same too.
 func TestWatchedPagesAgreeAfterAFastPoll(t *testing.T) {
 	w := gh.NewFastPollWorld(t)
 	d := pageoptest.Deps()
-	d.Bus, d.Gh = w.Bus(), api.NewGh(w.Store())
+	prs := api.NewGh(w.Store())
+	d.Bus, d.Gh, d.PullRequests = w.Bus(), prs, prs
 	providers, err := pageop.Providers(d)
 	if err != nil {
 		t.Fatal(err)
@@ -46,18 +46,18 @@ func TestWatchedPagesAgreeAfterAFastPoll(t *testing.T) {
 	dashboard, detail := watch("pr.dashboard", `{}`), watch("pr.detail", `{"repo":"o/r","number":1}`)
 	agree := func(passed int32) float64 {
 		t.Helper()
-		var list v1.GetDashboardResponse
-		until(t, dashboard, &list, func() bool {
-			prs := list.GetAuthored()
-			return len(prs) == 1 && prs[0].GetChecks().GetPassed() == passed
-		})
-		var one v1.GetPullRequestDetailResponse
-		until(t, detail, &one, func() bool { return one.GetDetail().GetPullRequest().GetChecks().GetPassed() == passed })
-		row, own := list.GetAuthored()[0].GetRevision(), one.GetDetail().GetPullRequest().GetRevision()
-		if row != own || own == 0 {
-			t.Errorf("with %d passed the dashboard has revision %v, the detail %v", passed, row, own)
+		counted := func(p pageapi.PullRequest) bool { return p.Checks != nil && p.Checks.Passed == passed }
+		row := until(t, dashboard, func(list pageapi.GetDashboardResponse) bool {
+			return len(list.Authored) == 1 && counted(list.Authored[0])
+		}).Authored[0]
+		one := until(t, detail, func(one pageapi.GetPullRequestDetailResponse) bool { return counted(one.Detail.Summary) }).Detail
+		if !reflect.DeepEqual(row, one.Summary) || row.Revision == 0 {
+			t.Errorf("with %d passed the dashboard has %+v, the detail %+v", passed, row, one.Summary)
 		}
-		return own
+		if !reflect.DeepEqual(row.Checks, one.Commit.Checks) || !one.Commit.IsHead {
+			t.Errorf("with %d passed the dashboard has %+v, the detail's commit %+v", passed, row.Checks, one.Commit)
+		}
+		return row.Revision
 	}
 	before := agree(1)
 	w.FastPoll(t, 4)
@@ -66,8 +66,8 @@ func TestWatchedPagesAgreeAfterAFastPoll(t *testing.T) {
 	}
 }
 
-// until reads values into v until ok.
-func until(t *testing.T, ch <-chan plugin.ResourceSnapshot, v proto.Message, ok func() bool) {
+// until returns the first value that is ok.
+func until[T any](t *testing.T, ch <-chan plugin.ResourceSnapshot, ok func(T) bool) (v T) {
 	t.Helper()
 	late := time.After(10 * time.Second)
 	for {
@@ -76,15 +76,15 @@ func until(t *testing.T, ch <-chan plugin.ResourceSnapshot, v proto.Message, ok 
 			if s.Err != nil {
 				t.Fatal(s.Err)
 			}
-			proto.Reset(v)
-			if err := protojson.Unmarshal(s.Data, v); err != nil {
+			v = *new(T)
+			if err := json.Unmarshal(s.Data, &v); err != nil {
 				t.Fatal(err)
 			}
-			if ok() {
-				return
+			if ok(v) {
+				return v
 			}
 		case <-late:
-			t.Fatalf("the watched %s stays at %v", v.ProtoReflect().Descriptor().Name(), v)
+			t.Fatalf("the watched value stays at %+v", v)
 		}
 	}
 }
