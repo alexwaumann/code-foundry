@@ -41,8 +41,9 @@ type artifactAction struct {
 	yes chan struct{}
 }
 
-// begin admits a call of the document. key is the same for two that would do the same.
-func (a *artifactActions) begin(document, key string) (*artifactAction, func(), error) {
+// begin admits a call of the document, until finish is called, which may be more than once.
+// key is the same for two that would do the same.
+func (a *artifactActions) begin(document, key string) (slot *artifactAction, finish func(), err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.active == nil {
@@ -56,16 +57,16 @@ func (a *artifactActions) begin(document, key string) (*artifactAction, func(), 
 	if calls[key] != nil || len(calls) >= 8 {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("action already pending or too many active actions"))
 	}
-	slot := &artifactAction{yes: make(chan struct{})}
+	slot = &artifactAction{yes: make(chan struct{})}
 	calls[key] = slot
-	return slot, func() {
+	return slot, sync.OnceFunc(func() {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		delete(calls, key)
 		if len(calls) == 0 {
 			delete(a.active, document)
 		}
-	}, nil
+	}), nil
 }
 
 func (a *artifactActions) question(slot *artifactAction) string {
@@ -151,5 +152,6 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return pageCallError(err)
 	}
+	finish() // whoever has the result may do it again at once
 	return stream.Send(&v1.ArtifactActionResponse{Result: pageActionResult(res)})
 }
