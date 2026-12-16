@@ -64,6 +64,10 @@ func TestWrongArguments(t *testing.T) {
 		"workspace.get":   {`{}`, `{"id":""}`},
 		"git.worktree":    {`{"projectId":"p"}`, `{"projectId":"p","worktree":""}`},
 		"project.inspect": {`{}`, `{"path":""}`},
+		"pr.summary":      {`{}`, `{"repo":"nowhere","number":7}`, `{"repo":"o/r","number":0}`},
+		"repo.activity":   {`{}`, `{"repo":"nowhere"}`},
+		"repo.get":        {`{}`, `{"repo":"nowhere"}`, `{"repo":"a/.."}`},
+		"repo.search":     {`{}`, `{"query":" "}`, `{"query":"` + strings.Repeat("a", 257) + `"}`},
 
 		"action.get":           {`{}`, `{"id":""}`},
 		"action.last":          {`{}`, `{"threadId":"t"}`, `{"projectId":""}`},

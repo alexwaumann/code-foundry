@@ -76,14 +76,12 @@ sends one `gh.pullRequestChanged` per pull request that changed, saying what cha
 (`CHECKS`, `HEAD_PUSHED`, …; table below), for every pull request in the viewer's scope:
 their open pull requests, those asking for or with their review, those merged in the
 last week, and the viewer's pull requests on branches the app or a `pr.*` fact looked at
-in the last 10 minutes. To follow check runs, subscribe to `gh` and call `pr.checks` when
-a `CHECKS` or `HEAD_PUSHED` change names a pull request you care about; no timer is
-needed. Latency is the poll interval. The `pr.checks` command reads the cached pull
+in the last 10 minutes. To follow one pull request, whoever's it is, watch `pageapi.PRSummary`
+or `pageapi.PRChecks` (`reads.md`); no event and no timer is needed. The `pr.checks` command reads the cached pull
 request detail and fetches it again when it is older than about 30 s or the poll saw the
 pull request move, so it is fresh when called (`when` clauses read `pr.checks.*` from a
 cache of their own: `manifest.md`). A pull request outside that scope (someone else's)
-sends nothing: sweep those with `pr.checks` or `gh`, about once a minute while something
-runs, only while someone looks or a flag depends on it. A thread's pull request:
+sends no event. A thread's pull request:
 `pr.checks` with the thread's context answers -32002 "has no pull request" when there is
 none (a new thread's branch is linked by the next poll); the `threadList` payload carries
 only `branch` and the pull requests Claude linked (`linkedPullRequests`). That `branch`

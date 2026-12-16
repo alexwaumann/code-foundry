@@ -117,6 +117,10 @@ func pageReads() []pageReadCase {
 			Checks:      []gh.CheckRun{{Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionSuccess}}, ChecksTruncated: true, FetchedAt: readAt,
 		})
 	}
+	repositories := func(p *operationPages) {
+		p.gh.AddRepositories(gh.Repository{Owner: "O", Name: "R", Description: "One & <two>", Visibility: "PRIVATE", Archived: true, Fork: true, URL: "https://github.com/O/R"},
+			gh.Repository{Owner: "o", Name: "s", Visibility: "PUBLIC", URL: "https://github.com/o/s"})
+	}
 	return append(threadReads(), []pageReadCase{
 		{op: "pr.viewer", name: "signed-out", args: `{}`, watch: true, set: func(p *operationPages) {
 			p.gh.SetViewer(gh.ViewerState{LastError: "not signed in: run `gh auth login`"})
@@ -126,9 +130,31 @@ func pageReads() []pageReadCase {
 		{op: "pr.dashboard", name: "full", args: `{"projects":true}`, watch: true, set: func(p *operationPages) {
 			p.gh.SetViewer(viewer)
 			pr := branchStates()["full"].PullRequests[0]
-			p.gh.SetDashboard(gh.Dashboard{Authored: []gh.PullRequest{pr}, ReviewRequested: []gh.PullRequest{readDetail().PullRequest}, FetchedAt: readAt, LastError: "partial"})
+			p.gh.SetDashboard(gh.Dashboard{Authored: []gh.PullRequest{pr}, ReviewRequested: []gh.PullRequest{readDetail().PullRequest}, FetchedAt: readAt, LastError: "partial",
+				AuthoredTotal: 112, ReviewRequestedTotal: 1, ReviewedTotal: 4, ReviewedElsewhere: 1, RecentlyMergedTotal: 3})
 			p.gh.SetProjects(gh.ProjectPullRequests{Open: gh.ProjectList{PullRequests: []gh.PullRequest{pr}, Total: 90, WebQuery: "is:pr is:open (repo:o/r OR repo:o/s)"}, FetchedAt: readAt})
 		}},
+		{op: "pr.summary", name: "full", args: target, watch: true, set: func(p *operationPages) {
+			p.gh.SetDashboard(gh.Dashboard{ReviewRequested: []gh.PullRequest{readDetail().PullRequest}, ReviewRequestedTotal: 1, FetchedAt: readAt})
+		}},
+		{op: "repo.activity", name: "untracked", args: `{"repo":"O/R"}`, watch: true},
+		{op: "repo.activity", name: "full", args: `{"repo":"O/R"}`, watch: true, set: func(p *operationPages) {
+			_ = p.gh.Track("o/r")
+			p.gh.SetActivity("o/r", gh.RepoActivity{
+				DefaultBranch: gh.BranchCI{Branch: "main", SHA: readHead, Headline: "Fix <b>", CommittedAt: readAt, FetchedAt: readAt, LastError: "partial",
+					Rollup:  gh.CheckRollup{State: gh.RollupFailure, Total: 2, Passed: 1, Failed: 1},
+					Failing: []gh.CheckRun{{Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionFailure, App: "github-actions"}}},
+				Stats: gh.MonthlyStats{Months: []gh.MonthCount{{Month: "2026-12", Commits: 4, Merged: 2}}, CommitsSource: gh.CommitsFromSearch, FetchedAt: readAt},
+			})
+			merged := readDetail().PullRequest
+			merged.State, merged.MergedAt = gh.PullRequestMerged, readAt
+			other := merged
+			other.Repo = "o/other"
+			p.gh.SetDashboard(gh.Dashboard{RecentlyMerged: []gh.PullRequest{merged, other}, RecentlyMergedTotal: 60, FetchedAt: readAt})
+		}},
+		{op: "repo.get", name: "found", args: `{"repo":"O/R"}`, set: repositories},
+		{op: "repo.search", name: "found", args: `{"query":" o/ "}`, set: repositories},
+		{op: "repo.search", name: "none", args: `{"query":"nothing"}`, set: repositories},
 		{op: "pr.detail", name: "full", args: target, watch: true, set: detail},
 		{op: "pr.reviewers", name: "found", args: `{"repo":"O/R","number":7,"query":"T"}`, watch: true, set: func(p *operationPages) {
 			detail(p)
@@ -154,7 +180,7 @@ func pageReads() []pageReadCase {
 			p.gh.SetPullRequestFile("fork/repo", readHead, "src/b.go", gh.PullRequestFile{NotFound: true})
 		}},
 		{op: "pr.image", name: "photo", args: `{"repo":"O/R","number":7,"url":"` + readPhoto + `"}`, set: detail},
-		{op: "pr.checks", name: "named", args: `{"repo":"O/R","number":7}`, set: checks},
+		{op: "pr.checks", name: "named", args: `{"repo":"O/R","number":7}`, watch: true, set: checks},
 		{op: "pr.checks", name: "named", args: `{"repo-slug":"O/R","number":7}`, set: checks}, // as pages spelled it once
 		{op: "pr.checks", name: "thread", args: `{"repo":"o/r","number":7}`, plugin: `{}`, inThread: true, set: checks},
 		{op: "pr.checks", name: "truncated", args: `{"repo":"o/r","number":7}`, set: truncatedChecks},
@@ -292,6 +318,11 @@ func TestPageReadFailures(t *testing.T) {
 		{"pr.reviewers", target, nil, "not-found"},
 		{"pr.checks", target, nil, "not-found"},
 		{"pr.checks", target, fails(gh.ErrNotAuthenticated), "unavailable"},
+		{"pr.summary", target, nil, "not-found"},
+		{"pr.summary", target, fails(gh.ErrNetwork), "unavailable"},
+		{"repo.get", `{"repo":"o/r"}`, nil, "not-found"},
+		{"repo.get", `{"repo":"o/r"}`, fails(gh.ErrNotAuthenticated), "unavailable"},
+		{"repo.search", `{"query":"a"}`, fails(gh.ErrRateLimited), "unavailable"},
 		{"pr.diff", at(readHead, ""), nil, "not-found"},
 		{"pr.diff", at(readHead, ""), detail, "too-large"},
 		{"pr.diff", at(readBase, ""), detail, "changed"},

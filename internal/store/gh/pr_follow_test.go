@@ -86,7 +86,7 @@ func TestPullRequestSummary(t *testing.T) {
 	w := newFollowWorld(t)
 	var p PullRequest
 	wantOps(t, "one of a list", w.asked(func() { p = w.summary(t, 1) }))
-	if row := w.s.Snapshot().Dashboard.Authored[0]; !samePullRequestValue(p, row) {
+	if row := w.s.Snapshot().Dashboard.Authored[0]; !samePullRequestValue(p, row) || p.Revision == 0 || p.Revision != row.Revision {
 		t.Errorf("summary = %+v, its row %+v", p, row)
 	}
 	plan := func() []string {
@@ -98,9 +98,10 @@ func TestPullRequestSummary(t *testing.T) {
 	}
 
 	wantOps(t, "an unknown one", w.asked(func() { p = w.summary(t, 9) }), "PullRequest")
-	if p.Title != "PR 9" || p.Partial {
+	if p.Title != "PR 9" || p.Partial || p.Revision == 0 {
 		t.Errorf("summary = %+v", p)
 	}
+	known := p.Revision
 	wantOps(t, "the same again", w.asked(func() { w.summary(t, 9) }))
 	if got := plan(); !slices.Equal(got, []string{"PR_x"}) {
 		t.Errorf("the poll asks by itself for %v", got)
@@ -115,8 +116,8 @@ func TestPullRequestSummary(t *testing.T) {
 		t.Error("nobody heard of the push")
 	}
 	wantOps(t, "after the push", w.asked(func() { p = w.summary(t, 9) }))
-	if p.Title != "Renamed" || p.HeadSHA != "pushed" {
-		t.Errorf("summary = %+v", p)
+	if p.Title != "Renamed" || p.HeadSHA != "pushed" || p.Revision <= known {
+		t.Errorf("summary = %+v, after the revision %d", p, known)
 	}
 	// It is in no list by being followed.
 	if c, d, b := drain(changes), drain(dash), drain(branches); c+d+b != 0 {

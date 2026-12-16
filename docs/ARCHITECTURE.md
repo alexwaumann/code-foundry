@@ -1453,7 +1453,13 @@ the new command goes without it, reported on its row.
   detail that is behind has none (0), which is older than any. A list owns which pull requests
   it holds, and is kept a second time as the last poll left it (`pr_lists.go`): that is what
   the next poll compares with for `PullRequestChanged`, and what SQLite has. Results cached in
-  SQLite so startup is instant and offline is tolerable.
+  SQLite so startup is instant and offline is tolerable. A pull request that somebody reads
+  by itself (`PullRequestSummary`, `pr_follow.go`) is followed for five minutes after each
+  read: the poll's request names it by its id if no list or branch has it, the fast poll takes
+  it while its checks run, and `PullRequestUpdated` tells when its record changed.
+  `PullRequestChecks` follows it too, and asks GitHub for the checks only when the record's
+  counts or head are others than those of the checks it holds. Pages watch them as
+  `pr.summary` and `pr.checks`.
 
 ## 10. Plugins
 

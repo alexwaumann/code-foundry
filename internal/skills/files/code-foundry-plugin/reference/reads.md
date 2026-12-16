@@ -12,15 +12,38 @@ Every page has these two calls, with the same names, arguments and results: `cfV
 `cfView.watch` in a plugin's page and a self-contained file, `cf.read` and `cf.watch` there too
 and in every page with `/cf/bridge.js` (the code-foundry-pages skill).
 
-## Watching pull request data
+## Pull requests and repositories
 
 | Read | Arguments | Data |
 | --- | --- | --- |
 | "pr.viewer" | `{}` | Authentication state, optional viewer, fetch time and last error. |
 | "pr.dashboard" | `{}` or `{ projects: true }` | Viewer, authored and review queues, merged and reviewed PRs, activity, tracked repositories and optional project queues. |
 | "pr.branch" | `{ repo, branch }` | PRs for the head branch. |
+| "pr.summary" | `{ repo, number }` | One PR with the fields that a row of the lists above has: title, state, head, counts of its checks, review decision. |
+| "pr.checks" | `{ repo, number }`, or `{}` for the thread's PR | Each check with its state and link. |
 | "pr.detail" | `{ repo, number }` | Optional `detail` with PR, body, labels, checks, reviews, commits, comments and refresh state. |
 | "pr.reviewers" | `{ repo, number, query? }` | Reviewer candidates. Limit the search text to 256 UTF-8 bytes. |
+| "repo.activity" | `{ repo }` | The default branch's last commit and its checks, the user's recently merged PRs and monthly counts. For a repository that no project is of, `tracked` is false and only those PRs are there. |
+| "repo.get" | `{ repo }` | One repository of GitHub and where the app would clone it. Not a watch. |
+| "repo.search" | `{ query }` | At most 20 repositories of GitHub. Not a watch. |
+
+Take the one that has what you show. They differ in what they ask of GitHub, which allows the
+user only so many requests an hour:
+
+- **None of their own**: "pr.viewer", "pr.dashboard", "pr.branch" and "repo.activity" are what the
+  app polls about once a minute. "pr.summary" joins that poll while you watch it, for up to 100
+  PRs at a time that are on no list, and asks once for a PR that the app has never seen.
+- **When something moved**: a watch of "pr.checks" asks for the checks when their counts or the
+  head changed. While checks run and the app is in front, the app looks about every 15
+  seconds (at eight PRs at most). `fetchedAt` moves with each request, so select `checks`.
+- **Each PR by itself**: "pr.detail" asks for everything, again and again while it is watched. It
+  is for the one PR that is open, not for rows.
+- **Every call**: "repo.get", "repo.search" and a search with "pr.reviewers".
+
+Lists hold the first rows only. `authoredTotal`, `reviewRequestedTotal`, `reviewedTotal` and
+`recentlyMergedTotal` of "pr.dashboard", and the `totalCount` of `projectOpen` and
+`projectMerged`, say how many there are: "30 of 112". "repo.activity" has
+`recentlyMergedTruncated`, since GitHub does not count them for each repository.
 
 The dashboard includes viewer data. Detail and branch reads take any
 target available to the signed-in account, even without a linked thread.
@@ -30,7 +53,7 @@ truncated lists. A successful read can return stale data during a refresh.
 
 Two reads can hold the same pull request, and their answers can arrive in any order. Keep the one
 with the higher `revision`: it grows whenever a field of `PullRequest` changes, in every read
-alike. After a push the lists have the new head first. "pr.detail" then keeps the commit that its
+alike. After a push "pr.summary" and the lists have the new head first. "pr.detail" then keeps the commit that its
 checks and commits are of, with `refreshing` and the revision 0, until it is read again: show it as
 it is, and send its own `headSha` with a merge or a review. Tell pull requests apart by `nodeId`, which stays when a repository is renamed.
 
@@ -75,8 +98,8 @@ keep it in a store of your own:
 
 ```tsx
 function Row({ pr }) {
-  const { data } = useResource("pr.detail", pr, ["detail.pullRequest.title", "detail.checks.state"])
-  return <li>{data?.detail?.pullRequest?.title}</li>
+  const { data } = useResource("pr.summary", pr, ["title", "checks.state"])
+  return <li>{data?.title} {data?.checks?.state}</li>
 }
 ```
 

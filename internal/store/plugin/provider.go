@@ -69,6 +69,13 @@ func OpenPage(ctx context.Context) (context.Context, bool) {
 	return page, ok && page.Err() == nil
 }
 
+type followedKey struct{}
+
+// Followed reports that a Read is for those who watch the value, so that the Changes bring the
+// next one. A source that has news of its value may then give what it has without asking again,
+// where one who reads once would want it asked.
+func Followed(ctx context.Context) bool { return ctx.Value(followedKey{}) != nil }
+
 // Watcher provides a read that can also be watched.
 type Watcher[A, V any] interface {
 	Reader[A, V]

@@ -33,6 +33,11 @@ func (h *Gh) GetDashboard(_ context.Context, req *connect.Request[v1.GetDashboar
 		ProjectMerged:      projectListToProto(snap, snap.Projects.Merged),
 		ProjectsFetchedAt:  timestamp(snap.Projects.FetchedAt),
 		ProjectsLastError:  snap.Projects.LastError,
+
+		AuthoredTotal:        int32(d.AuthoredTotal),
+		ReviewRequestedTotal: int32(d.ReviewRequestedTotal),
+		ReviewedTotal:        int32(max(len(d.Reviewed), d.ReviewedTotal-d.ReviewedElsewhere)),
+		RecentlyMergedTotal:  int32(d.RecentlyMergedTotal),
 	}
 	if v := snap.Viewer.Viewer; v != nil {
 		res.Viewer = &v1.GhViewer{Login: v.Login, Name: v.Name, AvatarUrl: v.AvatarURL, Url: v.URL}
@@ -62,6 +67,8 @@ func (h *Gh) GetRepoActivity(_ context.Context, req *connect.Request[v1.GetRepoA
 		Tracked:        r.Tracked,
 		Stats:          statsToProto(r.Activity.Stats),
 		RecentlyMerged: searchPullRequestsToProto(localRepos(snap, snap.Dashboard.RecentlyMerged), func(p gh.PullRequest) bool { return p.Repo == slug }),
+
+		RecentlyMergedTruncated: snap.Dashboard.RecentlyMergedTotal > len(snap.Dashboard.RecentlyMerged),
 	}
 	if ci := r.Activity.DefaultBranch; !ci.FetchedAt.IsZero() || ci.LastError != "" {
 		res.DefaultBranch = &v1.DefaultBranchStatus{

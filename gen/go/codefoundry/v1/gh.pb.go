@@ -2300,8 +2300,14 @@ type GetDashboardResponse struct {
 	ProjectsFetchedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=projects_fetched_at,json=projectsFetchedAt,proto3" json:"projects_fetched_at,omitempty"`
 	// The project lists' last fetch error; they are then the last good ones.
 	ProjectsLastError string `protobuf:"bytes,15,opt,name=projects_last_error,json=projectsLastError,proto3" json:"projects_last_error,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// How many pull requests GitHub has for each list, which holds at most 50 of them. A
+	// pull request that is in review_requested is not counted in reviewed_total.
+	AuthoredTotal        int32 `protobuf:"varint,16,opt,name=authored_total,json=authoredTotal,proto3" json:"authored_total,omitempty"`
+	ReviewRequestedTotal int32 `protobuf:"varint,17,opt,name=review_requested_total,json=reviewRequestedTotal,proto3" json:"review_requested_total,omitempty"`
+	ReviewedTotal        int32 `protobuf:"varint,18,opt,name=reviewed_total,json=reviewedTotal,proto3" json:"reviewed_total,omitempty"`
+	RecentlyMergedTotal  int32 `protobuf:"varint,19,opt,name=recently_merged_total,json=recentlyMergedTotal,proto3" json:"recently_merged_total,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *GetDashboardResponse) Reset() {
@@ -2437,6 +2443,34 @@ func (x *GetDashboardResponse) GetProjectsLastError() string {
 		return x.ProjectsLastError
 	}
 	return ""
+}
+
+func (x *GetDashboardResponse) GetAuthoredTotal() int32 {
+	if x != nil {
+		return x.AuthoredTotal
+	}
+	return 0
+}
+
+func (x *GetDashboardResponse) GetReviewRequestedTotal() int32 {
+	if x != nil {
+		return x.ReviewRequestedTotal
+	}
+	return 0
+}
+
+func (x *GetDashboardResponse) GetReviewedTotal() int32 {
+	if x != nil {
+		return x.ReviewedTotal
+	}
+	return 0
+}
+
+func (x *GetDashboardResponse) GetRecentlyMergedTotal() int32 {
+	if x != nil {
+		return x.RecentlyMergedTotal
+	}
+	return 0
 }
 
 // One project-wide pull request search (GetDashboardResponse.project_open and
@@ -2666,8 +2700,11 @@ type GetRepoActivityResponse struct {
 	DefaultBranch *DefaultBranchStatus `protobuf:"bytes,4,opt,name=default_branch,json=defaultBranch,proto3" json:"default_branch,omitempty"`
 	// The dashboard's recently merged pull requests in this repository.
 	RecentlyMerged []*PullRequest `protobuf:"bytes,5,rep,name=recently_merged,json=recentlyMerged,proto3" json:"recently_merged,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// That list of the dashboard, which is of all repositories, is cut, so this one may lack
+	// some of this repository.
+	RecentlyMergedTruncated bool `protobuf:"varint,6,opt,name=recently_merged_truncated,json=recentlyMergedTruncated,proto3" json:"recently_merged_truncated,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *GetRepoActivityResponse) Reset() {
@@ -2733,6 +2770,13 @@ func (x *GetRepoActivityResponse) GetRecentlyMerged() []*PullRequest {
 		return x.RecentlyMerged
 	}
 	return nil
+}
+
+func (x *GetRepoActivityResponse) GetRecentlyMergedTruncated() bool {
+	if x != nil {
+		return x.RecentlyMergedTruncated
+	}
+	return false
 }
 
 type GetBranchPullRequestsRequest struct {
@@ -6221,7 +6265,7 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"this_monthR\n" +
 	"last_month\"U\n" +
 	"\x13GetDashboardRequest\x12%\n" +
-	"\x0ewatch_projects\x18\x02 \x01(\bR\rwatchProjectsJ\x04\b\x01\x10\x02R\x11include_untracked\"\xe3\x06\n" +
+	"\x0ewatch_projects\x18\x02 \x01(\bR\rwatchProjectsJ\x04\b\x01\x10\x02R\x11include_untracked\"\x9b\b\n" +
 	"\x14GetDashboardResponse\x120\n" +
 	"\x06viewer\x18\x01 \x01(\v2\x18.codefoundry.v1.GhViewerR\x06viewer\x12$\n" +
 	"\rauthenticated\x18\x02 \x01(\bR\rauthenticated\x127\n" +
@@ -6240,7 +6284,11 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\fproject_open\x18\f \x01(\v2#.codefoundry.v1.ProjectPullRequestsR\vprojectOpen\x12J\n" +
 	"\x0eproject_merged\x18\r \x01(\v2#.codefoundry.v1.ProjectPullRequestsR\rprojectMerged\x12J\n" +
 	"\x13projects_fetched_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x11projectsFetchedAt\x12.\n" +
-	"\x13projects_last_error\x18\x0f \x01(\tR\x11projectsLastError\"\x97\x01\n" +
+	"\x13projects_last_error\x18\x0f \x01(\tR\x11projectsLastError\x12%\n" +
+	"\x0eauthored_total\x18\x10 \x01(\x05R\rauthoredTotal\x124\n" +
+	"\x16review_requested_total\x18\x11 \x01(\x05R\x14reviewRequestedTotal\x12%\n" +
+	"\x0ereviewed_total\x18\x12 \x01(\x05R\rreviewedTotal\x122\n" +
+	"\x15recently_merged_total\x18\x13 \x01(\x05R\x13recentlyMergedTotal\"\x97\x01\n" +
 	"\x13ProjectPullRequests\x12@\n" +
 	"\rpull_requests\x18\x01 \x03(\v2\x1b.codefoundry.v1.PullRequestR\fpullRequests\x12\x1f\n" +
 	"\vtotal_count\x18\x02 \x01(\x05R\n" +
@@ -6259,13 +6307,14 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\n" +
 	"fetched_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tfetchedAt\x12\x1d\n" +
 	"\n" +
-	"last_error\x18\b \x01(\tR\tlastError\"\x97\x02\n" +
+	"last_error\x18\b \x01(\tR\tlastError\"\xd3\x02\n" +
 	"\x17GetRepoActivityResponse\x12\x1b\n" +
 	"\trepo_slug\x18\x01 \x01(\tR\brepoSlug\x12\x18\n" +
 	"\atracked\x18\x02 \x01(\bR\atracked\x123\n" +
 	"\x05stats\x18\x03 \x01(\v2\x1d.codefoundry.v1.ActivityStatsR\x05stats\x12J\n" +
 	"\x0edefault_branch\x18\x04 \x01(\v2#.codefoundry.v1.DefaultBranchStatusR\rdefaultBranch\x12D\n" +
-	"\x0frecently_merged\x18\x05 \x03(\v2\x1b.codefoundry.v1.PullRequestR\x0erecentlyMerged\"V\n" +
+	"\x0frecently_merged\x18\x05 \x03(\v2\x1b.codefoundry.v1.PullRequestR\x0erecentlyMerged\x12:\n" +
+	"\x19recently_merged_truncated\x18\x06 \x01(\bR\x17recentlyMergedTruncated\"V\n" +
 	"\x1cGetBranchPullRequestsRequest\x12\x1b\n" +
 	"\trepo_slug\x18\x01 \x01(\tR\brepoSlug\x12\x19\n" +
 	"\bhead_ref\x18\x02 \x01(\tR\aheadRef\"\xbb\x01\n" +

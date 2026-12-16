@@ -5,6 +5,9 @@ import (
 	"context"
 	"errors"
 
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
@@ -32,7 +35,7 @@ func Deps() pageop.Deps {
 	return pageop.Deps{
 		Bus: b, Git: projecttest.NewGitStatuses(b),
 		Files: &fsx.Reader{Refused: none, Sweep: func() func(string) bool { return none }}, Links: &preview.PageLinks{},
-		Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}, Thread: codefoundryv1connect.UnimplementedThreadServiceHandler{},
+		Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}, PullRequests: noPullRequests{}, Thread: codefoundryv1connect.UnimplementedThreadServiceHandler{},
 		Threads: pageop.NewThreads(threadtest.New(b), pageop.ThreadMessages{}),
 		Project: codefoundryv1connect.UnimplementedProjectServiceHandler{}, Workspace: codefoundryv1connect.UnimplementedWorkspaceServiceHandler{},
 		ReadWorkspaceFolders: func(context.Context, string) error { return nil },
@@ -43,6 +46,16 @@ func Deps() pageop.Deps {
 		Desktop: desktoptest.New(journal), Operations: journal,
 		Actions: actiontest.New(b), Terminals: terminaltest.New(b),
 	}
+}
+
+type noPullRequests struct{}
+
+func (noPullRequests) PullRequestSummary(context.Context, string, int) (*v1.PullRequest, error) {
+	return nil, errors.New("no pull request")
+}
+
+func (noPullRequests) PullRequestChecks(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
+	return nil, errors.New("no pull request")
 }
 
 type noFinder struct{}

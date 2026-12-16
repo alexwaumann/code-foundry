@@ -23,6 +23,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
+	"github.com/alexwaumann/code-foundry/internal/store/clone/clonetest"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
@@ -97,9 +98,10 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 	files := preview.PageFiles(root, paths.New(filepath.Join(root, ".code-foundry")), nil)
 	p.links = preview.NewPageLinks(files, "", slog.Default())
 	app := NewFilesystem(root, p.projects, testGrants(root))
+	github := NewGh(p.gh)
 	providers, err := pageop.Providers(pageop.Deps{
-		Bus: events, Gh: service(NewGh(p.gh)), Git: p.git, Thread: NewThread(p.threads, events), Threads: pageop.NewThreads(p.threads, ThreadMessages()),
-		Project: NewProject(p.projects, events), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
+		Bus: events, Gh: service(github), PullRequests: github, Git: p.git, Thread: NewThread(p.threads, events), Threads: pageop.NewThreads(p.threads, ThreadMessages()),
+		Project: NewProject(p.projects, events).WithGitHub(p.gh, clonetest.New("/projects")), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
 		Files: files, Links: p.links,
 		ReadWorkspaceFolders: p.workspaces.EnsureDirs,
 		CheckEdit:            app.CheckEdit, Finder: app,

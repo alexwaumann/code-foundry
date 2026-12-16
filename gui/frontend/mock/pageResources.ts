@@ -89,7 +89,9 @@ const SOURCES: Record<string, readonly EventSource[]> = {
   git: [EventSource.PROJECT, EventSource.ACTION], // a worktree's setup is actions
   "git.operation": [EventSource.GITOPS, EventSource.PROJECT],
   pr: [EventSource.GH],
+  "pr.checks": [EventSource.GH, EventSource.PROJECT, EventSource.THREAD_LIST], // a thread's pull request is the one of its branch or the last one linked
   project: [EventSource.PROJECT],
+  repo: [EventSource.GH],
   terminal: [EventSource.TERMINAL],
   thread: [EventSource.THREAD_LIST, EventSource.PROJECT, EventSource.WORKSPACE, EventSource.ACTION],
   workspace: [EventSource.WORKSPACE],
@@ -99,7 +101,7 @@ const SOURCES: Record<string, readonly EventSource[]> = {
 async function* changes(world: World, resource: string, signal: AbortSignal) {
   const own = ownSources(world, resource, signal), ofThreads = resource.startsWith("thread.");
   const area = resource.startsWith("git.operation") ? "git.operation" : resource.slice(0, resource.indexOf("."));
-  const from = own?.events ?? SOURCES[area] ?? [];
+  const from = own?.events ?? SOURCES[resource] ?? SOURCES[area] ?? [];
   const reasons = new Hub<null>();
   const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; reasons.publish(null); } };
   const events = async function* () {

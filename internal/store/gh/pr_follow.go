@@ -154,7 +154,7 @@ type checksCopy struct {
 // detail is the copy as PullRequest gives one, for the pull request p.
 func (c checksCopy) detail(p PullRequest) PullRequestDetail {
 	if p.HeadSHA != c.head { // the checks are still the older commit's
-		p.HeadSHA, p.Checks = c.head, c.rollup
+		p.HeadSHA, p.Checks, p.Revision = c.head, c.rollup, 0
 	}
 	return clonePullRequestDetail(PullRequestDetail{PullRequest: p, Checks: c.runs, ChecksTruncated: c.truncated, FetchedAt: c.at})
 }
