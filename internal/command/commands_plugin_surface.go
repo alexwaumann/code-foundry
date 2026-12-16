@@ -176,6 +176,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				ArgSpec{Name: "read", Type: String, Description: "Run a read listed by --model, such as thread.list"},
 				ArgSpec{Name: "snapshot", Type: String, Description: "Read all initial events for one source listed by --model, such as threads"},
 				pageArgsArg, pageVersionArg,
+				ArgSpec{Name: "select", Type: String, Repeatable: true, Description: "With --read: " + selectDescription},
 				ArgSpec{Name: "watch", Type: Bool, Description: "CLI: keep printing updates until interrupted"},
 				ArgSpec{Name: "design", Type: Path, Description: "CLI: write four PNGs and report.json to a new directory. Checks light and dark at 320 and 840 CSS pixels wide with the app open"},
 				ArgSpec{Name: "shot", Type: Path, Description: "CLI: after the view, write a PNG of the surface as the app draws it to this file (the app must be open)"},
@@ -193,7 +194,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				if err := shotSizeOK(a); err != nil {
 					return Result{}, err
 				}
-				if a.Bool("model") || a.Has("read") || a.Has("snapshot") || a.Has("args") || a.Has("version") {
+				if a.Bool("model") || a.Has("read") || a.Has("snapshot") || a.Has("args") || a.Has("version") || a.Has("select") {
 					return pluginPage(ctx, b, uctx, a, settle)
 				}
 				ref, err := surfaceRef(uctx, a)

@@ -23,11 +23,15 @@ func TestPageFiles(t *testing.T) {
 		"home/.code-foundry/tmp/s-1/x", "home/.code-foundry/page-storage/x.json",
 		"home/dev/cf/daemon.token", "home/dev/cf/db.sqlite", "tmp/scratch/daemon.token", "tmp/scratch/db.sqlite",
 		"home/.ssh/id_ed25519", "home/.ssh/config.d/x/y", "home/.gnupg/private-keys-v1.d/x.key",
-		"home/.aws/credentials", "home/.netrc", "home/.git-credentials",
+		"home/.aws/credentials", "home/.netrc", "home/.git-credentials", "home/.npmrc", "home/.pypirc",
+		"home/.azure/msal_token_cache.json", "home/.kube/config", "home/.claude.json", "home/.claude/.credentials.json",
+		"home/.config/gh/hosts.yml", "home/.config/git/credentials", "home/.config/gcloud/credentials.db",
+		"home/.docker/config.json", "home/.cargo/credentials.toml", "home/Library/Keychains/login.keychain-db",
 	}
 	allowed := []string{
 		"home/.code-foundry/worktrees/app/wt/main.go", "home/.code-foundry/projects/app/main.go", "home/.code-foundry/pages/s-1/form.html",
-		"home/src/app/.ssh/fixture", "home/.claude/skills/x/SKILL.md", "home/.config/nvim/init.lua", "home/.npmrc",
+		"home/src/app/.ssh/fixture", "home/.claude/skills/x/SKILL.md", "home/.config/nvim/init.lua",
+		"home/.config/gh/config.yml", "home/.config/git/ignore", "home/.claude/settings.json", "home/.cargo/config.toml",
 		"home/Library/notes.txt", "home/.ssh-notes", "home/.zshrc", "tmp/build.log", "tmp/scratch/worktrees/app/main.go",
 	}
 	for _, rel := range append(append([]string{}, refused...), allowed...) {
@@ -39,6 +43,7 @@ func TestPageFiles(t *testing.T) {
 		"home/src/app/chain":   "home/src/app/keys",
 		"home/src/app/foundry": "home/.code-foundry",
 		"tmp/key":              "home/.aws/credentials",
+		"home/src/app/gh":      "home/.config/gh",
 		"home/src/app/other":   "home/dev/cf/daemon.token",
 		"home/src/app/trees":   "tmp/scratch/worktrees",
 	} {
@@ -51,8 +56,8 @@ func TestPageFiles(t *testing.T) {
 	}
 	refused = append(refused, "home/.ssh", "home/.ssh/none", "home/.code-foundry", "home/.netrc/below",
 		"home/src/app/key", "home/src/app/keys", "home/src/app/keys/id_ed25519", "home/src/app/chain/id_ed25519",
-		"home/src/app/foundry/daemon.token", "tmp/key", "home/src/app/hard", "home/src/app/other")
-	allowed = append(allowed, "home/src/app/trees/app/main.go", "home/src/app/foundry/projects/app/main.go", "home/none", "home")
+		"home/src/app/foundry/daemon.token", "tmp/key", "home/src/app/hard", "home/src/app/other", "home/src/app/gh/hosts.yml")
+	allowed = append(allowed, "home/src/app/gh/config.yml", "home/src/app/trees/app/main.go", "home/src/app/foundry/projects/app/main.go", "home/none", "home")
 
 	r := PageFiles(at("home"), paths.New(at("home/.code-foundry")), []string{at("tmp")})
 	each := r.CheckEach() // one for all, as a list is checked

@@ -75,7 +75,11 @@ export function guarded(p: string): boolean {
 }
 
 /** preview.PageFiles: p is refused to every page, whatever the File tab shows. */
-const PAGE_REFUSED = [".ssh", ".gnupg", ".aws", ".netrc", ".git-credentials"].map((c) => `${HOME}/${c}`);
+const PAGE_REFUSED = [
+  ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".netrc", ".git-credentials", ".npmrc", ".pypirc",
+  ".claude.json", ".claude/.credentials.json", ".config/gh/hosts.yml", ".config/git/credentials", ".config/gcloud",
+  ".docker/config.json", ".cargo/credentials", ".cargo/credentials.toml", "Library/Keychains",
+].map((c) => `${HOME}/${c}`);
 
 export function pageRefused(p: string): boolean {
   return inConfigHomeOutside(p, READABLE) || PAGE_REFUSED.some((c) => within(c, p));
@@ -83,7 +87,7 @@ export function pageRefused(p: string): boolean {
 
 /** fsx.Reader.Check of p, which a page reaches by the path asked. */
 export function checkPageRead(p: string, asked = p): void {
-  if (pageRefused(p)) throw invalidArg(`pages may not read keys or Code Foundry's own data: ${asked}`);
+  if (pageRefused(p)) throw invalidArg(`keys and Code Foundry's own data may not be read: ${asked}`);
 }
 
 /** Floor.InConfigHome: a write may not reach p (the config home outside its checkouts, p's own directory asked too). */

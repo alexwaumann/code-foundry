@@ -78,6 +78,8 @@ type Deps struct {
 	Plugin command.PluginBackend
 	// PluginSurface backs plugin.surface and plugin.act. Nil works like Terminal.
 	PluginSurface command.PluginSurfaceBackend
+	// Data backs data.read. Nil makes it fail; data.list needs nothing.
+	Data command.DataBackend
 	// PluginRegistry backs plugin.browse, plugin.install, plugin.update and
 	// plugin.uninstall. Nil works like Terminal.
 	PluginRegistry command.PluginRegistryBackend
@@ -241,6 +243,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterAction(r, command.ActionDeps{Action: d.Action, Project: d.Project, Thread: d.Thread, Layout: d.Layout}),
 		command.RegisterPlugin(r, d.Plugin),
 		command.RegisterPluginSurface(r, d.PluginSurface),
+		command.RegisterData(r, d.Data),
 		command.RegisterPluginOwned(r, command.PluginOwnedDeps{Thread: d.Thread, Project: d.Project, Terminal: d.Terminal}),
 		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Thread),
 		command.RegisterPluginNew(r, d.PluginScaffolder),

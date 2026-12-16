@@ -1,0 +1,220 @@
+package command
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// DataRequest is a read of one of the app's resources.
+type DataRequest struct {
+	Resource string
+	// ArgsJSON is the argument object, "" for none.
+	ArgsJSON string
+	// Select are the paths of the fields wanted, none for all of them.
+	Select []string
+	// ThreadID is the caller's thread, for a resource that takes one when ArgsJSON names none.
+	ThreadID string
+}
+
+// DataBackend reads the resources that pages and plugins read (pluginsdk/pageapi).
+type DataBackend interface {
+	ReadData(ctx context.Context, q DataRequest) (json.RawMessage, error)
+}
+
+// SelectPaths are the paths in a --select: separated by commas, or given as several flags.
+func SelectPaths(v string) []string {
+	var out []string
+	for _, path := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == '\n' }) {
+		if path = strings.TrimSpace(path); path != "" {
+			out = append(out, path)
+		}
+	}
+	return out
+}
+
+const selectDescription = `Only these fields of the result, as dotted paths separated by commas: pullRequest.title,commits.oid. A path goes through a list, and one to an object takes it whole`
+
+func dataArgs() []ArgSpec {
+	return []ArgSpec{
+		{Name: "resource", Type: String, Required: true, Positional: true, Description: "Its name (code-foundry data list)"},
+		{Name: "args", Type: String, Description: `Its arguments as a JSON object, e.g. {"repo":"o/r","number":7}. A thread that it takes and they leave out is yours`},
+		{Name: "select", Type: String, Repeatable: true, Description: selectDescription},
+	}
+}
+
+// RegisterData registers data.*: what pages and plugins read of the app's data, for agents and
+// scripts. b nil makes data.read fail.
+func RegisterData(r *Registry, b DataBackend) error {
+	return r.RegisterAll(
+		Command{
+			Name: "data.list", Title: "List Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true,
+			Description: "List the app's data that data read and data watch give: each resource with its arguments (an optional one in brackets) " +
+				"and whether it can be watched. With a resource's name, say what each argument is; with --paths also the fields that --select can name.",
+			Args: []ArgSpec{
+				{Name: "resource", Type: String, Positional: true, Description: "Only this one"},
+				{Name: "paths", Type: Bool, Description: "Also the fields that --select can name"},
+			},
+			Run: func(_ context.Context, _ Context, a Args) (Result, error) {
+				ops := pageapi.Resources()
+				if name := a.String("resource"); name != "" {
+					op, err := pageapi.Resource(name, false)
+					if err != nil {
+						return Result{}, InvalidArg("resource", "%v", err)
+					}
+					ops = []pageapi.Operation{op}
+				}
+				out := make([]dataResource, len(ops))
+				for i, op := range ops {
+					out[i] = describeResource(op, a.Bool("paths"))
+				}
+				return Result{Message: formatResources(out, a.String("resource") != ""), JSON: out}, nil
+			},
+		},
+		Command{
+			Name: "data.read", Title: "Read Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true,
+			Description: "Read one of the app's resources (code-foundry data list) as JSON: what pages and plugins read, with the same arguments and fields. " +
+				"A failure says its code: invalid, not-found, changed, unavailable, too-large or failed.",
+			Args: dataArgs(),
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				if b == nil {
+					return Result{}, Failed(errors.New("this host has no data to read"))
+				}
+				data, err := b.ReadData(ctx, DataRequest{Resource: a.String("resource"), ArgsJSON: a.String("args"),
+					Select: SelectPaths(a.String("select")), ThreadID: uctx.ActiveThreadID})
+				if err != nil {
+					return Result{}, err
+				}
+				var text bytes.Buffer
+				if err := json.Indent(&text, data, "", "  "); err != nil {
+					return Result{}, fmt.Errorf("%s: %w", a.String("resource"), err)
+				}
+				return Result{Message: text.String(), JSON: data}, nil
+			},
+		},
+		Command{
+			Name: "data.watch", Title: "Watch Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true,
+			Description: "Follow one of the app's resources: print its value as a line of JSON now, and again whenever something in it (or in what --select names) is different, until interrupted. " +
+				"Always the whole value, never a difference. It goes on when the daemon restarts. A failure goes to stderr with its code and the watch goes on; " +
+				`with --json every line is {"data":…} or {"error":…,"code":…}.`,
+			Args: dataArgs(),
+			Run: func(context.Context, Context, Args) (Result, error) {
+				// The CLI streams DataService.Watch itself.
+				return Result{}, Failed(errors.New("data.watch prints in the CLI; a page and a plugin's backend have a watch of their own"))
+			},
+		},
+	)
+}
+
+// dataResource is one entry of data.list.
+type dataResource struct {
+	Name  string         `json:"name"`
+	Doc   string         `json:"doc"`
+	Watch bool           `json:"watch"`
+	Args  []dataArgument `json:"args"`
+	Paths []string       `json:"paths,omitempty"`
+}
+
+type dataArgument struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Optional bool   `json:"optional,omitempty"`
+	Doc      string `json:"doc,omitempty"`
+}
+
+func describeResource(op pageapi.Operation, paths bool) dataResource {
+	out := dataResource{Name: op.Name, Doc: op.Doc, Watch: op.Watch, Args: []dataArgument{}}
+	for _, f := range op.CallerArgs() {
+		doc := f.Doc
+		if f.Type == reflect.TypeFor[pageapi.Thread]() {
+			doc = "The thread's id. Yours if left out."
+		}
+		out.Args = append(out.Args, dataArgument{Name: f.Name, Type: argWords(f.Type), Optional: f.Optional, Doc: doc})
+	}
+	if paths {
+		out.Paths = op.Paths()
+	}
+	return out
+}
+
+// argWords says what an argument of type t is.
+func argWords(t reflect.Type) string {
+	if values := pageapi.Values(t); values != nil {
+		return strings.Join(values, " or ")
+	}
+	switch t.Kind() {
+	case reflect.Pointer:
+		return argWords(t.Elem())
+	case reflect.Slice:
+		return "list of " + argWords(t.Elem())
+	case reflect.Struct:
+		var members []string
+		for _, f := range pageapi.Fields(t) {
+			members = append(members, optionalName(f.Name, f.Optional))
+		}
+		return "{" + strings.Join(members, ", ") + "}"
+	case reflect.Int, reflect.Int32:
+		return "number"
+	}
+	return t.Kind().String()
+}
+
+func optionalName(name string, optional bool) string {
+	if optional {
+		return "[" + name + "]"
+	}
+	return name
+}
+
+func formatResources(all []dataResource, one bool) string {
+	var sb strings.Builder
+	if one {
+		for _, r := range all {
+			watch := "read and watch"
+			if !r.Watch {
+				watch = "read only"
+			}
+			fmt.Fprintf(&sb, "%s (%s): %s\n", r.Name, watch, r.Doc)
+			for _, a := range r.Args {
+				line := fmt.Sprintf("  %s: %s", optionalName(a.Name, a.Optional), a.Type)
+				if a.Doc != "" {
+					line += ". " + a.Doc
+				}
+				sb.WriteString(line + "\n")
+			}
+			if len(r.Paths) > 0 {
+				sb.WriteString("fields:\n")
+			}
+			for _, p := range r.Paths {
+				sb.WriteString("  " + p + "\n")
+			}
+		}
+		return strings.TrimRight(sb.String(), "\n")
+	}
+	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
+	_, _ = fmt.Fprintln(tw, "NAME\tWATCH\tARGUMENTS\tWHAT")
+	for _, r := range all {
+		watch := "-"
+		if r.Watch {
+			watch = "yes"
+		}
+		var args []string
+		for _, a := range r.Args {
+			args = append(args, optionalName(a.Name, a.Optional))
+		}
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", r.Name, watch, cmp.Or(strings.Join(args, ", "), "-"), r.Doc)
+		for _, p := range r.Paths {
+			_, _ = fmt.Fprintf(tw, "  %s\n", p)
+		}
+	}
+	_ = tw.Flush()
+	return strings.TrimRight(sb.String(), "\n")
+}

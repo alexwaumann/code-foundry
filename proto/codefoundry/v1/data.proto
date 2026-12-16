@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package codefoundry.v1;
+
+import "codefoundry/v1/heartbeat.proto";
+
+// DataService gives somebody who has no page the resources that pages read and watch
+// (pluginsdk/pageapi): the same names, arguments, results and codes. It is what
+// `code-foundry data watch` follows. A single read is the command data.read, and a plugin's
+// backend has both over its own connection.
+service DataService {
+  // Watch sends the resource's value now and each later one in which something that is
+  // selected is different, always whole. A failure to read it is a message too, after which
+  // the stream goes on; one that cannot become right, such as an unknown argument, is the
+  // call's error, with a PageReadFailure.
+  rpc Watch(WatchDataRequest) returns (stream WatchDataResponse);
+}
+
+message WatchDataRequest {
+  string resource = 1;
+  // The argument object, empty for none.
+  string args_json = 2;
+  // The paths of the fields wanted, such as "pullRequest.title", none for all of them.
+  repeated string select = 3;
+  // The thread the caller is in, for a resource that takes one when the arguments name none.
+  string thread_id = 4;
+}
+
+message WatchDataResponse {
+  string data_json = 1;
+  // Why there is no value now, and beside it one of pageapi.ErrorCodes.
+  string error = 2;
+  string code = 3;
+  // Nothing but that the stream is alive. The first message is one: the watch is there.
+  StreamHeartbeat heartbeat = 4;
+}

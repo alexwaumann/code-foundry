@@ -379,7 +379,7 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   const atHome = await read<GitComparison>("git.compare", { worktree: HOME });
   expect(atHome).toMatchObject({ files: [{ path: ".zshrc" }], totals: { files: 1, added: 1, deleted: 1 }, refusedFiles: 3 });
   const refusal = await failure("file.read", { projectId: undefined, worktree: undefined, path: `${HOME}/.ssh/config` });
-  expect(refusal).toContain(`pages may not read keys or Code Foundry's own data: ${HOME}/.ssh/config`);
+  expect(refusal).toContain(`keys and Code Foundry's own data may not be read: ${HOME}/.ssh/config`);
   for (const kind of ["working-tree", "index", "merge-base"]) expect(await failure("git.file", { worktree: HOME, path: ".ssh/config", source: { kind } })).toBe(refusal);
   expect(await failure("git.compare", { worktree: HOME, paths: [".zshrc", ".ssh/config"] })).toBe(refusal);
   stop.abort();

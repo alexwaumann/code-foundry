@@ -1,0 +1,360 @@
+package pageop_test
+
+// What has a public resource, and why the rest has none (TestEveryReadIsPublic). A name stands
+// in one of these lists, and in one only.
+
+// reason is why a read is not public.
+type reason string
+
+const (
+	// secret: it would give away a token, a password or a key.
+	secret reason = "secret"
+	// windowState: how the app's windows are, or what they are to do. It is no data of a service.
+	windowState reason = "window state"
+	// plumbing: how the app, its pages and its host talk to the daemon. What goes through it is
+	// public, or the caller's own.
+	plumbing reason = "plumbing"
+)
+
+var listed = lists{covered: covered, same: same, changes: changes, private: private, pending: pending}
+
+// covered is what public resources give, all of it, by the resources that do.
+var covered = map[string][]string{
+	"rpc Gh.GetBranchPullRequests":       {"pr.branch"},
+	"rpc Gh.GetBranchesPullRequests":     {"pr.branch"},
+	"rpc Gh.GetDashboard":                {"pr.dashboard"},
+	"rpc Gh.GetPullRequestDetail":        {"pr.detail"},
+	"rpc Gh.GetPullRequestDiff":          {"pr.diff"}, // the patch between two commits is always the same
+	"rpc Gh.GetPullRequestFile":          {"pr.file", "pr.image"},
+	"rpc Gh.GetViewer":                   {"pr.viewer"},
+	"rpc Gh.ListReviewerCandidates":      {"pr.reviewers"},
+	"rpc Filesystem.ReadFile":            {"file.read", "file.stat"},
+	"rpc Project.CompareWorktree":        {"git.compare"},
+	"rpc Project.GetCompareCommit":       {"git.commit"},
+	"rpc Project.GetWorktreeCompareFile": {"git.file"},
+	"rpc Project.ListCompareCommits":     {"git.log"},
+
+	"topic gh.BranchPullRequestsUpdated": {"pr.branch"},
+	"topic gh.DashboardUpdated":          {"pr.dashboard"},
+	"topic gh.Polled":                    {"pr.dashboard"},
+	"topic gh.PullRequestDetailUpdated":  {"pr.detail"},
+	"topic gh.ViewerUpdated":             {"pr.viewer"},
+	"topic project.CheckoutChanged":      {"git.changes"},
+	"topic project.GitStatusChanged":     {"git.worktrees"},
+}
+
+// pending is what is to be public and has no resource that gives all of it, by the step of that
+// work that adds it, with what is missing. The fields that a resource is still to get are in
+// records. A step moves its entries to covered, and the last one takes away pending, here and in
+// lists, and lacks from record. There is no new entry to add: what is new comes with its
+// resource.
+var pending = map[int]map[string]string{
+	// GitHub.
+	11: {
+		"rpc Gh.GetPullRequest":        "pr.checks gives the checks, and cannot be watched",
+		"rpc Gh.GetRepoActivity":       "a repository's monthly numbers, the checks of its default branch and what was merged lately",
+		"rpc Project.LookupGitHub":     "one repository of GitHub",
+		"rpc Project.SearchGitHub":     "a search of GitHub's repositories",
+		"topic gh.PullRequestChanged":  "pr.checks cannot be watched",
+		"topic gh.RepoActivityUpdated": "as Gh.GetRepoActivity",
+	},
+	// Projects, workspaces, worktrees, refs and git.
+	12: {
+		"rpc Project.Get":               "one project by id",
+		"rpc Project.GetWorktreeDetail": "git.changes leaves out which files are not committed, when it was computed and why it failed",
+		"rpc Project.InspectFolder":     "what a folder would be as a project",
+		"rpc Project.List":              "project.list cannot be watched, and lacks the fields that records says",
+		"rpc Project.ListPublishOwners": "where the user can publish a repository",
+		"rpc Project.ListRefs":          "git.refs cannot be watched",
+		"rpc Project.Watch":             "as Project.List",
+		"rpc Workspace.List":            "workspace.list cannot be watched, and lacks the fields that records says",
+		"topic project.Event":           "as Project.List, and which worktrees can be cleaned up",
+		"topic workspace.Event":         "as Workspace.List",
+	},
+	// Threads, what they wait for, and what was said in them.
+	13: {
+		"rpc Thread.BuiltinSlashCommands":   "Claude Code's own slash commands",
+		"rpc Thread.CheckPlacement":         "where a new thread would go",
+		"rpc Thread.Checkouts":              "a thread's checkouts with their branches and instructions",
+		"rpc Thread.Get":                    "thread.get cannot be watched, and lacks the fields that records says",
+		"rpc Thread.List":                   "thread.list cannot be watched, and lacks what thread.get does",
+		"rpc Thread.ListItems":              "a thread's conversation and its pending requests",
+		"rpc Thread.ListPrompts":            "the prompts the user sent",
+		"rpc Thread.ListSubscriptions":      "what wakes a thread",
+		"rpc Thread.McpStatus":              "a thread's MCP servers and their tools",
+		"rpc Thread.PullRequestOwner":       "which thread a linked pull request comes from",
+		"rpc Thread.ReadAttachment":         "an image or PDF of a message",
+		"rpc Thread.Search":                 "a search of threads and what was said in them",
+		"rpc Thread.SlashCommands":          "the slash commands a running thread offers",
+		"rpc Thread.SnoozeEvents":           "what a thread can be snoozed until",
+		"rpc Thread.Wait":                   "a watch of thread.get, once it has the status and the pending request",
+		"rpc Thread.WatchThread":            "a thread's conversation as it grows",
+		"topic thread.Event":                "as Thread.List",
+		"topic thread.SubscriptionsChanged": "as Thread.ListSubscriptions",
+		"topic thread.ThreadEvent":          "as Thread.WatchThread",
+	},
+	// Project actions, terminals, git operations and background processes.
+	14: {
+		"rpc Action.GetRun":              "one run with its output",
+		"rpc Action.LastRun":             "the action a thread's card offers",
+		"rpc Action.List":                "a project's actions and their runs",
+		"rpc Action.WaitRun":             "a watch of one run",
+		"rpc GitOps.ListAppIcons":        "the icons of those editors",
+		"rpc GitOps.ListEditorApps":      "the editors installed on this Mac",
+		"rpc Terminal.Attach":            "what a terminal shows",
+		"rpc Terminal.Get":               "one terminal",
+		"rpc Terminal.List":              "the terminals, without the command lines in them (foreground, last_command), whose arguments can hold secrets",
+		"topic action.Event":             "as Action.List",
+		"topic operation.Event":          "the git operations that run, and the last that ended",
+		"topic terminal.TerminalRemoved": "as Terminal.List",
+		"topic terminal.TerminalUpdated": "as Terminal.List",
+	},
+	// Everything else.
+	15: {
+		"rpc Dictation.Session":                "what a dictation hears, as it lands",
+		"rpc Dictation.Watch":                  "whether dictation is on, its model and its session",
+		"rpc Ember.GetVersion":                 "a saved result of one of Ember's tasks",
+		"rpc Ember.GetVersionFile":             "a file of one",
+		"rpc Ember.ListVersions":               "a task's saved results",
+		"rpc Ember.WatchBoard":                 "Ember's requests, tasks and timers",
+		"rpc Filesystem.InferFiles":            "the files that a path in a text may mean",
+		"rpc Filesystem.ListDirectories":       "the folders that complete a path",
+		"rpc Filesystem.ListSkills":            "the skills and commands that Claude Code offers in a checkout",
+		"rpc Filesystem.SearchFiles":           "a search of file names",
+		"rpc Filesystem.SearchText":            "a search of what files contain",
+		"rpc Filesystem.SuggestIncludeIgnored": "a project's ignored files that a search could include",
+		"rpc Filesystem.ViewableFiles":         "file.stat says it of one file, without its kind",
+		"rpc Health.Version":                   "which version runs",
+		"rpc Memory.Get":                       "the user's standing preferences",
+		"rpc Notification.List":                "the bell's notifications",
+		"rpc Plugin.Browse":                    "the plugins of the registries",
+		"rpc Plugin.Environment":               "what plugins add to new threads, with the names of variables and never their values",
+		"rpc Plugin.FollowLogs":                "as Plugin.Logs",
+		"rpc Plugin.List":                      "the installed plugins and how each runs",
+		"rpc Plugin.Logs":                      "a plugin's log",
+		"rpc Search.Get":                       "one agent search: its steps, hits and answer",
+		"rpc Search.ListRecent":                "the search history",
+		"rpc Search.Watch":                     "as Search.Get",
+		"rpc Search.WatchRecent":               "as Search.ListRecent",
+		"rpc Settings.Get":                     "the settings",
+		"rpc Settings.GetSchema":               "what settings there are",
+		"rpc Settings.ListBackdrops":           "the user's backdrop images",
+		"rpc Settings.ReadBackdrop":            "one of them",
+		"rpc Skill.Installed":                  "the installed skills",
+		"rpc Skill.Registries":                 "the marketplaces",
+		"rpc Skill.Search":                     "a search of the marketplaces",
+		"rpc Update.Get":                       "whether there is a newer version",
+		"rpc Update.Watch":                     "as Update.Get",
+		"topic dictation.Changed":              "as Dictation.Watch",
+		"topic dictation.SessionEvent":         "as Dictation.Session",
+		"topic ember.Changed":                  "as Ember.WatchBoard",
+		"topic memory.Event":                   "as Memory.Get",
+		"topic notification.Event":             "as Notification.List",
+		"topic plugin.Event":                   "as Plugin.List",
+		"topic search.Activity":                "how many searches run and are unseen",
+		"topic search.Changed":                 "as Search.Get",
+		"topic settings.Changed":               "as Settings.Get",
+		"topic skill.Event":                    "as Skill.Installed",
+		"topic update.Event":                   "as Update.Get",
+		"topic usertheme.Changed":              "the user's color themes",
+		"verb daemon.capabilities":             "what Code Foundry can do, by group",
+		"verb ember.archive.list":              "Ember's chats from before a reset",
+		"verb ember.archive.read":              "one of them",
+		"verb ember.memory.list":               "what Ember remembers",
+		"verb ember.recall":                    "a search of Ember's records",
+		"verb ember.request.messages":          "the messages that were delivered to Ember",
+		"verb ember.reset.review":              "what a reset of Ember would clear",
+		"verb ember.status":                    "whether Ember is on, and how full its chat is",
+		"verb plugin.removals":                 "the calls of the plugin SDK that are on their way out",
+		"verb plugin.wakes":                    "the events of plugins that a thread can wait for",
+		"verb settings.path":                   "where the settings file is",
+		"verb theme.check":                     "which colors of a theme are hard to read",
+		"verb theme.list":                      "the color themes, the app's own too",
+		"verb theme.show":                      "one theme's colors",
+		"verb usage.show":                      "the tokens used and what they cost",
+	},
+}
+
+// records are the messages that a resource gives field by field, so that a field which the
+// daemon tells and the resource does not cannot go unnoticed (TestEveryFieldIsPublic). A field
+// that is not here has its own name in the resource.
+var records = map[string]record{
+	"PullRequest": {resource: "pr.dashboard", at: "authored"},
+	"Project": {
+		resource: "project.list", at: "projects",
+		as:    map[string]string{"remotes": "git.worktrees remotes", "worktrees": "git.worktrees worktrees"},
+		lacks: map[int][]string{12: {"registeredAt", "error", "originPath", "includeIgnored"}},
+	},
+	"Worktree": {
+		resource: "git.worktrees", at: "worktrees",
+		as:      map[string]string{"isMain": "main", "landed": "status.base.landed"},
+		lacks:   map[int][]string{12: {"mergedClean", "cleanupReason"}},
+		without: map[string]string{"projectId": "the project that was asked for", "detached": "it has no branch"},
+	},
+	"GitStatus": {
+		resource: "git.worktrees", at: "worktrees",
+		as: map[string]string{
+			"staged": "status.staged", "modified": "status.modified", "untracked": "status.untracked", "conflicted": "status.conflicted",
+			"upstream": "status.upstream.name", "ahead": "status.upstream.ahead", "behind": "status.upstream.behind",
+			"baseRef": "status.base.name", "baseAhead": "status.base.ahead", "baseBehind": "status.base.behind",
+			"operation": "status.operation.kind", "operationStep": "status.operation.step", "operationTotal": "status.operation.total", "operationBranch": "status.operation.branch",
+			"refreshedAt": "readAt",
+		},
+		without: map[string]string{"dirty": "one of the four counts is not 0"},
+	},
+	"Workspace": {
+		resource: "workspace.list", at: "workspaces",
+		lacks: map[int][]string{12: {"createdAt", "defaultPrimary", "managedDir", "instructions", "skills", "rootMissing"}},
+	},
+	// thread.list has the same record.
+	"Thread": {
+		resource: "thread.get",
+		as:       map[string]string{"checkoutPaths": "checkouts"},
+		lacks: map[int][]string{13: {
+			"claudeSessionId", "kind", "residentName", "epoch", "reseedPending", "seedPending", "transcriptMissing",
+			"autoNamed", "nameProvisional", "naming",
+			"permissionMode", "effortPending", "budgetUsd",
+			"parentId", "owner", "depth", "createdByName", "brief",
+			"baseRef", "createdWorktree", "pendingWorktreePath", "pendingMove", "setup",
+			"pending", "flags", "retry", "busyTool", "turnStartedAt", "busyUnderPassUp",
+			"exitCode", "disconnectReason", "lastError",
+			"agentRuns", "agentsRunning", "backgroundAgentsRunning", "backgroundShells", "backgroundShellsRunning", "backgroundWakePending",
+			"reportStatus", "reportSummary", "reportData", "reportAt", "reportStale",
+			"usage", "unpriced", "cacheExpiresAt", "contextRereadUsd",
+			"snoozeEvent", "snoozeEndedBy", "autoSavedAfter",
+			"pluginEnvStale", "pluginEnvChange",
+		}},
+		without: map[string]string{"isCaller": "about the one who asks, not the thread"},
+	},
+	"LinkedPullRequest": {
+		resource: "thread.get", at: "linkedPullRequests",
+		as:    map[string]string{"slug": "repo"},
+		lacks: map[int][]string{13: {"linkedAt", "role", "reviewHeadSha", "reviewedAt"}},
+	},
+}
+
+// private is what stays out for good.
+var private = map[reason]map[string]string{
+	secret: {
+		"rpc Plugin.ListSecretShares": "which plugin may use another's secret, for the user alone to see and decide",
+		"rpc Plugin.ListSecrets":      "the plugins' keys in the Keychain. A plugin has its own from the SDK",
+		"verb plugin.secrets.list":    "as Plugin.ListSecrets",
+	},
+	windowState: {
+		"rpc Layout.Get":                      "the windows' spaces, panes and tabs",
+		"rpc Ui.GetTheme":                     "the colors a window shows. A page has them from its theme",
+		"rpc Ui.WatchIntents":                 "what the windows are to do",
+		"rpc Ui.WatchShots":                   "the pictures the app is to take",
+		"topic command.IntentEvent":           "what the windows are to do",
+		"topic layout.Event":                  "as Layout.Get",
+		"topic update.RelaunchRequested":      "tells the windows to open again",
+		"topic update.RestartRequested":       "tells the windows that the daemon restarts",
+		"verb layout.show":                    "as Layout.Get",
+		"verb layout.threads-open-as.preview": "which tabs a setting would close",
+		"verb space.list":                     "as Layout.Get",
+		"verb tab.list":                       "as Layout.Get",
+		"verb ui.presence":                    "whether a window has the focus",
+	},
+	plumbing: {
+		"rpc Command.List":                 "what a client can invoke. `code-foundry help` prints it",
+		"rpc Data.Watch":                   "how the command line watches a resource",
+		"rpc Event.Watch":                  "the app's one stream of what the topics here say",
+		"rpc Filesystem.PreviewFile":       "an address for the app's viewer. A page has file.url, and file.read gives the bytes",
+		"rpc Filesystem.StreamFile":        "as Filesystem.PreviewFile, for video and audio",
+		"rpc Health.Ping":                  "whether the daemon answers",
+		"rpc Page.CheckPage":               "draws a page once to see whether it works",
+		"rpc Page.GetPage":                 "whether the app trusts a page, which the page does not decide",
+		"rpc Page.HoldArtifact":            "keeps a page's grants while a window shows it",
+		"rpc Page.PageStorage":             "what a page keeps for itself: cf.storage",
+		"rpc Page.ProxyFetch":              "a page's own request: cf.fetch",
+		"rpc Page.ReadArtifactResource":    "how a page reads a resource",
+		"rpc Page.WatchArtifactEvents":     "how a page follows events",
+		"rpc Page.WatchArtifactResource":   "how a page watches a resource",
+		"rpc Plugin.GetFrontendSnapshot":   "as Plugin.WatchFrontendEvents, for a picture of a page",
+		"rpc Plugin.GetSurface":            "what a plugin itself draws",
+		"rpc Plugin.PagePreferences":       "what a plugin's page keeps for itself: its preferences",
+		"rpc Plugin.ProxyFetch":            "a plugin page's own request",
+		"rpc Plugin.ShotSurface":           "a picture of what a plugin draws",
+		"rpc Plugin.WatchFrontendEvents":   "how a plugin's page follows events",
+		"rpc Plugin.WatchFrontendResource": "how a plugin's page watches a resource",
+		"rpc Plugin.WatchSurface":          "as Plugin.GetSurface",
+		"topic page.Changed":               "tells the windows to load a page again",
+		"topic page.StorageChanged":        "as Page.PageStorage",
+		"verb daemon.status":               "as Health.Ping",
+		"verb data.list":                   "the resources that there are",
+		"verb data.read":                   "how the command line reads a resource",
+		"verb data.watch":                  "how the command line watches a resource",
+		"verb page.check":                  "as Page.CheckPage",
+		"verb page.get":                    "as Page.GetPage",
+	},
+}
+
+// same is the verbs that print what an rpc answers, whose entry then stands for both.
+var same = map[string]string{
+	"verb action.last":            "rpc Action.LastRun",
+	"verb action.list":            "rpc Action.List",
+	"verb action.runs":            "rpc Action.List",
+	"verb action.wait":            "rpc Action.WaitRun",
+	"verb app.version":            "rpc Update.Get",
+	"verb daemon.version":         "rpc Health.Version",
+	"verb dictation.status":       "rpc Dictation.Watch",
+	"verb ember.board":            "rpc Ember.WatchBoard",
+	"verb ember.followup.list":    "rpc Ember.WatchBoard",
+	"verb ember.request.list":     "rpc Ember.WatchBoard",
+	"verb ember.request.show":     "rpc Ember.WatchBoard",
+	"verb ember.task.list":        "rpc Ember.WatchBoard",
+	"verb ember.task.show":        "rpc Ember.WatchBoard",
+	"verb ember.task.versions":    "rpc Ember.ListVersions",
+	"verb memory.show":            "rpc Memory.Get",
+	"verb notification.list":      "rpc Notification.List",
+	"verb plugin.env":             "rpc Plugin.Environment",
+	"verb plugin.list":            "rpc Plugin.List",
+	"verb plugin.logs":            "rpc Plugin.Logs",
+	"verb plugin.terminals":       "rpc Terminal.List",
+	"verb plugin.threads":         "rpc Thread.List",
+	"verb pr.checks":              "rpc Gh.GetPullRequest",
+	"verb project.list":           "rpc Project.List",
+	"verb search.get":             "rpc Search.Get",
+	"verb search.recent":          "rpc Search.ListRecent",
+	"verb settings.get":           "rpc Settings.Get",
+	"verb terminal.list":          "rpc Terminal.List",
+	"verb thread.agents":          "rpc Thread.Get",
+	"verb thread.checkouts":       "rpc Thread.Checkouts",
+	"verb thread.commands":        "rpc Thread.SlashCommands",
+	"verb thread.flags":           "rpc Thread.Get",
+	"verb thread.get":             "rpc Thread.Get",
+	"verb thread.items":           "rpc Thread.ListItems",
+	"verb thread.list":            "rpc Thread.List",
+	"verb thread.placement.check": "rpc Thread.CheckPlacement",
+	"verb thread.prompts":         "rpc Thread.ListPrompts",
+	"verb thread.read":            "rpc Thread.ListItems",
+	"verb thread.reports":         "rpc Thread.List",
+	"verb thread.search":          "rpc Thread.Search",
+	"verb thread.snooze.events":   "rpc Thread.SnoozeEvents",
+	"verb thread.subscriptions":   "rpc Thread.ListSubscriptions",
+	"verb thread.wait":            "rpc Thread.Wait",
+	"verb workspace.list":         "rpc Workspace.List",
+	"verb worktree.editors":       "rpc GitOps.ListEditorApps",
+}
+
+// changes are the rpcs that do something rather than tell something.
+var changes = []string{
+	"rpc Action.Create", "rpc Action.Delete", "rpc Action.Run", "rpc Action.StopRun", "rpc Action.Update",
+	"rpc Command.Invoke",
+	"rpc Dictation.Accessibility", "rpc Dictation.Audio", "rpc Dictation.CancelDownload", "rpc Dictation.ComposerTarget", "rpc Dictation.Download", "rpc Dictation.Inputs", "rpc Dictation.MicDenied", "rpc Dictation.RemoveModel", "rpc Dictation.Start", "rpc Dictation.Stop",
+	"rpc Event.SetClientState",
+	"rpc Filesystem.WriteFile",
+	"rpc Gh.AddPullRequestComment", "rpc Gh.MergePullRequest", "rpc Gh.RevertPullRequest", "rpc Gh.SetPullRequestAutoMerge", "rpc Gh.SetPullRequestCheckbox", "rpc Gh.SetPullRequestClosed", "rpc Gh.SetPullRequestDraft", "rpc Gh.SetReviewRequest", "rpc Gh.SubmitPullRequestReview",
+	"rpc GitOps.CreatePullRequest", "rpc GitOps.Fetch", "rpc GitOps.OpenEditor", "rpc GitOps.OpenPullRequest", "rpc GitOps.OpenUrl", "rpc GitOps.Pull", "rpc GitOps.Push", "rpc GitOps.Reveal",
+	"rpc Layout.Apply", "rpc Layout.ImportLegacy", "rpc Layout.SetViewport",
+	"rpc Page.ApproveArtifactAction", "rpc Page.ArtifactCredential", "rpc Page.InvokeArtifactAction", "rpc Page.SetPageStorage",
+	"rpc Plugin.Act", "rpc Plugin.CallFrontend", "rpc Plugin.DecideSecretShare", "rpc Plugin.DeleteSecret", "rpc Plugin.Dev", "rpc Plugin.Disable", "rpc Plugin.Enable", "rpc Plugin.Install", "rpc Plugin.PageCredential", "rpc Plugin.Reload", "rpc Plugin.ReportPageErrors", "rpc Plugin.RequestPageBackend", "rpc Plugin.Restart", "rpc Plugin.Uninstall", "rpc Plugin.Update",
+	"rpc Project.CleanupWorktrees", "rpc Project.Clone", "rpc Project.Create", "rpc Project.CreateWorktree", "rpc Project.Delete", "rpc Project.DeleteBranch", "rpc Project.InitGit", "rpc Project.Publish", "rpc Project.Refresh", "rpc Project.Register", "rpc Project.RemoveWorktree", "rpc Project.Rename", "rpc Project.SetIncludeIgnored", "rpc Project.Unregister",
+	"rpc Search.Clear", "rpc Search.Forget", "rpc Search.MarkSeen", "rpc Search.OpenHit", "rpc Search.Promote", "rpc Search.RecordFind", "rpc Search.Report", "rpc Search.StartAgent", "rpc Search.Stop",
+	"rpc Settings.ImportBackdrop", "rpc Settings.RemoveBackdrop", "rpc Settings.Update",
+	"rpc Terminal.Close", "rpc Terminal.Create", "rpc Terminal.Kill", "rpc Terminal.Remove", "rpc Terminal.Resize", "rpc Terminal.Write",
+	"rpc Thread.AddNote", "rpc Thread.AddProject", "rpc Thread.Archive", "rpc Thread.Ask", "rpc Thread.CancelMessage", "rpc Thread.CancelSetup", "rpc Thread.ClearFlags", "rpc Thread.ClearSnoozeEnded", "rpc Thread.Compact", "rpc Thread.Create", "rpc Thread.DiscardSetup", "rpc Thread.Fork", "rpc Thread.Interrupt", "rpc Thread.Label", "rpc Thread.LinkPullRequest", "rpc Thread.MarkUnread", "rpc Thread.McpReconnect", "rpc Thread.Move", "rpc Thread.PassUp", "rpc Thread.Pin", "rpc Thread.RegenerateName", "rpc Thread.Remove", "rpc Thread.RemoveProject", "rpc Thread.Rename", "rpc Thread.Report", "rpc Thread.Reseed", "rpc Thread.ResendMessage", "rpc Thread.Respond", "rpc Thread.Restart", "rpc Thread.RetrySetup", "rpc Thread.RunIn", "rpc Thread.Send", "rpc Thread.SetBudget", "rpc Thread.SetEffort", "rpc Thread.SetModel", "rpc Thread.SetPermissionMode", "rpc Thread.SetWorkspace", "rpc Thread.ShowHtml", "rpc Thread.ShowTheme", "rpc Thread.Snooze", "rpc Thread.StageAttachment", "rpc Thread.StopShell", "rpc Thread.StopWaiting", "rpc Thread.Subscribe", "rpc Thread.Unsubscribe",
+	"rpc Ui.PublishShot", "rpc Ui.PublishTheme", "rpc Ui.PublishThemeReport",
+	"rpc Update.Check", "rpc Update.Download", "rpc Update.Install", "rpc Update.Relaunch", "rpc Update.RequestRestart",
+	"rpc Workspace.AddProject", "rpc Workspace.Create", "rpc Workspace.Remove", "rpc Workspace.RemoveProject", "rpc Workspace.Rename", "rpc Workspace.SetDefaultPrimary", "rpc Workspace.SetRoot",
+}

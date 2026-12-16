@@ -271,8 +271,8 @@ it("has another app open what a page may read, and only a web address", async ()
   submit.mockClear();
   for (const [command, args, rawMessage] of [
     ["editor.open", { path: "~/notes/none" }, `there is nothing at ${HOME}/notes/none`],
-    ["editor.open", { path: "~/.ssh/id" }, `pages may not read keys or Code Foundry's own data: ${HOME}/.ssh/id`],
-    ["file.reveal", { path: "~/.ssh/id" }, `pages may not read keys or Code Foundry's own data: ${HOME}/.ssh/id`],
+    ["editor.open", { path: "~/.ssh/id" }, `keys and Code Foundry's own data may not be read: ${HOME}/.ssh/id`],
+    ["file.reveal", { path: "~/.ssh/id" }, `keys and Code Foundry's own data may not be read: ${HOME}/.ssh/id`],
     ["url.open", { url: "file:///etc/hosts" }, "expected an http or https address without a user name or a password"],
   ] as const) await expect(run(command, args).next()).rejects.toMatchObject({ rawMessage });
   expect(submit).not.toHaveBeenCalled();

@@ -16,7 +16,7 @@ import (
 // presentAgentSearch starts an agent search for vals["question"] and follows it: steps
 // to stderr (the current one redrawn in place on a terminal), each verified hit to stdout
 // as it is accepted, then the answer. An interrupt (^C) stops the search.
-func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, vals map[string]string, asJSON bool) error {
+func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContext, vals map[string]string, asJSON bool) error {
 	const name = "search.agent"
 	res, err := c.Search.StartAgent(ctx, connect.NewRequest(&v1.StartAgentSearchRequest{Question: vals["question"]}))
 	if err != nil {

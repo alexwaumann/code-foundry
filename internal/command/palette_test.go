@@ -23,7 +23,7 @@ import (
 // keyboard; thread.budget is an Ember and agent knob, so it is out.
 var noPalette = []string{
 	"action.edit", "action.last", "action.list", "action.remove", "action.run", "action.runs", "action.stop",
-	"action.wait", "app.version", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version",
+	"action.wait", "app.version", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
 	"dictation.hold", "dictation.start", "dictation.status", "dictation.stop",
 	"ember.board", "ember.disable", "ember.enable", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.review",
 	"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",

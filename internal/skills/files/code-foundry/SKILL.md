@@ -35,10 +35,10 @@ pages, tabs, buttons, Settings labels; never skill or command names.
 | The app's colours: a theme, "sidebar quieter", "less contrast", the accent | `reference/making-a-theme.md`, before you change anything |
 | To be told or reminded later, or something on a schedule ("tell me when #4 passes", "every hour…") | `code-foundry thread subscribe` (`--pr owner/name#4 --until checks_passed`, `--every 1h`, `--at 2h`, `--thread <id> --until attention`, `--note`): the app wakes you, even stopped; never Claude Code's cron or a background `--watch`, which die when the app stops this idle thread |
 | A pull request opened, or the project put on GitHub | `code-foundry pr.create` (not `gh pr create`: it links the pull request to this thread), `code-foundry project.github.publish` |
-| Something said or done in an earlier thread | `code-foundry thread search <words>` (`--include children` for threads other threads made), then `thread read --id <thread> --since <#N-3>` |
+| Something from an earlier thread | `code-foundry thread search <words>` (`--include children`: threads' threads), then `thread read --id <thread> --since <#N-3>` |
 | Work in parallel, on several branches or PRs, or anything about other threads | the code-foundry-orchestrate skill |
 | To build, debug or publish a plugin | the code-foundry-plugin skill |
-| To find a verb, or know what exists here | `reference/commands.md` lists every verb; `code-foundry daemon.capabilities`, then `--group <name>` (build, commands, pages, panel, rendering, skills, plugins, settings, memory, presence; `--json`) reads the running app |
+| To find a verb, or what exists here | `reference/commands.md` lists every verb; `code-foundry daemon.capabilities`, then `--group <name>` (build, commands, pages, panel, rendering, skills, plugins, settings, memory, presence; `--json`) reads the running app; `data list`: data as JSON |
 | A first run ("I just installed", "welcome tutorial", no projects yet) | the code-foundry-pages skill's reference/welcome.md |
 | How something works inside the app | the code-foundry-help skill's `reference/reading-the-source.md` |
 

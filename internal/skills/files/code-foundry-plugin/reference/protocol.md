@@ -113,6 +113,9 @@ first view first. An error from the factory or from `Act` is shown to the user
 | `thread/setFlag` (deprecated: a notification naming the thread; `removals.md`) | request | `{threadId, level, reason, untilSeen}` → `{changed}` | `SetFlag` |
 | `events/subscribe` | request | `{sources}` → `{subscription}` | `Subscribe` |
 | `events/unsubscribe` | request | `{subscription}` → `{}` | `Unsubscribe` |
+| `data/read` | request | `{resource, args, select}` → `{data}` (capability `data`, as the next three; `reads.md`) | `Read` |
+| `data/watch` / `unwatch` | request | `{resource, args, select}` → `{watch}`; `{watch}` → `{}` | `Watch` |
+| `data/next` | request | `{watch}` → `{data}` or `{error, code}`: answered once the watch has a value it has not given yet, with the newest. Ask again after each | `Watch` |
 | `session/setEnvironment` | request | `{env, pathPrepend, addDirs, scope}` → `{applied, issues}` | `SetEnvironment` |
 | `thread/create` | request | `{title, cwd, projectId, addDirs, env, model, effort, permissionMode, prompt}` → `{threadId}` | `CreateThread` |
 | `thread/send` / `archive` / `list` | request | `{threadId, text}`; `{threadId}`; `{}` → `{threads: [PluginThread]}` | `SendThread`, `ArchiveThread`, `Threads` |
@@ -140,6 +143,8 @@ serve answers -32601.
 | -32004 | `CodeNotFound` | no such command, surface, instance or thread |
 | -32005 | `CodeRateLimited` | too fast (flags, toasts) |
 
+The error of a `data/read` or `data/watch` has the resource's own `code` in its data (`reads.md`).
+
 A handler returns `pluginsdk.NewError(code, format, ...)` to choose the code; any other
 error is -32603 with its message. A wrapped error keeps the code of the `*pluginsdk.Error`
 inside and sends the whole text: `fmt.Errorf("sending the log: %w", err)` around a refused
@@ -153,7 +158,7 @@ hosts: `invoke`, `invoke.ask`, `invoke.yes`, `secrets`, `log`, `surfaces`, `surf
 `view.node.<kind>` for each node kind it renders, `view.tabs`, `view.fieldset`,
 `view.optionsSource`, `view.duration`, `view.hint`, `view.input.multiline`,
 `view.input.number`, `view.input.live`, `view.select.search`, `view.input.date`, `view.log.ansi`, `context`, `events`, `flags`, `sessionEnv`,
-`threads`, `terminals`, `act.context`, `wakes`, `view.toast.description`. Check `h.HasCapability("view.node.thread")` before
+`threads`, `terminals`, `act.context`, `wakes`, `view.toast.description`, `data`. Check `h.HasCapability("view.node.thread")` before
 relying on something newer than protocol 1's first release.
 
 ## Without the SDK

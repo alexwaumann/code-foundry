@@ -3,7 +3,8 @@
 {{cf.provenance}}
 
 How a page calls the app at all, and the other reads, is in `pages.md`. The `git.*` reads are in
-`git.md`, files in `files.md`.
+`git.md`, files in `files.md`. All of them are there for [a Go backend](#in-the-backend-go) and
+[in a terminal](#in-a-terminal) too, with the same arguments, fields and codes.
 
 Every page has these two calls, with the same names, arguments and results: `cfView.read` and
 `cfView.watch` in a plugin's page and a self-contained file, `cf.read` and `cf.watch` there too
@@ -52,11 +53,11 @@ search when the input changes. Check `result.ok && !result.asked`
 before reading `result.data`.
 
 Inspect what a view may call with `code-foundry plugin surface <name> <surface> --model --json`.
-To inspect a single result, run
+To inspect a single result as that view gets it, run
 
 ```sh
 code-foundry plugin surface my-board board --read pr.detail \
-  --args '{"repo":"owner/name","number":42}' --json
+  --args '{"repo":"owner/name","number":42}' --select detail.pullRequest.title --json
 ```
 
 ## Select the fields you show
@@ -124,3 +125,62 @@ A read waits there until the tab is in view, with no time limit, and then runs. 
 error. An action fails. A watch stops after some seconds and gives its value again once the tab
 is back. A value given again can have the same `revision`, so in React depend on the result
 object (`data`), not on its `revision`.
+
+## In the backend (Go)
+
+`pluginsdk.Read` and `pluginsdk.Watch` take a declaration of `pluginsdk/pageapi` (`PRDetail` is
+"pr.detail"), which has the types of its arguments and its result. The last arguments are the
+paths to select; the other fields of the result are then zero.
+
+```go
+import (
+	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+Init: func(_ context.Context, h *pluginsdk.Host) error {
+	updates, err := pluginsdk.Watch(context.Background(), h, pageapi.PRBranch,
+		pageapi.PRBranchArgs{Repo: "owner/name", Branch: "main"}, "pullRequests.number", "pullRequests.checks.state")
+	if err != nil {
+		return err // refused: it would be again
+	}
+	go func() {
+		for u := range updates {
+			if u.Err != nil { // the watch goes on: keep what you have
+				h.Log().Warn("no pull requests", "code", pageapi.CodeOf(u.Err), "err", u.Err)
+				continue
+			}
+			render(u.Value.PullRequests)
+		}
+	}()
+	return nil
+}
+```
+
+- An update is the whole value. A slow receiver misses values in between, never the newest.
+- A watch ends, and its channel closes, with its context. Cancel it when the surface it is for
+  closes. A plugin has at most 128 at a time, each until its channel closes; one more is refused
+  with `unavailable`.
+- The process ends with the daemon or a rebuild. What must always run starts in `Init`, which runs
+  again in the next process. `Init` may wait for the first update.
+- `pageapi.CodeOf(err)` is the code of the table above.
+- Name the thread (`pageapi.OnThread{ID: …}`): a backend has none of its own. What only an open
+  page can use is refused: "file.url", "companion.status".
+- An app from before this refuses with `unavailable`. `h.HasCapability("data")` says it ahead.
+
+Prefer `Watch` to `Subscribe` and to a timer that reads. It shares the app's work with every page
+and plugin that wants the same, also where they select other fields. In tests, `testing.md`.
+
+## In a terminal
+
+```sh
+code-foundry data list                       # every resource, its arguments, whether it can be watched
+code-foundry data list pr.detail --paths     # one, with what each argument is and the fields to select
+code-foundry data read pr.detail --args '{"repo":"owner/name","number":42}' --select detail.pullRequest.title
+code-foundry data watch git.worktrees --args '{"projectId":"…"}' --select worktrees.branch
+```
+
+`data read` prints the JSON. `data watch` prints a line of JSON now and one for each change, until
+interrupted, and goes on when the daemon restarts. A thread that the arguments leave out is the
+one you run in. A failure prints its code on stderr and exits 1, or 2 for `invalid`. With
+`--json` it is also `{"error":…,"code":…}` on stdout, and a value of `data watch` is `{"data":…}`.

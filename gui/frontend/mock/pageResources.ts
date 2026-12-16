@@ -19,10 +19,12 @@ export interface PageCaller {
   view: string;
   /** Throws when the page may not read, or not any more. */
   check: () => void;
+  /** The thread it is in, or that its arguments name, of a caller without a page (areas/data.ts). */
+  thread?: string;
 }
 interface Query { resource: string; argsJson: string; prefetch?: boolean; select?: string[] }
 
-export async function pageResource(world: World, { path, view, check }: PageCaller, { resource, argsJson, prefetch, select }: Query, signal: AbortSignal): Promise<string> {
+export async function pageResource(world: World, { path, view, check, thread }: PageCaller, { resource, argsJson, prefetch, select }: Query, signal: AbortSignal): Promise<string> {
   check();
   if (prefetch && !pageOperations.get(resource)?.prefetch) throw pageReadRefused(`${resource} cannot be prefetched`);
   const selected = declaredSelection(resource, select);
@@ -31,7 +33,7 @@ export async function pageResource(world: World, { path, view, check }: PageCall
   if (!answer) throw pageReadFailed(`${resource} is unavailable`);
   let value: unknown;
   let failure: unknown;
-  try { value = await answer({ world, args, path, view, signal }); } catch (err) { failure = pageReadError(err); }
+  try { value = await answer({ world, args, path, view, thread, signal }); } catch (err) { failure = pageReadError(err); }
   // A page that may not read any more hears neither the value nor what went wrong.
   signal.throwIfAborted();
   check();

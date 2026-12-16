@@ -53,6 +53,8 @@ type actor struct {
 	ownedMu sync.Mutex
 	// events is the run's subscriptions (events.go); nil until the first subscribe.
 	events *eventPump
+	// data is what the run's process reads and watches (data.go); nil without one.
+	data *backendData
 	// envReady closes when the run first pushes its session environment, settles
 	// without one, or ends (environment.go): a spawn waits for it.
 	envReady chan struct{}
@@ -248,9 +250,16 @@ func (a *actor) once(info spawnInfo) (err error) {
 	}
 	// hung is this run's: the outbound queue overflowed, the plugin stopped reading.
 	hung := make(chan struct{}, 1)
+	data := newBackendData()
 	conn := pluginsdk.NewConn(proc.Stdout(), proc.Stdin(), pluginsdk.ConnOptions{
 		Handle: a.handle,
 		Notify: a.notify,
+		// A watched resource always has one request that waits for its next value, and one more
+		// when it ends, which all may do at once. They and the values leave everything else the
+		// room it has without them.
+		MaxInflight: pluginsdk.MaxInflight + 2*maxBackendWatches,
+		MaxQueue:    pluginsdk.MaxQueue + MaxReadBytes,
+		Answered:    data.answered,
 		OnIssue: func(msg string) {
 			info.logs.add("host", "", "protocol: "+msg)
 			if strings.Contains(msg, "queue full") {
@@ -264,6 +273,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 	a.mu.Lock()
 	a.conn = conn
 	a.mu.Unlock()
+	a.startData(data, conn)
 	defer func() {
 		// conn goes first, so an events/subscribe still in flight cannot start a pump
 		// for this run after closeEvents.
@@ -272,6 +282,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 		a.mu.Unlock()
 		a.disarmWakes()
 		a.closeEvents()
+		a.endData()
 		_ = conn.Close()
 		_ = proc.Signal(syscall.SIGKILL)
 		select {

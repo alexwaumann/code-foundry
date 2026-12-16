@@ -49,6 +49,8 @@ var pluginExamples = []string{"ci", "gh-actions", "notes"}
 // notVerbs are dotted names in spans that are neither a verb nor in a live list below.
 var notVerbs = []string{
 	"project.snapshot", // an event's name (reference/events.md)
+	// Fields of an answer's data (reference/host-api.md, navigation.md, protocol.md).
+	"data.args", "data.existing", "data.focused", "data.message", "data.retained", "data.state",
 }
 
 // otherTools are registry domains that are also real programs: a span starting with one

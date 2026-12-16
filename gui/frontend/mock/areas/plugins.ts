@@ -523,9 +523,13 @@ export const commands: AreaCommands = (world) => {
         const settle = settleOf(a);
         shotSizeOK(a);
         if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw new CommandError("unavailable", "parameterized tabs require UI 2", true);
-        if (yes(a, "model") || a.read !== undefined || a.snapshot !== undefined || a.args !== undefined || a.version !== undefined) {
+        if (yes(a, "model") || [a.read, a.snapshot, a.args, a.version, a.select].some((v) => v !== undefined)) {
           // The mock's fixtures have native views only.
           if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
+          if ([yes(a, "model") || undefined, a.read, a.snapshot].filter((v) => v !== undefined).length !== 1) {
+            throw new CommandError("invalid", "choose one operation (--model, --read or --snapshot on plugin surface, --invoke or --request on plugin act)");
+          }
+          if (a.select !== undefined && a.read === undefined) throw new CommandError("invalid", "requires --read");
           if (yes(a, "model")) throw new CommandError("unavailable", "this view has no custom page. Use plugin surface without --model to inspect its elements", true);
           throw new CommandError("unavailable", "direct host operations require a frontend-only page. Use plugin act --key for an executable plugin", true);
         }

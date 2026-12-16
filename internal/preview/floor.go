@@ -17,9 +17,17 @@ var credentialPaths = []string{
 }
 
 // pageRefused are the entries under home that a page's file operations refuse, beside Code
-// Foundry's own data: keys a page has no use for. A page reads everything else the File tab
-// does, more than a grant serves, as a viewer of the user's files is one.
-var pageRefused = []string{".ssh", ".gnupg", ".aws", ".netrc", ".git-credentials"}
+// Foundry's own data: keys, and the files in which the user's tools keep their tokens. A page
+// reads everything else the File tab does, more than a grant serves, as a viewer of the user's
+// files is one: so these are the files themselves where a folder has others of use, such as
+// the rest of ~/.config and ~/.claude. A plugin's backend and the CLI's data read go by the
+// same list.
+var pageRefused = []string{
+	".ssh", ".gnupg", ".aws", ".azure", ".kube", ".netrc", ".git-credentials", ".npmrc", ".pypirc",
+	".claude.json", // the account, and the environment of MCP servers
+	".claude/.credentials.json", ".config/gh/hosts.yml", ".config/git/credentials", ".config/gcloud",
+	".docker/config.json", ".cargo/credentials", ".cargo/credentials.toml", "Library/Keychains",
+}
 
 // homeMarkers are the files that make a directory a Code Foundry config home wherever it
 // is: a running daemon's token, and the pages port a daemon keeps after it stops.

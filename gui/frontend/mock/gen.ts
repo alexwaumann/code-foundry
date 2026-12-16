@@ -121,5 +121,19 @@ export interface CapabilityRow {
  */
 export const CAPABILITIES = read("capabilities.json") as unknown as { groups: CapabilityRow[]; details: Record<string, unknown>; texts: Record<string, string> };
 
+/** One resource as data.list has it with --paths (internal/command commands_data.go). */
+export interface DataResource {
+  name: string;
+  doc: string;
+  watch: boolean;
+  args: { name: string; type: string; optional?: boolean; doc?: string }[];
+  paths: string[];
+}
+
+/** data.list's answers, and why an operation is no resource or cannot be watched (cmd/mockgen DataResources). */
+export const DATA = read("data-resources.json") as unknown as {
+  text: string; resources: DataResource[]; texts: Record<string, string>; refused: Record<string, string>; unwatched: Record<string, string>;
+};
+
 /** The host facts a plugin's when clause may name (plugin.HostFactNames), sorted. */
 export const HOST_FACTS = read("plugin-facts.json") as string[];

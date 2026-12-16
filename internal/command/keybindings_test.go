@@ -18,7 +18,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 	f := newFixture(t)
 	want := []string{
 		"action.last", "action.list", "action.runs", "action.stop", "action.wait",
-		"app.version", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version",
+		"app.version", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
 		"dictation.hold", "dictation.start", "dictation.status", "dictation.stop",
 		"ember.status", "ember.board", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.review",
 		"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",

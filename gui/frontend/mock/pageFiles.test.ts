@@ -39,7 +39,7 @@ it("says what is at a path, and refuses what no page reads", () => {
   expect(fileStat(disk, { path: "~/notes" })).toMatchObject({ exists: true, isDir: true });
   expect(() => fileRead(disk, { path: "~/notes" })).toThrow("is a folder");
   expect(code(() => fileRead(disk, { path: "~/notes/none" }))).toBe("not-found");
-  for (const secret of ["~/.ssh/id", "~/.code-foundry/daemon.token"]) expect(() => fileStat(disk, { path: secret })).toThrow("pages may not read");
+  for (const secret of ["~/.ssh/id", "~/.claude/.credentials.json", "~/.code-foundry/daemon.token"]) expect(() => fileStat(disk, { path: secret })).toThrow("may not be read");
   expect(() => fileStat(disk, { path: "shot.png" })).toThrow("needs an absolute");
 });
 

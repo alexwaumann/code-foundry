@@ -9,7 +9,8 @@
 // (owned.go) are kept in memory and nothing runs. Wake sources (wakes.go):
 // SubscribeWake sends wake/subscribed as an agent's subscription would, WakeFires records
 // wake/fire. Notifications (notify.go) follow the host's key rules and routing;
-// Notifications reads what the plugin posted, PressAction presses a button. Start announces the real
+// Notifications reads what the plugin posted, PressAction presses a button. The app's
+// resources (data.go) answer what Options.Data and SetData say. Start announces the real
 // host's capabilities (HostCapabilities) unless Options lists others, and Act shapes a
 // tab or select act from the latest view as the host does (acts.go). It does not
 // evaluate when clauses, check views beyond what the plugin's own Validate did, or store
@@ -70,6 +71,9 @@ type Options struct {
 	// another, or an arg its command does not declare, is refused (notify.go). Nil
 	// accepts any.
 	Commands []pluginsdk.CommandSpec
+	// Data is what the app's resources answer from the start (DataOf, DataError), so that Init
+	// can read and watch them; SetData changes it.
+	Data []Data
 	// WakeSubscriptions are the live wake subscriptions at start, as after a restart:
 	// Start sends each (an empty Subscription gets "wsub-<n>") with Rearm set right
 	// after initialized, then wake/armed with their count, as the host does (wake/armed
@@ -102,6 +106,7 @@ type Host struct {
 	own         owned
 	wakes       wakeState
 	notes       noteState
+	data        dataState
 	closeOnce   sync.Once
 }
 
@@ -128,6 +133,9 @@ func Start(t testing.TB, p pluginsdk.Plugin, opts Options) *Host {
 	for k, v := range opts.Secrets {
 		h.values[k] = v
 		h.secrets[k] = pluginsdk.SecretInfo{Key: k, UpdatedAt: time.Now()}
+	}
+	for _, d := range opts.Data {
+		h.SetData(d)
 	}
 	h.seedFlags(opts.Flags)
 	initDone := make(chan error, 1)
@@ -460,6 +468,9 @@ func (h *Host) handle(ctx context.Context, method string, params json.RawMessage
 		return res, err
 	}
 	if res, ok, err := h.handleNotifications(ctx, method, params); ok {
+		return res, err
+	}
+	if res, ok, err := h.handleData(ctx, method, params); ok {
 		return res, err
 	}
 	switch method {

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 		fail  bool
 	}{
 		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"arguments":{"thread.pin":["pinned"]}`, `"actions":["open-thread"]`, `"events":["threads"]`}, false},
-		{"read", map[string]string{"read": "thread.get", "version": "7"}, "", []string{`"data":{"name":"ready"}`}, false},
+		{"read", map[string]string{"read": "thread.get", "version": "7", "select": "name,id"}, "", []string{`"data":{"name":"ready"}`}, false},
 		{"source", map[string]string{"snapshot": "threads"}, "", []string{`"data":[{"a":1},{"b":2}]`}, false},
 		{"invoke", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, "", []string{`"asked":true`, `"message":"approval pending"`}, false},
 		{"navigate", map[string]string{"invoke": "surface.open", "args": `{"surface":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
@@ -78,7 +79,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 				}
 				var out plugin.FrontendResult
 				if c.ReadOnly {
-					if c.Command != "thread.get" || c.ArgsJSON != "{}" {
+					if c.Command != "thread.get" || c.ArgsJSON != "{}" || !slices.Equal(c.Select, []string{"name", "id"}) {
 						t.Fatal(c)
 					}
 					out.JSON = json.RawMessage(`{"name":"ready"}`)

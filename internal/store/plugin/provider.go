@@ -236,6 +236,9 @@ type pageCall struct {
 	// plugin is whose page calls, from a tab with this thread or none. Any other page has no
 	// plugin, and names the thread it means among args.
 	plugin, thread string
+	// pageless: there is no page at all (data.go). Such a caller names any thread among args,
+	// and thread is what it gets where it names none.
+	pageless bool
 }
 
 // pageRead is a read with its arguments, ready to run.
@@ -322,8 +325,11 @@ func (m *Manager) open(p Provider, call pageCall) (r pageRead, err error) {
 func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 	var args A
 	declared := op.OutsideArgs()
-	if call.plugin != "" {
+	switch {
+	case call.plugin != "":
 		declared = op.Args()
+	case call.pageless:
+		declared = op.CallerArgs()
 	}
 	raw := presentNames(call.args, declared)
 	fields, err := argFields(op.Name, raw, declared)
@@ -346,7 +352,7 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 		return args, fmt.Errorf("%w: invalid %s arguments", ErrInvalidArgument, op.Name)
 	}
 	thread := pageapi.ThreadOf(&args)
-	if thread != nil && call.plugin != "" {
+	if thread != nil && (call.plugin != "" || call.pageless && *thread == "") {
 		*thread = pageapi.Thread(call.thread)
 	}
 	if op.Needs == pageapi.LinkedThread && (thread == nil || *thread == "") {

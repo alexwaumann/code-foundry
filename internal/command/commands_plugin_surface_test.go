@@ -382,6 +382,8 @@ func TestHeadlessPageFlags(t *testing.T) {
 		{"surface", map[string]string{"snapshot": "threads", "shot": "a.png"}},
 		{"surface", map[string]string{"model": "true", "read": "thread.list"}},
 		{"surface", map[string]string{"read": "thread.list", "version": "0"}},
+		{"surface", map[string]string{"model": "true", "select": "id"}},
+		{"surface", map[string]string{"select": "id"}},
 		{"surface", map[string]string{"read": "thread.list", "args": "null"}},
 		{"surface", map[string]string{"snapshot": "threads", "args": "{}"}},
 		{"surface", map[string]string{"args": "{}"}},

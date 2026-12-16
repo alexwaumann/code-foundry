@@ -4,14 +4,15 @@ import "time"
 
 // The user's files: everything the app's File tab reads, under the home folder and the temp
 // folders, except a few places no page may read: Code Foundry's own data (its checkouts and
-// pages are open), ~/.ssh, ~/.gnupg, ~/.aws, ~/.netrc and ~/.git-credentials. What a symlink
-// leads to counts. A path that is refused, or outside those folders, is Invalid: the same
-// call fails again, and NotFound would tell a page that the file is not there.
+// pages are open), and in the home folder keys and the files where tools keep their tokens,
+// such as ~/.ssh, ~/.npmrc and ~/.config/gh/hosts.yml. What a symlink leads to counts. A path
+// that is refused, or outside those folders, is Invalid: the same call fails again, and
+// NotFound would tell a page that the file is not there.
 //
 // file.open shows a file to the user, and tells the page nothing of it.
 var (
 	// FileStat is file.stat.
-	FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys in the home folder and Code Foundry's own data.")
+	FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.")
 	// FileRead is file.read.
 	FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage, "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
 	// FileURL is file.url.
