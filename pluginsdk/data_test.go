@@ -1,3 +1,7 @@
+//go:build go1.25
+
+// testing/synctest is newer than the Go that go.mod asks of plugins.
+
 package pluginsdk
 
 import (
