@@ -1,0 +1,211 @@
+package plugin
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// PageWatches is everything that one open page watches, as its window hears of it: on one
+// stream, however many there are. A stream for each would be a WebSocket for each, and WebKit
+// refuses the whole window another one after about two hundred.
+//
+// What one revision of a resource changes for the page, whichever fields its watches select,
+// comes out of one Take. So watches of the same resource never show two revisions of a field
+// that both have, and one that starts later begins where the others are.
+type PageWatches struct {
+	pool *resourcePool
+	// open is a watch with its arguments checked, if the page may have it.
+	open    func(PageWatch) (pageRead, error)
+	changed chan struct{}
+	over    <-chan struct{}
+
+	// The pool's lock guards the rest.
+	watches map[uint64]pageWatch
+	told    map[uint64]PageWatchValue
+}
+
+// PageWatch is a watch that a page starts. ID is the window's number for it, another one for
+// each that it ever starts.
+type PageWatch struct {
+	ID                 uint64
+	Resource, ArgsJSON string
+	// Select is as FrontendCall.Select.
+	Select []string
+}
+
+// PageWatchValue is the latest value of a watch.
+type PageWatchValue struct {
+	ID uint64
+	ResourceSnapshot
+	// Refused: the watch did not start, and this is all that there is of it.
+	Refused bool
+}
+
+type pageWatch struct {
+	key readKey
+	listener
+}
+
+var errTooManyWatches = fmt.Errorf("%w: %w", ErrFailedPrecondition,
+	pageapi.Errorf(pageapi.TooMany, "this page already has %d watches, the most it may have; end some, or watch only what is in view", maxWatches))
+
+// WatchFrontendResources is the watches of the mounted page that req names, none to begin with,
+// until ctx ends or the page does. ChangePageWatches calls them session.
+func (m *Manager) WatchFrontendResources(ctx context.Context, req FrontendCall, session string) (*PageWatches, error) {
+	g, err := m.callingPage(req)
+	if err != nil {
+		return nil, err
+	}
+	if err := m.countPageCall(g); err != nil {
+		return nil, err
+	}
+	return m.resources.page(ctx, session, resourceOwner{page: g.page}, func(w PageWatch) (pageRead, error) {
+		if _, err := m.pageOperation(g, w.Resource, true); err != nil {
+			return pageRead{}, err
+		}
+		return m.watchable(w.Resource, g.call(FrontendCall{ArgsJSON: w.ArgsJSON, Select: w.Select}))
+	})
+}
+
+// WatchArtifactResources is WatchFrontendResources for one view of a trusted HTML page. The
+// caller owns the revocable context.
+func (m *Manager) WatchArtifactResources(ctx context.Context, session string) (*PageWatches, error) {
+	return m.resources.page(ctx, session, resourceOwner{}, func(w PageWatch) (pageRead, error) {
+		if !artifactRead(m.operations[w.Resource], true) {
+			return pageRead{}, errNoArtifactResource
+		}
+		return m.watchable(w.Resource, pageCall{args: w.ArgsJSON, fields: w.Select})
+	})
+}
+
+// ChangePageWatches ends watches of the open page called session, and then starts others. One
+// that cannot start says so with its first value, and the rest go on.
+func (m *Manager) ChangePageWatches(session string, start []PageWatch, end []uint64) error {
+	p := &m.resources
+	p.mu.Lock()
+	w := p.pages[session]
+	if w == nil {
+		p.mu.Unlock()
+		return fmt.Errorf("%w: the page's watches are over", ErrNotFound)
+	}
+	for _, id := range end {
+		w.end(id)
+	}
+	p.mu.Unlock()
+	for _, watch := range start {
+		// A provider's Normalize may read the disk.
+		r, err := w.open(watch)
+		p.mu.Lock()
+		w.start(watch.ID, r, err)
+		p.mu.Unlock()
+	}
+	return nil
+}
+
+func (p *resourcePool) page(ctx context.Context, session string, owner resourceOwner, open func(PageWatch) (pageRead, error)) (*PageWatches, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := owner.over(ctx); err != nil {
+		return nil, err
+	}
+	if session == "" || p.pages[session] != nil {
+		return nil, fmt.Errorf("%w: a page's watches need a name of their own", ErrInvalidArgument)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	w := &PageWatches{pool: p, open: open, changed: make(chan struct{}, 1), over: ctx.Done(),
+		watches: make(map[uint64]pageWatch), told: make(map[uint64]PageWatchValue)}
+	if p.pages == nil {
+		p.pages = make(map[string]*PageWatches)
+	}
+	p.pages[session] = w
+	done, stop := owner.ends()
+	go func() {
+		defer cancel()
+		select {
+		case <-ctx.Done():
+		case <-done:
+		case <-stop:
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		delete(p.pages, session)
+		for id := range w.watches {
+			w.end(id)
+		}
+	}()
+	return w, nil
+}
+
+// start follows r as id, or gives id the reason why not. Caller holds the pool lock.
+func (w *PageWatches) start(id uint64, r pageRead, err error) {
+	if _, there := w.watches[id]; there || w.isOver() {
+		return
+	}
+	if err == nil && len(w.watches) >= maxWatches {
+		err = errTooManyWatches
+	}
+	if err != nil {
+		w.tell(PageWatchValue{ID: id, ResourceSnapshot: ResourceSnapshot{Err: err}, Refused: true})
+		return
+	}
+	w.watches[id] = pageWatch{key: r.key, listener: w.pool.follow(r, pageMail{w, id})}
+}
+
+// end ends id, if there is one. Caller holds the pool lock.
+func (w *PageWatches) end(id uint64) {
+	if watch, ok := w.watches[id]; ok {
+		delete(w.watches, id)
+		w.pool.leave(watch.key, watch.listener)
+	}
+	delete(w.told, id) // of one that was refused
+}
+
+func (w *PageWatches) isOver() bool {
+	select {
+	case <-w.over:
+		return true
+	default:
+		return false
+	}
+}
+
+func (w *PageWatches) tell(v PageWatchValue) {
+	w.told[v.ID] = v
+	select {
+	case w.changed <- struct{}{}:
+	default:
+	}
+}
+
+// pageMail is the mailbox of one of a page's watches. All of them are emptied together.
+type pageMail struct {
+	page *PageWatches
+	id   uint64
+}
+
+func (m pageMail) put(s ResourceSnapshot) {
+	m.page.tell(PageWatchValue{ID: m.id, ResourceSnapshot: s})
+}
+
+func (m pageMail) end() { delete(m.page.told, m.id) }
+
+// Changed is sent to when there may be something to Take.
+func (w *PageWatches) Changed() <-chan struct{} { return w.changed }
+
+// Over is closed when the page has ended, and everything that it watches.
+func (w *PageWatches) Over() <-chan struct{} { return w.over }
+
+// Take is the latest value of each watch that has another one than when it was last taken, the
+// oldest watch first.
+func (w *PageWatches) Take() []PageWatchValue {
+	w.pool.mu.Lock()
+	defer w.pool.mu.Unlock()
+	out := slices.SortedFunc(maps.Values(w.told), func(a, b PageWatchValue) int { return cmp.Compare(a.ID, b.ID) })
+	clear(w.told)
+	return out
+}

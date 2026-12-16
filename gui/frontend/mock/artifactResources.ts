@@ -2,9 +2,10 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { isArtifactRead } from "../src/api/artifactReads";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
-import type { ArtifactResourceQuery, HoldArtifactRequest } from "../src/gen/codefoundry/v1/page_pb";
+import type { ArtifactResourceQuery, HoldArtifactRequest, WatchArtifactResourcesRequest } from "../src/gen/codefoundry/v1/page_pb";
 import { pageReadRefused } from "./pageReadFailed";
 import { pageResource, watchPageResource, type PageCaller } from "./pageResources";
+import { watchPage } from "./pageWatches";
 import type { World } from "./world";
 
 type ArtifactDocument = Pick<ArtifactResourceQuery, "path" | "artifactId" | "documentId">;
@@ -26,11 +27,11 @@ export function authorized<T extends ArtifactDocument>(
 
 const refused = () => new ConnectError("refused", Code.PermissionDenied);
 
-function caller(world: World, q: ArtifactResourceQuery | undefined, watch: boolean): PageCaller {
+function caller(world: World, q: ArtifactDocument & { resource: string; viewId?: string } | undefined, watch: boolean): PageCaller {
   if (!isArtifactRead(q?.resource ?? "", watch)) throw pageReadRefused("unavailable artifact resource");
   if (!authorized(world, q)) throw refused();
   // A page can lose its trust while it reads.
-  return { path: q.path, view: viewKey(q, q.viewId), check: () => { if (!authorized(world, q)) throw refused(); } };
+  return { path: q.path, view: viewKey(q, q.viewId ?? ""), check: () => { if (!authorized(world, q)) throw refused(); } };
 }
 
 export async function artifactResource(world: World, q: ArtifactResourceQuery | undefined, signal: AbortSignal): Promise<string> {
@@ -39,6 +40,11 @@ export async function artifactResource(world: World, q: ArtifactResourceQuery | 
 
 export async function* watchArtifactResource(world: World, q: ArtifactResourceQuery | undefined, signal: AbortSignal) {
   yield* watchPageResource(world, caller(world, q, true), q as ArtifactResourceQuery, signal);
+}
+
+export async function* watchArtifactResources(world: World, q: WatchArtifactResourcesRequest, signal: AbortSignal) {
+  if (!authorized(world, q)) throw refused();
+  yield* watchPage(world, q.session, resource => caller(world, { ...q, resource }, true), signal);
 }
 
 const viewKey = (doc: ArtifactDocument, view: string) => JSON.stringify([doc.path, doc.artifactId, doc.documentId, view]);

@@ -37,7 +37,6 @@ import { toUiContext, type UiContextView } from "./command";
 import type { BarsData, StatsData } from "./pluginCharts";
 import type { TableData } from "./pluginTable";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { streamedFailure, type PageFailure } from "./pageFailure";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { ms } from "./timestamp";
 
@@ -1061,19 +1060,6 @@ export interface PageErrorReport { message: string; failed: boolean; count: numb
 export async function reportPageErrors(page: { instance: string; preferencesId: string; version: number }, errors: readonly PageErrorReport[]): Promise<void> {
   const c = await daemon.client(PluginService);
   await c.reportPageErrors({ ...page, version: BigInt(page.version), errors: [...errors] }, { timeoutMs: 15000 });
-}
-
-export type ResourceResultView = { ok: true; data: unknown } | ({ ok: false } & PageFailure);
-
-export async function* watchFrontendResource(req: {
-  instance: string; binding: string; version: number; resource: string; argsJson: string; select?: string[];
-}, signal: AbortSignal): AsyncGenerator<ResourceResultView | Heartbeat> {
-  const c = await daemon.client(PluginService);
-  for await (const msg of c.watchFrontendResource({ ...req, version: BigInt(req.version) }, { signal })) {
-    if (msg.heartbeat) yield HEARTBEAT;
-    else if (msg.error) yield streamedFailure(msg);
-    else yield { ok: true, data: JSON.parse(msg.dataJson) as unknown };
-  }
 }
 
 export interface FrontendEventView { event: unknown; snapshot: boolean }

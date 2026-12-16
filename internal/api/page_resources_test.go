@@ -48,6 +48,10 @@ func (p *artifactProvider) WatchArtifactResource(ctx context.Context, viewer, na
 	return p.events, nil
 }
 
+func (p *artifactProvider) WatchArtifactResources(context.Context, string) (*plugin.PageWatches, error) {
+	return nil, plugin.ErrFailedPrecondition
+}
+
 func TestArtifactResourceDelivery(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()

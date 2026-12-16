@@ -88,8 +88,8 @@ return <>
 
 `useFileUrl({ path })` has the address for what is shown, and another one after a change:
 `<img src={file.data?.url} onError={file.onError} />`. `onError` asks once more for each
-revision, as an address ends when Code Foundry restarts. Each of these hooks holds one of the
-page's 16 watches. Images in `Markdown` hold none.
+revision, as an address ends when Code Foundry restarts. All of these hooks for one file share
+one of the page's watches. Images in `Markdown` hold none.
 
 ## Images, PDFs, video and audio
 

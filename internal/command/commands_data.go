@@ -82,7 +82,7 @@ func RegisterData(r *Registry, b DataBackend) error {
 		Command{
 			Name: "data.read", Title: "Read Data", Category: "Data", ReadOnly: true, NoPalette: true, NoKeybinding: true,
 			Description: "Read one of the app's resources (code-foundry data list) as JSON: what pages and plugins read, with the same arguments and fields. " +
-				"A failure says its code: invalid, not-found, changed, unavailable, too-large or failed.",
+				"A failure says its code: invalid, not-found, changed, unavailable, too-large, too-many or failed.",
 			Args: dataArgs(),
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				if b == nil {

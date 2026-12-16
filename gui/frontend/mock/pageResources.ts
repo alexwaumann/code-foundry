@@ -24,10 +24,16 @@ export interface PageCaller {
 }
 interface Query { resource: string; argsJson: string; prefetch?: boolean; select?: string[] }
 
-export async function pageResource(world: World, { path, view, check, thread }: PageCaller, { resource, argsJson, prefetch, select }: Query, signal: AbortSignal): Promise<string> {
-  check();
+export async function pageResource(world: World, caller: PageCaller, { resource, argsJson, prefetch, select }: Query, signal: AbortSignal): Promise<string> {
+  caller.check();
   if (prefetch && !pageOperations.get(resource)?.prefetch) throw pageReadRefused(`${resource} cannot be prefetched`);
   const selected = declaredSelection(resource, select);
+  const value = await wholeValue(world, caller, { resource, argsJson }, signal);
+  // A prefetch has no data, and the mock keeps none: its reads take no time.
+  return prefetch ? "" : JSON.stringify(selected(value));
+}
+
+async function wholeValue(world: World, { path, view, check, thread }: PageCaller, { resource, argsJson }: Query, signal: AbortSignal): Promise<unknown> {
   const args = declaredArgs(resource, argsJson);
   const answer = pageReads.get(resource);
   if (!answer) throw pageReadFailed(`${resource} is unavailable`);
@@ -39,20 +45,40 @@ export async function pageResource(world: World, { path, view, check, thread }: 
   check();
   // oxlint-disable-next-line typescript/only-throw-error
   if (failure) throw failure;
-  // A prefetch has no data, and the mock keeps none: its reads take no time.
-  return prefetch ? "" : JSON.stringify(selected(declaredResult(resource, value)));
+  return declaredResult(resource, value);
 }
 
 /** Gives a value only when what the watch selects of it, or the error, is another than before. */
 export async function* watchPageResource(world: World, caller: PageCaller, query: Query, signal: AbortSignal) {
+  caller.check();
+  const selected = declaredSelection(query.resource, query.select);
   let previous: string | undefined;
-  for await (const reason of changes(world, query.resource, signal)) {
-    void reason;
-    const update = await watched(world, caller, query, signal);
+  for await (const read of watchWhole(world, caller, query, signal)) {
+    const update = "error" in read ? read : { dataJson: JSON.stringify(selected(read.value)) };
     const said = JSON.stringify(update);
     if (said !== previous) yield update;
     previous = said;
   }
+}
+
+/** The whole value of a watch each time that it may be another one. One that cannot be read is an update too, unless the arguments are refused. */
+export async function* watchWhole(world: World, caller: PageCaller, query: Query, signal: AbortSignal): AsyncGenerator<{ value: unknown } | { error: string; code: string }> {
+  for await (const reason of changes(world, query.resource, signal)) {
+    void reason;
+    try {
+      yield { value: await wholeValue(world, caller, query, signal) };
+    } catch (err) {
+      const failure = pageFailureOf(err);
+      if (!failure || failure.refused) throw err;
+      yield { error: failure.error, code: failure.code };
+    }
+  }
+}
+
+/** What a page hears of an error, if it is one for pages. */
+export function pageFailureOf(err: unknown) {
+  const code = err instanceof ConnectError ? err.findDetails(PageReadFailureSchema)[0]?.code : undefined;
+  return code && err instanceof ConnectError ? { error: err.rawMessage, code, refused: err.code === Code.InvalidArgument } : null;
 }
 
 /** The reasons to read a watch's value, first at once (the provider's Changes). */
@@ -69,15 +95,4 @@ async function* changes(world: World, resource: string, signal: AbortSignal) {
   // As the daemon, a file is asked for every second, and only another answer is news.
   if (resource === "file.stat") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
   yield* reasons.subscribe(signal, [null]);
-}
-
-/** A read of a watch. One that fails is an update too, unless the arguments are refused. */
-async function watched(world: World, caller: PageCaller, query: Query, signal: AbortSignal) {
-  try {
-    return { dataJson: await pageResource(world, caller, query, signal) };
-  } catch (err) {
-    const code = err instanceof ConnectError ? err.findDetails(PageReadFailureSchema)[0]?.code : undefined;
-    if (!code || !(err instanceof ConnectError) || err.code === Code.InvalidArgument) throw err;
-    return { error: err.rawMessage, code };
-  }
 }

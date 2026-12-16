@@ -975,7 +975,13 @@ describe("bridge.js: cf.read and cf.watch", () => {
     h.answer(h.sent("cf:watch")[0], ok({ title: "Three" }));
     expect([a, b, c].map((fn) => fn.mock.calls.length)).toEqual([2, 2, 2]);
     expect(h.sent("cf:unwatch")).toEqual([]);
+    // One that comes back in the same task, as React's StrictMode does, keeps the watch.
     stopC();
+    const stopD = h.cf.watch("pr.detail", { repo: "o/r", number: 7 }, c, { select: ["number", "title"] });
+    await flush();
+    expect(h.sent("cf:unwatch")).toEqual([]);
+    stopD();
+    await flush();
     expect(h.sent("cf:unwatch").map((m) => m.id)).toEqual([h.sent("cf:watch")[0]?.id]);
   });
 
@@ -1007,18 +1013,61 @@ describe("bridge.js: cf.read and cf.watch", () => {
     expect(b.mock.calls).toEqual([[ok({})]]);
   });
 
-  it("takes 16 different watches, and another once one stopped", async () => {
+  it("has every value of a message in place before it tells of one, and keeps an equal one the same object", async () => {
     const h = open();
-    const stops = Array.from({ length: 16 }, (_, number) => h.cf.watch("pr.detail", { number }, () => {}));
+    const latest: Record<string, unknown> = {};
+    const seen: unknown[] = [];
+    const follow = (name: string, select: string[]) => h.cf.watch("pr.detail", {}, (r: Result) => {
+      latest[name] = r;
+      h.cf.watch("pr.detail", {}, (now: unknown) => { seen.push([name, now]); }, { select: ["title"] });
+    }, { select });
+    follow("state", ["state"]);
+    h.cf.watch("pr.detail", {}, (r: Result) => { latest.title = r; }, { select: ["title"] });
+    await flush();
+    const [state, title] = h.sent("cf:watch").map((m) => m.id);
+    const say = (text: string) => { h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: state, result: ok({ state: text }) }, { id: title, result: ok({ title: text }) }] }); };
+    say("one");
+    // Who joins from within the first one's callback gets the new title, and the old one never.
+    await flush();
+    expect(seen).toEqual([["state", ok({ title: "one" })]]);
+    const before = latest.title as { data: unknown };
+    say("one");
+    expect(latest.title).not.toBe(before);
+    expect((latest.title as { data: unknown }).data).toBe(before.data);
+  });
+
+  it("asks again only for a watch that the app says is over", async () => {
+    const h = open();
+    const failed = { ok: false, code: "unavailable", error: "offline" };
+    const [a, b, c] = [vi.fn(), vi.fn(), vi.fn()];
+    h.cf.watch("git.changes", {}, a);
+    await flush();
+    const say = (ended: boolean) => { h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: h.sent("cf:watch").at(-1)?.id, result: failed, ...(ended && { ended }) }] }); };
+    say(false);
+    h.cf.watch("git.changes", {}, b);
+    await flush();
+    expect(b.mock.calls).toEqual([[failed]]);
+    expect(h.sent("cf:watch")).toHaveLength(1);
+    say(true);
+    h.cf.watch("git.changes", {}, c);
+    await flush();
+    expect(h.sent("cf:watch")).toHaveLength(2);
+    expect(c).not.toHaveBeenCalled();
+  });
+
+  it("takes a thousand different watches, and another once one stopped", async () => {
+    const h = open();
+    const stops = Array.from({ length: 1000 }, (_, number) => h.cf.watch("pr.detail", { number }, () => {}));
     const extra = vi.fn();
-    h.cf.watch("pr.detail", { number: 16 }, extra);
+    h.cf.watch("pr.detail", { number: 1000 }, extra);
     await flush();
-    expect(extra.mock.calls).toEqual([[{ ok: false, code: "invalid", error: expect.stringContaining("16") as unknown }]]);
-    expect(h.sent("cf:watch")).toHaveLength(16);
+    expect(extra.mock.calls).toEqual([[{ ok: false, code: "too-many", error: expect.stringContaining("1000 watches") as unknown }]]);
+    expect(h.sent("cf:watch")).toHaveLength(1000);
     stops[0]?.();
-    h.cf.watch("pr.detail", { number: 16 }, extra);
+    h.cf.watch("pr.detail", { number: 1000 }, extra);
     await flush();
-    expect(h.sent("cf:watch")).toHaveLength(17);
+    expect(extra).toHaveBeenCalledOnce();
+    expect(h.sent("cf:watch")).toHaveLength(1001);
   });
 
   it("lets the others hear when one listener throws, and needs a function", async () => {

@@ -49,6 +49,24 @@ type pageCaller struct {
 // the command, before any lookup in
 // shared caches. A restart can reuse an instance name and revision.
 func (m *Manager) authorizePage(req FrontendCall) (pageCaller, error) {
+	g, err := m.callingPage(req)
+	if err != nil {
+		return pageCaller{}, err
+	}
+	if g.op, err = m.pageOperation(g, req.Command, req.ReadOnly); err != nil {
+		return pageCaller{}, err
+	}
+	// The window limits prefetches, and they take nothing from the calls the page needs.
+	if !req.Prefetch {
+		if err := m.countPageCall(g); err != nil {
+			return pageCaller{}, err
+		}
+	}
+	return g, nil
+}
+
+// callingPage is the page that req names, if it is still the one mounted.
+func (m *Manager) callingPage(req FrontendCall) (pageCaller, error) {
 	in := m.surf.lookup(req.Instance)
 	if in == nil {
 		return pageCaller{}, staleVersionError{}
@@ -61,26 +79,32 @@ func (m *Manager) authorizePage(req FrontendCall) (pageCaller, error) {
 		return pageCaller{}, staleVersionError{}
 	}
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	e := m.entries[in.plugin]
 	if e == nil || e.state != StateRunning || e.actor == nil || e.actor.frontend != pg.owner {
-		m.mu.Unlock()
 		return pageCaller{}, staleVersionError{}
 	}
-	a := e.actor
-	m.mu.Unlock()
-	allowed := pg.Commands
-	if req.ReadOnly {
-		allowed = pg.Reads
+	return pageCaller{in: in, page: pg, actor: e.actor, uctx: uctx}, nil
+}
+
+// pageOperation is the operation called name, if g's page may run it.
+func (m *Manager) pageOperation(g pageCaller, name string, readOnly bool) (pageapi.Operation, error) {
+	allowed := g.page.Commands
+	if readOnly {
+		allowed = g.page.Reads
 	}
-	op, ok := m.operations[req.Command]
-	if !ok || (op.Kind == pageapi.Read) != req.ReadOnly || !slices.Contains(allowed, req.Command) || (op.Needs == pageapi.LinkedThread && uctx.ThreadID == "") {
-		return pageCaller{}, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, req.Command)
+	op, ok := m.operations[name]
+	if !ok || (op.Kind == pageapi.Read) != readOnly || !slices.Contains(allowed, name) || (op.Needs == pageapi.LinkedThread && g.uctx.ThreadID == "") {
+		return op, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, name)
 	}
-	// The window limits prefetches, and they take nothing from the calls the page needs.
-	if !req.Prefetch && !a.pageCalls.allow(m.opts.Now(), 32) {
-		return pageCaller{}, fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "too many plugin page commands"))
+	return op, nil
+}
+
+func (m *Manager) countPageCall(g pageCaller) error {
+	if !g.actor.pageCalls.allow(m.opts.Now(), 32) {
+		return fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.Unavailable, "too many plugin page commands"))
 	}
-	return pageCaller{in: in, page: pg, actor: a, uctx: uctx, op: op}, nil
+	return nil
 }
 
 // call is req as its provider gets it.

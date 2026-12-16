@@ -226,6 +226,16 @@ func (s *Surfaces) WatchFrontendResource(ctx context.Context, req plugin.Fronten
 	return s.Resource(ctx, req)
 }
 
+// WatchFrontendResources implements plugin.Surfaces. No page of the fake watches several.
+func (s *Surfaces) WatchFrontendResources(context.Context, plugin.FrontendCall, string) (*plugin.PageWatches, error) {
+	return nil, plugin.ErrFailedPrecondition
+}
+
+// ChangePageWatches implements plugin.Surfaces.
+func (s *Surfaces) ChangePageWatches(string, []plugin.PageWatch, []uint64) error {
+	return plugin.ErrNotFound
+}
+
 func (s *Surfaces) RequestPageBackend(ctx context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error) {
 	if s.Backend == nil {
 		return nil, plugin.ErrFailedPrecondition

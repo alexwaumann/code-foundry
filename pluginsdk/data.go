@@ -220,7 +220,7 @@ func DataError(code pageapi.ErrorCode, text string) *Error {
 		e.Code = CodeInvalidParams
 	case pageapi.NotFound:
 		e.Code = CodeNotFound
-	case pageapi.Unavailable:
+	case pageapi.Unavailable, pageapi.TooMany:
 		e.Code = CodeUnavailable
 	}
 	e.Data = json.RawMessage(fmt.Sprintf(`{"code":%q}`, string(code)))

@@ -367,7 +367,7 @@ import { withHeartbeats } from "./heartbeat";
 import { SlowSubscriberError } from "./hub";
 import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
-import { watchArtifactResource } from "./artifactResources";
+import { watchArtifactResource, watchArtifactResources } from "./artifactResources";
 import { areaService } from "./areas";
 import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setGone, setMockFiles, setWrittenUnder, treeChildren } from "./filesystem";
 import { TreeWindows } from "./treeWindow";
@@ -641,6 +641,7 @@ function routes(base: ConnectRouter): void {
     ...areaService(PageService, world, {
       proxyFetch: (req, ctx) => (world.pages.checkFetch(req), mockProxyFetch(req, ctx.signal)),
     }),
+    watchArtifactResources: (req, ctx) => tracked("PageService/WatchArtifactResources", watchArtifactResources(world, req, ctx.signal)),
     watchArtifactResource: (req, ctx) => tracked("PageService/WatchArtifactResource", watchArtifactResource(world, req.query, ctx.signal)),
   });
   // GhService is mock/areas/github.ts's.

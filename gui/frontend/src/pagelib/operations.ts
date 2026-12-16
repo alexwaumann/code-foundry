@@ -7,6 +7,7 @@ export type PageErrorCode =
   | "changed"
   | "unavailable"
   | "too-large"
+  | "too-many"
   | "failed";
 
 /** The reads a page can also watch. */

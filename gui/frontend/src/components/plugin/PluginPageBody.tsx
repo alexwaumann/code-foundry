@@ -3,6 +3,7 @@ import { pageCachePolicy, useCacheablePage } from "@/shell/pageCache";
 import { frameNonce } from "@/lib/bridge";
 import { bindTabMenu, parseMenu, type PageMenuItem } from "./tabMenu";
 import { PageStreams } from "./pageStreams";
+import { PageWatches } from "./pageWatches";
 import { PagePrefetches } from "./pagePrefetches";
 import { PageFetches } from "./pageFetch";
 import { credentialArgs } from "./credentialArgs";
@@ -15,8 +16,9 @@ import { usePageReport } from "./usePageReport";
 import { useReviewPreferences } from "./reviewPreferences";
 import { navigationAsks } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
-import { callFrontend, getFrontendSnapshot, requestPageBackend, watchFrontendEvents, watchFrontendResource, type ResourceResultView, type FrontendEventView, type PluginPage } from "@/api/plugin";
+import { callFrontend, getFrontendSnapshot, requestPageBackend, watchFrontendEvents, type FrontendEventView, type PluginPage } from "@/api/plugin";
 import { pageFailure } from "@/api/pageFailure";
+import { watchFrontendResources } from "@/api/pageWatches";
 import { errorMessage, runStream } from "@/api/stream";
 import { NativePage, type PageHandle, type PageMessage } from "@/components/files/NativePage";
 import { focusOwnPane, forwardFrameChord, replayKey } from "@/components/files/frameInput";
@@ -201,13 +203,14 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       else handle.current?.post({ type: "cf:view:response", id: seq, result: { ok: false, reason: "cancelled", error: "Action cancelled" } }, "*");
     }
   }, [hidden, feeds, fetches, prefetches, background]);
-  const resources = useRef(new Map<number, () => void>());
+  const mounted = useRef({ instance, binding: id ?? "", version });
+  useLayoutEffect(() => { mounted.current = { instance, binding: id ?? "", version }; });
+  const resources = useRef<PageWatches>(undefined);
   const streams = useRef(new Map<string, () => void>());
   const endCalls = useCallback(() => {
     for (const stop of streams.current.values()) stop();
     streams.current.clear();
-    for (const stop of resources.current.values()) stop();
-    resources.current.clear();
+    resources.current?.clear();
     for (const call of calls.current.values()) call.controller.abort();
     calls.current.clear();
     fetches.stop();
@@ -466,8 +469,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
     if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead" || msg.type === "cf:view:cancelInvoke") {
       if (typeof msg.id !== "number") return;
       if (msg.type === "cf:view:unwatchResource") {
-        resources.current.get(msg.id)?.();
-        resources.current.delete(msg.id);
+        resources.current?.remove(msg.id);
       } else {
         const call = calls.current.get(msg.id);
         if (call && call.readOnly === (msg.type === "cf:view:cancelRead")) {
@@ -496,7 +498,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || calls.current.has(seq)) return;
       const watch = msg.type === "cf:view:watchResource";
       const hostRead = watch || msg.type === "cf:view:read";
-      if (resources.current.has(seq)) return;
+      if (resources.current?.has(seq)) return;
       const respond = (result: object) => {
         if (handle.current === port) port.post({ type: watch ? "cf:view:resource" : "cf:view:response", id: seq, result }, "*");
       };
@@ -513,7 +515,7 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
         ? input && (readOnly || !hidden) && !capture && /^[A-Za-z0-9._-]{1,128}$/.test(command)
         : allowed?.includes(command));
       if (!id || !permitted ||
-        (hidden && !readOnly) || (!readOnly && (capture || !(credential || dictate ? port.present() : gesture()))) || (watch ? resources.current.size >= 16 : calls.current.size >= 8) ||
+        (hidden && !readOnly) || (!readOnly && (capture || !(credential || dictate ? port.present() : gesture()))) || (!watch && calls.current.size >= 8) ||
         entry?.phase !== "live" || entry.error || entry.instance !== instance ||
         entry.view?.page?.preferencesId !== id || entry.version !== version || msg.version !== version ||
         !args || typeof args !== "object" || Array.isArray(args)) {
@@ -527,21 +529,18 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
       }
       const argsJson = JSON.stringify(args);
       const request = { instance, binding: id, version, argsJson, ...fields };
-      // Captures settle on a single snapshot. Live subscriptions reconnect
-      // only as long as this exact document is mounted.
-      if (watch && !capture) {
-        resources.current.set(seq, feeds.subscribe(() => runStream<ResourceResultView>({
-          open: signal => watchFrontendResource({ ...request, resource: command }, signal),
-          onEvent: respond,
-          onError: err => { respond({ ok: false, ...pageFailure(err) }); },
-        })));
+      // A page in a capture draws the first value of each and takes no other (pageClient.js).
+      if (watch) {
+        resources.current ??= new PageWatches(feeds, {
+          open: (session, signal) => watchFrontendResources(mounted.current, session, signal),
+          tell: values => { handle.current?.post({ type: "cf:view:resource", values }, "*"); },
+        });
+        resources.current.add({ id: seq, resource: command, argsJson, ...fields });
         return;
       }
       const controller = new AbortController();
-      const cancel = () => { controller.abort(); };
       const asks = msg.type === "cf:view:invoke" ? navigationAsks(command) : undefined;
-      if (watch) resources.current.set(seq, cancel);
-      else calls.current.set(seq, { controller, readOnly, asks });
+      calls.current.set(seq, { controller, readOnly, asks });
       const promise = windowPrompt ? windowDialog.open(command, args, controller.signal)
         : dictate ? dictation.start(controller.signal) : input?.url
         ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
@@ -569,7 +568,6 @@ function DocumentBody({ page, version, identity, tabId, provider, location, setL
           if (!controller.signal.aborted) respond({ ok: false, reason: "failed", ...(hostRead ? pageFailure(err) : { error: errorMessage(err) }) });
         })
         .finally(() => {
-          if (resources.current.get(seq) === cancel) resources.current.delete(seq);
           if (calls.current.get(seq)?.controller === controller) calls.current.delete(seq);
         });
       return;

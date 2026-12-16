@@ -4,8 +4,7 @@
  * calls. The page is named by its path alone (internal/store/page ArtifactDocument), so an edit
  * ends nothing here: the frame loads the page again.
  */
-import type { ArtifactResult } from "@/api/artifactResources";
-import { frameNonce, type CallId } from "@/lib/bridge";
+import { frameNonce, type CallId, type ResourceValue } from "@/lib/bridge";
 import { ArtifactResources } from "./artifactResources";
 
 /** A read or a watch, as the bridge heard it. */
@@ -25,8 +24,8 @@ export interface FramedResources {
   close: () => void;
 }
 
-/** `lost` hears that the page at `path` (PageAccess.path) is not trusted any more. */
-export function framedResources(path: string, answer: (id: CallId, result: ArtifactResult) => void, lost: () => void): FramedResources {
+/** `answer` hears together what came together. `lost` hears that the page at `path` (PageAccess.path) is not trusted any more. */
+export function framedResources(path: string, answer: (values: ResourceValue[]) => void, lost: () => void): FramedResources {
   let last = 0;
   const calls = new Map<number, { id: CallId; kind: ResourceCall["kind"] }>();
   const numbers = new Map<CallId, number>();
@@ -35,11 +34,15 @@ export function framedResources(path: string, answer: (id: CallId, result: Artif
     id: frameNonce(),
     present: () => false,
     post: (data) => {
-      const { id: number, result } = data as { id: number; result: ArtifactResult };
-      const call = calls.get(number);
-      if (!call) return;
-      if (call.kind === "read") forget(call.id);
-      answer(call.id, result);
+      type Value = Omit<ResourceValue, "id"> & { id: number };
+      const one = data as Value & { values?: Value[] };
+      const values = (one.values ?? [{ id: one.id, result: one.result }]).flatMap((value): ResourceValue[] => {
+        const call = calls.get(value.id);
+        if (!call) return [];
+        if (call.kind === "read") forget(call.id);
+        return [{ ...value, id: call.id }];
+      });
+      if (values.length) answer(values);
     },
   }, lost);
   const forget = (id: CallId) => {

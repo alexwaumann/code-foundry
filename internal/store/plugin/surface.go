@@ -209,6 +209,10 @@ type Surfaces interface {
 	WatchFrontendEvents(ctx context.Context, instance string, version uint64, source string) (<-chan FeedEvent, error)
 	// FrontendSnapshot reads the initial events of one source.
 	FrontendSnapshot(ctx context.Context, instance string, version uint64, binding, source string) ([]json.RawMessage, error)
+	// WatchFrontendResources is what a page watches, all of it, and ChangePageWatches says what
+	// that is.
+	WatchFrontendResources(ctx context.Context, req FrontendCall, session string) (*PageWatches, error)
+	ChangePageWatches(session string, start []PageWatch, end []uint64) error
 	// WatchFrontendResource shares the live snapshot of a read.
 	WatchFrontendResource(ctx context.Context, req FrontendCall) (<-chan ResourceSnapshot, error)
 	// RequestPageBackend sends one declared request to the page's own executable.

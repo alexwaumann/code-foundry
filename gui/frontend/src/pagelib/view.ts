@@ -3,7 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useSyncExternalStore }
 import type { SetStateAction } from "react";
 import { client } from "./client";
 import type { PatchFile } from "./patch";
-import { sameSelection, type FieldPath, type Selected } from "./select";
+import type { FieldPath, Selected } from "./select";
 export type { FieldPath, Selected } from "./select";
 export { phraseAtCaret } from "@/lib/phraseAtCaret";
 export { parsePullRequestUrl, type PullRequestUrl } from "@/lib/prUrl";
@@ -334,7 +334,8 @@ export interface ViewClient {
    * Calls back with the current value and again when it changes. Returns what stops it. Behind
    * another tab it stops after some seconds, and gives its value again once the tab is back, also
    * one that has the same `revision` as before. With `select` the value has only those fields, and
-   * it is called only when one of them changed.
+   * it is called only when one of them changed. Every listener of the same resource, arguments and
+   * fields gets the same object, so never change it in place.
    */
   watch<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(
     name: K, args: PageResources[K][0], listener: (result: ResourceResult<Selected<PageResources[K][1], P>>) => void, options?: SelectOptions<P>,
@@ -404,30 +405,23 @@ export function useView<Model = ViewContext, Location = ViewLocation>(): Snapsho
  * A new key starts empty. A transient error preserves the last value for
  * the same key. Pass null to suspend a subscription.
  *
+ * Components that ask for the same resource, arguments and fields share one watch and the same
+ * `data`, so never change it in place. Whatever fields each of them selects, all show a change of
+ * the resource in one commit. One that mounts later begins with the value that is there.
+ *
  * With `select` the data has only those fields, and the component renders again only when one of
  * them changed. The list may be written in the call: the same fields are the same key.
  */
 export function useResource<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(
   name: K, args: PageResources[K][0] | null, select?: readonly P[],
 ) {
-  type Data = Selected<PageResources[K][1], P>;
-  type State = { loading: boolean; data?: Data; error?: string; code?: PageErrorCode };
-  const key = JSON.stringify(args);
-  const fields = sameSelection(select);
-  const store = useMemo(() => {
-    const query = JSON.parse(key) as PageResources[K][0] | null;
-    const options = fields ? { select: JSON.parse(fields) as P[] } : undefined;
-    let state: State = { loading: query !== null };
-    return {
-      get: () => state,
-      subscribe: (notify: () => void) => query === null ? () => {} : client.watch(name, query, result => {
-        state = result.ok ? { loading: false, data: result.data } : { ...(result.revoked ? {} : state), loading: false, error: result.error, code: result.code };
-        notify();
-      }, options),
-    };
-  }, [name, key, fields]);
-  return useSyncExternalStore(store.subscribe, store.get);
+  type State = { loading: boolean; data?: Selected<PageResources[K][1], P>; error?: string; code?: PageErrorCode };
+  const key = args && client.watchKey(name, args, select);
+  const store = useMemo(() => key === null ? suspended : client.watched(key), [key]);
+  return useSyncExternalStore(store.subscribe, store.get as () => State);
 }
+const nothing = { loading: false };
+const suspended = { get: () => nothing, subscribe: () => () => {} };
 
 /** Save a small JSON preference for this target across reopens. The setter stays with the target
  * it was rendered for, so a view can still save while it unmounts because of another one. */

@@ -1,0 +1,152 @@
+/** Everything that one page watches, on one stream (internal/store/plugin page_watches.go). */
+import { Code, ConnectError } from "@connectrpc/connect";
+import type { ChangePageWatchesRequest, PageWatch } from "../src/gen/codefoundry/v1/plugin_pb";
+import { pageReadFailed } from "./pageReadFailed";
+import { pageFailureOf, watchWhole, type PageCaller } from "./pageResources";
+import { declaredArgs, declaredSelection } from "./pageResults";
+import type { World } from "./world";
+
+/** resources.go maxWatches. */
+const maxWatches = 1000;
+
+interface Value { id: bigint; dataJson?: string; error?: string; code?: string; refused?: boolean }
+interface Watch { id: bigint; feed: Feed; selected: (value: unknown) => unknown; said?: string }
+/** One resource with its arguments, read once for all of the page's watches of it. */
+interface Feed { key: string; stop: AbortController; watches: Set<Watch>; latest?: { value: unknown } | { error: string; code: string } }
+
+const sessions = new WeakMap<World, Map<string, Session>>();
+const sessionsOf = (world: World) => {
+  const of = sessions.get(world) ?? new Map<string, Session>();
+  sessions.set(world, of);
+  return of;
+};
+
+class Session {
+  private readonly watches = new Map<bigint, Watch>();
+  private readonly feeds = new Map<string, Feed>();
+  private readonly told = new Map<bigint, Value>();
+  private wake: (() => void) | undefined;
+  private over: { err?: unknown } | undefined;
+
+  constructor(private readonly world: World, private readonly caller: (resource: string) => PageCaller) {}
+
+  change({ start, end }: Pick<ChangePageWatchesRequest, "start" | "end">) {
+    for (const id of end) this.end(id);
+    for (const watch of start) this.start(watch);
+  }
+
+  private start({ id, resource, argsJson, select }: PageWatch) {
+    if (this.watches.has(id)) return;
+    try {
+      const caller = this.caller(resource);
+      const selected = declaredSelection(resource, select);
+      const key = JSON.stringify([resource, declaredArgs(resource, argsJson)]);
+      if (this.watches.size >= maxWatches) throw pageReadFailed(`this page already has ${String(maxWatches)} watches, the most it may have; end some, or watch only what is in view`, "too-many");
+      const there = this.feeds.get(key);
+      const feed: Feed = there ?? { key, stop: new AbortController(), watches: new Set() };
+      const watch: Watch = { id, feed, selected };
+      this.watches.set(id, watch);
+      feed.watches.add(watch);
+      if (feed.latest) this.tell(watch, feed.latest);
+      if (there) return;
+      this.feeds.set(key, feed);
+      void this.follow(feed, caller, { resource, argsJson });
+    } catch (err) {
+      this.refuse(id, err);
+    }
+  }
+
+  private async follow(feed: Feed, caller: PageCaller, query: { resource: string; argsJson: string }) {
+    try {
+      // All that one value changes is told here at once, so it goes out in one message.
+      for await (const read of watchWhole(this.world, caller, query, feed.stop.signal)) {
+        feed.latest = read;
+        for (const watch of feed.watches) this.tell(watch, read);
+      }
+      // As the daemon's own streams, when it goes away.
+      if (!feed.stop.signal.aborted) this.finish();
+    } catch (err) {
+      if (feed.stop.signal.aborted) return;
+      for (const watch of [...feed.watches]) {
+        this.end(watch.id);
+        this.refuse(watch.id, err);
+      }
+    }
+  }
+
+  private tell(watch: Watch, read: NonNullable<Feed["latest"]>) {
+    const value = "error" in read ? read : { dataJson: JSON.stringify(watch.selected(read.value)) };
+    const said = JSON.stringify(value);
+    if (said === watch.said) return;
+    watch.said = said;
+    this.told.set(watch.id, { id: watch.id, ...value });
+    this.wake?.();
+  }
+
+  /** An error that is none for a page, as when it lost its trust, is the end of them all. */
+  private refuse(id: bigint, err: unknown) {
+    const failure = pageFailureOf(err);
+    if (!failure) {
+      this.finish(err);
+      return;
+    }
+    this.told.set(id, { id, error: failure.error, code: failure.code, refused: true });
+    this.wake?.();
+  }
+
+  private end(id: bigint) {
+    const watch = this.watches.get(id);
+    this.told.delete(id);
+    if (!watch) return;
+    this.watches.delete(id);
+    watch.feed.watches.delete(watch);
+    if (watch.feed.watches.size) return;
+    this.feeds.delete(watch.feed.key);
+    watch.feed.stop.abort();
+  }
+
+  finish(err?: unknown) {
+    this.over ??= { err };
+    for (const id of [...this.watches.keys()]) this.end(id);
+    this.wake?.();
+  }
+
+  async *values() {
+    yield { values: [] };
+    for (;;) {
+      if (!this.told.size && !this.over) await new Promise<void>(resolve => { this.wake = resolve; });
+      if (this.over) {
+        if (this.over.err) throw this.over.err as Error;
+        return;
+      }
+      const values = [...this.told.values()].sort((a, b) => Number(a.id - b.id));
+      this.told.clear();
+      if (values.length) yield { values };
+    }
+  }
+}
+
+/** `caller` says who asks for a resource, or throws when the page may not have it. */
+export async function* watchPage(world: World, name: string, caller: (resource: string) => PageCaller, signal: AbortSignal) {
+  const open = sessionsOf(world);
+  if (!name || open.has(name)) throw new ConnectError("a page's watches need a name of their own", Code.InvalidArgument);
+  const session = new Session(world, caller);
+  const end = () => { session.finish(); };
+  open.set(name, session);
+  signal.addEventListener("abort", end, { once: true });
+  try {
+    yield* session.values();
+  } finally {
+    signal.removeEventListener("abort", end);
+    open.delete(name);
+    end();
+  }
+}
+
+/** PluginService.ChangePageWatches */
+export function changePageWatches(world: World, q: ChangePageWatchesRequest) {
+  const session = sessionsOf(world).get(q.session);
+  if (!session) throw new ConnectError("the page's watches are over", Code.NotFound);
+  session.change(q);
+  return {};
+}

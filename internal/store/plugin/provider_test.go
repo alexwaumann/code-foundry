@@ -419,13 +419,16 @@ func TestWatchRefusedBeforeTheValue(t *testing.T) {
 	refused("a file whose trust ended", ch, err)
 	ch, err = e.m.WatchArtifactResource(t.Context(), "", "test.branch", branchArgs)
 	refused("a file without a document", ch, err)
-	for range 16 {
+	for range 1000 {
 		if _, err := e.m.WatchArtifactResource(t.Context(), "full", "test.branch", branchArgs); err != nil {
 			t.Fatal(err)
 		}
 	}
 	ch, err = e.m.WatchArtifactResource(t.Context(), "full", "test.branch", branchArgs)
 	refused("a file over its limit", ch, err)
+	if got := plugin.ReadErrorCode(err); got != pageapi.TooMany {
+		t.Errorf("over the limit: %q", got)
+	}
 
 	if _, err := e.m.Disable(t.Context(), "demo"); err != nil {
 		t.Fatal(err)

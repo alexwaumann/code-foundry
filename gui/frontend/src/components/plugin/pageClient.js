@@ -393,29 +393,146 @@
     })();
   }
 
-  /** @typedef {{id: number, name: string, args: object, select: unknown, listener: (value: Reply) => void}} Watch */
+  // Watches, by the same rules as those of /cf/bridge.js. Whatever asks for the same resource with
+  // the same arguments and fields shares one watch of the host, its value and the object that the
+  // value is. What the host says of all the watches that one change concerns comes in one message,
+  // and every listener hears of it in this one task, after all of the values are in place. So React
+  // draws them in one commit, and two components never show different values of a field that both
+  // have.
+  /** @typedef {{loading: boolean, data?: unknown, error?: string, code?: import("../../pagelib/view").PageErrorCode}} WatchState */
+  /** @typedef {(value: Reply) => void} Listener */
+  /**
+   * One watch of the host. `last` is what it said last, and `state` that for useResource: an error
+   * leaves the data there. `ended`: the host has given it up, and says nothing more under this id.
+   * `stale`: said for the last target, so it is nothing to begin with for who comes now.
+   * @typedef {{id: number, key: string, name: string, args: object, select: unknown, listeners: Set<{hear: Listener}>, last?: Reply, state?: WatchState, ended?: boolean, stale?: boolean}} Watch
+   */
+  /** @typedef {{id: number, result: Reply & {revoked?: boolean}, ended?: boolean}} Told */
+  /** @type {Map<string, Watch>} */
+  const watches = new Map();
   /** @type {Map<number, Watch>} */
   const resources = new Map();
-  /** @param {Watch} sub */
-  function startResource(sub) {
+  /** Those that lost their last listener in this task. @type {Set<Watch>} */
+  const left = new Set();
+  // The host and the daemon have the same limit (pageWatches.ts, resources.go), as does bridge.js.
+  // It is there for a page that starts watches and never ends them.
+  const maxWatches = 1000;
+
+  /** A text that is the same for arguments with the same members and for the same fields, in whichever order. Throws for what is no JSON. @param {string} name @param {unknown} args @param {unknown} select */
+  const watchKey = (name, args, select) => JSON.stringify([name, args, fieldsOf(select)], (_, /** @type {unknown} */ value) =>
+    value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value);
+  /** What is no list of paths stays as it is, for the host to refuse. @param {unknown} select */
+  const fieldsOf = select => !Array.isArray(select) || !select.every(path => typeof path === "string") ? select
+    : select.length ? [...new Set(select)].sort() : undefined;
+
+  /** @param {Watch} at */
+  function startResource(at) {
     if (!snapshot || later) return;
-    const { id } = sub;
-    if (!snapshot.reads.includes(sub.name)) {
-      sub.listener({ ok: false, code: "failed", error: "Resource unavailable" });
+    const { id } = at;
+    if (!snapshot.reads.includes(at.name)) {
+      told([{ id, result: { ok: false, code: "failed", error: "Resource unavailable" }, ended: true }]);
       return;
     }
-    try {
-      if (artifact && new TextEncoder().encode(JSON.stringify(sub.args)).length > 8192) {
-        sub.listener({ ok: false, code: "invalid", error: "Resource arguments exceed 8 KiB" });
-        return;
-      }
-      if (capture) loading.add("resource:" + String(id));
-      send("watchResource", { id, command: sub.name, args: sub.args, version: snapshot.version, ...(sub.select !== undefined && { select: sub.select }) });
-    } catch {
-      loading.delete("resource:" + String(id));
-      sub.listener({ ok: false, code: "invalid", error: "Invalid resource arguments" });
+    if (artifact && new TextEncoder().encode(JSON.stringify(at.args)).length > 8192) {
+      told([{ id, result: { ok: false, code: "invalid", error: "Resource arguments exceed 8 KiB" }, ended: true }]);
+      return;
     }
+    if (capture) loading.add("resource:" + String(id));
+    send("watchResource", { id, command: at.name, args: at.args, version: snapshot.version, ...(at.select !== undefined && { select: at.select }) });
   }
+
+  /** What the host says of some watches. @param {Told[]} values */
+  function told(values) {
+    /** @type {[{hear: Listener}, Reply][]} */
+    const hearing = [];
+    for (const { id, result, ended } of values) {
+      const at = resources.get(id);
+      loading.delete("resource:" + String(id));
+      // A picture is of one value of each.
+      if (!at || (capture && at.last)) continue;
+      at.ended = !!ended;
+      at.stale = false;
+      const { state } = at;
+      const { ok, data, error, code, revoked } = result;
+      // A watch that starts again, as after a time behind another tab, gives its value again. An
+      // equal one is the same object, so that no component renders for it.
+      if (ok && state?.data !== undefined && sameJson(state.data, data)) {
+        at.last = { ...result, data: state.data };
+        if (state.error !== undefined) at.state = { loading: false, data: state.data };
+      } else {
+        at.last = result;
+        if (ok) at.state = { loading: false, data };
+        else if (state?.error !== error || state?.code !== code || revoked) at.state = { ...(revoked ? {} : state), loading: false, error, code };
+      }
+      for (const listener of at.listeners) hearing.push([listener, at.last]);
+    }
+    for (const [listener, value] of hearing) {
+      // One that another has just ended hears nothing more.
+      try { listener.hear(value); } catch (err) { window.reportError(err); }
+    }
+    reportPaint();
+  }
+
+  /** @param {string} key @param {Listener} hear @param {boolean} [current] whether to say what is known already */
+  function listen(key, hear, current) {
+    const listener = { hear: (/** @type {Reply} */ value) => { if (on) hear(value); } };
+    let on = true;
+    let at = watches.get(key);
+    if (!at && watches.size >= maxWatches) endLeft();
+    if (!at && watches.size >= maxWatches) {
+      hear({ ok: false, code: "too-many", error: "This page already has " + String(maxWatches) + " watches, the most it may have. End some, or watch only what is in view." });
+      return () => {};
+    }
+    const first = !at;
+    if (!at) {
+      const [name, args, select] = /** @type {[string, object, unknown?]} */ (JSON.parse(key));
+      at = { id: ++seq, key, name, args, select: select ?? undefined, listeners: new Set() };
+      watches.set(key, at);
+      resources.set(at.id, at);
+    }
+    const watch = at;
+    watch.listeners.add(listener);
+    left.delete(watch);
+    if (first) startResource(watch);
+    else if (watch.ended) {
+      // As if the page asked for it alone, since it may work now.
+      renumber(watch);
+      startResource(watch);
+    } else if (current && watch.last && !watch.stale) {
+      // After the page has what stops it, as for a value that is still to come.
+      const { last } = watch;
+      queueMicrotask(() => { if (watch.last === last) listener.hear(last); });
+    }
+    return () => {
+      if (!on) return;
+      on = false;
+      watch.listeners.delete(listener);
+      if (watch.listeners.size || watches.get(key) !== watch) return;
+      // A component that is mounted again in this task, as StrictMode and a list in another order
+      // do, finds its watch still here.
+      if (!left.size) queueMicrotask(endLeft);
+      left.add(watch);
+    };
+  }
+  function endLeft() {
+    let waited = false;
+    for (const watch of left) {
+      watches.delete(watch.key);
+      resources.delete(watch.id);
+      waited = loading.delete("resource:" + String(watch.id)) || waited;
+      if (snapshot) send("unwatchResource", { id: watch.id });
+    }
+    left.clear();
+    if (waited) reportPaint();
+  }
+  /** @param {Watch} watch */
+  function renumber(watch) {
+    resources.delete(watch.id);
+    watch.id = ++seq;
+    watch.ended = false;
+    resources.set(watch.id, watch);
+  }
+
   /** Not a timer, which a hidden document gets late. @param {() => void} run */
   function nextTask(run) {
     const { port1, port2 } = new MessageChannel();
@@ -462,13 +579,15 @@
   // Subscriptions belong to the page, so the ones it had start again, each under another number.
   // That is after the page has dropped those of the old target, and React commits first.
   function restartWatches() {
-    const subs = [...resources.values()];
+    const subs = [...watches.values()];
     const groups = [...sources];
-    resources.clear();
-    for (const sub of subs) resources.set(sub.id = ++seq, sub);
+    for (const sub of subs) {
+      renumber(sub);
+      sub.stale = true;
+    }
     return () => {
       queueMicrotask(() => {
-        for (const sub of subs) if (resources.get(sub.id) === sub) startResource(sub);
+        for (const sub of subs) if (sub.listeners.size) startResource(sub);
         for (const [source, group] of groups) if (sources.get(source) === group && snapshot?.events.includes(source)) watch(source);
       });
     };
@@ -617,20 +736,43 @@
       /** @param {string} key @param {string} url @param {AbortSignal} [signal] */
       fetch(key, url, signal) { return call("credentialFetch", key, { url }, signal); },
     }),
-    /** @param {string} name @param {object} args @param {Watch["listener"]} listener @param {import("../../pagelib/view").SelectOptions<string>} [options] */
+    /** @param {string} name @param {object | undefined} args @param {Listener} listener @param {import("../../pagelib/view").SelectOptions<string>} [options] */
     watch(name, args, listener, options) {
-      if (resources.size >= 16) {
-        listener({ ok: false, error: "Too many active resource subscriptions" });
-        return () => {};
+      // It never calls back before it returned, as the caller has nothing yet to end it with.
+      let returned = false;
+      let on = true;
+      const hear = (/** @type {Reply} */ value) => {
+        if (returned) listener(value);
+        else queueMicrotask(() => { if (on) listener(value); });
+      };
+      let stop = () => {};
+      try { stop = listen(watchKey(name, args ?? {}, options?.select), hear, true); } catch {
+        hear({ ok: false, code: "invalid", error: "Invalid resource arguments" });
       }
-      const sub = { id: ++seq, name, args, select: options?.select, listener };
-      resources.set(sub.id, sub);
-      startResource(sub);
+      returned = true;
       return () => {
-        const { id } = sub;
-        if (!resources.delete(id)) return;
-        if (loading.delete("resource:" + String(id))) reportPaint();
-        if (snapshot) send("unwatchResource", { id });
+        on = false;
+        stop();
+      };
+    },
+    // For useResource, whose components share the state of a watch as well as the watch.
+    watchKey,
+    /** @param {string} key @returns {{get: () => WatchState, subscribe: (notify: () => void) => () => void}} */
+    watched(key) {
+      // What this component had stays while a watch that starts again has nothing yet.
+      /** @type {WatchState} */
+      let shown = { loading: true };
+      return {
+        get() {
+          const at = watches.get(key);
+          if (at?.state && !at.stale) shown = at.state;
+          return shown;
+        },
+        subscribe: notify => listen(key, value => {
+          // Refused before there was a watch.
+          if (!watches.has(key)) shown = { ...shown, loading: false, error: value.error, code: value.code };
+          notify();
+        }),
       };
     },
     /** @param {string} command @param {object} [args] @param {AbortSignal | import("../../pagelib/view").ReadOptions<string>} [options] */
@@ -805,7 +947,7 @@
       later.push(data);
       return;
     }
-    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response"|"cf:view:resource", id: number, result: Reply, selection?: string} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (data);
+    const msg = /** @type {Update | {type: "cf:view:tabSelected", id: string, revision: number, selection: string} | {type: "cf:view:ping", id: number} | {type: "cf:view:shared", values: Record<string, unknown>, seq: number} | {type: "cf:view:response", id: number, result: Reply, selection?: string} | {type: "cf:view:resource", id: number, result: Reply, values?: Told[]} | {type: "cf:view:result", id: number, ok: boolean} | {type: "cf:view:held", id: number} | {type: "cf:view:prefetchRefused", error: string} | {type: "cf:view:resume"} | (SourceEvent & {type: "cf:view:event"}) | {type: "cf:view:eventError", source: string, failure: EventFailure} | {type: "cf:view:events", source: string, events: unknown[]} | null} */ (data);
     if (msg?.type === "cf:view:tabSelected" && !artifact && !capture && msg.revision === menuRevision) {
       const item = menu.find(i => i.id === msg.id);
       if (!item || item.disabled) return;
@@ -818,9 +960,8 @@
       pending.delete(msg.id);
       reportPaint();
     } else if (msg?.type === "cf:view:resource") {
-      loading.delete("resource:" + String(msg.id));
-      resources.get(msg.id)?.listener(msg.result);
-      reportPaint();
+      // Without values it is the answer to one that the host does not start.
+      told(msg.values ?? [{ id: msg.id, result: msg.result, ended: !msg.result.ok }]);
     } else if (msg?.type === "cf:view:response") {
       fetches.get(msg.id)?.(msg.result);
       // Only the first continuation of a confirmed dialog inherits its gesture.
@@ -928,7 +1069,7 @@
     }
     pumpFetches();
     pumpCalls();
-    if (initial) for (const sub of [...resources.values()]) startResource(sub);
+    if (initial) for (const sub of [...watches.values()]) startResource(sub);
     const restart = moved ? restartWatches() : undefined;
     tellListeners();
     tellObservers();

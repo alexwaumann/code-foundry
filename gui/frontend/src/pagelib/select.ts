@@ -21,6 +21,3 @@ type Pruned<T, P extends string> = T extends readonly (infer E)[] ? Pruned<E, P>
 /** A result with only the fields at these paths: Selected<PullRequest, "title" | "checks.state">.
  * Without a path it is all of it. */
 export type Selected<T, P extends string> = [P] extends [never] ? T : Pruned<T, P>;
-
-/** Selections of the same fields are one, in whichever order and however often a page names them. */
-export const sameSelection = (select: readonly string[] | undefined) => select?.length ? JSON.stringify([...new Set(select)].sort()) : "";

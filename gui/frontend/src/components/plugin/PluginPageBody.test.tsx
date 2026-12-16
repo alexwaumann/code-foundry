@@ -2,8 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyContext } from "@/stores/context";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
-import { callFrontend, pagePreferences, reportPageErrors, watchFrontendEvents, watchFrontendResource } from "@/api/plugin";
+import { callFrontend, pagePreferences, reportPageErrors, watchFrontendEvents } from "@/api/plugin";
 import { documentFetch } from "@/api/documentFetch";
+import { watchDaemon } from "@/test/pageWatchFakes";
 import { ShellPaneContext } from "@/shell/paneContext";
 import { ViewContext } from "./context";
 import { PluginPageBody } from "./PluginPageBody";
@@ -11,7 +12,8 @@ import { rememberTab, tabState } from "./pageState";
 import { useMenus } from "./tabMenu";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn(), watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn(), watchFrontendEvents: vi.fn() }));
+vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 
 /**
  * One document that goes from tab to tab and from target to target, as a file viewer's does:
@@ -72,7 +74,8 @@ beforeEach(() => {
   vi.stubGlobal("webkit", { messageHandlers: { pageViews: { postMessage: (m: Record<string, unknown>) => messages.push(m) } } });
   vi.mocked(reportPageErrors).mockReset().mockResolvedValue();
   vi.mocked(pagePreferences).mockReset().mockImplementation((instance) => Promise.resolve({ state: JSON.stringify({ of: instance }), shared: "" }));
-  for (const api of [callFrontend, watchFrontendEvents, watchFrontendResource, documentFetch]) vi.mocked(api).mockReset();
+  for (const api of [callFrontend, watchFrontendEvents, documentFetch]) vi.mocked(api).mockReset();
+  watchDaemon.reset();
 });
 afterEach(() => {
   cleanup();
@@ -154,7 +157,8 @@ it("runs no late call for the new target, whose version is the same, and answers
     { type: "cf:view:result", id: 5, ok: false },
     { type: "cf:view:response", id: 7, result: cancelled },
   ]);
-  for (const api of [callFrontend, watchFrontendEvents, watchFrontendResource, documentFetch]) expect(api).not.toHaveBeenCalled();
+  for (const api of [callFrontend, watchFrontendEvents, documentFetch]) expect(api).not.toHaveBeenCalled();
+  expect(watchDaemon.streams).toEqual([]);
   vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, data: "B" } as never);
   receive(B, { ...call, type: "cf:view:read", id: 6, command: "git.file" });
   await tick();
