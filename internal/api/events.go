@@ -220,7 +220,9 @@ func selectSources(all []eventSource, want []v1.EventSource) []eventSource {
 
 // Watch joins the hub for the requested sources, sends their snapshots (or, resuming
 // with since_seq, the kept events after it), then live events until the client goes
-// away or the daemon stops. When the client missed events of a source (its queue was
+// away or the daemon stops. Live events go out in seq order, and a source's missed ones
+// are made up for before any later event, so the last seq a client applied is always a
+// safe since_seq. When the client missed events of a source (its queue was
 // full, or the hub's own subscription dropped some), that source's snapshot is sent
 // again and its queued events the snapshot already covers are skipped; other sources
 // are unaffected. Plugins' subscriptions run the same loop (Feed, plugin_feed.go).
@@ -371,17 +373,16 @@ func (h *Events) stream(ctx context.Context, srcs []eventSource, since uint64, o
 				return err
 			}
 		case e := <-c.ch:
+			c.took(e)
+			// Before any event, a transient one too: a client that has e's seq resumes
+			// after it, so it must have what it missed before e by then.
 			if err := resync(); err != nil {
 				return err
 			}
-			if e.ev.GetSeq() <= covered[e.kind] {
+			// No snapshot restores a transient event: never skipped.
+			if !e.transient && e.ev.GetSeq() <= covered[e.kind] {
 				continue // older than the snapshot just sent
 			}
-			if err := deliver(e); err != nil {
-				return err
-			}
-		case e := <-c.tch:
-			// No snapshot restores a transient event: never skipped.
 			if err := deliver(e); err != nil {
 				return err
 			}
@@ -445,49 +446,28 @@ func (t *busTap[T]) run(ctx context.Context, emit func(*v1.Event) bool) {
 			if !ok {
 				return
 			}
-			if d := t.sub.Dropped(); d != dropped {
-				if t.transient {
-					// Nothing to resync from: mark the gap, then go on with every
-					// event still buffered, this one first.
+			if t.transient {
+				// Nothing to resync from: mark the gap but keep all buffered intents.
+				if d := t.sub.Dropped(); d != dropped {
 					dropped = d
 					if !emit(nil) {
 						return
 					}
-					if msg = t.conv(ev); msg == nil {
-						continue
-					}
-					break
 				}
-				// The marker makes the receiver take a snapshot, which is newer than
-				// every event still buffered (all published before the newest ones,
-				// which were dropped). Emitted after the marker, those older events
-				// would be numbered past the snapshot and applied on top of it, and
-				// the client would end on stale state. Drop them here instead.
-				if !t.drain() {
+			} else if t.sub.Missed() {
+				// The resync snapshot covers the discarded backlog. Numbering it
+				// after the marker could roll the client back to older state.
+				if !emit(nil) {
 					return
 				}
-				dropped = t.sub.Dropped() // drops while draining: the same snapshot covers them
-				// msg stays nil: resync
-			} else if msg = t.conv(ev); msg == nil {
+				continue
+			}
+			if msg = t.conv(ev); msg == nil {
 				continue
 			}
 		}
 		if !emit(msg) {
 			return
-		}
-	}
-}
-
-// drain discards the events buffered in the subscription; false when it was closed.
-func (t *busTap[T]) drain() bool {
-	for {
-		select {
-		case _, ok := <-t.sub.C():
-			if !ok {
-				return false
-			}
-		default:
-			return true
 		}
 	}
 }

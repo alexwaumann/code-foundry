@@ -11,11 +11,12 @@ import (
 // eventLogSize is how many live events the hub keeps for resuming streams (since_seq).
 const eventLogSize = 4096
 
-// hubClientBuffer is a stream's backlog of live events, in seq order. A stream that
-// falls further behind misses events of a source and gets its snapshot again (Watch's
-// resync). hubTransientBuffer is its separate backlog of transient events (intents,
+// hubClientBuffer is how many kept events a stream's backlog holds. A stream that falls
+// further behind misses events of a source and gets its snapshot again (Watch's resync).
+// hubTransientBuffer is the backlog's separate room for transient events (intents,
 // restart requests), which no snapshot restores: a flood of state events must not
-// crowd them out (as when every source had its own subscription).
+// crowd them out (as when every source had its own subscription). Both wait in one
+// queue, in seq order (hubClient.ch).
 const (
 	hubClientBuffer    = 1024
 	hubTransientBuffer = 64
@@ -67,11 +68,47 @@ type transientTopics struct {
 // hubClient is one Watch stream's end of the hub.
 type hubClient struct {
 	mask kindMask
-	ch   chan hubEvent // kept events, in seq order
-	tch  chan hubEvent // transient events
+	// ch is the backlog, kept and transient events in one seq order. A client resumes
+	// after the last seq it applied, so no event may overtake an earlier one: with a
+	// queue for each, an intent could, and the resume skipped the state event behind it.
+	ch chan hubEvent
+	// kept and transients count the events of each sort in ch, for their limits. Only
+	// push (under the hub's lock) adds, and only took subtracts.
+	kept, transients atomic.Int32
 	// dirty: sources whose events this client missed; poke wakes it to resync.
 	dirty atomic.Uint64
 	poke  chan struct{}
+}
+
+func newHubClient(mask kindMask) *hubClient {
+	return &hubClient{mask: mask, ch: make(chan hubEvent, hubClientBuffer+hubTransientBuffer), poke: make(chan struct{}, 1)}
+}
+
+// room is the count of e's sort in ch and its limit.
+func (c *hubClient) room(e hubEvent) (n *atomic.Int32, limit int32) {
+	if e.transient {
+		return &c.transients, hubTransientBuffer
+	}
+	return &c.kept, hubClientBuffer
+}
+
+// push queues e, or marks its source dirty when e's sort has no room left. The caller
+// holds the hub's lock. It never blocks: ch has room for both limits, and an event is
+// counted from before it is sent until after it is received.
+func (c *hubClient) push(e hubEvent) {
+	n, limit := c.room(e)
+	if n.Load() >= limit {
+		c.markDirty(e.kind)
+		return
+	}
+	n.Add(1)
+	c.ch <- e
+}
+
+// took gives back the room of an event received from ch.
+func (c *hubClient) took(e hubEvent) {
+	n, _ := c.room(e)
+	n.Add(-1)
 }
 
 func (c *hubClient) markDirty(k v1.EventSource) {
@@ -122,7 +159,7 @@ func (h *eventHub) start(k v1.EventSource, transient bool, t tap) {
 }
 
 // publish numbers ev, keeps it (unless transient), and queues it to every client that
-// wants k; a client whose queue is full misses it and resyncs k. A nil ev means the
+// wants k; a client with no room for it misses it and resyncs k. A nil ev means the
 // hub's own subscription dropped events of k: every client resyncs k, and the log
 // starts over, so no resume can reach across the gap.
 func (h *eventHub) publish(k v1.EventSource, transient bool, ev *v1.Event) {
@@ -148,17 +185,8 @@ func (h *eventHub) publish(k v1.EventSource, transient bool, ev *v1.Event) {
 		h.keep(e)
 	}
 	for c := range h.clients {
-		if !c.mask.has(k) {
-			continue
-		}
-		q := c.ch
-		if transient {
-			q = c.tch
-		}
-		select {
-		case q <- e:
-		default:
-			c.markDirty(k)
+		if c.mask.has(k) {
+			c.push(e)
 		}
 	}
 }
@@ -189,7 +217,7 @@ func (h *eventHub) lastSeq() uint64 {
 func (h *eventHub) join(mask kindMask, since uint64) (c *hubClient, replay []hubEvent, resumed bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	c = &hubClient{mask: mask, ch: make(chan hubEvent, hubClientBuffer), tch: make(chan hubEvent, hubTransientBuffer), poke: make(chan struct{}, 1)}
+	c = newHubClient(mask)
 	h.clients[c] = struct{}{}
 	for k, tt := range h.transient {
 		if !mask.has(k) {

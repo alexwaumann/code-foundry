@@ -209,7 +209,7 @@ func (h *Project) Refresh(ctx context.Context, req *connect.Request[v1.RefreshPr
 func (h *Project) Watch(ctx context.Context, _ *connect.Request[v1.WatchProjectsRequest], stream *connect.ServerStream[v1.ProjectEvent]) error {
 	// Subscribe before reading the snapshot so nothing published in between is lost.
 	// Events already queued may predate the snapshot; each carries full state, so
-	// applying them in order still converges on the latest state.
+	// applying them in order still converges on the latest state, if none was dropped.
 	sub := bus.Subscribe[project.Event](h.bus, watchBuffer)
 	defer sub.Close()
 	sendSnapshot := func() error {
@@ -220,7 +220,6 @@ func (h *Project) Watch(ctx context.Context, _ *connect.Request[v1.WatchProjects
 	if err := sendSnapshot(); err != nil {
 		return err
 	}
-	var dropped uint64
 	for {
 		select {
 		case <-ctx.Done():
@@ -229,8 +228,7 @@ func (h *Project) Watch(ctx context.Context, _ *connect.Request[v1.WatchProjects
 			if !ok {
 				return nil
 			}
-			if d := sub.Dropped(); d != dropped {
-				dropped = d
+			if sub.Missed() {
 				if err := sendSnapshot(); err != nil {
 					return err
 				}

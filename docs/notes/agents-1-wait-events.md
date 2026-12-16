@@ -99,17 +99,17 @@ Decided while building (not in the brief; flagged for review):
 * `join(mask, since)` registers the client and copies the replay under the same lock as
   `publish`, so replay and live queue neither overlap nor leave a gap. Resumable iff
   `since > 0 && floor <= since <= seq`.
-* Per client: one queue of 1024 kept events in seq order (so "the last seq I applied"
-  is a valid resume point) and one of 64 transient events (an intent must not be crowded
-  out by a flood of repo events; caught by `TestEventsResyncsSourceAfterDrops`). When a
-  queue is full the client's dirty bit for that source is set and it is poked.
-* Resync (slow client, per source as before): `Watch` takes the dirty bits, reads
+* Each client has one queue in sequence order. Separate limits reserve 1,024 places
+  for kept events and 64 for transient events. A flood of either kind leaves room for
+  the other. Hitting a limit marks the source dirty and wakes the client.
+* Before delivering any later event, even an intent, `Watch` takes the dirty bits, reads
   `lastSeq` *before* the snapshot, sends the snapshot, and then skips queued events of
   that source with seq ≤ that value (the store changed before it published, the hub
   numbered after it received, so the snapshot has them). Without the skip, stale queued
   events would be applied over the fresh snapshot. Transient events are never skipped.
 * If the hub's own bus subscription drops (its 256-event buffer per topic overflows),
-  every client resyncs the source and the log starts over: the hub burns one seq for
+  the hub discards the old state backlog, then every subscribed client resyncs the
+  source. The log starts over and the hub reserves one sequence number for
   the gap and sets `floor` to it, so no resume reaches across.
 * Per-client source state: `terminalSource.known` (for the `removed_id` retractions of
   a terminal resync) is now fed by `observe` from what the stream delivers; on a resume

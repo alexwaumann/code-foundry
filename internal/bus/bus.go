@@ -50,25 +50,31 @@ type Subscription[T any] struct {
 // C returns the receive channel. It is closed by Close.
 func (s *Subscription[T]) C() <-chan T { return s.ch }
 
-// Dropped returns how many events this subscriber missed because its buffer was full.
+// Dropped returns how many events found this subscriber's buffer full. Nearly all were
+// missed; one that got in on Publish's second try is counted too. A subscriber that checks
+// the count on every receive always learns of a drop.
 func (s *Subscription[T]) Dropped() uint64 { return s.drops.Load() }
 
 // Missed reports whether events were dropped since it last said so, for a subscriber that
 // ignores some of what it receives: call it on every event, before looking at the event,
 // since a dropped one may have been the only one that mattered. When it returns true it has
-// also emptied the queue, and the subscriber rebuilds once from current state. That covers
-// the dropped events and the queued ones, as publishers change their state before they
-// publish. Another miss then takes another full queue, which bounds the rebuilds in a storm.
+// also discarded the backlog, and the subscriber rebuilds once from current state. That
+// covers the dropped and discarded events, as publishers change their state before they
+// publish. New arrivals during the drain stay queued for the next receive.
 //
 // Only the goroutine that receives from C may call it.
 func (s *Subscription[T]) Missed() bool {
-	if s.Dropped() == s.seen {
+	dropped := s.Dropped()
+	if dropped == s.seen {
 		return false
 	}
+	// Only acknowledge drops observed before draining. A producer can refill the
+	// queue and drop a newer update during the drain. In that case the remaining
+	// events could roll back the snapshot, so the next receive must resync again.
+	s.seen = dropped
 	for range len(s.ch) {
 		<-s.ch
 	}
-	s.seen = s.Dropped()
 	return true
 }
 
@@ -124,6 +130,14 @@ func Publish[T any](b *Bus, ev T) int {
 		default:
 			s.drops.Add(1)
 			b.drops.Add(1)
+			// The subscriber may have emptied the queue before the drop was counted, and
+			// then has no receive left to notice it on. Try again: either ev gets in, or
+			// the queue is full now, and what is in it is received after the count.
+			select {
+			case s.ch <- ev:
+				delivered++
+			default:
+			}
 		}
 	}
 	return delivered

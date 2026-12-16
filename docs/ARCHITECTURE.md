@@ -474,7 +474,10 @@ Services (v1):
   stream, and `code-foundry events --source …` reads the same one. Live events pass
   through one hub that numbers them (`Event.seq`, one daemon-wide sequence) and keeps
   the last 4096; `since_seq` resumes a stream without snapshots while they cover it
-  (`code-foundry events --since`; `docs/notes/agents-1-wait-events.md`). Every event
+  (`code-foundry events --since`; `docs/notes/agents-1-wait-events.md`). A stream sends
+  live events in `seq` order, intents included, and resends a source it lost events of
+  before anything later, so the last `seq` a client applied is always safe to resume
+  from. Every event
   carries the daemon's `epoch` (drawn at startup); a `since_epoch` of another daemon
   starts over with snapshots (`docs/notes/agents-5-cli.md`). The GUI opens it as
   `client_kind` GUI with a per-stream `client_id`, its visibility and focus, and updates
