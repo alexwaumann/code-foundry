@@ -37,7 +37,8 @@ func (p *resourcePool) prefetch(ctx context.Context, r pageRead) error {
 		return r.run(ctx).Err
 	}
 	p.mu.Lock()
-	k := &prefetched{key: r.key, listener: p.join(r, selection{})}
+	ch := make(mail, 1)
+	k := &prefetched{key: r.key, listener: p.join(r, selection{}, ch)}
 	k.timer = time.AfterFunc(maxReadTime+prefetchKept, func() { p.expire(k) })
 	if old := p.prefetched(r.key); old != nil {
 		p.drop(old)
@@ -50,7 +51,7 @@ func (p *resourcePool) prefetch(ctx context.Context, r pageRead) error {
 	done := make(chan error, 1)
 	go func() {
 		// Closed without a value: a page has asked for it already, or others took its place.
-		first, ok := <-k.ch
+		first, ok := <-ch
 		if first.Err != nil {
 			p.expire(k)
 		} else if ok {
@@ -82,7 +83,8 @@ func (p *resourcePool) take(ctx context.Context, r pageRead) (ResourceSnapshot, 
 		p.mu.Unlock()
 		return ResourceSnapshot{}, false
 	}
-	l := p.join(r, r.selection)
+	ch := make(mail, 1)
+	l := p.join(r, r.selection, ch)
 	current := !l.feed.outdated && (l.feed.latest.Data == nil || !l.feed.reading)
 	p.drop(k)
 	p.mu.Unlock()
@@ -95,7 +97,7 @@ func (p *resourcePool) take(ctx context.Context, r pageRead) (ResourceSnapshot, 
 		return ResourceSnapshot{}, false
 	}
 	select {
-	case s := <-l.ch:
+	case s := <-ch:
 		return s, s.Err == nil
 	case <-ctx.Done():
 		return ResourceSnapshot{}, false

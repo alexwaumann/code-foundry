@@ -77,6 +77,12 @@ const (
 	// PluginServiceCallFrontendProcedure is the fully-qualified name of the PluginService's
 	// CallFrontend RPC.
 	PluginServiceCallFrontendProcedure = "/codefoundry.v1.PluginService/CallFrontend"
+	// PluginServiceWatchFrontendResourcesProcedure is the fully-qualified name of the PluginService's
+	// WatchFrontendResources RPC.
+	PluginServiceWatchFrontendResourcesProcedure = "/codefoundry.v1.PluginService/WatchFrontendResources"
+	// PluginServiceChangePageWatchesProcedure is the fully-qualified name of the PluginService's
+	// ChangePageWatches RPC.
+	PluginServiceChangePageWatchesProcedure = "/codefoundry.v1.PluginService/ChangePageWatches"
 	// PluginServiceWatchFrontendResourceProcedure is the fully-qualified name of the PluginService's
 	// WatchFrontendResource RPC.
 	PluginServiceWatchFrontendResourceProcedure = "/codefoundry.v1.PluginService/WatchFrontendResource"
@@ -159,8 +165,16 @@ type PluginServiceClient interface {
 	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
-	// Live read-only snapshots. Uses the same page binding, exact grants and
-	// typed arguments as a one-shot read. No events grant is implied.
+	// Everything that a mounted page watches, on one stream: none to begin with, and then what
+	// ChangePageWatches starts. The first message is empty: the stream's session can be changed.
+	// Uses the same page binding, exact grants and typed arguments as a one-shot read. No events
+	// grant is implied.
+	WatchFrontendResources(context.Context, *connect.Request[v1.WatchFrontendResourcesRequest]) (*connect.ServerStreamForClient[v1.WatchFrontendResourcesResponse], error)
+	// Ends watches and then starts others on an open stream of WatchFrontendResources or
+	// PageService.WatchArtifactResources. NotFound once the stream is over.
+	ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error)
+	// One watch, on a stream of its own. A window has room for about two hundred streams, so it
+	// uses WatchFrontendResources.
 	WatchFrontendResource(context.Context, *connect.Request[v1.WatchFrontendResourceRequest]) (*connect.ServerStreamForClient[v1.FrontendResource], error)
 	// Read or replace the preferences of a page delivered by WatchSurface.
 	PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error)
@@ -327,6 +341,18 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("CallFrontend")),
 			connect.WithClientOptions(opts...),
 		),
+		watchFrontendResources: connect.NewClient[v1.WatchFrontendResourcesRequest, v1.WatchFrontendResourcesResponse](
+			httpClient,
+			baseURL+PluginServiceWatchFrontendResourcesProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("WatchFrontendResources")),
+			connect.WithClientOptions(opts...),
+		),
+		changePageWatches: connect.NewClient[v1.ChangePageWatchesRequest, v1.ChangePageWatchesResponse](
+			httpClient,
+			baseURL+PluginServiceChangePageWatchesProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("ChangePageWatches")),
+			connect.WithClientOptions(opts...),
+		),
 		watchFrontendResource: connect.NewClient[v1.WatchFrontendResourceRequest, v1.FrontendResource](
 			httpClient,
 			baseURL+PluginServiceWatchFrontendResourceProcedure,
@@ -410,36 +436,38 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // pluginServiceClient implements PluginServiceClient.
 type pluginServiceClient struct {
-	list                  *connect.Client[v1.ListPluginsRequest, v1.ListPluginsResponse]
-	enable                *connect.Client[v1.EnablePluginRequest, v1.EnablePluginResponse]
-	disable               *connect.Client[v1.DisablePluginRequest, v1.DisablePluginResponse]
-	restart               *connect.Client[v1.RestartPluginRequest, v1.RestartPluginResponse]
-	dev                   *connect.Client[v1.DevPluginRequest, v1.DevPluginResponse]
-	reload                *connect.Client[v1.ReloadPluginsRequest, v1.ReloadPluginsResponse]
-	logs                  *connect.Client[v1.PluginLogsRequest, v1.PluginLogsResponse]
-	followLogs            *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
-	listSecrets           *connect.Client[v1.ListPluginSecretsRequest, v1.ListPluginSecretsResponse]
-	deleteSecret          *connect.Client[v1.DeletePluginSecretRequest, v1.DeletePluginSecretResponse]
-	listSecretShares      *connect.Client[v1.ListSecretSharesRequest, v1.ListSecretSharesResponse]
-	decideSecretShare     *connect.Client[v1.DecideSecretShareRequest, v1.DecideSecretShareResponse]
-	watchSurface          *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
-	watchFrontendEvents   *connect.Client[v1.WatchFrontendEventsRequest, v1.FrontendEvent]
-	getFrontendSnapshot   *connect.Client[v1.GetFrontendSnapshotRequest, v1.GetFrontendSnapshotResponse]
-	requestPageBackend    *connect.Client[v1.RequestPageBackendRequest, v1.RequestPageBackendResponse]
-	callFrontend          *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
-	watchFrontendResource *connect.Client[v1.WatchFrontendResourceRequest, v1.FrontendResource]
-	pagePreferences       *connect.Client[v1.PagePreferencesRequest, v1.PagePreferencesResponse]
-	reportPageErrors      *connect.Client[v1.ReportPageErrorsRequest, v1.ReportPageErrorsResponse]
-	getSurface            *connect.Client[v1.GetSurfaceRequest, v1.GetSurfaceResponse]
-	act                   *connect.Client[v1.SurfaceActRequest, v1.SurfaceActResponse]
-	shotSurface           *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
-	environment           *connect.Client[v1.PluginEnvironmentRequest, v1.PluginEnvironmentResponse]
-	browse                *connect.Client[v1.BrowsePluginsRequest, v1.BrowsePluginsResponse]
-	install               *connect.Client[v1.InstallPluginRequest, v1.InstallPluginResponse]
-	update                *connect.Client[v1.UpdatePluginsRequest, v1.UpdatePluginsResponse]
-	uninstall             *connect.Client[v1.UninstallPluginRequest, v1.UninstallPluginResponse]
-	pageCredential        *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
-	proxyFetch            *connect.Client[v1.PluginProxyFetchRequest, v1.PluginProxyFetchResponse]
+	list                   *connect.Client[v1.ListPluginsRequest, v1.ListPluginsResponse]
+	enable                 *connect.Client[v1.EnablePluginRequest, v1.EnablePluginResponse]
+	disable                *connect.Client[v1.DisablePluginRequest, v1.DisablePluginResponse]
+	restart                *connect.Client[v1.RestartPluginRequest, v1.RestartPluginResponse]
+	dev                    *connect.Client[v1.DevPluginRequest, v1.DevPluginResponse]
+	reload                 *connect.Client[v1.ReloadPluginsRequest, v1.ReloadPluginsResponse]
+	logs                   *connect.Client[v1.PluginLogsRequest, v1.PluginLogsResponse]
+	followLogs             *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
+	listSecrets            *connect.Client[v1.ListPluginSecretsRequest, v1.ListPluginSecretsResponse]
+	deleteSecret           *connect.Client[v1.DeletePluginSecretRequest, v1.DeletePluginSecretResponse]
+	listSecretShares       *connect.Client[v1.ListSecretSharesRequest, v1.ListSecretSharesResponse]
+	decideSecretShare      *connect.Client[v1.DecideSecretShareRequest, v1.DecideSecretShareResponse]
+	watchSurface           *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
+	watchFrontendEvents    *connect.Client[v1.WatchFrontendEventsRequest, v1.FrontendEvent]
+	getFrontendSnapshot    *connect.Client[v1.GetFrontendSnapshotRequest, v1.GetFrontendSnapshotResponse]
+	requestPageBackend     *connect.Client[v1.RequestPageBackendRequest, v1.RequestPageBackendResponse]
+	callFrontend           *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
+	watchFrontendResources *connect.Client[v1.WatchFrontendResourcesRequest, v1.WatchFrontendResourcesResponse]
+	changePageWatches      *connect.Client[v1.ChangePageWatchesRequest, v1.ChangePageWatchesResponse]
+	watchFrontendResource  *connect.Client[v1.WatchFrontendResourceRequest, v1.FrontendResource]
+	pagePreferences        *connect.Client[v1.PagePreferencesRequest, v1.PagePreferencesResponse]
+	reportPageErrors       *connect.Client[v1.ReportPageErrorsRequest, v1.ReportPageErrorsResponse]
+	getSurface             *connect.Client[v1.GetSurfaceRequest, v1.GetSurfaceResponse]
+	act                    *connect.Client[v1.SurfaceActRequest, v1.SurfaceActResponse]
+	shotSurface            *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
+	environment            *connect.Client[v1.PluginEnvironmentRequest, v1.PluginEnvironmentResponse]
+	browse                 *connect.Client[v1.BrowsePluginsRequest, v1.BrowsePluginsResponse]
+	install                *connect.Client[v1.InstallPluginRequest, v1.InstallPluginResponse]
+	update                 *connect.Client[v1.UpdatePluginsRequest, v1.UpdatePluginsResponse]
+	uninstall              *connect.Client[v1.UninstallPluginRequest, v1.UninstallPluginResponse]
+	pageCredential         *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
+	proxyFetch             *connect.Client[v1.PluginProxyFetchRequest, v1.PluginProxyFetchResponse]
 }
 
 // List calls codefoundry.v1.PluginService.List.
@@ -525,6 +553,16 @@ func (c *pluginServiceClient) RequestPageBackend(ctx context.Context, req *conne
 // CallFrontend calls codefoundry.v1.PluginService.CallFrontend.
 func (c *pluginServiceClient) CallFrontend(ctx context.Context, req *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
 	return c.callFrontend.CallUnary(ctx, req)
+}
+
+// WatchFrontendResources calls codefoundry.v1.PluginService.WatchFrontendResources.
+func (c *pluginServiceClient) WatchFrontendResources(ctx context.Context, req *connect.Request[v1.WatchFrontendResourcesRequest]) (*connect.ServerStreamForClient[v1.WatchFrontendResourcesResponse], error) {
+	return c.watchFrontendResources.CallServerStream(ctx, req)
+}
+
+// ChangePageWatches calls codefoundry.v1.PluginService.ChangePageWatches.
+func (c *pluginServiceClient) ChangePageWatches(ctx context.Context, req *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error) {
+	return c.changePageWatches.CallUnary(ctx, req)
 }
 
 // WatchFrontendResource calls codefoundry.v1.PluginService.WatchFrontendResource.
@@ -638,8 +676,16 @@ type PluginServiceHandler interface {
 	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
-	// Live read-only snapshots. Uses the same page binding, exact grants and
-	// typed arguments as a one-shot read. No events grant is implied.
+	// Everything that a mounted page watches, on one stream: none to begin with, and then what
+	// ChangePageWatches starts. The first message is empty: the stream's session can be changed.
+	// Uses the same page binding, exact grants and typed arguments as a one-shot read. No events
+	// grant is implied.
+	WatchFrontendResources(context.Context, *connect.Request[v1.WatchFrontendResourcesRequest], *connect.ServerStream[v1.WatchFrontendResourcesResponse]) error
+	// Ends watches and then starts others on an open stream of WatchFrontendResources or
+	// PageService.WatchArtifactResources. NotFound once the stream is over.
+	ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error)
+	// One watch, on a stream of its own. A window has room for about two hundred streams, so it
+	// uses WatchFrontendResources.
 	WatchFrontendResource(context.Context, *connect.Request[v1.WatchFrontendResourceRequest], *connect.ServerStream[v1.FrontendResource]) error
 	// Read or replace the preferences of a page delivered by WatchSurface.
 	PagePreferences(context.Context, *connect.Request[v1.PagePreferencesRequest]) (*connect.Response[v1.PagePreferencesResponse], error)
@@ -802,6 +848,18 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("CallFrontend")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginServiceWatchFrontendResourcesHandler := connect.NewServerStreamHandler(
+		PluginServiceWatchFrontendResourcesProcedure,
+		svc.WatchFrontendResources,
+		connect.WithSchema(pluginServiceMethods.ByName("WatchFrontendResources")),
+		connect.WithHandlerOptions(opts...),
+	)
+	pluginServiceChangePageWatchesHandler := connect.NewUnaryHandler(
+		PluginServiceChangePageWatchesProcedure,
+		svc.ChangePageWatches,
+		connect.WithSchema(pluginServiceMethods.ByName("ChangePageWatches")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pluginServiceWatchFrontendResourceHandler := connect.NewServerStreamHandler(
 		PluginServiceWatchFrontendResourceProcedure,
 		svc.WatchFrontendResource,
@@ -916,6 +974,10 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceRequestPageBackendHandler.ServeHTTP(w, r)
 		case PluginServiceCallFrontendProcedure:
 			pluginServiceCallFrontendHandler.ServeHTTP(w, r)
+		case PluginServiceWatchFrontendResourcesProcedure:
+			pluginServiceWatchFrontendResourcesHandler.ServeHTTP(w, r)
+		case PluginServiceChangePageWatchesProcedure:
+			pluginServiceChangePageWatchesHandler.ServeHTTP(w, r)
 		case PluginServiceWatchFrontendResourceProcedure:
 			pluginServiceWatchFrontendResourceHandler.ServeHTTP(w, r)
 		case PluginServicePagePreferencesProcedure:
@@ -1017,6 +1079,14 @@ func (UnimplementedPluginServiceHandler) RequestPageBackend(context.Context, *co
 
 func (UnimplementedPluginServiceHandler) CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.CallFrontend is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) WatchFrontendResources(context.Context, *connect.Request[v1.WatchFrontendResourcesRequest], *connect.ServerStream[v1.WatchFrontendResourcesResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.WatchFrontendResources is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) ChangePageWatches(context.Context, *connect.Request[v1.ChangePageWatchesRequest]) (*connect.Response[v1.ChangePageWatchesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ChangePageWatches is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) WatchFrontendResource(context.Context, *connect.Request[v1.WatchFrontendResourceRequest], *connect.ServerStream[v1.FrontendResource]) error {

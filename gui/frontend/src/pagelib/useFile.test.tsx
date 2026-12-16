@@ -146,6 +146,7 @@ describe("useFile", () => {
     rerender({ path: null, from: "start" });
     expect(result.current).toMatchObject({ loading: false });
     expect(result.current.data).toBeUndefined();
+    await Promise.resolve();
     expect(page.watches.size).toBe(0);
   });
 
@@ -185,14 +186,14 @@ describe("useFile", () => {
     const go = (path: string) => { page.deliver("snapshot", { ...snap, instance: "viewer/file/file:1:" + path, model: { path } }); };
     const arrived = (path: string) => soon(() => { expect(result.current.at).toBe(path); });
     await soon(() => { expect(result.current.file.data && result.current.address.data).toBeTruthy(); });
-    // Each is left while it is read. A page has 16 watches, and these would be 18.
+    // Each is left while it is read. The text and the address share the watch.
     page.hold();
     for (const path of paths) {
       page.watches.clear(); // The shell drops those of the old target.
       go(path);
       await arrived(path);
       expect(result.current).toMatchObject({ file: { loading: true }, address: { loading: true } });
-      expect([...page.watches.values()]).toEqual([path, path]);
+      expect([...page.watches.values()]).toEqual([path]);
     }
     // And some that nothing was read of, back to the one that was.
     page.watches.clear();
@@ -201,7 +202,7 @@ describe("useFile", () => {
     // Now all that was asked for is answered, also for the files that were left.
     page.hold();
     await soon(() => { expect(result.current).toMatchObject({ file: { data: { text: "text of /a" } }, address: { loading: false } }); });
-    expect([...page.watches.values()]).toEqual(["/a", "/a"]);
+    expect([...page.watches.values()]).toEqual(["/a"]);
     expect(wrong).toEqual([]);
     const before = reads(page);
     page.write("/3", "changed");
@@ -210,10 +211,10 @@ describe("useFile", () => {
 
   it("still reads a file that it cannot watch, and says so", async () => {
     const page = await openPage({ "/a": fakeFile("a") });
-    for (let i = 0; i < 16; i++) page.view.watch("file.stat", { path: "/other" }, () => {});
+    for (let i = 0; i < 1000; i++) page.view.watch("file.stat", { path: `/other/${String(i)}` }, () => {});
     const { result } = renderHook(() => page.useFile({ path: "/a" }));
     await soon(() => { expect(result.current.data?.text).toBe("a"); });
-    expect(result.current.error).toMatch(/^Too many/);
+    expect(result.current.error).toMatch(/already has 1000 watches/);
   });
 });
 

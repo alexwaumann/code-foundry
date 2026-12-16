@@ -2,7 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import { daemon } from "./endpoint";
 import type { ArtifactDocument } from "./page";
-import { streamedFailure, type PageFailure } from "./pageFailure";
+import type { PageFailure } from "./pageFailure";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 
 export interface ArtifactQuery extends ArtifactDocument {
@@ -10,8 +10,7 @@ export interface ArtifactQuery extends ArtifactDocument {
   argsJson: string;
   /** The fields of the result that are wanted. Without any it is all of it. */
   select?: string[];
-  /** The view that asks: for a read whose value works only while holdArtifact holds it, and for
-   * every watch, since each view has a limit of its own. */
+  /** The view that asks, for a read whose value works only while holdArtifact holds it. */
   viewId?: string;
 }
 
@@ -54,13 +53,4 @@ export async function* watchArtifactEvents(identity: ArtifactDocument, source: s
 export async function* holdArtifact(identity: ArtifactDocument, viewId: string, signal: AbortSignal): AsyncGenerator<"held" | Heartbeat> {
   const client = await daemon.client(PageService);
   for await (const msg of client.holdArtifact({ ...identity, viewId }, { signal })) yield msg.heartbeat ? HEARTBEAT : "held";
-}
-
-export async function* watchArtifactResource(query: ArtifactQuery, signal: AbortSignal): AsyncGenerator<ArtifactResult | Heartbeat> {
-  const client = await daemon.client(PageService);
-  for await (const msg of client.watchArtifactResource({ query }, { signal })) {
-    if (msg.heartbeat) yield HEARTBEAT;
-    else if (msg.error) yield streamedFailure(msg);
-    else yield { ok: true, data: JSON.parse(msg.dataJson) as unknown };
-  }
 }

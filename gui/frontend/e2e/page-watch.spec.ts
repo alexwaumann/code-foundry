@@ -24,7 +24,8 @@ const SCRIPT = `
 `;
 
 const write = (path: string, text: string) => mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(text)}`);
-const watches = async () => ((await (await fetch(`${mockUrl}/__mock/streams`)).json()) as Record<string, number>)["PageService/WatchArtifactResource"] ?? 0;
+/** The streams of pages' watches: one for a page, however many it has. */
+const watches = async () => ((await (await fetch(`${mockUrl}/__mock/streams`)).json()) as Record<string, number>)["PageService/WatchArtifactResources"] ?? 0;
 
 test.beforeEach(async () => {
   await resetMock();
@@ -51,8 +52,7 @@ test("a trusted page of several files follows the fields it selects while it is 
   await expect(inner.locator("#read")).toHaveText('{"detail":{"pullRequest":{"number":145}}}');
   await expect(inner.locator("#size")).toHaveText('{"size":4}');
   await expect(inner.locator("#checks")).toContainText("CHECK_ROLLUP_STATE_FAILURE");
-  // Two of its three watches are the same one.
-  await expect.poll(watches).toBe(2);
+  await expect.poll(watches).toBe(1);
 
   await mockPost("gh/pr-checks?number=145&state=success");
   for (const id of ["checks", "again"]) await expect(inner.locator(`#${id}`)).toHaveText('{"detail":{"pullRequest":{"checks":{"state":"CHECK_ROLLUP_STATE_SUCCESS"}}}}');
@@ -69,5 +69,5 @@ test("a trusted page of several files follows the fields it selects while it is 
   await write(NOTE, "four");
   await tabOfKind(page, "file").click();
   await expect(inner.locator("#size")).toHaveText('{"size":4}');
-  await expect.poll(watches).toBe(2);
+  await expect.poll(watches).toBe(1);
 });

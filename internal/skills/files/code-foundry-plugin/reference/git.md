@@ -63,8 +63,8 @@ Code Foundry follows the files and keeps it up to date. A watch is therefore cal
 when something differs. The counts of commits to pull are as of the last fetch,
 which Code Foundry repeats every 2 to 15 minutes.
 
-Reading and watching start no Git command, so a page can watch every project it shows,
-within its 16 watches. The result has no threads and no pull requests. For the pull requests
+Reading and watching start no Git command, so a page can watch every project it shows.
+The result has no threads and no pull requests. For the pull requests
 of a branch ask "pr.branch" with the project's `githubSlug`. The threads of a checkout are
 those of "thread.list" that have its path among their `checkouts`:
 

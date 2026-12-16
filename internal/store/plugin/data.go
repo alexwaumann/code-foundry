@@ -108,11 +108,11 @@ func (o resourceOwner) limit() int {
 func (o resourceOwner) full() error {
 	switch {
 	case o.backend != nil:
-		return pageapi.Errorf(pageapi.Unavailable, "%w: the plugin already has %d watches: end those it has no use for", ErrFailedPrecondition, o.limit())
+		return pageapi.Errorf(pageapi.TooMany, "%w: the plugin already has %d watches: end those it has no use for", ErrFailedPrecondition, o.limit())
 	case o.caller != "":
-		return pageapi.Errorf(pageapi.Unavailable, "%w: there are already %d watches from here: end those nobody reads", ErrFailedPrecondition, o.limit())
+		return pageapi.Errorf(pageapi.TooMany, "%w: there are already %d watches from here: end those nobody reads", ErrFailedPrecondition, o.limit())
 	}
-	return fmt.Errorf("%w: too many subscriptions for this page", ErrFailedPrecondition)
+	return errTooManyWatches
 }
 
 // backendData is what one run of a plugin's process watches. It ends with that process.

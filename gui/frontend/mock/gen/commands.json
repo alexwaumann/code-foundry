@@ -406,7 +406,7 @@
     {
       "name": "data.read",
       "title": "Read Data",
-      "description": "Read one of the app's resources (code-foundry data list) as JSON: what pages and plugins read, with the same arguments and fields. A failure says its code: invalid, not-found, changed, unavailable, too-large or failed.",
+      "description": "Read one of the app's resources (code-foundry data list) as JSON: what pages and plugins read, with the same arguments and fields. A failure says its code: invalid, not-found, changed, unavailable, too-large, too-many or failed.",
       "category": "Data",
       "args": [
         {

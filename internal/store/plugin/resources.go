@@ -19,8 +19,12 @@ const (
 	// maxHeldBytes is the most that a whole value may have, from which pages select. The host
 	// holds it for as long as one of them watches.
 	maxHeldBytes = 16 << 20
-	// maxWatches is how many watches one page may have at a time.
-	maxWatches = 16
+	// maxWatches is how many watches one page may have at a time: a list may have each row watch
+	// its own, and a page that starts them and never ends them is told so. The page and its window
+	// have the same limit (pageClient.js, bridge.js, pageWatches.ts). Each costs a producer here
+	// when nobody else has the resource. A thousand of file.stat, which asks every second, were
+	// measured at 50 MB and a twentieth of a core.
+	maxWatches = 1000
 	// watchRetry is when a watch that is unavailable tries again without a change.
 	watchRetry = time.Minute
 )
@@ -104,6 +108,21 @@ func (o resourceOwner) ends() (done, stop <-chan struct{}) {
 	return o.page.done, o.page.owner.stop
 }
 
+// over is why the owner, or a call of it, cannot watch any more.
+func (o resourceOwner) over(ctx context.Context) error {
+	done, stop := o.ends()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-done:
+		return staleVersionError{}
+	case <-stop:
+		return staleVersionError{}
+	default:
+		return nil
+	}
+}
+
 // Each read that is watched has one producer, whatever its listeners select, and a latest-value
 // mailbox per subscriber. Slow documents skip superseded revisions. Dropping the final
 // subscription cancels any outstanding request and drops the snapshot immediately.
@@ -111,6 +130,7 @@ type resourcePool struct {
 	mu     sync.Mutex
 	active map[readKey]*resourceFeed
 	counts map[resourceOwner]int
+	pages  map[string]*PageWatches
 	kept   []*prefetched // oldest first
 }
 type resourceFeed struct {
@@ -128,14 +148,42 @@ type resourceFeed struct {
 type resourceView struct {
 	selection selection
 	latest    ResourceSnapshot
-	listeners map[chan ResourceSnapshot]struct{}
+	listeners map[mailbox]struct{}
 }
 
-// listener is one that gets the values of a view, through ch.
+// listener is one that gets the values of a view, in its box.
 type listener struct {
 	feed *resourceFeed
 	view *resourceView
-	ch   chan ResourceSnapshot
+	box  mailbox
+}
+
+// mailbox is where the latest value waits until its listener takes it. The pool's lock is held
+// for both methods, so what one revision puts into several is there for all or for none.
+type mailbox interface {
+	put(ResourceSnapshot)
+	// end throws away what is still in there. Nothing comes after it.
+	end()
+}
+
+// mail is the mailbox of a listener that has no other.
+type mail chan ResourceSnapshot
+
+func (m mail) put(s ResourceSnapshot) {
+	m.drain()
+	m <- s
+}
+
+func (m mail) end() {
+	m.drain()
+	close(m)
+}
+
+func (m mail) drain() {
+	select {
+	case <-m:
+	default:
+	}
 }
 
 // WatchFrontendResource validates each new consumer, including cache hits.
@@ -161,14 +209,18 @@ func (m *Manager) readResource(ctx context.Context, op string, call pageCall) Re
 // watchResource gives the value of the read op, and each later one in which something that the
 // call selects is different, until ctx ends or the owner does. The channel then closes.
 func (m *Manager) watchResource(ctx context.Context, op string, call pageCall, owner resourceOwner) (<-chan ResourceSnapshot, error) {
-	if !m.operations[op].Watch {
-		return nil, fmt.Errorf("%w: %q is not a readable resource", ErrFailedPrecondition, op)
-	}
-	r, err := m.resource(op, call)
+	r, err := m.watchable(op, call)
 	if err != nil {
 		return nil, err
 	}
 	return m.resources.watch(ctx, r, owner)
+}
+
+func (m *Manager) watchable(op string, call pageCall) (pageRead, error) {
+	if !m.operations[op].Watch {
+		return pageRead{}, fmt.Errorf("%w: %q is not a readable resource", ErrFailedPrecondition, op)
+	}
+	return m.resource(op, call)
 }
 
 // prefetchResource reads the value of op for a later read or watch of the same arguments, and
@@ -199,14 +251,8 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 	done, stop := owner.ends()
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-done:
-		return nil, staleVersionError{}
-	case <-stop:
-		return nil, staleVersionError{}
-	default:
+	if err := owner.over(ctx); err != nil {
+		return nil, err
 	}
 	if p.counts[owner] >= owner.limit() {
 		return nil, owner.full()
@@ -215,10 +261,8 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 		p.counts = make(map[resourceOwner]int)
 	}
 	p.counts[owner]++
-	l := p.join(r, r.selection)
-	if k := p.prefetched(r.key); k != nil {
-		p.drop(k)
-	}
+	ch := make(mail, 1)
+	l := p.follow(r, ch)
 	go func() {
 		select {
 		case <-ctx.Done():
@@ -233,12 +277,21 @@ func (p *resourcePool) watch(ctx context.Context, r pageRead, owner resourceOwne
 		}
 		p.leave(r.key, l)
 	}()
-	return l.ch, nil
+	return ch, nil
+}
+
+// follow is join for a page, which gets what was prefetched of r. Caller holds the pool lock.
+func (p *resourcePool) follow(r pageRead, box mailbox) listener {
+	l := p.join(r, r.selection, box)
+	if k := p.prefetched(r.key); k != nil {
+		p.drop(k)
+	}
+	return l
 }
 
 // join is another listener of r's producer, which it starts if there is none. What is there
-// already of the selection is in the channel. Caller holds the pool lock.
-func (p *resourcePool) join(r pageRead, s selection) listener {
+// already of the selection is in the box. Caller holds the pool lock.
+func (p *resourcePool) join(r pageRead, s selection, box mailbox) listener {
 	f := p.active[r.key]
 	if f == nil {
 		shared, cancel := context.WithCancel(context.Background())
@@ -251,24 +304,23 @@ func (p *resourcePool) join(r pageRead, s selection) listener {
 	}
 	v := f.views[s.key]
 	if v == nil {
-		v = &resourceView{selection: s, listeners: make(map[chan ResourceSnapshot]struct{})}
+		v = &resourceView{selection: s, listeners: make(map[mailbox]struct{})}
 		f.views[s.key] = v
 		if f.latest.there() {
 			v.latest = s.of(f.latest)
 		}
 	}
-	ch := make(chan ResourceSnapshot, 1)
-	v.listeners[ch] = struct{}{}
+	v.listeners[box] = struct{}{}
 	if v.latest.there() {
-		ch <- v.latest
+		box.put(v.latest)
 	}
-	return listener{feed: f, view: v, ch: ch}
+	return listener{feed: f, view: v, box: box}
 }
 
-// leave closes a listener's channel, with nothing left in it, and ends the view and then the
-// producer that has no other. Caller holds the pool lock.
+// leave ends a listener's box, and the view and then the producer that has no other. Caller
+// holds the pool lock.
 func (p *resourcePool) leave(key readKey, l listener) {
-	delete(l.view.listeners, l.ch)
+	delete(l.view.listeners, l.box)
 	if len(l.view.listeners) == 0 {
 		delete(l.feed.views, l.view.selection.key)
 	}
@@ -276,11 +328,7 @@ func (p *resourcePool) leave(key readKey, l listener) {
 		delete(p.active, key)
 		l.feed.cancel()
 	}
-	select {
-	case <-l.ch:
-	default:
-	}
-	close(l.ch)
+	l.box.end()
 }
 
 // Caller holds the pool lock. A completed refresh supersedes a read
@@ -301,12 +349,8 @@ func (v *resourceView) publish(next ResourceSnapshot) {
 		return
 	}
 	v.latest = next
-	for ch := range v.listeners {
-		select {
-		case <-ch:
-		default:
-		}
-		ch <- next
+	for box := range v.listeners {
+		box.put(next)
 	}
 }
 

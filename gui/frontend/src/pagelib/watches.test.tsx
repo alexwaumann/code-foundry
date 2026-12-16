@@ -1,0 +1,194 @@
+import { cleanup, render, renderHook } from "@testing-library/react";
+import { Profiler, StrictMode, type ReactNode } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import { loadSDK } from "./testSDK";
+import type { Bridge } from "./bridge";
+
+// jsdom has no fonts, which a capture waits for. These are never ready, so none reports a paint.
+Object.defineProperty(document, "fonts", { value: { ready: new Promise(() => undefined) } });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+const snap = { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], events: [], theme: {} };
+const args = { repo: "o/r", number: 4 };
+const settled = () => Promise.resolve();
+
+/** A connected page, with the numbers that its watches have now. */
+async function open(extra: object = {}) {
+  const sdk = await loadSDK();
+  sdk.deliver("snapshot", { ...snap, ...extra });
+  const ids = () => sdk.sent("watchResource").map(m => m.id as number);
+  const say = (...values: [id: number | undefined, data: unknown][]) => { sdk.deliver("resource", { values: values.map(([id, data]) => ({ id, result: { ok: true, data } })) }); };
+  const fail = (id: number | undefined, code: string, ended?: boolean) => { sdk.deliver("resource", { values: [{ id, result: { ok: false, error: code, code }, ended }] }); };
+  const watch = (listener: (value: unknown) => void, of: object = args, select?: string[]) => sdk.view.watch("pr.detail", of as typeof args, listener, { select } as never);
+  return { ...sdk, ids, say, fail, watch };
+}
+
+it("has one watch for the same resource, arguments and fields, and ends it with its last listener", async () => {
+  const { ids, say, sent, watch } = await open();
+  const a = vi.fn(), b = vi.fn(), other = vi.fn();
+  const stops = [
+    watch(a), watch(b, { number: 4, repo: "o/r" }),
+    watch(other, args, ["body", "title"]), watch(other, args, ["title", "body", "title"]), watch(other, args, []),
+  ];
+  expect(ids()).toEqual([1, 2]);
+  expect(sent("watchResource")[1]).toMatchObject({ args, select: ["body", "title"] });
+  say([1, { body: "x" }]);
+  expect(a.mock.calls).toEqual([[{ ok: true, data: { body: "x" } }]]);
+  expect(b.mock.calls[0]?.[0]).toBe(a.mock.calls[0]?.[0]);
+  expect(other).toHaveBeenCalledOnce();
+  stops[0]?.();
+  stops[0]?.();
+  stops[4]?.();
+  await settled();
+  expect(sent("unwatchResource")).toEqual([]);
+  stops[1]?.();
+  await settled();
+  expect(sent("unwatchResource")).toEqual([expect.objectContaining({ id: 1 })]);
+  watch(a);
+  expect(ids()).toEqual([1, 2, 3]);
+});
+
+it("gives who joins the current value at once, and only to them", async () => {
+  const { say, watch } = await open();
+  const first = vi.fn(), second = vi.fn(), gone = vi.fn();
+  watch(first);
+  say([1, "now"]);
+  watch(second);
+  watch(gone)();
+  expect(second).not.toHaveBeenCalled(); // as for a first value, the caller has what ends the watch
+  await settled();
+  expect(second.mock.calls).toEqual([[{ ok: true, data: "now" }]]);
+  expect(first).toHaveBeenCalledOnce();
+  expect(gone).not.toHaveBeenCalled();
+});
+
+it("has all values of a message in place before anybody hears of one, whoever throws", async () => {
+  const { say, watch, view } = await open();
+  const reported = vi.fn();
+  vi.stubGlobal("reportError", reported);
+  const seen: unknown[] = [];
+  const { watchKey, watched } = view as unknown as Bridge;
+  const title = watched(watchKey("pr.detail", args, ["title"]));
+  title.subscribe(() => {});
+  watch(() => { throw new Error("author"); });
+  // Reads, while it hears of its own value, what a component of other fields would draw.
+  watch(() => { seen.push(title.get().data); });
+  say([2, { title: "a", body: "a" }], [1, { title: "a" }]);
+  say([2, { title: "b", body: "a" }], [1, { title: "b" }]);
+  expect(seen).toEqual([{ title: "a" }, { title: "b" }]);
+  expect(reported).toHaveBeenCalledTimes(2);
+  vi.unstubAllGlobals();
+});
+
+it("draws what one message changes in one commit, with one object, and nothing for what did not change", async () => {
+  const { useResource, say, ids } = await open();
+  const commit = vi.fn(), drew = vi.fn<(name: string, data: unknown) => void>();
+  function Row({ name, select }: { name: string; select?: string[] }) {
+    drew(name, useResource("pr.detail", args, select as never).data);
+    return null;
+  }
+  const drawn = () => { const rows = drew.mock.calls; drew.mockClear(); return rows; };
+  render(
+    <Profiler id="page" onRender={commit}>
+      <Row name="a" /><Row name="b" /><Row name="title" select={["title"]} /><Row name="state" select={["state"]} />
+    </Profiler>,
+  );
+  const [whole, title, state] = ids();
+  say([whole, { title: "1", state: "open" }], [title, { title: "1" }], [state, { state: "open" }]);
+  drawn();
+  commit.mockClear();
+  say([whole, { title: "2", state: "open" }], [title, { title: "2" }]);
+  const rows = drawn();
+  expect(rows).toEqual([["a", { title: "2", state: "open" }], ["b", { title: "2", state: "open" }], ["title", { title: "2" }]]);
+  expect(rows[0]?.[1]).toBe(rows[1]?.[1]);
+  expect(commit).toHaveBeenCalledOnce();
+  // Said again, as after a time behind another tab.
+  say([whole, { title: "2", state: "open" }], [title, { title: "2" }]);
+  expect(drawn()).toEqual([]);
+});
+
+it("draws a component that mounts later with the value that is there, and disturbs no other", async () => {
+  const { useResource, say, sent } = await open();
+  const first = renderHook(() => useResource("pr.detail", args));
+  say([1, { title: "a" }]);
+  const held = first.result.current;
+  const states: unknown[] = [];
+  const later = renderHook(() => { const state = useResource("pr.detail", { number: 4, repo: "o/r" }); states.push(state); return state; });
+  expect(states).toEqual([held]);
+  later.unmount();
+  await settled();
+  expect(first.result.current).toBe(held);
+  expect(sent("watchResource")).toHaveLength(1);
+  expect(sent("unwatchResource")).toEqual([]);
+});
+
+it("keeps the watches through StrictMode and through a list in another order", async () => {
+  const { useResource, sent } = await open();
+  const Row = ({ n }: { n: number }) => { useResource("pr.detail", { ...args, number: n }); return null; };
+  // The key has the place, so every row is mounted anew.
+  const List = ({ of }: { of: number[] }): ReactNode => of.map((n, i) => <Row key={`${String(i)} ${String(n)}`} n={n} />);
+  const list = render(<StrictMode><List of={[1, 2, 3]} /></StrictMode>);
+  await settled();
+  list.rerender(<StrictMode><List of={[3, 1, 2]} /></StrictMode>);
+  await settled();
+  expect(sent("watchResource").map(m => (m.args as { number: number }).number)).toEqual([1, 2, 3]);
+  expect(sent("unwatchResource")).toEqual([]);
+  list.unmount();
+  await settled();
+  expect(sent("unwatchResource")).toHaveLength(3);
+});
+
+it("asks again for a watch that the host gave up, once somebody else wants it", async () => {
+  const { useResource, ids, say, fail, watch } = await open();
+  const first = renderHook(() => useResource("pr.detail", args));
+  say([1, "a"]);
+  fail(1, "failed", true);
+  expect(first.result.current).toEqual({ loading: false, data: "a", error: "failed", code: "failed" });
+  const listener = vi.fn();
+  watch(listener);
+  expect(ids()).toEqual([1, 2]);
+  say([2, "a"]);
+  expect(listener.mock.calls).toEqual([[{ ok: true, data: "a" }]]);
+  expect(first.result.current).toEqual({ loading: false, data: "a" });
+});
+
+it("takes the first value of each watch for a picture, and no other", async () => {
+  const { useResource, say } = await open({ capture: true });
+  const { result } = renderHook(() => useResource("pr.detail", args));
+  say([1, "first"]);
+  say([1, "second"]);
+  expect(result.current.data).toBe("first");
+});
+
+it("has room for a thousand watches, tells one more, and has room again once some ended", async () => {
+  const { watch, useResource, sent } = await open();
+  const stops = Array.from({ length: 1000 }, (_, number) => watch(() => {}, { ...args, number }));
+  const refused = vi.fn();
+  watch(refused, { ...args, number: 1000 });
+  expect(refused).not.toHaveBeenCalled(); // never before it returned
+  await settled();
+  const error = expect.stringContaining("already has 1000 watches") as string;
+  expect(refused.mock.calls).toEqual([[{ ok: false, code: "too-many", error }]]);
+  const { result } = renderHook(() => useResource("pr.detail", { ...args, number: 1001 }));
+  expect(result.current).toEqual({ loading: false, code: "too-many", error });
+  // One more listener of a watch that there is needs no room.
+  watch(refused, { ...args, number: 1 });
+  await settled();
+  expect(refused).toHaveBeenCalledOnce();
+  expect(sent("watchResource")).toHaveLength(1000);
+  // In the same task the host hears of the end first.
+  stops[0]?.();
+  watch(refused, { ...args, number: 1000 });
+  await settled();
+  expect(refused).toHaveBeenCalledOnce();
+  expect(sent("unwatchResource")).toEqual([expect.objectContaining({ id: 1 })]);
+});
+
+it("refuses arguments that are no JSON", async () => {
+  const { watch, sent } = await open();
+  const listener = vi.fn();
+  watch(listener, { number: 4n });
+  await settled();
+  expect(listener.mock.calls).toEqual([[{ ok: false, code: "invalid", error: "Invalid resource arguments" }]]);
+  expect(sent("watchResource")).toEqual([]);
+});

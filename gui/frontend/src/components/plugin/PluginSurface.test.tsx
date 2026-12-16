@@ -7,7 +7,7 @@ import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import type { CommandView } from "@/api/command";
 import { documentFetch } from "@/api/documentFetch";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { callFrontend, getFrontendSnapshot, pagePreferences, reportPageErrors, requestPageBackend, watchFrontendEvents, watchFrontendResource, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
+import { callFrontend, getFrontendSnapshot, pagePreferences, reportPageErrors, requestPageBackend, watchFrontendEvents, type PluginView, type SurfaceUpdateView } from "@/api/plugin";
 import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -19,6 +19,7 @@ import { useUiStore } from "@/stores/ui";
 import { layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { confirmFirst, daemon, invocationsOf, resetDaemon } from "@/test/daemonFakes";
 import { demoView, type DemoTab } from "@/test/pluginFixtures";
+import { watchDaemon } from "@/test/pageWatchFakes";
 import { push, resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { seedWorld } from "@/test/projectsWorld";
 import { PageCaptureContext, type PageCapture } from "./pageCapture";
@@ -33,7 +34,8 @@ import { useSettingsStore } from "@/stores/settings";
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/pageCredential", () => ({ pageCredential: vi.fn(), credentialFetch: vi.fn() }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), watchFrontendResource: vi.fn(), requestPageBackend: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), reportPageErrors: vi.fn(() => Promise.resolve()), callFrontend: vi.fn() }));
+vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, watchFrontendEvents: vi.fn(), requestPageBackend: vi.fn(), getFrontendSnapshot: vi.fn(), pagePreferences: vi.fn(), reportPageErrors: vi.fn(() => Promise.resolve()), callFrontend: vi.fn() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
@@ -99,6 +101,7 @@ beforeEach(async () => {
   await resetFakeLayout(threadSeed("s-3"));
   resetDaemon();
   resetSurfaces();
+  watchDaemon.reset();
   seedWorld();
   usePluginSurfacesStore.setState({ watches: {}, drafts: {}, resetTokens: {}, collapsed: {}, pending: {} });
   usePluginsStore.setState(applyPluginEvent({ byName: {}, order: [], loaded: false, epoch: 0, dirs: null }, { kind: "snapshot", plugins: [hello] }));
@@ -621,12 +624,11 @@ describe("custom plugin pages", () => {
     expect(pagePreferences).toHaveBeenCalledTimes(1);
     expect(callFrontend).not.toHaveBeenCalled();
     expect(lastPost()?.data).toMatchObject({ type: "cf:view:result", id: 2, ok: false });
-    const read = vi.mocked(callFrontend);
-    read.mockImplementationOnce(() => new Promise(() => {}));
     receive(doc, { type: "cf:view:watchResource", version: 2, id: 3, command: "pr.viewer", args: {} });
-    expect(read.mock.calls[0]?.[0]).toMatchObject({ command: "pr.viewer", readOnly: true });
+    await tick();
+    expect(watchDaemon.started()).toMatchObject([{ id: 3, resource: "pr.viewer" }]);
     receive(doc, { type: "cf:view:unwatchResource", id: 3 });
-    expect(read.mock.calls[0]?.[1].aborted).toBe(true);
+    expect(watchDaemon.streams[0]?.signal.aborted).toBe(true);
     publish.mockClear();
     receive(doc, { type: "cf:view:painted", version: 1, overflow: 3, overflowX: 0 });
     receive(doc, { type: "cf:view:painted", version: 2, overflow: -1, overflowX: 0 });
@@ -1075,11 +1077,8 @@ describe("custom plugin pages", () => {
     enable();
     const demoTab = await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const watch = vi.mocked(watchFrontendResource);
-    watch.mockImplementation(async function* (_request, signal) {
-      yield { ok: true, data: { authenticated: false } };
-      await new Promise<void>(resolve => { signal.addEventListener("abort", () => { resolve(); }); });
-    });
+    const { streams } = watchDaemon;
+    watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: { authenticated: false } } });
     const page = { key: "global", title: "Board", html, preferencesId: "current",
       bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["pr.viewer"], commands: ["thread.archive"] } };
     await send({ kind: "view", instance: INSTANCE, version: 2, hostRendered: false, view: { nodes: [], page } });
@@ -1089,25 +1088,26 @@ describe("custom plugin pages", () => {
     const msg = { type: "cf:view:watchResource", id: 6, command: "pr.viewer", version: 2, args: {}, binding: "forged" };
     receive(doc, { ...msg, command: "thread.archive" }, true);
     receive(doc, { ...msg, version: 1 });
-    expect(watch).not.toHaveBeenCalled();
+    expect(streams).toEqual([]);
     receive(doc, msg);
     receive(doc, msg);
     await tick();
-    expect(watch).toHaveBeenCalledTimes(1);
-    expect(watch.mock.calls[0]?.[0]).toEqual({ instance: INSTANCE, binding: "current", resource: "pr.viewer", version: 2, argsJson: "{}" });
-    expect(lastPost()?.data).toEqual({ type: "cf:view:resource", id: 6, result: { ok: true, data: { authenticated: false } } });
+    expect(streams).toHaveLength(1);
+    expect(streams[0]?.page).toEqual({ instance: INSTANCE, binding: "current", version: 2 });
+    expect(watchDaemon.started()).toEqual([{ id: 6, resource: "pr.viewer", argsJson: "{}" }]);
+    expect(lastPost()?.data).toEqual({ type: "cf:view:resource", values: [{ id: 6, result: { ok: true, data: { authenticated: false } } }] });
     const read = vi.mocked(callFrontend);
     read.mockClear().mockImplementationOnce(() => new Promise(() => {}));
     receive(doc, { ...msg, type: "cf:view:read", id: 7 });
     receive(doc, { type: "cf:view:cancelRead", id: 7 });
     expect(read.mock.calls[0]?.[1].aborted).toBe(true);
-    expect(watch.mock.calls[0]?.[1].aborted).toBe(false);
+    expect(streams[0]?.signal.aborted).toBe(false);
     receive(doc, { type: "cf:view:unwatchResource", id: 6 });
-    expect(watch.mock.calls[0]?.[1].aborted).toBe(true);
+    expect(streams[0]?.signal.aborted).toBe(true);
     receive(doc, { ...msg, id: 8 });
     await tick();
     chooseTabItem(demoTab.id, "Plugin details");
-    expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
+    expect(streams[1]?.signal.aborted).toBe(true);
   });
 
   it("tells the page what kind of failure a read or a watch ended in, and an action only that it failed", async () => {
@@ -1132,30 +1132,23 @@ describe("custom plugin pages", () => {
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
     const changed = new ConnectError("failed precondition: head changed", Code.InvalidArgument, undefined, [{ desc: PageReadFailureSchema, value: { code: "changed" } }]);
     vi.mocked(callFrontend).mockReset().mockRejectedValue(changed);
-    vi.mocked(watchFrontendResource).mockReset().mockImplementation(async function* () {
-      yield { ok: false, error: "offline", code: "unavailable" };
-      await Promise.resolve();
-      throw changed;
-    });
-    const answers = () => messages.filter(m => m.id === doc && m.type === "post").map(m => m.data as { id?: number; result?: object });
+    watchDaemon.answer = () => ({ refused: false, result: { ok: false, error: "offline", code: "unavailable" } });
+    interface Answer { id?: number; result?: object }
+    const answers = () => messages.filter(m => m.id === doc && m.type === "post").flatMap(m => { const data = m.data as Answer & { values?: Answer[] }; return data.values ?? [data]; });
     const call = async (type: "read" | "watchResource" | "invoke", id: number, name: string, select?: unknown) => {
       receive(doc, { type: `cf:view:${type}`, id, command: name, version: 2, args: {}, ...(select !== undefined && { select }) }, type === "invoke");
       await tick();
       return answers().filter(m => m.id === id).map(m => m.result);
     };
     expect(await call("read", 1, "pr.branch")).toEqual([{ ok: false, reason: "failed", error: "head changed", code: "changed" }]);
-    expect(await call("watchResource", 2, "pr.branch")).toEqual([
-      { ok: false, error: "offline", code: "unavailable" },
-      { ok: false, error: "head changed", code: "changed" },
-    ]);
+    expect(await call("watchResource", 2, "pr.branch")).toEqual([{ ok: false, error: "offline", code: "unavailable" }]);
     expect(await call("invoke", 3, "thread.pin")).toEqual([{ ok: false, reason: "failed", error: "head changed" }]);
     const select = ["headSha"];
     await call("read", 7, "pr.branch", select);
     await call("watchResource", 8, "pr.branch", select);
     await call("invoke", 9, "thread.pin", select);
-    const fields = (calls: readonly unknown[][]) => calls.map(([request]) => (request as { select?: string[] }).select);
-    expect(fields(vi.mocked(callFrontend).mock.calls)).toEqual([undefined, undefined, select, undefined]);
-    expect(fields(vi.mocked(watchFrontendResource).mock.calls)).toEqual([undefined, select]);
+    expect(vi.mocked(callFrontend).mock.calls.map(([request]) => request.select)).toEqual([undefined, undefined, select, undefined]);
+    expect(watchDaemon.started().map(watch => watch.select)).toEqual([undefined, select]);
     const unread = { ok: false, code: "invalid", error: "select is a list of paths to fields" };
     expect(await call("read", 10, "pr.branch", "headSha")).toEqual([unread]);
     expect(await call("watchResource", 11, "pr.branch", [1])).toEqual([unread]);
@@ -1176,11 +1169,8 @@ describe("custom plugin pages", () => {
     const view = render(show(false));
     await tick();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const watch = vi.mocked(watchFrontendResource);
-    watch.mockClear().mockImplementation(async function* (_request, signal) {
-      yield { ok: true, data: {} };
-      await new Promise<void>(resolve => { signal.addEventListener("abort", () => { resolve(); }); });
-    });
+    const { streams } = watchDaemon;
+    watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: {} } });
     const page = { key: "custom", title: "Review", html, preferencesId: "key",
       bundle: { entry: "ui/index.html", assets: {}, events: [], reads: ["pr.viewer"], commands: ["thread.pin"] } };
     await send(
@@ -1205,9 +1195,9 @@ describe("custom plugin pages", () => {
       expect(pageCredential).not.toHaveBeenCalled();
       receive(id, { ...msg, type: "cf:view:read", id: 8 });
       expect(api).not.toHaveBeenCalled();
-      expect(watch.mock.calls[0]?.[1].aborted).toBe(false);
+      expect(streams[0]?.signal.aborted).toBe(false);
       act(() => { vi.advanceTimersByTime(pageCachePolicy.subscribeMs); });
-      expect(watch.mock.calls[0]?.[1].aborted).toBe(true);
+      expect(streams[0]?.signal.aborted).toBe(true);
       view.rerender(show(false));
     } finally {
       vi.useRealTimers();
@@ -1215,12 +1205,12 @@ describe("custom plugin pages", () => {
     await tick();
     expect(mount()).toBe(id);
     expect(screen.getByTestId("plugin-document").dataset.nativePage).toBe("ready");
-    expect(watch).toHaveBeenCalledTimes(2);
-    expect(lastPost()?.data).toMatchObject({ type: "cf:view:resource", id: 6 });
+    expect(streams).toHaveLength(2);
+    expect(lastPost()?.data).toMatchObject({ type: "cf:view:resource", values: [{ id: 6 }] });
     view.rerender(show(true));
     await send({ kind: "state", instance: INSTANCE, phase: "plugin-down", message: "", pluginState: "failed" });
     expect(screen.queryByTestId("plugin-document")).toBeNull();
-    expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
+    expect(streams[1]?.signal.aborted).toBe(true);
     expect(messages.at(-1)).toMatchObject({ type: "close", id });
   });
 
@@ -1293,10 +1283,7 @@ describe("custom plugin pages", () => {
     await tick();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const api = vi.mocked(callFrontend).mockClear().mockResolvedValue({ ok: true, exitCode: 0, asked: false, message: "", data: {} });
-    const watch = vi.mocked(watchFrontendResource).mockClear().mockImplementation(async function* (_request, signal) {
-      yield { ok: true, data: {} };
-      await new Promise<void>(resolve => { signal.addEventListener("abort", () => { resolve(); }); });
-    });
+    const { streams } = watchDaemon;
     const page = { key: "custom", title: "Dashboard", html, preferencesId: "key",
       bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", events: [], reads: ["pr.viewer"], commands: ["thread.pin"] } };
     await send(
@@ -1315,7 +1302,7 @@ describe("custom plugin pages", () => {
       act(() => { useUiStore.getState().select({ kind: "thread", id: "s-4" }); });
       act(() => { vi.advanceTimersByTime(pageCachePolicy.subscribeMs * 2); });
       expect(mount()).toBe(id);
-      expect(watch.mock.calls[0]?.[1].aborted).toBe(false);
+      expect(streams[0]?.signal.aborted).toBe(false);
       receive(id, { ...msg, type: "cf:view:invoke", command: "thread.pin", id: 11 }, true);
       expect(api).not.toHaveBeenCalled();
       vi.mocked(pageCredential).mockReturnValue(new Promise(() => {}));
@@ -1324,17 +1311,17 @@ describe("custom plugin pages", () => {
       receive(id, { ...msg, type: "cf:view:read", id: 12 });
       expect(api).toHaveBeenCalledOnce();
       view.rerender(<Dashboard hidden paused="hello" />);
-      expect(watch.mock.calls[0]?.[1].aborted).toBe(true);
+      expect(streams[0]?.signal.aborted).toBe(true);
       expect(api.mock.calls[0]?.[1].aborted).toBe(true);
       expect(messages.slice(-2).map(m => m.data)).toEqual([{ type: "cf:view:held", id: 14 }, { type: "cf:view:held", id: 12 }]);
       receive(id, { ...msg, type: "cf:view:read", id: 13 });
       expect(api).toHaveBeenCalledOnce();
       expect(lastPost()?.data).toEqual({ type: "cf:view:held", id: 13 });
       view.rerender(<Dashboard hidden />);
-      expect(watch).toHaveBeenCalledTimes(2);
+      expect(streams).toHaveLength(2);
       expect(messages.filter(m => m.type === "post").map(m => m.data)).toContainEqual({ type: "cf:view:resume" });
       view.unmount();
-      expect(watch.mock.calls[1]?.[1].aborted).toBe(true);
+      expect(streams[1]?.signal.aborted).toBe(true);
     } finally {
       vi.useRealTimers();
     }

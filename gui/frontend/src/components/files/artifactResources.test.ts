@@ -1,13 +1,15 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, expect, it, vi } from "vitest";
-import { holdArtifact, prefetchArtifactResource, readArtifactResource, watchArtifactEvents, watchArtifactResource } from "@/api/artifactResources";
+import { holdArtifact, prefetchArtifactResource, readArtifactResource, watchArtifactEvents } from "@/api/artifactResources";
 import { documentFetch } from "@/api/documentFetch";
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
 import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { ArtifactResources } from "./artifactResources";
+import { watchDaemon } from "@/test/pageWatchFakes";
 import type { PageHandle } from "./NativePage";
 
+vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
 vi.mock("@/api/pageCredential", () => ({ artifactCredential: vi.fn(), credentialFetch: vi.fn() }));
 vi.mock("@/api/artifactResources", async original => ({
@@ -15,7 +17,6 @@ vi.mock("@/api/artifactResources", async original => ({
   holdArtifact: vi.fn(),
   prefetchArtifactResource: vi.fn(),
   readArtifactResource: vi.fn(),
-  watchArtifactResource: vi.fn(),
   watchArtifactEvents: vi.fn(),
 }));
 
@@ -37,7 +38,7 @@ function open() {
   return { post, client, lost };
 }
 
-afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); watchDaemon.reset(); });
 
 it("prefetches in view only, beside the eight calls of the page", async () => {
   vi.useFakeTimers();
@@ -145,17 +146,16 @@ it("rejects malformed messages and crossing the read and action channels", () =>
   expect(readArtifactResource).not.toHaveBeenCalled();
 });
 
-it("hands the fields of a read and of a watch on, and refuses what is no list of them", () => {
+it("hands the fields of a read and of a watch on, and refuses what is no list of them", async () => {
   const { post, client } = open();
   vi.mocked(readArtifactResource).mockReturnValue(new Promise(() => {}));
-  vi.mocked(watchArtifactResource).mockImplementation(async function* () { /* ends at once */ });
   const select = ["viewer.login"];
   client.receive({ ...read, select });
   client.receive({ ...watch, select });
   const query = { ...doc, resource: "pr.viewer", argsJson: "{}", select };
   expect(readArtifactResource).toHaveBeenCalledExactlyOnceWith(query, expect.any(AbortSignal));
-  // The view is named too: each has a limit of its own on its watches.
-  expect(watchArtifactResource).toHaveBeenCalledExactlyOnceWith({ ...query, viewId: "view" }, expect.any(AbortSignal));
+  await vi.waitFor(() => { expect(watchDaemon.started()).toEqual([{ id: 2, resource: "pr.viewer", argsJson: "{}", select }]); });
+  expect(watchDaemon.streams[0]?.page).toEqual(doc);
   for (const wrong of ["viewer.login", null, [1], { 0: "viewer" }]) {
     for (const [msg, type] of [[read, "response"], [watch, "resource"]] as const) {
       client.receive({ ...msg, id: 9, select: wrong });
@@ -163,7 +163,7 @@ it("hands the fields of a read and of a watch on, and refuses what is no list of
     }
   }
   expect(readArtifactResource).toHaveBeenCalledOnce();
-  expect(watchArtifactResource).toHaveBeenCalledOnce();
+  expect(watchDaemon.started()).toHaveLength(1);
   client.close();
 });
 
@@ -172,28 +172,22 @@ it("rejects one-shot watches before opening a stream", () => {
   for (const command of ["thread.list", "project.list", "pr.checks", "pr.diff", "constructor"]) {
     client.receive({ ...watch, command });
   }
-  expect(watchArtifactResource).not.toHaveBeenCalled();
+  expect(watchDaemon.streams).toEqual([]);
   expect(post).toHaveBeenCalledTimes(5);
 });
 
 it("ends a running stream when the page loses its trust, tells the page and the host, and never opens it again", async () => {
   const { post, client, lost } = open();
-  let revoke!: () => void;
-  const trusted = new Promise<void>(resolve => { revoke = resolve; });
-  vi.mocked(watchArtifactResource).mockImplementationOnce(async function* () {
-    yield { ok: true, data: 1 };
-    await trusted;
-    throw new ConnectError("untrusted", Code.PermissionDenied);
-  });
+  watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: 1 } });
   client.receive(watch);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
   expect(lost).not.toHaveBeenCalled();
-  revoke();
+  watchDaemon.streams[0]?.end(new ConnectError("untrusted", Code.PermissionDenied));
   await vi.waitFor(() => { expect(lost).toHaveBeenCalledTimes(1); });
-  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:resource", id: 2, result: { ok: false, revoked: true, error: "This page is no longer trusted to use Code Foundry." } }, "*");
+  expect(post).toHaveBeenLastCalledWith({ type: "cf:view:resource", values: [{ id: 2, ended: true, result: { ok: false, revoked: true, error: "This page is no longer trusted to use Code Foundry." } }] }, "*");
   client.setHidden(true, false);
   client.setHidden(false);
-  expect(watchArtifactResource).toHaveBeenCalledTimes(1);
+  expect(watchDaemon.streams).toHaveLength(1);
 });
 
 it("answers a read refused for the page's trust as revoked", async () => {
@@ -219,16 +213,6 @@ it("gives a failed read the daemon's code, and says when there was no answer", a
   expect(await answer(new ConnectError("slow", Code.DeadlineExceeded))).toEqual({ ok: false, error: "slow", code: "unavailable" });
   // A daemon from before the codes: the text alone.
   expect(await answer(new ConnectError("odd", Code.FailedPrecondition))).toEqual({ ok: false, error: "odd" });
-});
-
-it("treats a full subscription pool as an ordinary error", async () => {
-  const { post, client, lost } = open();
-  vi.mocked(watchArtifactResource).mockImplementationOnce(async function* () {
-    yield await Promise.reject(new ConnectError("full", Code.FailedPrecondition));
-  });
-  client.receive(watch);
-  await vi.waitFor(() => { expect(post).toHaveBeenLastCalledWith({ type: "cf:view:resource", id: 2, result: { ok: false, error: "full" } }, "*"); });
-  expect(lost).not.toHaveBeenCalled();
 });
 
 it("shares one event watch per source and drops old events on unsubscribe and close", async () => {
@@ -285,13 +269,8 @@ it("bounds outstanding reads and aborts them on close", () => {
 it("continues existing feeds for 15 seconds and starts deferred watches with fresh snapshots on return", async () => {
   vi.useFakeTimers();
   const { post, client } = open();
-  const resources = vi.mocked(watchArtifactResource);
   const events = vi.mocked(watchArtifactEvents);
-  resources.mockImplementation(async function* (_, signal) {
-    yield { ok: true, data: resources.mock.calls.length };
-    await new Promise(resolve => { signal.addEventListener("abort", resolve); });
-    yield { ok: true, data: "late" };
-  });
+  watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: watchDaemon.streams.length } });
   events.mockImplementation(async function* (_, source, signal) {
     yield { snapshot: true, event: { source } };
     await new Promise(resolve => { signal.addEventListener("abort", resolve); });
@@ -306,20 +285,22 @@ it("continues existing feeds for 15 seconds and starts deferred watches with fre
   expect(post.mock.lastCall?.[0]).toEqual({ type: "cf:view:held", id: 1 });
   await vi.advanceTimersByTimeAsync(pageCachePolicy.subscribeMs - 1);
   expect(events).toHaveBeenCalledOnce();
-  expect(resources.mock.calls[0]?.[1].aborted).toBe(false);
+  const { streams } = watchDaemon;
+  expect(streams[0]?.signal.aborted).toBe(false);
   client.setHidden(true);
   await vi.advanceTimersByTimeAsync(1);
-  expect(resources.mock.calls[0]?.[1].aborted).toBe(true);
+  expect(streams[0]?.signal.aborted).toBe(true);
+  streams[0]?.say([{ id: 2, refused: false, result: { ok: true, data: "late" } }]);
   expect(events.mock.calls[0]?.[2].aborted).toBe(true);
   client.receive({ type: "cf:view:unwatch", source: "threads" });
   client.setHidden(false);
   expect(post.mock.calls.filter(([message]) => (message as { type: string }).type === "cf:view:resume")).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(0);
   expect(events.mock.calls.map(([, source]) => source)).toEqual(["threads", "settings"]);
-  expect(resources).toHaveBeenCalledTimes(2);
+  expect(streams).toHaveLength(2);
   expect(JSON.stringify(post.mock.calls)).not.toContain("late");
   expect(post.mock.calls.map(([message]) => message as unknown)).toContainEqual({
-    type: "cf:view:resource", id: 2, result: { ok: true, data: 2 },
+    type: "cf:view:resource", values: [{ id: 2, result: { ok: true, data: 2 } }],
   });
   client.close();
 });

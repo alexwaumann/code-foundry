@@ -5,15 +5,17 @@ import { notSelected, selectedFields } from "@/components/plugin/selectedFields"
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
 import { isArtifactRead, needsOpenPage } from "@/api/artifactReads";
 import {
-  artifactAccessLost, artifactWatchUnavailable, holdArtifact, prefetchArtifactResource, readArtifactResource, watchArtifactEvents, watchArtifactResource,
-  type ArtifactEvent, type ArtifactResult,
+  artifactAccessLost, artifactWatchUnavailable, holdArtifact, prefetchArtifactResource, readArtifactResource, watchArtifactEvents,
+  type ArtifactEvent,
 } from "@/api/artifactResources";
-import { pageFailure, type PageFailure } from "@/api/pageFailure";
-import { errorMessage, runStream, type StreamHandlers } from "@/api/stream";
+import { watchArtifactResources } from "@/api/pageWatches";
+import { pageFailure } from "@/api/pageFailure";
+import { errorMessage, runStream } from "@/api/stream";
 import type { Source } from "@/pagelib/view";
 import { PageFetches } from "@/components/plugin/pageFetch";
 import { PagePrefetches } from "@/components/plugin/pagePrefetches";
 import { PageStreams } from "@/components/plugin/pageStreams";
+import { PageWatches } from "@/components/plugin/pageWatches";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { endAction, navigationAsks, type ThreadPrompt } from "@/components/plugin/pageAction";
 import type { PageHandle } from "./NativePage";
@@ -21,14 +23,13 @@ import type { PageHandle } from "./NativePage";
 /** What the page's own window is to its calls. */
 export type PagePort = Pick<PageHandle, "id" | "post" | "present">;
 
-const revoked = { ok: false, error: "This page is no longer trusted to use Code Foundry.", revoked: true };
+const revoked = { ok: false, error: "This page is no longer trusted to use Code Foundry.", revoked: true } as const;
 export const artifactSources: readonly string[] = [
   "threads", "thread", "gh", "project", "workspace", "action", "gitops", "settings", "plugin", "update",
 ] satisfies readonly Source[];
 
 // A read, also one of a connected service, may go on while the tab works in the background.
 type Call = "read" | "invoke" | "credential" | "service";
-type Failure = PageFailure & { revoked?: boolean };
 
 /** Owned by one mounted document: a native one, or one in a frame for its reads and watches
  * (framedResources.ts). `lost` hears the daemon end a stream because the page, or this version
@@ -41,11 +42,22 @@ export class ArtifactResources {
   private active = false;
   /** The page was given a read back that met it hidden, and asks nothing until it hears that it is in view. */
   private parked = false;
-  private readonly watches = new Map<number | string, () => void>();
-  private resourceCount = 0;
+  /** The sources of events that the page hears, each on a stream of its own. */
+  private readonly sources = new Map<string, () => void>();
+  private readonly watches: PageWatches;
   private held?: { ready: Promise<void>; stop: () => void } | undefined;
 
-  constructor(private readonly identity: ArtifactDocument, private readonly port: PagePort, private readonly lost: () => void, private readonly askThread?: ThreadPrompt) {}
+  constructor(private readonly identity: ArtifactDocument, private readonly port: PagePort, private readonly lost: () => void, private readonly askThread?: ThreadPrompt) {
+    this.watches = new PageWatches(this.feeds, {
+      open: (session, signal) => watchArtifactResources(identity, session, signal),
+      tell: values => { port.post({ type: "cf:view:resource", values }, "*"); },
+      lost: err => {
+        if (!artifactAccessLost(err)) return null;
+        lost();
+        return revoked;
+      },
+    });
+  }
 
   // A hidden document can never act on input. During grace only existing
   // feeds continue. Admission to the shared budget also allows new reads.
@@ -91,17 +103,14 @@ export class ArtifactResources {
       if (typeof source !== "string" || !artifactSources.includes(source)) return;
       if (type === "cf:view:unwatch") {
         this.remove(source);
-      } else if (!this.watches.has(source)) {
-        this.listen<ArtifactEvent>(source,
-          signal => watchArtifactEvents(this.identity, source, signal),
-          value => { this.port.post({ type: "cf:view:event", source, ...value }, "*"); },
-          failure => { this.port.post({ type: "cf:view:eventError", source, failure }, "*"); });
+      } else if (!this.sources.has(source)) {
+        this.listen(source);
       }
       return;
     }
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return;
     if (type === "cf:view:unwatchResource") {
-      this.remove(id);
+      this.watches.remove(id);
       return;
     }
     if (type === "cf:view:cancelRead" || type === "cf:view:cancelInvoke") {
@@ -139,7 +148,7 @@ export class ArtifactResources {
     }
     if (msg.version !== 1 || typeof command !== "string" || !(invoke ? artifactActions.includes(command) : isArtifactRead(command, watch)) || (invoke && (this.feeds.hidden || !this.port.present())) ||
         !args || typeof args !== "object" || Array.isArray(args) ||
-        (watch ? this.resourceCount >= 16 : this.pending.size >= 8)) {
+        (!watch && this.pending.size >= 8)) {
       this.respond(id, watch, invoke
         ? { ok: false, error: "Action unavailable for this page or gesture" }
         : { ok: false, code: "failed", error: "Invalid or unavailable artifact resource" });
@@ -152,10 +161,7 @@ export class ArtifactResources {
     }
     const query = { ...this.identity, resource: command, argsJson: JSON.stringify(args), ...fields };
     if (watch) {
-      this.listen<ArtifactResult>(id,
-        signal => watchArtifactResource({ ...query, viewId: this.port.id }, signal),
-        result => { this.respond(id, true, result); },
-        failure => { this.respond(id, true, { ok: false, ...failure }); });
+      this.watches.add({ id, resource: command, argsJson: query.argsJson, ...fields });
     } else {
       const asks = invoke ? navigationAsks(command) : undefined;
       void this.call(id, invoke ? "invoke" : "read", signal => invoke
@@ -206,26 +212,25 @@ export class ArtifactResources {
     }
   }
 
-  private remove(key: number | string) {
-    this.watches.get(key)?.();
-    if (this.watches.delete(key) && typeof key === "number") this.resourceCount--;
+  private remove(source: string) {
+    this.sources.get(source)?.();
+    this.sources.delete(source);
   }
 
-  // One event stream per source, separate from the 16 query subscriptions.
-  private listen<T>(key: number | string, open: StreamHandlers<T>["open"],
-    onEvent: StreamHandlers<T>["onEvent"], fail: (reason: Failure) => void) {
-    if (typeof key === "number") this.resourceCount++;
-    this.watches.set(key, this.feeds.subscribe(() => runStream<T>({
-      open, onEvent,
+  private listen(source: string) {
+    const fail = (failure: object) => { this.port.post({ type: "cf:view:eventError", source, failure }, "*"); };
+    this.sources.set(source, this.feeds.subscribe(() => runStream<ArtifactEvent>({
+      open: signal => watchArtifactEvents(this.identity, source, signal),
+      onEvent: value => { this.port.post({ type: "cf:view:event", source, ...value }, "*"); },
       onError: err => {
         if (artifactAccessLost(err)) {
-          this.remove(key);
+          this.remove(source);
           fail(revoked);
           this.lost();
           return;
         }
-        if (artifactWatchUnavailable(err)) this.remove(key);
-        fail(typeof key === "number" ? pageFailure(err) : { error: errorMessage(err) });
+        if (artifactWatchUnavailable(err)) this.remove(source);
+        fail({ error: errorMessage(err) });
       },
     })));
   }
@@ -237,9 +242,9 @@ export class ArtifactResources {
     this.prefetches.stop();
     this.held?.stop();
     this.held = undefined;
-    for (const stop of this.watches.values()) stop();
+    for (const stop of this.sources.values()) stop();
+    this.sources.clear();
     this.watches.clear();
     this.feeds.dispose();
-    this.resourceCount = 0;
   }
 }

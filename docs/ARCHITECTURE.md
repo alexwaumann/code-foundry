@@ -1072,7 +1072,8 @@ the new command goes without it, reported on its row.
   inactive tab, a pane folded to a rail (it mounts no body), a pane behind full screen
   (not mounted), another space's
   panes, and a quick terminal whose thread's tab is not active. The rest follow
-  what is open: `PluginService.WatchSurface` per open plugin surface, `EmberService.WatchBoard`
+  what is open: `PluginService.WatchSurface` per open plugin surface, one `PluginService.WatchFrontendResources`
+  or `PageService.WatchArtifactResources` per page that watches anything, `EmberService.WatchBoard`
   while Ember is shown, the dictation streams below, `SearchService`'s `Watch` and `WatchRecent`
   while a search needs them, and `ProjectService.Clone` while the Add Project dialog clones a
   repository. Everything else is a unary call. Every stream is a WebSocket
@@ -1551,8 +1552,8 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   fields (`select`). That is no part of what is read: the feed holds the whole value, and
   `selection.go` copies each selection out of it, once for all watches with the same one, which
   hear of it only when it changed. The 2 MiB limit of a page's read is about what is selected; the
-  feed itself holds up to 16 MiB. `readResource`, `watchResource` and
-  `prefetchResource` are the one way in, whoever asks. A watch that is
+  feed itself holds up to 16 MiB. `readResource`, `watchResource`, `prefetchResource` and, for
+  all the watches of a page, `PageWatches` are the one way in, whoever asks. A watch that is
   `unavailable`, or whose changes cannot be followed, tries again each minute while somebody
   watches, and a provider that panics fails that call alone. An action has a provider too:
   the app's command of the same name (`plugin.ByCommand`) or code of its own
@@ -1573,8 +1574,8 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   the pages' feeds, so one more watcher costs nothing. The host sends a plugin a value only when
   it asks for the next one: the values that a slow plugin has not taken never pile up, which
   would look like a plugin that has stopped reading. An owner has a number of watches at a time
-  (`resourceOwner.limit`): a page 16, a plugin's process 128, the command line 64 for each
-  thread. What lasts only as long as a page (`WhileOpen`) or is about its tab is refused
+  (`resourceOwner.limit`): a page 1000, a plugin's process 128, the command line 64 for each
+  thread. One more is refused with `too-many`. What lasts only as long as a page (`WhileOpen`) or is about its tab is refused
   (`Operation.CheckCaller`). `data watch` connects again after a daemon restart, and a plugin
   starts its watches again in `Init`, as its process ends with the daemon. Nothing here returns a
   token or a password, and a file that holds one is refused (`preview.Floor`). A provider may
@@ -1593,6 +1594,19 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
 * **Every read is public.** `internal/pageop/coverage_list_test.go` names each rpc, bus topic and
   read-only command with the resource that gives the same, or with why it has none: a secret,
   the state of the windows, or plumbing. A new one fails the test until it is there.
+* **A page's watches** are shared at each step. In the page (`pageClient.js`, and `bridge.js` for
+  a page in a frame) every `useResource` and `view.watch` for the same read, arguments and fields
+  is a listener of one watch, with one value object. It ends a microtask after its last listener,
+  so StrictMode and a list in another order keep it. The window (`components/plugin/pageWatches.ts`,
+  for both kinds of page) has one stream for all watches of a page, and starts and ends them with
+  `ChangePageWatches`: a stream is a WebSocket, and WebKit refuses a window more than about two
+  hundred. In the daemon (`page_watches.go`) the watches of a page share one mailbox. What one
+  revision changes is put in it under the pool's lock and leaves it in one message, whichever
+  fields each watch selects. The page puts all values of a message in place before it tells a
+  listener. So components that select differently never show two revisions of a field in one
+  commit, and the daemon stays the only one that projects a value: the page merges no selections,
+  and nobody's mount or unmount has anything read or sent again. A page may have 1000 watches,
+  checked at all three (`too-many`).
 * **Prefetch** (`cfView.prefetch`). A page may ask ahead for a read that the host can keep
   right (`pageapi.Operation.Prefetch`): one that can be watched, whose changes make the daemon
   read again, or one declared `Fixed`, whose arguments name the value itself. The window has the
@@ -1834,16 +1848,16 @@ without giving its content to the shell.
   (`docs/notes/bridge-2-gui.md`).
   `cf.read` and `cf.watch` give a trusted page the reads that `pluginsdk/pageapi` declares, as
   `cfView` does. Both kinds of page go through `ArtifactResources` (`files/artifactResources.ts`)
-  to `PageService.ReadArtifactResource` and `WatchArtifactResource`. `files/framedResources.ts`
+  to `PageService.ReadArtifactResource` and `WatchArtifactResources`. `files/framedResources.ts`
   gives each document in a frame one of its own, which ends with it, so a page that is not on
   screen holds no stream. A self-contained page names the edition of its file that the user
   sees, and a new edition ends what the old one had. A page in a frame names its path alone
   (`page.ArtifactDocument`), since the frame loads the file again after an edit: only the end of
   its trust ends its reads and watches. It gets no action this way, because one is approved for
-  an edition: it has `cf.run`. The limit of 16 watches is each view's, so a page open twice does
-  not run out. In the page, `bridge.js` shares one watch between the parts that ask for the same
-  resource, arguments and fields. `cf.on` is the older way, with the GUI's view models, and stays
-  for what has no resource to watch.
+  an edition: it has `cf.run`. The limit of watches is each view's, so a page open twice does
+  not run out. `bridge.js` shares and limits watches by the rules of `pageClient.js` ("A page's
+  watches", above), so one way to write a page works in both. `cf.on` is the older way, with the
+  GUI's view models, and stays for what has no resource to watch.
 * **The page library** (`internal/pagelib`, `docs/notes/page-library.md`): React as ES
   modules, `@cf/ui` (the app's `components/ui`), `@cf/icons` (lucide-react), the TSX loader
   `/cf/jsx.js` and the Tailwind browser runtime with the app's theme, so a page needs no

@@ -21,12 +21,16 @@ const (
 	Unavailable ErrorCode = "unavailable"
 	// TooLarge: the result is over the host's limit, or over that of the service behind it.
 	TooLarge ErrorCode = "too-large"
+	// TooMany: the page, the plugin's backend or the thread at the command line already has as
+	// many watches as it may. This one has not started and does not by itself: watch again once
+	// others have ended.
+	TooMany ErrorCode = "too-many"
 	// Failed: anything else.
 	Failed ErrorCode = "failed"
 )
 
 // ErrorCodes are all of them.
-var ErrorCodes = []ErrorCode{Invalid, NotFound, Changed, Unavailable, TooLarge, Failed}
+var ErrorCodes = []ErrorCode{Invalid, NotFound, Changed, Unavailable, TooLarge, TooMany, Failed}
 
 // Error is a provider's error with the code the page gets. Its text is the error's alone.
 type Error struct {

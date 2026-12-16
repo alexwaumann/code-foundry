@@ -38,6 +38,7 @@ import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
 import { answerIn, callerUnnamed, confirmDigest, type Answer } from "../invoke";
 import { pageResource, watchPageResource } from "../pageResources";
+import { changePageWatches, watchPage } from "../pageWatches";
 import {
   enabledMessage,
   formatBrowse,
@@ -638,6 +639,11 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     act: async (req) => ({ version: await plugins.act(req) }),
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
     callFrontend: async ({ command: resource, argsJson, prefetch, select, ...req }, ctx) => ({ dataJson: await pageResource(world, plugins.pageCaller(req, resource), { resource, argsJson, prefetch, select }, ctx.signal) }),
+    watchFrontendResources: (req, ctx) => {
+      plugins.pageCaller(req);
+      return watchPage(world, req.session, resource => plugins.pageCaller(req, resource), ctx.signal);
+    },
+    changePageWatches: (req) => changePageWatches(world, req),
     watchFrontendResource: (req, ctx) => watchPageResource(world, plugins.pageCaller(req, req.resource), req, ctx.signal),
     pagePreferences: (req) => plugins.pagePreferences(req),
     reportPageErrors: (req) => (plugins.reportPageErrors(req), {}),

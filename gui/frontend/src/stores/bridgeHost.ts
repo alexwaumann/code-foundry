@@ -81,7 +81,6 @@ import { listCommands, type CommandView, type UiContextView } from "@/api/comman
 import { bridgeErrorOf } from "@/api/bridge";
 import { getPageFileStorage, proxyPageFetch, refusedPageOf, setPageFileStorage, type PageEventView, type PageStorageValues } from "@/api/page";
 import type { ProxyFetchCall } from "@/api/proxyFetch";
-import type { ArtifactResult } from "@/api/artifactResources";
 import type { PageErrorCode } from "@/pagelib/operations";
 import type { FramedResources, ResourceCall } from "@/components/files/framedResources";
 import {
@@ -108,6 +107,7 @@ import {
   type PendingMessage,
   type ReadyMessage,
   type ResourceMessage,
+  type ResourceValue,
   type ResultMessage,
   type ResumeMessage,
   type StorageMessage,
@@ -173,7 +173,7 @@ export function pageContext(threadId: string, pagePath: string): UiContextView {
 const FETCH_REPORTED: ReadonlySet<BridgeErrorCode> = new Set(["invalid", "failed", "timeout"]);
 
 /** The codes of a read or a watch the strip reports. */
-const READ_REPORTED: ReadonlySet<BridgeErrorCode | PageErrorCode> = new Set(["invalid", "failed", "too-large"]);
+const READ_REPORTED: ReadonlySet<BridgeErrorCode | PageErrorCode> = new Set(["invalid", "failed", "too-large", "too-many"]);
 
 export type HostMessage = ReadyMessage | ResultMessage | ResourceMessage | EventMessage | PendingMessage | ResumeMessage | StorageMessage;
 
@@ -269,7 +269,7 @@ export interface BridgeFrame {
   /** Posts to the frame's window. */
   post: (msg: HostMessage) => void;
   /** The reads and watches of one document of the trusted page at path (components/files/framedResources.ts). */
-  resources: (path: string, answer: (id: CallId, result: ArtifactResult) => void, lost: () => void) => FramedResources;
+  resources: (path: string, answer: (values: ResourceValue[]) => void, lost: () => void) => FramedResources;
   /**
    * Hears each error the page is answered with whose code the strip reports
    * (lib/pageErrors.ts REPORTED_CODES), for the current document only.
@@ -674,20 +674,22 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     if (spec.snapshot) flush();
   };
 
-  /** What came for a read or a watch goes to the page, and a failure the page should hear of to its strip. */
-  const answerResource = (forDoc: number, id: CallId, call: string, result: ArtifactResult, reported = READ_REPORTED) => {
+  /** What came for reads and watches goes to the page, and a failure the page should hear of to its strip. */
+  const answerResources = (forDoc: number, values: ResourceValue[], callOf: (id: CallId) => string, reported = READ_REPORTED) => {
     if (disposed || forDoc !== doc) return;
-    post(forDoc, { type: "cf:resource", id, result });
-    if (result.ok) return;
-    const code = result.code ?? "failed";
-    if (frame.check || (!result.revoked && reported.has(code))) frame.onError?.({ call, code, message: result.error, atMs: Date.now() });
+    post(forDoc, { type: "cf:resource", values });
+    for (const { id, result } of values) {
+      if (result.ok) continue;
+      const code = result.code ?? "failed";
+      if (frame.check || (!result.revoked && reported.has(code))) frame.onError?.({ call: callOf(id), code, message: result.error, atMs: Date.now() });
+    }
   };
 
   const resource = (forDoc: number, m: ResourceCall) => {
     const call = `cf.${m.kind}(${JSON.stringify(m.name)})`;
     frame.check?.call();
     if (page.kind === "refused") {
-      answerResource(forDoc, m.id, call, { ok: false, code: "unavailable", error: page.error.message }, QUIET);
+      answerResources(forDoc, [{ id: m.id, result: { ok: false, code: "unavailable", error: page.error.message } }], () => call, QUIET);
       return;
     }
     if (reading.has(m.id)) return;
@@ -695,14 +697,17 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     // A check waits for a read, and for the first value of a watch.
     frame.check?.busy(1);
     if (m.kind === "watch" && dev) dev.subscriptions++;
-    resources ??= frame.resources(page.path, (id, result) => {
-      const r = reading.get(id);
-      if (!r) return;
-      answerResource(forDoc, id, r.call, result);
-      if (r.kind === "read") endResource(id);
-      else if (r.waiting) {
-        r.waiting = false;
-        frame.check?.busy(-1);
+    resources ??= frame.resources(page.path, (came) => {
+      const values = came.filter(({ id }) => reading.has(id));
+      if (values.length === 0) return;
+      answerResources(forDoc, values, (id) => reading.get(id)?.call ?? "");
+      for (const { id } of values) {
+        const r = reading.get(id);
+        if (r?.kind === "read") endResource(id);
+        else if (r?.waiting) {
+          r.waiting = false;
+          frame.check?.busy(-1);
+        }
       }
     }, stale);
     resources.start(m);

@@ -897,7 +897,7 @@ declare module "@cf/internal/pagelib/copyText" {
 }
 declare module "@cf/internal/pagelib/operations" {
   /** Why a read or a watch failed. Treat one you do not know as "failed": a later app may have more. */
-  export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "too-large" | "failed";
+  export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "too-large" | "too-many" | "failed";
   /** The reads a page can also watch. */
   export type WatchName = "dictation.session" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.worktrees" | "memory.get" | "pr.branch" | "pr.dashboard" | "pr.detail" | "pr.reviewers" | "pr.viewer" | "search.activity" | "search.get" | "search.recent";
   /** What a page may ask for ahead of the read or watch that needs it. */
@@ -3178,8 +3178,6 @@ declare module "@cf/internal/pagelib/select" {
   /** A result with only the fields at these paths: Selected<PullRequest, "title" | "checks.state">.
    * Without a path it is all of it. */
   export type Selected<T, P extends string> = [P] extends [never] ? T : Pruned<T, P>;
-  /** Selections of the same fields are one, in whichever order and however often a page names them. */
-  export const sameSelection: (select: readonly string[] | undefined) => string;
   export {};
 }
 declare module "@cf/internal/pagelib/useComparison" {
@@ -3269,7 +3267,8 @@ declare module "@cf/internal/pagelib/useFile" {
   }
   /**
    * A file's text, or its bytes with `as: "bytes"`, as it is on the disk now: read in parts, and
-   * again after each change. A null file reads nothing. Holds one of the page's 16 watches.
+   * again after each change. A null file reads nothing. Every use for the same file shares one of
+   * the page's watches.
    */
   export function useFile(file: FileTarget | null, options?: FileOptions & {
       as?: "text";
@@ -3334,7 +3333,7 @@ declare module "@cf/ui" {
 declare module "@cf/view" {
   import type { SetStateAction } from "react";
   import type { PatchFile } from "@cf/internal/pagelib/patch";
-  import { type FieldPath, type Selected } from "@cf/internal/pagelib/select";
+  import type { FieldPath, Selected } from "@cf/internal/pagelib/select";
   export type { FieldPath, Selected } from "@cf/internal/pagelib/select";
   export { phraseAtCaret } from "@cf/internal/lib/phraseAtCaret";
   export { parsePullRequestUrl, type PullRequestUrl } from "@cf/internal/lib/prUrl";
@@ -3722,7 +3721,8 @@ declare module "@cf/view" {
        * Calls back with the current value and again when it changes. Returns what stops it. Behind
        * another tab it stops after some seconds, and gives its value again once the tab is back, also
        * one that has the same `revision` as before. With `select` the value has only those fields, and
-       * it is called only when one of them changed.
+       * it is called only when one of them changed. Every listener of the same resource, arguments and
+       * fields gets the same object, so never change it in place.
        */
       watch<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(name: K, args: PageResources[K][0], listener: (result: ResourceResult<Selected<PageResources[K][1], P>>) => void, options?: SelectOptions<P>): () => void;
       /** Reads once. Behind another tab it waits, with no time limit, and runs once the tab is in view. */
@@ -3782,6 +3782,10 @@ declare module "@cf/view" {
   /**
    * A new key starts empty. A transient error preserves the last value for
    * the same key. Pass null to suspend a subscription.
+   *
+   * Components that ask for the same resource, arguments and fields share one watch and the same
+   * `data`, so never change it in place. Whatever fields each of them selects, all show a change of
+   * the resource in one commit. One that mounts later begins with the value that is there.
    *
    * With `select` the data has only those fields, and the component renders again only when one of
    * them changed. The list may be written in the call: the same fields are the same key.

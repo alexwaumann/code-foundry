@@ -59,8 +59,16 @@ service PluginService {
   rpc RequestPageBackend(RequestPageBackendRequest) returns (RequestPageBackendResponse) {}
   // Run a supported command on behalf of a mounted frontend.
   rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
-  // Live read-only snapshots. Uses the same page binding, exact grants and
-  // typed arguments as a one-shot read. No events grant is implied.
+  // Everything that a mounted page watches, on one stream: none to begin with, and then what
+  // ChangePageWatches starts. The first message is empty: the stream's session can be changed.
+  // Uses the same page binding, exact grants and typed arguments as a one-shot read. No events
+  // grant is implied.
+  rpc WatchFrontendResources(WatchFrontendResourcesRequest) returns (stream WatchFrontendResourcesResponse) {}
+  // Ends watches and then starts others on an open stream of WatchFrontendResources or
+  // PageService.WatchArtifactResources. NotFound once the stream is over.
+  rpc ChangePageWatches(ChangePageWatchesRequest) returns (ChangePageWatchesResponse) {}
+  // One watch, on a stream of its own. A window has room for about two hundred streams, so it
+  // uses WatchFrontendResources.
   rpc WatchFrontendResource(WatchFrontendResourceRequest) returns (stream FrontendResource) {}
   // Read or replace the preferences of a page delivered by WatchSurface.
   rpc PagePreferences(PagePreferencesRequest) returns (PagePreferencesResponse) {}
@@ -674,6 +682,50 @@ message FrontendResource {
   StreamHeartbeat heartbeat = 3;
   // Set with error: one of pageapi.ErrorCodes (pluginsdk/pageapi).
   string code = 4;
+}
+
+message WatchFrontendResourcesRequest {
+  string instance = 1;
+  uint64 version = 2;
+  string binding = 3;
+  // Made by the window, another one for every stream it opens.
+  string session = 4;
+}
+
+message ChangePageWatchesRequest {
+  string session = 1;
+  repeated uint64 end = 2;
+  repeated PageWatch start = 3;
+}
+
+message ChangePageWatchesResponse {}
+
+message PageWatch {
+  // The window's number for the watch, never used again on the same stream.
+  uint64 id = 1;
+  string resource = 2;
+  string args_json = 3;
+  // As CallFrontendRequest.select. Only a change of one of these fields is sent.
+  repeated string select = 4;
+}
+
+// The watches with another value than before. What one revision of a resource changes is in one
+// message, whichever fields the watches of it select, so no two of them ever show different
+// revisions.
+message WatchFrontendResourcesResponse {
+  repeated PageWatchValue values = 1;
+  StreamHeartbeat heartbeat = 2;
+}
+
+message PageWatchValue {
+  uint64 id = 1;
+  string data_json = 2;
+  // A failed refresh preserves the last successful snapshot in the client.
+  string error = 3;
+  // Set with error: one of pageapi.ErrorCodes (pluginsdk/pageapi).
+  string code = 4;
+  // Set with error: the watch did not start, and has no other value.
+  bool refused = 5;
 }
 
 // PageReadFailure is the error detail of a page's read or watch that was refused or failed.

@@ -34,8 +34,10 @@
  *   `{ type: "cf:result", id, ok: false, error: { code, message } }`; a fetch's ok result
  *   is `{ status, statusText, headers, body, url }`, whatever the status
  * - `{ type: "cf:event", id, source, event }`
- * - `{ type: "cf:resource", id, result }`: a read's answer, or what a watch has now, as
- *   cfView.read and cfView.watch give it: `{ ok: true, data }` or `{ ok: false, code, error }`
+ * - `{ type: "cf:resource", values: [{ id, result, ended? }] }`: a read's answer, or what watches
+ *   have now, as cfView.read and cfView.watch give it: `{ ok: true, data }` or
+ *   `{ ok: false, code, error }`. All that one change concerns is in one message, so that the page
+ *   can draw it at once. `ended`: nothing more comes for that watch
  * - `{ type: "cf:pending", id, reason: "confirm" }`: the run waits on the user (its confirm
  *   dialog is open or queued), so the page stops its clock; `{ type: "cf:resume", id }`
  *   once answered yes
@@ -400,11 +402,16 @@ export interface EventMessage {
   event: unknown;
 }
 
-/** A read's answer, or what a watch has now. */
-export interface ResourceMessage {
-  type: "cf:resource";
+/** A read's answer, or what a watch has now. `ended`: the watch is over. */
+export interface ResourceValue {
   id: CallId;
   result: ArtifactResult;
+  ended?: true;
+}
+
+export interface ResourceMessage {
+  type: "cf:resource";
+  values: ResourceValue[];
 }
 
 /** The refusal of a page the user has not trusted, or trusts no more. */

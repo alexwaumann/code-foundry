@@ -149,7 +149,8 @@ function openFile<V>(key: string, form: Form<V>) {
 
 /**
  * A file's text, or its bytes with `as: "bytes"`, as it is on the disk now: read in parts, and
- * again after each change. A null file reads nothing. Holds one of the page's 16 watches.
+ * again after each change. A null file reads nothing. Every use for the same file shares one of
+ * the page's watches.
  */
 export function useFile(file: FileTarget | null, options?: FileOptions & { as?: "text" }): FileState<FileText>;
 export function useFile(file: FileTarget | null, options: Omit<FileOptions, "line"> & { as: "bytes" }): FileState<FileBytes>;

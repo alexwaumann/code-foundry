@@ -245,6 +245,7 @@ describe("useComparison", () => {
     expect(result.current).toMatchObject({ loading: false });
     expect(result.current.data).toBeUndefined();
     unmount();
+    await Promise.resolve();
     expect(page.watches.size).toBe(0);
   });
 });

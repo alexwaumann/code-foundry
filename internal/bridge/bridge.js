@@ -25,8 +25,10 @@
  * cf.read and cf.watch give the resources that pluginsdk/pageapi declares, as window.cfView
  * does in a self-contained page and a plugin's, where window.cf has these two as well: one way
  * to write it works in every page. Neither throws nor rejects, and neither waits for cf.ready
- * in the page. 8 reads are at the app at once (more wait here), and 16 different watches: the
- * same resource, arguments and selection are one watch, however many parts of the page ask.
+ * in the page. 8 reads are at the app at once (more wait here), and 1000 different watches. The
+ * same resource, arguments and selection are one watch, however many parts of the page ask, and
+ * all of them get the same data object. What one change concerns, whichever fields each watch
+ * selects, they hear of in one task, so a page never draws two versions of it side by side.
  *
  * A page the user trusts, or a thread's agent made, has all of this. One no thread owns has no
  * cf.thread: the verbs that need no thread and every source but "thread". In a page that is not
@@ -55,7 +57,7 @@
   var FETCH_CHARS = FETCH_BODY + 64 * 1024; // the largest cf:fetch the app hears
   var MAX_READS = 8; // reads at the app at once; the app refuses more
   var MAX_READS_WAITING = 64; // reads that wait for one of those places
-  var MAX_WATCHES = 16; // different watches; the app refuses more
+  var MAX_WATCHES = 1000; // different watches, as in the app (pageClient.js, pageWatches.ts)
   var READ_MS = 16000; // how long a read may take at the app, which gives up by itself after 15 s
   var READ_ARGS = 8 * 1024; // the largest arguments of a read or a watch, in UTF-8 bytes
   // The sources a page may subscribe to, until cf:ready names them (internal/bridge Sources).
@@ -81,7 +83,9 @@
   var subs = {}; // subscription id -> {source, fn, onError}
   var reads = {}; // read id -> {msg, finish}, those at the app
   var readLine = []; // reads waiting for a place, oldest first
-  var feeds = {}; // feedKey -> a watch at the app: {id, key, msg, listeners, result}
+  var feeds = {}; // feedKey -> a watch at the app: {id, key, msg, listeners, result, data, ended}
+  var feedIds = {}; // the id of a watch at the app -> its feed
+  var left = []; // the feeds that lost their last listener in this task
   var watchers = []; // cf.storage(prefix).onChange: {base, fn}, in the order added
   var themeFns = [];
   var readyMsg = null;
@@ -552,48 +556,91 @@
     }
     var key = feedKey(msg);
     feed = feeds[key];
+    if (!feed && Object.keys(feeds).length >= MAX_WATCHES) endLeft();
     if (!feed && Object.keys(feeds).length >= MAX_WATCHES) {
-      give(failure(refused(label, cfError("invalid", "too many watches (" + MAX_WATCHES + " different ones at most); stop one first"))));
+      give(failure(refused(label, cfError("too-many", "This page already has " + MAX_WATCHES + " watches, the most it may have. End some, or watch only what is in view."))));
       return function () { l.on = false; };
     }
     if (!feed) {
-      feed = feeds[key] = { id: "", key: key, msg: msg, listeners: [l], result: null };
+      feed = feeds[key] = { id: "", key: key, msg: msg, listeners: [l], result: null, data: undefined, ended: false };
       startFeed(feed);
     } else {
       feed.listeners.push(l);
-      // One that failed may be over at the app (the page lost its trust, a limit there), which
-      // it does not say: whoever comes now gets a new one, and the others with them.
-      if (feed.result && !feed.result.ok) startFeed(feed);
-      else Promise.resolve().then(function () { if (feed.result) hear(l, feed.result); });
+      // One that the app gave up (the page lost its trust, say) starts again for whoever comes
+      // now, and the others hear of it with them.
+      if (feed.ended) startFeed(feed);
+      else if (feed.result) {
+        var known = feed.result;
+        // Unless a later one came first, which it has heard.
+        Promise.resolve().then(function () { if (feed.result === known) hear(l, known); });
+      }
     }
     return function () {
       if (!l.on) return;
       l.on = false;
       feed.listeners = feed.listeners.filter(function (x) { return x !== l; });
       if (feed.listeners.length > 0 || feeds[key] !== feed) return;
-      delete feeds[key];
-      if (feed.id) post({ type: "cf:unwatch", id: feed.id });
+      // A component that is mounted again in this task, as React's StrictMode and a list in
+      // another order do, finds its watch still here.
+      if (left.length === 0) Promise.resolve().then(endLeft);
+      left.push(feed);
     };
   }
 
-  function startFeed(feed) {
-    if (feed.id) post({ type: "cf:unwatch", id: feed.id });
+  function endLeft() {
+    left.forEach(function (feed) {
+      if (feed.listeners.length > 0 || feeds[feed.key] !== feed) return;
+      delete feeds[feed.key];
+      unwatchFeed(feed);
+    });
+    left = [];
+  }
+
+  function unwatchFeed(feed) {
+    if (!feed.id) return;
+    post({ type: "cf:unwatch", id: feed.id });
+    delete feedIds[feed.id];
     feed.id = "";
+  }
+
+  function startFeed(feed) {
+    unwatchFeed(feed);
     feed.result = null;
+    feed.ended = false;
     var id = nextId();
     feed.starting = id;
     withReads(function () {
       if (feeds[feed.key] !== feed || feed.starting !== id) return;
       feed.id = feed.msg.id = id;
+      feedIds[id] = feed;
       post(feed.msg);
     }, function (e) {
-      if (feed.starting === id) tellFeed(feed, failure(e));
+      if (feed.starting === id) tellFeeds([{ feed: feed, result: failure(e), ended: true }]);
     });
   }
 
-  function tellFeed(feed, result) {
-    feed.result = result;
-    feed.listeners.slice().forEach(function (l) { hear(l, result); });
+  // Every value is in place before anybody hears of one, so a listener that looks at what
+  // another one has finds the same.
+  function tellFeeds(told) {
+    var hearing = [];
+    told.forEach(function (t) {
+      var result = t.result;
+      // The app gives a value again after its daemon was away. An equal one is the same object.
+      if (result.ok && same(t.feed.data, result.data)) result.data = t.feed.data;
+      if (result.ok) t.feed.data = result.data;
+      t.feed.result = result;
+      t.feed.ended = t.ended;
+      t.feed.listeners.forEach(function (l) { hearing.push([l, result]); });
+    });
+    hearing.forEach(function (h) { hear(h[0], h[1]); });
+  }
+
+  // Whether two values of JSON are equal.
+  function same(a, b) {
+    if (a === b || !a || !b || typeof a !== "object" || typeof b !== "object") return a === b;
+    var names = Object.keys(a);
+    return Array.isArray(a) === Array.isArray(b) && names.length === Object.keys(b).length &&
+      names.every(function (k) { return Object.prototype.hasOwnProperty.call(b, k) && same(a[k], b[k]); });
   }
 
   // A listener's own error is the page's, and does not keep the others from hearing.
@@ -607,18 +654,17 @@
     }
   }
 
-  // cf:resource: a read's answer, or the value a watch has now.
-  function resource(id, result) {
-    if (!result || typeof result !== "object") return;
-    if (reads[id]) {
-      reads[id].finish(result);
-      return;
-    }
-    Object.keys(feeds).some(function (key) {
-      if (feeds[key].id !== id) return false;
-      tellFeed(feeds[key], result);
-      return true;
+  // cf:resource: the answers of reads, and the values that watches have now. An app from before
+  // the list has one in each message, and does not say that a watch is over: one that failed may
+  // be.
+  function resource(m) {
+    var told = [];
+    (Array.isArray(m.values) ? m.values : [{ id: m.id, result: m.result, ended: !!m.result && !m.result.ok }]).forEach(function (v) {
+      if (!v || !v.result || typeof v.result !== "object") return;
+      if (reads[v.id]) reads[v.id].finish(v.result);
+      else if (feedIds[v.id]) told.push({ feed: feedIds[v.id], result: v.result, ended: !!v.ended });
     });
+    tellFeeds(told);
   }
 
   // The scheme a page pinned with /cf/theme.css?scheme=light (or dark), or "".
@@ -904,7 +950,7 @@
         settle(m.id, m);
         break;
       case "cf:resource":
-        resource(m.id, m.result);
+        resource(m);
         break;
       case "cf:pending":
         pause(m.id);
@@ -978,6 +1024,7 @@
   window.addEventListener("pagehide", function () {
     subs = {};
     feeds = {};
+    feedIds = {};
     watchers = [];
     post({ type: "cf:bye" });
   });

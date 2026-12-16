@@ -1,19 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { GetDashboardResponse, PullRequest, PullRequestDetail } from "./operations";
-import { sameSelection, type FieldPath, type Selected } from "./select";
+import type { FieldPath, Selected } from "./select";
 import type { HostResult, PageReads, PageResources, ReadOptions, ResourceResult, useResource, ViewClient } from "./view";
-
-describe("sameSelection", () => {
-  it.each([
-    [undefined, ""],
-    [[], ""],
-    [["title"], '["title"]'],
-    [["title", "checks.state", "title"], '["checks.state","title"]'],
-    [["checks.state", "title"], '["checks.state","title"]'],
-  ])("%j", (select, key) => {
-    expect(sameSelection(select)).toBe(key);
-  });
-});
 
 describe("the types of select", () => {
   type Dashboard = FieldPath<GetDashboardResponse>;

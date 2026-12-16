@@ -226,7 +226,7 @@ func TestBackendRefusals(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 	for range 3 { // those whose channel has closed make room again
-		if got := c.ask("many"); got != "127, then unavailable: the plugin already has 128 watches: end those it has no use for" {
+		if got := c.ask("many"); got != "127, then too-many: the plugin already has 128 watches: end those it has no use for" {
 			t.Error(got)
 		}
 	}
@@ -301,7 +301,7 @@ func TestCallerWatchLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	wantFailure(t, plugin.ResourceSnapshot{Err: watch("s-1")}, pageapi.Unavailable, "there are already 64 watches from here: end those nobody reads")
+	wantFailure(t, plugin.ResourceSnapshot{Err: watch("s-1")}, pageapi.TooMany, "there are already 64 watches from here: end those nobody reads")
 	if err := watch(""); err != nil {
 		t.Error(err)
 	}

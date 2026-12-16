@@ -1691,14 +1691,14 @@ export class MockPlugins {
   }
 
   /** Manager.authorizePage: the page on screen that reads name; its `check` refuses another one in its place. */
-  pageCaller(q: { instance: string; version: bigint; binding: string }, name: string): PageCaller {
+  pageCaller(q: { instance: string; version: bigint; binding: string }, name?: string): PageCaller {
     const page = this.instances.get(q.instance)?.demo.page;
     const check = () => {
       const demo = this.instances.get(q.instance)?.demo;
       if (!page || demo?.page !== page || q.version !== BigInt(demo.version) || q.binding !== page.preferencesId) throw pageReadFailed("the view changed before this action reached it; try again");
     };
     check();
-    if (!page?.frontend?.reads?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}`);
+    if (name !== undefined && !page?.frontend?.reads?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}`);
     return { path: "", view: q.instance, check };
   }
 

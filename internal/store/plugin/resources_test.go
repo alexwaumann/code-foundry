@@ -85,21 +85,6 @@ func TestResourceWatch(t *testing.T) {
 	waitClosed(t, first)
 }
 
-func TestResourceLimits(t *testing.T) {
-	var calls atomic.Int32
-	e := withBranches(t, numbered(&calls))
-	board, _, _, _ := e.frontendCalls()
-	board = following(board, "test.branch", branchArgs)
-	for range 16 {
-		if _, err := e.m.WatchFrontendResource(t.Context(), board); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := e.m.WatchFrontendResource(t.Context(), board); !errors.Is(err, plugin.ErrFailedPrecondition) {
-		t.Fatalf("limit ignored: %v", err)
-	}
-}
-
 // A prefetch is for what a page may read and the host can keep. It is none of the calls that a
 // page may make in a second, and answers with nothing.
 func TestFrontendPrefetch(t *testing.T) {

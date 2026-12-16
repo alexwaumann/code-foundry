@@ -36,8 +36,8 @@ const stop = cfView.watch("pr.dashboard", {}, result => {
 ```
 
 Each successful update is a complete value. Keep the last good value across
-transient errors. Stop watching targets you no longer display. Each page can
-watch up to 16 resources. A page open twice has that many in each of its views. For React, import `useResource` from `@cf/view`.
+transient errors. Stop watching targets you no longer display. For React, import `useResource`
+from `@cf/view`.
 
 ```tsx
 function Title({ target }) {
@@ -60,6 +60,30 @@ To inspect a single result as that view gets it, run
 code-foundry plugin surface my-board board --read pr.detail \
   --args '{"repo":"owner/name","number":42}' --select detail.pullRequest.title --json
 ```
+
+## Let each component watch for itself
+
+Call `useResource` or `cfView.watch` where the value is shown. Do not pass it down, and do not
+keep it in a store of your own:
+
+```tsx
+function Row({ pr }) {
+  const { data } = useResource("pr.detail", pr, ["detail.pullRequest.title", "detail.checks.state"])
+  return <li>{data?.detail?.pullRequest?.title}</li>
+}
+```
+
+- Every use of the same read, arguments and fields shares one watch. The order of the
+  arguments' names and of the fields does not matter.
+- All of them get the same object as `data`, so never change it in place. It stays the same
+  object until the value is another one, so it can be a dependency of `useMemo`.
+- A change of the resource reaches all of its watches together, whatever fields each selects:
+  React draws it in one commit, and two components never show different values of one field.
+- A component that mounts later starts with the value that is there. One that unmounts, or a
+  list in another order, disturbs no other.
+
+A page can have 1000 different watches, so a list of some hundred rows may have one for each. In
+a longer list watch only the rows in view. One watch more is refused with the code `too-many`.
 
 ## Select the fields you show
 
@@ -115,6 +139,7 @@ app may have more: treat one you do not know as `failed`.
 | `changed` | A pinned value, such as a head commit, is no longer current. | Read it again and start over. |
 | `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Keep the last good value. A watch tries again by itself, within about a minute. Make a single read again later. |
 | `too-large` | The result is over the host's limit, or GitHub does not write a patch this large ("pr.diff"). | Ask for less: only what you `select` counts. For the patch, link to the pull request on GitHub. |
+| `too-many` | The page has 1000 watches already, and this one did not start. (A backend may have 128, a thread in a terminal 64.) | Watch only what is in view. It starts when the component mounts again, or with another `watch`. |
 | `failed` | Anything else. | Show `error`. |
 
 `code` can be missing: an older app sends none, and neither does a read you cancelled.
@@ -161,7 +186,7 @@ Init: func(_ context.Context, h *pluginsdk.Host) error {
 - An update is the whole value. A slow receiver misses values in between, never the newest.
 - A watch ends, and its channel closes, with its context. Cancel it when the surface it is for
   closes. A plugin has at most 128 at a time, each until its channel closes; one more is refused
-  with `unavailable`.
+  with `too-many`.
 - The process ends with the daemon or a rebuild. What must always run starts in `Init`, which runs
   again in the next process. `Init` may wait for the first update.
 - `pageapi.CodeOf(err)` is the code of the table above.

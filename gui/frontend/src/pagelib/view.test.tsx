@@ -113,12 +113,14 @@ describe("the plugin SDK and injected client", () => {
     deliver("resource", { id: 1, result: { ok: false, error: "Denied", revoked: true } });
     expect(live.result.current).toEqual({ loading: false, error: "Denied" });
     live.rerender(7);
+    await Promise.resolve();
     expect(counts("unwatchResource")).toBe(1);
     expect(counts("watchResource")).toBe(2);
     deliver("resource", { id: 1, result: { ok: true, data } });
     expect(live.result.current).toEqual({ loading: true });
     live.rerender(0);
     expect(live.result.current).toEqual({ loading: false });
+    await Promise.resolve();
     expect(counts("unwatchResource")).toBe(2);
   });
 
@@ -138,6 +140,7 @@ describe("the plugin SDK and injected client", () => {
     expect(live.result.current).toEqual({ loading: true });
     live.rerender(undefined);
     expect(selected()).toEqual([["detail.body", "detail.fetchedAt"], ["detail.body"], undefined]);
+    await Promise.resolve();
     expect(sent("unwatchResource")).toHaveLength(2);
   });
 
@@ -423,6 +426,8 @@ describe("the plugin SDK and injected client", () => {
     deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], events: [], theme: {} });
     const listener = vi.fn();
     const stop = view.watch("pr.viewer", {}, listener);
+    expect(listener).not.toHaveBeenCalled();
+    await Promise.resolve();
     expect(listener).toHaveBeenCalledWith({ ok: false, code: "failed", error: "Resource unavailable" });
     expect(counts("watchResource")).toBe(0);
     stop();
