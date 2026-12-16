@@ -35,3 +35,10 @@ How much the fresh cache saves was not measured before this change. If go-test s
 takes more than about 15 minutes with a warm cache, split it into two or three macOS
 jobs (thread / project and plugin / the rest). That costs more macOS runners per sweep,
 and go-lint already waited ten minutes for one on 2 December.
+
+## 2026-12-16: the limit again
+
+Two sweeps in a row ran out of the 30 minutes, the second while still compiling. Nothing hung:
+the job takes 8 to 29 minutes, by the runner and by how much has to be compiled, and a run that
+was cut saved no cache, so the next had as much to compile or more. The limit is now 45 minutes,
+on the step and not the job, and a job that fails saves what it compiled.
