@@ -1,0 +1,89 @@
+// @vitest-environment node
+import { setTimeout as sleep } from "node:timers/promises";
+import { expect, it } from "vitest";
+import type { PendingRequests, ThreadListResult, TranscriptPage } from "../src/pagelib/operations";
+import { pageReads } from "./pageReads";
+import { pageResource, watchPageResource } from "./pageResources";
+import { World } from "./world";
+
+const caller = { path: "", view: "", check: () => {} };
+
+/** A world with a thread in one of its scripted states. */
+function reads(state: "permission" | "question" | "streaming" | "long" | "agents" = "long") {
+  const world = new World(), stop = new AbortController();
+  const id = [...world.threads.values()].find((t) => !t.archivedAt && t.projectId && t.createdBy === "")?.id ?? "";
+  world.logs.load(id, state);
+  const query = (resource: string, args: object, select: string[] = []) => ({ resource, argsJson: JSON.stringify(args), select });
+  return {
+    world, id, stop,
+    read: async <T>(resource: string, args: object = {}, select?: string[]) => JSON.parse(await pageResource(world, caller, query(resource, args, select), stop.signal)) as T,
+    watch: (resource: string, args: object, select?: string[]) => {
+      const values = watchPageResource(world, caller, query(resource, args, select), stop.signal);
+      return async () => {
+        const { value } = await values.next() as { value: { dataJson?: string; error?: string } };
+        return value.dataJson === undefined ? value : JSON.parse(value.dataJson) as unknown;
+      };
+    },
+  };
+}
+
+it("answers every read of threads in the form that is declared", async () => {
+  const { id, read } = reads("agents");
+  const { items } = await read<TranscriptPage>("thread.transcript", { id });
+  // What a read needs beside the thread; the rest need nothing else.
+  const args: Record<string, object> = {
+    "thread.item": { id, itemId: items[0]?.id }, "thread.search": { query: "the" }, "thread.placement": { projects: ["repo-cf"], branch: "main" },
+    "thread.pull-request-owner": { id, repo: "alexwaumann/code-foundry", number: 142 }, "thread.list": {}, "thread.commands.builtin": {}, "thread.removed": {},
+  };
+  const names = [...pageReads.keys()].filter((name) => name.startsWith("thread.") && name !== "thread.attachment");
+  for (const name of names) expect(await read(name, args[name] ?? { id }), name).toBeTypeOf("object");
+});
+
+it("pages through a conversation in both directions", async () => {
+  const { id, read } = reads();
+  const all = await read<TranscriptPage>("thread.transcript", { id, limit: 200 });
+  const last = await read<TranscriptPage>("thread.transcript", { id, limit: 3 });
+  expect(last).toMatchObject({ items: all.items.slice(-3), earlier: true, later: false });
+  const before = await read<TranscriptPage>("thread.transcript", { id, limit: 2, before: last.items[0]?.id });
+  expect(before).toMatchObject({ items: all.items.slice(-5, -3), later: true });
+  const after = await read<TranscriptPage>("thread.transcript", { id, after: before.items[1]?.id });
+  expect(after).toMatchObject({ items: last.items, earlier: true, later: false });
+  const said = await read<TranscriptPage>("thread.transcript", { id, kinds: ["user-message"] });
+  expect(new Set(said.items.map((i) => i.kind))).toEqual(new Set(["user-message"]));
+  await expect(read("thread.transcript", { id, before: "gone" })).rejects.toThrow("no longer in the conversation");
+  await expect(read("thread.transcript", { id, kinds: ["prose"] })).rejects.toThrow('kinds has "prose"');
+});
+
+it("says what a thread waits for, of one and of all", async () => {
+  const { id, read } = reads("permission");
+  const { requests } = await read<PendingRequests>("thread.pending", { id });
+  expect(requests).toMatchObject([{ threadId: id, kind: "permission", summary: expect.stringMatching(/./) as string }]);
+  expect((await read<PendingRequests>("thread.pending")).requests).toContainEqual(requests[0]);
+});
+
+it("gives a watch what concerns it", async () => {
+  const { world, id, stop, watch } = reads();
+  const other = [...world.threads.values()].find((t) => t.id !== id && !t.archivedAt && t.projectId)?.id ?? "";
+  const one = watch("thread.list", { ids: [id] }, ["threads.name"]), said = watch("thread.transcript", { id, limit: 1 }, ["items.text"]);
+  expect(await one()).toEqual({ threads: [{ name: world.threads.get(id)?.name }] });
+  await said();
+  const [named, spoken] = [one(), said()];
+  await world.invoke("thread.rename", undefined, { id: other, name: "another" });
+  await sleep(150);
+  await world.invoke("thread.rename", undefined, { id, name: "mine" });
+  // The first value after the two names is the one of this thread's own.
+  expect(await named).toEqual({ threads: [{ name: "mine" }] });
+  world.logs.stream(id, "One");
+  // Text that comes in pieces is one value for all of them.
+  for (const piece of [" two", " three", " four"]) world.logs.delta(id, piece);
+  expect(await spoken).toEqual({ items: [{ text: "One two three four" }] });
+  stop.abort();
+});
+
+it("counts and cuts a list, and says how deep each thread is below another", async () => {
+  const { world, read } = reads();
+  world.addLiveCount();
+  const tree = await read<ThreadListResult>("thread.list", { descendantsOf: "s-lc-lead" });
+  expect(tree.threads.map((t, i) => [t.id, tree.depths?.[i]])).toEqual(expect.arrayContaining([["s-lc-lead", 0], ["s-lc-row", 1], ["s-lc-snap", 2]]));
+  expect(await read<ThreadListResult>("thread.list", { descendantsOf: "s-lc-lead", limit: 1 })).toMatchObject({ threads: [{}], total: tree.threads.length });
+});

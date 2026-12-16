@@ -5,8 +5,8 @@ import type { WatchArtifactEventsRequest } from "../src/gen/codefoundry/v1/page_
 import { authorized } from "./artifactResources";
 import { sdkSnapshots } from "./eventSnapshots";
 import catalog from "./gen/artifact-events.json";
-import { threadList, threadSummary } from "./pageReads";
 import { declaredValue } from "./pageResults";
+import { threadList, threadSummary } from "./threadReads";
 import type { EventInit, World } from "./world";
 
 interface Fields { [name: string]: Fields | null }

@@ -12,6 +12,7 @@ import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed
 import { ownSources } from "./pageOwnReads";
 import { pageReads } from "./pageReads";
 import { declaredArgs, declaredResult, declaredSelection } from "./pageResults";
+import { paced } from "./threadReads";
 import type { World } from "./world";
 
 export interface PageCaller {
@@ -84,8 +85,8 @@ export function pageFailureOf(err: unknown) {
 
 /** The reasons to read a watch's value, first at once (the provider's Changes). */
 async function* changes(world: World, resource: string, signal: AbortSignal) {
-  const own = ownSources(world, resource, signal);
-  const sources = own?.events ?? [resource.startsWith("git.") ? EventSource.PROJECT : EventSource.GH];
+  const own = ownSources(world, resource, signal), ofThreads = resource.startsWith("thread.");
+  const sources = own?.events ?? (ofThreads ? [EventSource.THREAD_LIST, EventSource.PROJECT, EventSource.WORKSPACE] : [resource.startsWith("git.") ? EventSource.PROJECT : EventSource.GH]);
   const reasons = new Hub<null>();
   const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; reasons.publish(null); } };
   const events = async function* () {
@@ -95,7 +96,12 @@ async function* changes(world: World, resource: string, signal: AbortSignal) {
   void pass(events()).catch(() => {}).finally(() => { reasons.endAll(); });
   if (resource === "git.changes") void pass(world.checkoutReads.subscribe(signal));
   for (const other of own?.others ?? []) void pass(other).catch(() => {});
+  if (ofThreads) void pass(world.logs.follow(signal));
+  // How the target of a subscription is doing comes from everywhere.
+  if (resource === "thread.subscriptions") void pass(setInterval(15_000, undefined, { signal })).catch(() => {});
   // As the daemon, a file is asked for every second, and only another answer is news.
   if (resource === "file.stat" || resource === "ember.memory.list") void pass(setInterval(1000, undefined, { signal })).catch(() => {});
-  yield* reasons.subscribe(signal, [null]);
+  const all = reasons.subscribe(signal, [null]);
+  // A thread changes all the time while it works, so its watches have at most 10 values a second.
+  yield* ofThreads ? paced(all, 100) : all;
 }

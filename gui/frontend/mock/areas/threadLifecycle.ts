@@ -692,11 +692,11 @@ function runSnooze(w: World, c: Ctx, a: Args): InvokeResult {
 
 // ---- thread.list, thread.get ---------------------------------------------------------------------
 
-const LIST_STATUSES: Record<string, ThreadStatus> = { busy: ThreadStatus.BUSY, idle: ThreadStatus.IDLE, attention: ThreadStatus.NEEDS_ATTENTION, error: ThreadStatus.ERROR };
-const LIST_STATES: Record<string, ThreadState> = { starting: ThreadState.STARTING, connected: ThreadState.CONNECTED, closing: ThreadState.CLOSING, disconnected: ThreadState.DISCONNECTED };
+export const LIST_STATUSES: Record<string, ThreadStatus> = { busy: ThreadStatus.BUSY, idle: ThreadStatus.IDLE, attention: ThreadStatus.NEEDS_ATTENTION, error: ThreadStatus.ERROR };
+export const LIST_STATES: Record<string, ThreadState> = { starting: ThreadState.STARTING, connected: ThreadState.CONNECTED, closing: ThreadState.CLOSING, disconnected: ThreadState.DISCONNECTED };
 
 /** pluginOwner. */
-function pluginOwner(name: string): string {
+export function pluginOwner(name: string): string {
   name = trimSpace(name);
   return name === "" ? "" : name === "*" ? "plugin:" : `plugin:${name}`;
 }

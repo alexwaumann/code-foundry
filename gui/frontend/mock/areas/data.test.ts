@@ -67,6 +67,6 @@ it("watches a resource", async () => {
   const got: object[] = [];
   for await (const m of watch("pr.viewer")) { got.push(m); if (got.length === 2) stop.abort(); }
   expect(got).toEqual([{ heartbeat: {} }, { dataJson: JSON.stringify({ viewer: { login: world.gh.dashboard.viewer.login } }) }]);
-  const refused = async () => { for await (const m of watch("thread.list")) void m; };
-  expect(await failure(refused())).toEqual({ text: "thread.list cannot be watched, only read", code: "invalid" });
+  const refused = async () => { for await (const m of watch("thread.search")) void m; };
+  expect(await failure(refused())).toEqual({ text: "thread.search cannot be watched, only read", code: "invalid" });
 });
