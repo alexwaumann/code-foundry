@@ -360,6 +360,18 @@ type Source struct {
 	// Include are the patterns of git-ignored files to list too (IncludedIgnored): the
 	// files.include_ignored setting's plus the project's. Ignored without Git.
 	Include []string
+	// Hidden is Reader.Hidden for a caller who may not read every file: what it hides is
+	// left out, as if it were not there. Nil for the app's own windows.
+	Hidden func() func(path string) bool
+}
+
+// Hides returns Hidden for paths relative to Dir. It is used for one list, in one goroutine.
+func (s Source) Hides() func(rel string) bool {
+	if s.Hidden == nil {
+		return func(string) bool { return false }
+	}
+	hidden := s.Hidden()
+	return func(rel string) bool { return hidden(filepath.Join(s.Dir, filepath.FromSlash(rel))) }
 }
 
 // Match is one result of SearchSources.
@@ -407,16 +419,46 @@ func (x *FileIndex) SearchSources(ctx context.Context, sources []Source, query s
 			ranked[i].Paths = l.c.filePaths
 		}
 	}
-	hits, truncated := fuzzy.RankSources(ranked, query, limit)
+	hides := make([]func(string) bool, len(sources))
+	for i, src := range sources {
+		hides[i] = src.Hides()
+	}
+	index := func(h fuzzy.Hit) int { // into its list's files
+		if filesOnly {
+			return lists[h.Source].fileIdx[h.Index]
+		}
+		return h.Index
+	}
+	hits, truncated, err := rankShown(ctx, ranked, query, limit, func(h fuzzy.Hit) bool {
+		return hides[h.Source](lists[h.Source].files[index(h)].Path)
+	})
+	if err != nil {
+		return nil, false, false, err
+	}
 	matches = make([]Match, len(hits))
 	for i, h := range hits {
-		c, idx := lists[h.Source], h.Index
-		if filesOnly {
-			idx = c.fileIdx[idx]
-		}
-		matches[i] = Match{FileEntry: c.files[idx], Source: h.Source, PathPositions: h.PathPositions, NamePositions: h.NamePositions}
+		matches[i] = Match{FileEntry: lists[h.Source].files[index(h)], Source: h.Source, PathPositions: h.PathPositions, NamePositions: h.NamePositions}
 	}
 	return matches, truncated, includeCapped, nil
+}
+
+// rankShown is fuzzy.RankSources without the hits that are hidden, of which truncated tells
+// nothing either. To look at each hit is far cheaper than at each file, so it ranks more of
+// them when too many of the best are hidden.
+func rankShown(ctx context.Context, sources []fuzzy.Source, query string, limit int, hidden func(fuzzy.Hit) bool) (hits []fuzzy.Hit, truncated bool, err error) {
+	for ask := limit + 1; ; ask *= 4 {
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
+		}
+		hits, more := fuzzy.RankSources(sources, query, ask)
+		hits = slices.DeleteFunc(hits, hidden)
+		if len(hits) > limit {
+			return hits[:limit], true, nil
+		}
+		if !more {
+			return hits, false, nil
+		}
+	}
 }
 
 // Files returns each source's files (no directories) from the same cached lists
@@ -424,7 +466,7 @@ func (x *FileIndex) SearchSources(ctx context.Context, sources []Source, query s
 // files file search finds. Each list is sorted by path (byte order), without the paths
 // that are not valid UTF-8 (a protobuf string cannot carry them). The slices are shared
 // with the cache: read only. includeCapped is SearchSources'. When ctx ends first, Files
-// returns its error; the listings go on and fill the cache.
+// returns its error; the listings go on and fill the cache. What a source hides is in its list.
 func (x *FileIndex) Files(ctx context.Context, sources []Source) (lists [][]FileEntry, includeCapped bool, err error) {
 	pending := make([]*listing, len(sources))
 	for i, src := range sources {

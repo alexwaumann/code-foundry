@@ -52,9 +52,9 @@ type DataCall struct {
 }
 
 // ReadData answers a resource once. The daemon's own door has checked who calls; whoever may
-// call the daemon may read all of them.
+// call the daemon may read all of them, but for the few that threads are kept from (ThreadGuard).
 func (m *Manager) ReadData(ctx context.Context, c DataCall) ResourceSnapshot {
-	if err := m.checkCaller(c.Resource, false); err != nil {
+	if err := m.checkCaller(c.Resource, c.Thread, false); err != nil {
 		return ResourceSnapshot{Err: err}
 	}
 	return m.readResource(ctx, c.Resource, c.call())
@@ -63,7 +63,7 @@ func (m *Manager) ReadData(ctx context.Context, c DataCall) ResourceSnapshot {
 // WatchData gives a resource's value and each later one that is different in what is selected,
 // until ctx ends.
 func (m *Manager) WatchData(ctx context.Context, c DataCall) (<-chan ResourceSnapshot, error) {
-	if err := m.checkCaller(c.Resource, true); err != nil {
+	if err := m.checkCaller(c.Resource, c.Thread, true); err != nil {
 		return nil, err
 	}
 	return m.watchResource(ctx, c.Resource, c.call(), resourceOwner{caller: "thread:" + c.Thread})
@@ -77,14 +77,18 @@ func (c DataCall) call() pageCall {
 	return pageCall{args: args, fields: c.Select, thread: c.Thread, pageless: true}
 }
 
-// checkCaller refuses what only a page can read, and what is no resource at all.
-func (m *Manager) checkCaller(name string, watch bool) error {
+// checkCaller refuses what only a page can read, what is no resource at all, and what the caller's
+// thread may not have. thread is "" for a caller in none.
+func (m *Manager) checkCaller(name, thread string, watch bool) error {
 	op, ok := m.operations[name]
 	if !ok {
 		return fmt.Errorf("%w: there is no resource %q", ErrInvalidArgument, name)
 	}
 	if err := op.CheckCaller(watch); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidArgument, err)
+	}
+	if g := m.providers[name].guard; g != nil && thread != "" {
+		return g.CheckThread(thread)
 	}
 	return nil
 }
@@ -198,7 +202,7 @@ func (a *actor) dataCall(method string, params json.RawMessage) (string, pageCal
 	if err != nil {
 		return "", pageCall{}, err
 	}
-	if err := a.m.checkCaller(p.Resource, method == pluginsdk.MethodDataWatch); err != nil {
+	if err := a.m.checkCaller(p.Resource, "", method == pluginsdk.MethodDataWatch); err != nil {
 		return "", pageCall{}, dataError(err)
 	}
 	return p.Resource, DataCall{Args: string(p.Args), Select: p.Select}.call(), nil

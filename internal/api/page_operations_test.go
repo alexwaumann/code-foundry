@@ -23,12 +23,16 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
+	"github.com/alexwaumann/code-foundry/internal/store/dictation"
+	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
+	"github.com/alexwaumann/code-foundry/internal/store/memory"
 	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -88,12 +92,14 @@ func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhSer
 		threads: threadtest.New(events), projects: projecttest.New(events), workspaces: workspacetest.New(events)}
 	files := preview.PageFiles(root, paths.New(filepath.Join(root, ".code-foundry")), nil)
 	p.links = preview.NewPageLinks(files, "", slog.Default())
+	app := NewFilesystem(root, p.projects, testGrants(root))
 	providers, err := pageop.Providers(pageop.Deps{
 		Bus: events, Gh: service(NewGh(p.gh)), Git: projecttest.NewGitStatuses(events), Thread: NewThread(p.threads, events),
 		Project: NewProject(p.projects, events), Workspace: NewWorkspace(p.workspaces), ThreadPullRequest: threadPullRequest,
 		Files: files, Links: p.links,
-		CheckEdit: NewFilesystem(root, p.projects, testGrants(root)).CheckEdit,
-		Checkout:  tabFacts{}.Checkout, Desktop: desktoptest.New(operationtest.NewJournal(events)),
+		CheckEdit: app.CheckEdit, Finder: app,
+		Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
+		Checkout: tabFacts{}.Checkout, Desktop: desktoptest.New(operationtest.NewJournal(events)),
 	})
 	if err != nil {
 		t.Fatal(err)

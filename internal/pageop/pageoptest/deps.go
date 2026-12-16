@@ -3,6 +3,7 @@ package pageoptest
 
 import (
 	"context"
+	"errors"
 
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
@@ -10,8 +11,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
+	"github.com/alexwaumann/code-foundry/internal/store/dictation"
+	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/internal/store/memory"
 	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/internal/store/search"
+	"github.com/alexwaumann/code-foundry/internal/textsearch"
 )
 
 // Deps are enough to make the providers. A test replaces what its operations use: no service
@@ -27,6 +33,15 @@ func Deps() pageop.Deps {
 		ThreadPullRequest: func(context.Context, string) (string, int, bool) { return "", 0, false },
 		Checkout:          func(string) (string, string, string) { return "", "", "" },
 		CheckEdit:         func(_ context.Context, _, path string) (string, error) { return path, nil },
-		Desktop:           desktoptest.New(operationtest.NewJournal(b)),
+		Finder:            noFinder{}, Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
+		Desktop: desktoptest.New(operationtest.NewJournal(b)),
 	}
 }
+
+type noFinder struct{}
+
+func (noFinder) Source(string, string) (fsx.Source, error) {
+	return fsx.Source{}, errors.New("no checkout")
+}
+func (noFinder) Index() *fsx.FileIndex      { return fsx.NewFileIndex(nil) }
+func (noFinder) Text() *textsearch.Searcher { return nil }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -35,6 +36,20 @@ func (r Reader) Check(path string) error { return refusal(r.Refused, path) }
 func (r Reader) CheckEach() func(path string) error {
 	refused := r.Sweep()
 	return func(path string) error { return refusal(refused, path) }
+}
+
+// Hidden returns whether even the name of what is at a path is left out of a list for r's
+// callers: because it may not be read, or because it is a link that leads out of the roots.
+// Like CheckEach it is used for one list, in one goroutine, and dropped.
+func (r Reader) Hidden() func(path string) bool {
+	refused := r.Sweep()
+	return func(path string) bool {
+		if refused(path) {
+			return true
+		}
+		real, err := filepath.EvalSymlinks(path)
+		return err == nil && !r.Roots.Allows(real)
+	}
 }
 
 func refusal(refused func(string) bool, path string) error {

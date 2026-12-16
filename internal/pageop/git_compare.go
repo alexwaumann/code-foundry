@@ -154,21 +154,26 @@ func (p *gitCompare) compare(ctx context.Context, a pageapi.GitCompareArgs, args
 	}
 	whole := pageapi.GitComparison{
 		Base: resolved(*a.Base, c.Base, baseRef), Head: resolved(*a.Head, c.Head, baseRef),
-		Files:        make([]pageapi.ComparedFile, len(c.Files)),
+		Files:        comparedFiles(c.Files),
 		Totals:       pageapi.CompareTotals{Files: c.TotalFiles, Added: c.TotalAdded, Deleted: c.TotalDeleted},
 		SkippedNames: c.SkippedNames, RefusedFiles: refused, UnmatchedPaths: c.UnmatchedPaths,
-	}
-	for i, f := range c.Files {
-		whole.Files[i] = pageapi.ComparedFile{
-			Path: f.Path, OldPath: f.OldPath, Status: fileChange(f.Status), Added: f.Added, Deleted: f.Deleted,
-			Binary: f.Binary, Submodule: f.Submodule, BaseRevision: sideRevision(f.BaseRevision), HeadRevision: sideRevision(f.HeadRevision),
-		}
 	}
 	text, err := json.Marshal(whole)
 	if err != nil {
 		return comparison{}, err
 	}
 	return comparison{args: args, id: digest(args, string(text)), whole: whole}, nil
+}
+
+func comparedFiles(list []project.CompareChange) []pageapi.ComparedFile {
+	out := make([]pageapi.ComparedFile, len(list))
+	for i, f := range list {
+		out[i] = pageapi.ComparedFile{
+			Path: f.Path, OldPath: f.OldPath, Status: fileChange(f.Status), Added: f.Added, Deleted: f.Deleted,
+			Binary: f.Binary, Submodule: f.Submodule, BaseRevision: sideRevision(f.BaseRevision), HeadRevision: sideRevision(f.HeadRevision),
+		}
+	}
+	return out
 }
 
 // leaveOutRefused takes the files that pages may not read out of c's list and totals, also

@@ -85,36 +85,12 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 	)
 }
 
-type requestSearch struct {
-	query, from, to string
-	limit           int
-}
-
-func requestFilter(a Args) (requestSearch, error) {
-	f := requestSearch{query: strings.ToLower(strings.TrimSpace(a.String("query"))), from: a.String("from"), to: a.String("to"), limit: a.Int("limit")}
-	for _, name := range []string{"from", "to"} {
-		if raw := a.String(name); raw != "" {
-			if _, err := time.Parse(time.DateOnly, raw); err != nil {
-				return f, InvalidArg(name, "use a local date (YYYY-MM-DD)")
-			}
-		}
-	}
-	if f.to != "" && f.from > f.to {
-		return f, InvalidArg("to", "end date precedes start date")
-	}
-	if f.limit < 0 {
-		return f, InvalidArg("limit", "limit must be nonnegative")
+func requestFilter(a Args) (ember.Search, error) {
+	f := ember.Search{Query: strings.TrimSpace(a.String("query")), From: a.String("from"), To: a.String("to"), Limit: a.Int("limit")}
+	if field, err := f.Check(); err != nil {
+		return f, InvalidArg(field, "%v", err)
 	}
 	return f, nil
-}
-
-func (f requestSearch) includes(at time.Time) bool {
-	date := at.Local().Format(time.DateOnly)
-	return f.from <= date && (f.to == "" || date <= f.to)
-}
-
-func (f requestSearch) matches(text ...string) bool {
-	return slices.ContainsFunc(text, func(s string) bool { return strings.Contains(strings.ToLower(s), f.query) })
 }
 
 func messageLine(m ember.RequestMessage, brief bool) string {
@@ -129,18 +105,11 @@ func messageLine(m ember.RequestMessage, brief bool) string {
 	return fmt.Sprintf("%s %s%s %s", m.At.Local().Format("2006-01-02 15:04"), m.ItemID, label, text)
 }
 
-func listRequestMessages(all []ember.RequestMessage, f requestSearch) Result {
-	out := []ember.RequestMessage{}
+func listRequestMessages(all []ember.RequestMessage, f ember.Search) Result {
+	out, _ := f.Messages(all)
 	var lines []string
-	for _, m := range slices.Backward(all) {
-		if !f.includes(m.At) || !f.matches(m.Text, m.ItemID, m.TaskID, m.RequestID, strings.Join(m.Attachments, " ")) {
-			continue
-		}
-		out = append(out, m)
+	for _, m := range out {
 		lines = append(lines, messageLine(m, true))
-		if len(out) == f.limit {
-			break
-		}
 	}
 	return Result{Message: cmp.Or(strings.Join(lines, "\n"), "no matching user messages"), JSON: out}
 }
@@ -150,11 +119,11 @@ func requestLine(r ember.Request) string {
 		r.UpdatedAt.Local().Format("2006-01-02 15:04"), cmp.Or(strings.Join(r.TaskIDs, ", "), "none"))
 }
 
-func listRequests(h ember.RequestHistory, f requestSearch) Result {
+func listRequests(h ember.RequestHistory, f ember.Search) Result {
 	matched := map[string]bool{}
-	if f.query != "" {
+	if f.Query != "" {
 		for _, m := range h.Messages {
-			if f.matches(m.Text, m.ItemID, strings.Join(m.Attachments, " ")) {
+			if f.Matches(m.Text, m.ItemID, strings.Join(m.Attachments, " ")) {
 				matched[m.RequestID] = true
 			}
 		}
@@ -165,7 +134,7 @@ func listRequests(h ember.RequestHistory, f requestSearch) Result {
 			}
 		}
 		for _, t := range h.Board.Tasks {
-			if f.matches(t.ID, t.Title, t.Detail, t.Branch, t.Outcome, t.ThreadID) || t.Thread != nil && f.matches(t.Thread.Name, t.Thread.Report.Summary) {
+			if f.Matches(t.ID, t.Title, t.Detail, t.Branch, t.Outcome, t.ThreadID) || t.Thread != nil && f.Matches(t.Thread.Name, t.Thread.Report.Summary) {
 				matched[owners[cmp.Or(t.ParentID, t.ID)]] = true
 			}
 		}
@@ -173,12 +142,12 @@ func listRequests(h ember.RequestHistory, f requestSearch) Result {
 	out := []ember.Request{}
 	var lines []string
 	for _, r := range h.Board.Requests {
-		if !f.includes(r.CreatedAt) || !(matched[r.ID] || f.matches(r.ID, r.Title)) {
+		if !f.Includes(r.CreatedAt) || !(matched[r.ID] || f.Matches(r.ID, r.Title)) {
 			continue
 		}
 		out = append(out, r)
 		lines = append(lines, requestLine(r))
-		if len(out) == f.limit {
+		if len(out) == f.Limit {
 			break
 		}
 	}

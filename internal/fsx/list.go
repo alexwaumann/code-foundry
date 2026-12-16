@@ -49,6 +49,9 @@ type Lister struct {
 	Registered func(path string) bool
 	// Max bounds the entries returned. Zero means MaxEntries.
 	Max int
+	// Reader, when set, leaves out the directories that its callers may not read in, and
+	// refuses a prefix in one of them (ErrRefused).
+	Reader *Reader
 }
 
 // List completes prefix ("~", "~/co", "/Users/me/co", "~/code/") to directories. The
@@ -77,6 +80,11 @@ func (l Lister) List(prefix string) (Listing, error) {
 	absDir = filepath.Clean(absDir)
 
 	empty := Listing{Completion: prefix}
+	if l.Reader != nil {
+		if err := l.Reader.Check(absDir); err != nil {
+			return Listing{}, err
+		}
+	}
 	real, err := filepath.EvalSymlinks(absDir)
 	if err != nil {
 		// A directory that does not exist (yet) is fine to type towards, as long as
@@ -99,6 +107,10 @@ func (l Lister) List(prefix string) (Listing, error) {
 
 	showDot := strings.HasPrefix(base, ".")
 	lowBase := strings.ToLower(base)
+	hidden := func(string) bool { return false }
+	if l.Reader != nil {
+		hidden = l.Reader.Hidden()
+	}
 	var names []string
 	for _, d := range dirents {
 		name := d.Name()
@@ -113,7 +125,7 @@ func (l Lister) List(prefix string) (Listing, error) {
 			fi, err := os.Stat(filepath.Join(real, name))
 			isDir = err == nil && fi.IsDir()
 		}
-		if isDir {
+		if isDir && !hidden(filepath.Join(real, name)) {
 			names = append(names, name)
 		}
 	}

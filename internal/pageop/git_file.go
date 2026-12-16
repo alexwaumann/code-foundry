@@ -101,14 +101,17 @@ func wholeRunes(b []byte) []byte {
 }
 
 // fit is the most of a text that leaves the result under the limit.
-func fit(text []byte) []byte {
+func fit(text []byte) []byte { return fitIn(text, contentsBytes) }
+
+// fitIn is the most of a text that takes up to limit bytes in a result.
+func fitIn(text []byte, limit int) []byte {
 	for {
 		n := jsonLen(text)
-		if n <= contentsBytes {
+		if n <= limit {
 			return text
 		}
 		// Short of the mark if the escapes are at the end, so it ends soon.
-		text = wholeRunes(text[:len(text)*9/10*contentsBytes/n])
+		text = wholeRunes(text[:len(text)*9/10*limit/n])
 	}
 }
 

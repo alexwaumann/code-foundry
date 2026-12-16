@@ -11,11 +11,15 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
+	"github.com/alexwaumann/code-foundry/internal/store/dictation"
+	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
+	"github.com/alexwaumann/code-foundry/internal/store/memory"
 	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
 )
@@ -29,7 +33,8 @@ func TestPageProviders(t *testing.T) {
 	github := api.NewGh(ghtest.New(events))
 	files := preview.PageFiles(t.TempDir(), paths.New(t.TempDir()), nil)
 	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), files, preview.NewPageLinks(files, "", slog.Default()),
-		api.NewFilesystem(t.TempDir(), projects, preview.NewGrants(preview.NewFloor(t.TempDir(), paths.New(t.TempDir())))), api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspacetest.New(events)), desktoptest.New(operationtest.NewJournal(events)), pluginFacts{})
+		api.NewFilesystem(t.TempDir(), projects, preview.NewGrants(preview.NewFloor(t.TempDir(), paths.New(t.TempDir())))), api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspacetest.New(events)), desktoptest.New(operationtest.NewJournal(events)), pluginFacts{},
+		ownData{ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}})
 	if err != nil {
 		t.Fatal(err)
 	}

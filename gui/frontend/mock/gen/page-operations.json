@@ -1,16 +1,82 @@
 {
   "operations": {
+    "checkout.skills": {
+      "result": "CheckoutSkillList"
+    },
     "companion.status": {
       "result": "CompanionState"
     },
     "composer.stage": {
       "result": "ComposerStaged"
     },
+    "dictation.session": {
+      "result": "DictationTranscript"
+    },
+    "dictation.status": {
+      "result": "DictationSummary"
+    },
     "diff.show": {
       "result": "NavigationResult"
     },
+    "ember.archive.list": {
+      "result": "EmberArchiveListResult"
+    },
+    "ember.archive.read": {
+      "result": "EmberArchivePage"
+    },
+    "ember.board": {
+      "result": "EmberBoardResult"
+    },
+    "ember.followup.list": {
+      "result": "EmberFollowUpListResult"
+    },
+    "ember.memory.list": {
+      "result": "EmberMemoryListResult"
+    },
+    "ember.recall": {
+      "result": "EmberRecallResult"
+    },
+    "ember.request.list": {
+      "result": "EmberRequestListResult"
+    },
+    "ember.request.messages": {
+      "result": "EmberMessagePage"
+    },
+    "ember.reset.review": {
+      "result": "EmberResetSummary"
+    },
+    "ember.status": {
+      "result": "EmberState"
+    },
+    "ember.task": {
+      "result": "EmberTaskSummary"
+    },
+    "ember.task.version": {
+      "result": "EmberVersionFiles"
+    },
+    "ember.task.version.file": {
+      "result": "EmberVersionFile"
+    },
+    "ember.task.versions": {
+      "result": "EmberVersionListResult"
+    },
+    "file.directories": {
+      "result": "DirectoryMatches"
+    },
+    "file.ignored": {
+      "result": "IgnoredFiles"
+    },
+    "file.infer": {
+      "result": "InferredFiles"
+    },
     "file.read": {
       "result": "FilePart"
+    },
+    "file.search": {
+      "result": "FileMatches"
+    },
+    "file.search.text": {
+      "result": "TextMatches"
     },
     "file.stat": {
       "result": "FileInfo"
@@ -38,6 +104,9 @@
     },
     "git.worktrees": {
       "result": "ProjectWorktrees"
+    },
+    "memory.get": {
+      "result": "AppMemory"
     },
     "pr.branch": {
       "result": "GetBranchPullRequestsResponse"
@@ -87,6 +156,15 @@
     "project.list": {
       "result": "ProjectListResult"
     },
+    "search.activity": {
+      "result": "SearchActivityState"
+    },
+    "search.get": {
+      "result": "SearchEntry"
+    },
+    "search.recent": {
+      "result": "SearchHistory"
+    },
     "surface.open": {
       "result": "NavigationResult"
     },
@@ -119,6 +197,43 @@
         {
           "name": "lastError",
           "type": "string"
+        }
+      ]
+    },
+    "AppMemory": {
+      "fields": [
+        {
+          "name": "entries",
+          "type": "MemoryEntry[]"
+        },
+        {
+          "name": "injected",
+          "type": "number"
+        },
+        {
+          "name": "injectedBytes",
+          "type": "number"
+        },
+        {
+          "name": "maxEntries",
+          "type": "number"
+        },
+        {
+          "name": "maxBytes",
+          "type": "number"
+        },
+        {
+          "name": "maxEntryChars",
+          "type": "number"
+        },
+        {
+          "name": "dir",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -232,6 +347,41 @@
         {
           "name": "revision",
           "type": "string"
+        }
+      ]
+    },
+    "CheckoutSkill": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "projectId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "checkout",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "CheckoutSkillList": {
+      "fields": [
+        {
+          "name": "skills",
+          "type": "CheckoutSkill[]"
         }
       ]
     },
@@ -397,6 +547,285 @@
         }
       ]
     },
+    "DictationAccessibility": {
+      "fields": [
+        {
+          "name": "granted",
+          "type": "boolean"
+        },
+        {
+          "name": "tapSilent",
+          "type": "boolean"
+        },
+        {
+          "name": "listName",
+          "type": "string"
+        },
+        {
+          "name": "executable",
+          "type": "string"
+        }
+      ]
+    },
+    "DictationDownload": {
+      "fields": [
+        {
+          "name": "receivedBytes",
+          "type": "number"
+        },
+        {
+          "name": "totalBytes",
+          "type": "number"
+        },
+        {
+          "name": "bytesPerSecond",
+          "type": "number"
+        }
+      ]
+    },
+    "DictationEnd": {
+      "values": [
+        "DICTATION_END_REASON_STOPPED",
+        "DICTATION_END_REASON_SILENCE",
+        "DICTATION_END_REASON_DISABLED",
+        "DICTATION_END_REASON_ERROR",
+        "DICTATION_END_REASON_DISCARDED"
+      ]
+    },
+    "DictationHardware": {
+      "fields": [
+        {
+          "name": "chip",
+          "type": "string"
+        },
+        {
+          "name": "memoryBytes",
+          "type": "number"
+        },
+        {
+          "name": "m1Family",
+          "type": "boolean"
+        }
+      ]
+    },
+    "DictationInput": {
+      "fields": [
+        {
+          "name": "uid",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "transport",
+          "type": "DictationTransport"
+        }
+      ]
+    },
+    "DictationInputs": {
+      "fields": [
+        {
+          "name": "devices",
+          "type": "DictationInput[]"
+        },
+        {
+          "name": "defaultUid",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "lidClosed",
+          "type": "boolean"
+        },
+        {
+          "name": "microphoneName",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "DictationMicrophone": {
+      "fields": [
+        {
+          "name": "state",
+          "type": "DictationPickState"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "defaultName",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "DictationModel": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "sizeBytes",
+          "type": "number"
+        },
+        {
+          "name": "downloaded",
+          "type": "boolean"
+        },
+        {
+          "name": "download",
+          "type": "DictationDownload",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "DictationOpenSession": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "clientId",
+          "type": "string"
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "stopping",
+          "type": "boolean"
+        }
+      ]
+    },
+    "DictationPickState": {
+      "values": [
+        "plain",
+        "avoiding",
+        "named",
+        "missing"
+      ]
+    },
+    "DictationState": {
+      "values": [
+        "DICTATION_STATE_DISABLED",
+        "DICTATION_STATE_NO_MODEL",
+        "DICTATION_STATE_DOWNLOADING",
+        "DICTATION_STATE_LOADING",
+        "DICTATION_STATE_READY",
+        "DICTATION_STATE_UNLOADED",
+        "DICTATION_STATE_LISTENING",
+        "DICTATION_STATE_ERROR"
+      ]
+    },
+    "DictationSummary": {
+      "fields": [
+        {
+          "name": "enabled",
+          "type": "boolean"
+        },
+        {
+          "name": "state",
+          "type": "DictationState"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "model",
+          "type": "DictationModel"
+        },
+        {
+          "name": "hardware",
+          "type": "DictationHardware"
+        },
+        {
+          "name": "session",
+          "type": "DictationOpenSession",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "micDenied",
+          "type": "boolean"
+        },
+        {
+          "name": "accessibility",
+          "type": "DictationAccessibility",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "inputs",
+          "type": "DictationInputs",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "microphonePick",
+          "type": "DictationMicrophone",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "DictationTranscript": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "clientId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "open",
+          "type": "boolean"
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "endReason",
+          "type": "DictationEnd",
+          "optional": true
+        },
+        {
+          "name": "phrases",
+          "type": "string[]"
+        },
+        {
+          "name": "dropped",
+          "type": "number"
+        }
+      ]
+    },
+    "DictationTransport": {
+      "values": [
+        "built_in",
+        "bluetooth",
+        "usb",
+        "virtual",
+        "continuity",
+        "other"
+      ]
+    },
     "DiffPart": {
       "fields": [
         {
@@ -439,6 +868,1110 @@
         "index",
         "ref",
         "empty"
+      ]
+    },
+    "DirectoryMatch": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "isGit",
+          "type": "boolean"
+        },
+        {
+          "name": "registered",
+          "type": "boolean"
+        }
+      ]
+    },
+    "DirectoryMatches": {
+      "fields": [
+        {
+          "name": "entries",
+          "type": "DirectoryMatch[]"
+        },
+        {
+          "name": "completion",
+          "type": "string"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean"
+        }
+      ]
+    },
+    "EmberArchive": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "messages",
+          "type": "number"
+        }
+      ]
+    },
+    "EmberArchiveListResult": {
+      "fields": [
+        {
+          "name": "archives",
+          "type": "EmberArchive[]"
+        }
+      ]
+    },
+    "EmberArchivePage": {
+      "fields": [
+        {
+          "name": "messages",
+          "type": "EmberArchivedMessage[]"
+        },
+        {
+          "name": "nextOffset",
+          "type": "number",
+          "optional": true
+        }
+      ]
+    },
+    "EmberArchivedMessage": {
+      "fields": [
+        {
+          "name": "at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "user",
+          "type": "boolean"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ]
+    },
+    "EmberBoardResult": {
+      "fields": [
+        {
+          "name": "tasks",
+          "type": "EmberTaskSummary[]"
+        },
+        {
+          "name": "timers",
+          "type": "EmberTimer[]"
+        }
+      ]
+    },
+    "EmberConsolidationUse": {
+      "fields": [
+        {
+          "name": "last",
+          "type": "EmberUse"
+        },
+        {
+          "name": "total",
+          "type": "EmberUse"
+        }
+      ]
+    },
+    "EmberFollowUp": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "requestId",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "project",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "instruction",
+          "type": "string"
+        },
+        {
+          "name": "at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "EmberFollowUpState"
+        },
+        {
+          "name": "revision",
+          "type": "number"
+        },
+        {
+          "name": "outcome",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "question",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "choices",
+          "type": "string[]",
+          "optional": true
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "events",
+          "type": "EmberFollowUpEvent[]"
+        }
+      ]
+    },
+    "EmberFollowUpAction": {
+      "values": [
+        "create",
+        "move",
+        "cancel"
+      ]
+    },
+    "EmberFollowUpChange": {
+      "fields": [
+        {
+          "name": "action",
+          "type": "EmberFollowUpAction"
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "revision",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "requestId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "project",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "instruction",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "previousAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "EmberFollowUpEvent": {
+      "fields": [
+        {
+          "name": "at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "itemId",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "EmberFollowUpListResult": {
+      "fields": [
+        {
+          "name": "followUps",
+          "type": "EmberFollowUp[]"
+        },
+        {
+          "name": "proposals",
+          "type": "EmberFollowUpProposal[]"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "EmberFollowUpProposal": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "itemId",
+          "type": "string"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "changes",
+          "type": "EmberFollowUpChange[]"
+        }
+      ]
+    },
+    "EmberFollowUpState": {
+      "values": [
+        "scheduled",
+        "running",
+        "needs",
+        "missed",
+        "delivered",
+        "canceled"
+      ]
+    },
+    "EmberMemory": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "EmberMemoryKind"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "project",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "EmberMemoryKind": {
+      "values": [
+        "personal",
+        "project",
+        "working",
+        "historical"
+      ]
+    },
+    "EmberMemoryListResult": {
+      "fields": [
+        {
+          "name": "entries",
+          "type": "EmberMemory[]"
+        }
+      ]
+    },
+    "EmberMessage": {
+      "fields": [
+        {
+          "name": "itemId",
+          "type": "string"
+        },
+        {
+          "name": "at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "attachments",
+          "type": "string[]",
+          "optional": true
+        },
+        {
+          "name": "requestId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "kind",
+          "type": "EmberMessageKind",
+          "optional": true
+        }
+      ]
+    },
+    "EmberMessageKind": {
+      "values": [
+        "origin",
+        "followup",
+        "decision"
+      ]
+    },
+    "EmberMessagePage": {
+      "fields": [
+        {
+          "name": "messages",
+          "type": "EmberMessage[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        }
+      ]
+    },
+    "EmberRecallResult": {
+      "fields": [
+        {
+          "name": "entries",
+          "type": "EmberRecord[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "warning",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "EmberRecord": {
+      "fields": [
+        {
+          "name": "at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "kind",
+          "type": "EmberRecordKind"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "itemId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "requestId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "requestTitle",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "taskTitle",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "EmberTaskState",
+          "optional": true
+        },
+        {
+          "name": "detail",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "optional": true
+        }
+      ]
+    },
+    "EmberRecordKind": {
+      "values": [
+        "user",
+        "origin",
+        "followup",
+        "decision",
+        "reply",
+        "answer",
+        "task",
+        "report",
+        "version"
+      ]
+    },
+    "EmberReportStatus": {
+      "values": [
+        "THREAD_REPORT_STATUS_DONE",
+        "THREAD_REPORT_STATUS_BLOCKED",
+        "THREAD_REPORT_STATUS_FAILED",
+        "THREAD_REPORT_STATUS_PROGRESS",
+        "THREAD_REPORT_STATUS_FINISHED"
+      ]
+    },
+    "EmberRequest": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "itemId",
+          "type": "string"
+        },
+        {
+          "name": "taskIds",
+          "type": "string[]"
+        },
+        {
+          "name": "followupIds",
+          "type": "string[]"
+        },
+        {
+          "name": "decisionIds",
+          "type": "string[]"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "EmberRequestListResult": {
+      "fields": [
+        {
+          "name": "requests",
+          "type": "EmberRequest[]"
+        }
+      ]
+    },
+    "EmberResetBlocker": {
+      "fields": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "detail",
+          "type": "string"
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "EmberResetSummary": {
+      "fields": [
+        {
+          "name": "enabled",
+          "type": "boolean"
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "messages",
+          "type": "number"
+        },
+        {
+          "name": "memories",
+          "type": "number"
+        },
+        {
+          "name": "requests",
+          "type": "number"
+        },
+        {
+          "name": "tasks",
+          "type": "number"
+        },
+        {
+          "name": "followUps",
+          "type": "number"
+        },
+        {
+          "name": "questions",
+          "type": "number"
+        },
+        {
+          "name": "timers",
+          "type": "number"
+        },
+        {
+          "name": "proposals",
+          "type": "number"
+        },
+        {
+          "name": "blockers",
+          "type": "EmberResetBlocker[]"
+        }
+      ]
+    },
+    "EmberSetupPhase": {
+      "values": [
+        "THREAD_SETUP_PHASE_RUNNING",
+        "THREAD_SETUP_PHASE_DONE",
+        "THREAD_SETUP_PHASE_FAILED",
+        "THREAD_SETUP_PHASE_CANCELLED"
+      ]
+    },
+    "EmberState": {
+      "fields": [
+        {
+          "name": "enabled",
+          "type": "boolean"
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "dir",
+          "type": "string"
+        },
+        {
+          "name": "resetId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "epoch",
+          "type": "number"
+        },
+        {
+          "name": "epochStartedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "contextTokens",
+          "type": "number"
+        },
+        {
+          "name": "epochContextTokens",
+          "type": "number"
+        },
+        {
+          "name": "consolidating",
+          "type": "boolean"
+        },
+        {
+          "name": "lastConsolidatedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastConsolidationError",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "consolidation",
+          "type": "EmberConsolidationUse",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "counts",
+          "type": "EmberTaskCounts"
+        }
+      ]
+    },
+    "EmberTaskCounts": {
+      "fields": [
+        {
+          "name": "todo",
+          "type": "number"
+        },
+        {
+          "name": "doing",
+          "type": "number"
+        },
+        {
+          "name": "blocked",
+          "type": "number"
+        },
+        {
+          "name": "done",
+          "type": "number"
+        },
+        {
+          "name": "cancelled",
+          "type": "number"
+        }
+      ]
+    },
+    "EmberTaskState": {
+      "values": [
+        "EMBER_TASK_STATE_TODO",
+        "EMBER_TASK_STATE_DOING",
+        "EMBER_TASK_STATE_BLOCKED",
+        "EMBER_TASK_STATE_DONE",
+        "EMBER_TASK_STATE_CANCELLED"
+      ]
+    },
+    "EmberTaskSummary": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "detail",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "EmberTaskState"
+        },
+        {
+          "name": "parentId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "outcome",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "position",
+          "type": "number"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "doneAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "unclosed",
+          "type": "EmberUnclosed",
+          "optional": true
+        },
+        {
+          "name": "thread",
+          "type": "EmberWorker",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "EmberTeamMember": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "ThreadState",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "ThreadStatus",
+          "optional": true
+        },
+        {
+          "name": "statusReason",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "reportStatus",
+          "type": "EmberReportStatus",
+          "optional": true
+        },
+        {
+          "name": "reportSummary",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "lastActivityAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "depth",
+          "type": "number"
+        }
+      ]
+    },
+    "EmberTimer": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "nextAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "every",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "EmberUnclosed": {
+      "values": [
+        "report",
+        "pieces"
+      ]
+    },
+    "EmberUse": {
+      "fields": [
+        {
+          "name": "at",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "calls",
+          "type": "number"
+        },
+        {
+          "name": "inputTokens",
+          "type": "number"
+        },
+        {
+          "name": "outputTokens",
+          "type": "number"
+        },
+        {
+          "name": "costUsd",
+          "type": "number"
+        }
+      ]
+    },
+    "EmberVersion": {
+      "fields": [
+        {
+          "name": "taskId",
+          "type": "string"
+        },
+        {
+          "name": "version",
+          "type": "number"
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "outcome",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "warning",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "EmberVersionFile": {
+      "fields": [
+        {
+          "name": "base",
+          "type": "GitFileVersion"
+        },
+        {
+          "name": "head",
+          "type": "GitFileVersion"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "EmberVersionFiles": {
+      "fields": [
+        {
+          "name": "base",
+          "type": "ResolvedSource"
+        },
+        {
+          "name": "head",
+          "type": "ResolvedSource"
+        },
+        {
+          "name": "files",
+          "type": "ComparedFile[]"
+        },
+        {
+          "name": "totals",
+          "type": "CompareTotals"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean"
+        },
+        {
+          "name": "skippedNames",
+          "type": "number"
+        },
+        {
+          "name": "refusedFiles",
+          "type": "number"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "EmberVersionListResult": {
+      "fields": [
+        {
+          "name": "versions",
+          "type": "EmberVersion[]"
+        }
+      ]
+    },
+    "EmberWorker": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "ThreadState",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "ThreadStatus",
+          "optional": true
+        },
+        {
+          "name": "statusReason",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "reportStatus",
+          "type": "EmberReportStatus",
+          "optional": true
+        },
+        {
+          "name": "reportSummary",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "reportAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastActivityAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "archived",
+          "type": "boolean"
+        },
+        {
+          "name": "saved",
+          "type": "boolean"
+        },
+        {
+          "name": "removed",
+          "type": "boolean"
+        },
+        {
+          "name": "setup",
+          "type": "EmberWorkerSetup",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "descendantsWorking",
+          "type": "number"
+        },
+        {
+          "name": "descendantsWaiting",
+          "type": "number"
+        },
+        {
+          "name": "descendantsTotal",
+          "type": "number"
+        },
+        {
+          "name": "descendants",
+          "type": "EmberTeamMember[]",
+          "optional": true
+        }
+      ]
+    },
+    "EmberWorkerSetup": {
+      "fields": [
+        {
+          "name": "phase",
+          "type": "EmberSetupPhase"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
       ]
     },
     "FileAddress": {
@@ -517,11 +2050,63 @@
           "optional": true
         },
         {
+          "name": "viewable",
+          "type": "boolean"
+        },
+        {
           "name": "outsideHome",
           "type": "boolean"
         },
         {
           "name": "editable",
+          "type": "boolean"
+        }
+      ]
+    },
+    "FileMatch": {
+      "fields": [
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "checkout",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "isDir",
+          "type": "boolean"
+        },
+        {
+          "name": "ignored",
+          "type": "boolean"
+        },
+        {
+          "name": "pathPositions",
+          "type": "number[]"
+        },
+        {
+          "name": "projectPositions",
+          "type": "number[]"
+        }
+      ]
+    },
+    "FileMatches": {
+      "fields": [
+        {
+          "name": "matches",
+          "type": "FileMatch[]"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean"
+        },
+        {
+          "name": "includedCapped",
           "type": "boolean"
         }
       ]
@@ -835,6 +2420,95 @@
         }
       ]
     },
+    "IgnoredFile": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "isDir",
+          "type": "boolean"
+        },
+        {
+          "name": "fileCount",
+          "type": "number"
+        },
+        {
+          "name": "fileCountCapped",
+          "type": "boolean"
+        },
+        {
+          "name": "included",
+          "type": "boolean"
+        },
+        {
+          "name": "matchesText",
+          "type": "boolean"
+        },
+        {
+          "name": "pathPositions",
+          "type": "number[]"
+        }
+      ]
+    },
+    "IgnoredFiles": {
+      "fields": [
+        {
+          "name": "entries",
+          "type": "IgnoredFile[]"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean"
+        },
+        {
+          "name": "textFiles",
+          "type": "number"
+        },
+        {
+          "name": "textFilesCapped",
+          "type": "boolean"
+        },
+        {
+          "name": "textError",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "InferredFile": {
+      "fields": [
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "checkout",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "ignored",
+          "type": "boolean"
+        }
+      ]
+    },
+    "InferredFiles": {
+      "fields": [
+        {
+          "name": "matches",
+          "type": "InferredFile[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        }
+      ]
+    },
     "LinkedPullRequest": {
       "fields": [
         {
@@ -865,6 +2539,57 @@
         "pdf",
         "audio",
         "video"
+      ]
+    },
+    "MemoryEntry": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "index",
+          "type": "number"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "file",
+          "type": "string"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "threadName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "injected",
+          "type": "boolean"
+        },
+        {
+          "name": "leftOut",
+          "type": "MemoryLeftOut",
+          "optional": true
+        }
+      ]
+    },
+    "MemoryLeftOut": {
+      "values": [
+        "too_long",
+        "entries",
+        "bytes"
       ]
     },
     "MergeOutcome": {
@@ -1692,6 +3417,362 @@
         "REVIEWER_KIND_UNSPECIFIED",
         "REVIEWER_KIND_USER",
         "REVIEWER_KIND_TEAM"
+      ]
+    },
+    "SearchActivityState": {
+      "fields": [
+        {
+          "name": "running",
+          "type": "number"
+        },
+        {
+          "name": "runningId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "unseenId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "unseenStatus",
+          "type": "SearchStatus",
+          "optional": true
+        },
+        {
+          "name": "unseenHits",
+          "type": "number"
+        }
+      ]
+    },
+    "SearchEntry": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "mode",
+          "type": "SearchMode"
+        },
+        {
+          "name": "query",
+          "type": "string"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "finishedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "SearchStatus",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "answer",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "hits",
+          "type": "SearchHit[]"
+        },
+        {
+          "name": "steps",
+          "type": "SearchStep[]"
+        },
+        {
+          "name": "searches",
+          "type": "number"
+        },
+        {
+          "name": "threadsRead",
+          "type": "number"
+        },
+        {
+          "name": "claudeSessionId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "model",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "costUsd",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "durationMs",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "unseen",
+          "type": "boolean"
+        },
+        {
+          "name": "promotedThreadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "findHits",
+          "type": "number",
+          "optional": true
+        }
+      ]
+    },
+    "SearchHistory": {
+      "fields": [
+        {
+          "name": "entries",
+          "type": "SearchEntry[]"
+        }
+      ]
+    },
+    "SearchHit": {
+      "fields": [
+        {
+          "name": "n",
+          "type": "number"
+        },
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "threadName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "archived",
+          "type": "boolean"
+        },
+        {
+          "name": "itemId",
+          "type": "string"
+        },
+        {
+          "name": "ordinal",
+          "type": "number"
+        },
+        {
+          "name": "speaker",
+          "type": "SearchSpeaker",
+          "optional": true
+        },
+        {
+          "name": "itemCreatedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "quote",
+          "type": "string"
+        },
+        {
+          "name": "why",
+          "type": "string"
+        },
+        {
+          "name": "opened",
+          "type": "boolean"
+        },
+        {
+          "name": "reportedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "SearchMode": {
+      "values": [
+        "SEARCH_MODE_AGENT",
+        "SEARCH_MODE_FIND"
+      ]
+    },
+    "SearchSpeaker": {
+      "values": [
+        "SEARCH_SPEAKER_USER",
+        "SEARCH_SPEAKER_ASSISTANT",
+        "SEARCH_SPEAKER_QUESTION"
+      ]
+    },
+    "SearchStatus": {
+      "values": [
+        "SEARCH_STATUS_RUNNING",
+        "SEARCH_STATUS_DONE",
+        "SEARCH_STATUS_FAILED",
+        "SEARCH_STATUS_STOPPED"
+      ]
+    },
+    "SearchStep": {
+      "fields": [
+        {
+          "name": "index",
+          "type": "number"
+        },
+        {
+          "name": "kind",
+          "type": "SearchStepKind"
+        },
+        {
+          "name": "done",
+          "type": "boolean"
+        },
+        {
+          "name": "failed",
+          "type": "boolean"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "hits",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "threadName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "fromOrdinal",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "toOrdinal",
+          "type": "number",
+          "optional": true
+        }
+      ]
+    },
+    "SearchStepKind": {
+      "values": [
+        "AGENT_SEARCH_STEP_KIND_SEARCH",
+        "AGENT_SEARCH_STEP_KIND_READ",
+        "AGENT_SEARCH_STEP_KIND_OTHER"
+      ]
+    },
+    "TextFileMatch": {
+      "fields": [
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "checkout",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "ignored",
+          "type": "boolean"
+        },
+        {
+          "name": "lines",
+          "type": "TextLineMatch[]"
+        },
+        {
+          "name": "lineCount",
+          "type": "number"
+        },
+        {
+          "name": "lineCountCapped",
+          "type": "boolean"
+        }
+      ]
+    },
+    "TextLineMatch": {
+      "fields": [
+        {
+          "name": "line",
+          "type": "number"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "ranges",
+          "type": "TextRange[]"
+        },
+        {
+          "name": "cutStart",
+          "type": "boolean"
+        },
+        {
+          "name": "cutEnd",
+          "type": "boolean"
+        }
+      ]
+    },
+    "TextMatches": {
+      "fields": [
+        {
+          "name": "files",
+          "type": "TextFileMatch[]"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean"
+        },
+        {
+          "name": "timedOut",
+          "type": "boolean"
+        },
+        {
+          "name": "caseSensitive",
+          "type": "boolean"
+        },
+        {
+          "name": "includedCapped",
+          "type": "boolean"
+        }
+      ]
+    },
+    "TextRange": {
+      "fields": [
+        {
+          "name": "start",
+          "type": "number"
+        },
+        {
+          "name": "end",
+          "type": "number"
+        }
       ]
     },
     "ThreadCheckout": {

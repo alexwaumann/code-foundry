@@ -220,7 +220,8 @@ func unlisted(fields []string, r record, has func(resource, path string) bool) [
 	return problems
 }
 
-// rpcs are the methods of the daemon's services. One that streams to the client is live.
+// rpcs are the methods of the daemon's services. One that streams to the client is live,
+// unless what it streams is one answer.
 func rpcs(t *testing.T) map[string]source {
 	out := map[string]source{}
 	protoregistry.GlobalFiles.RangeFilesByPackage("codefoundry.v1", func(f protoreflect.FileDescriptor) bool {
@@ -228,7 +229,8 @@ func rpcs(t *testing.T) map[string]source {
 			s := f.Services().Get(i)
 			for j := range s.Methods().Len() {
 				m := s.Methods().Get(j)
-				out["rpc "+strings.TrimSuffix(string(s.Name()), "Service")+"."+string(m.Name())] = source{live: m.IsStreamingServer()}
+				name := "rpc " + strings.TrimSuffix(string(s.Name()), "Service") + "." + string(m.Name())
+				out[name] = source{live: m.IsStreamingServer() && !slices.Contains(inParts, name)}
 			}
 		}
 		return true

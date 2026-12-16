@@ -51,7 +51,10 @@ func TestPrefetchable(t *testing.T) {
 		}
 	}
 	want := []string{
-		"companion.status", "file.read", "file.url", "git.compare", "git.file", "git.log", "git.refs",
+		"checkout.skills", "companion.status",
+		"ember.archive.read", "ember.recall", "ember.reset.review", "ember.task.version", "ember.task.version.file",
+		"file.directories", "file.ignored", "file.infer", "file.read", "file.search", "file.search.text", "file.url",
+		"git.compare", "git.file", "git.log", "git.refs",
 		"pr.checks", "pr.image", "project.list", "thread.get", "thread.list", "workspace.list",
 	}
 	if !slices.Equal(not, want) {

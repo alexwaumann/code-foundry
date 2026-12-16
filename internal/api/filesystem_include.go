@@ -31,7 +31,7 @@ func (h *Filesystem) SuggestIncludeIgnored(ctx context.Context, req *connect.Req
 	}
 	ctx, cancel := context.WithTimeout(ctx, suggestTimeout)
 	defer cancel()
-	got, err := fsx.SuggestIgnored(ctx, c.dir, h.includes(c.project), msg.GetText(), int(msg.GetLimit()))
+	got, err := fsx.SuggestIgnored(ctx, h.source(c), msg.GetText(), int(msg.GetLimit()))
 	switch {
 	case err == nil:
 	case errors.Is(err, context.Canceled):

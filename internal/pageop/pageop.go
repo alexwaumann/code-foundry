@@ -62,6 +62,12 @@ type Deps struct {
 	// CheckEdit is an error for a file that the app's own editor does not take
 	// (api.Filesystem.CheckEdit).
 	CheckEdit func(ctx context.Context, base, path string) (string, error)
+	// Finder has the app's searches of the projects' files. They hide nothing by themselves.
+	Finder    Finder
+	Ember     Ember
+	Memory    Memory
+	Searches  Searches
+	Dictation Dictation
 	// Desktop opens things in the user's other apps.
 	Desktop desktop.Launcher
 }

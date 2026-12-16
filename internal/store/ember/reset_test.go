@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -159,6 +160,25 @@ func TestResetReviewStaleAndBlocked(t *testing.T) {
 	if len(e.calls("ResetResident")) != 0 || !strings.Contains(e.s.readFile(memoryFile), "Do not lose me") {
 		t.Fatal("refusal changed state")
 	}
+}
+
+// Who only counts gets no token, and the one of the user's open review still works.
+func TestCountReset(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.set(on)
+	e.resident()
+	if _, err := e.s.Remember("One thing"); err != nil {
+		t.Fatal(err)
+	}
+	open := e.reviewReset()
+	got, err := e.s.CountReset(t.Context())
+	want := open
+	want.Token = ""
+	if err != nil || !reflect.DeepEqual(got, want) || got.Memories != 1 {
+		t.Errorf("counted %+v %v, want %+v", got, err, want)
+	}
+	e.resetEmber(open)
 }
 
 // landing is the fake thread store with something arriving while a reset reads it.

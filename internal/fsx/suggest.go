@@ -49,17 +49,23 @@ type Suggestions struct {
 	TextError       string
 }
 
-// SuggestIgnored lists the ignored entries of the git checkout dir (IgnoredEntries)
+// SuggestIgnored lists the ignored entries of the git checkout src (IgnoredEntries)
 // that text fuzzy-matches, best first, at most limit (zero: DefaultSuggestLimit, at most
-// MaxSuggestLimit), each folder with its file count, and marks those the include
-// patterns already cover. It also counts the files text would include as a pattern.
-func SuggestIgnored(ctx context.Context, dir string, include []string, text string, limit int) (Suggestions, error) {
+// MaxSuggestLimit), each folder with its file count, and marks those src's
+// patterns already cover. It also counts the files text would include as a pattern. What src
+// hides is in neither the list nor a count.
+func SuggestIgnored(ctx context.Context, src Source, text string, limit int) (Suggestions, error) {
 	if limit <= 0 {
 		limit = DefaultSuggestLimit
 	}
 	limit = min(limit, MaxSuggestLimit)
-	entries, _, err := IgnoredEntries(ctx, dir)
+	entries, _, err := IgnoredEntries(ctx, src.Dir)
 	if err != nil {
+		return Suggestions{}, err
+	}
+	hides := src.Hides()
+	entries = slices.DeleteFunc(entries, func(e IgnoredEntry) bool { return ctx.Err() == nil && hides(e.Path) })
+	if err := ctx.Err(); err != nil {
 		return Suggestions{}, err
 	}
 	var out Suggestions
@@ -69,16 +75,17 @@ func SuggestIgnored(ctx context.Context, dir string, include []string, text stri
 			out.TextError = strings.TrimPrefix(err.Error(), ErrInvalidArgument.Error()+": ")
 		} else {
 			textPats = compileIncludes([]string{t})
-			files, capped, err := includedFrom(ctx, dir, entries, textPats, MaxIncludedFiles)
+			files, capped, err := includedFrom(ctx, src.Dir, entries, textPats, MaxIncludedFiles)
 			if err != nil {
 				return Suggestions{}, err
 			}
+			files = slices.DeleteFunc(files, hides)
 			out.TextFiles, out.TextFilesCapped = len(files), capped
 		}
 	}
 
 	picked := suggestPicks(entries, textPats, suggestQuery(text), limit, &out.Truncated)
-	effective := compileIncludes(include)
+	effective := compileIncludes(src.Include)
 	budget := suggestCountBudget
 	for _, pk := range picked {
 		if err := ctx.Err(); err != nil {
@@ -92,10 +99,10 @@ func SuggestIgnored(ctx context.Context, dir string, include []string, text stri
 			Positions:    pk.positions,
 		}
 		if e.Dir {
-			w := &includeWalker{ctx: ctx, root: dir, max: suggestCountCap, budget: budget}
+			w := &includeWalker{ctx: ctx, root: src.Dir, max: suggestCountCap, budget: budget}
 			w.walk(e.Path, nil)
 			budget = max(w.budget, 0)
-			s.Files, s.FilesCapped = len(w.files), w.full
+			s.Files, s.FilesCapped = len(slices.DeleteFunc(w.files, hides)), w.full
 		}
 		out.Entries = append(out.Entries, s)
 	}

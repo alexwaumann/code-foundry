@@ -1,6 +1,676 @@
 {
-  "text": "NAME            WATCH  ARGUMENTS                                                                WHAT\nfile.read       -      path, [base], [offset], [length], [tail], [revision], [after]            The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.\nfile.stat       yes    path, [base]                                                             What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.\ngit.changes     yes    projectId, worktree                                                      A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.\ngit.commit      -      projectId, worktree, commit                                              One commit with its whole message, author, date and parents. A commit never changes, so ask once.\ngit.compare     -      projectId, worktree, [base], [head], [paths], [after]                    The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.\ngit.file        -      projectId, worktree, source, path, [revision]                            One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.\ngit.log         -      projectId, worktree, [base], [head], [after]                             The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.\ngit.refs        -      projectId, [after]                                                       A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them.\ngit.worktrees   yes    projectId                                                                A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.\npr.branch       yes    repo, branch                                                             The user's pull requests for one branch of a repository.\npr.checks       -      [repo], [number], [thread]                                               A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line.\npr.dashboard    yes    [projects]                                                               The user's pull requests, the reviews asked of them and their recent activity.\npr.detail       yes    repo, number                                                             One pull request with its reviews, conversations, commits and checks.\npr.diff         -      repo, number, headSha, [baseSha], [part], [revision]                     One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits.\npr.file         -      repo, number, headSha, path                                              One file of the head repository at a pull request's head commit.\npr.image        -      repo, number, url                                                        A GitHub-hosted raster image from the current pull request.\npr.reviewers    yes    repo, number, [query]                                                    Who can be asked to review a pull request, narrowed by a search.\npr.viewer       yes    -                                                                        The GitHub account the user is signed in to.\nproject.list    -      -                                                                        The user's projects.\nthread.get      -      [id]                                                                     One thread.\nthread.list     -      [archived], [status], [state], [project], [workspace], [label], [limit]  The user's threads, all or those a filter matches.\nworkspace.list  -      -                                                                        The user's workspaces.",
+  "text": "NAME                     WATCH  ARGUMENTS                                                                WHAT\ncheckout.skills          -      [checkouts], [user]                                                      The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins.\ndictation.session        yes    -                                                                        What the user dictates, phrase by phrase, wherever it goes. After a session ends it stays here until the next one begins or the app's daemon restarts.\ndictation.status         yes    -                                                                        Whether dictation can be used, and what with: the model, the microphones and the permission of macOS. While the model is downloaded model.download moves often: select what you show.\nember.archive.list       yes    -                                                                        Ember's chats from before it was reset, newest first.\nember.archive.read       -      id, [offset]                                                             One of those chats, 50 messages at a time, the oldest first.\nember.board              yes    -                                                                        Ember's tasks, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show.\nember.followup.list      yes    -                                                                        What Ember is to come back to at a certain time, and the changes to that which wait for the user's yes.\nember.memory.list        yes    -                                                                        What Ember remembers about the user and their work.\nember.recall             -      [query], [from], [to], [limit], [around]                                 A search of everything on record with Ember, newest first: what the user said, what Ember replied, tasks, reports and saved results, also from before its session was renewed.\nember.request.list       yes    -                                                                        What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first.\nember.request.messages   yes    [query], [from], [to], [limit]                                           The messages that the user sent to Ember, newest first, each with the request it belongs to.\nember.reset.review       -      -                                                                        What resetting Ember would clear, and what has to end before it can. Only the user resets it, in Settings.\nember.status             yes    -                                                                        Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn.\nember.task               yes    id                                                                       One of Ember's tasks, as ember.board has it.\nember.task.version       -      id, version                                                              The files that differ in a saved result, as they were then, also when the checkout is gone.\nember.task.version.file  -      id, version, path                                                        Both sides of one file of a saved result. A file of the list whose contents were not saved is not-found.\nember.task.versions      yes    id                                                                       The results that were saved when a task was completed, newest first. Ember keeps the last 20 of a task.\nfile.directories         -      prefix                                                                   The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none.\nfile.ignored             -      projectId, [text], [limit]                                               What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include.\nfile.infer               -      checkouts, path, [offset]                                                The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.\nfile.read                -      path, [base], [offset], [length], [tail], [revision], [after]            The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.\nfile.search              -      checkouts, [query], [filesOnly], [limit]                                 The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.\nfile.search.text         -      checkouts, query, [matchCase], [wholeWord], [regex], [limit]             The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.\nfile.stat                yes    path, [base]                                                             What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.\ngit.changes              yes    projectId, worktree                                                      A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.\ngit.commit               -      projectId, worktree, commit                                              One commit with its whole message, author, date and parents. A commit never changes, so ask once.\ngit.compare              -      projectId, worktree, [base], [head], [paths], [after]                    The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file.\ngit.file                 -      projectId, worktree, source, path, [revision]                            One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.\ngit.log                  -      projectId, worktree, [base], [head], [after]                             The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.\ngit.refs                 -      projectId, [after]                                                       A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them.\ngit.worktrees            yes    projectId                                                                A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.\nmemory.get               yes    -                                                                        The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files.\npr.branch                yes    repo, branch                                                             The user's pull requests for one branch of a repository.\npr.checks                -      [repo], [number], [thread]                                               A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line.\npr.dashboard             yes    [projects]                                                               The user's pull requests, the reviews asked of them and their recent activity.\npr.detail                yes    repo, number                                                             One pull request with its reviews, conversations, commits and checks.\npr.diff                  -      repo, number, headSha, [baseSha], [part], [revision]                     One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits.\npr.file                  -      repo, number, headSha, path                                              One file of the head repository at a pull request's head commit.\npr.image                 -      repo, number, url                                                        A GitHub-hosted raster image from the current pull request.\npr.reviewers             yes    repo, number, [query]                                                    Who can be asked to review a pull request, narrowed by a search.\npr.viewer                yes    -                                                                        The GitHub account the user is signed in to.\nproject.list             -      -                                                                        The user's projects.\nsearch.activity          yes    -                                                                        Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it.\nsearch.get               yes    id                                                                       One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it.\nsearch.recent            yes    -                                                                        The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show.\nthread.get               -      [id]                                                                     One thread.\nthread.list              -      [archived], [status], [state], [project], [workspace], [label], [limit]  The user's threads, all or those a filter matches.\nworkspace.list           -      -                                                                        The user's workspaces.",
   "resources": [
+    {
+      "name": "checkout.skills",
+      "doc": "The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins.",
+      "watch": false,
+      "args": [
+        {
+          "name": "checkouts",
+          "type": "list of string",
+          "optional": true,
+          "doc": "The paths of checkouts, as git.worktrees gives them, up to 16. One that is gone is passed over."
+        },
+        {
+          "name": "user",
+          "type": "bool",
+          "optional": true,
+          "doc": "Also those in the home folder."
+        }
+      ],
+      "paths": [
+        "skills",
+        "skills.name",
+        "skills.description",
+        "skills.path",
+        "skills.projectId",
+        "skills.checkout"
+      ]
+    },
+    {
+      "name": "dictation.session",
+      "doc": "What the user dictates, phrase by phrase, wherever it goes. After a session ends it stays here until the next one begins or the app's daemon restarts.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "id",
+        "clientId",
+        "open",
+        "startedAt",
+        "endReason",
+        "phrases",
+        "dropped"
+      ]
+    },
+    {
+      "name": "dictation.status",
+      "doc": "Whether dictation can be used, and what with: the model, the microphones and the permission of macOS. While the model is downloaded model.download moves often: select what you show.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "enabled",
+        "state",
+        "error",
+        "model",
+        "model.name",
+        "model.sizeBytes",
+        "model.downloaded",
+        "model.download",
+        "model.download.receivedBytes",
+        "model.download.totalBytes",
+        "model.download.bytesPerSecond",
+        "hardware",
+        "hardware.chip",
+        "hardware.memoryBytes",
+        "hardware.m1Family",
+        "session",
+        "session.id",
+        "session.clientId",
+        "session.startedAt",
+        "session.stopping",
+        "micDenied",
+        "accessibility",
+        "accessibility.granted",
+        "accessibility.tapSilent",
+        "accessibility.listName",
+        "accessibility.executable",
+        "inputs",
+        "inputs.devices",
+        "inputs.devices.uid",
+        "inputs.devices.name",
+        "inputs.devices.transport",
+        "inputs.defaultUid",
+        "inputs.lidClosed",
+        "inputs.microphoneName",
+        "microphonePick",
+        "microphonePick.state",
+        "microphonePick.name",
+        "microphonePick.defaultName"
+      ]
+    },
+    {
+      "name": "ember.archive.list",
+      "doc": "Ember's chats from before it was reset, newest first.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "archives",
+        "archives.id",
+        "archives.at",
+        "archives.messages"
+      ]
+    },
+    {
+      "name": "ember.archive.read",
+      "doc": "One of those chats, 50 messages at a time, the oldest first.",
+      "watch": false,
+      "args": [
+        {
+          "name": "id",
+          "type": "string",
+          "doc": "As ember.archive.list gives it."
+        },
+        {
+          "name": "offset",
+          "type": "number",
+          "optional": true,
+          "doc": "nextOffset of the page before."
+        }
+      ],
+      "paths": [
+        "messages",
+        "messages.at",
+        "messages.user",
+        "messages.text",
+        "nextOffset"
+      ]
+    },
+    {
+      "name": "ember.board",
+      "doc": "Ember's tasks, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "tasks",
+        "tasks.id",
+        "tasks.title",
+        "tasks.detail",
+        "tasks.state",
+        "tasks.parentId",
+        "tasks.threadId",
+        "tasks.outcome",
+        "tasks.branch",
+        "tasks.position",
+        "tasks.createdAt",
+        "tasks.updatedAt",
+        "tasks.doneAt",
+        "tasks.unclosed",
+        "tasks.thread",
+        "tasks.thread.id",
+        "tasks.thread.name",
+        "tasks.thread.state",
+        "tasks.thread.status",
+        "tasks.thread.statusReason",
+        "tasks.thread.reportStatus",
+        "tasks.thread.reportSummary",
+        "tasks.thread.reportAt",
+        "tasks.thread.createdAt",
+        "tasks.thread.lastActivityAt",
+        "tasks.thread.archived",
+        "tasks.thread.saved",
+        "tasks.thread.removed",
+        "tasks.thread.setup",
+        "tasks.thread.setup.phase",
+        "tasks.thread.setup.error",
+        "tasks.thread.descendantsWorking",
+        "tasks.thread.descendantsWaiting",
+        "tasks.thread.descendantsTotal",
+        "tasks.thread.descendants",
+        "tasks.thread.descendants.id",
+        "tasks.thread.descendants.name",
+        "tasks.thread.descendants.state",
+        "tasks.thread.descendants.status",
+        "tasks.thread.descendants.statusReason",
+        "tasks.thread.descendants.reportStatus",
+        "tasks.thread.descendants.reportSummary",
+        "tasks.thread.descendants.lastActivityAt",
+        "tasks.thread.descendants.depth",
+        "timers",
+        "timers.id",
+        "timers.nextAt",
+        "timers.every",
+        "timers.note",
+        "timers.createdAt"
+      ]
+    },
+    {
+      "name": "ember.followup.list",
+      "doc": "What Ember is to come back to at a certain time, and the changes to that which wait for the user's yes.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "followUps",
+        "followUps.id",
+        "followUps.requestId",
+        "followUps.title",
+        "followUps.project",
+        "followUps.instruction",
+        "followUps.at",
+        "followUps.state",
+        "followUps.revision",
+        "followUps.outcome",
+        "followUps.question",
+        "followUps.choices",
+        "followUps.createdAt",
+        "followUps.updatedAt",
+        "followUps.events",
+        "followUps.events.at",
+        "followUps.events.kind",
+        "followUps.events.text",
+        "followUps.events.itemId",
+        "proposals",
+        "proposals.id",
+        "proposals.itemId",
+        "proposals.createdAt",
+        "proposals.changes",
+        "proposals.changes.action",
+        "proposals.changes.id",
+        "proposals.changes.revision",
+        "proposals.changes.requestId",
+        "proposals.changes.title",
+        "proposals.changes.project",
+        "proposals.changes.instruction",
+        "proposals.changes.at",
+        "proposals.changes.previousAt",
+        "error"
+      ]
+    },
+    {
+      "name": "ember.memory.list",
+      "doc": "What Ember remembers about the user and their work.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "entries",
+        "entries.id",
+        "entries.kind",
+        "entries.text",
+        "entries.project",
+        "entries.source",
+        "entries.date"
+      ]
+    },
+    {
+      "name": "ember.recall",
+      "doc": "A search of everything on record with Ember, newest first: what the user said, what Ember replied, tasks, reports and saved results, also from before its session was renewed.",
+      "watch": false,
+      "args": [
+        {
+          "name": "query",
+          "type": "string",
+          "optional": true,
+          "doc": "Words, in any case. A record matches if it has all of them, in its text or in the titles of its request and task."
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "optional": true,
+          "doc": "The first day, as YYYY-MM-DD in the user's time zone."
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "optional": true,
+          "doc": "The last day, in the same way."
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "optional": true,
+          "doc": "At most this many, up to 200. 20 if left out."
+        },
+        {
+          "name": "around",
+          "type": "string",
+          "optional": true,
+          "doc": "In place of a search: the itemId of one record of the chat, for that one with up to two before and two after it, the oldest first."
+        }
+      ],
+      "paths": [
+        "entries",
+        "entries.at",
+        "entries.kind",
+        "entries.text",
+        "entries.itemId",
+        "entries.requestId",
+        "entries.requestTitle",
+        "entries.taskId",
+        "entries.taskTitle",
+        "entries.state",
+        "entries.detail",
+        "entries.branch",
+        "entries.version",
+        "more",
+        "warning"
+      ]
+    },
+    {
+      "name": "ember.request.list",
+      "doc": "What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "requests",
+        "requests.id",
+        "requests.title",
+        "requests.itemId",
+        "requests.taskIds",
+        "requests.followupIds",
+        "requests.decisionIds",
+        "requests.createdAt",
+        "requests.updatedAt"
+      ]
+    },
+    {
+      "name": "ember.request.messages",
+      "doc": "The messages that the user sent to Ember, newest first, each with the request it belongs to.",
+      "watch": true,
+      "args": [
+        {
+          "name": "query",
+          "type": "string",
+          "optional": true,
+          "doc": "Only those with this text, in any case: in what was said, or as an id of a request, a task or a message."
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "optional": true,
+          "doc": "The first day, as YYYY-MM-DD in the user's time zone."
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "optional": true,
+          "doc": "The last day, in the same way."
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "optional": true,
+          "doc": "At most this many, up to 200. 20 if left out."
+        }
+      ],
+      "paths": [
+        "messages",
+        "messages.itemId",
+        "messages.at",
+        "messages.text",
+        "messages.attachments",
+        "messages.requestId",
+        "messages.taskId",
+        "messages.kind",
+        "more"
+      ]
+    },
+    {
+      "name": "ember.reset.review",
+      "doc": "What resetting Ember would clear, and what has to end before it can. Only the user resets it, in Settings.",
+      "watch": false,
+      "args": [],
+      "paths": [
+        "enabled",
+        "threadId",
+        "messages",
+        "memories",
+        "requests",
+        "tasks",
+        "followUps",
+        "questions",
+        "timers",
+        "proposals",
+        "blockers",
+        "blockers.title",
+        "blockers.detail",
+        "blockers.threadId"
+      ]
+    },
+    {
+      "name": "ember.status",
+      "doc": "Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "enabled",
+        "threadId",
+        "dir",
+        "resetId",
+        "epoch",
+        "epochStartedAt",
+        "contextTokens",
+        "epochContextTokens",
+        "consolidating",
+        "lastConsolidatedAt",
+        "lastConsolidationError",
+        "consolidation",
+        "consolidation.last",
+        "consolidation.last.at",
+        "consolidation.last.calls",
+        "consolidation.last.inputTokens",
+        "consolidation.last.outputTokens",
+        "consolidation.last.costUsd",
+        "consolidation.total",
+        "consolidation.total.at",
+        "consolidation.total.calls",
+        "consolidation.total.inputTokens",
+        "consolidation.total.outputTokens",
+        "consolidation.total.costUsd",
+        "counts",
+        "counts.todo",
+        "counts.doing",
+        "counts.blocked",
+        "counts.done",
+        "counts.cancelled"
+      ]
+    },
+    {
+      "name": "ember.task",
+      "doc": "One of Ember's tasks, as ember.board has it.",
+      "watch": true,
+      "args": [
+        {
+          "name": "id",
+          "type": "string",
+          "doc": "The task's id, as ember.board gives it: t- and 8 hex digits."
+        }
+      ],
+      "paths": [
+        "id",
+        "title",
+        "detail",
+        "state",
+        "parentId",
+        "threadId",
+        "outcome",
+        "branch",
+        "position",
+        "createdAt",
+        "updatedAt",
+        "doneAt",
+        "unclosed",
+        "thread",
+        "thread.id",
+        "thread.name",
+        "thread.state",
+        "thread.status",
+        "thread.statusReason",
+        "thread.reportStatus",
+        "thread.reportSummary",
+        "thread.reportAt",
+        "thread.createdAt",
+        "thread.lastActivityAt",
+        "thread.archived",
+        "thread.saved",
+        "thread.removed",
+        "thread.setup",
+        "thread.setup.phase",
+        "thread.setup.error",
+        "thread.descendantsWorking",
+        "thread.descendantsWaiting",
+        "thread.descendantsTotal",
+        "thread.descendants",
+        "thread.descendants.id",
+        "thread.descendants.name",
+        "thread.descendants.state",
+        "thread.descendants.status",
+        "thread.descendants.statusReason",
+        "thread.descendants.reportStatus",
+        "thread.descendants.reportSummary",
+        "thread.descendants.lastActivityAt",
+        "thread.descendants.depth"
+      ]
+    },
+    {
+      "name": "ember.task.version",
+      "doc": "The files that differ in a saved result, as they were then, also when the checkout is gone.",
+      "watch": false,
+      "args": [
+        {
+          "name": "id",
+          "type": "string",
+          "doc": "The task's id."
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "doc": "As ember.task.versions gives it."
+        }
+      ],
+      "paths": [
+        "base",
+        "base.kind",
+        "base.ref",
+        "base.commit",
+        "head",
+        "head.kind",
+        "head.ref",
+        "head.commit",
+        "files",
+        "files.path",
+        "files.oldPath",
+        "files.status",
+        "files.added",
+        "files.deleted",
+        "files.binary",
+        "files.submodule",
+        "files.baseRevision",
+        "files.headRevision",
+        "totals",
+        "totals.files",
+        "totals.added",
+        "totals.deleted",
+        "truncated",
+        "skippedNames",
+        "refusedFiles",
+        "error"
+      ]
+    },
+    {
+      "name": "ember.task.version.file",
+      "doc": "Both sides of one file of a saved result. A file of the list whose contents were not saved is not-found.",
+      "watch": false,
+      "args": [
+        {
+          "name": "id",
+          "type": "string",
+          "doc": "The task's id."
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "doc": "As ember.task.versions gives it."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "doc": "As files has it."
+        }
+      ],
+      "paths": [
+        "base",
+        "base.exists",
+        "base.revision",
+        "base.size",
+        "base.binary",
+        "base.submodule",
+        "base.truncated",
+        "base.text",
+        "base.contents",
+        "head",
+        "head.exists",
+        "head.revision",
+        "head.size",
+        "head.binary",
+        "head.submodule",
+        "head.truncated",
+        "head.text",
+        "head.contents",
+        "error"
+      ]
+    },
+    {
+      "name": "ember.task.versions",
+      "doc": "The results that were saved when a task was completed, newest first. Ember keeps the last 20 of a task.",
+      "watch": true,
+      "args": [
+        {
+          "name": "id",
+          "type": "string",
+          "doc": "The task's id, as ember.board gives it: t- and 8 hex digits."
+        }
+      ],
+      "paths": [
+        "versions",
+        "versions.taskId",
+        "versions.version",
+        "versions.updatedAt",
+        "versions.title",
+        "versions.outcome",
+        "versions.branch",
+        "versions.warning"
+      ]
+    },
+    {
+      "name": "file.directories",
+      "doc": "The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none.",
+      "watch": false,
+      "args": [
+        {
+          "name": "prefix",
+          "type": "string",
+          "doc": "The path as typed, absolute or with ~. After its last slash is the start of a name, in any case. Names that begin with a dot are only there if it does."
+        }
+      ],
+      "paths": [
+        "entries",
+        "entries.path",
+        "entries.name",
+        "entries.isGit",
+        "entries.registered",
+        "completion",
+        "truncated"
+      ]
+    },
+    {
+      "name": "file.ignored",
+      "doc": "What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include.",
+      "watch": false,
+      "args": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "doc": "A Git project's id, as project.list gives it."
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "doc": "What to look for, and the pattern to try."
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "optional": true,
+          "doc": "At most this many, up to 100. 20 if left out."
+        }
+      ],
+      "paths": [
+        "entries",
+        "entries.path",
+        "entries.isDir",
+        "entries.fileCount",
+        "entries.fileCountCapped",
+        "entries.included",
+        "entries.matchesText",
+        "entries.pathPositions",
+        "truncated",
+        "textFiles",
+        "textFilesCapped",
+        "textError"
+      ]
+    },
+    {
+      "name": "file.infer",
+      "doc": "The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.",
+      "watch": false,
+      "args": [
+        {
+          "name": "checkouts",
+          "type": "list of string",
+          "doc": "As for file.search, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one."
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "doc": "Relative and plain: main.go or src/main.go, with no ./ and no .. in it."
+        },
+        {
+          "name": "offset",
+          "type": "number",
+          "optional": true,
+          "doc": "How many matches to pass over, to go on after an answer with more."
+        }
+      ],
+      "paths": [
+        "matches",
+        "matches.projectId",
+        "matches.checkout",
+        "matches.path",
+        "matches.ignored",
+        "more"
+      ]
+    },
     {
       "name": "file.read",
       "doc": "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.",
@@ -60,6 +730,108 @@
       ]
     },
     {
+      "name": "file.search",
+      "doc": "The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.",
+      "watch": false,
+      "args": [
+        {
+          "name": "checkouts",
+          "type": "list of string",
+          "doc": "The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first."
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "optional": true,
+          "doc": "Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name."
+        },
+        {
+          "name": "filesOnly",
+          "type": "bool",
+          "optional": true,
+          "doc": "No folders."
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "optional": true,
+          "doc": "At most this many, up to 200. 50 if left out."
+        }
+      ],
+      "paths": [
+        "matches",
+        "matches.projectId",
+        "matches.checkout",
+        "matches.path",
+        "matches.isDir",
+        "matches.ignored",
+        "matches.pathPositions",
+        "matches.projectPositions",
+        "truncated",
+        "includedCapped"
+      ]
+    },
+    {
+      "name": "file.search.text",
+      "doc": "The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.",
+      "watch": false,
+      "args": [
+        {
+          "name": "checkouts",
+          "type": "list of string",
+          "doc": "As for file.search. The files of the first one come first."
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "doc": "One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter."
+        },
+        {
+          "name": "matchCase",
+          "type": "bool",
+          "optional": true
+        },
+        {
+          "name": "wholeWord",
+          "type": "bool",
+          "optional": true
+        },
+        {
+          "name": "regex",
+          "type": "bool",
+          "optional": true,
+          "doc": "query is a regular expression in the syntax of ripgrep, without look-around and back-references."
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "optional": true,
+          "doc": "At most this many lines, up to 2000. 500 if left out."
+        }
+      ],
+      "paths": [
+        "files",
+        "files.projectId",
+        "files.checkout",
+        "files.path",
+        "files.ignored",
+        "files.lines",
+        "files.lines.line",
+        "files.lines.text",
+        "files.lines.ranges",
+        "files.lines.ranges.start",
+        "files.lines.ranges.end",
+        "files.lines.cutStart",
+        "files.lines.cutEnd",
+        "files.lineCount",
+        "files.lineCountCapped",
+        "truncated",
+        "timedOut",
+        "caseSensitive",
+        "includedCapped"
+      ]
+    },
+    {
       "name": "file.stat",
       "doc": "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.",
       "watch": true,
@@ -86,6 +858,7 @@
         "revision",
         "mime",
         "media",
+        "viewable",
         "outsideHome",
         "editable"
       ]
@@ -381,6 +1154,31 @@
         "worktrees.status.operation.step",
         "worktrees.status.operation.total",
         "worktrees.status.operation.branch"
+      ]
+    },
+    {
+      "name": "memory.get",
+      "doc": "The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "entries",
+        "entries.id",
+        "entries.index",
+        "entries.text",
+        "entries.file",
+        "entries.createdAt",
+        "entries.threadId",
+        "entries.threadName",
+        "entries.injected",
+        "entries.leftOut",
+        "injected",
+        "injectedBytes",
+        "maxEntries",
+        "maxBytes",
+        "maxEntryChars",
+        "dir",
+        "error"
       ]
     },
     {
@@ -1067,6 +1865,126 @@
       ]
     },
     {
+      "name": "search.activity",
+      "doc": "Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "running",
+        "runningId",
+        "unseenId",
+        "unseenStatus",
+        "unseenHits"
+      ]
+    },
+    {
+      "name": "search.get",
+      "doc": "One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it.",
+      "watch": true,
+      "args": [
+        {
+          "name": "id",
+          "type": "string",
+          "doc": "As search.recent gives it."
+        }
+      ],
+      "paths": [
+        "id",
+        "mode",
+        "query",
+        "createdAt",
+        "finishedAt",
+        "status",
+        "error",
+        "answer",
+        "hits",
+        "hits.n",
+        "hits.threadId",
+        "hits.threadName",
+        "hits.archived",
+        "hits.itemId",
+        "hits.ordinal",
+        "hits.speaker",
+        "hits.itemCreatedAt",
+        "hits.quote",
+        "hits.why",
+        "hits.opened",
+        "hits.reportedAt",
+        "steps",
+        "steps.index",
+        "steps.kind",
+        "steps.done",
+        "steps.failed",
+        "steps.text",
+        "steps.query",
+        "steps.hits",
+        "steps.threadId",
+        "steps.threadName",
+        "steps.fromOrdinal",
+        "steps.toOrdinal",
+        "searches",
+        "threadsRead",
+        "claudeSessionId",
+        "model",
+        "costUsd",
+        "durationMs",
+        "unseen",
+        "promotedThreadId",
+        "findHits"
+      ]
+    },
+    {
+      "name": "search.recent",
+      "doc": "The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show.",
+      "watch": true,
+      "args": [],
+      "paths": [
+        "entries",
+        "entries.id",
+        "entries.mode",
+        "entries.query",
+        "entries.createdAt",
+        "entries.finishedAt",
+        "entries.status",
+        "entries.error",
+        "entries.answer",
+        "entries.hits",
+        "entries.hits.n",
+        "entries.hits.threadId",
+        "entries.hits.threadName",
+        "entries.hits.archived",
+        "entries.hits.itemId",
+        "entries.hits.ordinal",
+        "entries.hits.speaker",
+        "entries.hits.itemCreatedAt",
+        "entries.hits.quote",
+        "entries.hits.why",
+        "entries.hits.opened",
+        "entries.hits.reportedAt",
+        "entries.steps",
+        "entries.steps.index",
+        "entries.steps.kind",
+        "entries.steps.done",
+        "entries.steps.failed",
+        "entries.steps.text",
+        "entries.steps.query",
+        "entries.steps.hits",
+        "entries.steps.threadId",
+        "entries.steps.threadName",
+        "entries.steps.fromOrdinal",
+        "entries.steps.toOrdinal",
+        "entries.searches",
+        "entries.threadsRead",
+        "entries.claudeSessionId",
+        "entries.model",
+        "entries.costUsd",
+        "entries.durationMs",
+        "entries.unseen",
+        "entries.promotedThreadId",
+        "entries.findHits"
+      ]
+    },
+    {
       "name": "thread.get",
       "doc": "One thread.",
       "watch": false,
@@ -1208,7 +2126,29 @@
     }
   ],
   "texts": {
+    "checkout.skills": "checkout.skills (read only): The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins.\n  [checkouts]: list of string. The paths of checkouts, as git.worktrees gives them, up to 16. One that is gone is passed over.\n  [user]: bool. Also those in the home folder.",
+    "dictation.session": "dictation.session (read and watch): What the user dictates, phrase by phrase, wherever it goes. After a session ends it stays here until the next one begins or the app's daemon restarts.",
+    "dictation.status": "dictation.status (read and watch): Whether dictation can be used, and what with: the model, the microphones and the permission of macOS. While the model is downloaded model.download moves often: select what you show.",
+    "ember.archive.list": "ember.archive.list (read and watch): Ember's chats from before it was reset, newest first.",
+    "ember.archive.read": "ember.archive.read (read only): One of those chats, 50 messages at a time, the oldest first.\n  id: string. As ember.archive.list gives it.\n  [offset]: number. nextOffset of the page before.",
+    "ember.board": "ember.board (read and watch): Ember's tasks, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show.",
+    "ember.followup.list": "ember.followup.list (read and watch): What Ember is to come back to at a certain time, and the changes to that which wait for the user's yes.",
+    "ember.memory.list": "ember.memory.list (read and watch): What Ember remembers about the user and their work.",
+    "ember.recall": "ember.recall (read only): A search of everything on record with Ember, newest first: what the user said, what Ember replied, tasks, reports and saved results, also from before its session was renewed.\n  [query]: string. Words, in any case. A record matches if it has all of them, in its text or in the titles of its request and task.\n  [from]: string. The first day, as YYYY-MM-DD in the user's time zone.\n  [to]: string. The last day, in the same way.\n  [limit]: number. At most this many, up to 200. 20 if left out.\n  [around]: string. In place of a search: the itemId of one record of the chat, for that one with up to two before and two after it, the oldest first.",
+    "ember.request.list": "ember.request.list (read and watch): What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first.",
+    "ember.request.messages": "ember.request.messages (read and watch): The messages that the user sent to Ember, newest first, each with the request it belongs to.\n  [query]: string. Only those with this text, in any case: in what was said, or as an id of a request, a task or a message.\n  [from]: string. The first day, as YYYY-MM-DD in the user's time zone.\n  [to]: string. The last day, in the same way.\n  [limit]: number. At most this many, up to 200. 20 if left out.",
+    "ember.reset.review": "ember.reset.review (read only): What resetting Ember would clear, and what has to end before it can. Only the user resets it, in Settings.",
+    "ember.status": "ember.status (read and watch): Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn.",
+    "ember.task": "ember.task (read and watch): One of Ember's tasks, as ember.board has it.\n  id: string. The task's id, as ember.board gives it: t- and 8 hex digits.",
+    "ember.task.version": "ember.task.version (read only): The files that differ in a saved result, as they were then, also when the checkout is gone.\n  id: string. The task's id.\n  version: number. As ember.task.versions gives it.",
+    "ember.task.version.file": "ember.task.version.file (read only): Both sides of one file of a saved result. A file of the list whose contents were not saved is not-found.\n  id: string. The task's id.\n  version: number. As ember.task.versions gives it.\n  path: string. As files has it.",
+    "ember.task.versions": "ember.task.versions (read and watch): The results that were saved when a task was completed, newest first. Ember keeps the last 20 of a task.\n  id: string. The task's id, as ember.board gives it: t- and 8 hex digits.",
+    "file.directories": "file.directories (read only): The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none.\n  prefix: string. The path as typed, absolute or with ~. After its last slash is the start of a name, in any case. Names that begin with a dot are only there if it does.",
+    "file.ignored": "file.ignored (read only): What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include.\n  projectId: string. A Git project's id, as project.list gives it.\n  [text]: string. What to look for, and the pattern to try.\n  [limit]: number. At most this many, up to 100. 20 if left out.",
+    "file.infer": "file.infer (read only): The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.\n  checkouts: list of string. As for file.search, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one.\n  path: string. Relative and plain: main.go or src/main.go, with no ./ and no .. in it.\n  [offset]: number. How many matches to pass over, to go on after an answer with more.",
     "file.read": "file.read (read only): The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.\n  path: string. Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character.\n  [base]: string. The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it.\n  [offset]: number. The byte to begin at. One past the end gives an empty part at the end.\n  [length]: number. The most bytes to read: 1 MiB if left out, and never more, but at least one character of a text. A part can be shorter, so go by next.\n  [tail]: bool. Read the last length bytes in place of an offset, for text from the first line that begins in them.\n  [revision]: string. Only read this revision, from file.stat or an earlier part. If the file has another one, also when it changes during the read, the error is changed. Give it for every part after the first.\n  [after]: string. The mark of an earlier part, in place of an offset: go on where that part ended. Only if the file still has the bytes the mark stands for, so it has grown since or is the same. Otherwise it was cut or written anew, and the error is changed. Takes no offset and no tail. Give no revision to follow a file that grows.",
+    "file.search": "file.search (read only): The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.\n  checkouts: list of string. The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first.\n  [query]: string. Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name.\n  [filesOnly]: bool. No folders.\n  [limit]: number. At most this many, up to 200. 50 if left out.",
+    "file.search.text": "file.search.text (read only): The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.\n  checkouts: list of string. As for file.search. The files of the first one come first.\n  query: string. One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter.\n  [matchCase]: bool\n  [wholeWord]: bool\n  [regex]: bool. query is a regular expression in the syntax of ripgrep, without look-around and back-references.\n  [limit]: number. At most this many lines, up to 2000. 500 if left out.",
     "file.stat": "file.stat (read and watch): What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.\n  path: string. Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character.\n  [base]: string. The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it.",
     "git.changes": "git.changes (read and watch): A revision of one checkout that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.",
     "git.commit": "git.commit (read only): One commit with its whole message, author, date and parents. A commit never changes, so ask once.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  commit: string. The full SHA, as git.log, git.compare or git.worktrees gives it. Anything else is invalid.",
@@ -1217,6 +2157,7 @@
     "git.log": "git.log (read only): The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.\n  projectId: string. The project's id, as project.list gives it.\n  worktree: string. The checkout's path, as git.worktrees gives it.\n  [base]: {kind, [ref]}. The side whose commits are left out. {kind: \"merge-base\"} if left out. {kind: \"empty\"} leaves out none, so that the result is the whole history of head.\n  [head]: {kind, [ref]}. The side whose commits are listed. {kind: \"working-tree\"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed.\n  [after]: string. next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it.",
     "git.refs": "git.refs (read only): A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them.\n  projectId: string. The project's id, as project.list gives it.\n  [after]: string. next of the page before. If the branches are others by now, the error is changed: start again without it.",
     "git.worktrees": "git.worktrees (read and watch): A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.\n  projectId: string. Any registered project's id, as project.list gives it.",
+    "memory.get": "memory.get (read and watch): The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files.",
     "pr.branch": "pr.branch (read and watch): The user's pull requests for one branch of a repository.\n  repo: string. owner/name\n  branch: string. The head branch.",
     "pr.checks": "pr.checks (read only): A pull request's checks. Without a target they are those of a thread's pull request: the thread of a plugin's tab, or the one that asks at the command line.\n  [repo]: string. owner/name\n  [number]: number\n  [thread]: string. The thread's id. Yours if left out.",
     "pr.dashboard": "pr.dashboard (read and watch): The user's pull requests, the reviews asked of them and their recent activity.\n  [projects]: bool. Also the pull requests of the user's projects, by anyone.",
@@ -1227,6 +2168,9 @@
     "pr.reviewers": "pr.reviewers (read and watch): Who can be asked to review a pull request, narrowed by a search.\n  repo: string. owner/name\n  number: number\n  [query]: string",
     "pr.viewer": "pr.viewer (read and watch): The GitHub account the user is signed in to.",
     "project.list": "project.list (read only): The user's projects.",
+    "search.activity": "search.activity (read and watch): Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it.",
+    "search.get": "search.get (read and watch): One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it.\n  id: string. As search.recent gives it.",
+    "search.recent": "search.recent (read and watch): The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show.",
     "thread.get": "thread.get (read only): One thread.\n  [id]: string. The thread's id. Yours if left out.",
     "thread.list": "thread.list (read only): The user's threads, all or those a filter matches.\n  [archived]: bool. Also the archived ones.\n  [status]: busy or idle or attention or error\n  [state]: starting or connected or closing or disconnected\n  [project]: string. An id, a name or an absolute path inside it.\n  [workspace]: string. An id or a name.\n  [label]: string. Labels separated by commas: the threads that have them all.\n  [limit]: number. At most this many, the most recently active. 50 if left out.",
     "workspace.list": "workspace.list (read only): The user's workspaces."
@@ -1273,7 +2217,18 @@
     "url.open": "url.open is not a resource: it does something and returns no data"
   },
   "unwatched": {
+    "checkout.skills": "checkout.skills cannot be watched, only read",
+    "ember.archive.read": "ember.archive.read cannot be watched, only read",
+    "ember.recall": "ember.recall cannot be watched, only read",
+    "ember.reset.review": "ember.reset.review cannot be watched, only read",
+    "ember.task.version": "ember.task.version cannot be watched, only read",
+    "ember.task.version.file": "ember.task.version.file cannot be watched, only read",
+    "file.directories": "file.directories cannot be watched, only read",
+    "file.ignored": "file.ignored cannot be watched, only read",
+    "file.infer": "file.infer cannot be watched, only read",
     "file.read": "file.read cannot be watched, only read",
+    "file.search": "file.search cannot be watched, only read",
+    "file.search.text": "file.search.text cannot be watched, only read",
     "git.commit": "git.commit cannot be watched, only read",
     "git.compare": "git.compare cannot be watched, only read",
     "git.file": "git.file cannot be watched, only read",

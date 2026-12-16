@@ -60,6 +60,7 @@ func (x *FileIndex) InferFiles(ctx context.Context, roots ReadRoots, sources []S
 			if c.includeCapped || len(c.filePaths) >= MaxGitFiles || (!sources[source].Git && len(c.files) >= MaxWalkEntries) {
 				return nil, errors.New("incomplete file index")
 			}
+			hides := sources[source].Hides()
 			for pos, p := range c.filePaths {
 				if pos%1024 == 0 && ctx.Err() != nil {
 					return nil, ctx.Err()
@@ -67,6 +68,9 @@ func (x *FileIndex) InferFiles(ctx context.Context, roots ReadRoots, sources []S
 				name := p[strings.LastIndexByte(p, '/')+1:]
 				for _, i := range todo[name] {
 					if len(out[i]) >= limit || (p != paths[i] && !strings.HasSuffix(p, "/"+paths[i])) || !utf8.ValidString(p) {
+						continue
+					}
+					if hides(p) {
 						continue
 					}
 					if ok, _ := roots.Probe(sources[source].Dir, p); !ok {

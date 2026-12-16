@@ -85,13 +85,15 @@ func TestPaths(t *testing.T) {
 // shown, logged and given to a model.
 func TestNoSecrets(t *testing.T) {
 	secret := regexp.MustCompile(`(?i)token|secret|passw|credential|api_?key|private_?key|cookie|authorization`)
+	// How many tokens a model was given or gave.
+	counts := []string{"contextTokens", "epochContextTokens", "inputTokens", "outputTokens"}
 	for _, op := range Operations() {
 		if op.Kind != Read {
 			continue
 		}
 		for _, path := range op.Paths() {
 			field := path[strings.LastIndex(path, ".")+1:]
-			if secret.MatchString(field) && field != "contextTokens" { // how many, of a conversation
+			if secret.MatchString(field) && !slices.Contains(counts, field) {
 				t.Errorf("%s gives %s, which looks like a secret", op.Name, path)
 			}
 		}

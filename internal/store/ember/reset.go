@@ -52,7 +52,14 @@ type resetReviewProof struct {
 }
 
 func (s *Store) ReviewReset(ctx context.Context) (ResetReview, error) {
-	r, _, err := s.reviewOrReset(ctx, "")
+	r, _, err := s.reviewOrReset(ctx, "", true)
+	return r, err
+}
+
+// CountReset is ReviewReset for who only looks: it has no Token, and leaves the one of a
+// review that the user has open as it is.
+func (s *Store) CountReset(ctx context.Context) (ResetReview, error) {
+	r, _, err := s.reviewOrReset(ctx, "", false)
 	return r, err
 }
 
@@ -60,14 +67,16 @@ func (s *Store) Reset(ctx context.Context, token, confirmation string) (ResetRes
 	if token == "" || confirmation != "RESET" {
 		return ResetResult{}, fmt.Errorf("%w: review the reset and type RESET to confirm", ErrInvalidArgument)
 	}
-	_, result, err := s.reviewOrReset(ctx, token)
+	_, result, err := s.reviewOrReset(ctx, token, false)
 	return result, err
 }
 
 // Do not acquire the thread manager's locks under mu. In particular,
 // worker creation can call back into Ember. The resident validates the
 // reviewed log under its own locks immediately before the commit point.
-func (s *Store) reviewOrReset(ctx context.Context, token string) (review ResetReview, result ResetResult, err error) {
+//
+// Without a token it only reviews, and with prove it gives one for the reset of what it saw.
+func (s *Store) reviewOrReset(ctx context.Context, token string, prove bool) (review ResetReview, result ResetResult, err error) {
 	s.resetMu.Lock()
 	defer s.resetMu.Unlock()
 	if s.resetting.Load() {
@@ -101,7 +110,7 @@ func (s *Store) reviewOrReset(ctx context.Context, token string) (review ResetRe
 	doc, _ := parseMemory(string(memory))
 	rows := transcript(items.Items)
 	s.mu.Lock()
-	review, err = s.authorizeResetLocked(token, res, items, subs, memory, len(doc.rows), len(rows))
+	review, err = s.authorizeResetLocked(token, prove, res, items, subs, memory, len(doc.rows), len(rows))
 	s.mu.Unlock()
 	if err != nil || token == "" {
 		return
@@ -147,7 +156,7 @@ func (s *Store) reviewOrReset(ctx context.Context, token string) (review ResetRe
 	return
 }
 
-func (s *Store) authorizeResetLocked(token string, res thread.Thread, items thread.ItemsSnapshot, subs []thread.Subscription, memory []byte, memories, messages int) (ResetReview, error) {
+func (s *Store) authorizeResetLocked(token string, prove bool, res thread.Thread, items thread.ItemsSnapshot, subs []thread.Subscription, memory []byte, memories, messages int) (ResetReview, error) {
 	r := ResetReview{Enabled: s.opts.Config().Enabled, ThreadID: res.ID, Memories: memories, Messages: messages,
 		Requests: len(s.book), Tasks: len(s.tasks), Timers: len(timersOf(subs)), Proposals: len(s.followUps.book.Proposals), Blockers: []ResetBlocker{}}
 	for _, f := range s.followUps.book.Entries {
@@ -193,6 +202,9 @@ func (s *Store) authorizeResetLocked(token string, res thread.Thread, items thre
 			}
 			r.Blockers = append(r.Blockers, ResetBlocker{name, "Finish or stop this work before resetting Ember.", t.ID})
 		}
+	}
+	if token == "" && !prove {
+		return r, nil
 	}
 	// How a subscription's target reads now (a pull request's checks, a thread's status)
 	// is not what the reset clears.
