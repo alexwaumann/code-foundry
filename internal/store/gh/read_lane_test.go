@@ -1388,11 +1388,11 @@ func TestReadLanePollFingerprintCausality(t *testing.T) {
 		s.reqSeq.Store(5)
 		s.learn(fingerprintAnswers([]prFingerprint{fp}, 5, now.Add(time.Minute)))
 
-		// Late fetch with seq=3 (< fpSeq=5) must land as stale.
+		// Late fetch with seq=3 (< fpSeq=5) must land as stale, with the head that it is of.
 		s.full.land(k, FullPullRequest{PullRequest: pr("sha1", now), FetchedAt: now.Add(2 * time.Minute)}, 3)
 		e, ok := s.full.entry(k)
-		if !ok || !e.stale || e.d.PullRequest.HeadSHA != "sha2" {
-			t.Fatalf("late seq=3 entry = %+v, want stale=true on the pushed head", e)
+		if !ok || !e.stale || e.d.PullRequest.HeadSHA != "sha1" {
+			t.Fatalf("late seq=3 entry = %+v, want stale=true on the head before the push", e)
 		}
 		// Newer seq=8 lands fresh; subsequent late seq=6 must NOT overwrite seq=8.
 		s.reqSeq.Store(8)

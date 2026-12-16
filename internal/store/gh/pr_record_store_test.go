@@ -2,7 +2,9 @@ package gh
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -55,6 +57,80 @@ func TestAnOwnWriteUndoneOnGitHub(t *testing.T) {
 			d := w.s.Snapshot().Dashboard
 			if i := slices.IndexFunc(slices.Concat(d.Authored, d.ReviewRequested), func(p PullRequest) bool { return p.ID == id && tc.undone(p) }); i < 0 {
 				t.Errorf("the lists have %+v and %+v", d.Authored, d.ReviewRequested)
+			}
+		})
+	}
+}
+
+// Whoever sees a push first, the cached detail stays of the commit whose changes and checks
+// it has, and says so with its head: that is what somebody looks at who merges or reviews,
+// so neither goes through for the commits they were not shown. It is read again meanwhile,
+// and its diff is the one of its own two commits.
+func TestADetailNamesTheHeadOfItsContents(t *testing.T) {
+	ctx := context.Background()
+	h1, b1, h2, b2 := strings.Repeat("a", 40), strings.Repeat("1", 40), strings.Repeat("b", 40), strings.Repeat("2", 40)
+	for _, tc := range []struct {
+		name string
+		sees func(*testing.T, fastPollWorld)
+	}{
+		{"a fast poll", func(t *testing.T, w fastPollWorld) { onWorker(t, w.s, w.s.hotPoll) }},
+		{"a poll", func(t *testing.T, w fastPollWorld) { pollOnce(t, w.s, w.f) }},
+		{"a lookup", func(t *testing.T, w fastPollWorld) {
+			if _, err := w.s.LookupPullRequest(ctx, "o/r", 1); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(tc.name+" sees the push", func(t *testing.T) {
+			var raw *fakeRaw
+			w := newFastPollWorld(t, func(o *Options) {
+				raw = &fakeRaw{fakeRunner: o.Runner.(*fakeRunner), answer: func(path, _ string, _ int64) (RawResponse, error) {
+					return RawResponse{Body: []byte(path + "\n")}, nil
+				}}
+				o.Runner = raw
+			})
+			w.g.edit("PR_a", func(p *PullRequest) { p.HeadSHA, p.BaseSHA, p.MergeStateStatus = h1, b1, "CLEAN" })
+			if _, err := w.s.PullRequest(ctx, "o/r", 1); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.s.FullPullRequest(ctx, "o/r", 1, true); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.s.PullRequestDiff(ctx, "o/r", 1, false); err != nil {
+				t.Fatal(err)
+			}
+			w.g.edit("PR_a", func(p *PullRequest) {
+				p.HeadSHA, p.BaseSHA, p.UpdatedAt = h2, b2, p.UpdatedAt.Add(time.Minute)
+			})
+			tc.sees(t, w)
+			if p, _ := w.s.CachedPullRequest("o/r", 1); p.HeadSHA != h2 {
+				t.Fatalf("nothing saw the push: %s", p.HeadSHA)
+			}
+
+			w.g.failNext("PullRequestFull", errors.New("GitHub is away")) // so the old one stays for now
+			d, err := w.s.FullPullRequest(ctx, "o/r", 1, false)
+			if err != nil || !d.Refreshing {
+				t.Errorf("the detail counts as current (%v)", err)
+			}
+			if shown := d.Commits[len(d.Commits)-1].SHA; d.PullRequest.HeadSHA != shown || d.PullRequest.BaseSHA != b1 {
+				t.Errorf("the detail says %s on %s, and shows the commits up to %s", d.PullRequest.HeadSHA, d.PullRequest.BaseSHA, shown)
+			}
+			settleWorker(t, w.s)
+			if diff, err := w.s.PullRequestDiff(ctx, "o/r", 1, false); err != nil || diff.HeadSHA != h1 || diff.BaseSHA != b1 || len(raw.calls()) != 1 {
+				t.Errorf("the diff is of %s...%s (%v) after %d requests, want the one shown before", diff.BaseSHA, diff.HeadSHA, err, len(raw.calls()))
+			}
+			seen := d.PullRequest.HeadSHA
+			if _, err := w.s.MergePullRequest(ctx, "o/r", 1, MergeRequest{Method: MergeSquash, ExpectedHeadSHA: seen}); !errors.Is(err, ErrFailedPrecondition) {
+				t.Errorf("merged commits that were never shown: %v", err)
+			}
+			if _, err := w.s.SubmitPullRequestReview(ctx, "o/r", 1, ReviewSubmission{Event: ReviewEventComment, Body: "Fine.", ExpectedHeadSHA: seen}); !errors.Is(err, ErrFailedPrecondition) {
+				t.Errorf("reviewed commits that were never shown: %v", err)
+			}
+			if n := len(w.g.merges()) + len(w.g.reviewCalls()); n != 0 {
+				t.Errorf("GitHub was asked to %d times", n)
+			}
+			if d, err := w.s.FullPullRequest(ctx, "o/r", 1, false); err != nil || d.PullRequest.HeadSHA != h2 || d.PullRequest.BaseSHA != b2 || d.Commits[0].SHA != h2 {
+				t.Errorf("after the read: %s on %s, %v", d.PullRequest.HeadSHA, d.PullRequest.BaseSHA, err)
 			}
 		})
 	}

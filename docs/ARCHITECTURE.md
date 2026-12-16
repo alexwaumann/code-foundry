@@ -1422,10 +1422,13 @@ the new command goes without it, reported on its row.
   into it, from the poll, the fast poll of what is on screen, a read or the answer to a
   write, by one rule for which of two answers is the newer, since a read can overlap with a
   poll. The dashboards, the project and branch lists and the details take these fields from
-  it, so they agree whichever request brought the news. A list owns which pull requests it
-  holds, and is kept a second time as the last poll left it (`pr_lists.go`): that is what the
-  next poll compares with for `PullRequestChanged`, and what SQLite has. Results cached in
-  SQLite so startup is instant and offline is tolerable.
+  it, so they agree whichever request brought the news. Only a detail whose commits and checks
+  are of an older head than the record's keeps that head, with what belongs to it, and counts
+  as old until it is read again: a merge or a review is guarded by the commits somebody was
+  shown. A list owns which pull requests it holds, and is kept a second time as the last poll
+  left it (`pr_lists.go`): that is what the next poll compares with for `PullRequestChanged`,
+  and what SQLite has. Results cached in SQLite so startup is instant and offline is
+  tolerable.
 
 ## 10. Plugins
 

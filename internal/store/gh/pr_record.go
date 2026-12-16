@@ -554,13 +554,45 @@ func (rs *records) polledSince(k fullKey, at time.Time) bool {
 }
 
 // show puts k's fields as they are now into p, which a cached detail has from when it was
-// fetched.
-func (rs *records) show(k fullKey, p *PullRequest) {
+// fetched. ofHead is false when the record has another head by now. The commits, the check
+// runs and the diff of the detail are of p's, and a merge or a review names the head that
+// somebody saw them with, so p keeps it then, with all that is of that commit.
+func (rs *records) show(k fullKey, p *PullRequest) (ofHead bool) {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
-	if r := rs.find(k, p.ID); r != nil {
-		*p = r.shown()
+	r := rs.find(k, p.ID)
+	if r == nil {
+		return true
 	}
+	was := *p
+	if *p = r.shown(); p.HeadSHA == was.HeadSHA {
+		return true
+	}
+	p.keepCommit(was)
+	return false
+}
+
+// keepCommit gives p the fields that was has of its head commit.
+func (p *PullRequest) keepCommit(was PullRequest) {
+	p.UpdatedAt, p.HeadSHA, p.BaseSHA, p.Checks = was.UpdatedAt, was.HeadSHA, was.BaseSHA, was.Checks
+	p.Mergeable, p.MergeStateStatus = was.Mergeable, was.MergeStateStatus
+	p.Additions, p.Deletions, p.ChangedFiles = was.Additions, was.Deletions, was.ChangedFiles
+}
+
+// commits are k's head commit, and its base when that was read with this head: a base may
+// move with a push, and a patch of two commits that were never the pull request's at one time
+// is of nothing.
+func (rs *records) commits(k fullKey) (head, base string) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	r := rs.find(k, "")
+	switch {
+	case r == nil:
+		return "", ""
+	case r.read.HeadSHA != r.pr.HeadSHA:
+		return r.pr.HeadSHA, ""
+	}
+	return r.pr.HeadSHA, r.pr.BaseSHA
 }
 
 // vouches reports whether p, from a row of SQLite fetched at at, is what GitHub has: a poll

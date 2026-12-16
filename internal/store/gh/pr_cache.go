@@ -11,7 +11,8 @@ import (
 const detailCacheMax = 64
 
 type detailEntry struct {
-	// d.PullRequest is the pull request as it was fetched; get gives it as its record has it.
+	// d.PullRequest is the pull request as it was fetched; get gives it as its record has it,
+	// but with the head that the checks are of (records.show).
 	d PullRequestDetail
 	copyState
 	used uint64
@@ -36,9 +37,11 @@ func (c *detailCache) get(k fullKey) (d PullRequestDetail, st copyState, ok bool
 	}
 	c.used++
 	e.used = c.used
-	d = clonePullRequestDetail(e.d)
-	c.records.show(k, &d.PullRequest)
-	return d, e.copyState, true
+	d, st = clonePullRequestDetail(e.d), e.copyState
+	if !c.records.show(k, &d.PullRequest) {
+		st.stale = true
+	}
+	return d, st, true
 }
 
 // land stores d, the answer to the request seq, unless the one held is the answer to a

@@ -3149,7 +3149,10 @@ func (x *GetPullRequestDetailResponse) GetDetail() *PullRequestDetail {
 type PullRequestDetail struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The summary fields, as GetPullRequest returns them. checks is the head commit's
-	// rollup.
+	// rollup. head_sha is the commit that this detail is of, with its commits and checks: send
+	// it as expected_head_sha of a merge or a review. When a poll has seen a later push, the
+	// lists have that head already, and this copy keeps its own, with the base, rollup, sizes,
+	// mergeability and updated_at that belong to it, and comes with refreshing set.
 	PullRequest *PullRequest `protobuf:"bytes,1,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
 	// Markdown, as written.
 	Body   string              `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`

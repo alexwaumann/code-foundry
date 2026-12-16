@@ -77,7 +77,8 @@ func fullKeyOf(slug string, number int) (fullKey, error) {
 type fullEntry struct {
 	// d.PullRequest is the pull request as it was fetched, with this store's writes since.
 	// That is what SQLite gets and what a poll's fingerprint is compared with. An entry that
-	// leaves the cache (entry, land) has it as its record has it now.
+	// leaves the cache (entry, land) has it as its record has it now, but with the head that
+	// d is of (shown).
 	d FullPullRequest
 	copyState
 	// checksAt is when a checks-only refresh last landed on d (fetchChecksOnly); zero
@@ -182,10 +183,13 @@ type fullCache struct {
 	comments   writeMemos[writeKey, PostedComment]
 }
 
-// shown is e with its pull request as it is now. c.mu is held.
+// shown is e with its pull request as it is now. When that has another head, e keeps the one
+// it is of and is stale, whoever saw the push (records.show). c.mu is held.
 func (c *fullCache) shown(k fullKey, e *fullEntry) fullEntry {
 	out := *e
-	c.records.show(k, &out.d.PullRequest)
+	if !c.records.show(k, &out.d.PullRequest) {
+		out.stale, out.checksStale = true, false
+	}
 	return out
 }
 
@@ -338,7 +342,10 @@ func (c *fullCache) patch(k fullKey, mutate func(*FullPullRequest)) (row FullPul
 		*p = next.d.PullRequest
 	})
 	own := e.d.PullRequest
-	next.d.PullRequest.UpdatedAt, next.d.PullRequest.HeadSHA, next.d.PullRequest.Checks = own.UpdatedAt, own.HeadSHA, own.Checks
+	if next.d.PullRequest.HeadSHA != own.HeadSHA {
+		next.d.PullRequest.keepCommit(own)
+	}
+	next.d.PullRequest.UpdatedAt, next.d.PullRequest.Checks = own.UpdatedAt, own.Checks
 	next.written = false
 	c.m[k] = &next
 	return next.d, o, true

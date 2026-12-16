@@ -239,6 +239,29 @@ func TestRecordKeepsOwnWrites(t *testing.T) {
 	})
 }
 
+// A base is of the head it was read with. It may have moved with a push, so the two are no
+// commits to ask for a patch of.
+func TestRecordCommitsAreOfOneRead(t *testing.T) {
+	var rs records
+	k, p := fullKey{"o/r", 1}, fakePR("PR_1", "o/r", 1, time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
+	p.HeadSHA, p.BaseSHA = "h1", "b1"
+	rebased := p
+	rebased.HeadSHA, rebased.BaseSHA, rebased.UpdatedAt = "h2", "b2", p.UpdatedAt.Add(time.Second)
+	for i, st := range []struct {
+		a          answer
+		head, base string
+	}{
+		{readAnswer(p, 1, p.UpdatedAt), "h1", "b1"},
+		{fingerprintAnswer(fingerprintOf(rebased), 2, p.UpdatedAt), "h2", ""},
+		{readAnswer(rebased, 3, p.UpdatedAt), "h2", "b2"},
+	} {
+		rs.observe(k, st.a)
+		if head, base := rs.commits(k); head != st.head || base != st.base {
+			t.Errorf("after answer %d: %s and %q, want %s and %q", i+1, head, base, st.head, st.base)
+		}
+	}
+}
+
 // A detail whose checks moved and moved back has other runs than GitHub: the counts alone do
 // not make it current again.
 func TestChecksThatMovedAndCameBack(t *testing.T) {
