@@ -31,7 +31,9 @@ import (
 // scalar is a one-element list) equals any element of y. A fact the host cannot know
 // yet (the pull request's checks while they are fetched) is unknown, and logic is
 // three-valued: unknown && false is false, unknown || true is true, anything else with
-// an unknown is unknown, and an unknown result lists as unavailable.
+// an unknown is unknown, and an unknown result lists as unavailable. A partial list (more
+// checks than were listed) is known as far as it goes: an element that is there decides a
+// comparison as ever, and one that is not there may be missing, which is unknown.
 
 // tri is a three-valued truth.
 type tri int8
@@ -88,6 +90,8 @@ type value struct {
 	s    string
 	n    float64
 	list []value
+	// partial: the list may lack elements.
+	partial bool
 }
 
 var (
@@ -129,10 +133,25 @@ func (v value) truthy() tri {
 	case vNumber:
 		return triOf(v.n != 0)
 	case vList:
-		return triOf(len(v.list) > 0)
+		if len(v.list) == 0 {
+			return v.absent()
+		}
+		return triTrue
 	}
 	return triFalse
 }
+
+// absent is what it says of an element that it is not in v: false, or unknown when v may
+// lack some.
+func (v value) absent() tri {
+	if v.partial {
+		return triUnknown
+	}
+	return triFalse
+}
+
+// empty: v has no elements and lacks none.
+func (v value) empty() bool { return len(v.elems()) == 0 && !v.partial }
 
 // elems is v as a list: its elements, or v itself; nothing for null.
 func (v value) elems() []value {
@@ -282,7 +301,7 @@ func (e cmpExpr) eval(lookup func(string) value) tri {
 				return triTrue
 			}
 		}
-		return triFalse
+		return l.absent()
 	}
 	r := e.r.value(lookup)
 	if r.k == vUnknown {
@@ -290,28 +309,36 @@ func (e cmpExpr) eval(lookup func(string) value) tri {
 	}
 	switch e.op {
 	case "==", "!=":
-		eq := false
-		if l.k == vNull || r.k == vNull {
-			eq = l.k == r.k
-		} else {
+		eq := triOf(l.k == r.k)
+		if l.k != vNull && r.k != vNull {
 			eq = anyPair(l, r)
 		}
-		return triOf(eq == (e.op == "=="))
+		if e.op == "!=" {
+			return eq.not()
+		}
+		return eq
 	case "in":
-		return triOf(anyPair(l, r))
+		return anyPair(l, r)
 	}
 	return triFalse
 }
 
-func anyPair(l, r value) bool {
+// anyPair is whether an element of l equals one of r.
+func anyPair(l, r value) tri {
 	for _, a := range l.elems() {
 		for _, b := range r.elems() {
 			if scalarEqual(a, b) {
-				return true
+				return triTrue
 			}
 		}
 	}
-	return false
+	if l.empty() || r.empty() {
+		return triFalse // whatever the other one lacks
+	}
+	if l.partial || r.partial {
+		return triUnknown
+	}
+	return triFalse
 }
 
 // operand is a fact or a literal.

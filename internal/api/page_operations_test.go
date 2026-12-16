@@ -74,8 +74,8 @@ func (tabFacts) Thread(id string) (plugin.ThreadFacts, bool) {
 }
 func (tabFacts) Project(string) (plugin.ProjectFacts, bool) { return plugin.ProjectFacts{}, false }
 func (tabFacts) Checkout(string) (string, string, string)   { return "", "", "" }
-func (tabFacts) PullRequestChecks(context.Context, string, int) ([]plugin.CheckRun, error) {
-	return nil, nil
+func (tabFacts) PullRequestChecks(context.Context, string, int) (plugin.CheckList, error) {
+	return plugin.CheckList{}, nil
 }
 
 func newOperationPages(t *testing.T) *operationPages {

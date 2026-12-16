@@ -1734,7 +1734,11 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   them; each surface adds `plugin.<name>.show.<surface>`, whose availability is the
   surface's. `when` clauses compile to predicates the daemon evaluates over host facts
   (thread, project, workspace, the thread's pull request and its checks, fetched
-  lazily) and the plugins' own `context/set` facts.
+  lazily) and the plugins' own `context/set` facts. The logic is three-valued: a check that
+  is missing from a list that was cut off, could not be read again, or is of the commit
+  before a push is unknown, never absent, while one that is in it counts. A failed read is
+  tried again at growing intervals while a client asks, and `AvailabilityChanged` tells the
+  clients when to.
 * **Surfaces.** An instance per scope value (`<plugin>/<surface>/<global | thread:id |
   project:id | worktree:path | item:id | pr:owner/repo#n>`), opened on the first watcher, closed
   10 minutes after the last (`idle`), or at once when its thread or project goes

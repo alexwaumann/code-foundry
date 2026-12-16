@@ -353,7 +353,8 @@ home directory; so must an unpacked release tarball you try):
   code-foundry thread new --project <repo> --name test --created-by=
   ```
   Its `when` usually reads `pr.checks.*`: the first try for a thread fails with "not known
-  yet" while the pull request and its checks are fetched; retry after a few seconds. A
+  yet" while the pull request and its checks are fetched; retry after a few seconds, unless
+  the reason says that they could not be read or listed (`manifest.md`). A
   daemon with no app window open (an isolated test daemon) polls GitHub only every 15
   minutes, so after pushing a commit or rerunning CI, `code-foundry pr refresh
   <owner>/<repo> <number>` fetches the pull request and its checks now.

@@ -217,8 +217,8 @@ func (wakeFacts) Project(id string) (plugin.ProjectFacts, bool) {
 
 func (wakeFacts) Checkout(string) (string, string, string) { return "", "", "" }
 
-func (wakeFacts) PullRequestChecks(context.Context, string, int) ([]plugin.CheckRun, error) {
-	return nil, nil
+func (wakeFacts) PullRequestChecks(context.Context, string, int) (plugin.CheckList, error) {
+	return plugin.CheckList{}, nil
 }
 
 func newWakesEnv(t *testing.T, sink *fakeSink) *env {

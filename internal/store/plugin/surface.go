@@ -615,8 +615,8 @@ func (m *Manager) surfaceAvailability(spec pluginsdk.SurfaceSpec, uctx command.C
 // Availability is a surface's availability in a context.
 type Availability struct {
 	Available bool
-	// Unknown: not available for now, because its when clause reads a fact that is not
-	// known yet (a pull request's checks while they are fetched).
+	// Unknown: not available for now, because its when clause depends on a pull request's
+	// checks that are not known: not fetched yet, not readable, or more than were listed.
 	Unknown bool
 	// Reason says why it is not available.
 	Reason string

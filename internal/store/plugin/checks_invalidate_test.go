@@ -56,13 +56,13 @@ func TestInvalidatePullRequestChecks(t *testing.T) {
 	jenkins := plugin.CheckRun{Name: "jenkins", URL: "https://ci.example/1"}
 
 	// A pull request nobody asked about is not fetched.
-	e.m.InvalidatePullRequestChecks("o/r", 9)
+	e.m.InvalidatePullRequestChecks("o/r", 9, "")
 
 	// Invalidated while its first fetch runs: fetched again once that one ends.
 	e.facts.setChecks(actions)
 	show.Available(s1)
 	waitFetches(t, e.facts, 1)
-	e.m.InvalidatePullRequestChecks("O/R", 1)
+	e.m.InvalidatePullRequestChecks("O/R", 1, "")
 	close(e.facts.release)
 	waitFetches(t, e.facts, 2)
 	if n := availabilityEvents(sub, 400*time.Millisecond); n != 1 {
@@ -73,7 +73,7 @@ func TestInvalidatePullRequestChecks(t *testing.T) {
 	}
 
 	// Same checks: refetched, nothing announced.
-	e.m.InvalidatePullRequestChecks("o/r", 1)
+	e.m.InvalidatePullRequestChecks("o/r", 1, "")
 	waitFetches(t, e.facts, 3)
 	if n := availabilityEvents(sub, 400*time.Millisecond); n != 0 {
 		t.Errorf("unchanged checks: %d AvailabilityChanged", n)
@@ -81,7 +81,7 @@ func TestInvalidatePullRequestChecks(t *testing.T) {
 
 	// Different checks: announced, and the fact answers with them at once (no 10 min wait).
 	e.facts.setChecks(jenkins)
-	e.m.InvalidatePullRequestChecks("o/r", 1)
+	e.m.InvalidatePullRequestChecks("o/r", 1, "")
 	waitFetches(t, e.facts, 4)
 	waitEvent(t, sub, func(ev plugin.Event) bool { _, ok := ev.(plugin.AvailabilityChanged); return ok })
 	if show.Available(s1) {
@@ -126,4 +126,42 @@ func TestInvalidateAllPullRequestChecks(t *testing.T) {
 	if n := e.facts.fetchCount(); n != 3 {
 		t.Errorf("%d fetches, want 3", n)
 	}
+}
+
+// A tab closed because its clause turned false stays so while the clause cannot say, and
+// opens again once it holds.
+func TestUnknownClauseLeavesSurfaceAsItIs(t *testing.T) {
+	e := newSurfEnv(t, nil)
+	sub := bus.Subscribe[plugin.Event](e.opts.Bus, 256)
+	defer sub.Close()
+	set := func(truncated bool, runs ...plugin.CheckRun) {
+		t.Helper()
+		e.facts.mu.Lock()
+		e.facts.checks, e.facts.truncated = runs, truncated
+		e.facts.mu.Unlock()
+		e.m.InvalidatePullRequestChecks("o/r", 1, "")
+		waitEvent(t, sub, func(ev plugin.Event) bool { _, ok := ev.(plugin.AvailabilityChanged); return ok })
+	}
+	actions := plugin.CheckRun{Name: "test", App: "github-actions"}
+	jenkins := plugin.CheckRun{Name: "jenkins", URL: "https://ci.example/1"}
+	close(e.facts.release)
+	e.facts.setChecks(actions)
+	show, _ := e.reg.Get("plugin.surf.show.checks")
+	show.Available(s1)
+	waitEvent(t, sub, func(ev plugin.Event) bool { _, ok := ev.(plugin.AvailabilityChanged); return ok })
+	w := e.watch("checks", s1)
+	w.view("open", contains("github-actions"))
+
+	set(true, jenkins) // open, and it cannot say: stays open
+	if p := e.m.RecheckSurface(w.key); p != plugin.PhaseLive {
+		t.Fatalf("unknown: %v, want it open still", p)
+	}
+	set(false, jenkins)
+	w.state("closed", plugin.PhaseFailed)
+	set(true, jenkins)
+	if p := e.m.RecheckSurface(w.key); p != plugin.PhaseFailed {
+		t.Fatalf("unknown: %v, want it closed still", p)
+	}
+	set(false, actions)
+	w.state("open again", plugin.PhaseLive)
 }

@@ -241,6 +241,22 @@ fact    := segment ("." segment)*        segment := [A-Za-z_][A-Za-z0-9_-]*
   every 10 minutes), and availability is re-announced when they changed. A new thread's branch is matched to its pull
   request by the next GitHub poll (up to a minute with the app open). `unknown && false`
   is false, `unknown || true` is true.
+- A check that is missing from an incomplete list is unknown, not absent. So `"deploy" in
+  pr.checks.name` holds as soon as deploy is seen, but `!("deploy" in pr.checks.name)` and
+  `!(pr.checks.conclusion in ["FAILURE", "CANCELLED"])` hold only when every check of the
+  current commit was read. The list is incomplete, and the reason in the parentheses says so,
+  when:
+  - the commit has more checks than the daemon lists ("not known (… only 400 could be
+    listed)"): retrying does not help, so test for a check that is there instead;
+  - GitHub could not be read, or counts more checks than were read ("not known yet (… could
+    not be read: …)"): the checks read before still count if there are any. It is tried
+    again after 15 s, then at growing intervals up to 10 minutes;
+  - a push was seen and the checks of the new commit are not read yet: those of the commit
+    before still count, for a few seconds.
+
+  A clause that becomes unknown leaves an open surface open and a closed one closed.
+- A check that still runs has no conclusion, so `.conclusion` has nothing of it: "none
+  failed" does not say that all have ended.
 - A clause that does not parse is a plugin issue (NOTE column) and its command or surface
   is never available.
 
@@ -264,4 +280,4 @@ Examples: `thread.hasPr`, `project.slug == "acme/api"`, `!thread || thread.statu
 Check availability from the CLI: `code-foundry commands --context-thread <id>` (the
 AVAILABLE column: yes or no), `code-foundry plugin list --context-thread <id>`
 (`runs(on)`), and running the command, which says why it is unavailable ("its condition
-does not hold here: …", "not known yet …").
+does not hold here: …", "not known yet …", "not known …").

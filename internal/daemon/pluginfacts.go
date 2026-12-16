@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -141,17 +142,22 @@ func checkoutOf(s *project.Snapshot, path string) (projectID, worktreePath, file
 }
 
 // PullRequestChecks implements plugin.FactSource.
-func (f pluginFacts) PullRequestChecks(ctx context.Context, slug string, number int) ([]plugin.CheckRun, error) {
+func (f pluginFacts) PullRequestChecks(ctx context.Context, slug string, number int) (plugin.CheckList, error) {
 	d, err := f.gh.PullRequest(ctx, slug, number)
 	if err != nil {
-		return nil, err
+		return plugin.CheckList{}, err
 	}
 	out := make([]plugin.CheckRun, len(d.Checks))
 	for i, c := range d.Checks {
 		out[i] = plugin.CheckRun{Name: c.Name, Workflow: c.Workflow, Status: string(c.Status), Conclusion: string(c.Conclusion),
 			App: c.App, URL: c.URL, StartedAt: c.StartedAt, CompletedAt: c.CompletedAt}
 	}
-	return out, nil
+	l := plugin.CheckList{Runs: out, Head: d.PullRequest.HeadSHA, Truncated: d.ChecksTruncated, Failure: d.LastError}
+	if n := d.PullRequest.Checks.Total; l.Failure == "" && !l.Truncated && n > len(out) {
+		// The counts are the newest that any answer had, and the list may be a little older.
+		l.Failure = fmt.Sprintf("GitHub counts %d checks and %d were read", n, len(out))
+	}
+	return l, nil
 }
 
 // threadPullRequest is pr.checks' thread → pull request: the first of the thread's.
