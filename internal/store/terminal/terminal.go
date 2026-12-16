@@ -135,7 +135,7 @@ type Snapshot struct {
 //
 // The first event is always Snapshot. Output chunks follow in PTY order, interleaved
 // with Resized at the exact stream position the resize took effect. Exited is sent once
-// when the process ends; the channel then stays open (the final screen remains
+// when the process ends, and Get has the exit by then; the channel then stays open (the final screen remains
 // attachable) until the terminal is removed or the caller's context ends, at which
 // point the channel is closed. Dropped is sent, and the channel closed, when the
 // subscriber fell too far behind; re-attach to resynchronize.
