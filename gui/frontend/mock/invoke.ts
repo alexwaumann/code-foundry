@@ -99,6 +99,12 @@ export function callerIsUser(ctx: UiContext | undefined): boolean {
   return (ctx as Partial<CallContext> | undefined)?.fromUser ?? true;
 }
 
+/** Context.AskingThread: the thread whose own CLI asked, or "" (a page or a plugin is not one). */
+export function askingThread(ctx: UiContext | undefined): string {
+  if (callerIsUser(ctx) || ctx?.origin === CallOrigin.PAGE || ctx?.origin === CallOrigin.PLUGIN) return "";
+  return callerThread(ctx);
+}
+
 /** Context.FromUser of a caller's context: the app with a view, or a CLI with a view or outside a thread. */
 export function fromUser(ctx: UiContext | undefined, caller: string): boolean {
   const origin = ctx?.origin ?? CallOrigin.UNSPECIFIED;

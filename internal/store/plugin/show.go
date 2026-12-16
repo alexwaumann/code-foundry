@@ -30,6 +30,8 @@ type Placement struct {
 	Pane string
 	// Focus takes the user's focus to the tab.
 	Focus bool
+	// By is the thread that asked (layout.OpenSurface.By).
+	By string
 	// Merge: the tab has only the params that were asked for, and an open one keeps its others
 	// (layout.OpenSurface.Merge).
 	Merge bool
@@ -213,12 +215,13 @@ func (m *Manager) openSurfaceTab(ctx context.Context, uctx command.Context, a co
 		focus = a.Bool("focus")
 	}
 	tb := &layout.Tab{Kind: SurfaceKind(name, spec.ID), Thread: thread, Title: spec.Title}
+	at := Placement{Pane: a.String("pane"), Focus: focus, By: uctx.AskingThread()}
 	var out ShowResult
 	var err error
 	if spec.Scope == pluginsdk.ScopePR {
-		out, err = m.OpenPluginTab(ctx, SurfaceRef{Plugin: name, Surface: spec.ID, Context: uctx}, a.String("pane"), focus)
+		out, err = m.OpenPluginTab(ctx, SurfaceRef{Plugin: name, Surface: spec.ID, Context: uctx}, at)
 	} else {
-		out, err = m.placeTab(ctx, tb, Placement{Pane: a.String("pane"), Focus: focus})
+		out, err = m.placeTab(ctx, tb, at)
 	}
 	if err != nil {
 		return command.Result{}, err
@@ -232,7 +235,10 @@ func (r ShowResult) CommandResult(title string) command.Result {
 		verb = "found"
 	}
 	msg := fmt.Sprintf("%s %s as tab %s in pane %s", verb, title, r.Tab, r.Pane)
-	if r.Thread != "" {
+	switch {
+	case r.Pane == "":
+		msg = fmt.Sprintf("%s %s as tab %s beside thread %s", verb, title, r.Tab, r.Thread)
+	case r.Thread != "":
 		msg = fmt.Sprintf("%s %s for thread %s as tab %s in pane %s", verb, title, r.Thread, r.Tab, r.Pane)
 	}
 	if !r.Focused {

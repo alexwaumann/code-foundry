@@ -48,7 +48,7 @@ import type { DeclaredArg, DeclaredCommand } from "./gen";
 import type { InvokeOut } from "./gitops";
 import { goJSON } from "./goJson";
 import { Hub } from "./hub";
-import { confirmDigest as confirmDigestOf, goQuote, type CallContext } from "./invoke";
+import { askingThread, confirmDigest as confirmDigestOf, goQuote, type CallContext } from "./invoke";
 import { pageReadFailed } from "./pageReadFailed";
 import type { PageCaller } from "./pageResources";
 import { predicateIssues } from "./pluginPredicate";
@@ -198,7 +198,7 @@ export interface PluginDeps {
    * a thread surface's show command opens its tab linked to the thread, and any surface's given
    * --pane (a pane's "+" menu) opens there; without it, the command sends its ShowView.
    */
-  openTab: (tab: { kind: string; thread: string; title: string }, focus: boolean, pane?: string) => { space?: string; pane?: string; tab?: string; existing?: boolean };
+  openTab: (tab: { kind: string; thread: string; title: string }, focus: boolean, pane?: string, by?: string) => { space?: string; pane?: string; tab?: string; existing?: boolean };
   thread: (id: string) => ThreadFacts | undefined;
   projectExists: (id: string) => boolean;
   /** The ids of the threads an owner has, archived ones too. */
@@ -2218,9 +2218,10 @@ export class MockPlugins {
 
   private placeTab(p: MockPlugin, s: ManifestSurface, thread: string, ctx: UiContext | undefined, a: Record<string, string>): InvokeOut {
     const focus = a.focus !== undefined && a.focus !== "" ? a.focus === "true" : fromUser(ctx);
-    const r = this.deps.openTab({ kind: `plugin.${p.name}.${s.id}`, thread, title: s.title }, focus, a.pane || undefined);
+    const r = this.deps.openTab({ kind: `plugin.${p.name}.${s.id}`, thread, title: s.title }, focus, a.pane || undefined, askingThread(ctx));
     const verb = r.existing ? "found" : "opened";
-    let msg = thread ? `${verb} ${s.title} for thread ${thread} as tab ${r.tab ?? ""} in pane ${r.pane ?? ""}` : `${verb} ${s.title} as tab ${r.tab ?? ""} in pane ${r.pane ?? ""}`;
+    const where = r.pane ? `in pane ${r.pane}` : `beside thread ${thread}`;
+    let msg = thread && r.pane ? `${verb} ${s.title} for thread ${thread} as tab ${r.tab ?? ""} ${where}` : `${verb} ${s.title} as tab ${r.tab ?? ""} ${where}`;
     if (!focus) msg += " (the user's focus did not move)";
     const json = { thread_id: thread, space_id: r.space ?? "", pane_id: r.pane ?? "", tab_id: r.tab ?? "", ...(r.existing ? { existing: true } : {}), ...(focus ? { focused: true } : {}) };
     return { message: msg, resultJson: JSON.stringify(json) };

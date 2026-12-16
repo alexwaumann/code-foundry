@@ -112,10 +112,18 @@ export interface SnoozedTab {
   composer?: string;
 }
 
+/** A tab a thread opened while it was not on screen (opened.ts), and the pane the call named. */
+export interface OpenedTab {
+  tab: string;
+  pane?: string;
+}
+
 export interface ThreadState {
   space: string;
   quick?: Quick;
   remembered?: Remembered;
+  /** The tabs the thread opened while it was not on screen, oldest first (opened.ts). */
+  opened?: OpenedTab[];
   last?: Record<string, string>;
   info?: boolean;
   snoozed?: boolean;
@@ -328,7 +336,7 @@ export function threadState(st: State, thread: string): ThreadState {
 /** prune (terminals.go): drops thread's record when it stores nothing the default would not give. */
 export function prune(st: State, thread: string): void {
   const ts = st.threads?.[thread];
-  if (ts && !ts.quick && !ts.remembered && Object.keys(ts.last ?? {}).length === 0 && ts.info === undefined && !ts.snoozed && !ts.snoozed_tab && ts.space === st.default_space) {
+  if (ts && !ts.quick && !ts.remembered && !ts.opened && Object.keys(ts.last ?? {}).length === 0 && ts.info === undefined && !ts.snoozed && !ts.snoozed_tab && ts.space === st.default_space) {
     delete st.threads?.[thread];
     if (st.threads && Object.keys(st.threads).length === 0) delete st.threads;
   }

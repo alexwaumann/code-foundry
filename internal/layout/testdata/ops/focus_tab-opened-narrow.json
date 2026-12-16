@@ -1,0 +1,65 @@
+{
+  "doc": "With no room beside it, the thread's own pane takes the file, behind the thread the user came for.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {"id":"t-a","kind":"thread","thread":"th-a"},
+            {"id":"t-b","kind":"thread","thread":"th-b"}
+          ],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-b": {
+        "space": "sp-a",
+        "remembered": {
+          "tabs": [
+            {
+              "tab": {"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}},
+              "pane": "",
+              "index": 0
+            }
+          ]
+        },
+        "opened": [{"tab":"t-f"}]
+      }
+    }
+  },
+  "op": {"op":"focus_tab","tab":"t-b"},
+  "options": {"w":500,"h":600},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {"id":"t-a","kind":"thread","thread":"th-a"},
+            {"id":"t-b","kind":"thread","thread":"th-b"},
+            {"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}}
+          ],
+          "active": "t-b"
+        },
+        "focus": "p-a",
+        "mru": ["t-b"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-b","placed":["t-f"]}
+}

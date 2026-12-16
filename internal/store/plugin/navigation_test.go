@@ -60,7 +60,7 @@ func TestPluginNavigation(t *testing.T) {
 	}
 	open := func(surface, target, thread string, focus bool) plugin.ShowResult {
 		t.Helper()
-		got, err := m.OpenPluginTab(ctx, plugin.SurfaceRef{Plugin: "demo", Surface: surface, Target: target, Context: command.Context{ActiveThreadID: thread}}, "", focus)
+		got, err := m.OpenPluginTab(ctx, plugin.SurfaceRef{Plugin: "demo", Surface: surface, Target: target, Context: command.Context{ActiveThreadID: thread}}, plugin.Placement{Focus: focus})
 		if err != nil {
 			t.Fatal(err)
 		}

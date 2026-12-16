@@ -81,6 +81,7 @@ const GO_THREAD_STATE: GoField[] = [
   gf("space"),
   gom("quick", { of: () => [gf("open"), gom("height"), gom("fresh"), gom("ran")] }),
   gom("remembered", { of: () => [gom("pane"), gf("tabs", { of: () => GO_REMEMBERED_TAB, nil: true })] }),
+  gom("opened", { of: () => [gf("tab"), gom("pane")] }),
   gom("last", { map: true }),
   // *bool: only nil is empty (goEmpty).
   gom("info"),

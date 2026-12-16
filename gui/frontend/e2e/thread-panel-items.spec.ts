@@ -6,7 +6,7 @@ import { openRowThread } from "./shell-threads";
  * view.open.file, view.open.diff and view.open.pr (and their old view.panel.* names) from inside
  * a thread (docs/notes/control-5-fixes.md, shell-22-retire-verbs.md): the model in s-1 opens a
  * file, a changed file's diff and a pull request as tabs linked to it while the user looks at
- * s-2. The window does not move; the tabs are there for s-1.
+ * s-2. Nothing in the window changes; the tabs are beside s-1 when the user goes to it.
  */
 
 /** The tabs linked to a thread (files, diffs, pull requests), in strip order. */
@@ -25,35 +25,33 @@ test.beforeEach(async () => {
   await threadsOpenAsTabs();
 });
 
-// What each item verb opens: internal/command commands_view_open_test.go; the daemon placing them without moving the focus (a tab of a thread with
-// no tab in the space goes to the focused pane, behind its active tab): internal/layout
-// property_test.go (KeepFocus). Left here: the layout's commits reaching the window from the CLI
-// while another thread is shown, and the tabs there for s-1, under the new names and the old.
+// What each item verb opens: internal/command commands_view_open_test.go; when and where a tab of a
+// thread that is not on screen opens: internal/layout testdata/ops (opened). Left here: the window
+// staying as it is while another thread is shown, and the tabs there with s-1, under the new names
+// and the old.
 test("a thread's model opens a file, a diff and a pull request in its own panel; the window stays on the user's thread", async ({ page }) => {
   await openApp(page);
   await openRowThread(page, "s-2");
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-2");
 
   // The daemon's PanelResult message, the same for each kind.
-  const behind = /^thread s-1's tab is not open, so tab t-\w+ opened in pane p-\w+, the focused pane of its space, behind the tab shown there; windows=1$/;
-  expect(await inS1("view.open.file", { path: `${CF}/README.md`, line: "3" })).toMatch(behind);
-  expect(await inS1("view.panel.diff", { path: `${CF}/README.md` })).toMatch(behind);
-  expect(await inS1("view.open.pr", { number: "145" })).toMatch(behind);
+  const beside = /^opened tab t-\w+ beside thread s-1; windows=1$/;
+  expect(await inS1("view.open.file", { path: `${CF}/README.md`, line: "3" })).toMatch(beside);
+  expect(await inS1("view.panel.diff", { path: `${CF}/README.md` })).toMatch(beside);
+  expect(await inS1("view.open.pr", { number: "145" })).toMatch(beside);
 
-  // The user's view did not move: s-1 has no tab in the space, so its three tabs wait in the
-  // focused pane behind s-2's, each placed after the active tab. A Diff tab is named by its
-  // comparison, and nothing is read until it shows.
+  // The user's view did not change: s-2's tab is the only one.
+  await expect(page.getByTestId("shell-tab")).toHaveCount(1);
+  await expect(linkedTabs(page)).toHaveCount(0);
+  await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-2");
+
+  // With s-1 its three tabs come, the newest in front. A Diff tab is named by its comparison.
+  await row(page, "s:s-1").click();
+  await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-1");
   await expect(linkedTabs(page)).toHaveCount(3);
   await expect(page.locator('[data-testid="shell-tab"][data-kind="file"]')).toHaveText("README.md");
   await expect(page.locator('[data-testid="shell-tab"][data-kind="diff"]')).toHaveText("Diff");
-  await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-2");
-  await expect(page.locator('[data-testid="shell-tab"][data-kind="thread"]')).toHaveAttribute("data-active", "true");
-  await expect(page.getByTestId("pr-surface")).toHaveCount(0);
-
-  // s-1's pull request, from its tab.
-  await row(page, "s:s-1").click();
-  await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-1");
-  await page.locator('[data-testid="shell-tab"][data-kind="pullrequest"]').click();
+  await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"]')).toHaveAttribute("data-active", "true");
   await expect(page.getByTestId("pr-title")).toHaveText("fix(terminal): resize race between attach and first output");
 
   // The file and diff tabs themselves: e2e/file-tabs.spec.ts and src/components/diff/DiffView.test.tsx.

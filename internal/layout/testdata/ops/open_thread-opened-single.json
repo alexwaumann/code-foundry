@@ -1,0 +1,112 @@
+{
+  "doc": "Single: the thread takes the pane of the one on screen, whose file is put away, and the file it opened meanwhile shows.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-r",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-a","kind":"thread","thread":"th-a"}],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [{"id":"t-g","kind":"file","thread":"th-a","params":{"path":"/a.go"}}],
+              "active": "t-g"
+            }
+          ],
+          "sizes": [0.5,0.5]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-b": {
+        "space": "sp-a",
+        "remembered": {
+          "tabs": [
+            {
+              "tab": {"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}},
+              "pane": "",
+              "index": 0
+            }
+          ]
+        },
+        "opened": [{"tab":"t-f"}]
+      }
+    }
+  },
+  "op": {"op":"open_thread","thread":"th-b","focus":true},
+  "options": {"mode":"single","w":1600,"h":900},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-n1",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [{"id":"t-n1","kind":"thread","thread":"th-b"}],
+              "active": "t-n1"
+            },
+            {
+              "t": "pane",
+              "id": "p-n1",
+              "tabs": [{"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}}],
+              "active": "t-f"
+            }
+          ],
+          "sizes": [0.65,0.35]
+        },
+        "focus": "p-a",
+        "mru": ["t-n1"]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-a": {
+        "space": "sp-a",
+        "remembered": {
+          "pane": "p-a",
+          "tabs": [
+            {
+              "tab": {"id":"t-g","kind":"file","thread":"th-a","params":{"path":"/a.go"}},
+              "pane": "p-b",
+              "index": 0,
+              "active": true,
+              "adjacent": true,
+              "beside": {"neighbours":["p-a"],"edge":"right","frac":0.5}
+            }
+          ]
+        }
+      }
+    }
+  },
+  "result": {
+    "space": "sp-a",
+    "pane": "p-a",
+    "tab": "t-n1",
+    "closed": ["t-a"],
+    "rule": "replace",
+    "kept": ["t-g"],
+    "placed": ["t-f"]
+  }
+}

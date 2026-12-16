@@ -42,13 +42,14 @@ const (
 type tabs struct{ store layoutstore.Store }
 
 // open opens tb by the placement rules, or in pane when one is given (a pane's "+" menu),
-// taking the user's focus when focus. User says the user asked (the starting value of a linked
-// tab's "Closes with thread", core.OpenSurface.User).
-func (o tabs) open(ctx context.Context, tb *core.Tab, pane string, focus, user bool) (*core.Result, error) {
+// taking the user's focus when focus. Uctx says who asked: the user (the starting value of a linked
+// tab's "Closes with thread", core.OpenSurface.User) or a thread, whose tab shows once it is on
+// screen (core.OpenSurface.By).
+func (o tabs) open(ctx context.Context, uctx Context, tb *core.Tab, pane string, focus bool) (*core.Result, error) {
 	if o.store == nil {
 		return nil, errNoLayout
 	}
-	c, err := layout{store: o.store}.apply(ctx, &core.OpenSurface{Tab: tb, Pane: pane, Focus: focus, User: user}, !focus)
+	c, err := layout{store: o.store}.apply(ctx, &core.OpenSurface{Tab: tb, Pane: pane, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread()}, !focus)
 	if err != nil {
 		return nil, fmt.Errorf("could not open its tab: %w", err)
 	}
@@ -69,6 +70,9 @@ func (o tabs) where(r *PanelResult, thread string) {
 	st := snap.State
 	sp, p, tb := st.FindTab(r.Tab)
 	if tb == nil {
+		if tb = st.OpenedTab(r.Tab); tb != nil {
+			r.TabThread = tb.Thread
+		}
 		return
 	}
 	r.TabThread = tb.Thread
@@ -159,7 +163,7 @@ func showTab(ctx context.Context, o tabs, t ThreadGetter, e Emitter, uctx Contex
 		}
 	}
 	focus := wantsFocus(uctx, a)
-	c, err := o.open(ctx, itemTab(kind, id, params), a.String("pane"), focus, uctx.FromUser())
+	c, err := o.open(ctx, uctx, itemTab(kind, id, params), a.String("pane"), focus)
 	if err != nil {
 		return Result{}, err
 	}
@@ -204,6 +208,10 @@ func (r PanelResult) tabMessage() string {
 		msg += " (" + p + ")"
 	}
 	switch {
+	case r.Pane == "" && r.Existing:
+		msg = fmt.Sprintf("thread %s's tab %s is already open (nothing new opened)", r.TabThread, r.Tab)
+	case r.Pane == "":
+		msg = fmt.Sprintf("opened tab %s beside thread %s", r.Tab, r.Thread)
 	case r.Existing && r.TabThread == "":
 		msg = fmt.Sprintf("tab %s (of no thread) is already open in pane %s (nothing new opened)", r.Tab, r.Pane)
 	case r.Existing:
@@ -255,7 +263,7 @@ func withAliases(cmds ...Command) []Command {
 // pageTab opens a page's tab (the Pull Requests or Projects page, one per space) in the current
 // space, or in --pane's. params nil keeps what an open tab shows; empty replaces it.
 func (d ViewDeps) pageTab(ctx context.Context, uctx Context, a Args, kind string, params map[string]string) (*core.Result, error) {
-	return tabs{d.Layout}.open(ctx, &core.Tab{Kind: kind, Params: maps.Clone(params)}, a.String("pane"), wantsFocus(uctx, a), uctx.FromUser())
+	return tabs{d.Layout}.open(ctx, uctx, &core.Tab{Kind: kind, Params: maps.Clone(params)}, a.String("pane"), wantsFocus(uctx, a))
 }
 
 // PageTabResult is a page verb's JSON: the app windows connected, and where its tab is.

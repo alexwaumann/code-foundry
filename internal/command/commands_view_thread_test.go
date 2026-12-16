@@ -78,7 +78,11 @@ func opened(t *testing.T, reg *command.Registry, res command.Result) *core.Tab {
 	default:
 		t.Fatalf("result %+v names no tab", res.JSON)
 	}
-	_, _, tb := layoutOf(t, reg).Snapshot().State.FindTab(id)
+	st := layoutOf(t, reg).Snapshot().State
+	_, _, tb := st.FindTab(id)
+	if tb == nil {
+		tb = st.OpenedTab(id) // a thread's, whose own tab the test has not on screen
+	}
 	if tb == nil {
 		t.Fatalf("tab %s is not in the layout", id)
 	}
@@ -192,9 +196,9 @@ func TestItemVerbThreadScope(t *testing.T) {
 		{name: "the app's palette: the selected thread", ctx: gui, wantThread: "s-aaaaaaaaaaa1", wantFocus: true},
 		{name: "the app with an explicit --thread", ctx: gui, args: map[string]string{"thread": "s-bbbbbbbbbbb2"}, wantThread: "s-bbbbbbbbbbb2", wantFocus: true},
 		{name: "the CLI in a thread acts on that thread", ctx: inThread, wantThread: "s-aaaaaaaaaaa1",
-			wantMsg: "thread s-aaaaaaaaaaa1's tab is not open, so tab t-n1 opened in pane p-n1, the focused pane of its space; windows=1"},
+			wantMsg: "opened tab t-n1 beside thread s-aaaaaaaaaaa1; windows=1"},
 		{name: "the CLI in a thread with --thread", ctx: inThread, args: map[string]string{"thread": "s-bbbbbbbbbbb2"}, wantThread: "s-bbbbbbbbbbb2",
-			wantMsg: "thread s-bbbbbbbbbbb2's tab is not open, so tab t-n1 opened in pane p-n1, the focused pane of its space; windows=1"},
+			wantMsg: "opened tab t-n1 beside thread s-bbbbbbbbbbb2; windows=1"},
 		{name: "the CLI in a thread with --focus", ctx: inThread, args: map[string]string{"focus": "true"}, wantThread: "s-aaaaaaaaaaa1", wantFocus: true,
 			wantMsg: "thread s-aaaaaaaaaaa1's tab is not open, so tab t-n1 opened in pane p-n1, the focused pane of its space; it has the user's focus; windows=1"},
 	}

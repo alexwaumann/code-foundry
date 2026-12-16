@@ -181,10 +181,13 @@ type Draft struct {
 // ThreadState is what the layout stores for one thread.
 type ThreadState struct {
 	// Space is the space the thread lives in.
-	Space      string            `json:"space"`
-	Quick      *Quick            `json:"quick,omitempty"`
-	Remembered *Remembered       `json:"remembered,omitempty"`
-	Last       map[string]string `json:"last,omitempty"` // kind -> this thread's tab last active (smart swap)
+	Space      string      `json:"space"`
+	Quick      *Quick      `json:"quick,omitempty"`
+	Remembered *Remembered `json:"remembered,omitempty"`
+	// Opened lists the tabs the thread opened while it was not on screen, oldest first: they
+	// open once it is (opened.go).
+	Opened []OpenedTab       `json:"opened,omitempty"`
+	Last   map[string]string `json:"last,omitempty"` // kind -> this thread's tab last active (smart swap)
 	// Info is whether the thread shows its info card, as the user last toggled it (info.go);
 	// nil: never toggled, so the setting layout.thread_info decides.
 	Info *bool `json:"info,omitempty"`
@@ -464,7 +467,7 @@ func (ts *ThreadState) clone() *ThreadState {
 	if ts == nil {
 		return nil
 	}
-	c := &ThreadState{Space: ts.Space, Last: maps.Clone(ts.Last), Snoozed: ts.Snoozed}
+	c := &ThreadState{Space: ts.Space, Last: maps.Clone(ts.Last), Opened: slices.Clone(ts.Opened), Snoozed: ts.Snoozed}
 	if ts.SnoozedTab != nil {
 		a := *ts.SnoozedTab
 		if a.Beside != nil {

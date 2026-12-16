@@ -1,0 +1,92 @@
+{
+  "doc": "Opened again before the thread was on screen: one tab, with the newest params, now the newest.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {"id":"t-a","kind":"thread","thread":"th-a"},
+            {"id":"t-b","kind":"thread","thread":"th-b"}
+          ],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-b": {
+        "space": "sp-a",
+        "remembered": {
+          "tabs": [
+            {
+              "tab": {"id":"t-f","kind":"file","thread":"th-b","params":{"path":"/b.go"}},
+              "pane": "",
+              "index": 0
+            },
+            {
+              "tab": {"id":"t-g","kind":"file","thread":"th-b","params":{"path":"/g.go"}},
+              "pane": "",
+              "index": 0
+            }
+          ]
+        },
+        "opened": [{"tab":"t-f"},{"tab":"t-g"}]
+      }
+    }
+  },
+  "op": {
+    "op": "open_surface",
+    "tab": {"kind":"file","thread":"th-b","params":{"path":"/b.go","line":"7"}},
+    "by": "th-b"
+  },
+  "options": {"keep_focus":true,"w":1600,"h":900},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {"id":"t-a","kind":"thread","thread":"th-a"},
+            {"id":"t-b","kind":"thread","thread":"th-b"}
+          ],
+          "active": "t-a"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-b": {
+        "space": "sp-a",
+        "remembered": {
+          "tabs": [
+            {
+              "tab": {"id":"t-f","kind":"file","thread":"th-b","params":{"line":"7","path":"/b.go"}},
+              "pane": "",
+              "index": 0
+            },
+            {
+              "tab": {"id":"t-g","kind":"file","thread":"th-b","params":{"path":"/g.go"}},
+              "pane": "",
+              "index": 0
+            }
+          ]
+        },
+        "opened": [{"tab":"t-g"},{"tab":"t-f"}]
+      }
+    }
+  },
+  "result": {"space":"sp-a","tab":"t-f","existing":true}
+}

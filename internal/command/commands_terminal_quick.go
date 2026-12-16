@@ -30,9 +30,12 @@ func openTerminalTab(ctx context.Context, store layoutstore.Store, uctx Context,
 	}
 	focus := uctx.FromUser()
 	tb := &core.Tab{Kind: "terminal", Thread: thread, Params: map[string]string{core.TerminalParam: id}}
-	c, err := layout{store: store}.apply(ctx, &core.OpenSurface{Pane: pane, Tab: tb, Focus: focus, User: uctx.FromUser()}, !focus)
+	c, err := layout{store: store}.apply(ctx, &core.OpenSurface{Pane: pane, Tab: tb, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread()}, !focus)
 	if err != nil {
 		return "", fmt.Errorf("created terminal %s, but could not open its tab: %w", id, err)
+	}
+	if c.Result.Pane == "" {
+		return fmt.Sprintf("; tab %s beside thread %s", c.Result.Tab, thread), nil
 	}
 	return fmt.Sprintf("; tab %s in pane %s", c.Result.Tab, c.Result.Pane), nil
 }

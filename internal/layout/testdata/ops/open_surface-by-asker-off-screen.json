@@ -1,0 +1,62 @@
+{
+  "doc": "A thread that is not on screen opens another thread's file: it waits for either of the two.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [{"id":"t-x","kind":"thread","thread":"th-x"}],
+          "active": "t-x"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {
+    "op": "open_surface",
+    "tab": {"kind":"file","thread":"th-b","params":{"path":"/b.go"}},
+    "by": "th-a"
+  },
+  "options": {"keep_focus":true,"w":1600,"h":900},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [{"id":"t-x","kind":"thread","thread":"th-x"}],
+          "active": "t-x"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a",
+    "threads": {
+      "th-a": {"space":"sp-a","opened":[{"tab":"t-n1"}]},
+      "th-b": {
+        "space": "sp-a",
+        "remembered": {
+          "tabs": [
+            {
+              "tab": {"id":"t-n1","kind":"file","thread":"th-b","params":{"path":"/b.go"}},
+              "pane": "",
+              "index": 0
+            }
+          ]
+        },
+        "opened": [{"tab":"t-n1"}]
+      }
+    }
+  },
+  "result": {"space":"sp-a","tab":"t-n1"}
+}

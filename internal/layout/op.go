@@ -234,6 +234,7 @@ func ApplyWith(st *State, op Op, ids IDs, opts Options) (*State, Result, error) 
 	if after := focusedThreadTab(t.st); swap && after.thread != "" && after != before {
 		res.Swapped = smartSwap(t.st, after.space, after.thread)
 	}
+	t.showOpened(&res)
 	if err := Check(t.st); err != nil {
 		return st, Result{}, fmt.Errorf("layout %s: %w: %w", op.OpName(), ErrBroken, err)
 	}

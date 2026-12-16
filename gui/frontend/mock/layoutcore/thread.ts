@@ -52,6 +52,7 @@ import {
 import { openPanes, paneFor, seat, setThreadSpace } from "./modes";
 import { bool, num, str, toOuter } from "./ops";
 import { place, placeBy, threadHost } from "./place";
+import { staysOpened, tabAnywhere } from "./opened";
 import { paneID, rebuild, recordTab } from "./reopen";
 import { usedIds, type Tx } from "./tx";
 
@@ -106,11 +107,11 @@ export function alone(thread: string): Going {
 // ---- closes_with.go ----
 
 export function setClosesWithThread(t: Tx, o: Op): Result {
-  const { sp, pane, tab } = t.tab(str(o, "tab"));
+  const { res, tab } = tabAnywhere(t, str(o, "tab"));
   if (!isLinked(tab)) fail("invalid_argument", `tab ${tab.id} is not linked to a thread`);
   if (o.on === true) delete tab.stays;
   else tab.stays = true;
-  return { space: sp.id, pane: pane.id, tab: tab.id };
+  return res;
 }
 
 // ---- keep_pane.go ----
@@ -246,9 +247,9 @@ export function keepTabOp(t: Tx, o: Op): Result {
     id = threadTabId(t.st, thread);
     if (!id) fail("not_found", `thread ${q(thread)} has no open tab`);
   }
-  const { sp, pane, tab } = t.tab(id);
+  const { res, tab } = tabAnywhere(t, id);
   keepTab(tab);
-  return { space: sp.id, pane: pane.id, tab: tab.id };
+  return res;
 }
 
 export function setSnoozed(t: Tx, o: Op): Result {
@@ -479,6 +480,12 @@ export function restore(t: Tx, sp: Space, thread: string, w: number, h: number, 
   if (!ts?.remembered) return;
   const rem = ts.remembered;
   delete ts.remembered;
+  // What the thread opened while it was not on screen is placed once it is (opened.ts).
+  const later = rem.tabs.filter((rt) => staysOpened(t.st, rt));
+  if (later.length > 0) {
+    rem.tabs = rem.tabs.filter((rt) => !later.includes(rt));
+    ts.remembered = { tabs: later };
+  }
   const tid = threadTabId(t.st, thread);
   const tp = findTab(t.st, tid)?.pane;
   const same = !!tp && tp.id === rem.pane;

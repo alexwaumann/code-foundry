@@ -33,6 +33,7 @@ import {
   type Tab,
 } from "./model";
 import { admits, placeComposer, refold, surfacePane } from "./modes";
+import { openLater, ownerOnScreen } from "./opened";
 import { dropRemembered, keepThread, ownerOpen } from "./thread";
 import type { Tx } from "./tx";
 import { num, str, tabArg } from "./ops";
@@ -52,6 +53,10 @@ export function openSurface(t: Tx, o: Op): Result {
   } else if (str(o, "space")) sp = t.space(str(o, "space"));
   else if (isLinked(tb)) sp = t.space(t.spaceOf(tb.thread));
   else sp = t.space("");
+  const by = str(o, "by");
+  if (by && o.focus !== true && isLinked(tb) && tb.kind !== "compose" && !ownerOnScreen(t, tb.thread ?? "") && !ownerOnScreen(t, by)) {
+    return openLater(t, sp, tb, o.merge === true, str(o, "pane"), by);
+  }
   if (o.merge === true) {
     const { kind, key } = identify(tb);
     mergeTab(t.sameTab(sp, kind, key, ""), tb);
@@ -85,11 +90,7 @@ export function placeBy(t: Tx, sp: Space, chosenIn: Node | null, tb: Tab, focus:
   }
   if (same) {
     if (inPanes && same.kind === "compose") chosen = null;
-    // A pull request's diff opened without a file goes on at the one it shows.
-    if (tb.kind === "prdiff" && tb.params && !tb.params.path && same.params?.path) tb.params.path = same.params.path;
-    // keepSeq (merge.go): the number of a diff's last opening never goes back.
-    if ((same.kind === "diff" || same.kind === "prdiff") && tb.params && !tb.params.seq && same.params?.seq) tb.params.seq = same.params.seq;
-    reopenFile(same, tb);
+    carryOver(same, tb);
     return placeExisting(t, sp, chosen, same, tb, focus);
   }
   if (inPanes && tb.kind === "compose") return placeComposer(t, sp, chosen, tb, focus, w, h);
@@ -177,7 +178,7 @@ export function placeBy(t: Tx, sp: Space, chosenIn: Node | null, tb: Tab, focus:
 const DIFF_BACK = { commit: "", backBase: "base", backHead: "head", backPath: "path", backOldPath: "oldPath" };
 
 /** mergeTab: what an op with merge does not name is the open tab's, and "" takes a param away. */
-function mergeTab(same: Tab | null, req: Tab): void {
+export function mergeTab(same: Tab | null, req: Tab): void {
   const params = new Map(Object.entries(same?.params ?? {}));
   if (same) req.title = same.title;
   const asked = req.params ?? {};
@@ -206,10 +207,24 @@ function reopenFile(same: Tab, req: Tab): void {
   }
 }
 
-/** placeExisting: rule 1. */
-export function placeExisting(t: Tx, sp: Space, chosen: Node | null, same: Tab, req: Tab, focus: boolean): Result {
+/** carryOver: gives req what the open tab of its identity is in the middle of and req does not name. */
+export function carryOver(same: Tab, req: Tab): void {
+  // A pull request's diff opened without a file goes on at the one it shows.
+  if (req.kind === "prdiff" && req.params && !req.params.path && same.params?.path) req.params.path = same.params.path;
+  // keepSeq (merge.go): the number of a diff's last opening never goes back.
+  if ((same.kind === "diff" || same.kind === "prdiff") && req.params && !req.params.seq && same.params?.seq) req.params.seq = same.params.seq;
+  reopenFile(same, req);
+}
+
+/** takeRequest: the open tab takes the params and the title of a request to open it again. */
+export function takeRequest(same: Tab, req: Tab): void {
   if (req.params !== undefined) same.params = req.params;
   if (req.title) same.title = req.title;
+}
+
+/** placeExisting: rule 1. */
+export function placeExisting(t: Tx, sp: Space, chosen: Node | null, same: Tab, req: Tab, focus: boolean): Result {
+  takeRequest(same, req);
   const at = findTab(t.st, same.id);
   if (!at) fail("broken", `tab ${q(same.id)} went missing`);
   let pane = at.pane;

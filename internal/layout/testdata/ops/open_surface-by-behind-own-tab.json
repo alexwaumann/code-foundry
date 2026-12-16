@@ -1,0 +1,53 @@
+{
+  "doc": "A thread behind a linked tab of its own, in a pane area with no room beside it, is on screen: its file opens at once.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {"id":"t-a","kind":"thread","thread":"th-a"},
+            {"id":"t-f","kind":"file","thread":"th-a","params":{"path":"/a.go"}}
+          ],
+          "active": "t-f"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {
+    "op": "open_surface",
+    "tab": {"kind":"file","thread":"th-a","params":{"path":"/b.go"}},
+    "by": "th-a"
+  },
+  "options": {"keep_focus":true,"w":500,"h":600},
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {"id":"t-a","kind":"thread","thread":"th-a"},
+            {"id":"t-f","kind":"file","thread":"th-a","params":{"path":"/a.go"}},
+            {"id":"t-n1","kind":"file","thread":"th-a","params":{"path":"/b.go"}}
+          ],
+          "active": "t-f"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {"space":"sp-a","pane":"p-a","tab":"t-n1","rule":"kind"}
+}
