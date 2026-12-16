@@ -48,6 +48,32 @@ it("tells a page in one message what one value changes for all of its watches", 
   expect((await next()).map(({ id }) => id)).toEqual([1, 4]);
 });
 
+it("has the last value beside a failure for all who watch, and none once the thing is gone", async () => {
+  const { world, next, change } = await open();
+  const project = [...world.projects.values()].find(p => p.git !== false);
+  if (!project) throw new Error("no project");
+  const args = JSON.stringify({ projectId: project.id });
+  const published = () => { world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } }); };
+  const failing = (why: string) => { project.error = why; published(); };
+  change([[1, "git.worktrees", ["state"], args]]);
+  expect(await next()).toEqual([{ id: 1, data: { state: "current" } }]);
+  failing("offline");
+  expect(await next()).toMatchObject([{ id: 1, code: "unavailable", data: { state: "current" } }]);
+  change([[2, "git.worktrees", ["defaultBranch"], args]]);
+  expect(await next()).toMatchObject([{ id: 2, code: "unavailable", data: { defaultBranch: project.defaultBranch } }]);
+
+  world.projects.delete(project.id);
+  published();
+  expect(await next()).toMatchObject([{ id: 1, code: "not-found", cleared: true }, { id: 2, code: "not-found", cleared: true }]);
+  world.projects.set(project.id, project);
+  published();
+  const [offline] = await next();
+  expect(offline).toMatchObject({ id: 1, code: "unavailable", cleared: true });
+  expect(offline).not.toHaveProperty("data");
+  failing("");
+  expect(await next()).toEqual([{ id: 1, data: { state: "current" } }, { id: 2, data: { defaultBranch: project.defaultBranch } }]);
+});
+
 it("refuses a watch alone, has room for a thousand, and ends with the page", async () => {
   const { world, page, next, change, stream } = await open();
   change([[1, "pr.merge"], [2, "pr.dashboard", ["nope"]], [3, "pr.viewer"]]);

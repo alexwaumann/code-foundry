@@ -23,7 +23,9 @@ show `e.message` in the page where it happened (that row, that button); `alert()
 `cf.read` and `cf.watch` never reject or throw for this: they give `{ok: false, code, error}`, with
 codes of their own (the table in the code-foundry-plugin skill's `reference/reads.md`). A page
 that is not trusted gets `unavailable`. A watch that failed with `unavailable` tries again by
-itself. At most 8 reads run at once, the rest wait their turn. A page has 1000 different
+itself. If it had a value that may still be right, as while the user is offline, the failure has it
+as `data`: show both. If it has no `data`, the value is gone (`not-found`, or no access any more):
+show none. At most 8 reads run at once, the rest wait their turn. A page has 1000 different
 watches, and one more gives `too-many`. All with the same arguments and `select` count as one and
 get the same object as `data`: do not change it in place. So let each row of a list watch for itself.
 

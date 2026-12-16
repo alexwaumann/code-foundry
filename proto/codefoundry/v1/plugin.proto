@@ -693,13 +693,19 @@ message WatchFrontendResourcesResponse {
 
 message PageWatchValue {
   uint64 id = 1;
+  // The value. With error it is the last one that was read, if that still stands
+  // (pageapi.ErrorCode.KeepsValue): the page shows both, as everybody does who watches this.
   string data_json = 2;
-  // A failed refresh preserves the last successful snapshot in the client.
+  // Why the value cannot be read now.
   string error = 3;
   // Set with error: one of pageapi.ErrorCodes (pluginsdk/pageapi).
   string code = 4;
   // Set with error: the watch did not start, and has no other value.
   bool refused = 5;
+  // Set with error, and then without data_json: there is no value to have, so the page drops the
+  // one it still has. Without both, this daemon has not read one yet, and the page keeps what it
+  // has from the last stream.
+  bool cleared = 6;
 }
 
 // PageReadFailure is the error detail of a page's read or watch that was refused or failed.

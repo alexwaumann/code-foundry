@@ -87,10 +87,9 @@ func (h *Data) Watch(ctx context.Context, req *connect.Request[v1.WatchDataReque
 			if !ok {
 				return nil
 			}
+			msg.DataJson, msg.Cleared = string(ev.Data), ev.Cleared
 			if ev.Err != nil {
 				msg.Error, msg.Code = plugin.PageErrorText(ev.Err), string(plugin.ReadErrorCode(ev.Err))
-			} else {
-				msg.DataJson = string(ev.Data)
 			}
 		}
 		beat.Reset()

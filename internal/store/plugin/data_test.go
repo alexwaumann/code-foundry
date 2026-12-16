@@ -47,6 +47,9 @@ func dataPlugin() pluginsdk.Plugin {
 					line := fmt.Sprintf("%.20s n=%d", u.Value.Text, u.Value.N)
 					if u.Err != nil {
 						line = fmt.Sprintf("%s: %v", pageapi.CodeOf(u.Err), u.Err)
+						if u.Kept {
+							line += ", still " + u.Value.Text
+						}
 					}
 					mu.Lock()
 					heard = append(heard, line)
@@ -185,8 +188,14 @@ func TestBackendWatch(t *testing.T) {
 	c.poll("second", nil)
 	c.wantHeard("first n=0|second n=0")
 	c.poll("", pageapi.Errorf(pageapi.Unavailable, "offline"))
+	const offline = "first n=0|second n=0|unavailable: offline, still second"
+	c.wantHeard(offline)
+	c.poll("", pageapi.Errorf(pageapi.NotFound, "gone"))
+	c.wantHeard(offline + "|not-found: gone")
+	c.poll("", pageapi.Errorf(pageapi.Unavailable, "offline"))
+	c.wantHeard(offline + "|not-found: gone|unavailable: offline")
 	c.poll("third", nil)
-	c.wantHeard("first n=0|second n=0|unavailable: offline|third n=0")
+	c.wantHeard(offline + "|not-found: gone|unavailable: offline|third n=0")
 
 	pid := c.waitState("data", plugin.StateRunning).PID
 	if _, err := c.m.Restart(t.Context(), "data"); err != nil {

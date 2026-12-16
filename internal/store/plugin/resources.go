@@ -29,11 +29,21 @@ const (
 	watchRetry = time.Minute
 )
 
-// ResourceSnapshot holds one complete value or an error, never a delta. The value is all that
-// its listener asked for: the declared result, or the fields it selected.
+// ResourceSnapshot is all that there is to know of a resource now, never a delta: its value and
+// how it is. The value is all that its listener asked for: the declared result, or the fields it
+// selected.
 type ResourceSnapshot struct {
+	// Data is the value. Beside an Err it is the last one that was read, which a watch has if the
+	// failure says nothing against it (pageapi.ErrorCode.KeepsValue). A single read never has both.
 	Data json.RawMessage
-	Err  error
+	// Err is why the value could not be read now, nil if it was.
+	Err error
+	// Cleared, beside an Err, is that there was an answer since the last value, and it was that
+	// there is none to have. Without it and without Data, nothing was ever read here, and who
+	// still has a value from before, as from the daemon that ran until now, may keep that one.
+	// Err alone does not tell the two apart: a slow listener misses the not-found before an
+	// unavailable.
+	Cleared bool
 }
 
 // there: something was read, or failed to be.
@@ -41,10 +51,24 @@ func (s ResourceSnapshot) there() bool { return s.Data != nil || s.Err != nil }
 
 // same: a page that has the one learns nothing from the other.
 func (s ResourceSnapshot) same(as ResourceSnapshot) bool {
-	if s.Err != nil && as.Err != nil {
-		return s.Err.Error() == as.Err.Error() && ReadErrorCode(s.Err) == ReadErrorCode(as.Err)
+	if (s.Err == nil) != (as.Err == nil) || s.Cleared != as.Cleared {
+		return false
 	}
-	return s.Err == nil && as.Err == nil && bytes.Equal(s.Data, as.Data)
+	if s.Err != nil && (s.Err.Error() != as.Err.Error() || ReadErrorCode(s.Err) != ReadErrorCode(as.Err)) {
+		return false
+	}
+	return bytes.Equal(s.Data, as.Data)
+}
+
+// after is what a watch that had last shows once a read has ended with s.
+func (s ResourceSnapshot) after(last ResourceSnapshot) ResourceSnapshot {
+	switch {
+	case s.Err == nil:
+		return s
+	case !ReadErrorCode(s.Err).KeepsValue():
+		return ResourceSnapshot{Err: s.Err, Cleared: true}
+	}
+	return ResourceSnapshot{Data: last.Data, Err: s.Err, Cleared: last.Cleared}
 }
 
 func (r pageRead) run(ctx context.Context) ResourceSnapshot {
@@ -135,8 +159,10 @@ type resourcePool struct {
 type resourceFeed struct {
 	revision uint64
 	cancel   context.CancelFunc
-	latest   ResourceSnapshot // the whole value
-	views    map[string]*resourceView
+	// latest is the whole value with how the last read ended. Every view is made from it, so that
+	// one that joins while nothing can be read has what the others have.
+	latest ResourceSnapshot
+	views  map[string]*resourceView
 	// reading: a read is under way. outdated: something changed since the last one started.
 	reading, outdated bool
 }
@@ -321,10 +347,11 @@ func (p *resourcePool) leave(key readKey, l listener) {
 	l.box.end()
 }
 
-// Caller holds the pool lock. A completed refresh supersedes a read
-// that started with an older cached value.
-func (f *resourceFeed) publish(next ResourceSnapshot) {
+// publish takes what a read ended with. Caller holds the pool lock. A completed refresh
+// supersedes a read that started with an older cached value.
+func (f *resourceFeed) publish(read ResourceSnapshot) {
 	f.revision++
+	next := read.after(f.latest)
 	if next.same(f.latest) {
 		return
 	}

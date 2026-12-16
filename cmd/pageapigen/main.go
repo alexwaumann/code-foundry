@@ -367,10 +367,17 @@ type mockField struct {
 type mockFileContent struct {
 	Operations map[string]mockOperation `json:"operations"`
 	Types      map[string]mockType      `json:"types"`
+	// KeepsValue are the codes that leave a watch its last value (ErrorCode.KeepsValue).
+	KeepsValue []pageapi.ErrorCode `json:"keepsValue"`
 }
 
 func mockOperations(ops []pageapi.Operation) mockFileContent {
 	out := mockFileContent{Operations: map[string]mockOperation{}, Types: map[string]mockType{}}
+	for _, code := range pageapi.ErrorCodes {
+		if code.KeepsValue() {
+			out.KeepsValue = append(out.KeepsValue, code)
+		}
+	}
 	for _, op := range ops {
 		var known mockOperation
 		if op.Result() != reflect.TypeFor[pageapi.None]() {

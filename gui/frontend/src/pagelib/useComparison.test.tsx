@@ -212,6 +212,27 @@ describe("useComparison", () => {
     expect(result.current).toMatchObject({ error: "No.", data: { files: [{ path: "a.ts" }] } });
   });
 
+  it("keeps what was while the checkout cannot be followed, and has nothing once it is gone", async () => {
+    const page = await openPage({ "a.ts": { base: "1", head: "2" } });
+    const result = compare(page);
+    await pass(20);
+    const say = (code: string, more: object = {}, data?: object) => {
+      act(() => { page.deliver("resource", { values: [...page.watches].map((id) => ({ id, result: { ok: false, error: code, code, ...data }, ...more })) }); });
+      return result.current;
+    };
+    expect(say("unavailable", {}, { data: { revision: "0" } })).toMatchObject({ code: "unavailable", data: { files: [{ path: "a.ts" }] } });
+    page.change({});
+    await pass(300); // a comparison is under way
+    expect(say("not-found", { cleared: true })).toMatchObject({ loading: false, code: "not-found" });
+    await pass(300);
+    expect(result.current.data).toBeUndefined();
+    expect(say("unavailable", { cleared: true }).data).toBeUndefined();
+    act(() => { page.change({}); });
+    await pass(300);
+    expect(result.current).toMatchObject({ data: { files: [{ path: "a.ts" }] } });
+    expect(result.current.error).toBeUndefined();
+  });
+
   it("tells a file that could not be read, and reads it again on request", async () => {
     const page = await openPage({ "a.ts": { base: "1", head: "2" } });
     const result = compare(page);

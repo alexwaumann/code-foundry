@@ -5,6 +5,8 @@ import "fmt"
 // ErrorCode says why a read or a watch failed, for a page that has to decide what to do
 // next. It comes beside the message, which is for people and may change. Pages are told to
 // treat a code they do not know as Failed, so one can be added.
+//
+// A code also decides what becomes of the value that a watch had before (KeepsValue).
 type ErrorCode string
 
 const (
@@ -31,6 +33,24 @@ const (
 
 // ErrorCodes are all of them.
 var ErrorCodes = []ErrorCode{Invalid, NotFound, Changed, Unavailable, TooLarge, TooMany, Failed}
+
+// KeepsValue reports what a watch that fails with c still shows: the last value that was read,
+// beside the error, or nothing. This is the one place that decides it, for whoever watches.
+//
+// The value goes if the failure is an answer about it: there is none (NotFound, which is also
+// what somebody gets who may not see it any more), the arguments name none (Invalid), it is of
+// something that is no longer current (Changed), or it is a new one that cannot be delivered, so
+// that the one from before is known to be wrong (TooLarge). It goes as well if nobody follows it
+// (TooMany). It then stays away, whatever else fails, until something is read again.
+//
+// It stays if there was no answer (Unavailable, Failed): nothing says that it is another one.
+func (c ErrorCode) KeepsValue() bool {
+	switch c {
+	case Invalid, NotFound, Changed, TooLarge, TooMany:
+		return false
+	}
+	return true // Unavailable, Failed, and a later one, which is treated as Failed
+}
 
 // Error is a provider's error with the code the page gets. Its text is the error's alone.
 type Error struct {

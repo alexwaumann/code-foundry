@@ -1599,6 +1599,17 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   and a bundled plugin has no operation of its own (`private_door_test.go`). A trusted HTML
   file's events about threads, projects and workspaces carry what the reads answer. A page
   is told a failure's sentence and its code (`PageErrorText`); the log has the whole error.
+* **What a watch shows when a read fails.** The feed has the last good value and the error apart
+  (`ResourceSnapshot`), and every watch is sent the two as one pair, whenever it joined and
+  whatever it selects, so no client has to remember or to judge. `ErrorCode.KeepsValue`
+  (`pluginsdk/pageapi/errors.go`) is the one place that says which codes leave the value: those
+  without an answer (`unavailable`, `failed`). After any other, such as `not-found`, which is also
+  what lost access gives, it is gone and stays gone through later failures until a read succeeds. A
+  selection over the limit loses its own value alone. The value goes with the feed when the last
+  watch leaves. A message without a value says whether there is none to show (`cleared`) or the daemon
+  does not know, because it has only just started: in the second case, and while the window
+  itself says that the daemon is away, a page, the window and `data watch` keep what they had.
+  A watch that ended or was refused shows nothing.
 * **The same data without a page** (`data.go`). A plugin's backend reads and watches those
   resources with the SDK's `Read` and `Watch` (`data/read`, `data/watch`, `data/next`), and
   anybody at the command line with `data read` and `data watch` (`DataService.Watch`). They join

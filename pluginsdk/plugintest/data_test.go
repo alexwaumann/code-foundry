@@ -99,6 +99,22 @@ func TestWatchData(t *testing.T) {
 	if u := next(t, titles); u.Value.PullRequests[0].Title != "Second" {
 		t.Fatalf("%+v", u)
 	}
+	// A failure leaves the value, unless it says that there is none. A read never has both.
+	fake.SetData(plugintest.DataError(pageapi.PRBranch, branch, pageapi.Unavailable, "offline"))
+	if u := next(t, titles); pageapi.CodeOf(u.Err) != pageapi.Unavailable || !u.Kept || u.Value.PullRequests[0].Title != "Second" || u.Value.PullRequests[0].HeadSHA != "" {
+		t.Fatalf("offline: %+v", u)
+	}
+	if v, err := pluginsdk.Read(ctx, h, pageapi.PRBranch, branch); pageapi.CodeOf(err) != pageapi.Unavailable || len(v.PullRequests) > 0 {
+		t.Fatalf("a read offline: %+v %v", v, err)
+	}
+	fake.SetData(plugintest.DataError(pageapi.PRBranch, branch, pageapi.NotFound, "gone"))
+	if u := next(t, titles); pageapi.CodeOf(u.Err) != pageapi.NotFound || u.Kept || len(u.Value.PullRequests) > 0 {
+		t.Fatalf("gone: %+v", u)
+	}
+	fake.SetData(plugintest.DataError(pageapi.PRBranch, branch, pageapi.Unavailable, "offline"))
+	if u := next(t, titles); pageapi.CodeOf(u.Err) != pageapi.Unavailable || u.Kept || len(u.Value.PullRequests) > 0 {
+		t.Fatalf("offline after it was gone: %+v", u)
+	}
 	if w := fake.DataWatches(); len(w) != 1 || w[0].Resource != "pr.branch" {
 		t.Fatalf("the plugin watches %+v", w)
 	}

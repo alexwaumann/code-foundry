@@ -115,7 +115,7 @@ first view first. An error from the factory or from `Act` is shown to the user
 | `events/unsubscribe` | request | `{subscription}` → `{}` | `Unsubscribe` |
 | `data/read` | request | `{resource, args, select}` → `{data}` (capability `data`, as the next three; `reads.md`) | `Read` |
 | `data/watch` / `unwatch` | request | `{resource, args, select}` → `{watch}`; `{watch}` → `{}` | `Watch` |
-| `data/next` | request | `{watch}` → `{data}` or `{error, code}`: answered once the watch has a value it has not given yet, with the newest. Ask again after each | `Watch` |
+| `data/next` | request | `{watch}` → `{data}` or `{error, code, data?}` (`data` is then the last good value, still to be shown): answered once the watch has a value it has not given yet, with the newest. Ask again after each | `Watch` |
 | `session/setEnvironment` | request | `{env, pathPrepend, addDirs, scope}` → `{applied, issues}` | `SetEnvironment` |
 | `thread/create` | request | `{title, cwd, projectId, addDirs, env, model, effort, permissionMode, prompt}` → `{threadId}` | `CreateThread` |
 | `thread/send` / `archive` / `list` | request | `{threadId, text}`; `{threadId}`; `{}` → `{threads: [PluginThread]}` | `SendThread`, `ArchiveThread`, `Threads` |

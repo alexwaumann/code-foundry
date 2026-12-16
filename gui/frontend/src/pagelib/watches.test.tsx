@@ -1,4 +1,4 @@
-import { cleanup, render, renderHook } from "@testing-library/react";
+import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { Profiler, StrictMode, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadSDK } from "./testSDK";
@@ -23,7 +23,10 @@ async function load() {
   const sdk = await loadSDK();
   const ids = () => sdk.sent("watchResource").map(m => m.id as number);
   const say = (...values: [id: number | undefined, data: unknown][]) => { sdk.deliver("resource", { values: values.map(([id, data]) => ({ id, result: { ok: true, data } })) }); };
-  const fail = (id: number | undefined, code: string, ended?: boolean) => { sdk.deliver("resource", { values: [{ id, result: { ok: false, error: code, code }, ended }] }); };
+  const fail = (id: number | undefined, code: string, more: { data?: unknown; ended?: true; cleared?: true } = {}) => {
+    const { data, ...rest } = more;
+    sdk.deliver("resource", { values: [{ id, result: { ok: false, error: code, code, ...(data !== undefined && { data }) }, ...rest }] });
+  };
   const watch = (listener: (value: unknown) => void, of: object = args, select?: string[]) => sdk.view.watch("pr.detail", of as typeof args, listener, { select } as never);
   return { ...sdk, ids, say, fail, watch };
 }
@@ -147,14 +150,65 @@ it("asks again for a watch that the host gave up, once somebody else wants it", 
   const { useResource, ids, say, fail, watch } = await open();
   const first = renderHook(() => useResource("pr.detail", args));
   say([1, "a"]);
-  fail(1, "failed", true);
-  expect(first.result.current).toEqual({ loading: false, data: "a", error: "failed", code: "failed" });
+  fail(1, "failed", { ended: true });
+  // Nobody follows the value any more.
+  expect(first.result.current).toEqual({ loading: false, error: "failed", code: "failed" });
   const listener = vi.fn();
   watch(listener);
   expect(ids()).toEqual([1, 2]);
   say([2, "a"]);
   expect(listener.mock.calls).toEqual([[{ ok: true, data: "a" }]]);
   expect(first.result.current).toEqual({ loading: false, data: "a" });
+});
+
+it("shows the last value beside a failure until that is cleared, and hands both to whoever comes later", async () => {
+  const { useResource, ids, say, fail, watch } = await open();
+  const { result } = renderHook(() => useResource("pr.detail", args));
+  const heard = vi.fn();
+  watch(heard);
+  const last = () => heard.mock.calls.at(-1)?.[0] as unknown;
+  say([ids()[0], { title: "a" }]);
+  const { data } = result.current;
+
+  // As the daemon has it, and as this window says it while the daemon is away.
+  for (const more of [{ data: { title: "a" } }, {}]) {
+    fail(ids()[0], "unavailable", more);
+    expect(result.current).toEqual({ loading: false, data: { title: "a" }, error: "unavailable", code: "unavailable" });
+    expect(result.current.data).toBe(data);
+    expect(last()).toEqual({ ok: false, error: "unavailable", code: "unavailable", data: { title: "a" } });
+  }
+  const joined = vi.fn();
+  watch(joined);
+  expect(renderHook(() => useResource("pr.detail", args)).result.current).toBe(result.current);
+  await settled();
+  expect(joined.mock.calls).toEqual([[last()]]);
+
+  // The daemon may say the last failure alone, so it says itself that there is no value.
+  fail(ids()[0], "unavailable", { cleared: true });
+  const none = { loading: false, error: "unavailable", code: "unavailable" };
+  expect(result.current).toEqual(none);
+  expect(last()).toEqual({ ok: false, error: "unavailable", code: "unavailable" });
+  fail(ids()[0], "unavailable");
+  expect(result.current).toEqual(none);
+  say([ids()[0], { title: "a" }]);
+  expect(result.current).toEqual({ loading: false, data: { title: "a" } });
+});
+
+it("has what was missed if it begins with a failure", async () => {
+  const { useResource, ids, fail } = await open();
+  const { result } = renderHook(() => useResource("pr.detail", args));
+  fail(ids()[0], "unavailable", { data: "a" });
+  expect(result.current).toEqual({ loading: false, data: "a", error: "unavailable", code: "unavailable" });
+});
+
+it("has nothing of another target beside a failure", async () => {
+  const { useResource, ids, say, fail, deliver, view } = await open();
+  const { result } = renderHook(() => useResource("pr.detail", args));
+  say([ids()[0], "a"]);
+  deliver("snapshot", { ...snap, instance: "other" });
+  await act(() => vi.waitFor(() => { expect(view.getSnapshot()?.instance).toBe("other"); expect(ids()).toHaveLength(2); }));
+  act(() => { fail(ids()[1], "unavailable"); });
+  expect(result.current).toEqual({ loading: false, error: "unavailable", code: "unavailable" });
 });
 
 it("takes the first value of each watch for a picture, and no other", async () => {
@@ -230,8 +284,13 @@ it("has one thread, null until it is known and undefined where there is none", a
   expect(result.current).toEqual({ id: "a", name: "One" });
   fail(ids()[0], "unavailable");
   expect(result.current).toEqual({ id: "a", name: "One" });
-  fail(ids()[0], "not-found");
+  fail(ids()[0], "not-found", { cleared: true });
   expect(result.current).toBeUndefined();
+  // That it cannot be asked for now does not bring it back.
+  fail(ids()[0], "unavailable", { cleared: true });
+  expect(result.current).toBeNull();
+  say([ids()[0], { id: "a", name: "One" }]);
+  expect(result.current).toEqual({ id: "a", name: "One" });
   rerender("b");
   expect(result.current).toBeNull();
 });

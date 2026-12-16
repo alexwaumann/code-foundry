@@ -183,7 +183,12 @@ export interface ReadOptions<P extends string = never> extends SelectOptions<P> 
 }
 
 export type PageResources = Pick<ReadTypes, WatchName>;
-export type ResourceResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: PageErrorCode; revoked?: boolean };
+/**
+ * What a watch calls back with. A failure has the last value as `data` too, for as long as nothing
+ * says that it is wrong, as while the user is offline: show both. Without it there is nothing to
+ * show, also not what an earlier call had.
+ */
+export type ResourceResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: PageErrorCode; revoked?: boolean; data?: T };
 
 /** Each entry pairs the accepted arguments with the command's JSON result. */
 export type PageReads = { [K in keyof ReadTypes]: [Call<K, [options?: AbortSignal | ReadOptions]>, ReadTypes[K][1]] };
@@ -393,8 +398,11 @@ export function useView<Model = ViewContext, Location = ViewLocation>(): Snapsho
 }
 
 /**
- * A new key starts empty. A transient error preserves the last value for
- * the same key. Pass null to suspend a subscription.
+ * A new key starts empty. Pass null to suspend a subscription.
+ *
+ * `data` beside an `error` is the last value, which is there for as long as nothing says that it is
+ * wrong, as while the user is offline. It goes once the thing is gone or not for the user to see,
+ * and stays away until something is read again.
  *
  * Components that ask for the same resource, arguments and fields share one watch and the same
  * `data`, so never change it in place. Whatever fields each of them selects, all show a change of
@@ -475,7 +483,7 @@ export function useThreads(): readonly ThreadSummary[] | null {
   return useMemo(() => open && closed ? [...new Map([...open, ...closed].map(thread => [thread.id, thread])).values()] : null, [open, closed]);
 }
 
-/** One thread with all its fields. Null while loading, undefined if absent. */
+/** One thread with all its fields. Null while it is not known, undefined if absent. */
 export function useThread(id: string | undefined): ThreadSummary | null | undefined {
   const { data, code } = useResource("thread.get", id ? { id } : null);
   const connected = useSyncExternalStore(client.observe, () => view.getSnapshot() !== null);

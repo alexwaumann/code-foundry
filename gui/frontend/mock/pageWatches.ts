@@ -2,17 +2,17 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { ChangePageWatchesRequest, PageWatch } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageReadFailed } from "./pageReadFailed";
-import { pageFailureOf, watchWhole, type PageCaller } from "./pageResources";
+import { pageFailureOf, selectedOf, watchWhole, type PageCaller, type Whole } from "./pageResources";
 import { declaredArgs, declaredSelection } from "./pageResults";
 import type { World } from "./world";
 
 /** resources.go maxWatches. */
 const maxWatches = 1000;
 
-interface Value { id: bigint; dataJson?: string; error?: string; code?: string; refused?: boolean }
+interface Value { id: bigint; dataJson?: string; error?: string; code?: string; cleared?: boolean; refused?: boolean }
 interface Watch { id: bigint; feed: Feed; selected: (value: unknown) => unknown; said?: string }
 /** One resource with its arguments, read once for all of the page's watches of it. */
-interface Feed { key: string; stop: AbortController; watches: Set<Watch>; latest?: { value: unknown } | { error: string; code: string } }
+interface Feed { key: string; stop: AbortController; watches: Set<Watch>; latest?: Whole }
 
 const sessions = new WeakMap<World, Map<string, Session>>();
 const sessionsOf = (world: World) => {
@@ -74,8 +74,8 @@ class Session {
     }
   }
 
-  private tell(watch: Watch, read: NonNullable<Feed["latest"]>) {
-    const value = "error" in read ? read : { dataJson: JSON.stringify(watch.selected(read.value)) };
+  private tell(watch: Watch, whole: Whole) {
+    const value = selectedOf(whole, watch.selected);
     const said = JSON.stringify(value);
     if (said === watch.said) return;
     watch.said = said;

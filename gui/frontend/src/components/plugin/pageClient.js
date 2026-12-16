@@ -367,12 +367,12 @@
   /** @typedef {{loading: boolean, data?: unknown, error?: string, code?: import("../../pagelib/view").PageErrorCode}} WatchState */
   /** @typedef {(value: Reply) => void} Listener */
   /**
-   * One watch of the host. `last` is what it said last, and `state` that for useResource: an error
-   * leaves the data there. `ended`: the host has given it up, and says nothing more under this id.
+   * One watch of the host. `last` is what it said last, and `state` the same for useResource.
+   * `ended`: the host has given it up, and says nothing more under this id.
    * `stale`: said for the last target, so it is nothing to begin with for who comes now.
    * @typedef {{id: number, key: string, name: string, args: object, select: unknown, listeners: Set<{hear: Listener}>, last?: Reply, state?: WatchState, ended?: boolean, stale?: boolean}} Watch
    */
-  /** @typedef {{id: number, result: Reply & {revoked?: boolean}, ended?: boolean}} Told */
+  /** As WatchTold (pageWatches.ts), where it says what becomes of the data of a watch that fails. @typedef {{id: number, result: Reply & {revoked?: boolean}, ended?: boolean, cleared?: boolean}} Told */
   /** @type {Map<string, Watch>} */
   const watches = new Map();
   /** @type {Map<number, Watch>} */
@@ -410,24 +410,24 @@
   function told(values) {
     /** @type {[{hear: Listener}, Reply][]} */
     const hearing = [];
-    for (const { id, result, ended } of values) {
+    for (const { id, result, ended, cleared } of values) {
       const at = resources.get(id);
       loading.delete("resource:" + String(id));
       // A picture is of one value of each.
       if (!at || (capture && at.last)) continue;
-      at.ended = !!ended;
-      at.stale = false;
       const { state } = at;
-      const { ok, data, error, code, revoked } = result;
+      const { ok, error, code, revoked } = result;
+      let { data } = result;
+      // What the last target had is none of this one's.
+      if (!ok && data === undefined && !ended && !cleared && !revoked && !at.stale) data = state?.data;
       // A watch that starts again, as after a time behind another tab, gives its value again. An
       // equal one is the same object, so that no component renders for it.
-      if (ok && state?.data !== undefined && sameJson(state.data, data)) {
-        at.last = { ...result, data: state.data };
-        if (state.error !== undefined) at.state = { loading: false, data: state.data };
-      } else {
-        at.last = result;
-        if (ok) at.state = { loading: false, data };
-        else if (state?.error !== error || state?.code !== code || revoked) at.state = { ...(revoked ? {} : state), loading: false, error, code };
+      if (state?.data !== undefined && sameJson(state.data, data)) data = state.data;
+      at.ended = !!ended;
+      at.stale = false;
+      at.last = data === undefined ? result : { ...result, data };
+      if (!state || state.data !== data || state.error !== error || state.code !== code) {
+        at.state = { loading: false, ...(data !== undefined && { data }), ...(!ok && { error, code }) };
       }
       for (const listener of at.listeners) hearing.push([listener, at.last]);
     }
@@ -735,8 +735,8 @@
           return shown;
         },
         subscribe: notify => listen(key, value => {
-          // Refused before there was a watch.
-          if (!watches.has(key)) shown = { ...shown, loading: false, error: value.error, code: value.code };
+          // Refused before there was a watch, so nobody follows what it had before.
+          if (!watches.has(key)) shown = { loading: false, error: value.error, code: value.code };
           notify();
         }),
       };

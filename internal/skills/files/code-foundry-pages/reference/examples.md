@@ -8,8 +8,8 @@ with `code-foundry help <verb>` and its JSON with `--json` before you change the
 with actions, a dashboard or a board is React with `@cf/ui` (the first, and `react.md`);
 plain HTML is for something small (the others).
 
-What they all do: every `cf.watch` shows the `error` of a result that is not `ok`, and keeps the
-last data;
+What they all do: every `cf.watch` shows the `error` of a result that is not `ok`, and the `data`
+it has, which is then the last one that may still be right;
 every `cf.run` is caught and its message shown where it happened; a decline (`declined`)
 is the user's no, shown muted with the button back, never in the error colour; a success
 is said in the page's own words from `json`, never the CLI's `text` sentence.
@@ -77,8 +77,8 @@ in flight or a decline stays on its row while the list updates.
     const [dash, setDash] = useState<{ authenticated: boolean; authored: PR[] } | null>(null);
     const [error, setError] = useState("");
     useEffect(() => cf.watch("pr.dashboard", {}, (r) => {
-      if (r.ok) setDash(r.data);
-      setError(r.ok ? "" : r.error); // the last list stays
+      setDash(r.data ?? null); // after a failure the last list, while it may be right
+      setError(r.ok ? "" : r.error);
     }, { select: FIELDS }), []);
     const prs = [...(dash?.authored ?? [])].sort(byKey);
     return (
@@ -128,8 +128,8 @@ A single number that follows the app needs no React: plain DOM and the theme's c
   const err = document.getElementById("err");
   cf.watch("pr.dashboard", {}, (r) => {
     err.hidden = r.ok;
-    if (!r.ok) { err.textContent = r.error; return; }
-    n.textContent = r.data.authored.filter((pr) => pr.checks?.state === "CHECK_ROLLUP_STATE_SUCCESS" && !pr.draft).length;
+    err.textContent = r.ok ? "" : r.error;
+    n.textContent = r.data ? r.data.authored.filter((pr) => pr.checks?.state === "CHECK_ROLLUP_STATE_SUCCESS" && !pr.draft).length : "–";
   }, { select: ["authored.checks.state", "authored.draft"] });
 </script>
 ```

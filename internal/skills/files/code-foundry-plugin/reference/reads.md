@@ -60,15 +60,17 @@ it is, and send its own `headSha` with a merge or a review. Tell pull requests a
 
 ```js
 const stop = cfView.watch("pr.dashboard", {}, result => {
-  if (!result.ok) return showError(result.error)
-  renderQueue(result.data.reviewRequested)
+  showError(result.ok ? "" : result.error)
+  renderQueue(result.data?.reviewRequested) // without data there is none to show
 }, { select: ["reviewRequested.url", "reviewRequested.title"] })
 // Call stop() when leaving the queue.
 ```
 
-Each successful update is a complete value. Keep the last good value across
-transient errors. Stop watching targets you no longer display. For React, import `useResource`
-from `@cf/view`.
+Each update is complete: show the `data` it has, and nothing from before if it has none. A
+watch that fails has the last good value as `data` beside `error` while that may still be right,
+as when the user goes offline ([which codes](#why-a-read-failed)). So do not keep a copy for it.
+Stop watching targets you no longer display. For React, import `useResource` from `@cf/view`: its
+`data` and `error` are the same two.
 
 ```tsx
 function Title({ target }) {
@@ -210,10 +212,16 @@ app may have more: treat one you do not know as `failed`.
 | `invalid` | The arguments cannot be right, or `select` has a path that the result does not. | Fix the call. It fails again as it is. |
 | `not-found` | Nothing is there, or the account may not see it. | Show that. |
 | `changed` | A pinned value, such as a head commit, is no longer current. | Read it again and start over. |
-| `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Keep the last good value. A watch tries again by itself, within about a minute. Make a single read again later. |
+| `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Show `error`, and a watch's `data` with it. A watch tries again by itself, within about a minute. Make a single read again later. |
 | `too-large` | The result is over the host's limit, or GitHub does not write a patch this large ("pr.diff"). | Ask for less: only what you `select` counts. For the patch, link to the pull request on GitHub. |
 | `too-many` | The page has 1000 watches already, and this one did not start. (A backend may have 128, a thread in a terminal 64.) | Watch only what is in view. It starts when the component mounts again, or with another `watch`. |
-| `failed` | Anything else. | Show `error`. |
+| `failed` | Anything else. | Show `error`, and a watch's `data` with it. |
+
+With `unavailable` and `failed` a watch has the last good value as `data`, if it ever had one: there
+was no answer, so nothing says that it is wrong. With every other code it has none, and a later
+`unavailable` does not bring it back: only a successful read does. So a pull request that the user
+may not see any more is gone from the page, also while the app is offline. With `too-large` only
+the watches whose own selection is too large lose it. A failed `read` never has `data`.
 
 `code` can be missing: an older app sends none, and neither does a read you cancelled.
 Only reads and watches have one. For an action use `reason`.
@@ -245,11 +253,10 @@ Init: func(_ context.Context, h *pluginsdk.Host) error {
 	}
 	go func() {
 		for u := range updates {
-			if u.Err != nil { // the watch goes on: keep what you have
-				h.Log().Warn("no pull requests", "code", pageapi.CodeOf(u.Err), "err", u.Err)
-				continue
+			if u.Err != nil { // the watch goes on
+				h.Log().Warn("cannot read the pull requests", "code", pageapi.CodeOf(u.Err), "err", u.Err)
 			}
-			render(u.Value.PullRequests)
+			render(u.Value.PullRequests, u.Err) // the last ones if u.Kept, none with any other error
 		}
 	}()
 	return nil
@@ -257,6 +264,8 @@ Init: func(_ context.Context, h *pluginsdk.Host) error {
 ```
 
 - An update is the whole value. A slow receiver misses values in between, never the newest.
+- With an `Err`, `Kept` says that `Value` is the last good one and still to be shown. Without it
+  `Value` is empty: drop what you had.
 - A watch ends, and its channel closes, with its context. Cancel it when the surface it is for
   closes. A plugin has at most 128 at a time, each until its channel closes; one more is refused
   with `too-many`.
@@ -283,3 +292,5 @@ code-foundry data watch git.worktrees --args '{"projectId":"…"}' --select work
 interrupted, and goes on when the daemon restarts. A thread that the arguments leave out is the
 one you run in. A failure prints its code on stderr and exits 1, or 2 for `invalid`. With
 `--json` it is also `{"error":…,"code":…}` on stdout, and a value of `data watch` is `{"data":…}`.
+A line of `data watch --json` with an `error` has the last good value as `data` too, as a page's
+watch does.

@@ -66,7 +66,7 @@ func TestResourceWatch(t *testing.T) {
 	wantValue(t, "the second page", second, 1)
 	e.touch("topic")
 	for _, ch := range []<-chan plugin.ResourceSnapshot{first, second} {
-		wantFailure(t, snapshot(t, ch), pageapi.Failed, "temporary outage")
+		wantKept(t, snapshot(t, ch), `{"n":1}`, pageapi.Failed, "temporary outage")
 	}
 	w.cancel()
 	waitClosed(t, second)

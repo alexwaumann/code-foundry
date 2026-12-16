@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/data.proto.
  */
 export const file_codefoundry_v1_data: GenFile = /*@__PURE__*/
-  fileDesc("Chljb2RlZm91bmRyeS92MS9kYXRhLnByb3RvEg5jb2RlZm91bmRyeS52MSJaChBXYXRjaERhdGFSZXF1ZXN0EhAKCHJlc291cmNlGAEgASgJEhEKCWFyZ3NfanNvbhgCIAEoCRIOCgZzZWxlY3QYAyADKAkSEQoJdGhyZWFkX2lkGAQgASgJIncKEVdhdGNoRGF0YVJlc3BvbnNlEhEKCWRhdGFfanNvbhgBIAEoCRINCgVlcnJvchgCIAEoCRIMCgRjb2RlGAMgASgJEjIKCWhlYXJ0YmVhdBgEIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdDJdCgtEYXRhU2VydmljZRJOCgVXYXRjaBIgLmNvZGVmb3VuZHJ5LnYxLldhdGNoRGF0YVJlcXVlc3QaIS5jb2RlZm91bmRyeS52MS5XYXRjaERhdGFSZXNwb25zZTABQsEBChJjb20uY29kZWZvdW5kcnkudjFCCURhdGFQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_heartbeat]);
+  fileDesc("Chljb2RlZm91bmRyeS92MS9kYXRhLnByb3RvEg5jb2RlZm91bmRyeS52MSJaChBXYXRjaERhdGFSZXF1ZXN0EhAKCHJlc291cmNlGAEgASgJEhEKCWFyZ3NfanNvbhgCIAEoCRIOCgZzZWxlY3QYAyADKAkSEQoJdGhyZWFkX2lkGAQgASgJIogBChFXYXRjaERhdGFSZXNwb25zZRIRCglkYXRhX2pzb24YASABKAkSDQoFZXJyb3IYAiABKAkSDAoEY29kZRgDIAEoCRIyCgloZWFydGJlYXQYBCABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQSDwoHY2xlYXJlZBgFIAEoCDJdCgtEYXRhU2VydmljZRJOCgVXYXRjaBIgLmNvZGVmb3VuZHJ5LnYxLldhdGNoRGF0YVJlcXVlc3QaIS5jb2RlZm91bmRyeS52MS5XYXRjaERhdGFSZXNwb25zZTABQsEBChJjb20uY29kZWZvdW5kcnkudjFCCURhdGFQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_heartbeat]);
 
 /**
  * @generated from message codefoundry.v1.WatchDataRequest
@@ -57,12 +57,14 @@ export const WatchDataRequestSchema: GenMessage<WatchDataRequest> = /*@__PURE__*
  */
 export type WatchDataResponse = Message<"codefoundry.v1.WatchDataResponse"> & {
   /**
+   * The value. With error it is the last one that was read, if that still stands.
+   *
    * @generated from field: string data_json = 1;
    */
   dataJson: string;
 
   /**
-   * Why there is no value now, and beside it one of pageapi.ErrorCodes.
+   * Why the value cannot be read now, and beside it one of pageapi.ErrorCodes.
    *
    * @generated from field: string error = 2;
    */
@@ -79,6 +81,14 @@ export type WatchDataResponse = Message<"codefoundry.v1.WatchDataResponse"> & {
    * @generated from field: codefoundry.v1.StreamHeartbeat heartbeat = 4;
    */
   heartbeat?: StreamHeartbeat | undefined;
+
+  /**
+   * Set with error, and then without data_json: there is no value to have, also not one from
+   * before this watch. Without both, this daemon has not read one yet.
+   *
+   * @generated from field: bool cleared = 5;
+   */
+  cleared: boolean;
 };
 
 /**

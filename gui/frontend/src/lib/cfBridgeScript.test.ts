@@ -1001,6 +1001,33 @@ describe("bridge.js: cf.read and cf.watch", () => {
     expect((latest.title as { data: unknown }).data).toBe(before.data);
   });
 
+  it("gives the last value with a failure until that is cleared or the watch is over, also to one that joins", async () => {
+    const h = open();
+    const [a, b] = [vi.fn(), vi.fn()];
+    h.cf.watch("git.changes", {}, a);
+    await flush();
+    const say = (result: object, more: object = {}) => {
+      h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: h.sent("cf:watch").at(-1)?.id, result, ...more }] });
+      return a.mock.calls.at(-1)?.[0] as { data?: unknown };
+    };
+    const offline = { ok: false, code: "unavailable", error: "offline" };
+    const value = { revision: "1" };
+    const { data } = say(ok(value));
+    // From the daemon, and from the app while the daemon is away.
+    for (const failure of [{ ...offline, data: { ...value } }, { ...offline }]) {
+      const heard = say(failure);
+      expect(heard).toEqual({ ...offline, data: value });
+      expect(heard.data).toBe(data);
+    }
+    h.cf.watch("git.changes", {}, b);
+    await flush();
+    expect(b.mock.calls).toEqual([[{ ...offline, data: value }]]);
+    expect(say({ ...offline }, { cleared: true })).toEqual(offline);
+    expect(say({ ...offline })).toEqual(offline);
+    expect(say(ok(value))).toEqual(ok(value));
+    expect(say({ ok: false, error: "untrusted", revoked: true }, { ended: true })).toEqual({ ok: false, error: "untrusted", revoked: true });
+  });
+
   it("asks again only for a watch that the app says is over", async () => {
     const h = open();
     const failed = { ok: false, code: "unavailable", error: "offline" };

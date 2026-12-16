@@ -9562,5 +9562,9 @@
         }
       ]
     }
-  }
+  },
+  "keepsValue": [
+    "unavailable",
+    "failed"
+  ]
 }

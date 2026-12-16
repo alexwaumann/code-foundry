@@ -33,9 +33,9 @@
  * - `{ type: "cf:result", id, ok: true, result: { text, json } }`, or
  *   `{ type: "cf:result", id, ok: false, error: { code, message } }`; a fetch's ok result
  *   is `{ status, statusText, headers, body, url }`, whatever the status
- * - `{ type: "cf:resource", values: [{ id, result, ended? }] }`: a read's answer, or what watches
- *   have now, as cfView.read and cfView.watch give it: `{ ok: true, data }` or
- *   `{ ok: false, code, error }`. All that one change concerns is in one message, so that the page
+ * - `{ type: "cf:resource", values: [{ id, result, ended?, cleared? }] }`: a read's answer, or what
+ *   watches have now, as cfView.read and cfView.watch give it: `{ ok: true, data }` or
+ *   `{ ok: false, code, error, data? }` (`cleared`: ResourceValue). All that one change concerns is in one message, so that the page
  *   can draw it at once. `ended`: nothing more comes for that watch
  * - `{ type: "cf:pending", id, reason: "confirm" }`: the run waits on the user (its confirm
  *   dialog is open or queued), so the page stops its clock; `{ type: "cf:resume", id }`
@@ -373,11 +373,12 @@ export function errorResult(id: CallId, error: BridgeError, declined?: { message
     : { type: "cf:result", id, ok: false, error };
 }
 
-/** A read's answer, or what a watch has now. `ended`: the watch is over. */
+/** A read's answer, or what a watch has now. `ended`: the watch is over. `cleared`: as in WatchTold (components/plugin/pageWatches.ts). */
 export interface ResourceValue {
   id: CallId;
   result: ArtifactResult;
   ended?: true;
+  cleared?: true;
 }
 
 export interface ResourceMessage {

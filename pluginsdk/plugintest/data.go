@@ -40,7 +40,8 @@ func DataOf[A, R any](resource pageapi.Readable[A, R], args A, value R) Data {
 	return Data{key: keyOf(resource, args), value: pluginsdk.DataValue{Data: raw}}
 }
 
-// DataError makes resource fail for args.
+// DataError makes resource fail for args. As in the app, a watch keeps the value from before
+// beside a failure that says nothing against it (pluginsdk.Update.Kept), and no read has it.
 func DataError[A, R any](resource pageapi.Readable[A, R], args A, code pageapi.ErrorCode, text string) Data {
 	return Data{key: keyOf(resource, args), value: pluginsdk.DataValue{Error: text, Code: code}}
 }
@@ -71,7 +72,11 @@ func (h *Host) SetData(d Data) {
 		if h.data.values == nil {
 			h.data.values = map[dataKey]pluginsdk.DataValue{}
 		}
-		h.data.values[d.key] = d.value
+		v := d.value
+		if v.Error != "" && v.Code.KeepsValue() {
+			v.Data = h.data.values[d.key].Data
+		}
+		h.data.values[d.key] = v
 	})
 }
 
@@ -179,7 +184,7 @@ func (h *Host) dataOf(p pluginsdk.DataParams) pluginsdk.DataValue {
 	if !ok {
 		return pluginsdk.DataValue{Code: pageapi.NotFound, Error: fmt.Sprintf("plugintest has no %s for %s: give it with SetData", p.Resource, p.Args)}
 	}
-	if v.Error != "" || len(p.Select) == 0 {
+	if v.Data == nil || len(p.Select) == 0 {
 		return v
 	}
 	var whole any
@@ -190,7 +195,7 @@ func (h *Host) dataOf(p pluginsdk.DataParams) pluginsdk.DataValue {
 	if err != nil {
 		return pluginsdk.DataValue{Code: pageapi.Failed, Error: err.Error()}
 	}
-	return pluginsdk.DataValue{Data: raw}
+	return pluginsdk.DataValue{Data: raw, Error: v.Error, Code: v.Code}
 }
 
 // selected is what paths name of v. "" is all of it.

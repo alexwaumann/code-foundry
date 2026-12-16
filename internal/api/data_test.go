@@ -44,6 +44,7 @@ func (f *fakeData) WatchData(_ context.Context, c plugin.DataCall) (<-chan plugi
 func TestWatchData(t *testing.T) {
 	f := &fakeData{values: []plugin.ResourceSnapshot{
 		{Data: json.RawMessage(`{"n":1}`)}, {Err: pageapi.Errorf(pageapi.Unavailable, "offline")}, {Data: json.RawMessage(`{"n":2}`)},
+		{Data: json.RawMessage(`{"n":2}`), Err: pageapi.Errorf(pageapi.Unavailable, "offline")}, {Err: pageapi.Errorf(pageapi.NotFound, "gone"), Cleared: true},
 	}}
 	r := NewData(f).Route()
 	srv := httptest.NewServer(r.Handler)
@@ -66,7 +67,7 @@ func TestWatchData(t *testing.T) {
 		}
 		return got, s.Err()
 	}
-	want := []string{`{"n":1}`, "unavailable: offline", `{"n":2}`}
+	want := []string{`{"n":1}`, "unavailable: offline", `{"n":2}`, `unavailable: offline {"n":2}`, "not-found: gone cleared"}
 	if got, err := watch(); err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %q %v, want %q", got, err, want)
 	}

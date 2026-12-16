@@ -11,7 +11,11 @@ interface Field { name: string; type: string; optional?: boolean; empty?: boolea
 const declared = JSON.parse(readFileSync(new URL("./gen/page-operations.json", import.meta.url), "utf8")) as {
   operations: Record<string, { result?: string; was?: Record<string, string> }>;
   types: Record<string, { fields?: Field[]; values?: string[] }>;
+  keepsValue: string[];
 };
+
+/** pageapi.ErrorCode.KeepsValue: whether a watch that fails with the code still has its last value. */
+export const keepsValue = (code: string) => declared.keepsValue.includes(code);
 
 /** The manager's check of a page's arguments (internal/store/plugin provider.go decodeArgs). `thread` is the caller's own, if it is in one. */
 export function declaredArgs(name: string, json: string, thread = ""): Record<string, unknown> {

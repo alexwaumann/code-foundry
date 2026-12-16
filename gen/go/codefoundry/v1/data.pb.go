@@ -93,13 +93,17 @@ func (x *WatchDataRequest) GetThreadId() string {
 }
 
 type WatchDataResponse struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	DataJson string                 `protobuf:"bytes,1,opt,name=data_json,json=dataJson,proto3" json:"data_json,omitempty"`
-	// Why there is no value now, and beside it one of pageapi.ErrorCodes.
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The value. With error it is the last one that was read, if that still stands.
+	DataJson string `protobuf:"bytes,1,opt,name=data_json,json=dataJson,proto3" json:"data_json,omitempty"`
+	// Why the value cannot be read now, and beside it one of pageapi.ErrorCodes.
 	Error string `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
 	Code  string `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
 	// Nothing but that the stream is alive. The first message is one: the watch is there.
-	Heartbeat     *StreamHeartbeat `protobuf:"bytes,4,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
+	Heartbeat *StreamHeartbeat `protobuf:"bytes,4,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
+	// Set with error, and then without data_json: there is no value to have, also not one from
+	// before this watch. Without both, this daemon has not read one yet.
+	Cleared       bool `protobuf:"varint,5,opt,name=cleared,proto3" json:"cleared,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -162,6 +166,13 @@ func (x *WatchDataResponse) GetHeartbeat() *StreamHeartbeat {
 	return nil
 }
 
+func (x *WatchDataResponse) GetCleared() bool {
+	if x != nil {
+		return x.Cleared
+	}
+	return false
+}
+
 var File_codefoundry_v1_data_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_data_proto_rawDesc = "" +
@@ -171,12 +182,13 @@ const file_codefoundry_v1_data_proto_rawDesc = "" +
 	"\bresource\x18\x01 \x01(\tR\bresource\x12\x1b\n" +
 	"\targs_json\x18\x02 \x01(\tR\bargsJson\x12\x16\n" +
 	"\x06select\x18\x03 \x03(\tR\x06select\x12\x1b\n" +
-	"\tthread_id\x18\x04 \x01(\tR\bthreadId\"\x99\x01\n" +
+	"\tthread_id\x18\x04 \x01(\tR\bthreadId\"\xb3\x01\n" +
 	"\x11WatchDataResponse\x12\x1b\n" +
 	"\tdata_json\x18\x01 \x01(\tR\bdataJson\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\x12\n" +
 	"\x04code\x18\x03 \x01(\tR\x04code\x12=\n" +
-	"\theartbeat\x18\x04 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat2]\n" +
+	"\theartbeat\x18\x04 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\x12\x18\n" +
+	"\acleared\x18\x05 \x01(\bR\acleared2]\n" +
 	"\vDataService\x12N\n" +
 	"\x05Watch\x12 .codefoundry.v1.WatchDataRequest\x1a!.codefoundry.v1.WatchDataResponse0\x01B\xc1\x01\n" +
 	"\x12com.codefoundry.v1B\tDataProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
