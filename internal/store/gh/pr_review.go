@@ -124,10 +124,12 @@ func (s *Store) SubmitPullRequestReview(ctx context.Context, slug string, number
 				return
 			}
 			s.reviewers.invalidatePR(k)
+			if det.ReviewDecision != "" {
+				s.wrote(k, ownWrite{decision: det.ReviewDecision, updatedAt: det.UpdatedAt})
+			}
 			s.patchFull(ctx, k, func(d *FullPullRequest) {
 				patchPullRequestReview(d, det)
 			})
-			s.markReviewDecision(k, det.ReviewDecision, det.UpdatedAt)
 		},
 	})
 	if err != nil {
@@ -144,30 +146,14 @@ func reviewOp(event ReviewEvent, viewer, commit string) string {
 	return "review|" + string(event) + "|" + strings.ToLower(viewer) + "|" + strings.ToLower(commit)
 }
 
-// knownHead is k's head commit in the newest state that any cache holds, or "". A copy
-// the poll found to have moved loses to the poll's own answer.
+// knownHead is k's head commit as its record has it, or "".
 func (s *Store) knownHead(ctx context.Context, k fullKey) string {
-	var (
-		head string
-		at   time.Time
-	)
-	consider := func(sha string, updated time.Time) {
-		if sha != "" && (head == "" || updated.After(at)) {
-			head, at = sha, updated
-		}
+	p, _ := s.records.get(k)
+	if p.HeadSHA == "" {
+		e, _ := s.cachedFull(ctx, k)
+		p = e.d.PullRequest
 	}
-	e, _ := s.cachedFull(ctx, k)
-	if !e.stale {
-		consider(e.d.PullRequest.HeadSHA, e.d.PullRequest.UpdatedAt)
-	}
-	if fp, _, ok := s.summaries.polledFingerprint(k); ok {
-		consider(fp.HeadSHA, fp.UpdatedAt)
-	}
-	if p, ok := s.summaries.get(k); ok {
-		consider(p.HeadSHA, p.UpdatedAt)
-	}
-	consider(e.d.PullRequest.HeadSHA, e.d.PullRequest.UpdatedAt)
-	return head
+	return p.HeadSHA
 }
 
 // checkReviewHead refuses a review of a commit that is no longer k's head. A known head
@@ -350,14 +336,11 @@ func writeOnPullRequest[T any](ctx context.Context, s *Store, k fullKey, w prWri
 	})
 }
 
-// nodeID returns k's GraphQL node id from in-memory detail cache, summary cache, or
-// SQLite detail cache (whatever its age: the id never changes), or fetches the detail
-// when nothing is cached; that fetch must succeed.
+// nodeID returns k's GraphQL node id from its record or the SQLite detail cache (whatever
+// its age: the id never changes), or fetches the detail when nothing is cached; that fetch
+// must succeed.
 func (s *Store) nodeID(ctx context.Context, k fullKey) (string, error) {
-	if e, ok := s.full.entry(k); ok && e.d.PullRequest.ID != "" {
-		return e.d.PullRequest.ID, nil
-	}
-	if p, ok := s.summaries.get(k); ok && p.ID != "" {
+	if p, ok := s.records.get(k); ok && p.ID != "" {
 		return p.ID, nil
 	}
 	if e, ok := s.cachedFull(ctx, k); ok && e.d.PullRequest.ID != "" {

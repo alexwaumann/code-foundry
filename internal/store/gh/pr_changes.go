@@ -98,10 +98,10 @@ type PullRequestChanged struct {
 	// PullRequest is the summary after the change (Partial only when the poll knows
 	// only its fingerprint, which never happens with ChangeAppeared).
 	PullRequest PullRequest
-	// Shown is PullRequest with this store's own mutations that GitHub's searches do not
-	// show yet laid over it (pr_merged_overlay.go): the row GetDashboard and
-	// BranchPullRequests show. Clients get this one (internal/api/gh_changes.go), so an
-	// event never takes back a close, reopen, draft or review the user just made. The
+	// Shown is the pull request as its record has it (pr_record.go), the row GetDashboard
+	// and BranchPullRequests show: with this store's own mutations that GitHub's searches do
+	// not show yet. Clients get this one (internal/api/gh_changes.go), so an event never
+	// takes back a close, reopen, draft or review the user just made. The
 	// daemon's own consumers (thread wakes, plugin checks) read PullRequest and Changes,
 	// which say what the poll saw, so a wake still fires when GitHub shows the change.
 	// Zero (a fake's event) means PullRequest.
@@ -306,7 +306,7 @@ func diffPullRequest(p, n prSide, viewer string) []Change {
 
 // openDetail reports whether p carries an open pull request's detail fields (review
 // decision, counts, review requests): it is open, not a placeholder, and was not
-// stored with the summary only (it was closed when fetched; see needsDetail).
+// stored with the summary only (it was closed when fetched; see records.needsRead).
 func openDetail(p PullRequest) bool {
 	return !p.Partial && p.State == PullRequestOpen && (p.Mergeable != "" || p.MergeStateStatus != "")
 }

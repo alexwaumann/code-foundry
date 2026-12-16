@@ -100,7 +100,7 @@ func (s *Store) PullRequestDiff(ctx context.Context, slug string, number int, re
 		head, base = e.d.PullRequest.HeadSHA, e.d.PullRequest.BaseSHA
 	}
 	if head == "" || base == "" {
-		if p, ok := s.summaries.get(k); ok && p.HeadSHA != "" {
+		if p, ok := s.records.get(k); ok && p.HeadSHA != "" {
 			if head == "" {
 				head, base = p.HeadSHA, p.BaseSHA
 			} else if p.HeadSHA == head && base == "" {

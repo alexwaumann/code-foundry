@@ -246,7 +246,7 @@ func (s *Store) pollProjects(ctx context.Context, cfg Config) {
 	if paused {
 		return
 	}
-	prev := s.localShown.projectsBasis(s.Snapshot().Projects)
+	prev := s.polledLists.projects
 	failed := func(err error) {
 		if ctx.Err() != nil {
 			return
@@ -274,22 +274,14 @@ func (s *Store) pollProjects(ctx context.Context, cfg Config) {
 		return
 	}
 
-	// Details through the poll's flow: what the dashboards, the branches and the last
-	// project lists hold is reused while its fingerprint holds.
-	known := knownPullRequests(s.Snapshot().Dashboard, &s.branches)
-	// The pull requests the dashboards and branch lists hold were resolved by this
-	// cycle's poll, which owns their mergeability rechecks: here they are refetched only
-	// when the fingerprint says so, and a fetch leaves their recheck counts alone, so the
-	// two copies cannot settle apart (one refetched, the other left UNKNOWN).
-	held := map[string]int{}
-	for id := range known {
-		held[id] = s.recheck[id]
-	}
-	for _, l := range []ProjectList{prev.Open, prev.Merged} {
-		for _, p := range l.PullRequests {
-			if _, ok := known[p.ID]; !ok && p.ID != "" {
-				known[p.ID] = p
-			}
+	// Details through the poll's flow: what is known is reused while its fingerprint holds.
+	// The mergeability of the pull requests that the dashboards and branch lists hold is the
+	// poll's to recheck, not this one's as well.
+	known := knownPullRequests(s.polledLists.dashboard, &s.branches)
+	rechecked := maps.Clone(known)
+	for _, p := range slices.Concat(prev.Open.PullRequests, prev.Merged.PullRequests) {
+		if _, ok := known[p.ID]; !ok && p.ID != "" {
+			known[p.ID] = p
 		}
 	}
 	var fps, need []prFingerprint
@@ -302,25 +294,16 @@ func (s *Store) pollProjects(ctx context.Context, cfg Config) {
 			}
 		}
 	}
-	s.summaries.putFingerprints(s.Snapshot(), fps, pollStart)
-	s.staleFullDetails(fps, known, fpSeq)
-	s.markMovedDetails(fps, known, fpSeq)
+	changed := s.learn(fingerprintAnswers(fps, fpSeq, pollStart))
+	defer func() { s.announceLists(changed) }() // the branch lists, and if it ends without setProjects
 	for _, f := range fps {
-		k, ok := known[f.ID]
-		if _, dash := held[f.ID]; dash && fingerprintNeedsDetail(k, ok, f) || !dash && s.needsDetail(k, ok, f) {
+		if _, ok := rechecked[f.ID]; s.records.needsRead(f, !ok) {
 			need = append(need, f)
 		}
 	}
-	fetched, detailErr := s.fetchDetails(ctx, need)
+	fetched, detailErr := s.fetchDetails(ctx, need, changed)
 	if ctx.Err() != nil {
 		return
-	}
-	for _, f := range need {
-		if n, dash := held[f.ID]; dash && n > 0 {
-			s.recheck[f.ID] = n
-		} else if dash {
-			delete(s.recheck, f.ID)
-		}
 	}
 	if isRefused(detailErr) {
 		return // the same, between the lists and their details
@@ -339,7 +322,7 @@ func (s *Store) pollProjects(ctx context.Context, cfg Config) {
 			continue // keep the last good list
 		}
 		sec := plan.section(x.name)
-		*x.list = ProjectList{PullRequests: resolveFingerprints(r.PRs, fetched, known), Total: r.Total, Query: sec.query, WebQuery: sec.webQuery}
+		*x.list = ProjectList{PullRequests: s.polledRows(r.PRs, fetched, known), Total: r.Total, Query: sec.query, WebQuery: sec.webQuery}
 	}
 	if detailErr != nil {
 		errs = append(errs, "pull request details: "+detailErr.Error())
@@ -377,21 +360,18 @@ func queriesOnly(l ProjectList) ProjectList { return ProjectList{Query: l.Query,
 // setProjects stores the project lists and their fetch time; on a change it writes the
 // lists and publishes DashboardUpdated.
 func (s *Store) setProjects(ctx context.Context, next ProjectPullRequests) {
-	var changed, moved bool
-	now := s.opts.Now()
-	s.updateSnapshot(func(n *Snapshot) {
-		shown := s.localShown.applyProjects(next, now)
-		changed = !sameProjects(n.Projects, shown)
-		moved = !n.Projects.FetchedAt.Equal(shown.FetchedAt)
-		n.Projects = shown
+	prev := s.polledLists.projects
+	changed := s.updateLists(func(n *Snapshot) {
+		s.polledLists.projects = next
+		s.marks.settleProjects(next, s.opts.Now())
+		n.Projects.FetchedAt, n.Projects.LastError = next.FetchedAt, next.LastError
 	})
-	s.summaries.putProjects(s.Snapshot(), s.Snapshot().Projects)
-	if changed {
+	if !sameProjects(prev, next) {
 		if err := s.cache.saveActivity(ctx, activityProjects, next.FetchedAt, next); err != nil {
 			s.log.Warn("gh cache write failed", "err", err)
 		}
 	}
-	if changed || moved {
+	if changed || !prev.FetchedAt.Equal(next.FetchedAt) {
 		row := projectsFetchedRow{FetchedAt: next.FetchedAt, Open: queriesOnly(next.Open), Merged: queriesOnly(next.Merged)}
 		if err := s.cache.saveActivity(ctx, activityProjectsFetched, next.FetchedAt, row); err != nil {
 			s.log.Warn("gh cache write failed", "err", err)
@@ -409,17 +389,6 @@ func (s *Store) polled(fetchedAt time.Time, lastErr string) Polled {
 	return Polled{FetchedAt: fetchedAt, LastError: lastErr, ProjectsFetchedAt: p.FetchedAt, ProjectsLastError: p.LastError}
 }
 
-// projectIDs are the node ids the project lists hold.
-func projectIDs(p ProjectPullRequests) map[string]bool {
-	out := map[string]bool{}
-	for _, l := range []ProjectList{p.Open, p.Merged} {
-		for _, pr := range l.PullRequests {
-			out[pr.ID] = true
-		}
-	}
-	return out
-}
-
 // section returns the plan's section named name (zero when missing).
 func (p *pollPlan) section(name string) searchSection {
 	for _, sec := range p.sections {
@@ -428,30 +397,4 @@ func (p *pollPlan) section(name string) searchSection {
 		}
 	}
 	return searchSection{}
-}
-
-// resolveFingerprints maps fingerprints to pull requests: fetched details first, then
-// the known copy (with the fingerprint's state and head, and its checks when it carried
-// them), else a placeholder.
-func resolveFingerprints(list []prFingerprint, fetched, known map[string]PullRequest) []PullRequest {
-	out := make([]PullRequest, 0, len(list))
-	for _, f := range list {
-		if d, ok := fetched[f.ID]; ok {
-			out = append(out, d)
-			continue
-		}
-		k, ok := known[f.ID]
-		if !ok {
-			out = append(out, f.placeholder())
-			continue
-		}
-		// A failed detail fetch must not report an old state as current: wake subscriptions
-		// act on this copy, so a reopened pull request would read as still closed.
-		k.State, k.HeadSHA = f.State, f.HeadSHA
-		if f.HasChecks {
-			k.Checks = f.Checks
-		}
-		out = append(out, k)
-	}
-	return out
 }

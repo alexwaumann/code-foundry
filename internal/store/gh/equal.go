@@ -87,6 +87,8 @@ func samePullRequestsStrictNil(a, b []PullRequest) bool {
 	return true
 }
 
+func sameID(a, b PullRequest) bool { return a.ID == b.ID }
+
 func samePullRequestValue(a, b PullRequest) bool {
 	return a.ID == b.ID &&
 		a.Number == b.Number &&

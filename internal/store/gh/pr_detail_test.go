@@ -103,8 +103,8 @@ func TestFullPullRequestCache(t *testing.T) {
 	g.edit("PR_a", func(p *PullRequest) { p.Checks = CheckRollup{State: RollupSuccess, Total: 4, Passed: 4} })
 	pollOnce(t, s, f)
 	step("check counts moved: stale + event", 4, 1)
-	if d := read(false); d.PullRequest.Checks.Total == 4 || !d.Refreshing {
-		t.Errorf("read of the stale entry: checks %+v refreshing %v, want the old copy", d.PullRequest.Checks, d.Refreshing)
+	if d := read(false); d.PullRequest.Checks.Total != 4 || !d.Refreshing {
+		t.Errorf("read of the stale entry: checks %+v refreshing %v, want the poll's, with the rest on its way", d.PullRequest.Checks, d.Refreshing)
 	}
 	settleWorker(t, s)
 	step("refetched, announced", 5, 1)
@@ -341,7 +341,7 @@ func TestSetReviewRequestREST(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			k := fullKey{"o/r", tt.number}
-			s.full.put(k, FullPullRequest{PullRequest: PullRequest{ID: "PR_x", Number: tt.number}, FetchedAt: time.Now()})
+			s.putFull(k, FullPullRequest{PullRequest: PullRequest{ID: "PR_" + strconv.Itoa(tt.number), Number: tt.number}, FetchedAt: time.Now()})
 			before := len(writes())
 			drain(events)
 			got, err := s.SetReviewRequest(ctx, "o/r", tt.number, tt.req)

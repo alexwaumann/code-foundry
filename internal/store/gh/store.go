@@ -181,18 +181,19 @@ type Store struct {
 	readLaneDone         chan struct{}   // closed when readLaneBusy becomes false (read_lane.go)
 	inflight             map[string]*job // active user-waited read jobs by key (read_lane.go)
 
-	branches  branchStates   // per-branch results (activity.go)
-	summaries prSummaryCache // canonical slug#number -> PullRequest summary index (pr_cache.go)
-	prDetails detailCache    // in-memory PullRequestDetail cache (pr_cache.go)
-	full      fullCache      // pull request detail panel cache (pr_detail.go)
-	hot       hotPRs         // foreground hot-PR fast-poll leases (hot_poll.go)
-	reviewers reviewerCache  // repo assignable users and PR review requests (reviewer_search.go)
-	owners    ownersCache    // publish owners (owners.go)
-	prFiles   prFilesCache   // pull request diffs and files (pr_files.go)
-	moved     movedDetails   // when the poll saw a pull request move (detail_moved.go)
-	// localShown shows this store's local mutations before GitHub's searches do
-	// (pr_merged_overlay.go).
-	localShown localOverlay
+	records   records       // what is known of each pull request (pr_record.go)
+	branches  branchStates  // per-branch results (activity.go)
+	prDetails detailCache   // in-memory PullRequestDetail cache (pr_cache.go)
+	full      fullCache     // pull request detail panel cache (pr_detail.go)
+	hot       hotPRs        // foreground hot-PR fast-poll leases (hot_poll.go)
+	reviewers reviewerCache // repo assignable users and PR review requests (reviewer_search.go)
+	owners    ownersCache   // publish owners (owners.go)
+	prFiles   prFilesCache  // pull request diffs and files (pr_files.go)
+	// polledLists are the lists that the snapshot shows as the last poll left them
+	// (pr_lists.go), marks what this store moved between them since (pr_merged_overlay.go).
+	// Both are guarded by snapMu.
+	polledLists polledLists
+	marks       listMarks
 
 	// Worker goroutine only.
 	scheduled   bool            // running the poll or the auth check: waiting jobs go first (yield.go)
@@ -201,7 +202,6 @@ type Store struct {
 	searchFirst map[string]int  // per-section search size after 502/504 shrinking
 	splitPoll   map[string]bool // documents (queryPoll, queryPollProjects) going out one search per request (poll_split.go)
 	detailBatch int             // open PRs per detail request after 502/504 shrinking
-	recheck     map[string]int  // PR id -> detail refetches left while mergeable is UNKNOWN
 	appearing   map[string]bool // PR ids whose appearance waits for their detail (pr_changes.go)
 	failingKey  map[string]string
 	searchAsID  string // node id of Options.SearchAs
@@ -282,7 +282,7 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 		searchFirst: map[string]int{},
 		splitPoll:   map[string]bool{},
 		detailBatch: opts.DetailBatch,
-		recheck:     map[string]int{},
+		marks:       listMarks{},
 		appearing:   map[string]bool{},
 		failingKey:  map[string]string{},
 		wake:        make(chan struct{}, 1),
@@ -290,7 +290,9 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 		warmCtx:     warmCtx,
 		warmCancel:  warmCancel,
 	}
-	s.full.seen.reqSeq, s.prDetails.seen.reqSeq = &s.reqSeq, &s.reqSeq
+	s.full.records, s.prDetails.records = &s.records, &s.records
+	s.records.reqSeq, s.records.now = &s.reqSeq, opts.Now
+	s.records.canonical = func(slug string) string { return s.Snapshot().Repos[slug].CanonicalSlug }
 	s.initWakeDetector()
 	now := opts.Now()
 	if err := s.cache.prune(ctx, now); err != nil {
@@ -303,8 +305,13 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 	s.loadActivity(ctx, snap)
 	s.loadOwners(ctx)
 	s.snap.Store(snap)
-	s.summaries.putDashboard(snap, snap.Dashboard)
-	s.summaries.putProjects(snap, snap.Projects)
+	for _, l := range dashboardLists(snap.Dashboard) {
+		s.recordRows("", l, snap.Dashboard.FetchedAt)
+	}
+	s.recordRows("", snap.Projects.Open.PullRequests, snap.Projects.FetchedAt)
+	s.recordRows("", snap.Projects.Merged.PullRequests, snap.Projects.FetchedAt)
+	s.polledLists = polledLists{dashboard: snap.Dashboard, projects: snap.Projects}
+	s.updateLists(func(*Snapshot) {})
 	// A recent poll in the cache (with the viewer's id, which stats need) waits out its
 	// interval, so restarts do not poll in a burst.
 	s.pollNext = now
@@ -446,20 +453,21 @@ func (s *Store) PullRequest(ctx context.Context, slug string, number int) (PullR
 	}
 	k := fullKey{key, number}
 	now := s.opts.Now()
-	cached, moved, ok, fromMem := s.cachedPullRequestDetail(k)
-	if ok && now.Sub(cached.FetchedAt) < s.opts.DetailTTL && !moved {
+	cached, current, ok := s.cachedPullRequestDetail(k)
+	if ok && now.Sub(cached.FetchedAt) < s.opts.DetailTTL && current {
 		return cached, nil
 	}
-	if !fromMem {
+	if !ok {
 		row, found, err := s.cache.loadDetail(ctx, key, number)
 		if err != nil {
 			s.log.Warn("gh cache read failed", "err", err)
 		}
 		if found {
-			s.prDetails.put(k, row)
-			s.summaries.put(k, row.PullRequest)
+			o, current := s.prDetails.adopt(k, row)
+			s.show(fullKey{}, o)
 			cached, ok = row, true
-			if now.Sub(cached.FetchedAt) < s.opts.DetailTTL && !s.moved.movedSince(k, cached.FetchedAt) {
+			cached.PullRequest = o.pr
+			if now.Sub(cached.FetchedAt) < s.opts.DetailTTL && current {
 				return cached, nil
 			}
 		}
@@ -468,7 +476,7 @@ func (s *Store) PullRequest(ctx context.Context, slug string, number int) (PullR
 	if res.err == nil {
 		// GitHub may have answered before what a poll has told since, also when this call
 		// joined a fetch already under way. Nothing tells the caller later, so ask again now.
-		if _, _, old, _ := s.prDetails.get(k); old {
+		if _, st, _ := s.prDetails.get(k); st.stale || st.checksStale {
 			if again := s.submit(ctx, &job{kind: jobPullRequest, slug: key, number: number, read: true}); again.err == nil {
 				res = again
 			}
@@ -484,22 +492,20 @@ func (s *Store) PullRequest(ctx context.Context, slug string, number int) (PullR
 	return res.detail, nil
 }
 
-// cachedPullRequestDetail returns k's best in-memory PullRequestDetail from prDetails
-// or a non-stale s.full entry without touching SQLite, and whether k moved since.
-func (s *Store) cachedPullRequestDetail(k fullKey) (d PullRequestDetail, moved, ok, fromMem bool) {
-	d, fetchSeq, old, ok := s.prDetails.get(k)
-	fromMem = ok
-	if e, hasFull := s.full.entry(k); hasFull && !e.stale && !e.checksStale && !e.written && !e.d.ChecksTruncated && e.d.LastError == "" {
-		fromFull := PullRequestDetail{
+// cachedPullRequestDetail returns k's best in-memory PullRequestDetail, from prDetails or a
+// current s.full entry, without touching SQLite. current: nothing moved since it was
+// fetched.
+func (s *Store) cachedPullRequestDetail(k fullKey) (d PullRequestDetail, current, ok bool) {
+	d, st, ok := s.prDetails.get(k)
+	if e, hasFull := s.full.entry(k); hasFull && !e.stale && !e.checksStale && !e.d.ChecksTruncated && e.d.LastError == "" &&
+		(!ok || e.d.FetchedAt.After(d.FetchedAt)) {
+		return clonePullRequestDetail(PullRequestDetail{
 			PullRequest: e.d.PullRequest,
 			Checks:      e.d.Checks,
 			FetchedAt:   e.d.FetchedAt,
-		}
-		if !ok || fromFull.FetchedAt.After(d.FetchedAt) {
-			return clonePullRequestDetail(fromFull), s.moved.movedSinceFull(k, e.d.FetchedAt, e.fetchSeq), true, true
-		}
+		}), true, true
 	}
-	return d, ok && (old || s.moved.movedSinceSeq(k, d.FetchedAt, fetchSeq)), ok, fromMem
+	return d, !st.stale && !st.checksStale, ok
 }
 
 // submit queues an on-demand job (coalescing with an identical queued one) and waits

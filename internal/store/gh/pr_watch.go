@@ -120,9 +120,8 @@ func (s *Store) resolveWatchedHeads(ctx context.Context) {
 	for _, r := range todo {
 		head := known[r].HeadRef
 		if head == "" {
-			if p, ok := s.summaries.get(fullKey{r.Slug, r.Number}); ok && p.HeadRef != "" {
-				head = p.HeadRef
-			}
+			p, _ := s.records.get(fullKey{r.Slug, r.Number})
+			head = p.HeadRef
 		}
 		if head == "" {
 			if d, ok, err := s.cache.loadDetail(ctx, r.Slug, r.Number); err == nil && ok {
@@ -160,40 +159,27 @@ func (s *Store) setWatch(r PullRequestRef, fn func(*prWatch)) {
 	}
 }
 
-// cachedByRef indexes the cached lists (dashboards and branches) by pull request, the
-// copy GitHub updated last winning: a branch list stays in memory after its watch ends,
-// and goes stale beside a dashboard that is still polled. A renamed repository's pull
-// requests are under the slug the store knows it by (Snapshot.LocalRepo).
+// cachedByRef indexes the pull requests of the cached lists (dashboards and branches). A
+// renamed repository's pull requests are under the slug the store knows it by
+// (Snapshot.LocalRepo).
 func (s *Store) cachedByRef() map[PullRequestRef]PullRequest {
-	out := map[PullRequestRef]PullRequest{}
 	snap := s.Snapshot()
-	now := s.opts.Now()
-	eachKnownPullRequest(snap.Dashboard, &s.branches, func(p PullRequest) {
-		p = s.localShown.applyPullRequest(p, now)
+	var rows []PullRequest
+	eachKnownPullRequest(snap.Dashboard, &s.branches, func(p PullRequest) { rows = append(rows, p) })
+	s.records.fill(&rows)
+	out := make(map[PullRequestRef]PullRequest, len(rows))
+	for _, p := range rows {
 		p.Repo = snap.LocalRepo(p.Repo)
-		r := PullRequestRef{strings.ToLower(p.Repo), p.Number}
-		if r.Slug == "" || r.Number <= 0 {
-			return
-		}
-		if have, ok := out[r]; !ok || newerCopy(p, have) {
+		if r := (PullRequestRef{strings.ToLower(p.Repo), p.Number}); r.Slug != "" && r.Number > 0 {
 			out[r] = p
 		}
-	})
+	}
 	return out
 }
 
-// newerCopy reports whether p should replace have: it was updated later, or as late
-// and is no less complete (a placeholder has no title or counts).
-func newerCopy(p, have PullRequest) bool {
-	if !p.UpdatedAt.Equal(have.UpdatedAt) {
-		return p.UpdatedAt.After(have.UpdatedAt)
-	}
-	return !p.Partial || have.Partial
-}
-
-// CachedPullRequest returns a pull request as the poll last saw it (the dashboards
-// and watched branches), never asking GitHub; false when no list holds it. A
-// placeholder (Partial) has its state, head and checks only.
+// CachedPullRequest returns a pull request of the dashboards and watched branches as the
+// store knows it now, never asking GitHub; false when no list holds it. A placeholder
+// (Partial) has its state, head and checks only.
 func (s *Store) CachedPullRequest(slug string, number int) (PullRequest, bool) {
 	key, err := NormalizeSlug(slug)
 	if err != nil || number <= 0 {

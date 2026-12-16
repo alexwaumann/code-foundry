@@ -253,7 +253,7 @@ func TestDecodeDefaultBranchChecks(t *testing.T) {
 	}
 }
 
-func TestNeedsDetail(t *testing.T) {
+func TestNeedsRead(t *testing.T) {
 	t0 := time.Date(2026, 10, 8, 12, 0, 0, 0, time.UTC)
 	known := fakePR("P", "o/r", 1, t0)
 	fp := prFingerprint{ID: "P", Number: 1, Repo: "o/r", UpdatedAt: t0, State: PullRequestOpen, HeadSHA: known.HeadSHA,
@@ -289,19 +289,34 @@ func TestNeedsDetail(t *testing.T) {
 		if tt.f != nil {
 			tt.f(&f)
 		}
-		s := &Store{recheck: map[string]int{}}
-		if got := s.needsDetail(k, tt.ok, f); got != tt.want {
-			t.Errorf("%s: needsDetail = %v, want %v", tt.name, got, tt.want)
+		var rs records
+		if tt.ok {
+			rs.observe(fullKey{}, rowAnswer(k, t0))
+		}
+		rs.observe(fullKey{}, fingerprintAnswer(f, 1, t0))
+		if got := rs.needsRead(f, true); got != tt.want {
+			t.Errorf("%s: needsRead = %v, want %v", tt.name, got, tt.want)
 		}
 	}
-	// A pending mergeability recheck refetches, a limited number of times.
-	s := &Store{recheck: map[string]int{"P": 2}}
-	var got []bool
-	for range 3 {
-		got = append(got, s.needsDetail(known, true, fp))
+	// One whose mergeability GitHub was computing is read again, a limited number of times,
+	// however often it answers the same.
+	var rs records
+	known.Mergeable, known.MergeStateStatus = MergeableUnknown, "UNKNOWN"
+	polled := func(seq uint64) answer {
+		a := readAnswer(known, seq, t0)
+		a.poll = true
+		return a
 	}
-	if fmt.Sprint(got) != "[true true false]" {
-		t.Errorf("recheck refetches = %v, want [true true false]", got)
+	rs.observe(fullKey{}, polled(1))
+	reads := 0
+	for seq := uint64(2); seq < 20; seq++ {
+		if rs.needsRead(fp, true) {
+			reads++
+			rs.observe(fullKey{}, polled(seq))
+		}
+	}
+	if reads != mergeableRechecks {
+		t.Errorf("%d reads while GitHub computed the mergeability, want %d", reads, mergeableRechecks)
 	}
 }
 

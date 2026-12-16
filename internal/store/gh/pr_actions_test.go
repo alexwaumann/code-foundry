@@ -34,7 +34,7 @@ func TestRevertPullRequestOutcomes(t *testing.T) {
 
 	t.Run("cached open, and the confirming fetch is rate limited", func(t *testing.T) {
 		k := fullKey{"o/r", 1}
-		s.full.put(k, FullPullRequest{PullRequest: PullRequest{ID: "PR_a", Number: 1, State: PullRequestOpen}, FetchedAt: clk.now()})
+		s.putFull(k, FullPullRequest{PullRequest: PullRequest{ID: "PR_a", Number: 1, State: PullRequestOpen, UpdatedAt: clk.now()}, FetchedAt: clk.now()})
 		g.failNext("PullRequestFull", &RateLimitError{Msg: "API rate limit exceeded", ResetAt: clk.now().Add(time.Minute)})
 		_, err := s.RevertPullRequest(ctx, "o/r", 1)
 		if !errors.Is(err, ErrRateLimited) || !strings.Contains(err.Error(), "cannot confirm it is merged") {
@@ -63,7 +63,7 @@ func TestRevertPullRequestOutcomes(t *testing.T) {
 
 	t.Run("GitHub refuses: UNPROCESSABLE is a failed precondition", func(t *testing.T) {
 		// The cache says merged; GitHub knows better (the fake refuses a PR it has open).
-		s.full.put(fullKey{"o/r", 1}, FullPullRequest{PullRequest: PullRequest{ID: "PR_a", Number: 1, State: PullRequestMerged}, FetchedAt: clk.now()})
+		s.putFull(fullKey{"o/r", 1}, FullPullRequest{PullRequest: PullRequest{ID: "PR_a", Number: 1, State: PullRequestMerged, UpdatedAt: clk.now()}, FetchedAt: clk.now()})
 		before := mutations()
 		_, err := s.RevertPullRequest(ctx, "o/r", 1)
 		if !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "not merged") || mutations() != before+1 {

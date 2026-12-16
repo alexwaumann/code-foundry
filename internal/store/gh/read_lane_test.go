@@ -1183,7 +1183,7 @@ func TestReadLanePollFingerprintCausality(t *testing.T) {
 			t.Fatalf("read-lane body = %q", d.Body)
 		}
 
-		// Now let the older Poll finish and run applyPoll / staleFullDetails.
+		// Now let the older Poll finish and tell what it saw.
 		relOnce.Do(func() { close(pollRelease) })
 		<-polled.C()
 
@@ -1205,7 +1205,7 @@ func TestReadLanePollFingerprintCausality(t *testing.T) {
 
 	t.Run("older overlapping poll does not falsely invalidate concurrent PullRequest", func(t *testing.T) {
 		g, r, s, polled := newReadLaneStore(t, func(o *Options) { o.DetailTTL = time.Hour })
-		// Move PR_a once so Poll sees a change from known and calls markMovedDetails.
+		// Move PR_a once so Poll sees a change from what it knew.
 		g.edit("PR_a", func(p *PullRequest) { p.UpdatedAt = p.UpdatedAt.Add(time.Minute) })
 
 		pollComputed, pollRelease := make(chan struct{}), make(chan struct{})
@@ -1235,7 +1235,7 @@ func TestReadLanePollFingerprintCausality(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		// Older Poll finishes and runs markMovedDetails.
+		// Older Poll finishes.
 		relOnce.Do(func() { close(pollRelease) })
 		<-polled.C()
 
@@ -1344,7 +1344,7 @@ func TestReadLanePollFingerprintCausality(t *testing.T) {
 	})
 
 	t.Run("equal UpdatedAt check change marks read-lane FullPullRequest checksStale", func(t *testing.T) {
-		var c fullCache
+		s := idleStore(t)
 		now := time.Now()
 		d := FullPullRequest{
 			PullRequest: PullRequest{
@@ -1358,7 +1358,8 @@ func TestReadLanePollFingerprintCausality(t *testing.T) {
 			},
 			FetchedAt: now,
 		}
-		c.putWithSeq(fullKey{"o/r", 1}, d, 10)
+		s.reqSeq.Store(10)
+		s.full.land(fullKey{"o/r", 1}, d, 10)
 		fp := prFingerprint{
 			ID:        "PR_1",
 			Repo:      "o/r",
@@ -1366,36 +1367,38 @@ func TestReadLanePollFingerprintCausality(t *testing.T) {
 			State:     PullRequestOpen,
 			HeadSHA:   "sha1",
 			UpdatedAt: now,
+			HasChecks: true,
 			Checks:    CheckRollup{State: RollupSuccess, Total: 2, Passed: 2},
 		}
-		changed := c.applyPollAt([]prFingerprint{fp}, nil, 5, now.Add(time.Second))
-		if len(changed) != 1 {
-			t.Fatalf("changed = %v, want 1 key", changed)
-		}
-		e, ok := c.entry(fullKey{"o/r", 1})
+		s.learn(fingerprintAnswers([]prFingerprint{fp}, 5, now.Add(time.Second)))
+		e, ok := s.full.entry(fullKey{"o/r", 1})
 		if !ok || !e.checksStale {
 			t.Fatalf("entry = %+v (ok=%v), want checksStale=true", e, ok)
 		}
 	})
 
-	t.Run("late putWithSeq from before moving poll lands stale and never regresses newer seq", func(t *testing.T) {
-		var c fullCache
+	t.Run("a fetch from before a poll that saw a push lands stale and never replaces a later one", func(t *testing.T) {
+		s := idleStore(t)
 		now := time.Now()
 		k := fullKey{"o/r", 1}
 		fp := prFingerprint{ID: "PR_1", Repo: "o/r", Number: 1, State: PullRequestOpen, HeadSHA: "sha2", UpdatedAt: now.Add(time.Minute)}
-		known := map[string]PullRequest{"PR_1": {ID: "PR_1", Repo: "o/r", Number: 1, State: PullRequestOpen, HeadSHA: "sha1", UpdatedAt: now}}
-		c.applyPollAt([]prFingerprint{fp}, known, 5, now.Add(time.Minute))
+		pr := func(sha string, at time.Time) PullRequest {
+			return PullRequest{ID: "PR_1", Repo: "o/r", Number: 1, State: PullRequestOpen, HeadSHA: sha, UpdatedAt: at}
+		}
+		s.reqSeq.Store(5)
+		s.learn(fingerprintAnswers([]prFingerprint{fp}, 5, now.Add(time.Minute)))
 
 		// Late fetch with seq=3 (< fpSeq=5) must land as stale.
-		c.putWithSeq(k, FullPullRequest{PullRequest: PullRequest{ID: "PR_1", Number: 1, HeadSHA: "sha1"}, FetchedAt: now.Add(2 * time.Minute)}, 3)
-		e, ok := c.entry(k)
-		if !ok || !e.stale {
-			t.Fatalf("late seq=3 entry = %+v, want stale=true", e)
+		s.full.land(k, FullPullRequest{PullRequest: pr("sha1", now), FetchedAt: now.Add(2 * time.Minute)}, 3)
+		e, ok := s.full.entry(k)
+		if !ok || !e.stale || e.d.PullRequest.HeadSHA != "sha2" {
+			t.Fatalf("late seq=3 entry = %+v, want stale=true on the pushed head", e)
 		}
 		// Newer seq=8 lands fresh; subsequent late seq=6 must NOT overwrite seq=8.
-		c.putWithSeq(k, FullPullRequest{PullRequest: PullRequest{ID: "PR_1", Number: 1, HeadSHA: "sha2"}, FetchedAt: now.Add(3 * time.Minute)}, 8)
-		c.putWithSeq(k, FullPullRequest{PullRequest: PullRequest{ID: "PR_1", Number: 1, HeadSHA: "sha1"}, FetchedAt: now.Add(4 * time.Minute)}, 6)
-		e, ok = c.entry(k)
+		s.reqSeq.Store(8)
+		s.full.land(k, FullPullRequest{PullRequest: pr("sha2", fp.UpdatedAt), FetchedAt: now.Add(3 * time.Minute)}, 8)
+		s.full.land(k, FullPullRequest{PullRequest: pr("sha1", now), FetchedAt: now.Add(4 * time.Minute)}, 6)
+		e, ok = s.full.entry(k)
 		if !ok || e.stale || e.d.PullRequest.HeadSHA != "sha2" {
 			t.Fatalf("after older seq=6 overwrite attempt: %+v, want fresh sha2", e)
 		}

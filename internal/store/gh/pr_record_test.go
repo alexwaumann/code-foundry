@@ -1,6 +1,7 @@
 package gh
 
 import (
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -216,6 +217,25 @@ func TestRecordKeepsOwnWrites(t *testing.T) {
 	}
 }
 
+// A detail whose checks moved and moved back has other runs than GitHub: the counts alone do
+// not make it current again.
+func TestChecksThatMovedAndCameBack(t *testing.T) {
+	s := idleStore(t)
+	k := fullKey{"o/r", 1}
+	p := fakePR("PR_1", "o/r", 1, time.Now())
+	p.Checks = CheckRollup{State: RollupPending, Total: 12, Passed: 4, Pending: 8}
+	s.putFull(k, FullPullRequest{PullRequest: p, FetchedAt: s.opts.Now()})
+	moved := p
+	moved.Checks.Passed, moved.Checks.Pending = 5, 7
+	for _, seen := range []PullRequest{moved, p} {
+		s.learnPoll(s.opts.Now(), fingerprintOf(seen))
+		e, _ := s.full.entry(k)
+		if e.d.PullRequest.Checks != seen.Checks || !e.checksStale {
+			t.Errorf("shows %+v, checks to be read %v; want %+v, true", e.d.PullRequest.Checks, e.checksStale, seen.Checks)
+		}
+	}
+}
+
 // A repository has two names for a while when it was renamed, and its old one may go to
 // another: a record follows its pull request.
 func TestRecordFollowsItsPullRequest(t *testing.T) {
@@ -250,5 +270,40 @@ func TestRecordFollowsItsPullRequest(t *testing.T) {
 	rs.prune(1, map[string]bool{"PR_1": true, "PR_other": true})
 	if rs.shown(PullRequest{ID: "PR_1"}).Title != "Edited" {
 		t.Error("the one that lost its name was pruned although a list holds it")
+	}
+}
+
+// Records are bounded, but one that a list, a mark or a cached detail holds is never dropped.
+func TestPruneRecordsKeepsWhatIsHeld(t *testing.T) {
+	s := idleStore(t)
+	t0 := s.opts.Now()
+	pr := func(n int) PullRequest { return fakePR(fmt.Sprintf("PR_%d", n), "o/r", n, t0) }
+	var rows []PullRequest
+	for n := 1; n <= 6; n++ {
+		rows = append(rows, pr(n))
+	}
+	s.recordRows("", rows, t0)
+	s.updateLists(func(*Snapshot) {
+		s.polledLists.dashboard.Reviewed = rows[:1]
+		s.polledLists.projects.Merged.PullRequests = rows[1:2]
+		s.marks[fullKey{"o/r", 3}] = listMark{id: "PR_3", state: PullRequestClosed, at: t0}
+	})
+	s.branches.set(branchKey{"o/r", "branch-4"}, BranchPullRequests{PullRequests: rows[3:4]})
+	s.putFull(fullKey{"o/r", 5}, FullPullRequest{PullRequest: pr(5), FetchedAt: t0})
+	s.prDetails.land(fullKey{"o/r", 6}, PullRequestDetail{PullRequest: pr(6), FetchedAt: t0}, s.reqSeq.Add(1))
+	for n := 7; n <= recordsMax+50; n++ {
+		s.recordRows("", []PullRequest{pr(n)}, t0)
+	}
+	s.pruneRecords()
+	if n := len(s.records.byID); n != recordsMax || len(s.records.byKey) != n {
+		t.Errorf("%d records by id, %d by name, want %d", n, len(s.records.byKey), recordsMax)
+	}
+	for n := 1; n <= 6; n++ {
+		if _, ok := s.records.get(fullKey{"o/r", n}); !ok {
+			t.Errorf("the record of #%d was dropped", n)
+		}
+	}
+	if _, ok := s.records.get(fullKey{"o/r", 7}); ok {
+		t.Error("the one used longest ago is still there")
 	}
 }

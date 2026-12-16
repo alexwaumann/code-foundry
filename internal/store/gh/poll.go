@@ -328,9 +328,9 @@ func (s *Store) pollFailed(ctx context.Context, cfg Config, err error, retryNow 
 func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *pollResult, idle bool, fpSeq uint64, pollStart time.Time) {
 	s.applyViewer(ctx, res)
 	snap := s.Snapshot()
-	// The dashboard as the last poll left it, without local mutations shown early
-	// (pr_merged_overlay.go): the baseline of this poll's diffs.
-	prevDash := s.localShown.basis(snap.Dashboard)
+	// The dashboard as the last poll left it, not as it is shown: the baseline of this
+	// poll's diffs (pr_lists.go).
+	prevDash := s.polledLists.dashboard
 
 	// 1. Pull requests: everything the lists reference, resolved to details.
 	known := knownPullRequests(prevDash, &s.branches)
@@ -363,28 +363,19 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 			}
 		}
 	}
-	s.summaries.putFingerprints(snap, fps, pollStart)
-	s.staleFullDetails(fps, known, fpSeq) // cached detail panels: what moved goes stale, the rest is confirmed (pr_detail.go)
-	s.markMovedDetails(fps, known, fpSeq) // and PullRequest's cached copies (detail_moved.go)
+	changed := s.learn(fingerprintAnswers(fps, fpSeq, pollStart)) // the pull requests, by node id
 	var need []prFingerprint
 	for _, f := range fps {
-		k, ok := known[f.ID]
-		if s.needsDetail(k, ok, f) {
+		if s.records.needsRead(f, true) {
 			need = append(need, f)
 		}
 	}
-	inProjects := projectIDs(snap.Projects) // their rechecks are pollProjects' to run
-	for id := range s.recheck {
-		if !seen[id] && !inProjects[id] {
-			delete(s.recheck, id)
-		}
-	}
-	fetched, detailErr := s.fetchDetails(ctx, need)
+	fetched, detailErr := s.fetchDetails(ctx, need, changed)
 	if ctx.Err() != nil {
 		return
 	}
 	resolveAll := func(list []prFingerprint) []PullRequest {
-		return resolveFingerprints(list, fetched, known)
+		return s.polledRows(list, fetched, known)
 	}
 
 	// 2. Default branches, with failing checks where they changed.
@@ -488,11 +479,12 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 			s.statsDueNow("merge observed", "pr", fmt.Sprintf("%s#%d", p.Repo, p.Number))
 		}
 	}
-	var dashChanged bool
 
 	type branchUpdate struct {
 		k  branchKey
 		st BranchPullRequests
+		// save: its rows changed since the last poll; shown: what clients see of it did.
+		save, shown bool
 	}
 	var branchUpdates []branchUpdate
 	for _, rp := range plan.repos {
@@ -509,24 +501,23 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 				branchLists = append(branchLists, prList{prev: prev.PullRequests, next: st.PullRequests, slug: rp.slug, head: head,
 					checks: true, baseline: had && !prev.FetchedAt.IsZero()})
 			}
-			changed := !had || prev.FetchedAt.IsZero() || prev.LastError != st.LastError || !samePullRequestsStrictNil(prev.PullRequests, st.PullRequests)
+			shown := !had || prev.FetchedAt.IsZero() || prev.LastError != st.LastError || !slices.EqualFunc(prev.PullRequests, st.PullRequests, sameID) ||
+				slices.ContainsFunc(st.PullRequests, func(p PullRequest) bool { return changed[p.ID] })
 			s.branches.set(k, st)
-			if st.LastError == "" {
-				s.localShown.confirmBranches(st.PullRequests, now)
-				s.summaries.putBranch(s.Snapshot(), rp.slug, st.PullRequests)
-			}
-			if changed {
-				branchUpdates = append(branchUpdates, branchUpdate{k, st})
+			if save := shown || !samePullRequestsStrictNil(prev.PullRequests, st.PullRequests); save {
+				branchUpdates = append(branchUpdates, branchUpdate{k, st, save && st.LastError == "", shown})
 			}
 		}
 	}
 
 	var repoChanged []string
-	s.updateSnapshot(func(n *Snapshot) {
-		// Under the snapshot's lock, so a local mutation shown meanwhile is not lost.
-		shown := s.localShown.apply(newDash, now)
-		dashChanged = !sameDashboard(n.Dashboard, shown)
-		n.Dashboard = shown
+	dashChanged := s.updateLists(func(n *Snapshot) {
+		s.polledLists.dashboard = newDash
+		s.marks.settle(newDash, s.records.state, now)
+		n.Dashboard.FetchedAt, n.Dashboard.LastError = now, newDash.LastError
+		if stats != nil {
+			n.Dashboard.Stats = *stats
+		}
 		n.Poll = PollState{FetchedAt: now, LastError: pollErr}
 		for slug, ci := range cis {
 			r := n.Repos[slug]
@@ -554,23 +545,6 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 		}
 	})
 	slices.Sort(repoChanged)
-	if cfg.Dashboards && len(plan.sections) > 0 {
-		snapNow := s.Snapshot()
-		var okDash Dashboard
-		if res.Sections[sectionAuthored].Err == nil {
-			okDash.Authored = newDash.Authored
-		}
-		if res.Sections[sectionReview].Err == nil {
-			okDash.ReviewRequested = newDash.ReviewRequested
-		}
-		if res.Sections[sectionReviewed].Err == nil {
-			okDash.Reviewed = newDash.Reviewed
-		}
-		if res.Sections[sectionMerged].Err == nil {
-			okDash.RecentlyMerged = newDash.RecentlyMerged
-		}
-		s.summaries.putDashboard(snapNow, okDash)
-	}
 
 	// Stats rows are written whenever stats were fetched: their times schedule them
 	// after a restart.
@@ -586,10 +560,12 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 			}
 		}
 	}
-	if dashChanged {
+	if !sameDashboard(prevDash, newDash) {
 		if err := s.cache.saveActivity(ctx, activityDashboard, now, newDash); err != nil {
 			s.log.Warn("gh cache write failed", "err", err)
 		}
+	}
+	if dashChanged {
 		publish(s, DashboardUpdated{FetchedAt: now})
 	}
 	for _, slug := range repoChanged {
@@ -600,15 +576,17 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 		publish(s, RepoActivityUpdated{Slug: slug, FetchedAt: now})
 	}
 	for _, u := range branchUpdates {
-		if u.st.LastError == "" {
+		if u.save {
 			if err := s.cache.saveActivity(ctx, activityBranchKey(u.k), now, u.st); err != nil {
 				s.log.Warn("gh cache write failed", "err", err)
 			}
 		}
-		publish(s, BranchPullRequestsUpdated{Slug: u.k.slug, HeadRef: u.k.head, FetchedAt: u.st.FetchedAt})
+		if u.shown {
+			publish(s, BranchPullRequestsUpdated{Slug: u.k.slug, HeadRef: u.k.head, FetchedAt: u.st.FetchedAt})
+		}
 	}
 	for _, e := range prChanges(slices.Concat(openLists, branchLists, mergedLists), known, s.appearing, login) {
-		e.Shown = s.localShown.applyPullRequest(e.PullRequest, now)
+		e.Shown = s.records.shown(e.PullRequest)
 		publish(s, e)
 	}
 	if err := s.cache.saveActivity(ctx, activityPoll, now, pollRow{FetchedAt: now}); err != nil {
@@ -624,6 +602,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 	if ctx.Err() != nil {
 		return
 	}
+	s.pruneRecords()
 	publish(s, s.polled(now, pollErr))
 
 	interval := nextInterval(cfg, s.presence(), idle, s.opts.IdleInterval)
@@ -693,10 +672,9 @@ func eachKnownPullRequest(d Dashboard, b *branchStates, fn func(PullRequest)) {
 			}
 		}
 	}
-	addAll(d.RecentlyMerged)
-	addAll(d.Reviewed)
-	addAll(d.ReviewRequested)
-	addAll(d.Authored)
+	for _, l := range slices.Backward(dashboardLists(d)) {
+		addAll(l)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, st := range b.m {
@@ -704,45 +682,21 @@ func eachKnownPullRequest(d Dashboard, b *branchStates, fn func(PullRequest)) {
 	}
 }
 
-// needsDetail reports whether a pull request must be (re)fetched: it is new or only a
-// placeholder, its updatedAt, state, or head moved, its check rollup state changed
-// (mergeStateStatus depends on it), it is open but was stored with the summary only or
-// with reviews lacking their commits (a cache from before they were fetched), or GitHub
-// was still computing its mergeability.
-func (s *Store) needsDetail(k PullRequest, ok bool, f prFingerprint) bool {
-	if fingerprintNeedsDetail(k, ok, f) {
-		return true
-	}
-	if s.recheck[f.ID] > 0 {
-		s.recheck[f.ID]--
-		return true
-	}
-	return false
-}
-
-// fingerprintNeedsDetail is needsDetail without the mergeability recheck: what the
-// fingerprint and the stored copy alone say.
-func fingerprintNeedsDetail(k PullRequest, ok bool, f prFingerprint) bool {
-	switch {
-	case !ok || k.Partial:
-		return true
-	case !k.UpdatedAt.Equal(f.UpdatedAt) || k.State != f.State || k.HeadSHA != f.HeadSHA:
-		return true
-	case f.HasChecks && k.Checks.State != f.Checks.State:
-		return true
-	case f.State == PullRequestOpen && k.Mergeable == "" && k.MergeStateStatus == "":
-		return true // summary only (it was closed when fetched)
-	case f.State == PullRequestOpen && len(k.LatestReviews) > 0 && !k.ReviewCommits:
-		return true // reviews cached before their commits were fetched
-	}
-	return false
+// dashboardLists are d's lists, the open ones first.
+func dashboardLists(d Dashboard) [][]PullRequest {
+	return [][]PullRequest{d.Authored, d.ReviewRequested, d.Reviewed, d.RecentlyMerged}
 }
 
 // fetchDetails fetches the pull requests in need, open ones with every field and
 // closed ones with the summary, in batches. It returns what it got and the first error
-// that stopped it (a 502/504 halves the batch and retries first).
-func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint) (map[string]PullRequest, error) {
-	out := map[string]PullRequest{}
+// that stopped it (a 502/504 halves the batch and retries first), and adds to changed the
+// node ids of those that are not what was shown.
+func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint, changed map[string]bool) (map[string]PullRequest, error) {
+	out, news := map[string]PullRequest{}, map[string]bool{}
+	defer func() {
+		maps.Copy(changed, news)
+		s.announceDetails(news, fullKey{})
+	}()
 	var open, closed []string
 	for _, f := range need {
 		if f.State == PullRequestOpen {
@@ -754,7 +708,7 @@ func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint) (map[str
 	for len(open) > 0 || len(closed) > 0 {
 		n := s.detailBatch
 		o, c := open[:min(n, len(open))], closed[:min(n*closedPerOpen, len(closed))]
-		data, err := s.call(ctx, queryPullRequestDetails, map[string]any{"open": nonNil(o), "closed": nonNil(c)})
+		data, seq, at, err := s.callMeta(ctx, queryPullRequestDetails, map[string]any{"open": nonNil(o), "closed": nonNil(c)})
 		if err != nil && !isPartial(err) {
 			if isServerTimeout(err) && n > minDetailBatch {
 				s.detailBatch = max(minDetailBatch, n/2)
@@ -769,14 +723,12 @@ func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint) (map[str
 		}
 		for id, p := range got {
 			out[id] = p
-			s.cycle.details++
-			if p.State == PullRequestOpen && (p.Mergeable == MergeableUnknown || p.MergeStateStatus == "UNKNOWN") {
-				if _, ok := s.recheck[id]; !ok {
-					s.recheck[id] = mergeableRechecks
-				}
-			} else {
-				delete(s.recheck, id)
+			a := readAnswer(p, seq, at)
+			a.poll = true
+			if s.records.observe(fullKey{}, a).changed {
+				news[id] = true
 			}
+			s.cycle.details++
 		}
 		open, closed = open[len(o):], closed[len(c):]
 	}
@@ -1143,9 +1095,9 @@ func (s *Store) fetchPullRequest(ctx context.Context, slug string, number int) (
 	}
 	sortRuns(runs)
 	d := PullRequestDetail{PullRequest: pr, Checks: runs, ChecksTruncated: truncated, FetchedAt: s.opts.Now()}
-	k := fullKey{slug, number}
-	current := s.prDetails.putWithSeq(k, d, fetchSeq)
-	s.summaries.put(k, pr)
+	o, current := s.prDetails.land(fullKey{slug, number}, d, fetchSeq)
+	s.show(fullKey{}, o)
+	d.PullRequest = o.pr
 	if !current {
 		return d, nil // a row says nothing of its order, so it would be read as current
 	}

@@ -28,7 +28,7 @@ func hotQuietWorld(t *testing.T) (*Store, *fakeGitHub, *fakeRunner, *testClock, 
 		t.Fatal(err)
 	}
 	k := fullKey{"o/r", 1}
-	s.full.put(k, FullPullRequest{PullRequest: *g.prs["PR_a"], FetchedAt: clk.now()})
+	s.putFull(k, FullPullRequest{PullRequest: *g.prs["PR_a"], FetchedAt: clk.now()})
 	return s, g, f, clk, k
 }
 
@@ -128,7 +128,7 @@ func TestHotPollQuietRearm(t *testing.T) {
 		g.edit("PR_a", func(p *PullRequest) {
 			p.Checks = CheckRollup{State: RollupPending, Total: 4, Passed: 2, Pending: 2}
 		})
-		s.full.put(k, FullPullRequest{PullRequest: *g.prs["PR_a"], FetchedAt: clk.now()})
+		s.putFull(k, FullPullRequest{PullRequest: *g.prs["PR_a"], FetchedAt: clk.now()})
 		if _, err := s.FullPullRequest(ctx, k.slug, k.number, false); err != nil {
 			t.Fatal(err)
 		}
@@ -167,7 +167,7 @@ func TestHotPollProgressingCIStaysHot(t *testing.T) {
 			t.Fatalf("hot poll missed the tick to %d passed: entry checks %+v", passed, e.d.PullRequest.Checks)
 		}
 		// The checks refresh the panel's read queues lands: clear checksStale.
-		s.full.put(k, FullPullRequest{PullRequest: *g.prs["PR_a"], FetchedAt: clk.now()})
+		s.putFull(k, FullPullRequest{PullRequest: *g.prs["PR_a"], FetchedAt: clk.now()})
 	}
 	g.edit("PR_a", func(p *PullRequest) {
 		p.Checks = CheckRollup{State: RollupSuccess, Total: 11, Passed: 11}

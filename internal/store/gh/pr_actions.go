@@ -234,7 +234,7 @@ func (s *Store) RevertPullRequest(ctx context.Context, slug string, number int) 
 	if e, ok := s.full.entry(k); ok && e.d.PullRequest.State == PullRequestMerged && e.d.PullRequest.ID != "" {
 		nodeID = e.d.PullRequest.ID
 	} else if !ok {
-		if p, has := s.summaries.get(k); has && p.State == PullRequestMerged && p.ID != "" {
+		if p, has := s.records.get(k); has && p.State == PullRequestMerged && p.ID != "" {
 			nodeID = p.ID
 		}
 	}

@@ -128,6 +128,15 @@ func (t told) order(a answer) order {
 	return olderAnswer
 }
 
+// verdict is what a detail is worth that came with an answer, the best first.
+type verdict int
+
+const (
+	copyCurrent   verdict = iota
+	copyOldChecks         // the checks may be old, the rest is current
+	copyOld
+)
+
 // record is what is known about one pull request.
 type record struct {
 	// pr has every field from the newest answer that told it, this store's writes on top.
@@ -710,4 +719,66 @@ func (rs *records) clock() time.Time {
 		return time.Now()
 	}
 	return rs.now()
+}
+
+// recordRows puts the rows of a list of SQLite that was fetched at at into the records, and
+// returns the node ids of those that changed one. slug is the repository of rows that do
+// not name theirs.
+func (s *Store) recordRows(slug string, rows []PullRequest, at time.Time) (changed map[string]bool) {
+	changed = map[string]bool{}
+	for _, p := range rows {
+		p.Repo = cmp.Or(p.Repo, slug)
+		if p.ID != "" && s.records.observe(fullKey{}, rowAnswer(p, at)).changed {
+			changed[p.ID] = true
+		}
+	}
+	return changed
+}
+
+// ---- cached details --------------------------------------------------------------
+
+// copyState is how a cached detail stands to what polls have told since it was fetched. The
+// fields of its pull request are always the record's; this is about the rest of it, which
+// only another fetch brings (the body, the check runs, the commits).
+type copyState struct {
+	// seq is the request that fetched it, 0 for a row of SQLite.
+	seq uint64
+	// stale: a poll saw a change since.
+	stale bool
+	// checksStale: only the counts of pending checks moved on the same head, so a refresh of
+	// the checks alone makes it current.
+	checksStale bool
+	// confirmed is when a poll last saw nothing new since it was fetched, but for pending
+	// check counts; zero until one does.
+	confirmed time.Time
+}
+
+// landed is the state of a detail that came with the answer to the request seq.
+func landed(seq uint64, o observed) copyState {
+	return copyState{seq: seq, stale: o.worth == copyOld, checksStale: o.worth == copyOldChecks}
+}
+
+// follow compares a detail, fetched when the pull request was as own has it, with what a
+// poll told. It reports whether the detail became older by it.
+func (c *copyState) follow(own PullRequest, o observed, now time.Time) bool {
+	if c.stale || o.refused || c.seq > o.sent {
+		return false
+	}
+	ticked := pendingCheckCountsOnly(own, o.said)
+	if (ticked || !fingerprintMoved(own, o.said) && !c.checksStale) && !o.doubtful &&
+		(o.said.HasChecks || own.State != PullRequestOpen) && confirmable(o.pr) {
+		c.confirmed = now
+	}
+	checksOnly := own
+	checksOnly.Checks = o.said.Checks
+	switch {
+	case !fingerprintMoved(own, o.said):
+		return false
+	case ticked, o.doubtful && !fingerprintMoved(checksOnly, o.said):
+		was := c.checksStale
+		c.checksStale = true
+		return !was
+	}
+	c.stale, c.checksStale = true, false
+	return true
 }

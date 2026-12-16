@@ -59,7 +59,7 @@ func TestPullRequestDiffCache(t *testing.T) {
 	}, PullRequest{ID: "PR_7", Number: 7, Repo: "o/r", HeadSHA: headA, BaseSHA: base})
 	s := startStore(t, testOptions(openTestDB(t), f, nil))
 	k := fullKey{slug: "o/r", number: 7}
-	s.full.put(k, FullPullRequest{PullRequest: PullRequest{Number: 7, Repo: "o/r", HeadSHA: headA, BaseSHA: base}})
+	s.putFull(k, FullPullRequest{PullRequest: PullRequest{Number: 7, Repo: "o/r", HeadSHA: headA, BaseSHA: base}})
 
 	steps := []struct {
 		name     string
@@ -79,7 +79,7 @@ func TestPullRequestDiffCache(t *testing.T) {
 	}
 	for _, st := range steps {
 		if st.setHead != "" {
-			s.full.put(k, FullPullRequest{PullRequest: PullRequest{Number: 7, Repo: "o/r", HeadSHA: st.setHead, BaseSHA: base}})
+			s.putFull(k, FullPullRequest{PullRequest: PullRequest{Number: 7, Repo: "o/r", HeadSHA: st.setHead, BaseSHA: base}})
 		}
 		d, err := s.PullRequestDiff(ctx, "O/R", st.number, st.refresh)
 		if err != nil {
@@ -384,9 +384,9 @@ func TestPullRequestDiffLocalGitAndFallback(t *testing.T) {
 	opts.LocalGit = lg
 	s := startStore(t, opts)
 
-	// Seed only summaries (not FullPullRequest): local git still resolves base+head.
+	// Only its record is there, no detail: local git still resolves base+head.
 	k := fullKey{slug: "o/r", number: 7}
-	s.summaries.put(k, PullRequest{Number: 7, Repo: "o/r", BaseSHA: base1, HeadSHA: head1})
+	s.records.observe(k, readAnswer(PullRequest{Number: 7, Repo: "o/r", BaseSHA: base1, HeadSHA: head1}, s.reqSeq.Add(1), time.Now()))
 
 	d, err := s.PullRequestDiff(ctx, "O/R", 7, false)
 	if err != nil {
@@ -417,7 +417,7 @@ func TestPullRequestDiffLocalGitAndFallback(t *testing.T) {
 	}
 
 	// Missing local object (head2) falls back seamlessly to GitHub REST.
-	s.full.put(k, FullPullRequest{PullRequest: PullRequest{Number: 7, Repo: "o/r", BaseSHA: base1, HeadSHA: head2}})
+	s.putFull(k, FullPullRequest{PullRequest: PullRequest{Number: 7, Repo: "o/r", BaseSHA: base1, HeadSHA: head2}})
 	d, err = s.PullRequestDiff(ctx, "o/r", 7, false)
 	if err != nil {
 		t.Fatal(err)
@@ -427,7 +427,7 @@ func TestPullRequestDiffLocalGitAndFallback(t *testing.T) {
 	}
 
 	// BaseSHA changing invalidates the in-memory and SQLite diff cache.
-	s.full.put(k, FullPullRequest{PullRequest: PullRequest{Number: 7, Repo: "o/r", BaseSHA: base2, HeadSHA: head2}})
+	s.putFull(k, FullPullRequest{PullRequest: PullRequest{Number: 7, Repo: "o/r", BaseSHA: base2, HeadSHA: head2}})
 	d, err = s.PullRequestDiff(ctx, "o/r", 7, false)
 	if err != nil {
 		t.Fatal(err)
@@ -505,7 +505,7 @@ func TestPullRequestDiffSQLitePersistenceAndCap(t *testing.T) {
 	opts1.Now = clk.now
 	s1 := startStore(t, opts1)
 	k := fullKey{slug: "fork/repo", number: 42}
-	s1.full.put(k, FullPullRequest{PullRequest: PullRequest{Number: 42, Repo: "fork/repo", HeadSHA: head1, BaseSHA: base}})
+	s1.putFull(k, FullPullRequest{PullRequest: PullRequest{Number: 42, Repo: "fork/repo", HeadSHA: head1, BaseSHA: base}})
 	d1, err := s1.PullRequestDiff(ctx, "fork/repo", 42, false)
 	if err != nil {
 		t.Fatal(err)
@@ -521,7 +521,7 @@ func TestPullRequestDiffSQLitePersistenceAndCap(t *testing.T) {
 	opts2 := testOptions(db, raw2, nil)
 	opts2.Now = clk.now
 	s2 := startStore(t, opts2)
-	s2.full.put(k, FullPullRequest{PullRequest: PullRequest{Number: 42, Repo: "fork/repo", HeadSHA: head1, BaseSHA: base}})
+	s2.putFull(k, FullPullRequest{PullRequest: PullRequest{Number: 42, Repo: "fork/repo", HeadSHA: head1, BaseSHA: base}})
 
 	d2, err := s2.PullRequestDiff(ctx, "fork/repo", 42, false)
 	if err != nil {
@@ -535,7 +535,7 @@ func TestPullRequestDiffSQLitePersistenceAndCap(t *testing.T) {
 	}
 
 	// New head misses SQLite and fetches from REST.
-	s2.full.put(k, FullPullRequest{PullRequest: PullRequest{Number: 42, Repo: "fork/repo", HeadSHA: head2, BaseSHA: base}})
+	s2.putFull(k, FullPullRequest{PullRequest: PullRequest{Number: 42, Repo: "fork/repo", HeadSHA: head2, BaseSHA: base}})
 	d3, err := s2.PullRequestDiff(ctx, "fork/repo", 42, false)
 	if err != nil {
 		t.Fatal(err)

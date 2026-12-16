@@ -339,7 +339,8 @@ func TestClickDuringEveryStageOfAPoll(t *testing.T) {
 				t.Errorf("sent %v, want one PullRequestFull", sent)
 			}
 			for _, op := range stages {
-				if !slices.Contains(sent, op) {
+				// The first of them comes before the poll: the click has read the pull request.
+				if !slices.Contains(sent, op) && (op != "PullRequestDetails" || stage != "PullRequest") {
 					t.Errorf("sent %v: the poll skipped %s", sent, op)
 				}
 			}
@@ -844,7 +845,7 @@ func TestWriteInAYieldSurvivesThePublish(t *testing.T) {
 	write := make(chan error, 1)
 	go func() {
 		_, err := submitFunc(context.Background(), w.s, "write", func(context.Context) (int, error) {
-			w.s.markMerged(k)
+			w.s.wrote(k, ownWrite{state: PullRequestMerged})
 			w.s.pollSoon()
 			return 0, nil
 		})
