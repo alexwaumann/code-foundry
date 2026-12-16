@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/ui"
 )
@@ -39,6 +38,8 @@ func deepTabs(levels, tabs int) []byte {
 // A node past MaxDepth is refused once and its insides are not walked: a 978 KB view of
 // 3300 nested tabs nodes (8 tabs each) allocated 3.2 GB in Validate when every level
 // built and kept its full path. Now it costs about what the view's own encoding does.
+// The limit is on memory, not time: the walk inside took 0.3 s, less than a busy machine
+// takes without it.
 func TestDeepViewCostIsBounded(t *testing.T) {
 	raw := deepTabs(3300, 8)
 	if len(raw) > 1<<20 {
@@ -51,17 +52,12 @@ func TestDeepViewCostIsBounded(t *testing.T) {
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
-	start := time.Now()
 	msgs := problems(v.Validate())
-	took := time.Since(start)
 	runtime.ReadMemStats(&after)
 	mb := (after.TotalAlloc - before.TotalAlloc) >> 20
-	t.Logf("Validate of a %d KB view: %d MB allocated in %s", len(raw)>>10, mb, took)
+	t.Logf("Validate of a %d KB view: %d MB allocated", len(raw)>>10, mb)
 	if mb > 32 {
 		t.Errorf("Validate of a %d KB view allocated %d MB", len(raw)>>10, mb)
-	}
-	if took > 2*time.Second {
-		t.Errorf("Validate of a %d KB view took %s", len(raw)>>10, took)
 	}
 	// One problem, at the first node past the limit, naming the containers around it.
 	want := "nodes[0].tabs.children[0].tabs.children[0].tabs.children[0].tabs.children[0].tabs.children[0]: inside 5 containers (tabs > tabs > tabs > tabs > tabs), at most 4"
