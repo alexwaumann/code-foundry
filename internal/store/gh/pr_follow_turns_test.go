@@ -351,3 +351,26 @@ func TestFollowedInTurnsCostNoRequests(t *testing.T) {
 		t.Errorf("%d requests for checks, want %d", n, followed+1)
 	}
 }
+
+// One that this store has written to is in every poll while its mark lasts, also when nobody
+// reads it, and the turns go on in the places it leaves.
+func TestFollowedLeavePlacesForMarks(t *testing.T) {
+	w, waits := newTurnsWorld(t), waits{}
+	const written = 99
+	p := w.know(written, false, nil)
+	w.s.marks.set(fullKey{"o/r", written}, p.ID, stateLists, nil, polledLists{}, w.clk.now())
+	for n := 100; n < 100+2*followMax-1; n++ {
+		w.know(n, false, nil)
+		waits[turnsID(n)] = 0
+	}
+	for i := range 6 {
+		for id := range waits {
+			w.read(t, w.g.prs[id].Number)
+		}
+		asked := w.poll(t, false)
+		if !slices.Contains(asked, p.ID) {
+			t.Fatalf("poll %d did not ask for the one written to", i)
+		}
+		waits.polled(t, i, asked, 3)
+	}
+}

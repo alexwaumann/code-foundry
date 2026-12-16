@@ -12,7 +12,7 @@ import (
 
 // GhService's draft and auto-merge writes: SetPullRequestDraft and
 // SetPullRequestAutoMerge. Thin: the gh store checks the state, sends the mutation, and
-// invalidates the detail (docs/notes/pr-daemon-actions.md).
+// shows the change (docs/notes/pr-daemon-actions.md).
 
 // SetPullRequestDraft marks a pull request ready for review or converts it to a draft.
 func (h *Gh) SetPullRequestDraft(ctx context.Context, req *connect.Request[v1.SetPullRequestDraftRequest]) (*connect.Response[v1.SetPullRequestDraftResponse], error) {

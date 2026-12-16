@@ -45,7 +45,12 @@ func (s *Store) ReviewerCandidates(ctx context.Context, slug string, number int,
 	}
 	query = strings.TrimSpace(query)
 	now := s.opts.Now()
-	if query != "" {
+	if query == "" {
+		// What a write of this store just left needs no request.
+		if requested, ok := s.reviewers.written(k, now); ok {
+			return ReviewerCandidates{Candidates: requested}, nil
+		}
+	} else {
 		if repoUsers, repoTruncated, repoCached := s.reviewers.repo(k.slug, now); repoCached && !repoTruncated {
 			if author, requested, prOK := s.reviewers.pr(k, now); prOK {
 				return localReviewerCandidates(author, requested, repoUsers, query), nil
@@ -78,7 +83,7 @@ func (s *Store) ReviewerCandidates(ctx context.Context, slug string, number int,
 			s.reviewers.putRepo(k.slug, dec.allUsers, dec.allTruncated, fetchedAt)
 			repoUsers, repoTruncated, repoCached = dec.allUsers, dec.allTruncated, true
 		}
-		s.reviewers.putPR(k, gen, dec.author, dec.requested, fetchedAt)
+		s.reviewers.putPR(k, gen, dec.author, dec.requested, dec.result.Candidates, fetchedAt)
 		if query != "" && !doSearch && repoCached && !repoTruncated {
 			return localReviewerCandidates(dec.author, dec.requested, repoUsers, query), nil
 		}
@@ -132,18 +137,26 @@ func (s *Store) SetReviewRequest(ctx context.Context, slug string, number int, r
 	requested, err := submitFunc(ctx, s, id, func(ctx context.Context) ([]string, error) {
 		res, err := s.restWrite(ctx, rw, method, path, body)
 		if err != nil {
+			if outcomeUnknown(err) {
+				s.unsure(ctx, k)
+			}
 			return nil, err
 		}
 		det, err := decodeRequestedReviewersDetail(res, owner)
 		if err != nil {
-			return nil, err
+			s.unsure(ctx, k)
+			return nil, fmt.Errorf("pull request #%d: GitHub accepted the review request, but its answer could not be read: %w", k.number, err)
 		}
 		if err := checkReviewRequest(det.Pending, kind, login, r.Requested); err != nil {
 			return nil, err
 		}
-		s.reviewers.invalidatePR(k)
-		s.patchFull(ctx, k, func(d *FullPullRequest) {
-			patchReviewRequests(d, det)
+		s.reviewers.wrote(k, det.Reviewers, s.opts.Now())
+		s.confirm(ctx, k, confirmed{
+			own: ownWrite{updatedAt: det.UpdatedAt, rest: []func(*PullRequest){func(p *PullRequest) {
+				p.ReviewRequests = slices.Clone(det.Pending)
+			}}},
+			detail: func(d *FullPullRequest) { patchReviewRequests(d, det) },
+			lists:  requestLists,
 		})
 		return det.Pending, nil
 	})
@@ -151,15 +164,12 @@ func (s *Store) SetReviewRequest(ctx context.Context, slug string, number int, r
 		return nil, err
 	}
 	s.log.Info("gh review request set", "pr", k.String(), "kind", kind, "login", login, "requested", r.Requested)
-	// The review requests (and the requested reviewer's dashboard) moved: poll soon.
-	s.pollSoon()
 	return requested, nil
 }
 
-// patchReviewRequests updates d's pending review requests and reviewers list from a
-// REST requested_reviewers response without mutating existing slices in place.
+// patchReviewRequests updates d's reviewers from a REST requested_reviewers response without
+// changing the slices it has.
 func patchReviewRequests(d *FullPullRequest, det requestedReviewersOutcome) {
-	d.PullRequest.ReviewRequests = slices.Clone(det.Pending)
 	pending := make(map[string]Reviewer, len(det.Reviewers))
 	for _, r := range det.Reviewers {
 		pending[strings.ToLower(r.Login)] = r
@@ -274,26 +284,30 @@ func (s *Store) RevertPullRequest(ctx context.Context, slug string, number int) 
 			now := s.opts.Now()
 			err = fmt.Errorf("pull request #%d: GitHub did not confirm the revert, and it may have opened one; "+
 				"check GitHub before trying again (until %s a retry returns this error): %w",
-				k.number, now.Add(writeMemoTTL).Local().Format(time.TimeOnly), err)
+				k.number, tryAgainAt(now), err)
 			s.full.reverts.remember(k, writeMemo[RevertResult]{err: err, at: now})
+			s.unsure(ctx, k)
 			return RevertResult{}, err
 		case err != nil:
 			return RevertResult{}, err
 		}
+		// The revert is the viewer's new pull request, and only a read of k can show that it
+		// has one: both come with the next poll and the next read.
 		r, err := decodeRevert(data)
+		now := s.opts.Now()
 		if err != nil {
-			return RevertResult{}, err
+			// GitHub took it, so it is not sent again: that would open a second one.
+			err = fmt.Errorf("pull request #%d: GitHub accepted the revert, but its answer could not be read; "+
+				"check GitHub before trying again (until %s a retry returns this error): %w", k.number, tryAgainAt(now), err)
 		}
-		s.full.reverts.remember(k, writeMemo[RevertResult]{res: r, at: s.opts.Now()})
-		return r, nil
+		s.full.reverts.remember(k, writeMemo[RevertResult]{res: r, err: err, at: now})
+		s.unsure(ctx, k)
+		return r, err
 	})
 	if err != nil {
 		return RevertResult{}, err
 	}
 	s.log.Info("gh pull request reverted", "pr", k.String(), "revert", res.Number)
-	s.invalidateFull(k)
-	// The revert is the viewer's new pull request: let the dashboard see it soon.
-	s.pollSoon()
 	return res, nil
 }
 

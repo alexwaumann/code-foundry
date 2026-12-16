@@ -91,15 +91,15 @@ func (s *Store) SetPullRequestDraft(ctx context.Context, slug string, number int
 	data, err := s.stateWrite(ctx, k, what, doc, map[string]any{"id": id}, writeRefused, func(ctx context.Context, data []byte) {
 		det, err := decodeDraftDetail(data, draft)
 		if err != nil {
-			s.invalidateFull(k)
+			s.unsure(ctx, k)
 			return
 		}
-		s.wrote(k, ownWrite{draft: &det.Draft, mergeState: det.MergeStateStatus, updatedAt: det.UpdatedAt})
-		s.patchFull(ctx, k, func(d *FullPullRequest) {
+		own := ownWrite{draft: &det.Draft, mergeState: det.MergeStateStatus, updatedAt: det.UpdatedAt}
+		s.confirm(ctx, k, confirmed{own: own, detail: func(d *FullPullRequest) {
 			if det.Draft {
 				d.AutoMerge, d.AutoMergeMethod = false, ""
 			}
-		})
+		}})
 	})
 	if err != nil {
 		return DraftResult{}, err
@@ -117,8 +117,6 @@ func (s *Store) SetPullRequestDraft(ctx context.Context, slug string, number int
 		res.Message = fmt.Sprintf("Marked #%d ready for review", k.number)
 	}
 	s.log.Info("gh pull request draft set", "pr", k.String(), "draft", res.Draft)
-	// The dashboards show drafts: poll soon.
-	s.pollSoon()
 	return res, nil
 }
 
@@ -168,7 +166,7 @@ func (s *Store) SetPullRequestAutoMerge(ctx context.Context, slug string, number
 			return AutoMergeResult{}, fmt.Errorf("pull request #%d: no head commit", k.number)
 		}
 		if headDiffers(&d, mr) {
-			s.invalidateFull(k)
+			s.invalidateFull(ctx, k)
 			return AutoMergeResult{}, fmt.Errorf("%w: pull request #%d changed since it was shown (head %s, shown %s); refresh and try again",
 				ErrFailedPrecondition, k.number, short(pr.HeadSHA), short(r.ExpectedHeadSHA))
 		}
@@ -181,13 +179,12 @@ func (s *Store) SetPullRequestAutoMerge(ctx context.Context, slug string, number
 	data, err := s.stateWrite(ctx, k, what, doc, vars, func(pe *PartialError) error { return autoMergeRefused(k, &pr, pe) }, func(ctx context.Context, data []byte) {
 		det, err := decodeAutoMergeDetail(data, r.Enabled)
 		if err != nil {
-			s.invalidateFull(k)
+			s.unsure(ctx, k)
 			return
 		}
-		s.patchFull(ctx, k, func(d *FullPullRequest) {
-			d.AutoMerge = det.Enabled
-			d.AutoMergeMethod = det.Method
-		})
+		s.confirm(ctx, k, confirmed{own: ownWrite{updatedAt: det.UpdatedAt}, detail: func(d *FullPullRequest) {
+			d.AutoMerge, d.AutoMergeMethod = det.Enabled, det.Method
+		}})
 	})
 	if err != nil {
 		return AutoMergeResult{}, err
@@ -206,7 +203,6 @@ func (s *Store) SetPullRequestAutoMerge(ctx context.Context, slug string, number
 		res.Message = fmt.Sprintf("Auto-merge off for #%d", k.number)
 	}
 	s.log.Info("gh pull request auto-merge set", "pr", k.String(), "enabled", res.Enabled, "method", res.Method)
-	s.pollSoon()
 	return res, nil
 }
 
@@ -235,11 +231,11 @@ func (s *Store) freshFor(ctx context.Context, k fullKey, look func(*FullPullRequ
 
 // stateWrite sends one state-changing mutation for k on the worker. refused maps
 // GitHub's refusal (a part next to a null payload); a refusal in the pull request's
-// state, or no answer, invalidates the detail so clients re-read. On success onSuccess
-// patches the cached detail in place (when nil, the detail is invalidated).
+// state, or no answer, invalidates the detail so clients re-read. On success confirmed
+// shows what the answer says (Store.confirm).
 // what names the change in errors ("disabling auto-merge").
 func (s *Store) stateWrite(ctx context.Context, k fullKey, what, doc string, vars map[string]any,
-	refused func(*PartialError) error, onSuccess func(context.Context, []byte)) ([]byte, error) {
+	refused func(*PartialError) error, confirmed func(context.Context, []byte)) ([]byte, error) {
 	return submitFunc(ctx, s, doc+"|"+k.String(), func(ctx context.Context) ([]byte, error) {
 		data, err := s.call(ctx, doc, vars)
 		var pe *PartialError
@@ -252,10 +248,12 @@ func (s *Store) stateWrite(ctx context.Context, k fullKey, what, doc string, var
 		}
 		// On the worker, as a caller that left is not there to do it.
 		switch {
-		case err == nil && onSuccess != nil:
-			onSuccess(ctx, data)
-		case err == nil || outcomeUnknown(err) || errors.Is(err, ErrFailedPrecondition) || errors.Is(err, ErrNotFound):
-			s.invalidateFull(k)
+		case err == nil:
+			confirmed(ctx, data)
+		case outcomeUnknown(err):
+			s.unsure(ctx, k)
+		case errors.Is(err, ErrFailedPrecondition) || errors.Is(err, ErrNotFound):
+			s.invalidateFull(ctx, k)
 		}
 		if err != nil {
 			return nil, err

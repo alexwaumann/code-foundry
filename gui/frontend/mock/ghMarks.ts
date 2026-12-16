@@ -3,14 +3,13 @@
  * (internal/store/gh/pr_merged_overlay.go, pr_changes.go, api/gh_changes.go).
  *
  * A write the daemon made (a merge, a close or reopen, a draft toggle, a review, a comment,
- * a review request) shows on the listed rows at once: the rows take the change, a merged or
- * closed pull request leaves the open lists (a merged one joins recently merged, a reopened
- * one returns to the list it left), dashboard_updated and branch_pull_requests_updated go
- * out for what moved, and the poll it asks for then publishes one pull_request_changed with
- * what changed since the last poll, in the change kinds' order.
+ * a review request) shows in the lists at once: the rows take the change, the pull request
+ * moves to the lists whose searches find it now (membership), dashboard_updated and
+ * branch_pull_requests_updated go out for what moved, and the poll it asks for then publishes
+ * one pull_request_changed with what changed since the last poll, in the change kinds' order.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { PullRequestChangeKind, PullRequestState, type GhEventSchema, type PullRequestChangeSchema } from "../src/gen/codefoundry/v1/gh_pb";
+import { PullRequestChangeKind, PullRequestReviewState, PullRequestState, type GhEventSchema, type PullRequestChangeSchema } from "../src/gen/codefoundry/v1/gh_pb";
 import type { PrInit } from "./github";
 
 type GhEventInit = MessageInitShape<typeof GhEventSchema>;
@@ -79,76 +78,101 @@ export interface MarkedLists {
   projectMerged: { pullRequests: PrInit[]; totalCount: number };
 }
 
-type Section = "authored" | "reviewRequested" | "reviewed";
-const OPEN_SECTIONS: readonly Section[] = ["authored", "reviewRequested", "reviewed"];
+export type Section = keyof MarkedLists;
+const DASHBOARD = ["authored", "reviewRequested", "reviewed", "recentlyMerged"] as const;
+const PROJECTS = ["projectOpen", "projectMerged"] as const;
+const SECTIONS: readonly Section[] = [...DASHBOARD, ...PROJECTS];
+const RECENT_MS = 7 * 24 * 60 * 60_000;
+
+/** What the searches depend on besides the pull requests. */
+export interface Viewpoint {
+  viewer: string;
+  /** The repositories of the project lists, in lower case. */
+  tracked: readonly string[];
+}
 
 /**
- * The mark of slug#number on the lists (applyLocalMark with the overlay applied): every
- * listed row takes patch, and a state in patch moves it between the lists. closedFrom
- * remembers the open list a closed pull request left, for its reopen. Returns whether the
- * dashboard's lists changed, and the first row (undefined: nothing lists it).
+ * The lists whose search finds p, and those whose search does not; the ones that p does not
+ * tell are left out (pr_merged_overlay.go membership). A review asked of a team may be asked
+ * of the viewer, who may be in it.
+ */
+function membership(p: PrInit, v: Viewpoint): Partial<Record<Section, boolean>> {
+  const same = (login: string) => login.toLowerCase() === v.viewer.toLowerCase();
+  const mine = same(p.author);
+  const reviewed = (p.latestReviews ?? []).some((r) => same(r.author) && r.state !== PullRequestReviewState.PENDING);
+  const tracked = v.tracked.includes(p.repoSlug.toLowerCase());
+  if (p.state !== PullRequestState.OPEN) {
+    const merged = p.state === PullRequestState.MERGED;
+    const recent = merged && Number(p.mergedAt?.seconds ?? 0n) * 1000 > Date.now() - RECENT_MS;
+    return {
+      authored: false,
+      reviewRequested: false,
+      reviewed: false,
+      projectOpen: false,
+      projectMerged: tracked && recent,
+      ...(mine || reviewed || !recent ? { recentlyMerged: recent } : {}),
+    };
+  }
+  const requests = p.reviewRequests ?? [];
+  const requested = requests.some(same);
+  const notRequested = !requested && !p.partial && !requests.some((r) => r.includes("/"));
+  const notReviewed = !reviewed && !requested && !p.partial;
+  const elsewhere = !tracked || mine || reviewed || requested;
+  return {
+    authored: mine,
+    recentlyMerged: false,
+    projectMerged: false,
+    ...(requested || notRequested ? { reviewRequested: requested } : {}),
+    ...(mine || reviewed || notReviewed ? { reviewed: reviewed && !mine } : {}),
+    ...(elsewhere || (notReviewed && notRequested) ? { projectOpen: !elsewhere } : {}),
+  };
+}
+
+/** The lists that a change bears on (pr_merged_overlay.go stateLists, reviewLists, requestLists). */
+function sectionsOf(patch: Partial<PrInit>): readonly Section[] {
+  if (patch.state !== undefined) return SECTIONS;
+  if (patch.latestReviews || patch.reviewRequests) return ["reviewRequested", "reviewed", "projectOpen"];
+  return [];
+}
+
+/**
+ * The mark of row, a pull request, on the lists: every copy of it takes patch, and it goes
+ * into the lists where it belongs by that. closedFrom remembers the lists that a closed one
+ * left, for where the pull request does not tell on its reopen. Returns whether the
+ * dashboard's lists changed.
  */
 export function applyMark(
   lists: MarkedLists,
   branches: Iterable<PrInit[]>,
-  slug: string,
-  number: number,
+  row: PrInit,
   patch: Partial<PrInit>,
-  closedFrom: Map<string, Section>,
-  viewer: string,
-): { changed: boolean; row: PrInit | undefined } {
-  const key = `${slug.toLowerCase()}#${String(number)}`;
-  const is = (p: PrInit) => p.repoSlug.toLowerCase() === slug.toLowerCase() && p.number === number;
-  const rows = new Set<PrInit>();
-  const dashboardLists = [lists.authored, lists.reviewRequested, lists.reviewed, lists.recentlyMerged, lists.projectOpen.pullRequests, lists.projectMerged.pullRequests];
-  let changed = false;
-  for (const l of dashboardLists) {
-    for (const p of l) {
-      if (!is(p)) continue;
-      rows.add(p);
-      changed = true;
-    }
+  closedFrom: Map<string, readonly Section[]>,
+  v: Viewpoint,
+): boolean {
+  const key = `${row.repoSlug.toLowerCase()}#${String(row.number)}`;
+  const is = (p: PrInit) => p.repoSlug.toLowerCase() === row.repoSlug.toLowerCase() && p.number === row.number;
+  const listOf = (s: Section): PrInit[] => (s === "projectOpen" || s === "projectMerged" ? lists[s].pullRequests : lists[s]);
+  const was = SECTIONS.filter((s) => listOf(s).some(is));
+  for (const l of [...SECTIONS.map(listOf), ...branches]) for (const p of l) if (is(p)) Object.assign(p, patch);
+  Object.assign(row, patch);
+
+  const belongs = membership(row, v);
+  const before = patch.state === PullRequestState.OPEN ? (closedFrom.get(key) ?? []) : [];
+  if (patch.state === PullRequestState.CLOSED) closedFrom.set(key, was);
+  else if (patch.state !== undefined) closedFrom.delete(key);
+  let changed = was.length > 0;
+  for (const s of sectionsOf(patch)) {
+    const listed = was.includes(s);
+    let to = belongs[s] ?? (listed || before.includes(s));
+    // A review request leads: the list of reviewed ones leaves out what it has.
+    if (s === "reviewed" && lists.reviewRequested.some(is)) to = false;
+    if (to === listed) continue;
+    changed = true;
+    const prs = to ? [row, ...listOf(s)] : listOf(s).filter((p) => !is(p));
+    if (s === "projectOpen" || s === "projectMerged") lists[s] = { ...lists[s], pullRequests: prs, totalCount: Math.max(0, lists[s].totalCount + (to ? 1 : -1)) };
+    else lists[s] = prs;
   }
-  for (const l of branches) for (const p of l) if (is(p)) rows.add(p);
-  for (const p of rows) Object.assign(p, patch);
-  const row = [...rows][0];
-  const state = patch.state;
-  if (row === undefined || state === undefined) return { changed, row };
-  const inOpen = OPEN_SECTIONS.some((s) => lists[s].some(is));
-  const drop = (s: Section) => {
-    lists[s] = lists[s].filter((p) => !is(p));
-  };
-  const dropProject = (l: { pullRequests: PrInit[]; totalCount: number }) => {
-    const n = l.pullRequests.length;
-    l.pullRequests = l.pullRequests.filter((p) => !is(p));
-    l.totalCount = Math.max(0, l.totalCount - (n - l.pullRequests.length));
-  };
-  if (state === PullRequestState.MERGED) {
-    if (inOpen) {
-      for (const s of OPEN_SECTIONS) drop(s);
-      if (!lists.recentlyMerged.some(is)) lists.recentlyMerged = [row, ...lists.recentlyMerged];
-    }
-    if (lists.projectOpen.pullRequests.some(is)) {
-      dropProject(lists.projectOpen);
-      if (!lists.projectMerged.pullRequests.some(is)) {
-        lists.projectMerged.pullRequests = [row, ...lists.projectMerged.pullRequests];
-        lists.projectMerged.totalCount++;
-      }
-    }
-  } else if (state === PullRequestState.CLOSED) {
-    const from = OPEN_SECTIONS.find((s) => lists[s].some(is));
-    if (from) closedFrom.set(key, from);
-    for (const s of OPEN_SECTIONS) drop(s);
-    dropProject(lists.projectOpen);
-  } else if (state === PullRequestState.OPEN && !inOpen) {
-    const to = closedFrom.get(key) ?? (viewer !== "" && row.author.toLowerCase() === viewer.toLowerCase() ? "authored" : undefined);
-    closedFrom.delete(key);
-    if (to) {
-      lists[to] = [row, ...lists[to]];
-      changed = true;
-    }
-  }
-  return { changed, row };
+  return changed;
 }
 
 /** The pull_request_changed a poll publishes for row (api/gh_changes.go). */

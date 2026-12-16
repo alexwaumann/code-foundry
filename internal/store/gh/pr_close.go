@@ -76,11 +76,10 @@ func (s *Store) SetPullRequestClosed(ctx context.Context, slug string, number in
 	data, err := s.stateWrite(ctx, k, what, doc, map[string]any{"id": id}, writeRefused, func(ctx context.Context, data []byte) {
 		det, err := decodeClosedDetail(data, closed)
 		if err != nil {
-			s.invalidateFull(k)
+			s.unsure(ctx, k)
 			return
 		}
-		s.wrote(k, ownWrite{state: det.State, updatedAt: det.UpdatedAt})
-		s.patchFull(ctx, k, func(d *FullPullRequest) {
+		s.confirm(ctx, k, confirmed{own: ownWrite{state: det.State, updatedAt: det.UpdatedAt}, lists: stateLists, detail: func(d *FullPullRequest) {
 			d.ClosedAt = det.ClosedAt
 			if det.ViewerCanClose != nil {
 				d.ViewerCanClose = *det.ViewerCanClose
@@ -95,7 +94,7 @@ func (s *Store) SetPullRequestClosed(ctx context.Context, slug string, number in
 			if det.State != PullRequestOpen {
 				d.AutoMerge, d.AutoMergeMethod = false, ""
 			}
-		})
+		}})
 	})
 	if err != nil {
 		return ClosedResult{}, err
@@ -117,8 +116,6 @@ func (s *Store) SetPullRequestClosed(ctx context.Context, slug string, number in
 		res.Message = fmt.Sprintf("Reopened #%d", k.number)
 	}
 	s.log.Info("gh pull request closed set", "pr", k.String(), "closed", closed, "state", res.State)
-	// The dashboards list open pull requests: poll soon.
-	s.pollSoon()
 	return res, nil
 }
 

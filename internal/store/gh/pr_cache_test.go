@@ -202,14 +202,15 @@ func TestSQLiteHydrationFingerprintValidation(t *testing.T) {
 		delete(s.full.m, fullKey{"o/r", 1})
 		s.full.mu.Unlock()
 		clk.advance(time.Second)
-		s.invalidateFull(fullKey{"o/r", 1})
+		s.invalidateFull(context.Background(), fullKey{"o/r", 1})
 		clk.advance(time.Second)
 		pollOnce(t, s, f)
 
+		g.setBody("PR_a", "v2")
 		before := f.count("PullRequestFull")
 		d, err := s.FullPullRequest(ctx, "o/r", 1, false)
-		if err != nil || !d.Refreshing {
-			t.Errorf("after local write: refreshing %v err %v; want stale", d.Refreshing, err)
+		if err != nil || d.Body != "v2" || d.Refreshing {
+			t.Errorf("after local write: body %q refreshing %v err %v; want the read to wait for v2", d.Body, d.Refreshing, err)
 		}
 		settleWorker(t, s)
 		if n := f.count("PullRequestFull") - before; n != 1 {
@@ -503,7 +504,7 @@ func TestReviewerCandidatesCacheAndFallback(t *testing.T) {
 		}
 
 		// After invalidateFull, PR review requests refresh while keeping repo assignable cache.
-		s.invalidateFull(fullKey{"o/r", 1})
+		s.invalidateFull(context.Background(), fullKey{"o/r", 1})
 		if _, err := s.ReviewerCandidates(ctx, "o/r", 1, "jane"); err != nil {
 			t.Fatal(err)
 		}

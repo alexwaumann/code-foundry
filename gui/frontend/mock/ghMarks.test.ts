@@ -1,0 +1,69 @@
+// @vitest-environment node
+import type { MessageInitShape } from "@bufbuild/protobuf";
+import { expect, it } from "vitest";
+import { MergeStateStatus, PullRequestMergeMethod, PullRequestReviewEvent, ReviewerKind, type GhEventSchema } from "../src/gen/codefoundry/v1/gh_pb";
+import { GhWorld, VIEWER } from "./github";
+import type { PrDetailWorld } from "./prDetail";
+
+const CF = "alexwaumann/code-foundry";
+const APPROVE = PullRequestReviewEvent.APPROVE;
+const asked = (requested: boolean) => (d: PrDetailWorld, n: number) => d.setReviewRequest(CF, n, VIEWER, ReviewerKind.USER, requested);
+const merge = (d: PrDetailWorld, n: number) => d.merge(CF, n, PullRequestMergeMethod.SQUASH, false);
+const closed = (is: boolean) => (d: PrDetailWorld, n: number) => d.setClosed(CF, n, is);
+
+// Each step of a case is a write, and the lists that have the pull request right after it.
+it.each<[string, number, [string, (d: PrDetailWorld, n: number) => unknown, string][]]>([
+  ["one that the viewer is asked to review", 139, [
+    ["review", (d, n) => d.submitReview(CF, n, APPROVE, ""), "reviewed"],
+    ["ask again", asked(true), "reviewRequested"],
+    ["withdraw", asked(false), "reviewed"],
+    ["close", closed(true), ""],
+    ["reopen", closed(false), "reviewed"],
+    ["merge", merge, "recentlyMerged projectMerged"],
+  ]],
+  ["another one in a project", 144, [
+    ["comment", (d, n) => d.postComment(CF, n, "Thanks"), "projectOpen"],
+    ["close", closed(true), ""],
+    ["reopen", closed(false), "projectOpen"],
+    ["ask the viewer", asked(true), "reviewRequested"],
+    ["withdraw", asked(false), "projectOpen"],
+    ["merge", merge, "projectMerged"],
+  ]],
+])("a write shows in every list at once: %s", (_name, number, steps) => {
+  const events: MessageInitShape<typeof GhEventSchema>[] = [];
+  const gh = new GhWorld((e) => events.push(e), () => {}, { setting: () => undefined, projects: () => [{ id: "cf", githubSlug: CF }] as never });
+  // Nothing is in the way of the viewer's writes.
+  gh.prDetails.get(CF, number, false);
+  for (const d of gh.prDetails["details"].values()) d.viewerCanUpdate = true;
+  gh.mark(CF, number, { mergeStateStatus: MergeStateStatus.CLEAN });
+  const look = () => {
+    const d = gh.getDashboard();
+    const lists = {
+      authored: [d.authored, d.authoredTotal], reviewRequested: [d.reviewRequested, d.reviewRequestedTotal],
+      reviewed: [d.reviewed, d.reviewedTotal], recentlyMerged: [d.recentlyMerged, d.recentlyMergedTotal],
+      projectOpen: [d.projectOpen.pullRequests, d.projectOpen.totalCount], projectMerged: [d.projectMerged.pullRequests, d.projectMerged.totalCount],
+    } as const;
+    const all = Object.entries(lists);
+    const rows = all.flatMap(([, [prs]]) => prs.filter((p) => p.repoSlug === CF && p.number === number));
+    return {
+      rows,
+      names: all.filter(([, [prs]]) => prs.some((p) => p.repoSlug === CF && p.number === number)).map(([name]) => name),
+      totals: Object.fromEntries(all.map(([name, [, total]]) => [name, total ?? 0])),
+    };
+  };
+  for (const [step, write, want] of steps) {
+    const before = look();
+    events.length = 0;
+    write(gh.prDetails, number);
+    const after = look();
+    expect(after.names.join(" "), step).toBe(want);
+    for (const [name, total] of Object.entries(after.totals)) {
+      expect(total - (before.totals[name] ?? 0), `${step}: total of ${name}`).toBe(Number(after.names.includes(name)) - Number(before.names.includes(name)));
+    }
+    const detail = gh.prDetails.get(CF, number, false).pullRequest;
+    for (const row of after.rows) expect(row, step).toMatchObject({ updatedAt: detail?.updatedAt, state: detail?.state, commentCount: detail?.commentCount });
+    const told = events.map((e) => e.event?.case);
+    expect(told.filter((c) => c === "pullRequestDetailUpdated"), step).toHaveLength(1);
+    if (before.names.length + after.names.length > 0) expect(told.slice(0, 2), step).toEqual(["dashboardUpdated", "pullRequestDetailUpdated"]);
+  }
+});

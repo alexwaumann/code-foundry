@@ -421,9 +421,9 @@ Services (v1):
   freshness time. The pull request tab: GetPullRequestDetail (on demand, cached per PR,
   invalidated by the poll's fingerprints), ListReviewerCandidates, SetReviewRequest,
   RevertPullRequest (`docs/notes/gh-pr-detail.md`), MergePullRequest, SetPullRequestDraft,
-  SetPullRequestAutoMerge and SetPullRequestCheckbox (each invalidates the detail),
-  SubmitPullRequestReview and
-  AddPullRequestComment (GitHub's refusals relayed as FAILED_PRECONDITION; a review may name
+  SetPullRequestAutoMerge, SetPullRequestCheckbox, SubmitPullRequestReview and
+  AddPullRequestComment (what GitHub confirmed shows everywhere before the reply, §9 `gh`;
+  GitHub's refusals relayed as FAILED_PRECONDITION; a review may name
   the head commit the reviewer was shown, which it is then of, and is refused once the pull
   request has another;
   `docs/notes/pr-review-submit-1-daemon.md`), and GetPullRequestDiff and GetPullRequestFile
@@ -1465,7 +1465,15 @@ the new command goes without it, reported on its row.
   so a client can tell which of two answers is the newer whatever order they arrive in; a
   detail that is behind has none (0), which is older than any. A list owns which pull requests
   it holds, and is kept a second time as the last poll left it (`pr_lists.go`): that is what
-  the next poll compares with for `PullRequestChanged`, and what SQLite has. Results cached in
+  the next poll compares with for `PullRequestChanged`, and what SQLite has. What GitHub
+  confirmed of a write goes one way (`pr_confirm.go`), whether or not its caller still waits:
+  into the record, the detail and the lists, then the events go out, then the reply. Nothing
+  that GitHub answered from before the write takes it back: each write stays with the record
+  by its own `updatedAt`, and since GitHub's searches trail a write by a minute or so, the
+  record says which of them the pull request belongs in, as far as it can tell, until they
+  agree (`pr_merged_overlay.go`). Meanwhile the poll asks for it by its id, to hear when
+  somebody moves it on GitHub. When an answer is missing or unreadable, the write may have
+  been made: the detail is read again and the lists are polled soon. Results cached in
   SQLite so startup is instant and offline is tolerable. A pull request that somebody reads
   by itself (`PullRequestSummary`, `pr_follow.go`) is followed for five minutes after each
   read: the poll's request names it by its id if no list or branch has it, the fast poll takes

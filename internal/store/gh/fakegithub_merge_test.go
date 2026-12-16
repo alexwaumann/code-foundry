@@ -87,13 +87,14 @@ func (g *fakeGitHub) mergeOp(vars map[string]any, data map[string]any, errs *[]m
 		now := time.Now().UTC()
 		p.State, p.MergedAt = PullRequestMerged, now
 		ts := now.Format(time.RFC3339)
+		updatedAt := g.moved(p)
 		data["mergePullRequest"] = map[string]any{"pullRequest": map[string]any{
 			"merged":      true,
 			"state":       "MERGED",
 			"mergedAt":    ts,
 			"mergedBy":    map[string]any{"login": g.viewer.Login},
 			"mergeCommit": map[string]any{"oid": "5e1f" + strings.Repeat("0", 36)},
-			"updatedAt":   ts,
+			"updatedAt":   updatedAt,
 		}}
 	}
 }
@@ -111,17 +112,22 @@ type fakeWriter struct {
 	mu     sync.Mutex
 	writes []restCall
 	answer func(method, path string) error
+	// body, when set, is what GitHub answers a write that answer let through.
+	body func(method, path string, body any) any
 }
 
 func (w *fakeWriter) RESTWrite(_ context.Context, method, path string, body any) (json.RawMessage, error) {
 	w.mu.Lock()
 	w.writes = append(w.writes, restCall{method, path, body})
-	answer := w.answer
+	answer, respond := w.answer, w.body
 	w.mu.Unlock()
 	if answer != nil {
 		if err := answer(method, path); err != nil {
 			return nil, err
 		}
+	}
+	if respond != nil {
+		return json.Marshal(respond(method, path, body))
 	}
 	return nil, nil
 }

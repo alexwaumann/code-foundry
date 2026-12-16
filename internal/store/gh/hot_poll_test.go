@@ -221,7 +221,7 @@ func TestHotPollMergeableResolution(t *testing.T) {
 }
 
 // TestHotPollPostMutationWindow verifies that a local mutation (SetPullRequestDraft /
-// patchFull) keeps a previously settled open PR hot for DefaultHotMutateWindow so CI
+// confirm) keeps a previously settled open PR hot for DefaultHotMutateWindow so CI
 // spinning up right after the mutation is caught within HotPollInterval.
 func TestHotPollPostMutationWindow(t *testing.T) {
 	ctx := context.Background()
@@ -246,11 +246,11 @@ func TestHotPollPostMutationWindow(t *testing.T) {
 		t.Fatalf("PullRequestHot before mutation = %d, want 0", got)
 	}
 
-	// Mutate via SetPullRequestDraft (marks ready -> calls patchFull -> stamps mutatedAt).
+	// Mutate via SetPullRequestDraft (marks ready -> goes through confirm -> stamps mutatedAt).
 	if _, err := s.SetPullRequestDraft(ctx, "o/r", 1, false); err != nil {
 		t.Fatal(err)
 	}
-	// Drain the patchFull event.
+	// Drain the event of the write.
 	waitForDetailEvent(t, detailSub.C(), "o/r", 1)
 
 	// Hot poll must now run even while Checks is still RollupSuccess.

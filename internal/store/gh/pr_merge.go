@@ -1,6 +1,7 @@
 package gh
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -53,8 +54,8 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 		return MergeResult{}, err
 	}
 	defer unlock()
-	if m, ok := s.full.merges.recent(k, s.opts.Now()); ok {
-		return repeatMerge(m, r)
+	if m, ok, err := s.recentMerge(ctx, k); err != nil || ok {
+		return repeatMerge(m, r, err)
 	}
 	var d FullPullRequest
 	if _, hasFull := s.full.entry(k); !hasFull {
@@ -82,8 +83,8 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 		d, err = s.fetchFullJob(ctx, k)
 		// The fetch ran on the worker after any merge of k that was in flight: one that
 		// landed meanwhile answers, not the merged state it left.
-		if m, ok := s.full.merges.recent(k, s.opts.Now()); ok {
-			return repeatMerge(m, r)
+		if m, ok, err := s.recentMerge(ctx, k); err != nil || ok {
+			return repeatMerge(m, r, err)
 		}
 		if err != nil {
 			return MergeResult{}, fmt.Errorf("pull request #%d: cannot confirm it can be merged: %w", k.number, err)
@@ -100,7 +101,7 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 	if r.ExpectedHeadSHA != "" {
 		if headDiffers(&d, r) {
 			// The client shows other commits than GitHub has: it must re-read first.
-			s.invalidateFull(k)
+			s.invalidateFull(ctx, k)
 			return MergeResult{}, fmt.Errorf("%w: pull request #%d changed since it was shown (head %s, shown %s); refresh and try again",
 				ErrFailedPrecondition, k.number, short(pr.HeadSHA), short(r.ExpectedHeadSHA))
 		}
@@ -109,8 +110,8 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 	return submitFunc(ctx, s, "merge|"+k.String(), func(ctx context.Context) (MergeResult, error) {
 		// A merge of k that was in flight when this call looked (its caller had left) has
 		// finished on the worker by now: share its outcome instead of sending a second.
-		if m, ok := s.full.merges.recent(k, s.opts.Now()); ok {
-			return repeatMerge(m, r)
+		if m, ok, err := s.recentMerge(ctx, k); err != nil || ok {
+			return repeatMerge(m, r, err)
 		}
 		data, err := s.call(ctx, queryMergePullRequest, map[string]any{"id": pr.ID, "method": string(r.Method), "head": head})
 		var pe *PartialError
@@ -122,52 +123,61 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 			now := s.opts.Now()
 			err = fmt.Errorf("pull request #%d: GitHub did not confirm the merge, and it may have merged; "+
 				"check GitHub before trying again (until %s a retry returns this error): %w",
-				k.number, now.Add(writeMemoTTL).Local().Format(time.TimeOnly), err)
+				k.number, tryAgainAt(now), err)
 			s.full.merges.remember(k, writeMemo[mergeMemo]{err: err, at: now})
 			// It may have merged: clients re-read. On the worker, as a caller that left
 			// is not there to do it.
-			s.invalidateFull(k)
+			s.unsure(ctx, k)
 			return MergeResult{}, err
 		}
 		if err != nil {
 			if errors.Is(err, ErrFailedPrecondition) {
 				// GitHub knows a state the cache does not: let clients re-read.
-				s.invalidateFull(k)
+				s.invalidateFull(ctx, k)
 			}
 			return MergeResult{}, err
 		}
 		o, err := decodeMerge(data)
 		if err != nil {
+			// GitHub took it, so it is not sent again, and what came of it has to be read.
+			now := s.opts.Now()
+			err = fmt.Errorf("pull request #%d: GitHub accepted the merge, but its answer could not be read; "+
+				"check GitHub before trying again (until %s a retry returns this error): %w", k.number, tryAgainAt(now), err)
+			s.full.merges.remember(k, writeMemo[mergeMemo]{err: err, at: now})
+			s.unsure(ctx, k)
 			return MergeResult{}, err
 		}
-		res := s.finishMerge(ctx, k, &d, r, MergeResult{Merged: o.Merged || o.State == PullRequestMerged, SHA: o.SHA})
-		s.log.Info("gh pull request merged", "pr", k.String(), "method", r.Method, "merged", res.Merged,
-			"sha", res.SHA, "branch_deleted", res.BranchDeleted)
-		// The dashboards move it to recently merged, and this month's merged count grows:
-		// poll soon, with the current month's stats.
+		res := MergeResult{Merged: o.Merged || o.State == PullRequestMerged, SHA: o.SHA}
 		if res.Merged {
 			mergedAt := o.MergedAt
 			if mergedAt.IsZero() {
 				mergedAt = s.opts.Now()
 			}
-			// The searches trail the merge: show it now (pr_merged_overlay.go).
-			s.wrote(k, ownWrite{state: PullRequestMerged, mergedAt: mergedAt, updatedAt: o.UpdatedAt})
-			s.patchFull(ctx, k, func(d *FullPullRequest) {
-				d.ClosedAt = mergedAt
-				if o.SHA != "" {
-					d.MergeCommitSHA = o.SHA
-				}
-				if o.MergedBy != "" {
-					d.MergedBy = o.MergedBy
-				}
-				d.AutoMerge, d.AutoMergeMethod = false, ""
-				d.ViewerCanReopen = false
-			})
+			// This month's merged count grows: the poll brings it, with the searches, which
+			// trail the merge.
 			s.statsDueNow("merged", "pr", k.String())
+			// Before the branch is deleted, which may take long: the merge stands whatever
+			// comes of that. Who asks for it meanwhile waits for the complete result.
+			deleted := make(chan struct{})
+			defer close(deleted)
+			s.full.merges.remember(k, writeMemo[mergeMemo]{res: mergeMemo{pending: deleted}, at: s.opts.Now()})
+			s.confirm(ctx, k, confirmed{
+				own:   ownWrite{state: PullRequestMerged, mergedAt: mergedAt, updatedAt: o.UpdatedAt},
+				lists: stateLists,
+				detail: func(d *FullPullRequest) {
+					d.ClosedAt = mergedAt
+					d.MergeCommitSHA = cmp.Or(o.SHA, d.MergeCommitSHA)
+					d.MergedBy = cmp.Or(o.MergedBy, d.MergedBy)
+					d.AutoMerge, d.AutoMergeMethod = false, ""
+					d.ViewerCanReopen = false
+				},
+			})
 		} else {
-			s.invalidateFull(k)
+			s.unsure(ctx, k)
 		}
-		s.pollSoon()
+		res = s.finishMerge(ctx, k, &d, r, res)
+		s.log.Info("gh pull request merged", "pr", k.String(), "method", r.Method, "merged", res.Merged,
+			"sha", res.SHA, "branch_deleted", res.BranchDeleted)
 		return res, nil
 	})
 }
@@ -176,11 +186,33 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 type mergeMemo struct {
 	res         MergeResult
 	deleteAsked bool
+	// pending is closed once the branch is dealt with and the complete result remembered; nil
+	// in that one.
+	pending <-chan struct{}
+}
+
+// recentMerge is the outcome of a merge of k within writeMemoTTL. One whose branch is still
+// being deleted is waited for.
+func (s *Store) recentMerge(ctx context.Context, k fullKey) (writeMemo[mergeMemo], bool, error) {
+	m, ok := s.full.merges.recent(k, s.opts.Now())
+	if !ok || m.res.pending == nil {
+		return m, ok, nil
+	}
+	select {
+	case <-m.res.pending:
+	case <-ctx.Done():
+		return writeMemo[mergeMemo]{}, false, ctx.Err()
+	}
+	m, ok = s.full.merges.recent(k, s.opts.Now())
+	return m, ok, nil
 }
 
 // repeatMerge answers a merge within writeMemoTTL of the first: its outcome, plus that
-// the branch stays when only the repeat asks to delete it.
-func repeatMerge(m writeMemo[mergeMemo], r MergeRequest) (MergeResult, error) {
+// the branch stays when only the repeat asks to delete it. err ended the wait for it.
+func repeatMerge(m writeMemo[mergeMemo], r MergeRequest, err error) (MergeResult, error) {
+	if err != nil {
+		return MergeResult{}, err
+	}
 	if m.err != nil {
 		return MergeResult{}, m.err
 	}

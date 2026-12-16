@@ -3,6 +3,7 @@ package gh
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -46,6 +47,11 @@ type prReviewersEntry struct {
 	requested []ReviewerCandidate
 	fetchedAt time.Time
 	seq       uint64
+	// found are those that the searches for this pull request brought, by lower-cased login:
+	// the answer to a review request has no names.
+	found map[string]ReviewerCandidate
+	// written: requested is what a review request of this store left.
+	written bool
 }
 
 // reviewerCache caches assignable users per repository slug and pending review requests
@@ -121,7 +127,7 @@ func (c *reviewerCache) prGeneration(k fullKey) uint64 {
 	return c.prGen[k]
 }
 
-func (c *reviewerCache) putPR(k fullKey, gen uint64, author string, requested []ReviewerCandidate, now time.Time) {
+func (c *reviewerCache) putPR(k fullKey, gen uint64, author string, requested, found []ReviewerCandidate, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.prGen[k] != gen {
@@ -130,12 +136,20 @@ func (c *reviewerCache) putPR(k fullKey, gen uint64, author string, requested []
 	if c.prs == nil {
 		c.prs = map[fullKey]*prReviewersEntry{}
 	}
+	known := map[string]ReviewerCandidate{}
+	if old := c.prs[k]; old != nil {
+		known = maps.Clone(old.found)
+	}
+	for _, r := range slices.Concat(requested, found) {
+		known[strings.ToLower(r.Login)] = r
+	}
 	c.seq++
 	c.prs[k] = &prReviewersEntry{
 		author:    author,
 		requested: slices.Clone(requested),
 		fetchedAt: now,
 		seq:       c.seq,
+		found:     known,
 	}
 	for len(c.prs) > prReviewersCacheMax {
 		var oldest fullKey
@@ -153,9 +167,57 @@ func (c *reviewerCache) putPR(k fullKey, gen uint64, author string, requested []
 	}
 }
 
+// written returns k's pending requests as a review request of this store left them; ok is false
+// when none did lately, or something was read or written since.
+func (c *reviewerCache) written(k fullKey, now time.Time) (requested []ReviewerCandidate, ok bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e := c.prs[k]
+	if e == nil || !e.written || now.Sub(e.fetchedAt) >= prReviewersCacheTTL {
+		return nil, false
+	}
+	return slices.Clone(e.requested), true
+}
+
+// wrote puts in the pending requests that the answer to a review request lists. Who has not
+// come up before has no name here, so the next read asks for them then.
+func (c *reviewerCache) wrote(k fullKey, pending []Reviewer, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e := c.prs[k]
+	c.invalidateLocked(k)
+	if e == nil {
+		return
+	}
+	found := maps.Clone(e.found)
+	if repo := c.repos[k.slug]; repo != nil {
+		for _, u := range repo.users {
+			found[strings.ToLower(u.Login)] = u
+		}
+	}
+	requested := make([]ReviewerCandidate, 0, len(pending))
+	for _, r := range pending {
+		u, ok := found[strings.ToLower(r.Login)]
+		if !ok {
+			return
+		}
+		u.Requested = true
+		requested = append(requested, u)
+	}
+	slices.SortStableFunc(requested, func(a, b ReviewerCandidate) int {
+		return strings.Compare(strings.ToLower(a.Login), strings.ToLower(b.Login))
+	})
+	c.seq++
+	c.prs[k] = &prReviewersEntry{author: e.author, requested: requested, fetchedAt: now, seq: c.seq, found: e.found, written: true}
+}
+
 func (c *reviewerCache) invalidatePR(k fullKey) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.invalidateLocked(k)
+}
+
+func (c *reviewerCache) invalidateLocked(k fullKey) {
 	if c.prGen == nil {
 		c.prGen = map[fullKey]uint64{}
 	}

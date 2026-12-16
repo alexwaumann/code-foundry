@@ -62,7 +62,7 @@ func (s *Store) SetPullRequestCheckbox(ctx context.Context, slug string, number 
 	next, changed, why := SetTaskItem(body, r.Index, r.Text, r.Checked)
 	if why != "" {
 		// GitHub's description is not the client's: it must re-read.
-		s.invalidateFull(k)
+		s.invalidateFull(ctx, k)
 		return CheckboxResult{}, fmt.Errorf("%w: pull request #%d %s; look again and retry", ErrFailedPrecondition, k.number, why)
 	}
 	word := "Unchecked"
@@ -71,15 +71,13 @@ func (s *Store) SetPullRequestCheckbox(ctx context.Context, slug string, number 
 	}
 	if !changed {
 		// Someone else ticked it: the client may be showing the old state.
-		s.invalidateFull(k)
+		s.invalidateFull(ctx, k)
 		return CheckboxResult{Message: fmt.Sprintf("Task %d on #%d was already %s", r.Index+1, k.number, strings.ToLower(word))}, nil
 	}
 	what := fmt.Sprintf("changing task %d", r.Index+1)
 	if _, err := s.stateWrite(ctx, k, what, queryUpdatePullRequestBody, map[string]any{"id": id, "body": next}, writeRefused, func(ctx context.Context, data []byte) {
-		body, _ := decodeUpdatedBody(data, next)
-		s.patchFull(ctx, k, func(d *FullPullRequest) {
-			d.Body = body
-		})
+		body, updatedAt := decodeUpdatedBody(data, next)
+		s.confirm(ctx, k, confirmed{own: ownWrite{updatedAt: updatedAt}, detail: func(d *FullPullRequest) { d.Body = body }})
 	}); err != nil {
 		return CheckboxResult{}, err
 	}

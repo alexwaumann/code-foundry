@@ -63,14 +63,10 @@ func (g *fakeGitHub) closeOp(op string, vars map[string]any, data map[string]any
 	if p.State == PullRequestClosed {
 		closedAt = time.Now().UTC().Format(time.RFC3339)
 	}
-	updatedAt := p.UpdatedAt
-	if updatedAt.IsZero() {
-		updatedAt = time.Now().UTC()
-	}
 	data[field] = map[string]any{"pullRequest": map[string]any{
 		"state":           string(p.State),
 		"closedAt":        closedAt,
-		"updatedAt":       updatedAt.UTC().Format(time.RFC3339),
+		"updatedAt":       g.moved(p),
 		"viewerCanClose":  !g.detail.close.denied,
 		"viewerCanReopen": !g.detail.close.denied && p.State == PullRequestClosed,
 	}}

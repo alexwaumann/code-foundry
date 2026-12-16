@@ -314,8 +314,13 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 	}
 	s.recordRows("", snap.Projects.Open.PullRequests, snap.Projects.FetchedAt)
 	s.recordRows("", snap.Projects.Merged.PullRequests, snap.Projects.FetchedAt)
-	s.polledLists = polledLists{dashboard: snap.Dashboard, projects: snap.Projects}
-	s.updateLists(func(*Snapshot) {})
+	s.polledLists = polledLists{dashboard: snap.Dashboard, projects: snap.Projects, elsewhere: map[string]bool{}}
+	if snap.Dashboard.ReviewedElsewhere > 0 {
+		for _, p := range snap.Dashboard.ReviewRequested {
+			s.polledLists.elsewhere[p.ID] = p.reviewedBy(s.viewerLogin())
+		}
+	}
+	s.updateLists(noSearch, func(*Snapshot, viewpoint) {})
 	// A recent poll in the cache (with the viewer's id, which stats need) waits out its
 	// interval, so restarts do not poll in a burst.
 	s.pollNext = now

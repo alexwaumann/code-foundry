@@ -16,11 +16,11 @@ func TestMarkedRowsKeepTheirOrder(t *testing.T) {
 	t0 := time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)
 	marks := listMarks{}
 	for n := 1; n <= 5; n++ {
-		marks[fullKey{"o/r", n}] = listMark{id: fmt.Sprint("PR_", n), state: PullRequestMerged, at: t0.Add(time.Duration(n) * time.Second), inDashboard: true}
+		marks[fullKey{"o/r", n}] = &listMark{id: fmt.Sprint("PR_", n), at: t0.Add(time.Duration(n) * time.Second), in: map[string]bool{sectionMerged: true}}
 	}
 	for range 20 {
 		got := ""
-		for _, p := range marks.dashboard(Dashboard{FetchedAt: t0}, t0.Add(time.Minute)).RecentlyMerged {
+		for _, p := range marks.shownDashboard(polledLists{dashboard: Dashboard{FetchedAt: t0}}).RecentlyMerged {
 			got += fmt.Sprint(p.Number)
 		}
 		if got != "54321" {
@@ -78,9 +78,16 @@ func TestMarksMoveMerges(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			before := numbers(tt.d.Authored)
-			marks := listMarks{k: {id: "PR_1", state: PullRequestMerged, at: t0, inDashboard: true}}
-			marks.settle(tt.d, tt.now)
-			got := marks.dashboard(tt.d, tt.now)
+			v := viewpoint{login: "octocat", now: tt.now}
+			marks := listMarks{}
+			was := polledLists{dashboard: Dashboard{Authored: []PullRequest{open}, AuthoredTotal: 1, FetchedAt: t0}}
+			marks.set(k, "PR_1", stateLists, v.membership(open, false), was, t0)
+			marks[k].place(merged, v)
+			marks.settle(was, noSearch, t0)
+			tt.d.FetchedAt = tt.now
+			polled := polledLists{dashboard: tt.d}
+			marks.settle(polled, searchedDashboard, tt.now)
+			got := marks.shownDashboard(polled)
 			if len(marks) > 0 {
 				rs.fill(&got.RecentlyMerged)
 			}

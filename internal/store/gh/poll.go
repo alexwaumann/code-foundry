@@ -199,7 +199,8 @@ func (s *Store) planPoll(cfg Config, now time.Time) (pollPlan, bool) {
 	if plan.stats != nil {
 		plan.closed = closedPlans(plan.stats, globalClosed, closedRepos)
 	}
-	plan.followed = s.followedIDs(&plan, now)
+	marked := s.markedIDs(now)
+	plan.followed = append(marked, s.followedIDs(&plan, marked, now)...)
 	return plan, isIdle(cfg, len(tracked), len(heads)+len(plan.followed))
 }
 
@@ -423,13 +424,13 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 	// rollup in its fingerprints), so a pull request in several is compared as the
 	// first holds it.
 	var openLists, branchLists, mergedLists []prList
-	newDash := prevDash
+	newDash, elsewhere := prevDash, s.polledLists.elsewhere
 	newDash.FetchedAt, newDash.Disabled = now, !cfg.Dashboards
 	switch {
 	case !cfg.Dashboards:
 		newDash.Authored, newDash.ReviewRequested, newDash.Reviewed, newDash.RecentlyMerged = nil, nil, nil, nil
 		newDash.AuthoredTotal, newDash.ReviewRequestedTotal, newDash.ReviewedTotal, newDash.RecentlyMergedTotal = 0, 0, 0, 0
-		newDash.ReviewedListed, newDash.ReviewedElsewhere = 0, 0
+		newDash.ReviewedListed, newDash.ReviewedElsewhere, elsewhere = 0, 0, nil
 	case len(plan.sections) > 0:
 		set := func(name string, list *[]PullRequest, total *int) {
 			r := res.Sections[name]
@@ -451,7 +452,17 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 		for _, p := range newDash.ReviewRequested {
 			requested[p.ID] = true
 		}
-		newDash.Reviewed = slices.DeleteFunc(slices.Clone(newDash.Reviewed), func(p PullRequest) bool { return requested[p.ID] })
+		listed := elsewhere
+		elsewhere = map[string]bool{}
+		if res.Sections[sectionReviewed].Err != nil {
+			maps.Copy(elsewhere, listed)
+		}
+		newDash.Reviewed = slices.DeleteFunc(slices.Clone(newDash.Reviewed), func(p PullRequest) bool {
+			if requested[p.ID] {
+				elsewhere[p.ID] = true
+			}
+			return requested[p.ID]
+		})
 		if res.Sections[sectionReviewed].Err == nil {
 			newDash.ReviewedElsewhere = newDash.ReviewedListed - len(newDash.Reviewed)
 		}
@@ -525,9 +536,8 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 	}
 
 	var repoChanged []string
-	dashChanged := s.updateLists(func(n *Snapshot) {
-		s.polledLists.dashboard, s.polledLists.failed = newDash, failed
-		s.marks.settle(newDash, now)
+	dashChanged := s.updateLists(searchedDashboard, func(n *Snapshot, _ viewpoint) {
+		s.polledLists.dashboard, s.polledLists.failed, s.polledLists.elsewhere = newDash, failed, elsewhere
 		n.Dashboard.FetchedAt, n.Dashboard.LastError = now, newDash.LastError
 		if stats != nil {
 			n.Dashboard.Stats = *stats

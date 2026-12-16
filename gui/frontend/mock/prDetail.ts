@@ -257,12 +257,13 @@ export interface PrDetailHooks {
   /** A new pull request authored by the viewer (a revert): add it to the dashboard. */
   addAuthored: (pr: PrInit) => void;
   /**
-   * The store's local mark (pr_merged_overlay.go applyLocalMark) and the poll after it: the
-   * rows the dashboards and branches list for slug#number take patch (a merged or closed one
-   * leaves the open lists, a reopened one comes back), announced as the daemon does
-   * (dashboard_updated, branch_pull_requests_updated, then pull_request_changed).
+   * The store's local mark (pr_confirm.go, pr_merged_overlay.go) and the poll after it: the
+   * rows the dashboards and branches list for slug#number take patch and it moves to the lists
+   * where it belongs now, announced as the daemon does (dashboard_updated,
+   * branch_pull_requests_updated, pull_request_detail_updated when it is a write, then
+   * pull_request_changed).
    */
-  mark: (slug: string, number: number, patch: Partial<PrInit>) => void;
+  mark: (slug: string, number: number, patch: Partial<PrInit>, write?: boolean) => void;
   /** A pull request summary built like the dashboards' (for fixtures on no dashboard). */
   makePr: (slug: string, number: number, title: string, o?: Partial<PrInit> & { ageMs?: number }) => PrInit;
   count: (rpc: string) => void;
@@ -757,6 +758,11 @@ export class PrDetailWorld {
     return d;
   }
 
+  /** The pull request of a detail that was read, also one that no list has. */
+  known(slug: string, number: number): PrInit | undefined {
+    return this.details.get(key(slug, number))?.pullRequest as PrInit | undefined;
+  }
+
   /** The pull request's head and base commits as its detail has them (mock/prDiff.ts); null when it has no detail. */
   shas(slug: string, number: number): { head: string; base: string } | null {
     try {
@@ -951,9 +957,9 @@ export class PrDetailWorld {
     d.reviewers = reviewers.filter((r) => r.requested || r.state);
     const reviewRequests = [...pending.values()];
     if (pr) pr.reviewRequests = reviewRequests;
-    this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
-    // The requests moved: the poll the daemon asks for sees them.
-    this.h.mark(slug, number, { reviewRequests });
+    const now = timestampFromDate(new Date());
+    this.touch(d, now);
+    this.h.mark(slug, number, { reviewRequests, updatedAt: now }, true);
     return reviewRequests;
   }
 
@@ -1074,8 +1080,7 @@ export class PrDetailWorld {
     }
     const res: MergeOut = { merged: true, sha, message, branchDeleted };
     this.merges.set(k, { at: Date.now(), res, deleteAsked: deleteBranch });
-    this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
-    this.h.mark(slug, number, { state: PullRequestState.MERGED, mergedAt: now, updatedAt: now });
+    this.h.mark(slug, number, { state: PullRequestState.MERGED, mergedAt: now, updatedAt: now }, true);
     return res;
   }
 
@@ -1112,8 +1117,7 @@ export class PrDetailWorld {
     pr.mergeStateStatus = mergeStateStatus;
     const now = timestampFromDate(new Date());
     this.touch(d, now);
-    this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
-    this.h.mark(slug, number, { draft, mergeStateStatus, updatedAt: now });
+    this.h.mark(slug, number, { draft, mergeStateStatus, updatedAt: now }, true);
     return { draft, message: draft ? `Converted #${String(number)} to a draft` : `Marked #${String(number)} ready for review` };
   }
 
@@ -1187,8 +1191,7 @@ export class PrDetailWorld {
       d.autoMergeMethod = PullRequestMergeMethod.UNSPECIFIED;
     }
     this.touch(d, now);
-    this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
-    this.h.mark(slug, number, { state, updatedAt: now });
+    this.h.mark(slug, number, { state, updatedAt: now }, true);
     return { state, message: `${closed ? "Closed" : "Reopened"} #${String(number)}` };
   }
 
@@ -1223,8 +1226,9 @@ export class PrDetailWorld {
     }
     if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
     d.body = r.body;
-    this.touch(d, timestampFromDate(new Date()));
-    announce();
+    const now = timestampFromDate(new Date());
+    this.touch(d, now);
+    this.h.mark(slug, number, { updatedAt: now }, true);
     return { changed: true, message: taskMessage(number, index, checked) };
   }
 
@@ -1276,8 +1280,9 @@ export class PrDetailWorld {
     }
     d.autoMergeEnabled = enabled;
     d.autoMergeMethod = enabled ? method : PullRequestMergeMethod.UNSPECIFIED;
-    this.touch(d, timestampFromDate(new Date()));
-    this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
+    const now = timestampFromDate(new Date());
+    this.touch(d, now);
+    this.h.mark(slug, number, { updatedAt: now }, true);
     const message = enabled ? `Auto-merge on for #${n}: GitHub merges it with ${words(method)} once its requirements pass` : `Auto-merge off for #${n}`;
     return { enabled, method: d.autoMergeMethod, message };
   }
@@ -1362,8 +1367,7 @@ export class PrDetailWorld {
       Object.assign(pr, patch);
     }
     d.fetchedAt = now;
-    this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
-    this.h.mark(slug, number, patch);
+    this.h.mark(slug, number, patch, true);
     return { id, url, state, author: this.h.viewer, submittedAt: now, commitSha };
   }
 
@@ -1412,8 +1416,7 @@ export class PrDetailWorld {
     this.touch(d, now);
     const commentCount = (d.pullRequest?.commentCount ?? 0) + 1;
     if (d.pullRequest) d.pullRequest.commentCount = commentCount;
-    this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
-    this.h.mark(slug, number, { commentCount, updatedAt: now });
+    this.h.mark(slug, number, { commentCount, updatedAt: now }, true);
     return { id, url, createdAt: now };
   }
 
@@ -1437,8 +1440,7 @@ export class PrDetailWorld {
       d.pullRequest.commentCount = commentCount;
       d.pullRequest.updatedAt = now;
     }
-    this.h.publishGh({ event: { case: "pullRequestDetailUpdated", value: { repoSlug: slug.toLowerCase(), number } } });
-    this.h.mark(slug, number, { commentCount, updatedAt: now });
+    this.h.mark(slug, number, { commentCount, updatedAt: now }, true);
     return true;
   }
 

@@ -437,7 +437,7 @@ func TestPatchFullPreservesStalenessAndReconcilesExternalEdits(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !d1.Refreshing {
-			t.Fatalf("aged entry Refreshing = false after patchFull, want true")
+			t.Fatalf("aged entry Refreshing = false after a write, want true")
 		}
 		if !slices.ContainsFunc(d1.Comments, func(c Comment) bool { return c.Body == "my comment" }) {
 			t.Fatalf("patched comment missing from immediate aged read: %+v", d1.Comments)
@@ -481,8 +481,11 @@ func TestPatchFullPreservesStalenessAndReconcilesExternalEdits(t *testing.T) {
 		if d1.Refreshing {
 			t.Fatalf("warm entry Refreshing = true, want false")
 		}
-		if !d1.PullRequest.UpdatedAt.Equal(origUpdated) {
-			t.Fatalf("UpdatedAt advanced to %v (was %v); must stay at fetch-time so next poll reconciles", d1.PullRequest.UpdatedAt, origUpdated)
+		s.full.mu.Lock()
+		own := s.full.m[fullKey{"o/r", 1}].d.PullRequest.UpdatedAt
+		s.full.mu.Unlock()
+		if !own.Equal(origUpdated) {
+			t.Fatalf("the copy's own UpdatedAt advanced to %v (was %v); must stay at fetch-time so next poll reconciles", own, origUpdated)
 		}
 		// Next poll sees poll.UpdatedAt != origUpdated and marks the cached detail stale.
 		pollOnce(t, s, w.fakeRunner)
