@@ -39,7 +39,7 @@ import type { InvokeOut } from "../gitops";
 import { answerIn, callerUnnamed, confirmDigest, type Answer } from "../invoke";
 import { pageResource } from "../pageResources";
 import { pluginPageActions } from "../artifactActions";
-import { changePageWatches, watchPage } from "../pageWatches";
+import { changePageWatches, settlePageWatches, watchPage } from "../pageWatches";
 import {
   enabledMessage,
   formatBrowse,
@@ -639,6 +639,7 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
       return watchPage(world, req.session, resource => plugins.pageCaller(req, resource), ctx.signal);
     },
     changePageWatches: (req) => changePageWatches(world, req),
+    settlePageWatches: (req) => settlePageWatches(world, req),
     pagePreferences: (req) => plugins.pagePreferences(req),
     reportPageErrors: (req) => (plugins.reportPageErrors(req), {}),
     environment: (req) => ({ environments: plugins.environment(req.name) }),

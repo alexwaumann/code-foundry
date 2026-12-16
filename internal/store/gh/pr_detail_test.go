@@ -94,7 +94,7 @@ func TestFullPullRequestCache(t *testing.T) {
 	read(false)
 	step("fresh: cache hit", 1, 0)
 	read(true)
-	step("refresh, unchanged: no event", 2, 0)
+	step("refresh, unchanged: event, as the copy is newer", 2, 1)
 	g.setBody("PR_a", "second body")
 	if d := read(true); d.Body != "second body" {
 		t.Errorf("refreshed body = %q", d.Body)

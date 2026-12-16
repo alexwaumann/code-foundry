@@ -25,12 +25,19 @@ const revoked = { ok: false, error: "This page is no longer trusted to use Code 
 
 // A read, also one of a connected service, may go on while the tab works in the background.
 type Call = "read" | "invoke" | "credential" | "service";
+interface Pending {
+  controller: AbortController;
+  kind: Call;
+  asks?: AbortController | undefined;
+  /** An action that has succeeded. The page hears of it once its watches show what it did. */
+  done?: true;
+}
 
 /** Owned by one mounted document: a native one, or one in a frame for its reads and watches
  * (framedResources.ts). `lost` hears the daemon end a stream because the page, or this version
  * of it, is no longer trusted. */
 export class ArtifactResources {
-  private readonly pending = new Map<number, { controller: AbortController; kind: Call; asks?: AbortController | undefined }>();
+  private readonly pending = new Map<number, Pending>();
   private readonly feeds = new PageStreams();
   private readonly fetches = new PageFetches();
   private readonly prefetches = new PagePrefetches();
@@ -65,7 +72,7 @@ export class ArtifactResources {
     this.prefetches.stop();
     if (active === false) this.fetches.stop(this.port);
     for (const [id, call] of this.pending) {
-      if ((call.kind === "read" && active !== false) || (call.kind === "service" && this.active)) continue;
+      if ((call.kind === "read" && active !== false) || (call.kind === "service" && this.active) || call.done) continue;
       if (call.asks) {
         call.asks.abort();
         continue;
@@ -182,11 +189,19 @@ export class ArtifactResources {
     return ready;
   }
 
+  /** PageWatches.settled, for an action of the page that another than this one runs. */
+  settled() { return this.watches.settled(); }
+
   private async call(id: number, kind: Call, run: (signal: AbortSignal) => Promise<object>, asks?: AbortController) {
     const controller = new AbortController();
-    this.pending.set(id, { controller, kind, asks });
+    const call: Pending = { controller, kind, asks };
+    this.pending.set(id, call);
     try {
       const result = await run(controller.signal);
+      if (kind === "invoke" && "ok" in result && result.ok) {
+        call.done = true;
+        await this.settled();
+      }
       if (!controller.signal.aborted) this.respond(id, false, result);
     } catch (err) {
       if (!controller.signal.aborted) this.respond(id, false, artifactAccessLost(err) ? revoked

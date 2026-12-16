@@ -21,6 +21,8 @@ export interface FramedResources {
   start: (call: ResourceCall) => void;
   /** Ends a read or a watch, which answers nothing from then on. */
   stop: (id: CallId) => void;
+  /** Resolves once the page was told all that has changed by now (PageWatches.settled). */
+  settled: () => Promise<void>;
   close: () => void;
 }
 
@@ -64,6 +66,7 @@ export function framedResources(path: string, answer: (values: ResourceValue[]) 
       forget(id);
       resources.receive({ type: read ? "cf:view:cancelRead" : "cf:view:unwatchResource", id: number });
     },
+    settled: () => resources.settled(),
     close: () => {
       numbers.clear();
       calls.clear();

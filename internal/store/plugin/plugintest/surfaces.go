@@ -217,6 +217,11 @@ func (s *Surfaces) ChangePageWatches(string, []plugin.PageWatch, []uint64) error
 	return plugin.ErrNotFound
 }
 
+// SettlePageWatches implements plugin.Surfaces.
+func (s *Surfaces) SettlePageWatches(context.Context, string) (uint64, error) {
+	return 0, plugin.ErrNotFound
+}
+
 func (s *Surfaces) RequestPageBackend(ctx context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error) {
 	if s.Backend == nil {
 		return nil, plugin.ErrFailedPrecondition

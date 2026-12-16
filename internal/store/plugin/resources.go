@@ -159,8 +159,6 @@ type resourceFeed struct {
 	latest ResourceSnapshot
 	views  map[string]*resourceView
 	pages  map[*PageWatches]*pageFeed
-	// revision counts what was published, to know of a refresh during a read (refreshing).
-	revision uint64
 
 	// changed is the number of the last change that concerns the value (resourcePool.changes),
 	// asked that of the last one before the latest read began, and has the same of the read
@@ -168,10 +166,11 @@ type resourceFeed struct {
 	changed, asked, has uint64
 	// reading: a read is under way, which waits for the network if it said so. It, or the last
 	// one, began at began; took is how long the last one took. paced is when the last one began
-	// that was not the first, which is no reason for the next to wait (Paced).
-	reading, waits bool
-	began, paced   time.Time
-	took           time.Duration
+	// that was not the first, which is no reason for the next to wait (Paced). answered: one has
+	// ended.
+	reading, waits, answered bool
+	began, paced             time.Time
+	took                     time.Duration
 	// due is when the next read is to begin, unless one is under way then, if any is. must:
 	// it is for a change that needs no look (Looked). retry is when it is read again without a
 	// change, if it is unavailable.
@@ -375,10 +374,8 @@ func (p *resourcePool) leave(l listener) {
 	l.box.end()
 }
 
-// publish takes what a read ended with. Caller holds the pool lock. A completed refresh
-// supersedes a read that started with an older cached value.
+// publish takes what a read ended with. Caller holds the pool lock.
 func (f *resourceFeed) publish(read ResourceSnapshot) {
-	f.revision++
 	next := read.after(f.latest)
 	if next.same(f.latest) {
 		return
@@ -456,7 +453,7 @@ func (f *resourceFeed) plan() {
 
 func (f *resourceFeed) begin() {
 	f.reading, f.waits, f.began = true, false, time.Now()
-	if f.revision > 0 {
+	if f.answered {
 		f.paced = f.began
 	}
 	go f.run()
@@ -475,7 +472,7 @@ func (f *resourceFeed) run() {
 	p.mu.Lock()
 	// The read that starts now makes up for every change until here.
 	f.asked, f.due = p.changes, time.Time{}
-	must, revision := f.must || f.revision == 0, f.revision
+	must := f.must || !f.answered
 	f.must = false
 	p.mu.Unlock()
 	next, read := ResourceSnapshot{Err: unheard}, true
@@ -489,39 +486,36 @@ func (f *resourceFeed) run() {
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	f.reading, f.took = false, time.Since(f.began)
-	switch {
-	case f.ctx.Err() != nil:
+	f.reading, f.answered, f.took = false, true, time.Since(f.began)
+	if f.ctx.Err() != nil {
 		return
-	case revision != f.revision:
-		// Which of the two is newer is not known, so ask again.
+	}
+	f.has = f.asked
+	if read {
+		f.publish(next)
+		f.retry = time.Time{}
+		if unheard != nil || next.Err != nil && ReadErrorCode(next.Err) == pageapi.Unavailable {
+			f.retry = time.Now().Add(watchRetry)
+		}
+	}
+	if !f.retry.IsZero() {
 		f.must = true
-		f.due = time.Now()
-	default:
-		f.has = f.asked
-		if read {
-			f.publish(next)
-			f.retry = time.Time{}
-			if unheard != nil || next.Err != nil && ReadErrorCode(next.Err) == pageapi.Unavailable {
-				f.retry = time.Now().Add(watchRetry)
-			}
-		}
-		if !f.retry.IsZero() {
-			f.must = true
-			f.want(f.retry)
-		}
+		f.want(f.retry)
 	}
 	f.settle()
 	f.plan()
 }
 
-// settle is for the groups of the pages that show f: its value is newer, or nobody is to wait
-// for it. Caller holds the pool lock.
+// settle is for the pages that show f, and what waits for it there: its value is newer, or
+// nobody is to wait for it. Caller holds the pool lock.
 func (f *resourceFeed) settle() {
 	for _, shown := range f.pages {
 		if shown.group != nil {
 			shown.group.check()
+		} else {
+			shown.given = f.has
 		}
+		shown.page.settled()
 	}
 }
 

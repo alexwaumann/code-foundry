@@ -622,6 +622,27 @@
     hearing.forEach(function (h) { hear(h[0], h[1]); });
   }
 
+  // What a verb did is in the values that came just before its result (the app's bridgeHost.ts).
+  // A component that keeps them with React's setState draws in a task that React asks for when it
+  // hears them, and its effects run in another, so the page's code goes on after both.
+  function afterValues(goOn) {
+    if (Object.keys(feeds).length === 0) {
+      goOn();
+      return;
+    }
+    nextTask(function () { nextTask(goOn); });
+  }
+
+  // Not a timer, which a hidden page gets late.
+  function nextTask(fn) {
+    var channel = new MessageChannel();
+    channel.port1.onmessage = function () {
+      channel.port1.close();
+      fn();
+    };
+    channel.port2.postMessage(null);
+  }
+
   // A page from before may look for a part of a result where it was. It finds nothing there, as
   // in any version without the part, and the app says where it is now (lib/removedFeeds.ts). It
   // is no member of the value, so whatever goes through those does not come across it.
@@ -912,7 +933,9 @@
             // Leave it as the text it is.
           }
         }
-        p.resolve({ text: typeof r.text === "string" ? r.text : "", json: json === undefined || json === "" ? null : json });
+        afterValues(function () {
+          p.resolve({ text: typeof r.text === "string" ? r.text : "", json: json === undefined || json === "" ? null : json });
+        });
       } else {
         var err = msg.error || {};
         p.reject(cfError(typeof err.code === "string" ? err.code : "failed", typeof err.message === "string" ? err.message : "the command failed"));

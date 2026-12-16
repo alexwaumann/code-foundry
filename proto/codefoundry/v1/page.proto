@@ -224,6 +224,7 @@ message WatchArtifactResourcesRequest {
 message WatchArtifactResourcesResponse {
   repeated PageWatchValue values = 1;
   StreamHeartbeat heartbeat = 2;
+  uint64 number = 3;
 }
 
 message PageFileStorageRequest {

@@ -1635,8 +1635,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   declared result and nothing else. `plugintest.CheckProviders` refuses a read or an action
   without a provider and a provider without one. What the host itself
   checks before it opens or copies a link for a page it asks the app's GitHub service
-  (`Options.GitHub`), and a manual refresh gives what it fetched to the pages that watch
-  `pr.detail` (`refresh.go`). A merge, an auto-merge or a review from a page names the commit its
+  (`Options.GitHub`). A merge, an auto-merge or a review from a page names the commit its
   user saw: the action declares `headSha` as required, and the commands refuse a page's
   `cf.run` without one (`checkHeadSHA`). A plugin's page and a trusted HTML file get the same result,
   and a bundled plugin has no operation of its own (`private_door_test.go`). A trusted HTML
@@ -1741,11 +1740,34 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
     in between. A page that happens to read just then may have the new "pr.summary" beside the old
     "pr.dashboard" until the events come. Files and Git's own files change on the disk before
     anybody hears of it, so a read may be ahead of the file event by its delay.
-  * One who needs to know that a page has what was published up to now calls `hear`, and then waits
-    until each of the page's watches was read after its last mark (`has` is at least the `changed`
-    of that moment), its group has let it go, and the mailbox was taken.
   A plugin's backend and the command line have one stream for each watch. Each value there is
   sent at once, and two of them may differ for a moment.
+* **After an action a page has what it changed** (`page_settle.go`). When the promise of a page's
+  successful action resolves, its watches show what the action did. An author neither reads again
+  nor keeps a copy.
+  * *The daemon knows, the window waits.* Once the action has succeeded, the window asks
+    `SettlePageWatches` for that page's stream. The daemon hears all that was published, notes
+    which of the page's watches are outdated at that moment, and waits until each was read after
+    its mark and its group has let it go (`pageFeed.given`). A change that comes later adds
+    nothing, so a terminal that prints all the time costs one read of its own. A paced read starts
+    at once.
+  * *The order is a number, not luck.* The answer and the values take two connections. So the
+    answer is the number of the message on the page's stream that has the last of those values,
+    and the window gives the page the action's result after it has given it that message. Both go
+    through one port, and the page's script lets two tasks pass before it resolves, in which React
+    draws what a listener set. A message that was promised is sent even if a later change took its
+    values back.
+  * *Not in the reply of each action.* A page gets results in several ways, some of which end in the
+    window. One call after all of them is one rule, and an action that succeeded can never be
+    reported as failed or cancelled because of the wait. It costs one call on the loopback, and
+    none when the page watches nothing.
+  * *Limits.* `settleWait`, one second: a reply that comes before the value is the very thing this
+    is against, so it is longer than `pageWait`, and shorter than what a user takes for a button
+    that does nothing. Nobody waits for a read that waits for the network, or for a failed action.
+    The window gives up by itself after 1.5 seconds, for a stream that broke.
+  * *Who has it.* The page that asked. Other pages, the app's window, the command line and a
+    plugin's backend do not: each watch of a backend is a stream of its own that it pulls by
+    `data/next`, so the daemon cannot know which values its code has used.
 * **Threads as data** (`internal/pageop/threads.go`, `thread_*.go`). "thread.list" and
   "thread.get" give one record, filled in one function from the snapshot that the app's own
   lists draw. A thread's record is written once for each change of it, whatever lists it is in

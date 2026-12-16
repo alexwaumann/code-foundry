@@ -163,6 +163,25 @@ describe("bridge.js", () => {
     await expect(p).resolves.toEqual({ text: "ok", json: { a: 1 } });
   });
 
+  it("goes on after a run once what its listeners draw of the values before it is there", async () => {
+    const h = load({ userActivation: { isActive: true } });
+    h.ready({ reads: ["pr.viewer"] });
+    const task = (run: () => void) => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => { port1.close(); run(); };
+      port2.postMessage(null);
+    };
+    const log: string[] = [];
+    // As React does with a setState: one task to draw in, and from there one for the effects.
+    h.cf.watch("pr.viewer", {}, () => { task(() => { log.push("drawn"); task(() => { log.push("effects"); }); }); });
+    const done = h.cf.run("thread.pin").then(({ text }) => { log.push(text); });
+    await flush();
+    h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: h.sent("cf:watch")[0]?.id, result: { ok: true, data: {} } }] });
+    h.send({ type: "cf:result", id: h.sent("cf:run")[0]?.id, ok: true, result: { text: "pinned", json: "" } });
+    await done;
+    expect(log).toEqual(["drawn", "effects", "pinned"]);
+  });
+
   it("sends yes beside the args only when the page says true, and it stands in for no click", async () => {
     const h = load();
     h.ready();

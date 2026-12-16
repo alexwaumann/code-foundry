@@ -2,9 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyContext } from "@/stores/context";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
-import { callFrontend, pagePreferences, reportPageErrors } from "@/api/plugin";
+import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend } from "@/api/plugin";
 import { documentFetch } from "@/api/documentFetch";
-import { watchDaemon } from "@/test/pageWatchFakes";
+import { watchDaemon, watchFakes } from "@/test/pageWatchFakes";
 import { ShellPaneContext } from "@/shell/paneContext";
 import { ViewContext } from "./context";
 import { PluginPageBody } from "./PluginPageBody";
@@ -12,7 +12,7 @@ import { rememberTab, tabState } from "./pageState";
 import { useMenus } from "./tabMenu";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
-vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn() }));
+vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/plugin")>()), ...(await import("@/test/pluginSurfaceFakes")).surfaceFakes, pagePreferences: vi.fn(), reportPageErrors: vi.fn(), callFrontend: vi.fn(), requestPageBackend: vi.fn() }));
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 
 /**
@@ -39,7 +39,7 @@ const id = (instance: string) => "session-" + instance;
 const tabOf = (instance: string) => "tab " + instance;
 /** The body of the tab that shows a target, in place of the one before. */
 function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1 } = {}) {
-  const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], bundle: { ...bundle, packageSession: session } };
+  const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save"] }, bundle: { ...bundle, packageSession: session } };
   const watchKey = "w " + instance;
   act(() => {
     usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, view: { nodes: [], page }, hostRendered: false, error: null } } }));
@@ -163,6 +163,40 @@ it("runs no late call for the new target, whose version is the same, and answers
   receive(B, { ...call, type: "cf:view:read", id: 6, command: "git.file" });
   await tick();
   expect(callFrontend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instance: B, binding: id(B) }), expect.any(AbortSignal));
+});
+
+it("hands a page the result of an action, a request or an element after what they changed", async () => {
+  const tab = await opened();
+  const call = { version: 1, args: {} };
+  watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "old" } });
+  receive(A, { ...call, type: "cf:view:watchResource", id: 1, command: "git.file" });
+  await vi.waitFor(() => { expect(posts("resource")).toHaveLength(1); });
+  vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: null });
+  vi.mocked(requestPageBackend).mockResolvedValue({ ok: true, data: 1 });
+  watchDaemon.settle = ({ number }) => number + 1;
+  const calls = [
+    { ...call, type: "cf:view:invoke", id: 2, command: "thread.pin" },
+    { ...call, type: "cf:view:request", id: 3, command: "save" },
+    { type: "cf:view:act", id: 4, key: "click", version: 1 },
+  ];
+  for (const msg of calls) {
+    const sent = posts().length, asked = watchFakes.settlePageWatches.mock.calls.length;
+    receive(A, msg);
+    await vi.waitFor(() => { expect(watchFakes.settlePageWatches).toHaveBeenCalledTimes(asked + 1); });
+    await tick();
+    expect(posts().slice(sent)).toEqual([]);
+    watchDaemon.streams[0]?.say([{ id: 1, refused: false, result: { ok: true, data: msg.id } }]);
+    await vi.waitFor(() => { expect(posts().slice(sent)).toHaveLength(2); });
+    expect(posts().slice(sent)).toMatchObject([{ type: "cf:view:resource", values: [{ id: 1 }] }, { id: msg.id }]);
+  }
+  expect(posts("result").at(-1)).toMatchObject({ id: 4, ok: true });
+
+  // A refused one says so at once.
+  watchDaemon.settle = () => new Promise(() => {});
+  vi.mocked(callFrontend).mockRejectedValue(new Error("no"));
+  receive(A, { ...call, type: "cf:view:invoke", id: 5, command: "thread.pin" });
+  await vi.waitFor(() => { expect(posts("response").at(-1)).toMatchObject({ id: 5, result: { ok: false, error: "no" } }); });
+  tab.unmount();
 });
 
 it("prefetches for the target in view, and ends that with it", async () => {

@@ -118,7 +118,7 @@ func (h *Page) WatchArtifactResources(ctx context.Context, req *connect.Request[
 			return pageError(err)
 		}
 		return nil
-	}, func(values []*v1.PageWatchValue, beat *v1.StreamHeartbeat) error {
-		return stream.Send(&v1.WatchArtifactResourcesResponse{Values: values, Heartbeat: beat})
+	}, func(m pageWatchMessage) error {
+		return stream.Send(&v1.WatchArtifactResourcesResponse{Values: m.values, Heartbeat: m.beat, Number: m.number})
 	})
 }
