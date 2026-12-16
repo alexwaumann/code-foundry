@@ -48,8 +48,8 @@ const (
 // PullRequestDiff is a pull request's unified diff.
 type PullRequestDiff struct {
 	Diff string
-	// HeadSHA and BaseSHA are the cached pull request's when the diff was fetched
-	// (empty when it was not cached).
+	// HeadSHA and BaseSHA are the commits the diff is of, those of the cached pull request.
+	// One that was not cached is empty, and then the diff is GitHub's latest.
 	HeadSHA, BaseSHA string
 	Truncated        bool
 	FetchedAt        time.Time
@@ -80,11 +80,20 @@ type fileKey struct{ slug, ref, path string }
 // base commits (from FullPullRequest or polled summary) is served from memory unless
 // refresh is set; on a memory miss (with !refresh), local git is tried first, then the
 // bounded SQLite cache (gh_pr_diffs), and finally GitHub REST (which persists to SQLite).
-// A pull request whose head is not cached is always fetched from GitHub.
+// GitHub is asked to compare those two commits, whose patch cannot move: the pull request's
+// own is of whatever its head and base are when GitHub answers, which nothing in the answer
+// says. A refresh therefore fetches the pull request first. Only a pull request without both
+// commits cached is asked for by its number, and always while its head is not cached.
 func (s *Store) PullRequestDiff(ctx context.Context, slug string, number int, refresh bool) (PullRequestDiff, error) {
 	k, err := fullKeyOf(slug, number)
 	if err != nil {
 		return PullRequestDiff{}, err
+	}
+	if refresh {
+		// The patch is of the commits cached here, so the newest one needs the newest commits.
+		if _, err := s.fetchFullJob(ctx, k); err != nil {
+			return PullRequestDiff{}, err
+		}
 	}
 	var head, base string
 	if e, ok := s.cachedFull(ctx, k); ok {
@@ -129,8 +138,14 @@ func (s *Store) PullRequestDiff(ctx context.Context, slug string, number int, re
 		return PullRequestDiff{}, errNoRawRunner
 	}
 	owner, name := splitSlug(k.slug)
-	p := "repos/" + url.PathEscape(owner) + "/" + url.PathEscape(name) + "/pulls/" + fmt.Sprint(k.number)
-	return submitRead(ctx, s, "diff|"+k.String(), func(ctx context.Context) (PullRequestDiff, error) {
+	repo := "repos/" + url.PathEscape(owner) + "/" + url.PathEscape(name)
+	p := repo + "/pulls/" + fmt.Sprint(k.number)
+	pinned := IsCommitSHA(base) && IsCommitSHA(head)
+	if pinned {
+		p = repo + "/compare/" + strings.ToLower(base) + "..." + strings.ToLower(head)
+	}
+	// The commits are in the id: nobody joins a read of others.
+	return submitRead(ctx, s, "diff|"+k.String()+"|"+base+"|"+head, func(ctx context.Context) (PullRequestDiff, error) {
 		res, err := s.restRaw(ctx, rr, p, nil, acceptDiff, PullRequestDiffMax)
 		if err != nil {
 			return PullRequestDiff{}, err
@@ -138,7 +153,7 @@ func (s *Store) PullRequestDiff(ctx context.Context, slug string, number int, re
 		body := trimDiffLines(res.Body, res.Truncated)
 		d := PullRequestDiff{Diff: string(body), HeadSHA: head, BaseSHA: base, Truncated: res.Truncated, FetchedAt: s.opts.Now()}
 		s.prFiles.putDiff(k, d)
-		if IsCommitSHA(head) && IsCommitSHA(base) && len(d.Diff) <= diffDBMaxBytes {
+		if pinned && len(d.Diff) <= diffDBMaxBytes {
 			if err := s.cache.savePRDiff(ctx, k.slug, k.number, d); err != nil {
 				s.log.Warn("gh diff cache write failed", "slug", k.slug, "number", k.number, "err", err)
 			}

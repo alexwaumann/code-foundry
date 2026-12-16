@@ -34,7 +34,7 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   const { data: answer, error: unread } = useResource("pr.detail", target);
   const detail = answer?.detail;
   const pr = detail?.pullRequest;
-  const { data, error: failed, code, reload } = usePullRequestDiff(pr ? { ...target, headSha: pr.headSha } : null);
+  const { data, error: failed, code, reload } = usePullRequestDiff(pr ? { ...target, headSha: pr.headSha, baseSha: pr.baseSha } : null);
   const error = failed ?? (pr ? undefined : unread ?? detail?.lastError);
 
   const files = data?.files;

@@ -202,13 +202,14 @@ type GhServiceClient interface {
 	// message. The detail is invalidated and pull_request_detail_updated is sent.
 	SetPullRequestCheckbox(context.Context, *connect.Request[v1.SetPullRequestCheckboxRequest]) (*connect.Response[v1.SetPullRequestCheckboxResponse], error)
 	// GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
-	// (REST pulls/{n} with Accept: application/vnd.github.v3.diff; the base side is the
-	// merge base, and a cross-repository pull request works the same). Cached in memory
-	// per pull request and head commit: a call whose cached head matches the pull
-	// request's cached head (GetPullRequestDetail's) is served without a request; refresh
-	// always fetches. At most 4 MiB (truncated says when the rest was dropped). GitHub
-	// refuses diffs over 20,000 lines or 1 MB of patch (FAILED_PRECONDITION with its
-	// message).
+	// (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,
+	// with Accept: application/vnd.github.v3.diff; the base side is the merge base, and a
+	// cross-repository pull request works the same). Cached in memory per pull request: a call
+	// whose cached diff is of the pull request's cached head and base is served without a
+	// request; refresh fetches the pull request, then the diff of the commits it has now. At
+	// most 4 MiB (truncated says when the rest was dropped). Without both commits cached it is
+	// REST pulls/{n}, which GitHub refuses over 20,000 lines or 1 MB of patch
+	// (FAILED_PRECONDITION with its message).
 	GetPullRequestDiff(context.Context, *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error)
 	// GetPullRequestFile returns one file at a commit (REST contents/{path}?ref= with
 	// Accept: application/vnd.github.raw+json), at most 1 MiB. A missing path (or a
@@ -575,13 +576,14 @@ type GhServiceHandler interface {
 	// message. The detail is invalidated and pull_request_detail_updated is sent.
 	SetPullRequestCheckbox(context.Context, *connect.Request[v1.SetPullRequestCheckboxRequest]) (*connect.Response[v1.SetPullRequestCheckboxResponse], error)
 	// GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
-	// (REST pulls/{n} with Accept: application/vnd.github.v3.diff; the base side is the
-	// merge base, and a cross-repository pull request works the same). Cached in memory
-	// per pull request and head commit: a call whose cached head matches the pull
-	// request's cached head (GetPullRequestDetail's) is served without a request; refresh
-	// always fetches. At most 4 MiB (truncated says when the rest was dropped). GitHub
-	// refuses diffs over 20,000 lines or 1 MB of patch (FAILED_PRECONDITION with its
-	// message).
+	// (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,
+	// with Accept: application/vnd.github.v3.diff; the base side is the merge base, and a
+	// cross-repository pull request works the same). Cached in memory per pull request: a call
+	// whose cached diff is of the pull request's cached head and base is served without a
+	// request; refresh fetches the pull request, then the diff of the commits it has now. At
+	// most 4 MiB (truncated says when the rest was dropped). Without both commits cached it is
+	// REST pulls/{n}, which GitHub refuses over 20,000 lines or 1 MB of patch
+	// (FAILED_PRECONDITION with its message).
 	GetPullRequestDiff(context.Context, *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error)
 	// GetPullRequestFile returns one file at a commit (REST contents/{path}?ref= with
 	// Accept: application/vnd.github.raw+json), at most 1 MiB. A missing path (or a

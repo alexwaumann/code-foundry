@@ -257,6 +257,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       headSha: { type: "string", required: true },
+      baseSha: { type: "string", required: false },
       part: { type: "number", required: false, min: 0 },
       revision: { type: "string", required: false },
     },

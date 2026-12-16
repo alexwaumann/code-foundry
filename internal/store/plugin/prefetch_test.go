@@ -127,6 +127,14 @@ func TestPrefetch(t *testing.T) {
 			time.Sleep(readTakes / 4)
 			s.changed()
 		}, "2", readTakes, 2},
+		// Its source has been asked, and the next read asks again.
+		"its arguments do not name the value": {func(t *testing.T, s *source) {
+			r := s.at("a")
+			r.unnamed = true
+			if err := s.pool.prefetch(ctx, r); err != nil || s.reads() != 1 || len(s.pool.active)+len(s.pool.kept) > 0 {
+				t.Errorf("kept after %d reads: %v", s.reads(), err)
+			}
+		}, "2", readTakes, 2},
 		"it failed": {func(t *testing.T, s *source) {
 			s.fail(true)
 			if err := s.pool.prefetch(ctx, s.at("a")); err == nil || PageErrorText(err) != "offline" {

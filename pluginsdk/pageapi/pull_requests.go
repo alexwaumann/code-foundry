@@ -15,7 +15,7 @@ var (
 	// PRReviewers is pr.reviewers.
 	PRReviewers = watch[PRReviewersArgs, ListReviewerCandidatesResponse]("pr.reviewers", AnyPage, "Who can be asked to review a pull request, narrowed by a search.")
 	// PRDiff is pr.diff.
-	PRDiff = readFixed[PRDiffArgs, DiffPart]("pr.diff", AnyPage, "One part of a pull request's patch at a given head commit.")
+	PRDiff = readFixed[PRDiffArgs, DiffPart]("pr.diff", AnyPage, "One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits.")
 	// PRFile is pr.file.
 	PRFile = readFixed[PRFileArgs, PullRequestFile]("pr.file", AnyPage, "One file of the head repository at a pull request's head commit.")
 	// PRImage is pr.image.
@@ -106,6 +106,7 @@ type PRReviewersArgs struct {
 // PRDiffArgs are pr.diff's.
 type PRDiffArgs struct {
 	PullRequestRevision
+	BaseSHA  string `json:"baseSha,omitempty" doc:"The full base commit, as pr.detail has it. The same head has another patch when its base moves, so without it the host keeps no prefetched patch."`
 	Part     int    `json:"part,omitempty" min:"0" doc:"Counted from 0. A later part needs the first one's revision."`
 	Revision string `json:"revision,omitempty"`
 }

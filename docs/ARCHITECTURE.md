@@ -1561,7 +1561,8 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   dwell, how many at once and in a minute, and a pause after a failure. A prefetch is none of
   the page's calls (`pagePrefetches.ts`). The daemon (`prefetch.go`) keeps the read's producer
   for 30 seconds, and the next read or watch of the same takes its value, or joins the read
-  under way. No value from before a change and no failure is taken.
+  under way. No value from before a change and no failure is taken. "pr.diff" without its
+  `baseSha` is read but not kept: a head alone does not name a patch, as its base can move.
 * **Files for pages** (`file.stat`, `file.read`, `file.url`). A page reads what the File tab reads, less
   keys in the home folder and the config homes outside their checkouts and pages.
   `preview.PageFiles` is the one place that says so, and `fsx.Reader` the one way to a file

@@ -89,7 +89,7 @@ row.onpointerenter = () => { end = cfView.prefetch("pr.detail", pr) }
 row.onpointerleave = () => end()
 ```
 
-In React it is an effect: `useEffect(() => view.prefetch("pr.diff", { ...pr, headSha }), [headSha])`.
+In React it is an effect: `useEffect(() => view.prefetch("pr.diff", { ...pr, headSha, baseSha }), [headSha, baseSha])`.
 For a list, end it on leave, blur and scroll.
 
 The app reads the value after 150 ms and keeps it for 30 seconds. The next `read`, `watch` or
@@ -100,6 +100,10 @@ A value from before a change is never used, nor is a failure: that call reads fo
 | --- | --- |
 | Every read that can be watched | "pr.detail", "pr.dashboard", "pr.branch", "pr.reviewers", "pr.viewer", "git.worktrees", "git.changes", "file.stat" |
 | Reads of one commit | "pr.diff", "pr.file", "git.commit" |
+
+For "pr.diff" give the `baseSha` of "pr.detail" with its `headSha`, here and in the read. The
+same head has another patch when its base moves, so with `headSha` alone the app keeps no patch
+and the read asks again.
 
 Any other name, or wrong arguments, is an error in the page's error list. Nothing else is
 reported. The app drops a hint when the tab is not in view, when two prefetches already run,

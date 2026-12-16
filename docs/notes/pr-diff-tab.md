@@ -58,7 +58,9 @@ later change swaps the Code tab for the button and adds Review to the tab's bar.
   `pr-diff-review-slot`; nothing passes it yet.
 - **Data as the Code tab had it.** The detail is watched (it re-reads on a push and every 60 s
   while shown); the diff is read only once the detail has loaded, so the daemon's cached diff
-  answers; `syncPullRequestDiff` re-reads it once per new head; Refresh fetches from GitHub.
+  answers. `syncPullRequestDiff` re-reads it when either commit moves. The previous patch is
+  hidden if the base changes, even when the new read fails. Refresh fetches the pull
+  request and then its diff from GitHub.
   States: loading, too large (with Open on GitHub), failed (with Retry), no files, cut at 4 MiB
   (with Open on GitHub), and a refresh that failed over the diff shown. They use the Diff tab's
   state components rather than the Code tab's banners.

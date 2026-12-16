@@ -185,6 +185,10 @@ func (p Provider) Message() proto.Message { return p.message }
 // gets that are not the page's, by their names in the registry.
 func (p Provider) Command() (fixed map[string]string, ok bool) { return p.fixed, p.command }
 
+// Namer is for the Reader of a pageapi.Operation that is Fixed only for some arguments. Names
+// reports that the normalized args name the value itself. The host keeps no answer to others.
+type Namer[A any] interface{ Names(args A) bool }
+
 // OneShot provides a read that cannot be watched.
 func OneShot[A, R any](op pageapi.ReadOp[A, R], r Reader[A, R]) Provider {
 	return provide(op.Operation, r, nil, encodeResult[R](op.Operation))
@@ -237,6 +241,9 @@ type pageRead struct {
 	log     *slog.Logger
 	read    func(context.Context) (json.RawMessage, error)
 	changes func() []Change // nil for a one-shot read
+	// unnamed: these arguments do not name the value itself, though those of another call of
+	// the operation do, so an answer from before is none (Namer).
+	unnamed bool
 	// encode writes a value of the read that the host has from elsewhere, as read does.
 	encode func(value any) (json.RawMessage, error)
 }
@@ -252,8 +259,10 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 		if err := r.Normalize(&args); err != nil {
 			return pageRead{}, argumentError(err)
 		}
+		n, ok := r.(Namer[A])
 		return pageRead{
-			key: keyOf(op, args),
+			key:     keyOf(op, args),
+			unnamed: ok && !n.Names(args),
 			read: func(ctx context.Context) (json.RawMessage, error) {
 				v, err := r.Read(ctx, args)
 				if err != nil {

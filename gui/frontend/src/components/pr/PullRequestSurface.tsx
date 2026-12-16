@@ -211,14 +211,15 @@ function MenuPending() {
 /**
  * Reads the diff of the pull request on screen ahead of the Diff button, once its detail has
  * landed and is current (a copy being refreshed may name a head about to go), so the diff tab
- * it opens has its files at once. Nothing for a diff already read for this head, or one that
+ * it opens has its files at once. Nothing for a diff already read for this pair, or one that
  * failed: the diff tab tries that one itself.
  */
 function useDiffWarm(key: string, d: PullRequestDetailView | null): void {
   const head = d && detailFresh(d) ? d.pullRequest.headSha : "";
+  const base = d?.pullRequest.baseSha;
   const settled = pullRequestDiffResource.store((s) => {
     const e = s.entries[key];
-    return e?.error != null || (e?.data != null && e.data.headSha === head);
+    return e?.error != null || (e?.data != null && e.data.headSha === head && (!base || e.data.baseSha === base));
   });
   useEffect(() => (head === "" || settled ? undefined : warmPullRequestDiff(key)), [key, head, settled]);
 }

@@ -1046,7 +1046,7 @@ declare module "@cf/internal/pagelib/operations" {
       ];
       /** One pull request with its reviews, conversations, commits and checks. */
       "pr.detail": [PullRequestTarget, GetPullRequestDetailResponse];
-      /** One part of a pull request's patch at a given head commit. */
+      /** One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits. */
       "pr.diff": [
           {
               /** owner/name */
@@ -1054,6 +1054,8 @@ declare module "@cf/internal/pagelib/operations" {
               number: number;
               /** The full commit. */
               headSha: string;
+              /** The full base commit, as pr.detail has it. The same head has another patch when its base moves, so without it the host keeps no prefetched patch. */
+              baseSha?: string;
               /** Counted from 0. A later part needs the first one's revision. */
               part?: number;
               revision?: string;
@@ -2156,8 +2158,12 @@ declare module "@cf/internal/pagelib/patch" {
 declare module "@cf/internal/pagelib/pullRequestDiff" {
   import type { DiffFile } from "@cf/internal/pagelib/Diff";
   import type { PageErrorCode, PullRequestRevision } from "@cf/internal/pagelib/operations";
-  /** One immutable patch, read in bounded parts. Reject on a changed base or content. The error has the `code` of "pr.diff" if there is one. */
-  export function readPullRequestDiff(target: PullRequestRevision, signal?: AbortSignal): Promise<{
+  /** A pull request's patch. Give the `baseSha` of "pr.detail" with its `headSha`: the same head has another patch when its base moves. */
+  export interface PullRequestDiffTarget extends PullRequestRevision {
+      baseSha?: string;
+  }
+  /** One immutable patch, read in bounded parts. Reject on a changed head, base or content. The error has the `code` of "pr.diff" if there is one. */
+  export function readPullRequestDiff({ repo, number, headSha, baseSha }: PullRequestDiffTarget, signal?: AbortSignal): Promise<{
       text: string;
       headSha: string;
       baseSha: string;
@@ -2172,20 +2178,20 @@ declare module "@cf/internal/pagelib/pullRequestDiff" {
       binary: boolean;
       notFound: boolean;
   }>;
-  /** A pull request's diff at one head commit. */
+  /** A pull request's diff between two commits. */
   export interface PullRequestDiff {
       /** In the patch's order, each ready for `Diff`, which reads the lines that a patch leaves out when the reader asks for them. */
       files: DiffFile[];
-      /** The commits that the patch is of. While a newer head is read, these are still the last one's. */
+      /** The commits that the patch is of. While a newer head is read on the same base, these are still the last one's. */
       headSha: string;
       baseSha: string;
       /** The patch was too long to be sent whole, so files at its end are missing. */
       truncated: boolean;
   }
   export interface PullRequestDiffState {
-      /** Until the first answer. */
+      /** Until the first answer for this base. */
       loading: boolean;
-      /** The last one that was read stays while another head is read, and when that fails. */
+      /** While the head changes on the same base, the last patch stays until a replacement is ready. */
       data?: PullRequestDiff;
       error?: string;
       /** That of "pr.diff". "too-large": GitHub writes no patch of it, and will not when it is asked again. */
@@ -2193,8 +2199,8 @@ declare module "@cf/internal/pagelib/pullRequestDiff" {
       /** Reads it again now. */
       reload: () => void;
   }
-  /** A pull request's diff at a head commit, in files for `Diff`. Another `headSha` reads it again, so give the one that the page knows to be the latest. Null reads nothing. */
-  export function usePullRequestDiff(target: PullRequestRevision | null): PullRequestDiffState;
+  /** A pull request's diff, in files for `Diff`. Another `headSha` or `baseSha` reads it again, so give both as "pr.detail" has them now. Without `baseSha` a base that moves goes unseen. Null reads nothing. */
+  export function usePullRequestDiff(target: PullRequestDiffTarget | null): PullRequestDiffState;
 }
 declare module "@cf/internal/pagelib/useComparison" {
   import type { DiffFile } from "@cf/internal/pagelib/Diff";
@@ -2355,7 +2361,7 @@ declare module "@cf/view" {
   export { Code, type CodeProps, type LineRange } from "@cf/internal/pagelib/Code";
   export { Diff, type DiffFile, type DiffInsert, type DiffLines, type DiffProps, type DiffSelection, type LineSide } from "@cf/internal/pagelib/Diff";
   export { useComparison, type CheckoutComparison, type ComparisonFile, type ComparisonState, type ComparisonTarget } from "@cf/internal/pagelib/useComparison";
-  export { readPullRequestDiff, readPullRequestFile, usePullRequestDiff, type PullRequestDiff, type PullRequestDiffState } from "@cf/internal/pagelib/pullRequestDiff";
+  export { readPullRequestDiff, readPullRequestFile, usePullRequestDiff, type PullRequestDiff, type PullRequestDiffState, type PullRequestDiffTarget } from "@cf/internal/pagelib/pullRequestDiff";
   export { copyText } from "@cf/internal/pagelib/copyText";
   export { Markdown, type MarkdownProps } from "@cf/internal/pagelib/Markdown";
   export { Sortable, type SortableProps } from "@cf/internal/pagelib/Sortable";

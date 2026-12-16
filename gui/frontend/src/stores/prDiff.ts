@@ -2,9 +2,8 @@
  * A pull request's diff tab's data (components/diff/PrDiffView.tsx): the pull request's diff,
  * read while the tab shows, and warmed ahead of it while the pull request's page does, for its
  * Diff button (warmPullRequestDiff). Keyed like the detail (pullRequestKey). The daemon serves its cached
- * diff when it was fetched for the head the cached detail has, so the tab reads it only
- * after the detail loaded; when the detail's head moves (a push the poll saw, a
- * pull_request_detail_updated re-read), a watched diff is read again (syncPullRequestDiffs).
+ * diff when it was fetched for the head and base in the cached detail, so the tab reads it only
+ * after the detail loaded; when either commit moves, a watched diff is read again (syncPullRequestDiffs).
  */
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
@@ -22,7 +21,7 @@ function parseKey(key: string): [string, number] {
 }
 
 /**
- * Key: pullRequestKey(slug, number). No keep-alive: the head SHA decides when to read again.
+ * Key: pullRequestKey(slug, number). No keep-alive: both commit SHAs decide when to read again.
  * Like the detail's, a read nobody holds any more is aborted, and leaves the daemon's queue.
  */
 export const pullRequestDiffResource = createResource(
@@ -84,29 +83,38 @@ export async function refreshPullRequestDiff(slug: string, number: number): Prom
   }
 }
 
-/** Heads a re-read was already asked for, by key: the daemon may answer with the same diff (its detail not yet moved). */
+/** Commit pairs a re-read was already asked for, by key: the daemon may answer with the same diff (its detail not yet moved). */
 const asked = new Map<string, string>();
 
 /**
- * Re-reads a diff once per new head when it was computed for another one. A diff without a
- * head (the daemon had no detail cached) is read again once the detail has one.
+ * Ask once per head and base until the daemon catches up. Clearing a satisfied
+ * request lets a later move back to the same pair trigger another read.
  */
-function syncPullRequestDiff(key: string, detailHead: string, diff: PullRequestDiffView | null): void {
-  if (!detailHead || !diff || diff.headSha === detailHead) return;
-  if (asked.get(key) === detailHead) return;
-  asked.set(key, detailHead);
+function syncPullRequestDiff(key: string, head: string, base: string, diff: PullRequestDiffView | null): void {
+  if (!head || !diff || (diff.headSha === head && (!base || diff.baseSha === base))) {
+    asked.delete(key);
+    return;
+  }
+  const pair = head + "/" + base;
+  if (asked.get(key) === pair) return;
+  asked.set(key, pair);
   pullRequestDiffResource.invalidate(key);
 }
 
 /**
  * Runs on every change to the details or the diffs: each diff someone watches (the diff tab,
- * or the pull request's page warming it) follows its detail's head. A diff nobody watches is
+ * or the pull request's page warming it) follows both commits. A diff nobody watches is
  * left alone, and keeps no re-read asked for: its next watch reads it anyway.
  */
 function syncPullRequestDiffs(): void {
   const details = pullRequestDetailResource.store.getState().entries;
   const diffs = pullRequestDiffResource.store.getState().entries;
-  for (const key of pullRequestDiffResource.watched()) syncPullRequestDiff(key, details[key]?.data?.pullRequest.headSha ?? "", diffs[key]?.data ?? null);
+  const watched = new Set(pullRequestDiffResource.watched());
+  for (const key of asked.keys()) if (!watched.has(key)) asked.delete(key);
+  for (const key of watched) {
+    const pr = details[key]?.data?.pullRequest;
+    if (!diffs[key]?.loading) syncPullRequestDiff(key, pr?.headSha ?? "", pr?.baseSha ?? "", diffs[key]?.data ?? null);
+  }
 }
 pullRequestDetailResource.store.subscribe(syncPullRequestDiffs);
 pullRequestDiffResource.store.subscribe(syncPullRequestDiffs);

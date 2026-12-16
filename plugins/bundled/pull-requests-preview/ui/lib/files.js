@@ -23,17 +23,15 @@ function OneFile({ file, location, diff, back }) {
     }, [location]);
     return _jsxs("div", { className: "one-file", children: [_jsxs("div", { className: "tools file-tools", children: [_jsxs("button", { className: "control", onClick: back, children: [_jsx(ArrowLeft, {}), "Files"] }), _jsx("button", { className: "control", "aria-pressed": !split, onClick: () => setSplit(false), children: "Unified" }), _jsx("button", { className: "control", "aria-pressed": split, onClick: () => setSplit(true), children: "Split" }), file.expand && _jsx("button", { className: "control push", "aria-expanded": context, onClick: () => showContext(!context), children: context ? "Hide context" : "Show context" }), _jsxs("button", { className: "control" + (file.expand ? "" : " push"), onClick: () => diff(file.path), children: [_jsx(FileDiff, {}), "Open diff"] })] }), _jsx("div", { className: "file-diff", ref: code, tabIndex: -1, role: "group", "aria-label": location ? "Review on line " + location.line : file.path, children: _jsx(Diff, { name: file.path, files: files, split: split, wrap: true, whole: context, marked: location ? { path: file.path, side: location.side, start: location.line, end: location.line } : null, ...(location && { reveal: location.at }) }) })] });
 }
-export function Files({ target, baseSha, diff, location, clearLocation }) {
+export function Files({ target, diff, location, clearLocation }) {
     const [selected, select] = useDraft("file", "");
     const [query, search] = useDraft("filterFiles", "");
-    const { data, error: failed, reload } = usePullRequestDiff(target);
+    const { data, error, reload } = usePullRequestDiff(target);
     const region = useRef(null);
     const files = useMemo(() => matchingFiles(data?.files ?? [], query), [data, query]);
     const keys = useMemo(() => files.map(f => f.path), [files]);
-    const rebased = !!data && !!baseSha && !!data.baseSha && data.baseSha !== baseSha;
-    const error = failed ?? (rebased && "The base changed. Refresh the pull request.");
     const alert = error && _jsxs("div", { className: "alert warning", role: "alert", children: [error, " ", _jsx("button", { className: "text-link", onClick: reload, children: "Retry" })] });
-    if (!data || rebased)
+    if (!data)
         return _jsx("div", { className: "files", children: alert || _jsx(Empty, { title: "Loading changes\u2026" }) });
     const file = data.files.find(f => f.path === selected) ?? (location && data.files.find(f => f.oldPath === location.path));
     // The lines of a comment are those of its own commit, so it waits for that one's patch.

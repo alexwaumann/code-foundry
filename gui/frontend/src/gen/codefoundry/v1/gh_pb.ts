@@ -3687,13 +3687,14 @@ export const GhService: GenService<{
   },
   /**
    * GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
-   * (REST pulls/{n} with Accept: application/vnd.github.v3.diff; the base side is the
-   * merge base, and a cross-repository pull request works the same). Cached in memory
-   * per pull request and head commit: a call whose cached head matches the pull
-   * request's cached head (GetPullRequestDetail's) is served without a request; refresh
-   * always fetches. At most 4 MiB (truncated says when the rest was dropped). GitHub
-   * refuses diffs over 20,000 lines or 1 MB of patch (FAILED_PRECONDITION with its
-   * message).
+   * (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,
+   * with Accept: application/vnd.github.v3.diff; the base side is the merge base, and a
+   * cross-repository pull request works the same). Cached in memory per pull request: a call
+   * whose cached diff is of the pull request's cached head and base is served without a
+   * request; refresh fetches the pull request, then the diff of the commits it has now. At
+   * most 4 MiB (truncated says when the rest was dropped). Without both commits cached it is
+   * REST pulls/{n}, which GitHub refuses over 20,000 lines or 1 MB of patch
+   * (FAILED_PRECONDITION with its message).
    *
    * @generated from rpc codefoundry.v1.GhService.GetPullRequestDiff
    */

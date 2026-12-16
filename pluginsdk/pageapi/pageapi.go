@@ -76,7 +76,8 @@ type Operation struct {
 	WhileOpen bool
 	// Fixed: the arguments name the value itself, as a commit's SHA does, so an answer from
 	// some seconds ago is as good as a new one. A read that can be watched needs no such
-	// promise: its changes say when an answer is outdated.
+	// promise: its changes say when an answer is outdated. Where an argument that the name
+	// needs may be left out, the provider says which calls have it (plugin.Namer).
 	Fixed bool
 	Needs Needs
 	// Doc says what it does, in one line.
