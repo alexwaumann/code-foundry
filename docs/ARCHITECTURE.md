@@ -1457,6 +1457,10 @@ the new command goes without it, reported on its row.
   by itself (`PullRequestSummary`, `pr_follow.go`) is followed for five minutes after each
   read: the poll's request names it by its id if no list or branch has it, the fast poll takes
   it while its checks run, and `PullRequestUpdated` tells when its record changed.
+  A request names at most a hundred. When more are followed they take turns, those first that
+  a poll asked for longest ago, so each is asked for once in as many polls as all of them
+  fill, and what a poll said of one holds until its next turn. A turn counts once GitHub
+  answered, also without the pull request. The fast poll shares its few places the same way.
   `PullRequestChecks` follows it too, and asks GitHub for the checks only when the record's
   counts or head are others than those of the checks it holds. Pages watch them as
   `pr.summary` and `pr.checks`. A watch of `pr.detail` reads it again each minute, as the app's

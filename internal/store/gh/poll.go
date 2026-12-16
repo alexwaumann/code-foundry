@@ -366,6 +366,9 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 		}
 	}
 	add(res.Followed)
+	if res.Followed != nil {
+		s.records.tookTurn(plan.followed, fpSeq, false)
+	}
 	changed, refused := s.learn(fingerprintAnswers(fps, fpSeq, pollStart)) // the pull requests, by node id
 	var need []prFingerprint
 	for _, f := range fps {
@@ -414,6 +417,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 		pollErr = "pull request details: " + detailErr.Error()
 	}
 	var dashErrs []string
+	failed := map[string]bool{}
 	// The lists this poll refreshed, for PullRequestChanged (pr_changes.go): the open
 	// dashboards, then the watched branches, then the recently merged search (no
 	// rollup in its fingerprints), so a pull request in several is compared as the
@@ -431,6 +435,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 			r := res.Sections[name]
 			if r.Err != nil {
 				dashErrs = append(dashErrs, name+": "+r.Err.Error())
+				failed[name] = true
 				return // keep the last good list
 			}
 			*list, *total = resolveAll(r.PRs), r.Total
@@ -521,7 +526,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 
 	var repoChanged []string
 	dashChanged := s.updateLists(func(n *Snapshot) {
-		s.polledLists.dashboard = newDash
+		s.polledLists.dashboard, s.polledLists.failed = newDash, failed
 		s.marks.settle(newDash, now)
 		n.Dashboard.FetchedAt, n.Dashboard.LastError = now, newDash.LastError
 		if stats != nil {

@@ -154,6 +154,7 @@ type Store struct {
 	projectsWatchedUntil time.Time                  // WatchProjects lease expiry (poll_projects.go)
 	prWatches            map[PullRequestRef]prWatch // WatchPullRequests (pr_watch.go)
 	followed             map[fullKey]time.Time      // last PullRequestSummary or PullRequestChecks (pr_follow.go)
+	followRounds         int                        // polls that it takes to ask for each of them (followedIDs)
 	pollNext             time.Time
 	pollAgain            bool // a poll was asked for while one was running
 	pushAgain            bool // a push asked for a poll since the last plan (push_poll.go)

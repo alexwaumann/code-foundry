@@ -182,19 +182,11 @@ func TestFollowedPullRequestGone(t *testing.T) {
 	}
 }
 
-// The poll's document asks for at most as many as GitHub takes, the ones read last, and a split
-// poll asks for them once.
-func TestFollowedAreBounded(t *testing.T) {
+// A split poll asks for them once.
+func TestSplitPollAsksForFollowedOnce(t *testing.T) {
 	w := newFollowWorld(t)
-	for n := 100; n < 100+followMax+5; n++ {
-		w.s.records.observe(fullKey{}, readAnswer(fakePR(fmt.Sprintf("PR_%d", n), "o/r", n, w.t0), 1, w.clk.now()))
-		w.clk.advance(time.Millisecond)
-		w.summary(t, n)
-	}
+	w.summary(t, 9)
 	plan, _ := w.s.planPoll(w.s.config(), w.clk.now())
-	if len(plan.followed) != followMax || plan.followed[0] != "PR_204" || slices.Contains(plan.followed, "PR_104") {
-		t.Fatalf("followed = %d, first %s", len(plan.followed), plan.followed[0])
-	}
 	asked := 0
 	for _, part := range plan.parts() {
 		_, vars, err := part.build()

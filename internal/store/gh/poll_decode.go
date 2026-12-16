@@ -125,7 +125,8 @@ type pollResult struct {
 	SearchAsID string
 	Sections   map[string]sectionResult
 	Repos      map[string]repoResult // by slug
-	// Followed are plan.followed but those that are gone or hidden from the viewer.
+	// Followed are plan.followed but those that are gone or hidden from the viewer; nil when
+	// there is no answer for them at all.
 	Followed []prFingerprint
 	Stats    *statsResult
 }
@@ -180,7 +181,7 @@ func decodePoll(plan *pollPlan, data []byte, partial *PartialError) (pollResult,
 		// GitHub has a null for one it does not show. Nothing follows from that: the record
 		// stays as it is, as with a list that failed.
 		var nodes []fingerprintJSON
-		if err := unmarshalField(top, followedAlias, &nodes); err == nil {
+		if err := unmarshalField(top, followedAlias, &nodes); err == nil && nodes != nil {
 			res.Followed = mapFingerprints(nodes, true)
 		}
 	}

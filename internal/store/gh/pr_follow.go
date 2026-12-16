@@ -20,16 +20,22 @@ import (
 // request when it moved. It is in no list by that, wakes no thread and is nobody's "appeared".
 // While its checks run it is also one of those that the fast poll asks for (hot_poll.go),
 // after the ones with an open detail.
+//
+// The request takes followMax of them. When there are more they take turns: those go that a
+// poll asked for longest ago, so each is asked for once in as many polls as all of them fill,
+// whoever reads it how often. A turn is taken when GitHub answers, also without the pull
+// request, or one that is gone would be in every poll. A poll that failed was nobody's turn.
 
 const (
 	// followLease is how long a read keeps a pull request in the poll.
 	followLease = DefaultHotLease
-	// followMax is how many the poll asks for by themselves, the ones read last: GitHub takes
-	// no more node ids at a time.
+	// followMax is how many a poll asks for by themselves: GitHub takes no more node ids at a
+	// time.
 	followMax = 100
 	// checksCacheMax bounds the lists of check runs in memory. The least recently read go
-	// first.
-	checksCacheMax = 128
+	// first. It is far more than a page follows, as everything that is read in turns is read
+	// from GitHub each time once there is one too many.
+	checksCacheMax = 512
 )
 
 // PullRequestUpdated says that the shared fields of a pull request that somebody follows
@@ -68,7 +74,7 @@ func (s *Store) follow(ctx context.Context, k fullKey) (PullRequest, error) {
 			p = d.PullRequest
 		}
 	}
-	if !was && !s.records.toldSince(k, now.Add(-confirmWindow(s.pollCadence(s.config())))) {
+	if !was && !s.records.toldSince(k, now.Add(-s.followWindow())) {
 		s.pollSoon()
 	}
 	if p.State == PullRequestOpen && (p.Checks.State == RollupPending || unresolved(p)) {
@@ -78,9 +84,19 @@ func (s *Store) follow(ctx context.Context, k fullKey) (PullRequest, error) {
 	return p, nil
 }
 
-// followedIDs are the node ids the poll asks for by themselves: the pull requests followed
-// that no list of plan has had so far. One that leaves its list is asked for by the next poll.
-// Worker goroutine only.
+// followWindow is how long what a poll said of a pull request followed holds (confirmWindow),
+// given that it is asked for in one poll of followRounds.
+func (s *Store) followWindow() time.Duration {
+	cadence := s.pollCadence(s.config())
+	s.mu.Lock()
+	others := max(0, s.followRounds-1)
+	s.mu.Unlock()
+	return time.Duration(others)*cadence + confirmWindow(cadence)
+}
+
+// followedIDs are the node ids the poll asks for by themselves: of the pull requests followed
+// that no list of plan had in the last poll, the followMax whose turn it is. One that leaves
+// its list, or whose list failed, is asked for by the next poll. Worker goroutine only.
 func (s *Store) followedIDs(plan *pollPlan, now time.Time) []string {
 	s.mu.Lock()
 	maps.DeleteFunc(s.followed, func(_ fullKey, at time.Time) bool { return now.Sub(at) > followLease })
@@ -96,31 +112,51 @@ func (s *Store) followedIDs(plan *pollPlan, now time.Time) []string {
 		}
 	}
 	if d := s.polledLists.dashboard; len(plan.sections) > 0 && !d.Disabled {
-		add(d.Authored)
-		add(d.ReviewRequested)
-		add(d.Reviewed)
+		failed := s.polledLists.failed
+		for name, rows := range map[string][]PullRequest{sectionAuthored: d.Authored, sectionReview: d.ReviewRequested, sectionReviewed: d.Reviewed} {
+			if !failed[name] {
+				add(rows)
+			}
+		}
 	}
 	for _, r := range plan.repos {
 		for _, head := range r.branches {
-			st, _ := s.branches.get(branchKey{r.slug, head})
-			add(st.PullRequests)
+			if st, _ := s.branches.get(branchKey{r.slug, head}); st.LastError == "" {
+				add(st.PullRequests)
+			}
 		}
 	}
-	keys := slices.SortedFunc(maps.Keys(all), func(a, b fullKey) int {
-		return cmp.Or(all[b].Compare(all[a]), cmp.Compare(a.slug, b.slug), cmp.Compare(a.number, b.number))
-	})
+	var waiting []followTurn
+	for k := range all {
+		if t, ok := s.records.followTurn(k); ok && !listed[t.id] {
+			listed[t.id] = true // it may be followed by two names
+			waiting = append(waiting, t)
+		}
+	}
+	slices.SortFunc(waiting, followTurn.compare)
+	s.mu.Lock()
+	s.followRounds = (len(waiting) + followMax - 1) / followMax
+	s.mu.Unlock()
 	var ids []string
-	for _, k := range keys {
-		p, _ := s.records.get(k)
-		if p.ID == "" || listed[p.ID] {
-			continue
-		}
-		listed[p.ID] = true // it may be followed by two names
-		if ids = append(ids, p.ID); len(ids) == followMax {
-			break
-		}
+	for _, t := range waiting[:min(len(waiting), followMax)] {
+		ids = append(ids, t.id)
 	}
 	return ids
+}
+
+// followTurn says when a pull request that is followed is to be asked for by itself.
+type followTurn struct {
+	id string
+	// asked is the request of the last poll that did, 0 when none has.
+	asked uint64
+	// told is when GitHub last said something new of it, or all of it was read.
+	told time.Time
+}
+
+// compare orders by who waits longest. Only being asked for sends one to the end: a read of it
+// or the fast poll does not stand in for the poll, which is what has a change read in full.
+func (t followTurn) compare(o followTurn) int {
+	return cmp.Or(cmp.Compare(t.asked, o.asked), t.told.Compare(o.told), cmp.Compare(t.id, o.id))
 }
 
 // announceFollowed tells those that follow one of the pull requests changed (node ids).
@@ -241,7 +277,7 @@ func (s *Store) checksCurrent(k fullKey, c checksCopy, p PullRequest) bool {
 	if c.head != p.HeadSHA || c.rollup != p.Checks {
 		return false
 	}
-	now := s.opts.Now()
+	now, window := s.opts.Now(), s.followWindow()
 	switch age := now.Sub(c.at); {
 	case age < s.opts.DetailTTL:
 		return true
@@ -249,8 +285,10 @@ func (s *Store) checksCurrent(k fullKey, c checksCopy, p PullRequest) bool {
 		// The counts do not tell everything: one that waited may run by now, and another may
 		// have taken the place of one that ended.
 		return false
+	case age < window:
+		return true // its turn in the poll may be still to come
 	}
-	return s.records.polledSince(k, now.Add(-confirmWindow(s.pollCadence(s.config()))))
+	return s.records.polledSince(k, now.Add(-window))
 }
 
 // fetchChecks reads the check runs of k's head commit (checks.graphql), on the worker or the
