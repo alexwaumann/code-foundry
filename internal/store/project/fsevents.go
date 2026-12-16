@@ -40,6 +40,11 @@ const (
 	streamFlags = fsevents.FileEvents | fsevents.NoDefer | fsevents.WatchRoot
 	// eventBuffer is how many batches the callback can queue before it blocks.
 	eventBuffer = 256
+	// retryFirst and retryMost are how long after a stream failed to start it is tried
+	// again, twice as long each time. The poll looks at the projects meanwhile, but only
+	// every few minutes, and trying costs nothing.
+	retryFirst = 2 * time.Second
+	retryMost  = time.Minute
 )
 
 // streamSource starts an event stream over paths that sends its batches on events, and
@@ -91,21 +96,36 @@ func (w *fsWatcher) run(ctx context.Context) {
 	var (
 		cur      func() // stops the current stream
 		curPaths []string
+		failed   time.Duration // how long the last failure waits to be tried again; 0: it started
 	)
+	retry := time.NewTimer(0)
+	retry.Stop()
+	defer retry.Stop()
 	apply := func() {
 		want := w.paths()
 		if slices.Equal(want, curPaths) {
+			failed = 0
 			return
 		}
 		var next func()
 		if len(want) > 0 {
 			var err error
 			if next, err = w.source(want, w.events); err != nil {
-				// Leave curPaths unset so the next sync retries (the poll's reconcile
-				// syncs); the poll still refreshes everything meanwhile.
-				w.log.Warn("fsevents stream failed to start", "paths", want, "err", err)
+				// curPaths stays what it was, so the next sync tries again too.
+				level := slog.LevelWarn
+				if failed > 0 {
+					level = slog.LevelDebug // the same trouble
+				}
+				failed = min(max(2*failed, retryFirst), retryMost)
+				retry.Reset(failed)
+				w.log.Log(ctx, level, "fsevents stream failed to start", "paths", want, "retry", failed, "err", err)
 				return
 			}
+		}
+		if failed > 0 {
+			failed = 0
+			retry.Stop()
+			w.missed(ctx, want, curPaths)
 		}
 		if cur != nil {
 			cur()
@@ -125,7 +145,24 @@ func (w *fsWatcher) run(ctx context.Context) {
 		case done := <-w.resync:
 			apply()
 			close(done)
+		case <-retry.C:
+			apply()
 		}
+	}
+}
+
+// missed has everything below paths read again that was not below those of the stream that
+// ran until now: a stream tells nothing of what happened before it started.
+func (w *fsWatcher) missed(ctx context.Context, paths, seen []string) {
+	var evs []fsevents.Event
+	for _, p := range paths {
+		if !slices.Contains(seen, p) {
+			evs = append(evs, fsevents.Event{Path: p, Flags: fsevents.MustScanSubDirs})
+		}
+	}
+	select {
+	case w.events <- evs:
+	case <-ctx.Done():
 	}
 }
 
