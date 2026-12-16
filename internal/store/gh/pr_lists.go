@@ -3,6 +3,8 @@ package gh
 import (
 	"maps"
 	"slices"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // The lists that show pull requests: the dashboards and the project lists
@@ -122,46 +124,50 @@ func (s *Store) polledRows(fps []prFingerprint, refused map[string]bool, fetched
 	return out
 }
 
-// announce tells clients of the pull requests changed (node ids) to look again: those that
-// show a list with one or follow one, and those of the details, but for the detail of skip, whose caller
-// does that.
-func (s *Store) announce(changed map[string]bool, skip fullKey) {
-	s.announceLists(changed)
-	s.announceDetails(changed, skip)
-}
-
-func (s *Store) announceLists(changed map[string]bool) {
+// everywhere puts the pull requests changed (node ids) into the lists as they are now, and
+// gives the events for clients to look again: those that show a list with one or follow one, and
+// those of the details, but for the detail of skip, whose caller adds that.
+func (s *Store) everywhere(changed map[string]bool, skip fullKey) []bus.Event {
 	if len(changed) == 0 {
-		return
+		return nil
 	}
+	events := slices.Concat(s.branchesUpdated(changed), s.detailsUpdated(changed, skip))
 	if s.updateLists(noSearch, func(*Snapshot, viewpoint) {}) {
-		publish(s, DashboardUpdated{FetchedAt: s.Snapshot().Dashboard.FetchedAt})
+		events = append(events, s.dashboardUpdated())
 	}
-	s.announceBranches(changed)
+	return events
 }
 
-func (s *Store) announceBranches(changed map[string]bool) {
+func (s *Store) dashboardUpdated() bus.Event {
+	return bus.Of(DashboardUpdated{FetchedAt: s.Snapshot().Dashboard.FetchedAt})
+}
+
+func (s *Store) branchesUpdated(changed map[string]bool) (events []bus.Event) {
 	for _, st := range s.branches.holding(changed) {
-		publish(s, BranchPullRequestsUpdated{Slug: st.Slug, HeadRef: st.HeadRef, FetchedAt: st.FetchedAt})
+		events = append(events, bus.Of(BranchPullRequestsUpdated{Slug: st.Slug, HeadRef: st.HeadRef, FetchedAt: st.FetchedAt}))
 	}
+	return events
 }
 
-func (s *Store) announceDetails(changed map[string]bool, skip fullKey) {
-	s.announceFollowed(changed)
+func (s *Store) detailsUpdated(changed map[string]bool, skip fullKey) []bus.Event {
+	events := s.followedUpdated(changed)
 	for _, k := range s.full.showing(changed) {
 		if k != skip {
-			publish(s, PullRequestDetailUpdated{Slug: k.slug, Number: k.number})
+			events = append(events, detailUpdated(k, false))
 		}
 	}
+	return events
 }
 
-// show is announce for one pull request, of which something else than a poll told. It is in
-// the lists by then also if it was just opened.
-func (s *Store) show(skip fullKey, o observed) {
+// show is everywhere for one pull request, of which something else than a poll told, and
+// publishes it as one change with the events of more. It is in the lists by then also if it was
+// just opened.
+func (s *Store) show(skip fullKey, o observed, more ...bus.Event) {
 	if o.changed {
 		s.listOpened(o.pr)
-		s.announce(map[string]bool{o.pr.ID: true}, skip)
+		more = append(s.everywhere(map[string]bool{o.pr.ID: true}, skip), more...)
 	}
+	s.publish(more...)
 	if o.merged {
 		s.announceMerged(o.pr, false)
 	}

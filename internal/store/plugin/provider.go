@@ -11,14 +11,12 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -87,112 +85,6 @@ type Watcher[A, V any] interface {
 	// is unavailable is tried again without one. Any other error stays until a change, so the
 	// changes include whatever would end it: the thing that is not-found being made.
 	Changes(A) []Change
-}
-
-// Change calls changed whenever the value may have changed, until ctx ends. It must be
-// listening when it returns, since the first read follows, and must not block. changed
-// returns at once and may be called at any time; calls during a read make one more read.
-//
-// If it cannot listen, as when the folder to follow is not there yet, it returns an error.
-// Pages then hear that the watch is unavailable, with the error's text and without a value
-// that would go stale, every other Change of the watch ends, and all start again after
-// watchRetry. What it does in a goroutine goes through Guard.
-type Change func(ctx context.Context, changed func()) error
-
-// On is a change at every event of type T that concerns the arguments, or at every one of
-// them if concerns is nil.
-func On[T any](b *bus.Bus, concerns func(T) bool) Change {
-	return func(ctx context.Context, changed func()) error {
-		sub := bus.Subscribe[T](b, bus.DefaultBuffer)
-		go func() {
-			defer sub.Close()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case e := <-sub.C():
-					// Any of the events a full queue dropped may have been the one, and so
-					// may the one that concerns panicked over.
-					ours := true
-					if !sub.Missed() && concerns != nil {
-						Guard(ctx, func() { ours = concerns(e) })
-					}
-					if ours {
-						changed()
-					}
-				}
-			}
-		}()
-		return nil
-	}
-}
-
-// Every is a change each d, for a source that stops following what nobody reads for a while.
-func Every(d time.Duration) Change {
-	return func(ctx context.Context, changed func()) error {
-		tick := time.NewTicker(d)
-		go func() {
-			defer tick.Stop()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-tick.C:
-					changed()
-				}
-			}
-		}()
-		return nil
-	}
-}
-
-// Paced is changes at most once in each d, for a source that can change more often than is of
-// use to anybody, such as a log or a text that is being written. The first one is passed on at
-// once, what changes in the d after it together at its end, and the last one always.
-func Paced(d time.Duration, changes ...Change) Change {
-	return func(ctx context.Context, changed func()) error {
-		due := make(chan struct{}, 1)
-		for _, start := range changes {
-			err := start(ctx, func() {
-				select {
-				case due <- struct{}{}:
-				default:
-				}
-			})
-			if err != nil {
-				return err
-			}
-		}
-		go func() {
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-due:
-				}
-				changed()
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(d):
-				}
-			}
-		}()
-		return nil
-	}
-}
-
-// logKey is where a Change's context has the operation's logger.
-type logKey struct{}
-
-// Guard runs f, part of a Change's work in a goroutine of its own, where a panic would stop
-// the daemon. It logs the panic instead.
-func Guard(ctx context.Context, f func()) {
-	log, ok := ctx.Value(logKey{}).(*slog.Logger)
-	if !ok {
-		log = slog.Default()
-	}
-	_ = guard(log, func() error { f(); return nil })
 }
 
 // guard runs a provider's code. A panic in it is logged, and this call's failure.

@@ -68,17 +68,9 @@ func (p gitRefs) Read(ctx context.Context, a pageapi.GitRefsArgs) (pageapi.Proje
 // Changes are those of the refs on disk. The store publishes CheckoutChanged after each poll,
 // save and fetch, and the list is a git command, so one that moved no ref is no change.
 func (p gitRefs) Changes(a pageapi.GitRefsArgs) []plugin.Change {
-	last := p.Git.RefsRevision(a.ProjectID)
 	return []plugin.Change{
-		plugin.On(p.Bus, func(e project.CheckoutChanged) bool {
-			if e.ProjectID != a.ProjectID {
-				return false
-			}
-			rev := p.Git.RefsRevision(a.ProjectID)
-			moved := rev != last
-			last = rev
-			return moved
-		}),
+		plugin.Looked(func() string { return p.Git.RefsRevision(a.ProjectID) },
+			plugin.On(p.Bus, func(e project.CheckoutChanged) bool { return e.ProjectID == a.ProjectID })),
 		// The project came or went, or has another default branch.
 		plugin.On(p.Bus, func(e project.GitStatusChanged) bool { return e.ProjectID == a.ProjectID && e.Path == "" }),
 	}

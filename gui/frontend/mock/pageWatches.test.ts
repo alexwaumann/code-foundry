@@ -48,6 +48,29 @@ it("tells a page in one message what one value changes for all of its watches", 
   expect((await next()).map(({ id }) => id)).toEqual([1, 4]);
 });
 
+it("tells a page in one message what one change is to all of its resources", async () => {
+  const { world, next, change } = await open();
+  const thread = [...world.threads.values()].find(t => !t.archivedAt && t.projectId && !t.createdBy);
+  if (!thread) throw new Error("no thread");
+  const ids = { threads: [{ id: thread.id }] };
+  const list = (more: object) => JSON.stringify({ ids: [thread.id], ...more });
+  change([[1, "thread.list", ["threads.id"], list({ onlyArchived: true })], [2, "thread.get", ["archivedAt"], JSON.stringify({ id: thread.id })], [3, "thread.usage", ["threads"]]]);
+  const first = new Set<number>();
+  while (first.size < 3) for (const { id } of await next()) first.add(id);
+  for (let i = 0; i < 3; i++) {
+    world.archiveThread(thread.id, true);
+    expect(await next()).toMatchObject([{ id: 1, data: ids }, { id: 2, data: { archivedAt: expect.any(String) as string } }]);
+    // One that starts now may already have what the next change leaves.
+    world.archiveThread(thread.id, false);
+    await new Promise(resolve => { setImmediate(resolve); });
+    change([[10 + i, "thread.list", ["threads.id"], list({ limit: 9 - i })]]);
+    const restored = await next();
+    expect(restored).toMatchObject([{ id: 1, data: { threads: [] } }, { id: 2 }, { id: 10 + i, data: ids }]);
+    expect(restored[1]?.data?.archivedAt ?? "").toBe("");
+    change([], [10 + i]);
+  }
+});
+
 it("has the last value beside a failure for all who watch, and none once the thing is gone", async () => {
   const { world, next, change } = await open();
   const project = [...world.projects.values()].find(p => p.git !== false);

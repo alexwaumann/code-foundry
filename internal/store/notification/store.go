@@ -95,7 +95,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 		m.byID[n.ID] = n
 		m.byKey[keyOf(n.Source, n.Key)] = n.ID
 	}
-	m.rebuild()
+	m.snap.Store(m.rebuilt())
 	m.Tick()
 	loopCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	m.stop = cancel
@@ -168,9 +168,9 @@ func (m *Manager) Get(id string) (Notification, error) {
 	return *n, nil
 }
 
-// rebuild publishes a new snapshot of the active notifications. Callers hold m.mu (or
-// own m exclusively).
-func (m *Manager) rebuild() *Snapshot {
+// rebuilt is a new snapshot of the active notifications. Callers hold m.mu (or own m
+// exclusively).
+func (m *Manager) rebuilt() *Snapshot {
 	snap := &Snapshot{Version: m.version}
 	for _, n := range m.byID {
 		if n.State != StateActive {
@@ -185,7 +185,6 @@ func (m *Manager) rebuild() *Snapshot {
 		}
 	}
 	slices.SortFunc(snap.Notifications, compareActive)
-	m.snap.Store(snap)
 	return snap
 }
 
@@ -239,10 +238,17 @@ func (m *Manager) commit(ctx context.Context, c change) error {
 		m.byID[n.ID] = &n
 		m.byKey[keyOf(n.Source, n.Key)] = n.ID
 	}
-	m.version++
-	snap := m.rebuild()
-	bus.Publish[Event](m.opts.Bus, Changed{Snapshot: snap, Arrived: c.arrived, Updated: c.updated})
+	m.publishLocked(c)
 	return nil
+}
+
+// publishLocked publishes a new snapshot with a Changed event that has what c says. Callers
+// hold m.mu.
+func (m *Manager) publishLocked(c change) {
+	m.version++
+	snap := m.rebuilt()
+	bus.Commit(m.opts.Bus, func() { m.snap.Store(snap) },
+		bus.Of[Event](Changed{Snapshot: snap, Arrived: c.arrived, Updated: c.updated}))
 }
 
 // newID is "n-" + 12 hex digits.
@@ -622,8 +628,7 @@ func (m *Manager) prune(now time.Time) {
 		delete(m.byKey, keyOf(n.Source, n.Key))
 		delete(m.byID, id)
 	}
-	m.version++
-	bus.Publish[Event](m.opts.Bus, Changed{Snapshot: m.rebuild()})
+	m.publishLocked(change{})
 	m.log.Info("pruned closed notifications", "count", len(ids))
 }
 

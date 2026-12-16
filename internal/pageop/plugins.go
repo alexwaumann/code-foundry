@@ -4,13 +4,13 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
-	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -158,50 +158,63 @@ func (p pluginLogs) Read(ctx context.Context, a pageapi.PluginLogsArgs) (out pag
 }
 
 func (p pluginLogs) Changes(a pageapi.PluginLogsArgs) []plugin.Change {
-	return []plugin.Change{calm(p.logged(a.Name))}
+	return []plugin.Change{p.logged(a.Name)}
 }
 
 // logged is a change at every line of the plugin's log. The log comes and goes with the plugin,
 // so it is followed anew when one of that name is installed.
 func (p pluginLogs) logged(name string) plugin.Change {
-	return func(ctx context.Context, changed func()) error {
-		sub := bus.Subscribe[plugin.Event](p.Bus, bus.DefaultBuffer)
-		var lines <-chan plugin.LogLine // nil while there is no such plugin
-		stop := func() {}
-		follow := func() {
-			stop()
-			follow, cancel := context.WithCancel(ctx)
-			stop = cancel
-			var err error
-			if lines, err = p.Plugins().Store.FollowLogs(follow, name, 1); err != nil {
-				lines = nil
-			}
+	var follows atomic.Bool
+	anew := make(chan struct{}, 1)
+	again := func() {
+		select {
+		case anew <- struct{}{}:
+		default:
 		}
-		follow()
-		go func() {
-			defer sub.Close()
-			defer func() { stop() }()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case _, ok := <-lines:
-					if !ok {
-						lines = nil
-						continue
-					}
-					changed()
-				case e := <-sub.C():
-					removed, isRemoved := e.(plugin.Removed)
-					if sub.Missed() || isRemoved && removed.Name == name || lines == nil && installedChanged(name)(e) {
-						plugin.Guard(ctx, follow)
+	}
+	return plugin.Paced(calmly,
+		plugin.From(func(ctx context.Context, changed func()) error {
+			go func() {
+				var lines <-chan plugin.LogLine // nil while there is no such plugin
+				stop := func() {}
+				defer func() { stop() }()
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case _, ok := <-lines:
+						if !ok {
+							lines = nil
+							follows.Store(false)
+							continue
+						}
 						changed()
+					case <-anew:
+						plugin.Guard(ctx, func() {
+							stop()
+							follow, cancel := context.WithCancel(ctx)
+							stop = cancel
+							var err error
+							// With the last line, so that one from before it is followed is a change too.
+							if lines, err = p.Plugins().Store.FollowLogs(follow, name, 1); err != nil {
+								lines = nil
+							}
+							follows.Store(lines != nil)
+						})
 					}
 				}
+			}()
+			return nil
+		}),
+		plugin.Tracked(again, plugin.On(p.Bus, func(e plugin.Event) bool {
+			removed, isRemoved := e.(plugin.Removed)
+			if isRemoved && removed.Name == name || !follows.Load() && installedChanged(name)(e) {
+				again()
+				return true
 			}
-		}()
-		return nil
-	}
+			return false
+		})),
+	)
 }
 
 // pluginEnvironment is what plugins add to the environment of new threads.

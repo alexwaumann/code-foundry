@@ -39,6 +39,7 @@ func (g *Git) AfterOperation(ctx context.Context, o Operated) error {
 	if o.Nested {
 		return g.sched.wait(ctx, own)
 	}
+	defer bus.Begin(g.bus, isOf(o.ProjectID))()
 	g.refsMoved(o.ProjectID)
 	if o.RemoteRefs {
 		if err := g.sched.wait(ctx, jobKey{kind: jobReconcile, projectID: o.ProjectID}); err != nil {
@@ -68,6 +69,7 @@ const settleTimeout = 5 * time.Second
 // settleRefs is AfterOperation for what moved refs and ran in no checkout. It waits for at
 // most settleTimeout and while ctx lasts; then the rest comes by itself.
 func (g *Git) settleRefs(ctx context.Context, projectID string) {
+	defer bus.Begin(g.bus, isOf(projectID))()
 	g.refsMoved(projectID)
 	wait, cancel := context.WithTimeout(ctx, settleTimeout)
 	defer cancel()
@@ -77,6 +79,21 @@ func (g *Git) settleRefs(ctx context.Context, projectID string) {
 	}
 	if err != nil {
 		g.sched.request(jobKey{kind: jobUpstreams, projectID: projectID})
+	}
+}
+
+// isOf reports that an event is about the project. The refs that an operation moved are told of
+// before the counts that follow from them have been read, and are one change with them for who
+// shows both.
+func isOf(projectID string) func(event any) bool {
+	return func(event any) bool {
+		switch e := event.(type) {
+		case CheckoutChanged:
+			return e.ProjectID == projectID
+		case GitStatusChanged:
+			return e.ProjectID == projectID
+		}
+		return false
 	}
 }
 

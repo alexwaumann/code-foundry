@@ -246,8 +246,8 @@ func TestPollProjects(t *testing.T) {
 	if n := drain(changed); n != 0 {
 		t.Errorf("PullRequestChanged = %d for a project-only pull request, want none", n)
 	}
-	if n := drain(dash); n != 1 {
-		t.Errorf("DashboardUpdated = %d, want 1 (the project list changed)", n)
+	if n := drain(dash); n != 2 {
+		t.Errorf("DashboardUpdated = %d, want 2: for what the poll saw of the pull request, and for its details", n)
 	}
 	d = s.Snapshot().Dashboard
 	for _, l := range [][]PullRequest{d.Authored, d.ReviewRequested, d.Reviewed, d.RecentlyMerged} {

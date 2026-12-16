@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
-	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // The setup stage of Create (setup.go): the same work whether the caller waits for it or
@@ -209,8 +207,7 @@ func (m *Manager) discardCreate(id string) {
 	m.tmu.Lock()
 	delete(m.threads, id) // the thread's log
 	m.tmu.Unlock()
-	m.rebuildLocked()
-	bus.Publish[Event](m.opts.Bus, Removed{ID: id})
+	m.rebuildLocked(Removed{ID: id})
 	m.forgetLocked(id, "not created")
 	m.releaseHeldLocked(rec.s.CreatedBy) // a lead's wake held for this child (subscriptions_hold.go)
 	m.removeThreadTmp(id)

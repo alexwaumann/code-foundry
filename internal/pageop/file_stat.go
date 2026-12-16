@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -69,28 +68,8 @@ func (p fileStat) Changes(a pageapi.FileTarget) []plugin.Change {
 // whichever that is, since the path may lead there by a symlink, and a read only when there
 // is something to read.
 func (d Deps) statChange(path string) plugin.Change {
-	return func(ctx context.Context, changed func()) error {
-		last := lookAt(path)
-		tick := time.NewTicker(statEvery)
-		written := bus.Subscribe[project.FileWritten](d.Bus, bus.DefaultBuffer)
-		go func() {
-			defer tick.Stop()
-			defer written.Close()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-tick.C:
-				case <-written.C():
-				}
-				if now := lookAt(path); now != last {
-					last = now
-					changed()
-				}
-			}
-		}()
-		return nil
-	}
+	return plugin.Looked(func() string { return lookAt(path) },
+		plugin.Every(statEvery), plugin.On[project.FileWritten](d.Bus, nil))
 }
 
 // lookAt is what one stat tells of path, to compare.

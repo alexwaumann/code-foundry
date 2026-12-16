@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { watchDaemon, watchFakes } from "@/test/pageWatchFakes";
 import { PageStreams } from "./pageStreams";
 import { PageWatches, type WatchTold } from "./pageWatches";
@@ -65,6 +65,68 @@ it("starts every watch again on another stream", async () => {
   expect(watchDaemon.streams).toHaveLength(2);
   expect([...watchDaemon.streams[1]?.watches.keys() ?? []]).toEqual([2]);
   expect(told.at(-1)).toEqual([{ id: 2, result: { ok: true, data: 2 } }]);
+});
+
+describe("on another stream", () => {
+  const value = (id: number, data: unknown) => ({ id, result: { ok: true, data } });
+  const say = (stream: number, ...values: [id: number, data: unknown][]) => {
+    watchDaemon.streams[stream]?.say(values.map(([id, data]) => ({ id, ...ok(data) })));
+    return settled();
+  };
+  /** A page that shows 1 and 2, and has asked for 3, with the next stream open and nothing told of it. */
+  const reopened = async () => {
+    add(1, 2, 3);
+    await settled();
+    await say(0, [1, "old"]);
+    await say(0, [2, "old"]);
+    expect(told).toEqual([[value(1, "old")], [value(2, "old")]]);
+    feeds.setHidden(true, 0);
+    feeds.setHidden(false, 0);
+    await settled();
+    expect(watchDaemon.streams).toHaveLength(2);
+    told.length = 0;
+  };
+
+  it("tells what the page shows already in one message", async () => {
+    await reopened();
+    await say(1, [1, "new"]);
+    await say(1, [1, "newer"], [3, "first"]);
+    expect(told).toEqual([]);
+    await say(1, [2, "new"]);
+    expect(told).toEqual([[value(1, "newer"), value(3, "first"), value(2, "new")]]);
+    await say(1, [1, "later"]);
+    expect(told.slice(1)).toEqual([[value(1, "later")]]);
+  });
+
+  it("waits for a watch no longer than for a change", async () => {
+    await reopened();
+    await say(1, [1, "new"]);
+    await vi.advanceTimersByTimeAsync(249);
+    expect(told).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(told).toEqual([[value(1, "new")]]);
+    await say(1, [2, "new"]);
+    expect(told.slice(1)).toEqual([[value(2, "new")]]);
+  });
+
+  it("does not wait for one that the page ends", async () => {
+    await reopened();
+    await say(1, [1, "new"]);
+    watches.remove(2);
+    expect(told).toEqual([[value(1, "new")]]);
+  });
+
+  it("drops half of it when that stream ends too, but for what is over", async () => {
+    await reopened();
+    watchDaemon.streams[1]?.say([{ id: 1, ...ok("new") }, { id: 3, ...failed("failed") }]);
+    watchDaemon.streams[1]?.end(new ConnectError("gone", Code.Unavailable));
+    await settled();
+    const gone = { ok: false, error: "gone", code: "unavailable" };
+    expect(told).toEqual([[{ id: 3, result: { ok: false, error: "failed", code: "failed" }, ended: true }, { id: 1, result: gone }, { id: 2, result: gone }]]);
+    watchDaemon.answer = ({ id }) => ok(id);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(told.slice(1)).toEqual([[value(1, 1), value(2, 2)]]);
+  });
 });
 
 it("hands on the last value beside a failure, and that a value was cleared", async () => {

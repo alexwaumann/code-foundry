@@ -1694,13 +1694,55 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   so StrictMode and a list in another order keep it. The window (`components/plugin/pageWatches.ts`,
   for both kinds of page) has one stream for all watches of a page, and starts and ends them with
   `ChangePageWatches`: a stream is a WebSocket, and WebKit refuses a window more than about two
-  hundred. In the daemon (`page_watches.go`) the watches of a page share one mailbox. What one
-  revision changes is put in it under the pool's lock and leaves it in one message, whichever
-  fields each watch selects. The page puts all values of a message in place before it tells a
-  listener. So components that select differently never show two revisions of a field in one
-  commit, and the daemon stays the only one that projects a value: the page merges no selections,
-  and nobody's mount or unmount has anything read or sent again. A page may have 1000 watches,
-  checked at all three (`too-many`).
+  hundred. In the daemon (`page_watches.go`) the watches of a page share one mailbox, which is emptied
+  into one message. The window passes a message on as one, and the page puts all its values in
+  place before it tells a listener, so a message is one commit of React. The daemon is the only
+  one that projects a value: the page merges no selections, and nobody's mount or unmount has
+  anything read or sent again. A page may have 1000 watches, checked at all three (`too-many`).
+* **What one change is to a page comes in one message** (`page_group.go`, `ear.go`). A message
+  never has a value that shows a change while another watch of the same page, which the change
+  concerns too, still shows the state before it. So a thread that is archived goes from one
+  `thread.list` to the other, a rename is in `thread.list` and `thread.get` at once, and
+  `pr.summary`, `pr.dashboard` and `pr.detail` have one state of a pull request, whichever of
+  them was read first. Nobody has to compare revisions or merge two watches. A failure takes part
+  like a value. The limit is `pageWait`, 250 ms: who is not ready by then follows alone.
+  * *Marking.* The pool has one queue on the bus (`bus.Queue`), not a subscription for each
+    watch. It gives the events in the order in which they were published, those of one
+    `bus.Commit` together, and `hear` asks each watch's `Change` whom an event concerns. All that
+    it concerns is marked as outdated, with the number of the change, before any of it is read,
+    also what its pace lets wait. Events that were missed concern everybody who listens to their
+    type.
+  * *No state is seen before its event.* A read hears before it starts and again before its value
+    is published. A store publishes in the same lock under which it shows the state, and where
+    readers take no lock, `Commit` does both at once. So what a value shows has been marked. Store
+    code that swaps a snapshot and publishes later breaks this, and a provider that subscribes to
+    the bus by itself does too (`TestProvidersListenThroughThePool`).
+  * *Waiting.* Two or more watches of a page that one change concerns are a group. It is told to
+    the page once each has been read after the change. A second change that concerns one of them
+    joins its group, which ends no later for it. A watch in no group is told at once, so a
+    transcript, a log or a file is never held by what it has nothing to do with. Nobody waits for
+    a watch that has shown nothing yet, whose last read took longer than the limit, or whose read
+    says that it waits for GitHub (`internal/slowread`, said by the one place that asks GitHub).
+    So one slow read does not make the others late each time.
+  * *Pace.* `plugin.Paced` counts from one clock for all watches, so those that change together
+    are also read together, and agreeing costs neither time nor reads.
+  * *Several events of one action.* What a store knows at once it publishes in one `Commit`. An
+    operation that goes on after its first event, as a push that moves refs and then counts them,
+    is put in `bus.Begin`, and the page gets its changes together, within the same limit.
+  * *Who joins* is put in the group of the changes of the last 250 ms that it shares with the
+    page, so that its first value does not run ahead of the rest. With nothing outdated it waits
+    for nothing.
+  * *A new stream.* After a reconnect, or when its tab comes back, every watch starts again and
+    the daemon knows nothing of what the page has. The window holds the values until each watch
+    that the page had a value of has answered, for the same 250 ms (`pageWatches.ts`).
+  * *What remains.* Settings and the user's themes are to be read some microseconds before their
+    event, as their hooks run in between. Files and Git's own files change on the disk before
+    anybody hears of it, so a read may be ahead of the file event by its delay.
+  * One who needs to know that a page has what was published up to now calls `hear`, and then waits
+    until each of the page's watches was read after its last mark (`has` is at least the `changed`
+    of that moment), its group has let it go, and the mailbox was taken.
+  A plugin's backend and the command line have one stream for each watch. Each value there is
+  sent at once, and two of them may differ for a moment.
 * **Threads as data** (`internal/pageop/threads.go`, `thread_*.go`). "thread.list" and
   "thread.get" give one record, filled in one function from the snapshot that the app's own
   lists draw. A thread's record is written once for each change of it, whatever lists it is in
@@ -1709,13 +1751,13 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   Code's files. `thread.Store.Transcript` cuts it from the conversation in memory, or from the
   database for a thread that nobody has open, and starts nothing. What threads wait for is
   "thread.pending", of one or of all. These watches are paced (`plugin.Paced`): the first change
-  is told at once, and those that follow within 100 ms as one, so that a reply that streams
-  costs at most 10 values a second.
+  is told at once, and those that follow in the same tenth of a second as one, so that a reply
+  that streams costs at most 10 values a second.
 * **A watch hears of all that its value shows**, also of what it joins from another store: a
   thread's name in a search's hit, a pull request's state in a subscription. A store publishes
   once it has the change, and also when it drops something by itself (an old notification, an
   old operation). What is shown of a thread that works changes seldom while its record changes
-  all the time, so such a watch listens for the fact and not for the record (`onThreadFact`),
+  all the time, so such a watch listens for the fact and not for the record (`onThreadFact`, `plugin.Tracked`),
   and a busy thread costs it no read. A look at a set interval is only for what has no event,
   such as a file that the user edits.
 * **Prefetch** (`cfView.prefetch`). A page may ask ahead for a read that the host can keep
@@ -1723,7 +1765,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   read again, or one declared `Fixed`, whose arguments name the value itself. The window has the
   limits, one set for all pages and the app's own pull request rows (`stores/prefetch.ts`): a
   dwell, how many at once and in a minute, and a pause after a failure. A prefetch is none of
-  the page's calls (`pagePrefetches.ts`). The daemon (`prefetch.go`) keeps the read's producer
+  the page's calls (`pagePrefetches.ts`). The daemon (`prefetch.go`) keeps the read's feed
   for 30 seconds, and the next read or watch of the same takes its value, or joins the read
   under way. No value from before a change and no failure is taken. "pr.diff" without its
   `baseSha` is read but not kept: a head alone does not name a patch, as its base can move.

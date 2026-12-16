@@ -385,7 +385,11 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
   }),
 };
 
-/** Reasons that come together count as one, and the next one at most every ms (plugin.Paced). */
+/**
+ * Reasons that come together count as one, and there is at most one in each ms. Everyone's ms begin
+ * at the same time, so what changes together is read together. The first one does not count
+ * (plugin.Paced). Without ms each is one at once.
+ */
 export async function* paced(reasons: AsyncIterable<unknown>, ms: number): AsyncGenerator<null> {
   // An object, so that the loop reads again what the other side has set.
   const state = { due: false, ended: false, wake: () => {} };
@@ -401,13 +405,19 @@ export async function* paced(reasons: AsyncIterable<unknown>, ms: number): Async
       state.wake();
     }
   })().catch(() => {});
-  while (!state.ended || state.due) {
+  const now = () => Math.floor(Date.now() / ms);
+  let last: number | undefined;
+  for (let first = true; !state.ended || state.due;) {
     if (!state.due) {
       await new Promise<void>((resolve) => { state.wake = resolve; });
       continue;
     }
-    state.due = false;
+    if (ms && now() === last) {
+      await sleep(ms - Date.now() % ms);
+      continue;
+    }
+    if (!first) last = now();
+    first = state.due = false;
     yield null;
-    await sleep(ms);
   }
 }

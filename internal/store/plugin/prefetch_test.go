@@ -52,12 +52,12 @@ func (s *source) at(args string) pageRead {
 			return json.RawMessage(strconv.Itoa(n)), nil
 		},
 		changes: func() []Change {
-			return []Change{func(_ context.Context, changed func()) error {
+			return []Change{From(func(_ context.Context, changed func()) error {
 				s.mu.Lock()
 				defer s.mu.Unlock()
 				s.notify = changed
 				return nil
-			}}
+			})}
 		},
 	}
 }

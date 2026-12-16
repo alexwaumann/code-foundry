@@ -333,20 +333,20 @@ func (m *Manager) Bus() *bus.Bus { return m.opts.Bus }
 // Snapshot implements Store.
 func (m *Manager) Snapshot() *Snapshot { return m.snap.Load() }
 
-// rebuildLocked publishes a new snapshot. m.mu held (or m owned exclusively).
-func (m *Manager) rebuildLocked() {
+// rebuildLocked publishes a new snapshot and the events of what changed in it. m.mu held (or m
+// owned exclusively).
+func (m *Manager) rebuildLocked(events ...Event) {
 	ps := make([]Plugin, 0, len(m.entries))
 	for _, e := range m.entries {
 		ps = append(ps, m.publicLocked(e))
 	}
 	slices.SortFunc(ps, func(a, b Plugin) int { return cmp.Compare(a.Name, b.Name) })
-	m.snap.Store(&Snapshot{Plugins: ps})
+	bus.Commit(m.opts.Bus, func() { m.snap.Store(&Snapshot{Plugins: ps}) }, bus.Each(events)...)
 }
 
 // publishLocked rebuilds the snapshot and announces e. m.mu held.
 func (m *Manager) publishLocked(e *entry) {
-	m.rebuildLocked()
-	bus.Publish[Event](m.opts.Bus, Changed{Plugin: m.publicLocked(e)})
+	m.rebuildLocked(Changed{Plugin: m.publicLocked(e)})
 }
 
 func (m *Manager) publicLocked(e *entry) Plugin {

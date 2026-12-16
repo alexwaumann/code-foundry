@@ -2,17 +2,21 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { ChangePageWatchesRequest, PageWatch } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageReadFailed } from "./pageReadFailed";
-import { pageFailureOf, selectedOf, watchWhole, type PageCaller, type Whole } from "./pageResources";
+import { pageFailureOf, selectedOf, watchWhole, type Marks, type PageCaller, type Whole } from "./pageResources";
 import { declaredArgs, declaredSelection } from "./pageResults";
 import type { World } from "./world";
 
 /** resources.go maxWatches. */
 const maxWatches = 1000;
+/** page_group.go pageWait. */
+const pageWait = 250;
 
 interface Value { id: bigint; dataJson?: string; error?: string; code?: string; cleared?: boolean; refused?: boolean }
 interface Watch { id: bigint; feed: Feed; selected: (value: unknown) => unknown; said?: string }
 /** One resource with its arguments, read once for all of the page's watches of it. */
-interface Feed { key: string; stop: AbortController; watches: Set<Watch>; latest?: Whole }
+interface Feed extends Marks { key: string; area: string; stop: AbortController; watches: Set<Watch>; latest?: Whole; shown?: boolean; group?: Group | undefined }
+/** Feeds that changed together. The page hears of none before all that it shows were read again, or pageWait has passed (page_group.go). */
+interface Group { feeds: Set<Feed>; timer: ReturnType<typeof setTimeout> }
 
 const sessions = new WeakMap<World, Map<string, Session>>();
 const sessionsOf = (world: World) => {
@@ -25,6 +29,8 @@ class Session {
   private readonly watches = new Map<bigint, Watch>();
   private readonly feeds = new Map<string, Feed>();
   private readonly told = new Map<bigint, Value>();
+  /** The group of what changes in the task that runs now: the mock has one task for all that the daemon does as one change or one action. */
+  private gathering: Group | undefined;
   private wake: (() => void) | undefined;
   private over: { err?: unknown } | undefined;
 
@@ -43,13 +49,17 @@ class Session {
       const key = JSON.stringify([resource, declaredArgs(resource, argsJson, caller.thread)]);
       if (this.watches.size >= maxWatches) throw pageReadFailed(`this page already has ${String(maxWatches)} watches, the most it may have; end some, or watch only what is in view`, "too-many");
       const there = this.feeds.get(key);
-      const feed: Feed = there ?? { key, stop: new AbortController(), watches: new Set() };
+      const feed: Feed = there ?? { key, area: resource.slice(0, resource.indexOf(".")), stop: new AbortController(), watches: new Set(), changed: 0, has: 0 };
       const watch: Watch = { id, feed, selected };
       this.watches.set(id, watch);
       feed.watches.add(watch);
-      if (feed.latest) this.tell(watch, feed.latest);
+      if (feed.latest && !feed.group) this.tell(watch, feed.latest);
       if (there) return;
+      // Its first value has what others may not show yet.
+      const behind = [...this.feeds.values()].find(({ area, group }) => group && area === feed.area);
+      if (behind?.group) this.join(behind.group, feed);
       this.feeds.set(key, feed);
+      feed.outdated = () => { this.outdate(feed); };
       void this.follow(feed, caller, { resource, argsJson });
     } catch (err) {
       this.refuse(id, err);
@@ -59,9 +69,10 @@ class Session {
   private async follow(feed: Feed, caller: PageCaller, query: { resource: string; argsJson: string }) {
     try {
       // All that one value changes is told here at once, so it goes out in one message.
-      for await (const read of watchWhole(this.world, caller, query, feed.stop.signal)) {
+      for await (const read of watchWhole(this.world, caller, query, feed.stop.signal, feed)) {
         feed.latest = read;
-        for (const watch of feed.watches) this.tell(watch, read);
+        if (feed.group) this.check(feed.group);
+        else this.tellAll(feed);
       }
       // As the daemon's own streams, when it goes away.
       if (!feed.stop.signal.aborted) this.finish();
@@ -72,6 +83,53 @@ class Session {
         this.refuse(watch.id, err);
       }
     }
+  }
+
+  /** Another change of the task that runs now concerns the feed. */
+  private outdate(feed: Feed) {
+    if (!this.gathering) setImmediate(() => {
+      const group = this.gathering;
+      this.gathering = undefined;
+      if (group) this.check(group);
+    });
+    // The older of two groups goes on, so that nothing waits longer than pageWait.
+    const now = this.gathering, group = feed.group ?? now ?? this.newGroup();
+    this.gathering = group;
+    this.join(group, feed);
+    if (!now || now === group) return;
+    for (const other of now.feeds) this.join(group, other);
+    clearTimeout(now.timer);
+  }
+
+  private newGroup(): Group {
+    const group: Group = { feeds: new Set(), timer: setTimeout(() => { this.release(group); }, pageWait) };
+    return group;
+  }
+
+  private join(group: Group, feed: Feed) {
+    feed.group = group;
+    group.feeds.add(feed);
+  }
+
+  private check(group: Group) {
+    if (group === this.gathering || [...group.feeds].some(feed => feed.shown && feed.has < feed.changed)) return;
+    this.release(group);
+  }
+
+  private release(group: Group) {
+    clearTimeout(group.timer);
+    if (this.gathering === group) this.gathering = undefined;
+    for (const feed of group.feeds) {
+      feed.group = undefined;
+      this.tellAll(feed);
+    }
+    group.feeds.clear();
+  }
+
+  private tellAll(feed: Feed) {
+    if (!feed.latest) return;
+    feed.shown = true;
+    for (const watch of feed.watches) this.tell(watch, feed.latest);
   }
 
   private tell(watch: Watch, whole: Whole) {
@@ -101,8 +159,13 @@ class Session {
     this.watches.delete(id);
     watch.feed.watches.delete(watch);
     if (watch.feed.watches.size) return;
-    this.feeds.delete(watch.feed.key);
-    watch.feed.stop.abort();
+    const { feed } = watch, { group } = feed;
+    this.feeds.delete(feed.key);
+    feed.stop.abort();
+    if (!group) return;
+    feed.group = undefined;
+    group.feeds.delete(feed);
+    this.check(group);
   }
 
   finish(err?: unknown) {

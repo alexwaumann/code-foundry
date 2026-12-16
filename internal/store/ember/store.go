@@ -747,8 +747,7 @@ func (s *Store) publishLocked(threads *thread.Snapshot) {
 	if prev := s.snap.Load(); prev != nil && reflect.DeepEqual(prev, out) {
 		return
 	}
-	s.snap.Store(out)
-	bus.Publish(s.opts.Bus, Changed{Snapshot: out})
+	bus.Commit(s.opts.Bus, func() { s.snap.Store(out) }, bus.Of(Changed{Snapshot: out}))
 }
 
 // derivedTasksLocked are the tasks in board order with their workers' progress from

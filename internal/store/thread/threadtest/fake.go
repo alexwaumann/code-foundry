@@ -99,10 +99,12 @@ func (f *Fake) Put(s thread.Thread) {
 	f.mu.Lock()
 	f.byID[s.ID] = s
 	f.rebuild()
-	f.mu.Unlock()
 	bus.Publish[thread.Event](f.bus, thread.Updated{Thread: s})
+	f.mu.Unlock()
 }
 
+// rebuild makes the snapshot. The caller publishes before it unlocks, as the store does, so
+// that nobody sees a change whose event is not out.
 func (f *Fake) rebuild() {
 	out := make([]thread.Thread, 0, len(f.byID))
 	for _, s := range f.byID {
@@ -150,8 +152,8 @@ func (f *Fake) mutate(call, id string, fn func(*thread.Thread) error) (thread.Th
 	}
 	f.byID[id] = s
 	f.rebuild()
-	f.mu.Unlock()
 	bus.Publish[thread.Event](f.bus, thread.Updated{Thread: s})
+	f.mu.Unlock()
 	return s, nil
 }
 
@@ -168,8 +170,8 @@ func (f *Fake) add(call string, s thread.Thread) (thread.Thread, error) {
 	s.LastActivityAt = s.CreatedAt
 	f.byID[s.ID] = s
 	f.rebuild()
-	f.mu.Unlock()
 	bus.Publish[thread.Event](f.bus, thread.Updated{Thread: s})
+	f.mu.Unlock()
 	return s, nil
 }
 
@@ -685,13 +687,13 @@ func (f *Fake) Remove(_ context.Context, id string) error {
 	if len(s.Usage) > 0 {
 		f.retired = thread.SumUsage(f.retired, s.Usage)
 	}
-	retired := f.retired
 	f.rebuild()
-	f.mu.Unlock()
-	bus.Publish[thread.Event](f.bus, thread.Removed{ID: id})
+	events := []thread.Event{thread.Removed{ID: id}}
 	if len(s.Usage) > 0 {
-		bus.Publish[thread.Event](f.bus, thread.RetiredUsage{Buckets: retired})
+		events = append(events, thread.RetiredUsage{Buckets: f.retired})
 	}
+	bus.Commit(f.bus, nil, bus.Each(events)...)
+	f.mu.Unlock()
 	return nil
 }
 
@@ -1030,8 +1032,8 @@ func (f *Fake) DiscardSetup(_ context.Context, id string) (thread.SetupDraft, er
 	delete(f.byID, id)
 	f.rebuild()
 	draft := f.SetupDraft
-	f.mu.Unlock()
 	bus.Publish[thread.Event](f.bus, thread.Removed{ID: id})
+	f.mu.Unlock()
 	return draft, nil
 }
 

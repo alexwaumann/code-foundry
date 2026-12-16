@@ -480,21 +480,19 @@ func (g *Git) load(ctx context.Context) ([]*projectMeta, error) {
 
 // --- snapshot and events ---------------------------------------------------------
 
-// commit rebuilds the snapshot from every slot, stores it, and publishes the events
-// produced by events(snapshot) (events may be nil).
-func (g *Git) commit(events func(*Snapshot) []Event) {
+// commit rebuilds the snapshot from every slot, stores it, and publishes as one change the
+// events produced by events(snapshot) (events may be nil) and also.
+func (g *Git) commit(events func(*Snapshot) []Event, also ...bus.Event) {
 	g.pubMu.Lock()
 	defer g.pubMu.Unlock()
 	g.mu.RLock()
 	snap := g.buildLocked()
 	g.mu.RUnlock()
-	g.snap.Store(snap)
-	if events == nil {
-		return
+	var all []bus.Event
+	if events != nil {
+		all = bus.Each(events(snap))
 	}
-	for _, ev := range events(snap) {
-		bus.Publish(g.bus, ev)
-	}
+	bus.Commit(g.bus, func() { g.snap.Store(snap) }, append(all, also...)...)
 }
 
 func (g *Git) buildLocked() *Snapshot {
@@ -1747,9 +1745,10 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 		}
 	}
 	slot.cur.Store(&next)
+	var files []bus.Event
 	if err == nil {
-		// After whatever this publishes below. An edit can leave every count as it was.
-		defer bus.Publish(g.bus, CheckoutChanged{ProjectID: projectID, Path: path})
+		// With whatever this publishes below. An edit can leave every count as it was.
+		files = append(files, bus.Of(CheckoutChanged{ProjectID: projectID, Path: path}))
 	}
 	changed := next.Branch != prev.Branch || next.Head != prev.Head || next.Detached != prev.Detached ||
 		!next.Status.equalPublished(prev.Status)
@@ -1760,7 +1759,7 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 		// RefreshedAt), once the published RefreshedAt is older than republishAfter.
 		// Linked worktrees never emit periodic unchanged WorktreeUpdated wakeups.
 		if prev.Status.RefreshedAt.IsZero() {
-			g.commitGitStatus(projectID, path, nil) // no Event: only the counts' source changed
+			g.commitGitStatus(projectID, path, nil, files...) // no Event: only the counts' source changed
 			if err == nil {
 				g.snapCache.markDirty(projectID)
 			}
@@ -1770,13 +1769,15 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 					return []Event{WorktreeUpdated{Worktree: w}}
 				}
 				return nil
-			})
+			}, files...)
 			if err == nil {
 				g.snapCache.markDirty(projectID)
 			}
 		} else if next.Status.upstreamGone != prev.Status.upstreamGone {
-			g.commitGitStatus(projectID, path, nil) // no Event: its readers are not sent upstreamGone
+			g.commitGitStatus(projectID, path, nil, files...) // no Event: its readers are not sent upstreamGone
 			g.snapCache.markDirty(projectID)
+		} else {
+			bus.Commit(g.bus, nil, files...)
 		}
 		return
 	}
@@ -1787,7 +1788,7 @@ func (g *Git) status(ctx context.Context, projectID, path string) {
 			return []Event{WorktreeUpdated{Worktree: w}}
 		}
 		return nil
-	})
+	}, files...)
 	if err == nil {
 		g.snapCache.markDirty(projectID)
 	}

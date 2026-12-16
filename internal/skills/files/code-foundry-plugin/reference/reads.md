@@ -52,9 +52,11 @@ These reads share the host's
 GitHub cache. Handle missing data, `lastError`, disabled dashboards and
 truncated lists. A successful read can return stale data during a refresh.
 
-Two reads can hold the same pull request, and their answers can arrive in any order. Keep the one
-with the higher `revision`: it grows whenever a field of `PullRequest` changes, in every read
-alike. Tell pull requests apart by `nodeId`, which stays when a repository is renamed.
+Watches agree with each other: [what one change is to them](#what-belongs-together-comes-together)
+comes at once, so draw each from its own `data`. Only the answers of single reads can arrive in any
+order. Of two with the same pull request keep the one with the higher `revision`: it grows whenever
+a field of `PullRequest` changes, in every read alike. Tell pull requests apart by `nodeId`, which
+stays when a repository is renamed.
 
 ### The two parts of "pr.detail"
 
@@ -217,6 +219,18 @@ selected fields on `data`. Without it, a wrong path fails with the code `invalid
 `FieldPath<T>` and `Selected<T, P>` from `@cf/view` are the types, for a component that takes
 such a row: `Selected<PullRequest, "url" | "title">`. Leave `select` out to get everything.
 A prefetch takes none: it serves any selection.
+
+## What belongs together comes together
+
+Everything that one change means for the watches of a page reaches it in one message, and React
+draws it in one commit. An archived thread leaves the one "thread.list" as it enters the other, a
+new name is in "thread.list" and "thread.get" at once, and "pr.summary", "pr.dashboard" and
+"pr.detail" show one state of a pull request. So let each component watch what it draws. Do not
+merge two watches, compare their revisions, or wait for a second one.
+
+The limit is a quarter of a second: a watch that needs longer, as one that has to ask GitHub,
+comes after the others. So where you join two lists, keep one row for each `id`: for that moment an
+item can be in both, or in neither. A backend and `data watch` have a stream for each watch, and no such promise.
 
 ## Why a read failed
 

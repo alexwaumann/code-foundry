@@ -3,10 +3,14 @@ package plugin
 import (
 	"context"
 	"log/slog"
+	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -136,5 +140,91 @@ func TestRefreshEndsAfterARead(t *testing.T) {
 		read() <- "latest"
 		<-done
 		page("latest")
+	})
+}
+
+// moved says that the pull request has another title.
+type moved struct{}
+
+// following is details that a change of the title concerns too.
+type following struct {
+	details
+	bus *bus.Bus
+}
+
+func (f following) Changes(pageapi.PullRequestTarget) []Change {
+	return []Change{On[moved](f.bus, nil)}
+}
+
+// summaries is pr.summary of the same pull request, which takes a moment.
+type summaries struct {
+	following
+	title *atomic.Value
+}
+
+func (s summaries) Read(context.Context, pageapi.PullRequestTarget) (pageapi.PullRequest, error) {
+	time.Sleep(20 * time.Millisecond)
+	return titled(s.title.Load().(string)).Detail.Summary, nil
+}
+
+// What a refresh found comes to a page together with what else there shows the change. The read
+// that the change itself has started is not waited for, since the refresh read after it as well.
+func TestRefreshComesWithTheRest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := following{details{reads: make(chan chan string, 10)}, bus.New()}
+		var title atomic.Value
+		title.Store("one")
+		m := &Manager{log: slog.Default(),
+			providers:  map[string]Provider{"pr.detail": Watched(pageapi.PRDetail, d), "pr.summary": Watched(pageapi.PRSummary, summaries{d, &title})},
+			operations: map[string]pageapi.Operation{"pr.detail": pageapi.PRDetail.Operation, "pr.summary": pageapi.PRSummary.Operation}}
+		ctx, leave := context.WithCancel(t.Context())
+		w, err := m.WatchArtifactResources(ctx, "page")
+		if err != nil {
+			t.Fatal(err)
+		}
+		const target = `{"repo":"org/repo","number":12}`
+		if err := m.ChangePageWatches("page", []PageWatch{{ID: 1, Resource: "pr.detail", ArgsJSON: target}, {ID: 2, Resource: "pr.summary", ArgsJSON: target}}, nil); err != nil {
+			t.Fatal(err)
+		}
+		message := func(when string, want ...uint64) {
+			t.Helper()
+			synctest.Wait()
+			var got []uint64
+			for _, v := range w.Take() {
+				if got = append(got, v.ID); !strings.Contains(string(v.Data), title.Load().(string)) {
+					t.Errorf("%s: %d is %s, not of %q", when, v.ID, v.Data, title.Load())
+				}
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s: a message for %d, want %d", when, got, want)
+			}
+		}
+		<-d.reads <- "one"
+		time.Sleep(20 * time.Millisecond)
+		message("at first", 1, 2)
+
+		for _, last := range []string{"summary", "refresh"} {
+			was := title.Load().(string)
+			now := was + " and more"
+			title.Store(now)
+			bus.Publish(d.bus, moved{})
+			change := <-d.reads // the read for the change
+			go m.refreshing("pr.refresh", map[string]string{"repo-slug": "org/repo", "number": "12"})(ctx)
+			refresh := <-d.reads
+			if last == "summary" {
+				refresh <- now
+				message("once the refresh is done")
+			}
+			time.Sleep(20 * time.Millisecond)
+			if last == "refresh" {
+				message("once the summary is read")
+				refresh <- now
+			}
+			message("once there are both, the "+last+" last", 1, 2)
+			change <- was
+			<-d.reads <- now
+			message("after the read for the change")
+		}
+		leave()
 	})
 }

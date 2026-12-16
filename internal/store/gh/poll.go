@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
 // Jobs run on the worker goroutine (Store.Run). Each request goes through call/callDoc,
@@ -370,14 +372,14 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 	if res.Followed != nil {
 		s.records.tookTurn(plan.followed, fpSeq, false)
 	}
-	changed, refused := s.learn(fingerprintAnswers(fps, fpSeq, pollStart)) // the pull requests, by node id
+	_, refused := s.learn(fingerprintAnswers(fps, fpSeq, pollStart)) // the pull requests, by node id
 	var need []prFingerprint
 	for _, f := range fps {
 		if s.records.needsRead(f, true) {
 			need = append(need, f)
 		}
 	}
-	fetched, detailErr := s.fetchDetails(ctx, need, changed)
+	fetched, detailErr := s.fetchDetails(ctx, need)
 	if ctx.Err() != nil {
 		return
 	}
@@ -529,11 +531,6 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 			}
 		}
 	}
-	// Also the lists that this poll did not ask for: somebody may have opened one since it
-	// was sent, and the next poll finds nothing new in it.
-	for _, st := range s.branches.holding(changed) {
-		branchShown[branchKey{st.Slug, st.HeadRef}] = st
-	}
 
 	for _, k := range s.branches.dropOpened(now) {
 		st, _ := s.branches.get(k)
@@ -581,6 +578,23 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 	})
 	slices.Sort(repoChanged)
 
+	// All of it at once, for who shows more than one of them.
+	var events []bus.Event
+	if dashChanged {
+		events = append(events, bus.Of(DashboardUpdated{FetchedAt: now}))
+	}
+	for _, slug := range repoChanged {
+		events = append(events, bus.Of(RepoActivityUpdated{Slug: slug, FetchedAt: now}))
+	}
+	for k, st := range branchShown {
+		events = append(events, bus.Of(BranchPullRequestsUpdated{Slug: k.slug, HeadRef: k.head, FetchedAt: st.FetchedAt}))
+	}
+	for _, e := range prChanges(slices.Concat(openLists, branchLists, mergedLists), known, s.appearing, login) {
+		e.Shown = s.records.shown(e.PullRequest)
+		events = append(events, bus.Of(e))
+	}
+	s.publish(events...)
+
 	// Stats rows are written whenever stats were fetched: their times schedule them
 	// after a restart.
 	if stats != nil && stats.LastError == "" {
@@ -600,27 +614,16 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 			s.log.Warn("gh cache write failed", "err", err)
 		}
 	}
-	if dashChanged {
-		publish(s, DashboardUpdated{FetchedAt: now})
-	}
 	for _, slug := range repoChanged {
 		a := s.Snapshot().Repos[slug].Activity
 		if err := s.cache.saveActivity(ctx, activityDefaultBranch+slug, now, a.DefaultBranch); err != nil {
 			s.log.Warn("gh cache write failed", "err", err)
 		}
-		publish(s, RepoActivityUpdated{Slug: slug, FetchedAt: now})
 	}
 	for k, st := range branchSaves {
 		if err := s.cache.saveActivity(ctx, activityBranchKey(k), now, st); err != nil {
 			s.log.Warn("gh cache write failed", "err", err)
 		}
-	}
-	for k, st := range branchShown {
-		publish(s, BranchPullRequestsUpdated{Slug: k.slug, HeadRef: k.head, FetchedAt: st.FetchedAt})
-	}
-	for _, e := range prChanges(slices.Concat(openLists, branchLists, mergedLists), known, s.appearing, login) {
-		e.Shown = s.records.shown(e.PullRequest)
-		publish(s, e)
 	}
 	if err := s.cache.saveActivity(ctx, activityPoll, now, pollRow{FetchedAt: now}); err != nil {
 		s.log.Warn("gh cache write failed", "err", err)
@@ -722,14 +725,13 @@ func dashboardLists(d Dashboard) [][]PullRequest {
 
 // fetchDetails fetches the pull requests in need, open ones with every field and
 // closed ones with the summary, in batches. It returns what it got and the first error
-// that stopped it (a 502/504 halves the batch and retries first), and adds to changed the
-// node ids of those that are not what was shown.
-func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint, changed map[string]bool) (map[string]PullRequest, error) {
+// that stopped it (a 502/504 halves the batch and retries first), and tells clients of the
+// ones that are not what was shown.
+func (s *Store) fetchDetails(ctx context.Context, need []prFingerprint) (map[string]PullRequest, error) {
 	out, news := map[string]PullRequest{}, map[string]bool{}
 	var merged []PullRequest
 	defer func() {
-		maps.Copy(changed, news)
-		s.announceDetails(news, fullKey{})
+		s.publish(s.everywhere(news, fullKey{})...)
 		for _, p := range merged {
 			s.announceMerged(p, false)
 		}
@@ -1137,8 +1139,8 @@ func (s *Store) fetchPullRequest(ctx context.Context, slug string, number int) (
 	sortRuns(runs)
 	d := PullRequestDetail{PullRequest: pr, Checks: runs, ChecksTruncated: truncated, FetchedAt: s.opts.Now()}
 	o, current := s.prDetails.land(fullKey{slug, number}, d, fetchSeq)
-	s.show(fullKey{}, o)
 	s.checks.land(fullKey{slug, number}, checksCopy{head: pr.HeadSHA, rollup: page.Rollup, runs: runs, truncated: truncated, at: d.FetchedAt, seq: fetchSeq})
+	s.show(fullKey{}, o)
 	d.PullRequest = o.pr
 	if !current {
 		return d, nil // a row says nothing of its order, so it would be read as current

@@ -147,8 +147,16 @@ func (s *Store) loadActivityRows(ctx context.Context, snap *Snapshot) error {
 }
 
 // publish sends ev on the bus (topic T), if the store has one.
-func publish[T any](s *Store, ev T) {
-	if s.opts.Bus != nil {
-		bus.Publish(s.opts.Bus, ev)
+func publish[T any](s *Store, ev T) { s.publish(bus.Of(ev)) }
+
+// publish sends the events of one change together, so that who shows the pull request in
+// several places has all of them change at once.
+func (s *Store) publish(events ...bus.Event) {
+	if s.opts.Bus != nil && len(events) > 0 {
+		bus.Commit(s.opts.Bus, nil, events...)
 	}
+}
+
+func detailUpdated(k fullKey, unchanged bool) bus.Event {
+	return bus.Of(PullRequestDetailUpdated{Slug: k.slug, Number: k.number, Unchanged: unchanged})
 }

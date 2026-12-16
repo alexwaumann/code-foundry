@@ -567,7 +567,6 @@ func (s *Store) applyHotPoll(targets []hotCandidate, nodes []hotNode, complete b
 		}
 	}
 	changed, _ := s.learn(answers)
-	s.announceLists(changed)
 
 	end := s.opts.Now()
 	hotInt := s.hotInterval()

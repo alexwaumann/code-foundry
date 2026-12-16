@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/slowread"
 )
 
 // Options configures a Store. Zero durations and counts take the Default* values.
@@ -430,8 +431,7 @@ func (s *Store) Untrack(slug string) error {
 // reports it and GetDashboard filters by it.
 func (s *Store) setTracked(slug string, tracked bool) {
 	r := s.updateRepo(slug, func(r *RepoState) { r.Tracked = tracked })
-	publish(s, RepoActivityUpdated{Slug: slug, FetchedAt: r.Activity.DefaultBranch.FetchedAt})
-	publish(s, DashboardUpdated{FetchedAt: s.Snapshot().Dashboard.FetchedAt})
+	s.publish(bus.Of(RepoActivityUpdated{Slug: slug, FetchedAt: r.Activity.DefaultBranch.FetchedAt}), s.dashboardUpdated())
 }
 
 // Refresh implements Service.
@@ -537,6 +537,7 @@ func (s *Store) submit(ctx context.Context, j *job) jobResult {
 			s.nudgeReadLane()
 		}
 	}
+	slowread.OnNetwork(ctx)
 	select {
 	case r := <-ch:
 		return r

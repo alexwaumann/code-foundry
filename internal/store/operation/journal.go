@@ -78,8 +78,7 @@ func (j *Journal) progress(op *Op, output string) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	op.Output = output
-	j.snapLocked()
-	bus.Publish(j.bus, OutputChanged{ID: op.ID})
+	j.commitLocked(bus.Of(OutputChanged{ID: op.ID}))
 }
 
 // outcome is what finish records: how an op ended.
@@ -114,10 +113,11 @@ func (j *Journal) finish(op *Op, r outcome) Op {
 		others := slices.DeleteFunc(slices.Clone(j.last), func(o Op) bool { return o.WorktreePath == final.WorktreePath })
 		j.last = append([]Op{final}, others[:min(len(others), KeepLast-1)]...)
 	}
-	j.publishLocked(Finished, final)
+	events := []bus.Event{bus.Of(Event{Type: Finished, Op: final})}
 	if gone := append(without(finished, j.finished), without(last, j.last)...); len(gone) > 0 {
-		bus.Publish(j.bus, Forgotten{Ops: gone})
+		events = append(events, bus.Of(Forgotten{Ops: gone}))
 	}
+	j.commitLocked(events...)
 	return final
 }
 
@@ -130,15 +130,14 @@ func without(ops, left []Op) []Op {
 
 // publishLocked rebuilds the snapshot and publishes the event.
 func (j *Journal) publishLocked(t EventType, op Op) {
-	j.snapLocked()
-	bus.Publish(j.bus, Event{Type: t, Op: op})
+	j.commitLocked(bus.Of(Event{Type: t, Op: op}))
 }
 
-func (j *Journal) snapLocked() {
+func (j *Journal) commitLocked(events ...bus.Event) {
 	s := &Snapshot{Ops: make([]Op, 0, len(j.active)+len(j.finished)), Last: j.last}
 	for _, o := range j.active {
 		s.Ops = append(s.Ops, *o)
 	}
 	s.Ops = append(s.Ops, j.finished...)
-	j.snap.Store(s)
+	bus.Commit(j.bus, func() { j.snap.Store(s) }, events...)
 }

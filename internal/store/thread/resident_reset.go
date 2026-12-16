@@ -101,6 +101,18 @@ func (m *Manager) ResetResident(ctx context.Context, id string, expected ItemsSn
 	log.taken, log.handled, log.turnStart, log.turnDirty = 0, 0, time.Time{}, true
 	log.held, log.takingBack, log.cancelled = nil, nil, nil
 	log.agents, log.commands = nil, nil
+	// Its new conversation is one change, though the thread and the log have events of their own.
+	defer bus.Begin(m.opts.Bus, func(event any) bool {
+		switch e := event.(type) {
+		case Updated:
+			return e.Thread.ID == id
+		case RetiredUsage:
+			return true
+		case ThreadEvent:
+			return e.Thread() == id
+		}
+		return false
+	})()
 	m.commitLocked(rec, false)
 	if retire {
 		bus.Publish[Event](m.opts.Bus, RetiredUsage{Buckets: m.retired})

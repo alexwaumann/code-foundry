@@ -1193,12 +1193,13 @@ func (s *Store) publishLocked() {
 	if old := s.snap.Load(); old != nil && equal(old, snap) {
 		return
 	}
-	s.snap.Store(snap)
+	if s.opts.Bus == nil {
+		s.snap.Store(snap)
+	} else {
+		bus.Commit(s.opts.Bus, func() { s.snap.Store(snap) }, bus.Of(Changed{Snapshot: *snap}))
+	}
 	close(s.changed)
 	s.changed = make(chan struct{})
-	if s.opts.Bus != nil {
-		bus.Publish(s.opts.Bus, Changed{Snapshot: *snap})
-	}
 }
 
 func equal(a, b *Snapshot) bool {

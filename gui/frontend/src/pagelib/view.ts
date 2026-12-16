@@ -479,7 +479,8 @@ export function useThreads(): readonly ThreadSummary[] | null {
   // The archived ones apart, so that they are not sent again at each change of the others.
   const open = useResource("thread.list", active).data?.threads;
   const closed = useResource("thread.list", archived).data?.threads;
-  // One that is archived or brought back can be in both for a moment.
+  // One that is archived or brought back comes in one message for both lists. Only when one of them
+  // takes long to read can it be in both.
   return useMemo(() => open && closed ? [...new Map([...open, ...closed].map(thread => [thread.id, thread])).values()] : null, [open, closed]);
 }
 
