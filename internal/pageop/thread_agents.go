@@ -45,5 +45,5 @@ func (p threadAgents) Read(_ context.Context, a pageapi.ThreadIDArgs) (out pagea
 }
 
 func (p threadAgents) Changes(a pageapi.ThreadIDArgs) []plugin.Change {
-	return []plugin.Change{plugin.Paced(often, p.onThread(a.ID))}
+	return []plugin.Change{calm(p.onThread(a.ID))}
 }

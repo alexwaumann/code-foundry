@@ -10,6 +10,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/preview"
@@ -23,7 +24,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
+	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/textsearch"
+	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
 // Deps are enough to make the providers. A test replaces what its operations use: no service
@@ -45,6 +48,11 @@ func Deps() pageop.Deps {
 		Finder:               noFinder{}, Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
 		Desktop: desktoptest.New(journal), Operations: journal,
 		Actions: actiontest.New(b), Terminals: terminaltest.New(b),
+		Settings: codefoundryv1connect.UnimplementedSettingsServiceHandler{}, Update: codefoundryv1connect.UnimplementedUpdateServiceHandler{},
+		Notification: codefoundryv1connect.UnimplementedNotificationServiceHandler{}, Skill: codefoundryv1connect.UnimplementedSkillServiceHandler{},
+		Health: codefoundryv1connect.UnimplementedHealthServiceHandler{}, Themes: usertheme.New(usertheme.Options{Dir: "themes", Bus: b}), ThemeReports: theme.NewReports(),
+		Plugins:      func() pageop.Plugins { return pageop.Plugins{} },
+		Capabilities: func() command.Capabilities { return command.Capabilities{} },
 	}
 }
 

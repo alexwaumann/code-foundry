@@ -49,13 +49,19 @@ func CheckMessage(op pageapi.Operation, m proto.Message) error {
 		return err
 	}
 	for n := range 12 { // more than any enum has values
-		proto.Reset(m)
-		fill(m.ProtoReflect(), n)
+		Fill(m, n)
 		if err := check(true); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// Fill gives every field of m a value, and returns m. Another n gives other ones, of enums too.
+func Fill[M proto.Message](m M, n int) M {
+	proto.Reset(m)
+	fill(m.ProtoReflect(), n)
+	return m
 }
 
 // CheckResult reports how data, a provider's value, differs from the operation's declared

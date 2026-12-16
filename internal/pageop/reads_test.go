@@ -78,6 +78,18 @@ func TestWrongArguments(t *testing.T) {
 		"git.operation.get":    {`{"id":""}`},
 		"git.operation.output": {`{"id":""}`},
 		"editor.icon":          {`{}`, `{"bundleId":""}`},
+
+		"settings.get":       {`{"keys":"theme"}`, `{"keys":[""]}`, `{"keys":["theme"," "]}`},
+		"settings.schema":    {`{"keys":[" "]}`},
+		"backdrop.read":      {`{}`, `{"name":"a.png","offset":-1}`},
+		"theme.get":          {`{}`, `{"id":"../x"}`},
+		"theme.check":        {`{"id":""}`},
+		"notification.list":  {`{"closed":true}`, `{"closed":-1}`, `{"closed":501}`},
+		"notification.get":   {`{}`, `{"id":" "}`},
+		"skill.search":       {`{"limit":0}`, `{"limit":501}`, `{"offset":-1}`, `{"kind":"plugin"}`},
+		"plugin.get":         {`{}`, `{"name":" "}`},
+		"plugin.logs":        {`{}`, `{"name":"a","limit":0}`, `{"name":"a","limit":1001}`, `{"name":"a","before":0}`},
+		"plugin.environment": {`{"plugin":"a"}`},
 	} {
 		for _, raw := range args {
 			got := m.ReadArtifactResource(t.Context(), op, raw)

@@ -1,0 +1,289 @@
+package pageapi
+
+import "time"
+
+// The installed plugins and what can be installed. What a plugin keeps in the Keychain is nowhere
+// here, not even its names.
+var (
+	// PluginList is plugin.list.
+	PluginList = watch[None, Plugins]("plugin.list", AnyPage, "The installed plugins: their version, how each runs, its update, and the commands, surfaces and wakes it adds.")
+	// PluginGet is plugin.get.
+	PluginGet = watch[PluginArgs, PluginDetails]("plugin.get", AnyPage, "One installed plugin, as plugin.list has it.")
+	// PluginLogs is plugin.logs.
+	PluginLogs = watch[PluginLogsArgs, PluginLog]("plugin.logs", AnyPage, "The newest lines of a plugin's log. The app keeps the last 1000. A watch gives the newest ones again when there are more, at most ten times a second. The text is the plugin's own, and the app does not look for secrets in it.")
+	// PluginEnvironments is plugin.environment.
+	PluginEnvironments = watch[PluginEnvironmentArgs, PluginEnvironmentList]("plugin.environment", AnyPage, "What plugins add to the environment of new threads. Of the variables it gives the names, never the values, which can be tokens.")
+	// PluginInstalls is plugin.installs.
+	PluginInstalls = watch[None, PluginInstallList]("plugin.installs", AnyPage, "The installs and updates of plugins that run, with their progress, and the last 20 that ended since the app started.")
+	// PluginBrowse is plugin.browse.
+	PluginBrowse = watch[None, PluginCatalog]("plugin.browse", AnyPage, "The plugins that the registries offer, and how each stands to the installed one. The app reads a registry again after an hour, when somebody asks.")
+	// PluginRemovals is plugin.removals.
+	PluginRemovals = read[None, SDKRemovals]("plugin.removals", AnyPage, "The calls of the plugin SDK that are on their way out, and what to use instead. Only another version of the app changes it.")
+)
+
+// PluginArgs name an installed plugin.
+type PluginArgs struct {
+	Name string `json:"name" doc:"As plugin.list gives it."`
+}
+
+// Plugins is plugin.list's result.
+type Plugins struct {
+	Plugins    []PluginDetails `json:"plugins" doc:"By name."`
+	PluginsDir string          `json:"pluginsDir" doc:"Where they are installed."`
+	DataDir    string          `json:"dataDir" doc:"Where each has a folder of its own for its data."`
+}
+
+// PluginState is how a plugin runs.
+type PluginState string
+
+func (PluginState) Values() []string {
+	return prefixed("PLUGIN_STATE_", "UNSPECIFIED", "DISABLED", "STARTING", "RUNNING", "CRASHED", "STOPPING", "STOPPED", "FAILED")
+}
+
+// PluginDetails is an installed plugin.
+type PluginDetails struct {
+	Name            string               `json:"name"`
+	DisplayName     string               `json:"displayName"`
+	Version         string               `json:"version"`
+	Description     string               `json:"description"`
+	State           PluginState          `json:"state" doc:"CRASHED is tried again at nextRestartAt. FAILED is not."`
+	Enabled         bool                 `json:"enabled"`
+	NeedsConsent    bool                 `json:"needsConsent" doc:"The user has not agreed to it yet, so it cannot run."`
+	ConsentText     string               `json:"consentText,omitempty" doc:"What the user is asked."`
+	ConsentedAt     time.Time            `json:"consentedAt,omitzero"`
+	LastError       string               `json:"lastError"`
+	Issues          []string             `json:"issues" doc:"What is wrong with its manifest."`
+	StartedAt       time.Time            `json:"startedAt,omitzero"`
+	NextRestartAt   time.Time            `json:"nextRestartAt,omitzero"`
+	Restarts        int32                `json:"restarts" doc:"How often it crashed since the user last turned it on."`
+	Pid             int32                `json:"pid,omitempty" doc:"Of its process, while it has one."`
+	UpdateAvailable bool                 `json:"updateAvailable"`
+	UpdateVersion   string               `json:"updateVersion"`
+	UpdateRegistry  string               `json:"updateRegistry,omitempty"`
+	HeldUpdate      *PluginHostNeed      `json:"heldUpdate,omitempty" doc:"A newer version that this Code Foundry is too old for."`
+	Commands        []PluginCommand      `json:"commands"`
+	Surfaces        []PluginSurface      `json:"surfaces"`
+	Wakes           []PluginWake         `json:"wakes" doc:"The events that a thread can wait for."`
+	Install         *PluginInstallSource `json:"install,omitempty" doc:"Where it came from. Left out if somebody put it in the folder."`
+	Dir             string               `json:"dir"`
+	LogPath         string               `json:"logPath"`
+	Dev             bool                 `json:"dev,omitempty" doc:"It is a link to a folder that somebody works in."`
+	DevPath         string               `json:"devPath,omitempty"`
+	DevWatch        bool                 `json:"devWatch,omitempty" doc:"It is built again when a file there changes."`
+	DevBuild        *PluginDevBuild      `json:"devBuild,omitempty"`
+	Protocol        int32                `json:"protocol" doc:"Of the plugin SDK that it was built with. 0 until it ran."`
+	Capabilities    []string             `json:"capabilities" doc:"Of the plugin SDK, as it said when it started."`
+	MinHostVersion  string               `json:"minHostVersion,omitempty" doc:"The oldest Code Foundry it runs on."`
+	BackgroundTabs  bool                 `json:"backgroundTabs,omitempty" doc:"Its tabs go on while they are hidden."`
+}
+
+// PluginHostNeed is a version of a plugin that needs a newer Code Foundry.
+type PluginHostNeed struct {
+	Version        string `json:"version"`
+	MinHostVersion string `json:"minHostVersion"`
+	HostVersion    string `json:"hostVersion" doc:"The one that runs."`
+}
+
+// PluginCommand is a command that a plugin adds.
+type PluginCommand struct {
+	Name        string `json:"name" doc:"Its whole name: plugin.<plugin>.<command>."`
+	Title       string `json:"title"`
+	Description string `json:"description,omitempty"`
+}
+
+// PluginSurface is a tab or a page that a plugin adds.
+type PluginSurface struct {
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Icon        string   `json:"icon,omitempty"`
+	Scope       string   `json:"scope" doc:"What each is about: global, thread, project, worktree or pr, for example."`
+	Placements  []string `json:"placements"`
+	When        string   `json:"when,omitempty" doc:"The condition under which it is offered."`
+	ShowCommand string   `json:"showCommand" doc:"The command that opens it."`
+	Kind        string   `json:"kind" doc:"Its whole name: plugin.<plugin>.<id>."`
+	Provides    string   `json:"provides,omitempty" doc:"The app's view that it can stand in for."`
+}
+
+// PluginWake is an event of a plugin that a thread can wait for.
+type PluginWake struct {
+	Name          string          `json:"name"`
+	Title         string          `json:"title"`
+	Description   string          `json:"description,omitempty"`
+	Scope         string          `json:"scope" doc:"global, thread, pr or project."`
+	Args          []PluginWakeArg `json:"args"`
+	SubscribeLine string          `json:"subscribeLine" doc:"The shortest command that waits for it."`
+}
+
+// PluginWakeArg is an argument of such an event.
+type PluginWakeArg struct {
+	Name         string   `json:"name"`
+	Type         string   `json:"type" doc:"string, int, bool, enum or duration."`
+	Description  string   `json:"description,omitempty"`
+	Required     bool     `json:"required,omitempty"`
+	EnumValues   []string `json:"enumValues"`
+	DefaultValue string   `json:"defaultValue,omitempty"`
+	Context      string   `json:"context,omitempty" doc:"thread, pr or project: it is the waiting thread's if it is left out."`
+}
+
+// PluginInstallSource is where a plugin came from.
+type PluginInstallSource struct {
+	Kind        string    `json:"kind" doc:"registry, github, path or bundled."`
+	Source      string    `json:"source" doc:"The registry's address, owner/repo, or the folder."`
+	Version     string    `json:"version"`
+	Sha256      string    `json:"sha256,omitempty"`
+	InstalledAt time.Time `json:"installedAt,omitzero"`
+}
+
+// PluginDevBuildState is how a plugin's last build went.
+type PluginDevBuildState string
+
+func (PluginDevBuildState) Values() []string {
+	return prefixed("PLUGIN_DEV_BUILD_STATE_", "UNSPECIFIED", "RUNNING", "OK", "FAILED")
+}
+
+// PluginDevBuild is the build of a plugin that somebody works on.
+type PluginDevBuild struct {
+	Command    string              `json:"command"`
+	State      PluginDevBuildState `json:"state" doc:"UNSPECIFIED: not built yet."`
+	ExitCode   int32               `json:"exitCode,omitempty" doc:"-1 if it did not start or took too long."`
+	FinishedAt time.Time           `json:"finishedAt,omitzero"`
+}
+
+// PluginLogsArgs are plugin.logs'.
+type PluginLogsArgs struct {
+	Name   string `json:"name" doc:"The plugin, as plugin.list gives it."`
+	Limit  int    `json:"limit,omitempty" min:"1" doc:"How many lines: 200 if left out, 1000 at most. There are fewer when they are long."`
+	Before int32  `json:"before,omitempty" min:"1" doc:"Only lines from before the one with this seq, to read further back: the seq of the first line that you have."`
+}
+
+// PluginLog is plugin.logs' result.
+type PluginLog struct {
+	Lines   []PluginLogLine `json:"lines" doc:"Oldest first."`
+	Earlier bool            `json:"earlier,omitempty" doc:"The app has lines from before these."`
+	Path    string          `json:"path" doc:"The log file, which goes back further."`
+}
+
+// PluginLogLine is one line of a plugin's log.
+type PluginLogLine struct {
+	Seq    int32     `json:"seq" doc:"Grows by one a line, and starts at 1 again when the app's daemon does."`
+	Time   time.Time `json:"time,omitzero"`
+	Source string    `json:"source" doc:"log and stderr are the plugin's, build is its build's, host is the app's."`
+	Level  string    `json:"level,omitempty" doc:"Of a log line: debug, info, warn or error."`
+	Text   string    `json:"text"`
+}
+
+// PluginEnvironmentArgs are plugin.environment's.
+type PluginEnvironmentArgs struct {
+	Name string `json:"name,omitempty" doc:"One plugin. Every one that adds something if left out."`
+}
+
+// PluginEnvironmentList is plugin.environment's result.
+type PluginEnvironmentList struct {
+	Environments []PluginEnvironment `json:"environments" doc:"By plugin. Empty for a plugin that adds nothing."`
+}
+
+// PluginEnvironment is what one plugin adds to new threads.
+type PluginEnvironment struct {
+	Plugin      string    `json:"plugin"`
+	Variables   []string  `json:"variables" doc:"The names alone."`
+	PathPrepend []string  `json:"pathPrepend" doc:"Folders put before the others in PATH."`
+	AddDirs     []string  `json:"addDirs" doc:"Folders that Claude may work in as well."`
+	Projects    []string  `json:"projects" doc:"The ids of the projects whose threads get it. Empty for all."`
+	NoProject   bool      `json:"noProject,omitempty" doc:"Threads without a project get it as well."`
+	Issues      []string  `json:"issues" doc:"What was refused, and why."`
+	UpdatedAt   time.Time `json:"updatedAt,omitzero"`
+}
+
+// PluginInstallPhase is what an install is at.
+type PluginInstallPhase string
+
+func (PluginInstallPhase) Values() []string {
+	return prefixed("PLUGIN_INSTALL_PHASE_", "UNSPECIFIED", "RESOLVING", "DOWNLOADING", "VERIFYING", "EXTRACTING", "INSTALLING", "DONE", "FAILED")
+}
+
+// PluginInstallList is plugin.installs' result.
+type PluginInstallList struct {
+	Installs []PluginInstall `json:"installs" doc:"The one that moved last first."`
+}
+
+// PluginInstall is one install or update.
+type PluginInstall struct {
+	Ref       string             `json:"ref" doc:"What was asked for: a plugin's name, owner/repo or a folder."`
+	Name      string             `json:"name,omitempty" doc:"The plugin, once that is known."`
+	Version   string             `json:"version,omitempty"`
+	Phase     PluginInstallPhase `json:"phase" doc:"DONE and FAILED ended it."`
+	Message   string             `json:"message" doc:"The phase in words, or why it failed."`
+	Bytes     float64            `json:"bytes,omitempty" doc:"How much is downloaded, if that is known."`
+	UpdatedAt time.Time          `json:"updatedAt,omitzero"`
+}
+
+// PluginRelation is how a plugin on offer stands to the installed one.
+type PluginRelation string
+
+func (PluginRelation) Values() []string {
+	return prefixed("PLUGIN_INDEX_RELATION_", "UNSPECIFIED", "NOT_INSTALLED", "INSTALLED", "UPDATE", "DEV", "OTHER_SOURCE")
+}
+
+// PluginCatalog is plugin.browse's result.
+type PluginCatalog struct {
+	Entries    []PluginOffer    `json:"entries" doc:"By name."`
+	Registries []PluginRegistry `json:"registries"`
+	Platform   string           `json:"platform" doc:"This Mac's, such as darwin/arm64."`
+}
+
+// PluginOffer is a plugin that can be installed.
+type PluginOffer struct {
+	Name            string           `json:"name" doc:"plugin.get has the installed one of this name."`
+	DisplayName     string           `json:"displayName"`
+	Description     string           `json:"description"`
+	Repo            string           `json:"repo,omitempty" doc:"owner/name on GitHub."`
+	Version         string           `json:"version"`
+	Protocol        int32            `json:"protocol"`
+	Registry        string           `json:"registry" doc:"The address of the registry, or the app's name for one that comes with it."`
+	Bundled         bool             `json:"bundled,omitempty" doc:"It comes with the app."`
+	Available       bool             `json:"available" doc:"There is a build for this Mac."`
+	Relation        PluginRelation   `json:"relation" doc:"OTHER_SOURCE: one of this name is installed from somewhere else."`
+	UpdateAvailable bool             `json:"updateAvailable,omitempty"`
+	InstalledFrom   string           `json:"installedFrom,omitempty" doc:"Where, if relation is OTHER_SOURCE."`
+	MinHostVersion  string           `json:"minHostVersion,omitempty"`
+	NeedsHost       *PluginHostNeed  `json:"needsHost,omitempty" doc:"This Code Foundry is too old for it."`
+	Artifacts       []PluginArtifact `json:"artifacts" doc:"Its builds."`
+}
+
+// PluginArtifact is a build of a plugin.
+type PluginArtifact struct {
+	Platform string `json:"platform"`
+	URL      string `json:"url"`
+	Sha256   string `json:"sha256"`
+}
+
+// PluginRegistry is a registry as it was last read.
+type PluginRegistry struct {
+	URL       string    `json:"url"`
+	FetchedAt time.Time `json:"fetchedAt,omitzero"`
+	Cached    bool      `json:"cached,omitempty" doc:"This is what the app had from before."`
+	Error     string    `json:"error,omitempty"`
+	Plugins   int32     `json:"plugins" doc:"How many it lists."`
+	Issues    []string  `json:"issues" doc:"What in it could not be used."`
+}
+
+// SDKRemovalStage is how far a removal is.
+type SDKRemovalStage string
+
+func (SDKRemovalStage) Values() []string { return []string{"deprecated", "retired"} }
+
+// SDKRemovals is plugin.removals' result.
+type SDKRemovals struct {
+	Removals []SDKRemoval `json:"removals" doc:"Oldest first."`
+}
+
+// SDKRemoval is a call of the plugin SDK that is on its way out.
+type SDKRemoval struct {
+	Symbols     []string        `json:"symbols" doc:"What in the SDK it is about, the call first."`
+	Method      string          `json:"method,omitempty" doc:"The method of the protocol."`
+	Replacement string          `json:"replacement"`
+	Hint        string          `json:"hint" doc:"How to move."`
+	Stage       SDKRemovalStage `json:"stage" doc:"deprecated still works. retired does nothing."`
+	Deprecated  string          `json:"deprecated" doc:"The day, as YYYY-MM-DD."`
+	Retired     string          `json:"retired,omitempty"`
+}

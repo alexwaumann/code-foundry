@@ -380,14 +380,37 @@ type CapabilityPanel struct {
 	Rule   string `json:"rule"`
 }
 
-func capPanel(ctx context.Context, env capEnv) (capDetail, error) {
-	js := CapabilityPanel{Surfaces: []CapabilityView{}, PluginSurfaces: []CapabilityView{}, Items: panelItems, Inline: inlinePage, Rule: presenceRule}
-	for _, c := range env.r.List(Context{}, true) {
+// panelCommands are the app's own panel surfaces: the view.open.<name> verbs.
+func panelCommands(r *Registry) []CapabilityView {
+	out := []CapabilityView{}
+	for _, c := range r.List(Context{}, true) {
 		// view.open.url opens a link in the browser (RegisterGitOps).
 		if name, isOpen := strings.CutPrefix(c.Name, "view.open."); isOpen && name != "url" {
-			js.Surfaces = append(js.Surfaces, CapabilityView{Name: name, Command: c.Name, Description: surfaceWhat(c.Description)})
+			out = append(out, CapabilityView{Name: name, Command: c.Name, Description: surfaceWhat(c.Description)})
 		}
 	}
+	return out
+}
+
+// Capabilities is what daemon.capabilities lists and no other public data does
+// (internal/pageop): the commands, what they show, what the app draws, and the shipped skills.
+type Capabilities struct {
+	Commands  []Listed
+	Pages     []CapabilityView
+	Panels    []CapabilityView
+	Rendering []Rendering
+	Skills    []ShippedSkill
+}
+
+// CapabilitiesOf are those of the app with these commands and shipped skills.
+func CapabilitiesOf(r *Registry, shipped func() []ShippedSkill) Capabilities {
+	return Capabilities{
+		Commands: r.List(Context{}, true), Pages: pageCommands(r), Panels: panelCommands(r), Rendering: Renderings, Skills: shipped(),
+	}
+}
+
+func capPanel(ctx context.Context, env capEnv) (capDetail, error) {
+	js := CapabilityPanel{Surfaces: panelCommands(env.r), PluginSurfaces: []CapabilityView{}, Items: panelItems, Inline: inlinePage, Rule: presenceRule}
 	plugins, err := listPlugins(ctx, env.d.Plugins)
 	if err != nil {
 		return capDetail{}, err

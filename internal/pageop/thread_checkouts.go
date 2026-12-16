@@ -55,7 +55,7 @@ func (p threadCheckouts) Changes(a pageapi.ThreadIDArgs) []plugin.Change {
 		t, _ := p.Threads.Snapshot().Thread(a.ID)
 		return slices.Contains(t.Projects(), projectID)
 	}
-	return []plugin.Change{plugin.Paced(often,
+	return []plugin.Change{calm(
 		p.onThread(a.ID),
 		plugin.On(p.Bus, func(e project.GitStatusChanged) bool {
 			return works(e.ProjectID)

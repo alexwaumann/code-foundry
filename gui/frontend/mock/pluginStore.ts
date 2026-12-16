@@ -404,7 +404,7 @@ export class MockPlugins {
   /** Plugins a reload dropped because their folder went: the link and the database row stay, so a reload after the folder is back brings them back. */
   private away = new Map<string, MockPlugin>();
   /** New log lines, for FollowLogs. */
-  private readonly logHub = new Hub<{ name: string; line: LogLine }>();
+  readonly logHub = new Hub<{ name: string; line: LogLine }>();
   private instances = new Map<string, Instance>();
   private preferences = new PagePreferences();
   /** Threads the demo's Pin button pinned (hello's context fact `pinned`). */

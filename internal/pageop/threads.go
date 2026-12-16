@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -153,9 +152,6 @@ func (d Deps) onThreadLog(id string, kinds ...thread.ThreadEvent) plugin.Change 
 		return (id == "" || e.Thread() == id) && slices.ContainsFunc(kinds, func(k thread.ThreadEvent) bool { return reflect.TypeOf(e) == reflect.TypeOf(k) })
 	})
 }
-
-// often is how soon after a value another one comes of what changes all the time.
-const often = 100 * time.Millisecond
 
 // named is the name of an enum's value as a page gets it. The first one of each enum says
 // nothing, and is none.

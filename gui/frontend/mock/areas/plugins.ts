@@ -59,6 +59,7 @@ import {
   uninstallConfirm,
   wakeSourceJson,
 } from "../pluginFormat";
+import { REMOVALS } from "../pluginRemovals";
 import { SHOT } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
@@ -189,17 +190,6 @@ function pluginNew(world: World, name: string, parent: string, owner: string, fr
 
 // -------------------------------------------------------------------------------------
 // plugin.removals (pluginsdk.Removals)
-
-const REMOVALS = [
-  {
-    symbols: ["Host.SetFlag", "Host.Flags", "Flag", "FlagResult", "FlagAttention", "FlagError", "FlagNone", "MethodThreadSetFlag", "InitializeParams.Flags", "plugintest.Options.Flags", "plugintest.Host.Flags"],
-    method: "thread/setFlag",
-    replacement: "Host.Notify",
-    hint: "post a notification naming the thread (ThreadID) under a key of your own, level warning or error; WithdrawNotification(key) when the condition ends; never post again what the user dismissed",
-    stage: "deprecated",
-    deprecated: "2026-11-16",
-  },
-];
 
 function formatRemovals(): string {
   if (REMOVALS.length === 0) return "nothing in the plugin SDK is marked for removal";

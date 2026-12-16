@@ -2,7 +2,6 @@ package pageop
 
 import (
 	"context"
-	"net/url"
 	"regexp"
 
 	"connectrpc.com/connect"
@@ -53,28 +52,16 @@ func (p threadMCP) Changes(a pageapi.ThreadIDArgs) []plugin.Change {
 }
 
 var (
-	addressIn = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>]+`)
 	// schemeIn is the value of an Authorization header, whatever is in front of it.
 	schemeIn = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[^\s"',;]+`)
 	// settingIn is a setting whose name says what it is, as in API_KEY=... or "x-api-key": "...".
 	settingIn = regexp.MustCompile(`(?i)([\w-]*(?:token|secret|passw|key|credential|cookie)[\w-]*["']?\s*[:=]\s*["']?)[^\s"',;]+`)
 )
 
-// withoutCredentials is text without what can hold a credential: the user, the query and the
-// end of an address, the value of an Authorization header, and that of a setting which is
-// named like a credential.
+// withoutCredentials is text without what can hold a credential: that of its addresses, the
+// value of an Authorization header, and that of a setting which is named like a credential.
 func withoutCredentials(text string) string {
-	text = addressIn.ReplaceAllStringFunc(text, func(address string) string {
-		u, err := url.Parse(address)
-		if err != nil {
-			return "…"
-		}
-		if u.User == nil && u.RawQuery == "" && u.Fragment == "" {
-			return address
-		}
-		u.User, u.RawQuery, u.Fragment = nil, "", ""
-		return u.String() + "…"
-	})
+	text = cleanAddresses(text, "…")
 	text = schemeIn.ReplaceAllString(text, "$1 …")
 	return settingIn.ReplaceAllString(text, "$1…")
 }

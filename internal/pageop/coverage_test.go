@@ -56,7 +56,6 @@ type lists struct {
 	same    map[string]string
 	changes []string
 	private map[reason]map[string]string
-	pending map[int]map[string]string
 }
 
 // uncovered is what is wrong with l, given what there is: a name in none of the lists or in
@@ -100,14 +99,6 @@ func uncovered(found map[string]source, l lists, resource func(name string, watc
 			}
 		}
 	}
-	for step, entries := range l.pending {
-		for name, note := range entries {
-			in[name] = append(in[name], "pending "+strconv.Itoa(step))
-			if note == "" {
-				report("pending: %s does not say what is missing", name)
-			}
-		}
-	}
 	for name := range found {
 		switch at := in[name]; len(at) {
 		case 1:
@@ -128,7 +119,7 @@ func uncovered(found map[string]source, l lists, resource func(name string, watc
 }
 
 // What a resource gives of a record has to keep up with the record: a field that is added to
-// the message is either added to the resource too, or listed as one it lacks.
+// the message is either added to the resource too, or listed with why it is not.
 func TestEveryFieldIsPublic(t *testing.T) {
 	for name, r := range records {
 		d, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName("codefoundry.v1." + name))
@@ -160,8 +151,6 @@ type record struct {
 	// as are the fields with another name or place: a path from at, or "resource path" for
 	// another resource.
 	as map[string]string
-	// lacks are the fields that are to be added, by the step that does, as in pending.
-	lacks map[int][]string
 	// without are the fields that the resource needs not give, and why.
 	without map[string]string
 }
@@ -195,14 +184,6 @@ func unlisted(fields []string, r record, has func(resource, path string) bool) [
 		}
 		if !has(resource, path) {
 			report("%s is not in %s as %s", field, resource, path)
-		}
-	}
-	for step, lacks := range r.lacks {
-		for _, field := range lacks {
-			list(field)
-			if has(r.resource, under(field)) {
-				report("%s has %s now: take it out of lacks %d", r.resource, field, step)
-			}
 		}
 	}
 	for field, why := range r.without {
@@ -419,7 +400,7 @@ func TestUncovered(t *testing.T) {
 		{"the same", lists{same: map[string]string{"rpc A.Get": "topic a.Event"}, changes: []string{"topic a.Event"}}, ""},
 		{"new", lists{covered: map[string][]string{"rpc A.Get": {"a.read"}}}, "topic a.Event is new"},
 		{"gone", lists{changes: []string{"rpc A.Get", "topic a.Event", "rpc A.Old"}}, "rpc A.Old is gone: take it out of changes"},
-		{"twice", lists{changes: []string{"rpc A.Get", "topic a.Event"}, pending: map[int]map[string]string{11: {"rpc A.Get": "it"}}}, "rpc A.Get is listed 2 times: changes, pending 11"},
+		{"twice", lists{covered: map[string][]string{"rpc A.Get": {"a.read"}}, changes: []string{"rpc A.Get", "topic a.Event"}}, "rpc A.Get is listed 2 times: changes, covered"},
 		{"no such resource", lists{covered: map[string][]string{"rpc A.Get": {"b.read"}}, changes: []string{"topic a.Event"}}, "no b.read"},
 		{"not to be watched", lists{covered: map[string][]string{"rpc A.Get": {"a.read"}, "topic a.Event": {"a.read"}}}, "none of a.read can be watched"},
 		{"no reason", lists{changes: []string{"rpc A.Get"}, private: map[reason]map[string]string{secret: {"topic a.Event": ""}}}, "says nothing about why"},
@@ -444,8 +425,7 @@ func TestUnlisted(t *testing.T) {
 		return record{
 			resource: "a.list", at: "rows",
 			as:      map[string]string{"name": "title", "owner": "b.list owner"},
-			lacks:   map[int][]string{12: {"age"}},
-			without: map[string]string{},
+			without: map[string]string{"age": "as born"},
 		}
 	}
 	tests := []struct {
@@ -454,14 +434,12 @@ func TestUnlisted(t *testing.T) {
 		want   string // in the one problem, or none
 	}{
 		{"all listed", func(*record) {}, ""},
-		{"not needed", func(r *record) { r.lacks, r.without = nil, map[string]string{"age": "as born"} }, ""},
-		{"new", func(r *record) { r.lacks = nil }, "age is not in a.list"},
+		{"new", func(r *record) { r.without = nil }, "age is not in a.list"},
 		{"gone", func(r *record) { r.without["size"] = "as age" }, "size is gone"},
-		{"no longer lacking", func(r *record) { r.lacks[12] = append(r.lacks[12], "id") }, "a.list has id now"},
 		{"not under that name", func(r *record) { r.as["name"] = "label" }, "name is not in a.list as rows.label"},
 		{"not in the other", func(r *record) { r.as["owner"] = "b.list boss" }, "owner is not in b.list as boss"},
-		{"twice", func(r *record) { r.without["age"] = "as born" }, "age is listed twice"},
-		{"no reason", func(r *record) { r.lacks, r.without = nil, map[string]string{"age": ""} }, "does not say why"},
+		{"twice", func(r *record) { r.without["name"] = "as title" }, "name is listed twice"},
+		{"no reason", func(r *record) { r.without["age"] = "" }, "does not say why"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

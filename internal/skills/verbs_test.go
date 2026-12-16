@@ -14,6 +14,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/guide"
 	"github.com/alexwaumann/code-foundry/internal/skills"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/plugintest"
 )
 
@@ -67,7 +68,7 @@ type surface struct {
 	localFlags map[string]bool // the flags those parse
 	allFlags   map[string]bool
 	topics     map[string]bool // `guide <topic>`
-	otherNames map[string]bool // plugin capabilities, host facts, setting keys
+	otherNames map[string]bool // plugin capabilities, host facts, setting keys, resources
 }
 
 var (
@@ -101,6 +102,12 @@ func liveSurface(t *testing.T, src skills.Sources) surface {
 	}
 	for _, f := range src.Settings {
 		s.otherNames[f.GetKey()] = true
+	}
+	for _, op := range pageapi.Operations() {
+		// A command of the same name is still checked as a command.
+		if op.Kind == pageapi.Read && s.commands[op.Name] == nil {
+			s.otherNames[op.Name] = true
+		}
 	}
 	main, err := os.ReadFile("../../cmd/code-foundry/main.go")
 	if err != nil {

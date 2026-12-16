@@ -5,8 +5,8 @@
 // the image (appearance.backdrop = custom, appearance.backdrop_file = its name); Remove
 // deletes one and, when it was the one custom showed, falls back to the forest art.
 //
-// The store keeps no state beyond the directory: List reads it every time, and the
-// settings store publishes the selection.
+// The store keeps no state beyond the directory: List reads it every time, the settings
+// store publishes the selection, and Changed says that an image came or went.
 package backdrop
 
 import (
@@ -34,6 +34,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 )
 
@@ -72,6 +73,9 @@ type Entry struct {
 	Added time.Time
 }
 
+// Changed is published on the bus when an image was added or removed through the store.
+type Changed struct{}
+
 // Service is the backdrop store as API handlers see it. *Store implements it;
 // backdroptest provides a fake.
 type Service interface {
@@ -100,7 +104,9 @@ type Options struct {
 	Dir string
 	// Settings records the selection. Required.
 	Settings Settings
-	Log      *slog.Logger
+	// Bus receives Changed; nil publishes nothing.
+	Bus *bus.Bus
+	Log *slog.Logger
 }
 
 // Store is the directory-backed backdrop store. Methods are safe for concurrent use.
@@ -195,6 +201,7 @@ func (s *Store) Import(ctx context.Context, path string) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
+	s.changed()
 	if _, err := s.opts.Settings.Update(ctx, map[string]string{
 		settings.KeyBackdrop: settings.BackdropCustom, settings.KeyBackdropFile: name,
 	}); err != nil {
@@ -206,6 +213,12 @@ func (s *Store) Import(ctx context.Context, path string) (Entry, error) {
 	}
 	s.log.Info("backdrop imported", "name", name, "from", path, "bytes", e.Size)
 	return e, nil
+}
+
+func (s *Store) changed() {
+	if s.opts.Bus != nil {
+		bus.Publish(s.opts.Bus, Changed{})
+	}
 }
 
 // store copies r into the directory under its content name and returns the name. The
@@ -262,6 +275,7 @@ func (s *Store) Remove(ctx context.Context, name string) error {
 		}
 		return fmt.Errorf("backdrop: remove %s: %w", name, err)
 	}
+	s.changed()
 	s.log.Info("backdrop removed", "name", name)
 	vals := s.opts.Settings.Snapshot().Values
 	if vals[settings.KeyBackdropFile] != name {

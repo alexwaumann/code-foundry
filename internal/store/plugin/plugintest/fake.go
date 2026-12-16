@@ -31,6 +31,9 @@ type Fake struct {
 	logs    map[string][]plugin.LogLine
 	secrets map[string][]plugin.SecretInfo
 	envs    map[string]plugin.Environment
+	// follows are FollowLogs' channels, by plugin.
+	follows  map[string][]chan plugin.LogLine
+	installs []plugin.Install
 	// Calls records mutations ("enable hello consent=true", "disable hello", …).
 	calls []string
 }
@@ -66,6 +69,33 @@ func (f *Fake) AddLog(name string, lines ...plugin.LogLine) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.logs[name] = append(f.logs[name], lines...)
+	for _, ch := range f.follows[name] {
+		for _, l := range lines {
+			ch <- l
+		}
+	}
+}
+
+// PutInstall adds an install's last step, and publishes it.
+func (f *Fake) PutInstall(i plugin.Install) {
+	f.mu.Lock()
+	f.installs = append([]plugin.Install{i}, f.installs...)
+	f.mu.Unlock()
+	bus.Publish[plugin.Event](f.bus, i.InstallProgress)
+}
+
+// Installs is what PutInstall put.
+func (f *Fake) Installs() []plugin.Install {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.installs)
+}
+
+// Follows is how many follow the plugin's log.
+func (f *Fake) Follows(name string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.follows[name])
 }
 
 // PutSecret records a secret's name.
@@ -245,18 +275,28 @@ func (f *Fake) Logs(name string, n int) ([]plugin.LogLine, error) {
 	return slices.Clone(l), nil
 }
 
-// FollowLogs implements plugin.Store: the recorded lines, then nothing until ctx ends.
+// FollowLogs implements plugin.Store: the recorded lines, then those that AddLog adds until
+// ctx ends.
 func (f *Fake) FollowLogs(ctx context.Context, name string, n int) (<-chan plugin.LogLine, error) {
 	lines, err := f.Logs(name, n)
 	if err != nil {
 		return nil, err
 	}
-	ch := make(chan plugin.LogLine, len(lines))
+	ch := make(chan plugin.LogLine, len(lines)+1000)
 	for _, l := range lines {
 		ch <- l
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.follows == nil {
+		f.follows = map[string][]chan plugin.LogLine{}
+	}
+	f.follows[name] = append(f.follows[name], ch)
 	go func() {
 		<-ctx.Done()
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.follows[name] = slices.DeleteFunc(f.follows[name], func(c chan plugin.LogLine) bool { return c == ch })
 		close(ch)
 	}()
 	return ch, nil

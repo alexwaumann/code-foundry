@@ -39,6 +39,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/pluginscaffold"
 	"github.com/alexwaumann/code-foundry/internal/presence"
@@ -267,8 +268,15 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
 	pageFiles := preview.PageFiles(st.home, p, tempRoots)
 	pageLinks := preview.NewPageLinks(pageFiles, "http://"+tcpLn.Addr().String(), log.With("component", "page-files"))
-	pageReads, err := pageProviders(events, ghAPI, st.project, pageFiles, pageLinks, filesystemAPI, st.thread, threadAPI, projectAPI, workspaceAPI, st.desktop, facts,
-		ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations})
+	healthAPI := api.NewHealth(started, opts.Version, skills.WelcomePath(p.Pages()))
+	notificationAPI, skillAPI := api.NewNotification(st.notification), api.NewSkill(st.skills)
+	shipped := shippedSkills(log, p.Claude())
+	var pluginReads pageop.Plugins // set below: the plugin store takes the providers that read it
+	pageReads, err := pageProviders(events, ghAPI, st.project, pageFiles, pageLinks, filesystemAPI, st.thread, threadAPI, projectAPI, workspaceAPI, st.desktop, facts, appServices{
+		settings: settingsAPI, update: updateAPI, notification: notificationAPI, skill: skillAPI, health: healthAPI, themes: st.themes, reports: themeReports,
+		plugins:      func() pageop.Plugins { return pluginReads },
+		capabilities: func() command.Capabilities { return command.CapabilitiesOf(commands, shipped) },
+	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations})
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}
@@ -296,6 +304,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	defer func() { _ = plugins.Close() }()
 	dataAPI := api.NewData(plugins)
 	pluginAPI := api.NewPlugin(plugins).WithSurfaces(plugins).WithFetch(pageFetch).WithShots(shots).WithDirs(p.Plugins(), p.PluginData())
+	pluginReads = pageop.Plugins{PluginServiceHandler: pluginAPI, Store: plugins}
 	// Every claude spawn gets the plugins' session environments (plugin_hooks.go), and
 	// so does every new shell, without the add-dirs (plugin_env.go).
 	st.thread.SetSpawnExtras(pluginSpawnExtras(plugins))
@@ -388,7 +397,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			f, ok := liveTheme.Current()
 			return f.Scheme, ok
 		},
-		ShippedSkills: shippedSkills(log, p.Claude()),
+		ShippedSkills: shipped,
 		Layout:        st.layout,
 		Pages:         pages,
 		PageCheck:     pageAPI,
@@ -439,7 +448,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	installSkills(ctx, log.With("component", "skills"), p.Claude(), p.Pages(), opts.Version, commandAPI, settingsAPI, st.settings)
 	placeWelcome(ctx, log.With("component", "skills"), p.Pages(), pages)
 	routes := []api.Route{
-		api.NewHealth(started, opts.Version, skills.WelcomePath(p.Pages())).Route(),
+		healthAPI.Route(),
 		commandAPI.Route(),
 		api.NewUI(events, liveTheme, themeReports).WithShots(shots).WithThemePublished(publishTerminalColors(st.terminal)).Route(),
 		terminalAPI.Route(),
@@ -453,9 +462,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		actionAPI.Route(),
 		pluginAPI.Route(),
 		dataAPI.Route(),
-		api.NewSkill(st.skills).Route(),
+		skillAPI.Route(),
 		api.NewMemory(st.memory).Route(),
-		api.NewNotification(st.notification).Route(),
+		notificationAPI.Route(),
 		api.NewEmber(st.ember, events).Route(),
 		dictationAPI.Route(),
 		searchAPI.Route(),

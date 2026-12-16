@@ -38,7 +38,7 @@ func (p terminalList) Read(ctx context.Context, _ pageapi.None) (pageapi.Termina
 
 func (p terminalList) Changes(pageapi.None) []plugin.Change {
 	// A program can write a new title all the time.
-	return []plugin.Change{plugin.Paced(often,
+	return []plugin.Change{calm(
 		plugin.On[terminal.TerminalUpdated](p.Bus, nil),
 		plugin.On[terminal.TerminalRemoved](p.Bus, nil),
 	)}
@@ -58,7 +58,7 @@ func (p terminalGet) Read(ctx context.Context, a pageapi.TerminalTarget) (pageap
 }
 
 func (p terminalGet) Changes(a pageapi.TerminalTarget) []plugin.Change {
-	return []plugin.Change{plugin.Paced(often,
+	return []plugin.Change{calm(
 		plugin.On(p.Bus, func(e terminal.TerminalUpdated) bool { return e.Terminal.ID == a.ID }),
 		p.terminalGone(a.ID),
 	)}

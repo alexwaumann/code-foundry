@@ -18,6 +18,12 @@
     "action.runs": {
       "result": "ActionRunsResult"
     },
+    "backdrop.list": {
+      "result": "Backdrops"
+    },
+    "backdrop.read": {
+      "result": "BackdropPart"
+    },
     "checkout.skills": {
       "result": "CheckoutSkillList"
     },
@@ -26,6 +32,12 @@
     },
     "composer.stage": {
       "result": "ComposerStaged"
+    },
+    "daemon.capabilities": {
+      "result": "Capabilities"
+    },
+    "daemon.version": {
+      "result": "DaemonVersion"
     },
     "dictation.session": {
       "result": "DictationTranscript"
@@ -144,6 +156,33 @@
     "memory.get": {
       "result": "AppMemory"
     },
+    "notification.get": {
+      "result": "Notification"
+    },
+    "notification.list": {
+      "result": "Notifications"
+    },
+    "plugin.browse": {
+      "result": "PluginCatalog"
+    },
+    "plugin.environment": {
+      "result": "PluginEnvironmentList"
+    },
+    "plugin.get": {
+      "result": "PluginDetails"
+    },
+    "plugin.installs": {
+      "result": "PluginInstallList"
+    },
+    "plugin.list": {
+      "result": "Plugins"
+    },
+    "plugin.logs": {
+      "result": "PluginLog"
+    },
+    "plugin.removals": {
+      "result": "SDKRemovals"
+    },
     "pr.branch": {
       "result": "GetBranchPullRequestsResponse"
     },
@@ -222,6 +261,24 @@
     "search.recent": {
       "result": "SearchHistory"
     },
+    "settings.file": {
+      "result": "SettingsFileState"
+    },
+    "settings.get": {
+      "result": "SettingValues"
+    },
+    "settings.schema": {
+      "result": "SettingSchema"
+    },
+    "skill.installed": {
+      "result": "InstalledSkills"
+    },
+    "skill.registries": {
+      "result": "MarketplaceList"
+    },
+    "skill.search": {
+      "result": "SkillSearchResult"
+    },
     "surface.open": {
       "result": "NavigationResult"
     },
@@ -233,6 +290,15 @@
     },
     "terminal.text": {
       "result": "TerminalRows"
+    },
+    "theme.check": {
+      "result": "ThemeContrast"
+    },
+    "theme.get": {
+      "result": "Theme"
+    },
+    "theme.list": {
+      "result": "Themes"
     },
     "thread.agents": {
       "result": "ThreadAgentList"
@@ -290,6 +356,9 @@
     },
     "thread.usage": {
       "result": "UsageReport"
+    },
+    "update.get": {
+      "result": "UpdateStatus"
     },
     "workspace.get": {
       "result": "WorkspaceSummary"
@@ -558,6 +627,60 @@
         }
       ]
     },
+    "Backdrop": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "string"
+        },
+        {
+          "name": "width",
+          "type": "number"
+        },
+        {
+          "name": "height",
+          "type": "number"
+        },
+        {
+          "name": "addedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "BackdropPart": {
+      "fields": [
+        {
+          "name": "mimeType",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "data",
+          "type": "string"
+        },
+        {
+          "name": "next",
+          "type": "number",
+          "optional": true
+        }
+      ]
+    },
+    "Backdrops": {
+      "fields": [
+        {
+          "name": "backdrops",
+          "type": "Backdrop[]"
+        }
+      ]
+    },
     "BackgroundShell": {
       "fields": [
         {
@@ -596,6 +719,90 @@
           "name": "claudeCodeVersion",
           "type": "string",
           "optional": true
+        }
+      ]
+    },
+    "Capabilities": {
+      "fields": [
+        {
+          "name": "commands",
+          "type": "CapabilityCommand[]"
+        },
+        {
+          "name": "pages",
+          "type": "CapabilityView[]"
+        },
+        {
+          "name": "panels",
+          "type": "CapabilityView[]"
+        },
+        {
+          "name": "rendering",
+          "type": "CapabilityNote[]"
+        },
+        {
+          "name": "skills",
+          "type": "CapabilitySkill[]"
+        }
+      ]
+    },
+    "CapabilityCommand": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        }
+      ]
+    },
+    "CapabilityNote": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        }
+      ]
+    },
+    "CapabilitySkill": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "purpose",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        }
+      ]
+    },
+    "CapabilityView": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "command",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
         }
       ]
     },
@@ -959,6 +1166,36 @@
         },
         {
           "name": "thread",
+          "type": "string"
+        }
+      ]
+    },
+    "DaemonVersion": {
+      "fields": [
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "commit",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "goVersion",
+          "type": "string"
+        },
+        {
+          "name": "sourceUrl",
+          "type": "string"
+        },
+        {
+          "name": "sourceRef",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "welcomePage",
           "type": "string"
         }
       ]
@@ -3202,6 +3439,116 @@
         }
       ]
     },
+    "InstalledSkill": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "SkillKind"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "state",
+          "type": "InstalledSkillState"
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "registry",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "tier",
+          "type": "SkillTier"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "by",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "lastUpdated",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "dir",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "skills",
+          "type": "string[]"
+        },
+        {
+          "name": "setupScript",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "needsSetup",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "update",
+          "type": "SkillOffer",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "InstalledSkillState": {
+      "values": [
+        "INSTALLED_SKILL_STATE_UNSPECIFIED",
+        "INSTALLED_SKILL_STATE_INSTALLED",
+        "INSTALLED_SKILL_STATE_LOCAL",
+        "INSTALLED_SKILL_STATE_MISSING"
+      ]
+    },
+    "InstalledSkills": {
+      "fields": [
+        {
+          "name": "installed",
+          "type": "InstalledSkill[]"
+        },
+        {
+          "name": "pluginsError",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
     "LinkedPullRequest": {
       "fields": [
         {
@@ -3331,6 +3678,91 @@
           "name": "openWorld",
           "type": "boolean",
           "optional": true
+        }
+      ]
+    },
+    "Marketplace": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "repo",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "ref",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "dir",
+          "type": "string"
+        },
+        {
+          "name": "owner",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "plugins",
+          "type": "number"
+        },
+        {
+          "name": "skills",
+          "type": "number"
+        },
+        {
+          "name": "shallow",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "readAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "refreshedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "issues",
+          "type": "string[]"
+        }
+      ]
+    },
+    "MarketplaceList": {
+      "fields": [
+        {
+          "name": "registries",
+          "type": "Marketplace[]"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "expectedMarketplace",
+          "type": "string"
         }
       ]
     },
@@ -3477,6 +3909,183 @@
         {
           "name": "focused",
           "type": "boolean"
+        }
+      ]
+    },
+    "Notification": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "key",
+          "type": "string"
+        },
+        {
+          "name": "level",
+          "type": "NotificationLevel"
+        },
+        {
+          "name": "timeSensitive",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "body",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "actions",
+          "type": "NotificationAction[]"
+        },
+        {
+          "name": "status",
+          "type": "NotificationStatus"
+        },
+        {
+          "name": "seen",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "showAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "arrivedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "snoozedUntil",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "NotificationAction": {
+      "fields": [
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "resolves",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "kind",
+          "type": "NotificationActionKind"
+        },
+        {
+          "name": "command",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "args",
+          "type": "NameValue[]",
+          "optional": true
+        },
+        {
+          "name": "threadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "projectId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "NotificationActionKind": {
+      "values": [
+        "command",
+        "send",
+        "start",
+        "open",
+        "other"
+      ]
+    },
+    "NotificationLevel": {
+      "values": [
+        "NOTIFICATION_LEVEL_UNSPECIFIED",
+        "NOTIFICATION_LEVEL_INFO",
+        "NOTIFICATION_LEVEL_WARNING",
+        "NOTIFICATION_LEVEL_ERROR"
+      ]
+    },
+    "NotificationStatus": {
+      "values": [
+        "NOTIFICATION_STATUS_UNSPECIFIED",
+        "NOTIFICATION_STATUS_SHOWN",
+        "NOTIFICATION_STATUS_SNOOZED",
+        "NOTIFICATION_STATUS_SCHEDULED",
+        "NOTIFICATION_STATUS_DISMISSED",
+        "NOTIFICATION_STATUS_WITHDRAWN",
+        "NOTIFICATION_STATUS_RESOLVED"
+      ]
+    },
+    "Notifications": {
+      "fields": [
+        {
+          "name": "notifications",
+          "type": "Notification[]"
+        },
+        {
+          "name": "unseen",
+          "type": "number"
+        },
+        {
+          "name": "timeSensitive",
+          "type": "number"
+        },
+        {
+          "name": "closed",
+          "type": "Notification[]"
         }
       ]
     },
@@ -3709,6 +4318,673 @@
         {
           "name": "projects",
           "type": "PlacedInProject[]"
+        }
+      ]
+    },
+    "PluginArtifact": {
+      "fields": [
+        {
+          "name": "platform",
+          "type": "string"
+        },
+        {
+          "name": "url",
+          "type": "string"
+        },
+        {
+          "name": "sha256",
+          "type": "string"
+        }
+      ]
+    },
+    "PluginCatalog": {
+      "fields": [
+        {
+          "name": "entries",
+          "type": "PluginOffer[]"
+        },
+        {
+          "name": "registries",
+          "type": "PluginRegistry[]"
+        },
+        {
+          "name": "platform",
+          "type": "string"
+        }
+      ]
+    },
+    "PluginCommand": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "PluginDetails": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "displayName",
+          "type": "string"
+        },
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "state",
+          "type": "PluginState"
+        },
+        {
+          "name": "enabled",
+          "type": "boolean"
+        },
+        {
+          "name": "needsConsent",
+          "type": "boolean"
+        },
+        {
+          "name": "consentText",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "consentedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastError",
+          "type": "string"
+        },
+        {
+          "name": "issues",
+          "type": "string[]"
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "nextRestartAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "restarts",
+          "type": "number"
+        },
+        {
+          "name": "pid",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "updateAvailable",
+          "type": "boolean"
+        },
+        {
+          "name": "updateVersion",
+          "type": "string"
+        },
+        {
+          "name": "updateRegistry",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "heldUpdate",
+          "type": "PluginHostNeed",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "commands",
+          "type": "PluginCommand[]"
+        },
+        {
+          "name": "surfaces",
+          "type": "PluginSurface[]"
+        },
+        {
+          "name": "wakes",
+          "type": "PluginWake[]"
+        },
+        {
+          "name": "install",
+          "type": "PluginInstallSource",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "dir",
+          "type": "string"
+        },
+        {
+          "name": "logPath",
+          "type": "string"
+        },
+        {
+          "name": "dev",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "devPath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "devWatch",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "devBuild",
+          "type": "PluginDevBuild",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "protocol",
+          "type": "number"
+        },
+        {
+          "name": "capabilities",
+          "type": "string[]"
+        },
+        {
+          "name": "minHostVersion",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "backgroundTabs",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "PluginDevBuild": {
+      "fields": [
+        {
+          "name": "command",
+          "type": "string"
+        },
+        {
+          "name": "state",
+          "type": "PluginDevBuildState"
+        },
+        {
+          "name": "exitCode",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "finishedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "PluginDevBuildState": {
+      "values": [
+        "PLUGIN_DEV_BUILD_STATE_UNSPECIFIED",
+        "PLUGIN_DEV_BUILD_STATE_RUNNING",
+        "PLUGIN_DEV_BUILD_STATE_OK",
+        "PLUGIN_DEV_BUILD_STATE_FAILED"
+      ]
+    },
+    "PluginEnvironment": {
+      "fields": [
+        {
+          "name": "plugin",
+          "type": "string"
+        },
+        {
+          "name": "variables",
+          "type": "string[]"
+        },
+        {
+          "name": "pathPrepend",
+          "type": "string[]"
+        },
+        {
+          "name": "addDirs",
+          "type": "string[]"
+        },
+        {
+          "name": "projects",
+          "type": "string[]"
+        },
+        {
+          "name": "noProject",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "issues",
+          "type": "string[]"
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "PluginEnvironmentList": {
+      "fields": [
+        {
+          "name": "environments",
+          "type": "PluginEnvironment[]"
+        }
+      ]
+    },
+    "PluginHostNeed": {
+      "fields": [
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "minHostVersion",
+          "type": "string"
+        },
+        {
+          "name": "hostVersion",
+          "type": "string"
+        }
+      ]
+    },
+    "PluginInstall": {
+      "fields": [
+        {
+          "name": "ref",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "phase",
+          "type": "PluginInstallPhase"
+        },
+        {
+          "name": "message",
+          "type": "string"
+        },
+        {
+          "name": "bytes",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "PluginInstallList": {
+      "fields": [
+        {
+          "name": "installs",
+          "type": "PluginInstall[]"
+        }
+      ]
+    },
+    "PluginInstallPhase": {
+      "values": [
+        "PLUGIN_INSTALL_PHASE_UNSPECIFIED",
+        "PLUGIN_INSTALL_PHASE_RESOLVING",
+        "PLUGIN_INSTALL_PHASE_DOWNLOADING",
+        "PLUGIN_INSTALL_PHASE_VERIFYING",
+        "PLUGIN_INSTALL_PHASE_EXTRACTING",
+        "PLUGIN_INSTALL_PHASE_INSTALLING",
+        "PLUGIN_INSTALL_PHASE_DONE",
+        "PLUGIN_INSTALL_PHASE_FAILED"
+      ]
+    },
+    "PluginInstallSource": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "sha256",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "installedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "PluginLog": {
+      "fields": [
+        {
+          "name": "lines",
+          "type": "PluginLogLine[]"
+        },
+        {
+          "name": "earlier",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "path",
+          "type": "string"
+        }
+      ]
+    },
+    "PluginLogLine": {
+      "fields": [
+        {
+          "name": "seq",
+          "type": "number"
+        },
+        {
+          "name": "time",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "level",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ]
+    },
+    "PluginOffer": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "displayName",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "repo",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "protocol",
+          "type": "number"
+        },
+        {
+          "name": "registry",
+          "type": "string"
+        },
+        {
+          "name": "bundled",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "available",
+          "type": "boolean"
+        },
+        {
+          "name": "relation",
+          "type": "PluginRelation"
+        },
+        {
+          "name": "updateAvailable",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "installedFrom",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "minHostVersion",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "needsHost",
+          "type": "PluginHostNeed",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "artifacts",
+          "type": "PluginArtifact[]"
+        }
+      ]
+    },
+    "PluginRegistry": {
+      "fields": [
+        {
+          "name": "url",
+          "type": "string"
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "cached",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "plugins",
+          "type": "number"
+        },
+        {
+          "name": "issues",
+          "type": "string[]"
+        }
+      ]
+    },
+    "PluginRelation": {
+      "values": [
+        "PLUGIN_INDEX_RELATION_UNSPECIFIED",
+        "PLUGIN_INDEX_RELATION_NOT_INSTALLED",
+        "PLUGIN_INDEX_RELATION_INSTALLED",
+        "PLUGIN_INDEX_RELATION_UPDATE",
+        "PLUGIN_INDEX_RELATION_DEV",
+        "PLUGIN_INDEX_RELATION_OTHER_SOURCE"
+      ]
+    },
+    "PluginState": {
+      "values": [
+        "PLUGIN_STATE_UNSPECIFIED",
+        "PLUGIN_STATE_DISABLED",
+        "PLUGIN_STATE_STARTING",
+        "PLUGIN_STATE_RUNNING",
+        "PLUGIN_STATE_CRASHED",
+        "PLUGIN_STATE_STOPPING",
+        "PLUGIN_STATE_STOPPED",
+        "PLUGIN_STATE_FAILED"
+      ]
+    },
+    "PluginSurface": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "scope",
+          "type": "string"
+        },
+        {
+          "name": "placements",
+          "type": "string[]"
+        },
+        {
+          "name": "when",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "showCommand",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "provides",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "PluginWake": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "scope",
+          "type": "string"
+        },
+        {
+          "name": "args",
+          "type": "PluginWakeArg[]"
+        },
+        {
+          "name": "subscribeLine",
+          "type": "string"
+        }
+      ]
+    },
+    "PluginWakeArg": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "type",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "enumValues",
+          "type": "string[]"
+        },
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "context",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "Plugins": {
+      "fields": [
+        {
+          "name": "plugins",
+          "type": "PluginDetails[]"
+        },
+        {
+          "name": "pluginsDir",
+          "type": "string"
+        },
+        {
+          "name": "dataDir",
+          "type": "string"
         }
       ]
     },
@@ -4720,6 +5996,54 @@
         "REVIEWER_KIND_TEAM"
       ]
     },
+    "SDKRemoval": {
+      "fields": [
+        {
+          "name": "symbols",
+          "type": "string[]"
+        },
+        {
+          "name": "method",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "replacement",
+          "type": "string"
+        },
+        {
+          "name": "hint",
+          "type": "string"
+        },
+        {
+          "name": "stage",
+          "type": "SDKRemovalStage"
+        },
+        {
+          "name": "deprecated",
+          "type": "string"
+        },
+        {
+          "name": "retired",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "SDKRemovalStage": {
+      "values": [
+        "deprecated",
+        "retired"
+      ]
+    },
+    "SDKRemovals": {
+      "fields": [
+        {
+          "name": "removals",
+          "type": "SDKRemoval[]"
+        }
+      ]
+    },
     "SearchActivityState": {
       "fields": [
         {
@@ -5026,6 +6350,409 @@
           "type": "time",
           "optional": true
         }
+      ]
+    },
+    "SettingField": {
+      "fields": [
+        {
+          "name": "key",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "group",
+          "type": "string"
+        },
+        {
+          "name": "type",
+          "type": "SettingType"
+        },
+        {
+          "name": "defaultValue",
+          "type": "string"
+        },
+        {
+          "name": "options",
+          "type": "SettingOption[]"
+        },
+        {
+          "name": "min",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "restartRequired",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "userOnly",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "hidden",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "page",
+          "type": "string"
+        },
+        {
+          "name": "section",
+          "type": "string"
+        },
+        {
+          "name": "row",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "dependsOn",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "dependsOnValue",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "replaced",
+          "type": "SettingOption[]",
+          "optional": true
+        }
+      ]
+    },
+    "SettingGroup": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "SettingIssue": {
+      "fields": [
+        {
+          "name": "key",
+          "type": "string"
+        },
+        {
+          "name": "message",
+          "type": "string"
+        }
+      ]
+    },
+    "SettingOption": {
+      "fields": [
+        {
+          "name": "value",
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "example",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "replacement",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "SettingPage": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "sections",
+          "type": "SettingSection[]"
+        }
+      ]
+    },
+    "SettingSchema": {
+      "fields": [
+        {
+          "name": "groups",
+          "type": "SettingGroup[]"
+        },
+        {
+          "name": "fields",
+          "type": "SettingField[]"
+        },
+        {
+          "name": "pages",
+          "type": "SettingPage[]"
+        }
+      ]
+    },
+    "SettingSection": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "SettingType": {
+      "values": [
+        "SETTING_TYPE_UNSPECIFIED",
+        "SETTING_TYPE_STRING",
+        "SETTING_TYPE_INT",
+        "SETTING_TYPE_BOOL",
+        "SETTING_TYPE_ENUM",
+        "SETTING_TYPE_PATH",
+        "SETTING_TYPE_KEYBINDING"
+      ]
+    },
+    "SettingValue": {
+      "fields": [
+        {
+          "name": "key",
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "type": "string"
+        },
+        {
+          "name": "hidden",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "set",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "SettingValues": {
+      "fields": [
+        {
+          "name": "values",
+          "type": "SettingValue[]"
+        }
+      ]
+    },
+    "SettingsFileState": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "revision",
+          "type": "string"
+        },
+        {
+          "name": "loadError",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "issues",
+          "type": "SettingIssue[]"
+        },
+        {
+          "name": "restartPending",
+          "type": "string[]"
+        }
+      ]
+    },
+    "SkillEntry": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "SkillKind"
+        },
+        {
+          "name": "tier",
+          "type": "SkillTier"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "by",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "declaredVersion",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "lastUpdated",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "registry",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "keywords",
+          "type": "string[]"
+        },
+        {
+          "name": "skills",
+          "type": "string[]"
+        },
+        {
+          "name": "setupScript",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "state",
+          "type": "SkillEntryState"
+        },
+        {
+          "name": "installedVersion",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "updateVersion",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "SkillEntryState": {
+      "values": [
+        "SKILL_ENTRY_STATE_UNSPECIFIED",
+        "SKILL_ENTRY_STATE_NOT_INSTALLED",
+        "SKILL_ENTRY_STATE_ENABLED",
+        "SKILL_ENTRY_STATE_DISABLED"
+      ]
+    },
+    "SkillKind": {
+      "values": [
+        "SKILL_KIND_UNSPECIFIED",
+        "SKILL_KIND_PLUGIN",
+        "SKILL_KIND_SKILL"
+      ]
+    },
+    "SkillOffer": {
+      "fields": [
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "lastUpdated",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "commitSha",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "SkillSearchResult": {
+      "fields": [
+        {
+          "name": "entries",
+          "type": "SkillEntry[]"
+        },
+        {
+          "name": "total",
+          "type": "number"
+        }
+      ]
+    },
+    "SkillTier": {
+      "values": [
+        "SKILL_TIER_UNSPECIFIED",
+        "SKILL_TIER_ENTERPRISE",
+        "SKILL_TIER_COMMUNITY"
       ]
     },
     "SlashCommand": {
@@ -5383,6 +7110,282 @@
         {
           "name": "end",
           "type": "number"
+        }
+      ]
+    },
+    "Theme": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "scheme",
+          "type": "ThemeScheme"
+        },
+        {
+          "name": "user",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "selected",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "pair",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "createdBy",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "base",
+          "type": "ThemeBase"
+        },
+        {
+          "name": "overrides",
+          "type": "ThemeSlot[]"
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "history",
+          "type": "string[]"
+        }
+      ]
+    },
+    "ThemeBase": {
+      "fields": [
+        {
+          "name": "canvas",
+          "type": "string"
+        },
+        {
+          "name": "surface",
+          "type": "string"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "accent",
+          "type": "string"
+        },
+        {
+          "name": "success",
+          "type": "string"
+        },
+        {
+          "name": "warning",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string"
+        },
+        {
+          "name": "info",
+          "type": "string"
+        },
+        {
+          "name": "highlight",
+          "type": "string"
+        },
+        {
+          "name": "link",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "terminal",
+          "type": "ThemeTerminal"
+        }
+      ]
+    },
+    "ThemeContrast": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "checked",
+          "type": "boolean"
+        },
+        {
+          "name": "issues",
+          "type": "ThemeContrastGap[]"
+        },
+        {
+          "name": "stale",
+          "type": "ThemeStaleSlot[]"
+        }
+      ]
+    },
+    "ThemeContrastGap": {
+      "fields": [
+        {
+          "name": "slot",
+          "type": "string"
+        },
+        {
+          "name": "against",
+          "type": "string"
+        },
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "ratio",
+          "type": "number"
+        },
+        {
+          "name": "required",
+          "type": "number"
+        }
+      ]
+    },
+    "ThemeFileIssue": {
+      "fields": [
+        {
+          "name": "file",
+          "type": "string"
+        },
+        {
+          "name": "message",
+          "type": "string"
+        }
+      ]
+    },
+    "ThemePreference": {
+      "values": [
+        "system",
+        "dark",
+        "light"
+      ]
+    },
+    "ThemeScheme": {
+      "values": [
+        "dark",
+        "light"
+      ]
+    },
+    "ThemeSlot": {
+      "fields": [
+        {
+          "name": "slot",
+          "type": "string"
+        },
+        {
+          "name": "color",
+          "type": "string"
+        }
+      ]
+    },
+    "ThemeStaleSlot": {
+      "fields": [
+        {
+          "name": "slot",
+          "type": "string"
+        },
+        {
+          "name": "pinned",
+          "type": "string"
+        },
+        {
+          "name": "basis",
+          "type": "string"
+        },
+        {
+          "name": "derived",
+          "type": "string"
+        }
+      ]
+    },
+    "ThemeTerminal": {
+      "fields": [
+        {
+          "name": "foreground",
+          "type": "string"
+        },
+        {
+          "name": "cursor",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "cursorText",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "selection",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "ansi",
+          "type": "string[]"
+        }
+      ]
+    },
+    "Themes": {
+      "fields": [
+        {
+          "name": "scheme",
+          "type": "ThemePreference"
+        },
+        {
+          "name": "dark",
+          "type": "string"
+        },
+        {
+          "name": "light",
+          "type": "string"
+        },
+        {
+          "name": "themes",
+          "type": "Theme[]"
+        },
+        {
+          "name": "dir",
+          "type": "string"
+        },
+        {
+          "name": "issues",
+          "type": "ThemeFileIssue[]"
         }
       ]
     },
@@ -7126,6 +9129,79 @@
           "name": "errors",
           "type": "string[]",
           "optional": true
+        }
+      ]
+    },
+    "UpdateState": {
+      "values": [
+        "UPDATE_STATE_UNSPECIFIED",
+        "UPDATE_STATE_IDLE",
+        "UPDATE_STATE_AVAILABLE",
+        "UPDATE_STATE_DOWNLOADING",
+        "UPDATE_STATE_DOWNLOADED",
+        "UPDATE_STATE_INSTALLED",
+        "UPDATE_STATE_RESTART_REQUIRED",
+        "UPDATE_STATE_FAILED"
+      ]
+    },
+    "UpdateStatus": {
+      "fields": [
+        {
+          "name": "state",
+          "type": "UpdateState"
+        },
+        {
+          "name": "currentVersion",
+          "type": "string"
+        },
+        {
+          "name": "latestVersion",
+          "type": "string"
+        },
+        {
+          "name": "targetVersion",
+          "type": "string"
+        },
+        {
+          "name": "channel",
+          "type": "string"
+        },
+        {
+          "name": "enabled",
+          "type": "boolean"
+        },
+        {
+          "name": "disabledReason",
+          "type": "string"
+        },
+        {
+          "name": "releaseRepo",
+          "type": "string"
+        },
+        {
+          "name": "checking",
+          "type": "boolean"
+        },
+        {
+          "name": "lastCheckedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "lastCheckError",
+          "type": "string"
+        },
+        {
+          "name": "notesUrl",
+          "type": "string"
+        },
+        {
+          "name": "progress",
+          "type": "string"
+        },
+        {
+          "name": "failureReason",
+          "type": "string"
         }
       ]
     },

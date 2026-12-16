@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { HOME } from "./filesystem";
+import { Hub } from "./hub";
 import { goQuote } from "./invoke";
 import { CommandError } from "./world";
 import type { MockSettings } from "./settings";
@@ -34,6 +35,8 @@ function checkName(name: string): void {
 
 export class MockBackdrops {
   private images: MockBackdrop[] = [];
+  /** An image came or went (backdrop.Changed). */
+  readonly changes = new Hub<null>();
 
   constructor(private readonly settings: MockSettings) {
     settings.backdropExists = (name) => this.images.some((b) => b.name === name);
@@ -59,6 +62,7 @@ export class MockBackdrops {
       image = { name, size: BigInt(MOCK_ATTACHMENT_PNG.length), width: 48, height: 32, added: new Date() };
       this.images.push(image);
     }
+    this.changes.publish(null);
     this.settings.update({ "appearance.backdrop": "custom", "appearance.backdrop_file": name });
     return this.list().find((b) => b.name === name);
   }
@@ -70,6 +74,7 @@ export class MockBackdrops {
     if (Buffer.byteLength(path) >= 1024) throw new ConnectError(`backdrop: remove ${name}: remove ${path}: file name too long`, Code.Internal);
     if (!this.images.some((b) => b.name === name)) throw new CommandError("notfound", `not found: backdrop ${goQuote(name)}`);
     this.images = this.images.filter((b) => b.name !== name);
+    this.changes.publish(null);
     if (this.settings.value("appearance.backdrop_file") !== name) return;
     const partial: Record<string, string> = { "appearance.backdrop_file": "" };
     if (this.settings.value("appearance.backdrop") === "custom") partial["appearance.backdrop"] = "forest";

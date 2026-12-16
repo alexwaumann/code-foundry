@@ -18,6 +18,8 @@ export type WatchName =
   | "action.run.get"
   | "action.run.output"
   | "action.runs"
+  | "backdrop.list"
+  | "daemon.capabilities"
   | "dictation.session"
   | "dictation.status"
   | "ember.archive.list"
@@ -38,6 +40,14 @@ export type WatchName =
   | "git.worktree"
   | "git.worktrees"
   | "memory.get"
+  | "notification.get"
+  | "notification.list"
+  | "plugin.browse"
+  | "plugin.environment"
+  | "plugin.get"
+  | "plugin.installs"
+  | "plugin.list"
+  | "plugin.logs"
   | "pr.branch"
   | "pr.checks"
   | "pr.dashboard"
@@ -51,9 +61,18 @@ export type WatchName =
   | "search.activity"
   | "search.get"
   | "search.recent"
+  | "settings.file"
+  | "settings.get"
+  | "settings.schema"
+  | "skill.installed"
+  | "skill.registries"
+  | "skill.search"
   | "terminal.get"
   | "terminal.list"
   | "terminal.text"
+  | "theme.check"
+  | "theme.get"
+  | "theme.list"
   | "thread.agents"
   | "thread.checkouts"
   | "thread.commands"
@@ -65,6 +84,7 @@ export type WatchName =
   | "thread.subscriptions"
   | "thread.transcript"
   | "thread.usage"
+  | "update.get"
   | "workspace.get"
   | "workspace.list";
 
@@ -76,6 +96,9 @@ export type PrefetchName =
   | "action.run.get"
   | "action.run.output"
   | "action.runs"
+  | "backdrop.list"
+  | "backdrop.read"
+  | "daemon.capabilities"
   | "dictation.session"
   | "dictation.status"
   | "ember.archive.list"
@@ -97,6 +120,14 @@ export type PrefetchName =
   | "git.worktree"
   | "git.worktrees"
   | "memory.get"
+  | "notification.get"
+  | "notification.list"
+  | "plugin.browse"
+  | "plugin.environment"
+  | "plugin.get"
+  | "plugin.installs"
+  | "plugin.list"
+  | "plugin.logs"
   | "pr.branch"
   | "pr.checks"
   | "pr.dashboard"
@@ -112,9 +143,18 @@ export type PrefetchName =
   | "search.activity"
   | "search.get"
   | "search.recent"
+  | "settings.file"
+  | "settings.get"
+  | "settings.schema"
+  | "skill.installed"
+  | "skill.registries"
+  | "skill.search"
   | "terminal.get"
   | "terminal.list"
   | "terminal.text"
+  | "theme.check"
+  | "theme.get"
+  | "theme.list"
   | "thread.agents"
   | "thread.checkouts"
   | "thread.commands"
@@ -126,6 +166,7 @@ export type PrefetchName =
   | "thread.subscriptions"
   | "thread.transcript"
   | "thread.usage"
+  | "update.get"
   | "workspace.get"
   | "workspace.list";
 
@@ -161,6 +202,14 @@ export interface ReadTypes {
     /** The project's id, as project.list gives it. Every project's if left out. */
     projectId?: string;
   }, ActionRunsResult];
+  /** The pictures the user added as backdrops. The setting appearance.backdrop_file names the one in use. */
+  "backdrop.list": [Record<string, never>, Backdrops];
+  /** One of those pictures, up to 1 MiB at a time. */
+  "backdrop.read": [{
+    name: string;
+    /** The byte to begin at: the next of the part before. */
+    offset?: number;
+  }, BackdropPart];
   /** The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins. */
   "checkout.skills": [{
     /** The paths of checkouts, as git.worktrees gives them, up to 16. One that is gone is passed over. */
@@ -172,6 +221,10 @@ export interface ReadTypes {
   "companion.status": [{
     task: string;
   }, CompanionState];
+  /** What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.installed, and settings in settings.schema. */
+  "daemon.capabilities": [Record<string, never>, Capabilities];
+  /** The version of Code Foundry that runs, and its source. */
+  "daemon.version": [Record<string, never>, DaemonVersion];
   /** What the user dictates, phrase by phrase, wherever it goes. After a session ends it stays here until the next one begins or the app's daemon restarts. */
   "dictation.session": [Record<string, never>, DictationTranscript];
   /** Whether dictation can be used, and what with: the model, the microphones and the permission of macOS. While the model is downloaded model.download moves often: select what you show. */
@@ -404,6 +457,42 @@ export interface ReadTypes {
   }, ProjectWorktrees];
   /** The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files. */
   "memory.get": [Record<string, never>, AppMemory];
+  /** One notification, as notification.list has it. A closed one is kept for 30 days. */
+  "notification.get": [{
+    id: string;
+  }, Notification];
+  /** The bell's notifications: those it shows, and those that are snoozed or wait for their time. */
+  "notification.list": [{
+    /** How many of the closed ones to give as well, at most 500. None if left out. */
+    closed?: number;
+  }, Notifications];
+  /** The plugins that the registries offer, and how each stands to the installed one. The app reads a registry again after an hour, when somebody asks. */
+  "plugin.browse": [Record<string, never>, PluginCatalog];
+  /** What plugins add to the environment of new threads. Of the variables it gives the names, never the values, which can be tokens. */
+  "plugin.environment": [{
+    /** One plugin. Every one that adds something if left out. */
+    name?: string;
+  }, PluginEnvironmentList];
+  /** One installed plugin, as plugin.list has it. */
+  "plugin.get": [{
+    /** As plugin.list gives it. */
+    name: string;
+  }, PluginDetails];
+  /** The installs and updates of plugins that run, with their progress, and the last 20 that ended since the app started. */
+  "plugin.installs": [Record<string, never>, PluginInstallList];
+  /** The installed plugins: their version, how each runs, its update, and the commands, surfaces and wakes it adds. */
+  "plugin.list": [Record<string, never>, Plugins];
+  /** The newest lines of a plugin's log. The app keeps the last 1000. A watch gives the newest ones again when there are more, at most ten times a second. The text is the plugin's own, and the app does not look for secrets in it. */
+  "plugin.logs": [{
+    /** The plugin, as plugin.list gives it. */
+    name: string;
+    /** How many lines: 200 if left out, 1000 at most. There are fewer when they are long. */
+    limit?: number;
+    /** Only lines from before the one with this seq, to read further back: the seq of the first line that you have. */
+    before?: number;
+  }, PluginLog];
+  /** The calls of the plugin SDK that are on their way out, and what to use instead. Only another version of the app changes it. */
+  "plugin.removals": [Record<string, never>, SDKRemovals];
   /** The user's pull requests for one branch of a repository. */
   "pr.branch": [{
     /** owner/name */
@@ -506,6 +595,33 @@ export interface ReadTypes {
   }, SearchEntry];
   /** The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show. */
   "search.recent": [Record<string, never>, SearchHistory];
+  /** The settings file: where it is, what in it could not be used, and which settings wait for a restart. revision moves with every setting, so select the others in a watch that stays open. */
+  "settings.file": [Record<string, never>, SettingsFileState];
+  /** The settings as they apply, defaults included: those named in keys, or all. A watch with keys hears only when one of those changed. */
+  "settings.get": [{
+    /** Such as appearance.theme. Every setting if left out. One that does not exist is the error not-found. */
+    keys?: string[];
+  }, SettingValues];
+  /** What each setting is: its title, type, default and allowed values, and where the settings page shows it. It changes when a plugin's commands or the user's themes come or go. */
+  "settings.schema": [{
+    /** Such as appearance.theme. Every setting if left out. One that does not exist is the error not-found. */
+    keys?: string[];
+  }, SettingSchema];
+  /** The skills and Claude Code plugins on this Mac, with the update each has. */
+  "skill.installed": [Record<string, never>, InstalledSkills];
+  /** The marketplaces that Claude Code has. readAt moves about once an hour. */
+  "skill.registries": [Record<string, never>, MarketplaceList];
+  /** A search of what the marketplaces offer, best match first. It searches what the app read last. */
+  "skill.search": [{
+    /** Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out. */
+    query?: string;
+    kind?: SkillKind;
+    tier?: SkillTier;
+    /** 50 if left out, 500 at most. */
+    limit?: number;
+    /** How many matches to skip. */
+    offset?: number;
+  }, SkillSearchResult];
   /** One terminal. */
   "terminal.get": [TerminalTarget, Terminal];
   /** The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret. */
@@ -521,6 +637,18 @@ export interface ReadTypes {
     /** Joins the rows of a line that was too long for the terminal, so that a path or a message is in one piece. */
     unwrap?: boolean;
   }, TerminalRows];
+  /** Which colors of one of the user's themes are hard to read. The app checks a theme when its file changes and a window is open. Until then checked is false, and a watch hears when it is. */
+  "theme.check": [{
+    /** As theme.list gives it, such as github-dark. */
+    id: string;
+  }, ThemeContrast];
+  /** One color theme, as theme.list has it. */
+  "theme.get": [{
+    /** As theme.list gives it, such as github-dark. */
+    id: string;
+  }, Theme];
+  /** The color themes, the app's own and the user's, with their colors, and which are in use. */
+  "theme.list": [Record<string, never>, Themes];
   /** The subagents a thread has started, those of its subagents among them, the oldest first. While one runs, its activity, contextTokens, toolUses and durationMs change up to once a second. */
   "thread.agents": [{
     /** The thread's id. A plugin's page in a thread's tab has it from its view. */
@@ -650,6 +778,8 @@ export interface ReadTypes {
     /** YYYY-MM-DD in UTC: only what was used on that day and later. */
     since?: string;
   }, UsageReport];
+  /** Whether there is a newer Code Foundry, and how far its download is. progress moves several times a second during one, so leave it out of select if you do not show it. */
+  "update.get": [Record<string, never>, UpdateStatus];
   /** One workspace. A watch of it is not woken by the others. */
   "workspace.get": [{
     /** The workspace's id, as workspace.list gives it. */
@@ -978,6 +1108,35 @@ export interface ActionRunsResult {
   runs: ActionRun[];
 }
 
+/** Backdrops is backdrop.list's result. */
+export interface Backdrops {
+  /** Oldest first. */
+  backdrops: Backdrop[];
+}
+
+/** Backdrop is a picture the user added. */
+export interface Backdrop {
+  /** Its file's name, made from the contents. backdrop.read takes it. */
+  name: string;
+  /** In bytes. */
+  size: string;
+  /** In pixels. 0 if the file does not say. */
+  width: number;
+  height: number;
+  addedAt?: string;
+}
+
+/** BackdropPart is backdrop.read's result. */
+export interface BackdropPart {
+  mimeType: string;
+  /** Of the whole picture, in bytes. */
+  size: number;
+  /** As base64. */
+  data: string;
+  /** The offset of the next part. Left out in the last one. */
+  next?: number;
+}
+
 /** CheckoutSkillList is checkout.skills's result. */
 export interface CheckoutSkillList {
   /** By checkout, then the user's, each by name. */
@@ -1011,6 +1170,63 @@ export interface ComposerStaged {
   staged: boolean;
   /** The id of the thread whose composer it was for. */
   thread: string;
+}
+
+/** Capabilities is daemon.capabilities' result. */
+export interface Capabilities {
+  /** Every command, also those of plugins, by category. Most buttons and menu items run one. */
+  commands: CapabilityCommand[];
+  /** The app's main pages. */
+  pages: CapabilityView[];
+  /** What opens as a tab beside a thread. */
+  panels: CapabilityView[];
+  /** What the app draws of a thread's reply. */
+  rendering: CapabilityNote[];
+  /** The skills that Code Foundry gives every thread. */
+  skills: CapabilitySkill[];
+}
+
+/** CapabilityCommand is a command of the app. */
+export interface CapabilityCommand {
+  name: string;
+  title: string;
+  category: string;
+}
+
+/** CapabilityView is something the app shows, and the command that opens it. */
+export interface CapabilityView {
+  name: string;
+  command: string;
+  description: string;
+}
+
+/** CapabilityNote is one thing the app draws. */
+export interface CapabilityNote {
+  name: string;
+  description: string;
+}
+
+/** CapabilitySkill is a skill that comes with the app. */
+export interface CapabilitySkill {
+  name: string;
+  purpose: string;
+  /** Its SKILL.md. */
+  path: string;
+}
+
+/** DaemonVersion is daemon.version's result. */
+export interface DaemonVersion {
+  /** dev for a build from source. */
+  version: string;
+  /** What it was built from. */
+  commit?: string;
+  goVersion: string;
+  /** That commit's source on the web, or the repository. */
+  sourceUrl: string;
+  /** The tag or commit of that. */
+  sourceRef?: string;
+  /** The path of the page the app shows first. */
+  welcomePage: string;
 }
 
 /** DictationTranscript is dictation.session's result. */
@@ -2220,6 +2436,385 @@ export interface MemoryEntry {
 /** MemoryLeftOut is why an entry is not given to threads. */
 export type MemoryLeftOut = "too_long" | "entries" | "bytes";
 
+/** Notification is one in the bell. */
+export interface Notification {
+  id: string;
+  /** The plugin that posted it, or command. */
+  source: string;
+  /** The source's own name for it. There is one notification for each. */
+  key: string;
+  level: NotificationLevel;
+  timeSensitive?: boolean;
+  title: string;
+  body?: string;
+  /** The thread it is about. */
+  threadId?: string;
+  /** Its buttons, the main one first. */
+  actions: NotificationAction[];
+  /** Dismissed, withdrawn and resolved ones are closed. */
+  status: NotificationStatus;
+  /** The user saw it since it last arrived. */
+  seen?: boolean;
+  /** When its source wanted it shown, if not at once. */
+  showAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  /** When it was last shown anew. Left out before that. */
+  arrivedAt?: string;
+  snoozedUntil?: string;
+}
+
+/** NotificationLevel is how bad it is. */
+export type NotificationLevel = "NOTIFICATION_LEVEL_UNSPECIFIED" | "NOTIFICATION_LEVEL_INFO" | "NOTIFICATION_LEVEL_WARNING" | "NOTIFICATION_LEVEL_ERROR";
+
+/** NotificationAction is a button of a notification. */
+export interface NotificationAction {
+  label: string;
+  /** Pressing it closes the notification. */
+  resolves?: boolean;
+  /** command runs a command of the source plugin, send gives a thread a message, start begins a thread, open opens a link. */
+  kind: NotificationActionKind;
+  command?: string;
+  /** The command's arguments, by name. */
+  args?: NameValue[];
+  /** The thread that gets the text. */
+  threadId?: string;
+  text?: string;
+  /** What the new thread begins with. */
+  prompt?: string;
+  /** The new thread's project, if it has one. */
+  projectId?: string;
+  url?: string;
+}
+
+/** NotificationActionKind is what a notification's button does. */
+export type NotificationActionKind = "command" | "send" | "start" | "open" | "other";
+
+/** NameValue is one entry of a list of names with their values. */
+export interface NameValue {
+  name: string;
+  value: string;
+}
+
+/** NotificationStatus is where a notification is. */
+export type NotificationStatus = "NOTIFICATION_STATUS_UNSPECIFIED" | "NOTIFICATION_STATUS_SHOWN" | "NOTIFICATION_STATUS_SNOOZED" | "NOTIFICATION_STATUS_SCHEDULED" | "NOTIFICATION_STATUS_DISMISSED" | "NOTIFICATION_STATUS_WITHDRAWN" | "NOTIFICATION_STATUS_RESOLVED";
+
+/** Notifications is notification.list's result. */
+export interface Notifications {
+  /** Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first. */
+  notifications: Notification[];
+  /** How many are shown that the user has not seen. */
+  unseen: number;
+  /** How many of those shown are time-sensitive. */
+  timeSensitive: number;
+  /** The latest change first. Empty unless asked for. */
+  closed: Notification[];
+}
+
+/** PluginCatalog is plugin.browse's result. */
+export interface PluginCatalog {
+  /** By name. */
+  entries: PluginOffer[];
+  registries: PluginRegistry[];
+  /** This Mac's, such as darwin/arm64. */
+  platform: string;
+}
+
+/** PluginOffer is a plugin that can be installed. */
+export interface PluginOffer {
+  /** plugin.get has the installed one of this name. */
+  name: string;
+  displayName: string;
+  description: string;
+  /** owner/name on GitHub. */
+  repo?: string;
+  version: string;
+  protocol: number;
+  /** The address of the registry, or the app's name for one that comes with it. */
+  registry: string;
+  /** It comes with the app. */
+  bundled?: boolean;
+  /** There is a build for this Mac. */
+  available: boolean;
+  /** OTHER_SOURCE: one of this name is installed from somewhere else. */
+  relation: PluginRelation;
+  updateAvailable?: boolean;
+  /** Where, if relation is OTHER_SOURCE. */
+  installedFrom?: string;
+  minHostVersion?: string;
+  /** This Code Foundry is too old for it. */
+  needsHost?: PluginHostNeed;
+  /** Its builds. */
+  artifacts: PluginArtifact[];
+}
+
+/** PluginRelation is how a plugin on offer stands to the installed one. */
+export type PluginRelation = "PLUGIN_INDEX_RELATION_UNSPECIFIED" | "PLUGIN_INDEX_RELATION_NOT_INSTALLED" | "PLUGIN_INDEX_RELATION_INSTALLED" | "PLUGIN_INDEX_RELATION_UPDATE" | "PLUGIN_INDEX_RELATION_DEV" | "PLUGIN_INDEX_RELATION_OTHER_SOURCE";
+
+/** PluginHostNeed is a version of a plugin that needs a newer Code Foundry. */
+export interface PluginHostNeed {
+  version: string;
+  minHostVersion: string;
+  /** The one that runs. */
+  hostVersion: string;
+}
+
+/** PluginArtifact is a build of a plugin. */
+export interface PluginArtifact {
+  platform: string;
+  url: string;
+  sha256: string;
+}
+
+/** PluginRegistry is a registry as it was last read. */
+export interface PluginRegistry {
+  url: string;
+  fetchedAt?: string;
+  /** This is what the app had from before. */
+  cached?: boolean;
+  error?: string;
+  /** How many it lists. */
+  plugins: number;
+  /** What in it could not be used. */
+  issues: string[];
+}
+
+/** PluginEnvironmentList is plugin.environment's result. */
+export interface PluginEnvironmentList {
+  /** By plugin. Empty for a plugin that adds nothing. */
+  environments: PluginEnvironment[];
+}
+
+/** PluginEnvironment is what one plugin adds to new threads. */
+export interface PluginEnvironment {
+  plugin: string;
+  /** The names alone. */
+  variables: string[];
+  /** Folders put before the others in PATH. */
+  pathPrepend: string[];
+  /** Folders that Claude may work in as well. */
+  addDirs: string[];
+  /** The ids of the projects whose threads get it. Empty for all. */
+  projects: string[];
+  /** Threads without a project get it as well. */
+  noProject?: boolean;
+  /** What was refused, and why. */
+  issues: string[];
+  updatedAt?: string;
+}
+
+/** PluginDetails is an installed plugin. */
+export interface PluginDetails {
+  name: string;
+  displayName: string;
+  version: string;
+  description: string;
+  /** CRASHED is tried again at nextRestartAt. FAILED is not. */
+  state: PluginState;
+  enabled: boolean;
+  /** The user has not agreed to it yet, so it cannot run. */
+  needsConsent: boolean;
+  /** What the user is asked. */
+  consentText?: string;
+  consentedAt?: string;
+  lastError: string;
+  /** What is wrong with its manifest. */
+  issues: string[];
+  startedAt?: string;
+  nextRestartAt?: string;
+  /** How often it crashed since the user last turned it on. */
+  restarts: number;
+  /** Of its process, while it has one. */
+  pid?: number;
+  updateAvailable: boolean;
+  updateVersion: string;
+  updateRegistry?: string;
+  /** A newer version that this Code Foundry is too old for. */
+  heldUpdate?: PluginHostNeed;
+  commands: PluginCommand[];
+  surfaces: PluginSurface[];
+  /** The events that a thread can wait for. */
+  wakes: PluginWake[];
+  /** Where it came from. Left out if somebody put it in the folder. */
+  install?: PluginInstallSource;
+  dir: string;
+  logPath: string;
+  /** It is a link to a folder that somebody works in. */
+  dev?: boolean;
+  devPath?: string;
+  /** It is built again when a file there changes. */
+  devWatch?: boolean;
+  devBuild?: PluginDevBuild;
+  /** Of the plugin SDK that it was built with. 0 until it ran. */
+  protocol: number;
+  /** Of the plugin SDK, as it said when it started. */
+  capabilities: string[];
+  /** The oldest Code Foundry it runs on. */
+  minHostVersion?: string;
+  /** Its tabs go on while they are hidden. */
+  backgroundTabs?: boolean;
+}
+
+/** PluginState is how a plugin runs. */
+export type PluginState = "PLUGIN_STATE_UNSPECIFIED" | "PLUGIN_STATE_DISABLED" | "PLUGIN_STATE_STARTING" | "PLUGIN_STATE_RUNNING" | "PLUGIN_STATE_CRASHED" | "PLUGIN_STATE_STOPPING" | "PLUGIN_STATE_STOPPED" | "PLUGIN_STATE_FAILED";
+
+/** PluginCommand is a command that a plugin adds. */
+export interface PluginCommand {
+  /** Its whole name: plugin.<plugin>.<command>. */
+  name: string;
+  title: string;
+  description?: string;
+}
+
+/** PluginSurface is a tab or a page that a plugin adds. */
+export interface PluginSurface {
+  id: string;
+  title: string;
+  icon?: string;
+  /** What each is about: global, thread, project, worktree or pr, for example. */
+  scope: string;
+  placements: string[];
+  /** The condition under which it is offered. */
+  when?: string;
+  /** The command that opens it. */
+  showCommand: string;
+  /** Its whole name: plugin.<plugin>.<id>. */
+  kind: string;
+  /** The app's view that it can stand in for. */
+  provides?: string;
+}
+
+/** PluginWake is an event of a plugin that a thread can wait for. */
+export interface PluginWake {
+  name: string;
+  title: string;
+  description?: string;
+  /** global, thread, pr or project. */
+  scope: string;
+  args: PluginWakeArg[];
+  /** The shortest command that waits for it. */
+  subscribeLine: string;
+}
+
+/** PluginWakeArg is an argument of such an event. */
+export interface PluginWakeArg {
+  name: string;
+  /** string, int, bool, enum or duration. */
+  type: string;
+  description?: string;
+  required?: boolean;
+  enumValues: string[];
+  defaultValue?: string;
+  /** thread, pr or project: it is the waiting thread's if it is left out. */
+  context?: string;
+}
+
+/** PluginInstallSource is where a plugin came from. */
+export interface PluginInstallSource {
+  /** registry, github, path or bundled. */
+  kind: string;
+  /** The registry's address, owner/repo, or the folder. */
+  source: string;
+  version: string;
+  sha256?: string;
+  installedAt?: string;
+}
+
+/** PluginDevBuild is the build of a plugin that somebody works on. */
+export interface PluginDevBuild {
+  command: string;
+  /** UNSPECIFIED: not built yet. */
+  state: PluginDevBuildState;
+  /** -1 if it did not start or took too long. */
+  exitCode?: number;
+  finishedAt?: string;
+}
+
+/** PluginDevBuildState is how a plugin's last build went. */
+export type PluginDevBuildState = "PLUGIN_DEV_BUILD_STATE_UNSPECIFIED" | "PLUGIN_DEV_BUILD_STATE_RUNNING" | "PLUGIN_DEV_BUILD_STATE_OK" | "PLUGIN_DEV_BUILD_STATE_FAILED";
+
+/** PluginInstallList is plugin.installs' result. */
+export interface PluginInstallList {
+  /** The one that moved last first. */
+  installs: PluginInstall[];
+}
+
+/** PluginInstall is one install or update. */
+export interface PluginInstall {
+  /** What was asked for: a plugin's name, owner/repo or a folder. */
+  ref: string;
+  /** The plugin, once that is known. */
+  name?: string;
+  version?: string;
+  /** DONE and FAILED ended it. */
+  phase: PluginInstallPhase;
+  /** The phase in words, or why it failed. */
+  message: string;
+  /** How much is downloaded, if that is known. */
+  bytes?: number;
+  updatedAt?: string;
+}
+
+/** PluginInstallPhase is what an install is at. */
+export type PluginInstallPhase = "PLUGIN_INSTALL_PHASE_UNSPECIFIED" | "PLUGIN_INSTALL_PHASE_RESOLVING" | "PLUGIN_INSTALL_PHASE_DOWNLOADING" | "PLUGIN_INSTALL_PHASE_VERIFYING" | "PLUGIN_INSTALL_PHASE_EXTRACTING" | "PLUGIN_INSTALL_PHASE_INSTALLING" | "PLUGIN_INSTALL_PHASE_DONE" | "PLUGIN_INSTALL_PHASE_FAILED";
+
+/** Plugins is plugin.list's result. */
+export interface Plugins {
+  /** By name. */
+  plugins: PluginDetails[];
+  /** Where they are installed. */
+  pluginsDir: string;
+  /** Where each has a folder of its own for its data. */
+  dataDir: string;
+}
+
+/** PluginLog is plugin.logs' result. */
+export interface PluginLog {
+  /** Oldest first. */
+  lines: PluginLogLine[];
+  /** The app has lines from before these. */
+  earlier?: boolean;
+  /** The log file, which goes back further. */
+  path: string;
+}
+
+/** PluginLogLine is one line of a plugin's log. */
+export interface PluginLogLine {
+  /** Grows by one a line, and starts at 1 again when the app's daemon does. */
+  seq: number;
+  time?: string;
+  /** log and stderr are the plugin's, build is its build's, host is the app's. */
+  source: string;
+  /** Of a log line: debug, info, warn or error. */
+  level?: string;
+  text: string;
+}
+
+/** SDKRemovals is plugin.removals' result. */
+export interface SDKRemovals {
+  /** Oldest first. */
+  removals: SDKRemoval[];
+}
+
+/** SDKRemoval is a call of the plugin SDK that is on its way out. */
+export interface SDKRemoval {
+  /** What in the SDK it is about, the call first. */
+  symbols: string[];
+  /** The method of the protocol. */
+  method?: string;
+  replacement: string;
+  /** How to move. */
+  hint: string;
+  /** deprecated still works. retired does nothing. */
+  stage: SDKRemovalStage;
+  /** The day, as YYYY-MM-DD. */
+  deprecated: string;
+  retired?: string;
+}
+
+/** SDKRemovalStage is how far a removal is. */
+export type SDKRemovalStage = "deprecated" | "retired";
+
 /** MergeMethod is how to merge. */
 export type MergeMethod = "merge" | "squash" | "rebase";
 
@@ -2776,6 +3371,254 @@ export interface SearchHistory {
   entries: SearchEntry[];
 }
 
+/** SettingsFileState is settings.file's result. */
+export interface SettingsFileState {
+  path: string;
+  /** Grows with every change of a setting while the app runs. */
+  revision: string;
+  /** Why the file could not be read. The last settings that could be stay in effect. */
+  loadError?: string;
+  /** What in the file is not used: values that are not allowed and keys that nothing knows. */
+  issues: SettingIssue[];
+  /** The keys of settings that changed and apply only once the app's daemon restarts. */
+  restartPending: string[];
+}
+
+/** SettingIssue is why one line of the settings file is not used. */
+export interface SettingIssue {
+  key: string;
+  message: string;
+}
+
+/** SettingValues is settings.get's result. */
+export interface SettingValues {
+  /** By key. */
+  values: SettingValue[];
+}
+
+/** SettingValue is one setting as it applies. */
+export interface SettingValue {
+  key: string;
+  /** As text: a number in decimal, a switch as true or false. Empty if hidden. */
+  value: string;
+  /** It holds a password, a token or a key, which no read gives. set says whether there is one. */
+  hidden?: boolean;
+  /** Only with hidden: it has a value. */
+  set?: boolean;
+}
+
+/** SettingSchema is settings.schema's result. */
+export interface SettingSchema {
+  /** The tables of the settings file. */
+  groups: SettingGroup[];
+  /** The settings, in the order of the settings page. */
+  fields: SettingField[];
+  /** The settings page's own pages. */
+  pages: SettingPage[];
+}
+
+/** SettingGroup is a table of the settings file. */
+export interface SettingGroup {
+  id: string;
+  title: string;
+  description?: string;
+}
+
+/** SettingField is one setting. */
+export interface SettingField {
+  key: string;
+  title: string;
+  description?: string;
+  /** The id of its group. */
+  group: string;
+  type: SettingType;
+  defaultValue: string;
+  /** The values of an enum. The empty one means no preference. */
+  options: SettingOption[];
+  /** The least a number may be. */
+  min?: number;
+  /** The most. 0, with min 0, is no limit. */
+  max?: number;
+  unit?: string;
+  placeholder?: string;
+  /** A change applies once the app's daemon restarts. */
+  restartRequired?: boolean;
+  /** Only the user changes it, in the settings page. */
+  userOnly?: boolean;
+  /** It holds a password, a token or a key, so settings.get says only whether it is set. */
+  hidden?: boolean;
+  /** The id of the page that shows it. */
+  page: string;
+  /** The id of its section there. */
+  section: string;
+  /** Settings of a section with the same row stand side by side. */
+  row?: string;
+  /** The key of the setting that turns this one on. */
+  dependsOn?: string;
+  /** What that one has to be. Left out, it is a switch that has to be on. */
+  dependsOnValue?: string;
+  /** Values it no longer takes. replacement is what each reads as now. */
+  replaced?: SettingOption[];
+}
+
+/** SettingType is what a setting's text stands for. */
+export type SettingType = "SETTING_TYPE_UNSPECIFIED" | "SETTING_TYPE_STRING" | "SETTING_TYPE_INT" | "SETTING_TYPE_BOOL" | "SETTING_TYPE_ENUM" | "SETTING_TYPE_PATH" | "SETTING_TYPE_KEYBINDING";
+
+/** SettingOption is a value that a setting can have, or could. */
+export interface SettingOption {
+  value: string;
+  /** Its name in the app, if that is not the value. */
+  label?: string;
+  description?: string;
+  example?: string;
+  replacement?: string;
+}
+
+/** SettingPage is one page of the settings page. */
+export interface SettingPage {
+  id: string;
+  title: string;
+  description?: string;
+  sections: SettingSection[];
+}
+
+/** SettingSection is a part of one of those. */
+export interface SettingSection {
+  id: string;
+  title?: string;
+  description?: string;
+}
+
+/** InstalledSkills is skill.installed's result. */
+export interface InstalledSkills {
+  /** By name. */
+  installed: InstalledSkill[];
+  /** Why Claude Code's plugins could not be listed. Those here are from the last time they could. */
+  pluginsError?: string;
+}
+
+/** InstalledSkill is a skill or a Claude Code plugin on this Mac. */
+export interface InstalledSkill {
+  /** name@marketplace for a plugin, the name for a skill. */
+  id: string;
+  kind: SkillKind;
+  name: string;
+  /** LOCAL: a folder that Code Foundry did not install. MISSING: one that it did, and that is gone. */
+  state: InstalledSkillState;
+  enabled?: boolean;
+  /** The marketplace it came from. */
+  registry?: string;
+  /** Its folder there. */
+  path?: string;
+  tier: SkillTier;
+  description?: string;
+  by?: string;
+  /** A skill's is the day of its last commit, as YYYYMMDD. */
+  version?: string;
+  lastUpdated?: string;
+  /** Where it is on disk. */
+  dir?: string;
+  /** A plugin's: user, project or local. */
+  scope?: string;
+  /** The names of a plugin's skills. */
+  skills: string[];
+  /** Relative to dir. */
+  setupScript?: string;
+  /** That script has not run as it is now. */
+  needsSetup?: boolean;
+  /** The marketplace's newer version, if it has one. */
+  update?: SkillOffer;
+}
+
+/** SkillKind is what sort of thing it is. */
+export type SkillKind = "SKILL_KIND_UNSPECIFIED" | "SKILL_KIND_PLUGIN" | "SKILL_KIND_SKILL";
+
+/** InstalledSkillState is how an installed one stands to its marketplace. */
+export type InstalledSkillState = "INSTALLED_SKILL_STATE_UNSPECIFIED" | "INSTALLED_SKILL_STATE_INSTALLED" | "INSTALLED_SKILL_STATE_LOCAL" | "INSTALLED_SKILL_STATE_MISSING";
+
+/** SkillTier is who stands behind it. UNSPECIFIED is a public marketplace's. */
+export type SkillTier = "SKILL_TIER_UNSPECIFIED" | "SKILL_TIER_ENTERPRISE" | "SKILL_TIER_COMMUNITY";
+
+/** SkillOffer is a newer version. */
+export interface SkillOffer {
+  version: string;
+  lastUpdated?: string;
+  commitSha?: string;
+}
+
+/** MarketplaceList is skill.registries' result. */
+export interface MarketplaceList {
+  registries: Marketplace[];
+  /** Why they could not be listed. Those here are from the last time they could. */
+  error?: string;
+  /** The one the app proposes when there is none. */
+  expectedMarketplace: string;
+}
+
+/** Marketplace is one that Claude Code has. */
+export interface Marketplace {
+  name: string;
+  /** github, git or directory, for example. */
+  source: string;
+  /** owner/name on GitHub. */
+  repo?: string;
+  /** Without a user name or a password, if it has one. */
+  url?: string;
+  ref?: string;
+  /** Its checkout on this Mac. */
+  dir: string;
+  owner?: string;
+  /** How many it offers. */
+  plugins: number;
+  /** How many it offers outside of plugins. */
+  skills: number;
+  /** The checkout has no history, so every date is that of its last commit. */
+  shallow?: boolean;
+  readAt?: string;
+  /** When it was last updated from its source since the app started. */
+  refreshedAt?: string;
+  /** Why reading it failed. What it offers is then from before. */
+  error?: string;
+  /** What was left out of it, and why. */
+  issues: string[];
+}
+
+/** SkillSearchResult is skill.search's result. */
+export interface SkillSearchResult {
+  entries: SkillEntry[];
+  /** How many match altogether. */
+  total: number;
+}
+
+/** SkillEntry is a skill or a plugin that a marketplace offers. */
+export interface SkillEntry {
+  kind: SkillKind;
+  tier: SkillTier;
+  name: string;
+  description?: string;
+  by?: string;
+  /** A skill's is the day of its last commit, as YYYYMMDD. */
+  version?: string;
+  /** What a skill itself says its version is. */
+  declaredVersion?: string;
+  lastUpdated?: string;
+  /** The marketplace's name. */
+  registry: string;
+  /** Its folder there. A plugin from another repository has none. */
+  path?: string;
+  keywords: string[];
+  /** The names of a plugin's skills. */
+  skills: string[];
+  setupScript?: string;
+  state: SkillEntryState;
+  installedVersion?: string;
+  /** The version that an update would bring. */
+  updateVersion?: string;
+}
+
+/** SkillEntryState is how one on offer stands to what is installed. */
+export type SkillEntryState = "SKILL_ENTRY_STATE_UNSPECIFIED" | "SKILL_ENTRY_STATE_NOT_INSTALLED" | "SKILL_ENTRY_STATE_ENABLED" | "SKILL_ENTRY_STATE_DISABLED";
+
 /** TerminalTarget names one terminal. */
 export interface TerminalTarget {
   /** The terminal's id, as terminal.list gives it. */
@@ -2855,6 +3698,131 @@ export interface TerminalRows {
   end: number;
   /** How many rows it keeps, its screen among them. Rows get other numbers when old ones are dropped, the terminal is cleared or it gets another width. */
   total: number;
+}
+
+/** ThemeContrast is theme.check's result. */
+export interface ThemeContrast {
+  id: string;
+  /** The version of the theme that this is about. */
+  version: string;
+  /** False until the app has checked this version. issues and stale are then empty and mean nothing. */
+  checked: boolean;
+  /** The pairs of colors that are too close. */
+  issues: ThemeContrastGap[];
+  /** The overrides whose color would no longer be the one they replaced. */
+  stale: ThemeStaleSlot[];
+}
+
+/** ThemeContrastGap is two colors that are too close. */
+export interface ThemeContrastGap {
+  slot: string;
+  /** The slot it is drawn on. */
+  against: string;
+  /** Both in words. */
+  label: string;
+  ratio: number;
+  /** The least that the ratio should be. */
+  required: number;
+}
+
+/** ThemeStaleSlot is an override that the base has moved away from. */
+export interface ThemeStaleSlot {
+  slot: string;
+  /** The color it sets. */
+  pinned: string;
+  /** What the slot would have been when that was set. */
+  basis: string;
+  /** What it would be now. */
+  derived: string;
+}
+
+/** Theme is a color theme. */
+export interface Theme {
+  id: string;
+  name: string;
+  scheme: ThemeScheme;
+  /** It is one of the user's, not one of the app's. */
+  user?: boolean;
+  /** The app uses it for its scheme. */
+  selected?: boolean;
+  /** The theme that goes with it in the other scheme. */
+  pair?: string;
+  /** The theme it was copied from. */
+  from?: string;
+  /** The thread that made it. */
+  createdBy?: string;
+  /** Where its colors are from. */
+  source?: string;
+  /** The colors that the rest is made from, as #rrggbb. */
+  base: ThemeBase;
+  /** The colors that it sets itself, by slot. */
+  overrides: ThemeSlot[];
+  /** The file of one of the user's. */
+  path?: string;
+  /** Another one whenever the theme changes. */
+  version: string;
+  /** The earlier versions that the app keeps, newest first. */
+  history: string[];
+}
+
+/** ThemeScheme is what a theme is for. */
+export type ThemeScheme = "dark" | "light";
+
+/** ThemeBase is what a theme has to say. */
+export interface ThemeBase {
+  canvas: string;
+  surface: string;
+  text: string;
+  accent: string;
+  success: string;
+  warning: string;
+  error: string;
+  info: string;
+  highlight: string;
+  link?: string;
+  terminal: ThemeTerminal;
+}
+
+/** ThemeTerminal is the colors of a terminal. */
+export interface ThemeTerminal {
+  foreground: string;
+  cursor?: string;
+  cursorText?: string;
+  selection?: string;
+  /** The 16 of them. */
+  ansi: string[];
+}
+
+/** ThemeSlot is a color with its place. */
+export interface ThemeSlot {
+  /** The name of the CSS variable, such as --cf-accent. */
+  slot: string;
+  /** As #rrggbb or #rrggbbaa. */
+  color: string;
+}
+
+/** Themes is theme.list's result. */
+export interface Themes {
+  /** What the user chose: system follows the Mac. The scheme on screen is in the page's own theme. */
+  scheme: ThemePreference;
+  /** The id of the theme in use when the app is dark. */
+  dark: string;
+  light: string;
+  /** The user's own first. */
+  themes: Theme[];
+  /** Where the user's themes are. */
+  dir: string;
+  /** The files there that are no theme, and why. */
+  issues: ThemeFileIssue[];
+}
+
+/** ThemePreference is when the app is dark. */
+export type ThemePreference = "system" | "dark" | "light";
+
+/** ThemeFileIssue is a file that is no theme. */
+export interface ThemeFileIssue {
+  file: string;
+  message: string;
 }
 
 /** ThreadAgentList is thread.agents's result. */
@@ -3236,12 +4204,6 @@ export interface ThreadSnoozeEvent {
   /** The end of a sentence that starts with Snoozed until. */
   waitingFor?: string;
   since?: string;
-}
-
-/** NameValue is one entry of a list of names with their values. */
-export interface NameValue {
-  name: string;
-  value: string;
 }
 
 /** ThreadBackground is what a thread started that its turns do not wait for. */
@@ -3891,6 +4853,38 @@ export interface UsageBucket {
   /** How much more it would have cost without the cache. */
   cacheSavingsUsd: number;
 }
+
+/** UpdateStatus is update.get's result. */
+export interface UpdateStatus {
+  /** DOWNLOADED installs when the user restarts the app. INSTALLED and RESTART_REQUIRED only wait for the restart. */
+  state: UpdateState;
+  /** The one that runs. */
+  currentVersion: string;
+  /** The newest of the channel, as of the last check. Empty before the first. */
+  latestVersion: string;
+  /** The one that state is about. Empty when that is IDLE. */
+  targetVersion: string;
+  /** stable or tip. */
+  channel: string;
+  /** This build looks for updates. */
+  enabled: boolean;
+  /** Why not, if it does not. */
+  disabledReason: string;
+  /** The GitHub repository of the releases. */
+  releaseRepo: string;
+  checking: boolean;
+  lastCheckedAt?: string;
+  lastCheckError: string;
+  /** What is new in targetVersion. */
+  notesUrl: string;
+  /** The latest line of the download, while there is one. */
+  progress: string;
+  /** Why the update failed, when state is FAILED. */
+  failureReason: string;
+}
+
+/** UpdateState is how far an update is. */
+export type UpdateState = "UPDATE_STATE_UNSPECIFIED" | "UPDATE_STATE_IDLE" | "UPDATE_STATE_AVAILABLE" | "UPDATE_STATE_DOWNLOADING" | "UPDATE_STATE_DOWNLOADED" | "UPDATE_STATE_INSTALLED" | "UPDATE_STATE_RESTART_REQUIRED" | "UPDATE_STATE_FAILED";
 
 /**
  * WorkspaceSummary is a workspace, as workspace.list, workspace.get and the app's workspace

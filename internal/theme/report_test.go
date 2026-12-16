@@ -147,3 +147,24 @@ func TestFileVersionAndSameColours(t *testing.T) {
 		})
 	}
 }
+
+// Who waits for the next report hears of it, also of one that comes while they read the last.
+func TestReportsNext(t *testing.T) {
+	r := NewReports()
+	next := r.Next()
+	select {
+	case <-next:
+		t.Fatal("closed before a report")
+	default:
+	}
+	if err := r.Publish(Report{ID: "ocean", Version: "ab"}); err != nil {
+		t.Fatal(err)
+	}
+	<-next
+	next = r.Next()
+	select {
+	case <-next:
+		t.Fatal("the next one is the last one")
+	default:
+	}
+}

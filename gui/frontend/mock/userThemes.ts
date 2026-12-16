@@ -24,6 +24,7 @@ import { themeById, themes as curated, type ThemeBase, type ThemeFile, type Them
 import { parseThemeFile } from "../src/themes/slots";
 import { readThemeFile } from "./themeFile";
 import { CommandError } from "./errors";
+import { Hub } from "./hub";
 import { type CommandEntry, verb } from "./command";
 import { goQuote } from "./invoke";
 import { isThemeSlot } from "./theme";
@@ -280,6 +281,8 @@ export class MockThemes {
   /** The GUI's contrast reports, by theme id (UiService.PublishThemeReport). */
   private reports = new Map<string, MockReport>();
   private reportWaiters = new Set<() => void>();
+  /** Every publish of reports (theme.Reports.Next). */
+  readonly reported = new Hub<null>();
   /** The versions each save replaced, newest first, at most 10 per theme (the daemon's .history). */
   private history = new Map<string, MockUserTheme[]>();
   /** The user themes deleted, each with its from (theme.Set's gone): a slot naming one falls back to it. */
@@ -354,6 +357,20 @@ export class MockThemes {
       });
     }
     for (const w of [...this.reportWaiters]) w();
+    this.reported.publish(null);
+  }
+
+  /** The last report on a theme, of whatever version. */
+  report(id: string): MockReport | undefined {
+    return this.reports.get(id);
+  }
+
+  /** Every theme as its file has it, the user's first. */
+  files(): { file: MockUserTheme; user: boolean; path: string; history: string[] }[] {
+    return [
+      ...this.sorted().map((file) => ({ file, user: true, path: `${DIR}/${file.id}.json`, history: (this.history.get(file.id) ?? []).map(versionOf) })),
+      ...curated.map((t) => ({ file: { ...t, from: "", createdBy: "" }, user: false, path: "", history: [] })),
+    ];
   }
 
   /** The report on this version of t, waiting up to ms for it while a window is open; else why there is none. */

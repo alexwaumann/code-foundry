@@ -4,7 +4,8 @@
 
 How a page calls the app at all, and the other reads, is in `pages.md`. The `thread.*` reads are
 in `threads.md`, the `git.*` reads in `git.md`, files and how to find them in `files.md`, Ember,
-the user's searches, preferences and dictation in `own-data.md`. All of them are there for
+the user's searches, preferences and dictation in `own-data.md`, settings, plugins, themes,
+notifications, skills and updates in `app.md`. All of them are there for
 [a Go backend](#in-the-backend-go) and [in a terminal](#in-a-terminal) too, with the same
 arguments, fields and codes.
 
