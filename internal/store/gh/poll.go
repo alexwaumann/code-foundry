@@ -1116,45 +1116,33 @@ func (s *Store) checkAuth(ctx context.Context) {
 
 // ---- on-demand reads -----------------------------------------------------------
 
+// fetchPullRequest fetches a pull request with the checks on its head commit. The first
+// page names the head and every later one is read from that commit (restOfChecks), so a
+// push meanwhile never mixes two commits' checks. A later page that fails fails the fetch
+// and stores nothing: the copy held before stays. The pull request itself comes back
+// beside the error, for a caller that asks only about that.
 func (s *Store) fetchPullRequest(ctx context.Context, slug string, number int) (PullRequestDetail, error) {
 	owner, name := splitSlug(slug)
-	var (
-		pr       PullRequest
-		runs     []CheckRun
-		after    string
-		fetchSeq uint64
-	)
-	for range s.opts.MaxPages {
-		vars := map[string]any{"owner": owner, "name": name, "number": number}
-		if after != "" {
-			vars["after"] = after
-		}
-		data, seq, _, err := s.callMeta(ctx, queryPullRequest, vars)
-		if fetchSeq == 0 {
-			fetchSeq = seq
-		}
-		if isPartial(err) {
-			// A failure still, beside what came back: a nested "not found" with the pull
-			// request in the answer does not mean the pull request is gone.
-			p, _, _ := decodePullRequest(data)
-			return PullRequestDetail{PullRequest: p}, err
-		}
-		if err != nil {
-			return PullRequestDetail{}, err
-		}
-		p, page, err := decodePullRequest(data)
-		if err != nil {
-			return PullRequestDetail{}, err
-		}
-		pr = p
-		runs = append(runs, page.Runs...)
-		if !page.Next.HasNextPage || page.Next.EndCursor == "" {
-			break
-		}
-		after = page.Next.EndCursor
+	data, fetchSeq, _, err := s.callMeta(ctx, queryPullRequest, map[string]any{"owner": owner, "name": name, "number": number})
+	if isPartial(err) {
+		// A failure still, beside what came back: a nested "not found" with the pull
+		// request in the answer does not mean the pull request is gone.
+		p, _, _ := decodePullRequest(data)
+		return PullRequestDetail{PullRequest: p}, err
+	}
+	if err != nil {
+		return PullRequestDetail{}, err
+	}
+	pr, page, err := decodePullRequest(data)
+	if err != nil {
+		return PullRequestDetail{}, err
+	}
+	runs, truncated, err := s.restOfChecks(ctx, slug, page)
+	if err != nil {
+		return PullRequestDetail{PullRequest: pr}, err
 	}
 	sortRuns(runs)
-	d := PullRequestDetail{PullRequest: pr, Checks: runs, FetchedAt: s.opts.Now()}
+	d := PullRequestDetail{PullRequest: pr, Checks: runs, ChecksTruncated: truncated, FetchedAt: s.opts.Now()}
 	k := fullKey{slug, number}
 	current := s.prDetails.putWithSeq(k, d, fetchSeq)
 	s.summaries.put(k, pr)
@@ -1165,6 +1153,35 @@ func (s *Store) fetchPullRequest(ctx context.Context, slug string, number int) (
 		s.log.Warn("gh cache write failed", "err", err)
 	}
 	return d, nil
+}
+
+// restOfChecks returns first's checks with those of the pages after it, all on the commit
+// first is of. A cap, missing cursor or failure leaves the verified prefix and truncated
+// set. Full detail can display that prefix with a warning. The lightweight read discards
+// it on error, so it can serve the previous cached answer instead.
+func (s *Store) restOfChecks(ctx context.Context, slug string, first checksPage) (runs []CheckRun, truncated bool, err error) {
+	owner, name := splitSlug(slug)
+	runs, next := first.Runs, first.Next
+	for p := 1; next.HasNextPage && next.EndCursor != "" && p < s.opts.MaxPages; p++ {
+		data, err := s.call(ctx, queryChecks, map[string]any{"owner": owner, "name": name, "ref": first.SHA, "after": next.EndCursor})
+		var page checksPage
+		if err == nil {
+			page, err = decodeChecks(data)
+		}
+		switch {
+		case errors.Is(err, ErrNotFound):
+			// The commit is gone, not the pull request, which ErrNotFound would say.
+			return runs, true, fmt.Errorf("checks after the first %d: %v", len(runs), err)
+		case err != nil:
+			return runs, true, fmt.Errorf("checks after the first %d: %w", len(runs), err)
+		case page.SHA != first.SHA:
+			return runs, true, fmt.Errorf("checks after the first %d are on commit %s, want %s", len(runs), page.SHA, first.SHA)
+		case page.Rollup == CheckRollup{}:
+			return runs, true, fmt.Errorf("checks after the first %d: GitHub answered without them", len(runs))
+		}
+		runs, next = append(runs, page.Runs...), page.Next
+	}
+	return runs, next.HasNextPage, nil
 }
 
 // ---- snapshot ------------------------------------------------------------------

@@ -1790,6 +1790,8 @@ declare module "@cf/internal/pagelib/operations" {
       /** Why the checks are older than they should be. */
       lastError?: string;
       checks: PullRequestCheck[];
+      /** The commit has more checks than are listed, so the listed ones do not say that all passed. */
+      checksTruncated?: boolean;
   }
   /** PullRequestCheck is one check of pr.checks. */
   export interface PullRequestCheck {

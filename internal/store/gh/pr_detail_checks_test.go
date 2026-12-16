@@ -11,7 +11,7 @@ import (
 )
 
 // More than 100 checks: the detail fetches more pages with Checks. A failed page keeps
-// what was fetched and says so; running out of pages (MaxPages) truncates silently.
+// what was fetched and says so; the page cap alone sets ChecksTruncated without an error.
 func TestFullPullRequestChecksPaging(t *testing.T) {
 	base := fixtureData(t, "pull_request_full_cf_1.json")
 	var first map[string]any
@@ -49,6 +49,8 @@ func TestFullPullRequestChecksPaging(t *testing.T) {
 				t.Errorf("checks ref = %v", vars["ref"])
 			}
 			switch {
+			case failAfter == "wrong head":
+				return json.RawMessage(strings.Replace(string(page("foreign", "", false)), headSHA, otherHead, 1)), nil
 			case after == failAfter:
 				return nil, errors.New("github graphql: something went wrong")
 			case after == "c1":
@@ -94,5 +96,20 @@ func TestFullPullRequestChecksPaging(t *testing.T) {
 	if got := names(d); got != "page-2,check" || !d.ChecksTruncated || !strings.Contains(d.LastError, "checks after the first 2") ||
 		!strings.Contains(d.LastError, "something went wrong") {
 		t.Errorf("checks %s truncated %v lastError %q", got, d.ChecksTruncated, d.LastError)
+	}
+
+	// A push cannot seed the shared cache with another commit's checks.
+	mu.Lock()
+	failAfter = "wrong head"
+	mu.Unlock()
+	d, err = s.FullPullRequest(ctx, "o/r", 1, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(d); got != "check" || !d.ChecksTruncated || !strings.Contains(d.LastError, otherHead) {
+		t.Errorf("checks %s truncated %v lastError %q", got, d.ChecksTruncated, d.LastError)
+	}
+	if _, _, ok, _ := s.cachedPullRequestDetail(fullKey{"o/r", 1}); ok {
+		t.Error("the incomplete detail was available as a complete checks list")
 	}
 }

@@ -61,6 +61,10 @@ type PullRequestChecksJSON struct {
 	FetchedAt time.Time      `json:"fetchedAt,omitzero"`
 	LastError string         `json:"lastError,omitempty"`
 	Checks    []CheckRunJSON `json:"checks"`
+	// ChecksTruncated: the commit has more checks than Checks lists.
+	ChecksTruncated bool `json:"checksTruncated,omitempty"`
+
+	total int // checks on the commit, for the message
 }
 
 func lowerEnum(s, prefix string) string {
@@ -83,7 +87,8 @@ func RegisterPullRequestChecks(r *Registry, d PullRequestChecksDeps) error {
 		Title:     "List Pull Request Checks",
 		Description: "List the checks on a pull request's head commit: name, workflow, status, conclusion, the GitHub App " +
 			"that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and " +
-			"when it started and completed. Name the pull request (repo-slug and number) or a thread (--thread, " +
+			"when it started and completed. A commit with more checks than are fetched says so (checksTruncated). " +
+			"Name the pull request (repo-slug and number) or a thread (--thread, " +
 			"--context-thread): its branch's pull request, else the newest one Claude linked. Cached for about 30 s, " +
 			"and fetched again once the GitHub poll sees the pull request move.",
 		Category:     "Pull Request",
@@ -125,7 +130,8 @@ func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, slug
 		return PullRequestChecksJSON{}, err
 	}
 	out := PullRequestChecksJSON{Repo: slug, Number: number, URL: res.Msg.GetPullRequest().GetUrl(),
-		HeadSHA: res.Msg.GetPullRequest().GetHeadSha(), LastError: res.Msg.GetLastError(), Checks: []CheckRunJSON{}}
+		HeadSHA: res.Msg.GetPullRequest().GetHeadSha(), LastError: res.Msg.GetLastError(), Checks: []CheckRunJSON{},
+		ChecksTruncated: res.Msg.GetChecksTruncated(), total: int(res.Msg.GetPullRequest().GetChecks().GetTotal())}
 	if t := res.Msg.GetFetchedAt(); t != nil {
 		out.FetchedAt = t.AsTime()
 	}
@@ -153,6 +159,13 @@ func formatChecks(p PullRequestChecksJSON) string {
 	}
 	if p.LastError != "" {
 		sb.WriteString(" (cached; refresh failed: " + p.LastError + ")")
+	}
+	if p.ChecksTruncated {
+		_, _ = fmt.Fprintf(&sb, " (incomplete: lists %d", len(p.Checks))
+		if p.total > len(p.Checks) {
+			_, _ = fmt.Fprintf(&sb, " of %d", p.total)
+		}
+		sb.WriteString(" checks)")
 	}
 	sb.WriteString("\n")
 	if len(p.Checks) == 0 {

@@ -1228,6 +1228,11 @@
         {
           "name": "checks",
           "type": "PullRequestCheck[]"
+        },
+        {
+          "name": "checksTruncated",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },

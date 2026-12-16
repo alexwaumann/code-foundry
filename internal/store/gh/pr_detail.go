@@ -685,23 +685,17 @@ func (s *Store) fetchChecksOnly(ctx context.Context, k fullKey, base fullEntry, 
 	if err != nil {
 		return FullPullRequest{}, err
 	}
+	if page.SHA != head {
+		return FullPullRequest{}, fmt.Errorf("checks are on commit %s, want %s", page.SHA, head)
+	}
 	if checksMoveMerge(base.d.PullRequest.Checks, page.Rollup) {
 		return FullPullRequest{}, errChecksMovedMerge
 	}
 	lastError := ""
-	runs, next := page.Runs, page.Next
-	for p := 1; next.HasNextPage && next.EndCursor != "" && p < s.opts.MaxPages; p++ {
-		data, err := s.call(ctx, queryChecks, map[string]any{"owner": owner, "name": name, "ref": head, "after": next.EndCursor})
-		var cp checksPage
-		if err == nil {
-			cp, err = decodeChecks(data)
-		}
-		if err != nil {
-			s.log.Warn("gh pull request detail checks page failed", "pr", k.String(), "err", err)
-			lastError = fmt.Sprintf("checks after the first %d: %v", len(runs), err)
-			break
-		}
-		runs, next = append(runs, cp.Runs...), cp.Next
+	runs, truncated, err := s.restOfChecks(ctx, k.slug, page)
+	if err != nil {
+		s.log.Warn("gh pull request detail checks page failed", "pr", k.String(), "err", err)
+		lastError = err.Error()
 	}
 	sortRuns(runs)
 	cur, prev, had := s.full.putChecks(k, base, fetchSeq, s.opts.Now(), func(d *FullPullRequest) {
@@ -710,7 +704,7 @@ func (s *Store) fetchChecksOnly(ctx context.Context, k fullKey, base fullEntry, 
 			d.PullRequest.Checks = page.Rollup
 		}
 		d.Checks = runs
-		d.ChecksTruncated = next.HasNextPage
+		d.ChecksTruncated = truncated
 	})
 	d := cur.d
 	if d.PullRequest.State != PullRequestOpen {
@@ -755,23 +749,14 @@ func (s *Store) fetchFull(ctx context.Context, k fullKey, announce bool) (FullPu
 	case partialErr != nil:
 		s.log.Warn("gh pull request detail has partial errors", "pr", k.String(), "err", partialErr)
 	}
-	runs, next := page.Runs, page.Next
-	for p := 1; next.HasNextPage && next.EndCursor != "" && p < s.opts.MaxPages; p++ {
-		data, err := s.call(ctx, queryChecks, map[string]any{"owner": owner, "name": name, "ref": d.PullRequest.HeadSHA, "after": next.EndCursor})
-		var cp checksPage
-		if err == nil {
-			cp, err = decodeChecks(data)
-		}
-		if err != nil {
-			s.log.Warn("gh pull request detail checks page failed", "pr", k.String(), "err", err)
-			d.LastError = fmt.Sprintf("checks after the first %d: %v", len(runs), err)
-			break
-		}
-		runs, next = append(runs, cp.Runs...), cp.Next
+	runs, truncated, err := s.restOfChecks(ctx, k.slug, page)
+	if err != nil {
+		s.log.Warn("gh pull request detail checks page failed", "pr", k.String(), "err", err)
+		d.LastError = err.Error()
 	}
 	sortRuns(runs)
 	d.Checks = runs
-	d.ChecksTruncated = next.HasNextPage
+	d.ChecksTruncated = truncated
 	d.FetchedAt = s.opts.Now()
 	cur, prev, had := s.full.putWithSeq(k, d, fetchSeq)
 	d = cur.d

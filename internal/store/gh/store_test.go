@@ -410,15 +410,16 @@ func TestStorePollNoViewerBacksOff(t *testing.T) {
 
 func TestStorePullRequestDetail(t *testing.T) {
 	f := &fakeRunner{}
-	p1, p2 := fixtureData(t, "pull_request_14586_page1.json"), fixtureData(t, "pull_request_14586_page2.json")
-	f.set(func(op string, vars map[string]any) (json.RawMessage, error) {
-		if op != "PullRequest" {
-			return nil, fmt.Errorf("unexpected %s", op)
-		}
-		if _, paged := vars["after"]; paged {
+	p1 := fixtureData(t, "pull_request_14586_page1.json")
+	p2 := checksAnswer(t, fixtureData(t, "pull_request_14586_page2.json"), "")
+	f.set(func(op string, _ map[string]any) (json.RawMessage, error) {
+		switch op {
+		case "PullRequest":
+			return p1, nil
+		case "Checks":
 			return p2, nil
 		}
-		return p1, nil
+		return nil, fmt.Errorf("unexpected %s", op)
 	})
 	opts := testOptions(openTestDB(t), f, nil)
 	opts.MaxPages = 5
@@ -463,12 +464,12 @@ func TestStorePullRequestDetail(t *testing.T) {
 		pr.State != PullRequestMerged || pr.Repo != "ghostty-org/ghostty" || pr.ID == "" || d.LastError != "" {
 		t.Errorf("detail: pr %+v, %d checks", pr, len(d.Checks))
 	}
-	if n := f.count("PullRequest"); n != 2 {
-		t.Errorf("PullRequest requests = %d, want 2 (two pages, one fetch)", n)
+	if n, rest := f.count("PullRequest"), f.count("Checks"); n != 1 || rest != 1 {
+		t.Errorf("requests = %d and %d for more checks, want 1 and 1 (two pages, one fetch)", n, rest)
 	}
 
 	// Within the TTL: served from cache.
-	if _, err := s.PullRequest(ctx, "ghostty-org/ghostty", 14586); err != nil || f.count("PullRequest") != 2 {
+	if _, err := s.PullRequest(ctx, "ghostty-org/ghostty", 14586); err != nil || f.count("PullRequest") != 1 {
 		t.Errorf("cached read: err=%v requests=%d", err, f.count("PullRequest"))
 	}
 	// Past the TTL with GitHub failing: stale copy with the error.

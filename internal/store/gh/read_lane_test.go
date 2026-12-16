@@ -334,14 +334,14 @@ func TestReadLaneOverlapsSlowDetailBatchWithPaginatedChecks(t *testing.T) {
 	g, r, s, polled := newReadLaneStore(t, func(o *Options) { o.MaxPages = 3 })
 	// Add >0 checks with pagination by answering Checks page 2 via customGraphQL.
 	p1 := fixtureData(t, "pull_request_14586_page1.json")
-	p2 := fixtureData(t, "pull_request_14586_page2.json")
+	p2 := checksAnswer(t, fixtureData(t, "pull_request_14586_page2.json"), "")
 	r.mu.Lock()
-	r.customGraphQL = func(op, _ string, vars map[string]any) (json.RawMessage, error, bool) {
-		if op == "PullRequest" {
-			if _, paged := vars["after"]; paged {
-				return p2, nil, true
-			}
+	r.customGraphQL = func(op, _ string, _ map[string]any) (json.RawMessage, error, bool) {
+		switch op {
+		case "PullRequest":
 			return p1, nil, true
+		case "Checks":
+			return p2, nil, true
 		}
 		return nil, nil, false
 	}

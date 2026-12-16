@@ -94,10 +94,10 @@ const (
 type GhServiceClient interface {
 	// GetViewer returns the authenticated GitHub user.
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
-	// GetPullRequest returns one pull request with the full list of its head commit's
-	// checks. On demand only (nothing polls it): served from cache when fresh (30s),
-	// otherwise fetched through the paced queue; on fetch failure the stale cached copy
-	// is returned with last_error set.
+	// GetPullRequest returns one pull request with its head commit's checks, all on
+	// pull_request.head_sha (checks_truncated: not all of them). On demand only (nothing
+	// polls it): served from cache when fresh (30s), otherwise fetched through the paced
+	// queue; on fetch failure the stale cached copy is returned with last_error set.
 	GetPullRequest(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error)
 	// GetDashboard returns the viewer's pull request dashboards (open PRs they authored,
 	// PRs awaiting their review, open PRs they reviewed, PRs merged in the last 7 days
@@ -464,10 +464,10 @@ func (c *ghServiceClient) GetPullRequestFile(ctx context.Context, req *connect.R
 type GhServiceHandler interface {
 	// GetViewer returns the authenticated GitHub user.
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
-	// GetPullRequest returns one pull request with the full list of its head commit's
-	// checks. On demand only (nothing polls it): served from cache when fresh (30s),
-	// otherwise fetched through the paced queue; on fetch failure the stale cached copy
-	// is returned with last_error set.
+	// GetPullRequest returns one pull request with its head commit's checks, all on
+	// pull_request.head_sha (checks_truncated: not all of them). On demand only (nothing
+	// polls it): served from cache when fresh (30s), otherwise fetched through the paced
+	// queue; on fetch failure the stale cached copy is returned with last_error set.
 	GetPullRequest(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error)
 	// GetDashboard returns the viewer's pull request dashboards (open PRs they authored,
 	// PRs awaiting their review, open PRs they reviewed, PRs merged in the last 7 days

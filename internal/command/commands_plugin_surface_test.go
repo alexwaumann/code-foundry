@@ -253,7 +253,23 @@ func TestPullRequestChecks(t *testing.T) {
 			if !strings.Contains(res.Message, "CI / test  failure      github-actions") {
 				t.Errorf("message:\n%s", res.Message)
 			}
+			if strings.Contains(string(js), "checksTruncated") || strings.Contains(res.Message, "incomplete") {
+				t.Errorf("a whole list is called incomplete:\n%s\n%s", js, res.Message)
+			}
 		})
+	}
+
+	// More checks on the commit than the list has.
+	b.Res.ChecksTruncated, b.Res.PullRequest.Checks = true, &v1.CheckRollup{Total: 512}
+	res, err := reg.Invoke(ctx, command.Context{}, "pr.checks", map[string]string{"repo-slug": "o/r", "number": "7"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if js, _ := json.Marshal(res.JSON); !strings.Contains(string(js), `"checksTruncated":true`) {
+		t.Errorf("json does not say the list is incomplete:\n%s", js)
+	}
+	if !strings.Contains(res.Message, "(incomplete: lists 3 of 512 checks)\n") {
+		t.Errorf("message:\n%s", res.Message)
 	}
 }
 

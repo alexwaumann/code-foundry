@@ -1,14 +1,15 @@
-# One pull request with its head commit's checks (one page of contexts per request).
+# One pull request with the first page of its head commit's checks; checks.graphql has the
+# others, read from that commit.
 # Fetched on demand by GetPullRequest and LookupPullRequest, and by the poll only for a
 # watched pull request whose head branch is not known yet (pr_watch.go).
-query PullRequest($owner: String!, $name: String!, $number: Int!, $after: String) {
+query PullRequest($owner: String!, $name: String!, $number: Int!) {
   rateLimit { ...RateLimitFields }
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       ...PullRequestDetail
       checks: statusCheckRollup {
         state
-        contexts(first: 100, after: $after) { ...CheckContexts }
+        contexts(first: 100) { ...CheckContexts }
       }
     }
   }

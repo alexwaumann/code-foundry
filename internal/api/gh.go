@@ -58,10 +58,11 @@ func (h *Gh) GetPullRequest(ctx context.Context, req *connect.Request[v1.GetPull
 	}
 	slug, _ := gh.NormalizeSlug(req.Msg.GetRepoSlug())
 	return connect.NewResponse(&v1.GetPullRequestResponse{
-		PullRequest: pullRequestToProto(slug, &d.PullRequest),
-		Checks:      checkRunsToProto(d.Checks),
-		FetchedAt:   timestamp(d.FetchedAt),
-		LastError:   d.LastError,
+		PullRequest:     pullRequestToProto(slug, &d.PullRequest),
+		Checks:          checkRunsToProto(d.Checks),
+		FetchedAt:       timestamp(d.FetchedAt),
+		LastError:       d.LastError,
+		ChecksTruncated: d.ChecksTruncated,
 	}), nil
 }
 
