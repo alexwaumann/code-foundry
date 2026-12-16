@@ -146,8 +146,11 @@ function prChecks(world: World, a: Args): Promise<InvokeOut> {
     ...(headSha ? { headSha } : {}),
     ...(res.fetchedAt ? { fetchedAt: goTime(res.fetchedAt as Timestamp) } : {}),
     checks: checks.map(({ started: _s, completed: _c, ...c }) => c),
+    ...(res.checksTruncated ? { checksTruncated: true } : {}),
   };
-  let msg = `${slug}#${String(number)}${url ? ` ${url}` : ""}\n`;
+  const total = res.pullRequest.checks?.total ?? 0;
+  const incomplete = res.checksTruncated ? ` (incomplete: lists ${String(checks.length)}${total > checks.length ? ` of ${String(total)}` : ""} checks)` : "";
+  let msg = `${slug}#${String(number)}${url ? ` ${url}` : ""}${incomplete}\n`;
   if (checks.length === 0) msg += "no checks";
   else {
     msg += tabwrite([

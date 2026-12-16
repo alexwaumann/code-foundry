@@ -544,6 +544,7 @@ func TestStoreDeadKeepAliveNoNetworkPause(t *testing.T) {
 			opts.NetworkBackoff = DefaultNetworkBackoff
 			opts.MaxBackoff = DefaultMaxBackoff
 			opts.PollInterval = 5 * time.Minute
+			opts.MaxPages = 1 // the server has one page of checks
 			s := startStore(t, opts)
 
 			waitFor(t, "initial poll", func() bool { return hs.handled.Load() >= 1 })

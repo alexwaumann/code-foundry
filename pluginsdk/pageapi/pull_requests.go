@@ -258,6 +258,8 @@ type PullRequestChecks struct {
 	FetchedAt time.Time          `json:"fetchedAt,omitzero"`
 	LastError string             `json:"lastError,omitempty" doc:"Why the checks are older than they should be."`
 	Checks    []PullRequestCheck `json:"checks"`
+
+	ChecksTruncated bool `json:"checksTruncated,omitempty" doc:"The commit has more checks than are listed, so the listed ones do not say that all passed."`
 }
 
 // PullRequestCheck is one check of pr.checks.

@@ -1410,7 +1410,7 @@ export class PrDetailWorld {
       throw e;
     }
     const pr: Partial<PrInit> = { ...(d.pullRequest as Partial<PrInit> | undefined), repoSlug: d.pullRequest?.repoSlug || slug.trim().toLowerCase() };
-    return { pullRequest: pr, checks: d.checks ?? [], fetchedAt: d.fetchedAt, lastError: "" };
+    return { pullRequest: pr, checks: d.checks ?? [], fetchedAt: d.fetchedAt, lastError: "", checksTruncated: d.checksTruncated ?? false };
   }
 }
 

@@ -90,6 +90,12 @@ func pageReads() []pageReadCase {
 			}, FetchedAt: readAt, LastError: "stale",
 		})
 	}
+	truncatedChecks := func(p *operationPages) {
+		p.gh.SetPullRequest("o/r", gh.PullRequestDetail{
+			PullRequest: gh.PullRequest{Number: 7, Repo: "o/r", HeadSHA: readHead},
+			Checks:      []gh.CheckRun{{Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionSuccess}}, ChecksTruncated: true, FetchedAt: readAt,
+		})
+	}
 	threads := func(p *operationPages) {
 		p.threads.Put(readThread())
 		p.threads.Put(thread.Thread{ID: "s-00000000b002", Name: "Lead", State: thread.StateDisconnected, Status: thread.StatusIdle, CreatedAt: readAt.Add(-time.Hour)})
@@ -134,6 +140,7 @@ func pageReads() []pageReadCase {
 		{op: "pr.checks", name: "named", args: `{"repo":"O/R","number":7}`, set: checks},
 		{op: "pr.checks", name: "named", args: `{"repo-slug":"O/R","number":7}`, set: checks}, // as pages spelled it once
 		{op: "pr.checks", name: "thread", args: `{"repo":"o/r","number":7}`, plugin: `{}`, inThread: true, set: checks},
+		{op: "pr.checks", name: "truncated", args: `{"repo":"o/r","number":7}`, set: truncatedChecks},
 		{op: "thread.list", name: "full", args: `{"archived":true}`, set: threads},
 		{op: "thread.list", name: "none", args: `{"status":"busy"}`, set: threads},
 		{op: "thread.get", name: "full", args: `{"id":"` + tabThread + `"}`, plugin: `{}`, inThread: true, set: threads},

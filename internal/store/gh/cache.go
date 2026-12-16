@@ -126,6 +126,13 @@ func (c cache) saveViewer(ctx context.Context, v Viewer, at time.Time) error {
 	return nil
 }
 
+// Previous daemons paged by PR number. Their multi-page lists can mix commits or
+// end at the page limit without saying so, even when served as an offline fallback.
+type cachedDetail struct {
+	PullRequestDetail
+	PinnedChecks bool `json:"pinnedChecks"`
+}
+
 func (c cache) loadDetail(ctx context.Context, slug string, number int) (PullRequestDetail, bool, error) {
 	var payload string
 	err := c.db.QueryRowContext(ctx,
@@ -136,12 +143,17 @@ func (c cache) loadDetail(ctx context.Context, slug string, number int) (PullReq
 	if err != nil {
 		return PullRequestDetail{}, false, fmt.Errorf("gh: load pull request: %w", err)
 	}
-	d, ok := decodePayload[PullRequestDetail](payload)
-	return d, ok, nil
+	d, ok := decodePayload[cachedDetail](payload)
+	// Keep single-page legacy responses. A full first page (pull_request.graphql)
+	// could have been truncated, even if the rollup no longer says so.
+	if !d.PinnedChecks && (len(d.Checks) >= 100 || d.PullRequest.Checks.Total > 100) {
+		return PullRequestDetail{}, false, nil
+	}
+	return d.PullRequestDetail, ok, nil
 }
 
 func (c cache) saveDetail(ctx context.Context, slug string, d PullRequestDetail) error {
-	payload, err := encodePayload(d)
+	payload, err := encodePayload(cachedDetail{PullRequestDetail: d, PinnedChecks: true})
 	if err != nil {
 		return err
 	}

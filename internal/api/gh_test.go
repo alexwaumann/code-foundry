@@ -111,13 +111,17 @@ func TestGhReads(t *testing.T) {
 			{Name: "lint", Status: "WAITING"},
 			{Name: "future", Status: "BRAND_NEW", Conclusion: "ALSO_NEW"},
 		},
-		FetchedAt: at,
+		ChecksTruncated: true,
+		FetchedAt:       at,
 	})
 	d, err := client.GetPullRequest(ctx, connect.NewRequest(&v1.GetPullRequestRequest{RepoSlug: "ghostty-org/ghostty", Number: 14586}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	checks := d.Msg.GetChecks()
+	if full.Msg.GetChecksTruncated() || !d.Msg.GetChecksTruncated() {
+		t.Errorf("checks truncated %v and %v, want only the second", full.Msg.GetChecksTruncated(), d.Msg.GetChecksTruncated())
+	}
 	if d.Msg.GetPullRequest().GetMergeStateStatus() != v1.MergeStateStatus_MERGE_STATE_STATUS_BLOCKED ||
 		d.Msg.GetPullRequest().GetHeadRepoSlug() != "kgni/ghostty" || len(checks) != 3 ||
 		checks[0].GetConclusion() != v1.CheckConclusion_CHECK_CONCLUSION_TIMED_OUT ||

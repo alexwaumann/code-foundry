@@ -64,7 +64,8 @@ context thread and an `id` of another thread it is that thread's message and nee
 `wanted` or `none`),
 `pr.checks` (a pull request's checks, `--json` shape `{repo, number, url, headSha,
 checks: [{name, workflow, status, conclusion, app, provider, url, startedAt,
-completedAt}]}`), `thread.get`, `thread.list`, `project.list`. A plugin that only needs
+completedAt}]}`, all on `headSha`; `checksTruncated: true` when that commit has more checks
+than are listed, so never read "all passed" from the list then), `thread.get`, `thread.list`, `project.list`. A plugin that only needs
 GitHub can also run `gh` itself (with the user's login).
 
 **`pr.checks` and how fresh GitHub data is.** The daemon polls GitHub every

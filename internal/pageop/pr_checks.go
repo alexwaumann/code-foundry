@@ -51,7 +51,7 @@ func (p prChecks) Read(ctx context.Context, a pageapi.PRChecksArgs) (pageapi.Pul
 	}
 	out := pageapi.PullRequestChecks{
 		Repo: c.Repo, Number: int32(c.Number), URL: c.URL, HeadSHA: c.HeadSHA, FetchedAt: c.FetchedAt, LastError: c.LastError,
-		Checks: make([]pageapi.PullRequestCheck, len(c.Checks)),
+		Checks: make([]pageapi.PullRequestCheck, len(c.Checks)), ChecksTruncated: c.ChecksTruncated,
 	}
 	for i, check := range c.Checks {
 		out.Checks[i] = pageapi.PullRequestCheck(check)

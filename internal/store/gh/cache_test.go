@@ -146,3 +146,27 @@ func TestCacheReviewCommits(t *testing.T) {
 		t.Errorf("round trip = %+v, %v (%s)", back, ok, enc)
 	}
 }
+
+func TestLegacyChecksCache(t *testing.T) {
+	ctx := t.Context()
+	c := cache{db: openTestDB(t)}
+	for _, n := range []int{5, 100, 105} {
+		d := PullRequestDetail{PullRequest: PullRequest{Number: n}, Checks: make([]CheckRun, n)}
+		payload, err := encodePayload(d) // before checks were pinned to a commit
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.db.ExecContext(ctx, `INSERT INTO gh_pull_request_details (slug, number, fetched_at, payload) VALUES ('o/r', ?, 0, ?)`, n, payload); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok, err := c.loadDetail(ctx, "o/r", n); err != nil || ok != (n < 100) {
+			t.Errorf("%d legacy checks: hit %v, err %v", n, ok, err)
+		}
+		if err := c.saveDetail(ctx, "o/r", d); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok, err := c.loadDetail(ctx, "o/r", n); err != nil || !ok {
+			t.Errorf("%d pinned checks: hit %v, err %v", n, ok, err)
+		}
+	}
+}

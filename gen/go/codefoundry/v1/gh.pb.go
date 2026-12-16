@@ -1643,11 +1643,14 @@ type GetPullRequestResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	PullRequest *PullRequest           `protobuf:"bytes,1,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
 	// Checks on the head commit.
-	Checks        []*CheckRun            `protobuf:"bytes,2,rep,name=checks,proto3" json:"checks,omitempty"`
-	FetchedAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=fetched_at,json=fetchedAt,proto3" json:"fetched_at,omitempty"`
-	LastError     string                 `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Checks    []*CheckRun            `protobuf:"bytes,2,rep,name=checks,proto3" json:"checks,omitempty"`
+	FetchedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=fetched_at,json=fetchedAt,proto3" json:"fetched_at,omitempty"`
+	LastError string                 `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	// The head commit has more checks than the daemon fetches: checks lacks some, while
+	// pull_request.checks counts them all.
+	ChecksTruncated bool `protobuf:"varint,5,opt,name=checks_truncated,json=checksTruncated,proto3" json:"checks_truncated,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetPullRequestResponse) Reset() {
@@ -1706,6 +1709,13 @@ func (x *GetPullRequestResponse) GetLastError() string {
 		return x.LastError
 	}
 	return ""
+}
+
+func (x *GetPullRequestResponse) GetChecksTruncated() bool {
+	if x != nil {
+		return x.ChecksTruncated
+	}
+	return false
 }
 
 type GhEvent struct {
@@ -6079,14 +6089,15 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"last_error\x18\x04 \x01(\tR\tlastError\"L\n" +
 	"\x15GetPullRequestRequest\x12\x1b\n" +
 	"\trepo_slug\x18\x01 \x01(\tR\brepoSlug\x12\x16\n" +
-	"\x06number\x18\x02 \x01(\x05R\x06number\"\xe4\x01\n" +
+	"\x06number\x18\x02 \x01(\x05R\x06number\"\x8f\x02\n" +
 	"\x16GetPullRequestResponse\x12>\n" +
 	"\fpull_request\x18\x01 \x01(\v2\x1b.codefoundry.v1.PullRequestR\vpullRequest\x120\n" +
 	"\x06checks\x18\x02 \x03(\v2\x18.codefoundry.v1.CheckRunR\x06checks\x129\n" +
 	"\n" +
 	"fetched_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tfetchedAt\x12\x1d\n" +
 	"\n" +
-	"last_error\x18\x04 \x01(\tR\tlastError\"\x81\r\n" +
+	"last_error\x18\x04 \x01(\tR\tlastError\x12)\n" +
+	"\x10checks_truncated\x18\x05 \x01(\bR\x0fchecksTruncated\"\x81\r\n" +
 	"\aGhEvent\x12N\n" +
 	"\x0eviewer_updated\x18\x02 \x01(\v2%.codefoundry.v1.GhEvent.ViewerUpdatedH\x00R\rviewerUpdated\x12W\n" +
 	"\x11dashboard_updated\x18\x03 \x01(\v2(.codefoundry.v1.GhEvent.DashboardUpdatedH\x00R\x10dashboardUpdated\x12a\n" +

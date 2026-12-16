@@ -344,11 +344,14 @@ type PollState struct {
 	LastError string
 }
 
-// PullRequestDetail is one pull request with every check on its head commit.
+// PullRequestDetail is one pull request with the checks on its head commit.
 type PullRequestDetail struct {
 	PullRequest PullRequest `json:"pullRequest"`
 	Checks      []CheckRun  `json:"checks"`
-	FetchedAt   time.Time   `json:"fetchedAt"`
+	// ChecksTruncated: the commit has more checks than Checks (MaxPages ran out).
+	// PullRequest.Checks counts them all.
+	ChecksTruncated bool      `json:"checksTruncated,omitempty"`
+	FetchedAt       time.Time `json:"fetchedAt"`
 	// LastError is set when a refresh failed and this is the stale cached copy.
 	LastError string `json:"-"`
 }

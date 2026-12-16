@@ -1,0 +1,1 @@
+{"repo":"o/r","number":7,"headSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","fetchedAt":"2026-12-14T09:30:15.120Z","checks":[{"name":"lint","status":"completed","conclusion":"success","provider":"status"}],"checksTruncated":true}
