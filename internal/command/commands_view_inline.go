@@ -60,8 +60,8 @@ const (
 	WarnNoBridge = "page uses cf.* but does not load /cf/bridge.js, so window.cf is undefined; add " +
 		`<script src="/cf/bridge.js"></script> before your own scripts`
 	// The bridge's misuses a test round found (docs/notes/bridge-fix-c-daemon.md).
-	WarnPolling = "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.on(source, fn) for live data " +
-		"(thread-list, thread, gh, settings, …) and re-run a read only inside its callback; a timer that only redraws " +
+	WarnPolling = "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data, " +
+		"or cf.on(source, fn) for what it does not have yet (thread-list, thread, settings, …), and re-run a read only inside its callback; a timer that only redraws " +
 		"(a clock, relative times) or refreshes a cf.fetch is fine"
 	WarnConfirm = "page calls confirm(): the app asks the user in its own dialog before a verb that needs it " +
 		"(merging a PR, archiving a busy thread); remove it"
@@ -81,7 +81,10 @@ const (
 
 var (
 	// bridgeCall is how a page uses the bridge's window.cf.
-	bridgeCall = regexp.MustCompile(`\bcf\.(run|on|ready|storage|thread)\b`)
+	bridgeCall = regexp.MustCompile(`\bcf\.(run|read|watch|on|ready|storage|thread)\b`)
+	// scriptCall is what window.cf has only from /cf/bridge.js: read and watch are in a
+	// self-contained page without it.
+	scriptCall = regexp.MustCompile(`\bcf\.(run|on|ready|storage|thread)\b`)
 	// confirmCall is window.confirm, called bare or through window.
 	confirmCall = regexp.MustCompile(`(?:^|[^\w.$]|window\.)confirm\s*\(`)
 	// reservedArg is yes or force as a key of a cf.run args object.
@@ -141,7 +144,9 @@ var pageChecks = []pageCheck{
 	{WarnNoResize, func(p page) bool {
 		return !p.hasBridge && !strings.Contains(p.text, "cf:resize") && !bridgeCall.MatchString(p.text)
 	}},
-	{WarnNoBridge, func(p page) bool { return !p.hasBridge && bridgeCall.MatchString(p.text) }},
+	{WarnNoBridge, func(p page) bool {
+		return !p.hasBridge && bridgeCall.MatchString(p.text) && (scriptCall.MatchString(p.text) || !selfContained.MatchString(p.text))
+	}},
 	{WarnNoJSXLoader, func(p page) bool {
 		// A page with an import map of its own may import the libraries from plain modules.
 		return !strings.Contains(p.text, pagelib.JSXPath) &&

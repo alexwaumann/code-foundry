@@ -18,6 +18,9 @@ import { pageCachePolicy } from "@/shell/pageCache";
 import { endAction, navigationAsks, type ThreadPrompt } from "@/components/plugin/pageAction";
 import type { PageHandle } from "./NativePage";
 
+/** What the page's own window is to its calls. */
+export type PagePort = Pick<PageHandle, "id" | "post" | "present">;
+
 const revoked = { ok: false, error: "This page is no longer trusted to use Code Foundry.", revoked: true };
 export const artifactSources: readonly string[] = [
   "threads", "thread", "gh", "project", "workspace", "action", "gitops", "settings", "plugin", "update",
@@ -27,8 +30,9 @@ export const artifactSources: readonly string[] = [
 type Call = "read" | "invoke" | "credential" | "service";
 type Failure = PageFailure & { revoked?: boolean };
 
-/** Owned by one mounted native document. `lost` hears the daemon end a
- * stream because the page, or this version of it, is no longer trusted. */
+/** Owned by one mounted document: a native one, or one in a frame for its reads and watches
+ * (framedResources.ts). `lost` hears the daemon end a stream because the page, or this version
+ * of it, is no longer trusted. */
 export class ArtifactResources {
   private readonly pending = new Map<number, { controller: AbortController; kind: Call; asks?: AbortController | undefined }>();
   private readonly feeds = new PageStreams();
@@ -41,7 +45,7 @@ export class ArtifactResources {
   private resourceCount = 0;
   private held?: { ready: Promise<void>; stop: () => void } | undefined;
 
-  constructor(private readonly identity: ArtifactDocument, private readonly port: PageHandle, private readonly lost: () => void, private readonly askThread?: ThreadPrompt) {}
+  constructor(private readonly identity: ArtifactDocument, private readonly port: PagePort, private readonly lost: () => void, private readonly askThread?: ThreadPrompt) {}
 
   // A hidden document can never act on input. During grace only existing
   // feeds continue. Admission to the shared budget also allows new reads.
@@ -149,7 +153,7 @@ export class ArtifactResources {
     const query = { ...this.identity, resource: command, argsJson: JSON.stringify(args), ...fields };
     if (watch) {
       this.listen<ArtifactResult>(id,
-        signal => watchArtifactResource(query, signal),
+        signal => watchArtifactResource({ ...query, viewId: this.port.id }, signal),
         result => { this.respond(id, true, result); },
         failure => { this.respond(id, true, { ok: false, ...failure }); });
     } else {

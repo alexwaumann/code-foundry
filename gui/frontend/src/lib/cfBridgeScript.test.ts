@@ -20,6 +20,8 @@ interface CfError {
   message: string;
 }
 
+type Result = { ok: true; data: unknown } | { ok: false; code?: string; error: string; reason?: string };
+
 interface Cf {
   version: number;
   ready: Promise<unknown>;
@@ -32,6 +34,8 @@ interface Cf {
   resize(height?: number): void;
   sources: string[];
   fetch(url: unknown, init?: unknown): Promise<{ status: number; statusText: string; ok: boolean; url: string; headers: Record<string, string>; text(): string; json(): unknown }>;
+  read(name: unknown, args?: unknown, options?: unknown): Promise<Result>;
+  watch(name: unknown, args: unknown, fn: unknown, options?: unknown): () => void;
   storage(prefix?: string): { get(k: string): unknown; set(k: string, v: unknown): Promise<void>; remove(k: string): Promise<void>; keys(): string[]; clear(): Promise<unknown>; onChange(fn: (keys: string[]) => void): () => void };
 }
 
@@ -861,6 +865,189 @@ describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", 
     const check = expect(h.cf.ready).rejects.toMatchObject({ code: "unavailable", message: "Code Foundry did not answer this page" });
     await vi.advanceTimersByTimeAsync(10_001);
     await check;
+  });
+});
+
+describe("bridge.js: cf.read and cf.watch", () => {
+  /** A page the app has told of its reads. */
+  const open = (ready: Record<string, unknown> = {}) => {
+    const h = load();
+    h.ready({ can: { storage: true, fetch: true, read: true }, refusal: "", ...ready });
+    return { ...h, answer: (m: Msg | undefined, result: unknown) => {
+      h.send({ type: "cf:resource", cf: 1, nonce: N, id: m?.id, result });
+    } };
+  };
+  const ok = (data: unknown) => ({ ok: true, data });
+
+  it("reads through the app once it said hello, and gives its answer, a failure too", async () => {
+    const h = load();
+    const read = h.cf.read("pr.detail", { repo: "o/r", number: 7, gone: undefined }, { select: ["number", "title"] });
+    await flush();
+    expect(h.sent("cf:read")).toEqual([]);
+    h.ready({ can: { read: true } });
+    await flush();
+    const [m] = h.sent("cf:read");
+    expect(m).toMatchObject({ name: "pr.detail", args: { repo: "o/r", number: 7 }, select: ["number", "title"], nonce: N });
+    expect(m?.args).not.toHaveProperty("gone");
+    h.send({ type: "cf:resource", cf: 1, nonce: N, id: m?.id, result: ok({ number: 7, title: "Fix" }) });
+    await expect(read).resolves.toEqual(ok({ number: 7, title: "Fix" }));
+
+    const other = h.cf.read("pr.detail");
+    await flush();
+    const last = h.sent("cf:read").at(-1);
+    expect(last).toMatchObject({ args: {} });
+    // No selection is no field at all, as a page from before it.
+    expect(last).not.toHaveProperty("select");
+    const gone = { ok: false, code: "not-found", error: "no such pull request" };
+    h.send({ type: "cf:resource", cf: 1, nonce: N, id: last?.id, result: gone });
+    await expect(other).resolves.toEqual(gone);
+  });
+
+  it.each<[string, unknown[], string]>([
+    ["no name", [undefined], "the name of a resource"],
+    ["args that are a list", ["pr.detail", []], "args must be an object"],
+    ["args over 8 KiB", ["pr.detail", { repo: "é".repeat(4100) }], "exceed 8 KiB"],
+    ["args that are not JSON", ["pr.detail", { n: 1n }], "not JSON"],
+    ["a select that is no list of paths", ["pr.detail", {}, { select: "title" }], "select is a list of paths"],
+  ])("answers %s as invalid without asking the app, for a read and a watch", async (_name, [name, args, options], error) => {
+    const h = open();
+    const want = { ok: false, code: "invalid", error: expect.stringContaining(error) as unknown };
+    await expect(h.cf.read(name, args, options)).resolves.toEqual(want);
+    const heard = vi.fn();
+    h.cf.watch(name, args, heard, options);
+    expect(heard).not.toHaveBeenCalled();
+    await flush();
+    expect(heard.mock.calls).toEqual([[want]]);
+    expect([...h.sent("cf:read"), ...h.sent("cf:watch")]).toEqual([]);
+  });
+
+  it("gives up on a read when its signal aborts or the app does not answer, telling the app", async () => {
+    const h = open();
+    const gone = new AbortController();
+    const read = h.cf.read("pr.dashboard", {}, { signal: gone.signal });
+    await flush();
+    gone.abort();
+    await expect(read).resolves.toMatchObject({ ok: false, reason: "cancelled" });
+    expect(h.sent("cf:cancel").map((m) => m.id)).toEqual(h.sent("cf:read").map((m) => m.id));
+    // Aborted before it began, with the signal alone as the options.
+    await expect(h.cf.read("pr.dashboard", {}, gone.signal)).resolves.toMatchObject({ ok: false, reason: "cancelled" });
+    expect(h.sent("cf:read")).toHaveLength(1);
+
+    vi.useFakeTimers();
+    const slow = h.cf.read("pr.dashboard");
+    await vi.advanceTimersByTimeAsync(16_000);
+    await expect(slow).resolves.toMatchObject({ ok: false, code: "unavailable", reason: "timeout" });
+    expect(h.sent("cf:cancel")).toHaveLength(2);
+  });
+
+  it("keeps 8 reads at the app, the rest waiting for a place", async () => {
+    const h = open();
+    const reads = Array.from({ length: 10 }, (_, number) => h.cf.read("pr.detail", { number }));
+    await flush();
+    expect(h.sent("cf:read")).toHaveLength(8);
+    h.answer(h.sent("cf:read")[0], ok(0));
+    await reads[0];
+    expect(h.sent("cf:read")).toHaveLength(9);
+    expect(h.sent("cf:read").at(-1)).toMatchObject({ args: { number: 8 } });
+  });
+
+  it("shares one watch at the app between the parts of a page that ask for the same", async () => {
+    const h = open();
+    const [a, b, c] = [vi.fn(), vi.fn(), vi.fn()];
+    const stopA = h.cf.watch("pr.detail", { repo: "o/r", number: 7 }, a, { select: ["title", "number"] });
+    const stopB = h.cf.watch("pr.detail", { number: 7, repo: "o/r" }, b, { select: ["number", "title", "number"] });
+    await flush();
+    expect(h.sent("cf:watch")).toHaveLength(1);
+    h.answer(h.sent("cf:watch")[0], ok({ title: "One" }));
+    h.answer(h.sent("cf:watch")[0], ok({ title: "Two" }));
+    expect(a.mock.calls).toEqual([[ok({ title: "One" })], [ok({ title: "Two" })]]);
+    expect(b.mock.calls).toEqual(a.mock.calls);
+
+    // One that comes later has the latest value, and not before watch returned.
+    const stopC = h.cf.watch("pr.detail", { repo: "o/r", number: 7 }, c, { select: ["number", "title"] });
+    expect(c).not.toHaveBeenCalled();
+    await flush();
+    expect(c.mock.calls).toEqual([[ok({ title: "Two" })]]);
+
+    stopA();
+    stopA();
+    stopB();
+    h.answer(h.sent("cf:watch")[0], ok({ title: "Three" }));
+    expect([a, b, c].map((fn) => fn.mock.calls.length)).toEqual([2, 2, 2]);
+    expect(h.sent("cf:unwatch")).toEqual([]);
+    stopC();
+    expect(h.sent("cf:unwatch").map((m) => m.id)).toEqual([h.sent("cf:watch")[0]?.id]);
+  });
+
+  it("asks apart for other fields, and once for none and an empty list, which are the whole value", async () => {
+    const h = open();
+    const none = () => {};
+    h.cf.watch("pr.dashboard", {}, none);
+    h.cf.watch("pr.dashboard", undefined, none, { select: [] });
+    h.cf.watch("pr.dashboard", {}, none, { select: ["polledAt"] });
+    h.cf.watch("pr.dashboard", { projects: true }, none);
+    await flush();
+    expect(h.sent("cf:watch").map((m) => [m.args, m.select])).toEqual([[{}, undefined], [{}, ["polledAt"]], [{ projects: true }, undefined]]);
+  });
+
+  it("starts a failed watch again for the next that asks, and the first hears it too", async () => {
+    const h = open();
+    const [a, b] = [vi.fn(), vi.fn()];
+    h.cf.watch("git.changes", {}, a);
+    await flush();
+    const [first] = h.sent("cf:watch");
+    const failed = { ok: false, code: "unavailable", error: "gone" };
+    h.answer(first, failed);
+    h.cf.watch("git.changes", {}, b);
+    await flush();
+    expect(h.sent("cf:unwatch").map((m) => m.id)).toEqual([first?.id]);
+    expect(b).not.toHaveBeenCalled();
+    h.answer(h.sent("cf:watch")[1], ok({}));
+    expect(a.mock.calls).toEqual([[failed], [ok({})]]);
+    expect(b.mock.calls).toEqual([[ok({})]]);
+  });
+
+  it("takes 16 different watches, and another once one stopped", async () => {
+    const h = open();
+    const stops = Array.from({ length: 16 }, (_, number) => h.cf.watch("pr.detail", { number }, () => {}));
+    const extra = vi.fn();
+    h.cf.watch("pr.detail", { number: 16 }, extra);
+    await flush();
+    expect(extra.mock.calls).toEqual([[{ ok: false, code: "invalid", error: expect.stringContaining("16") as unknown }]]);
+    expect(h.sent("cf:watch")).toHaveLength(16);
+    stops[0]?.();
+    h.cf.watch("pr.detail", { number: 16 }, extra);
+    await flush();
+    expect(h.sent("cf:watch")).toHaveLength(17);
+  });
+
+  it("lets the others hear when one listener throws, and needs a function", async () => {
+    const h = open();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const heard = vi.fn();
+    h.cf.watch("pr.viewer", {}, () => {
+      throw new Error("mine");
+    });
+    h.cf.watch("pr.viewer", {}, heard);
+    await flush();
+    h.answer(h.sent("cf:watch")[0], ok({ login: "me" }));
+    expect(heard).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
+    expect(() => h.cf.watch("pr.viewer", {}, undefined)).toThrow(expect.objectContaining({ code: "invalid" }));
+  });
+
+  it("outside the app, and in an app from before them, says why there is nothing", async () => {
+    const out = load({ embedded: false });
+    await expect(out.cf.read("pr.viewer")).resolves.toMatchObject({ ok: false, code: "unavailable" });
+    const h = open({ can: { storage: true, fetch: true } });
+    const heard = vi.fn();
+    h.cf.watch("pr.viewer", {}, heard);
+    await flush();
+    const old = { ok: false, code: "unavailable", error: expect.stringContaining("restart the app") as unknown };
+    expect(heard.mock.calls).toEqual([[old]]);
+    await expect(h.cf.read("pr.viewer")).resolves.toEqual(old);
+    expect([...h.sent("cf:read"), ...h.sent("cf:watch")]).toEqual([]);
   });
 });
 

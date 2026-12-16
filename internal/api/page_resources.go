@@ -15,7 +15,7 @@ import (
 type ArtifactResources interface {
 	ReadArtifactResource(ctx context.Context, name, args string, fields ...string) plugin.ResourceSnapshot
 	PrefetchArtifactResource(ctx context.Context, name, args string) error
-	WatchArtifactResource(ctx context.Context, documentID, name, args string, fields ...string) (<-chan plugin.ResourceSnapshot, error)
+	WatchArtifactResource(ctx context.Context, viewer, name, args string, fields ...string) (<-chan plugin.ResourceSnapshot, error)
 }
 
 func (h *Page) WithResources(provider ArtifactResources) *Page {
@@ -99,7 +99,7 @@ func (h *Page) WatchArtifactResource(ctx context.Context, req *connect.Request[v
 		return err
 	}
 	defer release()
-	ch, err := h.resources.WatchArtifactResource(active, doc.DocumentID, q.Resource, q.ArgsJson, q.Select...)
+	ch, err := h.resources.WatchArtifactResource(active, doc.Viewer(q.ViewId), q.Resource, q.ArgsJson, q.Select...)
 	if err != nil {
 		return pageReadError(err)
 	}

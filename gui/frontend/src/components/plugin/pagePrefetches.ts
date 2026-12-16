@@ -17,7 +17,7 @@ export class PagePrefetches {
   private turn = 0;
 
   /** Takes msg if it is about a prefetch. `read` asks the daemon, and is null while the page may not prefetch. */
-  receive(msg: Record<string, unknown>, port: PageHandle, read: ((command: string, argsJson: string) => Promise<unknown>) | null): boolean {
+  receive(msg: Record<string, unknown>, port: Pick<PageHandle, "post">, read: ((command: string, argsJson: string) => Promise<unknown>) | null): boolean {
     const { type, id, command, args } = msg;
     if (type !== "cf:view:prefetch" && type !== "cf:view:endPrefetch") return false;
     if (typeof id !== "number") return true;

@@ -1798,6 +1798,18 @@ without giving its content to the shell.
   Every call is a `postMessage` to the GUI (`lib/bridge.ts`, `stores/bridgeHost.ts`), which
   answers only its own frame and invokes the command with its own token
   (`docs/notes/bridge-2-gui.md`).
+  `cf.read` and `cf.watch` give a trusted page the reads that `pluginsdk/pageapi` declares, as
+  `cfView` does. Both kinds of page go through `ArtifactResources` (`files/artifactResources.ts`)
+  to `PageService.ReadArtifactResource` and `WatchArtifactResource`. `files/framedResources.ts`
+  gives each document in a frame one of its own, which ends with it, so a page that is not on
+  screen holds no stream. A self-contained page names the edition of its file that the user
+  sees, and a new edition ends what the old one had. A page in a frame names its path alone
+  (`page.ArtifactDocument`), since the frame loads the file again after an edit: only the end of
+  its trust ends its reads and watches. It gets no action this way, because one is approved for
+  an edition: it has `cf.run`. The limit of 16 watches is each view's, so a page open twice does
+  not run out. In the page, `bridge.js` shares one watch between the parts that ask for the same
+  resource, arguments and fields. `cf.on` is the older way, with the GUI's view models, and stays
+  for what has no resource to watch.
 * **The page library** (`internal/pagelib`, `docs/notes/page-library.md`): React as ES
   modules, `@cf/ui` (the app's `components/ui`), `@cf/icons` (lucide-react), the TSX loader
   `/cf/jsx.js` and the Tailwind browser runtime with the app's theme, so a page needs no

@@ -374,7 +374,8 @@ export const ArtifactEventSchema: GenMessage<ArtifactEvent> = /*@__PURE__*/
  */
 export type ArtifactResourceQuery = Message<"codefoundry.v1.ArtifactResourceQuery"> & {
   /**
-   * Canonical path and both IDs supplied by the host, never by HTML.
+   * Canonical path and both IDs supplied by the host, never by HTML. A page in a frame has
+   * neither ID.
    *
    * @generated from field: string path = 1;
    */
@@ -401,7 +402,8 @@ export type ArtifactResourceQuery = Message<"codefoundry.v1.ArtifactResourceQuer
   argsJson: string;
 
   /**
-   * The view that asks, if HoldArtifact holds it. Only for a read.
+   * The view that asks. A read may get what works only while HoldArtifact holds it, and each
+   * view has its own limit of watches.
    *
    * @generated from field: string view_id = 6;
    */
@@ -1238,7 +1240,8 @@ export const PageService: GenService<{
     output: typeof GetPageResponseSchema;
   },
   /**
-   * The shell binds both calls to the document it delivered.
+   * The shell binds both calls to the document it delivered, or for a page in a frame
+   * (window.cf) to its path, with no IDs: the frame loads it again after an edit.
    * The daemon checks the page's trust before access and delivery.
    *
    * @generated from rpc codefoundry.v1.PageService.ReadArtifactResource

@@ -538,7 +538,7 @@
 
   /** @type {Map<string, import("../../pagelib/view").WindowDialog>} */
   const dialogs = new Map();
-  window.cfView = Object.freeze({
+  const client = window.cfView = Object.freeze({
     ...(artifact && { permissions }),
     ...(!artifact && {
       dialogs: Object.freeze({
@@ -734,6 +734,10 @@
       });
     },
   });
+
+  // The same two as /cf/bridge.js gives a page in a frame, so that reading and watching is
+  // written one way in every page. A page may have a cf of its own.
+  window.cf = { read: client.read, watch: client.watch };
 
   // Our own jump to the top of another target is no place of the reader's. Events come once a
   // frame: one that finds the document elsewhere is of the page or the reader, who went on.

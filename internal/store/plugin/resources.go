@@ -86,8 +86,7 @@ func tooLarge(limit int) error {
 	return fmt.Errorf("%w: %w", ErrFailedPrecondition, pageapi.Errorf(pageapi.TooLarge, "resource exceeds %d MiB", limit>>20))
 }
 
-// resourceOwner has a budget of watches: an installation page, or an artifact edition in all of
-// its views.
+// resourceOwner has a budget of watches: an installation page, or one view of an artifact.
 type resourceOwner struct {
 	page             *FrontendPage
 	artifactDocument string

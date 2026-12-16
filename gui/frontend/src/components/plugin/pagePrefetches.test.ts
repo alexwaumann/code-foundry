@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { PageReadFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
-import type { PageHandle } from "@/components/files/NativePage";
 import { PREFETCH_BACKOFF_MS, PREFETCH_DWELL_MS, PREFETCH_KEPT_MS, PREFETCH_MAX_CONCURRENT, PREFETCH_MAX_PER_WINDOW, resetPrefetch } from "@/stores/prefetch";
 import { PagePrefetches } from "./pagePrefetches";
 
@@ -16,12 +15,12 @@ function page() {
   const prefetches = new PagePrefetches();
   let id = 0;
   const ask = (command: string, args: object = {}, may = true) => {
-    prefetches.receive({ type: "cf:view:prefetch", id: ++id, command, args }, { post } as unknown as PageHandle, may ? read : null);
+    prefetches.receive({ type: "cf:view:prefetch", id: ++id, command, args }, { post }, may ? read : null);
     return id;
   };
   return {
     prefetches, read, ask,
-    end: (of: number) => prefetches.receive({ type: "cf:view:endPrefetch", id: of }, { post } as unknown as PageHandle, read),
+    end: (of: number) => prefetches.receive({ type: "cf:view:endPrefetch", id: of }, { post }, read),
     rest: async (command: string, args?: object, may?: boolean) => {
       ask(command, args, may);
       await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);

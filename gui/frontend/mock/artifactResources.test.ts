@@ -91,6 +91,15 @@ it("checks the page's trust before and after a read", async () => {
   await expect(late).rejects.toMatchObject({ code: Code.PermissionDenied });
 });
 
+it("answers a trusted page that is named by its path alone, as one in a frame is", async () => {
+  const { world, decide, query } = trustedPage();
+  const framed = () => artifactResource(world, { ...query("project.list", {}), artifactId: "", documentId: "" }, new AbortController().signal);
+  expect(JSON.parse(await framed())).toHaveProperty("projects");
+  await expect(artifactResource(world, { ...query("project.list", {}), artifactId: "" }, new AbortController().signal)).rejects.toMatchObject({ code: Code.PermissionDenied });
+  decide(false);
+  await expect(framed()).rejects.toMatchObject({ code: Code.PermissionDenied });
+});
+
 it("refuses arguments as the daemon does", async () => {
   const { failure } = trustedPage();
   const big = JSON.stringify({ project: "x".repeat(8192) });

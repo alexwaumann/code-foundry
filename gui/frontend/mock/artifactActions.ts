@@ -129,7 +129,7 @@ export function artifactActionHandlers(world: World): Handlers {
       if (!spec || spec.kind === "read" || spec.needs === "plugin") throw new ConnectError("unavailable artifact action", Code.InvalidArgument);
       const check = () => {
         signal.throwIfAborted();
-        if (!authorized(world, req)) throw new ConnectError("refused", Code.PermissionDenied);
+        if (!req.documentId || !authorized(world, req)) throw new ConnectError("refused", Code.PermissionDenied);
       };
       check();
       const args = checkedArgs(command, req.argsJson);

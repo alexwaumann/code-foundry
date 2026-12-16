@@ -33,7 +33,7 @@ function pendingRead() {
 function open() {
   const post = vi.fn();
   const lost = vi.fn();
-  const client = new ArtifactResources(doc, { post } as unknown as PageHandle, lost);
+  const client = new ArtifactResources(doc, { id: "view", post } as unknown as PageHandle, lost);
   return { post, client, lost };
 }
 
@@ -100,7 +100,7 @@ it("fetches for the mounted document, in view or with a background slot", () => 
 it("checks the credential gesture and cancels the editor even on an active hidden tab", async () => {
   const present = vi.fn().mockReturnValue(false);
   const post = vi.fn();
-  const session = new ArtifactResources(doc, { id: "view", post, present } as unknown as PageHandle, vi.fn());
+  const session = new ArtifactResources(doc, { id: "view", post, present }, vi.fn());
   const msg = { ...read, type: "cf:view:credential", command: "tracker", artifactId: "forged" };
   const api = vi.mocked(artifactCredential).mockResolvedValueOnce({ ok: true, data: { saved: false } });
   session.receive(msg);
@@ -154,7 +154,8 @@ it("hands the fields of a read and of a watch on, and refuses what is no list of
   client.receive({ ...watch, select });
   const query = { ...doc, resource: "pr.viewer", argsJson: "{}", select };
   expect(readArtifactResource).toHaveBeenCalledExactlyOnceWith(query, expect.any(AbortSignal));
-  expect(watchArtifactResource).toHaveBeenCalledExactlyOnceWith(query, expect.any(AbortSignal));
+  // The view is named too: each has a limit of its own on its watches.
+  expect(watchArtifactResource).toHaveBeenCalledExactlyOnceWith({ ...query, viewId: "view" }, expect.any(AbortSignal));
   for (const wrong of ["viewer.login", null, [1], { 0: "viewer" }]) {
     for (const [msg, type] of [[read, "response"], [watch, "resource"]] as const) {
       client.receive({ ...msg, id: 9, select: wrong });

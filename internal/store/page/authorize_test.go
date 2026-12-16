@@ -62,6 +62,57 @@ func TestArtifactUse(t *testing.T) {
 	refused(doc)
 }
 
+// A page in a frame has no document to name: its path is enough while it is trusted, through
+// every edit.
+func TestFramedPageUse(t *testing.T) {
+	e := newEnv(t)
+	ctx := t.Context()
+	const html = `<script src="/cf/bridge.js"></script>`
+	path := e.created("board/index.html", html)
+	doc := ArtifactDocument{Path: e.access(path).Path}
+	refused := func(d ArtifactDocument) {
+		t.Helper()
+		if _, _, err := e.s.BeginArtifactUse(ctx, d); !errors.Is(err, ErrRefused) {
+			t.Fatalf("accepted %+v: %v", d, err)
+		}
+	}
+	active, release, err := e.s.BeginArtifactUse(ctx, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	held, letGo, err := e.s.HoldArtifact(ctx, doc, "v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer letGo()
+	e.put(path, html+"edited")
+	if err := e.s.CheckArtifactUse(active, doc); err != nil {
+		t.Fatalf("after an edit: %v", err)
+	}
+	if got, ok := e.s.HeldArtifact(doc, "v1"); !ok || got != held {
+		t.Fatalf("held %v %v", got, ok)
+	}
+	if a := (ArtifactDocument{Path: "/a"}); a.Viewer("v1") == doc.Viewer("v1") || doc.Viewer("v1") == doc.Viewer("v2") {
+		t.Fatal("two views count as one")
+	}
+
+	e.changeTrust(path, "untrust")
+	refused(doc)
+	e.changeTrust(path, "trust")
+	for _, old := range []context.Context{active, held} {
+		if !errors.Is(context.Cause(old), ErrRefused) || !errors.Is(e.s.CheckArtifactUse(old, doc), ErrRefused) {
+			t.Fatal("trusting again revived cancelled work")
+		}
+	}
+	if err := e.s.CheckArtifactUse(ctx, doc); err != nil {
+		t.Fatalf("trusted again: %v", err)
+	}
+	other := e.file(e.home, "downloaded.html")
+	e.put(other, html)
+	refused(ArtifactDocument{Path: e.access(other).Path})
+}
+
 // A thread that owns a page gives it nothing: only its trust does.
 func TestUntrustedPageWithAnOwner(t *testing.T) {
 	e := newEnv(t)

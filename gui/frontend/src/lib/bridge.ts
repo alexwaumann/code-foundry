@@ -21,6 +21,9 @@
  * - `{ type: "cf:fetch", id, url, method, headers, body, timeout }`: an HTTP request the
  *   daemon makes (PageService.ProxyFetch), headers an object of strings, body a string,
  *   timeout ms; counted with the runs (docs/notes/bridge-fetch.md)
+ * - `{ type: "cf:read", id, name, args, select }` and `{ type: "cf:watch", id, name, args, select }`:
+ *   a resource of pluginsdk/pageapi, args an object of JSON, select a list of paths or left
+ *   out; `cf:cancel` ends a read, `{ type: "cf:unwatch", id }` a watch
  * (`cf:resize` and `cf:theme:ack` predate the bridge: components/files/previewGrant.ts.)
  *
  * Host → page:
@@ -31,6 +34,8 @@
  *   `{ type: "cf:result", id, ok: false, error: { code, message } }`; a fetch's ok result
  *   is `{ status, statusText, headers, body, url }`, whatever the status
  * - `{ type: "cf:event", id, source, event }`
+ * - `{ type: "cf:resource", id, result }`: a read's answer, or what a watch has now, as
+ *   cfView.read and cfView.watch give it: `{ ok: true, data }` or `{ ok: false, code, error }`
  * - `{ type: "cf:pending", id, reason: "confirm" }`: the run waits on the user (its confirm
  *   dialog is open or queued), so the page stops its clock; `{ type: "cf:resume", id }`
  *   once answered yes
@@ -38,6 +43,7 @@
  *   of the thread wrote or a write was refused
  */
 import type { ArgSpecView } from "@/api/command";
+import type { ArtifactResult } from "@/api/artifactResources";
 import type { PublishedTheme } from "@/api/ui";
 
 /** The sources a page may subscribe to with `cf:on`, named as the page names them. */
@@ -71,6 +77,8 @@ export type PageMessage =
   | { kind: "bye" }
   | { kind: "store"; id: CallId; key: string; value: string | null }
   | { kind: "cancel"; id: CallId }
+  | { kind: "read" | "watch"; id: CallId; name: string; args: object; select?: unknown }
+  | { kind: "unwatch"; id: CallId }
   | { kind: "fetch"; id: CallId; url: string; method: string; headers: Record<string, string>; body: string; timeout: number }
   | { kind: "bad"; id: CallId; call: string; message: string };
 
@@ -88,6 +96,8 @@ export const BRIDGE_LIMITS = {
   runs: 32,
   subscriptions: 16,
   messageChars: 256 * 1024,
+  /** The JSON of a read's or a watch's arguments (bridge.js says so first, in bytes). */
+  resourceArgsChars: 8 * 1024,
   /** A cf:fetch's url, method, headers and body: a 1 MiB body and some. */
   fetchChars: 1024 * 1024 + 64 * 1024,
   /** cf.fetch's timeout when the page gives none, and the longest it may ask for. */
@@ -149,6 +159,9 @@ function messageChars(m: Record<string, unknown>): number {
   return n;
 }
 
+/** The messages with an id, which names the call they make or end. */
+const CALLS: ReadonlySet<string> = new Set(["cf:run", "cf:on", "cf:off", "cf:store", "cf:cancel", "cf:fetch", "cf:read", "cf:watch", "cf:unwatch"]);
+
 /**
  * A bridge message from a page, or null for anything else (cf:resize, cf:theme:ack, stray
  * messages, and any message whose fields pass BRIDGE_LIMITS.messageChars: ignored, not
@@ -161,9 +174,11 @@ export function parsePageMessage(data: unknown): PageMessage | null {
   if (m.type === "cf:hello") return { kind: "hello" };
   if (m.type === "cf:bye") return { kind: "bye" };
   if (messageChars(m) > BRIDGE_LIMITS.messageChars) return null;
-  if (m.type !== "cf:run" && m.type !== "cf:on" && m.type !== "cf:off" && m.type !== "cf:store" && m.type !== "cf:cancel" && m.type !== "cf:fetch") return null;
+  if (!CALLS.has(m.type)) return null;
   const id = callId(m.id);
   if (id === null) return null;
+  if (m.type === "cf:read" || m.type === "cf:watch") return parseResource(id, m.type === "cf:read" ? "read" : "watch", m);
+  if (m.type === "cf:unwatch") return { kind: "unwatch", id };
   if (m.type === "cf:fetch") return parseFetch(id, m);
   if (m.type === "cf:off") return { kind: "off", id };
   if (m.type === "cf:cancel") return { kind: "cancel", id };
@@ -209,6 +224,16 @@ function parseFetch(id: CallId, m: Record<string, unknown>): PageMessage | null 
   const t = m.timeout;
   const timeout = typeof t === "number" && Number.isFinite(t) && t > 0 ? Math.min(Math.round(t), BRIDGE_LIMITS.fetchMaxTimeoutMs) : BRIDGE_LIMITS.fetchTimeoutMs;
   return { kind: "fetch", id, url: m.url, method, headers, body, timeout };
+}
+
+/** A cf:read or a cf:watch. What the resource takes, and the paths of select, are the daemon's to check. */
+function parseResource(id: CallId, kind: "read" | "watch", m: Record<string, unknown>): PageMessage {
+  const bad = (message: string): PageMessage => ({ kind: "bad", id, call: `cf.${kind}`, message });
+  if (typeof m.name !== "string" || m.name === "") return bad(`cf:${kind} needs a name`);
+  const args = m.args ?? {};
+  if (typeof args !== "object" || Array.isArray(args)) return bad(`cf:${kind} args must be an object`);
+  if (JSON.stringify(args).length > BRIDGE_LIMITS.resourceArgsChars) return bad(`cf:${kind} args are too large`);
+  return { kind, id, name: m.name, args, ...(m.select !== undefined && { select: m.select }) };
 }
 
 /** The host of a fetch's URL, for what the error strip names ("cf.fetch api.example.com"); never its path or query. */
@@ -287,7 +312,7 @@ export interface ReadyMessage {
    * a trusted page no thread owns has storage and fetch with `thread` null.
    * A page script from before this field reads storage and fetch as there iff `thread` is.
    */
-  can: { storage: boolean; fetch: boolean };
+  can: { storage: boolean; fetch: boolean; read: boolean };
   /** Why the page may use nothing ("" when it may): every call it makes is refused with it. */
   refusal: string;
 }
@@ -315,7 +340,7 @@ export function readyMessage(
     verbs: some ? [...verbs].sort() : [],
     sources: some ? [...BRIDGE_SOURCES] : [],
     storage: some ? { ...storage } : {},
-    can: { storage: some, fetch: some },
+    can: { storage: some, fetch: some, read: some },
     refusal: access.kind === "none" ? access.refusal : "",
   };
 }
@@ -373,6 +398,13 @@ export interface EventMessage {
   id: CallId;
   source: string;
   event: unknown;
+}
+
+/** A read's answer, or what a watch has now. */
+export interface ResourceMessage {
+  type: "cf:resource";
+  id: CallId;
+  result: ArtifactResult;
 }
 
 /** The refusal of a page the user has not trusted, or trusts no more. */

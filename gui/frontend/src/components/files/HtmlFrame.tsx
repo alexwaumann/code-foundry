@@ -14,6 +14,7 @@ import { focusOwnPane, replayKey, forwardFrameChord, CHORD_GAP_MS } from "./fram
 import { useShellPane } from "@/shell/paneContext";
 import { frameChordAllowed, frameChordOf } from "@/keys/frameKeys";
 import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
+import { framedResources } from "./framedResources";
 import { frameReport, grantFiles } from "./frameFiles";
 import { framePath, keepPageScroll, pageScrollNote, pageScrollOf } from "./pageScroll";
 import { isThemeAck, pageFrameNote, pageKey, pageOpenUrl, pageUnsupported, resizeHeight, themedUrl } from "./previewGrant";
@@ -353,6 +354,7 @@ export function HtmlFrame({
       },
       onStale: () => staleRef.current?.(),
       userPresent,
+      resources: framedResources,
       post: (msg) => {
         if (target) send(msg, target);
       },

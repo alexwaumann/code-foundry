@@ -25,7 +25,7 @@ export class PageFetches {
   private readonly running = new Map<number, AbortController>();
 
   /** Answers true for a message it takes. `refused` says why the document may not fetch now. */
-  receive(msg: Record<string, unknown>, port: PageHandle, caller: DocumentCaller, refused: string | false): boolean {
+  receive(msg: Record<string, unknown>, port: Pick<PageHandle, "post">, caller: DocumentCaller, refused: string | false): boolean {
     const { type, id } = msg;
     if (type !== "cf:view:fetch" && type !== "cf:view:cancelFetch") return false;
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return true;
@@ -53,7 +53,7 @@ export class PageFetches {
   }
 
   /** Ends every request. The document hears of it through port, unless it is gone. */
-  stop(port?: PageHandle | null) {
+  stop(port?: Pick<PageHandle, "post"> | null) {
     for (const [id, controller] of this.running) {
       controller.abort();
       port?.post({ type: "cf:view:response", id, result: { ok: false, reason: "cancelled", error: "Request cancelled" } }, "*");
