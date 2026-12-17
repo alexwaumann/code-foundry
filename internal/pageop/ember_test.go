@@ -141,6 +141,8 @@ func TestEmberReads(t *testing.T) {
 		{"ember.request.list", `{"query":"second"}`, []string{`{"items":[{"id":"q-1"`}},
 		{"ember.request.list", `{"query":"nothing"}`, []string{`{"items":[],"more":false}`}},
 		{"ember.request.list", `{"limit":201}`, []string{`limit is at most 200`}},
+		{"ember.request.list", `{"limit":0}`, []string{`invalid: invalid argument: invalid ember.request.list argument "limit": expected at least 1`}},
+		{"ember.request.list", `{"limit":-9999999999}`, []string{`invalid: invalid argument: invalid ember.request.list argument "limit": expected at least 1`}},
 		{"ember.followup.list", `{}`, []string{`{"zone":"UTC"`, `"state":"scheduled"`, `"at":"1970-01-01T00:15:00Z"`, `"events":[]`, `"proposals":[{"id":"p-1","itemId":"i-2","changes":[{"action":"create","title":"New"`, `"changes":[]`}},
 		{"ember.followup.list", `{"zone":"America/Chicago","day":"1969-12-31","moveTo":"1970-01-02"}`, []string{`"zone":"America/Chicago"`, `"at":"1969-12-31T18:15:00-06:00"`, `"changes":[{"action":"move","id":"f-1","revision":1,"at":"1970-01-02T18:15:00-06:00"}]`}},
 		{"ember.followup.list", `{"title":"other"}`, []string{`"followUps":[]`}},
