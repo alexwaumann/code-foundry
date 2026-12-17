@@ -69,5 +69,8 @@ func (o byHand) GraphQL(ctx context.Context, q string, vars map[string]any) (jso
 		o.g.addComment("PR_1", "Look")
 		o.g.edit("PR_1", func(p *PullRequest) { p.Comments++; p.UpdatedAt = p.UpdatedAt.Add(time.Second) })
 	}
+	// An answer takes its time, as GitHub's does. So a reply that comes before the page has what
+	// the action did, because that is asked for again, does so each time.
+	time.Sleep(5 * time.Millisecond)
 	return o.fakeWriter.GraphQL(ctx, q, vars)
 }
