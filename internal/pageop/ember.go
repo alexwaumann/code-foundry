@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -28,6 +28,8 @@ type Ember interface {
 	ListArchives() ([]ember.Archive, error)
 	ReadArchive(id string, offset int) (ember.ArchivePage, error)
 	CountReset(ctx context.Context) (ember.ResetReview, error)
+	// Now is the store's clock, in the user's zone.
+	Now() time.Time
 }
 
 var _ Ember = (*ember.Store)(nil)
@@ -130,54 +132,11 @@ func (p emberTask) Changes(pageapi.EmberTaskArgs) []plugin.Change { return p.emb
 
 // emberTaskSummary is what a page gets of a task. all are the tasks of its board.
 func emberTaskSummary(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
-	out := pageapi.EmberTaskSummary{
-		ID: t.ID, Title: t.Title, Detail: t.Detail, State: emberTaskState(t.State), ParentID: t.ParentID, ThreadID: t.ThreadID, Outcome: t.Outcome, Branch: t.Branch,
-		Position: t.Position, CreatedAt: utc(t.CreatedAt), UpdatedAt: utc(t.UpdatedAt), EndedAt: utc(t.DoneAt),
-	}
-	switch ember.Unclosed(t, all) {
-	case ember.UnclosedReport:
-		out.Unclosed = pageapi.EmberUnclosedReport
-	case ember.UnclosedPieces:
-		out.Unclosed = pageapi.EmberUnclosedPieces
-	}
-	if w := t.Thread; w != nil {
-		out.Thread = &pageapi.EmberWorker{
-			ID: w.ID, Name: w.Name, State: threadState(w.State), Status: threadStatus(w.Status), StatusReason: w.StatusReason,
-			ReportStatus: reportStatus(w.Report.Status), ReportSummary: w.Report.Summary, ReportAt: utc(w.Report.At),
-			CreatedAt: utc(w.CreatedAt), LastActivityAt: utc(w.LastActivityAt), Archived: w.Archived, Saved: w.Saved, Removed: w.Removed,
-			DescendantsWorking: w.Team.Working, DescendantsWaiting: w.Team.Waiting,
-			Descendants: pageapi.EmberTeam{Items: []pageapi.EmberTeamMember{}, More: w.Team.Total > len(w.Team.Members), Total: w.Team.Total},
-		}
-		if w.Setup != nil {
-			out.Thread.Setup = &pageapi.EmberWorkerSetup{Phase: named[pageapi.ThreadSetupPhase](v1.ThreadSetupPhase(w.Setup.Phase)), Error: w.Setup.Error}
-		}
-		for _, m := range w.Team.Members {
-			out.Thread.Descendants.Items = append(out.Thread.Descendants.Items, pageapi.EmberTeamMember{
-				ID: m.ID, Name: m.Name, State: threadState(m.State), Status: threadStatus(m.Status), StatusReason: m.StatusReason,
-				ReportStatus: reportStatus(m.Report.Status), ReportSummary: m.Report.Summary, LastActivityAt: utc(m.LastActivityAt), Depth: m.Depth,
-			})
-		}
-	}
-	return out
+	return publicrecord.EmberTask(t, all)
 }
 
-// emberTaskState, threadState, threadStatus and reportStatus are a store's value as a page gets
-// it, "" for none.
-func emberTaskState(s ember.State) pageapi.EmberTaskState {
-	return named[pageapi.EmberTaskState](v1.EmberTaskState(s))
-}
-
-func threadState(s thread.State) pageapi.ThreadState {
-	return named[pageapi.ThreadState](v1.ThreadState(s))
-}
-
-func threadStatus(s thread.Status) pageapi.ThreadStatus {
-	return named[pageapi.ThreadStatus](v1.ThreadStatus(s))
-}
-
-func reportStatus(s thread.ReportStatus) pageapi.ThreadReportStatus {
-	return named[pageapi.ThreadReportStatus](v1.ThreadReportStatus(s))
-}
+// emberTaskState is a task's state as a page gets it, "" for none.
+func emberTaskState(s ember.State) pageapi.EmberTaskState { return publicrecord.EmberTaskState(s) }
 
 // utc is t as a page gets every time: in UTC, and zero for none.
 func utc(t time.Time) time.Time {

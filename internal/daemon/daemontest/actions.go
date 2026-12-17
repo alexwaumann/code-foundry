@@ -680,7 +680,7 @@ var emberStory = []Action{
 		Changes: "ember.memory.list"},
 	{Name: "ember.reseed", User: true,
 		Changes: "ember.status"},
-	{Name: "ember.reset.apply", User: true, Args: Args{"token": "$token", "confirmation": "RESET"}, Before: steps{with("ember.reset.review", nil, ids{"token": "token"})},
+	{Name: "ember.reset.apply", User: true, Args: Args{"token": "$token", "confirmation": "RESET"}, Before: steps{with("ember.reset.prepare", nil, ids{"token": "token"})},
 		Changes: "ember.archive.list ember.board ember.followup.list ember.memory.list ember.request.list ember.request.messages ember.status ember.task ember.task.versions thread.transcript"},
 	{Name: "ember.disable", User: true,
 		Changes: "ember.status settings.file settings.get"},

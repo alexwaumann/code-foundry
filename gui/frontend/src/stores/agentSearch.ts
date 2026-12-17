@@ -107,11 +107,11 @@ export function openAgentHit(entryId: string, hit: AgentHitView): void {
   void revealHit(hit);
 }
 
-/** The thread id in search.promote's result (PromoteSearchResponse as JSON). */
+/** The thread id in search.promote's result, {threadId}. */
 export function promotedThreadId(resultJson: string): string {
   try {
-    const v = JSON.parse(resultJson || "{}") as { threadId?: unknown; thread_id?: unknown };
-    const id = v.threadId ?? v.thread_id;
+    const v = JSON.parse(resultJson || "{}") as { threadId?: unknown };
+    const id = v.threadId;
     return typeof id === "string" ? id : "";
   } catch {
     return "";

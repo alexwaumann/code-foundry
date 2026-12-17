@@ -192,7 +192,7 @@ test("a partial group move keeps the refused row selected without a success cue"
     call.args.ids = done.join(",");
     const response = await route.fetch({ postData: Buffer.from(toBinary(InvokeCommandRequestSchema, call)) });
     const reply = fromBinary(InvokeCommandResponseSchema, await response.body());
-    const result = JSON.parse(reply.resultJson) as { rev: number; changed: boolean };
+    const result = JSON.parse(reply.resultJson) as { revision: number; changed: boolean };
     const failed = [{ id: refused, error: "Move refused" }];
     reply.resultJson = JSON.stringify({ ...result, done, failed });
     reply.exitCode = 1;

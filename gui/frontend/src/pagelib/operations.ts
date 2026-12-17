@@ -255,8 +255,31 @@ export interface ReadTypes {
   }, EmberArchivePage];
   /** Ember's tasks, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show. */
   "ember.board": [Record<string, never>, EmberBoardResult];
-  /** What Ember is to come back to at a certain time, and the changes to that which wait for the user's yes. */
-  "ember.followup.list": [Record<string, never>, EmberFollowUpListResult];
+  /** What Ember is to come back to at a certain time, the soonest first, and the changes to that which wait for the user's yes. Its times are in zone. */
+  "ember.followup.list": [{
+    /** Only the follow-up with this id. */
+    id?: string;
+    /** Only those of the request with this id. */
+    request?: string;
+    /** Only those in this state. */
+    state?: EmberFollowUpState;
+    /** Only those of the project with this display name, in any case. */
+    project?: string;
+    /** Only those whose title has this text, in any case. */
+    title?: string;
+    /** Not those whose title has one of these texts, in any case. */
+    exclude?: string[];
+    /** An IANA time zone, such as America/Chicago: the one that day, from and to are in, and that the times are written in. The user's if left out. */
+    zone?: string;
+    /** Only those due on this day: YYYY-MM-DD, today or tomorrow. */
+    day?: string;
+    /** Only those due at this time of day or later, as HH:MM. */
+    from?: string;
+    /** Only those due before this time of day, as HH:MM. */
+    to?: string;
+    /** A day, as YYYY-MM-DD: changes then moves each follow-up that matches to that day, at the time of day it has. Only scheduled ones match. Give the changes to ember.followup.propose. */
+    moveTo?: string;
+  }, EmberFollowUpListResult];
   /** What Ember remembers about the user and their work. */
   "ember.memory.list": [Record<string, never>, EmberMemoryListResult];
   /** A search of everything on record with Ember, newest first: what the user said, what Ember replied, tasks, reports and saved results, also from before its session was renewed. */
@@ -275,7 +298,16 @@ export interface ReadTypes {
     after?: string;
   }, EmberRecallResult];
   /** What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first. */
-  "ember.request.list": [Record<string, never>, EmberRequestListResult];
+  "ember.request.list": [{
+    /** Only those with this text, in any case: in the title or the id, in a message of it, or in a task of it (its id, title, detail, branch or outcome, or its thread's id, name or report). */
+    query?: string;
+    /** Only those asked for on this day or later, as YYYY-MM-DD in the user's time zone. */
+    from?: string;
+    /** Only those asked for on this day or earlier, in the same way. */
+    to?: string;
+    /** At most this many, up to 200. 20 if left out. */
+    limit?: number;
+  }, EmberRequestListResult];
   /** The messages that the user sent to Ember, newest first, each with the request it belongs to. */
   "ember.request.messages": [{
     /** Only those with this text, in any case: in what was said, or as an id of a request, a task or a message. */
@@ -991,7 +1023,7 @@ export interface CommandTypes {
   "thread.open": [{
     /** The thread's id. A plugin's page in a thread's tab has it from its view. */
     id: string;
-  }, NavigationResult];
+  }, ThreadOpenResult];
   /** Pins the thread in the sidebar, or unpins it. */
   "thread.pin": [{
     /** false: unpin it. true if left out. */
@@ -1573,11 +1605,18 @@ export interface EmberTimer {
   createdAt?: string;
 }
 
+/** EmberFollowUpState is how a follow-up stands. */
+export type EmberFollowUpState = "scheduled" | "running" | "attention" | "missed" | "delivered" | "cancelled";
+
 /** EmberFollowUpListResult is ember.followup.list's result. */
 export interface EmberFollowUpListResult {
+  /** The time zone that the times are in, and that today and tomorrow are counted in. */
+  zone: string;
   followUps: EmberFollowUp[];
   /** Changes that Ember has put to the user. They take effect when the user agrees. */
   proposals: EmberFollowUpProposal[];
+  /** With moveTo: a move of each of followUps. Empty without it. */
+  changes: EmberFollowUpChange[];
   /** Why the follow-ups cannot be read or written now. */
   error?: string;
 }
@@ -1604,9 +1643,6 @@ export interface EmberFollowUp {
   /** What happened to it, the oldest first. */
   events: EmberFollowUpEvent[];
 }
-
-/** EmberFollowUpState is how a follow-up stands. */
-export type EmberFollowUpState = "scheduled" | "running" | "attention" | "missed" | "delivered" | "cancelled";
 
 /** EmberFollowUpEvent is something that happened to a follow-up. */
 export interface EmberFollowUpEvent {
@@ -1704,7 +1740,9 @@ export type EmberRecordKind = "user" | "origin" | "follow-up" | "decision" | "re
 
 /** EmberRequestListResult is ember.request.list's result. */
 export interface EmberRequestListResult {
-  requests: EmberRequest[];
+  items: EmberRequest[];
+  /** More match than limit let in: narrow the search. */
+  more: boolean;
 }
 
 /** EmberRequest is one thing the user asked for. */
@@ -4928,6 +4966,25 @@ export interface MCPTool {
   readOnly?: boolean;
   destructive?: boolean;
   openWorld?: boolean;
+}
+
+/**
+ * ThreadOpenResult is thread.open's result: which tab the thread is in, and the layout's revision
+ * with it there, which the app's window waits for before it moves the keyboard to the tab.
+ */
+export interface ThreadOpenResult {
+  /** The tab was already open. */
+  existing: boolean;
+  focused: boolean;
+  /** The layout's revision once the tab is in it. */
+  revision: number;
+  /** Whether the layout changed: false when the tab was open and focused already. */
+  changed: boolean;
+  spaceId: string;
+  paneId: string;
+  tabId: string;
+  /** Its pane opened folded, since there was no room to open it. */
+  collapsed?: boolean;
 }
 
 /** PendingRequests is thread.pending's result. */

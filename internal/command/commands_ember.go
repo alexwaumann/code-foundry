@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ember.* (docs/notes/ember-2-store.md): Ember, the resident agent. Its task board, its
@@ -22,8 +24,6 @@ import (
 type EmberBackend interface {
 	ReviewReset(context.Context) (ember.ResetReview, error)
 	Reset(context.Context, string, string) (ember.ResetResult, error)
-	ListArchives() ([]ember.Archive, error)
-	ReadArchive(string, int) (ember.ArchivePage, error)
 	Snapshot() *ember.Snapshot
 	Dir() string
 	RequestHistory(ctx context.Context) (ember.RequestHistory, error)
@@ -92,7 +92,11 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 		d.NewTaskID = ember.NewTaskID
 	}
 	r.SetIDLister(EmberTaskID, func(context.Context) ([]string, error) { return d.Ember.TaskIDs(), nil })
-	setEnabled := func(ctx context.Context, on bool) (Result, error) {
+	// status is res with Ember's state as ember.status gives it.
+	status := func(ctx context.Context, c Context, res Result) (Result, error) {
+		return withRecord[pageapi.EmberState](ctx, r, c, res, "ember.status", nil)
+	}
+	setEnabled := func(ctx context.Context, c Context, on bool) (Result, error) {
 		if d.Settings == nil {
 			return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("no settings store"))
 		}
@@ -107,44 +111,48 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 		if err != nil && ctx.Err() != nil {
 			return Result{}, err
 		}
-		v := emberStatusView(snap.Status, d.Ember.Dir(), d.Now())
-		if !on {
-			return Result{Message: "Ember is off; its thread stays (" + snap.Status.ThreadID + ")", JSON: v}, nil
+		res := Result{Message: "Ember is on: thread " + snap.Status.ThreadID + " in " + d.Ember.Dir()}
+		switch {
+		case !on:
+			res.Message = "Ember is off; its thread stays (" + snap.Status.ThreadID + ")"
+		case snap.Status.ThreadID == "":
+			res.Message = "Ember is on; its thread is being made (code-foundry ember status)"
 		}
-		if snap.Status.ThreadID == "" {
-			return Result{Message: "Ember is on; its thread is being made (code-foundry ember status)", JSON: v}, nil
-		}
-		return Result{Message: "Ember is on: thread " + snap.Status.ThreadID + " in " + d.Ember.Dir(), JSON: v}, nil
+		return status(ctx, c, res)
 	}
 	return errors.Join(r.RegisterAll(
 		Command{
 			Name:         "ember.status",
+			JSON:         reflect.TypeFor[pageapi.EmberState](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Ember: Status",
 			Description:  "Whether Ember is on, its thread, its epoch (fresh sessions so far), the context size against the epoch limit, the epoch's age and its open tasks.",
 			Category:     emberCategory,
 			NoKeybinding: true,
-			Run: func(context.Context, Context, Args) (Result, error) {
+			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				v := emberStatusView(d.Ember.Snapshot().Status, d.Ember.Dir(), d.Now())
-				return Result{Message: formatEmberStatus(v), JSON: v}, nil
+				return withRead[pageapi.EmberState](ctx, r, c, "ember.status", a, Result{Message: formatEmberStatus(v)}, nil)
 			},
 		},
 		Command{
 			Name:         "ember.board",
+			JSON:         reflect.TypeFor[pageapi.EmberBoardResult](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Ember: Board",
 			Description:  "Print Ember's task board as markdown: in progress, up next, blocked and done today, with ids and each worker's progress.",
 			Category:     emberCategory,
 			NoKeybinding: true,
-			Run: func(context.Context, Context, Args) (Result, error) {
+			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				snap := d.Ember.Snapshot()
-				return Result{Message: strings.TrimRight(ember.RenderBoard(snap.Tasks, snap.Timers, d.Now(), time.Local), "\n"), JSON: emberTaskViews(snap.Tasks, snap.Tasks, d.Now())}, nil
+				res := Result{Message: strings.TrimRight(ember.RenderBoard(snap.Tasks, snap.Timers, d.Now(), time.Local), "\n")}
+				return withRead[pageapi.EmberBoardResult](ctx, r, c, "ember.board", a, res, nil)
 			},
 		},
 		Command{
 			Name:         "ember.remember",
+			JSON:         reflect.TypeFor[EmberRemembered](),
 			NoPalette:    true,
 			Title:        "Ember: Remember",
 			NoIndex:      true,
@@ -160,47 +168,49 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 				if err != nil {
 					return Result{}, emberErr("fact", err)
 				}
-				return Result{Message: "remembered: " + line, JSON: map[string]string{"line": line}}, nil
+				return Result{Message: "remembered: " + line, JSON: EmberRemembered{Line: line}}, nil
 			},
 		},
 		Command{
 			Name:      "ember.reseed",
+			JSON:      reflect.TypeFor[pageapi.EmberState](),
 			NoPalette: true,
 			Title:     "Ember: New Epoch",
 			Description: "Start a new epoch now: consolidate Ember's memory (a one-shot claude -p), rebuild its seed and give it a " +
 				"fresh session. Its next message starts the new session; a running turn ends first.",
 			Category:     emberCategory,
 			NoKeybinding: true,
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+			Run: func(ctx context.Context, c Context, _ Args) (Result, error) {
 				st, err := d.Ember.Reseed(ctx)
 				if err != nil {
 					return Result{}, emberErr("", err)
 				}
-				v := emberStatusView(st, d.Ember.Dir(), d.Now())
 				msg := fmt.Sprintf("Ember is in epoch %d; its next message starts a fresh session", st.Epoch)
 				if st.LastConsolidationError != "" {
 					msg += " (its memory was kept as it was: " + st.LastConsolidationError + ")"
 				}
-				return Result{Message: msg, JSON: v}, nil
+				return status(ctx, c, Result{Message: msg})
 			},
 		},
 		Command{
 			Name:         "ember.enable",
+			JSON:         reflect.TypeFor[pageapi.EmberState](),
 			NoPalette:    true,
 			Title:        "Ember: Turn On",
 			Description:  "Turn Ember on (the ember.enabled setting): its thread is made on first use, in ~/.code-foundry/residents/ember.",
 			Category:     emberCategory,
 			NoKeybinding: true,
-			Run:          func(ctx context.Context, _ Context, _ Args) (Result, error) { return setEnabled(ctx, true) },
+			Run:          func(ctx context.Context, c Context, _ Args) (Result, error) { return setEnabled(ctx, c, true) },
 		},
 		Command{
 			Name:         "ember.disable",
+			JSON:         reflect.TypeFor[pageapi.EmberState](),
 			NoPalette:    true,
 			Title:        "Ember: Turn Off",
 			Description:  "Turn Ember off (the ember.enabled setting): its process stops and its timers go; its thread, memory and board stay.",
 			Category:     emberCategory,
 			NoKeybinding: true,
-			Run:          func(ctx context.Context, _ Context, _ Args) (Result, error) { return setEnabled(ctx, false) },
+			Run:          func(ctx context.Context, c Context, _ Args) (Result, error) { return setEnabled(ctx, c, false) },
 		},
 	), registerEmberTasks(r, d), registerEmberMemory(r, d.Ember), registerEmberRequests(r, d), registerEmberFollowUps(r, d), registerEmberReset(r, d.Ember))
 }
@@ -221,8 +231,13 @@ func emberErr(arg string, err error) error {
 	return Failed(err)
 }
 
-// EmberStatusView is ember.status's JSON.
-type EmberStatusView struct {
+// EmberRemembered is ember.remember's JSON.
+type EmberRemembered struct {
+	Line string `json:"line" doc:"The line that MEMORY.md got, with its date."`
+}
+
+// emberStatusText is what ember.status's text says.
+type emberStatusText struct {
 	Enabled                bool            `json:"enabled"`
 	ThreadID               string          `json:"threadId,omitempty"`
 	Dir                    string          `json:"dir"`
@@ -234,15 +249,15 @@ type EmberStatusView struct {
 	Consolidating          bool            `json:"consolidating,omitempty"`
 	LastConsolidatedAt     *time.Time      `json:"lastConsolidatedAt,omitempty"`
 	LastConsolidationError string          `json:"lastConsolidationError,omitempty"`
-	Counts                 EmberCountsView `json:"counts"`
+	Counts                 emberCountsText `json:"counts"`
 	OpenTasks              int             `json:"openTasks"`
 
 	// Consolidation is what memory consolidations cost (ember_consolidation_usage.go).
 	Consolidation *EmberConsolidationView `json:"consolidation,omitempty"`
 }
 
-// EmberCountsView is the tasks per state in the JSON.
-type EmberCountsView struct {
+// emberCountsText is the tasks per state.
+type emberCountsText struct {
 	Todo      int `json:"todo"`
 	Doing     int `json:"doing"`
 	Blocked   int `json:"blocked"`
@@ -250,11 +265,11 @@ type EmberCountsView struct {
 	Cancelled int `json:"cancelled"`
 }
 
-func emberStatusView(s ember.Status, dir string, now time.Time) EmberStatusView {
-	v := EmberStatusView{
+func emberStatusView(s ember.Status, dir string, now time.Time) emberStatusText {
+	v := emberStatusText{
 		Enabled: s.Enabled, ThreadID: s.ThreadID, Dir: dir, Epoch: s.Epoch, ContextTokens: s.ContextTokens,
 		EpochContextTokens: s.EpochContextTokens, Consolidating: s.Consolidating, LastConsolidationError: s.LastConsolidationError,
-		Counts:    EmberCountsView{Todo: s.Counts.Todo, Doing: s.Counts.Doing, Blocked: s.Counts.Blocked, Done: s.Counts.Done, Cancelled: s.Counts.Cancelled},
+		Counts:    emberCountsText{Todo: s.Counts.Todo, Doing: s.Counts.Doing, Blocked: s.Counts.Blocked, Done: s.Counts.Done, Cancelled: s.Counts.Cancelled},
 		OpenTasks: s.Counts.Todo + s.Counts.Doing + s.Counts.Blocked,
 	}
 	v.Consolidation = emberConsolidationView(s)
@@ -270,7 +285,7 @@ func emberStatusView(s ember.Status, dir string, now time.Time) EmberStatusView 
 }
 
 // formatEmberStatus is ember.status's text.
-func formatEmberStatus(v EmberStatusView) string {
+func formatEmberStatus(v emberStatusText) string {
 	var b strings.Builder
 	state := "off"
 	if v.Enabled {

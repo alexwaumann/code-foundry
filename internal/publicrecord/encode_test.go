@@ -1,7 +1,6 @@
 package publicrecord
 
 import (
-	"cmp"
 	"encoding/json"
 	"testing"
 	"time"
@@ -30,19 +29,21 @@ func TestEncode(t *testing.T) {
 	chicago := time.FixedZone("CST", -6*60*60)
 	at := time.Date(2026, 12, 17, 3, 51, 54, 2_100_000, chicago)
 	for _, tc := range []struct {
-		name      string
-		v         any
-		want      string
-		wantLocal string // EncodeOutput's, when it differs
-		wantErr   bool
+		name    string
+		v       any
+		want    string
+		wantErr bool
 	}{
 		{name: "nil list", v: struct {
 			Items []string `json:"items"`
 		}{}, want: `{"items":[]}`},
 		{name: "top-level nil list", v: []pageapi.TranscriptItem(nil), want: `[]`},
-		{name: "time in UTC, 3, 6 or 9 digits", v: struct {
+		{name: "time in its offset, 3, 6 or 9 digits", v: struct {
 			At time.Time `json:"at"`
-		}{at}, want: `{"at":"2026-12-17T09:51:54.002100Z"}`, wantLocal: `{"at":"2026-12-17T03:51:54.002100-06:00"}`},
+		}{at}, want: `{"at":"2026-12-17T03:51:54.002100-06:00"}`},
+		{name: "time in UTC", v: struct {
+			At time.Time `json:"at"`
+		}{at.UTC()}, want: `{"at":"2026-12-17T09:51:54.002100Z"}`},
 		{name: "zero time left out", v: struct {
 			At time.Time `json:"at,omitzero"`
 		}{}, want: `{}`},
@@ -66,10 +67,6 @@ func TestEncode(t *testing.T) {
 			}
 			if err != nil || string(got) != tc.want {
 				t.Fatalf("Encode = %s, %v; want %s", got, err, tc.want)
-			}
-			local, err := EncodeOutput(tc.v, "result")
-			if want := cmp.Or(tc.wantLocal, tc.want); err != nil || string(local) != want {
-				t.Fatalf("EncodeOutput = %s, %v; want %s", local, err, want)
 			}
 		})
 	}

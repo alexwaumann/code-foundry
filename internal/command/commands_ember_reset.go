@@ -3,65 +3,96 @@ package command
 import (
 	"context"
 	"errors"
+	"reflect"
 
 	"connectrpc.com/connect"
 
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
+
+// EmberResetPrepared is ember.reset.prepare's JSON: what the read ember.reset.review gives, and
+// the token of this review. The read never has the token, so the command that does has a name of
+// its own.
+type EmberResetPrepared struct {
+	pageapi.EmberResetSummary
+	Token string `json:"token" doc:"What ember.reset.apply takes: it resets only what this review counted."`
+}
+
+// EmberResetDone is ember.reset.apply's JSON.
+type EmberResetDone struct {
+	ThreadID string `json:"threadId" doc:"Ember's new thread, if it has one yet."`
+	Enabled  bool   `json:"enabled"`
+	ResetID  string `json:"resetId"`
+	Archived bool   `json:"archived" doc:"The chat before went to an archive, which ember.archive.list has."`
+}
 
 // Keep old chats out of the resident's tools, including any CLI invocation
 // carrying a view override. Only Settings can commit a reviewed reset.
 func registerEmberReset(r *Registry, store EmberBackend) error {
-	window := func(settings bool, run func(context.Context, Args) (any, error)) func(context.Context, Context, Args) (Result, error) {
+	window := func(settings bool, run func(context.Context, Context, Args) (Result, error)) func(context.Context, Context, Args) (Result, error) {
 		return func(ctx context.Context, c Context, a Args) (Result, error) {
 			if !c.FromWindow() || settings && c.ActiveView != "settings" {
 				return Result{}, connect.NewError(connect.CodePermissionDenied, errors.New("open Ember in Code Foundry to do this"))
 			}
-			out, err := run(ctx, a)
-			if err != nil {
+			out, err := run(ctx, c, a)
+			if err != nil && connect.CodeOf(err) == connect.CodeUnknown {
 				return Result{}, emberErr("", err)
 			}
-			return Result{JSON: out}, nil
+			return out, err
 		}
 	}
 	return r.RegisterAll(
 		Command{
-			Name: "ember.reset.review", Title: "Ember: Review Reset", Category: emberCategory,
-			Description: "Review the private data to clear and any work still running in Settings.",
+			Name: "ember.reset.prepare", Title: "Ember: Review Reset", Category: emberCategory, JSON: reflect.TypeFor[EmberResetPrepared](),
+			Description: "Review the private data to clear and any work still running in Settings, with the token that ember.reset.apply takes.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
-			Run: window(true, func(ctx context.Context, _ Args) (any, error) { return store.ReviewReset(ctx) }),
+			Run: window(true, func(ctx context.Context, _ Context, _ Args) (Result, error) {
+				review, err := store.ReviewReset(ctx)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{JSON: EmberResetPrepared{EmberResetSummary: publicrecord.EmberResetSummary(review), Token: review.Token}}, nil
+			}),
 		},
 		Command{
-			Name: "ember.reset.apply", Title: "Ember: Reset Ember", Category: emberCategory,
+			Name: "ember.reset.apply", Title: "Ember: Reset Ember", Category: emberCategory, JSON: reflect.TypeFor[EmberResetDone](),
 			Description: "Clear the reviewed private state and start a fresh Ember chat from Settings.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{
 				{Name: "token", Type: String, Required: true, Description: "Current Settings review"},
 				{Name: "confirmation", Type: String, Required: true, Description: "Confirmation typed in Settings"},
 			},
-			Run: window(true, func(ctx context.Context, a Args) (any, error) {
+			Run: window(true, func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if !ConfirmedIn(ctx) {
-					return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("confirm the reset in Settings"))
+					return Result{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("confirm the reset in Settings"))
 				}
-				return store.Reset(ctx, a.String("token"), a.String("confirmation"))
+				done, err := store.Reset(ctx, a.String("token"), a.String("confirmation"))
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{JSON: EmberResetDone(done)}, nil
 			}),
 		},
 		Command{
-			Name: "ember.archive.list", Title: "Ember: List Previous Chats", Category: emberCategory,
+			Name: "ember.archive.list", Title: "Ember: List Previous Chats", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberArchiveListResult](),
 			Description: "List read-only chats saved before previous resets.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
-			Run: window(false, func(context.Context, Args) (any, error) { return store.ListArchives() }),
+			Run: window(false, func(ctx context.Context, c Context, a Args) (Result, error) {
+				return withRead[pageapi.EmberArchiveListResult](ctx, r, c, "ember.archive.list", a, Result{}, nil)
+			}),
 		},
 		Command{
-			Name: "ember.archive.read", Title: "Ember: Read Previous Chat", Category: emberCategory,
+			Name: "ember.archive.read", Title: "Ember: Read Previous Chat", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberArchivePage](),
 			Description: "Read one page of a previous chat in Ember.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
 			Args: []ArgSpec{
 				{Name: "id", Type: String, Required: true, Description: "Previous chat id"},
-				{Name: "after", Type: Int, Description: "Go on after a page: its nextOffset"},
+				{Name: "after", Type: Int, Description: "Go on after a page: its next"},
 			},
-			Run: window(false, func(_ context.Context, a Args) (any, error) {
-				return store.ReadArchive(a.String("id"), a.Int("after"))
+			Run: window(false, func(ctx context.Context, c Context, a Args) (Result, error) {
+				return withRead[pageapi.EmberArchivePage](ctx, r, c, "ember.archive.read", a, Result{}, nil)
 			}),
 		})
 }
@@ -72,10 +103,4 @@ func (noEmber) ReviewReset(context.Context) (ember.ResetReview, error) {
 
 func (noEmber) Reset(context.Context, string, string) (ember.ResetResult, error) {
 	return ember.ResetResult{}, errNoEmber
-}
-
-func (noEmber) ListArchives() ([]ember.Archive, error) { return nil, errNoEmber }
-
-func (noEmber) ReadArchive(string, int) (ember.ArchivePage, error) {
-	return ember.ArchivePage{}, errNoEmber
 }

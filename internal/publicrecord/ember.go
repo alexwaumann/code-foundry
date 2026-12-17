@@ -1,0 +1,149 @@
+package publicrecord
+
+import (
+	"time"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
+
+// Ember's records, as its reads and its commands give them. Ember works in the user's days, so
+// the follow-ups are written in the zone that a list of them is in; every other time is in UTC.
+
+// In is t in loc, and zero for none.
+func In(t time.Time, loc *time.Location) time.Time {
+	if t.IsZero() {
+		return time.Time{}
+	}
+	return t.In(loc)
+}
+
+// EmberTask is a task of Ember's board. all are the tasks of the board.
+func EmberTask(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
+	out := pageapi.EmberTaskSummary{
+		ID: t.ID, Title: t.Title, Detail: t.Detail, State: EmberTaskState(t.State), ParentID: t.ParentID, ThreadID: t.ThreadID, Outcome: t.Outcome, Branch: t.Branch,
+		Position: t.Position, CreatedAt: In(t.CreatedAt, time.UTC), UpdatedAt: In(t.UpdatedAt, time.UTC), EndedAt: In(t.DoneAt, time.UTC),
+	}
+	switch ember.Unclosed(t, all) {
+	case ember.UnclosedReport:
+		out.Unclosed = pageapi.EmberUnclosedReport
+	case ember.UnclosedPieces:
+		out.Unclosed = pageapi.EmberUnclosedPieces
+	}
+	if w := t.Thread; w != nil {
+		out.Thread = &pageapi.EmberWorker{
+			ID: w.ID, Name: w.Name, State: threadState(w.State), Status: threadStatus(w.Status), StatusReason: w.StatusReason,
+			ReportStatus: reportStatus(w.Report.Status), ReportSummary: w.Report.Summary, ReportAt: In(w.Report.At, time.UTC),
+			CreatedAt: In(w.CreatedAt, time.UTC), LastActivityAt: In(w.LastActivityAt, time.UTC), Archived: w.Archived, Saved: w.Saved, Removed: w.Removed,
+			DescendantsWorking: w.Team.Working, DescendantsWaiting: w.Team.Waiting,
+			Descendants: pageapi.EmberTeam{Items: []pageapi.EmberTeamMember{}, More: w.Team.Total > len(w.Team.Members), Total: w.Team.Total},
+		}
+		if w.Setup != nil {
+			out.Thread.Setup = &pageapi.EmberWorkerSetup{Phase: Named[pageapi.ThreadSetupPhase](v1.ThreadSetupPhase(w.Setup.Phase)), Error: w.Setup.Error}
+		}
+		for _, m := range w.Team.Members {
+			out.Thread.Descendants.Items = append(out.Thread.Descendants.Items, pageapi.EmberTeamMember{
+				ID: m.ID, Name: m.Name, State: threadState(m.State), Status: threadStatus(m.Status), StatusReason: m.StatusReason,
+				ReportStatus: reportStatus(m.Report.Status), ReportSummary: m.Report.Summary, LastActivityAt: In(m.LastActivityAt, time.UTC), Depth: m.Depth,
+			})
+		}
+	}
+	return out
+}
+
+// EmberTaskState is a task's state, "" for none.
+func EmberTaskState(s ember.State) pageapi.EmberTaskState {
+	return Named[pageapi.EmberTaskState](v1.EmberTaskState(s))
+}
+
+func threadState(s thread.State) pageapi.ThreadState {
+	return Named[pageapi.ThreadState](v1.ThreadState(s))
+}
+
+func threadStatus(s thread.Status) pageapi.ThreadStatus {
+	return Named[pageapi.ThreadStatus](v1.ThreadStatus(s))
+}
+
+func reportStatus(s thread.ReportStatus) pageapi.ThreadReportStatus {
+	return Named[pageapi.ThreadReportStatus](v1.ThreadReportStatus(s))
+}
+
+// EmberRequest is something the user asked Ember for.
+func EmberRequest(r ember.Request) pageapi.EmberRequest {
+	return pageapi.EmberRequest{
+		ID: r.ID, Title: r.Title, ItemID: r.ItemID, TaskIDs: orEmpty(r.TaskIDs), FollowupIDs: orEmpty(r.FollowupIDs), DecisionIDs: orEmpty(r.DecisionIDs),
+		CreatedAt: In(r.CreatedAt, time.UTC), UpdatedAt: In(r.UpdatedAt, time.UTC),
+	}
+}
+
+// EmberMessage is a message of the user's to Ember.
+func EmberMessage(m ember.RequestMessage) pageapi.EmberMessage {
+	return pageapi.EmberMessage{
+		ItemID: m.ItemID, At: In(m.At, time.UTC), Text: m.Text, Attachments: orEmpty(m.Attachments), RequestID: m.RequestID, TaskID: m.TaskID,
+		Kind: Closed[pageapi.EmberMessageKind](m.Kind),
+	}
+}
+
+// EmberFollowUp is a follow-up, its times in loc.
+func EmberFollowUp(f ember.FollowUp, loc *time.Location) pageapi.EmberFollowUp {
+	events := make([]pageapi.EmberFollowUpEvent, len(f.Events))
+	for j, e := range f.Events {
+		events[j] = pageapi.EmberFollowUpEvent{At: In(e.At, loc), Kind: Closed[pageapi.EmberFollowUpEventKind](e.Kind), Text: e.Text, ItemID: e.ItemID}
+	}
+	return pageapi.EmberFollowUp{
+		ID: f.ID, RequestID: f.RequestID, Title: f.Title, Project: f.Project, Instruction: f.Instruction, At: In(f.At, loc),
+		State: Closed[pageapi.EmberFollowUpState](f.State), Revision: f.Revision, Outcome: f.Outcome, Question: f.Question, Choices: orEmpty(f.Choices),
+		CreatedAt: In(f.CreatedAt, loc), UpdatedAt: In(f.UpdatedAt, loc), Events: events,
+	}
+}
+
+// EmberFollowUpProposal is changes put to the user, their times in loc.
+func EmberFollowUpProposal(q ember.FollowUpProposal, loc *time.Location) pageapi.EmberFollowUpProposal {
+	changes := make([]pageapi.EmberFollowUpChange, len(q.Changes))
+	for j, c := range q.Changes {
+		changes[j] = pageapi.EmberFollowUpChange{
+			Action: Closed[pageapi.EmberFollowUpAction](c.Action), ID: c.ID, Revision: c.Revision, RequestID: c.RequestID,
+			Title: c.Title, Project: c.Project, Instruction: c.Instruction, At: In(c.At, loc), PreviousAt: In(c.PreviousAt, loc),
+		}
+	}
+	return pageapi.EmberFollowUpProposal{ID: q.ID, ItemID: q.ItemID, CreatedAt: In(q.CreatedAt, loc), Changes: changes}
+}
+
+// EmberFollowUps is ember.followup.list's result: what sel chose, and every proposal of s.
+func EmberFollowUps(s *ember.Snapshot, sel ember.FollowUpSelection) pageapi.EmberFollowUpListResult {
+	out := pageapi.EmberFollowUpListResult{
+		Zone: sel.Zone, FollowUps: make([]pageapi.EmberFollowUp, len(sel.FollowUps)),
+		Proposals: make([]pageapi.EmberFollowUpProposal, len(s.FollowUpProposals)), Changes: make([]pageapi.EmberFollowUpChange, len(sel.Moves)),
+		Error: s.FollowUpError,
+	}
+	for i, f := range sel.FollowUps {
+		out.FollowUps[i] = EmberFollowUp(f, sel.Loc)
+	}
+	for i, q := range s.FollowUpProposals {
+		out.Proposals[i] = EmberFollowUpProposal(q, sel.Loc)
+	}
+	for i, m := range sel.Moves {
+		out.Changes[i] = pageapi.EmberFollowUpChange{Action: "move", ID: m.ID, Revision: m.Revision, At: m.At}
+	}
+	return out
+}
+
+// EmberMemory is one thing that Ember remembers.
+func EmberMemory(e ember.MemoryEntry) pageapi.EmberMemory {
+	return pageapi.EmberMemory{ID: e.ID, Kind: Closed[pageapi.EmberMemoryKind](e.Kind), Text: e.Text, Project: e.Project, Source: e.Source, Date: e.Date}
+}
+
+// EmberResetSummary is what a reset of Ember would clear, without the token that the app's own
+// review has: whoever has that can reset Ember.
+func EmberResetSummary(r ember.ResetReview) pageapi.EmberResetSummary {
+	out := pageapi.EmberResetSummary{
+		Enabled: r.Enabled, ThreadID: r.ThreadID, Messages: r.Messages, Memories: r.Memories, Requests: r.Requests, Tasks: r.Tasks,
+		FollowUps: r.FollowUps, Questions: r.Questions, Timers: r.Timers, Proposals: r.Proposals, Blockers: make([]pageapi.EmberResetBlocker, len(r.Blockers)),
+	}
+	for i, b := range r.Blockers {
+		out.Blockers[i] = pageapi.EmberResetBlocker(b)
+	}
+	return out
+}

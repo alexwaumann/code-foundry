@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestEmberFollowUpReview(t *testing.T) {
@@ -44,7 +45,7 @@ func TestEmberFollowUpReview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := res.JSON.(ember.FollowUpProposal)
+	p := res.JSON.(pageapi.EmberFollowUpProposal)
 	if len(f.store.Snapshot().FollowUps) != 0 || p.ID == "" || p.ItemID != "later" || len(p.Changes) != 1 || p.Changes[0].RequestID != "original" {
 		t.Fatalf("proposal applied early or lost its source: %+v", p)
 	}
@@ -72,11 +73,11 @@ func TestEmberFollowUpReview(t *testing.T) {
 	cancel := func(rev int) string {
 		return fmt.Sprintf(`[{"action":"cancel","id":%q,"revision":%d}]`, first.ID, rev)
 	}
-	proposal := f.invoke(t, "ember.followup.propose", map[string]string{"item": "cancel", "changes": cancel(first.Revision)}).JSON.(ember.FollowUpProposal)
+	proposal := f.invoke(t, "ember.followup.propose", map[string]string{"item": "cancel", "changes": cancel(first.Revision)}).JSON.(pageapi.EmberFollowUpProposal)
 	if proposal.Changes[0].Instruction != first.Instruction || !proposal.Changes[0].PreviousAt.Equal(at) {
 		t.Fatalf("cancel lost original details: %+v", proposal)
 	}
-	moved := f.invoke(t, "ember.followup.act", map[string]string{"id": first.ID, "revision": strconv.Itoa(first.Revision), "action": "move", "at": at.Add(time.Hour).Format(time.RFC3339Nano)}).JSON.(ember.FollowUp)
+	moved := f.invoke(t, "ember.followup.act", map[string]string{"id": first.ID, "revision": strconv.Itoa(first.Revision), "action": "move", "at": at.Add(time.Hour).Format(time.RFC3339Nano)}).JSON.(pageapi.EmberFollowUp)
 	if moved.Revision != first.Revision+1 || !moved.At.Equal(at.Add(time.Hour)) {
 		t.Fatalf("move: %+v", moved)
 	}
@@ -89,7 +90,7 @@ func TestEmberFollowUpReview(t *testing.T) {
 	if snap = f.store.Snapshot(); len(snap.FollowUpProposals) != 0 || snap.FollowUps[0].State != "scheduled" {
 		t.Fatalf("reject: %+v", snap)
 	}
-	review := f.invoke(t, "ember.followup.propose", map[string]string{"item": "cancel", "changes": cancel(moved.Revision)}).JSON.(ember.FollowUpProposal)
+	review := f.invoke(t, "ember.followup.propose", map[string]string{"item": "cancel", "changes": cancel(moved.Revision)}).JSON.(pageapi.EmberFollowUpProposal)
 	f.invoke(t, "ember.followup.decide", map[string]string{"id": review.ID, "approve": "true"})
 	if f.store.Snapshot().FollowUps[0].State != "canceled" {
 		t.Error("approved cancellation not applied")
@@ -251,7 +252,7 @@ func TestEmberFollowUpReports(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := res.JSON.(ember.FollowUp)
+		got := res.JSON.(pageapi.EmberFollowUp)
 		if got.ID != call.args["id"] || strconv.Itoa(got.Revision-1) != call.args["revision"] || !strings.Contains(res.Message, fmt.Sprintf("%s@%d", got.ID, got.Revision)) {
 			t.Errorf("receipt: %+v", res)
 		}

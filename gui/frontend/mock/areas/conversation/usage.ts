@@ -143,6 +143,13 @@ function renderRuns(runs: ReturnType<typeof usageRuns>): string {
   return `\n${String(runs.length)} agent ${runs.length === 1 ? "run" : "runs"} (${String(open)} open), included above:\n\n${goTable([["STATUS", "RUN", "TYPE", "MODEL", "REQUESTS", "TOKENS", "COST"], ...rows])}\n`;
 }
 
+/** UsageReport's names: the summary's snake_case fields in camelCase (cache_write_5m is cacheWrite5m). */
+function camel(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(camel);
+  if (!v || typeof v !== "object") return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase()), camel(x)]));
+}
+
 export function usageCommands(world: World): CommandEntry[] {
   return [
     verb("usage.show", {
@@ -156,14 +163,14 @@ export function usageCommands(world: World): CommandEntry[] {
           const s = world.threadMsg(world.thread(id));
           const rep = summarize(s.usage ?? []);
           const runs = usageRuns(s.agentRuns ?? []);
-          const out = { thread: s.id, threads: 1, retired: false, models: rep.models, total: rep.total, buckets: rep.buckets, ...(runs.length > 0 ? { agent_runs: runs } : {}) };
+          const out = camel({ threadId: s.id, threads: 1, retired: false, models: rep.models, total: rep.total, buckets: rep.buckets, agentRuns: runs });
           const heading = `Thread ${s.id ?? ""}${s.name ? ` (${s.name})` : ""}`;
           return plainResult((renderUsage(heading, rep) + renderRuns(runs)).trimEnd(), out);
         }
         const threads = [...world.threads.values()].map((t) => world.threadMsg(t));
         const retired = retiredUsage(world.retired);
         const rep = summarize([...threads.flatMap((t) => t.usage ?? []), ...retired]);
-        const out = { threads: threads.length, retired: retired.length > 0, models: rep.models, total: rep.total, buckets: rep.buckets };
+        const out = camel({ threads: threads.length, retired: retired.length > 0, models: rep.models, total: rep.total, buckets: rep.buckets, agentRuns: [] });
         const heading = `All threads (${String(threads.length)}${retired.length > 0 ? " + removed" : ""})`;
         return plainResult(renderUsage(heading, rep).trimEnd(), out);
       },

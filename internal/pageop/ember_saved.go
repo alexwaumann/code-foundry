@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -56,7 +57,7 @@ func (p emberMemoryList) Read(context.Context, pageapi.None) (pageapi.EmberMemor
 	}
 	out := pageapi.EmberMemoryListResult{Entries: make([]pageapi.EmberMemory, len(list))}
 	for i, e := range list {
-		out.Entries[i] = pageapi.EmberMemory{ID: e.ID, Kind: pageapi.EmberMemoryKind(e.Kind), Text: e.Text, Project: e.Project, Source: e.Source, Date: e.Date}
+		out.Entries[i] = publicrecord.EmberMemory(e)
 	}
 	return out, nil
 }
@@ -284,12 +285,5 @@ func (p emberResetReview) Read(ctx context.Context, _ pageapi.None) (pageapi.Emb
 	if err != nil {
 		return pageapi.EmberResetSummary{}, emberError(err)
 	}
-	out := pageapi.EmberResetSummary{
-		Enabled: r.Enabled, ThreadID: r.ThreadID, Messages: r.Messages, Memories: r.Memories, Requests: r.Requests, Tasks: r.Tasks,
-		FollowUps: r.FollowUps, Questions: r.Questions, Timers: r.Timers, Proposals: r.Proposals, Blockers: make([]pageapi.EmberResetBlocker, len(r.Blockers)),
-	}
-	for i, b := range r.Blockers {
-		out.Blockers[i] = pageapi.EmberResetBlocker(b)
-	}
-	return out, nil
+	return publicrecord.EmberResetSummary(r), nil
 }

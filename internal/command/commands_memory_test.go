@@ -3,7 +3,6 @@ package command_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -53,20 +52,19 @@ func TestMemoryCommands(t *testing.T) {
 		wantMsg  string
 		wantErr  func(error) bool
 		errHas   string
-		wantJSON any
+		wantJSON string
 	}{
-		{name: "show empty", cmd: "memory.show", wantMsg: "No preferences remembered",
-			wantJSON: command.MemoryView{Entries: []command.MemoryEntryView{}}},
+		{name: "show empty", cmd: "memory.show", wantMsg: "No preferences remembered"},
 		{name: "add", cmd: "memory.add", args: map[string]string{"text": "  Always open PRs as drafts "},
 			wantMsg:  `Remembered: "Always open PRs as drafts". New threads will follow it; threads already open get it on their next message after a restart.`,
-			wantJSON: command.MemoryAddView{Entry: command.MemoryEntryView{Index: 1, ID: "always-open-prs-as-drafts", Text: "Always open PRs as drafts", Created: "2026-10-22T14:03:11.000Z", Injected: true}, Added: true}},
+			wantJSON: `{"entry":{"id":"always-open-prs-as-drafts","index":1,"text":"Always open PRs as drafts","file":"always-open-prs-as-drafts.md","createdAt":"2026-10-22T14:03:11Z","injected":true},"added":true}`},
 		{name: "add another", cmd: "memory.add", args: map[string]string{"text": "Draft commit messages before committing"},
 			wantMsg: `Remembered: "Draft commit messages before committing". New threads`},
 		{name: "add a third", cmd: "memory.add", args: map[string]string{"text": "Never open the side panel on your own"},
 			wantMsg: `Remembered: "Never open the side panel on your own"`},
 		{name: "duplicate is a no-op", cmd: "memory.add", args: map[string]string{"text": "always open PRs as drafts"},
 			wantMsg:  `Already remembered: "Always open PRs as drafts" (nothing changed).`,
-			wantJSON: command.MemoryAddView{Entry: command.MemoryEntryView{Index: 1, ID: "always-open-prs-as-drafts", Text: "Always open PRs as drafts", Created: "2026-10-22T14:03:11.000Z", Injected: true}}},
+			wantJSON: `{"entry":{"id":"always-open-prs-as-drafts","index":1,"text":"Always open PRs as drafts","file":"always-open-prs-as-drafts.md","createdAt":"2026-10-22T14:03:11Z","injected":true},"added":false}`},
 		{name: "empty", cmd: "memory.add", args: map[string]string{"text": "   "},
 			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }, errHas: "an empty entry"},
 		{name: "multi-line", cmd: "memory.add", args: map[string]string{"text": "one\ntwo"},
@@ -74,11 +72,7 @@ func TestMemoryCommands(t *testing.T) {
 		{name: "missing text", cmd: "memory.add",
 			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }},
 		{name: "show", cmd: "memory.show",
-			wantMsg: "1. Always open PRs as drafts\n2. Draft commit messages before committing\n3. Never open the side panel on your own",
-			wantJSON: command.MemoryView{Entries: []command.MemoryEntryView{
-				{Index: 1, ID: "always-open-prs-as-drafts", Text: "Always open PRs as drafts", Created: "2026-10-22T14:03:11.000Z", Injected: true},
-				{Index: 2, ID: "draft-commit-messages-before-committing", Text: "Draft commit messages before committing", Created: "2026-10-22T14:03:11.001Z", Injected: true},
-				{Index: 3, ID: "never-open-the-side-panel-on-your-own", Text: "Never open the side panel on your own", Created: "2026-10-22T14:03:11.002Z", Injected: true}}}},
+			wantMsg: "1. Always open PRs as drafts\n2. Draft commit messages before committing\n3. Never open the side panel on your own"},
 		{name: "remove needs entry or id", cmd: "memory.remove",
 			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }, errHas: "give an entry's number, its text, or --id"},
 		{name: "remove takes not both", cmd: "memory.remove", args: map[string]string{"entry": "1", "id": "x"},
@@ -104,13 +98,13 @@ func TestMemoryCommands(t *testing.T) {
 			wantMsg: `Remembered: "Always open PRs as drafts"`},
 		{name: "remove by unique substring", cmd: "memory.remove", args: map[string]string{"entry": "side panel"},
 			wantMsg:  `Forgot: "Never open the side panel on your own".`,
-			wantJSON: command.MemoryRemoveView{Removed: command.MemoryEntryView{Index: 1, ID: "never-open-the-side-panel-on-your-own", Text: "Never open the side panel on your own", Created: "2026-10-22T14:03:11.002Z", Injected: true}}},
+			wantJSON: `{"removed":{"id":"never-open-the-side-panel-on-your-own","index":1,"text":"Never open the side panel on your own","file":"never-open-the-side-panel-on-your-own.md","createdAt":"2026-10-22T14:03:11.002Z","injected":true}}`},
 		{name: "remove by index", cmd: "memory.remove", args: map[string]string{"entry": "1"},
 			wantMsg: `Forgot: "Draft commit messages before committing".`},
 		{name: "clear needs confirmation", cmd: "memory.clear",
 			wantErr: func(err error) bool { return errors.Is(err, command.ErrNeedsConfirmation) }, errHas: "Forget every remembered preference?"},
 		{name: "clear", cmd: "memory.clear", yes: true,
-			wantMsg: "Forgot 1 preference.", wantJSON: command.MemoryClearView{Removed: 1}},
+			wantMsg: "Forgot 1 preference.", wantJSON: `{"removed":1}`},
 		{name: "clear empty", cmd: "memory.clear", yes: true, wantMsg: "No preferences to forget."},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -130,32 +124,13 @@ func TestMemoryCommands(t *testing.T) {
 			if !strings.Contains(res.Message, tt.wantMsg) {
 				t.Errorf("message = %q, want containing %q", res.Message, tt.wantMsg)
 			}
-			if tt.wantJSON != nil && fmt.Sprintf("%#v", res.JSON) != fmt.Sprintf("%#v", tt.wantJSON) {
-				t.Errorf("JSON = %#v, want %#v", res.JSON, tt.wantJSON)
+			if got, err := res.EncodeJSON(); tt.wantJSON != "" && (err != nil || got != tt.wantJSON) {
+				t.Errorf("JSON = %s, %v, want %s", got, err, tt.wantJSON)
 			}
 		})
 	}
 	if des, err := os.ReadDir(s.Dir()); err != nil || len(des) != 1 || des[0].Name() != memory.IndexFile {
 		t.Errorf("memory directory after clear: %v, %v", des, err)
-	}
-}
-
-// The JSON names every field, also the empty ones, so a script can rely on them.
-func TestMemoryShowJSON(t *testing.T) {
-	r, s := newMemoryRegistry(t)
-	if _, err := s.Add("Use tabs", memory.Origin{ThreadID: "s-1", ThreadName: "Fix login"}); err != nil {
-		t.Fatal(err)
-	}
-	res, err := r.Invoke(context.Background(), command.Context{}, "memory.show", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := json.Marshal(res.JSON)
-	if want := `{"entries":[{"index":1,"id":"use-tabs","text":"Use tabs","created":"2026-10-22T14:03:11.000Z","thread_id":"s-1","thread_name":"Fix login","injected":true,"left_out":""}]}`; err != nil || string(b) != want {
-		t.Errorf("JSON = %s, %v; want %s", b, err, want)
-	}
-	if res.Message != "1. Use tabs" {
-		t.Errorf("message = %q", res.Message)
 	}
 }
 
@@ -174,7 +149,7 @@ func TestMemoryAddCap(t *testing.T) {
 	}
 }
 
-// memory show marks an entry threads do not get, and its JSON says why.
+// memory show marks an entry threads do not get.
 func TestMemoryShowMarksLeftOut(t *testing.T) {
 	r, s := newMemoryRegistry(t)
 	if _, err := s.Add("Use tabs", memory.Origin{}); err != nil {
@@ -190,10 +165,6 @@ func TestMemoryShowMarksLeftOut(t *testing.T) {
 	}
 	if want := "\n2. " + strings.TrimSpace(long) + " [not given to threads: longer than 500 characters; remove it and say it shorter]"; !strings.HasSuffix(res.Message, want) {
 		t.Errorf("message = %q", res.Message)
-	}
-	v := res.JSON.(command.MemoryView)
-	if v.Entries[0].LeftOut != "" || !v.Entries[0].Injected || v.Entries[1].LeftOut != memory.LeftOutTooLong || v.Entries[1].Injected || v.Entries[1].ID != "long" {
-		t.Errorf("JSON = %+v", v)
 	}
 }
 

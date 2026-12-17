@@ -16,20 +16,11 @@ import (
 // with --json, the same way for both. The compiler has checked the fields. What it cannot check
 // is seen to here: a list that is nil is an empty one, an enum with another value than the
 // declared ones, a number under its min and one that is none are an error, and a time is
-// spelled as in the app's protobuf messages, which a page gets from the other reads and its
-// events. A type with its own MarshalJSON writes itself. An error names the value by what.
+// spelled as protojson does, but in the offset it is in: a time is an instant, and the offset is
+// not part of the contract (Ember writes the user's, since it works in the user's days). A type
+// with its own MarshalJSON writes itself. An error names the value by what.
 func Encode(result any, what string) (json.RawMessage, error) {
-	return encode(&resultWriter{}, result, what)
-}
-
-// EncodeOutput is Encode for what a command prints with --json, but a time keeps the zone it
-// is in: one the command put in the user's zone (Ember's follow-ups) says so with its offset.
-// A time of the app's messages is in UTC, and is the same as a read's.
-func EncodeOutput(result any, what string) (json.RawMessage, error) {
-	return encode(&resultWriter{keepZone: true}, result, what)
-}
-
-func encode(w *resultWriter, result any, what string) (json.RawMessage, error) {
+	var w resultWriter
 	if err := w.value(reflect.ValueOf(result), what); err != nil {
 		return nil, err
 	}
@@ -39,20 +30,13 @@ func encode(w *resultWriter, result any, what string) (json.RawMessage, error) {
 var marshaler = reflect.TypeFor[json.Marshaler]()
 
 // resultWriter writes what encoding/json would, but for the differences Encode names.
-type resultWriter struct {
-	bytes.Buffer
-	keepZone bool
-}
+type resultWriter struct{ bytes.Buffer }
 
 func (w *resultWriter) value(v reflect.Value, at string) error {
 	t := v.Type()
 	switch {
 	case t == reflect.TypeFor[time.Time]():
-		t := v.Interface().(time.Time)
-		if !w.keepZone {
-			t = t.UTC()
-		}
-		return w.plain(wireTime(t))
+		return w.plain(wireTime(v.Interface().(time.Time)))
 	case t.Implements(marshaler):
 		return w.plain(v.Interface())
 	case t.Kind() == reflect.String:

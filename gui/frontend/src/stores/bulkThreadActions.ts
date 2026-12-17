@@ -6,7 +6,7 @@
  * names the count and the busy ones). The rows show the result (they move or go), so no success
  * toast. Only successful rows leave the selection. A declined question keeps it.
  */
-import { afterRev, runLayoutCommand, type LayoutCommandResult } from "@/shell/commands";
+import { afterRev, layoutResultOf, runLayoutCommand, type LayoutCommandResult } from "@/shell/commands";
 import { deselectSidebarRows } from "./sidebarSelection";
 import { runCommandForResult, type CommandResult } from "./commands";
 import { THREAD_COMMANDS, threadContext } from "./threadActions";
@@ -60,20 +60,10 @@ export async function moveThreadsToSpace(ids: readonly string[], space: string):
 export async function moveThreadGroup(ids: readonly string[], space: string): Promise<LayoutCommandResult | null> {
   const res = await runSelected("thread.space.move", ids, { space });
   if (!res) return null;
-  // thread.space.move given ids answers its SpaceMoveResult: the last move's rev.
-  const result = spaceMoved(res.resultJson);
+  // thread.space.move given ids answers its SpaceMoveResult: the last move's revision.
+  const result = layoutResultOf(res.resultJson) ?? { revision: 0, changed: false };
   if (result.revision > 0) await afterRev(result.revision);
   return res.batch?.failed.length ? null : result;
-}
-
-/** The last move's rev and whether it changed anything, from thread.space.move's result for ids. */
-function spaceMoved(json: string): LayoutCommandResult {
-  try {
-    const v = JSON.parse(json || "null") as { rev?: unknown; changed?: unknown } | null;
-    return { revision: typeof v?.rev === "number" ? v.rev : 0, changed: v?.changed === true };
-  } catch {
-    return { revision: 0, changed: false };
-  }
 }
 
 /** Move to space ▸ New space: a new space after the others (not shown), then every one moves there. */

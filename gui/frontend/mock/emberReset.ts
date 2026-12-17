@@ -5,6 +5,7 @@ import { ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_life
 import { verb } from "./command";
 import { recalledChat } from "./emberRecall";
 import { goJSON } from "./goJson";
+import { readSync } from "./readRegistry";
 import { confirmedIn, fromWindow } from "./invoke";
 import type { World } from "./world";
 
@@ -33,21 +34,22 @@ export function inspectReset(world: World) {
     }
   }
   const review = {
-    threadId, enabled: ember.status().enabled, messages: rows.length, memories: ember.memory.length,
+    ...(threadId && { threadId }), enabled: ember.status().enabled, messages: rows.length, memories: ember.memory.length,
     requests: ember.requestHistory().requests.length, tasks: ember.list().length, timers: ember.timerList().length,
     followUps: ember.agenda.followUps.filter((f) => f.state === "scheduled").length,
     questions: ember.agenda.followUps.filter((f) => f.state === "needs").length,
     proposals: ember.agenda.proposals.length, blockers,
   };
   const snapshot = goJSON([review, rows, ember.memory, ember.resetId, ember.agenda, ember.derived(), ember.timerList()]);
-  return { review, snapshot, rows };
+  return { review, snapshot, rows, threadId };
 }
 
 export function resetCommands(world: World) {
   const ember = world.ember;
   const inspect = () => inspectReset(world);
   return [
-    verb("ember.reset.review", {
+    // The read ember.reset.review never has the token, so the command that gives it is named apart.
+    verb("ember.reset.prepare", {
       run(ctx) {
         check(ctx, true);
         const { review, snapshot } = inspect();
@@ -59,31 +61,28 @@ export function resetCommands(world: World) {
     verb("ember.reset.apply", {
       run(ctx, args) {
         check(ctx, true);
-        const { review, snapshot, rows } = inspect();
+        const { review, snapshot, rows, threadId } = inspect();
         if (!confirmedIn(ctx) || args.confirmation !== "RESET" || !ember.review?.token || args.token !== ember.review.token ||
           snapshot !== ember.review.snapshot || ember.review.expires <= Date.now() || review.blockers.length) {
           throw new ConnectError("Review the reset again", Code.FailedPrecondition);
         }
         const resetId = randomUUID();
         if (rows.length) ember.archives.unshift({ id: resetId, atMs: Date.now(), rows });
-        if (review.threadId) world.logs.resetResident(review.threadId);
+        if (threadId) world.logs.resetResident(threadId);
         ember.reset(true, resetId);
-        return result({ threadId: review.threadId, enabled: review.enabled, resetId, archived: rows.length > 0 });
+        return result({ threadId, enabled: review.enabled, resetId, archived: rows.length > 0 });
       },
     }),
     verb("ember.archive.list", {
       run(ctx) {
         check(ctx);
-        return result(ember.archives.map(({ id, atMs, rows }) => ({ id, atMs, messages: rows.length })));
+        return result(readSync(world, "ember.archive.list", {}));
       },
     }),
     verb("ember.archive.read", {
       run(ctx, args) {
         check(ctx);
-        const a = ember.archives.find((chat) => chat.id === args.id);
-        const offset = Number(args.after ?? 0);
-        if (!a || offset < 0 || offset >= a.rows.length) throw new ConnectError("Invalid previous chat or offset", Code.InvalidArgument);
-        return result({ messages: a.rows.slice(offset, offset + 50), nextOffset: offset + 50 < a.rows.length ? offset + 50 : null });
+        return result(readSync(world, "ember.archive.read", { id: args.id, after: Number(args.after ?? 0) }));
       },
     }),
   ];

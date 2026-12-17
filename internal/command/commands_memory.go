@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/memory"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // MemoryBackend is the app memory the memory.* commands read and write: the user's
@@ -52,53 +55,20 @@ const memoryApplies = "New threads will follow it; threads already open get it o
 // would otherwise add a line to every thread's system prompt without the user seeing.
 var errMemoryChildThread = errors.New("memory is written from the user's own threads only")
 
-// MemoryEntryView is an entry in the memory.* commands' JSON: its number, id and text,
-// where it came from (docs/notes/memory-dir.md), and whether threads get it. ID is its
-// file name without ".md" (`memory remove --id`). Created is RFC 3339 in UTC to the
-// millisecond (memory.CreatedLayout), "" when unknown (a file added by hand); ThreadID
-// and ThreadName are the thread that added it and its name then, "" when the user did
-// (their terminal, the GUI). LeftOut is why threads do not get it (memory.LeftOut*),
-// "" when they do.
-type MemoryEntryView struct {
-	Index      int    `json:"index"`
-	ID         string `json:"id"`
-	Text       string `json:"text"`
-	Created    string `json:"created"`
-	ThreadID   string `json:"thread_id"`
-	ThreadName string `json:"thread_name"`
-	Injected   bool   `json:"injected"`
-	LeftOut    string `json:"left_out"`
+// MemoryAdded is memory.add's JSON.
+type MemoryAdded struct {
+	Entry pageapi.MemoryEntry `json:"entry" doc:"As memory.get has it."`
+	Added bool                `json:"added" doc:"false: the memory had it already, and nothing changed."`
 }
 
-func memoryEntryView(e memory.Entry) MemoryEntryView {
-	v := MemoryEntryView{Index: e.Index, ID: e.ID(), Text: e.Text, ThreadID: e.ThreadID, ThreadName: e.ThreadName,
-		Injected: e.Injected, LeftOut: e.LeftOut}
-	if !e.Created.IsZero() {
-		v.Created = e.Created.UTC().Format(memory.CreatedLayout)
-	}
-	return v
+// MemoryRemoved is memory.remove's JSON.
+type MemoryRemoved struct {
+	Removed pageapi.MemoryEntry `json:"removed" doc:"The entry as it was."`
 }
 
-// MemoryView is memory.show's JSON.
-type MemoryView struct {
-	Entries []MemoryEntryView `json:"entries"`
-}
-
-// MemoryAddView is memory.add's JSON: the entry, and whether it was added (false: the
-// memory had it already).
-type MemoryAddView struct {
-	Entry MemoryEntryView `json:"entry"`
-	Added bool            `json:"added"`
-}
-
-// MemoryRemoveView is memory.remove's JSON.
-type MemoryRemoveView struct {
-	Removed MemoryEntryView `json:"removed"`
-}
-
-// MemoryClearView is memory.clear's JSON: how many entries were forgotten.
-type MemoryClearView struct {
-	Removed int `json:"removed"`
+// MemoryCleared is memory.clear's JSON.
+type MemoryCleared struct {
+	Removed int `json:"removed" doc:"How many entries were forgotten."`
 }
 
 // RegisterMemory registers memory.show, memory.add, memory.remove and memory.clear.
@@ -110,6 +80,7 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 	return r.RegisterAll(
 		Command{
 			Name:      "memory.show",
+			JSON:      reflect.TypeFor[pageapi.AppMemory](),
 			NoPalette: true,
 			ReadOnly:  true,
 			Title:     "Memory: Show Preferences",
@@ -117,20 +88,17 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 				"Every thread's system prompt carries them from its start.",
 			Category:     "Settings",
 			NoKeybinding: true,
-			Run: func(context.Context, Context, Args) (Result, error) {
+			Run: func(ctx context.Context, uctx Context, _ Args) (Result, error) {
 				entries, err := b.Entries()
 				if err != nil {
 					return Result{}, memoryErr("", err)
 				}
-				views := make([]MemoryEntryView, len(entries))
-				for i, e := range entries {
-					views[i] = memoryEntryView(e)
-				}
-				return Result{Message: formatMemory(entries), JSON: MemoryView{Entries: views}}, nil
+				return withRecord[pageapi.AppMemory](ctx, r, uctx, Result{Message: formatMemory(entries)}, "memory.get", nil)
 			},
 		},
 		Command{
 			Name:      "memory.add",
+			JSON:      reflect.TypeFor[MemoryAdded](),
 			NoPalette: true,
 			Title:     "Memory: Remember a Preference",
 			Description: "Remember a standing preference (\"always open PRs as drafts\") for every thread in every project, " +
@@ -153,15 +121,16 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 				e := added.Entry
 				if added.Duplicate {
 					return Result{Message: fmt.Sprintf("Already remembered: %q (nothing changed).", e.Text),
-						JSON: MemoryAddView{Entry: memoryEntryView(e)}}, nil
+						JSON: MemoryAdded{Entry: publicrecord.MemoryEntry(e)}}, nil
 				}
 				memoryNotify(d.Emitter, c, "Remembered: "+e.Text)
 				return Result{Message: fmt.Sprintf("Remembered: %q. %s", e.Text, memoryApplies),
-					JSON: MemoryAddView{Entry: memoryEntryView(e), Added: true}}, nil
+					JSON: MemoryAdded{Entry: publicrecord.MemoryEntry(e), Added: true}}, nil
 			},
 		},
 		Command{
 			Name:      "memory.remove",
+			JSON:      reflect.TypeFor[MemoryRemoved](),
 			NoPalette: true,
 			Title:     "Memory: Forget a Preference",
 			Description: "Forget one remembered preference: by its number in `memory show`, its text, its id, or text found in it alone; " +
@@ -199,11 +168,12 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 					return Result{}, memoryErr(arg, err)
 				}
 				memoryNotify(d.Emitter, c, "Forgot: "+e.Text)
-				return Result{Message: fmt.Sprintf("Forgot: %q.", e.Text), JSON: MemoryRemoveView{Removed: memoryEntryView(e)}}, nil
+				return Result{Message: fmt.Sprintf("Forgot: %q.", e.Text), JSON: MemoryRemoved{Removed: publicrecord.MemoryEntry(e)}}, nil
 			},
 		},
 		Command{
 			Name:         "memory.clear",
+			JSON:         reflect.TypeFor[MemoryCleared](),
 			Title:        "Memory: Forget All Preferences",
 			Description:  "Forget every remembered preference. New threads get none. Refused in a thread another thread started.",
 			Category:     "Settings",
@@ -220,9 +190,9 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 					return Result{}, memoryErr("", err)
 				}
 				if n == 0 {
-					return Result{Message: "No preferences to forget.", JSON: MemoryClearView{}}, nil
+					return Result{Message: "No preferences to forget.", JSON: MemoryCleared{}}, nil
 				}
-				return Result{Message: fmt.Sprintf("Forgot %s.", plural(n, "preference")), JSON: MemoryClearView{Removed: n}}, nil
+				return Result{Message: fmt.Sprintf("Forgot %s.", plural(n, "preference")), JSON: MemoryCleared{Removed: n}}, nil
 			},
 		},
 	)

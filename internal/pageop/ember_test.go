@@ -46,6 +46,7 @@ func (f *fakeEmber) set(s *ember.Snapshot) {
 
 func (f *fakeEmber) Snapshot() *ember.Snapshot { return f.snap.Load() }
 func (f *fakeEmber) Dir() string               { return "/ember" }
+func (f *fakeEmber) Now() time.Time            { return time.Unix(0, 0).UTC() }
 func (f *fakeEmber) MemoryPath() string        { return f.memory }
 func (f *fakeEmber) RequestHistory(context.Context) (ember.RequestHistory, error) {
 	f.reads.Add(1)
@@ -136,8 +137,15 @@ func TestEmberReads(t *testing.T) {
 		{"ember.task", `{"id":"t-1"}`, []string{`{"id":"t-1"`, `"reportSummary":"Half"`, `"lastActivityAt":"1970-01-01T00:00:30Z"`}},
 		{"ember.task", `{"id":"t-2"}`, []string{`not-found: Ember has no task with the id "t-2"`}},
 		{"ember.task", `{"id":""}`, []string{`invalid: invalid argument: expected a task's id`}},
-		{"ember.request.list", `{}`, []string{`{"requests":[{"id":"q-1","title":"Ask","itemId":"i-1","taskIds":["t-1"],"followupIds":[],"decisionIds":[]}]}`}},
-		{"ember.followup.list", `{}`, []string{`"state":"scheduled"`, `"events":[]`, `"proposals":[{"id":"p-1","itemId":"i-2","changes":[{"action":"create","title":"New"`}},
+		{"ember.request.list", `{}`, []string{`{"items":[{"id":"q-1","title":"Ask","itemId":"i-1","taskIds":["t-1"],"followupIds":[],"decisionIds":[]}],"more":false}`}},
+		{"ember.request.list", `{"query":"second"}`, []string{`{"items":[{"id":"q-1"`}},
+		{"ember.request.list", `{"query":"nothing"}`, []string{`{"items":[],"more":false}`}},
+		{"ember.request.list", `{"limit":201}`, []string{`limit is at most 200`}},
+		{"ember.followup.list", `{}`, []string{`{"zone":"UTC"`, `"state":"scheduled"`, `"at":"1970-01-01T00:15:00Z"`, `"events":[]`, `"proposals":[{"id":"p-1","itemId":"i-2","changes":[{"action":"create","title":"New"`, `"changes":[]`}},
+		{"ember.followup.list", `{"zone":"America/Chicago","day":"1969-12-31","moveTo":"1970-01-02"}`, []string{`"zone":"America/Chicago"`, `"at":"1969-12-31T18:15:00-06:00"`, `"changes":[{"action":"move","id":"f-1","revision":1,"at":"1970-01-02T18:15:00-06:00"}]`}},
+		{"ember.followup.list", `{"title":"other"}`, []string{`"followUps":[]`}},
+		{"ember.followup.list", `{"day":"Monday"}`, []string{`day: use YYYY-MM-DD, today or tomorrow`}},
+		{"ember.followup.list", `{"moveTo":"1969-12-01"}`, []string{`moveTo: the new time for f-1 would be in the past`}},
 		{"ember.request.messages", `{"query":" tea ","limit":1}`, []string{`"items":[{"itemId":"i-3"`, `"more":true`, `"next":"i-3"`}},
 		{"ember.request.messages", `{"query":"tea","limit":1,"after":"i-3"}`, []string{`{"items":[{"itemId":"i-1","at":"1970-01-01T00:00:10Z","text":"first TEA","attachments":[],"requestId":"q-1"}],"more":false}`}},
 		{"ember.request.messages", `{"after":"i-7"}`, []string{"changed: ", "start again without after"}},

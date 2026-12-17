@@ -58,8 +58,8 @@ func TestThreadSpaceMoveIDs(t *testing.T) {
 			if fmt.Sprint(out.Done) != fmt.Sprint(tt.wantDone) || fmt.Sprint(failed) != fmt.Sprint(tt.wantFail) {
 				t.Errorf("done %v failed %v, want %v and %v", out.Done, failed, tt.wantDone, tt.wantFail)
 			}
-			if out.Rev != f.store.Snapshot().Rev || !out.Changed {
-				t.Errorf("rev %d changed %v, want the store's %d", out.Rev, out.Changed, f.store.Snapshot().Rev)
+			if out.Revision != int64(f.store.Snapshot().Rev) || !out.Changed {
+				t.Errorf("revision %d changed %v, want the store's %d", out.Revision, out.Changed, f.store.Snapshot().Rev)
 			}
 			st := f.state()
 			for _, id := range tt.wantTwo {

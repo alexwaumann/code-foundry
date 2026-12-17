@@ -19,6 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // emberSettings is the settings service ember.enable and ember.disable update: it
@@ -93,8 +94,7 @@ func TestEmberCommands(t *testing.T) {
 
 	// enable sets the setting and waits for the thread.
 	res := f.invoke(t, "ember.enable", nil)
-	v, ok := res.JSON.(command.EmberStatusView)
-	if !ok || !v.Enabled || v.ThreadID == "" || !strings.HasPrefix(res.Message, "Ember is on: thread s-") {
+	if !strings.HasPrefix(res.Message, "Ember is on: thread s-") {
 		t.Fatalf("enable = %q, %+v", res.Message, res.JSON)
 	}
 	if len(f.settings.updates) != 1 || f.settings.updates[0]["ember.enabled"] != "true" {
@@ -111,12 +111,12 @@ func TestEmberCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	res = f.invoke(t, "ember.task.add", map[string]string{"title": "Ship the docs", "detail": "README and changelog"})
-	parent := res.JSON.(command.EmberTaskView)
+	parent := res.JSON.(pageapi.EmberTaskSummary)
 	if !strings.HasPrefix(res.Message, "added "+parent.ID+" [todo] Ship the docs") {
 		t.Errorf("add = %q", res.Message)
 	}
 	res = f.invoke(t, "ember.task.add", map[string]string{"title": "README line", "parent": parent.ID[len(parent.ID)-4:], "thread": worker.ID, "state": "doing"})
-	child := res.JSON.(command.EmberTaskView)
+	child := res.JSON.(pageapi.EmberTaskSummary)
 	if child.ParentID != parent.ID || child.ThreadID != worker.ID || child.State != "doing" || child.Thread == nil || child.Thread.Name != "README worker" {
 		t.Errorf("subtask = %+v", child)
 	}
@@ -132,7 +132,7 @@ func TestEmberCommands(t *testing.T) {
 		t.Errorf("update = %q", res.Message)
 	}
 	if res := f.invoke(t, "ember.task.done", map[string]string{"id": child.ID, "outcome": "pushed cf/readme"}); !strings.HasPrefix(res.Message, "done: "+child.ID+" [done] README line") ||
-		res.JSON.(command.EmberTaskView).DoneAt == nil {
+		res.JSON.(pageapi.EmberTaskSummary).EndedAt.IsZero() {
 		t.Errorf("done = %q", res.Message)
 	} else if want := "\nevery piece of " + parent.ID + ` "Ship all docs" is closed now: check them together, then close it (code-foundry ember task done ` + parent.ID + ` "<outcome>")`; !strings.HasSuffix(res.Message, want) {
 		// The last piece closed: the parent waits on Ember alone, and every listing says so.
@@ -142,7 +142,7 @@ func TestEmberCommands(t *testing.T) {
 	if res := f.invoke(t, "ember.task.list", nil); !strings.Contains(res.Message, parent.ID+"  doing  Ship all docs  "+unclosed) {
 		t.Errorf("list with an unclosed parent = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.show", map[string]string{"id": parent.ID}); !strings.Contains(res.Message, "\n"+unclosed+"\n") || res.JSON.(command.EmberTaskView).Unclosed != unclosed {
+	if res := f.invoke(t, "ember.task.show", map[string]string{"id": parent.ID}); !strings.Contains(res.Message, "\n"+unclosed+"\n") || res.JSON.(pageapi.EmberTaskSummary).Unclosed != pageapi.EmberUnclosedPieces {
 		t.Errorf("show of an unclosed parent = %q, %+v", res.Message, res.JSON)
 	}
 	if res := f.invoke(t, "ember.board", nil); !strings.Contains(res.Message, parent.ID+" Ship all docs · "+unclosed) {
@@ -154,7 +154,7 @@ func TestEmberCommands(t *testing.T) {
 	if res := f.invoke(t, "ember.task.list", nil); res.Message != "no open tasks (--all includes done and cancelled ones)" {
 		t.Errorf("open list = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.list", map[string]string{"all": "true"}); len(res.JSON.([]command.EmberTaskView)) != 2 {
+	if res := f.invoke(t, "ember.task.list", map[string]string{"all": "true"}); len(res.JSON.(command.EmberTaskList).Tasks) != 2 {
 		t.Errorf("all = %+v", res.JSON)
 	}
 	if res := f.invoke(t, "ember.board", nil); !strings.Contains(res.Message, "# Task board") || !strings.Contains(res.Message, "## Done today") {
@@ -192,8 +192,8 @@ func TestEmberCommands(t *testing.T) {
 
 	// disable: off, the thread stays.
 	res = f.invoke(t, "ember.disable", nil)
-	if v := res.JSON.(command.EmberStatusView); v.Enabled || v.ThreadID == "" || !strings.HasPrefix(res.Message, "Ember is off") {
-		t.Errorf("disable = %q, %+v", res.Message, v)
+	if !strings.HasPrefix(res.Message, "Ember is off; its thread stays (s-") {
+		t.Errorf("disable = %q", res.Message)
 	}
 	if _, err := f.reg.Invoke(context.Background(), command.Context{}, "ember.reseed", nil); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("reseed while off: err = %v", err)

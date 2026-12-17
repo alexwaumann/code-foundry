@@ -13,12 +13,14 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import type { MemoryEventSchema, MemorySnapshotSchema } from "../src/gen/codefoundry/v1/memory_pb";
+import { type MemoryEventSchema, MemorySnapshotSchema } from "../src/gen/codefoundry/v1/memory_pb";
 import { UiIntent_Notify_Level } from "../src/gen/codefoundry/v1/ui_pb";
 import { CommandError } from "./errors";
 import { type CommandEntry, verb } from "./command";
 import { goJSON } from "./goJson";
 import { callerThread, goQuote } from "./invoke";
+import { wire } from "./pageWire";
+import { publicWord } from "./publicValue";
 import type { UiIntentInit } from "./world";
 
 export type MemoryEventInit = MessageInitShape<typeof MemoryEventSchema>;
@@ -253,6 +255,24 @@ export class MockMemory {
     this.deps.publish(this.event());
   }
 
+  /** AppMemory: what memory.get gives, and memory.show prints. */
+  appMemory() {
+    const { entries: _, version: __, error, ...rest } = wire(MemorySnapshotSchema, this.snapshot());
+    return { entries: this.publicEntries(), ...rest, ...(error ? { error } : {}) };
+  }
+
+  /** publicrecord.MemoryEntry: each entry as memory.get has it. */
+  publicEntries() {
+    return this.annotated().views.map((v, i) => {
+      const e = this.entries[i];
+      return {
+        id: v.id, index: v.index, text: v.text, file: e?.file ?? "",
+        ...(e?.created && { createdAt: e.created.toISOString() }), ...(v.thread_id && { threadId: v.thread_id }), ...(v.thread_name && { threadName: v.thread_name }),
+        injected: v.injected, ...(v.left_out && { leftOut: publicWord(v.left_out) }),
+      };
+    });
+  }
+
   private view(file: string): EntryView {
     const at = this.entries.findIndex((e) => e.file === file);
     const v = this.annotated().views[at];
@@ -353,7 +373,7 @@ export class MockMemory {
         run: (_c, a) => {
           record("memory.show", a);
           const { views } = this.annotated();
-          return Promise.resolve({ message: formatMemory(views), resultJson: goJSON({ entries: views }) });
+          return Promise.resolve({ message: formatMemory(views), resultJson: goJSON(this.appMemory()) });
         },
       }),
       verb("memory.add", {
@@ -361,10 +381,11 @@ export class MockMemory {
           record("memory.add", a);
           const by = this.caller(c);
           const { file, added } = storeCall(() => this.add(a.text ?? "", by));
-          const entry = this.view(file);
-          if (!added) return Promise.resolve({ message: `Already remembered: ${q(entry.text)} (nothing changed).`, resultJson: goJSON({ entry, added: false }) });
-          this.notify(by, `Remembered: ${entry.text}`);
-          return Promise.resolve({ message: `Remembered: ${q(entry.text)}. ${APPLIES}`, resultJson: goJSON({ entry, added: true }) });
+          const view = this.view(file);
+          const entry = this.publicEntries().find((e) => e.id === view.id);
+          if (!added) return Promise.resolve({ message: `Already remembered: ${q(view.text)} (nothing changed).`, resultJson: goJSON({ entry, added: false }) });
+          this.notify(by, `Remembered: ${view.text}`);
+          return Promise.resolve({ message: `Remembered: ${q(view.text)}. ${APPLIES}`, resultJson: goJSON({ entry, added: true }) });
         },
       }),
       verb("memory.remove", {
@@ -381,7 +402,7 @@ export class MockMemory {
             if (i < 0) throw new MemoryStoreError("notfound", `there is no entry ${id} now; it was removed or its file renamed`);
             return i;
           });
-          const removed = this.annotated().views[at];
+          const removed = this.publicEntries()[at];
           this.entries.splice(at, 1);
           this.changed();
           const text = removed?.text ?? "";

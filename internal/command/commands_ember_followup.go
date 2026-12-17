@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,7 +14,9 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A CLI only reports a thread. Ignore a supplied view so it cannot
@@ -33,9 +36,9 @@ func followUpAccess(c Context, store EmberBackend, userOnly bool) error {
 
 func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 	return r.RegisterAll(
-		emberFollowUpList(d),
+		emberFollowUpList(r, d),
 		Command{
-			Name: "ember.followup.propose", Title: "Ember: Propose Follow-ups", Category: emberCategory,
+			Name: "ember.followup.propose", Title: "Ember: Propose Follow-ups", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberFollowUpProposal](),
 			Description: "Stage one private batch for review. Nothing changes until you approve this exact proposal in Ember or with ember followup decide.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{
@@ -58,11 +61,12 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 				if err != nil {
 					return Result{}, emberErr("changes", err)
 				}
-				return Result{Message: formatFollowUpProposal(p, time.Local), JSON: p}, nil
+				out := publicrecord.EmberFollowUpProposal(p, time.Local)
+				return Result{Message: formatFollowUpProposal(out), JSON: out}, nil
 			},
 		},
 		Command{
-			Name: "ember.followup.decide", Title: "Ember: Decide Follow-up Proposal", Category: emberCategory,
+			Name: "ember.followup.decide", Title: "Ember: Decide Follow-up Proposal", Category: emberCategory, JSON: reflect.TypeFor[EmberFollowUpDecision](),
 			Description: "Approve or reject the entire pending proposal you reviewed. Only the user can decide.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{
@@ -84,11 +88,11 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 				if approve {
 					decision = "Approved"
 				}
-				return Result{Message: decision + " follow-up proposal " + id, JSON: map[string]any{"id": id, "approved": approve}}, nil
+				return Result{Message: decision + " follow-up proposal " + id, JSON: EmberFollowUpDecision{ID: id, Approved: approve}}, nil
 			},
 		},
 		Command{
-			Name: "ember.followup.act", Title: "Ember: Update Follow-up", Category: emberCategory,
+			Name: "ember.followup.act", Title: "Ember: Update Follow-up", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberFollowUp](),
 			Description: "Use the current revision from ember followup list. Only you may move, cancel, run a missed follow-up or answer a question. Ember may deliver a running follow-up or ask for a decision.",
 			NoPalette:   true, NoKeybinding: true, NoIndex: true,
 			Args: []ArgSpec{
@@ -116,11 +120,17 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 				if err != nil {
 					return Result{}, emberErr("", err)
 				}
-				f = f.Public()
-				return Result{Message: formatFollowUp(f, time.Local), JSON: f}, nil
+				out := publicrecord.EmberFollowUp(f, time.Local)
+				return Result{Message: formatFollowUp(out), JSON: out}, nil
 			},
 		},
 	)
+}
+
+// EmberFollowUpDecision is ember.followup.decide's JSON.
+type EmberFollowUpDecision struct {
+	ID       string `json:"id" doc:"The proposal's."`
+	Approved bool   `json:"approved" doc:"Its changes took effect. false: it was rejected."`
 }
 
 func exactFollowUpID(id string) bool {

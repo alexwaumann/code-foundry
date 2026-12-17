@@ -19,8 +19,8 @@ async function setup(page: Page) {
     ["ship this week", "Release plan", ""],
     ["Leave the notes API", "Notes API", "t-4c5d6e7f"],
   ] as const) {
-    const matches = await run("request.messages", { query }) as { itemId: string }[];
-    const id = matches[0]?.itemId;
+    const { items } = await run("request.messages", { query }) as { items: { itemId: string }[] };
+    const id = items[0]?.itemId;
     if (!id) throw new Error("Missing message for " + title);
     await run("request.add", { id, title });
     if (task) await run("request.link", { id, task });

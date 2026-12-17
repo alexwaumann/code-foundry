@@ -16,7 +16,7 @@ const threadInfoSetting = "layout.thread_info"
 
 // ThreadInfoResult is thread.info's --json.
 type ThreadInfoResult struct {
-	Rev      uint64 `json:"rev" doc:"The layout's revision after the change."`
+	Revision int64  `json:"revision" doc:"The layout's revision after the change."`
 	ThreadID string `json:"threadId"`
 	Open     bool   `json:"open" doc:"The card is shown now."`
 }
@@ -78,7 +78,7 @@ func (l layout) threadInfoCommand() Command {
 				word = "shown"
 			}
 			out := layoutResult(uctx, c, fmt.Sprintf("thread %s's info card is %s", thread, word))
-			out.JSON = ThreadInfoResult{Rev: c.Rev, ThreadID: thread, Open: open}
+			out.JSON = ThreadInfoResult{Revision: int64(c.Rev), ThreadID: thread, Open: open}
 			return out, nil
 		},
 	}

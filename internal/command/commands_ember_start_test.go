@@ -15,6 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // fakeEmber is an EmberBackend over a slice of tasks: ids t-00000001, t-00000002, …
@@ -359,7 +360,7 @@ func TestEmberTaskDoneBranch(t *testing.T) {
 				return
 			}
 			show, err := reg.Invoke(context.Background(), command.Context{}, "ember.task.show", map[string]string{"id": "t-00000001"})
-			if err != nil || !strings.Contains(show.Message, "\nbranch: cf/readme") || show.JSON.(command.EmberTaskView).Branch != "cf/readme" {
+			if err != nil || !strings.Contains(show.Message, "\nbranch: cf/readme") || show.JSON.(pageapi.EmberTaskSummary).Branch != "cf/readme" {
 				t.Errorf("show = %q, %v", show.Message, err)
 			}
 			list, err := reg.Invoke(context.Background(), command.Context{}, "ember.task.list", map[string]string{"all": "true"})

@@ -8,9 +8,8 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { DictationSnapshotSchema } from "../src/gen/codefoundry/v1/dictation_pb";
 import { EmberBoardSchema, EmberStatusSchema } from "../src/gen/codefoundry/v1/ember_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
-import { MemorySnapshotSchema } from "../src/gen/codefoundry/v1/memory_pb";
 import { SearchActivitySchema, SearchEntrySchema } from "../src/gen/codefoundry/v1/search_pb";
-import { BadAfter, evidenceNext, GoneAfter, recordSearchError, searchMessages, searchRecords } from "./areas/ember";
+import { BadAfter, evidenceNext, GoneAfter, publicMessage, publicRequest, recordSearchError, searchMessages, searchRecords, searchRequests } from "./areas/ember";
 import { EMBER_DIR, unclosed } from "./ember";
 import { publicFollowUp } from "./emberFollowUps";
 import { inspectReset } from "./emberReset";
@@ -20,6 +19,7 @@ import { HOME } from "./filesystem";
 import { CHANGES, resolved, sideOf } from "./gitCompare";
 import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { registerReads } from "./readRegistry";
 import type { Answer } from "./pageReads";
 import { wire } from "./pageWire";
 import { publicWord } from "./publicValue";
@@ -43,6 +43,14 @@ function board(world: World) {
     const team = thread && { items: thread.descendants ?? [], more: (thread.descendantsTotal ?? 0) > (thread.descendants?.length ?? 0), total: thread.descendantsTotal ?? 0 };
     return { ...t, endedAt: t.doneAt, unclosed: now ? unclosed(now, all) : "", ...(thread && { thread: { ...thread, descendants: team } }) };
   }) };
+}
+
+/** FollowUpQuery.Select as ember.followup.list gives it: the flags' words, exclude a list. */
+function followUpList(world: World, args: Record<string, unknown>) {
+  const given = Object.entries(args).filter(([k, v]) => k !== "exclude" && typeof v === "string" && v !== "").map(([k, v]): [string, string] => [k === "moveTo" ? "move-to" : k, v as string]);
+  const exclude = Array.isArray(args.exclude) ? args.exclude.filter((x): x is string => typeof x === "string") : [];
+  const out = world.ember.agenda.list({ ...Object.fromEntries(given), ...(exclude.length && { exclude: exclude.join("\n") }) });
+  return { zone: out.zone, followUps: out.followUps, proposals: out.proposals, changes: out.changes ?? [], error: "" };
 }
 
 /** A search as a page has it: when it ended, not when it finished. */
@@ -99,21 +107,22 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     if (!task) throw pageReadFailed(`Ember has no task with the id ${goQuote(id)}`, "not-found");
     return task;
   },
-  "ember.request.list": ({ world }) => board(world),
+  "ember.request.list": ({ world, args }) => {
+    const { rows, more } = searchRequests(world, recordSearch(args));
+    const { messages } = world.ember.requestHistory();
+    return { items: rows.map((r) => publicRequest(r, messages)), more };
+  },
   "ember.request.messages": ({ world, args }) => {
     const { rows, more } = after(() => searchMessages(world, { ...recordSearch(args), after: text(args.after) }));
-    return dated({ items: rows.map((m) => ({ ...m, attachments: m.attachments ?? [] })), more, ...(more && { next: rows.at(-1)?.itemId }) });
+    return { items: rows.map(publicMessage), more, ...(more && { next: rows.at(-1)?.itemId }) };
   },
-  "ember.followup.list": ({ world }) => {
-    const { followUps, followUpProposals, followUpError = "" } = board(world);
-    return { followUps, proposals: followUpProposals, error: followUpError };
-  },
+  "ember.followup.list": ({ world, args }) => followUpList(world, args),
   "ember.recall": ({ world, args }) => {
     const around = text(args.around);
     if (around && (text(args.query).trim() || args.from || args.to || args.limit || args.after)) throw pageReadRefused("around is in place of a search: give nothing else with it");
     const { entries, more } = after(() => searchRecords(world, { ...recordSearch(args), around, after: text(args.after) }));
     const last = entries.at(-1);
-    return dated({ items: entries.map((e) => ({ ...e, state: publicWord(e.state ?? "") })), more, ...(more && !around && last && { next: evidenceNext(last) }) });
+    return dated({ items: entries.map(({ state, ...e }) => ({ ...e, ...(state && { state: publicWord(state) }) })), more, ...(more && !around && last && { next: evidenceNext(last) }) });
   },
   "ember.memory.list": ({ world }) => ({ entries: world.ember.memory }),
   "ember.task.versions": ({ world, args }) => ({
@@ -147,13 +156,13 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     if (!rows) throw new ConnectError("invalid archive id", Code.InvalidArgument);
     if (offset >= rows.length) throw new ConnectError("invalid chat offset", Code.InvalidArgument);
     const next = offset + 50 < rows.length ? offset + 50 : 0;
-    return { items: rows.slice(offset, offset + 50).map((m) => ({ ...m, at: new Date(m.atMs).toISOString() })), more: next > 0, next };
+    return { items: rows.slice(offset, offset + 50).map(({ atMs, user, text }) => ({ at: new Date(atMs).toISOString(), user, text })), more: next > 0, ...(next && { next }) };
   },
   "ember.reset.review": ({ world }) => inspectReset(world).review,
 
   // ---- the rest ----
 
-  "memory.get": ({ world }) => wire(MemorySnapshotSchema, world.memory.snapshot()),
+  "memory.get": ({ world }) => world.memory.appMemory(),
   "search.get": ({ world, args }) => {
     const id = text(args.id);
     if (!id) throw pageReadRefused("expected a search's id");
@@ -172,6 +181,8 @@ export const ownReads: Readonly<Record<string, Answer>> = {
   },
   "dictation.session": ({ world }) => world.dictation.transcript(),
 };
+
+registerReads(ownReads);
 
 /** pageop's emberPrivate and emberForUser: why the agent of a thread may not have this at the command line. */
 export function threadRefusal(world: World, resource: string, thread: string): string | undefined {

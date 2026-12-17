@@ -15,6 +15,7 @@ import { resetCommands } from "../emberReset";
 import { recalledChat, type Evidence } from "../emberRecall";
 import { CommandError, wrapError } from "../errors";
 import { goJSON } from "../goJson";
+import { readFor, readSync } from "../readRegistry";
 import { callerIsUser, answerIn, callerThread, givenArg, goQuote } from "../invoke";
 import { table } from "../tabwriter";
 import type { World } from "../world";
@@ -132,38 +133,8 @@ function unclosedWords(t: BoardTask, all: BoardTask[]): string {
   return "";
 }
 
-/** EmberTaskView: a task in the ember.task.* commands' JSON. */
-function taskView(t: BoardTask, all: BoardTask[], now: Date): Record<string, unknown> {
-  const v: Record<string, unknown> = { id: t.id, title: t.title };
-  if (t.detail) v.detail = t.detail;
-  v.state = stateName(t.state);
-  if (t.parentId) v.parentId = t.parentId;
-  if (t.threadId) v.threadId = t.threadId;
-  if (t.outcome) v.outcome = t.outcome;
-  if (t.branch) v.branch = t.branch;
-  v.position = t.position;
-  v.createdAt = goTime(t.createdAt);
-  v.updatedAt = goTime(t.updatedAt);
-  if (t.doneAt) v.doneAt = goTime(t.doneAt);
-  const u = unclosedWords(t, all);
-  if (u) v.unclosed = u;
-  const w = t.thread;
-  if (w) {
-    const tv: Record<string, unknown> = { id: w.id };
-    if (w.name) tv.name = w.name;
-    tv.state = threadState(w);
-    if (w.report) {
-      tv.reportStatus = reportName(w.report.status);
-      if (w.report.summary) tv.reportSummary = w.report.summary;
-      tv.reportAt = goTime(w.report.at);
-    }
-    tv.ageSeconds = w.lastActivityAt ? Math.floor((now.getTime() - w.lastActivityAt.getTime()) / 1000) : 0;
-    if (w.archived) tv.archived = true;
-    if (w.removed) tv.removed = true;
-    v.thread = tv;
-  }
-  return v;
-}
+/** publicrecord.EmberTask: a task as the read ember.task gives it. */
+const taskRecord = (world: World, id: string) => readSync(world, "ember.task", { id });
 
 /** emberTaskLine: one task in a sentence. */
 function taskLine(t: BoardTask, all: BoardTask[], now: Date): string {
@@ -435,40 +406,64 @@ export function searchRecords(world: World, { query, limit, around, after = "", 
   return { entries, lines, more };
 }
 
+/** Search.Requests: the requests begun on the days, with the text in them, their messages or their tasks; at most limit. */
+export function searchRequests(world: World, { query, from, to, limit }: RecordSearch) {
+  const { messages, requests } = world.ember.requestHistory();
+  const inRange = onDays({ from, to }), matches = hasText(query.trim().toLowerCase());
+  const all = world.ember.derived();
+  const found = requests.filter((r) => inRange(r.createdAt) && (
+    matches(r.id, r.title) || messages.some((m) => m.requestId === r.id && matches(m.itemId, m.text, m.attachments?.join(" "))) ||
+    all.some((t) => r.taskIds.includes(t.parentId || t.id) && matches(t.id, t.title, t.detail, t.branch, t.outcome, t.threadId, t.thread?.name, t.thread?.report?.summary))
+  ));
+  return { rows: found.slice(0, limit), more: found.length > limit };
+}
+
+/** publicrecord.EmberRequest: its times in UTC. */
+export function publicRequest(r: MockRequest, messages: readonly RequestMessage[]) {
+  const linked = (kind: string) => messages.filter((m) => m.requestId === r.id && m.kind === kind).map((m) => m.itemId);
+  return {
+    id: r.id, title: r.title, itemId: r.itemId, taskIds: r.taskIds, followupIds: linked("follow-up"), decisionIds: linked("decision"),
+    createdAt: r.createdAt.toISOString(), updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
+/** publicrecord.EmberMessage. */
+export const publicMessage = (m: RequestMessage) => JSON.parse(JSON.stringify({ ...m, attachments: m.attachments ?? [] })) as Record<string, unknown>;
+
 function requestCommands(world: World): CommandEntry[] {
   const ember = world.ember;
+  /** withRead: the text, and the read of the command's name as its JSON. */
+  const read = async (message: string, name: string, args: Record<string, unknown>) =>
+    ({ message, resultJson: goJSON(await readFor(world, name, Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined && v !== "")))) });
   const change = (ctx: UiContext | undefined, a: Record<string, string>) => {
     requestAccess(world, ctx);
     const r = call(() => ember.recordRequest(a));
-    return Promise.resolve({ message: requestLine(r), resultJson: goJSON(r) });
+    return Promise.resolve({ message: requestLine(r), resultJson: goJSON(publicRequest(r, ember.requestHistory().messages)) });
   };
   const search = (kind: "messages" | "list" | "recall") => (ctx: UiContext | undefined, a: Record<string, string>) => {
     requestAccess(world, ctx);
     const { from, to } = a;
     const query = (a.query ?? "").trim().toLowerCase();
     const limit = Number(a.limit ?? 20);
+    if (givenArg(ctx, "limit") && (limit < 1 || limit > 200)) throw new CommandError("invalid", `limit is 1 to 200, not ${String(limit)}`);
     const bad = recordSearchError({ query, from, to, limit });
     if (bad) throw new CommandError("invalid", bad.text);
     if (kind === "recall") {
       if (a.around && (query || from || to || givenArg(ctx, "limit") || a.after)) throw new CommandError("invalid", "use --around alone with an exact chat item id");
-      const { entries, lines, more } = afterArg(() => searchRecords(world, { query, from, to, limit, around: a.around, after: a.after ?? "" }));
-      const next = more ? evidenceNext(entries[entries.length - 1] as Evidence) : undefined;
-      return Promise.resolve({ message: lines.join("\n") || "no matching Ember history", resultJson: goJSON({ entries, more, ...(next && { next }) }) });
+      const { lines } = afterArg(() => searchRecords(world, { query, from, to, limit, around: a.around, after: a.after ?? "" }));
+      const args = a.around ? { around: a.around } : { query, from, to, limit, after: a.after };
+      return read(lines.join("\n") || "no matching Ember history", "ember.recall", args);
     }
     if (kind === "messages") {
       const { rows, more } = afterArg(() => searchMessages(world, { query, from, to, limit, after: a.after ?? "" }));
       const lines = rows.map((m) => messageLine(m, true));
       if (more) lines.push(`More matches: narrow the search, or go on with --after ${rows.at(-1)?.itemId ?? ""}`);
-      return Promise.resolve({ message: lines.join("\n") || "no matching user messages", resultJson: goJSON(rows) });
+      return read(lines.join("\n") || "no matching user messages", "ember.request.messages", { query, from, to, limit, after: a.after });
     }
-    const { messages, requests } = ember.requestHistory();
-    const inRange = onDays({ from, to }), matches = hasText(query);
-    const all = ember.derived();
-    const rows = requests.filter((r) => inRange(r.createdAt) && (
-      matches(r.id, r.title) || messages.some((m) => m.requestId === r.id && matches(m.itemId, m.text, m.attachments?.join(" "))) ||
-      all.some((t) => r.taskIds.includes(t.parentId || t.id) && matches(t.id, t.title, t.detail, t.branch, t.outcome, t.threadId, t.thread?.name, t.thread?.report?.summary))
-    )).slice(0, limit || undefined);
-    return Promise.resolve({ message: rows.map(requestLine).join("\n") || "no matching requests", resultJson: goJSON(rows) });
+    const { rows, more } = searchRequests(world, { query, from, to, limit });
+    const lines = rows.map(requestLine);
+    if (more) lines.push("More matches: narrow the search");
+    return read(lines.join("\n") || "no matching requests", "ember.request.list", { query, from, to, limit });
   };
   return [
     verb("ember.request.add", { run: change }),
@@ -487,7 +482,7 @@ function requestCommands(world: World): CommandEntry[] {
         const tasks = all.filter((t) => r.taskIds.includes(t.parentId || t.id));
         const now = new Date();
         const message = [requestLine(r), ...messages.map((m) => messageLine(m, false)), ...tasks.map((t) => formatTask(t, all, now))].join("\n\n");
-        return Promise.resolve({ message, resultJson: goJSON({ ...r, messages, tasks: tasks.map((t) => taskView(t, all, now)) }) });
+        return Promise.resolve({ message, resultJson: goJSON({ request: publicRequest(r, h.messages), messages: messages.map(publicMessage), tasks: tasks.map((t) => taskRecord(world, t.id)) }) });
       },
     }),
   ];
@@ -559,13 +554,14 @@ export const commands: AreaCommands = (world) => {
     else if (ember.lastConsolidatedAt) b += `last consolidation ${short(ember.lastConsolidatedAt)}\n`;
     return b.trimEnd();
   };
+  /** EmberState: what the read ember.status gives. */
+  const stateJSON = () => goJSON(readSync(world, "ember.status", {}));
   const setEnabled = (on: boolean) => {
     world.settings.update({ "ember.enabled": String(on) });
-    const v = statusView();
-    const tid = v.threadId ?? "";
-    if (!on) return { message: `Ember is off; its thread stays (${tid})`, resultJson: goJSON(v) };
-    if (!tid) return { message: "Ember is on; its thread is being made (code-foundry ember status)", resultJson: goJSON(v) };
-    return { message: `Ember is on: thread ${tid} in ${EMBER_DIR}`, resultJson: goJSON(v) };
+    const tid = statusView().threadId ?? "";
+    if (!on) return { message: `Ember is off; its thread stays (${tid})`, resultJson: stateJSON() };
+    if (!tid) return { message: "Ember is on; its thread is being made (code-foundry ember status)", resultJson: stateJSON() };
+    return { message: `Ember is on: thread ${tid} in ${EMBER_DIR}`, resultJson: stateJSON() };
   };
   const one = (id: string, verbWord: string) => {
     const all = ember.derived();
@@ -577,7 +573,7 @@ export const commands: AreaCommands = (world) => {
     if (p && !open(t.state) && unclosed(p, all) === "pieces") {
       msg += `\nevery piece of ${p.id} ${goQuote(p.title)} is closed now: check them together, then close it (code-foundry ember task done ${p.id} "<outcome>")`;
     }
-    return { message: msg, resultJson: goJSON(taskView(t, all, now)) };
+    return { message: msg, resultJson: goJSON(taskRecord(world, t.id)) };
   };
   const update = (id: string, verbWord: string, u: TaskUpdate) => one(call(() => ember.updateTask(id, u)), verbWord);
   const has = (a: Record<string, string>, name: string) => a[name] !== undefined;
@@ -596,7 +592,8 @@ export const commands: AreaCommands = (world) => {
         const agenda = ember.agenda;
         let result: unknown;
         if (name === "list") {
-          result = agenda.list(args);
+          const { "move-to": moveTo, exclude, ...rest } = args;
+          result = readSync(world, "ember.followup.list", { ...rest, ...(moveTo && { moveTo }), ...(exclude && { exclude: exclude.split("\n") }) });
         } else if (name === "propose") {
           const history = ember.requestHistory();
           if (!history.messages.some((m) => m.itemId === args.item)) throw new ConnectError("Missing scheduling instruction", Code.NotFound);
@@ -614,16 +611,12 @@ export const commands: AreaCommands = (world) => {
       },
     })),
     verb("ember.status", {
-      run: () => {
-        const v = statusView();
-        return Promise.resolve({ message: formatStatus(v), resultJson: goJSON(v) });
-      },
+      run: () => Promise.resolve({ message: formatStatus(statusView()), resultJson: stateJSON() }),
     }),
     verb("ember.board", {
       run: () => {
         const all = ember.derived();
-        const now = new Date();
-        return Promise.resolve({ message: renderBoard(all, ember.timerList(), now).trimEnd(), resultJson: goJSON(all.map((t) => taskView(t, all, now))) });
+        return Promise.resolve({ message: renderBoard(all, ember.timerList(), new Date()).trimEnd(), resultJson: goJSON(readSync(world, "ember.board", {})) });
       },
     }),
     verb("ember.memory.list", {
@@ -631,7 +624,7 @@ export const commands: AreaCommands = (world) => {
         memoryAccess(c);
         const entries = ember.memory;
         const lines = entries.map((e) => `${e.id} [${[e.kind, e.project, e.date, e.source].filter(Boolean).join(" · ")}] ${e.text}`);
-        return Promise.resolve({ message: lines.join("\n") || "No private memories yet.", resultJson: goJSON({ entries }) });
+        return Promise.resolve({ message: lines.join("\n") || "No private memories yet.", resultJson: goJSON(readSync(world, "ember.memory.list", {})) });
       },
     }),
     verb("ember.memory.add", { run: saveMemory }),
@@ -656,7 +649,7 @@ export const commands: AreaCommands = (world) => {
           ember.reseed();
         });
         const msg = `Ember is in epoch ${String(ember.epoch)}; its next message starts a fresh session`;
-        return Promise.resolve({ message: ember.lastConsolidationError ? `${msg} (its memory was kept as it was: ${ember.lastConsolidationError})` : msg, resultJson: goJSON(statusView()) });
+        return Promise.resolve({ message: ember.lastConsolidationError ? `${msg} (its memory was kept as it was: ${ember.lastConsolidationError})` : msg, resultJson: stateJSON() });
       },
     }),
     verb("ember.enable", { run: () => Promise.resolve(setEnabled(true)) }),
@@ -692,7 +685,7 @@ export const commands: AreaCommands = (world) => {
         requestAccess(world, c, "versions");
         const versions = world.emberVersions.list(a.id ?? "");
         const lines = versions.map((v) => [`v${String(v.version)} ${v.taskId}@${String(v.updatedAtMs)} ${v.title}`, v.branch, v.outcome, v.warning].filter(Boolean).join(" · "));
-        return Promise.resolve({ message: lines.join("\n") || "No saved versions.", resultJson: goJSON(versions) });
+        return Promise.resolve({ message: lines.join("\n") || "No saved versions.", resultJson: goJSON(readSync(world, "ember.task.versions", { id: a.id })) });
       },
     }),
     verb("ember.task.revise", {
@@ -713,9 +706,9 @@ export const commands: AreaCommands = (world) => {
         const allFlag = a.all === "true";
         const all = ember.derived();
         const list = all.filter((t) => allFlag || open(t.state));
-        if (list.length === 0) return Promise.resolve({ message: allFlag ? "no tasks" : "no open tasks (--all includes done and cancelled ones)", resultJson: "[]" });
-        const now = new Date();
-        return Promise.resolve({ message: formatTasks(list, all, now), resultJson: goJSON(list.map((t) => taskView(t, all, now))) });
+        const resultJson = goJSON({ tasks: list.map((t) => taskRecord(world, t.id)) });
+        if (list.length === 0) return Promise.resolve({ message: allFlag ? "no tasks" : "no open tasks (--all includes done and cancelled ones)", resultJson });
+        return Promise.resolve({ message: formatTasks(list, all, new Date()), resultJson });
       },
     }),
     verb("ember.task.show", {
@@ -723,8 +716,7 @@ export const commands: AreaCommands = (world) => {
         const all = ember.derived();
         const t = all.find((x) => x.id === a.id);
         if (!t) throw new ConnectError(`not found: no task ${a.id ?? ""}`, Code.NotFound);
-        const now = new Date();
-        return Promise.resolve({ message: formatTask(t, all, now), resultJson: goJSON(taskView(t, all, now)) });
+        return Promise.resolve({ message: formatTask(t, all, new Date()), resultJson: goJSON(taskRecord(world, t.id)) });
       },
     }),
   ];
@@ -804,10 +796,8 @@ function taskStart(world: World): CommandEntry {
       } catch (err) {
         throw wrapError(`thread ${tid} started, but task ${p.id} is not written`, err);
       }
-      const all = ember.derived();
-      const t = all.find((x) => x.id === id);
       const worktreePath = w.worktreePath ?? "";
-      const view: Record<string, unknown> = { task: t ? taskView(t, all, new Date()) : {}, threadId: tid, worktreePath };
+      const view: Record<string, unknown> = { task: taskRecord(world, id), threadId: tid, worktreePath };
       if (w.baseRef) view.baseRef = w.baseRef;
       return { message: `started task ${id} with thread ${tid} in ${worktreePath}`, resultJson: goJSON(view) };
     },

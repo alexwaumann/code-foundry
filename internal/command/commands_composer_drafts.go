@@ -21,7 +21,7 @@ func draftArg() ArgSpec {
 func (l layout) composerCommands() []Command {
 	return []Command{
 		{
-			Name: "composer.new", Title: "New Thread in a Tab", Category: layoutCategory,
+			Name: "composer.new", JSON: layoutJSON, Title: "New Thread in a Tab", Category: layoutCategory,
 			Description: "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an " +
 				"empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of " +
 				"that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as " +
@@ -63,7 +63,7 @@ func (l layout) composerCommands() []Command {
 			},
 		},
 		{
-			Name: "composer.draft.start", Title: "Start Draft", Category: layoutCategory,
+			Name: "composer.draft.start", JSON: layoutJSON, Title: "Start Draft", Category: layoutCategory,
 			Description: "Turn an empty composer tab into a draft (its first text was typed). Prints the draft's id.",
 			Args: []ArgSpec{
 				{Name: "tab", Type: String, ID: TabID, Required: true, Description: "The empty composer's tab" + IDHelp},
@@ -80,14 +80,14 @@ func (l layout) composerCommands() []Command {
 			},
 		},
 		{
-			Name: "composer.draft.label", Title: "Label Draft", Category: layoutCategory,
+			Name: "composer.draft.label", JSON: layoutJSON, Title: "Label Draft", Category: layoutCategory,
 			Description: "Set a draft's label (one line, at most 80 characters).",
 			Args:        []ArgSpec{draftArg(), positional(ArgSpec{Name: "label", Type: String, Rest: true, Description: "The label"})},
 			NoPalette:   true, NoIndex: true, NoKeybinding: true,
 			Run: l.draftOp("labeled draft", func(a Args) core.Op { return &core.LabelDraft{Draft: a.String("draft"), Label: a.String("label")} }),
 		},
 		{
-			Name: "composer.draft.clear", Title: "Clear Draft", Category: layoutCategory,
+			Name: "composer.draft.clear", JSON: layoutJSON, Title: "Clear Draft", Category: layoutCategory,
 			Description: "End a draft whose text was deleted: its tab is the space's empty composer again, or closes when " +
 				"the space has one already. A draft is the user's: a thread cannot clear one.",
 			Args:      []ArgSpec{draftArg()},
@@ -95,7 +95,7 @@ func (l layout) composerCommands() []Command {
 			Run: l.usersDraftOp("composer.draft.clear", "cleared draft", func(a Args) core.Op { return &core.ClearDraft{Draft: a.String("draft")} }),
 		},
 		{
-			Name: "composer.draft.discard", Title: "Discard Draft", Category: layoutCategory,
+			Name: "composer.draft.discard", JSON: layoutJSON, Title: "Discard Draft", Category: layoutCategory,
 			Description: "End a draft and close its tab when it is open; its text is gone. A draft is the user's: a thread " +
 				"cannot discard one.",
 			Args:      []ArgSpec{draftArg()},
@@ -103,7 +103,7 @@ func (l layout) composerCommands() []Command {
 			Run: l.usersDraftOp("composer.draft.discard", "discarded draft", func(a Args) core.Op { return &core.DiscardDraft{Draft: a.String("draft")} }),
 		},
 		{
-			Name: "composer.draft.open", Title: "Open Draft", Category: layoutCategory,
+			Name: "composer.draft.open", JSON: layoutJSON, Title: "Open Draft", Category: layoutCategory,
 			Description: "Focus a draft's tab, or open it in its space where a thread's tab opens (thread.open).",
 			Args:        []ArgSpec{draftArg(), focusArg},
 			NoPalette:   true, NoIndex: true, NoKeybinding: true,

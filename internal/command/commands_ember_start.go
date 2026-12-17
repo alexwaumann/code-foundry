@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -25,10 +27,10 @@ import (
 
 // EmberStartView is ember.task.start's JSON: the task (linked) and its worker.
 type EmberStartView struct {
-	Task         EmberTaskView `json:"task"`
-	ThreadID     string        `json:"threadId"`
-	WorktreePath string        `json:"worktreePath"`
-	BaseRef      string        `json:"baseRef,omitempty"`
+	Task         pageapi.EmberTaskSummary `json:"task"`
+	ThreadID     string                   `json:"threadId" doc:"The worker's."`
+	WorktreePath string                   `json:"worktreePath" doc:"Where the worker runs."`
+	BaseRef      string                   `json:"baseRef,omitempty" doc:"What its new worktree branched from."`
 }
 
 // emberTaskStart is ember.task.start. thread.new runs through r, so its defaults (the
@@ -37,6 +39,7 @@ type EmberStartView struct {
 func emberTaskStart(r *Registry, d EmberDeps) Command {
 	return Command{
 		Name:      "ember.task.start",
+		JSON:      reflect.TypeFor[EmberStartView](),
 		NoPalette: true,
 		Title:     "Ember: Start Task",
 		Description: "Start a worker thread for a task in one call: thread.new with a new worktree, labels ember,<task id>, " +
@@ -130,7 +133,7 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 			}
 			return Result{
 				Message: fmt.Sprintf("started task %s with thread %s in %s", t.ID, tid, w.WorktreePath),
-				JSON:    EmberStartView{Task: emberTaskView(t, d.Ember.Snapshot().Tasks, d.Now()), ThreadID: tid, WorktreePath: w.WorktreePath, BaseRef: w.BaseRef},
+				JSON:    EmberStartView{Task: publicrecord.EmberTask(t, d.Ember.Snapshot().Tasks), ThreadID: tid, WorktreePath: w.WorktreePath, BaseRef: w.BaseRef},
 			}, nil
 		},
 	}

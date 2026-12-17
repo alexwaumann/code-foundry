@@ -183,7 +183,19 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["ember.followup.list", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      id: { type: "string", required: false },
+      request: { type: "string", required: false },
+      state: { type: "string", required: false, values: ["scheduled", "running", "attention", "missed", "delivered", "cancelled"] },
+      project: { type: "string", required: false },
+      title: { type: "string", required: false },
+      exclude: { type: "strings", required: false },
+      zone: { type: "string", required: false },
+      day: { type: "string", required: false },
+      from: { type: "string", required: false },
+      to: { type: "string", required: false },
+      moveTo: { type: "string", required: false },
+    },
     argsLimit: 8192,
   }],
   ["ember.memory.list", {
@@ -202,7 +214,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["ember.request.list", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      query: { type: "string", required: false },
+      from: { type: "string", required: false },
+      to: { type: "string", required: false },
+      limit: { type: "number", required: false, min: 1 },
+    },
     argsLimit: 8192,
   }],
   ["ember.request.messages", {

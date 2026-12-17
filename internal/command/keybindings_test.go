@@ -20,7 +20,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"action.last", "action.list", "action.runs", "action.stop", "action.wait",
 		"app.version", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
 		"dictation.hold", "dictation.start", "dictation.status", "dictation.stop",
-		"ember.status", "ember.board", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.review",
+		"ember.status", "ember.board", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
 		"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",
 		"ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list",
 		"ember.recall", "ember.remember", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.show", "ember.reseed", "ember.enable", "ember.disable", "ember.task.add", "ember.task.update", "ember.task.done", "ember.task.revise", "ember.task.versions", "ember.task.start", "ember.task.cancel", "ember.task.list", "ember.task.show",
