@@ -40,6 +40,12 @@ const NAMED_ALT = NAMED_COLOURS.join("|");
 const NAMED_WORD = new RegExp(String.raw`(?<![a-z0-9-])(?:${NAMED_ALT})(?![a-z0-9-])`, "i");
 /** A colour function: always a literal colour (color-mix only mixes, so it is read for its arguments). */
 const COLOUR_FN = /(?<![\w-])(?:oklch|oklab|lch|lab|rgba?|hsla?|hwb|color)\(/i;
+/**
+ * Text that every literal colour has somewhere in its file: a hex digit run after `#`, a colour
+ * function, or a named colour as a word (NAMED_WORD, whose edges a literal's own edges keep).
+ * A file without any cannot hold one, so it is not parsed: most files have none.
+ */
+const MAY_HOLD_COLOUR = /#[0-9a-f]{3}|(?:oklch|oklab|lch|lab|rgba?|hsla?|hwb|color)\(/i;
 /** A hex token. Three or four digits only count after a CSS separator (`: #000`), so "PR #142" is not a colour. */
 const HEX = /(?<![\w&#/])#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})(?![a-z0-9-])/gi;
 
@@ -86,6 +92,7 @@ export interface LiteralColourHit {
  */
 export function scanLiteralColours(fileName: string, source: string): LiteralColourHit[] {
   const hits: LiteralColourHit[] = [];
+  if (!MAY_HOLD_COLOUR.test(source) && !NAMED_WORD.test(source)) return hits;
   for (const l of stringLiterals(fileName, source)) {
     if (l.key) continue;
     const body = l.raw.replace(/^["'`}]|["'`]$|\$\{$/g, "");
