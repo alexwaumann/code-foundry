@@ -50,8 +50,10 @@ type prReviewersEntry struct {
 	// found are those that the searches for this pull request brought, by lower-cased login:
 	// the answer to a review request has no names.
 	found map[string]ReviewerCandidate
-	// written: requested is what a review request of this store left.
+	// written: requested is what a review request or a review of this store left.
 	written bool
+	// old: the pull request has changed since, so only its author and who was found are known.
+	old bool
 }
 
 // reviewerCache caches assignable users per repository slug and pending review requests
@@ -113,7 +115,7 @@ func (c *reviewerCache) pr(k fullKey, now time.Time) (author string, requested [
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, found := c.prs[k]
-	if !found || now.Sub(e.fetchedAt) >= prReviewersCacheTTL {
+	if !found || e.old || now.Sub(e.fetchedAt) >= prReviewersCacheTTL {
 		return "", nil, false
 	}
 	c.seq++
@@ -167,13 +169,13 @@ func (c *reviewerCache) putPR(k fullKey, gen uint64, author string, requested, f
 	}
 }
 
-// written returns k's pending requests as a review request of this store left them; ok is false
-// when none did lately, or something was read or written since.
+// written returns k's pending requests as a review request or a review of this store left them;
+// ok is false when none did lately, or something was read or written since.
 func (c *reviewerCache) written(k fullKey, now time.Time) (requested []ReviewerCandidate, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e := c.prs[k]
-	if e == nil || !e.written || now.Sub(e.fetchedAt) >= prReviewersCacheTTL {
+	if e == nil || e.old || !e.written || now.Sub(e.fetchedAt) >= prReviewersCacheTTL {
 		return nil, false
 	}
 	return slices.Clone(e.requested), true
@@ -211,6 +213,28 @@ func (c *reviewerCache) wrote(k fullKey, pending []Reviewer, now time.Time) {
 	c.prs[k] = &prReviewersEntry{author: e.author, requested: requested, fetchedAt: now, seq: c.seq, found: e.found, written: true}
 }
 
+// reviewed takes out the request that a review of login's answered. left is how many are pending
+// after it by GitHub's answer, nil if that did not say. Where the rest are not that many, as when
+// the review was for a team too, the next read asks for them.
+func (c *reviewerCache) reviewed(k fullKey, login string, left *int, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e := c.prs[k]
+	known := e != nil && !e.old && now.Sub(e.fetchedAt) < prReviewersCacheTTL
+	c.invalidateLocked(k)
+	if e == nil || left == nil || *left > 0 && !known {
+		return
+	}
+	requested := slices.DeleteFunc(slices.Clone(e.requested), func(r ReviewerCandidate) bool {
+		return *left == 0 || r.Kind != ReviewerTeam && strings.EqualFold(r.Login, login)
+	})
+	if len(requested) != *left {
+		return
+	}
+	c.seq++
+	c.prs[k] = &prReviewersEntry{author: e.author, requested: requested, fetchedAt: now, seq: c.seq, found: e.found, written: true}
+}
+
 func (c *reviewerCache) invalidatePR(k fullKey) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -222,7 +246,9 @@ func (c *reviewerCache) invalidateLocked(k fullKey) {
 		c.prGen = map[fullKey]uint64{}
 	}
 	c.prGen[k]++
-	delete(c.prs, k)
+	if e := c.prs[k]; e != nil {
+		e.old = true
+	}
 }
 
 // localReviewerCandidates answers a non-empty reviewer search against the cached
