@@ -134,6 +134,7 @@ var notificationActionKinds = map[notification.ActionKind]func(notification.Acti
 
 // NotificationToProto converts one notification.
 func NotificationToProto(n notification.Notification) *v1.Notification {
+	n = n.Present()
 	out := &v1.Notification{
 		Id: n.ID, Source: n.Source, Key: n.Key, Level: notificationLevels[n.Level], TimeSensitive: n.TimeSensitive,
 		Title: n.Title, Body: n.Body, ThreadId: n.ThreadID, Status: notificationStatuses[n.Status()],

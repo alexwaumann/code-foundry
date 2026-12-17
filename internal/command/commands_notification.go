@@ -76,7 +76,7 @@ func notificationRecord(n notification.Notification) pageapi.Notification {
 	v := pageapi.Notification{ID: n.ID, Source: n.Source, Key: n.Key, Level: pageapi.NotificationLevel(n.Level), TimeSensitive: n.TimeSensitive,
 		Title: n.Title, Body: n.Body, ThreadID: n.ThreadID, Actions: []pageapi.NotificationAction{}, Status: pageapi.NotificationStatus(n.Status()),
 		ShowAt: utc(n.ShowAt), CreatedAt: utc(n.CreatedAt), UpdatedAt: utc(n.UpdatedAt), ArrivedAt: utc(n.ArrivedAt), SnoozedUntil: utc(n.SnoozedUntil), Seen: n.Seen}
-	for _, a := range n.Actions {
+	for _, a := range n.Present().Actions {
 		v.Actions = append(v.Actions, notificationAction(a))
 	}
 	return v

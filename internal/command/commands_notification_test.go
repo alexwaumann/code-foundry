@@ -246,8 +246,22 @@ func TestNotificationAct(t *testing.T) {
 			case err != nil:
 				t.Fatal(err)
 			default:
-				if v := out.JSON.(command.NotificationActed); string(v.Notification.Status) != tt.wantState || v.Action.Label != tt.action.Label {
+				v := out.JSON.(command.NotificationActed)
+				if string(v.Notification.Status) != tt.wantState || v.Action.Label != tt.action.Label {
 					t.Errorf("act view %+v", v)
+				}
+				// What ran is what the record says: a card kept from before --repo reads as it runs.
+				if tt.wantCall.name != "" && tt.action.Kind == notification.KindCommand {
+					got := map[string]string{}
+					for _, a := range v.Action.Args {
+						got[a.Name] = a.Value
+					}
+					if !maps.Equal(got, tt.wantCall.args) {
+						t.Errorf("record's args %v, ran with %v", got, tt.wantCall.args)
+					}
+					if listed := v.Notification.Actions[0].Args; len(listed) != len(v.Action.Args) || listed[0] != v.Action.Args[0] {
+						t.Errorf("notification's action args %v, want %v", listed, v.Action.Args)
+					}
 				}
 			}
 			if tt.wantCall.name == "" {

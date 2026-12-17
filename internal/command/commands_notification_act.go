@@ -39,24 +39,10 @@ var notificationActionCalls = map[notification.ActionKind]notificationActionCall
 	// registry verb the action names.
 	notification.KindCommand: func(n notification.Notification, a notification.Action) (string, map[string]string) {
 		if slices.Contains(verbSources, n.Source) {
-			return a.Command, presentArgs(a.Args)
+			return a.Command, maps.Clone(a.Args)
 		}
 		return "plugin." + n.Source + "." + a.Command, maps.Clone(a.Args)
 	},
-}
-
-// presentArgs are a host's action args with the flags' names of today. The bell keeps what it
-// was posted with, and a GitHub notification from before pull request commands took --repo
-// names it --repo-slug.
-func presentArgs(args map[string]string) map[string]string {
-	out := maps.Clone(args)
-	if repo, ok := out["repo-slug"]; ok {
-		delete(out, "repo-slug")
-		if _, named := out["repo"]; !named {
-			out["repo"] = repo
-		}
-	}
-	return out
 }
 
 // verbSources are the host sources whose command actions name a registry verb themselves
@@ -93,6 +79,7 @@ func notificationAct(r *Registry, s notification.Store) Command {
 			}
 			var res Result
 			n, act, err := s.Act(ctx, a.String("id"), index, func(ctx context.Context, n notification.Notification, act notification.Action) error {
+				act = act.Present(n.Source)
 				call := notificationActionCalls[act.Kind]
 				if call == nil {
 					return connect.NewError(connect.CodeUnimplemented, fmt.Errorf("a %s action cannot run in this version", act.Kind))
@@ -120,7 +107,7 @@ func notificationAct(r *Registry, s notification.Store) Command {
 			if res.Message != "" {
 				msg += ": " + res.Message
 			}
-			out := NotificationActed{Notification: notificationRecord(n), Action: notificationAction(act)}
+			out := NotificationActed{Notification: notificationRecord(n), Action: notificationAction(act.Present(n.Source))}
 			if js, err := res.EncodeJSON(); err == nil && js != "" {
 				out.Contents = json.RawMessage(js)
 			}
