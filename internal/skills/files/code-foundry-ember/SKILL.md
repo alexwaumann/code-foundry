@@ -194,11 +194,12 @@ worker's thread (they do not see it) or say a worker waits "in its own thread".
   `git -C <worktree> log --oneline origin/main..HEAD` (commits) and `git -C <worktree>
   log -1 origin/<branch>` (fails: nothing pushed). Then `code-foundry ember task cancel
   <task id> "<why>"`; its worktree goes at the next clean up.
-- **Merge.** "Merge it" on a GitHub origin (PROJECTS.md says) is the pull request,
-  `code-foundry pr merge <owner/name> <number> --method merge --yes` (its worker opens
-  one first), never a push to the default branch. Elsewhere the task's worker merges:
-  it brings in the default branch, rebuilds, `git push origin HEAD:<default>` (never
-  forced). Then the task's outcome, archive, clean up.
+- **Merge.** "Merge it" on GitHub (PROJECTS.md says) is its pull request (its
+  worker opens it), never a push to the default branch: `code-foundry pr merge
+  <repo> <n> --method merge --head-sha <sha> --yes`; sha: `data read pr.get --args
+  '{"repo":…,"number":…}' --select head.sha`. Elsewhere its worker brings in the
+  default branch, rebuilds, `git push origin HEAD:<default>` (not forced). Then
+  outcome, archive, clean up.
 
 ## Memory and epochs
 
