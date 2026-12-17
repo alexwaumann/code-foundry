@@ -5142,8 +5142,8 @@ export interface ThreadHitGroups {
   more: boolean;
   /** How many threads have hits. */
   total: number;
-  /** How many hits there are in all, those over limit and perThread too. */
-  hits: number;
+  /** How many hits there are in all threads, those over limit and perThread too. */
+  hitCount: number;
 }
 
 /**

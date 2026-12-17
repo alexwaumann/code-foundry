@@ -625,10 +625,10 @@ type ThreadNameMatches struct {
 // ThreadHitGroups is what a search found in what was said, by thread, the thread with the best
 // hit first.
 type ThreadHitGroups struct {
-	Items []ThreadHits `json:"items"`
-	More  bool         `json:"more" doc:"More threads have hits than are here, since limit counts the hits of all of them."`
-	Total int32        `json:"total" doc:"How many threads have hits."`
-	Hits  int32        `json:"hits" doc:"How many hits there are in all, those over limit and perThread too."`
+	Items    []ThreadHits `json:"items"`
+	More     bool         `json:"more" doc:"More threads have hits than are here, since limit counts the hits of all of them."`
+	Total    int32        `json:"total" doc:"How many threads have hits."`
+	HitCount int32        `json:"hitCount" doc:"How many hits there are in all threads, those over limit and perThread too."`
 }
 
 // ThreadNameMatch is a thread whose name matches a search.

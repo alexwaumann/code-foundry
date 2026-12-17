@@ -27,7 +27,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `thread.transcript`'s `earlier`, `later` and `revision`, and `before: items[0].id` | `before` and `after`, there when there are more that way: give either back under the same name. `etag` |
 | `thread.transcript`'s `agent`: a subagent's `toolUseId` | its `id` in `thread.agents`, as `thread.usage` takes it |
 | `thread.item`'s `itemId`, `projectIds` of `thread.search` and `thread.prompts`, `thread.attachment`'s `mimeType`, `part` and `more` | `item`, `projects`, `mime`, `offset` and `next` (a byte offset, as `backdrop.read` has) |
-| `thread.search`'s `threads` and `groups` lists, `totalHits`, `totalThreads`, `truncated` | `threads` and `groups` are `{items, more, total}`, a group's hits its `items`; `groups.hits` counts all hits; `partial` |
+| `thread.search`'s `threads` and `groups` lists, `totalHits`, `totalThreads`, `truncated` | `threads` and `groups` are `{items, more, total}`, a group's hits its `items`; `groups.hitCount` counts the hits in all groups; `partial` |
 | A tool's `isError`, a turn's `isError`, `snoozeEvent.since`, Ember's `doneAt`, a search's `finishedAt`, a project's `githubSlug` | `status` `failed`, `failed`, `snoozedAt`, `endedAt`, `endedAt`, `repo` |
 
 What a `cf.on` source gave has other names too:

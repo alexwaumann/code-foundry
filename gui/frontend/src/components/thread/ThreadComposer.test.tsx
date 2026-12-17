@@ -587,3 +587,34 @@ describe("a request for the prompt (docs/notes/rename-flow.md)", () => {
     useUiStore.setState({ renamingThreadId: null });
   });
 });
+
+describe("a request that its composer mounts late for (the thread opened to type in, under load)", () => {
+  const frame = () => act(() => new Promise<void>((r) => requestAnimationFrame(() => {
+          r();
+        })));
+
+  it.each([
+    { name: "takes the keyboard when the user stayed where they were", move: false, toPrompt: true },
+    { name: "leaves it where the user went in between, even back to where it was", move: true, toPrompt: false },
+  ])("$name", async ({ move, toPrompt }) => {
+    const list = document.createElement("div");
+    list.tabIndex = 0;
+    const header = document.createElement("button");
+    document.body.append(list, header);
+    list.focus();
+    act(() => {
+      useUiStore.setState((s) => ({ promptFocusSeq: s.promptFocusSeq + 1 }));
+    });
+    if (move) {
+      fireEvent.pointerDown(header);
+      header.focus();
+      list.focus();
+    }
+    render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
+    await frame();
+    expect(editor().contains(document.activeElement)).toBe(toPrompt);
+    expect(document.activeElement === list).toBe(!toPrompt);
+    list.remove();
+    header.remove();
+  });
+});

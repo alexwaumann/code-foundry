@@ -87,39 +87,49 @@ interface Hit {
   text: string;
 }
 
-function scan(re: RegExp, filter: (file: string) => boolean = () => true): Hit[] {
-  const hits: Hit[] = [];
-  for (const [file, src] of Object.entries(sources)) {
-    if (!filter(file)) continue;
-    src.split("\n").forEach((text, i) => {
-      if (re.test(text)) hits.push({ file, line: i + 1, text: text.trim() });
-    });
-  }
-  return hits;
-}
+/** The line patterns, and whether a test file is held to each. */
+const LINE_GUARDS = { palette: [PALETTE_CLASS, true], arbitrary: [ARBITRARY_COLOR, true], literal: [COLOR_LITERAL, false], bw: [BW_CLASS, false] } as const;
+type LineGuard = keyof typeof LINE_GUARDS;
 
 /** The stylesheets with comments blanked (line breaks kept, so line numbers hold). */
 const cssCode = Object.fromEntries(Object.entries(stylesheets).map(([file, src]) => [file, src.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))]));
 
-function scanCss(re: RegExp): Hit[] {
-  const hits: Hit[] = [];
-  for (const [file, src] of Object.entries(cssCode)) {
-    src.split("\n").forEach((text, i) => {
-      if (re.test(text)) hits.push({ file, line: i + 1, text: text.trim() });
-    });
-  }
-  return hits;
+interface Found {
+  lines: Record<LineGuard, Hit[]>;
+  /** scanLiteralColours over every source that is no test, as line hits (the ALLOW list applies by line). */
+  literals: Hit[];
+  css: Hit[];
+  cssNamed: Hit[];
 }
 
-/** scanLiteralColours over every scanned source, as line hits (the ALLOW list applies by line). */
-function scanLiterals(): Hit[] {
-  const hits: Hit[] = [];
+let found: Found | undefined;
+
+/**
+ * Every guard's hits, from one pass over the sources that the first guard to ask makes: each
+ * file is split once, each line tried against every pattern, and each source scanned for
+ * literal colours once, so the tree is read once and not once per guard.
+ */
+function scanned(): Found {
+  if (found) return found;
+  const f: Found = { lines: { palette: [], arbitrary: [], literal: [], bw: [] }, literals: [], css: [], cssNamed: [] };
+  const guards = Object.entries(LINE_GUARDS) as [LineGuard, (typeof LINE_GUARDS)[LineGuard]][];
   for (const [file, src] of Object.entries(sources)) {
-    if (isTest(file)) continue;
+    const test = isTest(file);
+    const held = guards.filter(([, [, tests]]) => tests || !test);
     const lines = src.split("\n");
-    for (const h of scanLiteralColours(file, src)) hits.push({ file, line: h.line, text: (lines[h.line - 1] ?? "").trim() });
+    lines.forEach((text, i) => {
+      for (const [name, [re]] of held) if (re.test(text)) f.lines[name].push({ file, line: i + 1, text: text.trim() });
+    });
+    if (!test) for (const h of scanLiteralColours(file, src)) f.literals.push({ file, line: h.line, text: (lines[h.line - 1] ?? "").trim() });
   }
-  return hits;
+  for (const [file, css] of Object.entries(cssCode)) {
+    css.split("\n").forEach((text, i) => {
+      if (CSS_COLOR.test(text)) f.css.push({ file, line: i + 1, text: text.trim() });
+    });
+    for (const h of scanCssNamedColours(css)) f.cssNamed.push({ file, line: h.line, text: h.match });
+  }
+  found = f;
+  return f;
 }
 
 const allowed = (h: Hit) => ALLOW.some((a) => a.file === h.file && h.text.includes(a.match));
@@ -179,39 +189,38 @@ describe("palette guard", () => {
   });
 
   it("no Tailwind palette classes: use the theme slots (text-cf-warning-text, bg-cf-success-surface, border-cf-info/30, ...)", () => {
-    expect(show(scan(PALETTE_CLASS))).toEqual([]);
+    expect(show(scanned().lines.palette)).toEqual([]);
   });
 
   it("no arbitrary colours in classes: use a token, or var(--token) inside the brackets", () => {
-    expect(show(scan(ARBITRARY_COLOR))).toEqual([]);
+    expect(show(scanned().lines.arbitrary)).toEqual([]);
   });
 
   it("no colour literals in TypeScript outside the allowlist", () => {
-    expect(show(scan(COLOR_LITERAL, (f) => !isTest(f)).filter((h) => !allowed(h)))).toEqual([]);
+    expect(show(scanned().lines.literal.filter((h) => !allowed(h)))).toEqual([]);
   });
 
   it("no white/black classes outside the allowlist: use a slot (text-cf-error-foreground, bg-cf-text/5, ...)", () => {
-    expect(show(scan(BW_CLASS, (f) => !isTest(f)).filter((h) => !allowed(h)))).toEqual([]);
+    expect(show(scanned().lines.bw.filter((h) => !allowed(h)))).toEqual([]);
   });
 
   it("no colour literals in any stylesheet outside the allowlist: alias or color-mix a token", () => {
-    expect(show(scanCss(CSS_COLOR).filter((h) => !cssAllowed(h)))).toEqual([]);
+    expect(show(scanned().css.filter((h) => !cssAllowed(h)))).toEqual([]);
   });
 
   it("no named colours in any stylesheet's declarations (tomato, rebeccapurple, ...)", () => {
-    const hits = Object.entries(cssCode).flatMap(([file, css]) => scanCssNamedColours(css).map((h) => ({ file, line: h.line, text: h.match })));
-    expect(show(hits.filter((h) => !cssAllowed(h)))).toEqual([]);
+    expect(show(scanned().cssNamed.filter((h) => !cssAllowed(h)))).toEqual([]);
   });
 
   it("no named colours, hex in templates or style strings, or colours in arbitrary values outside the allowlist", () => {
-    expect(show(scanLiterals().filter((h) => !allowed(h)))).toEqual([]);
+    expect(show(scanned().literals.filter((h) => !allowed(h)))).toEqual([]);
   });
 
   it("every allowlist entry still matches a line (drop stale ones)", () => {
-    const hits = [...scan(COLOR_LITERAL, (f) => !isTest(f)), ...scan(BW_CLASS, (f) => !isTest(f)), ...scanLiterals()];
+    const { lines, literals, css: cssHits } = scanned();
+    const hits = [...lines.literal, ...lines.bw, ...literals];
     const stale = ALLOW.filter((a) => !hits.some((h) => h.file === a.file && h.text.includes(a.match)));
     expect(stale.map((a) => `${a.file}: ${a.match}`)).toEqual([]);
-    const cssHits = scanCss(CSS_COLOR);
     const cssStale = CSS_ALLOW.filter((a) => !cssHits.some((h) => h.file === a.file && h.text.includes(a.match)));
     expect(cssStale.map((a) => `${a.file}: ${a.match}`)).toEqual([]);
   });
